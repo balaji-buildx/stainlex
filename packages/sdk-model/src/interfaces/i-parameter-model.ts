@@ -51,6 +51,14 @@ export interface IParameterModel {
    */
   isSoftRequired: boolean;
   /**
+   * The example a test value takes first when it is valid for the type (M2c task 123): a path,
+   * query, header or cookie parameter's Parameter Object `example`, else its schema's `example`, else
+   * the first of its 3.1 `examples` (the schema's own, else the one its `$ref` chain ends at); a body
+   * field's is its property's. `null` when there is none, and for a body sent whole. A Parameter
+   * Object's `examples` map is not read yet. It never reaches a mock spec or a generated type.
+   */
+  example: JsonValue | null;
+  /**
    * A path, query, header or cookie parameter's schema `default`, or `null` when it has none. A
    * body parameter's is `null`: `x-stainless-useDefault` takes top-level parameters only.
    */

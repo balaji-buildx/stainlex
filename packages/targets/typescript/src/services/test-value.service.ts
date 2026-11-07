@@ -33,7 +33,8 @@ import type { TestValueObjectService } from './test-value-object.service.js';
  * Derives the values the generated endpoint tests send, from the type alone (F35).
  *
  * @remarks
- * The SDK model carries types, not the spec's examples: a string is its own parameter name, a
+ * A valid spec example is the value of the parameter or property it documents (M2c task 123).
+ * Otherwise a string is its own parameter name, a
  * number is `0`, a boolean is `true`, an enum is its first member (D41), a constant is its own
  * value, an array holds one item, a union is its first variant that has a value, and a model or
  * object is filled from its properties and, for a composition, the values of the models it composes
@@ -83,6 +84,8 @@ export class TestValueService implements ITestValueRenderer {
    * @param type - the type to give a value.
    * @param name - the property or parameter the value is for, which a string takes as its text.
    * @param context - whether optional fields are filled, the SDK model, and the models in progress.
+   * @param example - the spec example of the parameter, taken first when valid for the type
+   *   (`deriveValue`); `null` for none.
    * @returns the value as TypeScript, or `null` when the type cannot hold a finite value or a value
    *   with no derivation blocks it; the optional entries left out; the values that block it.
    * @throws UnwritableSdkModelException for an enum with no member, which the SDK model never builds.
@@ -91,8 +94,9 @@ export class TestValueService implements ITestValueRenderer {
     type: TypeReference,
     name: string,
     context: ITestValueContext,
+    example: IParameterModel['example'] = null,
   ): ITestValueOutcome<string | null> {
-    return this.writeOutcome(this.derivePrunedValue(type, name, context));
+    return this.writeOutcome(this.derivePrunedValue(type, name, context, example));
   }
 
   /**
@@ -104,14 +108,16 @@ export class TestValueService implements ITestValueRenderer {
    * @param type - the parameter's type.
    * @param name - the parameter's name, which a string takes as its text.
    * @param context - whether optional fields are filled, and where the findings are collected.
+   * @param example - the spec example of the parameter, as `renderPrunedValue` takes it.
    * @returns as `renderPrunedValue`, with such a value as the one that blocks it.
    */
   renderQueryValue(
     type: TypeReference,
     name: string,
     context: ITestValueContext,
+    example: IParameterModel['example'] = null,
   ): ITestValueOutcome<string | null> {
-    const outcome = this.derivePrunedValue(type, name, context);
+    const outcome = this.derivePrunedValue(type, name, context, example);
     if (outcome.result === null || !this.holdsObjectInList(outcome.result, false)) {
       return this.writeOutcome(outcome);
     }
@@ -126,10 +132,37 @@ export class TestValueService implements ITestValueRenderer {
    * @param type - the type to give a value.
    * @param name - the property or parameter the value is for, which a string takes as its text.
    * @param context - whether optional fields are filled, the SDK model, and the models in progress.
+   * @param example - the spec example of the property or parameter, `IPropertyModel.example` or
+   *   `IParameterModel.example`: it is the value when valid for the type, else the value is derived
+   *   from the type (M2c task 123); `null` for none.
    * @returns the value, or `null` when the type cannot hold a finite value.
    * @throws UnwritableSdkModelException for an enum with no member, which the SDK model never builds.
    */
-  deriveValue(type: TypeReference, name: string, context: ITestValueContext): TestValue | null {
+  deriveValue(
+    type: TypeReference,
+    name: string,
+    context: ITestValueContext,
+    example: IParameterModel['example'] = null,
+  ): TestValue | null {
+    const exampleValue = this.parts.testValueMatchService.toValidExample(example, type, {
+      typeScope: context.typeScope,
+      enteredModels: [],
+      isCoerced: context.isCoerced,
+      isOneOfExclusive: false,
+    });
+    return exampleValue ?? this.deriveValueFromType(type, name, context);
+  }
+
+  /**
+   * Derives a value from the type alone, by the type's kind.
+   *
+   * @throws UnwritableSdkModelException for an enum with no member, which the SDK model never builds.
+   */
+  private deriveValueFromType(
+    type: TypeReference,
+    name: string,
+    context: ITestValueContext,
+  ): TestValue | null {
     switch (type.kind) {
       case TypeReferenceKind.primitive:
         return this.derivePrimitiveValue(type, name, context);
@@ -240,8 +273,9 @@ export class TestValueService implements ITestValueRenderer {
     type: TypeReference,
     name: string,
     context: ITestValueContext,
+    example: IParameterModel['example'],
   ): ITestValueOutcome<TestValue | null> {
-    const value = this.deriveValue(type, name, context);
+    const value = this.deriveValue(type, name, context, example);
     return value === null
       ? { result: null, leftOut: [], blocking: [] }
       : this.parts.testValueOmissionService.pruneValue(value);

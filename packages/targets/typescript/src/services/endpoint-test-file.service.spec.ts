@@ -131,6 +131,7 @@ function buildParameter(
     isRequired,
     isPositional: false,
     isSoftRequired: false,
+    example: null,
     defaultValue: null,
     isDefaultSent: false,
     paginationPurpose: null,
@@ -253,6 +254,7 @@ describe('EndpointTestFileService', () => {
     objectVariantService: new ObjectVariantService(),
     testValueEntryService: sharedTestValueParts.testValueEntryService,
     testValueVariantService: sharedTestValueParts.testValueVariantService,
+    testValueMatchService: sharedTestValueParts.testValueMatchService,
     testValueOmissionService: sharedTestValueParts.testValueOmissionService,
   };
   const service = new EndpointTestFileService({
@@ -404,6 +406,7 @@ describe('EndpointTestFileService', () => {
           terraform: null,
           isReadOnly: false,
           isWriteOnly: false,
+          example: null,
         },
         {
           wireName: 'zip',
@@ -417,6 +420,7 @@ describe('EndpointTestFileService', () => {
           terraform: null,
           isReadOnly: false,
           isWriteOnly: false,
+          example: null,
         },
       ],
       additionalProperties: null,
@@ -498,6 +502,7 @@ describe('EndpointTestFileService', () => {
           terraform: null,
           isReadOnly: false,
           isWriteOnly: false,
+          example: null,
         },
         {
           wireName: 'parent',
@@ -511,6 +516,7 @@ describe('EndpointTestFileService', () => {
           terraform: null,
           isReadOnly: false,
           isWriteOnly: false,
+          example: null,
         },
       ],
     };

@@ -24,6 +24,8 @@ export interface IOpenApiParameter {
   /** Whether reserved characters in a query value are left unencoded (OpenAPI 3). */
   allowReserved?: boolean;
   schema?: IOpenApiSchema;
+  /** An example value of the parameter, which wins over its schema's example (M2c task 123). */
+  example?: JsonValue;
   /**
    * The parameter's value by media type, which OpenAPI 3 allows in place of `schema` for a
    * parameter serialised as, for example, JSON. It has one entry.

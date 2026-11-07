@@ -375,16 +375,9 @@ export class EndpointTestFileService {
               specPointer: parameter.specPointer,
             },
           };
+    const { type, name, example } = parameter;
     return parameter.location === ParameterLocation.query
-      ? this.parts.testValueService.renderQueryValue(
-          parameter.type,
-          parameter.name,
-          parameterContext,
-        )
-      : this.parts.testValueService.renderPrunedValue(
-          parameter.type,
-          parameter.name,
-          parameterContext,
-        );
+      ? this.parts.testValueService.renderQueryValue(type, name, parameterContext, example)
+      : this.parts.testValueService.renderPrunedValue(type, name, parameterContext, example);
   }
 }

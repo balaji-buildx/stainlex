@@ -82,6 +82,7 @@ function buildProperty(
     terraform: null,
     isReadOnly: false,
     isWriteOnly: false,
+    example: null,
   };
 }
 

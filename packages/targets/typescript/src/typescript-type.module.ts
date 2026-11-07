@@ -113,6 +113,10 @@ function createTestValueParts(
   const scalarValueService = new ScalarValueService(literalTypeService, patternValueService);
   const testValueFindingService = new TestValueFindingService();
   const testValueOmissionService = new TestValueOmissionService();
+  const testValueMatchService = new TestValueMatchService(
+    typePositionService,
+    new ScalarMatchService(patternValueService),
+  );
   return {
     typeScriptNamingService,
     scalarValueService,
@@ -123,10 +127,11 @@ function createTestValueParts(
     objectVariantService: new ObjectVariantService(),
     testValueEntryService: new TestValueEntryService(testValueFindingService),
     testValueVariantService: new TestValueVariantService(
-      new TestValueMatchService(typePositionService, new ScalarMatchService(patternValueService)),
+      testValueMatchService,
       new TestValueCandidateService(scalarValueService, typePositionService),
       testValueOmissionService,
     ),
+    testValueMatchService,
     testValueOmissionService,
   };
 }

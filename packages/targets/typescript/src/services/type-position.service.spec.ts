@@ -67,6 +67,7 @@ const property = (wireName: string, type: TypeReference, isRequired: boolean): I
   terraform: null,
   isReadOnly: false,
   isWriteOnly: false,
+  example: null,
 });
 
 /** A declared object model, with the given fields and an optional params model. */

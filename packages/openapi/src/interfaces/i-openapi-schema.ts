@@ -133,6 +133,10 @@ export interface IOpenApiSchema {
    * the schema.
    */
   default?: JsonValue;
+  /** An example value of the schema (OpenAPI 3.0 and 3.1). Plain JSON, not checked against the schema. */
+  example?: JsonValue;
+  /** The OpenAPI 3.1 list of example values; a test value takes the first (M2c task 123). */
+  examples?: JsonValue;
   /**
    * The schema generation uses in place of this one (F8). Applied when the document is normalised,
    * so the SDK model reads the replacement and the mock spec, written from the bundled document,

@@ -1,3 +1,5 @@
+import type { JsonValue } from '@stainlex/config';
+
 import type { IDeprecationModel } from './i-deprecation-model.js';
 import type { ITerraformPropertyModel } from './i-terraform-property-model.js';
 import type { TypeReference } from './i-type-reference.js';
@@ -33,6 +35,12 @@ export interface IPropertyModel {
   isWriteOnly: boolean;
   /** The schema's `description`, or `null` when it has none. */
   description: string | null;
+  /**
+   * The schema's own `example`, else the first of its OpenAPI 3.1 `examples`, or `null` when it has
+   * none (M2c task 123); never read through a `$ref`. A target writer's test value takes it first
+   * when it is valid for the type; it never reaches a mock spec or a generated type.
+   */
+  example: JsonValue | null;
   /**
    * Its purpose in a pagination scheme, from `x-stainless-pagination-property`, for example
    * `next_cursor_field`; `null` when it has none. Pagination itself is F13's (M1b).

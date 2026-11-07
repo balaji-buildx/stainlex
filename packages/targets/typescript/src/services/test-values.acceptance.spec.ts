@@ -244,3 +244,32 @@ describe('a declared model that is a lone allOf of another model with a required
     expect(unwritableShapes.map(({ kind }) => kind)).toContain(UnwritableShapeKind.aliasCycle);
   });
 });
+
+describe('test values taken from valid spec examples first (F35, M2c task 123, Gate M2-Q43)', () => {
+  it('uses a path parameter’s example, a 3.1 examples[0], an object property’s example, and drops an example outside maxLength', async () => {
+    const { unwritableShapes, files } = await buildFixture('test-value-examples');
+    const test = files.find((file) => file.path === 'tests/api-resources/buckets.test.ts')?.content;
+
+    expect(unwritableShapes).toEqual([]);
+    expect(test).toContain("client.buckets.retrieve('my-data-bucket')");
+    expect(test).toContain("region: 'eu-west-1'");
+    expect(test).toContain("label: 'label'");
+    expect(test).not.toContain('far-too-long-label');
+    expect(test).toContain("settings: { owner: 'data-team' }");
+  });
+
+  it('does not use an example that matches two variants of a oneOf', async () => {
+    const { files } = await buildFixture('test-value-examples');
+    const test = files.find((file) => file.path === 'tests/api-resources/buckets.test.ts')?.content;
+
+    expect(test).not.toContain("size: 'ab'");
+  });
+
+  it('never writes an example into the SDK’s types', async () => {
+    const { files } = await buildFixture('test-value-examples');
+    const resource = files.find((file) => file.path === 'src/resources/buckets.ts')?.content;
+
+    expect(resource).not.toContain('my-data-bucket');
+    expect(resource).not.toContain('data-team');
+  });
+});

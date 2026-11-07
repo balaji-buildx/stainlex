@@ -55,6 +55,8 @@ const schemaDefinition: SchemaObject = {
     writeOnly: { type: 'boolean' },
     deprecated: { type: 'boolean' },
     default: anyJson,
+    example: anyJson,
+    examples: anyJson,
     'x-stainless-variantName': anyJson,
     'x-stainless-renameMap': anyJson,
     'x-stainless-enum-deprecations': anyJson,

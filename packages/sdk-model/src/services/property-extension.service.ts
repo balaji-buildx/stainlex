@@ -1,4 +1,10 @@
-import { type IJsonObject, isJsonObject, type JsonValue, typescriptTarget } from '@stainlex/config';
+import {
+  type IJsonObject,
+  isJsonArray,
+  isJsonObject,
+  type JsonValue,
+  typescriptTarget,
+} from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiParameter, IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
@@ -64,18 +70,38 @@ export class PropertyExtensionService {
    * @param node - the property's schema.
    * @param jsonPointer - the schema's pointer, where its findings are located.
    * @param context - the schema context, whose declared models stop a `$ref`.
-   * @returns its pagination purpose, deprecation, excluded targets and Terraform attribute.
+   * @returns its example, pagination purpose, deprecation, excluded targets and Terraform attribute.
    */
   readPropertyExtensions(
     node: OpenApiSchemaNode,
     jsonPointer: string,
     context: ISchemaContext,
-  ): Pick<IPropertyModel, 'paginationPurpose' | 'deprecation' | 'excludedTargets' | 'terraform'> {
+  ): Pick<
+    IPropertyModel,
+    'example' | 'paginationPurpose' | 'deprecation' | 'excludedTargets' | 'terraform'
+  > {
     return {
+      example: this.readExample(node),
       paginationPurpose: this.readPaginationPurpose(node, jsonPointer, context),
       ...this.schemaExtensionService.readUseExtensions(node, jsonPointer, context),
       terraform: typeof node === 'boolean' ? null : this.readTerraform(node, jsonPointer, context),
     };
+  }
+
+  /**
+   * Reads the example a schema documents: its `example`, else the first of its OpenAPI 3.1
+   * `examples` (M2c task 123). Never resolved through a `$ref`, and never checked against the
+   * schema here: a test value takes it only when it matches the type.
+   *
+   * @param node - the schema, if there is one.
+   * @returns the example, or `null` when the schema has none (a literal `null` example reads as none).
+   */
+  readExample(node: OpenApiSchemaNode | undefined): JsonValue | null {
+    if (typeof node !== 'object') {
+      return null;
+    }
+    const [firstExample] = isJsonArray(node.examples) ? node.examples : [];
+    return node.example ?? firstExample ?? null;
   }
 
   /**
@@ -139,7 +165,7 @@ export class PropertyExtensionService {
 
   /**
    * Reads the fields a path, query, header or cookie parameter carries for F19 and F13: its
-   * schema's `default`, whether `x-stainless-useDefault` sends it, and its schema's pagination
+   * example (the Parameter Object's, else its schema's, M2c task 123), its schema's `default`, whether `x-stainless-useDefault` sends it, and its schema's pagination
    * purpose, each from the schema itself or else from the schema its `$ref` chain ends at; and its
    * schema's deprecation and excluded targets, as a property's (M2a task 9, pending row 25).
    *
@@ -160,17 +186,38 @@ export class PropertyExtensionService {
     context: ISchemaContext,
   ): Pick<
     IParameterModel,
-    'defaultValue' | 'isDefaultSent' | 'paginationPurpose' | 'deprecation' | 'excludedTargets'
+    | 'defaultValue'
+    | 'example'
+    | 'isDefaultSent'
+    | 'paginationPurpose'
+    | 'deprecation'
+    | 'excludedTargets'
   > {
     const { schema } = parameter;
     const isOwnPurpose = schema?.['x-stainless-pagination-property'] !== undefined;
     return {
       ...this.readParameterUse(parameter, schemaPointer, context),
-      defaultValue: schema?.default ?? resolved?.default ?? null,
+      ...this.readParameterValues(parameter, resolved),
       isDefaultSent: parameter['x-stainless-useDefault'] === true,
       paginationPurpose: isOwnPurpose
         ? this.readPaginationPurpose(schema, schemaPointer, context)
         : this.readReferencedPurpose(schema, resolved, context),
+    };
+  }
+
+  /**
+   * Reads the values a parameter documents: its schema's `default`, and its example, the Parameter
+   * Object's own, else its schema's, else the schema its `$ref` chain ends at.
+   */
+  private readParameterValues(
+    parameter: IOpenApiParameter,
+    resolved: IOpenApiSchema | null,
+  ): Pick<IParameterModel, 'defaultValue' | 'example'> {
+    const { schema } = parameter;
+    return {
+      defaultValue: schema?.default ?? resolved?.default ?? null,
+      example:
+        parameter.example ?? this.readExample(schema) ?? this.readExample(resolved ?? undefined),
     };
   }
 

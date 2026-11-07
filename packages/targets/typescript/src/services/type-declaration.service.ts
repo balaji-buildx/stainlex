@@ -292,6 +292,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
       isReadOnly: false,
       isWriteOnly: false,
       description: isMixed ? (paramDocPrefixByLocation.get(parameter.location) ?? null) : null,
+      example: null,
       paginationPurpose: parameter.paginationPurpose,
       deprecation: parameter.deprecation,
       excludedTargets: parameter.excludedTargets,

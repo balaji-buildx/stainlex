@@ -88,6 +88,7 @@ const carriedNone = {
   terraform: null,
   isReadOnly: false,
   isWriteOnly: false,
+  example: null,
 };
 
 /**

@@ -205,6 +205,7 @@ export class PaginationSchemeService {
         specPointer: this.keyPathService.format(tokens),
         type: this.buildFragmentType(fragment, ownFields),
         description: typeof fragment.description === 'string' ? fragment.description : null,
+        example: null,
         terraform: null,
         deprecation: null,
         excludedTargets: [],

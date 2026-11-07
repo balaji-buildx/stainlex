@@ -31,6 +31,7 @@ const service = new TestValueMatchService(
 const scope: ITestValueMatchScope = {
   typeScope: typePositionService.buildScope(TypePosition.request, []),
   enteredModels: [],
+  isOneOfExclusive: false,
   isCoerced: false,
 };
 
@@ -81,6 +82,7 @@ const property = (wireName: string, isRequired: boolean, isReadOnly = false): IP
   isRequired,
   isReadOnly,
   isWriteOnly: false,
+  example: null,
   description: null,
   paginationPurpose: null,
   deprecation: null,
@@ -351,5 +353,50 @@ describe('TestValueMatchService (T8b)', () => {
     expect(service.matches(objectValue(), reference('Thing'), thingScope)).toBe(false);
     expect(service.matches(objectValue('id'), reference('Thing'), thingScope)).toBe(true);
     expect(service.matches(objectValue(), reference('Missing'), thingScope)).toBe(true);
+  });
+  describe('toValidExample (M2c task 123)', () => {
+    const bucket = primitive(PrimitiveKind.string, null, { maxLength: 20 });
+    const oneOf = (...variants: TypeReference[]): TypeReference => ({
+      kind: TypeReferenceKind.union,
+      variants: variants.map((type, index) => ({
+        type,
+        name: `Variant${index}`,
+        discriminatorValue: null,
+      })),
+      isExclusive: true,
+      discriminatorProperty: null,
+      isNullable: false,
+      namingOverrides: [],
+    });
+
+    it('takes an example the type accepts, as a test value', () => {
+      expect(service.toValidExample('my-data-bucket', bucket, scope)).toEqual(
+        scalar('my-data-bucket'),
+      );
+    });
+
+    it('refuses an example outside the type�s length, and an absent one', () => {
+      expect(service.toValidExample('x'.repeat(21), bucket, scope)).toBeNull();
+      expect(service.toValidExample(null, bucket, scope)).toBeNull();
+    });
+
+    it('takes an object example in key order', () => {
+      expect(
+        service.toValidExample(
+          { b: 'b', a: 'a' },
+          objectOf([property('a', true), property('b', true)]),
+          scope,
+        ),
+      ).toEqual(objectValue('b', 'a'));
+    });
+
+    it('refuses an example that matches two variants of a oneOf, and takes one that matches one', () => {
+      const startsWithA = primitive(PrimitiveKind.string, null, { pattern: '^a' });
+      const endsWithB = primitive(PrimitiveKind.string, null, { pattern: 'b$' });
+      const union = oneOf(startsWithA, endsWithB);
+
+      expect(service.toValidExample('ab', union, scope)).toBeNull();
+      expect(service.toValidExample('ac', union, scope)).toEqual(scalar('ac'));
+    });
   });
 });

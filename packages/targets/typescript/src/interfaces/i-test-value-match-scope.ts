@@ -14,4 +14,11 @@ export interface ITestValueMatchScope {
    * and coerces to each type before validating (D3 I2).
    */
   isCoerced: boolean;
+  /**
+   * Whether a `oneOf` is matched only by a value that matches exactly one of its variants, as the
+   * mock requires; `false` reads it as an `anyOf`, as the candidates of a derived value are judged,
+   * so a value is never refused for a nested `oneOf` it only might break (T8b). A spec example is
+   * judged with `true` (M2c task 123).
+   */
+  isOneOfExclusive: boolean;
 }

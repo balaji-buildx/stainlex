@@ -58,6 +58,7 @@ const parts: ITestValueParts = {
   objectVariantService: new ObjectVariantService(),
   testValueEntryService: testValueParts.testValueEntryService,
   testValueVariantService: testValueParts.testValueVariantService,
+  testValueMatchService: testValueParts.testValueMatchService,
   testValueOmissionService: testValueParts.testValueOmissionService,
 };
 const service = new TestValueService(

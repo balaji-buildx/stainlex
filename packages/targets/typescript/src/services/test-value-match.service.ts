@@ -2,7 +2,9 @@ import {
   type IArrayTypeReference,
   type IModelTypeReference,
   type IObjectConstraintsModel,
+  type IParameterModel,
   PrimitiveKind,
+  type IUnionTypeReference,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -65,6 +67,30 @@ export class TestValueMatchService {
   }
 
   /**
+   * Takes a spec example as a test value when it is valid for the type (M2c task 123): it must match
+   * as the mock validates it, with a `oneOf` matched by exactly one variant, so a value the mock
+   * would refuse never reaches a test.
+   *
+   * @param example - the spec example, `IParameterModel.example` or `IPropertyModel.example`.
+   * @param type - the type of the parameter or property it documents.
+   * @param matchScope - where the value is written, and whether the mock coerces it; its
+   *   `isOneOfExclusive` is overridden to `true` here.
+   * @returns the example as a test value, or `null` when there is none or it is not valid, so the
+   *   value is derived from the type as before.
+   */
+  toValidExample(
+    example: IParameterModel['example'],
+    type: TypeReference,
+    matchScope: ITestValueMatchScope,
+  ): TestValue | null {
+    if (example === null) {
+      return null;
+    }
+    const value = this.toExampleValue(example);
+    return this.matches(value, type, { ...matchScope, isOneOfExclusive: true }) ? value : null;
+  }
+
+  /**
    * Whether an object value may satisfy what a composed type is made of: the object an object
    * variant is merged into (T7).
    *
@@ -80,6 +106,30 @@ export class TestValueMatchService {
   ): boolean {
     const inner = value.kind === TestValueKind.ambiguous ? value.value : value;
     return this.matchesObjectValue(inner, source, matchScope);
+  }
+
+  /** Turns a spec example into a test value: scalars as they are, lists and objects in key order. */
+  private toExampleValue(example: NonNullable<IParameterModel['example']>): TestValue {
+    if (Array.isArray(example)) {
+      return {
+        kind: TestValueKind.list,
+        items: example.map((item: IParameterModel['example']) => this.toExampleItem(item)),
+      };
+    }
+    if (typeof example === 'object') {
+      const entries = Object.entries(example).map(([wireName, item]) => ({
+        wireName,
+        value: this.toExampleItem(item),
+        isOptional: false,
+      }));
+      return { kind: TestValueKind.object, entries };
+    }
+    return { kind: TestValueKind.scalar, value: example };
+  }
+
+  /** Turns one member of an example, which may be `null`, into a test value. */
+  private toExampleItem(item: IParameterModel['example']): TestValue {
+    return item === null ? { kind: TestValueKind.scalar, value: null } : this.toExampleValue(item);
   }
 
   /** Checks a value that is not `null` against a type, by the type's kind. */
@@ -101,9 +151,7 @@ export class TestValueMatchService {
       case TypeReferenceKind.model:
         return this.matchesModel(value, type, matchScope);
       case TypeReferenceKind.union:
-        return type.variants.some(({ type: variantType }) =>
-          this.matches(value, variantType, matchScope),
-        );
+        return this.matchesUnion(value, type, matchScope);
     }
   }
 
@@ -128,6 +176,21 @@ export class TestValueMatchService {
     const count = value.items.length;
     const isCountHeld = count >= (type.minItems ?? 0) && count <= (type.maxItems ?? Infinity);
     return isCountHeld && value.items.every((item) => this.matches(item, type.items, matchScope));
+  }
+
+  /**
+   * Checks a value against a union: some variant, or for a `oneOf` judged exclusively
+   * (`isOneOfExclusive`) exactly one, because the mock refuses a value that matches two (C4).
+   */
+  private matchesUnion(
+    value: TestValue,
+    type: IUnionTypeReference,
+    matchScope: ITestValueMatchScope,
+  ): boolean {
+    const matchedCount = type.variants.filter(({ type: variantType }) =>
+      this.matches(value, variantType, matchScope),
+    ).length;
+    return type.isExclusive && matchScope.isOneOfExclusive ? matchedCount === 1 : matchedCount > 0;
   }
 
   /**

@@ -92,8 +92,8 @@ reaches the `generated` branch unnoticed.
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`.
 - **Built:** two tests per method, the Prism adapter, `scripts/test` and `scripts/mock` with the bundled
   `scripts/mock-spec.json` (G28), and `LinterCommandError` and `TestCommandError` naming the target.
-- **Test values respect the spec (M1b, D41).** Test values still come from the SDK model, not from
-  examples, but the model carries each scalar's format, bounds, lengths and `pattern`, and each list's
+- **Test values respect the spec (M1b, D41).** Test values come from the SDK model, from a valid spec
+  example first (M2c task 123, below), but the model carries each scalar's format, bounds, lengths and `pattern`, and each list's
   `minItems`/`maxItems`, so a value satisfies them. These are stainlex's own values; test literals are not
   public surface (D15). The parity gate's `dropBoundsExcludingZero` adaptation is gone.
   - **Numbers:** `0` when in bounds, else the nearest bound that holds: an inclusive bound itself, an
@@ -139,9 +139,8 @@ reaches the `generated` branch unnoticed.
   - **2026-11-05 (D1, T9):** the pattern refusals above no longer apply when the property's name matches the
     pattern, because the name is tried first (the `u`-flag `RegExp` accepts a lookaround, so a name can match
     one the generator cannot walk). They still apply when the name does not match.
-  - **Not modelled:** `multipleOf`, `uniqueItems` and `examples`. A spec using the first two can make the
-    mock reject a generated test, so `build` fails with `TestCommandError`, never silently. When examples
-    reach test values is UNCONFIRMED. A format outside the five above and the four below falls back to the name, and a
+  - **Not modelled:** `multipleOf` and `uniqueItems`. A spec using either can make the
+    mock reject a generated test, so `build` fails with `TestCommandError`, never silently. A format outside the five above and the four below falls back to the name, and a
     `uri` or `email` with lengths its value is outside is refused although a longer or shorter one exists.
     The values are stainlex's own, UNCONFIRMED against Stainless: `hostname` is `example.com`, `ipv4` is
     `192.0.2.1` (TEST-NET-1, RFC 5737), `ipv6` is `2001:db8::1` (RFC 3849), and `byte` is `A` repeated to whole
@@ -370,3 +369,12 @@ below is stainlex's own, UNCONFIRMED against Stainless.
   `IClientModel.testCredentialOptionNames`, so a client whose credential options are all `nullable` now
   sends one satisfiable alternative in its tests. Each is set to its placeholder (`'My Api Key'`). That
   Stainless fills one alternative in its own tests, and the rule for choosing it, stay UNCONFIRMED (D38).
+- **2026-11-07 (M2c task 123, M2-Q43, D3):** a test value takes a valid spec example first.
+  `IParameterModel.example` and `IPropertyModel.example` are the Parameter Object's `example`, else the
+  schema's `example`, else the first of a 3.1 schema's `examples` (a parameter also reads the schema its
+  `$ref` chain ends at; a property reads only its own schema). The example is the value when the
+  exclusive-match check accepts it for the type (bounds, lengths, format, pattern, enum), a `oneOf` accepting
+  it only when exactly one variant matches; else the value is derived from the type as before. A `oneOf`
+  nested inside an example's object is judged the same way. A Parameter Object's `examples` map is not read
+  yet. Examples never reach the mock spec or a generated type. That Stainless takes examples into its tests
+  at all, and this precedence, stay UNCONFIRMED (D38).

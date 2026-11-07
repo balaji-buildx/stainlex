@@ -76,6 +76,7 @@ const idProperty: IPropertyModel = {
   terraform: null,
   isReadOnly: false,
   isWriteOnly: false,
+  example: null,
 };
 
 /** One part of a composition that is only the given non-object types, or has the given members. */

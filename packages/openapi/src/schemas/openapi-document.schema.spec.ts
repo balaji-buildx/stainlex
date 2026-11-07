@@ -54,6 +54,8 @@ const interfaceKeys = {
   'x-stainless-param': true,
   'x-enum-descriptions': true,
   default: true,
+  example: true,
+  examples: true,
   'x-stainless-override-schema': true,
   'x-stainless-empty-object': true,
   'x-stainless-nominal': true,
