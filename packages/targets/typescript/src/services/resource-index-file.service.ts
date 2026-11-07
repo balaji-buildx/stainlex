@@ -1,6 +1,7 @@
 import { posix } from 'node:path';
 
 import type { ISdkModel } from '@stainlex/sdk-model';
+import type { IOutputFile } from '@stainlex/writer-kit';
 
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
@@ -17,7 +18,8 @@ import type { SourceFileRendererService } from './source-file-renderer.service.j
 /**
  * Builds the files that only re-export: `src/resources/index.ts`, and for each resource with
  * sub-resources its directory's `index.ts` and the file of its name beside that directory, in the
- * layout of a Stainless SDK (`resources/messages.ts` is `export * from './messages/index'`).
+ * layout of a Stainless SDK (`resources/messages.ts` is `export * from './messages/index'`); and the
+ * root modules that only re-export (`src/error.ts`, `src/resources.ts`, ...).
  */
 export class ResourceIndexFileService {
   /**
@@ -117,6 +119,49 @@ export class ResourceIndexFileService {
           },
         ];
       });
+  }
+
+  /**
+   * Builds AN's root modules that only re-export, so each `<pkg>/<name>` subpath AN publishes resolves
+   * (AN-M2c 6; M2c task 105 derives the `exports` map from the written paths): `src/<name>.ts`, a
+   * deprecated `export *` of `./core/<name>`, for `api-promise`, `error`, `resource`, `streaming` and
+   * `uploads`, and for `pagination` when the SDK has no pagination scheme (with one,
+   * `PaginationFileService` writes the page classes there); and `src/resources.ts`, an `export *` of
+   * `./resources/index` (AN-M2c 13). AN `src/api-promise.ts`, `error.ts`, `pagination.ts`,
+   * `resource.ts`, `resources.ts`, `streaming.ts` and `uploads.ts`, read in the installed package.
+   *
+   * @param model - the SDK model.
+   * @returns the files, rendered without the generated-file header.
+   */
+  buildRootModuleFiles(model: ISdkModel): IOutputFile[] {
+    const renderer = this.sourceFileRendererService;
+    const coreModuleNames = [
+      'api-promise',
+      'error',
+      ...(model.paginationSchemes.length === 0 ? ['pagination'] : []),
+      'resource',
+      'streaming',
+      'uploads',
+    ];
+    const coreReExports = coreModuleNames.map((name) => {
+      const { path, content } = renderer.render({
+        path: `src/${name}.ts`,
+        imports: [this.buildReExport(`src/${name}.ts`, `src/core/${name}.ts`, [])],
+        declarations: [],
+      });
+      return {
+        path,
+        content: `${renderer.renderDocComment(`@deprecated Import from ./core/${name} instead`)}${content}`,
+      };
+    });
+    return [
+      ...coreReExports,
+      renderer.render({
+        path: 'src/resources.ts',
+        imports: [this.buildReExport('src/resources.ts', resourceIndexFilePath, [])],
+        declarations: [],
+      }),
+    ];
   }
 
   /**

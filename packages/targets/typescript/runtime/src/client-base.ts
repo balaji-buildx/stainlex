@@ -27,6 +27,7 @@ import {
   type Logger,
   type LogLevel,
 } from './internal/utils/log';
+export type { Logger, LogLevel } from './internal/utils/log';
 import { queryFormat, stringifyQuery } from './internal/utils/query';
 import { sleep } from './internal/utils/sleep';
 import { uuid4 } from './internal/utils/uuid';

@@ -98,8 +98,11 @@ later is in §2 and on each feature page's **M1b status** note.
   union with such a variant, refused as `pathParameterType`.
 - [ ] F19 (M2, D5 concern 3, 2026-11-06): a `+json` request body such as `application/scim+json` is sent
   with `Content-Type: application/json`, not its own media type (Prism accepts it).
-- [ ] F21: no resource type reaches the root `src/index.ts` (ruling T31-c, Task 31); the reference
-  SDK's root exports are F21's public surface.
+- [x] F21: no resource type reaches the root `src/index.ts` (ruling T31-c, Task 31); the reference
+  SDK's root exports are F21's public surface. **Done 2026-11-07 (M2c task 118):** every top-level
+  resource is a static of the client and every type `src/resources/index.ts` exports is in the
+  client's namespace (`Acme.Account`), and the six root re-export modules AN publishes are written
+  (AN-M2c 11 and 13).
 - [ ] F11 (task 42): a non-Latin-1 basic credential under `disable_base64` has no generate-time
   diagnostic (the UNCONFIRMED label stays on F11, not in the shipped runtime comment); and
   `disable_base64` on a bearer or API-key scheme is refused without a cited source (labelled
@@ -199,10 +202,12 @@ later is in §2 and on each feature page's **M1b status** note.
   `openapi.module.ts`, and `typescript.module.ts` and `artefacts.module.ts` each build a
   `ModelNamingService` apart from `sdk-model.module.ts`'s. Share one instance each.
 
-- [ ] F18, F21 (added 2026-11-07 by M2a task 57, from the client task 34 review, concern 3): the generated
+- [x] F18, F21 (added 2026-11-07 by M2a task 57, from the client task 34 review, concern 3): the generated
   `index.ts` does not re-export `Logger` and `LogLevel`, as the reference SDK's `client.ts` does. The fix is
   `type Logger` and `type LogLevel` beside `type ClientOptions` in `ClientFileService.buildIndexFile`, plus a
-  parity row. Owner: the M2c F21 surface-parity pass.
+  parity row. Owner: the M2c F21 surface-parity pass. **Done 2026-11-07 (M2c task 118):** the client file
+  re-exports both, as AN's does, and `index.ts` re-exports them beside `type ClientOptions`; the parity row,
+  AN-M2c 12, records that AN's own `index.ts` does not.
 
 ### Deferred minors carried from M1a, by owner
 

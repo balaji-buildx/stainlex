@@ -15,6 +15,7 @@ import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
 import type { IClientBaseSlotWriter } from '../interfaces/i-client-base-slot-writer.js';
+import type { IClientNamespaceSource } from '../interfaces/i-client-namespace-source.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
@@ -122,13 +123,30 @@ export class ClientFileService implements IClientBaseSlotWriter {
    *
    * @param model - the SDK model.
    * @param clientBase - the filled client base, from `ClientBaseTemplateService.buildClientBase`.
-   * @returns `src/client.ts`, unformatted: the client base, then the client class that extends it.
+   * @param namespaceSource - the written resource index and pages files the namespace names.
+   * @returns `src/client.ts`, unformatted: the client base, then the client class that extends it,
+   *   then one `<Client>.<Resource> = API.<Resource>;` per top-level resource and the namespace
+   *   merged with the class (`buildNamespaceDeclaration`), as AN `client.ts:1079-1321` places them.
    */
-  buildClientFile(model: ISdkModel, clientBase: string): IOutputFile {
+  buildClientFile(
+    model: ISdkModel,
+    clientBase: string,
+    namespaceSource: IClientNamespaceSource,
+  ): IOutputFile {
+    const { className } = model.client;
+    const assignments = namespaceSource.resourceIndexFile.imports
+      .flatMap(({ namedBindings }) => namedBindings.filter((name) => !name.startsWith('type ')))
+      .map((name) => `${className}.${name} = API.${name};`);
     const clientClass = this.renderDeclarations([
       this.clientClassService.buildClientClassDeclaration(model),
     ]);
-    return { path: clientFilePath, content: `${clientBase}\n${clientClass}\n` };
+    const namespace = this.renderDeclarations([
+      this.buildNamespaceDeclaration(className, namespaceSource),
+    ]);
+    return {
+      path: clientFilePath,
+      content: `${clientBase}\n${clientClass}\n\n${assignments.join('\n')}\n\n${namespace}\n`,
+    };
   }
 
   /**
@@ -152,6 +170,8 @@ export class ClientFileService implements IClientBaseSlotWriter {
         className,
         `${clientBaseClassPrefix}${className}`,
         'type ClientOptions',
+        'type Logger',
+        'type LogLevel',
       ]),
       this.sourceFileRendererService.buildNamedImport('./core/error', [
         `${className}Error`,
@@ -175,7 +195,9 @@ export class ClientFileService implements IClientBaseSlotWriter {
   }
 
   /**
-   * Writes the client's own imports, after the template's: the resources, `toBase64` when a basic
+   * Writes the client's own imports, after the template's: the resources, the request options and,
+   * with a pagination scheme, the page classes, as the namespaces the client's namespace aliases
+   * through (`buildNamespaceDeclaration`), `toBase64` when a basic
    * scheme encodes its credentials, the platform detection (`buildDetectPlatformImports`),
    * `ClientCredentialsTokenManager` when an OAuth2 scheme has a
    * token URL (protocol task 45), and the types the client's own methods use.
@@ -187,6 +209,10 @@ export class ClientFileService implements IClientBaseSlotWriter {
     const isTokenManagerUsed = model.client.securitySchemes.some(isClientCredentialsScheme);
     const imports: ITypeScriptImport[] = [
       this.sourceFileRendererService.buildNamespaceImport('./resources/index', 'API'),
+      this.sourceFileRendererService.buildNamespaceImport('./internal/request-options', 'Opts'),
+      ...(model.paginationSchemes.length > 0
+        ? [this.sourceFileRendererService.buildNamespaceImport('./pagination', 'Pagination')]
+        : []),
       ...(isBase64Written
         ? [this.sourceFileRendererService.buildNamedImport('./internal/utils/base64', ['toBase64'])]
         : []),
@@ -227,6 +253,63 @@ export class ClientFileService implements IClientBaseSlotWriter {
     return names.length === 0
       ? []
       : [this.sourceFileRendererService.buildNamedImport('./internal/detect-platform', names)];
+  }
+
+  /**
+   * Declares the namespace merged with the client class (AN-M2c 11; AN `client.ts:1084-1321`):
+   * `RequestOptions`, each page class with the params and response types `src/pagination.ts` declares for it, then
+   * every binding `src/resources/index.ts` re-exports, one member per statement and in its order, so
+   * `Acme.Account` is `Account`.
+   *
+   * @remarks
+   * Each name is an alias through `API` or `Pagination`, the form AN uses for its shared types
+   * (`:1309-1320`) and page classes (`:1089`), rather than AN's `export { … }` of names `client.ts`
+   * imports one by one: so no resource or model name can clash with a binding of the client file.
+   */
+  private buildNamespaceDeclaration(
+    className: string,
+    { resourceIndexFile, pagesFile }: IClientNamespaceSource,
+  ): ITypeScriptDeclaration {
+    const toMember = (lines: readonly string[]): ITypeScriptMember => ({
+      docComment: null,
+      code: lines.join('\n'),
+    });
+    const resourceMembers = resourceIndexFile.imports.map(({ namedBindings }) =>
+      toMember(
+        namedBindings.map((binding) =>
+          binding.startsWith('type ')
+            ? `export ${binding} = API.${binding.slice('type '.length)};`
+            : `export import ${binding} = API.${binding};`,
+        ),
+      ),
+    );
+    return this.buildDeclaration(TypeScriptDeclarationKind.namespace, className, {
+      isExported: true,
+      members: [
+        toMember(['export type RequestOptions = Opts.RequestOptions;']),
+        ...this.listPageNames(pagesFile).map((names) =>
+          toMember(names.map((name) => `export import ${name} = Pagination.${name};`)),
+        ),
+        ...resourceMembers,
+      ],
+    });
+  }
+
+  /**
+   * Lists, for each page class `src/pagination.ts` declares, the class and then its `…Params` and
+   * `…Response` types, in AN's order (`client.ts:1089-1090`), naming only those the file exports.
+   */
+  private listPageNames(pagesFile: ITypeScriptSourceFile | null): string[][] {
+    const exported = (pagesFile?.declarations ?? []).filter(({ isExported }) => isExported);
+    const toBareName = (name: string): string => name.replace(/<.*$/s, '');
+    const exportedNames = new Set(exported.map(({ name }) => toBareName(name)));
+    return exported
+      .filter(({ kind }) => kind === TypeScriptDeclarationKind.class)
+      .map(({ name }) =>
+        [toBareName(name), `${toBareName(name)}Params`, `${toBareName(name)}Response`].filter(
+          (pageName) => exportedNames.has(pageName),
+        ),
+      );
   }
 
   /** Renders declarations as whole lines, with no trailing newline, as a block fill is written. */

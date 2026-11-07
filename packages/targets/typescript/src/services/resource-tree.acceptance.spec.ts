@@ -349,6 +349,89 @@ describe('the resource tree in TypeScript (F6)', () => {
     ]);
   });
 
+  it('Acme.Accounts is the Accounts class: assigned after the class and exported from its namespace', async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+    const client = contentOf(files, 'src/client.ts');
+
+    expect(client).toMatch(
+      /\n}\n\nAcme\.Accounts = API\.Accounts;\n\nexport declare namespace Acme \{/,
+    );
+    expect(client).toContain('  export import Accounts = API.Accounts;');
+    expect(client).not.toContain('Acme.Cards =');
+  });
+
+  it("Acme.Account is a type usable as Acme.Account: the namespace lists exactly the index's exports, in order", async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+    const indexNames = [
+      ...contentOf(files, 'src/resources/index.ts').matchAll(/export \{([^}]*)\} from/g),
+    ].flatMap(([, bindings]) =>
+      (bindings ?? '')
+        .split(',')
+        .map((binding) => binding.trim().replace(/^type /, ''))
+        .filter((name) => name !== ''),
+    );
+    const namespaceBody = /export declare namespace Acme \{\n([\s\S]*?)\n\}/.exec(
+      contentOf(files, 'src/client.ts'),
+    )?.[1];
+    const namespaceNames = [
+      ...(namespaceBody ?? '').matchAll(/export (?:import|type) (\w+) = (\w+)\.\1;/g),
+    ].map(([, name, holder]) => `${holder ?? ''}.${name ?? ''}`);
+
+    expect(namespaceBody).toContain('export type Account = API.Account;');
+    expect(namespaceNames).toEqual([
+      'Opts.RequestOptions',
+      ...indexNames.map((name) => `API.${name}`),
+    ]);
+    expect(indexNames).toEqual(expect.arrayContaining(['Accounts', 'Account', 'HealthResponse']));
+  });
+
+  it('src/index.ts exports BaseAcme, and type Logger and type LogLevel beside type ClientOptions', async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+
+    expect(contentOf(files, 'src/index.ts')).toContain(
+      "export { Acme, BaseAcme, type ClientOptions, type Logger, type LogLevel } from './client';",
+    );
+    expect(contentOf(files, 'src/client.ts')).toContain(
+      "export type { Logger, LogLevel } from './internal/utils/log';",
+    );
+  });
+
+  it('a compile check: const x: Acme.Account = … compiles beside Acme.Accounts, Acme.RequestOptions and Logger', async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+    const consumer: IOutputFile = {
+      path: 'src/namespace-consumer.ts',
+      content: [
+        "import { Acme, type Logger, type LogLevel } from './index';",
+        '',
+        "const x: Acme.Account = { id: 'acc_1' };",
+        'const accounts: Acme.Accounts = new Acme.Accounts(new Acme());',
+        'const options: Acme.RequestOptions = { timeout: 1 };',
+        "const level: LogLevel = 'warn';",
+        'const logger: Logger | null = null;',
+        'export const used = [x, accounts, options, level, logger, Acme.Accounts];',
+        '',
+      ].join('\n'),
+    };
+
+    expect(compileStrictly([...files, consumer], temporaryDirectory)).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
+  it("writes AN's root modules as re-exports, so <pkg>/error, /uploads, /resources, /streaming, /resource, /api-promise and /pagination resolve", async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+
+    for (const name of ['api-promise', 'error', 'pagination', 'resource', 'streaming', 'uploads']) {
+      expect(contentOf(files, `src/${name}.ts`)).toContain(
+        `/**\n * @deprecated Import from ./core/${name} instead\n */\nexport * from './core/${name}';\n`,
+      );
+    }
+    expect(contentOf(files, 'src/resources.ts')).toMatch(
+      /\n\nexport \* from '\.\/resources\/index';\n$/,
+    );
+  });
+
   it('no longer refuses a webhook-unwrap method, now F17 writes it (task 80)', async () => {
     const { model } = await buildModel();
     const webhookMethod: IWebhookUnwrapMethodModel = {

@@ -29,8 +29,8 @@ import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-p
  * model alone (F21).
  *
  * @remarks
- * Only the client, the entry point, the resource files, the WebSocket classes (F14) and the page
- * classes are generated in `src/`; everything else there is a runtime file copied from `runtime/src/`. The client file starts
+ * Only the client, the entry point, the resource files, the WebSocket classes (F14), the page
+ * classes and the root modules that only re-export (M2c task 118) are generated in `src/`; everything else there is a runtime file copied from `runtime/src/`. The client file starts
  * with the client base template, `runtime/src/client-base.ts`, filled from the SDK model (D71). Each resource also gets an endpoint test file
  * under `tests/api-resources/` (F35). Every file is stamped with the generator version and
  * formatted by Prettier, so the output is the same bytes on every platform and run (P3).
@@ -130,9 +130,11 @@ export class TypeScriptWriter implements ITargetWriter {
       runtimeFilesService.readClientBaseTemplate(),
       this.buildRuntimeFiles(model),
     ]);
+    const resourceIndexFile = resourceIndexFileService.buildResourceIndexFile(locations, model);
     const clientFile = clientFileService.buildClientFile(
       model,
       this.parts.clientBaseTemplateService.buildClientBase(model, clientBaseTemplate),
+      { resourceIndexFile, pagesFile },
     );
     const generatedFiles = [
       clientFileService.buildIndexFile(model),
@@ -144,7 +146,7 @@ export class TypeScriptWriter implements ITargetWriter {
       ...resourceFileService.buildModelOnlyFiles(model),
       ...(topLevelFile === null ? [] : [topLevelFile]),
       ...(pagesFile === null ? [] : [pagesFile]),
-      resourceIndexFileService.buildResourceIndexFile(locations, model),
+      resourceIndexFile,
     ].map((sourceFile) => sourceFileRendererService.render(sourceFile));
     const header = this.parts.fileHeaderService.buildSourceFileHeader(
       model.client.fileHeader,
@@ -154,6 +156,7 @@ export class TypeScriptWriter implements ITargetWriter {
       [
         clientFile,
         ...generatedFiles,
+        ...resourceIndexFileService.buildRootModuleFiles(model),
         ...runtimeFiles,
         ...this.buildTestFiles(locations, model),
       ].map((file) =>

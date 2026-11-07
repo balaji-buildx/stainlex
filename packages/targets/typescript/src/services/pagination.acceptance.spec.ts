@@ -694,6 +694,33 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
     );
   });
 
+  it('the client namespace exports each page class, then its params and response types where written (AN client.ts:1089-1096)', async () => {
+    const { files } = await buildSdk(
+      [...cursorIdScheme, ...linkScheme, ...topLevelArrayScheme],
+      ['list_cards: { endpoint: get /cards, paginated: cursor_id_page }'],
+    );
+    const client = files.find(({ path }) => path === 'src/client.ts')?.content ?? '';
+
+    expect(client).toContain("import * as Pagination from './pagination';");
+    expect(client).toContain(
+      [
+        '  export import CursorIDPage = Pagination.CursorIDPage;',
+        '  export import CursorIDPageParams = Pagination.CursorIDPageParams;',
+        '  export import CursorIDPageResponse = Pagination.CursorIDPageResponse;',
+        '',
+        '  export import LinkPage = Pagination.LinkPage;',
+        '  export import LinkPageResponse = Pagination.LinkPageResponse;',
+        '',
+        '  export import SinglePage = Pagination.SinglePage;',
+        '',
+      ].join('\n'),
+    );
+    expect(client).not.toMatch(/LinkPageParams|SinglePageParams|SinglePageResponse/);
+    expect(files.find(({ path }) => path === 'src/pagination.ts')?.content).not.toContain(
+      '@deprecated',
+    );
+  });
+
   it('writes no hasNextPage override for continue_on_empty_items without a stop field, and one with', async () => {
     const continuing = (scheme: readonly string[]): string[] => [
       ...scheme.slice(0, 2),

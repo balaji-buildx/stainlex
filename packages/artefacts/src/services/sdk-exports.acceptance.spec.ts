@@ -241,6 +241,41 @@ describe('a generated SDK resolves through its exports map (F21 acceptance 2, TS
     expect(imported).toEqual({ output: '', status: 0 });
   });
 
+  it("AN's root re-export subpaths load by require and by import, and Acme.Cards is the Cards class (M2c task 118, AN-M2c 11 and 13)", () => {
+    const consumerPath = createConsumer(paginationSdk);
+    const subpaths = ['error', 'resource', 'resources', 'api-promise', 'streaming', 'uploads', ''];
+    const check = [
+      'const [e, r, rs, a, s, u, root] = mods;',
+      "const isLoaded = [e.APIError, r.APIResource, rs.Cards, a.APIPromise, s.Stream, u.toFile].every((value) => typeof value === 'function');",
+      'if (!isLoaded) process.exit(2);',
+      'if (root.Acme.Cards !== rs.Cards) process.exit(3);',
+    ].join(' ');
+    const specifiers = subpaths.map((subpath) =>
+      subpath === '' ? 'conformance-pagination' : `conformance-pagination/${subpath}`,
+    );
+
+    const required = runCommand(
+      process.execPath,
+      [
+        '-e',
+        `const mods = ${JSON.stringify(specifiers)}.map((specifier) => require(specifier)); ${check}`,
+      ],
+      consumerPath,
+    );
+    const imported = runCommand(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `const mods = await Promise.all(${JSON.stringify(specifiers)}.map((specifier) => import(specifier))); ${check}`,
+      ],
+      consumerPath,
+    );
+
+    expect(required).toEqual({ output: '', status: 0 });
+    expect(imported).toEqual({ output: '', status: 0 });
+  });
+
   it("a webhook SDK's ES modules load standardwebhooks: scripts/build-all requires and imports it (F17)", async () => {
     const sdk = await buildFixtureSdk('webhooks', 'conformance-webhooks');
 

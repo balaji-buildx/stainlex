@@ -245,8 +245,9 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
-  it('writes exactly: src/client.ts, the runtime files with core/pagination.ts but neither client-base.ts nor client.d.ts, src/index.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts', () => {
+  it('writes exactly: src/client.ts, the runtime files with core/pagination.ts but neither client-base.ts nor client.d.ts, the root re-export modules, src/index.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts', () => {
     expect(files.map((file) => file.path).sort()).toEqual([
+      'src/api-promise.ts',
       'src/client.ts',
       'src/core/api-promise.ts',
       'src/core/error.ts',
@@ -254,6 +255,7 @@ describe('TypeScriptWriter', () => {
       'src/core/resource.ts',
       'src/core/streaming.ts',
       'src/core/uploads.ts',
+      'src/error.ts',
       'src/index.ts',
       'src/internal/decoders/jsonl.ts',
       'src/internal/decoders/line.ts',
@@ -273,8 +275,13 @@ describe('TypeScriptWriter', () => {
       'src/internal/utils/sleep.ts',
       'src/internal/utils/uuid.ts',
       'src/internal/utils/values.ts',
+      'src/pagination.ts',
+      'src/resource.ts',
+      'src/resources.ts',
       'src/resources/accounts.ts',
       'src/resources/index.ts',
+      'src/streaming.ts',
+      'src/uploads.ts',
       'src/version.ts',
       'tests/api-resources/accounts.test.ts',
     ]);
@@ -716,7 +723,7 @@ describe('TypeScriptWriter client base (D71)', () => {
 
   it('src/index.ts exports BaseAcme beside Acme, as the reference exports BaseAnthropic', () => {
     expect(contentOf(files, 'src/index.ts')).toContain(
-      "export { Acme, BaseAcme, type ClientOptions } from './client';",
+      "export { Acme, BaseAcme, type ClientOptions, type Logger, type LogLevel } from './client';",
     );
   });
 
