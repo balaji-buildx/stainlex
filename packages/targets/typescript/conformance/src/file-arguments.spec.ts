@@ -162,6 +162,31 @@ describe('runCalls, file arguments', () => {
     expect(Reflect.get(params ?? {}, 'purpose')).toBe('assistants');
   });
 
+  it('source path with a type passes await toFile(fs.createReadStream(path), name, { type }) (OD-35)', async () => {
+    const report = await runCalls(
+      { default: Acme, toFile },
+      nameMap,
+      inputWithFile({
+        path: filePath,
+        name: 'report.pdf',
+        type: 'application/pdf',
+        source: 'path',
+      }),
+      runEnvironment,
+    );
+
+    const [content, name, options] = toFileArguments[0] ?? [];
+    expect(report.faults).toEqual([]);
+    expect(toFileArguments).toHaveLength(1);
+    expect(content).toBeInstanceOf(ReadStream);
+    if (content instanceof ReadStream) {
+      expect(content.path).toBe(filePath);
+      expect(await readAll(content)).toEqual(fileBytes);
+    }
+    expect([name, options]).toEqual(['report.pdf', { type: 'application/pdf' }]);
+    expect(receivedArguments[0]?.[0]).toEqual({ purpose: 'assistants', file: uploadable });
+  });
+
   it('source bytes passes await toFile(readFileSync(path), name, { type })', async () => {
     const report = await runCalls(
       { default: Acme, toFile },

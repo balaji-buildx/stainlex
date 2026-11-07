@@ -216,10 +216,15 @@ UNCONFIRMED). The upload walk now also walks the keywords written beside a `$ref
   is still a binary response, written as `APIPromise<Response>`. One with a block is a streaming
   method; task 71 refuses it as `streamingMethod`, and `nonJsonResponse` refuses it too, until task 73.
 
-**2026-11-07 (M2b task 70): conformance status.** The `uploads` row has thirteen scenarios over two
+**2026-11-07 (M2b task 70): conformance status.** The `uploads` row has fourteen scenarios over two
 fixtures: `uploads`, with `multipart_settings` unset, and `uploads-repeat`, with `array_format: repeat`.
 All of them pass against the TypeScript target:
-- **Acceptance 2 to 5.**
+- **Acceptance 1 to 5.**
+  - `1` uploads a 1 MiB `report.pdf` from a path. Its part has that file name, `application/pdf` and
+    the file's bytes. A read stream carries no media type, and the reference SDK derives none from a file
+    name (`AN-M2b 1`), so the conformance driver opens a path argument that declares a `type` as
+    `toFile(fs.createReadStream(path), name, { type })` (ruling OD-35). A path argument with no `type` is
+    still passed as the bare stream.
   - `2` sends `tags: [a, b]` as two `tags` parts under `repeat`.
   - `3` sends two `tags[]` parts with the setting unset. The Ruby half is not M2.
   - `4` uploads once from bytes and once from a one-shot stream, each answered 503 then 200. The four
@@ -238,13 +243,11 @@ All of them pass against the TypeScript target:
   `stringifyQuery(body, queryFormat)` string itself, sent as it is under its `Content-Type`. Before, it
   was re-serialised through `URLSearchParams`. So a space is now `%20`, not `+`, and `~` is sent
   literally (`AN-M2b 8`). With the default query format (`array_format: comma`), `{ purpose: a, tags:
-  [x] }` is `purpose=a&tags=x`. The plan's `purpose=a&tags[]=x` assumed `brackets`, and the brackets
-  would be sent as `%5B%5D` in any case.
-- **Acceptance 1 is not yet met.** An upload from a path is a bare `fs.ReadStream`, which carries no
-  media type, so the part's type is `application/octet-stream`, not `application/pdf`. The reference SDK
-  derives no media type from a file name either (`AN-M2b 1`; its async-iterable branch passes no type),
-  and no cited source says Stainless does. The scenario stays out of the suite until that is ruled on
-  (task 70 report).
+  [x] }` is `purpose=a&tags=x` (ruling OD-36). The plan's `purpose=a&tags[]=x` assumed `brackets`, and
+  the brackets would be sent as `%5B%5D` in any case.
+- **Still open.** A client subclass that overrides `stringifyQuery` changes the query string but not a
+  form body, because the generated call uses the runtime's `stringifyQuery` directly. The reference SDK
+  routes a form through the overridable method. This is left for task 86.
 
 ---
 

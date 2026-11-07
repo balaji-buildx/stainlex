@@ -47,7 +47,9 @@ async function* readChunks(path: string): AsyncGenerator<Uint8Array> {
  *
  * @param file - the file argument.
  * @param toFile - the SDK's `toFile`.
- * @returns `fs.createReadStream(path)` for `path`; `await toFile(readFileSync(path), name, { type })`
+ * @returns `fs.createReadStream(path)` for `path`, or, when it has a `type` and the SDK a `toFile`,
+ *   `await toFile(fs.createReadStream(path), name, { type })`, because a read stream carries no media
+ *   type and the declared one must be sent (OD-35); `await toFile(readFileSync(path), name, { type })`
  *   for `bytes`; `await toFile(<async iterable of the file>, name, { type })` for `stream`.
  * @throws TypeError for a `bytes` or `stream` argument with no `toFile`. `checkFileArguments` faults
  *   such a call before it runs, so this never fires; no other input is ever substituted.
@@ -57,7 +59,9 @@ async function openFileArgument(
   toFile: SdkToFile | undefined,
 ): Promise<SdkArgument> {
   if (file.source === 'path') {
-    return createReadStream(file.path);
+    return file.type === undefined || toFile === undefined
+      ? createReadStream(file.path)
+      : toFile(createReadStream(file.path), file.name, { type: file.type });
   }
   if (toFile === undefined) {
     throw new TypeError(`file argument '${file.name}' needs toFile, and the SDK exports none`);
