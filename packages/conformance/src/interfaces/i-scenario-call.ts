@@ -8,7 +8,9 @@ import type { CallMode } from '../enums/call-mode.enum.js';
 export interface IScenarioCall {
   /**
    * The config path, joined with dots: resource keys, then the method key (`cards.transactions.list`).
-   * A client-level method is its key alone.
+   * A client-level method is its key alone. A verb (`get`, `post`, `put`, `patch`, `delete`) that
+   * names no method is an undocumented call through the client's helper of that name, with the
+   * args `{path, body, query}` (F18 contract 3).
    */
   target: string;
   /** Arguments by parameter wire name. */
