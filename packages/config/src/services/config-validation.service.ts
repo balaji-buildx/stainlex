@@ -22,10 +22,12 @@ import type { KeyPathService } from './key-path.service.js';
 const documentStart = { line: 1, column: 1 };
 
 /**
- * Ajv adds an `if` error ("must match else schema") beside the error that actually failed inside
- * the branch, so it only restates a finding already reported.
+ * Ajv errors that only restate a finding already reported, so they are dropped:
+ * - `if` ("must match else schema") sits beside the error that actually failed inside the branch;
+ * - `propertyNames` ("property name must be valid") sits at a map beside the error its refused key
+ *   failed, which is reported at that key (a header name, a deprecated map's language; M2a task 30).
  */
-const branchSummaryKeyword = 'if';
+const summaryKeywords: ReadonlySet<string> = new Set(['if', 'propertyNames']);
 
 /**
  * Validates a loaded config against the bundled schema, before any generation work starts (F2).
@@ -78,7 +80,7 @@ export class ConfigValidationService {
       return config;
     }
     const violations = (this.validateConfig.errors ?? [])
-      .filter((error) => error.keyword !== branchSummaryKeyword)
+      .filter((error) => !summaryKeywords.has(error.keyword))
       .map((error) => this.toSchemaViolation(document, data, error));
     for (const violation of this.dropRepeated(violations)) {
       collector.add(violation);
@@ -227,7 +229,9 @@ export class ConfigValidationService {
     }
     const missingProperty: unknown = error.params.missingProperty;
     const namedKey = typeof missingProperty === 'string' ? missingProperty : error.propertyName;
-    return namedKey === undefined ? tokens : [...tokens, namedKey];
+    return namedKey === undefined
+      ? tokens
+      : [...tokens, this.keyPathService.toToken(namedKey, false)];
   }
 
   /**

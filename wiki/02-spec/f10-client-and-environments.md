@@ -217,8 +217,8 @@ Every other runtime feature reads its settings from the client this feature buil
   header name, an RFC 9110 §5.6.2 token (`` ^[!#$%&'*+.^_`|~0-9A-Za-z-]+$ ``), the same declaration
   that checks `client_settings.idempotency.header` (F12). A name no request could send, such as
   `X Trace`, is `Config/SchemaViolation` (Error) at that name, so the config is refused at load
-  instead of writing an SDK that fails at send time. Ajv also reports its `propertyNames` summary at
-  the map itself. The refusal is stainlex's own; whether Stainless refuses such a name is UNCONFIRMED.
+  instead of writing an SDK that fails at send time. It is one finding: Ajv's `propertyNames` summary
+  at the map is dropped (task 30 fix round 1). The refusal is stainlex's own; whether Stainless refuses such a name is UNCONFIRMED.
 - Reference: [config reference](../03-stainless-reference/config-reference.md),
   [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md).
 

@@ -412,6 +412,10 @@ describe('ConfigValidationService', () => {
     );
     expect(summarise(diagnostics)).toContainEqual([
       'Config/SchemaViolation',
+      'resources.accounts.methods.list.deprecated.typescirpt',
+    ]);
+    expect(summarise(diagnostics)).not.toContainEqual([
+      'Config/SchemaViolation',
       'resources.accounts.methods.list.deprecated',
     ]);
     expect(
@@ -565,6 +569,16 @@ describe('ConfigValidationService default header names (F10, M2a task 30, carrie
       'client_settings.default_headers.X Trace',
     ],
     [
+      'client_settings.default_headers, for an empty name',
+      { client_settings: { default_headers: { '': '1' } } },
+      'client_settings.default_headers[""]',
+    ],
+    [
+      'client_settings.default_headers, for a name with a dot and a space',
+      { client_settings: { default_headers: { 'X.Trace Id': '1' } } },
+      'client_settings.default_headers["X.Trace Id"]',
+    ],
+    [
       "a resource's default_request_options.headers",
       {
         resources: {
@@ -574,7 +588,7 @@ describe('ConfigValidationService default header names (F10, M2a task 30, carrie
       'resources.cards.default_request_options.headers.X Cards',
     ],
   ])(
-    'a header name with a space in %s is Config/SchemaViolation at the name',
+    'a refused header name in %s is one Config/SchemaViolation, at the name',
     (_, section, keyPath) => {
       const { config, diagnostics } = validateData({
         ...defaultedSections,
@@ -583,24 +597,57 @@ describe('ConfigValidationService default header names (F10, M2a task 30, carrie
       });
 
       expect(config).toBeNull();
-      expect(summarise(diagnostics)).toContainEqual(['Config/SchemaViolation', keyPath]);
-      expect(new Set(diagnostics.map(({ code }) => code))).toEqual(
-        new Set(['Config/SchemaViolation']),
-      );
+      expect(summarise(diagnostics)).toEqual([['Config/SchemaViolation', keyPath]]);
     },
   );
 
-  it('header names X-Trace and X-Cards validate', () => {
+  it('a refused header name is located at its own line and column in the file', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'stainlex-config-'));
+    try {
+      const path = join(directory, 'stainless.yml');
+      writeFileSync(
+        path,
+        [
+          'organization: { name: acme }',
+          'environments: {}',
+          'resources: {}',
+          'readme: {}',
+          'client_settings:',
+          '  default_headers:',
+          "    X Trace: '1'",
+          '',
+        ].join('\n'),
+      );
+      const collector = new DiagnosticCollector(diagnosticCatalogue);
+      const document = configModule.configLoaderService.load(path, collector);
+      configModule.configValidationService.validate(document, collector);
+
+      expect(
+        collector
+          .list()
+          .map(({ code, location }) => [
+            code,
+            location.config?.keyPath,
+            location.config?.line,
+            location.config?.column,
+          ]),
+      ).toEqual([['Config/SchemaViolation', 'client_settings.default_headers.X Trace', 7, 5]]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('header names X-Trace, X.Trace and X-Cards validate', () => {
     const { config, diagnostics } = validateData({
       ...defaultedSections,
       organization: { name: 'acme' },
-      client_settings: { default_headers: { 'X-Trace': '1' } },
+      client_settings: { default_headers: { 'X-Trace': '1', 'X.Trace': '1' } },
       resources: {
         cards: { default_request_options: { headers: { 'X-Cards': '1' } }, methods: {} },
       },
     });
 
     expect(diagnostics.map(({ code }) => code)).not.toContain('Config/SchemaViolation');
-    expect(config?.client_settings?.default_headers).toEqual({ 'X-Trace': '1' });
+    expect(config?.client_settings?.default_headers).toEqual({ 'X-Trace': '1', 'X.Trace': '1' });
   });
 });
