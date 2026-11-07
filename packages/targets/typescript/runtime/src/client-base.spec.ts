@@ -777,6 +777,19 @@ describe('logging (F18 contract 8, AN-M2a row 9)', () => {
     };
   }
 
+  /** The lines with each attempt ID renamed `#1`, `#2`, … in order of first appearance. */
+  function numberIDs(lines: readonly string[]): string[] {
+    const ids: string[] = [];
+    return lines.map((line) =>
+      line.replace(/log_\d+/g, (id) => {
+        if (!ids.includes(id)) {
+          ids.push(id);
+        }
+        return `#${ids.indexOf(id) + 1}`;
+      }),
+    );
+  }
+
   it('STAINLEX_LOG=debug logs, the logLevel option beats it, and logLevel off logs nothing', async () => {
     vi.stubEnv('STAINLEX_LOG', 'debug');
     const fromEnv = recordLines();
@@ -786,7 +799,7 @@ describe('logging (F18 contract 8, AN-M2a row 9)', () => {
     await settle(buildClient(scriptServer().fetch, { logger: silenced, logLevel: 'off' }).get('/x'));
     vi.unstubAllEnvs();
 
-    expect(fromEnv.lines[0]).toMatch(/^debug \[log_000000\] sending request /);
+    expect(fromEnv.lines[0]).toMatch(/^debug \[log_\d+\] sending request /);
     expect(silenced.lines).toEqual([]);
   });
 
@@ -799,7 +812,7 @@ describe('logging (F18 contract 8, AN-M2a row 9)', () => {
 
     expect(client.logLevel).toBe('warn');
     expect(logger.lines).toEqual([
-      `warn process.env['STAINLEX_LOG'] was set to "chatty", expected one of ["off","error","warn","info","debug"]`,
+      `warn Ignoring process.env['STAINLEX_LOG'] "chatty": a log level is one of off, error, warn, info or debug.`,
     ]);
   });
 
@@ -809,15 +822,16 @@ describe('logging (F18 contract 8, AN-M2a row 9)', () => {
 
     await settle(buildClient(server.fetch, { logger, logLevel: 'debug', maxRetries: 1 }).get('/x'));
 
-    expect(logger.lines.map((line) => line.split(' {')[0])).toEqual([
-      'debug [log_000000] sending request',
-      'info [log_000000, x-request-id: "req_1"] get https://api.example.invalid/x failed with status 503 in 0ms - retrying, 1 attempts remaining',
-      'debug [log_000000] response error (retrying, 1 attempts remaining)',
-      'debug [log_000000] sending request',
-      'info [log_000000, retryOf: log_000000] get https://api.example.invalid/x succeeded with status 200 in 0ms',
-      'debug [log_000000] response start',
+    const lines = numberIDs(logger.lines);
+    expect(lines.map((line) => line.split(' {')[0])).toEqual([
+      'debug [#1] sending request',
+      'info [#1, x-request-id req_1] GET https://api.example.invalid/x: 503 after 0ms, retrying (1 left)',
+      'debug [#1] response 503, retrying (1 left)',
+      'debug [#2] sending request',
+      'info [#2, retry of #1] GET https://api.example.invalid/x: 200 after 0ms',
+      'debug [#2] response 200',
     ]);
-    expect(logger.lines[3]).toContain('"retryOf":"log_000000"');
+    expect(lines[3]).toContain('"retryOf":"#1"');
     expect(logger.lines[0]).toContain('"authorization":"***"');
     expect(logger.lines.join(' ')).not.toContain('Bearer key');
   });
@@ -836,9 +850,9 @@ describe('logging (F18 contract 8, AN-M2a row 9)', () => {
     await settle(client.get('/x'));
     await settle(client.get('/x'));
 
-    expect(logger.lines).toEqual([
-      'info [log_000000] connection failed - error; no more retries left',
-      'info [log_000000] get https://api.example.invalid/x failed with status 400 in 0ms - error; not retryable',
+    expect(numberIDs(logger.lines)).toEqual([
+      'info [#1] GET https://api.example.invalid/x: no response (connection failed) after 0ms, giving up (no retries left)',
+      'info [#2] GET https://api.example.invalid/x: 400 after 0ms, giving up (not retryable)',
     ]);
   });
 
@@ -850,8 +864,6 @@ describe('logging (F18 contract 8, AN-M2a row 9)', () => {
 
     await settle(client.withOptions({}).get('/x'));
 
-    expect(logger.lines).toEqual([
-      'info [log_000000] get https://api.example.invalid/x succeeded with status 200 in 0ms',
-    ]);
+    expect(numberIDs(logger.lines)).toEqual(['info [#1] GET https://api.example.invalid/x: 200 after 0ms']);
   });
 });

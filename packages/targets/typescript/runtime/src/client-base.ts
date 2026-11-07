@@ -21,7 +21,7 @@ import {
   logFailedResponse,
   logResponse,
   logRetriedResponse,
-  parseLogLevel,
+  readLogLevel,
   type Logger,
   type LogLevel,
 } from './internal/utils/log';
@@ -276,8 +276,8 @@ export class BaseStainlexClient {
     // The default is set first, so a bad value below is warned about at the default level.
     this.logLevel = defaultLogLevel;
     this.logLevel =
-      parseLogLevel(opts.logLevel, 'ClientOptions.logLevel', this) ??
-      parseLogLevel(readEnv(logEnvName), `process.env['${logEnvName}']`, this) ??
+      readLogLevel(opts.logLevel, 'ClientOptions.logLevel', this) ??
+      readLogLevel(readEnv(logEnvName), `process.env['${logEnvName}']`, this) ??
       defaultLogLevel;
     this.maxRetries = opts.maxRetries ?? /* @stainlex-slot defaultMaxRetries */ 2;
     this.fetchOptions = opts.fetchOptions;

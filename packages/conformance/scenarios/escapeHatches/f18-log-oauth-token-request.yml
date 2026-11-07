@@ -24,6 +24,6 @@ expect:
       headers: { authorization: { equals: Bearer tok_logged_1 } }
   outcomes: [{ result: { id: r1 } }]
   logs:
-    present: [post https://auth.conformance.invalid/oauth/token succeeded]
+    present: ['POST https://auth.conformance.invalid/oauth/token: 200']
     absent: [csecret, Y2lkOmNzZWNyZXQ=, tok_logged_1]
 divergences: []

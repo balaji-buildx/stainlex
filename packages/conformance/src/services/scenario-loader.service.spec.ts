@@ -161,6 +161,15 @@ describe('ScenarioLoaderService', () => {
     );
   });
 
+  it('a divergence expect.logs without client.captureLogs is refused too (task 34 review finding 4)', async () => {
+    const error = await loadRefusedCase('divergence-logs-without-capture');
+
+    expect(error.message).toContain(
+      `${loaderPath}/divergence-logs-without-capture/escapeHatches/a.yml:`,
+    );
+    expect(error.message).toContain(': /divergences/0/expect/logs needs client.captureLogs: true');
+  });
+
   it('sameAs 3 against two expected requests is refused', async () => {
     const error = await loadRefusedCase('same-as-out-of-bounds');
 

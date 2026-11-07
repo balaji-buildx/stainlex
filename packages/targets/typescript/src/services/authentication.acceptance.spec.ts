@@ -608,7 +608,7 @@ describe('authentication in TypeScript (F11, F10)', () => {
     expect(
       files.filter(({ content }) => content.includes('STAINLEX_')).map(({ path }) => path),
     ).toEqual([]);
-    expect(fromEnvironment[0]).toMatch(/^debug \[log_[0-9a-f]{6}\] sending request /);
+    expect(fromEnvironment[0]).toMatch(/^debug \[log_\d+\] sending request /);
     expect(silenced).toEqual([]);
   });
 

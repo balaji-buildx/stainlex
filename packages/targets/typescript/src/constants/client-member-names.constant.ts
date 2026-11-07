@@ -63,8 +63,9 @@ export const tokenReplayMemberNames: readonly string[] = ['replayWithFreshToken'
  * `ClientOptions.environment` and `ClientOptions.defaultHeaders` (task 26); `opts`, the binding the
  * constructor gathers its other options in; `environmentURL`, the local the server variables are
  * filled into (task 25); and the names the constructor body reads to resolve the log level and
- * logger (F18, task 34): the module constants `logEnvName` and `defaultLogLevel`, the import
- * `parseLogLevel` and the global `console`. An option with one of these names would declare
+ * logger (F18, task 34): the module constants `logEnvName` and `defaultLogLevel`, the imports
+ * `readLogLevel` and `readEnv` (which the options' own defaults also call; task 34 review finding 5)
+ * and the global `console`. An option with one of these names would declare
  * `environment` twice in `ClientOptions`, bind `opts` or `environmentURL` twice, or shadow a name the
  * constructor body reads, so it is refused. Resources and `$client` methods may use them: none is a
  * member of the class (task 22 review; UNCONFIRMED against Stainless, owner F21).
@@ -81,6 +82,7 @@ export const constructorOptionNames: readonly string[] = [
   'environmentURL',
   'logEnvName',
   'defaultLogLevel',
-  'parseLogLevel',
+  'readLogLevel',
   'console',
+  'readEnv',
 ];

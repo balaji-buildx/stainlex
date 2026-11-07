@@ -214,3 +214,15 @@ credentials redacted.
   replaces the built value, as in the reference SDK.
 - **Constructor names.** An option named `log_env_name`, `default_log_level`, `parse_log_level` or
   `console` would shadow a name the constructor reads. It is refused as `clientMemberCollision`.
+
+**Status note, 2026-11-07 (M2a task 34 fix round 1).**
+- **Own wording.** `log.ts` is re-expressed in stainlex's own structure.
+  - `writeLog` checks the level on each line. Nothing is cached.
+  - The levels are an ordered list, and attempt IDs are a counter, `log_<n>`.
+  - The bad-level warning and the info and debug lines use stainlex's own wording, such as
+    `[log_3, retry of log_1] GET <url>: 503 after 12ms, retrying (1 left)`.
+  - Two names come from the reference SDK. One is the five level names (AN-M2a row 9). The other is
+    `sending request`, which the brief's acceptance-4 scenario pins.
+- **More redaction.** A redacted name in the call's own `query`, or in an object or form `body`, is
+  `***`. So is a redacted query value inside an error message or a failed response's text.
+- **`readEnv`** joins the constructor names an option may not take.

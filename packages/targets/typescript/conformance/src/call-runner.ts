@@ -1,3 +1,5 @@
+import { formatWithOptions } from 'node:util';
+
 import {
   runAbortAfterMsMode,
   runAwaitMode,
@@ -7,8 +9,6 @@ import {
   runWithResponseMode,
 } from './call-modes';
 import { toDriverError } from './error-kind';
-import { formatWithOptions } from 'node:util';
-
 import type { ICallRunReport } from './interfaces/i-call-run-report';
 import type { IConformanceMethodName } from './interfaces/i-conformance-method-name';
 import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';

@@ -353,10 +353,11 @@ describe('client keys and option values in TypeScript (F10 contracts 1 and 2)', 
       /option default_log_level: defaultLogLevel is already taken by the client constructor/,
     ],
     [
-      'parse_log_level',
-      /option parse_log_level: parseLogLevel is already taken by the client constructor/,
+      'read_log_level',
+      /option read_log_level: readLogLevel is already taken by the client constructor/,
     ],
     ['console', /option console: console is already taken by the client constructor/],
+    ['read_env', /option read_env: readEnv is already taken by the client constructor/],
     ['default_query', /option default_query: defaultQuery is already a member of the client class/],
     ['auth_query', /option auth_query: authQuery is already a member of the client class/],
     [
