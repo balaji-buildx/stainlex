@@ -302,12 +302,14 @@ export class TargetBuildService {
     }
     const {
       organisationFilesService,
+      licenseFileService,
       readmeFileService,
       statsFileService,
       typeScriptPackageFilesService,
     } = this.parts.artefactsModule;
     return [
       ...organisationFilesService.build(inputs.model, inputs.config),
+      licenseFileService.build(inputs.model),
       ...typeScriptPackageFilesService.build(inputs.model),
       readmeFileService.build(inputs.model),
       statsFileService.build(inputs.model),

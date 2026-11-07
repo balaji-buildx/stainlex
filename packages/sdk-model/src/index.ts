@@ -5,6 +5,7 @@ export {
   testBaseUrlVariable,
 } from './constants/mock-server-address.constant.js';
 export { defaultInitialisms } from './constants/default-initialisms.constant.js';
+export { defaultLicenseName } from './constants/default-license-name.constant.js';
 export {
   bodilessHttpMethods,
   declaresSuccessResponse,
@@ -81,6 +82,7 @@ export type { IRequiredAlternativesModel } from './interfaces/i-required-alterna
 export type { IResourceModel } from './interfaces/i-resource-model.js';
 export type { IWebhookKeyModel } from './interfaces/i-webhook-key-model.js';
 export type { IWebhookUnwrapMethodModel } from './interfaces/i-webhook-unwrap-method-model.js';
+export type { ILicenseModel } from './interfaces/i-license-model.js';
 export type { IRetryPolicyModel } from './interfaces/i-retry-policy-model.js';
 export type { IRequestDefaultsModel } from './interfaces/i-request-defaults-model.js';
 export type { ISdkModel } from './interfaces/i-sdk-model.js';

@@ -5,6 +5,7 @@ export { MissingPackageNameException } from './exceptions/missing-package-name.e
 export type { IArtefactsModule } from './interfaces/i-artefacts-module.js';
 export type { ICheckConfigContext } from './interfaces/i-check-config-context.js';
 export type { IReadmeExampleCall } from './interfaces/i-readme-example-call.js';
+export { LicenseFileService } from './services/license-file.service.js';
 export { MockSpecFileService } from './services/mock-spec-file.service.js';
 export { OrganisationFilesService } from './services/organisation-files.service.js';
 export { ReadmeExampleCallService } from './services/readme-example-call.service.js';

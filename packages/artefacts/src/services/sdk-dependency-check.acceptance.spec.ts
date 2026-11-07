@@ -10,7 +10,7 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { createTypescriptModule } from '@stainlex/target-typescript';
+import { createTypescriptModule, FileHeaderService } from '@stainlex/target-typescript';
 import type { IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -235,7 +235,7 @@ async function prepareCheck(
   model: ISdkModel,
   extraFiles: readonly IOutputFile[] = [],
 ): Promise<ICheckDirectories> {
-  const packageFilesService = new TypeScriptPackageFilesService();
+  const packageFilesService = new TypeScriptPackageFilesService(new FileHeaderService());
   const sdkPath = mkdtempSync(join(temporaryDirectory, 'sdk-'));
   const configDirectory = mkdtempSync(join(temporaryDirectory, 'check-'));
   writeFiles(sdkPath, [

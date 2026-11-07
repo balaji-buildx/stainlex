@@ -1,10 +1,13 @@
+import type { ICustomLicenseConfig } from './i-custom-license-config.js';
+
 /**
  * The `settings` section of `stainless.yml`, as far as stainlex reads it.
  *
  * @remarks
  * The schema types every documented `settings` key; this interface lists the three that
  * `EditionService` reads, the three the SDK model reads for methods (F6) and the one it reads for
- * model recommendations (F7), and the one it reads for WebSocket dependencies (F14). `normalizer` accepts `v1` and `v2` (D34).
+ * model recommendations (F7), the one it reads for WebSocket dependencies (F14), and the two it
+ * reads for the licence and the file header (F34). `normalizer` accepts `v1` and `v2` (D34).
  */
 export interface ISettingsConfig {
   /** `false` opts out of per-endpoint security, which edition `2026-01-30` switches on (F11). */
@@ -26,4 +29,8 @@ export interface ISettingsConfig {
   readonly suggest_all_potential_models?: boolean;
   /** `true` lists the WebSocket dependencies as required rather than optional (F14, MB-6). */
   readonly require_websocket_dependencies?: boolean;
+  /** The SDK's licence: `Apache-2.0` (the default), `MIT` or a custom one (F34). */
+  readonly license?: 'Apache-2.0' | 'MIT' | ICustomLicenseConfig;
+  /** The comment text placed at the top of every generated source file (F34). */
+  readonly file_header?: string;
 }

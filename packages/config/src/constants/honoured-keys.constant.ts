@@ -43,6 +43,9 @@
  * TypeScript package. Its other keys keep their owners' findings, judged as their `targets.typescript`
  * twins'; `targets.node.options.browser.state` joins with the browser guard (task 117).
  *
+ * `settings.license` (both forms, with `name`, `contents` and `extension`) and `settings.file_header`
+ * are F34's (M2c task 130): the licence file and the comment at the top of every generated source file.
+ *
  * The streaming keys are F14's (M2b task 71, M2-Q41): the top-level `streaming.on_event` handlers,
  * read into the SDK model's `streamingHandlers` and checked there, and a method's `streaming` block,
  * read into its `streaming`. Its `method_name` stays unhonoured, because it names a separate method
@@ -232,6 +235,11 @@ export const honouredKeys: readonly string[] = [
   'resources.*.methods.*.description',
   'resources.*.methods.*.summary',
   'settings.require_websocket_dependencies',
+  'settings.license',
+  'settings.license.name',
+  'settings.license.contents',
+  'settings.license.extension',
+  'settings.file_header',
   'streaming',
   'streaming.on_event',
   'streaming.on_event[].kind',

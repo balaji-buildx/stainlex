@@ -1,7 +1,8 @@
 import type { SpecPointerService } from '@stainlex/openapi';
-import type { TypeScriptNamingService } from '@stainlex/target-typescript';
+import { FileHeaderService, type TypeScriptNamingService } from '@stainlex/target-typescript';
 
 import type { IArtefactsModule } from './interfaces/i-artefacts-module.js';
+import { LicenseFileService } from './services/license-file.service.js';
 import { MockSpecFileService } from './services/mock-spec-file.service.js';
 import { OrganisationFilesService } from './services/organisation-files.service.js';
 import { ReadmeExampleCallService } from './services/readme-example-call.service.js';
@@ -26,8 +27,9 @@ export function createArtefactsModule(
   specPointerService: SpecPointerService,
 ): IArtefactsModule {
   const readmeExampleCallService = new ReadmeExampleCallService(typeScriptNamingService);
-  const typeScriptPackageFilesService = new TypeScriptPackageFilesService();
+  const typeScriptPackageFilesService = new TypeScriptPackageFilesService(new FileHeaderService());
   return {
+    licenseFileService: new LicenseFileService(),
     mockSpecFileService: new MockSpecFileService(specPointerService),
     organisationFilesService: new OrganisationFilesService(),
     readmeExampleCallService,

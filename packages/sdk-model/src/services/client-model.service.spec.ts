@@ -236,6 +236,8 @@ describe('ClientModelService', () => {
       testCredentialOptionNames: ['api_key'],
       isPerEndpointSecurity: false,
       requiresWebSocketDependencies: false,
+      license: { name: 'Apache-2.0', contents: null, extension: '' },
+      fileHeader: null,
       defaultHeaders: [],
       environments: [{ name: 'production', baseUrl: 'https://api.acme.example' }],
       retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },

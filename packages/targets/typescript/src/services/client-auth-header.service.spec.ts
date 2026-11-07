@@ -109,6 +109,8 @@ function buildModel(
     retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },
     isPerEndpointSecurity: false,
     requiresWebSocketDependencies: false,
+    license: { name: 'Apache-2.0', contents: null, extension: '' },
+    fileHeader: null,
     idempotencyHeader: null,
     isStainlessHeadersOmitted: false,
     timeoutMs: 60000,

@@ -367,6 +367,28 @@ describe('TypeScriptWriter', () => {
     }
   });
 
+  it('file_header is the first comment of src/client.ts, above the generated-file line', async () => {
+    const fileHeader = 'Copyright Acme.\nAll rights reserved.';
+    const headedFiles = await typeScriptWriter.write(
+      { ...model, client: { ...model.client, fileHeader } },
+      context,
+    );
+
+    expect(contentOf(headedFiles, 'src/client.ts').split('\n').slice(0, 5)).toEqual([
+      '// Copyright Acme.',
+      '// All rights reserved.',
+      '',
+      '// File generated from our OpenAPI spec by stainlex 0.0.0-test.',
+      '',
+    ]);
+    for (const file of headedFiles) {
+      expect(
+        file.content.startsWith('// Copyright Acme.\n// All rights reserved.\n\n'),
+        file.path,
+      ).toBe(true);
+    }
+  });
+
   it('no import specifier in any output file contains a backslash', () => {
     const specifiers = files.flatMap((file) =>
       [...file.content.matchAll(/\bfrom\s+'([^']*)'/g)].map((match) => match[1] ?? ''),

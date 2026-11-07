@@ -1,6 +1,7 @@
 import type { IClientOptionModel } from './i-client-option-model.js';
 import type { IEnvironmentModel } from './i-environment-model.js';
 import type { IHeaderEntryModel } from './i-header-entry-model.js';
+import type { ILicenseModel } from './i-license-model.js';
 import type { IMethodModel } from './i-method-model.js';
 import type { IRetryPolicyModel } from './i-retry-policy-model.js';
 import type { ISecuritySchemeModel } from './i-security-scheme-model.js';
@@ -47,6 +48,13 @@ export interface IClientModel {
    * not optional (F14, MB-6).
    */
   requiresWebSocketDependencies: boolean;
+  /** The SDK's licence, from `settings.license`: Apache-2.0 when it is absent (F34). */
+  license: ILicenseModel;
+  /**
+   * The comment text from `settings.file_header`, as written, placed at the top of every generated
+   * source file, or `null` when the config sets none (F34).
+   */
+  fileHeader: string | null;
   /**
    * The header a non-GET request sends its idempotency key in, from
    * `client_settings.idempotency.header`, or `null` when the config sets none and no key is sent

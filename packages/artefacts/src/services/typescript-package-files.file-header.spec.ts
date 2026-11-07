@@ -1,0 +1,110 @@
+import type { ILicenseModel } from '@stainlex/sdk-model';
+import { FileHeaderService } from '@stainlex/target-typescript';
+import type { IOutputFile } from '@stainlex/writer-kit';
+import { describe, expect, it } from 'vitest';
+
+import { loadAcmeFixture } from './acme-fixture.spec-support.js';
+import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
+
+const { model } = await loadAcmeFixture();
+
+/** The header the tests configure: two lines, so a per-line prefix is visible. */
+const fileHeader = 'Copyright Acme.\nAll rights reserved.';
+
+const packageFilesService = new TypeScriptPackageFilesService(new FileHeaderService());
+
+/**
+ * Builds the package files of the acme model with the settings given.
+ *
+ * @param settings - the header and licence the model declares.
+ */
+function buildWith(settings: {
+  readonly fileHeader: string | null;
+  readonly license?: ILicenseModel;
+}): readonly IOutputFile[] {
+  return packageFilesService.build({
+    ...model,
+    client: {
+      ...model.client,
+      fileHeader: settings.fileHeader,
+      license: settings.license ?? model.client.license,
+    },
+  });
+}
+
+/**
+ * Finds one file's content by path.
+ *
+ * @param files - the files written.
+ * @param path - the POSIX path to find.
+ */
+function contentOf(files: readonly IOutputFile[], path: string): string {
+  const file = files.find((candidate) => candidate.path === path);
+  if (file === undefined) {
+    throw new Error(`${path} was not written`);
+  }
+  return file.content;
+}
+
+describe('TypeScriptPackageFilesService file_header and license (F34)', () => {
+  it("package.json's license is Apache-2.0 without settings, and follows settings.license", () => {
+    const license = (files: readonly IOutputFile[]): string =>
+      (JSON.parse(contentOf(files, 'package.json')) as { license: string }).license;
+
+    expect(license(buildWith({ fileHeader: null }))).toBe('Apache-2.0');
+    expect(
+      license(
+        buildWith({ fileHeader: null, license: { name: 'MIT', contents: null, extension: '' } }),
+      ),
+    ).toBe('MIT');
+    expect(
+      license(
+        buildWith({
+          fileHeader: null,
+          license: { name: 'BUSL-1.1', contents: 'Terms', extension: '.md' },
+        }),
+      ),
+    ).toBe('BUSL-1.1');
+  });
+
+  it('file_header is the first comment of jest.config.ts', () => {
+    const jestConfig = contentOf(buildWith({ fileHeader }), 'jest.config.ts');
+
+    expect(jestConfig.startsWith('// Copyright Acme.\n// All rights reserved.\n\nimport ')).toBe(
+      true,
+    );
+  });
+
+  it('every script carries the header as # comments after its shebang, and runs the same', () => {
+    const headedFiles = buildWith({ fileHeader });
+    const unheadedFiles = buildWith({ fileHeader: null });
+    const scripts = headedFiles.filter(
+      ({ path }) => path.startsWith('scripts/') && !path.endsWith('.json'),
+    );
+
+    expect(scripts.map(({ path }) => path)).toEqual(['scripts/mock', 'scripts/test']);
+    for (const script of scripts) {
+      const [shebang, ...rest] = script.content.split('\n');
+      expect(shebang, script.path).toBe('#!/usr/bin/env bash');
+      expect(rest.slice(0, 4), script.path).toEqual([
+        '',
+        '# Copyright Acme.',
+        '# All rights reserved.',
+        '',
+      ]);
+      expect(rest.slice(4).join('\n'), script.path).toBe(
+        contentOf(unheadedFiles, script.path).split('\n').slice(2).join('\n'),
+      );
+    }
+  });
+
+  it('package.json and the tsconfigs carry no header, and no config sets none by default', () => {
+    const headedFiles = buildWith({ fileHeader });
+
+    for (const path of ['package.json', 'tsconfig.json', 'tsconfig.build.json']) {
+      expect(contentOf(headedFiles, path), path).not.toContain('Copyright Acme.');
+    }
+    expect(buildWith({ fileHeader: null })).toEqual(packageFilesService.build(model));
+    expect(contentOf(buildWith({ fileHeader: null }), 'jest.config.ts')).toMatch(/^import /);
+  });
+});

@@ -1,7 +1,8 @@
-import type { IDefaultRetriesConfig } from '@stainlex/config';
+import type { ICustomLicenseConfig, IDefaultRetriesConfig } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSecurityScheme } from '@stainlex/openapi';
 
+import { defaultLicenseName } from '../constants/default-license-name.constant.js';
 import { parameterLocationByIn } from '../constants/openapi.constant.js';
 import {
   millisecondsPerSecond,
@@ -12,6 +13,7 @@ import { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IClientModelParts } from '../interfaces/i-client-model-parts.js';
 import type { IClientOptionModel } from '../interfaces/i-client-option-model.js';
+import type { ILicenseModel } from '../interfaces/i-license-model.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IRetryPolicyModel } from '../interfaces/i-retry-policy-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
@@ -117,6 +119,8 @@ export class ClientModelService {
       ),
       isPerEndpointSecurity,
       requiresWebSocketDependencies: config.settings?.require_websocket_dependencies === true,
+      license: this.resolveLicense(config.settings?.license),
+      fileHeader: config.settings?.file_header ?? null,
       defaultHeaders: this.parts.clientOptionModelService.buildDefaultHeaders(
         defaultHeadersKeyTokens,
         clientSettings?.default_headers,
@@ -175,6 +179,22 @@ export class ClientModelService {
           context,
         ) ?? timeoutDefaultMs,
     };
+  }
+
+  /**
+   * Resolves the SDK's licence from `settings.license` (F34).
+   *
+   * @param license - the config's licence: a built-in name, a custom licence, or `undefined`.
+   * @returns the built-in licence by name with no text, the custom licence as written, or
+   *   Apache-2.0 when the config sets none.
+   */
+  private resolveLicense(license: string | ICustomLicenseConfig | undefined): ILicenseModel {
+    if (license === undefined) {
+      return { name: defaultLicenseName, contents: null, extension: '' };
+    }
+    return typeof license === 'string'
+      ? { name: license, contents: null, extension: '' }
+      : { name: license.name, contents: license.contents, extension: license.extension };
   }
 
   /**

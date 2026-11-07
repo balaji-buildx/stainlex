@@ -146,7 +146,10 @@ export class TypeScriptWriter implements ITargetWriter {
       ...(pagesFile === null ? [] : [pagesFile]),
       resourceIndexFileService.buildResourceIndexFile(locations, model),
     ].map((sourceFile) => sourceFileRendererService.render(sourceFile));
-    const header = `// File generated from our OpenAPI spec by stainlex ${context.generatorVersion}.\n\n`;
+    const header = this.parts.fileHeaderService.buildSourceFileHeader(
+      model.client.fileHeader,
+      context.generatorVersion,
+    );
     return Promise.all(
       [
         clientFile,

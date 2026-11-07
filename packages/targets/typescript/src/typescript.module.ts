@@ -14,6 +14,7 @@ import { ClientMemberShapeService } from './services/client-member-shape.service
 import { ClientShapeService } from './services/client-shape.service.js';
 import type { ComposedTypeService } from './services/composed-type.service.js';
 import { CredentialReferenceService } from './services/credential-reference.service.js';
+import { FileHeaderService } from './services/file-header.service.js';
 import { MemberExclusionService } from './services/member-exclusion.service.js';
 import { MethodShapeService } from './services/method-shape.service.js';
 import { NamingOverrideService } from './services/naming-override.service.js';
@@ -133,6 +134,7 @@ function createWriterParts(
     ),
     ...createResourceFileParts(sourceFileRendererService, resourceServices),
     sourceFileRendererService,
+    fileHeaderService: new FileHeaderService(),
     unwritableShapeFinderService: createUnwritableShapeFinderService(
       {
         endpointTestFileService,

@@ -12,6 +12,7 @@ import {
   TypeReferenceKind,
   WebhookKeyEncoding,
 } from '@stainlex/sdk-model';
+import { FileHeaderService } from '@stainlex/target-typescript';
 import { createDefaultEsmPreset } from 'ts-jest';
 import { describe, expect, it } from 'vitest';
 
@@ -92,7 +93,7 @@ const acmeFixture = await loadAcmeFixture();
  * @param sdkModel - the SDK model.
  */
 function parsePackageJson(sdkModel: ISdkModel): IParsedPackageJson {
-  const packageJson = new TypeScriptPackageFilesService()
+  const packageJson = new TypeScriptPackageFilesService(new FileHeaderService())
     .build(sdkModel)
     .find(({ path }) => path === 'package.json')?.content;
   return JSON.parse(packageJson ?? '{}') as IParsedPackageJson;
@@ -100,7 +101,7 @@ function parsePackageJson(sdkModel: ISdkModel): IParsedPackageJson {
 
 describe('TypeScriptPackageFilesService', () => {
   const { model } = acmeFixture;
-  const files = new TypeScriptPackageFilesService().build(model);
+  const files = new TypeScriptPackageFilesService(new FileHeaderService()).build(model);
 
   /**
    * Finds one output file's content by path.
@@ -218,14 +219,13 @@ describe('TypeScriptPackageFilesService', () => {
     });
 
     it('the check tsconfig of a websocket SDK also finds the ws types (OD-28)', () => {
-      const checkFiles = new TypeScriptPackageFilesService().buildCheckConfigFiles(
-        withWebSocketMethod(connectMethod, false),
-        {
-          sdkPath: join(tmpdir(), 'acme sdk'),
-          configDirectory: join(tmpdir(), 'acme check'),
-          resolvePackageDirectory: (packageName) => join(tmpdir(), 'toolchain', packageName),
-        },
-      );
+      const checkFiles = new TypeScriptPackageFilesService(
+        new FileHeaderService(),
+      ).buildCheckConfigFiles(withWebSocketMethod(connectMethod, false), {
+        sdkPath: join(tmpdir(), 'acme sdk'),
+        configDirectory: join(tmpdir(), 'acme check'),
+        resolvePackageDirectory: (packageName) => join(tmpdir(), 'toolchain', packageName),
+      });
       const tsconfig = checkFiles.find(({ path }) => path === 'tsconfig.json')?.content ?? '{}';
 
       expect(JSON.parse(tsconfig)).toMatchObject({
@@ -280,7 +280,9 @@ describe('TypeScriptPackageFilesService', () => {
       expect(unverified).not.toHaveProperty('dependencies');
       expect(skipped).not.toHaveProperty('dependencies');
       expect(withExcludedResource([unwrapMethod])).not.toHaveProperty('dependencies');
-      expect(new TypeScriptPackageFilesService().build(withWebhookMethods([]))).toEqual(files);
+      expect(
+        new TypeScriptPackageFilesService(new FileHeaderService()).build(withWebhookMethods([])),
+      ).toEqual(files);
     });
 
     it("with one, dependencies is {standardwebhooks: '^1.0.0'}, before devDependencies", () => {
@@ -308,14 +310,13 @@ describe('TypeScriptPackageFilesService', () => {
     it('the check configs map standardwebhooks to the toolchain for tsc and Jest', () => {
       const sdkPath = join(tmpdir(), 'acme sdk');
       const toolchain = join(tmpdir(), 'toolchain');
-      const checkFiles = new TypeScriptPackageFilesService().buildCheckConfigFiles(
-        withWebhookMethods([unwrapMethod]),
-        {
-          sdkPath,
-          configDirectory: join(tmpdir(), 'acme check'),
-          resolvePackageDirectory: (packageName) => join(toolchain, packageName),
-        },
-      );
+      const checkFiles = new TypeScriptPackageFilesService(
+        new FileHeaderService(),
+      ).buildCheckConfigFiles(withWebhookMethods([unwrapMethod]), {
+        sdkPath,
+        configDirectory: join(tmpdir(), 'acme check'),
+        resolvePackageDirectory: (packageName) => join(toolchain, packageName),
+      });
       const readCheckFile = (path: string): IParsedTsconfig =>
         JSON.parse(
           checkFiles.find((file) => file.path === path)?.content ?? '{}',
@@ -368,7 +369,9 @@ describe('TypeScriptPackageFilesService', () => {
       ...model,
       targetPackages: [{ target: 'typescript', packageName: '@acme/sdk.node' }],
     };
-    const scopedFiles = new TypeScriptPackageFilesService().build(scopedModel);
+    const scopedFiles = new TypeScriptPackageFilesService(new FileHeaderService()).build(
+      scopedModel,
+    );
     const jestConfig = scopedFiles.find((file) => file.path === 'jest.config.ts')?.content;
 
     expect(jestConfig).toContain("'^@acme/sdk\\\\.node$': '<rootDir>/src/index.ts'");
@@ -430,7 +433,9 @@ describe('TypeScriptPackageFilesService', () => {
       ['@types/jest', join(tmpdir(), 'toolchain', '@types', 'jest')],
       ['@types/node', join(tmpdir(), 'toolchain', '@types', 'node')],
     ]);
-    const checkFiles = new TypeScriptPackageFilesService().buildCheckConfigFiles(model, {
+    const checkFiles = new TypeScriptPackageFilesService(
+      new FileHeaderService(),
+    ).buildCheckConfigFiles(model, {
       sdkPath,
       configDirectory,
       resolvePackageDirectory: (packageName) => installed.get(packageName) ?? '',
@@ -497,8 +502,8 @@ describe('TypeScriptPackageFilesService', () => {
   it('fails clearly when the SDK model names no package for the typescript target', () => {
     const nameless = { ...model, targetPackages: [] };
 
-    expect(() => new TypeScriptPackageFilesService().build(nameless)).toThrow(
-      MissingPackageNameException,
-    );
+    expect(() =>
+      new TypeScriptPackageFilesService(new FileHeaderService()).build(nameless),
+    ).toThrow(MissingPackageNameException);
   });
 });

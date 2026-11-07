@@ -30,6 +30,8 @@ function buildClient(isPerEndpointSecurity: boolean): IClientModel {
     isPerEndpointSecurity,
     idempotencyHeader: null,
     requiresWebSocketDependencies: false,
+    license: { name: 'Apache-2.0', contents: null, extension: '' },
+    fileHeader: null,
     isStainlessHeadersOmitted: false,
     timeoutMs: 60000,
     methods: [],

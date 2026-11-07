@@ -340,4 +340,29 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
     expect(readFileSync(join(output, 'SECURITY.md'), 'utf8')).toContain('dev@acme.example');
     expect(readFileSync(join(output, 'CODEOWNERS'), 'utf8')).toBe('/src/lib @acme/sdk\n');
   });
+
+  it('settings.license and settings.file_header reach the written SDK: LICENSE, the header on source files, none elsewhere (F34 acceptance 3)', async () => {
+    const request = {
+      ...prepareFixture(
+        'stainless.yml',
+        (text) => `${text}\nsettings:\n  license: MIT\n  file_header: Copyright Acme.\n`,
+      ),
+      isTestStepSkipped: true,
+    };
+    fakeChecks([TargetCheckStep.lint]);
+
+    const outcome = await core.build(request);
+
+    expect(outcome.diagnostics.map(({ code }) => code)).not.toContain('Config/NotYetHonoured');
+    expect(outcome.writtenTargets.map(({ target }) => target)).toEqual(['typescript']);
+    const read = (path: string): string => readFileSync(join(outputPathOf(request), path), 'utf8');
+    expect(read('LICENSE')).toContain('Permission is hereby granted, free of charge');
+    expect(JSON.parse(read('package.json'))).toMatchObject({ license: 'MIT' });
+    expect(read('src/client.ts').startsWith('// Copyright Acme.\n\n// File generated')).toBe(true);
+    expect(read('jest.config.ts').startsWith('// Copyright Acme.\n\n')).toBe(true);
+    expect(read('scripts/test')).toContain('\n# Copyright Acme.\n');
+    for (const path of ['README.md', 'LICENSE', 'package.json']) {
+      expect(read(path), path).not.toContain('Copyright Acme.');
+    }
+  });
 });

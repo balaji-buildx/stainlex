@@ -73,6 +73,7 @@ export type { IResourceConfig } from './interfaces/i-resource-config.js';
 export type { IResourceRequestOptionsConfig } from './interfaces/i-resource-request-options-config.js';
 export type { IQuerySettingsConfig } from './interfaces/i-query-settings-config.js';
 export type { IMultipartSettingsConfig } from './interfaces/i-multipart-settings-config.js';
+export type { ICustomLicenseConfig } from './interfaces/i-custom-license-config.js';
 export type { ISettingsConfig } from './interfaces/i-settings-config.js';
 export type { IStainlessConfig } from './interfaces/i-stainless-config.js';
 export type { ITransformArgsConfig } from './interfaces/i-transform-args-config.js';

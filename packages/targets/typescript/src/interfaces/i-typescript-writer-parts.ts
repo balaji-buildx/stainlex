@@ -3,6 +3,7 @@ import type { IFormatter } from '@stainlex/writer-kit';
 import type { ClientBaseTemplateService } from '../services/client-base-template.service.js';
 import type { ClientFileService } from '../services/client-file.service.js';
 import type { EndpointTestFileService } from '../services/endpoint-test-file.service.js';
+import type { FileHeaderService } from '../services/file-header.service.js';
 import type { MemberExclusionService } from '../services/member-exclusion.service.js';
 import type { MultipartFormatFillService } from '../services/multipart-format-fill.service.js';
 import type { NamingOverrideService } from '../services/naming-override.service.js';
@@ -47,6 +48,8 @@ export interface ITypeScriptWriterParts {
   streamingHandlerFillService: StreamingHandlerFillService;
   /** Fills the uploads template, `src/internal/uploads.ts`, with the SDK's multipart array format. */
   multipartFormatFillService: MultipartFormatFillService;
+  /** Renders `settings.file_header` above the generated-file line of every file (F34). */
+  fileHeaderService: FileHeaderService;
   /** Renders the source model to text. */
   sourceFileRendererService: SourceFileRendererService;
   /** Formats every output file. */

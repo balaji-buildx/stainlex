@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   hasWrittenVerifiedWebhookMethod,
+  type FileHeaderService,
   hasWrittenWebSocketMethod,
   typescriptTarget,
 } from '@stainlex/target-typescript';
@@ -12,7 +13,7 @@ import { sdkCompilerOptions } from '../constants/sdk-compiler-options.constant.j
 import { sdkDevDependencies } from '../constants/sdk-dev-dependencies.constant.js';
 import { sdkJestConfig, sdkJestPresetExpansion } from '../constants/sdk-jest-config.constant.js';
 import { sdkMockScript } from '../constants/sdk-mock-script.constant.js';
-import { defaultSdkLicense, initialSdkVersion } from '../constants/sdk-package.constant.js';
+import { initialSdkVersion } from '../constants/sdk-package.constant.js';
 import { sdkTestScript } from '../constants/sdk-test-script.constant.js';
 import {
   sdkWebSocketDependencies,
@@ -39,6 +40,12 @@ const checkJestConfigFileName = 'jest.config.json';
 /** The package whose transformer the SDK's Jest preset names. */
 const tsJestPackageName = 'ts-jest';
 
+/** What opens a comment line in a shell script, so in each of the SDK's `scripts/*`. */
+const scriptCommentMarker = '#';
+
+/** What opens a comment line in a TypeScript file. */
+const typeScriptCommentMarker = '//';
+
 /** The scope of the type packages the SDK declares, `@types/node` and `@types/jest`. */
 const typesScope = '@types/';
 
@@ -58,8 +65,17 @@ const typesScope = '@types/';
  * WS-M2b 7). Whether it has one is the target's own rule, `hasWrittenWebSocketMethod`, so the
  * dependency is declared exactly when the WebSocket classes and runtime are written. The test scripts are run through `bash` by `package.json`
  * because `IOutputFile` cannot carry an executable bit, so they work from a fresh clone either way.
+ *
+ * `settings.file_header` (F34) is written at the top of each source file here, `jest.config.ts` and
+ * every `scripts/*` file, behind its own comment marker and, in a script, after the shebang. The JSON
+ * files, which cannot hold a comment, carry none.
  */
 export class TypeScriptPackageFilesService {
+  /**
+   * @param fileHeaderService - renders `settings.file_header` as a comment block.
+   */
+  constructor(private readonly fileHeaderService: FileHeaderService) {}
+
   /**
    * Builds the package files for one SDK.
    *
@@ -69,7 +85,7 @@ export class TypeScriptPackageFilesService {
    */
   build(model: ISdkModel): readonly IOutputFile[] {
     const packageName = this.requirePackageName(model);
-    return [
+    const files = [
       { path: 'jest.config.ts', content: this.buildJestConfig(packageName) },
       { path: 'package.json', content: this.buildPackageJson(model, packageName) },
       { path: 'scripts/mock', content: sdkMockScript },
@@ -77,6 +93,32 @@ export class TypeScriptPackageFilesService {
       { path: 'tsconfig.build.json', content: this.buildBuildTsconfig() },
       { path: tsconfigFileName, content: this.buildTsconfig(packageName) },
     ];
+    return files.map((file) => this.stampFileHeader(file, model.client.fileHeader));
+  }
+
+  /**
+   * Writes `settings.file_header` at the top of a source file, and leaves any other file as it is.
+   *
+   * @param file - a package file.
+   * @param fileHeader - `settings.file_header`, or `null` when the config sets none.
+   * @returns the file with the header as comments: a `.ts` file starts with it; a script, under
+   *   `scripts/` and not JSON, keeps its shebang first and has it below. A file that is neither is
+   *   returned unchanged, as is any file when there is no header.
+   */
+  private stampFileHeader(file: IOutputFile, fileHeader: string | null): IOutputFile {
+    if (file.path.endsWith('.ts')) {
+      const block = this.fileHeaderService.buildCommentBlock(fileHeader, typeScriptCommentMarker);
+      return block === '' ? file : { ...file, content: `${block}\n${file.content}` };
+    }
+    const block = this.fileHeaderService.buildCommentBlock(fileHeader, scriptCommentMarker);
+    if (block === '' || !file.path.startsWith('scripts/') || file.path.endsWith('.json')) {
+      return file;
+    }
+    const [shebang = '', ...body] = file.content.split('\n');
+    return {
+      ...file,
+      content: `${shebang}\n\n${block}\n${body.join('\n').replace(/^\n+/, '')}`,
+    };
   }
 
   /**
@@ -169,7 +211,7 @@ export class TypeScriptPackageFilesService {
       name: packageName,
       version: initialSdkVersion,
       description: `The ${model.client.className} TypeScript library`,
-      license: defaultSdkLicense,
+      license: model.client.license.name,
       type: 'commonjs',
       main: 'dist/index.js',
       types: 'dist/index.d.ts',
