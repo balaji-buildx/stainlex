@@ -290,6 +290,7 @@ describe('ScenarioLoaderService', () => {
   it.each([
     ['webhook-on-iterate-all', 6, 50, '/calls/0/webhook is not allowed here'],
     ['webhook-with-body', 6, 53, '/calls/0/args/body is not allowed here'],
+    ['webhook-with-headers', 6, 53, '/calls/0/args/headers is not allowed here'],
     [
       'webhook-unknown-signature',
       6,
@@ -303,6 +304,12 @@ describe('ScenarioLoaderService', () => {
     expect(error.message).toBe(
       `${loaderPath}/${caseName}/client/a.yml:${line}:${column}: ${reason}`,
     );
+  });
+
+  it('an expected missing on a concurrent call loads without runs (task 66 review finding 2)', async () => {
+    const [loaded] = await loadCase('missing-on-concurrent');
+
+    expect(loaded?.scenario.expect.outcomes).toEqual([{ missing: true }]);
   });
 
   it('a webhook signing directive and an expected missing target load (task 66)', async () => {

@@ -53,8 +53,10 @@ const templateSpecSuffix = '.spec.ts';
  */
 const mirroredTypesDirectory = 'mirrored-types/';
 
-/** The SDK source folder a WebSocket entry's module path is relative to, and the file extension it drops. */
+/** The SDK source folder a WebSocket entry's module path is relative to, stripped from the file path. */
 const sdkSourcePrefixPattern = /^src\//;
+
+/** The source extension a WebSocket entry's module path drops, as an import path does. */
 const sourceExtensionPattern = /\.ts$/;
 
 /** The driver's tsconfig, relative to the fixture root. */

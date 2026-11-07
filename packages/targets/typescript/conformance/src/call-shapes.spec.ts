@@ -193,6 +193,21 @@ describe('runCalls, the call shapes', () => {
       "call 0: target 'webhooks.unwrap' takes no request options",
     ],
     [
+      'abortAfterMs on a webhookUnwrap target, which takes no signal',
+      {
+        target: 'webhooks.unsafeUnwrap',
+        mode: 'abortAfterMs',
+        abortAfterMs: 10,
+        args: { body: '1' },
+      },
+      "call 0: target 'webhooks.unsafeUnwrap' takes no request options, so it cannot be aborted",
+    ],
+    [
+      'downloadToFile on a webhookUnwrap target, which takes no signal',
+      { target: 'webhooks.unsafeUnwrap', mode: 'downloadToFile', args: { body: '1' } },
+      "call 0: target 'webhooks.unsafeUnwrap' takes no request options, so it cannot be aborted",
+    ],
+    [
       'a webhook directive on a request target',
       { target: 'webhooks.list', mode: 'await', webhook: signing },
       "call 0: target 'webhooks.list' is not a webhook-unwrap method, so it takes no webhook directive",

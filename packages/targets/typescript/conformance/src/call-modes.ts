@@ -29,7 +29,8 @@ function toJson(value: unknown): JsonValue {
 /**
  * Starts the method: the positional values, the params object, then the request options (with the
  * `signal` of an `abortAfterMs` or `downloadToFile` call) when the method takes them. A method that
- * takes none (a webhook-unwrap method) gets no signal either, so it cannot be aborted.
+ * takes none (a webhook-unwrap method) never reaches a signal mode: the call runner refuses that
+ * combination as a fault.
  *
  * @remarks
  * Each invocation gets its own copies of the arguments and options, so an SDK that changes what it is

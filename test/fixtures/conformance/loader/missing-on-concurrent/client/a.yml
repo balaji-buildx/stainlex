@@ -1,0 +1,8 @@
+fixture: basic
+description: A concurrent call whose target the SDK does not have.
+client: {}
+routes: []
+calls:
+  - { target: accounts.absent, mode: concurrent, concurrency: 2 }
+expect: { requests: [], outcomes: [{ missing: true }] }
+divergences: []

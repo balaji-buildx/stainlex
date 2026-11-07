@@ -50,6 +50,12 @@ const modeRunners: ReadonlyMap<string, ModeRunner> = new Map<string, ModeRunner>
 ]);
 
 /**
+ * The modes that abort a call through a `signal` in its request options, which a method without the
+ * options argument (a webhook-unwrap method) cannot take.
+ */
+const signalModes: ReadonlySet<string> = new Set(['abortAfterMs', 'downloadToFile']);
+
+/**
  * Walks the member path from the client to the method, and checks the method is there.
  *
  * @param client - the built client.
@@ -109,8 +115,8 @@ function buildLeadingArguments(
 
 /**
  * Checks a call fits its entry's call shape: a WebSocket class only in a `webSocketSession` call, a
- * webhook directive only on a webhook-unwrap method, and request options only where the method takes
- * them.
+ * webhook directive only on a webhook-unwrap method, and request options, or a mode that aborts
+ * through a signal, only where the method takes the options argument.
  *
  * @param method - the call's name-map entry.
  * @param call - the call, in any mode but `webSocketSession`.
@@ -127,8 +133,25 @@ function checkCallShape(method: IConformanceMethodName, call: IScenarioCall): st
     return [`${subject} is not a webhook-unwrap method, so it takes no webhook directive`];
   }
 
-  if (!method.hasRequestOptionsArgument && Object.keys(call.requestOptions ?? {}).length > 0) {
+  return method.hasRequestOptionsArgument ? [] : checkWithoutRequestOptions(subject, call);
+}
+
+/**
+ * Checks a call to a method without the request options argument asks for nothing that would travel
+ * there: no request options, and no mode that aborts through a signal, which would otherwise be lost
+ * without a word.
+ *
+ * @param subject - the target, as the fault names it.
+ * @param call - the call.
+ * @returns the fault, none when the call fits.
+ */
+function checkWithoutRequestOptions(subject: string, call: IScenarioCall): string[] {
+  if (Object.keys(call.requestOptions ?? {}).length > 0) {
     return [`${subject} takes no request options`];
+  }
+
+  if (signalModes.has(call.mode)) {
+    return [`${subject} takes no request options, so it cannot be aborted`];
   }
 
   return [];
@@ -302,7 +325,8 @@ async function runEachCall(
  *   `stream` file argument with no `toFile` on the SDK, or what a mode needs and the SDK lacks
  *   (`withResponse`, a page, a stream, a `Response`) is a fault, and that call does not run. So is a
  *   call that does not fit its entry's call shape (a WebSocket class outside a `webSocketSession`
- *   call, a webhook directive on another method, request options on a method that takes none), a
+ *   call, a webhook directive on another method, request options or an `abortAfterMs` or
+ *   `downloadToFile` mode on a method that takes no request options), a
  *   webhook signature kind the driver does not know, a `webSocketSession` target with no WebSocket
  *   entry, module or class, a request option a WebSocket class does not take, or a `reconnect` other
  *   than `continue`. Every call that did not run reports `{}`, so the outcomes stay one per call.

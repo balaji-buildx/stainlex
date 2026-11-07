@@ -11,7 +11,9 @@ import type { WebhookSignatureKind } from '../enums/webhook-signature-kind.enum.
 export interface IWebhookSigning {
   /**
    * The key the signatures are made with. A `whsec_` key is stripped of the prefix and base64-decoded;
-   * any other key is used as its UTF-8 bytes (F17 contract 3).
+   * any other key is used as its UTF-8 bytes (F17 contract 3). The directive carries no encoding, so
+   * the prefix decides: that rule is the harness's own and UNCONFIRMED, so write a base64 key with its
+   * `whsec_` prefix.
    */
   secret: string;
   /** The raw body that is signed and passed as `args.body`. */

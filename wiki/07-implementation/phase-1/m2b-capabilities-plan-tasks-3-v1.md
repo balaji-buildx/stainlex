@@ -336,3 +336,10 @@ CLI and `consumeStream`.
 | Config | `ISkippableTargetConfig`, `target-dependencies.constant.ts` | 82 | — |
 | CLI, core | `--scenario <pattern>`, `--runtime <executable>`, `scenarioPatterns`, `uncoveredRows`, `IConformanceDirectories`, `conformance-result.schema.ts` | 83–85 | `--grep` |
 | Parity | `Milestone.m2b = 'M2b'` | 69 or 73 | — |
+
+**Appended 2026-11-07 (M2b task 66 review, finding 1 and 6).** The error class key
+`webhook_verification` in the names row above is owned by **65 and 81 (after client 31)**, not 66: task 66
+found no `IExpectedError.errorClass` to hold it. Task 81 therefore maps `WebhookVerificationError` to
+`webhook_verification` (kind `client`) in the driver's error-class table, beside client task 31's keys,
+with a spec. Its scenarios write every base64 signing key with its `whsec_` prefix, because the harness
+decides the key encoding from the prefix (an UNCONFIRMED harness rule).

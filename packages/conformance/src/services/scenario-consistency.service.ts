@@ -225,14 +225,18 @@ export class ScenarioConsistencyService {
     }
   }
 
-  /** A `concurrent` call's outcome has exactly `concurrency` runs. */
+  /**
+   * A `concurrent` call's outcome has exactly `concurrency` runs, unless it expects a target the SDK
+   * does not have (`missing`), which ran nothing and so has no runs.
+   */
   private assertRunCount(
     source: IScenarioSource,
     call: IScenarioCall | undefined,
     outcome: IScenarioOutcome,
     segments: readonly string[],
   ): void {
-    if (call?.mode === CallMode.concurrent && outcome.runs?.length !== call.concurrency) {
+    const expectsRuns = call?.mode === CallMode.concurrent && outcome.missing !== true;
+    if (expectsRuns && outcome.runs?.length !== call.concurrency) {
       const reason = `${toNodePointer(segments)} needs ${String(call.concurrency)} runs for a concurrent call`;
       this.refuse(source, segments, reason);
     }

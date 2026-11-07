@@ -108,6 +108,13 @@ function isReconnectOptions(value: unknown): value is ISdkReconnectOptions {
   );
 }
 
+/**
+ * A session that closes at once. The fault cases use it, so a refusal that regresses runs a session
+ * that ends with an unexpected outcome at once, rather than one that waits for a close until the
+ * test timeout.
+ */
+const closingSession: IWebSocketStep[] = [{ close: 1000 }];
+
 /** The name-map entry of the WebSocket target, with the entry task 66 writes. */
 const realtimeConnect = {
   neutral: 'realtime.connect',
@@ -291,37 +298,37 @@ describe('runCalls, the webSocketSession mode', () => {
   it.each<[string, IDriverInput, IRunEnvironment, string]>([
     [
       'a target with no WebSocket entry',
-      sessionInput([], { target: 'realtime.plain' }),
+      sessionInput(closingSession, { target: 'realtime.plain' }),
       environmentWith(),
       "call 0: target 'realtime.plain' has no WebSocket entry in the name map",
     ],
     [
       'a missing module',
-      sessionInput([]),
+      sessionInput(closingSession),
       environmentWith(null),
       "call 0: the SDK has no module resources/realtime/ws for target 'realtime.connect'",
     ],
     [
       'a missing class',
-      sessionInput([]),
+      sessionInput(closingSession),
       environmentWith({ OtherWS: FakeRealtimeWS }),
       "call 0: the SDK module resources/realtime/ws exports no class RealtimeWS for target 'realtime.connect'",
     ],
     [
       'a reconnect value other than continue',
-      sessionInput([], { requestOptions: { reconnect: 'stop' } }),
+      sessionInput(closingSession, { requestOptions: { reconnect: 'stop' } }),
       environmentWith(),
       "call 0: request option reconnect must be 'continue'",
     ],
     [
       'an unknown request option',
-      sessionInput([], { requestOptions: { max_retries: 1 } }),
+      sessionInput(closingSession, { requestOptions: { max_retries: 1 } }),
       environmentWith(),
       "call 0: unknown request option 'max_retries'",
     ],
     [
       'a request option the WebSocket class does not take (timeout)',
-      sessionInput([], { requestOptions: { query: { a: '1' }, timeout: 10 } }),
+      sessionInput(closingSession, { requestOptions: { query: { a: '1' }, timeout: 10 } }),
       environmentWith(),
       "call 0: request option 'timeout' does not apply to a webSocketSession call",
     ],
@@ -336,7 +343,7 @@ describe('runCalls, the webSocketSession mode', () => {
     const report = await runCalls(
       { default: Acme },
       nameMap,
-      sessionInput([], { target: 'realtime.nowhere' }),
+      sessionInput(closingSession, { target: 'realtime.nowhere' }),
       environmentWith(),
     );
 

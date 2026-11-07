@@ -1,0 +1,8 @@
+fixture: basic
+description: A webhook directive beside a headers argument it would replace.
+client: {}
+routes: []
+calls:
+  - { target: webhooks.unwrap, mode: await, args: { headers: { a: b } }, webhook: { secret: k, payload: '{}', timestampOffsetSeconds: 0, signatures: [valid] } }
+expect: { requests: [], outcomes: [{}] }
+divergences: []

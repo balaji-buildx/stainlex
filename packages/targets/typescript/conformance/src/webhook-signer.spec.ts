@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { describe, expect, it } from 'vitest';
+import { Webhook } from 'standardwebhooks';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { ISignedWebhook } from './interfaces/i-signed-webhook';
 import type { IWebhookSigning } from './interfaces/i-webhook-signing';
 import { computeWebhookSignature, signWebhook } from './webhook-signer';
 
@@ -144,6 +146,74 @@ describe('the webhook signer', () => {
   it('an unknown signature kind is a fault (extra)', () => {
     expect(signWebhook(signingOf({ signatures: ['forged'] }), nowMs)).toBe(
       "webhook signature 'forged' is not valid, stale or wrongKey",
+    );
+  });
+});
+
+/**
+ * Signs a directive at {@link nowMs} and narrows away the fault.
+ *
+ * @param signing - the directive.
+ * @returns the signed body and headers.
+ */
+function requireSigned(signing: IWebhookSigning): ISignedWebhook {
+  const signed = signWebhook(signing, nowMs);
+  if (typeof signed === 'string') {
+    throw new Error(signed);
+  }
+  return signed;
+}
+
+/**
+ * Runs the real `standardwebhooks` verification over a signed webhook.
+ *
+ * @param verifier - the library's verifier, built with the key as the SDK builds it.
+ * @param signed - the driver's output.
+ * @returns whether it verified.
+ */
+function verifies(verifier: Webhook, signed: ISignedWebhook): boolean {
+  try {
+    verifier.verify(signed.body, signed.headers);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+describe("the driver's signed output under the real standardwebhooks (review finding 5)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('verifies [stale, valid] and a raw key, and refuses [stale], [wrongKey] and an altered body', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(nowMs);
+    const base64Key = signingOf().secret;
+    const verifier = new Webhook(base64Key);
+    const rawKey = 'clé-raw-secret';
+    const rawVerifier = new Webhook(new TextEncoder().encode(rawKey), { format: 'raw' });
+
+    expect(verifies(verifier, requireSigned(signingOf({ signatures: ['stale', 'valid'] })))).toBe(
+      true,
+    );
+    expect(verifies(verifier, requireSigned(signingOf({ signatures: ['stale'] })))).toBe(false);
+    expect(verifies(verifier, requireSigned(signingOf({ signatures: ['wrongKey'] })))).toBe(false);
+    expect(verifies(verifier, requireSigned(signingOf({ alterBodyAfterSigning: true })))).toBe(
+      false,
+    );
+    expect(verifies(rawVerifier, requireSigned(signingOf({ secret: rawKey })))).toBe(true);
+  });
+
+  it('a timestamp 299 s old verifies and one 301 s old does not', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(nowMs);
+    const verifier = new Webhook(signingOf().secret);
+
+    expect(verifies(verifier, requireSigned(signingOf({ timestampOffsetSeconds: -299 })))).toBe(
+      true,
+    );
+    expect(verifies(verifier, requireSigned(signingOf({ timestampOffsetSeconds: -301 })))).toBe(
+      false,
     );
   });
 });

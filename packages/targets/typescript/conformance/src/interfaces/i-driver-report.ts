@@ -14,6 +14,6 @@ export interface IDriverReport {
   requestedOrigins: string[];
   /** The origins the fetch guard refused. */
   refusedOrigins: string[];
-  /** Driver-side faults, such as an unknown target or option. */
+  /** Driver-side faults, such as a method the SDK lacks or an unknown option. */
   faults: string[];
 }

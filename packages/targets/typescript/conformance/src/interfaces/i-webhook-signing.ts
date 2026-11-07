@@ -7,7 +7,10 @@
  * text of the harness's `WebhookSignatureKind`, so the driver can fault on one it does not know.
  */
 export interface IWebhookSigning {
-  /** The key: a `whsec_` key is stripped and base64-decoded, any other is used as its UTF-8 bytes. */
+  /**
+   * The key: a `whsec_` key is stripped and base64-decoded, any other is used as its UTF-8 bytes. The
+   * prefix-decides rule is UNCONFIRMED; a base64 key is written with its `whsec_` prefix.
+   */
   secret: string;
   /** The raw body that is signed and passed as `body`. */
   payload: string;
