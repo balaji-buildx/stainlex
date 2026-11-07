@@ -3,11 +3,10 @@ import { expect } from 'vitest';
 import { ParityCaseKind } from './enums/parity-case-kind.enum.js';
 import type { IBuildRun } from './interfaces/i-build-run.js';
 import type { ICliBuildReport } from './interfaces/i-cli-build-report.js';
+import type { IParityCaseRunners } from './interfaces/i-parity-case-runners.js';
 import type { IRefuseCase } from './interfaces/i-refuse-case.js';
 import type { ParityCase } from './parity-case.js';
 import type { ParityWorkspace } from './parity-workspace.js';
-import type { SurfaceRunner } from './surface-runner.js';
-import type { WireRunner } from './wire-runner.js';
 
 /** How much of a CLI's output a failure message quotes, from the end. */
 const quotedOutputChars = 4_000;
@@ -33,14 +32,12 @@ function requireReport(run: IBuildRun): ICliBuildReport {
  */
 export class ParityCaseRunner {
   /**
-   * @param wireRunner - runs wire cases.
-   * @param surfaceRunner - runs surface cases.
+   * @param runners - the wire, surface and compile runners.
    * @param workspace - builds the refusal projects.
    * @param adaptedBuild - how the adapted build ended.
    */
   constructor(
-    private readonly wireRunner: WireRunner,
-    private readonly surfaceRunner: SurfaceRunner,
+    private readonly runners: IParityCaseRunners,
     private readonly workspace: ParityWorkspace,
     private readonly adaptedBuild: IBuildRun,
   ) {}
@@ -49,7 +46,8 @@ export class ParityCaseRunner {
    * Runs one case.
    *
    * @param parityCase - the case.
-   * @returns a note for the case's test to record (a surface case's counts), or `null`.
+   * @returns a note for the case's test to record (a surface case's counts, the compile case's
+   *   measurement), or `null`.
    * @throws an assertion error or an error saying why the case does not hold.
    */
   async run(parityCase: ParityCase): Promise<string | null> {
@@ -58,13 +56,15 @@ export class ParityCaseRunner {
     }
     switch (parityCase.kind) {
       case ParityCaseKind.wire:
-        await this.wireRunner.run(parityCase);
+        await this.runners.wire.run(parityCase);
         return null;
       case ParityCaseKind.refuse:
         await this.runRefusal(parityCase);
         return null;
       case ParityCaseKind.surface:
-        return this.surfaceRunner.run(parityCase);
+        return this.runners.surface.run(parityCase);
+      case ParityCaseKind.compile:
+        return this.runners.compile.run(parityCase);
       case ParityCaseKind.build:
         this.assertAdaptedBuildPassed();
         return null;

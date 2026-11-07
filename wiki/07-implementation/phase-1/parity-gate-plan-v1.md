@@ -302,3 +302,70 @@ This amends §5, §11 and §13. It explains the M2b tally that §13 left open (O
   [M2b close: pending work](../../05-roadmap/pending-work-m2b-close.md) (section 5).
 - **Derivation log.** The integration report found no entry for the merged 39 / 3. A dated entry now sits at the end
   of `test/parity/anthropic-0.85.0/derivation-log.md` (task 86 part 2).
+
+## 15. Amendments during M2c (2026-11-07)
+
+This amends §2, §5 and §11. It follows §14, the M2b amendments (OD-51.3).
+
+- **The pinned fetch is widened (M2c task 101, OD-45).** `pnpm parity:fetch` now also fetches two pinned sources.
+  It downloads only what is pinned, and keeps a cached file whose SHA-256 already matches.
+  - **Anthropic's repository at tag `sdk-v0.85.0`:** 68 files under `tests/`, `scripts/`, the root `tsconfig*.json`,
+    `tsc-multi.json` and `.github/workflows/ci.yml`. They are pinned in `anthropic-0.85.0/reference.json` `tests`.
+  - **`cloudflare-typescript` at `6dbe1fc4`:** 89 files that tasks 111 to 114 read. They are pinned in
+    `cloudflare-typescript/reference.json`.
+
+  The pins were taken once, by the one sanctioned run. That run listed each commit's tree through `api.github.com` and
+  read content from `raw.githubusercontent.com` at the full commit SHA. It checked each file against the listing's git
+  blob hash before writing its SHA-256. From now on the fetch reads only the pinned files and refuses any mismatch.
+  The observed rows are on [TypeScript output observed](../../03-stainless-reference/typescript-output-observed.md),
+  "M2c evidence from the pinned fetch". This replaces §2's "the SDK's tests are fetched only at M2" with the pinned
+  scope above.
+- **The compile case is real (TS-1).** `compile.real-api-resources-tests` leaves the planned cases and becomes an
+  `ICompileCase`, due at `M2`, still an expected failure. `CompileRunner` runs it in four steps.
+  1. It builds `compile.stainless.yml` (the full derivation, every `api.md` heading; the derivation log's "Compile
+     config") through the real CLI with `--skip-tests`.
+  2. It copies the pinned `tests/api-resources` files and `tests/lib/mock-fetch.ts` into a fresh temporary directory.
+  3. It compiles them with `tsc --noEmit` under the SDK's own tsconfig, plus `paths` for `@anthropic-ai/sdk` and
+     `@anthropic-ai/sdk/*` into the SDK's `src` and the workspace's `@types/jest` and `@types/node`.
+  4. It writes `compile-outcome.json` in the scratch directory.
+
+  The listing gives 12 files under `tests/api-resources`. 10 are compiled, and `MessageStream.test.ts` and
+  `BetaMessageStream.test.ts` are excluded and named in the output.
+  - **Deviation from "beside the SDK", with the reason.** The temporary directory sits outside the repository. When a
+    `paths` target is missing, `tsc` falls back to `node_modules`, and inside the repository it found the installed
+    real SDK's `internal/builtin-types.d.ts`. The first in-repo run hid four errors that way. The runner now lists the
+    compiled files and fails if any comes from an installed copy of the package.
+  - **`--skip-tests`.** The full derivation's own generated tests fail on 3 of 66 tests against Prism: `422` on
+    `beta.messages.create`, `beta.messages.count_tokens` and `beta.messages.batches.create` with all optional
+    parameters. A failed check writes no SDK, so the compile case skips them. The SDK's type-check still runs. The
+    build case owns generated tests.
+  - **`<pkg>/internal/builtin-types` (amendment 6).** The real repository resolves it through its root
+    `tsconfig.json` `paths` (`@anthropic-ai/sdk/*` maps to `./src/*`), not through `exports` (AN-M2c 4). The compile
+    case does the same, so the import resolves exactly when the generated `src/internal/builtin-types.ts` exists.
+
+**The first measurement (2026-11-07, branch `m2c-lane-f-101` from `923d9e2f`).** The build did not refuse: there are
+no Error or Fatal diagnostics and it exits 0. The compile reports **29 errors in 9 files**. Grouped by owner:
+
+| Owner | Errors | TypeScript code and files | What is missing |
+|---|---|---|---|
+| **M2c task 135** | 22 | TS2353 in `models`, `messages/batches`, `beta/files`, `beta/models`, `beta/messages/batches`, `beta/skills/skills` and `beta/skills/versions` test files | The request option `path`: every `request options and params are passed correctly` test passes `{ path: '/_stainless_unknown_path' }`, and the generated `RequestOptions` has no `path` |
+| **M2c task 135** | 4 | `tests/lib/mock-fetch.ts`: TS2307 (one), and TS7006 and TS1361 ×2, which follow from it (UNCONFIRMED that they clear with it) | `src/internal/builtin-types.ts` with `Fetch`, `RequestInfo`, `RequestInit` and `Response` |
+| **new** (controller) | 1 | TS2353 in `messages/batches.test.ts`, test `cancel: request options instead of params are passed correctly` | The generated `batches.cancel` takes a `BatchCancelParams` argument holding the spec's `anthropic-version` header, where the real SDK takes request options only. This is M2a protocol task 49's header form meeting a spec header the real config presumably sets client-wide (UNCONFIRMED) |
+| **new** (controller) | 2 | TS2339 in `completions.test.ts` | `client.completions`: the test is under `tests/api-resources`, but `api.md` has no `Completions` heading, so TS-1's "every `api.md` heading" derives no resource. Either TS-1 excludes the file by name or the derivation adds `completions` from the spec's `POST /v1/complete`. A TS-1 ruling |
+
+No error is owned by an M2b step. M2c tasks 108 to 110 (`XParam`) show no error here, because the tests pass literal
+values and never name a `Param` type. Task 108 starts from this table.
+
+**Parity tally: 47 passed, 3 skipped,** from `npx vitest run --project parity --maxWorkers=2` after `pnpm build`.
+That is **+8 on the M2b plan's 39 / 3**, not the brief's +5. `47 − 8 = 39` agrees with that baseline, and task 87's
+own count is not on this branch. The changes:
+- **+3, the brief's tests in `compile-runner.spec.ts`:** `the compile case reads 12 test files, compiles 10 and
+  excludes 2 by name`, `an outcome with 0 errors passes`, and `an outcome with errors reports them by TypeScript
+  code and file`.
+- **+2, the brief's refusals in `parity-workspace.spec.ts`:** a missing test-file copy, and a test file whose hash
+  differs. Both name `pnpm parity:fetch`.
+- **+3, not in the brief: `pinned-source.spec.ts`,** the offline tests of the pin logic.
+  - Include rules keep only the matching blobs.
+  - The git blob hash check.
+  - The two hosts and the commit-pinned URLs.
+- **0 from the compile case:** it was a planned expected failure and is still one.

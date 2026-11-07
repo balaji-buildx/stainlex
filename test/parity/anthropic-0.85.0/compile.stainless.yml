@@ -1,0 +1,229 @@
+# DERIVED: this is not Stainless's config for this SDK. Stainless SDK repositories do not ship their
+# stainless.yml, so this one was derived mechanically from @anthropic-ai/sdk 0.85.0 (tag sdk-v0.85.0):
+# its api.md, its package.json and the spec's `servers`. Every choice is in derivation-log.md.
+# The compile case's config (M2c task 101, TS-1): the FULL derivation, every api.md heading, untrimmed.
+# It is built only by the compile case; stainless.yml beside it stays trimmed to the current milestone.
+organization: { name: anthropic }
+environments: { production: https://api.anthropic.com }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ANTHROPIC_API_KEY }
+  default_timeout: 600000
+custom_casings:
+  pdf: { initialism: true }
+  json: { initialism: true }
+  mcp: { initialism: true }
+resources:
+  '$shared':
+    models:
+      authentication_error: AuthenticationError
+      billing_error: BillingError
+      error_response: ErrorResponse
+      error_type: ErrorType
+      gateway_timeout_error: GatewayTimeoutError
+      invalid_request_error: InvalidRequestError
+      not_found_error: NotFoundError
+      overloaded_error: OverloadedError
+      permission_error: PermissionError
+      rate_limit_error: RateLimitError
+  messages:
+    models:
+      base64_image_source: Base64ImageSource
+      base64_pdf_source: Base64PDFSource
+      bash_code_execution_tool_result_error_code: BashCodeExecutionToolResultErrorCode
+      cache_control_ephemeral: CacheControlEphemeral
+      cache_creation: CacheCreation
+      citations_delta: CitationsDelta
+      code_execution_tool_result_error_code: CodeExecutionToolResultErrorCode
+      container: Container
+      content_block: ContentBlock
+      content_block_source: ContentBlockSource
+      content_block_start_event: ContentBlockStartEvent
+      content_block_stop_event: ContentBlockStopEvent
+      direct_caller: DirectCaller
+      json_output_format: JsonOutputFormat
+      message: Message
+      message_delta_event: MessageDeltaEvent
+      message_delta_usage: MessageDeltaUsage
+      metadata: Metadata
+      model: Model
+      output_config: OutputConfig
+      plain_text_source: PlainTextSource
+      refusal_stop_details: RefusalStopDetails
+      server_tool_caller: ServerToolCaller
+      server_tool_usage: ServerToolUsage
+      stop_reason: StopReason
+      text_editor_code_execution_tool_result_error_code: TextEditorCodeExecutionToolResultErrorCode
+      thinking_config_adaptive: ThinkingConfigAdaptive
+      thinking_config_disabled: ThinkingConfigDisabled
+      thinking_config_enabled: ThinkingConfigEnabled
+      thinking_config_param: ThinkingConfigParam
+      tool: Tool
+      tool_choice: ToolChoice
+      tool_choice_any: ToolChoiceAny
+      tool_choice_auto: ToolChoiceAuto
+      tool_choice_none: ToolChoiceNone
+      tool_choice_tool: ToolChoiceTool
+      tool_search_tool_result_error_code: ToolSearchToolResultErrorCode
+      url_image_source: URLImageSource
+      url_pdf_source: URLPDFSource
+      usage: Usage
+      user_location: UserLocation
+      web_fetch_tool_result_error_code: WebFetchToolResultErrorCode
+      web_search_tool_result_error_code: WebSearchToolResultErrorCode
+      message_stream_event: MessageStreamEvent
+      message_start_event: MessageStartEvent
+      message_stop_event: MessageStopEvent
+      content_block_delta_event: ContentBlockDeltaEvent
+    methods:
+      create: { endpoint: post /v1/messages, streaming: { param_discriminator: stream } }
+      count_tokens: post /v1/messages/count_tokens
+    subresources:
+      batches:
+        models:
+          message_batch: MessageBatch
+          message_batch_individual_response: MessageBatchIndividualResponse
+        methods:
+          create: post /v1/messages/batches
+          retrieve: get /v1/messages/batches/{message_batch_id}
+          list: get /v1/messages/batches
+          delete: delete /v1/messages/batches/{message_batch_id}
+          cancel: post /v1/messages/batches/{message_batch_id}/cancel
+          results: get /v1/messages/batches/{message_batch_id}/results
+  models:
+    models:
+      capability_support: CapabilitySupport
+      context_management_capability: ContextManagementCapability
+      effort_capability: EffortCapability
+      model_capabilities: ModelCapabilities
+      model_info: ModelInfo
+      thinking_capability: ThinkingCapability
+      thinking_types: ThinkingTypes
+    methods:
+      retrieve: get /v1/models/{model_id}
+      list: get /v1/models
+  beta:
+    models:
+      anthropic_beta: AnthropicBeta
+      beta_api_error: BetaAPIError
+      beta_authentication_error: BetaAuthenticationError
+      beta_billing_error: BetaBillingError
+      beta_error_response: BetaErrorResponse
+      beta_gateway_timeout_error: BetaGatewayTimeoutError
+      beta_invalid_request_error: BetaInvalidRequestError
+      beta_not_found_error: BetaNotFoundError
+      beta_overloaded_error: BetaOverloadedError
+      beta_permission_error: BetaPermissionError
+      beta_rate_limit_error: BetaRateLimitError
+    subresources:
+      models:
+        models:
+          beta_capability_support: BetaCapabilitySupport
+          beta_context_management_capability: BetaContextManagementCapability
+          beta_effort_capability: BetaEffortCapability
+          beta_model_capabilities: BetaModelCapabilities
+          beta_model_info: BetaModelInfo
+          beta_thinking_capability: BetaThinkingCapability
+          beta_thinking_types: BetaThinkingTypes
+        methods:
+          retrieve: get /v1/models/{model_id}?beta=true
+          list: get /v1/models?beta=true
+      messages:
+        models:
+          beta_all_thinking_turns: BetaAllThinkingTurns
+          beta_base64_image_source: BetaBase64ImageSource
+          beta_base64_pdf_source: BetaBase64PDFSource
+          beta_cache_control_ephemeral: BetaCacheControlEphemeral
+          beta_cache_creation: BetaCacheCreation
+          beta_citations_delta: BetaCitationsDelta
+          beta_code_execution_tool_result_error_code: BetaCodeExecutionToolResultErrorCode
+          beta_compaction_content_block_delta: BetaCompactionContentBlockDelta
+          beta_compaction_iteration_usage: BetaCompactionIterationUsage
+          beta_container: BetaContainer
+          beta_container_params: BetaContainerParams
+          beta_content_block: BetaContentBlock
+          beta_content_block_source: BetaContentBlockSource
+          beta_context_management_config: BetaContextManagementConfig
+          beta_context_management_response: BetaContextManagementResponse
+          beta_direct_caller: BetaDirectCaller
+          beta_file_document_source: BetaFileDocumentSource
+          beta_file_image_source: BetaFileImageSource
+          beta_json_output_format: BetaJsonOutputFormat
+          beta_input_tokens_clear_at_least: BetaInputTokensClearAtLeast
+          beta_input_tokens_trigger: BetaInputTokensTrigger
+          beta_iterations_usage: BetaIterationsUsage
+          beta_mcp_tool_config: BetaMCPToolConfig
+          beta_mcp_tool_default_config: BetaMCPToolDefaultConfig
+          beta_mcp_toolset: BetaMCPToolset
+          beta_message: BetaMessage
+          beta_message_delta_usage: BetaMessageDeltaUsage
+          beta_message_iteration_usage: BetaMessageIterationUsage
+          beta_metadata: BetaMetadata
+          beta_output_config: BetaOutputConfig
+          beta_plain_text_source: BetaPlainTextSource
+          beta_refusal_stop_details: BetaRefusalStopDetails
+          beta_request_document_block: BetaRequestDocumentBlock
+          beta_request_mcp_server_tool_configuration: BetaRequestMCPServerToolConfiguration
+          beta_request_mcp_server_url_definition: BetaRequestMCPServerURLDefinition
+          beta_server_tool_caller: BetaServerToolCaller
+          beta_server_tool_usage: BetaServerToolUsage
+          beta_skill: BetaSkill
+          beta_skill_params: BetaSkillParams
+          beta_stop_reason: BetaStopReason
+          beta_thinking_config_adaptive: BetaThinkingConfigAdaptive
+          beta_thinking_config_disabled: BetaThinkingConfigDisabled
+          beta_thinking_config_enabled: BetaThinkingConfigEnabled
+          beta_thinking_config_param: BetaThinkingConfigParam
+          beta_thinking_turns: BetaThinkingTurns
+          beta_tool: BetaTool
+          beta_tool_choice: BetaToolChoice
+          beta_tool_choice_any: BetaToolChoiceAny
+          beta_tool_choice_auto: BetaToolChoiceAuto
+          beta_tool_choice_none: BetaToolChoiceNone
+          beta_tool_choice_tool: BetaToolChoiceTool
+          beta_tool_uses_keep: BetaToolUsesKeep
+          beta_tool_uses_trigger: BetaToolUsesTrigger
+          beta_url_image_source: BetaURLImageSource
+          beta_url_pdf_source: BetaURLPDFSource
+          beta_usage: BetaUsage
+          beta_user_location: BetaUserLocation
+          beta_web_fetch_tool_result_error_code: BetaWebFetchToolResultErrorCode
+          beta_web_search_tool_result_error_code: BetaWebSearchToolResultErrorCode
+        methods:
+          create:
+            { endpoint: post /v1/messages?beta=true, streaming: { param_discriminator: stream } }
+          count_tokens: post /v1/messages/count_tokens?beta=true
+        subresources:
+          batches:
+            models:
+              beta_message_batch: BetaMessageBatch
+              beta_message_batch_individual_response: BetaMessageBatchIndividualResponse
+            methods:
+              create: post /v1/messages/batches?beta=true
+              retrieve: get /v1/messages/batches/{message_batch_id}?beta=true
+              list: get /v1/messages/batches?beta=true
+              delete: delete /v1/messages/batches/{message_batch_id}?beta=true
+              cancel: post /v1/messages/batches/{message_batch_id}/cancel?beta=true
+              results: get /v1/messages/batches/{message_batch_id}/results?beta=true
+      files:
+        methods:
+          list: get /v1/files
+          delete: delete /v1/files/{file_id}
+          download: get /v1/files/{file_id}/content
+          retrieve_metadata: get /v1/files/{file_id}
+          upload: post /v1/files
+      skills:
+        methods:
+          create: post /v1/skills?beta=true
+          retrieve: get /v1/skills/{skill_id}?beta=true
+          list: get /v1/skills?beta=true
+          delete: delete /v1/skills/{skill_id}?beta=true
+        subresources:
+          versions:
+            methods:
+              create: post /v1/skills/{skill_id}/versions?beta=true
+              retrieve: get /v1/skills/{skill_id}/versions/{version}?beta=true
+              list: get /v1/skills/{skill_id}/versions?beta=true
+              delete: delete /v1/skills/{skill_id}/versions/{version}?beta=true
+targets:
+  typescript: { package_name: '@anthropic-ai/sdk' }

@@ -205,3 +205,46 @@ expected failures, which already counted as passed, so the count did not move, a
 Skipped: `request-id`, `auth-headers` and `api-headers` (`needsRealConfig`). `wire.models.list.page-result` is still an
 expected failure at `m2`. The case-by-case table is in
 [the parity gate plan, section 14](../../../wiki/07-implementation/phase-1/parity-gate-plan-v1.md).
+
+## Compile config (M2c task 101, 2026-11-07)
+
+`compile.stainless.yml` holds the **full** derivation, untrimmed: every `api.md` heading and all 33 methods (TS-1).
+Only the compile case builds it. `stainless.yml` stays trimmed to the current milestone. It was generated
+mechanically from the cached `api.md` (SHA-256 `76296e8d…17c93e73`) and the pinned spec by a one-off script that
+applies the rules above. That script reproduces the committed `Messages`, `Messages > Batches` and `Models` model
+lists exactly, so the rules were applied as written. The script is not committed: it was a one-time derivation.
+
+| Heading | Methods | Types listed | Kept as models | Dropped (no component) |
+|---|---|---|---|---|
+| `Shared` (`$shared`) | 0 | 12 | 10 | 2 |
+| `Messages` | 2 | 167 (164 distinct) | 47 | 117 |
+| `Messages > Batches` | 6 | 9 | 2 | 7 |
+| `Models` | 2 | 7 | 7 | 0 |
+| `Beta` | 0 | 12 | 11 | 1 |
+| `Beta > Models` | 2 | 7 | 7 | 0 |
+| `Beta > Messages` | 2 | 200 (199 distinct) | 59 | 140 |
+| `Beta > Messages > Batches` | 6 | 9 | 2 | 7 |
+| `Beta > Files` | 5 | 2 | 0 | 2 |
+| `Beta > Skills` | 4 | 4 | 0 | 4 |
+| `Beta > Skills > Versions` | 4 | 4 | 0 | 4 |
+| **Total** | **33** | | **145** | **284** |
+
+- **Dropped count.** 284 of the 429 names (distinct within each heading), not the M0 derivation's 287. The M1 case rule (D53)
+  keeps two of the 287: `JSONOutputFormat` and `BetaJSONOutputFormat`, whose components are `JsonOutputFormat` and
+  `BetaJsonOutputFormat`. The last difference of one is not traced, because the M0 count was not recorded per
+  heading. The dropped names are SDK-side names, as before.
+- **Endpoints.** Each endpoint is the code title's `verb path`, `?beta=true` included, because the real SDK sends that
+  query on every `beta` call except `files` (its `beta/models.ts`, `beta/messages/*.ts` and `beta/skills/*.ts`). The
+  spec has an operation under each `?beta=true` path. `Beta > Files` keeps the M2b rule: no query, as the real
+  `beta/files.ts` sends none.
+- **Streaming.** `messages.create` keeps M2b task 73's `streaming: { param_discriminator: stream }`. The same block is
+  put on `beta.messages.create`, because the real `beta/messages/messages.ts` has the same three `stream` overloads,
+  returning `Stream<BetaRawMessageStreamEvent>`. It is an extension of the M2b rule to the second heading, which no
+  Stainless config states.
+- **Casings (D53 over every heading).** `pdf` and `json` as before, and `mcp: { initialism: true }`, because `MCP`
+  shows a run under `Beta` (`BetaMCPToolConfig`, `BetaRequestMCPServerURLDefinition`) and is not in the default set.
+- **No `pagination` block, no `stream_event_model`.** The derivation states neither, as before.
+- **Not in `api.md`: `completions`.** The repository's `tests/api-resources/completions.test.ts` tests
+  `client.completions`, but `api.md` has no `Completions` heading. The spec does have `POST /v1/complete`. The rules
+  derive resources from `api.md` only, so the compile config has no `completions` resource. The measurement owns
+  that as a new finding (parity gate plan §15).

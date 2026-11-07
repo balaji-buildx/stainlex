@@ -5,6 +5,7 @@ import { ParityCaseKind } from '../enums/parity-case-kind.enum.js';
 import { SurfaceCheck } from '../enums/surface-check.enum.js';
 import { WireAspect } from '../enums/wire-aspect.enum.js';
 import type { IBuildCase } from '../interfaces/i-build-case.js';
+import type { ICompileCase } from '../interfaces/i-compile-case.js';
 import type { IDownloadedFile } from '../interfaces/i-downloaded-file.js';
 import type { IGeneratedClient } from '../interfaces/i-generated-client.js';
 import type { IGeneratedFilesResource } from '../interfaces/i-generated-files-resource.js';
@@ -614,18 +615,25 @@ const m1SurfaceCases: readonly ISurfaceCase[] = [
 ];
 
 /**
+ * The compile case (parity gate plan §5, M2; TS-1; M2c task 101): the real SDK's own
+ * `tests/api-resources`, pinned at tag `sdk-v0.85.0`, compiled against an SDK built from the full
+ * derivation (`compile.stainless.yml`). It runs as an expected failure until M2c task 135 brings it to
+ * zero errors. The two stream tests are left out: they test hand-written `src/lib` helpers (F37).
+ */
+export const compileCase: ICompileCase = {
+  id: 'compile.real-api-resources-tests',
+  kind: ParityCaseKind.compile,
+  dueAt: Milestone.m2,
+  needsRealConfig: false,
+  config: 'compile.stainless.yml',
+  excludedFiles: ['MessageStream.test.ts', 'BetaMessageStream.test.ts'],
+};
+
+/**
  * Later cases whose check cannot be written yet. Each always fails, and is replaced by a real case
  * when its milestone builds what it names.
  */
 const plannedCases: readonly IPlannedCase[] = [
-  {
-    id: 'compile.real-api-resources-tests',
-    kind: ParityCaseKind.compile,
-    dueAt: Milestone.m2,
-    needsRealConfig: false,
-    plannedWork:
-      "fetch the real SDK's tests/api-resources at tag sdk-v0.85.0 and compile them against the generated SDK with zero errors",
-  },
   {
     id: 'wire.all-33-methods',
     kind: ParityCaseKind.wire,
@@ -657,5 +665,6 @@ export const parityCases: readonly ParityCase[] = [
   ...m2bWireCases,
   ...m2bStreamingCases,
   ...m1SurfaceCases,
+  compileCase,
   ...plannedCases,
 ];

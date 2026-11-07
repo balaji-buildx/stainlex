@@ -1,0 +1,374 @@
+{
+  "repository": "cloudflare/cloudflare-typescript",
+  "commit": "6dbe1fc45b41f102e5edcd3630d6fd3e803552ce",
+  "cacheDirectory": "cloudflare-typescript-6dbe1fc4",
+  "include": [
+    "^(src/resources|tests/api-resources)/zero-trust/devices/policies/",
+    "^(src/resources|tests/api-resources)/zero-trust/access/applications/",
+    "^(src/resources|tests/api-resources)/zero-trust/organizations/",
+    "^(src/resources|tests/api-resources)/abuse-reports/",
+    "^(src/resources|tests/api-resources)/accounts/accounts[.](test[.])?ts$",
+    "^(src/resources|tests/api-resources)/brand-protection/",
+    "^(src/resources|tests/api-resources)/zero-trust/dlp/.*tag",
+    "^(src/resources|tests/api-resources)/(.+/)?builds/triggers/",
+    "^(src/resources|tests/api-resources)/(.+/)?environment-variables"
+  ],
+  "files": [
+    {
+      "path": "src/resources/abuse-reports/abuse-reports.ts",
+      "sha256": "3dff5142da90c3e5e3e17174dc640b22e994c76956daa6c2c8da85a28f4987e7"
+    },
+    {
+      "path": "src/resources/abuse-reports/api.md",
+      "sha256": "e3359fdb4e38d31773f825f611e52c98977f9677a1177908d9ea5b3218d7cae0"
+    },
+    {
+      "path": "src/resources/abuse-reports/index.ts",
+      "sha256": "14c5729db4e5a44e2d756fb155bf30bd7c5782516967b7d66e718cfbeddea279"
+    },
+    {
+      "path": "src/resources/abuse-reports/mitigations.ts",
+      "sha256": "8ab51c99abc5e235eccf437576b2d0bcff197fd294fcb604b91c00f999f77843"
+    },
+    {
+      "path": "src/resources/abuse-reports/submitted.ts",
+      "sha256": "72defe9927811cc0c8edb089085f4a2695af59424dcac4e337bbd7f1659571d2"
+    },
+    {
+      "path": "src/resources/abuse-reports/submitted/emails.ts",
+      "sha256": "c3962a8bdf642a7a8bfbe7a1c7ca9f8a3d5820684abcb18c55ed885a91581610"
+    },
+    {
+      "path": "src/resources/abuse-reports/submitted/index.ts",
+      "sha256": "c6cbe548bde73a313a484462f0650f6e186d4a838d3bcc3120c52225c697d771"
+    },
+    {
+      "path": "src/resources/abuse-reports/submitted/submitted.ts",
+      "sha256": "5105474f80fe59ecb620fb45e901cbf1f2fc5f3a14afa7a471d96c990d0b95a3"
+    },
+    {
+      "path": "src/resources/accounts/accounts.ts",
+      "sha256": "553823e53a4983b3529ee1af30adea38239c3b1d2963ff3a03d1bf317f3f2a23"
+    },
+    {
+      "path": "src/resources/brand-protection/api.md",
+      "sha256": "1fad3334830c3ed87b59c479167aa80173fbd3a521bbb0e67bec204e79c53cb0"
+    },
+    {
+      "path": "src/resources/brand-protection/brand-protection.ts",
+      "sha256": "d0fe586b7a68b1d6bfb811f9fd51c3269b0f1bf7679a7e9ef6d3303612e6b355"
+    },
+    {
+      "path": "src/resources/brand-protection/index.ts",
+      "sha256": "becff9dca59563dd7bf9b38c25df77a71a91d88f032a238e0a983730dfe21c9a"
+    },
+    {
+      "path": "src/resources/brand-protection/logo-matches.ts",
+      "sha256": "e0da1e8b9fbcb694900ce9456b7d87a8831121bad9985a76e5b83a2d17bc78e5"
+    },
+    {
+      "path": "src/resources/brand-protection/logos.ts",
+      "sha256": "abdf880d95f86626d61602e5688548fad230ce4cae14bec9c26956f5d0cd0f2d"
+    },
+    {
+      "path": "src/resources/brand-protection/matches.ts",
+      "sha256": "b3252f08776b1fb53f797439eb40997449341924e0b7a60e7051e68693c31d4d"
+    },
+    {
+      "path": "src/resources/brand-protection/queries.ts",
+      "sha256": "39246208192e2accc69ce6abdac07c05b909eeb6a52aa0bb0438d676235804e4"
+    },
+    {
+      "path": "src/resources/brand-protection/v2.ts",
+      "sha256": "48203e3f55ea5773492bdfd41ea0f0e8dd4d8d41f8a279885c792c0540d8f543"
+    },
+    {
+      "path": "src/resources/brand-protection/v2/index.ts",
+      "sha256": "d3751d0241a8a3780b02c69cd678226cd9966d9a8d8fdf2a76b363e2afb3ff5d"
+    },
+    {
+      "path": "src/resources/brand-protection/v2/logo-matches.ts",
+      "sha256": "98ee9e1d6c9084f8d9c7a02856afeedec86c21157424d82fa590c27ae17b3ea1"
+    },
+    {
+      "path": "src/resources/brand-protection/v2/logos.ts",
+      "sha256": "7438fc1bef9a0ac596129e7efc67fd8b736897d1e09006c7d90486e70b8e0e62"
+    },
+    {
+      "path": "src/resources/brand-protection/v2/matches.ts",
+      "sha256": "e9d3c3ea0069cdf9a4741f856ac9095cff62bf8025b4a7f2a6a9e2018abd5f0e"
+    },
+    {
+      "path": "src/resources/brand-protection/v2/queries.ts",
+      "sha256": "7adfdcda1f9273425b5ee9bd3c110c779e6dd7fdfec5b6fee575cc5c6f3852c3"
+    },
+    {
+      "path": "src/resources/brand-protection/v2/v2.ts",
+      "sha256": "baf9cbdbc69f12bf4a157ae8c2fe868136a25d75c9b123b95f8360cba622a4b1"
+    },
+    {
+      "path": "src/resources/zero-trust/access/applications/applications.ts",
+      "sha256": "195012f7b034fc8c619f1376a2ab3b7c9866f0c7f1c15da5443dca76d1bc6c66"
+    },
+    {
+      "path": "src/resources/zero-trust/access/applications/cas.ts",
+      "sha256": "cf63f92fd49c32556e74e68c49336a66f54c28dbd90deae3becba4e44c79b021"
+    },
+    {
+      "path": "src/resources/zero-trust/access/applications/index.ts",
+      "sha256": "77c7400ede66c5d9e2d8b0e6c54d96eadf4bcf697fb3816b3a744451f46137ca"
+    },
+    {
+      "path": "src/resources/zero-trust/access/applications/policies.ts",
+      "sha256": "3cbbfd619a19773c57329b067990d195f7f7ef48d972601cf081d531260afa1b"
+    },
+    {
+      "path": "src/resources/zero-trust/access/applications/policy-tests.ts",
+      "sha256": "cdb6262e8a71f8968d450da78999ffdbef4b413d7759d67203017f7653643a7c"
+    },
+    {
+      "path": "src/resources/zero-trust/access/applications/policy-tests/index.ts",
+      "sha256": "bfb07ed5e96af2587a70acc68271fed2d1ae6577b1bac79afca1753a853160cf"
+    },
+    {
+      "path": "src/resources/zero-trust/access/applications/policy-tests/policy-tests.ts",
+      "sha256": "e362c66c8644b8077208b293fd2d0e57f896739153540eb8af7f367dd7dc86fc"
+    },
+    {
+      "path": "src/resources/zero-trust/access/applications/policy-tests/users.ts",
+      "sha256": "1ba29a23d77adff77c0dfe8d5d23410e4c493b545e583a82130c9f965eb5621f"
+    },
+    {
+      "path": "src/resources/zero-trust/access/applications/settings.ts",
+      "sha256": "de3fcaf4463bc47b6c92dd55283298e9f328851dbc3247c6b261febbc3239e53"
+    },
+    {
+      "path": "src/resources/zero-trust/access/applications/user-policy-checks.ts",
+      "sha256": "fd46ffe9aa82142a244cb46cde46b7b7f6df1b337c078016a18cac7552dc1096"
+    },
+    {
+      "path": "src/resources/zero-trust/devices/policies/custom.ts",
+      "sha256": "4bb438a3a6759b8725968167374f8680c21297a4608d696e9473d289052874a7"
+    },
+    {
+      "path": "src/resources/zero-trust/devices/policies/custom/custom.ts",
+      "sha256": "7875f466e564ab809a82ff935a044f6c49b7eb6ac14e75e0d57a6dbf5988cb81"
+    },
+    {
+      "path": "src/resources/zero-trust/devices/policies/custom/excludes.ts",
+      "sha256": "2cf836d71c3ae47f3e28b4f9d7418162128cac631c77aea76833ce2e7dc01541"
+    },
+    {
+      "path": "src/resources/zero-trust/devices/policies/custom/fallback-domains.ts",
+      "sha256": "04998c1219d2093fd4c69c093c5844ba89e362b4f3c8b6896e18d0173e70a659"
+    },
+    {
+      "path": "src/resources/zero-trust/devices/policies/custom/includes.ts",
+      "sha256": "b113578b19a9faf939706df04630e4e645ba0b231c63da3c88ff5df4a0263885"
+    },
+    {
+      "path": "src/resources/zero-trust/devices/policies/custom/index.ts",
+      "sha256": "c40860c8d6d666ed8bc676e701b660dcbf0eec91ca1ddcb41d440222d59b0b26"
+    },
+    {
+      "path": "src/resources/zero-trust/devices/policies/default.ts",
+      "sha256": "cf079d0645411e872529882044199246a311f98ad20f546e7100fb076f195180"
+    },
+    {
+      "path": "src/resources/zero-trust/devices/policies/default/certificates.ts",
+      "sha256": "073abda84d1d74e76f223cfd3a28f352137a6533aa7c6f34323744e766b36883"
+    },
+    {
+      "path": "src/resources/zero-trust/devices/policies/default/default.ts",
+      "sha256": "4a1d6fe0b7ba19052f862eacf4f83a79d51c419bcfc3ecab4f424b467522a7b7"
+    },
+    {
+      "path": "src/resources/zero-trust/devices/policies/default/excludes.ts",
+      "sha256": "c8bfc94a6e44344ba853c2966e73fe757f3036a6a29d1ed786343752040dddb5"
+    },
+    {
+      "path": "src/resources/zero-trust/devices/policies/default/fallback-domains.ts",
+      "sha256": "b771120bc7a66fe7a658e5066cab89a3777ca8c2dad078eeb337a6bba0c81b0b"
+    },
+    {
+      "path": "src/resources/zero-trust/devices/policies/default/includes.ts",
+      "sha256": "f001e1dc19fa68c716e25ee85a26b90e90aa988a0c3b995cb1497199945d95da"
+    },
+    {
+      "path": "src/resources/zero-trust/devices/policies/default/index.ts",
+      "sha256": "13a1bbfcc1fe253bfa7a794b5b9c64e99d58b7a1592cc22894a41eeb8c09841e"
+    },
+    {
+      "path": "src/resources/zero-trust/devices/policies/index.ts",
+      "sha256": "8da205bd7430b85c082bd25a7ad8f051b7c1dc81163dc03d6ac7e18197df86f1"
+    },
+    {
+      "path": "src/resources/zero-trust/devices/policies/policies.ts",
+      "sha256": "7e12106fefe3e9251b940fb5eb06439b2e0124b7e8046463cbeaa5ead61e5b64"
+    },
+    {
+      "path": "src/resources/zero-trust/dlp/data-tag-categories.ts",
+      "sha256": "c8c5804f2385face97114e5bd95eae13bd4b832834f5586274519e17dcf93c58"
+    },
+    {
+      "path": "src/resources/zero-trust/dlp/data-tag-categories/data-tag-categories.ts",
+      "sha256": "0ee0559a6cdd506def9a57db45e69c2073e76aeb29986bdf9f5cd99a25afb314"
+    },
+    {
+      "path": "src/resources/zero-trust/dlp/data-tag-categories/data-tags.ts",
+      "sha256": "009f415c421d9b486119b0637c24039e014198f24206aef42e93e72717717eeb"
+    },
+    {
+      "path": "src/resources/zero-trust/dlp/data-tag-categories/index.ts",
+      "sha256": "58e83e82e02db07f2f981e46dc59ffcde2b20a142b6137825c7c22406492c5b1"
+    },
+    {
+      "path": "src/resources/zero-trust/organizations/doh.ts",
+      "sha256": "097370a7fc773d74537ee09c6b341c446d8c85be7ebdb7e00a4441ae2252094f"
+    },
+    {
+      "path": "src/resources/zero-trust/organizations/index.ts",
+      "sha256": "e989a5c82c5cf2525c13bf82658d72e21e9e0aeecbec54e9aabd381a07d151b6"
+    },
+    {
+      "path": "src/resources/zero-trust/organizations/organizations.ts",
+      "sha256": "ec22b10937928cc82e3931fec186744cd379545700209482716c6ca7e2845b0f"
+    },
+    {
+      "path": "tests/api-resources/abuse-reports/abuse-reports.test.ts",
+      "sha256": "8e4f54e6512cf75a01328bdd23892a58a5c2e1af92580c0a587960fdaeb9a519"
+    },
+    {
+      "path": "tests/api-resources/abuse-reports/mitigations.test.ts",
+      "sha256": "509a51ebd9ebed719bc4182c31b55717f7c23396b6a1ccf8527d703d1ccc5e37"
+    },
+    {
+      "path": "tests/api-resources/abuse-reports/submitted/emails.test.ts",
+      "sha256": "1ee0cac7b802a0811d195bafa8cec952cdb7b77dcdea08b836057d16aaebee07"
+    },
+    {
+      "path": "tests/api-resources/abuse-reports/submitted/submitted.test.ts",
+      "sha256": "664f1eb8e3a1492edfb6ad4d52de11a95b66afa5610e85c38d9566784285bed1"
+    },
+    {
+      "path": "tests/api-resources/accounts/accounts.test.ts",
+      "sha256": "09eb44de3b744c8e0c35c412b637d471c95f20e132595b474a5c1d674cc5d0ba"
+    },
+    {
+      "path": "tests/api-resources/brand-protection/brand-protection.test.ts",
+      "sha256": "dbec83f3bf8745e23f896e8d9f79bc4e714772e3e187b54a1e02984115adf392"
+    },
+    {
+      "path": "tests/api-resources/brand-protection/logo-matches.test.ts",
+      "sha256": "5c3e26f1a7c2ff3c3cb9d073cede6f74827a3c158ebda72afdc201400ca17944"
+    },
+    {
+      "path": "tests/api-resources/brand-protection/logos.test.ts",
+      "sha256": "615fe2b0763b2d1119d5c89eab8da3f3e55415f465186f2f4db351c441779097"
+    },
+    {
+      "path": "tests/api-resources/brand-protection/matches.test.ts",
+      "sha256": "3ac7e06a0312e9ca7bc57d6c34eb2c0719a9ac3153223534b6dd7accdfc2cdbe"
+    },
+    {
+      "path": "tests/api-resources/brand-protection/queries.test.ts",
+      "sha256": "324040f3dcf128564da0943db65b66b13fc87266bf2ff5cb4681d2ce99d57fbb"
+    },
+    {
+      "path": "tests/api-resources/brand-protection/v2/logo-matches.test.ts",
+      "sha256": "fb12f72a3f01c80a955c4b8606c24a88a8de698ff1b41cc7b74f22f1f215d54f"
+    },
+    {
+      "path": "tests/api-resources/brand-protection/v2/logos.test.ts",
+      "sha256": "55ccd8b528d93e75d771bb08f484f2107a22af838fb05c2d21b70b9bda67d0d3"
+    },
+    {
+      "path": "tests/api-resources/brand-protection/v2/matches.test.ts",
+      "sha256": "6d69039b53c793085ad899a72c5a3a6ab1eaf55e9859f84511dce1467c56abf5"
+    },
+    {
+      "path": "tests/api-resources/brand-protection/v2/queries.test.ts",
+      "sha256": "2618f39cc3d98ea6b5ec56b3df7cd7a265b10bc66e976f6019ed294c9c78e0c1"
+    },
+    {
+      "path": "tests/api-resources/zero-trust/access/applications/applications.test.ts",
+      "sha256": "5e56071d1f7e7f0843d984867ca099061ce5b9b37e8bd333e41f791f92bec75e"
+    },
+    {
+      "path": "tests/api-resources/zero-trust/access/applications/cas.test.ts",
+      "sha256": "7573fff9ad4c5b55769efe82107df4249c5630e803295e3cd1d9ad07f65052fb"
+    },
+    {
+      "path": "tests/api-resources/zero-trust/access/applications/policies.test.ts",
+      "sha256": "e7d580618dfeb2d7f72cfed351a700071a387501757944061e363619bf31870f"
+    },
+    {
+      "path": "tests/api-resources/zero-trust/access/applications/policy-tests/policy-tests.test.ts",
+      "sha256": "29d6d718209c45eb2dac15f3e32246c1f525392611697c79d2c760548b10000a"
+    },
+    {
+      "path": "tests/api-resources/zero-trust/access/applications/policy-tests/users.test.ts",
+      "sha256": "44e7fcc6e9cb627785de6a68b415df874bd0a5742cfb7cf36f1bf34c3517548a"
+    },
+    {
+      "path": "tests/api-resources/zero-trust/access/applications/settings.test.ts",
+      "sha256": "0dce21454b32dcfc81ef6e1096b4aadf2ef62b7bdfb62194ef9142c628ae8d14"
+    },
+    {
+      "path": "tests/api-resources/zero-trust/access/applications/user-policy-checks.test.ts",
+      "sha256": "8486e5712d346fa5c11c6b919f7e857dee7ccd5c1a3fbc778552f05b6941992f"
+    },
+    {
+      "path": "tests/api-resources/zero-trust/devices/policies/custom/custom.test.ts",
+      "sha256": "2808eb0030773144fdac9939af55199d24b7524e97664da29181060b04c3de6d"
+    },
+    {
+      "path": "tests/api-resources/zero-trust/devices/policies/custom/excludes.test.ts",
+      "sha256": "8657736339633687471e1b7b4cdd0c04c76fa22f0524033ba47885f62a7bd9de"
+    },
+    {
+      "path": "tests/api-resources/zero-trust/devices/policies/custom/fallback-domains.test.ts",
+      "sha256": "e01da4d27c5dab83fd7f9ad08556a380b216fd7e53afba587fdf9cbfd5bc2a6b"
+    },
+    {
+      "path": "tests/api-resources/zero-trust/devices/policies/custom/includes.test.ts",
+      "sha256": "46dfcd5d8a3afb1262baf3ac5107e6693c12249498097efb67b0e61c65146862"
+    },
+    {
+      "path": "tests/api-resources/zero-trust/devices/policies/default/certificates.test.ts",
+      "sha256": "175ba89b20c14e389f4cea08416a88a09da8d6b475b6958d42a7574f1a78c41e"
+    },
+    {
+      "path": "tests/api-resources/zero-trust/devices/policies/default/default.test.ts",
+      "sha256": "90e9960fa7aa048f1bd918fc9cf48d85fc616e44e564c966de8b77f09a9244c4"
+    },
+    {
+      "path": "tests/api-resources/zero-trust/devices/policies/default/excludes.test.ts",
+      "sha256": "487d104421091249659126583382e8fc3bae0a8478d8a60abdb48bc816079392"
+    },
+    {
+      "path": "tests/api-resources/zero-trust/devices/policies/default/fallback-domains.test.ts",
+      "sha256": "c2558ee8a66cf58c99990aa1bab5faaf6aaedf22770d4b4da056aada3dbd3993"
+    },
+    {
+      "path": "tests/api-resources/zero-trust/devices/policies/default/includes.test.ts",
+      "sha256": "afefa13c472919eeedd8d394efd519d4df7fcf3aa73786dcbd2122982394d5ce"
+    },
+    {
+      "path": "tests/api-resources/zero-trust/dlp/data-tag-categories/data-tag-categories.test.ts",
+      "sha256": "e8fbd02f408dba14cf8cc83ae0a9f277e724af01ea4e328fefddd6c761c866f2"
+    },
+    {
+      "path": "tests/api-resources/zero-trust/dlp/data-tag-categories/data-tags.test.ts",
+      "sha256": "5feb7f7489970bc9477edf5ab3c76588e73458f41e019d00a18436b3adc49848"
+    },
+    {
+      "path": "tests/api-resources/zero-trust/organizations/doh.test.ts",
+      "sha256": "50ffcfc19dadd8bf49048fdc34ebe84b26beb7125735c322ac502f6bcc3240c3"
+    },
+    {
+      "path": "tests/api-resources/zero-trust/organizations/organizations.test.ts",
+      "sha256": "9b1b20a5d506c131c16ffbb0b86d2e0848d0a0b2cedc77a96a452087a83625ef"
+    }
+  ]
+}
