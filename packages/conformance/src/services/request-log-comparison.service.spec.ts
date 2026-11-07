@@ -234,10 +234,18 @@ describe('RequestLogComparisonService', () => {
 
     it('equal webSocketMessages pass (extra)', () => {
       const failures = compareOne(expectedRequest({ webSocketMessages: [{ type: 'm1' }] }), [
-        recordedRequest({ webSocketMessages: [{ type: 'm1' }] }),
+        recordedRequest({ webSocketMessages: [{ type: 'm1' }], closeCode: 1000 }),
       ]);
 
       expect(failures).toEqual([]);
+    });
+
+    it('an accepted upgrade with no close code fails, as a handshake ws rejected does (review finding 6)', () => {
+      const failures = compareOne(expectedRequest(), [recordedRequest({ webSocketMessages: [] })]);
+
+      expect(failures).toEqual([
+        'request 0 has no WebSocket close code: the handshake failed, or it never closed',
+      ]);
     });
   });
 

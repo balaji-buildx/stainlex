@@ -21,6 +21,8 @@ const localRequire = createRequire(join(specDirectory, 'package.json'));
 const wsPath = localRequire.resolve('ws');
 /** `ws`'s own exports, put back after each case so no case leaks its guard. */
 let unguardedExports: unknown;
+/** The runtime's global `WebSocket`, put back after each case for the same reason. */
+let unguardedGlobalWebSocket: unknown;
 
 /**
  * Narrows a value to a constructor of WebSocket instances.
@@ -50,6 +52,7 @@ function requireWebSocketMember(): WebSocketClass {
 beforeEach(() => {
   localRequire('ws');
   unguardedExports = localRequire.cache[wsPath]?.exports;
+  unguardedGlobalWebSocket = Reflect.get(globalThis, 'WebSocket');
 });
 
 afterEach(() => {
@@ -57,6 +60,7 @@ afterEach(() => {
   if (cached !== undefined) {
     cached.exports = unguardedExports;
   }
+  Reflect.set(globalThis, 'WebSocket', unguardedGlobalWebSocket);
 });
 
 describe('installWebSocketGuard', () => {
@@ -86,6 +90,41 @@ describe('installWebSocketGuard', () => {
         requestedOrigins: ['wss://rt.conformance.invalid', 'ws://example.com'],
         refusedOrigins: ['ws://example.com'],
       });
+    } finally {
+      server.clients.forEach((socket) => {
+        socket.terminate();
+      });
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  it('the global WebSocket is guarded by the same rule: rewritten to the server, other origins refused', async () => {
+    const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+    await new Promise((resolve) => server.once('listening', resolve));
+    const address = server.address();
+    const port = typeof address === 'object' && address !== null ? address.port : 0;
+    const origins: IFetchGuardOrigins = { requestedOrigins: [], refusedOrigins: [] };
+
+    try {
+      installWebSocketGuard(origins, `http://127.0.0.1:${port}`, fixtureHostSuffix, specDirectory);
+      const GlobalWebSocket: unknown = Reflect.get(globalThis, 'WebSocket');
+      expect(GlobalWebSocket).not.toBe(unguardedGlobalWebSocket);
+      if (!isWebSocketClass(GlobalWebSocket)) {
+        throw new TypeError('the runtime has no global WebSocket');
+      }
+      const upgraded = new Promise<string | undefined>((resolve) => {
+        server.once('connection', (_socket, request: IncomingMessage) => {
+          resolve(request.url);
+        });
+      });
+
+      new GlobalWebSocket('wss://rt.conformance.invalid/g?z=2');
+
+      expect(await upgraded).toBe('/g?z=2');
+      expect(() => new GlobalWebSocket('wss://example.com/x')).toThrow(
+        'conformance: refused origin wss://example.com',
+      );
+      expect(origins.refusedOrigins).toEqual(['wss://example.com']);
     } finally {
       server.clients.forEach((socket) => {
         socket.terminate();

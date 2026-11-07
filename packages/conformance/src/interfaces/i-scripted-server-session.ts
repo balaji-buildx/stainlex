@@ -1,4 +1,5 @@
 import type { Socket } from 'node:net';
+import type { Duplex } from 'node:stream';
 
 import type { WebSocketServer } from 'ws';
 
@@ -32,4 +33,9 @@ export interface IScriptedServerSession {
   pendingResponseEnds: Set<Promise<void>>;
   /** Accepts the `webSocket` upgrades; it listens on nothing, the HTTP server's `upgrade` event feeds it. */
   webSocketServer: WebSocketServer;
+  /**
+   * The upgrade sockets answered 599 and not yet closed. The HTTP server no longer tracks a socket it
+   * has handed to `upgrade`, so `stop` destroys these itself.
+   */
+  refusedUpgradeSockets: Set<Duplex>;
 }

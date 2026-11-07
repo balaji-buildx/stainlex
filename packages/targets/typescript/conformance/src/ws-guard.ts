@@ -93,18 +93,24 @@ function createGuardedWebSocket(
 }
 
 /**
- * Replaces the `ws` module the SDK will load with a guarded `WebSocket` (D70 layer 3 for WebSockets,
- * MB-9), before the SDK is imported.
+ * Replaces every WebSocket class the SDK can reach with a guarded one (D70 layer 3 for WebSockets,
+ * MB-9), before the SDK is imported: the runtime's global `WebSocket`, which the runtime's browser
+ * socket opens, and the `ws` module, which its Node socket opens.
  *
  * @remarks
+ * - The global `WebSocket` (undici's, on Node 22 and later) is replaced whenever it is defined, by the
+ *   same address rule, whether or not `ws` resolves.
  * - `ws` is resolved from `sdkDirectory`, as the SDK's own `require('ws')` resolves it, and its
  *   module-cache entry's exports are replaced, so the SDK receives the guarded class. `fetch` is not on
  *   the `ws` path, so the fetch guard alone would let a WebSocket reach the network.
  * - A host ending in `fixtureHostSuffix` is sent to the scripted server: `ws:` for its `http:` origin,
  *   the path and query kept. Any other origin is recorded as refused, and the constructor throws
  *   `TypeError('conformance: refused origin <origin>')` before any connection is made.
- * - When `ws` does not resolve from `sdkDirectory`, nothing is installed: an SDK without WebSocket
- *   methods has no `ws` to guard.
+ * - When `ws` does not resolve from `sdkDirectory`, its guard is not installed: an SDK without
+ *   WebSocket methods has no `ws` to guard.
+ * - Only `ws`'s `require` entry is guarded. Its `import` condition loads `wrapper.mjs`, which reaches
+ *   `lib/websocket.js` directly; the generated SDK is CommonJS and is loaded through `require`, so that
+ *   path is never taken.
  *
  * @param origins - the fetch guard's origins, which the WebSocket origins join.
  * @param serverOrigin - the scripted server's origin, `http://127.0.0.1:<port>`.
@@ -117,6 +123,16 @@ export function installWebSocketGuard(
   fixtureHostSuffix: string,
   sdkDirectory: string,
 ): void {
+  const globalWebSocket: unknown = Reflect.get(globalThis, 'WebSocket');
+  if (isWebSocketClass(globalWebSocket)) {
+    const guarded = createGuardedWebSocket(
+      globalWebSocket,
+      origins,
+      serverOrigin,
+      fixtureHostSuffix,
+    );
+    Reflect.set(globalThis, 'WebSocket', guarded);
+  }
   const sdkRequire = createRequire(join(sdkDirectory, 'package.json'));
   let wsPath: string;
   try {

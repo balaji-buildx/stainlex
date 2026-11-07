@@ -1,3 +1,5 @@
+import { connect } from 'node:net';
+
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterEach, describe, expect, it } from 'vitest';
 import { type RawData, WebSocket } from 'ws';
@@ -234,6 +236,42 @@ describe('the scripted WebSocket server', () => {
       webSocketMessages: null,
       closeCode: null,
     });
+  });
+
+  it('stop resolves while a raw client that got the 599 upgrade answer never closes its side', async () => {
+    const handle = await startScripted([
+      { method: 'GET', path: '/rt', responses: [{ action: ScriptedAction.respond, status: 200 }] },
+    ]);
+    const { hostname, port } = new URL(handle.origin);
+    // Half-open: the client never ends its side, even after the server's FIN.
+    const socket = connect({ host: hostname, port: Number(port), allowHalfOpen: true });
+    socket.on('error', () => undefined);
+    const answer = new Promise<string>((resolve) => {
+      socket.once('data', (data: Buffer) => {
+        resolve(data.toString('latin1'));
+      });
+    });
+    socket.write(
+      [
+        'GET /rt HTTP/1.1',
+        `Host: ${hostname}:${port}`,
+        'Connection: Upgrade',
+        'Upgrade: websocket',
+        'Sec-WebSocket-Version: 13',
+        'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
+        '',
+        '',
+      ].join('\r\n'),
+    );
+    expect(await answer).toMatch(/^HTTP\/1\.1 599 /);
+
+    const stopped = await Promise.race([
+      handle.stop().then(() => 'stopped'),
+      new Promise<string>((resolve) => setTimeout(() => resolve('still open'), 2000)),
+    ]);
+
+    expect(stopped).toBe('stopped');
+    socket.destroy();
   });
 
   it('a plain GET that draws a webSocket response gets 599 and is recorded as unmatched (extra)', async () => {

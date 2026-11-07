@@ -148,6 +148,7 @@ export class ScenarioLoaderService {
     const { calls } = scenario;
     this.scenarioConsistencyService.assertFileArguments(source, calls);
     this.scenarioConsistencyService.assertBinaryResponses(source, scenario.routes);
+    this.scenarioConsistencyService.assertWebSocketRoutes(source, scenario.routes);
     this.scenarioConsistencyService.assertExpectation(source, calls, scenario.expect, ['expect']);
     scenario.divergences.forEach((divergence, divergenceIndex) => {
       const expectSegments = ['divergences', String(divergenceIndex), 'expect'];

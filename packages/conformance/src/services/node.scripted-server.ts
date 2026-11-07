@@ -76,6 +76,7 @@ export class NodeScriptedServer implements IScriptedServer {
       pendingDelayTimers: new Set<NodeJS.Timeout>(),
       pendingResponseEnds: new Set<Promise<void>>(),
       webSocketServer: this.scriptedWebSocketService.createWebSocketServer(),
+      refusedUpgradeSockets: new Set<Duplex>(),
     };
     const server = createServer((request, response) => {
       this.handleRequest(session, request, response);
@@ -154,9 +155,7 @@ export class NodeScriptedServer implements IScriptedServer {
     );
     if (steps === undefined) {
       session.recordedRequests.push(recordedRequest);
-      upgrade.socket.end(
-        `HTTP/1.1 ${unmatchedRequestStatus} Unmatched\r\nconnection: close\r\ncontent-length: 0\r\n\r\n`,
-      );
+      this.scriptedWebSocketService.refuseUpgrade(session, upgrade.socket);
       return;
     }
     const slot = session.recordedRequests.push({ ...recordedRequest, webSocketMessages: [] }) - 1;
@@ -280,9 +279,7 @@ export class NodeScriptedServer implements IScriptedServer {
         this.scriptedResponseWriterService.writeResponse(response, scriptedResponse);
       },
       // Never reached: `handleRequest` answers a plain request that draws `webSocket` as unmatched.
-      [ScriptedAction.webSocket]: () => {
-        this.scriptedResponseWriterService.writeResponse(response, unmatchedResponse);
-      },
+      [ScriptedAction.webSocket]: () => undefined,
     };
     actions[scriptedResponse.action]();
   }

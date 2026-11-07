@@ -1,6 +1,7 @@
 import { isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
 
 import { CallMode } from '../enums/call-mode.enum.js';
+import { ScriptedAction } from '../enums/scripted-action.enum.js';
 import {
   resolveNodePosition,
   toNodePointer,
@@ -141,6 +142,35 @@ export class ScenarioConsistencyService {
         const reason = `${toNodePointer(hangSegments)} ${binary.hangAfterBytes} is not below size ${binary.size}`;
         this.refuse(source, hangSegments, reason);
       });
+    });
+  }
+
+  /**
+   * Refuses a route that holds a `webSocket` response but is not a `GET`: only a `GET` upgrade can draw
+   * it, so on any other method it would be drawn by a request `ws` rejects, and the log would claim a
+   * session that never opened.
+   *
+   * @param source - the parsed scenario file, to locate a refusal.
+   * @param routes - the scenario's routes.
+   * @throws ScenarioInvalidException at the first such route's `method`.
+   */
+  assertWebSocketRoutes(source: IScenarioSource, routes: readonly IScriptedRoute[]): void {
+    routes.forEach((route, routeIndex) => {
+      const responseIndex = route.responses.findIndex(
+        (response) => response.action === ScriptedAction.webSocket,
+      );
+      if (responseIndex === -1 || route.method.toUpperCase() === 'GET') {
+        return;
+      }
+      const methodSegments = ['routes', String(routeIndex), 'method'];
+      const responsePointer = toNodePointer([
+        'routes',
+        String(routeIndex),
+        'responses',
+        String(responseIndex),
+      ]);
+      const reason = `${toNodePointer(methodSegments)} '${route.method}' must be GET, because ${responsePointer} is a webSocket action`;
+      this.refuse(source, methodSegments, reason);
     });
   }
 

@@ -1,6 +1,9 @@
+import type { Duplex } from 'node:stream';
+
 import type { JsonValue } from '@stainlex/config';
 import { type RawData, type WebSocket, WebSocketServer } from 'ws';
 
+import { unmatchedRequestStatus } from '../constants/scripted-server.constant.js';
 import type { IRecordedRequest } from '../interfaces/i-recorded-request.js';
 import type { IScriptedServerSession } from '../interfaces/i-scripted-server-session.js';
 import type { IWebSocketStep } from '../interfaces/i-web-socket-step.js';
@@ -36,7 +39,9 @@ export class ScriptedWebSocketService {
    * - The close handler writes the close code the server saw (1006 when the socket ended with no close
    *   frame), then resolves a promise held in `pendingResponseEnds`, which is what `settle` waits for.
    * - An upgrade the WebSocket server rejects (a malformed handshake) is answered by `ws` itself and
-   *   keeps `webSocketMessages: []`, `closeCode: null`.
+   *   keeps `webSocketMessages: []`, `closeCode: null`, which the comparison fails.
+   * - A protocol error from the client (an invalid frame, invalid UTF-8) emits `error` on the socket;
+   *   it is swallowed, and the `close` that follows records the code (1002, 1007 or 1009).
    *
    * @param session - the server's state, holding the WebSocket server, the log and the pending ends.
    * @param slot - the upgrade request's index in the log.
@@ -61,13 +66,40 @@ export class ScriptedWebSocketService {
   }
 
   /**
-   * Ends every accepted WebSocket at once, with no close frame, and closes the WebSocket server.
+   * Answers an upgrade that drew no `webSocket` response with a raw 599, then destroys the socket once
+   * the answer is written, as `ws`'s own `abortHandshake` does.
    *
-   * @param session - the server's state, holding the WebSocket server.
+   * @remarks
+   * The HTTP server has stopped listening to the socket, and it allows half-open sockets, so `end`
+   * alone would leave it open for as long as the client keeps its side, and `stop` would wait on it.
+   * An `error` (a client reset) is swallowed rather than thrown in the harness. Until it closes, the
+   * socket is held in `refusedUpgradeSockets`, which `terminateSessions` destroys.
+   *
+   * @param session - the server's state, holding the refused sockets.
+   * @param socket - the upgrade's socket.
+   */
+  refuseUpgrade(session: IScriptedServerSession, socket: Duplex): void {
+    session.refusedUpgradeSockets.add(socket);
+    socket.on('error', () => undefined);
+    socket.once('close', () => session.refusedUpgradeSockets.delete(socket));
+    socket.once('finish', () => socket.destroy());
+    socket.end(
+      `HTTP/1.1 ${unmatchedRequestStatus} Unmatched\r\nconnection: close\r\ncontent-length: 0\r\n\r\n`,
+    );
+  }
+
+  /**
+   * Ends every accepted WebSocket at once, with no close frame, destroys every refused upgrade socket,
+   * and closes the WebSocket server.
+   *
+   * @param session - the server's state, holding the WebSocket server and the refused sockets.
    */
   terminateSessions(session: IScriptedServerSession): void {
     for (const socket of session.webSocketServer.clients) {
       socket.terminate();
+    }
+    for (const socket of session.refusedUpgradeSockets) {
+      socket.destroy();
     }
     session.webSocketServer.close();
   }
@@ -94,6 +126,7 @@ export class ScriptedWebSocketService {
       });
     });
     session.pendingResponseEnds.add(closed);
+    socket.on('error', () => undefined);
     socket.on('message', (data: RawData) => {
       messages.push(this.parseMessage(data));
       this.updateLog(session, slot, { webSocketMessages: [...messages] });

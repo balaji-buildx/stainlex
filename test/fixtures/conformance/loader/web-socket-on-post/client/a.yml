@@ -1,0 +1,7 @@
+fixture: basic
+description: A webSocket response on a POST route.
+client: {}
+routes: [{ method: POST, path: /rt, responses: [{ action: webSocket, webSocket: [{ close: 1000 }] }] }]
+calls: []
+expect: { requests: [], outcomes: [] }
+divergences: []

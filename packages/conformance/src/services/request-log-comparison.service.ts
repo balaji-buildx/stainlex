@@ -80,6 +80,7 @@ export class RequestLogComparisonService {
       ...report.refusedOrigins.map((origin) => `the driver refused origin ${origin}`),
       ...this.compareOrigins(expectation.origins, report.requestedOrigins),
       ...this.listUnmatched(recorded),
+      ...this.listUnclosedWebSockets(recorded),
       ...this.compareRequests(expectation, recorded),
       ...(expectation.gaps ?? []).flatMap((gap, gapIndex) =>
         this.compareGap(gap, gapIndex, recorded),
@@ -104,6 +105,21 @@ export class RequestLogComparisonService {
         ? [`request ${index} was unmatched: ${request.method} ${request.path}${query}`]
         : [];
     });
+  }
+
+  /**
+   * Lists the accepted upgrades with no close code once the log has settled: a handshake `ws` rejected,
+   * or a socket that never closed.
+   *
+   * @param recorded - the requests the server recorded.
+   * @returns one failure per such request.
+   */
+  private listUnclosedWebSockets(recorded: readonly IRecordedRequest[]): string[] {
+    return recorded.flatMap((request, index) =>
+      request.webSocketMessages !== null && request.closeCode === null
+        ? [`request ${index} has no WebSocket close code: the handshake failed, or it never closed`]
+        : [],
+    );
   }
 
   /** The count, then each request, by arrival order or one to one. */

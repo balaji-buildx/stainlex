@@ -219,6 +219,8 @@ async function importWebSocketClass(
  *   `reconnecting` items are not reported.
  * - The result is `{ received, closeCode, reconnects }`. A constructor or iterator that throws is the
  *   error outcome.
+ * - After the steps it waits for the `close` item with no bound of its own. A scenario in which
+ *   neither side closes runs until the runner's scenario timeout, which reports it.
  *
  * @param prepared - the session.
  * @returns how it ended, or the fault.
