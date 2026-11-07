@@ -17,14 +17,15 @@ import {
 } from '../constants/params-argument.constant.js';
 import { resolveAcceptMediaType } from '../constants/accept-media-type.constant.js';
 import { resolveContentTypeMediaType } from '../constants/content-type-media-type.constant.js';
+import { toPathFallbackMethod } from '../constants/path-transport.constant.js';
 import {
   findWrittenStreaming,
   resolveSplitParamsBase,
 } from '../constants/streaming-method.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IMethodArguments } from '../interfaces/i-method-arguments.js';
+import type { IMethodOwner } from '../interfaces/i-method-owner.js';
 import type { IPlainCallSource } from '../interfaces/i-plain-call-source.js';
-import type { IRequestEntries } from '../interfaces/i-request-entries.js';
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
 import type { IMethodCall } from '../interfaces/i-method-call.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
@@ -60,6 +61,17 @@ const typeByResponseKind: ReadonlyMap<ResponseKind, string> = new Map([
  * path fields build the path, query fields go in `query` and the rest is the `body`, as the
  * reference SDK writes it (`const { include, ...body } = params`).
  *
+ * The resource's default headers (`default_request_options.headers`, its ancestors' included, F10)
+ * open the method's own headers object, so the method's `Content-Type`, header parameters and
+ * `Accept` follow and win, and the caller's `options.headers` wins over all of them (M2a task 27,
+ * UNCONFIRMED).
+ *
+ * A method's own `default_request_options` are written as `{ …entries, timeout: 2000, maxRetries: 0,
+ * ...options }` (ruling M2-Q45, D79), so the caller's request options win over them.
+ *
+ * A path parameter a client option fills (`send_as_path_param`) is optional in the signature and the
+ * params type, falling back to the option (`toPathFallbackMethod`; ruling N6, UNCONFIRMED).
+ *
  * A soft-required parameter is required in the signature, and an unwrapped response is unwrapped
  * from its envelope (F6). A method that ignores its JSON response sends an `Accept` of any media
  * type (erratum 40-R2), and one whose success media type is not `application/json` asks for that
@@ -78,13 +90,11 @@ export class ResourceMethodService {
   /**
    * Builds the class member for one method.
    *
-   * @param ownerPath - the dotted resource path, or `client` for a `$client` method, for error
-   *   messages.
-   * @param method - the method.
-   * @param model - the SDK model, whose casing words the method and argument names and whose models
-   *   say whether a composed body requires a field.
-   * @param clientReference - how the method reaches the client's HTTP helpers: `this._client` in a
-   *   resource class, `this` in the client class itself.
+   * @param owner - the resource class (or client class) that holds the method: its path, for error
+   *   messages, how it reaches the client's HTTP helpers, and the headers the resource sends.
+   * @param modelMethod - the method, as the SDK model holds it.
+   * @param model - the SDK model, whose casing words the method and argument names, whose models
+   *   say whether a composed body requires a field, and whose client options a request falls back to.
    * @returns the member. Its doc comment is the `@deprecated` tag, or none: the SDK model carries
    *   no method description yet. An alias is written as a whole method of its own name, calling the
    *   same endpoint with the same types as its target (UNCONFIRMED, D38: how Stainless's TypeScript
@@ -93,37 +103,33 @@ export class ResourceMethodService {
    *   `MethodShapeService.listMethodShapes` lists first.
    */
   buildMethodMember(
-    ownerPath: string,
-    method: IMethodModel,
+    owner: IMethodOwner,
+    modelMethod: IMethodModel,
     model: ISdkModel,
-    clientReference: string,
   ): ITypeScriptMember {
     const { casing } = model;
+    const method = toPathFallbackMethod(modelMethod, model.client);
     const { typePositionService, requestEntryService, streamingMethodService } = this.parts;
     const requestScope = typePositionService.buildScope(TypePosition.request, model.models);
     const responseScope = typePositionService.buildScope(TypePosition.response, model.models);
-    const subject = `method ${ownerPath}.${method.name}`;
     const streaming = findWrittenStreaming(method);
-    const { paramsArgument, statements, entries, signature } = this.renderArguments(
-      subject,
-      method,
-      casing,
-      requestScope,
-    );
+    const methodArguments = this.renderArguments(owner, method, model, requestScope);
+    const { paramsArgument, statements, signature } = methodArguments;
+    const optionEntries = this.listOptionEntries(method, methodArguments, owner, model);
     const requestOptions = this.wrapUpload(
       method,
-      this.renderRequestOptions(method, entries, paramsArgument),
-      clientReference,
+      this.renderRequestOptions(optionEntries),
+      owner.clientReference,
     );
     const methodName = this.parts.typeScriptNamingService.toCamelCase(method.name, casing);
     const path = requestEntryService.renderPath(method, casing, requestScope);
     const request = `${path}, ${requestOptions}`;
     const { overloads, returnType, call } =
       streaming === null
-        ? this.renderPlainCall(method, model, clientReference, {
+        ? this.renderPlainCall(method, model, owner.clientReference, {
             path,
             request,
-            entries,
+            optionEntries,
             responseScope,
           })
         : streamingMethodService.renderStreamingCall({
@@ -132,7 +138,7 @@ export class ResourceMethodService {
             signature,
             paramsArgument,
             responseType: this.renderResponseType(method, responseScope),
-            call: `${clientReference}.${method.httpMethod}(${request})`,
+            call: `${owner.clientReference}.${method.httpMethod}(${request})`,
             responseScope,
           });
     return {
@@ -152,20 +158,24 @@ export class ResourceMethodService {
    * then the params argument, typed as its params type or a dual-mode stream's split union (F14),
    * then `options?: RequestOptions`.
    *
-   * @param subject - the method, for error messages.
+   * @param owner - the class that holds the method: its path, for error messages, and how it
+   *   reaches the client, which a path field a client option fills falls back through.
    * @param method - the method.
-   * @param casing - the SDK model's casing, for the argument names.
+   * @param model - the SDK model: its casing, for the argument names, and its client, whose options
+   *   the request falls back to.
    * @param requestScope - a request scope.
    * @returns the params argument's name, the statements, the request entries and the signature. A
    *   dual-mode method's params argument is always required: its streaming params require the
    *   discriminator.
    */
   private renderArguments(
-    subject: string,
+    owner: IMethodOwner,
     method: IMethodModel,
-    casing: ICasingModel,
+    model: ISdkModel,
     requestScope: ITypeScope,
   ): IMethodArguments {
+    const { casing, client } = model;
+    const subject = `method ${owner.path}.${method.name}`;
     const splitParamsBase = resolveSplitParamsBase(method);
     const paramsArgument = resolveParamsArgument(subject, method);
     const isParamsRequired =
@@ -173,7 +183,7 @@ export class ResourceMethodService {
     const [statements, entries] = this.parts.requestEntryService.renderRequestEntries(
       method,
       paramsArgument,
-      { casing, requestScope, isParamsRequired },
+      { casing, requestScope, isParamsRequired, client, clientReference: owner.clientReference },
     );
     const signature = [
       ...this.renderPositionalArguments(method, casing, requestScope, isParamsRequired),
@@ -200,17 +210,17 @@ export class ResourceMethodService {
    * @param model - the SDK model, whose casing names a page class.
    * @param clientReference - how the method reaches the client: `this._client` or `this`.
    * @param request - the written path, the path and options the helper is called with, the
-   *   request options the params add, and the response scope.
+   *   entries of those options, and the response scope.
    * @returns the call parts, with no overloads.
    */
   private renderPlainCall(
     method: IMethodModel,
     model: ISdkModel,
     clientReference: string,
-    { path, request, entries, responseScope }: IPlainCallSource,
+    { path, request, optionEntries, responseScope }: IPlainCallSource,
   ): IMethodCall {
     if (method.pagination !== null) {
-      const [returnType, listCall] = this.renderListCall(method, path, entries, model);
+      const [returnType, listCall] = this.renderListCall(method, path, optionEntries, model);
       return { overloads: [], returnType, call: `${clientReference}.${listCall}` };
     }
     return {
@@ -247,46 +257,52 @@ export class ResourceMethodService {
    * Writes the options the HTTP helper is called with: the caller's `options` alone, or an object
    * of the entries `listOptionEntries` lists.
    *
-   * @param method - the method.
-   * @param entries - the request options the params add, from `renderRequestEntries`.
-   * @param paramsArgument - the params argument's name, which a dual-mode stream reads its
-   *   discriminator from; `null` when there is none.
+   * @param optionEntries - the entries, from `listOptionEntries`.
    * @returns the options as TypeScript.
    */
-  private renderRequestOptions(
-    method: IMethodModel,
-    entries: IRequestEntries,
-    paramsArgument: string | null,
-  ): string {
-    const optionEntries = this.listOptionEntries(method, entries, paramsArgument);
+  private renderRequestOptions(optionEntries: readonly string[]): string {
     return optionEntries.length === 1 ? 'options' : `{ ${optionEntries.join(', ')} }`;
   }
 
   /**
    * Lists the entries of the options the HTTP helper is called with: the request options, the
-   * spread options and, when there is a header to send, one `headers` entry that merges them under
+   * method's request defaults (`renderRequestDefaults`, M2a task 28), the spread options and, when
+   * there is a header to send, one `headers` entry that merges them under
    * the caller's own headers with `buildHeaders`, so `options.headers` overrides a header parameter.
-   * The headers are the `Content-Type` `resolveContentTypeMediaType` names, if any (ruling M2-Q46,
-   * a `+json` body, F19), the header parameters' entries, then the `Accept` `resolveAcceptMediaType`
-   * names, if any, in one object as the reference SDK writes them (AN, `beta/files.ts:87-91`,
+   * Under per-endpoint security the operation's `__security` comes last, after `...options` as O7
+   * places it, so a caller cannot replace it (protocol task 43).
+   * The headers are the resource's default headers (`OptionTransportService.renderResourceHeaders`,
+   * M2a task 27), the
+   * `Content-Type` `resolveContentTypeMediaType` names, if any (ruling M2-Q46, a `+json` body, F19),
+   * the header parameters' entries, then the `Accept` `resolveAcceptMediaType` names, if any, in one
+   * object as the reference SDK writes them (AN, `beta/files.ts:87-91`,
    * `typescript-output-observed.md`; erratum 40-R2, evidence CF: two DELETEs checked against a
-   * nearby spec). The entries that say how the response is read come last
+   * nearby spec). The entries that say how the response is read follow the headers
    * (`StreamingMethodService.listReadEntries`): `__binaryResponse: true` for a binary response, so
    * the runtime hands back the unread `Response` (F15, AN-M2b 9), and `stream` for a stream (F14).
    *
    * @param method - the method.
-   * @param entries - what the params add to the request, from `renderRequestEntries`.
-   * @param paramsArgument - the params argument's name, or `null`.
+   * @param methodArguments - what the params add to the request, from `renderRequestEntries`, and
+   *   the params argument's name, which a dual-mode stream reads its discriminator from.
+   * @param owner - the class that holds the method, whose resource's default headers are sent.
+   * @param model - the SDK model, whose client and casing write `__security`.
    * @returns the entries as TypeScript, in that order.
    */
   private listOptionEntries(
     method: IMethodModel,
-    entries: IRequestEntries,
-    paramsArgument: string | null,
+    { entries, paramsArgument }: IMethodArguments,
+    owner: IMethodOwner,
+    model: ISdkModel,
   ): string[] {
+    const security = this.parts.securityRequirementService.renderRequirement(
+      method,
+      model.client,
+      model.casing,
+    );
     const acceptMediaType = resolveAcceptMediaType(method);
     const contentTypeMediaType = resolveContentTypeMediaType(method);
     const headers = [
+      ...this.parts.optionTransportService.renderResourceHeaders(method, owner.defaultHeaders),
       ...(contentTypeMediaType === null
         ? []
         : [`'Content-Type': ${this.parts.literalTypeService.renderLiteral(contentTypeMediaType)}`]),
@@ -297,11 +313,31 @@ export class ResourceMethodService {
     ];
     return [
       ...entries.options,
+      ...this.renderRequestDefaults(method),
       '...options',
       ...(headers.length === 0
         ? []
         : [`headers: buildHeaders([{ ${headers.join(', ')} }, options?.headers])`]),
       ...this.parts.streamingMethodService.listReadEntries(method, paramsArgument),
+      ...(security === null ? [] : [`__security: ${security}`]),
+    ];
+  }
+
+  /**
+   * Writes the method's own request defaults (`default_request_options`, F12 contract 2), as
+   * `timeout: 2000` and `maxRetries: 0`, each only when the method sets it. They follow the params
+   * entries and precede `...options`, so a per-request option beats the method's value, which beats
+   * the client's (ruling M2-Q45).
+   *
+   * @param method - the method.
+   * @returns the entries as TypeScript; empty when the method has no request defaults.
+   */
+  private renderRequestDefaults(method: IMethodModel): string[] {
+    const timeoutMs = method.requestDefaults?.timeoutMs ?? null;
+    const maxRetries = method.requestDefaults?.maxRetries ?? null;
+    return [
+      ...(timeoutMs === null ? [] : [`timeout: ${timeoutMs}`]),
+      ...(maxRetries === null ? [] : [`maxRetries: ${maxRetries}`]),
     ];
   }
 
@@ -359,14 +395,15 @@ export class ResourceMethodService {
    *
    * @param method - a paginated method.
    * @param path - the written path.
-   * @param entries - the request options the params add, from `renderRequestEntries`.
+   * @param optionEntries - the entries of the options the HTTP helper is called with, from
+   *   `listOptionEntries`.
    * @param model - the SDK model, whose casing names the page class.
    * @returns the return type, then the call, which the caller sends through the client.
    */
   private renderListCall(
     method: IMethodModel,
     path: string,
-    entries: IRequestEntries,
+    optionEntries: readonly string[],
     model: ISdkModel,
   ): [string, string] {
     const { pagination } = method;
@@ -386,8 +423,8 @@ export class ResourceMethodService {
         : page;
     const call =
       method.httpMethod === HttpMethod.get
-        ? `getAPIList(${path}, ${page}, ${this.renderRequestOptions(method, entries, null)})`
-        : `requestAPIList(${page}, { ${[`method: '${method.httpMethod}'`, `path: ${path}`, ...this.listOptionEntries(method, entries, null)].join(', ')} })`;
+        ? `getAPIList(${path}, ${page}, ${this.renderRequestOptions(optionEntries)})`
+        : `requestAPIList(${page}, { ${[`method: '${method.httpMethod}'`, `path: ${path}`, ...optionEntries].join(', ')} })`;
     return [`PagePromise<${itemsPage}, ${itemType}>`, call];
   }
 

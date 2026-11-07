@@ -1,0 +1,117 @@
+import {
+  type ICasingModel,
+  type IClientModel,
+  type IMethodModel,
+  type ISecurityRequirementModel,
+  defaultInitialisms,
+  HttpMethod,
+  ModelNamingService,
+} from '@stainlex/sdk-model';
+import { describe, expect, it } from 'vitest';
+
+import { SecurityRequirementService } from './security-requirement.service.js';
+import { TypeScriptNamingService } from './typescript-naming.service.js';
+
+/** The casing of a config with no `custom_casings`. */
+const casing: ICasingModel = { initialisms: defaultInitialisms, overrides: [] };
+
+/** A client with no options or schemes, per-endpoint security as given. */
+function buildClient(isPerEndpointSecurity: boolean): IClientModel {
+  return {
+    className: 'Acme',
+    environmentVariablePrefix: 'ACME',
+    options: [],
+    securitySchemes: [],
+    testCredentialOptionNames: [],
+    defaultHeaders: [],
+    environments: [],
+    retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },
+    isPerEndpointSecurity,
+    idempotencyHeader: null,
+    timeoutMs: 60000,
+    methods: [],
+  };
+}
+
+/** A `GET /pings` method whose effective security is the alternatives given. */
+function buildMethod(
+  securityAlternatives: ReadonlyArray<readonly ISecurityRequirementModel[]>,
+): IMethodModel {
+  return {
+    name: 'list',
+    specPointer: '',
+    httpMethod: HttpMethod.get,
+    path: '/pings',
+    parameters: [],
+    paramsTypeName: null,
+    bodyParameterName: null,
+    requestMediaType: null,
+    responseType: null,
+    responseEnvelopeProperty: null,
+    isResponseEnvelopePropertyRequired: false,
+    responseTypeName: null,
+    responseMediaType: null,
+    unmodelledShapes: [],
+    aliasOf: null,
+    excludedTargets: [],
+    deprecation: null,
+    isDocumented: true,
+    snippets: [],
+    responseStatuses: ['200'],
+    securityAlternatives,
+    examples: [],
+    requestMediaTypes: [],
+    responseMediaTypes: [],
+    paramsComposedModels: [],
+    paramsObjectConstraints: null,
+    pagination: null,
+    requestDefaults: null,
+  };
+}
+
+describe('SecurityRequirementService.renderRequirement', () => {
+  const service = new SecurityRequirementService(
+    new TypeScriptNamingService(new ModelNamingService()),
+  );
+  const perEndpointClient = buildClient(true);
+
+  it('writes nothing without per-endpoint security', () => {
+    const method = buildMethod([[{ schemeName: 'BearerAuth', scopes: [] }]]);
+
+    expect(service.renderRequirement(method, buildClient(false), casing)).toBeNull();
+  });
+
+  it('writes one alternative as an object, keyed by the camelCased scheme name', () => {
+    const method = buildMethod([[{ schemeName: 'BearerAuth', scopes: [] }]]);
+
+    expect(service.renderRequirement(method, perEndpointClient, casing)).toBe(
+      '{ bearerAuth: true }',
+    );
+  });
+
+  it('writes several alternatives as an array, {} among them, and the schemes of one together', () => {
+    const method = buildMethod([
+      [],
+      [
+        { schemeName: 'ApiKeyAuth', scopes: [] },
+        { schemeName: 'bearer', scopes: [] },
+      ],
+    ]);
+
+    expect(service.renderRequirement(method, perEndpointClient, casing)).toBe(
+      '[{}, { apiKeyAuth: true, bearer: true }]',
+    );
+  });
+
+  it('writes {} for an operation with no effective security', () => {
+    expect(service.renderRequirement(buildMethod([]), perEndpointClient, casing)).toBe('{}');
+  });
+
+  it('writes the scopes an OAuth2 requirement asks for', () => {
+    const method = buildMethod([[{ schemeName: 'OAuth', scopes: ['read', 'write'] }]]);
+
+    expect(service.renderRequirement(method, perEndpointClient, casing)).toBe(
+      '{ oAuth: ["read", "write"] }',
+    );
+  });
+});

@@ -4,6 +4,7 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
 import {
   clientMemberNames,
   constructorOptionNames,
+  tokenReplayMemberNames,
 } from '../constants/client-member-names.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
@@ -45,13 +46,27 @@ export class ClientMemberShapeService {
    */
   listMemberShapes(model: ISdkModel): IUnwritableShape[] {
     const helperNames = this.listHelperNames(model);
-    const baseMemberNames = [...clientMemberNames, ...helperNames];
+    const baseMemberNames = [...this.listBaseMemberNames(model), ...helperNames];
     return [
       ...this.listHelperShapes(model, helperNames),
       ...this.listOptionShapes(model, baseMemberNames),
       ...this.listResourceShapes(model, baseMemberNames),
       ...this.listMethodShapes(model, baseMemberNames),
     ];
+  }
+
+  /**
+   * Names the members of `Base<Client>` for this client: every client's, and the token replay's
+   * when it has an OAuth2 client-credentials scheme (an `oauth2` scheme with a token URL), the only
+   * client that writes it (task 44 review I1).
+   */
+  private listBaseMemberNames(model: ISdkModel): readonly string[] {
+    const hasClientCredentialsScheme = model.client.securitySchemes.some(
+      ({ kind, tokenUrl }) => kind === SecuritySchemeKind.oauth2 && tokenUrl !== null,
+    );
+    return hasClientCredentialsScheme
+      ? [...clientMemberNames, ...tokenReplayMemberNames]
+      : clientMemberNames;
   }
 
   /** Names the helper of each scheme the auth writer writes one for: every scheme but digest. */
@@ -71,10 +86,11 @@ export class ClientMemberShapeService {
    * such as `key` and `key_auth`, which both write `keyAuth`.
    */
   private listHelperShapes(model: ISdkModel, helperNames: readonly string[]): IUnwritableShape[] {
+    const baseMemberNames = this.listBaseMemberNames(model);
     return this.listHelperSchemes(model).flatMap((scheme, index) => {
       const helperName = helperNames[index] ?? '';
       const isTaken =
-        clientMemberNames.includes(helperName) || helperNames.indexOf(helperName) < index;
+        baseMemberNames.includes(helperName) || helperNames.indexOf(helperName) < index;
       return isTaken
         ? [
             toUnwritableShape(

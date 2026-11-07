@@ -4,10 +4,11 @@ import { credentialRoleNames } from '../constants/credential-role-names.constant
 import {
   anything,
   choice,
-  durationSchema,
   either,
   flag,
   group,
+  headerMap,
+  headerNamePattern,
   mapOf,
   real,
   text,
@@ -107,6 +108,9 @@ const clientOptionSchema: SchemaObject = group(
  *
  * @remarks
  * Backs the F2 acceptance that the schema offers `read_env` with a description under `client_settings.opts.*`. Durations accept milliseconds or ISO 8601.
+ * `default_timeout` is checked here only as a number or a string: the SDK model parses it
+ * (`DurationService`) and raises `Config/InvalidDuration` at the key for any other value, so a bad
+ * duration is reported beside every other finding instead of stopping the run (F12, M2a task 28).
  */
 export const clientSettingsSchema: SchemaObject = group(
   'Settings for the generated client: options, headers, retries and timeouts.',
@@ -116,15 +120,26 @@ export const clientSettingsSchema: SchemaObject = group(
     default_client_example_name: text('The variable name the client has in examples.'),
     default_env_prefix: text('The prefix of generated environment variable names.'),
     idempotency: group('Idempotency-key handling.', {
-      header: text('The header that carries the idempotency key.'),
+      header: {
+        ...text(
+          "The header that carries the idempotency key: an HTTP header name of letters, digits and !#$%&'*+-.^_`|~, such as Idempotency-Key.",
+        ),
+        pattern: headerNamePattern,
+      },
     }),
     omit_stainless_headers: flag('Stops every X-Stainless-* header from being sent.'),
-    default_headers: { type: 'object', description: 'Headers sent on every request.' },
-    default_timeout: { ...durationSchema, description: 'The default timeout of one request.' },
+    default_headers: headerMap(
+      "Headers sent on every request, by HTTP header name of letters, digits and !#$%&'*+-.^_`|~.",
+    ),
+    default_timeout: either(
+      ['number', 'string'],
+      'The default timeout of one request: milliseconds, or an ISO 8601 duration of days to seconds such as PT60S.',
+      { examples: [60000, 'PT60S'] },
+    ),
     default_retries: group('The retry policy for failed requests.', {
-      max_retries: whole('Retries per request; 0 turns retrying off.'),
-      initial_delay_seconds: real('The wait before the first retry.'),
-      max_delay_seconds: real('The cap on the exponential backoff.'),
+      max_retries: { ...whole('Retries per request; 0 turns retrying off.'), minimum: 0 },
+      initial_delay_seconds: { ...real('The wait before the first retry.'), minimum: 0 },
+      max_delay_seconds: { ...real('The cap on the exponential backoff.'), minimum: 0 },
     }),
     response_headers: mapOf(text('A header value.'), 'Purpose unconfirmed in the reference.'),
     python: group('Python-only client settings.', {

@@ -81,6 +81,33 @@
  * for an environment URL with a `{var}` no option fills (ruling N7, D82) and for one that does not
  * parse once each `{var}` is replaced, and `Environment/ProtocolRelativeURL` for one starting `//`.
  *
+ * An option's `send_in_header`, `send_as_query_param`, `send_as_body_param` and
+ * `send_as_path_param`, and `client_settings.default_headers` with every header name under it, are
+ * F10's (M2a task 26): the option's value is sent on every request as that header, query
+ * parameter, body property or path parameter, and the default headers on every request. How a
+ * target writes each transport is UNCONFIRMED (ruling N6, D82). The SDK model refuses a second
+ * transport key on one option, and a default header whose value is not a string, with
+ * `Config/NotYetHonoured`.
+ *
+ * A resource's `default_request_options.headers`, with every header name under it, is F10's (M2a
+ * task 27): the headers are sent on every request of that resource and of its sub-resources, the
+ * nearest resource's value winning for one name (UNCONFIRMED). The SDK model refuses a header whose
+ * value is not a string, and the key under `$client`, with `Config/NotYetHonoured`, and reports it
+ * under `$shared`, which has no methods, with `Config/KeyNotApplicable`.
+ *
+ * `client_settings.default_timeout`, `client_settings.default_retries` with its `max_retries`,
+ * `initial_delay_seconds` and `max_delay_seconds`, and a method's `default_request_options` with its
+ * `timeout` and `max_retries` are F12's (M2a task 28): the client's timeout and retry policy, and a
+ * method's own, which a per-request option beats and which beat the client's. The SDK model raises
+ * `Config/InvalidDuration` for a timeout that is neither a non-negative integer of milliseconds nor
+ * an ISO 8601 duration of days, hours, minutes and seconds, and refuses a method `timeout: null`, and
+ * an alias's own `default_request_options`, with `Config/NotYetHonoured` (ruling N8). A resource's
+ * `default_request_options` keys other than `headers` stay unhonoured.
+ *
+ * `client_settings.idempotency` and its `header` are F12's (M2a task 29): every non-GET request
+ * sends its idempotency key, `stainless-node-retry-<uuid4>` unless the caller gives one, in that
+ * header, the same key on every attempt. Without `header`, no key is sent.
+ *
  * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38; M2a
  * tasks 47 and 48, which supersede ruling R22): every value is honoured, carried in the SDK model's
  * `querySettings` and sent by the runtime's query encoder.
@@ -115,6 +142,22 @@ export const honouredKeys: readonly string[] = [
   'client_settings.opts.*.example',
   'client_settings.opts.*.default',
   'client_settings.opts.*.server_variable',
+  'client_settings.opts.*.send_in_header',
+  'client_settings.opts.*.send_as_query_param',
+  'client_settings.opts.*.send_as_body_param',
+  'client_settings.opts.*.send_as_path_param',
+  'client_settings.default_headers',
+  'resources.*.default_request_options.headers',
+  'client_settings.default_timeout',
+  'client_settings.default_retries',
+  'client_settings.default_retries.max_retries',
+  'client_settings.default_retries.initial_delay_seconds',
+  'client_settings.default_retries.max_delay_seconds',
+  'resources.*.methods.*.default_request_options',
+  'resources.*.methods.*.default_request_options.timeout',
+  'resources.*.methods.*.default_request_options.max_retries',
+  'client_settings.idempotency',
+  'client_settings.idempotency.header',
   'client_settings.default_client_name',
   'client_settings.default_env_prefix',
   'query_settings',

@@ -16,6 +16,8 @@ export { WorkspaceFileWriteFailedException } from './exceptions/workspace-file-w
 export type { IClientOptionAuthConfig } from './interfaces/i-client-option-auth-config.js';
 export type { IClientOptionConfig } from './interfaces/i-client-option-config.js';
 export type { IClientSettingsConfig } from './interfaces/i-client-settings-config.js';
+export type { IDefaultRetriesConfig } from './interfaces/i-default-retries-config.js';
+export type { IIdempotencyConfig } from './interfaces/i-idempotency-config.js';
 export type { IConfigDocument } from './interfaces/i-config-document.js';
 export type { IConfigModule } from './interfaces/i-config-module.js';
 export type { DefaultSections } from './interfaces/i-default-sections.js';
@@ -34,6 +36,7 @@ export type { IKeyOwnershipEntry } from './interfaces/i-key-ownership-entry.js';
 export type { IKeyPositionIndex } from './interfaces/i-key-position-index.js';
 export type { IMatchesSchemaTargetConfig } from './interfaces/i-matches-schema-target-config.js';
 export type { IMethodConfig } from './interfaces/i-method-config.js';
+export type { IMethodRequestOptionsConfig } from './interfaces/i-method-request-options-config.js';
 export type { IMethodStreamingConfig } from './interfaces/i-method-streaming-config.js';
 export type { IStreamingConfig } from './interfaces/i-streaming-config.js';
 export type { IStreamingHandlerConfig } from './interfaces/i-streaming-handler-config.js';
@@ -57,6 +60,7 @@ export type {
 export type { IReadmeExampleRequestsConfig } from './interfaces/i-readme-example-requests-config.js';
 export type { IResolvedEditions } from './interfaces/i-resolved-editions.js';
 export type { IResourceConfig } from './interfaces/i-resource-config.js';
+export type { IResourceRequestOptionsConfig } from './interfaces/i-resource-request-options-config.js';
 export type { IQuerySettingsConfig } from './interfaces/i-query-settings-config.js';
 export type { IMultipartSettingsConfig } from './interfaces/i-multipart-settings-config.js';
 export type { ISettingsConfig } from './interfaces/i-settings-config.js';

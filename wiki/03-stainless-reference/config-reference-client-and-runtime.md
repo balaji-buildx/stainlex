@@ -88,6 +88,12 @@ OAuth 2.0 was a paid feature [C]:
 | `client_settings.python.default_http_limits.max_keepalive_connections` | integer | no | httpx default | Python keep-alive connection limit. | [F22](../02-spec/f22-python.md) |
 | `client_settings.python.default_http_limits.keepalive_expiry` | number (s) | no | httpx default | Python idle keep-alive expiry. | [F22](../02-spec/f22-python.md) |
 
+**Note, 2026-11-07 (M2a task 30), beside `client_settings.idempotency.header`.** The observed form of the key is
+`stainless-node-retry-<uuid4>`, not the docs' `stainless-retry-<uuid>`: Anthropic's TypeScript SDK 0.85.0 writes
+it ([SDK runtime features](sdk-runtime-features.md), evidence row 4), and the conformance scenario
+`f12-acceptance-5` asserts `^stainless-node-retry-` against stainlex's TypeScript SDK. The row's text stays as
+recorded.
+
 ### Client option — `client_settings.opts.*`
 
 | Key | Type | Req | Default | Meaning | Owner |

@@ -1,9 +1,4 @@
-import {
-  type IMethodModel,
-  type ISdkModel,
-  ParameterLocation,
-  RequestEncoding,
-} from '@stainlex/sdk-model';
+import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
 
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { IResourceFileParts } from '../interfaces/i-resource-file-parts.js';
@@ -11,10 +6,7 @@ import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
-import { resolveAcceptMediaType } from '../constants/accept-media-type.constant.js';
-import { resolveContentTypeMediaType } from '../constants/content-type-media-type.constant.js';
 import { paginationFilePath, topLevelFilePath } from '../constants/resource-file-paths.constant.js';
-import { isStreamReturned } from '../constants/streaming-method.constant.js';
 import { isFileArgumentSent, isFileSent } from '../constants/upload-writing.constant.js';
 
 /** The client file, which imports the types of the methods that sit on the client. */
@@ -61,6 +53,7 @@ export class ResourceFileService {
     model: ISdkModel,
   ): ITypeScriptSourceFile {
     const { filePath, resource } = location;
+    const { methodImportService } = this.parts;
     const methods = this.parts.resourceLayoutService.listWrittenMethods(resource.methods);
     const children = this.parts.resourceLayoutService.listChildren(location, locations);
     const typeDeclarations = [
@@ -74,10 +67,11 @@ export class ResourceFileService {
         ...this.parts.webhookMethodService.buildImports(location, model),
         this.importFrom(filePath, 'src/core/resource.ts', ['APIResource']),
         this.importFrom(filePath, 'src/core/api-promise.ts', ['APIPromise']),
-        ...this.buildHeaderImports(filePath, methods),
+        ...methodImportService.buildHeaderImports(filePath, methods, resource.defaultHeaders),
+        ...methodImportService.buildErrorImports(filePath, methods, model),
         this.importFrom(filePath, 'src/internal/request-options.ts', ['RequestOptions']),
-        ...this.buildUploadImports(filePath, methods, isFileSent(methods)),
-        ...this.buildStreamImports(filePath, methods),
+        ...methodImportService.buildUploadImports(filePath, methods, isFileSent(methods)),
+        ...methodImportService.buildStreamImports(filePath, methods),
         ...this.buildPageImports(filePath, methods, model),
         ...children.map((child) =>
           this.parts.sourceFileRendererService.buildNamespaceImport(
@@ -164,7 +158,9 @@ export class ResourceFileService {
     return {
       path: topLevelFilePath,
       imports: [
-        ...(isFileSent(methods) ? [this.importUploadable(topLevelFilePath)] : []),
+        ...(isFileSent(methods)
+          ? [this.parts.methodImportService.importUploadable(topLevelFilePath)]
+          : []),
         ...this.buildPageClassImports(topLevelFilePath, methods, model),
         ...this.buildModelImports(
           topLevelFilePath,
@@ -186,10 +182,15 @@ export class ResourceFileService {
   buildClientMethodImports(model: ISdkModel): ITypeScriptImport[] {
     const methods = this.parts.resourceLayoutService.listWrittenMethods(model.client.methods);
     const typeNames = this.parts.resourceTypeDeclarationService.listMethodTypeNames(methods, model);
+    const { methodImportService } = this.parts;
     return [
-      ...this.buildHeaderImports(clientFilePath, methods),
-      ...this.buildUploadImports(clientFilePath, methods, isFileArgumentSent(methods)),
-      ...this.buildStreamImports(clientFilePath, methods),
+      ...methodImportService.buildHeaderImports(clientFilePath, methods, []),
+      ...methodImportService.buildUploadImports(
+        clientFilePath,
+        methods,
+        isFileArgumentSent(methods),
+      ),
+      ...methodImportService.buildStreamImports(clientFilePath, methods),
       ...this.buildPageImports(clientFilePath, methods, model),
       ...(typeNames.length === 0
         ? []
@@ -236,84 +237,6 @@ export class ResourceFileService {
           this.importFrom(fromPath, 'src/core/pagination.ts', ['PagePromise']),
           this.importFrom(fromPath, paginationFilePath, pageClassNames),
         ];
-  }
-
-  /**
-   * Imports `buildHeaders` from the runtime when a method of the file sends a header: an `Accept` of
-   * its own (`resolveAcceptMediaType`: erratum 40-R2, T12), a `Content-Type` of its own
-   * (`resolveContentTypeMediaType`) or a header parameter (F19), which it
-   * merges under the caller's headers; none otherwise.
-   */
-  private buildHeaderImports(
-    fromPath: string,
-    methods: readonly IMethodModel[],
-  ): ITypeScriptImport[] {
-    return methods.some(
-      (method) =>
-        resolveAcceptMediaType(method) !== null ||
-        resolveContentTypeMediaType(method) !== null ||
-        method.parameters.some(({ location }) => location === ParameterLocation.header),
-    )
-      ? [this.importFrom(fromPath, 'src/internal/headers.ts', ['buildHeaders'])]
-      : [];
-  }
-
-  /**
-   * Imports what the file's methods need to send a non-JSON body (F15): `Uploadable` when the file
-   * names it, `multipartFormRequestOptions` for a multipart body, and `stringifyQuery` with the SDK's
-   * `queryFormat` for a form-urlencoded body; none otherwise.
-   *
-   * @param fromPath - the importing file.
-   * @param methods - the file's written methods.
-   * @param isUploadableNamed - whether the file writes a file type: any file parameter for a resource
-   *   file, which declares its params types too (`isFileSent`); only a positional one for
-   *   `src/client.ts`, whose params types live in `top-level.ts` (`isFileArgumentSent`).
-   * @returns the import statements.
-   */
-  private buildUploadImports(
-    fromPath: string,
-    methods: readonly IMethodModel[],
-    isUploadableNamed: boolean,
-  ): ITypeScriptImport[] {
-    const isEncodedAs = (encoding: RequestEncoding): boolean =>
-      methods.some(({ requestEncoding }) => requestEncoding === encoding);
-    return [
-      ...(isUploadableNamed ? [this.importUploadable(fromPath)] : []),
-      ...(isEncodedAs(RequestEncoding.multipart)
-        ? [this.importFrom(fromPath, 'src/internal/uploads.ts', ['multipartFormRequestOptions'])]
-        : []),
-      ...(isEncodedAs(RequestEncoding.formUrlEncoded)
-        ? [
-            this.importFrom(fromPath, 'src/internal/utils/query.ts', [
-              'queryFormat',
-              'stringifyQuery',
-            ]),
-          ]
-        : []),
-    ];
-  }
-
-  /**
-   * Imports what the file's streaming methods return (F14): `Stream`, and `JSONLDecoder` for a JSON
-   * Lines response with no block (MB-1); none otherwise.
-   */
-  private buildStreamImports(
-    fromPath: string,
-    methods: readonly IMethodModel[],
-  ): ITypeScriptImport[] {
-    return [
-      ...(isStreamReturned(methods, false)
-        ? [this.importFrom(fromPath, 'src/core/streaming.ts', ['Stream'])]
-        : []),
-      ...(isStreamReturned(methods, true)
-        ? [this.importFrom(fromPath, 'src/internal/decoders/jsonl.ts', ['JSONLDecoder'])]
-        : []),
-    ];
-  }
-
-  /** Imports the runtime's `Uploadable` type, which a file parameter is written as (F15). */
-  private importUploadable(fromPath: string): ITypeScriptImport {
-    return this.importFrom(fromPath, 'src/core/uploads.ts', ['type Uploadable']);
   }
 
   /** Imports named bindings of one generated file into another. */
@@ -381,10 +304,13 @@ export class ResourceFileService {
         })),
         ...methods.map((method) =>
           this.parts.resourceMethodService.buildMethodMember(
-            location.names.join('.'),
+            {
+              path: location.names.join('.'),
+              clientReference: 'this._client',
+              defaultHeaders: resource.defaultHeaders,
+            },
             method,
             model,
-            'this._client',
           ),
         ),
         ...this.parts.webhookMethodService.buildMethodMembers(location, model),

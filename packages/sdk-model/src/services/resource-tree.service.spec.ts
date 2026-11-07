@@ -401,3 +401,117 @@ describe('ResourceTreeService', () => {
     expect(findResource(model.resources, 'accounts').isCustom).toBe(true);
   });
 });
+
+describe('ResourceTreeService: resource default headers (F10, M2a task 27)', () => {
+  it('a sub-resource inherits X-Cards, and the nearest resource wins for a name in any case', async () => {
+    const { model, diagnostics } = await buildWithResources([
+      '  accounts:',
+      '    default_request_options:',
+      "      headers: { X-Cards: '1', X-Scope: outer }",
+      '    methods:',
+      '      retrieve: get /accounts/{id}',
+      '    subresources:',
+      '      cards:',
+      '        default_request_options:',
+      '          headers: { x-scope: inner }',
+      '        methods:',
+      '          retrieve: get /accounts/cards/{card_id}',
+    ]);
+    const accounts = findResource(model.resources, 'accounts');
+
+    expect(listCodes(diagnostics)).toEqual([]);
+    expect(accounts.defaultHeaders).toEqual([
+      { name: 'X-Cards', value: '1' },
+      { name: 'X-Scope', value: 'outer' },
+    ]);
+    expect(findResource(accounts.subresources, 'cards').defaultHeaders).toEqual([
+      { name: 'X-Cards', value: '1' },
+      { name: 'x-scope', value: 'inner' },
+    ]);
+  });
+
+  it('two spellings of one header on a resource are one header, the later winning (OD-24, OD-29)', async () => {
+    const { model, diagnostics } = await buildWithResources([
+      '  accounts:',
+      '    default_request_options:',
+      '      headers: { X-A: one, X-B: b, x-a: two }',
+      '    methods:',
+      '      retrieve: get /accounts/{id}',
+    ]);
+
+    expect(listCodes(diagnostics)).toEqual([]);
+    expect(findResource(model.resources, 'accounts').defaultHeaders).toEqual([
+      { name: 'X-B', value: 'b' },
+      { name: 'x-a', value: 'two' },
+    ]);
+  });
+
+  it('a resource without default_request_options sends no headers of its own', async () => {
+    const { model } = await buildInlineSdkModel(specYaml, fixtureConfig);
+
+    expect(findResource(model.resources, 'accounts').defaultHeaders).toEqual([]);
+  });
+
+  it('a header whose value is not a string is Config/NotYetHonoured at its key and is not sent', async () => {
+    const { model, diagnostics } = await buildWithResources([
+      '  accounts:',
+      '    default_request_options:',
+      "      headers: { X-Count: 2, X-Cards: '1' }",
+      '    methods:',
+      '      retrieve: get /accounts/{id}',
+    ]);
+
+    expect(
+      listTreeFindings(diagnostics).map(({ code, severity, location }) => [
+        code,
+        severity,
+        location.config?.keyPath,
+      ]),
+    ).toEqual([
+      [
+        'Config/NotYetHonoured',
+        DiagnosticSeverity.error,
+        'resources.accounts.default_request_options.headers.X-Count',
+      ],
+    ]);
+    expect(findResource(model.resources, 'accounts').defaultHeaders).toEqual([
+      { name: 'X-Cards', value: '1' },
+    ]);
+  });
+
+  it('default_request_options is Config/NotYetHonoured under $client and Config/KeyNotApplicable under $shared', async () => {
+    const { diagnostics } = await buildWithResources([
+      '  $client:',
+      '    default_request_options:',
+      "      headers: { X-Client: '1' }",
+      '    methods:',
+      '      health: get /health',
+      '  $shared:',
+      '    default_request_options:',
+      "      headers: { X-Shared: '1' }",
+      '    models: { account: Account }',
+      '  accounts:',
+      '    methods:',
+      '      retrieve: get /accounts/{id}',
+    ]);
+
+    expect(
+      listTreeFindings(diagnostics).map(({ code, severity, location }) => [
+        code,
+        severity,
+        location.config?.keyPath,
+      ]),
+    ).toEqual([
+      [
+        'Config/NotYetHonoured',
+        DiagnosticSeverity.error,
+        'resources.$client.default_request_options',
+      ],
+      [
+        'Config/KeyNotApplicable',
+        DiagnosticSeverity.error,
+        'resources.$shared.default_request_options',
+      ],
+    ]);
+  });
+});

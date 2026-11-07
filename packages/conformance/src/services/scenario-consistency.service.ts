@@ -32,11 +32,14 @@ const gapEnds = ['from', 'to'] as const;
  * - `response` only for a `withResponse` call, and never inside a run;
  * - every `sameAs` (request headers and query, expected response headers) and every gap end below
  *   the number of expected requests;
- * - every `pattern` compiles with {@link matcherPatternFlags}, multipart part matchers included;
+ * - every `pattern` compiles with {@link matcherPatternFlags}, multipart part matchers and an expected
+ *   error's `message` included (M2a client task 27);
  * - every `$file` is a top-level `args` value, and no two share a `name`, case aside
  *   ({@link ScenarioConsistencyService.assertFileArguments});
  * - every `binary.hangAfterBytes` is below its `size`
  *   ({@link ScenarioConsistencyService.assertBinaryResponses}).
+ *
+ * A matcher inside a run of a concurrent call is not listed, as before.
  */
 export class ScenarioConsistencyService {
   /**
@@ -242,7 +245,10 @@ export class ScenarioConsistencyService {
     }
   }
 
-  /** Every value matcher of an expectation, with its node, in source order of the expectation. */
+  /**
+   * Every value matcher of an expectation, with its node: the request matchers, the response header
+   * matchers, then the error message matchers.
+   */
   private listMatcherSites(
     expectation: IScenarioExpectation,
     segments: readonly string[],
@@ -272,7 +278,17 @@ export class ScenarioConsistencyService {
         matcher,
       })),
     );
-    return [...requestSites, ...partSites, ...responseSites];
+    const messageSites = expectation.outcomes.flatMap((outcome, outcomeIndex) =>
+      outcome.error?.message === undefined
+        ? []
+        : [
+            {
+              segments: [...segments, 'outcomes', String(outcomeIndex), 'error', 'message'],
+              matcher: outcome.error.message,
+            },
+          ],
+    );
+    return [...requestSites, ...partSites, ...responseSites, ...messageSites];
   }
 
   /** A matcher's `sameAs` names an expected request, and its `pattern` compiles. */

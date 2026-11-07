@@ -57,6 +57,7 @@ export function createMethodBindingService(shared: ISdkModelSharedServices): Met
       shared.nestedTypeNamingService,
     ),
     carriedExtensionService: shared.carriedExtensionService,
+    durationService: shared.durationService,
     schemaExtensionService: shared.schemaExtensionService,
     endpointShapeReportService: new EndpointShapeReportService(
       specPointerService,

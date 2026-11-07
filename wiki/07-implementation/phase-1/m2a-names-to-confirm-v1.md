@@ -74,3 +74,6 @@ Names the foundation implementers added (tasks 2–9) beyond the plans:
 - Path parameters (task 7): `PathParameterShapeService.describeComposition`.
 
 **Confirmed (2026-11-06).** The user accepted all of these names as listed.
+
+**Note, 2026-11-07 (protocol task 44, review I2):** row 18 gains the block slots `authFields` (alternative
+`credentialFields`) and `authReplay` (alternative `tokenReplay`), both protocol 44. Both are to confirm.

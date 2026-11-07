@@ -172,6 +172,7 @@ function buildMethod(
     paramsComposedModels: [],
     paramsObjectConstraints: null,
     pagination: null,
+    requestDefaults: null,
   };
 }
 
@@ -193,6 +194,7 @@ function buildThingsModel(
     deprecation: null,
     isCustom: false,
     webhookUnwrapMethods: [],
+    defaultHeaders: [],
   };
   return { model: { ...acme, resources: [resource], models }, resource };
 }

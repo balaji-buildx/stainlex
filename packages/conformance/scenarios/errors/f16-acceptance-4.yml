@@ -1,0 +1,12 @@
+fixture: client-core
+description: 'F16 acceptance 4: aborting an in-flight request after 100 ms raises the abort error, and the request is not retried.'
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards/c1
+    responses: [{ action: hang }]
+calls: [{ target: cards.retrieve, args: { card_id: c1 }, mode: abortAfterMs, abortAfterMs: 100 }]
+expect:
+  requests: [{ method: GET, path: /cards/c1 }]
+  outcomes: [{ error: { kind: abort } }]
+divergences: []

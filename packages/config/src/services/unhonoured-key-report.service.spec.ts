@@ -157,6 +157,22 @@ describe('UnhonouredKeyReportService', () => {
     expect(reportFixture('client-keys.yml')).toEqual([]);
   });
 
+  it('default_headers, its header names and the four send_* option keys raise nothing (F10, M2a task 26)', () => {
+    expect(reportFixture('client-transports.yml')).toEqual([]);
+  });
+
+  it('resources.*.default_request_options.headers and its header names raise nothing, on a resource and a sub-resource (F10, M2a task 27)', () => {
+    expect(reportFixture('resource-headers.yml')).toEqual([]);
+  });
+
+  it("default_timeout, default_retries and a method's default_request_options raise nothing, on a resource and a sub-resource (F12, M2a task 28)", () => {
+    expect(reportFixture('request-defaults.yml')).toEqual([]);
+  });
+
+  it('client_settings.idempotency and its header raise nothing (F12, M2a task 29)', () => {
+    expect(reportFixture('idempotency.yml')).toEqual([]);
+  });
+
   it('raises nothing for a config of honoured keys only, dotted map names included', () => {
     expect(reportFixture('honoured-only.yml')).toEqual([]);
   });

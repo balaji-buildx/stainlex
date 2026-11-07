@@ -1,0 +1,78 @@
+openapi: 3.0.3
+info:
+  title: Conformance Client Core API
+  version: 1.0.0
+paths:
+  /cards:
+    get:
+      operationId: listCards
+      responses:
+        '200':
+          description: The cards.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Card'
+    post:
+      operationId: createCard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+      responses:
+        '200':
+          description: The created card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /cards/export:
+    get:
+      operationId: exportCards
+      responses:
+        '200':
+          description: The exported card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+  /cards/{card_id}:
+    get:
+      operationId: getCard
+      parameters:
+        - name: card_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+components:
+  schemas:
+    Card:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+security:
+  - BearerAuth: []

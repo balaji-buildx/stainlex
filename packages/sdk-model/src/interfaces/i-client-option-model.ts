@@ -1,5 +1,6 @@
 import type { CredentialRole } from '../enums/credential-role.enum.js';
 import type { PrimitiveKind } from '../enums/primitive-kind.enum.js';
+import type { IOptionTransportModel } from './i-option-transport-model.js';
 
 /** A value a client option holds: its `default` or `example`, of the option's `type` (F10). */
 export type ClientOptionValue = string | number | boolean;
@@ -38,4 +39,10 @@ export interface IClientOptionModel {
   serverVariable: string | null;
   /** The value the option resolves to after its argument and its environment variable, or `null`. */
   defaultValue: ClientOptionValue | null;
+  /**
+   * Where the option's resolved value is sent on every request, from its first `send_in_header`,
+   * `send_as_query_param`, `send_as_body_param` or `send_as_path_param` in source order, or `null`
+   * when it has none (F10 contract 6). An option that resolves to `null` sends nothing.
+   */
+  transport: IOptionTransportModel | null;
 }

@@ -28,6 +28,7 @@ import { ResourceIndexFileService } from './services/resource-index-file.service
 import { RuntimeFilesService } from './services/runtime-files.service.js';
 import { MultipartFormatFillService } from './services/multipart-format-fill.service.js';
 import { StreamingHandlerFillService } from './services/streaming-handler-fill.service.js';
+import { SecuritySchemeShapeService } from './services/security-scheme-shape.service.js';
 import { SourceFileRendererService } from './services/source-file-renderer.service.js';
 import type { TypeDeclarationService } from './services/type-declaration.service.js';
 import { TypeScriptNamingService } from './services/typescript-naming.service.js';
@@ -207,7 +208,12 @@ function createClientFileParts(
   | 'streamingHandlerFillService'
   | 'multipartFormatFillService'
 > {
-  const { resourceLayoutService, resourceMethodService, resourceFileService } = resourceServices;
+  const {
+    resourceLayoutService,
+    resourceMethodService,
+    resourceFileService,
+    optionTransportService,
+  } = resourceServices;
   const clientClassService = new ClientClassService(
     typeScriptNamingService,
     typeDeclarationService,
@@ -226,6 +232,7 @@ function createClientFileParts(
       clientClassService,
       new ClientBaseUrlService(typeScriptNamingService),
       new ClientAuthHeaderService(typeScriptNamingService, sourceFileRendererService),
+      optionTransportService,
     ],
     runtimeFilesService,
   );
@@ -294,6 +301,7 @@ function createUnwritableShapeFinderService(
       typeScriptNamingService,
       resourceLayoutService,
       new ClientMemberShapeService(typeScriptNamingService, resourceLayoutService),
+      new SecuritySchemeShapeService(),
     ),
     methodShapeService: new MethodShapeService(
       typeDeclarationService,

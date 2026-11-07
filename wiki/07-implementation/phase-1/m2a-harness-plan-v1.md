@@ -396,3 +396,17 @@ suggest-and-confirm.
 | Run | `IDriverRunRequest`, `IDriverRunOutcome`, `IDriverInput`, `IScenarioRunContext`, `IScenarioResult` | 17 |
 | Core | `ConformanceRunnerService`, `ChildProcessDriverRunner`, `IConformanceRequest`, `IConformanceReport`, `IBuildWithModel`, `buildWithModel`, `resolveIsolatedEnvironment`, `ConformanceFixtureBuildException`, `ConformanceDriverMissingException` | 18 |
 | Data, e2e | fixture `basic`; `harness/harness-smoke-1`; `test/e2e/m2a-conformance.e2e.spec.ts` | 19 |
+
+## Amendment, 2026-11-07 (M2a client task 27)
+
+This amends "The scenario format"; the text above stays as written. Client task 27 extends harness tasks
+13 and 14:
+- `IExpectedError` gains `message?: IValueMatcher`, which checks the error's message as the one value of a
+  value list (`equals`, `present`, `absent` or `pattern`). The schema refuses `sameAs` there, because it
+  names a recorded request, which has no message.
+- The loader compiles a message `pattern` as it compiles every other one, so a bad regular expression is
+  refused at load, at its node.
+- `OutcomeComparisonService` reports a mismatch as `call <n> error message: expected …, got '<message>'`.
+- The first user is the `client` row: `f10-acceptance-2` (`{kind: client, message: {pattern:
+  ACME_API_KEY}}`) and `f10-acceptance-4` (`{pattern: Ambiguous URL}`), against the new fixture
+  `client-core`.

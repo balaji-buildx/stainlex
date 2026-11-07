@@ -163,6 +163,14 @@ Read from the same `@anthropic-ai/sdk` 0.85.0 `src/`. Paraphrased.
 |---|---|---|
 | 22 | The constructor builds one options object from the caller's other options, the resolved credentials and the resolved base URL (falling back to the default URL), and stores it as the protected `_options` at the end of construction. `withOptions` (row 2) spreads `_options` first, so a copy keeps every option the caller gave. AN carries the resolved `baseURL` unconditionally, since it has no environments. Stainlex stores the caller's other options with the resolved `baseURL` binding, and carries `baseURL` only when it was given rather than taken from an environment, and the override names no environment; otherwise it passes `null` (F10 contract 8) | `client.ts:388-393` (options), `:416` (`_options`), `:425-439` (`withOptions`) |
 
+### Append, 2026-11-07 (M2a task 26): the default query
+
+Read from the same `@anthropic-ai/sdk` 0.85.0 `src/`. Paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| 23 | The protected `defaultQuery()` only returns the `defaultQuery` option, and `buildURL` reads it on every call. The query is rebuilt from the path's query, then the default query, then the call's, whenever the default query or the path query is non-empty. The option's doc says a request removes a default parameter by setting it to `undefined`, and removes a default header by setting it to `null`. Stainlex fills `defaultQuery()` with the options sent as query parameters, before the option (ruling N6). It rebuilds the query only when the default query or the call's query is non-empty, so a path's own query is kept as written otherwise (row 20) | `client.ts:310-323` (option docs), `:449-451` (`defaultQuery`), `:530-533` (merge) |
+
 ## Skip and deprecation on referenced components (2026-11-06, M2a task 9)
 
 Read from `cloudflare/cloudflare-typescript` at `6dbe1fc4` (release v7.3.0) against the pinned Cloudflare
@@ -286,6 +294,14 @@ unverified one takes `(body)` like `parseUnsafe`. The SDK declares `standardwebh
    review I1). Lithic never uses `format: 'raw'`.
 4. **The event type name** is `<Resource><Method>Event` (`WebhooksUnwrapEvent`), in the websocket types' family;
    lithic's is `ParsedWebhookEvent`.
+
+### Append, 2026-11-07 (M2a protocol task 44): form bodies
+
+Read from the same `@anthropic-ai/sdk` 0.85.0 `src/`. Paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| 24 | The private `buildBody` sends a `FormData` body and a `URLSearchParams` body as they are, with no body headers of their own, so `fetch` sets the multipart or form content type. A plain object body whose call headers give `content-type: application/x-www-form-urlencoded` is encoded with the client's `stringifyQuery` and sent with that content type; any other object is JSON. Stainlex's runtime passes `URLSearchParams` through (row 16), which the OAuth2 token request uses; the `FormData` and form-object branches are F15 | `client.ts:1002-1045` (`FormData` `:1021`, `URLSearchParams` `:1023`, form object `:1034-1041`) |
 
 ## Related
 

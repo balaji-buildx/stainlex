@@ -289,25 +289,97 @@ describe('ConfigValidationService', () => {
     ]);
   });
 
-  it('timeout: "fast" is Config/SchemaViolation at its line', () => {
+  it('timeout: "fast" validates, because the SDK model owns the duration grammar (F12, M2a task 28)', () => {
     const { config, diagnostics } = validateFixture('timeout-not-a-duration.yml');
+
+    expect(diagnostics.map(({ code }) => code)).not.toContain('Config/SchemaViolation');
+    expect(config?.client_settings?.default_timeout).toBe('fast');
+  });
+
+  it('a client default_timeout of a boolean is still Config/SchemaViolation', () => {
+    const { config, diagnostics } = validateData({
+      ...defaultedSections,
+      organization: { name: 'acme' },
+      client_settings: { default_timeout: true },
+    });
 
     expect(config).toBeNull();
     expect(
-      diagnostics.filter((diagnostic) => diagnostic.code === 'Config/SchemaViolation'),
-    ).toEqual([
-      expect.objectContaining({
-        severity: DiagnosticSeverity.error,
-        location: {
-          spec: null,
-          config: {
-            file: join(fixtureDirectory, 'timeout-not-a-duration.yml'),
-            line: 4,
-            column: 3,
-            keyPath: 'client_settings.default_timeout',
+      diagnostics.map(({ code, location }) => [code, location.config?.keyPath]),
+    ).toContainEqual(['Config/SchemaViolation', 'client_settings.default_timeout']);
+  });
+
+  it('a negative retry count or delay is Config/SchemaViolation at its key (F12, M2a task 28)', () => {
+    const { config, diagnostics } = validateData({
+      ...defaultedSections,
+      organization: { name: 'acme' },
+      client_settings: {
+        default_retries: { max_retries: -1, initial_delay_seconds: -0.5, max_delay_seconds: -3 },
+      },
+      resources: {
+        cards: {
+          methods: {
+            list: { endpoint: 'get /cards', default_request_options: { max_retries: -1 } },
           },
         },
-      }),
+      },
+    });
+
+    expect(config).toBeNull();
+    expect(
+      diagnostics
+        .map(({ code, location }) => [code, location.config?.keyPath])
+        .filter(([, keyPath]) => keyPath?.includes('.default_') === true),
+    ).toEqual([
+      ['Config/SchemaViolation', 'client_settings.default_retries.max_retries'],
+      ['Config/SchemaViolation', 'client_settings.default_retries.initial_delay_seconds'],
+      ['Config/SchemaViolation', 'client_settings.default_retries.max_delay_seconds'],
+      [
+        'Config/SchemaViolation',
+        'resources.cards.methods.list.default_request_options.max_retries',
+      ],
+    ]);
+  });
+
+  it('zero retries, zero delays and a fractional method max_retries validate', () => {
+    const { config, diagnostics } = validateData({
+      ...defaultedSections,
+      organization: { name: 'acme' },
+      client_settings: {
+        default_retries: { max_retries: 0, initial_delay_seconds: 0, max_delay_seconds: 0 },
+      },
+      resources: {
+        cards: {
+          methods: {
+            list: { endpoint: 'get /cards', default_request_options: { max_retries: 1.5 } },
+          },
+        },
+      },
+    });
+
+    expect(diagnostics).toEqual([]);
+    expect(config).not.toBeNull();
+  });
+
+  it('a method timeout of a boolean is still Config/SchemaViolation', () => {
+    const { config, diagnostics } = validateData({
+      ...defaultedSections,
+      organization: { name: 'acme' },
+      resources: {
+        cards: {
+          methods: {
+            list: { endpoint: 'get /cards', default_request_options: { timeout: true } },
+          },
+        },
+      },
+    });
+
+    expect(config).toBeNull();
+    expect(
+      diagnostics.map(({ code, location }) => [code, location.config?.keyPath]),
+    ).toContainEqual([
+      'Config/SchemaViolation',
+      'resources.cards.methods.list.default_request_options.timeout',
     ]);
   });
 
@@ -339,6 +411,10 @@ describe('ConfigValidationService', () => {
       new Set(['Config/SchemaViolation']),
     );
     expect(summarise(diagnostics)).toContainEqual([
+      'Config/SchemaViolation',
+      'resources.accounts.methods.list.deprecated.typescirpt',
+    ]);
+    expect(summarise(diagnostics)).not.toContainEqual([
       'Config/SchemaViolation',
       'resources.accounts.methods.list.deprecated',
     ]);
@@ -453,5 +529,125 @@ describe('ConfigValidationService', () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
+  });
+});
+
+describe('ConfigValidationService idempotency.header (F12, M2a task 29)', () => {
+  it.each(['', 'Idempotency Key'])(
+    'idempotency.header %j is Config/SchemaViolation at its key (F12, M2a task 29)',
+    (header) => {
+      const { config, diagnostics } = validateData({
+        ...defaultedSections,
+        organization: { name: 'acme' },
+        client_settings: { idempotency: { header } },
+      });
+
+      expect(config).toBeNull();
+      expect(
+        diagnostics.map(({ code, location }) => [code, location.config?.keyPath]),
+      ).toContainEqual(['Config/SchemaViolation', 'client_settings.idempotency.header']);
+    },
+  );
+
+  it('idempotency.header Idempotency-Key validates', () => {
+    const { config, diagnostics } = validateData({
+      ...defaultedSections,
+      organization: { name: 'acme' },
+      client_settings: { idempotency: { header: 'Idempotency-Key' } },
+    });
+
+    expect(diagnostics.map(({ code }) => code)).not.toContain('Config/SchemaViolation');
+    expect(config?.client_settings?.idempotency?.header).toBe('Idempotency-Key');
+  });
+});
+
+describe('ConfigValidationService default header names (F10, M2a task 30, carried from task 27)', () => {
+  it.each([
+    [
+      'client_settings.default_headers',
+      { client_settings: { default_headers: { 'X Trace': '1' } } },
+      'client_settings.default_headers.X Trace',
+    ],
+    [
+      'client_settings.default_headers, for an empty name',
+      { client_settings: { default_headers: { '': '1' } } },
+      'client_settings.default_headers[""]',
+    ],
+    [
+      'client_settings.default_headers, for a name with a dot and a space',
+      { client_settings: { default_headers: { 'X.Trace Id': '1' } } },
+      'client_settings.default_headers["X.Trace Id"]',
+    ],
+    [
+      "a resource's default_request_options.headers",
+      {
+        resources: {
+          cards: { default_request_options: { headers: { 'X Cards': '1' } }, methods: {} },
+        },
+      },
+      'resources.cards.default_request_options.headers.X Cards',
+    ],
+  ])(
+    'a refused header name in %s is one Config/SchemaViolation, at the name',
+    (_, section, keyPath) => {
+      const { config, diagnostics } = validateData({
+        ...defaultedSections,
+        organization: { name: 'acme' },
+        ...section,
+      });
+
+      expect(config).toBeNull();
+      expect(summarise(diagnostics)).toEqual([['Config/SchemaViolation', keyPath]]);
+    },
+  );
+
+  it('a refused header name is located at its own line and column in the file', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'stainlex-config-'));
+    try {
+      const path = join(directory, 'stainless.yml');
+      writeFileSync(
+        path,
+        [
+          'organization: { name: acme }',
+          'environments: {}',
+          'resources: {}',
+          'readme: {}',
+          'client_settings:',
+          '  default_headers:',
+          "    X Trace: '1'",
+          '',
+        ].join('\n'),
+      );
+      const collector = new DiagnosticCollector(diagnosticCatalogue);
+      const document = configModule.configLoaderService.load(path, collector);
+      configModule.configValidationService.validate(document, collector);
+
+      expect(
+        collector
+          .list()
+          .map(({ code, location }) => [
+            code,
+            location.config?.keyPath,
+            location.config?.line,
+            location.config?.column,
+          ]),
+      ).toEqual([['Config/SchemaViolation', 'client_settings.default_headers.X Trace', 7, 5]]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('header names X-Trace, X.Trace and X-Cards validate', () => {
+    const { config, diagnostics } = validateData({
+      ...defaultedSections,
+      organization: { name: 'acme' },
+      client_settings: { default_headers: { 'X-Trace': '1', 'X.Trace': '1' } },
+      resources: {
+        cards: { default_request_options: { headers: { 'X-Cards': '1' } }, methods: {} },
+      },
+    });
+
+    expect(diagnostics.map(({ code }) => code)).not.toContain('Config/SchemaViolation');
+    expect(config?.client_settings?.default_headers).toEqual({ 'X-Trace': '1', 'X.Trace': '1' });
   });
 });

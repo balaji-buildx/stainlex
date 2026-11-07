@@ -1,16 +1,17 @@
 import type { IMethodDiscriminatorConfig } from './i-method-discriminator-config.js';
+import type { IMethodRequestOptionsConfig } from './i-method-request-options-config.js';
 import type { IMethodStreamingConfig } from './i-method-streaming-config.js';
 import type { IWebhookKeyOptionConfig } from './i-webhook-key-option-config.js';
-
 /**
  * The object form of a `resources.<r>.methods.<name>` entry (F6).
  *
  * @remarks
  * Only the keys the SDK model reads are typed here: the variant, the endpoint, the alias target, the
- * per-target inclusion, deprecation and docs keys, the positional, envelope and body-name keys, and
- * `paginated` (F13), a `websocket` method's path, event and query schemas, `description` and
- * `summary` (F14), the `streaming` block (F14, MB-2, task 71), and a webhook-unwrap method's keys (F17), which are typed so the keys each
- * variant cannot apply are reported.
+ * per-target inclusion, deprecation and docs keys, the positional, envelope and body-name keys,
+ * `paginated` (F13), `default_request_options` (F12, M2a task 28), a `websocket` method's path,
+ * event and query schemas, `description` and `summary` (F14), the `streaming` block (F14, MB-2,
+ * task 71), and a webhook-unwrap method's keys (F17), which are typed so the keys each variant
+ * cannot apply are reported.
  * Every other key of the object form is still reported as not yet honoured by the unhonoured-key
  * report.
  */
@@ -69,4 +70,6 @@ export interface IMethodConfig {
   readonly summary?: string;
   /** The block that makes the method an SSE or JSON Lines stream (F14). */
   readonly streaming?: IMethodStreamingConfig;
+  /** The method's own timeout and retry count, which beat the client's (F12 contract 2). */
+  readonly default_request_options?: IMethodRequestOptionsConfig;
 }

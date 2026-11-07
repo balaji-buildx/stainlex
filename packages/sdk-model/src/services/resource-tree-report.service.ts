@@ -7,9 +7,13 @@ import {
 } from '../constants/reserved-resource-names.constant.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 
+/** The resource key that holds the headers every request of the resource sends (F10). */
+const requestOptionsKey = 'default_request_options';
+
 /**
  * The resource keys each reserved resource cannot apply, reported rather than ignored silently (P1):
- * `$client` is no resource class, and `$shared` holds models only (`Config/KeyNotApplicable`, D49).
+ * `$client` is no resource class, and `$shared` holds models only (`Config/KeyNotApplicable`, D49),
+ * so it sends no request its `default_request_options` could apply to (M2a task 27).
  */
 const unappliedKeysByReservedName: ReadonlyMap<string, readonly string[]> = new Map([
   [
@@ -23,7 +27,10 @@ const unappliedKeysByReservedName: ReadonlyMap<string, readonly string[]> = new 
       'use_namespace_in_type_names',
     ],
   ],
-  [sharedResourceName, ['subresources', 'description', 'custom', 'skip', 'only', 'deprecated']],
+  [
+    sharedResourceName,
+    ['subresources', 'description', 'custom', 'skip', 'only', 'deprecated', requestOptionsKey],
+  ],
 ]);
 
 /** A snake_case name: lowercase words of letters and digits joined by single underscores. */
@@ -45,8 +52,10 @@ export class ResourceTreeReportService {
 
   /**
    * Reports what the reserved resources set but cannot hold: each key a reserved resource cannot
-   * apply (`Config/KeyNotApplicable`, Error, D49) and each method under `$shared`
-   * (`Resource/SharedHasMethod`, Error, ruling M39).
+   * apply (`Config/KeyNotApplicable`, Error, D49), `$client`'s `default_request_options`
+   * (`Config/NotYetHonoured`, Error, M2a task 27: whether Stainless sends those headers on the
+   * client's own methods is UNCONFIRMED, so they are refused rather than guessed) and each method
+   * under `$shared` (`Resource/SharedHasMethod`, Error, ruling M39).
    *
    * @param context - the build context.
    */
@@ -58,6 +67,14 @@ export class ResourceTreeReportService {
           this.reportNotApplicable([...keyTokens, keyName], reservedName, context);
         }
       }
+    }
+    const clientTokens = ['resources', clientResourceName];
+    if (context.keyOrder.listChildNames(clientTokens).includes(requestOptionsKey)) {
+      this.refuse(
+        [...clientTokens, requestOptionsKey],
+        `whether ${clientResourceName}'s headers are sent on the client's own methods is unconfirmed, so they are not sent`,
+        context,
+      );
     }
     const methodsTokens = ['resources', sharedResourceName, 'methods'];
     for (const methodName of context.keyOrder.listChildNames(methodsTokens)) {

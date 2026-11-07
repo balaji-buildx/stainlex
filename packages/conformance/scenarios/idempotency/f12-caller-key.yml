@@ -1,0 +1,22 @@
+fixture: client-core
+description: "F12 contract 7: a caller's idempotency_key k is never overwritten, so all three attempts of a retried POST send k."
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: POST
+    path: /cards
+    responses:
+      - { action: respond, status: 503 }
+      - { action: respond, status: 503 }
+      - { action: respond, status: 200, body: { id: c1 } }
+calls:
+  - target: cards.create
+    args: { name: n }
+    requestOptions: { idempotency_key: k }
+    mode: await
+expect:
+  requests:
+    - { method: POST, path: /cards, headers: { idempotency-key: { equals: k } } }
+    - { method: POST, path: /cards, headers: { idempotency-key: { equals: k } } }
+    - { method: POST, path: /cards, headers: { idempotency-key: { equals: k } } }
+  outcomes: [{ result: { id: c1 } }]
+divergences: []

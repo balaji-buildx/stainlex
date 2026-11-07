@@ -75,11 +75,17 @@ export enum UnwritableShapeKind {
   /** A client method, or a top-level resource, named like another member of the client. */
   clientMemberCollision = 'clientMemberCollision',
   /**
-   * A security scheme whose credentials the target cannot send: only bearer, basic and header API
-   * keys are written (OAuth2 and an API key outside a header are refused). A digest scheme is
-   * skipped with a Warning, not refused.
+   * A security scheme whose credentials the target cannot send: an API key in a cookie (phase 2).
+   * OAuth2 client credentials are `oauth2ClientCredentials`. A digest scheme is skipped with a
+   * Warning, not refused.
    */
   unsupportedSecurityScheme = 'unsupportedSecurityScheme',
+  /**
+   * An OAuth2 scheme with a client-credentials flow, whose SDK fetches and refreshes its own token.
+   * It has its own kind, and so its own owner, because protocol task 45 (M2) writes it while a cookie
+   * key waits for phase 2.
+   */
+  oauth2ClientCredentials = 'oauth2ClientCredentials',
   /**
    * An `x-stainless-auth` key on a scheme it does not apply to (`scheme_keyword` beside an API key,
    * `disable_base64` beside anything but basic), which the writer would drop silently.
@@ -90,8 +96,13 @@ export enum UnwritableShapeKind {
    * bound to a digest scheme does not count, since digest is not written for TypeScript.
    */
   missingCredentialOption = 'missingCredentialOption',
-  /** More than one security scheme under per-endpoint security. */
-  multipleSecuritySchemes = 'multipleSecuritySchemes',
+  /**
+   * A client option bound to a security scheme whose `send_*` transport sends it anywhere but where
+   * the scheme sends it. The scheme alone sends a bound option, so per-endpoint security can leave
+   * it out; a transport elsewhere would be dropped silently (task 26 concern 7, decision OD-32,
+   * UNCONFIRMED).
+   */
+  authBoundTransport = 'authBoundTransport',
   /**
    * Two security schemes that would write the same HTTP header, compared case-insensitively (bearer
    * and basic both write `Authorization`), so one credential would replace the other.
@@ -109,6 +120,12 @@ export enum UnwritableShapeKind {
    * resolves it against, so it is refused rather than rewritten (ruling OD-21, UNCONFIRMED).
    */
   protocolRelativeEnvironment = 'protocolRelativeEnvironment',
+  /**
+   * A client option that fills a path parameter (`send_as_path_param`) whose type its own `type`
+   * cannot be assigned to, such as an `integer` option for a `string` parameter. The fallback would
+   * not compile, and no source says how Stainless converts it (F10, UNCONFIRMED). Unconfirmed name.
+   */
+  pathTransportTypeMismatch = 'pathTransportTypeMismatch',
   /** No package name for the target, which its own tests import. */
   noPackageName = 'noPackageName',
   /** Object types nested deeper than the writer's formatter can format. */

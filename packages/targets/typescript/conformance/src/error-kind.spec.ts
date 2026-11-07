@@ -28,6 +28,7 @@ describe('toDriverError', () => {
       message: '404 no account',
       status: 404,
       requestID: null,
+      errorClass: 'not_found',
     });
     expect(toDriverError(new TypeError('bad'))).toEqual({
       kind: ErrorKind.client,
@@ -35,6 +36,7 @@ describe('toDriverError', () => {
       message: 'bad',
       status: null,
       requestID: null,
+      errorClass: null,
     });
   });
 
@@ -49,6 +51,7 @@ describe('toDriverError', () => {
       message: 'boom',
       status: null,
       requestID: null,
+      errorClass: null,
     });
   });
 
@@ -80,13 +83,59 @@ describe('toDriverError', () => {
   it('ignores a requestID the error only inherits', () => {
     const inheritedId = 'req_inherited';
 
-    /** An error whose request id is a prototype getter, not its own property. */
-    class InheritedIdError extends APIConnectionError {
+    /**
+     * An error whose request id is a prototype getter, not its own property. It sits outside the
+     * `APIError` tree, because `APIError` declares `requestID` as a field, which an accessor cannot
+     * override.
+     */
+    class InheritedIdError extends Error {
       get requestID(): string {
         return inheritedId;
       }
     }
 
-    expect(toDriverError(new InheritedIdError({})).requestID).toBeNull();
+    expect(toDriverError(new InheritedIdError()).requestID).toBeNull();
+  });
+
+  it('a status error reports its neutral error class, and 418 is api (M2a task 31)', () => {
+    const errorClassByStatus = [400, 401, 403, 404, 409, 422, 429, 500, 503, 418].map(
+      (status) =>
+        toDriverError(APIError.generate(status, undefined, undefined, new Headers())).errorClass,
+    );
+
+    expect(errorClassByStatus).toEqual([
+      'bad_request',
+      'authentication',
+      'permission_denied',
+      'not_found',
+      'conflict',
+      'unprocessable_entity',
+      'rate_limit',
+      'internal_server',
+      'internal_server',
+      'api',
+    ]);
+  });
+
+  it('a connection, timeout, abort or client error reports no error class (M2a task 31)', () => {
+    const errorClasses = [
+      new APIConnectionError({}),
+      new APIConnectionTimeoutError(),
+      new APIUserAbortError(),
+      new StainlexError('missing apiKey'),
+    ].map((caught) => toDriverError(caught).errorClass);
+
+    expect(errorClasses).toEqual([null, null, null, null]);
+  });
+
+  it('reads the requestID an APIError takes from x-request-id', () => {
+    const notFound = APIError.generate(
+      404,
+      undefined,
+      undefined,
+      new Headers({ 'x-request-id': 'req_9' }),
+    );
+
+    expect(toDriverError(notFound).requestID).toBe('req_9');
   });
 });

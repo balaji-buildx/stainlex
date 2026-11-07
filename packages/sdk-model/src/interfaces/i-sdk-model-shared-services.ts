@@ -2,6 +2,7 @@ import type { KeyPathService } from '@stainlex/config';
 import type { SpecPointerService } from '@stainlex/openapi';
 
 import type { CarriedExtensionService } from '../services/carried-extension.service.js';
+import type { DurationService } from '../services/duration.service.js';
 import type { MediaTypeChoiceService } from '../services/media-type-choice.service.js';
 import type { ModelNamingService } from '../services/model-naming.service.js';
 import type { NamingOverrideExtensionService } from '../services/naming-override-extension.service.js';
@@ -64,4 +65,6 @@ export interface ISdkModelSharedServices {
   streamingModelService: StreamingModelService;
   /** Reads and checks the SDK-wide `streaming.on_event` handlers (F14). */
   streamingHandlerService: StreamingHandlerService;
+  /** Reads the config's timeouts: the client's and each method's (F12). */
+  durationService: DurationService;
 }

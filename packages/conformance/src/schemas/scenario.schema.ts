@@ -6,36 +6,22 @@ import { FileSource } from '../enums/file-source.enum.js';
 import { GapKind } from '../enums/gap-kind.enum.js';
 import { RequestOrder } from '../enums/request-order.enum.js';
 import { ResponseEnd } from '../enums/response-end.enum.js';
-import { ScriptedAction } from '../enums/scripted-action.enum.js';
 import { scenarioIdPattern } from '../constants/scenario-patterns.constant.js';
+import {
+  anyJson,
+  byteCount,
+  closedObject,
+  forbidden,
+  index,
+  isTrue,
+  jsonMap,
+  milliseconds,
+  positiveCount,
+  statusCode,
+  text,
+} from './scenario-primitives.schema.js';
+import { scriptedRouteSchema, webSocketStepSchema } from './scripted-route.schema.js';
 import { webhookSigningSchema } from './webhook-signing.schema.js';
-
-const text: SchemaObject = { type: 'string' };
-const anyJson: SchemaObject = {};
-const index: SchemaObject = { type: 'integer', minimum: 0 };
-const milliseconds: SchemaObject = { type: 'integer', minimum: 0 };
-const byteCount: SchemaObject = { type: 'integer', minimum: 0 };
-const positiveCount: SchemaObject = { type: 'integer', minimum: 1 };
-const statusCode: SchemaObject = { type: 'integer', minimum: 100, maximum: 599 };
-const isTrue: SchemaObject = { const: true };
-const jsonMap: SchemaObject = { type: 'object', additionalProperties: anyJson };
-
-/** A key that a branch forbids: its error is located at the key itself. */
-const forbidden = false;
-
-/**
- * Builds a closed object schema: every key named, nothing else allowed.
- *
- * @param properties - the schema of each key.
- * @param required - the keys that must be present.
- * @returns the object schema.
- */
-function closedObject(
-  properties: Record<string, SchemaObject | boolean>,
-  required: string[] = [],
-): SchemaObject {
-  return { type: 'object', additionalProperties: false, required, properties };
-}
 
 /**
  * Builds the `if`/`then`/`else` pair that makes `key` required exactly when `mode` is `modeValue`.
@@ -52,8 +38,23 @@ function requiredExactlyForMode(modeValue: CallMode, key: string): SchemaObject 
   };
 }
 
+/** The checks a value matcher may make, but `sameAs`. */
+const valueChecks: Record<string, SchemaObject> = {
+  equals: text,
+  present: isTrue,
+  absent: isTrue,
+  pattern: text,
+};
+
 const valueMatcherSchema: SchemaObject = {
-  ...closedObject({ equals: text, present: isTrue, absent: isTrue, sameAs: index, pattern: text }),
+  ...closedObject({ ...valueChecks, sameAs: index }),
+  minProperties: 1,
+  maxProperties: 1,
+};
+
+/** An error message's matcher: `sameAs` names a recorded request, which has no message. */
+const messageMatcherSchema: SchemaObject = {
+  ...closedObject({ ...valueChecks, sameAs: forbidden }),
   minProperties: 1,
   maxProperties: 1,
 };
@@ -117,7 +118,13 @@ const expectedGapSchema = closedObject(
 );
 
 const expectedErrorSchema = closedObject(
-  { kind: { enum: Object.values(ErrorKind) }, status: statusCode, requestID: text },
+  {
+    kind: { enum: Object.values(ErrorKind) },
+    status: statusCode,
+    requestID: text,
+    errorClass: text,
+    message: messageMatcherSchema,
+  },
   ['kind'],
 );
 
@@ -152,116 +159,6 @@ const scenarioExpectationSchema = closedObject(
     origins: { type: 'array', items: text },
   },
   ['requests', 'outcomes'],
-);
-
-/** A close code `ws` can send: not 1004, 1005, 1006 or 1015, which are reserved (RFC 6455 §7.4.1). */
-const sendableCloseCode: SchemaObject = {
-  type: 'integer',
-  anyOf: [
-    { minimum: 1000, maximum: 1003 },
-    { minimum: 1007, maximum: 1014 },
-    { minimum: 3000, maximum: 4999 },
-  ],
-};
-
-/**
- * Builds the schema of one WebSocket step on one side: exactly one of the given keys.
- *
- * @param lastStep - the side's own key: `terminate` on the server, `waitMs` on the client.
- * @returns the step schema.
- */
-function webSocketStepSchema(lastStep: Record<string, SchemaObject>): SchemaObject {
-  return {
-    type: 'array',
-    items: {
-      ...closedObject({
-        send: anyJson,
-        receive: positiveCount,
-        close: sendableCloseCode,
-        ...lastStep,
-      }),
-      minProperties: 1,
-      maxProperties: 1,
-    },
-  };
-}
-
-const scriptedBinarySchema = closedObject(
-  { size: byteCount, chunkSize: positiveCount, hangAfterBytes: byteCount },
-  ['size', 'chunkSize'],
-);
-
-/** The actions that take no key but `action`. */
-const bareActions = [ScriptedAction.hang, ScriptedAction.resetSocket, ScriptedAction.refuse];
-
-const scriptedResponseSchema: SchemaObject = {
-  ...closedObject(
-    {
-      action: { enum: Object.values(ScriptedAction) },
-      status: statusCode,
-      headers: { type: 'object', additionalProperties: text },
-      body: anyJson,
-      rawBody: text,
-      delayMs: milliseconds,
-      chunks: { type: 'array', items: text, minItems: 1 },
-      chunkDelayMs: milliseconds,
-      binary: scriptedBinarySchema,
-      webSocket: webSocketStepSchema({ terminate: isTrue }),
-    },
-    ['action'],
-  ),
-  allOf: [
-    {
-      if: { properties: { action: { const: ScriptedAction.respond } } },
-      then: { required: ['status'] },
-    },
-    {
-      if: { properties: { action: { const: ScriptedAction.delayHeaders } } },
-      then: { required: ['status', 'delayMs'] },
-    },
-    {
-      if: { properties: { action: { const: ScriptedAction.chunks } } },
-      then: {
-        required: ['status', 'chunks'],
-        properties: { body: forbidden, rawBody: forbidden, delayMs: forbidden },
-      },
-      else: { properties: { chunks: forbidden, chunkDelayMs: forbidden } },
-    },
-    {
-      if: { properties: { action: { const: ScriptedAction.binary } } },
-      then: {
-        required: ['status', 'binary'],
-        properties: { body: forbidden, rawBody: forbidden, delayMs: forbidden },
-      },
-      else: { properties: { binary: forbidden } },
-    },
-    {
-      if: { properties: { action: { const: ScriptedAction.webSocket } } },
-      then: {
-        required: ['webSocket'],
-        properties: { status: forbidden, headers: forbidden, body: forbidden, rawBody: forbidden },
-      },
-      else: { properties: { webSocket: forbidden } },
-    },
-    {
-      if: { properties: { action: { enum: bareActions } } },
-      then: {
-        properties: {
-          status: forbidden,
-          headers: forbidden,
-          body: forbidden,
-          rawBody: forbidden,
-          delayMs: forbidden,
-        },
-      },
-    },
-    { if: { required: ['body'] }, then: { properties: { rawBody: forbidden } } },
-  ],
-};
-
-const scriptedRouteSchema = closedObject(
-  { method: text, path: text, responses: { type: 'array', items: scriptedResponseSchema } },
-  ['method', 'path', 'responses'],
 );
 
 /**

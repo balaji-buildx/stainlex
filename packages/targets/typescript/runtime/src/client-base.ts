@@ -18,8 +18,10 @@ import { isAsyncIterable, isBlobShaped, isResponseShaped } from './internal/uplo
 import { readEnv } from './internal/utils/env';
 import { queryFormat, stringifyQuery } from './internal/utils/query';
 import { sleep } from './internal/utils/sleep';
+import { uuid4 } from './internal/utils/uuid';
 import { isAbsoluteURL, isEmptyObj, safeJSON } from './internal/utils/values';
 // @stainlex-slot clientImports
+import { ClientCredentialsTokenManager } from './internal/oauth';
 // @stainlex-slot-end
 
 // @stainlex-slot environments
@@ -35,7 +37,22 @@ export interface ClientOptions {
   /**
    * Defaults to process.env['STAINLEX_API_KEY'].
    */
-  apiKey?: string | undefined;
+  apiKey?: string | null | undefined;
+
+  /**
+   * Defaults to process.env['STAINLEX_BEARER_TOKEN'].
+   */
+  bearerToken?: string | null | undefined;
+
+  /**
+   * Defaults to process.env['STAINLEX_CLIENT_ID'].
+   */
+  clientId?: string | null | undefined;
+
+  /**
+   * Defaults to process.env['STAINLEX_CLIENT_SECRET'].
+   */
+  clientSecret?: string | null | undefined;
 
   /**
    * Which named environment to send requests to. The first is the default.
@@ -73,6 +90,20 @@ export interface ClientOptions {
    */
   // @stainlex-slot-end
   maxRetries?: number | undefined;
+
+  /**
+   * Headers sent with every request, after the client's own and its credentials.
+   *
+   * A request removes one by setting it to `null` in its own `headers`.
+   */
+  defaultHeaders?: HeadersLike | undefined;
+
+  /**
+   * Query parameters sent with every request.
+   *
+   * A request removes one by setting it to `undefined` in its own `query`.
+   */
+  defaultQuery?: Record<string, string | undefined> | undefined;
 }
 
 /** A function with the signature of the global `fetch`, which the client sends requests with. */
@@ -143,7 +174,10 @@ export class BaseStainlexClient {
   static DEFAULT_TIMEOUT = /* @stainlex-slot defaultTimeout */ 60000;
 
   // @stainlex-slot optionFields
-  apiKey: string;
+  apiKey: string | null;
+  bearerToken: string | null;
+  clientId: string | null;
+  clientSecret: string | null;
   // @stainlex-slot-end
 
   baseURL: string;
@@ -152,30 +186,61 @@ export class BaseStainlexClient {
 
   private fetch: Fetch;
   protected _options: ClientOptions;
+  // @stainlex-slot authFields
+  /**
+   * For each call that sent an OAuth2 token, how to discard the token its latest attempt sent, so a
+   * 401 can stop it being reused. The calls are the keys, so a finished call holds nothing.
+   */
+  #tokenInvalidators = new WeakMap<FinalRequestOptions, () => void>();
+  /** The calls already replayed after a 401, each of which is replayed at most once. */
+  #replayedCalls = new WeakSet<FinalRequestOptions>();
+  /**
+   * The OAuth2 client-credentials tokens of the `OAuth` security scheme. Each client has its own, so a
+   * `withOptions` copy fetches its own tokens.
+   */
+  #oAuthTokens = new ClientCredentialsTokenManager(this, () =>
+    this.clientId === null || this.clientSecret === null ?
+      null
+    : {
+        tokenURL: 'https://auth.example.invalid/oauth/token',
+        clientID: this.clientId,
+        clientSecret: this.clientSecret,
+      },
+  );
+  // @stainlex-slot-end
+  // @stainlex-slot idempotencyHeader
+  protected idempotencyHeader?: string;
+  // @stainlex-slot-end
 
   // @stainlex-slot constructorDoc
   /**
    * The StainlexClient API client. Each resource of the API is a property of the client.
    *
-   * @param {string | undefined} [opts.apiKey=process.env['STAINLEX_API_KEY']]
+   * @param {string | null | undefined} [opts.apiKey=process.env['STAINLEX_API_KEY'] ?? null]
+   * @param {string | null | undefined} [opts.bearerToken=process.env['STAINLEX_BEARER_TOKEN'] ?? null]
+   * @param {string | null | undefined} [opts.clientId=process.env['STAINLEX_CLIENT_ID'] ?? null]
+   * @param {string | null | undefined} [opts.clientSecret=process.env['STAINLEX_CLIENT_SECRET'] ?? null]
    * @param {Environment} [opts.environment=production] - The named environment to send requests to.
    * @param {string} [opts.baseURL=process.env['STAINLEX_BASE_URL'] ?? https://api.example.invalid] - A base URL to use instead of the environment's.
    * @param {number} [opts.timeout=60000] - The time limit on each attempt, in milliseconds.
    * @param {Fetch} [opts.fetch] - The `fetch` function requests are sent with.
    * @param {number} [opts.maxRetries=2] - How many times a transient failure is retried.
+   * @param {HeadersLike} opts.defaultHeaders - Headers sent with every request.
+   * @param {Record<string, string | undefined>} opts.defaultQuery - Query parameters sent with every request.
    */
   // @stainlex-slot-end
   constructor({
     // @stainlex-slot constructorOptions
     baseURL = readEnv('STAINLEX_BASE_URL'),
-    apiKey = readEnv('STAINLEX_API_KEY'),
+    apiKey = readEnv('STAINLEX_API_KEY') ?? null,
+    bearerToken = readEnv('STAINLEX_BEARER_TOKEN') ?? null,
+    clientId = readEnv('STAINLEX_CLIENT_ID') ?? null,
+    clientSecret = readEnv('STAINLEX_CLIENT_SECRET') ?? null,
     // @stainlex-slot-end
     ...opts
   }: ClientOptions = {}) {
     // @stainlex-slot requiredChecks
-    if (apiKey === undefined) {
-      throw new Errors.StainlexError('The STAINLEX_API_KEY environment variable is missing or empty.');
-    }
+    // Every credential is optional, so nothing is required here.
     // @stainlex-slot-end
     // @stainlex-slot baseUrl
     if (baseURL !== undefined && baseURL !== null && opts.environment !== undefined) {
@@ -191,6 +256,9 @@ export class BaseStainlexClient {
     this.fetch = opts.fetch ?? ((url, init): Promise<Response> => fetch(url, init));
     // @stainlex-slot optionAssignments
     this.apiKey = apiKey;
+    this.bearerToken = bearerToken;
+    this.clientId = clientId;
+    this.clientSecret = clientSecret;
     // @stainlex-slot-end
   }
 
@@ -212,6 +280,9 @@ export class BaseStainlexClient {
       // A base URL the override gives clears the environment the copy would otherwise inherit.
       environment: (options.baseURL ?? '') === '' ? this._options.environment : undefined,
       apiKey: this.apiKey,
+      bearerToken: this.bearerToken,
+      clientId: this.clientId,
+      clientSecret: this.clientSecret,
       // @stainlex-slot-end
       ...options,
     });
@@ -226,19 +297,144 @@ export class BaseStainlexClient {
   }
 
   /**
-   * The credentials a request carries: each security scheme's headers, merged in order.
+   * The credentials a request carries: the headers of each security scheme `#selectHelpers` picks
+   * for it, merged in scheme order.
    */
   protected async authHeaders(opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {
-    return buildHeaders([await this.bearerAuth(opts)]);
+    const helpers = this.#selectHelpers(opts);
+    return buildHeaders([
+      helpers.includes('apiKeyAuth') ? await this.apiKeyAuth(opts) : undefined,
+      helpers.includes('bearerAuth') ? await this.bearerAuth(opts) : undefined,
+      helpers.includes('oAuth') ? await this.oAuth(opts) : undefined,
+    ]);
   }
 
   /**
-   * The headers of the `BearerAuth` security scheme.
+   * The credentials a request carries in its query. Every one of the stand-in's schemes sends
+   * headers, so it sends none.
+   */
+  protected authQuery(_opts: FinalRequestOptions): Promise<Record<string, string> | undefined> {
+    return Promise.resolve(undefined);
+  }
+
+  /**
+   * The headers the `ApiKeyAuth` security scheme sends.
+   */
+  protected apiKeyAuth(_opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {
+    return Promise.resolve(buildHeaders([{ 'X-Api-Key': this.apiKey }]));
+  }
+
+  /**
+   * The headers the `BearerAuth` security scheme sends.
    */
   protected bearerAuth(_opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {
-    return Promise.resolve(buildHeaders([{ Authorization: `Bearer ${this.apiKey}` }]));
+    return Promise.resolve(
+      buildHeaders([{ Authorization: this.bearerToken === null ? undefined : `Bearer ${this.bearerToken}` }]),
+    );
+  }
+
+  /**
+   * The headers the `OAuth` security scheme sends: `Authorization: Bearer <token>`, with a token for the
+   * scopes the request's `__security` asks of the scheme. Nothing when the client id or secret is unset.
+   * The token sent is recorded, so a 401 can discard it before the request is replayed.
+   */
+  protected async oAuth(opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {
+    if (this.clientId === null || this.clientSecret === null) {
+      return undefined;
+    }
+    const requested = [opts.__security ?? []].flat().map((alternative) => alternative['oAuth']);
+    const scopes = requested.find((entry): entry is readonly string[] => typeof entry === 'object') ?? [];
+    const token = await this.#oAuthTokens.getToken(scopes);
+    this.#tokenInvalidators.set(opts, () => {
+      this.#oAuthTokens.invalidate(token);
+    });
+    return buildHeaders([{ Authorization: `Bearer ${token}` }]);
+  }
+
+  /**
+   * Sends a call again at once after a 401 rejected the OAuth2 token it sent: the token is discarded,
+   * if it is still the cached one, so the replay is sent with a fresh one.
+   *
+   * The replay is not a retry: it waits for nothing and leaves the retries remaining as they were, so
+   * it sends the same idempotency key and `X-Stainless-Retry-Count` as the rejected attempt. A call is
+   * replayed once, so a second 401 is thrown as `AuthenticationError`. Whether a failure of the replay
+   * is then retried under the remaining retries, as here, is UNCONFIRMED.
+   *
+   * @returns the replay's outcome, or `undefined` when the call sent no OAuth2 token or was replayed
+   *   already.
+   */
+  private async replayWithFreshToken(
+    options: FinalRequestOptions,
+    retriesRemaining: number,
+    response: Response,
+  ): Promise<APIResponseProps | undefined> {
+    const invalidateToken = this.#tokenInvalidators.get(options);
+    if (invalidateToken === undefined || this.#replayedCalls.has(options)) {
+      return undefined;
+    }
+    this.#replayedCalls.add(options);
+    invalidateToken();
+    // Nothing is read from a response that is replayed.
+    await response.body?.cancel().catch(() => undefined);
+    return this.makeRequest(options, retriesRemaining);
+  }
+
+  /**
+   * The helpers of the security schemes whose credentials a request carries. Without `__security`,
+   * every scheme's. With it, the first alternative, in listed order, whose client options are all
+   * set; `{}` picks none. A scheme the client does not have is never set.
+   *
+   * @throws {StainlexError} when no alternative's options are all set, naming the options that
+   * would satisfy each, before anything is sent.
+   */
+  #selectHelpers(opts: FinalRequestOptions): readonly string[] {
+    const schemes: Record<string, { helper: string; options: Record<string, boolean> } | undefined> = {
+      apiKeyAuth: { helper: 'apiKeyAuth', options: { apiKey: this.apiKey !== null } },
+      bearerAuth: { helper: 'bearerAuth', options: { bearerToken: this.bearerToken !== null } },
+      oAuth: {
+        helper: 'oAuth',
+        options: { clientId: this.clientId !== null, clientSecret: this.clientSecret !== null },
+      },
+    };
+    const security = opts.__security;
+    if (security === undefined) {
+      return Object.values(schemes).flatMap((scheme) => (scheme === undefined ? [] : [scheme.helper]));
+    }
+    const choices: string[] = [];
+    for (const alternative of [security].flat()) {
+      const keys = Object.keys(alternative);
+      const picked = keys.flatMap(
+        (key) => (Object.prototype.hasOwnProperty.call(schemes, key) ? schemes[key] : undefined) ?? [],
+      );
+      if (picked.length < keys.length) {
+        continue;
+      }
+      if (picked.every(({ options }) => Object.values(options).every(Boolean))) {
+        return picked.map(({ helper }) => helper);
+      }
+      choices.push(picked.flatMap(({ options }) => Object.keys(options)).join(' and '));
+    }
+    throw new Errors.StainlexError(`No credentials for this request: set ${choices.join(', or ')}.`);
   }
   // @stainlex-slot-end
+
+  /**
+   * The query parameters sent with every request: the options the client sends as query parameters,
+   * then the `defaultQuery` option.
+   */
+  protected defaultQuery(): Record<string, unknown> | undefined {
+    // @stainlex-slot defaultQuery
+    return this._options.defaultQuery;
+    // @stainlex-slot-end
+  }
+
+  /**
+   * The idempotency key of a call that gives none: `stainless-node-retry-` and a random UUID. It is
+   * made once per call, before its first attempt, and sent on every attempt.
+   */
+  protected defaultIdempotencyKey(): string {
+    return `stainless-node-retry-${uuid4()}`;
+  }
 
   /**
    * Encodes a request's query string. Override it to encode a query another way.
@@ -260,17 +456,19 @@ export class BaseStainlexClient {
   }
 
   /**
-   * The URL a request is sent to: the path on the base URL, unless it is absolute, with the query the
-   * path already carries overlaid by the call's own.
+   * The URL a request is sent to: the path on the base URL, unless it is absolute, with its query
+   * built from the query the path already carries, then `defaultQuery()`, then the call's own, later
+   * winning. A call's `undefined` removes a parameter.
    */
   buildURL(path: string, query: object | null | undefined): string {
     const url =
       isAbsoluteURL(path) ?
         new URL(path)
       : new URL(this.baseURL + (this.baseURL.endsWith('/') && path.startsWith('/') ? path.slice(1) : path));
-    if (query !== null && query !== undefined && !isEmptyObj(query)) {
+    const defaultQuery = this.defaultQuery();
+    if (!isEmptyObj(defaultQuery) || !isEmptyObj(query)) {
       const pathQuery = Object.fromEntries(url.searchParams);
-      url.search = this.stringifyQuery({ ...pathQuery, ...query });
+      url.search = this.stringifyQuery({ ...pathQuery, ...defaultQuery, ...query });
     }
     return url.toString();
   }
@@ -345,12 +543,13 @@ export class BaseStainlexClient {
     retriesRemaining: number | null,
   ): Promise<APIResponseProps> {
     const options = await bufferBinaryBody(await optionsInput);
-    const retriesLeft = retriesRemaining ?? options.maxRetries ?? this.maxRetries;
+    const maxRetries = options.maxRetries ?? this.maxRetries;
+    const retriesLeft = retriesRemaining ?? maxRetries;
     // A function, not a stored flag: the caller can abort while any of the awaits below is pending.
     const isAbortedByCaller = (): boolean => options.signal?.aborted === true;
 
     await this.prepareOptions(options);
-    const attempt = await this.buildRequest(options);
+    const attempt = await this.buildRequest(options, { retryCount: maxRetries - retriesLeft });
     await this.prepareRequest(attempt.req, { url: attempt.url, options });
     if (isAbortedByCaller()) {
       throw new Errors.APIUserAbortError();
@@ -376,6 +575,14 @@ export class BaseStainlexClient {
     if (response.ok) {
       return { response, options, controller: attemptController };
     }
+    // @stainlex-slot authReplay
+    if (response.status === 401) {
+      const replayed = await this.replayWithFreshToken(options, retriesLeft, response);
+      if (replayed !== undefined) {
+        return replayed;
+      }
+    }
+    // @stainlex-slot-end
     if (retriesLeft > 0 && (await this.shouldRetry(response))) {
       // Nothing is read from a response that is retried.
       await response.body?.cancel().catch(() => undefined);
@@ -500,14 +707,28 @@ export class BaseStainlexClient {
   }
 
   /**
-   * Builds one attempt of a request: its URL, its `fetch` arguments and its time limit.
+   * Builds one attempt of a request: its URL, its `fetch` arguments and its time limit. `retryCount`
+   * is how many attempts of the call came before this one, `0` on the first.
    */
-  async buildRequest(options: FinalRequestOptions): Promise<FinalizedRequest> {
-    const url = this.buildURL(options.path, options.query);
+  async buildRequest(
+    options: FinalRequestOptions,
+    { retryCount = 0 }: { retryCount?: number } = {},
+  ): Promise<FinalizedRequest> {
+    const url = this.buildURL(
+      options.path,
+      // @stainlex-slot authQuery
+      // A credential sent in the query goes over the path's own query and under the default query
+      // and the call's own: `buildURL` lays both over it again.
+      (await this.authQuery(options).then(
+        (authQuery) => authQuery && { ...authQuery, ...this.defaultQuery(), ...options.query },
+      )) ??
+        // @stainlex-slot-end
+        options.query,
+    );
     const { bodyHeaders, body } = this.buildBody(options);
     const req: FinalizedRequestInit = {
       method: options.method,
-      headers: await this.buildHeaders(options, bodyHeaders),
+      headers: await this.buildHeaders(options, bodyHeaders, retryCount),
       ...(options.signal ? { signal: options.signal } : {}),
       ...(body === undefined ? {} : { body }),
       // A stream body is sent while the response may already be arriving, which fetch must be told.
@@ -517,13 +738,40 @@ export class BaseStainlexClient {
   }
 
   /**
-   * Merges a request's headers, later winning: `Accept`, the credentials, the body's headers, then the
-   * call's own.
+   * Merges a request's headers, later winning: the idempotency key, the retry visibility headers, the
+   * client's own (`Accept`, the configured default headers and the options sent as headers), the
+   * credentials, the `defaultHeaders` option, the body's headers, then the call's own. A `null`
+   * removes a header an earlier group set.
+   *
+   * A non-GET request of a client with an idempotency header sends the call's `idempotencyKey`. A
+   * call that gives none gets `defaultIdempotencyKey()` written back to its options on its first
+   * attempt, so every retry sends the same key. Every attempt sends `X-Stainless-Retry-Count`, and
+   * `X-Stainless-Timeout`, the attempt's time limit in whole seconds, when that limit is above 0.
    */
-  private async buildHeaders(options: FinalRequestOptions, bodyHeaders: HeadersLike): Promise<Headers> {
+  private async buildHeaders(
+    options: FinalRequestOptions,
+    bodyHeaders: HeadersLike,
+    retryCount: number,
+  ): Promise<Headers> {
+    const idempotencyHeaders: Record<string, string> = {};
+    if (this.idempotencyHeader !== undefined && options.method !== 'get') {
+      options.idempotencyKey ??= this.defaultIdempotencyKey();
+      idempotencyHeaders[this.idempotencyHeader] = options.idempotencyKey;
+    }
+    const timeout = options.timeout ?? this.timeout;
     const headers = buildHeaders([
-      { Accept: 'application/json' },
+      idempotencyHeaders,
+      {
+        'X-Stainless-Retry-Count': String(retryCount),
+        ...(timeout > 0 ? { 'X-Stainless-Timeout': String(Math.trunc(timeout / 1000)) } : {}),
+      },
+      {
+        // @stainlex-slot defaultHeaders
+        Accept: 'application/json',
+        // @stainlex-slot-end
+      },
       await this.authHeaders(options),
+      this._options.defaultHeaders,
       bodyHeaders,
       options.headers,
     ]);

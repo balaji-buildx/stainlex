@@ -2,11 +2,11 @@ import type { SchemaObject } from 'ajv';
 
 import {
   choice,
-  durationPattern,
   durationSchema,
   either,
   flag,
   group,
+  headerMap,
   languageNames,
   mapOf,
   nameOrObject,
@@ -160,10 +160,12 @@ const methodObject: SchemaObject = group('A method written as an object.', {
     additionalProperties: { type: 'string' },
   }),
   default_request_options: group('Per-method request options.', {
-    timeout: either(['number', 'string', 'null'], 'The per-method timeout.', {
-      pattern: durationPattern,
-    }),
-    max_retries: real('The per-method retry count.'),
+    timeout: either(
+      ['number', 'string', 'null'],
+      'The per-method timeout: milliseconds, or an ISO 8601 duration of days to seconds such as PT60S.',
+      { examples: [60000, 'PT60S'] },
+    ),
+    max_retries: { ...real('The per-method retry count.'), minimum: 0 },
   }),
   docs: group('Snippet documentation of the method.', {
     response_property: either(['string', 'boolean'], 'The response property snippets refer to.'),
@@ -230,7 +232,9 @@ export const resourceSchema: SchemaObject = group('A resource: a group of models
   deprecated: deprecation('the resource'),
   document: flag('false leaves the resource out of snippet documentation.'),
   default_request_options: group('Request options for the whole resource.', {
-    headers: { type: 'object', description: 'Headers sent on every request in the resource.' },
+    headers: headerMap(
+      "Headers sent on every request in the resource, by HTTP header name of letters, digits and !#$%&'*+-.^_`|~.",
+    ),
   }),
   ...skipOrOnly,
   mcp: mcpExposure('the resource'),

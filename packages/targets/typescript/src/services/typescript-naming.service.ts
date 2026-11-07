@@ -71,6 +71,20 @@ export class TypeScriptNamingService {
   }
 
   /**
+   * Names a security scheme's key in a method's `__security` and in the client's `#selectHelpers`
+   * table (protocol X2, M2-Q16): the scheme name camelCased, with no `Auth` appended, since the key
+   * routes a request to its credentials and is not a member (ruling OD-5). Both writers name the
+   * key here, so the key a method writes is always one the client looks up.
+   *
+   * @param schemeName - the security scheme's name, for example `api_key` or `BearerAuth`.
+   * @param casing - the SDK model's casing.
+   * @returns the key as an object-literal key, quoted only when it must be: `apiKey` for `api_key`.
+   */
+  toSecurityRequirementKey(schemeName: string, casing: ICasingModel): string {
+    return this.toPropertyKey(this.toCamelCase(schemeName, casing));
+  }
+
+  /**
    * Cases a name for a class.
    *
    * @param name - a snake_case name, for example `account_holders`.

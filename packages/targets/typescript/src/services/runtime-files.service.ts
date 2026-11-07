@@ -29,6 +29,12 @@ const clientBaseTemplatePath = 'client-base.ts';
 const webSocketRuntimePath = 'core/websocket.ts';
 const webSocketRuntimeDirectory = 'internal/ws/';
 
+/**
+ * The OAuth2 client-credentials token manager (F11 contract 6, protocol task 44). It is left behind
+ * while no SDK writes an OAuth2 client-credentials scheme; protocol task 45 ships it with one.
+ */
+const oauthTokenManagerPath = 'internal/oauth.ts';
+
 /** The runtime's own unit tests. They test the runtime here and never ship. */
 const runtimeSpecSuffix = '.spec.ts';
 
@@ -40,12 +46,13 @@ const runtimeSpecSuffix = '.spec.ts';
  * The runtime files are hand-written SDK code shaped like the reference SDK, so apart from the three
  * placeholder names they are copied byte for byte: `BaseStainlexClient` becomes `Base<Client>`, which
  * the runtime types its client as; `StainlexClient` becomes the client class; `StainlexError` becomes
- * the root error class (F16). The runtime's specs, its client stand-in and the client base template
- * are left behind, and so is the WebSocket runtime in an SDK without a websocket method. `core/pagination.ts` ships in every SDK,
- * paginated or not, as the reference's does, because the client base's `getAPIList` and
- * `requestAPIList` use it (N1). A templated runtime file, such as `core/streaming.ts` (M2-Q23) or
- * `internal/uploads.ts` (M2-Q21), is read with its slot markers like any other; the writer fills it
- * from its own slot set before it ships (`StreamingHandlerFillService`, `MultipartFormatFillService`).
+ * the root error class (F16). The runtime's specs, its client stand-in, the client base template and,
+ * until protocol task 45, the OAuth2 token manager are left behind, and so is the WebSocket runtime
+ * in an SDK without a websocket method. `core/pagination.ts` ships in every SDK, paginated or not,
+ * as the reference's does, because the client base's `getAPIList` and `requestAPIList` use it (N1).
+ * A templated runtime file, such as `core/streaming.ts` (M2-Q23) or `internal/uploads.ts` (M2-Q21),
+ * is read with its slot markers like any other; the writer fills it from its own slot set before it
+ * ships (`StreamingHandlerFillService`, `MultipartFormatFillService`).
  */
 export class RuntimeFilesService {
   /**
@@ -126,6 +133,7 @@ export class RuntimeFilesService {
           path !== clientStandInPath &&
           path !== clientBaseTemplatePath &&
           (shipsWebSocketRuntime || !this.isWebSocketRuntimePath(path)) &&
+          path !== oauthTokenManagerPath &&
           !path.endsWith(runtimeSpecSuffix),
       );
   }

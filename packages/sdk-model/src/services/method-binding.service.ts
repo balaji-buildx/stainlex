@@ -16,6 +16,7 @@ import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IMethodStreamingModel } from '../interfaces/i-method-streaming-model.js';
 import type { IMethodParameters } from '../interfaces/i-method-parameters.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
+import type { IRequestDefaultsModel } from '../interfaces/i-request-defaults-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { IUnmodelledShape } from '../interfaces/i-unmodelled-shape.js';
@@ -30,6 +31,7 @@ import type { IUnmodelledShape } from '../interfaces/i-unmodelled-shape.js';
  * unwritable-shape finder reports what it cannot write instead of dropping it (P1). Its params and
  * response types are named from the resource's type prefix (F7). The operation's snippets, examples,
  * request media types and naming overrides are carried for the features that act on them (F8, D31).
+ * Its `default_request_options` become its request defaults (F12, M2a task 28).
  */
 export class MethodBindingService {
   /**
@@ -52,9 +54,10 @@ export class MethodBindingService {
    *   deprecation is the operation's own (`deprecated` and `x-stainless-deprecation-message`); the
    *   method's `deprecated` config wins over it. It is not paginated: which methods page is
    *   decided once the declared models exist (F13). Its request encoding and response kind are
-   *   read from its media types and its `streaming` block (F15), and how it streams (F14). `null`,
-   *   after `Method/InvalidBinaryUpload` or `Streaming/UnsupportedParamsStructure`, when its upload
-   *   or its streaming params cannot be built: the method is left out.
+   *   read from its media types and its `streaming` block (F15), and how it streams (F14). Its
+   *   request defaults are its own `default_request_options` (F12), which an alias carries from it.
+   *   `null`, after `Method/InvalidBinaryUpload` or `Streaming/UnsupportedParamsStructure`, when its
+   *   upload or its streaming params cannot be built: the method is left out.
    */
   bindMethod(
     source: IMethodBindingSource,
@@ -108,6 +111,7 @@ export class MethodBindingService {
       ),
       isDocumented: true,
       pagination: null,
+      requestDefaults: this.buildRequestDefaults(source, context),
       ...this.methodParts.carriedExtensionService.readOperationExtensions(endpoint, context),
     };
   }
@@ -212,6 +216,29 @@ export class MethodBindingService {
     }
     context.leftOutEndpointKeys.add(endpoint.key);
     return false;
+  }
+
+  /**
+   * Reads a method's `default_request_options` (F12 contract 2, M2a task 28): its `timeout`, through
+   * `DurationService.resolveDurationMs`, which reports a refused value, and its `max_retries` as
+   * written.
+   *
+   * @param source - the method's config key tokens and declaration.
+   * @param context - the config positions and the collector.
+   * @returns the request defaults, or `null` when the method sets no value that applies.
+   */
+  private buildRequestDefaults(
+    source: IMethodBindingSource,
+    context: ISdkModelBuildContext,
+  ): IRequestDefaultsModel | null {
+    const options = source.declaration.default_request_options;
+    const timeoutMs = this.methodParts.durationService.resolveDurationMs(
+      [...source.methodTokens, 'default_request_options', 'timeout'],
+      options?.timeout,
+      context,
+    );
+    const maxRetries = options?.max_retries ?? null;
+    return timeoutMs === null && maxRetries === null ? null : { timeoutMs, maxRetries };
   }
 
   /**

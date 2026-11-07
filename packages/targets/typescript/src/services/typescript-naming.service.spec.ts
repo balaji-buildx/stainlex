@@ -27,6 +27,15 @@ describe('TypeScriptNamingService', () => {
     expect(naming.toAuthHelperName(schemeName, casing)).toBe(expected);
   });
 
+  it.each([
+    ['ApiKeyAuth', 'apiKeyAuth'],
+    ['bearer', 'bearer'],
+    ['api_key', 'apiKey'],
+    ['x-token', 'xToken'],
+  ])('keys scheme %s in __security as %s, with no Auth suffix (X2)', (schemeName, expected) => {
+    expect(naming.toSecurityRequirementKey(schemeName, casing)).toBe(expected);
+  });
+
   it('PascalCases a class name and kebab-cases its file', () => {
     expect(naming.toPascalCase('account_holders', casing)).toBe('AccountHolders');
     expect(naming.toPascalCase('api_keys', casing)).toBe('APIKeys');

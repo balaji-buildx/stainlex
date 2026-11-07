@@ -1,0 +1,17 @@
+fixture: client-core
+description: 'F10 acceptance 1, argument half: an api_key argument wins over ACME_API_KEY.'
+client: { options: { api_key: k_arg }, env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards/c1
+    responses: [{ action: respond, status: 200, body: { id: c1 } }]
+calls: [{ target: cards.retrieve, args: { card_id: c1 }, mode: await }]
+expect:
+  requests:
+    - method: GET
+      path: /cards/c1
+      rawQuery: ''
+      headers: { authorization: { equals: Bearer k_arg } }
+  outcomes: [{ result: { id: c1 } }]
+  origins: [https://production.conformance.invalid]
+divergences: []

@@ -87,7 +87,7 @@ describe('createStainlexCore', () => {
     expect(existsSync(outputPathOf(request))).toBe(false);
   });
 
-  it('lint under edition 2026-05-06 reports each unhonoured switch as Config/NotYetHonoured and the V2 normalizer as Config/NormalizerV2Unverified', async () => {
+  it('lint under edition 2026-05-06 raises no Config/NotYetHonoured, every switch being honoured, and the V2 normalizer as Config/NormalizerV2Unverified', async () => {
     const request = prepareFixture('stainless.yml', (text) => `edition: 2026-05-06\n${text}`);
     const switchCodes = ['Config/NotYetHonoured', 'Config/NormalizerV2Unverified'];
 
@@ -101,11 +101,8 @@ describe('createStainlexCore', () => {
           diagnostic.severity,
           diagnostic.message.slice(0, 22),
         ]),
-    ).toEqual([
-      ['Config/NotYetHonoured', 'error', 'Per-endpoint security,'],
-      ['Config/NormalizerV2Unverified', 'warning', 'The V2 normalizer, whi'],
-    ]);
-    expect(outcome.isFailing).toBe(true);
+    ).toEqual([['Config/NormalizerV2Unverified', 'warning', 'The V2 normalizer, whi']]);
+    expect(outcome.isFailing).toBe(false);
   });
 
   /**

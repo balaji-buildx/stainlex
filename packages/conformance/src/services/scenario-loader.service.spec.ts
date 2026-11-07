@@ -230,6 +230,13 @@ describe('ScenarioLoaderService', () => {
       66,
       '/expect/requests/0/headers/x-id/pattern is not a valid regular expression',
     ],
+    [
+      'error-message-invalid-pattern',
+      6,
+      72,
+      '/expect/outcomes/0/error/message/pattern is not a valid regular expression',
+    ],
+    ['error-message-same-as', 6, 72, '/expect/outcomes/0/error/message/sameAs is not allowed here'],
   ])('the %s case is refused at %i:%i', async (caseName, line, column, reason) => {
     const error = await loadRefusedCase(caseName);
 

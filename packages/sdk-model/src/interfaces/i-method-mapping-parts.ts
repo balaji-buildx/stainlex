@@ -1,4 +1,5 @@
 import type { CarriedExtensionService } from '../services/carried-extension.service.js';
+import type { DurationService } from '../services/duration.service.js';
 import type { EndpointShapeReportService } from '../services/endpoint-shape-report.service.js';
 import type { MediaTypeChoiceService } from '../services/media-type-choice.service.js';
 import type { MethodParameterService } from '../services/method-parameter.service.js';
@@ -35,4 +36,6 @@ export interface IMethodMappingParts {
   mediaTypeChoiceService: MediaTypeChoiceService;
   /** Checks each streaming method's params and models how it streams (F14). */
   streamingModelService: StreamingModelService;
+  /** Reads each method's `default_request_options.timeout` (F12). */
+  durationService: DurationService;
 }

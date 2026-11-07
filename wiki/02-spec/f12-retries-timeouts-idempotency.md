@@ -96,6 +96,67 @@ suggestion (P7).
   contradicts. Stainlex follows the formula.
 - OpenAI's 600 s timeout is that customer's override, not the generator default (S23).
 - Reference: [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md).
+- **Note, 2026-11-07 (M2a task 28, rulings M2-Q45 and N8).** These are stainlex's own and UNCONFIRMED
+  against Stainless, unless a ruling is named:
+  - **Durations.** A non-negative integer is milliseconds. An ISO 8601 duration
+    `P[nD][T[nH][nM][n[.n]S]]` is converted, a fractional result rounded to the nearest millisecond.
+    Years, months, weeks and any other value are `Config/InvalidDuration` (Error) at the key, and the
+    default applies. The config reference says only "ms or ISO 8601".
+  - **One parser.** The config schema now checks `client_settings.default_timeout` and a method's
+    `default_request_options.timeout` only as a number or a string (and `null` for the method).
+    The SDK model's `DurationService` owns the grammar, so a bad value is reported beside every other
+    finding instead of stopping the run. An editor using the JSON schema no longer flags a bad
+    duration string on these two keys. The Terraform timeouts keep their schema pattern (F29).
+  - **Client values.** `default_timeout` fills the client's `DEFAULT_TIMEOUT`. `default_retries` fills
+    the default `maxRetries` and the two backoff delays, held in milliseconds and written in seconds.
+    A key left out keeps its default.
+  - **Method defaults (M2-Q45, D79).** A method's `timeout` and `max_retries` are written as
+    `{ …entries, timeout: 2000, maxRetries: 0, ...options }`, so a per-request option beats the
+    method, which beats the constructor, which beats the config (contract 2). A `$client` method
+    honours them too. An alias carries its target's, and its own `default_request_options` is
+    `Config/NotYetHonoured` (Error), as its other override keys are.
+  - **`timeout: null` (N8)** is `Config/NotYetHonoured` (Error) at the key. Whether it means "no
+    timeout" or "the client's timeout" is UNCONFIRMED, so the client's timeout applies.
+  - A negative or fractional `max_retries`, and a negative delay, are written as given; nothing
+    refuses them yet (amended by fix round 1, below).
+  - Task 27's refusal of `resources.$client.default_request_options` (resource level, `headers`
+    only) stays: this task honours only the method-level key.
+- **Note, 2026-11-07 (M2a task 28, fix round 1).** This amends the note above where it differs:
+  - Two refusals are stainlex's own and UNCONFIRMED: a quoted millisecond value such as `'60000'`, and
+    a lowercase duration such as `pt60s`. Both are `Config/InvalidDuration` (Error). If Stainless
+    accepts either, stainlex fails a file Stainless builds.
+  - **Known limit.** A timeout above 2,147,483,647 ms (2³¹−1, about 24.8 days, for example `P30D`) is
+    accepted, but Node's `setTimeout` clamps it to 1 ms, so every attempt of the TypeScript client
+    times out at once. It is not refused; the controller logs it as a decision.
+  - A negative `max_retries` (client or method), `initial_delay_seconds` or `max_delay_seconds` is now
+    `Config/SchemaViolation` (Error) at its key (`minimum: 0`). A fractional method `max_retries` is
+    still written as given, because the config reference types it as a number.
+  - The two timeout keys' schema descriptions now state the format (milliseconds, or an ISO 8601
+    duration of days to seconds such as `PT60S`) and give `examples: [60000, 'PT60S']`.
+- **Note, 2026-11-07 (M2a task 29, contracts 7 and 8, AN-M2a rows 1, 3, 4 and 5).**
+  - `client_settings.idempotency` and its `header` are honoured. The SDK model carries
+    `IClientModel.idempotencyHeader` (`null` without `header`), and the TypeScript client base writes
+    it as the initial value of `protected idempotencyHeader?: string`. The reference SDK declares the
+    field with no value, so how an SDK with a header sets it is UNCONFIRMED.
+  - A non-GET request of a client with a header sets `options.idempotencyKey ??=
+    defaultIdempotencyKey()` (`stainless-node-retry-<uuid4>`) on its first attempt. The key is
+    written back to the call's options, so every retry sends it. A caller's `idempotencyKey`, or the
+    header given explicitly in the call's `headers`, wins.
+  - `buildRequest(options, { retryCount })` takes the attempt's retry count, so a replay (protocol
+    tasks 44–46) can resend the same count. Every attempt sends `X-Stainless-Retry-Count`, and
+    `X-Stainless-Timeout` (the attempt's limit, `options.timeout ?? client timeout`, truncated to
+    whole seconds) when that limit is above 0. The resolved limit follows M2-Q14 (D79): a method with
+    no timeout of its own sends the client's `60`.
+  - Header groups, later winning: the idempotency key, then the retry count and timeout, then the
+    client's own group (`defaultHeaders` slot), the credentials, `defaultHeaders`, the body's, and the
+    call's own. A configured default header or a caller's header of the same name therefore replaces
+    a retry visibility header.
+  - `uuid4` is `crypto.randomUUID()`, else an RFC 4122 v4 UUID from `crypto.getRandomValues`, else
+    from `Math.random`.
+  - `header` must be one HTTP header name (an RFC 9110 §5.6.2 token, `` ^[!#$%&'*+.^_`|~0-9A-Za-z-]+$ ``),
+    so a value no request could send, such as `''` or `Idempotency Key`, is `Config/SchemaViolation`
+    (Error) at the key (task 29 fix round 1). The key's schema description states the format.
+  - `omit_stainless_headers` stays `Config/NotYetHonoured` until task 32.
 
 **Out of scope**
 - Circuit breakers, rate-limit token buckets and hedged requests. Stainless has none of these.
@@ -120,6 +181,25 @@ suggestion (P7).
    attempts, and a `GET` sends none.
 6. A method with `default_request_options: {timeout: 2000}` times out at 2 s, while a sibling method
    uses 60 s.
+
+- **Note, 2026-11-07 (M2a task 30, D68 and M2-Q14).** This amends acceptance 1 and 6 as they are
+  observed:
+  - **Acceptance 1 (D68).** The scenario asserts each delay **within its band**, not an exact delay at
+    `U=0`: a `backoff` gap of base 500 then 1000 ms must fall in `[0.75·base − 25, base + 250]` ms,
+    measured from the scripted server's arrival stamps. Exact-jitter checks stay in the runtime unit
+    tests.
+  - **Acceptance 6 (M2-Q14, D79).** It is observed as `cards.export`
+    (`default_request_options.timeout: 2000`) ending in a `timeout` error against a 3 s header delay
+    and sending `X-Stainless-Timeout: 2`, while the sibling `cards.retrieve` survives the same delay
+    and sends `60`. Both run with `max_retries: 0`, so one attempt each.
+  - The conformance fixture `client-core` gains `idempotency.header: Idempotency-Key` and
+    `cards.export` (`GET /cards/export`). The scenarios `f12-acceptance-1` to `-4`,
+    `f12-zero-retries`, `f12-connection-reset` and `f12-retry-count` (row `retries`),
+    `f12-acceptance-5` and `f12-caller-key` (row `idempotency`) and `f12-acceptance-6` (row
+    `timeouts`) prove acceptance 1–6 and contracts 1, 3, 7 and 8 against the TypeScript target.
+  - Acceptance 3's two halves are two calls, so the `retry-after: 120` half is the call's first retry
+    and its backoff base is 500 ms. Acceptance 4's `400` with `x-should-retry: true` is followed by a
+    `200`, so the second call succeeds after 2 attempts.
 
 ---
 

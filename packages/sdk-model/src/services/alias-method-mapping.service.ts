@@ -16,8 +16,9 @@ import type { MethodConfigReadService } from './method-config-read.service.js';
  * An alias (`to`) is resolved after every other method, because it may come before its target in
  * source order. It takes its target's endpoint, parameters, unwrapped response and type names
  * unchanged and claims no type name of its own. Its own `endpoint` can never apply
- * (`Config/KeyNotApplicable`, Error, D49); its `positional_params`, `unwrap_response` and
- * `body_param_name` are `Config/NotYetHonoured` (Error), as are its `description` and `summary`;
+ * (`Config/KeyNotApplicable`, Error, D49); its `positional_params`, `unwrap_response`,
+ * `body_param_name` and `default_request_options` are `Config/NotYetHonoured` (Error), as are its
+ * `description` and `summary`;
  * a websocket key is `Config/KeyNotApplicable` (MB-13). A `to` that names no method of the same
  * resource, or a method that is not `http`, is `Method/AliasTargetInvalid` (Error). An alias of an
  * `http` method whose endpoint did not bind is left out without a second finding.
@@ -75,8 +76,8 @@ export class AliasMethodMappingService {
   /**
    * Reports the keys an alias does not apply. Its `endpoint` can never apply, because an alias
    * binds through `to` (`Config/KeyNotApplicable`, D49, ruling T36-b). Its `positional_params`,
-   * `unwrap_response`, `body_param_name` and `streaming` (F14, M2b task 71) are not honoured on an
-   * alias yet
+   * `unwrap_response`, `body_param_name`, `default_request_options` (M2a task 28) and `streaming`
+   * (F14, M2b task 71) are not honoured on an alias yet
    * (`Config/NotYetHonoured`): the alias calls its target with the target's own, and whether
    * Stainless lets an alias override them is UNCONFIRMED.
    */
@@ -95,6 +96,7 @@ export class AliasMethodMappingService {
       ['positional_params', declaration.positional_params !== undefined],
       ['unwrap_response', declaration.unwrap_response !== undefined],
       ['body_param_name', declaration.body_param_name !== undefined],
+      ['default_request_options', declaration.default_request_options !== undefined],
       ['streaming', declaration.streaming !== undefined],
     ];
     for (const [key, isSet] of overrideKeys) {

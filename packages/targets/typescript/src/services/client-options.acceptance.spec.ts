@@ -347,6 +347,20 @@ describe('client keys and option values in TypeScript (F10 contracts 1 and 2)', 
       /option environmentURL: environmentURL is already taken by the client constructor/,
     ],
     ['opts', /option opts: opts is already taken by the client constructor/],
+    ['default_query', /option default_query: defaultQuery is already a member of the client class/],
+    ['auth_query', /option auth_query: authQuery is already a member of the client class/],
+    [
+      'idempotency_header',
+      /option idempotency_header: idempotencyHeader is already a member of the client class/,
+    ],
+    [
+      'default_idempotency_key',
+      /option default_idempotency_key: defaultIdempotencyKey is already a member of the client class/,
+    ],
+    [
+      'default_headers',
+      /option default_headers: defaultHeaders is already taken by the client constructor/,
+    ],
   ])(
     'lists an option named %s as clientMemberCollision rather than writing a client that does not compile',
     async (optionName, description) => {
@@ -363,6 +377,51 @@ describe('client keys and option values in TypeScript (F10 contracts 1 and 2)', 
       expect(shape.description).toMatch(description);
     },
   );
+});
+
+describe('retry and timeout config values in TypeScript (F12 contract 1, M2a task 28)', () => {
+  it('PT10M writes DEFAULT_TIMEOUT = 600000', async () => {
+    const { files } = await buildSdk(['  default_timeout: PT10M']);
+
+    const client = readClientFile(files);
+    expect(client).toContain('static DEFAULT_TIMEOUT = 600000;');
+    expect(client).toContain('[opts.timeout=600000]');
+    const Acme = await importClientClass(files, 'Acme');
+    expect(new Acme({}).timeout).toBe(600_000);
+    expectCompiles(files);
+  });
+
+  it('default_retries {4, 1, 20} fill the three slots', async () => {
+    const { files } = await buildSdk([
+      '  default_retries:',
+      '    max_retries: 4',
+      '    initial_delay_seconds: 1',
+      '    max_delay_seconds: 20',
+    ]);
+
+    const client = readClientFile(files);
+    expect(client).toContain('this.maxRetries = opts.maxRetries ?? 4;');
+    expect(client).toContain('const firstDelayMs = 1 * 1000;');
+    expect(client).toContain('const ceilingMs = 20 * 1000;');
+    expectCompiles(files);
+  });
+});
+
+describe('the idempotency header in TypeScript (F12 contract 7, M2a task 29)', () => {
+  it('idempotency.header Idempotency-Key fills the idempotencyHeader field', async () => {
+    const { files } = await buildSdk(['  idempotency: { header: Idempotency-Key }']);
+
+    expect(readClientFile(files)).toContain(
+      "protected idempotencyHeader?: string = 'Idempotency-Key';",
+    );
+    expectCompiles(files);
+  });
+
+  it('without idempotency.header the field is declared with no value', async () => {
+    const { files } = await buildSdk(acmeNameSetting);
+
+    expect(readClientFile(files)).toContain('protected idempotencyHeader?: string;\n');
+  });
 });
 
 /**

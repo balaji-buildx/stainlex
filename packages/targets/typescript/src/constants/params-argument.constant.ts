@@ -165,3 +165,34 @@ export const renderParamsArgument = (
     ? `${paramsArgument}: ${paramsTypeName}`
     : `${paramsArgument}: ${paramsTypeName} | null | undefined = {}`;
 };
+
+/**
+ * Writes the value of one request option: the object the caller's fields are in, alone or spread
+ * into an object with the entries the SDK adds.
+ *
+ * @param base - the expression of the object the caller's fields are in, or `null` when none is.
+ * @param extras - the `key: value` entries the SDK adds.
+ * @returns the value, or `null` when there is neither a base nor an extra.
+ */
+export const renderPlaceValue = (base: string | null, extras: readonly string[]): string | null =>
+  extras.length === 0
+    ? base
+    : `{ ${[...(base === null ? [] : [`...${base}`]), ...extras].join(', ')} }`;
+
+/**
+ * Writes one request option: the object a place's fields are in, with the entries the SDK adds
+ * (`renderPlaceValue`).
+ *
+ * @param place - the option's name, `query` or `body`.
+ * @param base - the expression of the object the caller's fields are in, or `null` when none is.
+ * @param extras - the `key: value` entries the SDK adds.
+ * @returns the option, or none when there is neither a base nor an extra.
+ */
+export const renderPlaceEntry = (
+  place: string,
+  base: string | null,
+  extras: readonly string[],
+): string[] => {
+  const value = renderPlaceValue(base, extras);
+  return value === null ? [] : [value === place ? place : `${place}: ${value}`];
+};

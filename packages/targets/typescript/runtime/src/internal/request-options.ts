@@ -2,6 +2,13 @@ import type { Stream } from '../core/streaming';
 import type { HeadersLike } from './headers';
 import type { HTTPMethod } from './types';
 
+/**
+ * One way a request may authenticate: the security schemes it sends together, each by its key (the
+ * scheme's name in camelCase), with `true`, or the OAuth2 scopes it asks for. `{}` sends no
+ * credential.
+ */
+export type SecurityRequirement = Record<string, true | readonly string[]>;
+
 export type FinalRequestOptions = RequestOptions & { method: HTTPMethod; path: string };
 
 export type RequestOptions = {
@@ -38,6 +45,13 @@ export type RequestOptions = {
   timeout?: number;
 
   /**
+   * The key sent in the client's idempotency header on a non-GET request, so the server can tell a
+   * retry from a new call. Without it, the client generates one per call and sends it on every
+   * attempt. A client with no idempotency header sends none.
+   */
+  idempotencyKey?: string;
+
+  /**
    * Cancels the call when aborted. An aborted call is never retried.
    */
   signal?: AbortSignal | undefined | null;
@@ -56,4 +70,12 @@ export type RequestOptions = {
 
   /** The `Stream` class a `stream` response is read with, in place of `Stream` itself. */
   __streamClass?: typeof Stream;
+
+  /**
+   * @internal
+   * The credentials this request may send, written by the SDK for each method: one requirement, or
+   * several tried in order, the first whose client options are all set being sent. Without it, every
+   * credential the client has is sent.
+   */
+  __security?: SecurityRequirement | readonly SecurityRequirement[];
 };

@@ -6,6 +6,7 @@ import {
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
+import { toPathFallbackMethod } from '../constants/path-transport.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
@@ -96,7 +97,8 @@ export class ResourceTypeDeclarationService {
 
   /**
    * Declares the methods' own types: every response type with an inferred name, then every params
-   * type, each with its nested types.
+   * type, each with its nested types. A path field a client option fills arrives optional
+   * (`toPathFallbackMethod`).
    *
    * @param methods - the written methods of one resource or of the client.
    * @param model - the SDK model, whose interface models a params type may extend and whose models
@@ -122,7 +124,10 @@ export class ResourceTypeDeclarationService {
         methodTypeDeclarationService.buildResponseDeclarations(method, responseScope),
       ),
       ...declaringMethods.flatMap((method) =>
-        methodTypeDeclarationService.buildParamsDeclarations(method, requestScope),
+        methodTypeDeclarationService.buildParamsDeclarations(
+          toPathFallbackMethod(method, model.client),
+          requestScope,
+        ),
       ),
       ...this.buildPageAliasDeclarations(declaringMethods, model),
     ];

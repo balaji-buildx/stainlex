@@ -3,7 +3,9 @@ import { clientHttpHelperMethods } from './client-http-helpers.constant.js';
 /**
  * The members every generated client inherits from its base class besides its options and
  * resources: the resolved defaults, the options they were resolved from (`_options`), the
- * constructor, `withOptions`, the authentication and request machinery, one
+ * constructor, `withOptions`, `defaultQuery` (task 26), the authentication and request machinery
+ * (`authQuery`, protocol task 42, whether or not the client writes it), the idempotency header
+ * field and `defaultIdempotencyKey` (F12, task 29, whether or not the SDK sets a header), one
  * HTTP helper per method and the page-list helpers (F13, D62). A `$client` method with one of these
  * names would replace one, or clash with a private one, so it is refused. The per-scheme auth
  * helpers are named after the client's security schemes and are listed with them.
@@ -16,9 +18,13 @@ export const clientMemberNames: readonly string[] = [
   '_options',
   'constructor',
   'withOptions',
+  'defaultQuery',
   'validateHeaders',
   'authHeaders',
+  'authQuery',
   'stringifyQuery',
+  'idempotencyHeader',
+  'defaultIdempotencyKey',
   'makeStatusError',
   'buildURL',
   'prepareOptions',
@@ -40,8 +46,15 @@ export const clientMemberNames: readonly string[] = [
 ];
 
 /**
+ * The members a client with an OAuth2 client-credentials scheme also inherits: the 401 replay of
+ * F11 contract 6 (protocol task 44). Only such a client has them, so only there do they take a name
+ * (task 44 review I1). `ClientMemberShapeService` adds them to `clientMemberNames` for it.
+ */
+export const tokenReplayMemberNames: readonly string[] = ['replayWithFreshToken'];
+
+/**
  * The names the client constructor already takes besides the members of the client class:
- * `ClientOptions.environment`; `opts`, the binding the constructor gathers its other options in; and
+ * `ClientOptions.environment` and `ClientOptions.defaultHeaders` (task 26); `opts`, the binding the constructor gathers its other options in; and
  * `environmentURL`, the local the server variables are filled into (task 25). An option with one of
  * these names would declare `environment` twice in `ClientOptions`, or bind `opts` or
  * `environmentURL` twice, so it is refused. Resources and `$client` methods may use them: none is a
@@ -52,4 +65,9 @@ export const clientMemberNames: readonly string[] = [
  * has no such option, and `environmentURL` also without server variables. Refusing more than needed
  * is safe; it never writes a client that does not compile.
  */
-export const constructorOptionNames: readonly string[] = ['environment', 'opts', 'environmentURL'];
+export const constructorOptionNames: readonly string[] = [
+  'environment',
+  'defaultHeaders',
+  'opts',
+  'environmentURL',
+];

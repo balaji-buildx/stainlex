@@ -21,9 +21,14 @@ export {
 export { noValueConstraints } from './constants/no-value-constraints.constant.js';
 export { mergeStrictestConstraints } from './constants/value-constraint-merge.constant.js';
 export { retryDefaults, timeoutDefaultMs } from './constants/retry-defaults.constant.js';
+export {
+  type OptionTransportKey,
+  optionTransportLocationByKey,
+} from './constants/option-transport-keys.constant.js';
 export { ArrayFormat } from './enums/array-format.enum.js';
 export { HttpMethod } from './enums/http-method.enum.js';
 export { NestedFormat } from './enums/nested-format.enum.js';
+export { OptionTransportLocation } from './enums/option-transport-location.enum.js';
 export { PaginationKind } from './enums/pagination-kind.enum.js';
 export { ParameterLocation } from './enums/parameter-location.enum.js';
 export { PrimitiveKind } from './enums/primitive-kind.enum.js';
@@ -48,6 +53,7 @@ export type { IDeprecationModel } from './interfaces/i-deprecation-model.js';
 export type { IEnumMemberModel } from './interfaces/i-enum-member-model.js';
 export type { IEnumTypeReference } from './interfaces/i-enum-type-reference.js';
 export type { IEnvironmentModel } from './interfaces/i-environment-model.js';
+export type { IHeaderEntryModel } from './interfaces/i-header-entry-model.js';
 export type { IMediaTypeModel } from './interfaces/i-media-type-model.js';
 export type { IMethodExampleModel } from './interfaces/i-method-example-model.js';
 export type { IMethodModel } from './interfaces/i-method-model.js';
@@ -55,6 +61,7 @@ export type { IMethodStreamingModel } from './interfaces/i-method-streaming-mode
 export type { IMultipartSettingsModel } from './interfaces/i-multipart-settings-model.js';
 export type { IStreamingHandlerModel } from './interfaces/i-streaming-handler-model.js';
 export type { IMethodPaginationModel } from './interfaces/i-method-pagination-model.js';
+export type { IOptionTransportModel } from './interfaces/i-option-transport-model.js';
 export type { IPaginationPropertyModel } from './interfaces/i-pagination-property-model.js';
 export type { IPaginationSchemeModel } from './interfaces/i-pagination-scheme-model.js';
 export type { IModelDefinition } from './interfaces/i-model-definition.js';
@@ -73,6 +80,7 @@ export type { IResourceModel } from './interfaces/i-resource-model.js';
 export type { IWebhookKeyModel } from './interfaces/i-webhook-key-model.js';
 export type { IWebhookUnwrapMethodModel } from './interfaces/i-webhook-unwrap-method-model.js';
 export type { IRetryPolicyModel } from './interfaces/i-retry-policy-model.js';
+export type { IRequestDefaultsModel } from './interfaces/i-request-defaults-model.js';
 export type { ISdkModel } from './interfaces/i-sdk-model.js';
 export type { ITargetPackageModel } from './interfaces/i-target-package-model.js';
 export type { ISdkModelModule } from './interfaces/i-sdk-model-module.js';

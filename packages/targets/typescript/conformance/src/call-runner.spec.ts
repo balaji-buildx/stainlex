@@ -216,6 +216,7 @@ describe('runCalls', () => {
           message: 'fetch failed',
           status: null,
           requestID: null,
+          errorClass: null,
         },
       },
     ]);
@@ -234,6 +235,7 @@ describe('runCalls', () => {
       message: 'The ACME_API_KEY environment variable is missing or empty',
       status: null,
       requestID: null,
+      errorClass: null,
     };
 
     expect(report).toEqual({ outcomes: [{ error }, { error }], faults: [] });

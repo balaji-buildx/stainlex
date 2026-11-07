@@ -65,6 +65,7 @@ export function createSdkModelModule(
   const { keyPathService, modelNamingService, specPointerService, schemaDiagnosticService } =
     shared;
   const specReachabilityService = new SpecReachabilityService(specPointerService);
+  const clientOptionModelService = new ClientOptionModelService(keyPathService);
   const extensionValueService = new ExtensionValueService(openapiModule.referenceResolverService);
   const endpointShapeService = new EndpointShapeService(
     specPointerService,
@@ -95,8 +96,13 @@ export function createSdkModelModule(
     ),
     ...createModelParts(shared, specReachabilityService, mapping.modelReferenceService),
     modelNamingService,
-    resourceTreeService: createResourceTreeService(shared, endpointAccountingService, mapping),
-    ...createSpecBindingParts(configModule, shared),
+    resourceTreeService: createResourceTreeService(
+      shared,
+      endpointAccountingService,
+      mapping,
+      clientOptionModelService,
+    ),
+    ...createSpecBindingParts(configModule, shared, clientOptionModelService),
     inputHashService: openapiModule.inputHashService,
     readmeExampleService: new ReadmeExampleService(keyPathService),
     editionService: configModule.editionService,
@@ -170,20 +176,23 @@ function createMethodMappingServices(
  * @param shared - the shared services.
  * @param endpointAccountingService - the endpoint accounting the builder also runs.
  * @param mapping - each method's config reading, and the websocket and webhook-unwrap mapping.
+ * @param clientOptionModelService - reads each resource's default headers; the one instance the
+ *   client parts also use.
  * @returns the resource-tree service.
  */
 function createResourceTreeService(
   shared: ISdkModelSharedServices,
   endpointAccountingService: EndpointAccountingService,
   mapping: IMethodMappingServices,
+  clientOptionModelService: ClientOptionModelService,
 ): ResourceTreeService {
   const { keyPathService, modelNamingService } = shared;
   const methodBindingService = createMethodBindingService(shared);
-  return new ResourceTreeService(
-    new ResourceTreeReportService(keyPathService),
+  return new ResourceTreeService({
+    resourceTreeReportService: new ResourceTreeReportService(keyPathService),
     modelNamingService,
-    shared.targetAttributeService,
-    new ResourceMappingService({
+    targetAttributeService: shared.targetAttributeService,
+    resourceMappingService: new ResourceMappingService({
       keyPathService,
       methodBindingService,
       endpointAccountingService,
@@ -192,7 +201,8 @@ function createResourceTreeService(
       webSocketMethodService: mapping.webSocketMethodService,
       webhookUnwrapMethodService: mapping.webhookUnwrapMethodService,
     }),
-  );
+    clientOptionModelService,
+  });
 }
 
 /**
@@ -250,11 +260,14 @@ function createModelParts(
  * @param configModule - the key-ownership registry, which names the owner of a method key an
  *   `x-stainless-method` sets but the SDK model does not read.
  * @param shared - the shared services.
+ * @param clientOptionModelService - builds the client options and default headers; the one instance
+ *   the resource tree also uses.
  * @returns the builder's spec-binding and client parts.
  */
 function createSpecBindingParts(
   configModule: IConfigModule,
   shared: ISdkModelSharedServices,
+  clientOptionModelService: ClientOptionModelService,
 ): Pick<ISdkModelBuilderParts, 'specBindingService' | 'clientModelService'> {
   const { schemaDiagnosticService, keyPathService, specPointerService } = shared;
   return {
@@ -270,7 +283,7 @@ function createSpecBindingParts(
     ),
     clientModelService: new ClientModelService({
       modelNamingService: shared.modelNamingService,
-      clientOptionModelService: new ClientOptionModelService(keyPathService),
+      clientOptionModelService,
       environmentModelService: new EnvironmentModelService(keyPathService),
       keyPathService,
       securitySchemeAuthService: new SecuritySchemeAuthService(
@@ -283,6 +296,7 @@ function createSpecBindingParts(
       securityRoleCheckService: new SecurityRoleCheckService(keyPathService),
       securityRequirementService: new SecurityRequirementService(keyPathService),
       specPointerService,
+      durationService: shared.durationService,
     }),
   };
 }

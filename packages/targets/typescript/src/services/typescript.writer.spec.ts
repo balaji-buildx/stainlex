@@ -269,6 +269,7 @@ describe('TypeScriptWriter', () => {
       'src/internal/utils/env.ts',
       'src/internal/utils/query.ts',
       'src/internal/utils/sleep.ts',
+      'src/internal/utils/uuid.ts',
       'src/internal/utils/values.ts',
       'src/resources/accounts.ts',
       'src/resources/index.ts',
@@ -456,18 +457,18 @@ describe('TypeScriptWriter', () => {
         securitySchemes: model.client.securitySchemes.map((scheme) => ({
           ...scheme,
           kind: SecuritySchemeKind.oauth2,
+          tokenUrl: 'https://auth.acme.example/token',
         })),
       },
     };
 
     expect(findShapes(oauth2Model)).toEqual([
       {
-        kind: UnwritableShapeKind.unsupportedSecurityScheme,
+        kind: UnwritableShapeKind.oauth2ClientCredentials,
         specPointer: '/components/securitySchemes/BearerAuth',
         configKeyPath: null,
         owner: 'F11 (M2)',
-        description:
-          'security scheme BearerAuth: oauth2 credentials; only bearer, basic and header API-key credentials are written',
+        description: 'security scheme BearerAuth: OAuth2 client credentials are not written yet',
       },
     ]);
   });
@@ -593,6 +594,7 @@ describe('TypeScriptWriter', () => {
         securitySchemes: model.client.securitySchemes.map((scheme) => ({
           ...scheme,
           kind: SecuritySchemeKind.oauth2,
+          tokenUrl: 'https://auth.acme.example/token',
         })),
       },
     };
@@ -604,10 +606,10 @@ describe('TypeScriptWriter', () => {
       exitCode: 1,
       target: 'typescript',
     });
-    await expect(writing).rejects.toThrow('security scheme BearerAuth: oauth2 credentials');
+    await expect(writing).rejects.toThrow('security scheme BearerAuth: OAuth2 client credentials');
   });
 
-  it('lists two security schemes under per-endpoint security rather than sending every credential', () => {
+  it('lists nothing for two security schemes under per-endpoint security, which each method selects from (protocol task 43)', () => {
     const [scheme] = model.client.securitySchemes;
     const [option] = model.client.options;
     if (scheme === undefined || option === undefined) {
@@ -626,14 +628,7 @@ describe('TypeScriptWriter', () => {
       },
     };
 
-    expect(findShapes(twoSchemeModel)).toEqual([
-      expect.objectContaining({
-        kind: UnwritableShapeKind.multipleSecuritySchemes,
-        owner: 'F11 (M2)',
-        description:
-          'client Acme: 2 security schemes under per-endpoint security, which sends each operation only the credentials its own security lists',
-      }),
-    ]);
+    expect(findShapes(twoSchemeModel)).toEqual([]);
   });
 
   it('lists nothing for a client with no environments, which requires a base URL (M2-Q13)', () => {
@@ -738,6 +733,16 @@ describe('TypeScriptWriter client base (D71)', () => {
     expect(contentOf(files, 'src/index.ts')).not.toContain('PagePromise');
   });
 
+  it('a client with no OAuth2 client-credentials scheme writes none of the token replay (task 44 review I1)', () => {
+    const client = contentOf(files, 'src/client.ts');
+
+    expect(client).not.toContain('replayWithFreshToken');
+    expect(client).not.toContain('#tokenInvalidators');
+    expect(client).not.toContain('#replayedCalls');
+    expect(client).not.toContain('status === 401');
+    expect(client).not.toContain('ClientCredentialsTokenManager');
+  });
+
   it('the members have the pinned modifiers', () => {
     const members = listClassMembers(contentOf(files, 'src/client.ts'), 'BaseAcme');
 
@@ -766,6 +771,9 @@ describe('TypeScriptWriter client base (D71)', () => {
       '_options',
       'authHeaders',
       'bearerAuth',
+      'defaultIdempotencyKey',
+      'defaultQuery',
+      'idempotencyHeader',
       'makeStatusError',
       'prepareOptions',
       'prepareRequest',

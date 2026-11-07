@@ -1,0 +1,12 @@
+fixture: client-core
+description: 'F12 contract 1: with max_retries 0, a 503 gets exactly one attempt and the call ends in status 503.'
+client: { options: { max_retries: 0 }, env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards/c1
+    responses: [{ action: respond, status: 503 }]
+calls: [{ target: cards.retrieve, args: { card_id: c1 }, mode: await }]
+expect:
+  requests: [{ method: GET, path: /cards/c1 }]
+  outcomes: [{ error: { kind: status, status: 503 } }]
+divergences: []

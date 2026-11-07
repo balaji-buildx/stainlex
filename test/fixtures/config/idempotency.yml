@@ -1,0 +1,10 @@
+organization:
+  name: acme
+environments:
+  production: https://api.acme.example
+client_settings:
+  idempotency:
+    header: Idempotency-Key
+targets:
+  typescript:
+    package_name: acme

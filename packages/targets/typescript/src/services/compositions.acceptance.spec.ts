@@ -147,7 +147,9 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
     expect(accounts).toContain(
       'create(body: AccountCreateParams, options?: RequestOptions): APIPromise<Account> {',
     );
-    expect(accounts).toContain("return this._client.post('/accounts', { body, ...options });");
+    expect(accounts).toContain(
+      "return this._client.post('/accounts', { body, ...options, __security: {} });",
+    );
     expect(test).toContain("client.accounts.create({ name: 'name' })");
     expect(test).toContain("client.accounts.create({ name: 'name', nickname: 'nickname' })");
   });
@@ -199,7 +201,9 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
 
     expect(unwritableShapes).toEqual([]);
     expect(accounts).toContain('const { limit, ...body } = params ?? {};');
-    expect(accounts).toContain("'/lookups', { query: { limit }, body, ...options }");
+    expect(accounts).toContain(
+      "'/lookups', { query: { limit }, body, ...options, __security: {} }",
+    );
     expect(accounts).toContain('/**\n   * Query param:\n   */\n  limit?: number;');
     expect(compileStrictly(files, temporaryDirectory, 'compositions')).toEqual({
       status: 0,

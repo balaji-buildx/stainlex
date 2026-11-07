@@ -20,11 +20,14 @@ import {
   isJsonContentQuery,
   listBoundFields,
   listParamsLocations,
+  renderPlaceEntry,
+  renderPlaceValue,
 } from '../constants/params-argument.constant.js';
 import type { IRequestEntries } from '../interfaces/i-request-entries.js';
 import type { IRequestEntryContext } from '../interfaces/i-request-entry-context.js';
 import type { IRequestFills } from '../interfaces/i-request-fills.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
+import type { OptionTransportService } from './option-transport.service.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -59,6 +62,13 @@ const pathParameterPattern = /\{([^}]+)\}/g;
  * comma-joined by `toString()`. A header that `positional_params` names is a local sent the same
  * way (UNCONFIRMED, D38).
  *
+ * The options the client sends with every request join it here (F10 contract 6, ruling N6,
+ * UNCONFIRMED): one sent as a body property is the first entry of every JSON-object body, so the
+ * call's own value wins, and one that fills a path parameter is that parameter's value when the call
+ * leaves it out. A positional argument is assigned it (`accountID ??= this._client.accountID ??
+ * undefined`), a destructured field defaults to it, and with neither the method throws
+ * `<Client>Error` before anything is sent.
+ *
  * Every local, and every params field's key, is named like `IParameterModel.name`; every key sent is
  * its wire name. A renamed field is destructured into its local and sent as `wire: local`
  * (erratum 40-R1), as the reference SDK destructures `betas` (`const { betas, ...query } = params`).
@@ -68,10 +78,13 @@ export class RequestEntryService {
    * @param typeScriptNamingService - cases the locals and writes the property keys.
    * @param typeDeclarationService - says which parameters are params fields, and writes the literal
    *   of a filled constant.
+   * @param optionTransportService - writes the options sent as body properties and the path
+   *   parameters they fill.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly typeDeclarationService: TypeDeclarationService,
+    private readonly optionTransportService: OptionTransportService,
   ) {}
 
   /**
@@ -79,7 +92,8 @@ export class RequestEntryService {
    *
    * @param method - the method.
    * @param paramsArgument - the params argument's name, or `null` when there is none.
-   * @param context - the casing, the request scope and whether the argument is required.
+   * @param context - the casing, the request scope, whether the argument is required, and the
+   *   client whose options the request falls back to.
    * @returns the statements, then the options and the header entries, in order, without
    *   `...options`.
    */
@@ -110,6 +124,7 @@ export class RequestEntryService {
         ...this.renderFills(method, ParameterLocation.body, requestScope),
         ...this.renderLocalEntries(placedAt(ParameterLocation.body), casing),
       ],
+      bodyDefaults: this.optionTransportService.listBodyDefaults(context),
       wholeBodyLocal: wholeBody === undefined ? null : this.toLocal(wholeBody, casing),
       isFormBody: method.requestEncoding === RequestEncoding.formUrlEncoded,
       isParamsNullable: !context.isParamsRequired,
@@ -118,7 +133,14 @@ export class RequestEntryService {
       paramsArgument === mixedParamsArgument
         ? this.renderMixedEntries(method, fields, fills, context)
         : [[], this.renderUnmixedEntries(paramsArgument, fields, fills)];
-    return [statements, { options, headers: this.renderHeaderEntries(method, context) }];
+    return [
+      [
+        ...this.optionTransportService.renderPathFallbacks(positional, context),
+        ...statements,
+        ...this.optionTransportService.renderPathChecks(method.parameters, context),
+      ],
+      { options, headers: this.renderHeaderEntries(method, context) },
+    ];
   }
 
   /**
@@ -185,7 +207,7 @@ export class RequestEntryService {
       this.renderMember(queryArgument, name, !isNarrowed),
     );
     return [
-      ...this.renderEntry(queryArgument, paramsArgument === queryArgument ? queryArgument : null, [
+      ...renderPlaceEntry(queryArgument, paramsArgument === queryArgument ? queryArgument : null, [
         ...fills.query,
         ...queryDefaults,
       ]),
@@ -207,10 +229,11 @@ export class RequestEntryService {
     method: IMethodModel,
     fields: readonly IParameterModel[],
     fills: IRequestFills,
-    { casing, isParamsRequired }: IRequestEntryContext,
+    context: IRequestEntryContext,
   ): [string[], string[]] {
+    const { casing, isParamsRequired } = context;
     const boundFields = listBoundFields(method);
-    const pathBindings = this.renderBindings(boundFields, ParameterLocation.path, casing);
+    const pathBindings = this.renderPathBindings(boundFields, context);
     const queryBindings = this.renderBindings(boundFields, ParameterLocation.query, casing);
     const headerBindings = this.renderBindings(boundFields, ParameterLocation.header, casing);
     const queryFields = fields.filter(({ location }) => location === ParameterLocation.query);
@@ -226,7 +249,7 @@ export class RequestEntryService {
       return [
         destructure([...pathBindings, ...queryBindings, ...headerBindings, '...body']),
         [
-          ...this.renderEntry(queryArgument, null, [
+          ...renderPlaceEntry(queryArgument, null, [
             ...this.renderLocalEntries(boundQueryFields, casing),
             ...fills.query,
           ]),
@@ -246,7 +269,7 @@ export class RequestEntryService {
           : [...pathBindings, ...headerBindings],
       ),
       [
-        ...this.renderEntry(queryArgument, hasQuery ? queryArgument : null, [
+        ...renderPlaceEntry(queryArgument, hasQuery ? queryArgument : null, [
           ...fills.query,
           ...queryDefaults,
           ...this.renderLocalEntries(boundQueryFields, casing),
@@ -257,58 +280,51 @@ export class RequestEntryService {
   }
 
   /**
-   * Writes one request option: the object a place's fields are in, with the entries the SDK adds.
-   *
-   * @param place - the option's name, `query` or `body`.
-   * @param base - the expression of the object the caller's fields are in, or `null` when none is.
-   * @param extras - the `key: value` entries the SDK adds.
-   * @returns the option, or none when there is neither a base nor an extra.
+   * Writes the destructuring bindings of the path fields, each defaulting to the option that fills
+   * it, if any: `account_id: accountID = this._client.accountID ?? undefined`.
    */
-  private renderEntry(place: string, base: string | null, extras: readonly string[]): string[] {
-    const value = this.renderPlaceValue(base, extras);
-    return value === null ? [] : [value === place ? place : `${place}: ${value}`];
+  private renderPathBindings(
+    fields: readonly IParameterModel[],
+    context: IRequestEntryContext,
+  ): string[] {
+    return fields
+      .filter(({ location }) => location === ParameterLocation.path)
+      .map((field) => {
+        const [binding = ''] = this.renderBindings([field], ParameterLocation.path, context.casing);
+        const fallback = this.optionTransportService.renderPathFallback(field, context);
+        return fallback === null ? binding : `${binding} = ${fallback}`;
+      });
   }
 
   /**
-   * Writes the `body` option, as `renderEntry` does, except that a form-urlencoded body is sent as
-   * the string the runtime's `stringifyQuery` builds with the SDK's query format, the query rules F15
-   * names for a form (M2a X3 passthrough; how Stainless encodes a form is UNCONFIRMED). The string
-   * goes on the wire as it is, because the call sets a `Content-Type`, so a space is `%20`, as the
-   * reference SDK sends its `stringifyQuery` string (AN-M2b 8). A params argument the caller may
-   * leave `null` is read as `body ?? {}`.
+   * Writes the `body` option. A JSON-object body starts with the options sent as body properties
+   * (`OptionTransportService.renderDefaultedBody`); a body sent whole is sent as the caller gave it.
+   *
+   * A form-urlencoded body is sent as the string the runtime's `stringifyQuery` builds with the
+   * SDK's query format, the query rules F15 names for a form (M2a X3 passthrough; how Stainless
+   * encodes a form is UNCONFIRMED). The string goes on the wire as it is, because the call sets a
+   * `Content-Type`, so a space is `%20`, as the reference SDK sends its `stringifyQuery` string
+   * (AN-M2b 8). A params argument the caller may leave `null` is read as `body ?? {}`.
    *
    * @param base - the expression of the object the caller's fields are in, or `null` when none is.
-   * @param fills - the entries the SDK adds to the body, and how the body is encoded.
+   * @param fills - the entries the SDK adds, the local of a body sent whole, and how the body is
+   *   encoded.
    * @param isNullable - whether `base` is a params argument that may be `null`.
-   * @returns the option, or none when there is neither a base nor an extra.
+   * @returns the option, or none when the method sends no body.
    */
   private renderBodyEntry(
     base: string | null,
     fills: IRequestFills,
     isNullable: boolean,
   ): string[] {
-    const value = this.renderPlaceValue(base, fills.body);
+    const value =
+      this.optionTransportService.renderDefaultedBody(base, fills) ??
+      renderPlaceValue(base, fills.body);
     if (value === null || !fills.isFormBody) {
-      return this.renderEntry(bodyArgument, base, fills.body);
+      return renderPlaceEntry(bodyArgument, value, []);
     }
     const source = isNullable && value === base ? `${value} ?? {}` : value;
     return [`${bodyArgument}: stringifyQuery(${source}, queryFormat)`];
-  }
-
-  /**
-   * Writes the value of one request option: the object the caller's fields are in, alone or spread
-   * into an object with the entries the SDK adds.
-   *
-   * @param base - the expression of the object the caller's fields are in, or `null` when none is.
-   * @param extras - the `key: value` entries the SDK adds.
-   * @returns the value, or `null` when there is neither a base nor an extra.
-   */
-  private renderPlaceValue(base: string | null, extras: readonly string[]): string | null {
-    if (extras.length === 0) {
-      return base;
-    }
-    const spread = base === null ? [] : [`...${base}`];
-    return `{ ${[...spread, ...extras].join(', ')} }`;
   }
 
   /**

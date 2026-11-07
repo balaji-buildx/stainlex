@@ -189,6 +189,60 @@ the stainlex-only Warning `Test/ValueOmitted` ([F35](f35-tests-and-mock-server.m
 `{}` beside a real alternative (optional authentication) keeps its tests, because the mock accepts
 the credential alternative. Stainless's behaviour here is UNCONFIRMED.
 
+**Note 2026-11-07** (M2a protocol tasks 42 and 43, ruling M2-Q16). Per-endpoint security is honoured
+for TypeScript, so edition `2026-01-30` and later no longer raise `Config/NotYetHonoured` for it.
+Under it, each method writes `__security` after `...options`: one alternative as an object, several
+as an array, and `{}` when the operation has no effective security. The client sends the first
+alternative whose options are all set. If none is set, it throws `<Client>Error` before sending. The
+selection order and the error wording are UNCONFIRMED. An older edition, or
+`per_endpoint_security: false`, writes no `__security`, and its output does not change.
+`multipleSecuritySchemes` is removed. An API key in the query is now written under every edition
+by the client's `authQuery` member, which the reference SDK has no counterpart of (UNCONFIRMED). An
+OAuth2 scheme without a client-credentials token URL sends its token as a bearer token, as this
+page's OAuth2 section says. `unsupportedSecurityScheme` now covers only an API key in a cookie,
+owner F11 (phase 2). OAuth2 client credentials are refused as their own kind,
+`oauth2ClientCredentials`, owner F11 (M2), until task 45 writes them.
+
+A new kind, `authBoundTransport` (owner F11 (M2)), refuses a client option bound to a scheme whose
+`send_*` transport sends it anywhere the scheme does not. A bound option is sent by its scheme
+alone, and its transport is not written, so per-endpoint security can leave it out of a request.
+A transport that repeats the scheme's own placement, meaning the same header or the same query
+parameter, is accepted and sent once. This applies under every edition. It answers task 26 review
+concern 7 and is UNCONFIRMED. The call is logged as decision OD-32 (M2 overnight decision log). Its
+option (b), sending the transport beside the scheme under a non-per-endpoint edition, is the
+additive reversal.
+
+**Note 2026-11-07** (M2a protocol task 44, contract 6, rulings M2-Q35 and M2-Q36). The TypeScript
+runtime has an OAuth2 client-credentials token manager, `internal/oauth.ts`. It is not shipped in
+any SDK yet: task 45 writes the scheme and ships the file with it.
+- The token request is a form `POST` of `grant_type=client_credentials`, plus `scope` (the sorted
+  scopes, joined by spaces) when there are any. It authenticates with HTTP Basic over the
+  form-encoded id and secret, and sends `__security: {}`, so it carries none of the client's other
+  credentials. It follows the client's retry policy.
+- One token is cached per sorted, de-duplicated scope set, and concurrent callers share one request.
+  A failed request is forgotten. A token is replaced 30 seconds before its `expires_in` deadline; with
+  no `expires_in`, it is kept until a 401.
+- A response without a string `access_token` throws `<Client>Error`; `token_type` is not checked
+  (UNCONFIRMED).
+- A 401 to a call that sent a token discards that token, if it is still cached, and sends the call
+  again at once with a fresh one, keeping its idempotency key and `X-Stainless-Retry-Count`. A call
+  is replayed once, so a second 401 is `AuthenticationError`. Whether a failure of the replay is
+  retried under the call's remaining retries, as it is, is UNCONFIRMED.
+- The writer now writes `#selectHelpers` for a client with an OAuth2 client-credentials scheme under
+  every edition, so the token request's `{}` is honoured. That case stays refused until task 45.
+- The token request goes through the client's own request pipeline (UNCONFIRMED). So the token host
+  also receives the client's `defaultQuery`, its `defaultHeaders`, the options it sends as headers or
+  query parameters, the `X-Stainless-*` headers and, for an SDK with an idempotency header, an
+  `Idempotency-Key`. RFC 6749 §3.2 has the server ignore parameters it does not recognise. Tasks 45
+  and 46 re-check this against the fixture.
+- `expires_in` is read only as a JSON number (RFC 6749 §5.1). A string value, such as `"3599"`, is
+  treated as no expiry: the token is kept until a 401 replaces it (UNCONFIRMED).
+- An `expires_in` of 30 or less (zero and negative values included) is already stale when it
+  arrives, so every request fetches a new token. That is one token request per API request, though
+  concurrent callers still share one. This follows the pinned formula and is UNCONFIRMED.
+- The 401 replay is written only for a client with an OAuth2 client-credentials scheme, in the
+  `authFields`, `authReplay` and `authMembers` slots. No other SDK carries it.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md)

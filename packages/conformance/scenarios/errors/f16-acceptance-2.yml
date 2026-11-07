@@ -1,0 +1,21 @@
+fixture: client-core
+description: 'F16 acceptance 2 (M2-Q15): a 404 with body {message: no such card} and x-request-id req_9 gives the message 404 no such card, status 404 and the request ID req_9.'
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards/c1
+    responses:
+      - action: respond
+        status: 404
+        headers: { x-request-id: req_9 }
+        body: { message: no such card }
+calls: [{ target: cards.retrieve, args: { card_id: c1 }, mode: await }]
+expect:
+  requests: [{ method: GET, path: /cards/c1 }]
+  outcomes:
+    - error:
+        kind: status
+        status: 404
+        requestID: req_9
+        message: { equals: 404 no such card }
+divergences: []

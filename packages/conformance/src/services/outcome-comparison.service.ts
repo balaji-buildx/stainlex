@@ -9,6 +9,7 @@ import type { IExpectedError } from '../interfaces/i-expected-error.js';
 import type { IExpectedResponse } from '../interfaces/i-expected-response.js';
 import type { IRecordedRequest } from '../interfaces/i-recorded-request.js';
 import type { IScenarioOutcome } from '../interfaces/i-scenario-outcome.js';
+import type { IValueMatcher } from '../interfaces/i-value-matcher.js';
 import type { ValueMatcherService } from './value-matcher.service.js';
 
 /** How a failure sentence names a target the SDK does not have. */
@@ -22,8 +23,10 @@ const missingTarget = 'a target the SDK does not have';
  * Each failure is one sentence that names the call (and run) and the field, such as
  * `call 0 error kind: expected 'timeout', got 'connection'`. The rules:
  * - an expected `result` (including `null`) is deep-equal JSON, with object key order ignored;
- * - an expected `error` matches on `kind`, and on `status` and `requestID` when given. The class name
- *   is shape (F20 policy rule 5) and is never compared;
+ * - an expected `error` matches on `kind`, and on `status`, `requestID`, `errorClass` and `message`
+ *   when given, the message through the {@link ValueMatcherService} (M2a client task 27). The target's
+ *   class name is shape (F20 policy rule 5) and is never compared; `errorClass` is the neutral key
+ *   the driver maps it to (M2a client task 31, F16 contract 1), so the status-to-class mapping is;
  * - an error where none was expected fails, and so does a result where an error was expected;
  * - an expected `response` compares the status, and its header matchers through the
  *   {@link ValueMatcherService}, with `sameAs` naming a recorded request;
@@ -33,7 +36,7 @@ const missingTarget = 'a target the SDK does not have';
  */
 export class OutcomeComparisonService {
   /**
-   * @param valueMatcherService - evaluates the response header matchers.
+   * @param valueMatcherService - evaluates the response header and error message matchers.
    */
   constructor(private readonly valueMatcherService: ValueMatcherService) {}
 
@@ -156,7 +159,10 @@ export class OutcomeComparisonService {
     return [];
   }
 
-  /** Kind, then status and request id when the scenario gives them; never the class name. */
+  /**
+   * Kind, then status, request id, error class and message when the scenario gives them; never the
+   * target's class name.
+   */
   private compareError(label: string, expected: IExpectedError, reported: IDriverError): string[] {
     const failures: string[] = [];
     if (expected.kind !== reported.kind) {
@@ -170,7 +176,51 @@ export class OutcomeComparisonService {
       const got = reported.requestID === null ? 'none' : `'${reported.requestID}'`;
       failures.push(`${label} error requestID: expected '${expected.requestID}', got ${got}`);
     }
-    return failures;
+    return [
+      ...failures,
+      ...this.compareErrorClass(label, expected.errorClass, reported.errorClass),
+      ...this.compareMessage(label, expected.message, reported.message),
+    ];
+  }
+
+  /**
+   * Checks an error's neutral class key (M2a client task 31, F16 contract 1).
+   *
+   * @param label - the call (and run), for the failure sentence.
+   * @param expected - the expected key, or `undefined` when the scenario gives none.
+   * @param reported - the key the driver reported, or `null` for an error that is not a status error.
+   * @returns the one failure, or none.
+   */
+  private compareErrorClass(
+    label: string,
+    expected: string | undefined,
+    reported: string | null,
+  ): string[] {
+    if (expected === undefined || expected === reported) {
+      return [];
+    }
+    const got = reported === null ? 'none' : `'${reported}'`;
+    return [`${label} error class: expected '${expected}', got ${got}`];
+  }
+
+  /**
+   * Checks an error's message against the scenario's matcher, as the one value of a value list.
+   *
+   * @param label - the call (and run), for the failure sentence.
+   * @param matcher - the expected message's matcher, or `undefined` when the scenario gives none.
+   * @param message - the reported error's message.
+   * @returns the one failure, or none.
+   */
+  private compareMessage(
+    label: string,
+    matcher: IValueMatcher | undefined,
+    message: string,
+  ): string[] {
+    if (matcher === undefined) {
+      return [];
+    }
+    const mismatch = this.valueMatcherService.describeMismatch(matcher, [message], []);
+    return mismatch === null ? [] : [`${label} error message: ${mismatch}`];
   }
 
   /** The raw response's status and header matchers. */

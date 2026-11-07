@@ -1,0 +1,12 @@
+fixture: client-core
+description: 'F12 acceptance 2: a 400 is not retried, so exactly one attempt is made and the call ends in status 400.'
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards/c1
+    responses: [{ action: respond, status: 400 }]
+calls: [{ target: cards.retrieve, args: { card_id: c1 }, mode: await }]
+expect:
+  requests: [{ method: GET, path: /cards/c1 }]
+  outcomes: [{ error: { kind: status, status: 400 } }]
+divergences: []

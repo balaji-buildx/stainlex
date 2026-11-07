@@ -24,12 +24,15 @@ const millisecondsPerSecond = 1000;
 /**
  * Builds the client class of `src/client.ts`, `<Client> extends Base<Client>`, which holds the
  * resources and the client's own methods, and fills the client base template's slots for the
- * constructor, the options' fields, the defaults and the statics (D71).
+ * constructor, the options' fields, the defaults, the idempotency header and the statics (D71).
  *
  * @remarks
  * Every default is baked in from the SDK model, never hard-coded here: the first environment, the
- * retry policy and the timeout (F10, F12). Construction never touches the network, and a required
- * option that resolves to nothing fails there, naming its environment variable (F10 contract 2).
+ * retry policy, the timeout and the idempotency header (F10, F12). The idempotency header is written
+ * as the initial value of the `idempotencyHeader` field; that form is UNCONFIRMED, because the
+ * reference SDK declares the field with no value (AN-M2a row 1). Construction never touches the
+ * network, and a required option that resolves to nothing fails there, naming its environment
+ * variable (F10 contract 2).
  */
 export class ClientClassService implements IClientBaseSlotWriter {
   /**
@@ -48,6 +51,8 @@ export class ClientClassService implements IClientBaseSlotWriter {
   listSlotFills(model: ISdkModel): readonly IClientBaseSlotFill[] {
     const { client, casing } = model;
     const { maxRetries, initialDelayMs, maxDelayMs } = client.retryPolicy;
+    const idempotencyHeaderInitializer =
+      client.idempotencyHeader === null ? '' : ` = ${JSON.stringify(client.idempotencyHeader)}`;
     const optionNames = client.options.map((option) =>
       this.typeScriptNamingService.toOptionName(option, casing),
     );
@@ -70,6 +75,10 @@ export class ClientClassService implements IClientBaseSlotWriter {
       {
         slot: ClientBaseSlot.optionAssignments,
         code: optionNames.map((name) => `this.${name} = ${name};`).join('\n'),
+      },
+      {
+        slot: ClientBaseSlot.idempotencyHeader,
+        code: `protected idempotencyHeader?: string${idempotencyHeaderInitializer};`,
       },
       { slot: ClientBaseSlot.defaultTimeout, code: String(client.timeoutMs) },
       { slot: ClientBaseSlot.defaultMaxRetries, code: String(maxRetries) },
@@ -140,7 +149,11 @@ export class ClientClassService implements IClientBaseSlotWriter {
     return this.parts.resourceLayoutService
       .listWrittenMethods(model.client.methods)
       .map((method) =>
-        this.parts.resourceMethodService.buildMethodMember('client', method, model, 'this'),
+        this.parts.resourceMethodService.buildMethodMember(
+          { path: 'client', clientReference: 'this', defaultHeaders: [] },
+          method,
+          model,
+        ),
       );
   }
 
@@ -175,6 +188,8 @@ export class ClientClassService implements IClientBaseSlotWriter {
       `@param {number} [opts.timeout=${client.timeoutMs}] - The time limit on each attempt, in milliseconds.`,
       '@param {Fetch} [opts.fetch] - The `fetch` function requests are sent with.',
       `@param {number} [opts.maxRetries=${client.retryPolicy.maxRetries}] - How many times a transient failure is retried.`,
+      '@param {HeadersLike} opts.defaultHeaders - Headers sent with every request.',
+      '@param {Record<string, string | undefined>} opts.defaultQuery - Query parameters sent with every request.',
     ];
     return this.parts.sourceFileRendererService
       .renderDocComment(`${this.buildClassDocComment(client)}\n\n${parameterDocs.join('\n')}`)

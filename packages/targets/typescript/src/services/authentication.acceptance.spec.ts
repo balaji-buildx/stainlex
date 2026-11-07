@@ -153,8 +153,9 @@ function contentOf(files: readonly IOutputFile[], path: string): string {
 }
 
 /**
- * The headers a request carries whatever its credentials: the client's own `Accept`, and what Node's
- * `fetch` adds. Every other header the stub server records is reported, so a stray credential shows.
+ * The headers a request carries whatever its credentials: the client's own `Accept`, its retry
+ * visibility headers (F12 contract 8), and what Node's `fetch` adds. Every other header the stub
+ * server records is reported, so a stray credential shows.
  */
 const nonCredentialHeaderNames: ReadonlySet<string> = new Set([
   'accept',
@@ -166,6 +167,8 @@ const nonCredentialHeaderNames: ReadonlySet<string> = new Set([
   'host',
   'sec-fetch-mode',
   'user-agent',
+  'x-stainless-retry-count',
+  'x-stainless-timeout',
 ]);
 
 /** The part of a generated client these tests call. */
@@ -329,18 +332,15 @@ describe('authentication in TypeScript (F11, F10)', () => {
     expectCompiles(files);
   });
 
-  it('several schemes under per-endpoint security (edition 2026-01-30) are listed for F11 (M2)', async () => {
+  it('several schemes under per-endpoint security (edition 2026-01-30) build (protocol task 43)', async () => {
     const model = await buildModel({
       configHead: ['edition: 2026-01-30'],
       schemes: [...bearerScheme, ...apiKeyScheme],
       options: [tokenOption, apiKeyOption],
     });
 
-    const shape = requireShape(
-      typeScriptWriter.findUnwritableShapes(model),
-      UnwritableShapeKind.multipleSecuritySchemes,
-    );
-    expect(shape.owner).toBe('F11 (M2)');
+    expect(model.client.isPerEndpointSecurity).toBe(true);
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
   });
 
   it('a nullable option is optional and sends nothing when unset', async () => {
@@ -397,9 +397,6 @@ describe('authentication in TypeScript (F11, F10)', () => {
     const shape = requireShape(shapes, UnwritableShapeKind.duplicateAuthHeader);
     expect(shape.owner).toBe('F11 (M2)');
     expect(shape.description).toContain('same header');
-    expect(shapes.map(({ kind }) => kind)).not.toContain(
-      UnwritableShapeKind.multipleSecuritySchemes,
-    );
   });
 
   it('skips a digest scheme: no refusal, no header, and the SDK compiles', async () => {
@@ -464,6 +461,38 @@ describe('authentication in TypeScript (F11, F10)', () => {
     },
   );
 
+  it('an option named replay_with_fresh_token is taken beside an OAuth2 client-credentials scheme, which writes the token replay (task 44 review I1)', async () => {
+    const model = await buildModel({
+      schemes: [
+        '    OAuth:',
+        '      type: oauth2',
+        '      flows: { clientCredentials: { tokenUrl: https://auth.acme.example/token, scopes: {} } }',
+      ],
+      options: [
+        '    id: { type: string, auth: { security_scheme: OAuth, role: client_id } }',
+        '    secret: { type: string, auth: { security_scheme: OAuth, role: client_secret } }',
+        '    replay_with_fresh_token: { type: string }',
+      ],
+    });
+
+    const shape = requireShape(
+      typeScriptWriter.findUnwritableShapes(model),
+      UnwritableShapeKind.clientMemberCollision,
+    );
+    expect(shape.description).toMatch(
+      /option replay_with_fresh_token: replayWithFreshToken is already a member of the client class/,
+    );
+  });
+
+  it('an option named replay_with_fresh_token is free without an OAuth2 client-credentials scheme', async () => {
+    const model = await buildModel({
+      schemes: bearerScheme,
+      options: [tokenOption, '    replay_with_fresh_token: { type: string }'],
+    });
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+  });
+
   it('lists an apiKey scheme given a scheme_keyword rather than dropping the keyword', async () => {
     const model = await buildModel({
       schemes: [...apiKeyScheme, '      x-stainless-auth: { scheme_keyword: Token }'],
@@ -482,28 +511,29 @@ describe('authentication in TypeScript (F11, F10)', () => {
 
   it.each([
     [
-      'an oauth2 scheme',
-      ['    OAuth:', '      type: oauth2', '      flows: {}'],
+      'an oauth2 client-credentials scheme',
+      [
+        '    OAuth:',
+        '      type: oauth2',
+        '      flows: { clientCredentials: { tokenUrl: https://auth.acme.example/token, scopes: {} } }',
+      ],
       [
         '    id: { type: string, auth: { security_scheme: OAuth, role: client_id } }',
         '    secret: { type: string, auth: { security_scheme: OAuth, role: client_secret } }',
       ],
+      [[UnwritableShapeKind.oauth2ClientCredentials, 'F11 (M2)']],
     ],
     [
-      'an apiKey scheme sent in the query',
-      ['    KeyAuth:', '      type: apiKey', '      in: query', '      name: api_key'],
+      'an apiKey scheme sent in a cookie',
+      ['    KeyAuth:', '      type: apiKey', '      in: cookie', '      name: session'],
       [apiKeyOption],
+      [[UnwritableShapeKind.unsupportedSecurityScheme, 'F11 (phase 2)']],
     ],
-  ])('lists %s for F11 (M2) until its target writes it', async (_label, schemes, options) => {
+  ])('lists %s until its target writes it', async (_label, schemes, options, expectedShapes) => {
     const model = await buildModel({ schemes, options });
 
-    const shape = requireShape(
-      typeScriptWriter.findUnwritableShapes(model),
-      UnwritableShapeKind.unsupportedSecurityScheme,
-    );
-    expect(shape.owner).toBe('F11 (M2)');
-    expect(typeScriptWriter.findUnwritableShapes(model).map(({ kind }) => kind)).toEqual([
-      UnwritableShapeKind.unsupportedSecurityScheme,
-    ]);
+    expect(
+      typeScriptWriter.findUnwritableShapes(model).map(({ kind, owner }) => [kind, owner]),
+    ).toEqual(expectedShapes);
   });
 });

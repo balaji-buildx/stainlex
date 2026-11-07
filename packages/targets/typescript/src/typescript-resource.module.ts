@@ -2,12 +2,15 @@ import type { IResourceServices } from './interfaces/i-resource-services.js';
 import type { TypeDeclarationService } from './services/type-declaration.service.js';
 import type { TypePositionService } from './services/type-position.service.js';
 import { LiteralTypeService } from './services/literal-type.service.js';
+import { MethodImportService } from './services/method-import.service.js';
 import { MethodOwnedTypeService } from './services/method-owned-type.service.js';
+import { OptionTransportService } from './services/option-transport.service.js';
 import { RequestEntryService } from './services/request-entry.service.js';
 import { ResourceFileService } from './services/resource-file.service.js';
 import { ResourceLayoutService } from './services/resource-layout.service.js';
 import { ResourceMethodService } from './services/resource-method.service.js';
 import { ResourceTypeDeclarationService } from './services/resource-type-declaration.service.js';
+import { SecurityRequirementService } from './services/security-requirement.service.js';
 import { WebSocketFileService } from './services/web-socket-file.service.js';
 import { WebhookMethodService } from './services/webhook-method.service.js';
 import type { SourceFileRendererService } from './services/source-file-renderer.service.js';
@@ -24,8 +27,8 @@ import type { IDeclarationServices } from './interfaces/i-declaration-services.j
  * @param sourceFileRendererService - renders the file's declarations.
  * @param typeDeclarationService - declares and writes the types.
  * @param typePositionService - builds the scope each type is written in.
- * @returns the layout, the method, the type declaration, the resource file and the WebSocket file
- *   services.
+ * @returns the layout, the method, the type declaration, the resource file, the WebSocket file and
+ *   the option transport services.
  */
 export function createResourceServices(
   typeScriptNamingService: TypeScriptNamingService,
@@ -34,18 +37,12 @@ export function createResourceServices(
   typePositionService: TypePositionService,
 ): IResourceServices {
   const resourceLayoutService = new ResourceLayoutService(typeScriptNamingService);
-  const resourceMethodService = new ResourceMethodService({
+  const { resourceMethodService, optionTransportService } = createMethodWriters(
     typeScriptNamingService,
+    sourceFileRendererService,
     typeDeclarationService,
     typePositionService,
-    sourceFileRendererService,
-    requestEntryService: new RequestEntryService(typeScriptNamingService, typeDeclarationService),
-    literalTypeService: new LiteralTypeService(),
-    streamingMethodService: new StreamingMethodService(
-      typeDeclarationService,
-      typeScriptNamingService,
-    ),
-  });
+  );
   const { resourceTypeDeclarationService, methodOwnedTypeService } = createDeclarationServices(
     resourceLayoutService,
     typeDeclarationService,
@@ -70,6 +67,10 @@ export function createResourceServices(
       resourceMethodService,
       sourceFileRendererService,
       webhookMethodService,
+      methodImportService: new MethodImportService(
+        sourceFileRendererService,
+        resourceLayoutService,
+      ),
     }),
     webSocketFileService: new WebSocketFileService(
       resourceLayoutService,
@@ -77,7 +78,46 @@ export function createResourceServices(
       sourceFileRendererService,
       methodOwnedTypeService,
     ),
+    optionTransportService,
   };
+}
+
+/**
+ * Wires the HTTP method writer with the services it hands each method to, and the option transport
+ * writer it shares with the client base (F10).
+ *
+ * @param typeScriptNamingService - cases method, argument and option names.
+ * @param sourceFileRendererService - writes each method's doc comment.
+ * @param typeDeclarationService - writes argument and response types.
+ * @param typePositionService - builds the scope each type is written in.
+ * @returns the resource method and option transport services.
+ */
+function createMethodWriters(
+  typeScriptNamingService: TypeScriptNamingService,
+  sourceFileRendererService: SourceFileRendererService,
+  typeDeclarationService: TypeDeclarationService,
+  typePositionService: TypePositionService,
+): Pick<IResourceServices, 'resourceMethodService' | 'optionTransportService'> {
+  const optionTransportService = new OptionTransportService(typeScriptNamingService);
+  const resourceMethodService = new ResourceMethodService({
+    typeScriptNamingService,
+    typeDeclarationService,
+    typePositionService,
+    sourceFileRendererService,
+    requestEntryService: new RequestEntryService(
+      typeScriptNamingService,
+      typeDeclarationService,
+      optionTransportService,
+    ),
+    literalTypeService: new LiteralTypeService(),
+    securityRequirementService: new SecurityRequirementService(typeScriptNamingService),
+    streamingMethodService: new StreamingMethodService(
+      typeDeclarationService,
+      typeScriptNamingService,
+    ),
+    optionTransportService,
+  });
+  return { resourceMethodService, optionTransportService };
 }
 
 /**

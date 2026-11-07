@@ -30,6 +30,11 @@ export enum ClientBaseSlot {
   baseUrl = 'baseUrl',
   /** Block: the option assignments at the end of the constructor. */
   optionAssignments = 'optionAssignments',
+  /**
+   * Block: the `idempotencyHeader` field, with the header from `idempotencyHeader` as its value
+   * when the SDK sets one (F12 contract 7; M2a task 29).
+   */
+  idempotencyHeader = 'idempotencyHeader',
   /** Value: `static DEFAULT_TIMEOUT`, from `timeoutMs`. */
   defaultTimeout = 'defaultTimeout',
   /** Value: the `maxRetries` default, from `retryPolicy.maxRetries`. */
@@ -38,13 +43,48 @@ export enum ClientBaseSlot {
   initialRetryDelay = 'initialRetryDelay',
   /** Value: the longest backoff delay in seconds, from `retryPolicy`. */
   maxRetryDelay = 'maxRetryDelay',
-  /** Block: `validateHeaders`, `authHeaders` and one helper per security scheme. */
+  /**
+   * Block: the instance fields the credentials need, before the constructor: an OAuth2
+   * client-credentials scheme's token manager, and the record of the token each call sent, which the
+   * 401 replay reads (F11 contract 6). Empty until protocol task 45 writes such a scheme (protocol
+   * task 44). Unconfirmed name.
+   */
+  authFields = 'authFields',
+  /**
+   * Block: in `makeRequest`, after a response that is not ok, the branch that replays a call whose
+   * OAuth2 token a 401 rejected (`replayWithFreshToken`, written in `authMembers`). Empty unless the
+   * client has an OAuth2 client-credentials scheme, so no other SDK carries the replay (protocol task
+   * 44 review I1). Empty until protocol task 45. Unconfirmed name.
+   */
+  authReplay = 'authReplay',
+  /**
+   * Block: `validateHeaders`, `authHeaders` and one helper per security scheme; with an OAuth2
+   * client-credentials scheme, also `replayWithFreshToken` (protocol task 44).
+   */
   authMembers = 'authMembers',
+  /**
+   * Block: inside `buildRequest`'s call of `buildURL`, the expression that lays the credentials sent
+   * in the query (`await this.authQuery(options)`) under the default query and the call's own, then
+   * `??` before the call's query. Empty unless a security scheme sends its key in the query
+   * (protocol task 42, X4).
+   */
+  authQuery = 'authQuery',
   /**
    * Block: what `withOptions` carries to the copy after `_options`: the base URL when it was given
    * rather than taken from an environment, and every option's resolved value.
    */
   withOptionsCarry = 'withOptionsCarry',
+  /**
+   * Block: the body of `defaultQuery()`: the options sent as query parameters, then the
+   * `defaultQuery` option (F10 contract 6).
+   */
+  defaultQuery = 'defaultQuery',
+  /**
+   * Block: the entries of the client's own header group: `Accept`, the configured default headers,
+   * then the options sent as headers, a later one of the same name replacing an earlier one (F10
+   * contracts 6 and 7).
+   */
+  defaultHeaders = 'defaultHeaders',
   /** Block: `static <Client> = this` and the error classes. */
   statics = 'statics',
 }

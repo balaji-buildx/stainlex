@@ -1,4 +1,5 @@
 import type { IDeprecationModel } from './i-deprecation-model.js';
+import type { IHeaderEntryModel } from './i-header-entry-model.js';
 import type { IMethodModel } from './i-method-model.js';
 import type { IWebSocketMethodModel } from './i-web-socket-method-model.js';
 import type { IWebhookUnwrapMethodModel } from './i-webhook-unwrap-method-model.js';
@@ -40,4 +41,13 @@ export interface IResourceModel {
    * an Error (no `webhooks`, a missing operation, a body that is not JSON) is not listed.
    */
   webhookUnwrapMethods: readonly IWebhookUnwrapMethodModel[];
+  /**
+   * The headers every request of the resource sends (F10, M2a task 27): its own
+   * `default_request_options.headers` and every ancestor's, so a writer never walks up the tree. Only
+   * the last entry of each name, matched case-insensitively, is kept: the nearest resource wins over
+   * an ancestor, and the later of two spellings on one resource wins (OD-24, OD-29; UNCONFIRMED). The
+   * ancestors' remaining entries come first, then the resource's own, each in config order. Empty
+   * when no resource on the path sets any.
+   */
+  defaultHeaders: readonly IHeaderEntryModel[];
 }

@@ -1,3 +1,4 @@
+import type { MethodImportService } from '../services/method-import.service.js';
 import type { MethodOwnedTypeService } from '../services/method-owned-type.service.js';
 import type { ResourceLayoutService } from '../services/resource-layout.service.js';
 import type { ResourceMethodService } from '../services/resource-method.service.js';
@@ -25,4 +26,6 @@ export interface IResourceFileParts {
   sourceFileRendererService: SourceFileRendererService;
   /** Writes the class's webhook-unwrap methods and their import (F17). */
   webhookMethodService: WebhookMethodService;
+  /** Imports the runtime helpers the file's HTTP methods call. */
+  methodImportService: MethodImportService;
 }

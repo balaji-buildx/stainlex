@@ -1,5 +1,6 @@
 import type { IClientOptionModel } from './i-client-option-model.js';
 import type { IEnvironmentModel } from './i-environment-model.js';
+import type { IHeaderEntryModel } from './i-header-entry-model.js';
 import type { IMethodModel } from './i-method-model.js';
 import type { IRetryPolicyModel } from './i-retry-policy-model.js';
 import type { ISecuritySchemeModel } from './i-security-scheme-model.js';
@@ -25,6 +26,11 @@ export interface IClientModel {
    * order, skipping `{}`. Empty when there is none. Generated tests read it from F35 (M2c).
    */
   testCredentialOptionNames: readonly string[];
+  /**
+   * The headers sent on every request, from `client_settings.default_headers`, in the config's
+   * source order (F10 contract 7). A caller's own default or per-request header overrides them.
+   */
+  defaultHeaders: readonly IHeaderEntryModel[];
   /** The environments, in the config's source order. The first is the default. */
   environments: readonly IEnvironmentModel[];
   /** The default retry policy. */
@@ -41,6 +47,12 @@ export interface IClientModel {
    * not optional (F14, MB-6).
    */
   requiresWebSocketDependencies: boolean;
+  /**
+   * The header a non-GET request sends its idempotency key in, from
+   * `client_settings.idempotency.header`, or `null` when the config sets none and no key is sent
+   * (F12 contract 7).
+   */
+  idempotencyHeader: string | null;
   /** The default timeout of one attempt. */
   timeoutMs: number;
   /**

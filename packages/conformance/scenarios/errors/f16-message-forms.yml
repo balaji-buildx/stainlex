@@ -1,0 +1,28 @@
+fixture: client-core
+description: 'F16 contract 3: a 404 message is the body message stringified when not a string, else the whole body, else "status code (no body)", and a body that is not JSON is the message as written.'
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards/c1
+    responses:
+      - { action: respond, status: 404, body: { message: { code: 1 } } }
+      - { action: respond, status: 404, body: { detail: x } }
+      - { action: respond, status: 404 }
+      - { action: respond, status: 404, rawBody: oops }
+calls:
+  - { target: cards.retrieve, args: { card_id: c1 }, mode: await }
+  - { target: cards.retrieve, args: { card_id: c1 }, mode: await }
+  - { target: cards.retrieve, args: { card_id: c1 }, mode: await }
+  - { target: cards.retrieve, args: { card_id: c1 }, mode: await }
+expect:
+  requests:
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+  outcomes:
+    - { error: { kind: status, status: 404, message: { equals: '404 {"code":1}' } } }
+    - { error: { kind: status, status: 404, message: { equals: '404 {"detail":"x"}' } } }
+    - { error: { kind: status, status: 404, message: { equals: 404 status code (no body) } } }
+    - { error: { kind: status, status: 404, message: { equals: 404 oops } } }
+divergences: []
