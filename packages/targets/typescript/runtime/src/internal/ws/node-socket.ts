@@ -17,7 +17,8 @@ export type NodeWebSocket = WebSocketLike & {
   on(event: 'open', listener: () => void): unknown;
   on(event: 'message', listener: (data: NodeWebSocketData, isBinary: boolean) => void): unknown;
   on(event: 'error', listener: (error: Error) => void): unknown;
-  on(event: 'close', listener: (code: number, reason: Uint8Array) => void): unknown;
+  /** The reason is a `Buffer` from the `ws` package, and a string from Bun's built-in `ws`. */
+  on(event: 'close', listener: (code: number, reason: Uint8Array | string) => void): unknown;
 };
 
 /** The `ws` package's `WebSocket` class, as this SDK constructs it. */
@@ -69,6 +70,8 @@ export const openNodeSocket = (
   socket.on('open', () => listeners.onOpen());
   socket.on('message', (data, isBinary) => listeners.onMessage(readNodeMessage(data, isBinary)));
   socket.on('error', (error) => listeners.onError(error));
-  socket.on('close', (code, reason) => listeners.onClose(code, decoder.decode(reason)));
+  socket.on('close', (code, reason) =>
+    listeners.onClose(code, typeof reason === 'string' ? reason : decoder.decode(reason)),
+  );
   return socket;
 };
