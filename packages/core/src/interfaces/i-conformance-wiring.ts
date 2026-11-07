@@ -1,3 +1,4 @@
+import type { IConformanceDirectories } from '@stainlex/conformance';
 import type { YamlSourceService } from '@stainlex/source-positions';
 import type { IConformanceDriver } from '@stainlex/writer-kit';
 
@@ -20,4 +21,6 @@ export interface IConformanceWiring {
   yamlSourceService: YamlSourceService;
   /** Every target's conformance driver. */
   drivers: readonly IConformanceDriver[];
+  /** Where the scenarios and fixtures are read and the fixtures built. */
+  directories: IConformanceDirectories;
 }

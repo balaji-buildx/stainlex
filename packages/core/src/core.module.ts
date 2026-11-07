@@ -3,12 +3,7 @@ import { availableParallelism } from 'node:os';
 
 import { createArtefactsModule } from '@stainlex/artefacts';
 import { createConfigModule, type IConfigModule, stainlessConfigSchema } from '@stainlex/config';
-import {
-  builtFixturesDirectory,
-  createConformanceModule,
-  fixturesDirectory,
-  scenariosDirectory,
-} from '@stainlex/conformance';
+import { createConformanceModule, defaultConformanceDirectories } from '@stainlex/conformance';
 import { createDiagnosticsModule, type IDiagnosticsModule } from '@stainlex/diagnostics';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
@@ -111,9 +106,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   return {
     version,
     configSchema: stainlessConfigSchema,
-    build: (request) => buildService.build(request),
-    lint: (request) => buildService.lint(request),
-    transformSpec: (request) => buildService.transformSpec(request),
+    ...createBuildMethods(buildService),
     ...createWorkspaceAndWatchMethods(
       buildService,
       configModule,
@@ -126,6 +119,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       childProcessService,
       yamlSourceService,
       drivers: [typescriptModule.typeScriptConformanceDriver],
+      directories: options.conformanceDirectories ?? defaultConformanceDirectories,
     }),
     ...createProcessControls(childProcessService),
   };
@@ -167,31 +161,49 @@ function createTargetBuildService(
  * @returns the pipeline method.
  * @remarks
  * Nothing here reads the scenario or fixture directories: the loader reads them when a run starts.
+ * They are `wiring.directories`, the package's own unless the front end gave others (F20 acceptance 5).
  * The scenarios run at most `resolveConformanceConcurrency(availableParallelism())` at once.
  */
 function createConformanceMethod(
   wiring: IConformanceWiring,
 ): Pick<IStainlexCore, 'runConformance'> {
-  const { buildService, checkCommandRunnerService, childProcessService } = wiring;
+  const { buildService, checkCommandRunnerService, childProcessService, directories } = wiring;
   const { scenarioLoaderService, scenarioRunService } = createConformanceModule(
     wiring.yamlSourceService,
     new ChildProcessDriverRunner(childProcessService),
   );
   const runnerParts: IConformanceRunnerParts = {
     buildWithModel: (request) => buildService.buildWithModel(request),
-    loadScenarios: () => scenarioLoaderService.loadAll(scenariosDirectory, fixturesDirectory),
+    loadScenarios: () =>
+      scenarioLoaderService.loadAll(directories.scenariosDirectory, directories.fixturesDirectory),
     runScenario: (loaded, context) => scenarioRunService.run(loaded, context),
     runChildProcess: (request) => childProcessService.run(request),
     resolveInstalledPath: (target, specifier) =>
       checkCommandRunnerService.resolveInstalledPath(target, specifier),
     drivers: wiring.drivers,
-    fixturesDirectory,
-    builtFixturesDirectory,
+    fixturesDirectory: directories.fixturesDirectory,
+    builtFixturesDirectory: directories.builtFixturesDirectory,
     cpuCount: availableParallelism(),
     compileTimeoutMs: checkCommandTimeoutMs,
   };
   const conformanceRunnerService = new ConformanceRunnerService(runnerParts);
   return { runConformance: (request) => conformanceRunnerService.run(request) };
+}
+
+/**
+ * Binds `build`, `lint` and `transformSpec` to the one build service.
+ *
+ * @param buildService - runs the pipeline for every command that reads a spec and a config.
+ * @returns the three pipeline methods.
+ */
+function createBuildMethods(
+  buildService: BuildService,
+): Pick<IStainlexCore, 'build' | 'lint' | 'transformSpec'> {
+  return {
+    build: (request) => buildService.build(request),
+    lint: (request) => buildService.lint(request),
+    transformSpec: (request) => buildService.transformSpec(request),
+  };
 }
 
 /**

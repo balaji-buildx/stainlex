@@ -1,6 +1,7 @@
 export { createConformanceModule } from './conformance.module.js';
 export {
   builtFixturesDirectory,
+  defaultConformanceDirectories,
   fixturesDirectory,
   repositoryDirectory,
   scenariosDirectory,
@@ -36,6 +37,7 @@ export { ResponseEnd } from './enums/response-end.enum.js';
 export { ScriptedAction } from './enums/scripted-action.enum.js';
 export { WebhookSignatureKind } from './enums/webhook-signature-kind.enum.js';
 export { ScenarioInvalidException } from './exceptions/scenario-invalid.exception.js';
+export type { IConformanceDirectories } from './interfaces/i-conformance-directories.js';
 export type { IConformanceModule } from './interfaces/i-conformance-module.js';
 export type { IDriverCallOutcome } from './interfaces/i-driver-call-outcome.js';
 export type { IDriverError } from './interfaces/i-driver-error.js';

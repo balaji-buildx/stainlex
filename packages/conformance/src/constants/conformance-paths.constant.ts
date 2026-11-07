@@ -1,5 +1,7 @@
 import { fileURLToPath } from 'node:url';
 
+import type { IConformanceDirectories } from '../interfaces/i-conformance-directories.js';
+
 /**
  * The conformance package's data directories and the repository they sit in, as operating-system
  * paths.
@@ -21,3 +23,13 @@ export const builtFixturesDirectory = fileURLToPath(new URL('../../.fixtures/', 
 
 /** The repository root, which every path in a scenario error is written relative to. */
 export const repositoryDirectory = fileURLToPath(new URL('../../../../', import.meta.url));
+
+/**
+ * The package's own scenarios, fixtures and built fixtures, which every run uses unless the
+ * composition root is given others (F20 acceptance 5).
+ */
+export const defaultConformanceDirectories: IConformanceDirectories = {
+  scenariosDirectory,
+  fixturesDirectory,
+  builtFixturesDirectory,
+};
