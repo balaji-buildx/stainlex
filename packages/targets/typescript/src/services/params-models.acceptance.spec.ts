@@ -207,7 +207,7 @@ describe('param_model: a params model in every request position (F7, F21)', () =
       'create(\n    card: CardParam,\n    body: CardCreateParams | null | undefined = {},\n    options?: RequestOptions,\n  ): APIPromise<Card> {',
     );
     expect(cards).toContain(
-      "return this._client.post('/cards', { body: { ...body, card }, ...options });",
+      "return this._client.post('/cards', { body: { ...body, card }, ...options, __security: {} });",
     );
     expect(readWritten(files, 'tests/api-resources/cards.test.ts')).toContain(
       "client.cards.create({ token: 'token' })",

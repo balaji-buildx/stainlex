@@ -1,5 +1,6 @@
 import type { LiteralTypeService } from '../services/literal-type.service.js';
 import type { RequestEntryService } from '../services/request-entry.service.js';
+import type { SecurityRequirementService } from '../services/security-requirement.service.js';
 import type { SourceFileRendererService } from '../services/source-file-renderer.service.js';
 import type { TypeDeclarationService } from '../services/type-declaration.service.js';
 import type { TypePositionService } from '../services/type-position.service.js';
@@ -25,4 +26,6 @@ export interface IResourceMethodParts {
   requestEntryService: RequestEntryService;
   /** Writes the media type a method asks for in `Accept` as a string literal. */
   literalTypeService: LiteralTypeService;
+  /** Writes the operation's `__security` under per-endpoint security (protocol task 43). */
+  securityRequirementService: SecurityRequirementService;
 }

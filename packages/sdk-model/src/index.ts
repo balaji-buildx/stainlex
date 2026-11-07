@@ -21,6 +21,10 @@ export {
 export { noValueConstraints } from './constants/no-value-constraints.constant.js';
 export { mergeStrictestConstraints } from './constants/value-constraint-merge.constant.js';
 export { retryDefaults, timeoutDefaultMs } from './constants/retry-defaults.constant.js';
+export {
+  type OptionTransportKey,
+  optionTransportLocationByKey,
+} from './constants/option-transport-keys.constant.js';
 export { ArrayFormat } from './enums/array-format.enum.js';
 export { HttpMethod } from './enums/http-method.enum.js';
 export { NestedFormat } from './enums/nested-format.enum.js';

@@ -329,18 +329,15 @@ describe('authentication in TypeScript (F11, F10)', () => {
     expectCompiles(files);
   });
 
-  it('several schemes under per-endpoint security (edition 2026-01-30) are listed for F11 (M2)', async () => {
+  it('several schemes under per-endpoint security (edition 2026-01-30) build (protocol task 43)', async () => {
     const model = await buildModel({
       configHead: ['edition: 2026-01-30'],
       schemes: [...bearerScheme, ...apiKeyScheme],
       options: [tokenOption, apiKeyOption],
     });
 
-    const shape = requireShape(
-      typeScriptWriter.findUnwritableShapes(model),
-      UnwritableShapeKind.multipleSecuritySchemes,
-    );
-    expect(shape.owner).toBe('F11 (M2)');
+    expect(model.client.isPerEndpointSecurity).toBe(true);
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
   });
 
   it('a nullable option is optional and sends nothing when unset', async () => {
@@ -397,9 +394,6 @@ describe('authentication in TypeScript (F11, F10)', () => {
     const shape = requireShape(shapes, UnwritableShapeKind.duplicateAuthHeader);
     expect(shape.owner).toBe('F11 (M2)');
     expect(shape.description).toContain('same header');
-    expect(shapes.map(({ kind }) => kind)).not.toContain(
-      UnwritableShapeKind.multipleSecuritySchemes,
-    );
   });
 
   it('skips a digest scheme: no refusal, no header, and the SDK compiles', async () => {
@@ -482,26 +476,30 @@ describe('authentication in TypeScript (F11, F10)', () => {
 
   it.each([
     [
-      'an oauth2 scheme',
-      ['    OAuth:', '      type: oauth2', '      flows: {}'],
+      'an oauth2 client-credentials scheme',
+      [
+        '    OAuth:',
+        '      type: oauth2',
+        '      flows: { clientCredentials: { tokenUrl: https://auth.acme.example/token, scopes: {} } }',
+      ],
       [
         '    id: { type: string, auth: { security_scheme: OAuth, role: client_id } }',
         '    secret: { type: string, auth: { security_scheme: OAuth, role: client_secret } }',
       ],
     ],
     [
-      'an apiKey scheme sent in the query',
-      ['    KeyAuth:', '      type: apiKey', '      in: query', '      name: api_key'],
+      'an apiKey scheme sent in a cookie',
+      ['    KeyAuth:', '      type: apiKey', '      in: cookie', '      name: session'],
       [apiKeyOption],
     ],
-  ])('lists %s for F11 (M2) until its target writes it', async (_label, schemes, options) => {
+  ])('lists %s until its target writes it', async (_label, schemes, options) => {
     const model = await buildModel({ schemes, options });
 
     const shape = requireShape(
       typeScriptWriter.findUnwritableShapes(model),
       UnwritableShapeKind.unsupportedSecurityScheme,
     );
-    expect(shape.owner).toBe('F11 (M2)');
+    expect(shape.owner).toBe('F11 (phase 2)');
     expect(typeScriptWriter.findUnwritableShapes(model).map(({ kind }) => kind)).toEqual([
       UnwritableShapeKind.unsupportedSecurityScheme,
     ]);

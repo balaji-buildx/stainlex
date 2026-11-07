@@ -4,8 +4,6 @@ import {
   type IMethodModel,
   type IParameterModel,
   type ISdkModel,
-  type ISecuritySchemeModel,
-  ParameterLocation,
   PrimitiveKind,
   SecuritySchemeKind,
   TypeReferenceKind,
@@ -16,6 +14,7 @@ import { findPathTransportOption } from '../constants/path-transport.constant.js
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import type { IOperationSecurity } from '../interfaces/i-operation-security.js';
 import type { ClientMemberShapeService } from './client-member-shape.service.js';
+import type { SecuritySchemeShapeService } from './security-scheme-shape.service.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -42,50 +41,33 @@ export class ClientShapeService {
    * @param typeScriptNamingService - cases option and method names as the client class does.
    * @param resourceLayoutService - lists the written resources and client methods.
    * @param clientMemberShapeService - lists the names that would declare one client member twice.
+   * @param securitySchemeShapeService - lists what about the security schemes cannot be written.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly resourceLayoutService: ResourceLayoutService,
     private readonly clientMemberShapeService: ClientMemberShapeService,
+    private readonly securitySchemeShapeService: SecuritySchemeShapeService,
   ) {}
 
   /**
    * Lists what about the client the writer cannot write: a non-string option that reads an
-   * environment variable and a protocol-relative environment (F10, rulings OD-14 and OD-21); more
-   * than one security scheme under per-endpoint security, which sends only the
-   * credentials each operation's own `security` lists; written operations whose security no option
-   * can satisfy, which would send no credential at all (F11); a scheme that is not a bearer token,
-   * basic credentials or an API key in a header (F11); two schemes that write one header; and every
-   * name that would declare one client member twice (`ClientMemberShapeService`).
-   *
-   * @remarks
-   * With one scheme, per-endpoint security would send its credential on every request, which differs
-   * from the contract only for an operation that declares its own `security`. That is safe today
-   * only because the edition switch `perEndpointSecurity` is not honoured and raises an Error
-   * (`Config/NotYetHonoured`), so such a config never reaches the writer: when the switch is
-   * honoured, this method must start listing it.
+   * environment variable and a protocol-relative environment (F10, rulings OD-14 and OD-21); an
+   * option a path parameter reads that cannot be assigned to it; what about the security schemes
+   * cannot be written (`SecuritySchemeShapeService`, F11); written operations whose security no
+   * option can satisfy, which would send no credential at all (F11); and every name that would
+   * declare one client member twice (`ClientMemberShapeService`).
    *
    * @param model - the SDK model.
    * @returns the shapes, in that order.
    */
   listClientShapes(model: ISdkModel): IUnwritableShape[] {
     const { client } = model;
-    const subject = `client ${client.className}`;
     return [
       ...this.listEnvironmentOptionShapes(client),
       ...this.listProtocolRelativeEnvironmentShapes(client),
       ...this.listPathTransportShapes(model),
-      ...(client.isPerEndpointSecurity && client.securitySchemes.length > 1
-        ? [
-            toUnwritableShape(
-              UnwritableShapeKind.multipleSecuritySchemes,
-              null,
-              `${subject}: ${client.securitySchemes.length} security schemes under per-endpoint security, which sends each operation only the credentials its own security lists`,
-            ),
-          ]
-        : []),
-      ...this.listHeaderCollisionShapes(client),
-      ...client.securitySchemes.flatMap((scheme) => this.listSchemeShapes(scheme)),
+      ...this.securitySchemeShapeService.listSecuritySchemeShapes(client),
       ...this.listUnsatisfiedSecurityShapes(model),
       ...this.clientMemberShapeService.listMemberShapes(model),
     ];
@@ -298,97 +280,5 @@ export class ClientShapeService {
         alternative.map(({ schemeName }) => schemeName),
       ),
     }));
-  }
-
-  /**
-   * Lists what about one security scheme the writer cannot send: OAuth2 credentials and an API key
-   * outside a header (`unsupportedSecurityScheme`), and an `x-stainless-auth` key that applies to a
-   * kind of scheme it does not (`misplacedAuthKey`), which would be dropped. An API key in the query
-   * is documented, but no TypeScript output was found to follow, so it stays refused (UNCONFIRMED,
-   * D38). A digest scheme is skipped, with `Security/DigestAuthNotSupported`, so it is not listed.
-   */
-  private listSchemeShapes(scheme: ISecuritySchemeModel): IUnwritableShape[] {
-    if (scheme.kind === SecuritySchemeKind.digest) {
-      return [];
-    }
-    const isHeaderKey =
-      scheme.kind === SecuritySchemeKind.apiKey &&
-      scheme.apiKeyLocation === ParameterLocation.header;
-    const isWritten =
-      scheme.kind === SecuritySchemeKind.bearer ||
-      scheme.kind === SecuritySchemeKind.basic ||
-      isHeaderKey;
-    const credentials =
-      scheme.kind === SecuritySchemeKind.apiKey
-        ? `apiKey credentials in the ${scheme.apiKeyLocation}`
-        : `${scheme.kind} credentials`;
-    return [
-      ...(isWritten
-        ? []
-        : [
-            toUnwritableShape(
-              UnwritableShapeKind.unsupportedSecurityScheme,
-              scheme.specPointer,
-              `security scheme ${scheme.name}: ${credentials}; only bearer, basic and header API-key credentials are written`,
-            ),
-          ]),
-      ...this.listMisplacedAuthKeys(scheme),
-    ];
-  }
-
-  /**
-   * Names an `x-stainless-auth` key that applies to a kind of scheme it does not, which would be
-   * dropped: `scheme_keyword` on an API key, or `disable_base64` beside anything but basic.
-   *
-   * @remarks
-   * Refusing `disable_base64` beside a bearer token or an API key is UNCONFIRMED (D38): no cited
-   * source says what Stainless does with it there. Refusing is the P1-safe reading, since writing
-   * the SDK would drop the key silently.
-   */
-  private listMisplacedAuthKeys(scheme: ISecuritySchemeModel): IUnwritableShape[] {
-    const isKeywordMisplaced =
-      scheme.kind === SecuritySchemeKind.apiKey && scheme.authKeyword !== null;
-    const isBase64Misplaced = scheme.kind !== SecuritySchemeKind.basic && scheme.isBase64Disabled;
-    return isKeywordMisplaced || isBase64Misplaced
-      ? [
-          toUnwritableShape(
-            UnwritableShapeKind.misplacedAuthKey,
-            scheme.specPointer,
-            `security scheme ${scheme.name}: x-stainless-auth applies to http schemes only (scheme_keyword) and to basic only (disable_base64)`,
-          ),
-        ]
-      : [];
-  }
-
-  /**
-   * Lists two schemes that write the same header, compared case-insensitively whatever the
-   * edition: bearer and basic both write `Authorization`, and an API key may name any header. One
-   * entry would replace the other, or the object literal would repeat a key, so a credential would
-   * be lost silently (F11 contract 4: every supplied credential is sent).
-   */
-  private listHeaderCollisionShapes(client: IClientModel): IUnwritableShape[] {
-    const headerNames = client.securitySchemes.flatMap((scheme) => {
-      if (scheme.kind === SecuritySchemeKind.bearer || scheme.kind === SecuritySchemeKind.basic) {
-        return ['authorization'];
-      }
-      if (
-        scheme.kind === SecuritySchemeKind.apiKey &&
-        scheme.apiKeyLocation === ParameterLocation.header &&
-        scheme.apiKeyName !== null
-      ) {
-        return [scheme.apiKeyName.toLowerCase()];
-      }
-      return [];
-    });
-    const repeated = [
-      ...new Set(headerNames.filter((name, index) => headerNames.indexOf(name) !== index)),
-    ];
-    return repeated.map((name) =>
-      toUnwritableShape(
-        UnwritableShapeKind.duplicateAuthHeader,
-        null,
-        `client ${client.className}: more than one security scheme writes the same header, ${name}`,
-      ),
-    );
   }
 }

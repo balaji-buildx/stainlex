@@ -123,7 +123,7 @@ export class ResourceMethodService {
     ];
     const methodName = this.parts.typeScriptNamingService.toCamelCase(method.name, casing);
     const path = this.parts.requestEntryService.renderPath(method, casing, requestScope);
-    const optionEntries = this.listOptionEntries(method, entries, owner.defaultHeaders);
+    const optionEntries = this.listOptionEntries(method, entries, owner.defaultHeaders, model);
     const [returnType, listCall] =
       method.pagination === null
         ? [`APIPromise<${this.renderResponseType(method, responseScope)}>`, null]
@@ -164,6 +164,8 @@ export class ResourceMethodService {
    * method's request defaults (`renderRequestDefaults`, M2a task 28), the spread options and, when
    * there is a header to send, one `headers` entry that merges them under
    * the caller's own headers with `buildHeaders`, so `options.headers` overrides a header parameter.
+   * Under per-endpoint security the operation's `__security` comes last, after `...options` as O7
+   * places it, so a caller cannot replace it (protocol task 43).
    * The headers are the resource's default headers (`renderResourceHeaders`, M2a task 27), the
    * `Content-Type` `resolveContentTypeMediaType` names, if any (ruling M2-Q46, a `+json` body, F19),
    * the header parameters' entries, then the `Accept` `resolveAcceptMediaType` names, if any, in one
@@ -174,13 +176,20 @@ export class ResourceMethodService {
    * @param method - the method.
    * @param entries - what the params add to the request, from `renderRequestEntries`.
    * @param resourceHeaders - the headers the method's resource sends.
+   * @param model - the SDK model, whose client and casing write `__security`.
    * @returns the entries as TypeScript, in that order.
    */
   private listOptionEntries(
     method: IMethodModel,
     entries: IRequestEntries,
     resourceHeaders: readonly IHeaderEntryModel[],
+    model: ISdkModel,
   ): string[] {
+    const security = this.parts.securityRequirementService.renderRequirement(
+      method,
+      model.client,
+      model.casing,
+    );
     const acceptMediaType = resolveAcceptMediaType(method);
     const contentTypeMediaType = resolveContentTypeMediaType(method);
     const headers = [
@@ -200,6 +209,7 @@ export class ResourceMethodService {
       ...(headers.length === 0
         ? []
         : [`headers: buildHeaders([{ ${headers.join(', ')} }, options?.headers])`]),
+      ...(security === null ? [] : [`__security: ${security}`]),
     ];
   }
 

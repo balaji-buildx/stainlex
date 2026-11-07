@@ -32,6 +32,8 @@ import { ResourceLayoutService } from './services/resource-layout.service.js';
 import { ResourceMethodService } from './services/resource-method.service.js';
 import { ResourceTypeDeclarationService } from './services/resource-type-declaration.service.js';
 import { RuntimeFilesService } from './services/runtime-files.service.js';
+import { SecurityRequirementService } from './services/security-requirement.service.js';
+import { SecuritySchemeShapeService } from './services/security-scheme-shape.service.js';
 import { SourceFileRendererService } from './services/source-file-renderer.service.js';
 import type { TypeDeclarationService } from './services/type-declaration.service.js';
 import type { TypePositionService } from './services/type-position.service.js';
@@ -276,6 +278,7 @@ function createResourceServices(
       optionTransportService,
     ),
     literalTypeService: new LiteralTypeService(),
+    securityRequirementService: new SecurityRequirementService(typeScriptNamingService),
   });
   const resourceTypeDeclarationService = new ResourceTypeDeclarationService(
     resourceLayoutService,
@@ -327,6 +330,7 @@ function createUnwritableShapeFinderService(
       typeScriptNamingService,
       resourceLayoutService,
       new ClientMemberShapeService(typeScriptNamingService, resourceLayoutService),
+      new SecuritySchemeShapeService(),
     ),
     methodShapeService: new MethodShapeService(
       typeDeclarationService,

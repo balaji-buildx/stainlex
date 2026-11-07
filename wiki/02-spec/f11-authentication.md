@@ -189,6 +189,27 @@ the stainlex-only Warning `Test/ValueOmitted` ([F35](f35-tests-and-mock-server.m
 `{}` beside a real alternative (optional authentication) keeps its tests, because the mock accepts
 the credential alternative. Stainless's behaviour here is UNCONFIRMED.
 
+**Note 2026-11-07** (M2a protocol tasks 42 and 43, ruling M2-Q16). Per-endpoint security is honoured
+for TypeScript, so edition `2026-01-30` and later no longer raise `Config/NotYetHonoured` for it.
+Under it, each method writes `__security` after `...options`: one alternative as an object, several
+as an array, and `{}` when the operation has no effective security. The client sends the first
+alternative whose options are all set. If none is set, it throws `<Client>Error` before sending. The
+selection order and the error wording are UNCONFIRMED. An older edition, or
+`per_endpoint_security: false`, writes no `__security`, and its output does not change.
+`multipleSecuritySchemes` is removed. An API key in the query is now written under every edition
+by the client's `authQuery` member, which the reference SDK has no counterpart of (UNCONFIRMED). An
+OAuth2 scheme without a client-credentials token URL sends its token as a bearer token, as this
+page's OAuth2 section says. `unsupportedSecurityScheme` now covers only an API key in a cookie,
+owner F11 (phase 2), and OAuth2 client credentials, which task 45 writes. That kind's owner reads
+F11 (phase 2) for both until then.
+
+A new kind, `authBoundTransport` (owner F11 (M2)), refuses a client option bound to a scheme whose
+`send_*` transport sends it anywhere the scheme does not. A bound option is sent by its scheme
+alone, and its transport is not written, so per-endpoint security can leave it out of a request.
+A transport that repeats the scheme's own placement, meaning the same header or the same query
+parameter, is accepted and sent once. This applies under every edition. It answers task 26 review
+concern 7 and is UNCONFIRMED.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md)

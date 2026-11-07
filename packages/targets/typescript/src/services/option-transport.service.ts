@@ -170,12 +170,20 @@ export class OptionTransportService implements IClientBaseSlotWriter {
     return [...entries.values()];
   }
 
-  /** Lists the options sent in one place, in option order. */
+  /**
+   * Lists the options sent in one place, in option order. An option bound to a security scheme is
+   * left out: its scheme alone sends it, so per-endpoint security can leave it out of a request, and
+   * `ClientShapeService` refuses a transport that does not repeat the scheme (task 26 concern 7,
+   * UNCONFIRMED).
+   */
   private listTransportOptions(
     client: IClientModel,
     location: OptionTransportLocation,
   ): IClientOptionModel[] {
-    return client.options.filter(({ transport }) => transport?.location === location);
+    return client.options.filter(
+      ({ transport, securitySchemeName }) =>
+        transport?.location === location && securitySchemeName === null,
+    );
   }
 
   /** Writes the key an option is sent under: its transport name, quoted when it must be. */

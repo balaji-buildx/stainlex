@@ -56,9 +56,9 @@ export enum UnwritableShapeKind {
   /** A client method, or a top-level resource, named like another member of the client. */
   clientMemberCollision = 'clientMemberCollision',
   /**
-   * A security scheme whose credentials the target cannot send: only bearer, basic and header API
-   * keys are written (OAuth2 and an API key outside a header are refused). A digest scheme is
-   * skipped with a Warning, not refused.
+   * A security scheme whose credentials the target cannot send: an API key in a cookie, and OAuth2
+   * client credentials, which fetch their own token (protocol task 45). A digest scheme is skipped
+   * with a Warning, not refused.
    */
   unsupportedSecurityScheme = 'unsupportedSecurityScheme',
   /**
@@ -71,8 +71,12 @@ export enum UnwritableShapeKind {
    * bound to a digest scheme does not count, since digest is not written for TypeScript.
    */
   missingCredentialOption = 'missingCredentialOption',
-  /** More than one security scheme under per-endpoint security. */
-  multipleSecuritySchemes = 'multipleSecuritySchemes',
+  /**
+   * A client option bound to a security scheme whose `send_*` transport sends it anywhere but where
+   * the scheme sends it. The scheme alone sends a bound option, so per-endpoint security can leave
+   * it out; a transport elsewhere would be dropped silently (task 26 concern 7, UNCONFIRMED).
+   */
+  authBoundTransport = 'authBoundTransport',
   /**
    * Two security schemes that would write the same HTTP header, compared case-insensitively (bearer
    * and basic both write `Authorization`), so one credential would replace the other.

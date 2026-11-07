@@ -30,6 +30,14 @@ const unencodedBasicDocComment =
 const authHeadersDocComment =
   "The credentials a request carries: each security scheme's headers, merged in scheme order.";
 
+/** What `authQuery` says it returns. */
+const authQueryDocComment =
+  'The credentials a request carries in its query: each API key the client sends as a query parameter.';
+
+/** What `#selectHelpers` says it does. */
+const selectHelpersDocComment =
+  "The helpers of the security schemes whose credentials a request carries. Without `__security`, every scheme's. With it, the first alternative, in listed order, whose client options are all set; `{}` picks none. A scheme the client does not have is never set.\n\n@throws when no alternative's options are all set, naming the options that would satisfy each, before anything is sent.";
+
 /**
  * `validateHeaders`, which runs on a request's merged headers before it is sent. It checks nothing
  * until F11 decides which credentials a request must carry.
@@ -46,24 +54,52 @@ const validateHeadersMember = [
 /** The parameters and return type `authHeaders` and every scheme's helper share, after the name. */
 const authMemberSignature = '(opts: FinalRequestOptions): Promise<NullableHeaders | undefined>';
 
+/**
+ * The fixed part of `#selectHelpers`, after its table of schemes: the first satisfiable alternative,
+ * or the pre-send error (protocol task 42; the selection order and the wording are UNCONFIRMED,
+ * D38). `buildSelectHelpersMember` adds the error, which names the client's error class.
+ */
+const selectHelpersBody = [
+  'const security = opts.__security;',
+  'if (security === undefined) {',
+  'return Object.values(schemes).flatMap((scheme) => (scheme === undefined ? [] : [scheme.helper]));',
+  '}',
+  'const choices: string[] = [];',
+  'for (const alternative of [security].flat()) {',
+  'const keys = Object.keys(alternative);',
+  'const picked = keys.flatMap((key) => schemes[key] ?? []);',
+  'if (picked.length < keys.length) {',
+  'continue;',
+  '}',
+  'if (picked.every(({ options }) => Object.values(options).every(Boolean))) {',
+  'return picked.map(({ helper }) => helper);',
+  '}',
+  "choices.push(picked.flatMap(({ options }) => Object.keys(options)).join(' and '));",
+  '}',
+].join('\n');
+
 /** The characters a template literal reads as code: a backslash, a backtick and `${`. */
 const templateSpecialPattern = /[\\`]|\$\{/g;
 
 /**
- * Writes the client's authentication members into the client base template's `authMembers` slot
- * (F11, N9, protocol X2): `validateHeaders`, `authHeaders`, and one helper per security scheme that
- * returns the headers the scheme sends.
+ * Writes the client's authentication into the client base template (F11, N9, protocol X2): the
+ * `authMembers` slot's `validateHeaders`, `authHeaders`, `authQuery`, one helper per scheme that
+ * sends a header and, under per-endpoint security, `#selectHelpers`; the `authQuery` slot, which
+ * lays the query credentials into the request's query. `SecurityRequirementService` writes each
+ * method's `__security`.
  *
  * @remarks
- * The single owner of the `authMembers` fill (CP2): further credential kinds extend this writer, and
- * no other writer fills the slot. Each helper is `protected async <scheme>Auth(opts)`, named by
- * `TypeScriptNamingService.toAuthHelperName` (ruling OD-5),
- * and `authHeaders` merges the helpers' headers in scheme order. A digest scheme writes no helper.
+ * The single owner of the `authMembers` and `authQuery` fills (CP2): further credential kinds extend
+ * this writer, and no other writer fills those slots. Each helper is `protected async
+ * <scheme>Auth(opts)`, named by `TypeScriptNamingService.toAuthHelperName` (ruling OD-5); each
+ * `__security` key is the plain camelCased scheme name (protocol X2). Without per-endpoint security
+ * the members keep their M1b form, so a legacy SDK's `client.ts` does not move (Review Focus 4). A
+ * digest scheme writes nothing.
  */
 export class ClientAuthHeaderService implements IClientBaseSlotWriter {
   /**
    * @param typeScriptNamingService - cases the option names the credentials are read from, and the
-   *   scheme names the helpers take.
+   *   scheme names the helpers and the `__security` keys take.
    * @param sourceFileRendererService - renders the members' doc comments.
    */
   constructor(
@@ -74,21 +110,55 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
   /** {@inheritDoc IClientBaseSlotWriter.listSlotFills} */
   listSlotFills(model: ISdkModel): readonly IClientBaseSlotFill[] {
     const { client, casing } = model;
-    const schemes = client.securitySchemes.filter(({ kind }) => kind !== SecuritySchemeKind.digest);
-    const members = [
-      validateHeadersMember,
-      this.buildAuthHeadersMember(client, schemes, casing),
-      ...schemes.map((scheme) => this.buildSchemeMember(client, scheme, casing)),
-    ];
+    const hasQueryScheme = client.securitySchemes.some((scheme) => this.isQueryScheme(scheme));
     return [
-      { slot: ClientBaseSlot.authMembers, code: members.join('\n\n') },
-      { slot: ClientBaseSlot.authQuery, code: '' },
+      { slot: ClientBaseSlot.authMembers, code: this.renderAuthMembers(client, casing) },
+      {
+        slot: ClientBaseSlot.authQuery,
+        code: hasQueryScheme
+          ? '(await this.authQuery(options).then((authQuery) => authQuery && { ...authQuery, ...this.defaultQuery(), ...options.query })) ??'
+          : '',
+      },
     ];
   }
 
   /**
-   * Writes `authHeaders`, which merges the headers of every scheme's helper, later winning. Under
-   * `disable_base64` its doc comment says how an unencoded basic pair fails.
+   * Writes the `authMembers` fill: `validateHeaders`, `authHeaders`, `authQuery` when a scheme sends
+   * its key in the query, one helper per scheme that sends a header, and, under per-endpoint
+   * security, `#selectHelpers`, which both `authHeaders` and `authQuery` send through.
+   *
+   * @param client - the client model, whose schemes and options supply the credentials.
+   * @param casing - the SDK model's casing.
+   * @returns the members, separated by blank lines.
+   */
+  renderAuthMembers(client: IClientModel, casing: ICasingModel): string {
+    const schemes = client.securitySchemes.filter(({ kind }) => kind !== SecuritySchemeKind.digest);
+    const headerSchemes = schemes.filter((scheme) => !this.isQueryScheme(scheme));
+    const querySchemes = schemes.filter((scheme) => this.isQueryScheme(scheme));
+    return [
+      validateHeadersMember,
+      this.buildAuthHeadersMember(client, headerSchemes, casing),
+      ...(querySchemes.length === 0
+        ? []
+        : [this.buildAuthQueryMember(client, querySchemes, casing)]),
+      ...headerSchemes.map((scheme) => this.buildSchemeMember(client, scheme, casing)),
+      ...(client.isPerEndpointSecurity
+        ? [this.buildSelectHelpersMember(client, schemes, casing)]
+        : []),
+    ].join('\n\n');
+  }
+
+  /** Whether a scheme sends its credential in the query: an API key `in: query`. */
+  private isQueryScheme(scheme: ISecuritySchemeModel): boolean {
+    return (
+      scheme.kind === SecuritySchemeKind.apiKey && scheme.apiKeyLocation === ParameterLocation.query
+    );
+  }
+
+  /**
+   * Writes `authHeaders`, which merges the headers of every scheme's helper, later winning, or under
+   * per-endpoint security of the helpers `#selectHelpers` picks. Under `disable_base64` its doc
+   * comment says how an unencoded basic pair fails.
    */
   private buildAuthHeadersMember(
     client: IClientModel,
@@ -99,11 +169,91 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
       ({ kind, isBase64Disabled }) => kind === SecuritySchemeKind.basic && isBase64Disabled,
     );
     const docComment = hasUnencodedBasic ? unencodedBasicDocComment : authHeadersDocComment;
-    const helperCalls = schemes.map(
-      ({ name }) =>
-        `await this.${this.typeScriptNamingService.toAuthHelperName(name, casing)}(opts)`,
+    const helperNames = schemes.map(({ name }) =>
+      this.typeScriptNamingService.toAuthHelperName(name, casing),
     );
-    return `${this.sourceFileRendererService.renderDocComment(docComment)}protected async authHeaders${authMemberSignature} {\nreturn buildHeaders([${helperCalls.join(', ')}]);\n}`;
+    const helperCalls = client.isPerEndpointSecurity
+      ? helperNames.map(
+          (helper) => `helpers.includes('${helper}') ? await this.${helper}(opts) : undefined`,
+        )
+      : helperNames.map((helper) => `await this.${helper}(opts)`);
+    const selection = this.renderSelection(client, helperNames.length > 0);
+    return `${this.sourceFileRendererService.renderDocComment(docComment)}protected async authHeaders${authMemberSignature} {\n${selection}return buildHeaders([${helperCalls.join(', ')}]);\n}`;
+  }
+
+  /**
+   * Writes `authQuery`, which returns each query API key as `{ <name>: <option> }`, left out when
+   * its option is `null` or, under per-endpoint security, when `#selectHelpers` does not pick its
+   * scheme. The reference SDK has no such member (raw 09 §14), so its form is UNCONFIRMED.
+   */
+  private buildAuthQueryMember(
+    client: IClientModel,
+    schemes: readonly ISecuritySchemeModel[],
+    casing: ICasingModel,
+  ): string {
+    const entries = schemes.map((scheme) => {
+      const key = this.resolveCredential(client, scheme, CredentialRole.value, casing);
+      const entry = `${this.typeScriptNamingService.toPropertyKey(scheme.apiKeyName ?? scheme.name)}: ${key.reference}`;
+      const conditions = [
+        ...(client.isPerEndpointSecurity
+          ? [
+              `helpers.includes('${this.typeScriptNamingService.toAuthHelperName(scheme.name, casing)}')`,
+            ]
+          : []),
+        ...(key.isRequired ? [] : [`${key.reference} !== null`]),
+      ];
+      return conditions.length === 0
+        ? entry
+        : `...(${conditions.join(' && ')} ? { ${entry} } : {})`;
+    });
+    return `${this.sourceFileRendererService.renderDocComment(authQueryDocComment)}protected async authQuery(opts: FinalRequestOptions): Promise<Record<string, string> | undefined> {\n${this.renderSelection(client, true)}return { ${entries.join(', ')} };\n}`;
+  }
+
+  /**
+   * Writes the statement that picks a request's schemes under per-endpoint security: `const helpers
+   * = this.#selectHelpers(opts);`, or the bare call when nothing reads the helpers, so an
+   * unsatisfiable requirement still throws. Nothing without per-endpoint security.
+   */
+  private renderSelection(client: IClientModel, isRead: boolean): string {
+    if (!client.isPerEndpointSecurity) {
+      return '';
+    }
+    return isRead ? 'const helpers = this.#selectHelpers(opts);\n' : 'this.#selectHelpers(opts);\n';
+  }
+
+  /**
+   * Writes `#selectHelpers`: its table of the client's schemes by `__security` key, each with its
+   * helper and whether each of its options is set (`true` for a required one), then the fixed
+   * selection.
+   */
+  private buildSelectHelpersMember(
+    client: IClientModel,
+    schemes: readonly ISecuritySchemeModel[],
+    casing: ICasingModel,
+  ): string {
+    const rows = schemes.map((scheme) => {
+      const helper = this.typeScriptNamingService.toAuthHelperName(scheme.name, casing);
+      const options = this.listCredentials(client, scheme, casing).map(
+        ({ optionName, reference, isRequired }) =>
+          `${optionName}: ${isRequired ? 'true' : `${reference} !== null`}`,
+      );
+      return `${this.typeScriptNamingService.toSecurityRequirementKey(scheme.name, casing)}: { helper: '${helper}', options: { ${options.join(', ')} } },`;
+    });
+    const throwStatement = `throw new Errors.${client.className}Error(\`No credentials for this request: set \${choices.join(', or ')}.\`);`;
+    return `${this.sourceFileRendererService.renderDocComment(selectHelpersDocComment)}#selectHelpers(opts: FinalRequestOptions): readonly string[] {\nconst schemes: Record<string, { helper: string; options: Record<string, boolean> } | undefined> = {\n${rows.join('\n')}\n};\n${selectHelpersBody}\n${throwStatement}\n}`;
+  }
+
+  /** Lists the credentials one scheme is made of: the username and password of basic, else its value. */
+  private listCredentials(
+    client: IClientModel,
+    scheme: ISecuritySchemeModel,
+    casing: ICasingModel,
+  ): ICredentialReference[] {
+    const roles =
+      scheme.kind === SecuritySchemeKind.basic
+        ? [CredentialRole.username, CredentialRole.password]
+        : [CredentialRole.value];
+    return roles.map((role) => this.resolveCredential(client, scheme, role, casing));
   }
 
   /**
@@ -123,16 +273,20 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
 
   /**
    * Writes the header one security scheme sends, from the options that supply its credentials: a
-   * bearer token as `Authorization: <keyword> <value>`, basic credentials as `<keyword>
-   * base64(username:password)` (unencoded under `disable_base64`), and an API key in the header it
-   * names (F11 target contract 1 to 3). An optional credential that is `null` sends no header.
+   * bearer token, or an OAuth2 token with no token URL, as `Authorization: <keyword> <value>`, basic
+   * credentials as `<keyword> base64(username:password)` (unencoded under `disable_base64`), and an
+   * API key in the header it names (F11 target contract 1 to 3). An optional credential that is
+   * `null` sends no header.
    */
   private renderAuthHeader(
     client: IClientModel,
     scheme: ISecuritySchemeModel,
     casing: ICasingModel,
   ): string {
-    if (scheme.kind === SecuritySchemeKind.bearer) {
+    const isBearerToken =
+      scheme.kind === SecuritySchemeKind.bearer ||
+      (scheme.kind === SecuritySchemeKind.oauth2 && scheme.tokenUrl === null);
+    if (isBearerToken) {
       return this.renderBearerHeader(client, scheme, casing);
     }
     if (scheme.kind === SecuritySchemeKind.basic) {
@@ -216,10 +370,8 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
         `no option supplies its ${role} credential`,
       );
     }
-    return {
-      reference: `this.${this.typeScriptNamingService.toOptionName(option, casing)}`,
-      isRequired: option.isRequired,
-    };
+    const optionName = this.typeScriptNamingService.toOptionName(option, casing);
+    return { optionName, reference: `this.${optionName}`, isRequired: option.isRequired };
   }
 
   /**

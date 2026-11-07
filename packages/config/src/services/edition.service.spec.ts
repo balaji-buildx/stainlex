@@ -455,25 +455,10 @@ describe('EditionService.reportUnhonouredSwitches', () => {
     return findings.list();
   }
 
-  it('edition 2026-01-30 raises one Error at the edition key naming F11', () => {
-    const configPath = join(temporaryDirectory, 'per-endpoint.yml');
-
+  it('edition 2026-01-30 raises no Config/NotYetHonoured for perEndpointSecurity', () => {
     expect(
       reportSwitches('per-endpoint.yml', 'organization: { name: acme }\nedition: 2026-01-30\n'),
-    ).toEqual([
-      {
-        code: 'Config/NotYetHonoured',
-        severity: DiagnosticSeverity.error,
-        message:
-          'Per-endpoint security, which edition 2026-01-30 switches on, is not honoured yet (F11, phase 1).',
-        location: {
-          spec: null,
-          config: { file: configPath, line: 2, column: 1, keyPath: 'edition' },
-        },
-        target: null,
-        fix: 'Set settings.per_endpoint_security: false to opt out until it is honoured.',
-      },
-    ]);
+    ).toEqual([]);
   });
 
   it('edition 2026-05-06 and typescript.2025-10-10 raise one Error per unhonoured switch, each naming its features, and the V2 normalizer’s Warning', () => {
@@ -496,12 +481,6 @@ describe('EditionService.reportUnhonouredSwitches', () => {
         diagnostic.message,
       ]),
     ).toEqual([
-      [
-        DiagnosticSeverity.error,
-        'edition',
-        null,
-        'Per-endpoint security, which edition 2026-05-06 switches on, is not honoured yet (F11, phase 1).',
-      ],
       [
         DiagnosticSeverity.error,
         'targets.typescript.edition',
@@ -549,21 +528,17 @@ describe('EditionService.reportUnhonouredSwitches', () => {
   it('edition 2026-02-23 raises nothing: F7 honours union variant names that prefer the title', () => {
     expect(
       reportSwitches('title-first.yml', 'organization: { name: acme }\nedition: 2026-02-23\n'),
-    ).toEqual([
-      expect.objectContaining({
-        message: expect.stringMatching(/^Per-endpoint security/) as string,
-      }),
-    ]);
+    ).toEqual([]);
   });
 
   it('puts the finding on the opt-out key when the config writes it without opting out', () => {
     const diagnostics = reportSwitches(
       'opt-out-written.yml',
-      'organization: { name: acme }\nedition: 2026-01-30\nsettings: { per_endpoint_security: true }\n',
+      'organization: { name: acme }\nedition: 2026-05-06\nsettings: { normalizer: v2 }\n',
     );
 
     expect(diagnostics.map((diagnostic) => diagnostic.location.config?.keyPath)).toEqual([
-      'settings.per_endpoint_security',
+      'settings.normalizer',
     ]);
   });
 
@@ -596,14 +571,14 @@ describe('EditionService.reportUnhonouredSwitches', () => {
     ).toEqual([DiagnosticSeverity.note]);
   });
 
-  it('reports a top-level switch as a Note when no target is being generated', () => {
+  it('raises nothing for a top-level edition when no target is generated, its one Error switch (perEndpointSecurity) being honoured', () => {
     expect(
       reportSwitches(
         'no-target.yml',
-        'organization: { name: acme }\nedition: 2026-01-30\n',
+        'organization: { name: acme }\nedition: 2026-05-06\n',
         [],
       ).map((diagnostic) => [diagnostic.severity, diagnostic.location.config?.keyPath]),
-    ).toEqual([[DiagnosticSeverity.note, 'edition']]);
+    ).toEqual([]);
   });
 });
 

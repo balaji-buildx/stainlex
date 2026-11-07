@@ -447,6 +447,7 @@ describe('TypeScriptWriter', () => {
         securitySchemes: model.client.securitySchemes.map((scheme) => ({
           ...scheme,
           kind: SecuritySchemeKind.oauth2,
+          tokenUrl: 'https://auth.acme.example/token',
         })),
       },
     };
@@ -456,9 +457,8 @@ describe('TypeScriptWriter', () => {
         kind: UnwritableShapeKind.unsupportedSecurityScheme,
         specPointer: '/components/securitySchemes/BearerAuth',
         configKeyPath: null,
-        owner: 'F11 (M2)',
-        description:
-          'security scheme BearerAuth: oauth2 credentials; only bearer, basic and header API-key credentials are written',
+        owner: 'F11 (phase 2)',
+        description: 'security scheme BearerAuth: OAuth2 client credentials are not written yet',
       },
     ]);
   });
@@ -572,6 +572,7 @@ describe('TypeScriptWriter', () => {
         securitySchemes: model.client.securitySchemes.map((scheme) => ({
           ...scheme,
           kind: SecuritySchemeKind.oauth2,
+          tokenUrl: 'https://auth.acme.example/token',
         })),
       },
     };
@@ -583,10 +584,10 @@ describe('TypeScriptWriter', () => {
       exitCode: 1,
       target: 'typescript',
     });
-    await expect(writing).rejects.toThrow('security scheme BearerAuth: oauth2 credentials');
+    await expect(writing).rejects.toThrow('security scheme BearerAuth: OAuth2 client credentials');
   });
 
-  it('lists two security schemes under per-endpoint security rather than sending every credential', () => {
+  it('lists nothing for two security schemes under per-endpoint security, which each method selects from (protocol task 43)', () => {
     const [scheme] = model.client.securitySchemes;
     const [option] = model.client.options;
     if (scheme === undefined || option === undefined) {
@@ -605,14 +606,7 @@ describe('TypeScriptWriter', () => {
       },
     };
 
-    expect(findShapes(twoSchemeModel)).toEqual([
-      expect.objectContaining({
-        kind: UnwritableShapeKind.multipleSecuritySchemes,
-        owner: 'F11 (M2)',
-        description:
-          'client Acme: 2 security schemes under per-endpoint security, which sends each operation only the credentials its own security lists',
-      }),
-    ]);
+    expect(findShapes(twoSchemeModel)).toEqual([]);
   });
 
   it('lists nothing for a client with no environments, which requires a base URL (M2-Q13)', () => {
