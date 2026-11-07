@@ -6,6 +6,7 @@ import {
   either,
   flag,
   group,
+  headerMap,
   languageNames,
   mapOf,
   nameOrObject,
@@ -225,7 +226,9 @@ export const resourceSchema: SchemaObject = group('A resource: a group of models
   deprecated: deprecation('the resource'),
   document: flag('false leaves the resource out of snippet documentation.'),
   default_request_options: group('Request options for the whole resource.', {
-    headers: { type: 'object', description: 'Headers sent on every request in the resource.' },
+    headers: headerMap(
+      "Headers sent on every request in the resource, by HTTP header name of letters, digits and !#$%&'*+-.^_`|~.",
+    ),
   }),
   ...skipOrOnly,
   mcp: mcpExposure('the resource'),

@@ -556,3 +556,51 @@ describe('ConfigValidationService idempotency.header (F12, M2a task 29)', () => 
     expect(config?.client_settings?.idempotency?.header).toBe('Idempotency-Key');
   });
 });
+
+describe('ConfigValidationService default header names (F10, M2a task 30, carried from task 27)', () => {
+  it.each([
+    [
+      'client_settings.default_headers',
+      { client_settings: { default_headers: { 'X Trace': '1' } } },
+      'client_settings.default_headers.X Trace',
+    ],
+    [
+      "a resource's default_request_options.headers",
+      {
+        resources: {
+          cards: { default_request_options: { headers: { 'X Cards': '1' } }, methods: {} },
+        },
+      },
+      'resources.cards.default_request_options.headers.X Cards',
+    ],
+  ])(
+    'a header name with a space in %s is Config/SchemaViolation at the name',
+    (_, section, keyPath) => {
+      const { config, diagnostics } = validateData({
+        ...defaultedSections,
+        organization: { name: 'acme' },
+        ...section,
+      });
+
+      expect(config).toBeNull();
+      expect(summarise(diagnostics)).toContainEqual(['Config/SchemaViolation', keyPath]);
+      expect(new Set(diagnostics.map(({ code }) => code))).toEqual(
+        new Set(['Config/SchemaViolation']),
+      );
+    },
+  );
+
+  it('header names X-Trace and X-Cards validate', () => {
+    const { config, diagnostics } = validateData({
+      ...defaultedSections,
+      organization: { name: 'acme' },
+      client_settings: { default_headers: { 'X-Trace': '1' } },
+      resources: {
+        cards: { default_request_options: { headers: { 'X-Cards': '1' } }, methods: {} },
+      },
+    });
+
+    expect(diagnostics.map(({ code }) => code)).not.toContain('Config/SchemaViolation');
+    expect(config?.client_settings?.default_headers).toEqual({ 'X-Trace': '1' });
+  });
+});

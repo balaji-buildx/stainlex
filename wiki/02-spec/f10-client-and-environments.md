@@ -212,6 +212,13 @@ Every other runtime feature reads its settings from the client this feature buil
   - The conformance fixture `client-core` and the `client` scenarios `f10-acceptance-1-a` to
     `f10-acceptance-5`, `f10-server-variable` and `f10-resource-headers` prove acceptance 1–5, contract 4's
     server variable and the resource headers against the TypeScript target.
+- **Note, 2026-11-07 (M2a task 30, carried from task 27).** A header name under
+  `client_settings.default_headers` or a resource's `default_request_options.headers` must be one HTTP
+  header name, an RFC 9110 §5.6.2 token (`` ^[!#$%&'*+.^_`|~0-9A-Za-z-]+$ ``), the same declaration
+  that checks `client_settings.idempotency.header` (F12). A name no request could send, such as
+  `X Trace`, is `Config/SchemaViolation` (Error) at that name, so the config is refused at load
+  instead of writing an SDK that fails at send time. Ajv also reports its `propertyNames` summary at
+  the map itself. The refusal is stainlex's own; whether Stainless refuses such a name is UNCONFIRMED.
 - Reference: [config reference](../03-stainless-reference/config-reference.md),
   [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md).
 

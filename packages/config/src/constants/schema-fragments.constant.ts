@@ -47,6 +47,35 @@ export const durationSchema: SchemaObject = {
 };
 
 /**
+ * An HTTP header name: one RFC 9110 §5.6.2 token, a run of letters, digits and
+ * ``!#$%&'*+-.^_`|~``. It refuses the empty string and a name with a space, either of which would
+ * make every request that sends the header fail.
+ *
+ * @remarks
+ * Declared once for every key that names a header: `client_settings.idempotency.header` (F12, M2a
+ * task 29), and the names of `client_settings.default_headers` and a resource's
+ * `default_request_options.headers` (F10, M2a task 30).
+ */
+export const headerNamePattern = "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$";
+
+/**
+ * A mapping of HTTP header name to value, whose every name must be a {@link headerNamePattern}
+ * token.
+ *
+ * @param description - what the headers are for, in stainlex's own words.
+ * @returns the schema node.
+ *
+ * @remarks
+ * The values are left free, as before: only a name that no request could send is refused, as
+ * `Config/SchemaViolation` at that name (M2a task 30).
+ */
+export const headerMap = (description: string): SchemaObject => ({
+  type: 'object',
+  propertyNames: { pattern: headerNamePattern },
+  description,
+});
+
+/**
  * A string-valued key.
  *
  * @param description - what the key does, in stainlex's own words.

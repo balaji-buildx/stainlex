@@ -214,7 +214,8 @@ export class ConfigValidationService {
 
   /**
    * Turns an Ajv error into key-path tokens. A missing required key is addressed by its own path,
-   * because that is what the user has to add.
+   * because that is what the user has to add, and a refused key name (`propertyNames`) by that name,
+   * because that is what the user has to rename.
    */
   private toKeyPathTokens(data: unknown, error: ErrorObject): readonly string[] {
     const tokens: string[] = [];
@@ -225,7 +226,8 @@ export class ConfigValidationService {
       current = typeof current === 'object' && current !== null ? Reflect.get(current, name) : null;
     }
     const missingProperty: unknown = error.params.missingProperty;
-    return typeof missingProperty === 'string' ? [...tokens, missingProperty] : tokens;
+    const namedKey = typeof missingProperty === 'string' ? missingProperty : error.propertyName;
+    return namedKey === undefined ? tokens : [...tokens, namedKey];
   }
 
   /**
