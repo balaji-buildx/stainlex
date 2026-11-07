@@ -296,6 +296,20 @@ describe('the TypeScript webhook-unwrap methods (F17, MB-12, OD-12)', () => {
     );
   });
 
+  it('a verified method requires headers, in its type and at run time, and never skips verification (OD-34)', async () => {
+    const resourceFile = contentOf(await writeSdk(), 'src/resources/webhooks.ts');
+    const client = new acme({ webhookSecret: 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw' });
+    const body = '{"type":"card.created","id":"c_1"}';
+
+    expect(resourceFile).toContain(
+      'options: { headers: Record<string, string>; secret?: string | null }',
+    );
+    expect(resourceFile).not.toContain('headers?: Record<string, string>');
+    expect(() => client.webhooks.unwrap(body)).toThrow(/headers/);
+    expect(() => client.webhooks.unwrap(body, {})).toThrow(/headers/);
+    expect(() => client.webhooks.unwrapRaw(body)).toThrow(/headers/);
+  });
+
   it('unsafe_unwrap has one parameter', async () => {
     const resourceFile = contentOf(await writeSdk(), 'src/resources/webhooks.ts');
     const client = new acme();

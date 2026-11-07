@@ -505,12 +505,13 @@ describe('fixture third-party dependencies (D78)', () => {
 
   /**
    * The workspace packages allowed to declare each fixture dependency: the conformance fixtures
-   * (D78), and for `ws` also the root, whose check toolchain type-checks a generated WebSocket SDK
-   * (OD-28).
+   * (D78), and also the root, whose check toolchain type-checks and tests a generated SDK: for `ws`
+   * a WebSocket SDK (OD-28), for `standardwebhooks` a webhook SDK (M2b task 80, under the same
+   * OD-28 rule; OD-34).
    */
   const allowedDeclarers: ReadonlyMap<string, readonly string[]> = new Map([
     ['ws', ['@stainlex/conformance', 'stainlex']],
-    ['standardwebhooks', ['@stainlex/conformance']],
+    ['standardwebhooks', ['@stainlex/conformance', 'stainlex']],
   ]);
 
   it.each(fixtureDependencies)('declares %s only where D78 and OD-28 allow', async (dependency) => {

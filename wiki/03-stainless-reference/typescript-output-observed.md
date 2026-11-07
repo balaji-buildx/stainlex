@@ -273,11 +273,11 @@ stainlex choices, UNCONFIRMED against Stainless:
 
 **Appended 2026-11-07 (M2b task 80): how the generated webhook methods use LI-M2b.** Each config `webhook_unwrap`
 method writes one method. A verified one takes `(body, { headers, secret })` like lithic's `parse`, with `secret`
-defaulting to the key's client option and verification skipped when `headers` is left out (F17 M2b amendment, items
-1, 2 and 4). A missing key throws a plain `Error` naming the option and its environment variable (item 3). An
+defaulting to the key's client option (F17 M2b amendment, items 1 and 4). Unlike lithic, `headers` is required and a
+call without it throws, so verification is never skipped (OD-34; the F17 task 80 note). A missing key throws a plain `Error` naming the option and its environment variable (item 3). An
 unverified one takes `(body)` like `parseUnsafe`. The SDK declares `standardwebhooks` in `dependencies` at lithic's
 `^1.0.0` (LI-M2b 2), only when it writes a verified method. These are stainlex choices, UNCONFIRMED against Stainless:
-1. **No sibling members.** Lithic's positional `unwrap` (untyped) and `verifySignature` are not written beside the
+1. **No sibling members (OD-33).** Lithic's positional `unwrap` (untyped) and `verifySignature` are not written beside the
    declared method. They are not config methods, and one resource may hold verified methods with different keys.
 2. **Missing header.** `verify(body, headers)` reads the headers itself, so a missing header is the library's
    `WebhookVerificationError`, not lithic's own plain `Could not find <header> header` error.

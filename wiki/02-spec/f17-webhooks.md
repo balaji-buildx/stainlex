@@ -142,6 +142,18 @@ these ways, and tasks 79 and 80 follow this note:
 6. **Versions.** Lithic depends on `^1.0.0` and its lockfile resolves 1.0.0; 1.1.1 has the same verification rules
    (`LI-M2b 3`).
 
+**M2b note** (2026-11-07, task 80; rulings OD-33 and OD-34). How the TypeScript writer applies the amendment above:
+1. **One method per config method (OD-33).** Each `webhook_unwrap` method writes exactly one method under its
+   configured name. A verified one takes lithic's `parse` shape, `(body, { headers, secret })`; an unverified one
+   takes lithic's `parseUnsafe` shape, `(body)`. Lithic's extra positional `unwrap` and `verifySignature` are not
+   written beside it.
+2. **A verified method never skips verification (OD-34).** This deliberately diverges from amendment item 2:
+   `headers` is required in the method's type, and a call without it throws a plain `Error` before the body is
+   parsed. Lithic's `parse` only parses in that case. The unverified method stays `(body)`.
+3. **Dependency.** `standardwebhooks` `^1.0.0` is declared in `dependencies` only when a verified method is written.
+   A missing header raises the library's `WebhookVerificationError` (`verify` reads the headers itself), not lithic's
+   plain `Could not find <header> header` (UNCONFIRMED choice).
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md),

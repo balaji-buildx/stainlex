@@ -42,9 +42,10 @@ const bodyParameterDoc = "@param body - the webhook's raw body, exactly as it wa
  * The surface follows lithic-node v0.143.0 (LI-M2b 1, OD-12), one written method per config method
  * (task 81):
  * - a verified method (`webhook_key_opt` set) takes `(body, { headers, secret })`. `secret`
- *   defaults to the key's client option. When `headers` is given it builds a `standardwebhooks`
- *   `Webhook` from the key and runs `verify(body, headers)`, then parses the body; without
- *   `headers` it only parses, as lithic's `parse` does (F17 M2b amendment, item 2). A `utf-8` key
+ *   defaults to the key's client option. It builds a `standardwebhooks` `Webhook` from the key and
+ *   runs `verify(body, headers)`, then parses the body. `headers` is required, in the type and at
+ *   run time: called without it, the method throws before parsing and never skips verification
+ *   (OD-34, a deliberate divergence from lithic's `parse`, F17 M2b amendment item 2). A `utf-8` key
  *   is used as raw bytes (`{ format: 'raw' }`); lithic shows no such key, so that rendering is
  *   UNCONFIRMED (LI-M2b 3);
  * - a missing key throws a plain `Error` naming the option and its environment variable (amendment
@@ -220,14 +221,16 @@ export class WebhookMethodService {
     return [
       `${this.typeScriptNamingService.toCamelCase(method.name, model.casing)}(`,
       'body: string,',
-      `{ headers, secret = this._client.${optionName} }: { headers?: Record<string, string>; secret?: string | null } = {},`,
+      'options: { headers: Record<string, string>; secret?: string | null },',
       `): ${eventTypeName} {`,
-      'if (headers !== undefined) {',
+      'if (options?.headers === undefined) {',
+      `throw new Error(${JSON.stringify(this.describeMissingHeaders(method, model))});`,
+      '}',
+      `const { headers, secret = this._client.${optionName} } = options;`,
       'if (secret === null) {',
       `throw new Error(${JSON.stringify(this.describeMissingKey(option, model, method))});`,
       '}',
       `${webhook}.verify(body, headers);`,
-      '}',
       `return JSON.parse(body) as ${eventTypeName};`,
       '}',
     ].join('\n');
@@ -265,13 +268,19 @@ export class WebhookMethodService {
     const optionName = this.typeScriptNamingService.toOptionName(option, model.casing);
     return [
       `Checks the webhook's Standard Webhooks signature with \`secret\`, else the client's \`${optionName}\` option, then parses the body into the event.`,
-      'When `headers` is left out it skips verification and only parses.',
+      'It never skips verification: called without `headers` it throws.',
     ].join(' ');
   }
 
   /** Says, in an unverified method's doc comment, that it skips verification (contract 8). */
   private describeUnverified(): string {
     return "Parses the body into the event. It skips verification, so use it only where the webhook's origin is checked some other way.";
+  }
+
+  /** Words the error a verified method throws when it is called without headers (OD-34). */
+  private describeMissingHeaders(method: IWebhookUnwrapMethodModel, model: ISdkModel): string {
+    const methodName = this.typeScriptNamingService.toCamelCase(method.name, model.casing);
+    return `No webhook headers to verify with: pass the webhook's headers to ${methodName}, which never skips verification.`;
   }
 
   /** Words the error a verified method throws when it has no key. */
