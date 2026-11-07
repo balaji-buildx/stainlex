@@ -186,6 +186,7 @@ const scenarioCallSchema: SchemaObject = {
       mode: { enum: Object.values(CallMode) },
       abortAfterMs: milliseconds,
       concurrency: { type: 'integer', minimum: 2 },
+      waitMs: milliseconds,
     },
     ['target', 'mode'],
   ),

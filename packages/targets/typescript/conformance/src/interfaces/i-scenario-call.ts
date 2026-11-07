@@ -24,4 +24,6 @@ export interface IScenarioCall {
   abortAfterMs?: number;
   /** The run count of a `concurrent` call. */
   concurrency?: number;
+  /** How long to wait, in milliseconds, after the previous call settled before starting this one. */
+  waitMs?: number;
 }

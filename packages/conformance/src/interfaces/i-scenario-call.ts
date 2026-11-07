@@ -23,4 +23,10 @@ export interface IScenarioCall {
   abortAfterMs?: number;
   /** Required exactly when `mode` is `concurrent`; 2 or more. */
   concurrency?: number;
+  /**
+   * How long the driver waits, in milliseconds, after the previous call settled before it starts
+   * this one; a non-negative integer (harness tasks 10 and 15, X10). It lets a cached value, such as
+   * an OAuth2 token, age between two calls on real time rather than a mock clock.
+   */
+  waitMs?: number;
 }

@@ -129,6 +129,16 @@ describe('ScenarioLoaderService', () => {
     );
   });
 
+  it('a call with waitMs 1500 loads, and waitMs -1 is refused (harness tasks 10 and 15)', async () => {
+    const [loaded] = await loadCase('wait-valid');
+    const refused = await loadRefusedCase('wait-negative');
+
+    expect(loaded?.scenario.calls[1]?.waitMs).toBe(1500);
+    expect(refused.message).toMatch(
+      new RegExp(`^${loaderPath}/wait-negative/authentication/a\\.yml:5:\\d+: /calls/0/waitMs `),
+    );
+  });
+
   it('a matcher with two keys is refused', async () => {
     const error = await loadRefusedCase('matcher-two-keys');
 

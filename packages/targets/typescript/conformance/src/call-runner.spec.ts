@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runCalls } from './call-runner';
 import { ErrorKind } from './error-kind';
@@ -581,5 +581,43 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
     expect(first).toEqual(second);
     expect(first?.[1]).not.toBe(second?.[1]);
     expect(first?.[2]).not.toBe(second?.[2]);
+  });
+});
+
+describe('runCalls, a wait before a call (harness tasks 10 and 15, X10)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('a call with waitMs: 200 starts no earlier than 200 ms after the previous call settled', async () => {
+    vi.useFakeTimers();
+    const startedAt: number[] = [];
+    const settledAt: number[] = [];
+    const client = clientWith(() => {
+      startedAt.push(Date.now());
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          settledAt.push(Date.now());
+          resolve(account);
+        }, 100);
+      });
+    });
+
+    const running = runCalls(
+      { default: client },
+      nameMap,
+      inputOf([retrieveCall(), retrieveCall({ waitMs: 200 })]),
+    );
+    await vi.advanceTimersByTimeAsync(299);
+
+    expect(startedAt).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(startedAt).toHaveLength(2);
+    expect((startedAt[1] ?? 0) - (settledAt[0] ?? 0)).toBe(200);
+    await vi.advanceTimersByTimeAsync(100);
+    expect((await running).outcomes).toEqual([
+      { result: accountResult },
+      { result: accountResult },
+    ]);
   });
 });

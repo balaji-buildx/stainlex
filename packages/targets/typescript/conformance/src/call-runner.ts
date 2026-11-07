@@ -276,7 +276,9 @@ async function runPreparedCall(prepared: IPreparedCall): Promise<IModeRun> {
 }
 
 /**
- * Runs the calls against a built client, in order.
+ * Runs the calls against a built client, in order. A call with `waitMs` starts that many
+ * milliseconds after the previous call settled (harness tasks 10 and 15), so a scenario can let a
+ * cached value age between two calls.
  *
  * @param client - the client.
  * @param nameMap - the SDK's name map.
@@ -291,6 +293,12 @@ async function runEachCall(
   const report: ICallRunReport = { outcomes: [], faults: [] };
 
   for (const [index, call] of calls.entries()) {
+    if (call.waitMs !== undefined) {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, call.waitMs);
+      });
+    }
+
     const prepared = prepareCall(client, nameMap, call);
 
     if (Array.isArray(prepared)) {
