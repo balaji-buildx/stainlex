@@ -45,6 +45,34 @@ function listScenarioIds(): string[] {
 
 const scenarioIds = listScenarioIds();
 
+/**
+ * How many acceptance criteria each M2a feature has (M2a protocol plan, Task 57): F10, F11, F12, F13,
+ * F16, F18 and F19.
+ */
+const m2aAcceptanceCounts: ReadonlyMap<string, number> = new Map([
+  ['f10', 5],
+  ['f11', 5],
+  ['f12', 6],
+  ['f13', 5],
+  ['f16', 4],
+  ['f18', 5],
+  ['f19', 5],
+]);
+
+/**
+ * Lists every M2a acceptance criterion id, `<feature>-acceptance-<n>`.
+ *
+ * @returns the ids, in feature then criterion order.
+ */
+function listM2aAcceptanceIds(): string[] {
+  return [...m2aAcceptanceCounts].flatMap(([feature, count]) =>
+    Array.from({ length: count }, (_, index) => `${feature}-acceptance-${index + 1}`),
+  );
+}
+
+/** The suffix of one part of a split criterion, `-a` or `-b` (X7). */
+const splitPartPattern = /^-[a-z]$/;
+
 describe('M2a conformance: every scenario against the TypeScript target', () => {
   const core: IStainlexCore = createStainlexCore({
     clock: new SystemClock(),
@@ -78,6 +106,24 @@ describe('M2a conformance: every scenario against the TypeScript target', () => 
       const reportedIds = report.results.map((result) => result.id).sort();
       expect(reportedIds).toEqual(scenarioIds);
       expect(report.unknownScenarioIds).toEqual([]);
+    },
+    testTimeoutMs,
+  );
+
+  it(
+    'every M2a acceptance criterion has a passing scenario',
+    () => {
+      // A split criterion counts once, when its whole id or every `-a`/`-b` part passes (X7).
+      const missingIds = listM2aAcceptanceIds().filter((criterionId) => {
+        const parts = report.results.filter(
+          (result) =>
+            result.id === criterionId ||
+            (result.id.startsWith(criterionId) &&
+              splitPartPattern.test(result.id.slice(criterionId.length))),
+        );
+        return parts.length === 0 || parts.some((part) => part.failures.length > 0);
+      });
+      expect(missingIds).toEqual([]);
     },
     testTimeoutMs,
   );
