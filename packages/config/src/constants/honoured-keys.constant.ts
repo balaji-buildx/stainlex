@@ -120,6 +120,13 @@
  * platform headers, `X-Stainless-Retry-Count` or `X-Stainless-Timeout`; the `User-Agent` is still
  * sent. It is `false` when unset.
  *
+ * `targets.typescript.options.browser` with its `state`, `message` and `headers` (every header name
+ * under it), and `targets.node.options.browser.state`, are F21's (M2c task 117): the client's browser
+ * guard and the headers it sends only from a browser-like runtime. `disallow` is the default (M2-Q26).
+ * The node key is read through its `targets.typescript` twin once the node target is renamed (task
+ * 103); the SDK model reads only `targets.typescript`. A browser header whose value is not a string
+ * is `Config/NotYetHonoured`, as a default header's is.
+ *
  * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38; M2a
  * tasks 47 and 48, which supersede ruling R22): every value is honoured, carried in the SDK model's
  * `querySettings` and sent by the runtime's query encoder.
@@ -309,6 +316,11 @@ export const honouredKeys: readonly string[] = [
   'prefer_title_over_refnames',
   'settings.prefer_title_over_refnames',
   'targets.typescript.options.package_manager',
+  'targets.typescript.options.browser',
+  'targets.typescript.options.browser.state',
+  'targets.typescript.options.browser.message',
+  'targets.typescript.options.browser.headers',
+  'targets.node.options.browser.state',
   'diagnostics',
   'diagnostics.ignored',
   'diagnostics.ignored.*',

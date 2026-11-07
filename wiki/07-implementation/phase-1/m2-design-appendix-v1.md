@@ -231,6 +231,14 @@ needs it. The two query-format values are the exception: `queryArrayFormat` and 
 in `internal/utils/query.ts`, so they form that template's own slot set (task 48, ruling 21-a) and never
 join `ClientBaseSlot`. The engine takes each template's slot set as an input.
 
+- **2026-11-07 (M2c task 117).** `browserGuard` joins `ClientBaseSlot` and `client-base.ts`. It is not the last
+  of §E's 14 to land (preflight scan S18): `ClientBaseSlot` already held 23 members. The slot holds only the
+  private `#assertBrowserAllowed` method, after the constructor, because one block cannot span the
+  constructor body and the class members. The constructor's call is written in `requiredChecks`, the
+  `dangerouslyAllowBrowser` member in `clientOptions` and its `@param` in `constructorDoc`; the browser headers
+  go in `defaultHeaders` (TS-9). The dated row is on the
+  [M2a client plan's slot table](m2a-client-plan-v1.md#the-slot-table-runtimesrcclient-basets).
+
 ## F. Line-cap splits
 
 The pre-work splits under ruling R33 ([M2 design](m2-design-v1.md) §5.3).

@@ -271,6 +271,7 @@ export const scenarioSchema: SchemaObject = {
         options: jsonMap,
         env: { type: 'object', additionalProperties: text },
         captureLogs: { const: true },
+        browserLike: { const: true },
       }),
       routes: { type: 'array', items: scriptedRouteSchema },
       calls: { type: 'array', items: scenarioCallSchema },

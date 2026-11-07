@@ -263,6 +263,21 @@ describe('ScenarioRunService', () => {
     expect(firstRequest(capturing).input.captureLogs).toBe(true);
   });
 
+  it('the input sets browserLike only when the client does (M2c task 117)', async () => {
+    const plain = fakeRun();
+    const browserLike = fakeRun();
+    const loaded = loadedScenario();
+
+    await runScenario(plain, loaded);
+    await runScenario(
+      browserLike,
+      loadedScenario({ client: { ...loaded.scenario.client, browserLike: true } }),
+    );
+
+    expect(firstRequest(plain).input).not.toHaveProperty('browserLike');
+    expect(firstRequest(browserLike).input.browserLike).toBe(true);
+  });
+
   it('the environment is exactly client.env', async () => {
     const driverRun = fakeRun();
 

@@ -249,3 +249,18 @@ lists exactly, so the rules were applied as written. The script is not committed
   derive resources from `api.md` only, so the compile config has no `completions` resource. **OD-51.1 (2026-11-07):**
   the compile case excludes `completions.test.ts` by name, beside the two stream tests, rather than widening the
   derivation beyond `api.md`.
+
+## M2c: the browser guard (task 117, 2026-11-07)
+
+- `targets.typescript.options.browser.state: dangerous_allow` is added (ruling M2-Q26). The real client
+  throws `AnthropicError` when it is built in a browser-like environment without
+  `dangerouslyAllowBrowser: true` (`client.ts:395-399`), which is what `dangerous_allow` writes. Stainlex's
+  default is `disallow`, so without this line the generated client would refuse even the opt-in.
+- `message` and `headers` are not set. Anthropic's own `anthropic-dangerous-direct-browser-access` header,
+  sent when the option is set, is the SDK's custom code, not a Stainless config value, and is not written
+  (client plan constraints).
+- The default error text the real SDK throws is not compared and not copied; stainlex writes its own.
+- **Tally.** No case is added, removed or promoted, so the count does not move. The parity run was not made
+  for this task, so whether every case still passes is UNCONFIRMED.
+- `compile.stainless.yml` does not exist yet (task 101 has not landed). The same line goes there when it does
+  (preflight scan rows 14 and 52).

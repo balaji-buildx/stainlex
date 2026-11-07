@@ -357,6 +357,10 @@ describe('client keys and option values in TypeScript (F10 contracts 1 and 2)', 
       /option read_log_level: readLogLevel is already taken by the client constructor/,
     ],
     ['console', /option console: console is already taken by the client constructor/],
+    [
+      'dangerously_allow_browser',
+      /option dangerously_allow_browser: dangerouslyAllowBrowser is already taken by the client constructor/,
+    ],
     ['read_env', /option read_env: readEnv is already taken by the client constructor/],
     ['default_query', /option default_query: defaultQuery is already a member of the client class/],
     ['auth_query', /option auth_query: authQuery is already a member of the client class/],
@@ -448,7 +452,8 @@ describe('User-Agent and the platform headers in TypeScript (F18 contracts 9 and
 
     expect(model.client.isStainlessHeadersOmitted).toBe(false);
     expect(readClientFile(files)).toContain(
-      "import { getPlatformHeaders } from './internal/detect-platform';",
+      // The default browser state, disallow, reads isRunningInBrowser too (M2c task 117).
+      "import { getPlatformHeaders, isRunningInBrowser } from './internal/detect-platform';",
     );
     expect(readClientFile(files)).toMatch(
       /Accept: 'application\/json',\s+'User-Agent': this\.getUserAgent\(\),\s+'X-Stainless-Retry-Count': String\(retryCount\),\s+\.\.\.\(\(options\.timeout \?\? 0\) > 0 \?[\s\S]*?: \{\}\),\s+\.\.\.getPlatformHeaders\(\),/,

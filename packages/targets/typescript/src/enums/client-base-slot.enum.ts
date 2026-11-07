@@ -93,6 +93,14 @@ export enum ClientBaseSlot {
    * `buildHeaders`' `retryCount` and `options`.
    */
   defaultHeaders = 'defaultHeaders',
+  /**
+   * Block: the private `#assertBrowserAllowed` method, after the constructor, which throws
+   * `<Client>Error` when the client is built in a browser-like environment, unless
+   * `dangerouslyAllowBrowser: true` under `dangerous_allow` (F21 acceptance 6; M2c task 117). Empty
+   * under `allow`. The constructor's call of it is written with `requiredChecks`, and the option
+   * with `clientOptions`, so an `allow` SDK carries neither.
+   */
+  browserGuard = 'browserGuard',
   /** Block: `static <Client> = this` and the error classes. */
   statics = 'statics',
 }

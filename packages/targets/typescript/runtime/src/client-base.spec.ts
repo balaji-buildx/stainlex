@@ -986,3 +986,49 @@ describe('logging (F18 contract 8, AN-M2a row 9)', () => {
     expect(numberIDs(logger.lines)).toEqual(['info [#1] GET https://api.example.invalid/x: 200 after 0ms']);
   });
 });
+
+describe('the browser guard, as the stand-ins write it: dangerous_allow with one browser header (F21, M2c task 117)', () => {
+  /** Makes this Node runtime browser-like for one test: a `window` with a `document`, and a `navigator`. */
+  function stubBrowser(): void {
+    vi.stubGlobal('window', { document: {} });
+    if (!Reflect.has(globalThis, 'navigator')) {
+      vi.stubGlobal('navigator', { userAgent: 'test' });
+    }
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('in Node, construction never throws and no browser header is sent', async () => {
+    const server = scriptServer();
+
+    await settle(buildClient(server.fetch).get('/x'));
+
+    expect(server.requests[0]?.headers.has('X-Stainlex-Browser')).toBe(false);
+  });
+
+  it('browser-like without dangerouslyAllowBrowser, construction throws StainlexError naming the option', () => {
+    stubBrowser();
+
+    expect(() => buildClient(scriptServer().fetch)).toThrow(StainlexError);
+    expect(() => buildClient(scriptServer().fetch)).toThrow(/dangerouslyAllowBrowser: true/);
+  });
+
+  it('browser-like with dangerouslyAllowBrowser true, the client sends its request with the browser header after the platform headers', async () => {
+    stubBrowser();
+    const server = scriptServer();
+    const client = buildClient(server.fetch, { dangerouslyAllowBrowser: true });
+
+    await settle(client.get('/x'));
+
+    expect(server.requests[0]?.headers.get('X-Stainlex-Browser')).toBe('1');
+  });
+
+  it('withOptions keeps dangerouslyAllowBrowser, so a copy built in a browser does not throw', () => {
+    stubBrowser();
+    const client = buildClient(scriptServer().fetch, { dangerouslyAllowBrowser: true });
+
+    expect(() => client.withOptions({ maxRetries: 0 })).not.toThrow();
+  });
+});

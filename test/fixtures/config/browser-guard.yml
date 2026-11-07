@@ -1,0 +1,13 @@
+organization:
+  name: acme
+environments:
+  production: https://api.acme.example
+targets:
+  typescript:
+    package_name: acme
+    options:
+      browser:
+        state: dangerous_allow
+        message: Use the Acme SDK from your server.
+        headers:
+          X-Acme-Browser: '1'

@@ -27,6 +27,7 @@ export {
   optionTransportLocationByKey,
 } from './constants/option-transport-keys.constant.js';
 export { ArrayFormat } from './enums/array-format.enum.js';
+export { BrowserState } from './enums/browser-state.enum.js';
 export { HttpMethod } from './enums/http-method.enum.js';
 export { NestedFormat } from './enums/nested-format.enum.js';
 export { OptionTransportLocation } from './enums/option-transport-location.enum.js';
@@ -46,6 +47,7 @@ export { WebhookKeyEncoding } from './enums/webhook-key-encoding.enum.js';
 export type { IArrayTypeReference } from './interfaces/i-array-type-reference.js';
 export type { ICasingModel } from './interfaces/i-casing-model.js';
 export type { ICodeSnippetModel } from './interfaces/i-code-snippet-model.js';
+export type { IBrowserModel } from './interfaces/i-browser-model.js';
 export type { IClientModel } from './interfaces/i-client-model.js';
 export type { ClientOptionValue, IClientOptionModel } from './interfaces/i-client-option-model.js';
 export type { IConstantTypeReference } from './interfaces/i-constant-type-reference.js';

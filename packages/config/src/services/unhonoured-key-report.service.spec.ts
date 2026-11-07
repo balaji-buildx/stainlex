@@ -190,6 +190,10 @@ describe('UnhonouredKeyReportService', () => {
     expect(reportFixture('omit-stainless-headers.yml')).toEqual([]);
   });
 
+  it('targets.typescript.options.browser with its state, message and header names raises nothing (F21, M2c task 117)', () => {
+    expect(reportFixture('browser-guard.yml')).toEqual([]);
+  });
+
   it('raises nothing for a config of honoured keys only, dotted map names included', () => {
     expect(reportFixture('honoured-only.yml')).toEqual([]);
   });

@@ -91,4 +91,6 @@ resources:
           upload: post /v1/files
           download: get /v1/files/{file_id}/content
 targets:
-  typescript: { package_name: '@anthropic-ai/sdk' }
+  typescript:
+    package_name: '@anthropic-ai/sdk'
+    options: { browser: { state: dangerous_allow } }

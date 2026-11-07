@@ -5,6 +5,7 @@ import {
   either,
   flag,
   group,
+  headerMap,
   text,
   textList,
 } from '../constants/schema-fragments.constant.js';
@@ -20,7 +21,7 @@ import { terraformDataSourceSchema, terraformTimeoutsSchema } from './resources-
 const browserSchema: SchemaObject = group('Whether the SDK may run in browsers.', {
   state: choice(['allow', 'disallow', 'dangerous_allow'], 'Whether browsers are allowed.'),
   message: text('The error thrown when a disallowed browser uses the SDK.'),
-  headers: { type: 'object', description: 'Headers sent on requests made from browsers.' },
+  headers: headerMap('Headers sent on requests made from browsers.'),
 });
 
 const mcpServerSchema: SchemaObject = either(['boolean', 'object'], 'Generates an MCP server.', {

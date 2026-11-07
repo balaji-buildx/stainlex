@@ -33,7 +33,7 @@ import { uuid4 } from './internal/utils/uuid';
 import { isAbsoluteURL, isEmptyObj, safeJSON } from './internal/utils/values';
 import { VERSION } from './version';
 // @stainlex-slot clientImports
-import { getPlatformHeaders } from './internal/detect-platform';
+import { getPlatformHeaders, isRunningInBrowser } from './internal/detect-platform';
 import { ClientCredentialsTokenManager } from './internal/oauth';
 // @stainlex-slot-end
 
@@ -78,6 +78,14 @@ export interface ClientOptions {
    * Defaults to process.env['STAINLEX_BASE_URL'].
    */
   baseURL?: string | null | undefined;
+
+  /**
+   * Lets the client be constructed in a browser-like environment, where every user of the page
+   * can read the credentials it sends. Set it only when you accept that risk.
+   *
+   * @default false
+   */
+  dangerouslyAllowBrowser?: boolean | undefined;
   // @stainlex-slot-end
 
   /**
@@ -277,6 +285,7 @@ export class BaseStainlexClient {
    * @param {number} [opts.maxRetries=2] - How many times a transient failure is retried.
    * @param {HeadersLike} opts.defaultHeaders - Headers sent with every request.
    * @param {Record<string, string | undefined>} opts.defaultQuery - Query parameters sent with every request.
+   * @param {boolean} [opts.dangerouslyAllowBrowser=false] - Lets the client be constructed in a browser-like environment.
    */
   // @stainlex-slot-end
   constructor({
@@ -291,6 +300,7 @@ export class BaseStainlexClient {
   }: ClientOptions = {}) {
     // @stainlex-slot requiredChecks
     // Every credential is optional, so nothing is required here.
+    this.#assertBrowserAllowed(opts.dangerouslyAllowBrowser);
     // @stainlex-slot-end
     // @stainlex-slot baseUrl
     if (baseURL !== undefined && baseURL !== null && opts.environment !== undefined) {
@@ -319,6 +329,20 @@ export class BaseStainlexClient {
     this.clientSecret = clientSecret;
     // @stainlex-slot-end
   }
+
+  // @stainlex-slot browserGuard
+  /**
+   * Refuses construction in a browser-like environment, where every user of the page could read the
+   * client's credentials, unless the caller opted in with `dangerouslyAllowBrowser: true`.
+   */
+  #assertBrowserAllowed(dangerouslyAllowBrowser: boolean | undefined): void {
+    if (dangerouslyAllowBrowser !== true && isRunningInBrowser()) {
+      throw new Errors.StainlexError(
+        'The StainlexClient client refuses to run in a browser-like environment, because every user of the page could read the credentials it sends. If you accept that risk, construct it with `dangerouslyAllowBrowser: true`.',
+      );
+    }
+  }
+  // @stainlex-slot-end
 
   /**
    * Builds a new client of the same class from this one's options, its resolved values and its
@@ -880,6 +904,7 @@ export class BaseStainlexClient {
           { 'X-Stainless-Timeout': String(Math.trunc((options.timeout ?? 0) / 1000)) }
         : {}),
         ...getPlatformHeaders(),
+        ...(isRunningInBrowser() ? { 'X-Stainlex-Browser': '1' } : {}),
         // @stainlex-slot-end
       },
       await this.authHeaders(options),

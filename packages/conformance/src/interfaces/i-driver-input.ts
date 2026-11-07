@@ -24,4 +24,6 @@ export interface IDriverInput {
   calls: IScenarioCall[];
   /** Whether the driver records the client's log lines: the scenario client's `captureLogs`. */
   captureLogs?: true;
+  /** Whether the driver makes its runtime browser-like first: the scenario client's `browserLike`. */
+  browserLike?: true;
 }

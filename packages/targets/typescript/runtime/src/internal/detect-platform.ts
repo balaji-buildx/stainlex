@@ -40,6 +40,23 @@ export type PlatformGlobals = {
   navigator?: { userAgent?: string | undefined } | undefined;
 };
 
+/**
+ * The runtime globals a browser-like environment is recognised by: a `window` that holds a
+ * `document`, and a `navigator`. Either may be absent.
+ */
+export type BrowserGlobals = {
+  window?: { document?: object | undefined } | undefined;
+  navigator?: object | undefined;
+};
+
+/**
+ * Whether the SDK runs in a browser-like environment: one with a `window` that holds a `document`,
+ * and a `navigator`. A `navigator` alone, as Node 21 and later define, or a `window` without a
+ * `document`, as Deno 1 defines, is not one. The globals are read on every call, never cached.
+ */
+export const isRunningInBrowser = (globals: BrowserGlobals = globalThis): boolean =>
+  globals.window?.document !== undefined && globals.navigator !== undefined;
+
 /** The operating system each lower-cased Node or Deno platform name stands for. */
 const operatingSystems = new Map<string, OperatingSystem>([
   ['darwin', 'MacOS'],

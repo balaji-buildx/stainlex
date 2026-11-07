@@ -290,3 +290,24 @@ close reason as a string, so four websocket scenarios failed. `e66d194` fixed th
 and Bun then passed 116/117. The one left, `uploads/f15-acceptance-5`, is a 32 MiB streamed download that stalls
 after its first 64 KiB on Bun. Its cause is not found; owner: the M3 runtime-matrix work (D72). Node 18 and Deno
 are gaps until M3. The full table is on [F20](f20-target-contract.md).
+
+**Status note, 2026-11-07 (M2c task 117, acceptance 6; M2-Q26, TS-9).** The browser guard is built.
+- `targets.typescript.options.browser.state`, `.message` and `.headers` are honoured, and so is
+  `targets.node.options.browser.state`, through its `targets.typescript` twin once the node target is renamed
+  (task 103). The SDK model holds them as `IClientModel.browser`. Unset is `disallow` (M2-Q26).
+- `disallow` writes a private `#assertBrowserAllowed()` that the constructor calls; in a browser-like
+  environment it throws `<Client>Error` with `message`, or stainlex's own text naming the risk (UNCONFIRMED:
+  Stainless's default text is not known, and the reference SDK's is not copied). `dangerous_allow` adds the
+  `dangerouslyAllowBrowser` option, and the check passes when it is `true`; the option is read from `opts`, so a
+  `withOptions` copy keeps it. `allow` writes no check, no option and no import.
+- Browser-like means a `window` holding a `document`, and a `navigator`, read on every call by the runtime's
+  `isRunningInBrowser` (`internal/detect-platform.ts`). Node 21+'s `navigator` alone, and Deno 1's `window`
+  without a `document`, are not browser-like.
+- `headers` are sent only from a browser-like environment, as one spread after the platform headers in the
+  client's own group, whatever `omit_stainless_headers` says. A default header or header option of the same
+  name, written after it, wins (OD-24; UNCONFIRMED). A value that is not a string is `Config/NotYetHonoured`.
+- Where `dangerouslyAllowBrowser` sits in `ClientOptions` is UNCONFIRMED: it follows the per-SDK options and
+  `baseURL`, while the reference SDK declares it after `defaultQuery`.
+- Proof: scenarios `client/f21-acceptance-6` (fixture `browser`) and `client/f21-browser-dangerous-allow`
+  (fixture `browser-dangerous-allow`, name UNCONFIRMED), through the harness extension `client.browserLike`;
+  and `browser-guard.acceptance.spec.ts`. The Anthropic parity config states `dangerous_allow`.

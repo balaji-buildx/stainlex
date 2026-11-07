@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { runCalls } from './call-runner';
 import { ConformanceCallShape } from './conformance-call-shape';
 import { ErrorKind } from './error-kind';
+import type { IBrowserLikeGlobals } from './interfaces/i-browser-like-globals';
 import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
 import type { IDriverInput } from './interfaces/i-driver-input';
 import type { IDriverLogger } from './interfaces/i-driver-logger';
@@ -92,6 +93,20 @@ class AcmeLogging extends Acme {
     if (isDriverLogger(logger)) {
       logger.debug('[log_1] sending request', { headers: { authorization: '***' } });
     }
+  }
+}
+
+/** Whether each `AcmeBrowserProbe` saw a browser-like runtime when it was constructed. */
+const browserLikeAtConstruction: boolean[] = [];
+
+/** A client class that records whether `window.document` and `navigator` exist as it is built. */
+class AcmeBrowserProbe extends Acme {
+  constructor(options: SdkClientOptions) {
+    super(options);
+    const globals: IBrowserLikeGlobals = globalThis;
+    browserLikeAtConstruction.push(
+      globals.window?.document !== undefined && globals.navigator !== undefined,
+    );
   }
 }
 
@@ -412,6 +427,27 @@ describe('runCalls', () => {
       "debug [log_1] sending request { headers: { authorization: '***' } }",
     ]);
     expect(quiet.logs).toEqual([]);
+  });
+
+  it('browserLike gives the runtime a window with a document, and a navigator, before the client is built (M2c task 117)', async () => {
+    try {
+      await runCalls(
+        { default: AcmeBrowserProbe },
+        nameMap,
+        inputOf([retrieveCall()]),
+        runEnvironment,
+      );
+      await runCalls(
+        { default: AcmeBrowserProbe },
+        nameMap,
+        { ...inputOf([retrieveCall()]), browserLike: true },
+        runEnvironment,
+      );
+    } finally {
+      Reflect.deleteProperty(globalThis, 'window');
+    }
+
+    expect(browserLikeAtConstruction).toEqual([false, true]);
   });
 
   it('a mode this driver does not run is a fault', async () => {

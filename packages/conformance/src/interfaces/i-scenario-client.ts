@@ -17,4 +17,10 @@ export interface IScenarioClient {
    * which the neutral option `log_level` sets.
    */
   captureLogs?: true;
+  /**
+   * The driver makes its runtime browser-like before it builds the client: a `window` holding a
+   * `document`, and a `navigator`, so a browser guard throws there (F21 acceptance 6, M2c task 117).
+   * Unconfirmed name.
+   */
+  browserLike?: true;
 }

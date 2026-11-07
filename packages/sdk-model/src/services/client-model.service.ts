@@ -1,4 +1,8 @@
-import type { ICustomLicenseConfig, IDefaultRetriesConfig } from '@stainlex/config';
+import type {
+  IBrowserConfig,
+  ICustomLicenseConfig,
+  IDefaultRetriesConfig,
+} from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSecurityScheme } from '@stainlex/openapi';
 
@@ -9,7 +13,9 @@ import {
   retryDefaults,
   timeoutDefaultMs,
 } from '../constants/retry-defaults.constant.js';
+import { BrowserState } from '../enums/browser-state.enum.js';
 import { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
+import type { IBrowserModel } from '../interfaces/i-browser-model.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IClientModelParts } from '../interfaces/i-client-model-parts.js';
 import type { IClientOptionModel } from '../interfaces/i-client-option-model.js';
@@ -32,6 +38,16 @@ const environmentVariableSeparatorPattern = /[^A-Za-z0-9]+/g;
 /** The key tokens of the client's own default headers (F10 contract 7). */
 const defaultHeadersKeyTokens = ['client_settings', 'default_headers'];
 
+/** The key tokens of the headers sent from a browser-like runtime (F21, M2c task 117). */
+const browserHeadersKeyTokens = ['targets', 'typescript', 'options', 'browser', 'headers'];
+
+/** The browser state each `browser.state` value stands for. */
+const browserStateByConfig: Readonly<Record<NonNullable<IBrowserConfig['state']>, BrowserState>> = {
+  allow: BrowserState.allow,
+  disallow: BrowserState.disallow,
+  dangerous_allow: BrowserState.dangerousAllow,
+};
+
 /** The key tokens of the client's timeout of one attempt (F12 contract 1). */
 const defaultTimeoutKeyTokens = ['client_settings', 'default_timeout'];
 
@@ -44,6 +60,7 @@ const defaultTimeoutKeyTokens = ['client_settings', 'default_timeout'];
  * `client_settings.default_env_prefix`, `client_settings.default_timeout` and
  * `client_settings.default_retries` (M2a task 28), `client_settings.idempotency.header` (M2a task 29),
  * `client_settings.omit_stainless_headers` (M2a task 32, `false` when unset),
+ * `targets.typescript.options.browser` (M2c task 117, `disallow` when unset),
  * with the options and
  * `client_settings.default_headers` built by `ClientOptionModelService`, the timeout parsed by
  * `DurationService` and the environments by `EnvironmentModelService`. Everything else is a default:
@@ -130,6 +147,7 @@ export class ClientModelService {
       ...this.resolveRetryPolicyAndTimeout(context),
       idempotencyHeader: this.resolveIdempotencyHeader(context),
       isStainlessHeadersOmitted: clientSettings?.omit_stainless_headers === true,
+      browser: this.buildBrowser(context),
       methods,
     };
   }
@@ -205,6 +223,31 @@ export class ClientModelService {
    */
   private resolveIdempotencyHeader(context: ISdkModelBuildContext): string | null {
     return context.config.client_settings?.idempotency?.header ?? null;
+  }
+
+  /**
+   * Builds the browser guard from `targets.typescript.options.browser` (F21 acceptance 6, M2c task
+   * 117).
+   *
+   * @param context - the validated config, its key order and the collector.
+   * @returns the state, `disallow` when unset (M2-Q26); the message, `null` when unset; and the
+   *   headers, built as the default headers are, so a value that is not a string is reported.
+   *
+   * @remarks
+   * Only `targets.typescript` is read. A config that writes `targets.node` reaches this read through
+   * the rename that config validation makes (task 103).
+   */
+  private buildBrowser(context: ISdkModelBuildContext): IBrowserModel {
+    const browser: IBrowserConfig = context.config.targets?.typescript?.options?.browser ?? {};
+    return {
+      state: browserStateByConfig[browser.state ?? 'disallow'],
+      message: browser.message ?? null,
+      headers: this.parts.clientOptionModelService.buildDefaultHeaders(
+        browserHeadersKeyTokens,
+        browser.headers,
+        context,
+      ),
+    };
   }
 
   /**

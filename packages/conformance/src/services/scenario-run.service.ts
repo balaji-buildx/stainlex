@@ -266,6 +266,7 @@ export class ScenarioRunService {
         clientOptions: client.options ?? {},
         calls,
         ...(client.captureLogs === undefined ? {} : { captureLogs: client.captureLogs }),
+        ...(client.browserLike === undefined ? {} : { browserLike: client.browserLike }),
       },
       environment: client.env ?? {},
       timeoutMs: scenarioTimeoutMs,

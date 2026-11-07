@@ -1,4 +1,5 @@
 import {
+  BrowserState,
   type ICasingModel,
   type IClientModel,
   type IMethodModel,
@@ -33,6 +34,7 @@ function buildClient(isPerEndpointSecurity: boolean): IClientModel {
     license: { name: 'Apache-2.0', contents: null, extension: '' },
     fileHeader: null,
     isStainlessHeadersOmitted: false,
+    browser: { state: BrowserState.allow, message: null, headers: [] },
     timeoutMs: 60000,
     methods: [],
   };

@@ -19,4 +19,9 @@ export interface IDriverInput {
   calls: IScenarioCall[];
   /** Whether the client's log lines are recorded, by a logger the driver passes it. */
   captureLogs?: true;
+  /**
+   * Whether the driver makes its runtime browser-like before it builds the client: the scenario
+   * client's `browserLike` (M2c task 117).
+   */
+  browserLike?: true;
 }

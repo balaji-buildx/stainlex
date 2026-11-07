@@ -1,4 +1,5 @@
 import {
+  BrowserState,
   type ICasingModel,
   type IClientModel,
   type IClientOptionModel,
@@ -22,6 +23,16 @@ import type { ClientClassService } from './client-class.service.js';
 import type { ResourceFileService } from './resource-file.service.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
+
+/**
+ * The constructor option a `dangerous_allow` client takes to be built in a browser-like environment
+ * (F21, M2c task 117).
+ */
+const browserOptInMember: ITypeScriptMember = {
+  docComment:
+    'Lets the client be constructed in a browser-like environment, where every user of the page\ncan read the credentials it sends. Set it only when you accept that risk.\n\n@default false',
+  code: 'dangerouslyAllowBrowser?: boolean | undefined;',
+};
 
 /** The generated client file. */
 const clientFilePath = 'src/client.ts';
@@ -165,8 +176,8 @@ export class ClientFileService implements IClientBaseSlotWriter {
 
   /**
    * Writes the client's own imports, after the template's: the resources, `toBase64` when a basic
-   * scheme encodes its credentials, `getPlatformHeaders` unless `omit_stainless_headers` drops the
-   * platform headers (F18 contract 10), `ClientCredentialsTokenManager` when an OAuth2 scheme has a
+   * scheme encodes its credentials, the platform detection (`buildDetectPlatformImports`),
+   * `ClientCredentialsTokenManager` when an OAuth2 scheme has a
    * token URL (protocol task 45), and the types the client's own methods use.
    */
   private renderClientImports(model: ISdkModel): string {
@@ -179,13 +190,7 @@ export class ClientFileService implements IClientBaseSlotWriter {
       ...(isBase64Written
         ? [this.sourceFileRendererService.buildNamedImport('./internal/utils/base64', ['toBase64'])]
         : []),
-      ...(model.client.isStainlessHeadersOmitted
-        ? []
-        : [
-            this.sourceFileRendererService.buildNamedImport('./internal/detect-platform', [
-              'getPlatformHeaders',
-            ]),
-          ]),
+      ...this.buildDetectPlatformImports(model.client),
       ...(isTokenManagerUsed
         ? [
             this.sourceFileRendererService.buildNamedImport('./internal/oauth', [
@@ -204,6 +209,24 @@ export class ClientFileService implements IClientBaseSlotWriter {
     return this.sourceFileRendererService
       .render({ path: clientFilePath, imports, declarations: [] })
       .content.trimEnd();
+  }
+
+  /**
+   * Imports from `./internal/detect-platform`, in one statement: `getPlatformHeaders` unless
+   * `omit_stainless_headers` drops the platform headers (F18 contract 10), and `isRunningInBrowser`
+   * when the browser guard or the browser headers read it (F21, M2c task 117). Nothing when neither
+   * is used, so no import goes unread.
+   */
+  private buildDetectPlatformImports(client: IClientModel): ITypeScriptImport[] {
+    const names = [
+      ...(client.isStainlessHeadersOmitted ? [] : ['getPlatformHeaders']),
+      ...(client.browser.state === BrowserState.allow && client.browser.headers.length === 0
+        ? []
+        : ['isRunningInBrowser']),
+    ];
+    return names.length === 0
+      ? []
+      : [this.sourceFileRendererService.buildNamedImport('./internal/detect-platform', names)];
   }
 
   /** Renders declarations as whole lines, with no trailing newline, as a block fill is written. */
@@ -228,7 +251,9 @@ export class ClientFileService implements IClientBaseSlotWriter {
 
   /**
    * Declares the constructor options that differ per SDK: one per config option, then the
-   * environment and the base URL. The template declares the options every client has after them.
+   * environment and the base URL, then `dangerouslyAllowBrowser` under `dangerous_allow` (F21, M2c
+   * task 117; the reference SDK declares it after `defaultQuery`, so its place here is UNCONFIRMED).
+   * The template declares the options every client has after them.
    * With no environments there is no `environment` option, and the base URL is required at
    * construction (ruling M2-Q13).
    */
@@ -261,6 +286,7 @@ export class ClientFileService implements IClientBaseSlotWriter {
     return [
       ...client.options.map((option) => this.buildOptionMember(option, casing)),
       ...urlMembers,
+      ...(client.browser.state === BrowserState.dangerousAllow ? [browserOptInMember] : []),
     ];
   }
 

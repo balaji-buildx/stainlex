@@ -14,6 +14,7 @@ import { ConformanceCallShape } from './conformance-call-shape';
 import { toDriverError } from './error-kind';
 import { checkFileArguments } from './file-arguments';
 import type { ICallContext } from './interfaces/i-call-context';
+import type { IBrowserLikeGlobals } from './interfaces/i-browser-like-globals';
 import type { ICallRunReport } from './interfaces/i-call-run-report';
 import type { IConformanceMethodName } from './interfaces/i-conformance-method-name';
 import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
@@ -423,6 +424,18 @@ function createRecordingLogger(lines: string[]): IDriverLogger {
 }
 
 /**
+ * Makes this runtime browser-like for the rest of the run, as a scenario whose client sets
+ * `browserLike` asks (M2c task 117): a `window` holding a `document`, and a `navigator` when the
+ * runtime has none (Node 21 and later, Deno and Bun define one). The driver runs one scenario per
+ * process, so nothing is restored.
+ */
+function makeBrowserLike(): void {
+  const globals: IBrowserLikeGlobals = globalThis;
+  globals.window = { document: {} };
+  globals.navigator ??= { userAgent: 'stainlex-conformance' };
+}
+
+/**
  * Runs a scenario's calls through the SDK, in order, and reports each one's outcome.
  *
  * @remarks
@@ -447,6 +460,8 @@ function createRecordingLogger(lines: string[]): IDriverLogger {
  * - A call that throws or rejects is an outcome, never a fault.
  * - With `captureLogs`, the client is built with a recording `logger` beside its options, and the
  *   lines it logs, the constructor's included, are the report's `logs`.
+ * - With `browserLike`, the runtime is made browser-like before the client is built, so a browser
+ *   guard throws there, and stays so for every call (M2c task 117).
  *
  * @param sdk - the SDK's entry module.
  * @param nameMap - the SDK's name map.
@@ -476,6 +491,9 @@ export function runCalls(
   const sdkOptions: SdkClientOptions = { ...clientOptions.options };
   if (input.captureLogs === true) {
     sdkOptions['logger'] = createRecordingLogger(logs);
+  }
+  if (input.browserLike === true) {
+    makeBrowserLike();
   }
   let client: object;
 

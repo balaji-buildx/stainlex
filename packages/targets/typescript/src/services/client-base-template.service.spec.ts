@@ -174,9 +174,9 @@ describe('ClientBaseTemplateService.fillTemplate', () => {
   });
 
   it('unknown: a marker that names no slot names the marker', () => {
-    const template = `${buildTemplate()}// @stainlex-slot browserGuard\n// @stainlex-slot-end\n`;
+    const template = `${buildTemplate()}// @stainlex-slot notASlot\n// @stainlex-slot-end\n`;
     expect(captureSlotException(template, buildFills())).toMatchObject({
-      slot: 'browserGuard',
+      slot: 'notASlot',
       fault: ClientBaseSlotFault.unknown,
     });
   });

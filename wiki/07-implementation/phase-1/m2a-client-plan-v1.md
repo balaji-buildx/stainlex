@@ -239,6 +239,17 @@ reads `buildHeaders`' `retryCount` and `options`. `User-Agent` is still built fr
 and `VERSION`, and is a fill entry only so that a configured `User-Agent` replaces it rather than
 duplicating the key (TS1117).
 
+**Note, 2026-11-07 (M2c task 117, preflight scan S18):** `browserGuard` is added, the 27th member of
+`ClientBaseSlot` (the counts in the notes above were not kept in step with the enum). `ClientClassService`
+fills it, and also writes the guard's call into `requiredChecks` and the `dangerouslyAllowBrowser` `@param`
+into `constructorDoc`; `ClientFileService` writes the option into `clientOptions` and `isRunningInBrowser`
+into `clientImports`; `OptionTransportService` writes the browser headers into `defaultHeaders`, after the
+platform spread (TS-9). Under `allow` the slot is empty and none of the others carries any of it.
+
+| Slot | Kind | Site | Source | Tasks |
+|---|---|---|---|---|
+| `browserGuard` | block | the private `#assertBrowserAllowed` method, after the constructor (the check is inline in AN's constructor, `client.ts:395-399`; a method here because the constructor's complexity is past the cap, preflight S20) | `IClientModel.browser`: `state`, `message`, and the client name for the default text; empty under `allow` | M2c 117 |
+
 `User-Agent` needs no slot: it is built from `this.constructor.name` and `VERSION` (design §5.1).
 
 There are three placeholders:

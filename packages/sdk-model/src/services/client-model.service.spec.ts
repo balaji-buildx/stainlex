@@ -21,6 +21,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { ArrayFormat } from '../enums/array-format.enum.js';
+import { BrowserState } from '../enums/browser-state.enum.js';
 import { NestedFormat } from '../enums/nested-format.enum.js';
 import { CredentialRole } from '../enums/credential-role.enum.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
@@ -243,9 +244,39 @@ describe('ClientModelService', () => {
       retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },
       idempotencyHeader: null,
       isStainlessHeadersOmitted: false,
+      browser: { state: BrowserState.disallow, message: null, headers: [] },
       timeoutMs: 60000,
       methods: [],
     });
+  });
+
+  it('targets.typescript.options.browser is read into browser; unset is disallow with no message or headers (F21, M2c task 117)', async () => {
+    const configPath = join(temporaryDirectory, 'browser.yml');
+    writeFileSync(
+      configPath,
+      [
+        'organization: { name: acme }',
+        'targets:',
+        '  typescript:',
+        '    package_name: acme',
+        '    options:',
+        '      browser:',
+        '        state: dangerous_allow',
+        '        message: Use Acme from your server.',
+        "        headers: { X-Acme-Browser: '1', X-Acme-Count: 2 }",
+        '',
+      ].join('\n'),
+    );
+    const findings = new DiagnosticCollector(diagnosticCatalogue);
+
+    expect((await buildClient(configPath, undefined, findings)).browser).toEqual({
+      state: BrowserState.dangerousAllow,
+      message: 'Use Acme from your server.',
+      headers: [{ name: 'X-Acme-Browser', value: '1' }],
+    });
+    expect(findings.list().map(({ code, location }) => [code, location.config?.keyPath])).toEqual([
+      ['Config/NotYetHonoured', 'targets.typescript.options.browser.headers.X-Acme-Count'],
+    ]);
   });
 
   it('omit_stainless_headers true is isStainlessHeadersOmitted, and false or unset is not (F18 contract 10)', async () => {

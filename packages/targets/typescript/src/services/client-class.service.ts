@@ -1,4 +1,5 @@
 import {
+  BrowserState,
   type ClientOptionValue,
   type ICasingModel,
   type IClientModel,
@@ -10,6 +11,7 @@ import { apiErrorClassNames } from '../constants/api-error-class-names.constant.
 import { clientBaseClassPrefix } from '../constants/runtime-placeholders.constant.js';
 import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
+import type { IBrowserGuardTexts } from '../interfaces/i-browser-guard-texts.js';
 import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
 import type { IClientBaseSlotWriter } from '../interfaces/i-client-base-slot-writer.js';
 import type { IClientClassParts } from '../interfaces/i-client-class-parts.js';
@@ -17,6 +19,25 @@ import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declarat
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
+
+/**
+ * The parts of the browser guard that only `dangerous_allow` writes: the opt-in the default message
+ * and the doc comment name, the method's parameter, and the test of it before the runtime check.
+ */
+const browserOptInTexts: IBrowserGuardTexts = {
+  message: ' If you accept that risk, construct it with `dangerouslyAllowBrowser: true`.',
+  doc: ', unless the caller opted in with `dangerouslyAllowBrowser: true`',
+  parameter: 'dangerouslyAllowBrowser: boolean | undefined',
+  condition: 'dangerouslyAllowBrowser !== true && ',
+};
+
+/** The same parts under `disallow`, which has no opt-in: all empty. */
+const browserNoOptInTexts: IBrowserGuardTexts = {
+  message: '',
+  doc: '',
+  parameter: '',
+  condition: '',
+};
 
 /** How many milliseconds make the second the template's retry delays are written in. */
 const millisecondsPerSecond = 1000;
@@ -68,9 +89,10 @@ export class ClientClassService implements IClientBaseSlotWriter {
       },
       {
         slot: ClientBaseSlot.requiredChecks,
-        code: client.options
-          .flatMap((option) => this.renderRequiredCheck(client, option, casing))
-          .join('\n'),
+        code: [
+          ...client.options.flatMap((option) => this.renderRequiredCheck(client, option, casing)),
+          ...this.renderBrowserGuardCall(client),
+        ].join('\n'),
       },
       {
         slot: ClientBaseSlot.optionAssignments,
@@ -88,6 +110,7 @@ export class ClientClassService implements IClientBaseSlotWriter {
       },
       { slot: ClientBaseSlot.maxRetryDelay, code: String(maxDelayMs / millisecondsPerSecond) },
       { slot: ClientBaseSlot.logEnvName, code: `'${client.environmentVariablePrefix}_LOG'` },
+      { slot: ClientBaseSlot.browserGuard, code: this.renderBrowserGuard(client) },
       { slot: ClientBaseSlot.statics, code: this.renderStatics(client) },
     ];
   }
@@ -192,6 +215,11 @@ export class ClientClassService implements IClientBaseSlotWriter {
       `@param {number} [opts.maxRetries=${client.retryPolicy.maxRetries}] - How many times a transient failure is retried.`,
       '@param {HeadersLike} opts.defaultHeaders - Headers sent with every request.',
       '@param {Record<string, string | undefined>} opts.defaultQuery - Query parameters sent with every request.',
+      ...(client.browser.state === BrowserState.dangerousAllow
+        ? [
+            '@param {boolean} [opts.dangerouslyAllowBrowser=false] - Lets the client be constructed in a browser-like environment.',
+          ]
+        : []),
     ];
     return this.parts.sourceFileRendererService
       .renderDocComment(`${this.buildClassDocComment(client)}\n\n${parameterDocs.join('\n')}`)
@@ -275,6 +303,55 @@ export class ClientClassService implements IClientBaseSlotWriter {
       `throw new Errors.${client.className}Error(${JSON.stringify(message)});`,
       '}',
     ];
+  }
+
+  /**
+   * Writes the constructor's call of `#assertBrowserAllowed`, after the required checks: with the
+   * caller's `dangerouslyAllowBrowser` under `dangerous_allow`, with nothing under `disallow`, and
+   * not at all under `allow`, whose client has no such method (F21 acceptance 6, M2c task 117).
+   * `opts.dangerouslyAllowBrowser` is read, never destructured, so `_options` keeps it and a
+   * `withOptions` copy built in a browser passes the check too.
+   */
+  private renderBrowserGuardCall(client: IClientModel): string[] {
+    switch (client.browser.state) {
+      case BrowserState.allow:
+        return [];
+      case BrowserState.disallow:
+        return ['this.#assertBrowserAllowed();'];
+      case BrowserState.dangerousAllow:
+        return ['this.#assertBrowserAllowed(opts.dangerouslyAllowBrowser);'];
+    }
+  }
+
+  /**
+   * Writes the `browserGuard` slot: the private `#assertBrowserAllowed` method, which throws
+   * `<Client>Error` in a browser-like environment, under `dangerous_allow` only when the caller did
+   * not pass `dangerouslyAllowBrowser: true`. It is empty under `allow` (F21 acceptance 6, M2c task
+   * 117).
+   *
+   * @remarks
+   * The error text is `browser.message` when the config sets one, else stainlex's own, which names
+   * the risk and, under `dangerous_allow`, the opt-in. Stainless's default text is UNCONFIRMED; the
+   * reference SDK's is not copied.
+   */
+  private renderBrowserGuard(client: IClientModel): string {
+    const { state, message } = client.browser;
+    if (state === BrowserState.allow) {
+      return '';
+    }
+    const isDangerousAllow = state === BrowserState.dangerousAllow;
+    const optIn = isDangerousAllow ? browserOptInTexts : browserNoOptInTexts;
+    const defaultMessage = `The ${client.className} client refuses to run in a browser-like environment, because every user of the page could read the credentials it sends.${optIn.message}`;
+    const doc = this.parts.sourceFileRendererService.renderDocComment(
+      `Refuses construction in a browser-like environment, where every user of the page could read the\nclient's credentials${optIn.doc}.`,
+    );
+    return [
+      `${doc}#assertBrowserAllowed(${optIn.parameter}): void {`,
+      `if (${optIn.condition}isRunningInBrowser()) {`,
+      `throw new Errors.${client.className}Error(${JSON.stringify(message ?? defaultMessage)});`,
+      '}',
+      '}',
+    ].join('\n');
   }
 
   /**

@@ -1,0 +1,18 @@
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+resources:
+  cards:
+    models: { card: Card }
+    methods:
+      retrieve: get /cards/{card_id}
+targets:
+  typescript:
+    package_name: conformance-browser
+    options:
+      browser:
+        state: disallow
+        message: Call the Acme API from your server; this client holds a secret key.

@@ -1,3 +1,4 @@
+import type { IBrowserModel } from './i-browser-model.js';
 import type { IClientOptionModel } from './i-client-option-model.js';
 import type { IEnvironmentModel } from './i-environment-model.js';
 import type { IHeaderEntryModel } from './i-header-entry-model.js';
@@ -67,6 +68,12 @@ export interface IClientModel {
    * contract 10). The `User-Agent` is sent either way.
    */
   isStainlessHeadersOmitted: boolean;
+  /**
+   * The browser guard and the headers sent from a browser-like runtime, from
+   * `targets.typescript.options.browser`; `disallow` with no message or headers when unset (F21
+   * acceptance 6, M2c task 117).
+   */
+  browser: IBrowserModel;
   /** The default timeout of one attempt. */
   timeoutMs: number;
   /**

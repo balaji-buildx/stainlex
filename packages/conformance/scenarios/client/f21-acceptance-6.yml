@@ -1,0 +1,12 @@
+fixture: browser
+description: 'F21 acceptance 6: with browser.state disallow, a client built in a browser-like runtime throws the configured message, and nothing is sent.'
+client: { options: { api_key: k_arg }, browserLike: true }
+routes: []
+calls: [{ target: cards.retrieve, args: { card_id: c1 }, mode: await }]
+expect:
+  requests: []
+  outcomes:
+    - error:
+        kind: client
+        message: { equals: Call the Acme API from your server; this client holds a secret key. }
+divergences: []

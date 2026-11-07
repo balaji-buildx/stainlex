@@ -55,6 +55,9 @@ const stainlessHeaderEntries: ReadonlyArray<readonly [string, string]> = [
   ['platform headers', '...getPlatformHeaders(),'],
 ];
 
+/** The key of the browser headers' spread in the client group, which no header name can be. */
+const browserHeadersKey = 'browser headers';
+
 /**
  * Writes what the client sends on every request besides the caller's own values (F10 contracts 6
  * and 7): `client_settings.default_headers`, and each option's `send_in_header`,
@@ -258,6 +261,7 @@ export class OptionTransportService implements IClientBaseSlotWriter {
       [acceptHeaderName.toLowerCase(), `${acceptHeaderName}: 'application/json',`],
       userAgentEntry,
       ...(client.isStainlessHeadersOmitted ? [] : stainlessHeaderEntries),
+      ...this.renderBrowserHeaderEntries(client),
     ]);
     for (const { name, value } of client.defaultHeaders) {
       entries.set(
@@ -272,6 +276,27 @@ export class OptionTransportService implements IClientBaseSlotWriter {
       );
     }
     return [...entries.values()];
+  }
+
+  /**
+   * Writes the headers sent only from a browser-like runtime, `targets.typescript.options.browser.
+   * headers`, as one spread after the platform headers (TS-9, M2c task 117): `...(isRunningInBrowser()
+   * ? { 'X-Acme-Browser': "1" } : {}),`. It is written whatever `omit_stainless_headers` says,
+   * because these are the config's headers, not stainlex's. Like the platform spread it is keyed by a
+   * name no header can have, so a default header or a header option of the same name, written after
+   * it, wins (OD-24; UNCONFIRMED against Stainless).
+   *
+   * @returns the entry, or none when the config sets no browser header.
+   */
+  private renderBrowserHeaderEntries(client: IClientModel): Array<readonly [string, string]> {
+    if (client.browser.headers.length === 0) {
+      return [];
+    }
+    const headers = client.browser.headers.map(
+      ({ name, value }) =>
+        `${this.typeScriptNamingService.toPropertyKey(name)}: ${JSON.stringify(value)}`,
+    );
+    return [[browserHeadersKey, `...(isRunningInBrowser() ? { ${headers.join(', ')} } : {}),`]];
   }
 
   /**

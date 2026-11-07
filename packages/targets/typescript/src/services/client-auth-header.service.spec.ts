@@ -1,4 +1,5 @@
 import {
+  BrowserState,
   type ICasingModel,
   type IClientModel,
   type IClientOptionModel,
@@ -113,6 +114,7 @@ function buildModel(
     fileHeader: null,
     idempotencyHeader: null,
     isStainlessHeadersOmitted: false,
+    browser: { state: BrowserState.allow, message: null, headers: [] },
     timeoutMs: 60000,
     methods: [],
   };

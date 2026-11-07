@@ -290,6 +290,7 @@ divergences: []
 | Verb-helper targets (`get`, `post`, `put`, `patch`, `delete` with `args {path, body, query}`) | client 33 | 14, 16 |
 | `IScenarioClient.captureLogs`, `IDriverReport.logs`, `IScenarioExpectation.logs`, built-in client name `log_level` | client 34 | 13, 14, 16 |
 | `IScenarioCall.waitMs?: number`, the wait before a call (M2-Q35) | protocol 46 | 10, 15 |
+| `IScenarioClient.browserLike?: true` and `IDriverInput.browserLike`: the TS driver gives its runtime a `window` holding a `document`, and a `navigator` when it has none, before it builds the client (added 2026-11-07; name UNCONFIRMED) | M2c 117 | 10, 14 |
 
 #### M2a fixtures
 
