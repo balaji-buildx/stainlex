@@ -72,7 +72,6 @@ const optionCases: IOptionCase[] = [
 // @stainlex-slot-end
 
 const testBaseURL = 'http://localhost:5000/';
-const defaultFetch = fetch;
 
 /** Builds a client for `testBaseURL`, with the sample required options, then `options`. */
 const newClient = (options: Options = {}): StainlexClient =>
@@ -165,10 +164,16 @@ describe('instantiate client', () => {
     expect(requestedUrls.map(withoutQuery)).toEqual(['http://localhost:5000/foo']);
   });
 
-  test('explicit global fetch', () => {
-    // The global `fetch` type must be assignable to the client's `Fetch` option.
-    const client = newClient({ fetch: defaultFetch });
-    expect(client.baseURL).toEqual(testBaseURL);
+  test('explicit global fetch', async () => {
+    // The global `fetch` type must be assignable to the client's `Fetch` option, and it is called.
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ ok: true }));
+    try {
+      const client = newClient({ fetch: globalThis.fetch });
+      expect(await client.get('/foo')).toEqual({ ok: true });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 
   test('normalized method', async () => {
@@ -218,8 +223,11 @@ describe('instantiate client', () => {
       test(`${title} env variable is ignored`, () => {
         process.env[baseUrlCase.variableName] = value;
         const construct = (): StainlexClient => newClient({ baseURL: undefined });
+        const defaultEnvironment = environmentCases.find(({ isDefault }) => isDefault);
         if (baseUrlCase.isRequired) {
           expect(construct).toThrow(StainlexError);
+        } else if (defaultEnvironment !== undefined) {
+          expect(construct().baseURL).toEqual(defaultEnvironment.baseURL);
         } else {
           expect(construct().baseURL).not.toEqual(value);
         }

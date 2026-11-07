@@ -47,6 +47,7 @@ const tokenOption: IClientOptionModel = {
   credentialRole: CredentialRole.value,
   isRequired: true,
   isRequiredInTests: false,
+  isSetInTestClient: false,
   description: null,
   example: null,
   defaultValue: null,
@@ -70,6 +71,7 @@ const nullableKeyOption: IClientOptionModel = {
   securitySchemeName: 'ApiKeyAuth',
   isRequired: false,
   isRequiredInTests: false,
+  isSetInTestClient: false,
 };
 
 const oAuthScheme: ISecuritySchemeModel = {
@@ -89,6 +91,7 @@ const clientIdOption: IClientOptionModel = {
   credentialRole: CredentialRole.clientId,
   isRequired: false,
   isRequiredInTests: false,
+  isSetInTestClient: false,
 };
 
 const clientSecretOption: IClientOptionModel = {

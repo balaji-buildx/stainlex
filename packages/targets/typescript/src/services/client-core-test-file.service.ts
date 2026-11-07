@@ -98,9 +98,7 @@ export class ClientCoreTestFileService {
         'no package name to import',
       );
     }
-    const requiredOptions = client.options.filter(
-      ({ isRequired, name }) => isRequired || client.testCredentialOptionNames.includes(name),
-    );
+    const testClientOptions = client.options.filter(({ isSetInTestClient }) => isSetInTestClient);
     return [
       {
         slot: ClientCoreTestSlot.testClientImport,
@@ -108,7 +106,7 @@ export class ClientCoreTestFileService {
       },
       {
         slot: ClientCoreTestSlot.testClientOptions,
-        code: requiredOptions
+        code: testClientOptions
           .map(
             (option) =>
               `${this.typeScriptNamingService.toOptionName(option, model.casing)}: ${this.testValueService.renderOptionValue(option, model)},`,

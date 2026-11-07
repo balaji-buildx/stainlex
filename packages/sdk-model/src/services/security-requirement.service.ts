@@ -87,4 +87,25 @@ export class SecurityRequirementService {
     }
     return [];
   }
+
+  /**
+   * Stamps `isSetInTestClient` on every option: the one place that decides which options the
+   * generated test client sets (F35, M2c tasks 122 and 125).
+   *
+   * @param options - the built options.
+   * @param testCredentialOptionNames - the options of the first suppliable security alternative.
+   * @returns the options, each set when it is required, `required_in_tests` or a test credential.
+   */
+  stampTestClientOptions(
+    options: readonly IClientOptionModel[],
+    testCredentialOptionNames: readonly string[],
+  ): IClientOptionModel[] {
+    return options.map((option) => ({
+      ...option,
+      isSetInTestClient:
+        option.isRequired ||
+        option.isRequiredInTests ||
+        testCredentialOptionNames.includes(option.name),
+    }));
+  }
 }

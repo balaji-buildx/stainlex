@@ -33,6 +33,14 @@ export interface IClientOptionModel {
    * nullable (F35, M2c task 122); `false` when unset.
    */
   isRequiredInTests: boolean;
+  /**
+   * Whether the generated test client sets the option: it is required, `required_in_tests: true`, or
+   * it is one of the client's `testCredentialOptionNames`. The one place this is decided is
+   * `ClientModelService.buildClient`, which stamps it; every target's tests read this field and no
+   * other (F35, M2c tasks 122 and 125). `false` on an option `ClientOptionModelService` has built but
+   * `buildClient` has not yet stamped.
+   */
+  isSetInTestClient: boolean;
   /** The option's `description`, its doc comment, or `null`. */
   description: string | null;
   /** The option's `example`, for generated tests and snippets (F34, F35), or `null`. */

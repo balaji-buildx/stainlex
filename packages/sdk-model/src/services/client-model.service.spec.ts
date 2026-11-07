@@ -218,6 +218,7 @@ describe('ClientModelService', () => {
           credentialRole: CredentialRole.value,
           isRequired: true,
           isRequiredInTests: false,
+          isSetInTestClient: true,
           description: null,
           example: null,
           defaultValue: null,

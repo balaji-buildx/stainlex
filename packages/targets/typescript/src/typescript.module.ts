@@ -222,8 +222,8 @@ function createClientAuthHeaderService(
  *
  * @param typeScriptNamingService - cases the client's names.
  * @param sourceFileRendererService - renders the client file's declarations and doc comments.
- * @param typeServices - the type services: the type declaration service declares and writes the types
- * the client names, and the test value service writes the client-core tests' option values.
+ * @param typeServices - the type declaration service (declares and writes the types the client names)
+ * and the test value service (writes the client-core tests' option values).
  * @param resourceServices - the layout, method, type declaration and resource file services.
  * @returns the client file service, the client base template service, the runtime files service, the
  * streaming handler fill service, the multipart format fill service and the client-core test file
@@ -232,7 +232,7 @@ function createClientAuthHeaderService(
 function createClientFileParts(
   typeScriptNamingService: TypeScriptNamingService,
   sourceFileRendererService: SourceFileRendererService,
-  typeServices: ITypeServices,
+  typeServices: Pick<ITypeServices, 'typeDeclarationService' | 'testValueService'>,
   resourceServices: IResourceServices,
 ): Pick<
   ITypeScriptWriterParts,

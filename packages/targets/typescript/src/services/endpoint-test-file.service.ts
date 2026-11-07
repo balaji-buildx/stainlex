@@ -173,14 +173,8 @@ export class EndpointTestFileService {
    * UNCONFIRMED (D38).
    */
   private buildClientConstant(model: ISdkModel): string {
-    const { options: clientOptions, testCredentialOptionNames } = model.client;
-    const options = clientOptions
-      .filter(
-        (option) =>
-          option.isRequired ||
-          option.isRequiredInTests ||
-          testCredentialOptionNames.includes(option.name),
-      )
+    const options = model.client.options
+      .filter(({ isSetInTestClient }) => isSetInTestClient)
       .map(
         (option) =>
           `${this.parts.typeScriptNamingService.toCamelCase(option.name, model.casing)}: ${this.parts.testValueService.renderOptionValue(option, model)},`,

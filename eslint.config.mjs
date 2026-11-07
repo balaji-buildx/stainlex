@@ -316,7 +316,7 @@ export default tseslint.config(
   },
 
   // The runtime's `tests/` ship as the SDK's own unit tests, which set and read environment variables
-  // the way a user's code does, so they read `process.env` where generator code may not.
+  // the way a user's code does (as the reference SDK's own tests do), so they read `process.env` where generator code may not.
   {
     files: ['packages/targets/*/runtime/tests/**/*.ts'],
     rules: { 'no-restricted-properties': ['error', ...processStreamRestrictions] },

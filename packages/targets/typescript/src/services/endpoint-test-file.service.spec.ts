@@ -308,50 +308,40 @@ describe('EndpointTestFileService', () => {
     );
   });
 
-  describe('test client options (P12-c, required_in_tests; M2c task 122)', () => {
+  describe('test client options (P12-c, required_in_tests; M2c tasks 122 and 125)', () => {
     const [apiKey] = acme.client.options;
     if (apiKey === undefined) {
       throw new Error('the acme M0 fixture has the api_key option');
     }
-    const nullableKey = { ...apiKey, isRequired: false };
+    const nullableKey = { ...apiKey, isRequired: false, isSetInTestClient: false };
 
-    /** Writes the accounts test file for a client with the given options and credential names. */
-    const buildWithClient = (
-      options: ISdkModel['client']['options'],
-      testCredentialOptionNames: readonly string[],
-    ): string => {
-      const model: ISdkModel = {
-        ...acme,
-        client: { ...acme.client, options, testCredentialOptionNames },
-      };
+    /** Writes the accounts test file for a client with the given options. */
+    const buildWithClient = (options: ISdkModel['client']['options']): string => {
+      const model: ISdkModel = { ...acme, client: { ...acme.client, options } };
       return service.buildTestFile(toScope(accounts, model), model).content;
     };
 
-    it('an all-nullable bearer credential is set in the test client', () => {
-      expect(buildWithClient([nullableKey], ['api_key'])).toContain("apiKey: 'My API Key',");
-    });
-
-    it('required_in_tests on a nullable option sets it', () => {
-      expect(buildWithClient([{ ...nullableKey, isRequiredInTests: true }], [])).toContain(
+    it('sets an option the SDK model marks as set in the test client', () => {
+      expect(buildWithClient([{ ...nullableKey, isSetInTestClient: true }])).toContain(
         "apiKey: 'My API Key',",
       );
     });
 
-    it('required_in_tests on a nullable non-string option sets the unconstrained value of its type, not its example or default', () => {
+    it('sets a non-string option to the unconstrained value of its type, not its example or default', () => {
       const retryBudget = {
         ...nullableKey,
         name: 'retry_budget',
         type: PrimitiveKind.integer,
-        isRequiredInTests: true,
+        isSetInTestClient: true,
         example: 7,
         defaultValue: 3,
       };
 
-      expect(buildWithClient([retryBudget], [])).toContain('retryBudget: 0,');
+      expect(buildWithClient([retryBudget])).toContain('retryBudget: 0,');
     });
 
-    it('a nullable option that is neither a test credential nor required_in_tests is left out', () => {
-      expect(buildWithClient([nullableKey], [])).not.toContain('apiKey');
+    it('leaves out an option the SDK model does not mark as set in the test client', () => {
+      expect(buildWithClient([nullableKey])).not.toContain('apiKey');
     });
   });
 

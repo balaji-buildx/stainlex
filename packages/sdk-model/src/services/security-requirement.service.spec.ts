@@ -291,6 +291,28 @@ describe('SecurityRequirementService', () => {
     expect(client.testCredentialOptionNames).toEqual(['client_id', 'client_secret']);
   });
 
+  it('isSetInTestClient is true for a required option, a required_in_tests option and a test credential, and false for any other (M2c task 125)', async () => {
+    const client = await buildClient(
+      [
+        'security: [{ ApiKeyAuth: [] }]',
+        'client_settings:',
+        '  opts:',
+        '    api_key: { type: string, nullable: true, auth: { security_scheme: ApiKeyAuth } }',
+        '    region: { type: string, nullable: true, required_in_tests: true }',
+        '    tenant: { type: string, nullable: true }',
+        '    workspace: { type: string }',
+      ],
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
+
+    expect(client.options.map(({ name, isSetInTestClient }) => [name, isSetInTestClient])).toEqual([
+      ['api_key', true],
+      ['region', true],
+      ['tenant', false],
+      ['workspace', true],
+    ]);
+  });
+
   it('testCredentialOptionNames is [] when the only alternative is {}', async () => {
     const client = await buildClient(
       [
@@ -316,6 +338,7 @@ describe('SecurityRequirementService', () => {
           credentialRole: null,
           isRequired: false,
           isRequiredInTests: false,
+          isSetInTestClient: false,
           description: null,
           example: null,
           defaultValue: null,
