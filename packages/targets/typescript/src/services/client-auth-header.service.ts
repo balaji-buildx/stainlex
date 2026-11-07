@@ -71,7 +71,7 @@ const templateSpecialPattern = /[\\`]|\$\{/g;
  * credential kinds extend this writer, and no other writer fills those slots. Each helper is
  * `protected async <scheme>Auth(opts)`, named by `TypeScriptNamingService.toAuthHelperName` (ruling
  * OD-5); each `__security` key is the plain camelCased scheme name (protocol X2). Without
- * per-endpoint security the members keep their M1b form, so a
+ * per-endpoint security or an OAuth2 client-credentials scheme the members keep their M1b form, so a
  * legacy SDK's `client.ts` does not move (Review Focus 4). A digest scheme writes nothing.
  */
 export class ClientAuthHeaderService implements IClientBaseSlotWriter {
@@ -109,10 +109,11 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
    * security, `#selectHelpers`, which both `authHeaders` and `authQuery` send through.
    *
    * @remarks
-   * Only per-endpoint security writes `#selectHelpers`, so an older-edition client ignores
-   * `__security`, even an explicit `{}`. Nothing passes it there today. Before protocol task 44's
-   * OAuth2 token request passes `__security: {}`, the condition must widen to "or the client has an
-   * OAuth2 client-credentials scheme", with a test (review minor 5).
+   * Per-endpoint security or an OAuth2 client-credentials scheme writes `#selectHelpers`
+   * (`isSelectionWritten`), so an older-edition client with neither ignores `__security`, which
+   * nothing passes it. An OAuth2 token request passes `__security: {}` under every edition (protocol
+   * task 44). Its OAuth2 helper is written from protocol task 45; until then such a scheme is refused
+   * as `oauth2ClientCredentials`, so the widened condition has no writable case yet.
    *
    * @param client - the client model, whose schemes and options supply the credentials.
    * @param casing - the SDK model's casing.
@@ -129,10 +130,26 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
         ? []
         : [this.buildAuthQueryMember(client, querySchemes, casing)]),
       ...headerSchemes.map((scheme) => this.buildSchemeMember(client, scheme, casing)),
-      ...(client.isPerEndpointSecurity
+      ...(this.isSelectionWritten(client)
         ? [this.buildSelectHelpersMember(client, schemes, casing)]
         : []),
     ].join('\n\n');
+  }
+
+  /**
+   * Whether the client routes its credentials through `#selectHelpers`, and so honours `__security`:
+   * under per-endpoint security, or when it has an OAuth2 client-credentials scheme, whose token
+   * request sends `__security: {}` so that it carries none of the client's other credentials and never
+   * asks for a token itself (protocol task 44, task 42 review minor 5). Without either, the members
+   * keep their M1b form.
+   */
+  private isSelectionWritten(client: IClientModel): boolean {
+    return (
+      client.isPerEndpointSecurity ||
+      client.securitySchemes.some(
+        ({ kind, tokenUrl }) => kind === SecuritySchemeKind.oauth2 && tokenUrl !== null,
+      )
+    );
   }
 
   /** Whether a scheme sends its credential in the query: an API key `in: query`. */
@@ -144,8 +161,8 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
 
   /**
    * Writes `authHeaders`, which merges the headers of every scheme's helper, later winning, or under
-   * per-endpoint security of the helpers `#selectHelpers` picks. Under `disable_base64` its doc
-   * comment says how an unencoded basic pair fails.
+   * per-endpoint security or with an OAuth2 client-credentials scheme of the helpers `#selectHelpers`
+   * picks. Under `disable_base64` its doc comment says how an unencoded basic pair fails.
    */
   private buildAuthHeadersMember(
     client: IClientModel,
@@ -159,7 +176,7 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
     const helperNames = schemes.map(({ name }) =>
       this.typeScriptNamingService.toAuthHelperName(name, casing),
     );
-    const helperCalls = client.isPerEndpointSecurity
+    const helperCalls = this.isSelectionWritten(client)
       ? helperNames.map(
           (helper) => `helpers.includes('${helper}') ? await this.${helper}(opts) : undefined`,
         )
@@ -182,7 +199,7 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
       const key = this.resolveCredential(client, scheme, CredentialRole.value, casing);
       const entry = `${this.typeScriptNamingService.toPropertyKey(scheme.apiKeyName ?? scheme.name)}: ${key.reference}`;
       const conditions = [
-        ...(client.isPerEndpointSecurity
+        ...(this.isSelectionWritten(client)
           ? [
               `helpers.includes('${this.typeScriptNamingService.toAuthHelperName(scheme.name, casing)}')`,
             ]
@@ -202,7 +219,7 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
    * unsatisfiable requirement still throws. Nothing without per-endpoint security.
    */
   private renderSelection(client: IClientModel, isRead: boolean): string {
-    if (!client.isPerEndpointSecurity) {
+    if (!this.isSelectionWritten(client)) {
       return '';
     }
     return isRead ? 'const helpers = this.#selectHelpers(opts);\n' : 'this.#selectHelpers(opts);\n';
