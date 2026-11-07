@@ -180,8 +180,9 @@ the payload at run time (task 66's `webhook` directive).
 | `f17-no-key` | No key anywhere is a `client` error whose message names `CONFORMANCE_WEBHOOK_SECRET` |
 
 - **The verification error's neutral key.** The TypeScript driver now reports `standardwebhooks`'
-  `WebhookVerificationError` as kind `client` with `errorClass: webhook_verification`, from a client-kind key table
-  beside the status keys of M2a client task 31. A missing key, a plain `Error`, has no key.
+  `WebhookVerificationError` as kind `client` with `errorClass: webhook_verification`, from the same key table
+  as the status keys of M2a client task 31 (task 74 keys client errors too). A missing key, a plain `Error`, has no
+  key.
 - **Acceptance 5's other half**, "only the unverified method is generated", is task 80's writer test (`unsafe_unwrap
   has one parameter`): one config method writes one method (OD-33), so a scenario cannot add to it.
 - **Still UNCONFIRMED:** the harness signs a `whsec_` key as base64 and any other key as UTF-8 bytes (task 66), so
