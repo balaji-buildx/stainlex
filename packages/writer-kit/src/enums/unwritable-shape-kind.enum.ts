@@ -168,4 +168,9 @@ export enum UnwritableShapeKind {
    * would declare or export one name twice.
    */
   webhookEventTypeNameClash = 'webhookEventTypeNameClash',
+  /**
+   * A declared model used on both sides of the wire whose Param form name (TS-2, `<Name>Param` in
+   * TypeScript) another written type already has, which would declare or export one name twice.
+   */
+  paramVariantTypeNameClash = 'paramVariantTypeNameClash',
 }

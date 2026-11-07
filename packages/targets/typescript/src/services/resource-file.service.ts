@@ -297,7 +297,7 @@ export class ResourceFileService {
   ): ITypeScriptImport[] {
     const importedByFile = new Map<string, Set<string>>();
     for (const modelName of usedModelNames) {
-      const definition = this.parts.resourceTypeDeclarationService.findModel(modelName, model);
+      const definition = this.parts.typePositionService.findModel(modelName, model.models);
       const modelPath =
         definition === undefined
           ? fromPath

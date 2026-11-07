@@ -11,7 +11,8 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
  * closest feature page's, UNCONFIRMED (D38). Since M2b task 69, an NDJSON request body waits for M3
  * (M2-Q22), and an `x-stainless-only` conflict between generated targets for phase 2 (MB-5). Since
  * M2b task 73 streaming methods are written; the forms it does not write wait for M3 (UNCONFIRMED,
- * the plan pins no owner for them).
+ * the plan pins no owner for them). A Param form name another type already has (TS-2) waits for
+ * phase 2 under F7 (OD-58.2).
  */
 const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.jsonBodyWithoutFields]: 'F19 (phase 2)',
@@ -54,6 +55,7 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.streamingMethodShape]: 'F14 (M3)',
   [UnwritableShapeKind.webhookKeyOptionType]: 'F17 (phase 2)',
   [UnwritableShapeKind.webhookEventTypeNameClash]: 'F17 (phase 2)',
+  [UnwritableShapeKind.paramVariantTypeNameClash]: 'F7 (phase 2)',
 };
 
 /**

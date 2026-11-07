@@ -25,6 +25,12 @@ describe('toUnwritableShape owners (ruling R29)', () => {
     expect(ownerByKind.filter(({ owner }) => owner.includes('(M1b)'))).toEqual([]);
   });
 
+  it('refuses a claimed Param name for phase 2, owner F7 (TS-2, OD-58.2)', () => {
+    expect(
+      toUnwritableShape(UnwritableShapeKind.paramVariantTypeNameClash, null, 'claimed').owner,
+    ).toBe('F7 (phase 2)');
+  });
+
   it('UnwritableShapeKind has no noPackageName: a missing package_name is Config/SchemaViolation (M2-Q34)', () => {
     expect(Object.values(UnwritableShapeKind)).not.toContain('noPackageName');
   });

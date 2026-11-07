@@ -75,6 +75,7 @@ export function createResourceServices(
         sourceFileRendererService,
         resourceLayoutService,
       ),
+      typePositionService,
     }),
     webSocketFileService: new WebSocketFileService({
       resourceLayoutService,

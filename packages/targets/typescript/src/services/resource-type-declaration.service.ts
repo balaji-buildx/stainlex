@@ -91,7 +91,7 @@ export class ResourceTypeDeclarationService {
   ): ITypeScriptDeclaration[] {
     const { typePositionService, typeDeclarationService } = this.parts;
     const sharedScope = typePositionService.buildSharedTypeScope(model.models);
-    const requestScope = typePositionService.buildScope(TypePosition.request, model.models);
+    const paramScope = typePositionService.buildScope(TypePosition.requestModel, model.models);
     return this.parts.resourceLayoutService
       .listWrittenModels(resourcePath, model)
       .flatMap((definition) => {
@@ -106,7 +106,7 @@ export class ResourceTypeDeclarationService {
           ),
           ...(paramVariant === null
             ? []
-            : [typeDeclarationService.buildModelDeclaration(paramVariant, requestScope)]),
+            : [typeDeclarationService.buildModelDeclaration(paramVariant, paramScope)]),
         ];
       });
   }
@@ -327,9 +327,8 @@ export class ResourceTypeDeclarationService {
 
   /**
    * Lists each both-sided model whose Param form another written type is already named, such as a
-   * declared model `AddressParam` beside a both-sided `Address` (OD-58): both would be declared and
-   * exported under one name. Refused as `hiddenModel`, the writer's refusal of a name that hides a
-   * model, so no new kind is added (UNCONFIRMED which kind the user prefers).
+   * declared model `AddressParam` beside a both-sided `Address`, another Param form or an inferred
+   * method type name (OD-58.2): both would be declared and exported under one name.
    *
    * @param locations - every written resource.
    * @param model - the SDK model.
@@ -352,26 +351,12 @@ export class ResourceTypeDeclarationService {
         }
         return [
           toUnwritableShape(
-            UnwritableShapeKind.hiddenModel,
+            UnwritableShapeKind.paramVariantTypeNameClash,
             definition.specPointer,
-            `model ${definition.name}: its Param form ${paramVariant.name} is a name another type already has; rename one of the models`,
+            `model ${definition.name}: its Param form ${paramVariant.name} is a name another type already has; rename the model or the other type`,
           ),
         ];
       });
-  }
-
-  /**
-   * Finds the declared model a written type name names: the model itself, or the model whose Param
-   * form it is (TS-2), which is declared in the same file.
-   *
-   * @param name - the written name, for example `Account` or `AccountParam`.
-   * @param model - the SDK model.
-   * @returns the definition, the Param form's under its own name; `undefined` for any other name.
-   */
-  findModel(name: string, model: ISdkModel): IModelDefinition | undefined {
-    return this.parts.typePositionService
-      .buildScope(TypePosition.response, model.models)
-      .definitions.get(name);
   }
 
   /**
@@ -388,7 +373,7 @@ export class ResourceTypeDeclarationService {
   /**
    * Lists the models one model's declaration uses: the model it aliases, the models it composes, its
    * fields' types, or the type it is a type alias of; for a model used on both sides of the wire,
-   * then those its Param form uses, as a request names them (TS-2).
+   * then those its Param form uses, as its request-model scope names them (TS-2).
    *
    * @param definition - the model.
    * @param model - the SDK model; a declared model is written as its spec authors it.
@@ -406,7 +391,7 @@ export class ResourceTypeDeclarationService {
         ? []
         : this.listDeclarationModelNames(
             paramVariant,
-            typePositionService.buildScope(TypePosition.request, model.models),
+            typePositionService.buildScope(TypePosition.requestModel, model.models),
           )),
     ];
   }

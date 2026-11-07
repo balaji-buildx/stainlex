@@ -458,9 +458,10 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
 
     expect((await buildFixture('openapi/models.yaml', configPath)).shapes).toContainEqual(
       expect.objectContaining({
-        kind: UnwritableShapeKind.hiddenModel,
+        kind: UnwritableShapeKind.paramVariantTypeNameClash,
+        owner: 'F7 (phase 2)',
         description:
-          'model Address: its Param form AddressParam is a name another type already has; rename one of the models',
+          'model Address: its Param form AddressParam is a name another type already has; rename the model or the other type',
       }),
     );
   });
