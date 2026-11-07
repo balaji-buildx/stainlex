@@ -503,7 +503,17 @@ describe('fixture third-party dependencies (D78)', () => {
     return declaring.sort();
   }
 
-  it.each(fixtureDependencies)('declares %s only in @stainlex/conformance', async (dependency) => {
-    expect(await listDeclaringPackages(dependency)).toEqual(['@stainlex/conformance']);
+  /**
+   * The workspace packages allowed to declare each fixture dependency: the conformance fixtures
+   * (D78), and for `ws` also the root, whose check toolchain type-checks a generated WebSocket SDK
+   * (OD-28).
+   */
+  const allowedDeclarers: ReadonlyMap<string, readonly string[]> = new Map([
+    ['ws', ['@stainlex/conformance', 'stainlex']],
+    ['standardwebhooks', ['@stainlex/conformance']],
+  ]);
+
+  it.each(fixtureDependencies)('declares %s only where D78 and OD-28 allow', async (dependency) => {
+    expect(await listDeclaringPackages(dependency)).toEqual(allowedDeclarers.get(dependency));
   });
 });
