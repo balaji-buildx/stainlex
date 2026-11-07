@@ -75,7 +75,7 @@ export class MethodShapeService {
   /**
    * Lists what about one method the writer cannot write: an HTTP verb the client has no helper for,
    * a part the SDK model could not describe (P1, D26), a carried F8 field that would change its
-   * output, a body it does not send or read yet, params sent in a cookie, a local name the method
+   * output, a body it does not send or read yet, a paginated multipart body, params sent in a cookie, a local name the method
    * cannot declare, and two params fields of one name.
    *
    * @param ownerPath - the dotted resource path, or `client` for a `$client` method.
@@ -102,6 +102,7 @@ export class MethodShapeService {
       ),
       ...this.listCarriedFieldShapes(method, shape),
       ...this.listBodyShapes(method, shape),
+      ...this.listPaginatedUploadShapes(method, shape),
       ...this.listStreamingShapes(method, shape),
       ...this.listParameterShapes(method, shape),
       ...this.listContentParameterShapes(method, shape),
@@ -211,6 +212,26 @@ export class MethodShapeService {
         `the TypeScript streaming method (${streaming.format}) is not written yet`,
       ),
     ];
+  }
+
+  /**
+   * Lists a paginated method whose body is multipart (F15). Its page is requested through
+   * `requestAPIList` with plain options, which `multipartFormRequestOptions` cannot wrap, so the
+   * body would be sent as JSON: code that compiles and cannot work (P1). A paginated binary, text
+   * or form-urlencoded body is written, because its plain options already carry it.
+   */
+  private listPaginatedUploadShapes(
+    method: IMethodModel,
+    shape: MethodShapeFactory,
+  ): IUnwritableShape[] {
+    return method.pagination !== null && method.requestEncoding === RequestEncoding.multipart
+      ? [
+          shape(
+            UnwritableShapeKind.paginatedMultipartBody,
+            `paginated request body sent as ${method.requestMediaType ?? ''}, which the page request does not encode`,
+          ),
+        ]
+      : [];
   }
 
   /**

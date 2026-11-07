@@ -207,6 +207,15 @@ The refusals left are these:
 The SDK-model ruling "expand, don't share" is narrowed. Inside a multipart body, only a `$ref` that
 holds a file at any depth is expanded. Any other `$ref` is shared as at its JSON uses (still
 UNCONFIRMED). The upload walk now also walks the keywords written beside a `$ref`.
+
+**Writer status, after task 71** (2026-11-07, M2b task 69 rebase). Two additions:
+- **A paginated multipart method is refused,** as `paginatedMultipartBody` (owner `F15 (M2)`). Its page
+  is requested through `requestAPIList` with plain options, which `multipartFormRequestOptions` cannot
+  wrap, so the body would go out as JSON (P1). A paginated binary, text or form-urlencoded body is
+  written, because its plain options already carry it.
+- **Streaming and binary responses (MB-2).** A `text/event-stream` response with no `streaming` block
+  is still a binary response, written as `APIPromise<Response>`. One with a block is a streaming
+  method; task 71 refuses it as `streamingMethod`, and `nonJsonResponse` refuses it too, until task 73.
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F8](f08-openapi-extensions.md),

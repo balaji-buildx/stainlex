@@ -29,6 +29,11 @@ export enum UnwritableShapeKind {
    */
   nonJsonResponse = 'nonJsonResponse',
   /**
+   * A paginated method whose request body is multipart (F15): the page request is sent with plain
+   * options, so its body would not be encoded as a form (M2b task 69).
+   */
+  paginatedMultipartBody = 'paginatedMultipartBody',
+  /**
    * A request media type that `x-stainless-only` keeps from the target although it was chosen: only
    * when no media type serves every generated target (MB-5's conflict).
    */

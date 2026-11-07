@@ -103,6 +103,25 @@ paths:
           multipart/form-data:
             schema: { type: object, required: [image], properties: { image: { type: string, format: binary } } }
       responses: { '204': { description: ok } }
+  /files/search:
+    post:
+      parameters:
+        - { name: after, in: query, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [sample], properties: { sample: { type: string, format: binary } } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { type: object, required: [data], properties: { data: { type: array, items: { type: object, properties: { id: { type: string } } } }, next_cursor: { type: string } } }
+  /events:
+    get:
+      responses:
+        '200': { description: ok, content: { text/event-stream: { schema: { type: string } } } }
   /lines:
     post:
       requestBody:
@@ -340,6 +359,53 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
       owner: 'F15 (M3)',
       description: 'method files.lines: request body sent as application/x-ndjson',
     });
+  });
+
+  it('refuses a paginated multipart method, whose page request cannot carry a form (F15)', async () => {
+    const model = await buildModel([
+      '      search: { endpoint: post /files/search, paginated: true }',
+      'pagination:',
+      '  - name: cursor_page',
+      '    type: cursor',
+      '    request:',
+      '      after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }',
+      '    response:',
+      '      data: { type: array, x-stainless-pagination-property: { purpose: items } }',
+      '      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }',
+    ]);
+
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.paginatedMultipartBody,
+      ),
+    ).toMatchObject({
+      owner: 'F15 (M2)',
+      description:
+        'method files.search: paginated request body sent as multipart/form-data, which the page request does not encode',
+    });
+  });
+
+  it('writes an event stream without a streaming block as a binary response (MB-2), and refuses one with a block (F14)', async () => {
+    const plain = await buildModel(['      events: get /events']);
+    const streamed = await buildModel([
+      '      events: { endpoint: get /events, streaming: { param_discriminator: null } }',
+    ]);
+    const resource = squash(
+      contentOf(await typeScriptWriter.write(plain, context), 'src/resources/files.ts'),
+    );
+
+    expect(typeScriptWriter.findUnwritableShapes(plain)).toEqual([]);
+    expect(resource).toContain('events(options?: RequestOptions): APIPromise<Response> {');
+    expect(resource).toContain(
+      "{ ...options, headers: buildHeaders([{ Accept: 'text/event-stream' }, options?.headers]), __binaryResponse: true }",
+    );
+    expect(typeScriptWriter.findUnwritableShapes(streamed).map(({ kind }) => kind)).toEqual(
+      expect.arrayContaining([
+        UnwritableShapeKind.streamingMethod,
+        UnwritableShapeKind.nonJsonResponse,
+      ]),
+    );
   });
 
   it('inspects an upload in full: its tests send a file through toFile and nothing is refused', async () => {

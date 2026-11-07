@@ -19,6 +19,7 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.httpMethod]: 'F21 (M2)',
   [UnwritableShapeKind.nonJsonRequestBody]: 'F15 (M3)',
   [UnwritableShapeKind.nonJsonResponse]: 'F14 (M2)',
+  [UnwritableShapeKind.paginatedMultipartBody]: 'F15 (M2)',
   [UnwritableShapeKind.excludedMediaType]: 'F15 (phase 2)',
   [UnwritableShapeKind.excludedResponseMediaType]: 'F15 (phase 2)',
   [UnwritableShapeKind.namingOverride]: 'F7 (M2)',
