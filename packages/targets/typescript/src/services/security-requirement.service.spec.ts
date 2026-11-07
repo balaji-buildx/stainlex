@@ -64,6 +64,7 @@ function buildMethod(
     paramsComposedModels: [],
     paramsObjectConstraints: null,
     pagination: null,
+    requestDefaults: null,
   };
 }
 
