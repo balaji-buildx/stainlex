@@ -29,9 +29,10 @@ const modelOnlyPrefix = '$';
  * was derived from `api.md` (UNCONFIRMED). The format is that of `api.md` in `@anthropic-ai/sdk`
  * 0.85.0, pinned in the parity cache; everything it shows no example of is UNCONFIRMED:
  * - the methods that sit on the client are listed first, under no heading;
- * - a models-only resource such as `$shared` comes before the resources, titled by its name;
- * - `document: false` on a resource removes that resource only, not its sub-resources, and removes a
- *   method's own response type with the method;
+ * - a models-only resource such as `$shared` comes before the resources, titled by its name (AN
+ *   places `# Shared` first, so this one is confirmed);
+ * - `document: false` on a resource removes it and all its sub-resources (controller ruling, so no
+ *   undocumented endpoint leaks), and removes a method's own response type with the method;
  * - a WebSocket method is not listed.
  */
 export class ApiMdFileService {
@@ -99,7 +100,7 @@ export class ApiMdFileService {
   private buildResourceGroups(model: ISdkModel): IApiMdGroup[] {
     return this.resourceLayoutService
       .listWrittenResources(model)
-      .filter(({ resource }) => resource.isDocumented)
+      .filter((location, _index, locations) => this.isDocumented(location, locations))
       .map((location) => ({
         heading: location.className,
         depth: location.names.length,
@@ -108,6 +109,27 @@ export class ApiMdFileService {
         ),
         methodLines: this.apiMdMethodLineService.listLocationLines(location, model),
       }));
+  }
+
+  /**
+   * Whether a resource is documented: it and every ancestor is, since `document: false` hides the
+   * resource's whole subtree.
+   *
+   * @param location - a written resource.
+   * @param locations - every written resource.
+   * @returns `false` when the resource or one of its ancestors is `document: false`.
+   */
+  private isDocumented(
+    location: IResourceLocation,
+    locations: readonly IResourceLocation[],
+  ): boolean {
+    return locations
+      .filter(
+        ({ names }) =>
+          names.length <= location.names.length &&
+          names.every((name, index) => location.names[index] === name),
+      )
+      .every(({ resource }) => resource.isDocumented);
   }
 
   /**

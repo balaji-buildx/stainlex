@@ -1,11 +1,14 @@
 import { SpecPointerService } from '@stainlex/openapi';
 import {
   type IMethodModel,
+  type IMethodStreamingModel,
   type IModelDefinition,
   type IResourceModel,
   type ISdkModel,
   type IWebhookUnwrapMethodModel,
   ModelNamingService,
+  ResponseKind,
+  StreamFormat,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { TypeScriptNamingService } from '@stainlex/target-typescript';
@@ -47,6 +50,17 @@ const { apiMdFileService } = createArtefactsModule(
   new TypeScriptNamingService(new ModelNamingService()),
   new SpecPointerService(),
 );
+
+/**
+ * Narrows a value the fixture is known to hold.
+ *
+ * @param value - the value.
+ */
+function assertDefined<T>(value: T | null | undefined): asserts value is T {
+  if (value === null || value === undefined) {
+    throw new Error('the acme fixture lost a value');
+  }
+}
 
 describe('ApiMdFileService', () => {
   it('models lists retrieve with get /v1/models/{model_id}', () => {
@@ -135,5 +149,102 @@ describe('ApiMdFileService', () => {
     expect(content).toContain(
       '- <code>client.models.<a href="./src/resources/models.ts">unwrap</a>(body) -> ModelsUnwrapEvent</code>',
     );
+  });
+
+  it('a document: false resource hides its sub-resources and keeps its siblings', () => {
+    const cards: IResourceModel = { ...modelsResource, name: 'cards', subresources: [] };
+    const sibling: IResourceModel = {
+      ...modelsResource,
+      name: 'plans',
+      methods: modelsResource.methods,
+    };
+    const hidden: IResourceModel = {
+      ...modelsResource,
+      isDocumented: false,
+      subresources: [cards],
+    };
+    const { content } = apiMdFileService.build({
+      ...acmeFixture.model,
+      resources: [hidden, sibling],
+    });
+
+    expect(content).not.toContain('Cards');
+    expect(content).not.toContain('client.models');
+    expect(content).toContain('client.plans.<a href="./src/resources/plans.ts">retrieve</a>');
+  });
+
+  it('a dual-mode method shows its non-streaming response, a stream-only method its stream', () => {
+    const { responseType } = acmeRetrieve;
+    assertDefined(responseType);
+    const streaming: IMethodStreamingModel = {
+      isConfigured: false,
+      format: StreamFormat.sse,
+      paramDiscriminator: 'stream',
+      paramsBaseName: null,
+      eventType: responseType,
+      eventTypeName: 'AccountEvent',
+      excludedTargets: [],
+    };
+    const dualMode: IMethodModel = { ...acmeRetrieve, name: 'create', streaming };
+    const streamOnly: IMethodModel = {
+      ...acmeRetrieve,
+      name: 'watch',
+      streaming: { ...streaming, paramDiscriminator: null },
+    };
+    const { content } = apiMdFileService.build(
+      modelWith({ ...modelsResource, methods: [dualMode, streamOnly] }),
+    );
+
+    expect(content).toContain('create</a>(accountID) -> Account</code>');
+    expect(content).toContain('watch</a>(accountID) -> Stream<AccountEvent></code>');
+  });
+
+  it('a paginated method shows its page alias', () => {
+    const { responseType } = acmeRetrieve;
+    assertDefined(responseType);
+    const list: IMethodModel = {
+      ...acmeRetrieve,
+      name: 'list',
+      pagination: { schemeName: 'cursor_page', itemType: responseType, hasPageAlias: true },
+    };
+    const { content } = apiMdFileService.build(modelWith({ ...modelsResource, methods: [list] }));
+
+    expect(content).toContain('list</a>(accountID) -> AccountsPage</code>');
+  });
+
+  it('a method with no response body shows void', () => {
+    const remove: IMethodModel = {
+      ...acmeRetrieve,
+      name: 'delete',
+      responseType: null,
+      responseKind: ResponseKind.none,
+    };
+    const { content } = apiMdFileService.build(modelWith({ ...modelsResource, methods: [remove] }));
+
+    expect(content).toContain('delete</a>(accountID) -> void</code>');
+  });
+
+  it('an alias lists its target response type once', () => {
+    const target: IMethodModel = { ...acmeRetrieve, responseTypeName: 'AccountGetResponse' };
+    const alias: IMethodModel = { ...target, name: 'fetch', aliasOf: 'retrieve' };
+    const { content } = apiMdFileService.build(
+      modelWith({ ...modelsResource, methods: [target, alias] }),
+    );
+
+    expect(content.split('>AccountGetResponse</a>')).toHaveLength(2);
+  });
+
+  it('lists a models-only Shared group before the resources, and the client methods first', () => {
+    const shared: IModelDefinition = { ...acmeAccountModel, resourcePath: ['$shared'] };
+    const { content } = apiMdFileService.build({
+      ...modelWith(modelsResource, [shared]),
+      client: { ...acmeFixture.model.client, methods: [acmeRetrieve] },
+    });
+
+    expect(content.indexOf('# Shared')).toBeGreaterThan(-1);
+    expect(content.indexOf('# Shared')).toBeLessThan(content.indexOf('# Models'));
+    expect(
+      content.indexOf('client.<a href="./src/resources/top-level.ts">retrieve</a>'),
+    ).toBeLessThan(content.indexOf('# Shared'));
   });
 });

@@ -37,8 +37,8 @@ export interface IResourceModel {
    */
   isCustom: boolean;
   /**
-   * `false` for `document: false`: the resource is left out of `api.md` (F34). Its sub-resources
-   * keep their own flag (UNCONFIRMED: whether `document: false` hides them too).
+   * `false` for `document: false`: the resource is left out of `api.md` (F34). A writer also leaves
+   * out its sub-resources (controller ruling), so none of them is listed without its parent.
    */
   isDocumented: boolean;
   /**
