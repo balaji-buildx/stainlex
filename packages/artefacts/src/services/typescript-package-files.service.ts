@@ -5,6 +5,7 @@ import {
   hasWrittenVerifiedWebhookMethod,
   type FileHeaderService,
   hasWrittenWebSocketMethod,
+  typeScriptCommentMarker,
   typescriptTarget,
 } from '@stainlex/target-typescript';
 import type { IOutputFile } from '@stainlex/writer-kit';
@@ -42,9 +43,6 @@ const tsJestPackageName = 'ts-jest';
 
 /** What opens a comment line in a shell script, so in each of the SDK's `scripts/*`. */
 const scriptCommentMarker = '#';
-
-/** What opens a comment line in a TypeScript file. */
-const typeScriptCommentMarker = '//';
 
 /** The scope of the type packages the SDK declares, `@types/node` and `@types/jest`. */
 const typesScope = '@types/';
@@ -110,15 +108,28 @@ export class TypeScriptPackageFilesService {
       const block = this.fileHeaderService.buildCommentBlock(fileHeader, typeScriptCommentMarker);
       return block === '' ? file : { ...file, content: `${block}\n${file.content}` };
     }
+    const isScript = file.path.startsWith('scripts/') && !file.path.endsWith('.json');
+    return isScript ? { ...file, content: this.stampScript(file.content, fileHeader) } : file;
+  }
+
+  /**
+   * Writes `settings.file_header` at the top of a shell script as `#` comments.
+   *
+   * @param content - the script.
+   * @param fileHeader - `settings.file_header`, or `null` when the config sets none.
+   * @returns the script unchanged when there is no header. Otherwise the header block: after the
+   *   shebang when the first line is one (`#!`), so the interpreter still finds it, else first.
+   */
+  stampScript(content: string, fileHeader: string | null): string {
     const block = this.fileHeaderService.buildCommentBlock(fileHeader, scriptCommentMarker);
-    if (block === '' || !file.path.startsWith('scripts/') || file.path.endsWith('.json')) {
-      return file;
+    if (block === '') {
+      return content;
     }
-    const [shebang = '', ...body] = file.content.split('\n');
-    return {
-      ...file,
-      content: `${shebang}\n\n${block}\n${body.join('\n').replace(/^\n+/, '')}`,
-    };
+    if (!content.startsWith('#!')) {
+      return `${block}\n${content}`;
+    }
+    const [shebang = '', ...body] = content.split('\n');
+    return `${shebang}\n\n${block}\n${body.join('\n').replace(/^\n+/, '')}`;
   }
 
   /**

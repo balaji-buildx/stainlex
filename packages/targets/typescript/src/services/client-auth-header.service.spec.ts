@@ -127,6 +127,7 @@ function buildModel(
     configHash: '',
     targetPackages: [],
     docsUrl: null,
+    organizationName: 'acme',
     readmeExamples: [],
     readme: {
       title: null,

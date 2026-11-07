@@ -1,16 +1,22 @@
 /**
- * The text of the MIT licence, as published at https://spdx.org/licenses/MIT.html.
+ * What `LicenseFileService` replaces with `organization.name` in the MIT text: the one holder name
+ * of the licence's copyright line (OD-50).
+ */
+export const mitLicenseHolderToken = '{{organization.name}}';
+
+/**
+ * The text of the MIT licence, as published at https://spdx.org/licenses/MIT.html, with
+ * {@link mitLicenseHolderToken} where its copyright line names the holder.
  *
  * @remarks
- * The terms are reproduced from the copy shipped in `json-schema-to-ts@3.1.1` (`LICENSE`, which
- * declares MIT; reached through `@anthropic-ai/sdk@0.85.0`). Its one copyright line, naming that
- * package's author, is replaced by the SPDX template's `<year> <copyright holders>` (UNCONFIRMED how
- * Stainless fills it).
- * Newlines are LF and the text ends with one (P3).
+ * The terms are reproduced word for word from the copy shipped in `json-schema-to-ts@3.1.1`
+ * (`LICENSE`, which declares MIT; reached through `@anthropic-ai/sdk@0.85.0`). Only that copy's
+ * copyright line, which names its own author and year, differs: it reads `Copyright (c) <holder>`
+ * with no year, so the file is the same on every run (P3). Newlines are LF and the text ends with one.
  */
-export const mitLicenseText = `MIT License
+export const mitLicenseTemplate = `MIT License
 
-Copyright (c) <year> <copyright holders>
+Copyright (c) {{organization.name}}
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

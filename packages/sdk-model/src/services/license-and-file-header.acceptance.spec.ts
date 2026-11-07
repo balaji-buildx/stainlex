@@ -43,6 +43,12 @@ describe('settings.license and settings.file_header (F34)', () => {
     expect(model.client.fileHeader).toBeNull();
   });
 
+  it('the model carries organization.name as written, for the licence holder line', async () => {
+    const { model } = await buildWithSettings([]);
+
+    expect(model.organizationName).toBe('acme');
+  });
+
   it('license MIT is the MIT licence, which has no custom contents', async () => {
     const { model, diagnostics } = await buildWithSettings(['  license: MIT']);
 

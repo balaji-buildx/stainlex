@@ -98,6 +98,16 @@ describe('TypeScriptPackageFilesService file_header and license (F34)', () => {
     }
   });
 
+  it('a script without a shebang gets the header first, and a commented header is not doubled', () => {
+    expect(packageFilesService.stampScript('set -e\necho hi\n', fileHeader)).toBe(
+      '# Copyright Acme.\n# All rights reserved.\n\nset -e\necho hi\n',
+    );
+    expect(packageFilesService.stampScript('#!/bin/sh\n\nset -e\n', '# Acme')).toBe(
+      '#!/bin/sh\n\n# Acme\n\nset -e\n',
+    );
+    expect(packageFilesService.stampScript('set -e\n', null)).toBe('set -e\n');
+  });
+
   it('package.json and the tsconfigs carry no header, and no config sets none by default', () => {
     const headedFiles = buildWith({ fileHeader });
 

@@ -2,7 +2,10 @@ import type { ILicenseModel } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
 import { apache2LicenseText } from '../constants/apache-2-license-text.constant.js';
-import { mitLicenseText } from '../constants/mit-license-text.constant.js';
+import {
+  mitLicenseHolderToken,
+  mitLicenseTemplate,
+} from '../constants/mit-license-text.constant.js';
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
 import { LicenseFileService } from './license-file.service.js';
 
@@ -18,11 +21,28 @@ function buildWith(license: ILicenseModel): ReturnType<LicenseFileService['build
 }
 
 describe('LicenseFileService', () => {
-  it('license MIT writes the MIT text to LICENSE', () => {
+  it('license MIT writes the MIT text to LICENSE, held by organization.name with no year (OD-50)', () => {
     const file = buildWith({ name: 'MIT', contents: null, extension: '' });
 
-    expect(file).toEqual({ path: 'LICENSE', content: mitLicenseText });
-    expect(file.content).toContain('Permission is hereby granted, free of charge');
+    expect(file.path).toBe('LICENSE');
+    expect(
+      file.content.startsWith(
+        'MIT License\n\nCopyright (c) acme\n\nPermission is hereby granted, free of charge',
+      ),
+    ).toBe(true);
+    expect(file.content).toBe(mitLicenseTemplate.replace(mitLicenseHolderToken, 'acme'));
+    expect(file.content).not.toMatch(/<year>|<copyright holders>|\{\{|\b(19|20)\d\d\b/);
+  });
+
+  it('writes an organization name literally, even one holding replacement patterns', () => {
+    const file = new LicenseFileService().build({
+      ...model,
+      organizationName: 'Acme $& Corp',
+      client: { ...model.client, license: { name: 'MIT', contents: null, extension: '' } },
+    });
+
+    expect(file.content).toContain('\nCopyright (c) Acme $& Corp\n');
+    expect(file.content).not.toContain(mitLicenseHolderToken);
   });
 
   it('no settings.license writes the Apache-2.0 text to LICENSE', () => {

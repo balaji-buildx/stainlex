@@ -170,9 +170,13 @@ export class SdkModelBuilderService {
     clientMethods: readonly IMethodModel[],
     context: IModelDeclarationContext,
     source: ISdkModelSource,
-  ): Pick<ISdkModel, 'targetPackages' | 'docsUrl' | 'readmeExamples' | 'readme'> {
+  ): Pick<
+    ISdkModel,
+    'targetPackages' | 'organizationName' | 'docsUrl' | 'readmeExamples' | 'readme'
+  > {
     return {
       targetPackages: this.listTargetPackages(context),
+      organizationName: context.config.organization.name,
       docsUrl: context.config.organization.docs ?? null,
       readme: this.parts.readmeModelService.buildReadmeModel(context.config),
       readmeExamples: this.parts.readmeExampleService.resolveReadmeExamples(

@@ -17,6 +17,26 @@ describe('FileHeaderService', () => {
     expect(fileHeaderService.buildCommentBlock('Copyright Acme.', '#')).toBe('# Copyright Acme.\n');
   });
 
+  it('writes a header whose every non-blank line already starts with the marker as given, not doubled (UNCONFIRMED)', () => {
+    expect(
+      fileHeaderService.buildCommentBlock(
+        '// Copyright Acme.\n//\n\n// All rights reserved.',
+        '//',
+      ),
+    ).toBe('// Copyright Acme.\n//\n//\n// All rights reserved.\n');
+    expect(fileHeaderService.buildSourceFileHeader('// Acme', '1.2.3')).toBe(
+      '// Acme\n\n// File generated from our OpenAPI spec by stainlex 1.2.3.\n\n',
+    );
+  });
+
+  it('prefixes a header that is only partly commented, and one commented for another file kind', () => {
+    expect(fileHeaderService.buildCommentBlock('// Acme\nAll rights reserved.', '//')).toBe(
+      '// // Acme\n// All rights reserved.\n',
+    );
+    expect(fileHeaderService.buildCommentBlock('// Acme', '#')).toBe('# // Acme\n');
+    expect(fileHeaderService.buildCommentBlock('# Acme', '#')).toBe('# Acme\n');
+  });
+
   it('puts the generated-file line below the configured block as its own block, and alone without one', () => {
     expect(fileHeaderService.buildSourceFileHeader(null, '1.2.3')).toBe(
       '// File generated from our OpenAPI spec by stainlex 1.2.3.\n\n',

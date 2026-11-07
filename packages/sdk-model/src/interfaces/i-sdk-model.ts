@@ -49,6 +49,8 @@ export interface ISdkModel {
    * package files declare and the generated tests import (F34, G47-I3).
    */
   targetPackages: readonly ITargetPackageModel[];
+  /** The organisation's name as written in `organization.name`, such as the MIT licence's holder (F34). */
+  organizationName: string;
   /** The API documentation link, from `organization.docs`, or `null` (F34). */
   docsUrl: string | null;
   /**

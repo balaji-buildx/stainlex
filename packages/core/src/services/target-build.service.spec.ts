@@ -356,7 +356,8 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
     expect(outcome.diagnostics.map(({ code }) => code)).not.toContain('Config/NotYetHonoured');
     expect(outcome.writtenTargets.map(({ target }) => target)).toEqual(['typescript']);
     const read = (path: string): string => readFileSync(join(outputPathOf(request), path), 'utf8');
-    expect(read('LICENSE')).toContain('Permission is hereby granted, free of charge');
+    expect(read('LICENSE')).toContain('\nCopyright (c) acme\n\nPermission is hereby granted');
+    expect(read('LICENSE')).not.toMatch(/<year>|<copyright holders>/);
     expect(JSON.parse(read('package.json'))).toMatchObject({ license: 'MIT' });
     expect(read('src/client.ts').startsWith('// Copyright Acme.\n\n// File generated')).toBe(true);
     expect(read('jest.config.ts').startsWith('// Copyright Acme.\n\n')).toBe(true);

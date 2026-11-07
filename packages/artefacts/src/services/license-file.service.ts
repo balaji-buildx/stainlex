@@ -2,7 +2,10 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { apache2LicenseText } from '../constants/apache-2-license-text.constant.js';
-import { mitLicenseText } from '../constants/mit-license-text.constant.js';
+import {
+  mitLicenseHolderToken,
+  mitLicenseTemplate,
+} from '../constants/mit-license-text.constant.js';
 
 /** The licence file's name before any extension. */
 const licenseFileName = 'LICENSE';
@@ -19,7 +22,8 @@ export class LicenseFileService {
    *
    * @param model - the SDK model, whose `client.license` is `settings.license` with Apache-2.0 as
    *   the default.
-   * @returns `LICENSE` holding the published text of `MIT` or `Apache-2.0`; for a custom licence,
+   * @returns `LICENSE` holding the published text of `MIT`, held by `organization.name` with no year
+   *   (OD-50), or `Apache-2.0`; for a custom licence,
    *   `LICENSE<extension>` holding its `contents`.
    * @remarks
    * A custom extension written without its dot (`md`) is given one, so the file is `LICENSE.md`,
@@ -30,7 +34,10 @@ export class LicenseFileService {
     if (contents === null) {
       return {
         path: licenseFileName,
-        content: name === mitLicenseName ? mitLicenseText : apache2LicenseText,
+        content:
+          name === mitLicenseName
+            ? mitLicenseTemplate.split(mitLicenseHolderToken).join(model.organizationName)
+            : apache2LicenseText,
       };
     }
     const dottedExtension =
