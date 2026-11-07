@@ -4645,6 +4645,17 @@ Task 40 adds whole bodies and non-path positionals:
 
 Not built: `repeat`, `indices` and `dots`, the refused bodies above, and cookie parameters (owner F19 (phase 2)).
 
+**M2c status** (2026-11-07, task 111, M2-Q30). A JSON body sent whole beside a path or header params field is no longer a positional argument. It is the last field of the params object, named by `body_param_name` or `body`, as Cloudflare's SDK writes it (CF-M2c 1, [typescript-output-observed](../03-stainless-reference/typescript-output-observed.md), read at `cloudflare-typescript@6dbe1fc4`). The method destructures it into its own local and sends it as the body: `const { account_id: accountID, body } = params` sends `{ body, ...options }`. The SDK model makes the move (`placeWholeBody`), so the signature, the params type, the generated tests, the README example and the conformance driver all read the same rule. The schema-less body beside a path field (M2-Q46) moves too: that ruling settled its type and its wire, not its argument position (accepted as OD-55).
+
+An `anyOf` body whose variants are all plain inline objects, beside path or header fields only, is spread instead. The SDK model decides it (`IMethodModel.isBodySpread`), so the README example passes a variant's fields, not `body`. The params type is `export type <Params> = <Params>.<Variant> | …`, and `export declare namespace <Params>` holds one interface per variant: its required fields, then the other params fields, then its optional fields, each prefixed `Body param:` or `Path param:`. The method sends the `...body` rest, and the test passes the first variant's fields beside the path fields (CF-M2c 2).
+
+Each of these stays in today's form, all UNCONFIRMED:
+- a body beside query fields only (ruling T40-c);
+- a binary, text, multipart or form body;
+- a body `positional_params` names;
+- a union that cannot spread, which is the one field `body: A | B`. That covers a dual-mode method, a nullable or optional body, a variant that is not a plain object, a variant field named like a params field, and a query field beside the body;
+- a `oneOf` body, which also stays the one field: no spread `oneOf` was observed, since CF-M2c 3 was written flat from an older spec (fix round 1, OD-55).
+
 **M1b status** (2026-11-04, task 48). The acme M1 fixture's mixed-location, query and body methods
 build and pass their generated tests against Prism (`test/e2e/m1b-real-apis.e2e.spec.ts`). Left for M2, owner F19 unless named
 ([pending work](../05-roadmap/pending-work.md) §2): the `query_settings` formats `repeat`, `indices` and `dots`; query and path parameters
