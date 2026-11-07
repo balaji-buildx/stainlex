@@ -474,9 +474,10 @@ describe('per-endpoint security', () => {
     const server = scriptServer();
     const client = buildClient(server.fetch, { apiKey: 'k', bearerToken: 't' });
 
-    const outcome = await settle(
-      client.get('/x', { __security: [{ constructor: true }, { toString: true }] }),
-    );
+    // Built from entries: an object literal's `constructor` key would be typed as Object's own.
+    const prototypeNamed = ['constructor', 'toString'].map((key) => Object.fromEntries<true>([[key, true]]));
+
+    const outcome = await settle(client.get('/x', { __security: prototypeNamed }));
 
     const reason = requireRejection(outcome);
     expect(reason).toBeInstanceOf(StainlexError);
