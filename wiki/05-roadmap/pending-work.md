@@ -142,6 +142,9 @@ later is in §2 and on each feature page's **M1b status** note.
   alias; and `continue_on_empty_items` on an `offset` or `page_number` scheme with no stop field,
   refused with `Config/NotYetHonoured` (Error) at the key since the M1b final fix wave (I1): honouring
   it needs a stop rule Stainless documents.
+  **Dated note, 2026-11-07 (M2a tasks 53–55):** the `<Items>Page` alias is done (task 54), and the F13
+  `pagination` conformance row passes (task 55, F13 dated note). The spec-schema keys moved to an M3 row
+  (OD-7). T43-a (M2-Q39) and the `continue_on_empty_items` stop-field refusal stay open here, owner F13.
 - [ ] F7 (moved from M1b): the TypeScript naming overrides other than a declared model's `type_name`
   (`namingOverride`); a union all of whose variants TypeScript omits (`emptyUnion`); `param_model`'s
   conversion helpers ([Q29](../06-decisions/open-questions.md)); and a params form for
@@ -226,6 +229,10 @@ Moved here from §0 at the M1b final review (row 58). Each names its owner.
 - [ ] CI green on both operating systems. Make the phase gate pass, with each built feature at `status: built`.
 - [ ] F4's machine-applicable `fix` patch. It is the only thing holding F4 at `in-progress` (M74).
 - [ ] Mark F3, F6, F7, F8 and F42 `built` once their remaining criteria pass. Each page says what is left.
+- [ ] F13 (OD-7, added 2026-11-07 by M2a task 55): honour `x-stainless-pagination-property` keys other
+  than `purpose` (`from_header`, `is_top_level_array`, `required`) on a spec schema. They raise
+  `Config/NotYetHonoured` (Note) until then; the design needs a per-method schema overlay and a rule for an
+  ambiguous wire-name match.
 
 ---
 
