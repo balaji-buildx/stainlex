@@ -221,6 +221,15 @@ and `maxRetriesDoc`, for 24. The constructor's `@param` lines and `maxRetries`' 
 text that no other slot held, so the template had written them generically. A block slot may hold a
 doc comment: its markers are line comments around it. `ClientBaseSlot` gains both in task 22.
 
+**Note, 2026-11-07 (protocol task 44, review I1 and I2):** two block slots were added, giving 26.
+Both names are UNCONFIRMED. `ClientAuthHeaderService` fills both (CP2), and both fills are empty
+until protocol task 45 writes an OAuth2 client-credentials scheme.
+
+| Slot | Kind | Site | Source | Tasks |
+|---|---|---|---|---|
+| `authFields` | block | instance fields before the constructor: the token manager, and the per-call record of the token sent with the replayed calls (none in AN) | `securitySchemes`, an `oauth2` scheme with a `tokenUrl`; empty fill otherwise | protocol 44, 45 |
+| `authReplay` | block | in `makeRequest`, the 401 branch that calls `replayWithFreshToken` (in `authMembers`) before `shouldRetry` (none in AN) | the same; empty fill otherwise | protocol 44, 45 |
+
 `User-Agent` needs no slot: it is built from `this.constructor.name` and `VERSION` (design §5.1).
 
 There are three placeholders:

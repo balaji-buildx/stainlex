@@ -230,6 +230,18 @@ any SDK yet: task 45 writes the scheme and ships the file with it.
   retried under the call's remaining retries, as it is, is UNCONFIRMED.
 - The writer now writes `#selectHelpers` for a client with an OAuth2 client-credentials scheme under
   every edition, so the token request's `{}` is honoured. That case stays refused until task 45.
+- The token request goes through the client's own request pipeline (UNCONFIRMED). So the token host
+  also receives the client's `defaultQuery`, its `defaultHeaders`, the options it sends as headers or
+  query parameters, the `X-Stainless-*` headers and, for an SDK with an idempotency header, an
+  `Idempotency-Key`. RFC 6749 §3.2 has the server ignore parameters it does not recognise. Tasks 45
+  and 46 re-check this against the fixture.
+- `expires_in` is read only as a JSON number (RFC 6749 §5.1). A string value, such as `"3599"`, is
+  treated as no expiry: the token is kept until a 401 replaces it (UNCONFIRMED).
+- An `expires_in` of 30 or less (zero and negative values included) is already stale when it
+  arrives, so every request fetches a new token. That is one token request per API request, though
+  concurrent callers still share one. This follows the pinned formula and is UNCONFIRMED.
+- The 401 replay is written only for a client with an OAuth2 client-credentials scheme, in the
+  `authFields`, `authReplay` and `authMembers` slots. No other SDK carries it.
 
 ---
 
