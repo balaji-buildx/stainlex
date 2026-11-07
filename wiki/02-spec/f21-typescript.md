@@ -254,3 +254,10 @@ against Anthropic 0.85.0; the M0 status line records what M0 did and stays as wr
 failure and so no runtime fix needed. Node 18 and Deno are gaps until M3 (D72). The runtime-by-scenario record
 is on [F20](f20-target-contract.md); the matrix covers only the scenarios that exist now (`escapeHatches`,
 `harness`, `serialisation`), and it widens as the M2b feature tasks add the other rows.
+
+**Status note, 2026-11-07 (M2b task 87, MB-15, D72).** The matrix was rerun with all 117 scenarios and all 12
+rows covered. Node 22.23.4 passed 117/117. Bun 1.2.19 passed 112/117 at first: Bun's built-in `ws` passes a
+close reason as a string, so four websocket scenarios failed. `e66d194` fixed that in `internal/ws/node-socket.ts`
+and Bun then passed 116/117. The one left, `uploads/f15-acceptance-5`, is a 32 MiB streamed download that stalls
+after its first 64 KiB on Bun. Its cause is not found; owner: the M3 runtime-matrix work (D72). Node 18 and Deno
+are gaps until M3. The full table is on [F20](f20-target-contract.md).
