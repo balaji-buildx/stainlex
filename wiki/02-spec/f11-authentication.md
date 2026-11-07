@@ -208,7 +208,9 @@ A new kind, `authBoundTransport` (owner F11 (M2)), refuses a client option bound
 alone, and its transport is not written, so per-endpoint security can leave it out of a request.
 A transport that repeats the scheme's own placement, meaning the same header or the same query
 parameter, is accepted and sent once. This applies under every edition. It answers task 26 review
-concern 7 and is UNCONFIRMED.
+concern 7 and is UNCONFIRMED. The call is logged as decision OD-32 (M2 overnight decision log). Its
+option (b), sending the transport beside the scheme under a non-per-endpoint edition, is the
+additive reversal.
 
 ---
 

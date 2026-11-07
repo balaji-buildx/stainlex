@@ -80,7 +80,8 @@ export enum UnwritableShapeKind {
   /**
    * A client option bound to a security scheme whose `send_*` transport sends it anywhere but where
    * the scheme sends it. The scheme alone sends a bound option, so per-endpoint security can leave
-   * it out; a transport elsewhere would be dropped silently (task 26 concern 7, UNCONFIRMED).
+   * it out; a transport elsewhere would be dropped silently (task 26 concern 7, decision OD-32,
+   * UNCONFIRMED).
    */
   authBoundTransport = 'authBoundTransport',
   /**

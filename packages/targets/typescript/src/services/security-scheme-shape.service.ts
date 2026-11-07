@@ -25,9 +25,9 @@ export class SecuritySchemeShapeService {
   /**
    * Lists what about the client's security schemes cannot be written: an option bound to a scheme
    * whose `send_*` transport sends it elsewhere (`authBoundTransport`); two schemes that write one
-   * header or query parameter (`duplicateAuthHeader`); an API key in a cookie and OAuth2 client
-   * credentials (`unsupportedSecurityScheme`); and a misplaced `x-stainless-auth` key
-   * (`misplacedAuthKey`).
+   * header or query parameter (`duplicateAuthHeader`); an API key in a cookie
+   * (`unsupportedSecurityScheme`); OAuth2 client credentials (`oauth2ClientCredentials`); and a
+   * misplaced `x-stainless-auth` key (`misplacedAuthKey`).
    *
    * @param client - the client model.
    * @returns the shapes, in that order.
@@ -42,7 +42,7 @@ export class SecuritySchemeShapeService {
 
   /**
    * Lists each option bound to a security scheme (`auth.security_scheme`) whose `send_*` transport
-   * sends it anywhere but where the scheme sends it (task 26 concern 7).
+   * sends it anywhere but where the scheme sends it (task 26 concern 7, decision OD-32).
    *
    * @remarks
    * A bound option is sent by its scheme alone, so per-endpoint security can leave it out of a
@@ -50,7 +50,10 @@ export class SecuritySchemeShapeService {
    * when the transport repeats the scheme: an API key in the same header (compared
    * case-insensitively) or the same query parameter, as a config that names its key both ways
    * writes it. Sending it once is UNCONFIRMED (D38): no reference SDK output was found. Any other
-   * transport would be dropped silently, so it is refused.
+   * transport would be dropped silently, so it is refused under every edition (OD-32: the reference
+   * documents `send_in_header` and `send_as_query_param` as sending on every request). OD-32's
+   * option (b), sending the transport beside the scheme under a non-per-endpoint edition, is the
+   * additive reversal.
    *
    * @param client - the client model.
    * @returns one shape per such option, at its `send_*` key, in option order.

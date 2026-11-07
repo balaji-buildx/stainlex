@@ -173,8 +173,8 @@ export class OptionTransportService implements IClientBaseSlotWriter {
   /**
    * Lists the options sent in one place, in option order. An option bound to a security scheme is
    * left out: its scheme alone sends it, so per-endpoint security can leave it out of a request, and
-   * `ClientShapeService` refuses a transport that does not repeat the scheme (task 26 concern 7,
-   * UNCONFIRMED).
+   * `SecuritySchemeShapeService` refuses a transport that does not repeat the scheme (task 26
+   * concern 7, decision OD-32, UNCONFIRMED).
    */
   private listTransportOptions(
     client: IClientModel,

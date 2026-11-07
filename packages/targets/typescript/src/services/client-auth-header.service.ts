@@ -9,6 +9,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { selectHelpersBody } from '../constants/select-helpers-body.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
@@ -53,30 +54,6 @@ const validateHeadersMember = [
 
 /** The parameters and return type `authHeaders` and every scheme's helper share, after the name. */
 const authMemberSignature = '(opts: FinalRequestOptions): Promise<NullableHeaders | undefined>';
-
-/**
- * The fixed part of `#selectHelpers`, after its table of schemes: the first satisfiable alternative,
- * or the pre-send error (protocol task 42; the selection order and the wording are UNCONFIRMED,
- * D38). `buildSelectHelpersMember` adds the error, which names the client's error class.
- */
-const selectHelpersBody = [
-  'const security = opts.__security;',
-  'if (security === undefined) {',
-  'return Object.values(schemes).flatMap((scheme) => (scheme === undefined ? [] : [scheme.helper]));',
-  '}',
-  'const choices: string[] = [];',
-  'for (const alternative of [security].flat()) {',
-  'const keys = Object.keys(alternative);',
-  'const picked = keys.flatMap((key) => schemes[key] ?? []);',
-  'if (picked.length < keys.length) {',
-  'continue;',
-  '}',
-  'if (picked.every(({ options }) => Object.values(options).every(Boolean))) {',
-  'return picked.map(({ helper }) => helper);',
-  '}',
-  "choices.push(picked.flatMap(({ options }) => Object.keys(options)).join(' and '));",
-  '}',
-].join('\n');
 
 /** The characters a template literal reads as code: a backslash, a backtick and `${`. */
 const templateSpecialPattern = /[\\`]|\$\{/g;
@@ -126,6 +103,12 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
    * Writes the `authMembers` fill: `validateHeaders`, `authHeaders`, `authQuery` when a scheme sends
    * its key in the query, one helper per scheme that sends a header, and, under per-endpoint
    * security, `#selectHelpers`, which both `authHeaders` and `authQuery` send through.
+   *
+   * @remarks
+   * Only per-endpoint security writes `#selectHelpers`, so an older-edition client ignores
+   * `__security`, even an explicit `{}`. Nothing passes it there today. Before protocol task 44's
+   * OAuth2 token request passes `__security: {}`, the condition must widen to "or the client has an
+   * OAuth2 client-credentials scheme", with a test (review minor 5).
    *
    * @param client - the client model, whose schemes and options supply the credentials.
    * @param casing - the SDK model's casing.

@@ -13,9 +13,17 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createConfigModule } from '../config.module.js';
+import { ambiguousKeyPlacements } from '../constants/ambiguous-key-placements.constant.js';
+import {
+  editionRegistry,
+  editionSwitchDefinitions,
+} from '../constants/edition-registry.constant.js';
 import { EditionSwitch } from '../enums/edition-switch.enum.js';
 import type { IResolvedEditions } from '../interfaces/i-resolved-editions.js';
 import type { IStainlessConfig } from '../interfaces/i-stainless-config.js';
+import { EditionService } from './edition.service.js';
+import { EditionSwitchDiagnosticService } from './edition-switch-diagnostic.service.js';
+import { KeyPathService } from './key-path.service.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/config/', import.meta.url),
@@ -431,12 +439,14 @@ describe('EditionService.reportUnhonouredSwitches', () => {
    * @param name - the file name.
    * @param text - the config's text.
    * @param generatedTargets - the targets being generated; TypeScript by default.
+   * @param reportingService - the edition service that reports; the module's by default.
    * @returns the switch findings alone.
    */
   function reportSwitches(
     name: string,
     text: string,
     generatedTargets: readonly string[] = ['typescript'],
+    reportingService: EditionService = editionService,
   ): readonly IDiagnostic[] {
     const configPath = join(temporaryDirectory, name);
     writeFileSync(configPath, text);
@@ -448,7 +458,7 @@ describe('EditionService.reportUnhonouredSwitches', () => {
     }
     const editions = editionService.resolve(config, collector, document.positions);
     const findings = new DiagnosticCollector(diagnosticCatalogue);
-    editionService.reportUnhonouredSwitches(
+    reportingService.reportUnhonouredSwitches(
       { config, editions, positions: document.positions, generatedTargets },
       findings,
     );
@@ -580,6 +590,45 @@ describe('EditionService.reportUnhonouredSwitches', () => {
       ).map((diagnostic) => [diagnostic.severity, diagnostic.location.config?.keyPath]),
     ).toEqual([]);
   });
+
+  /**
+   * An edition service over the real registry whose switch table holds one unhonoured top-level
+   * Error switch, `perEndpointSecurity`, so the downgrade path (G51) stays tested while every real
+   * top-level switch is honoured (review I2).
+   */
+  const unhonouredTopLevelService = new EditionService(
+    editionRegistry,
+    new EditionSwitchDiagnosticService({
+      ...editionSwitchDefinitions,
+      [EditionSwitch.perEndpointSecurity]: {
+        ...editionSwitchDefinitions[EditionSwitch.perEndpointSecurity],
+        isHonoured: false,
+      },
+    }),
+    new KeyPathService(),
+    ambiguousKeyPlacements,
+  );
+
+  it.each([
+    ['no target is generated, as a Note', [], DiagnosticSeverity.note],
+    ['a target is generated, as an Error', ['typescript'], DiagnosticSeverity.error],
+  ])(
+    'reports an unhonoured top-level switch when %s, at the edition key',
+    (_label, generatedTargets, severity) => {
+      expect(
+        reportSwitches(
+          'unhonoured-top-level.yml',
+          ['organization: { name: acme }', 'edition: 2026-01-30', ''].join('\n'),
+          generatedTargets,
+          unhonouredTopLevelService,
+        ).map((diagnostic) => [
+          diagnostic.code,
+          diagnostic.severity,
+          diagnostic.location.config?.keyPath,
+        ]),
+      ).toEqual([['Config/NotYetHonoured', severity, 'edition']]);
+    },
+  );
 });
 
 describe('EditionService.reportResolvedEditions', () => {
