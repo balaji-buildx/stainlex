@@ -103,6 +103,7 @@ const expectedErrorSchema = closedObject(
     kind: { enum: Object.values(ErrorKind) },
     status: statusCode,
     requestID: text,
+    errorClass: text,
     message: messageMatcherSchema,
   },
   ['kind'],

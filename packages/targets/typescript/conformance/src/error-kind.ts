@@ -37,6 +37,23 @@ const errorKindRules: readonly IErrorKindRule[] = [
 const statusErrorClassName = 'APIError';
 
 /**
+ * The neutral key of each status error class (M2a task 31, F16 contract 1), which the harness compares
+ * in place of the class name. `APIError` itself is `api`, the key of a status with no class of its own
+ * (418, say); a status class is found first because the prototype chain is read nearest first.
+ */
+const errorClassKeys: ReadonlyMap<string, string> = new Map([
+  ['BadRequestError', 'bad_request'],
+  ['AuthenticationError', 'authentication'],
+  ['PermissionDeniedError', 'permission_denied'],
+  ['NotFoundError', 'not_found'],
+  ['ConflictError', 'conflict'],
+  ['UnprocessableEntityError', 'unprocessable_entity'],
+  ['RateLimitError', 'rate_limit'],
+  ['InternalServerError', 'internal_server'],
+  [statusErrorClassName, 'api'],
+]);
+
+/**
  * Lists the class names along an object's prototype chain, its own class first.
  *
  * @remarks
@@ -85,11 +102,28 @@ function classifyError(classNames: readonly string[], status: number | null): Er
 }
 
 /**
+ * Finds the neutral class key of a status error: the key of the nearest class in its chain that has
+ * one. Only a `status` error has a key, because the connection, timeout and abort classes also extend
+ * `APIError`, and `api` would misname them.
+ *
+ * @param classNames - the error's prototype chain, nearest first.
+ * @param kind - the kind already decided for it.
+ * @returns the key, or `null` for an error that is not a status error.
+ */
+function resolveErrorClass(classNames: readonly string[], kind: ErrorKind): string | null {
+  if (kind !== ErrorKind.status) {
+    return null;
+  }
+  const keyedClassName = classNames.find((className) => errorClassKeys.has(className));
+  return keyedClassName === undefined ? null : (errorClassKeys.get(keyedClassName) ?? null);
+}
+
+/**
  * Reports a thrown value as the error outcome of a call.
  *
  * @param caught - whatever the client constructor or the call threw or rejected with.
- * @returns the error: its kind, class name, message, numeric `status` (else `null`) and own string
- * `requestID` (else `null`).
+ * @returns the error: its kind, class name, message, numeric `status` (else `null`), own string
+ * `requestID` (else `null`) and neutral `errorClass` (else `null`).
  */
 export function toDriverError(caught: unknown): IDriverError {
   if (typeof caught !== 'object' || caught === null) {
@@ -99,6 +133,7 @@ export function toDriverError(caught: unknown): IDriverError {
       message: String(caught),
       status: null,
       requestID: null,
+      errorClass: null,
     };
   }
 
@@ -108,12 +143,14 @@ export function toDriverError(caught: unknown): IDriverError {
   const requestID: unknown = Object.getOwnPropertyDescriptor(caught, 'requestID')?.value;
   const message: unknown = Reflect.get(caught, 'message');
   const numericStatus = typeof status === 'number' ? status : null;
+  const kind = classifyError(classNames, numericStatus);
 
   return {
-    kind: classifyError(classNames, numericStatus),
+    kind,
     className: classNames[0] ?? typeof caught,
     message: typeof message === 'string' ? message : '',
     status: numericStatus,
     requestID: typeof requestID === 'string' ? requestID : null,
+    errorClass: resolveErrorClass(classNames, kind),
   };
 }

@@ -72,7 +72,7 @@ function driverReport(overrides: Partial<IDriverReport> = {}): IDriverReport {
 }
 
 /**
- * Builds a driver error of `kind`, with no status or request id.
+ * Builds a 404 driver error, `not_found`, with no request id.
  *
  * @param overrides - the fields that differ.
  * @returns the driver error.
@@ -84,6 +84,7 @@ function driverError(overrides: Partial<IDriverError> = {}): IDriverError {
     message: '404 not found',
     status: 404,
     requestID: null,
+    errorClass: 'not_found',
     ...overrides,
   };
 }
@@ -456,6 +457,30 @@ describe('RequestLogComparisonService outcomes, origins and faults', () => {
         { error: { kind: ErrorKind.status, requestID: 'req_1' } },
         { error: driverError() },
         ["call 0 error requestID: expected 'req_1', got none"],
+      ],
+      [
+        'a matching error class passes (M2a task 31)',
+        { error: { kind: ErrorKind.status, errorClass: 'not_found' } },
+        { error: driverError() },
+        [],
+      ],
+      [
+        'a different error class fails (M2a task 31)',
+        { error: { kind: ErrorKind.status, errorClass: 'conflict' } },
+        { error: driverError() },
+        ["call 0 error class: expected 'conflict', got 'not_found'"],
+      ],
+      [
+        'an error class expected of an error that reports none fails (M2a task 31)',
+        { error: { kind: ErrorKind.connection, errorClass: 'api' } },
+        { error: driverError({ kind: ErrorKind.connection, status: null, errorClass: null }) },
+        ["call 0 error class: expected 'api', got none"],
+      ],
+      [
+        'no expected error class compares none (M2a task 31)',
+        { error: { kind: ErrorKind.status } },
+        { error: driverError({ errorClass: 'api' }) },
+        [],
       ],
       [
         'a message pattern that matches passes (M2a task 27)',

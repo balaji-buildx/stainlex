@@ -104,8 +104,9 @@ export const buildHeaders = (newHeaders: HeadersLike[]): NullableHeaders => {
 };
 
 /**
- * The response header that carries the ID the API gave a request, read by `withResponse()` and onto a
- * parsed body's `_request_id`. UNCONFIRMED (M2-Q15): the reference SDK reads its own API's header, and
- * no source says which header a Stainless SDK reads for another API.
+ * The response header that carries the ID the API gave a request, read by `withResponse()`, onto a
+ * parsed body's `_request_id` and onto an `APIError`'s `requestID`. UNCONFIRMED (M2-Q15): the
+ * reference SDK reads its own API's header, and no source says which header a Stainless SDK reads for
+ * another API.
  */
 export const requestIDHeader = 'x-request-id';

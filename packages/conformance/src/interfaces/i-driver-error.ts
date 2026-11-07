@@ -14,4 +14,10 @@ export interface IDriverError {
   status: number | null;
   /** The error's own request id, or `null` when it carries none. */
   requestID: string | null;
+  /**
+   * The neutral key of the status error's class (M2a task 31, F16 contract 1), such as `not_found` for
+   * a 404, or `api` for a status with no class of its own; `null` for an error that is not a status
+   * error. A key, not the target's class name, so it is compared.
+   */
+  errorClass: string | null;
 }

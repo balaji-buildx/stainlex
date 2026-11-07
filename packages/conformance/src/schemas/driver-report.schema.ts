@@ -14,13 +14,14 @@ const lowerCaseName: SchemaObject = { pattern: '^[^A-Z]*$' };
 const driverErrorSchema: SchemaObject = {
   type: 'object',
   additionalProperties: false,
-  required: ['kind', 'className', 'message', 'status', 'requestID'],
+  required: ['kind', 'className', 'message', 'status', 'requestID', 'errorClass'],
   properties: {
     kind: { enum: Object.values(ErrorKind) },
     className: text,
     message: text,
     status: { ...statusCode, nullable: true },
     requestID: { ...text, nullable: true },
+    errorClass: { ...text, nullable: true },
   },
 };
 
@@ -55,8 +56,8 @@ const driverCallOutcomeSchema: SchemaObject = {
  * - **A type guard, not a derivation.** It is compiled with `ajv.compile<IDriverReport>()`, because
  *   `JSONSchemaType` cannot express the free-form `JsonValue` result or the recursive `runs`, so it is
  *   aligned with `IDriverReport` by hand, as the scenario schema is.
- * - `status` and `requestID` are required and `nullable`, because the driver always reports them,
- *   with `null` for an error that carries none.
+ * - `status`, `requestID` and `errorClass` are required and `nullable`, because the driver always
+ *   reports them, with `null` for an error that carries none.
  */
 export const driverReportSchema: SchemaObject = {
   type: 'object',

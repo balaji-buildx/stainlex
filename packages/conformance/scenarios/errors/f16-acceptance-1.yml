@@ -1,0 +1,52 @@
+fixture: client-core
+description: 'F16 acceptance 1: with max_retries 0, each of 400, 401, 403, 404, 409, 422, 429, 500, 503 and 418 raises the class its status maps to, and 418 the base status error.'
+client: { options: { max_retries: 0 }, env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards/c1
+    responses:
+      - { action: respond, status: 400 }
+      - { action: respond, status: 401 }
+      - { action: respond, status: 403 }
+      - { action: respond, status: 404 }
+      - { action: respond, status: 409 }
+      - { action: respond, status: 422 }
+      - { action: respond, status: 429 }
+      - { action: respond, status: 500 }
+      - { action: respond, status: 503 }
+      - { action: respond, status: 418 }
+calls:
+  - { target: cards.retrieve, args: { card_id: c1 }, mode: await }
+  - { target: cards.retrieve, args: { card_id: c1 }, mode: await }
+  - { target: cards.retrieve, args: { card_id: c1 }, mode: await }
+  - { target: cards.retrieve, args: { card_id: c1 }, mode: await }
+  - { target: cards.retrieve, args: { card_id: c1 }, mode: await }
+  - { target: cards.retrieve, args: { card_id: c1 }, mode: await }
+  - { target: cards.retrieve, args: { card_id: c1 }, mode: await }
+  - { target: cards.retrieve, args: { card_id: c1 }, mode: await }
+  - { target: cards.retrieve, args: { card_id: c1 }, mode: await }
+  - { target: cards.retrieve, args: { card_id: c1 }, mode: await }
+expect:
+  requests:
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+  outcomes:
+    - { error: { kind: status, status: 400, errorClass: bad_request } }
+    - { error: { kind: status, status: 401, errorClass: authentication } }
+    - { error: { kind: status, status: 403, errorClass: permission_denied } }
+    - { error: { kind: status, status: 404, errorClass: not_found } }
+    - { error: { kind: status, status: 409, errorClass: conflict } }
+    - { error: { kind: status, status: 422, errorClass: unprocessable_entity } }
+    - { error: { kind: status, status: 429, errorClass: rate_limit } }
+    - { error: { kind: status, status: 500, errorClass: internal_server } }
+    - { error: { kind: status, status: 503, errorClass: internal_server } }
+    - { error: { kind: status, status: 418, errorClass: api } }
+divergences: []

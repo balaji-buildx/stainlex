@@ -7,13 +7,14 @@ import { driverReportSchema } from './driver-report.schema.js';
 
 const isDriverReport = new Ajv().compile<IDriverReport>(driverReportSchema);
 
-/** A valid error with null status and request id. */
+/** A valid error with null status, request id and error class. */
 const validError = {
   kind: ErrorKind.connection,
   className: 'APIConnectionError',
   message: 'fetch failed',
   status: null,
   requestID: null,
+  errorClass: null,
 };
 
 /** A report with one result, one error, and a concurrent call. */
@@ -33,12 +34,22 @@ describe('driverReportSchema', () => {
     expect(isDriverReport(validReport)).toBe(true);
   });
 
+  it('accepts a status error with its neutral error class (M2a task 31)', () => {
+    const notFound = { ...validError, status: 404, errorClass: 'not_found' };
+
+    expect(isDriverReport({ ...validReport, outcomes: [{ error: notFound }] })).toBe(true);
+  });
+
   it.each([
     ['a missing faults list', { ...validReport, faults: undefined }],
     ['an unknown top-level key', { ...validReport, logs: [] }],
     [
       'an unknown error kind',
       { ...validReport, outcomes: [{ error: { ...validError, kind: 'other' } }] },
+    ],
+    [
+      'an error with no error class (M2a task 31)',
+      { ...validReport, outcomes: [{ error: { ...validError, errorClass: undefined } }] },
     ],
     ['an unknown key in a run', { ...validReport, outcomes: [{ runs: [{ value: 1 }] }] }],
     [
