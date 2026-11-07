@@ -18,6 +18,7 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
 
 import { clientHttpHelperMethods } from '../constants/client-http-helpers.constant.js';
 import {
+  findSpreadBodyUnion,
   isJsonContentQuery,
   isParamsDestructured,
   isParamsLocationWritten,
@@ -382,14 +383,17 @@ export class MethodShapeService {
    * Lists the names a method's own code would use that this method leaves free: `params`, `body`
    * and `query` when the params argument is neither of them and is not destructured. A destructured
    * `params` argument declares `body` only for a `...body` rest of body fields, so a body sent whole,
-   * positional or from its own params field (CF-M2c 1), may be named `body` beside it.
+   * positional or from its own params field (CF-M2c 1), may be named `body` beside it; a body
+   * spread into its variants (`findSpreadBodyUnion`) is that `...body` rest, so it is not.
    */
   private listFreeArgumentNames(method: IMethodModel): string[] {
     const fields = method.parameters.filter(isParamsField);
     const locations = listParamsLocations(method.parameters, method.paramsComposedModels);
     const [location] = locations;
     if (isParamsDestructured(locations, fields)) {
-      return method.bodyParameterName === null ? [] : [bodyArgument];
+      const isBodySentWhole =
+        method.bodyParameterName !== null && findSpreadBodyUnion(method) === null;
+      return isBodySentWhole ? [bodyArgument] : [];
     }
     const argument = location === undefined ? null : paramsArgumentByLocation.get(location);
     return methodLocalNames.filter((name) => name !== argument && name !== 'options');

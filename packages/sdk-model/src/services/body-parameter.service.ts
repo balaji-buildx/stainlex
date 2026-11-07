@@ -65,8 +65,9 @@ export const fallbackBodyParameterName = 'body';
  *   free-form, so it is typed as a map of `unknown`; an `x-stainless-empty-object` body, or one
  *   closed by
  *   `additionalProperties: false`, is an empty object (`isEmptyObject`), which the method binding
- *   names (ruling T40-a, T40-b). How Stainless writes a whole body is UNCONFIRMED (D38, ruling
- *   M48: none was observed).
+ *   names (ruling T40-a, T40-b). `MethodParameterService` then moves a JSON one beside a path or
+ *   header params field into the params object (`placeWholeBody`, CF-M2c 1); its other positional
+ *   forms are UNCONFIRMED (D38).
  * - A JSON body with no schema (`content: application/json: {}`) is one positional parameter typed
  *   `unknown`, sent whole (ruling M2-Q46, D79).
  * - A `multipart/form-data` or `application/x-www-form-urlencoded` body is read as a JSON body is;

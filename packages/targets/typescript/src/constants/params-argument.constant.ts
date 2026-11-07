@@ -14,6 +14,7 @@ import {
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { mixedParamsArgument, paramsArgumentByLocation } from './params-argument-names.constant.js';
+import { resolveSplitParamsBase } from './streaming-method.constant.js';
 import { typescriptTarget } from './typescript-target.constant.js';
 
 /**
@@ -92,7 +93,8 @@ export const findWholeBodyField = (method: IMethodModel): IParameterModel | unde
  *
  * @remarks
  * Spread only when every variant's fields can be listed and none can clash, else the body stays
- * one `body: A | B` field: the body field is required and its union is not nullable; every variant
+ * one `body: A | B` field: the method is not a dual-mode stream, whose params type is split
+ * (`resolveSplitParamsBase`); the body field is required and its union is not nullable; every variant
  * is an inline object with no composed model, unmerged part or extra keys; every other params
  * field travels in the path or a header, as CF-M2c 2's `account_id` and `zone_id` do; and no variant
  * field shares a name with one of them. CF-M2c 2 is an `anyOf`; a `oneOf` is spread alike
@@ -111,6 +113,7 @@ export const findSpreadBodyUnion = (method: IMethodModel): IUnionTypeReference |
   );
   const otherNames = new Set(others.map(({ name }) => name));
   const isSpread =
+    resolveSplitParamsBase(method) === null &&
     isParameterRequiredInSignature(wholeBody) &&
     !wholeBody.type.isNullable &&
     others.every(
