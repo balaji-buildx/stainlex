@@ -236,8 +236,9 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
    * @param node - the schema holding the `$ref`, with any `nullable` beside it.
    * @param canShare - whether this use may name a shared type: not at the root of a method's or
    *   model's type, which keeps its own inferred name, and not as an `allOf` entry, which is merged.
-   *   Inside a multipart body nothing is shared either: there a binary string is a file (F15), so
-   *   the same schema is another type than at a JSON use (stainlex's ruling, UNCONFIRMED).
+   *   Inside a multipart body a `$ref` that holds a file at any depth is not shared either: there a
+   *   binary string is a file (F15), so the same schema is another type than at a JSON use
+   *   (stainlex's ruling, UNCONFIRMED). A `$ref` holding no file is shared there as anywhere else.
    */
   private buildFromReference(
     node: IOpenApiSchema,
@@ -248,7 +249,12 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     const reference = node.$ref ?? '';
     const isNullable = node.nullable === true;
     const isEmptyObject = node['x-stainless-empty-object'] === true;
-    const isShared = canShare && !context.isMultipartBody;
+    const isShared =
+      canShare &&
+      !(
+        context.isMultipartBody &&
+        this.parts.uploadSchemaWalkService.holdsFile(node, walk.jsonPointer, context)
+      );
     const modelName = this.findNamedType(reference, context, isShared);
     if (modelName !== null) {
       return { kind: TypeReferenceKind.model, name: modelName, isNullable, isEmptyObject };

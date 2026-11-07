@@ -19,6 +19,29 @@ import { SchemaExtensionService } from './schema-extension.service.js';
 import { TargetAttributeService } from './target-attribute.service.js';
 import { TypeReferenceService } from './type-reference.service.js';
 import { UnionModelService } from './union-model.service.js';
+import { UploadSchemaWalkService } from './upload-schema-walk.service.js';
+
+/**
+ * Builds the upload schema walk with its real collaborators, as the schema module wires it, for the
+ * specs that build a `MediaTypeChoiceService` or a type reference service.
+ *
+ * @param openapiModule - the openapi services: the reference resolver and the pointer service.
+ * @returns the service.
+ */
+export function createUploadSchemaWalkService(
+  openapiModule: IOpenapiModule,
+): UploadSchemaWalkService {
+  const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
+  return new UploadSchemaWalkService(
+    new SchemaReferenceWalkService(
+      openapiModule.referenceResolverService,
+      schemaDiagnosticService,
+      openapiModule.specPointerService,
+    ),
+    schemaDiagnosticService,
+    openapiModule.specPointerService,
+  );
+}
 
 /**
  * Builds a type reference service with its real collaborators, wired as the module wires them, for
@@ -65,6 +88,7 @@ export function createTypeReferenceService(openapiModule: IOpenapiModule): TypeR
       schemaDiagnosticService,
       openapiModule.specPointerService,
     ),
+    uploadSchemaWalkService: createUploadSchemaWalkService(openapiModule),
     schemaDiagnosticService,
     schemaExtensionService,
     namingOverrideExtensionService,

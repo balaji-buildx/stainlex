@@ -19,7 +19,7 @@ import { MediaTypeChoiceService } from './media-type-choice.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { buildInlineSdkModel } from './sdk-model-build.spec-support.js';
 import { TargetAttributeService } from './target-attribute.service.js';
-import { createTypeReferenceService } from './type-reference.spec-support.js';
+import { createUploadSchemaWalkService } from './type-reference.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
@@ -39,7 +39,7 @@ const endpointAccountingService = new EndpointAccountingService(
       new TargetAttributeService(),
       new SchemaDiagnosticService(openapiModule.specPointerService),
       openapiModule.specPointerService,
-      createTypeReferenceService(openapiModule),
+      createUploadSchemaWalkService(openapiModule),
     ),
   ),
 );

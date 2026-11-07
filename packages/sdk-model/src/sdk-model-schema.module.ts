@@ -30,6 +30,7 @@ import { TypeReferenceService } from './services/type-reference.service.js';
 import { StreamingHandlerService } from './services/streaming-handler.service.js';
 import { StreamingModelService } from './services/streaming-model.service.js';
 import { UnionModelService } from './services/union-model.service.js';
+import { UploadSchemaWalkService } from './services/upload-schema-walk.service.js';
 
 /**
  * Builds the stateless schema, naming and type services every part shares, each once.
@@ -67,15 +68,16 @@ export function createSchemaModelServices(
     specPointerService,
     referenceResolverService,
   });
+  const walkServices = createWalkServices(openapiModule, schemaDiagnosticService);
   const typeReferenceService = createTypeReferenceService(
     {
       ...readers,
+      ...walkServices,
       schemaDiagnosticService,
       normalizerService,
       referenceResolverService,
     },
     propertyExtensionService,
-    specPointerService,
   );
   return {
     ...carriedServices,
@@ -92,6 +94,36 @@ export function createSchemaModelServices(
     unionModelService: readers.unionModelService,
     ...createEncodingServices(
       { ...carriedServices, schemaDiagnosticService, typeReferenceService, targetAttributeService },
+      walkServices.uploadSchemaWalkService,
+      specPointerService,
+    ),
+  };
+}
+
+/**
+ * Builds the services that walk a schema's `$ref` chains: the reference walk the type builder steps
+ * through, and the upload walk that looks for files in a multipart body (F15).
+ *
+ * @param openapiModule - the openapi services: the reference resolver, which resolves each `$ref`
+ *   hop, and the pointer service, which writes the pointer of each child schema walked.
+ * @param schemaDiagnosticService - reports a dangling hop or a loop, and turns a `$ref` into a pointer.
+ * @returns both walks, the upload walk built on the reference walk.
+ */
+function createWalkServices(
+  openapiModule: IOpenapiModule,
+  schemaDiagnosticService: SchemaDiagnosticService,
+): Pick<ITypeReferenceParts, 'schemaReferenceWalkService' | 'uploadSchemaWalkService'> {
+  const { specPointerService, referenceResolverService } = openapiModule;
+  const schemaReferenceWalkService = new SchemaReferenceWalkService(
+    referenceResolverService,
+    schemaDiagnosticService,
+    specPointerService,
+  );
+  return {
+    schemaReferenceWalkService,
+    uploadSchemaWalkService: new UploadSchemaWalkService(
+      schemaReferenceWalkService,
+      schemaDiagnosticService,
       specPointerService,
     ),
   };
@@ -104,6 +136,7 @@ export function createSchemaModelServices(
  *
  * @param sharedParts - the schema findings, the type reference, the target attributes and the key
  *   paths the streaming findings name.
+ * @param uploadSchemaWalkService - walks a multipart body's schemas for a file.
  * @param specPointerService - writes the pointer each body finding sits at.
  * @returns the parameter-serialisation, media-type-choice and streaming services.
  */
@@ -112,6 +145,7 @@ function createEncodingServices(
     ISdkModelSharedServices,
     'schemaDiagnosticService' | 'typeReferenceService' | 'targetAttributeService' | 'keyPathService'
   >,
+  uploadSchemaWalkService: UploadSchemaWalkService,
   specPointerService: SpecPointerService,
 ): Pick<
   ISdkModelSharedServices,
@@ -131,7 +165,7 @@ function createEncodingServices(
       targetAttributeService,
       schemaDiagnosticService,
       specPointerService,
-      typeReferenceService,
+      uploadSchemaWalkService,
     ),
     streamingModelService: new StreamingModelService(
       typeReferenceService,
@@ -183,7 +217,6 @@ function createCarriedServices(
  *
  * @param sharedParts - the services the type reference and the readers it builds both use.
  * @param propertyExtensionService - reads an object's property extensions.
- * @param specPointerService - writes the pointer of each child schema walked.
  * @returns the type-reference service.
  */
 function createTypeReferenceService(
@@ -195,19 +228,15 @@ function createTypeReferenceService(
     | 'unionModelService'
     | 'normalizerService'
     | 'referenceResolverService'
+    | 'schemaReferenceWalkService'
+    | 'uploadSchemaWalkService'
   >,
   propertyExtensionService: PropertyExtensionService,
-  specPointerService: SpecPointerService,
 ): TypeReferenceService {
   const { schemaDiagnosticService, normalizerService, referenceResolverService } = sharedParts;
   const objectConstraintService = new ObjectConstraintService(referenceResolverService);
   return new TypeReferenceService({
     ...sharedParts,
-    schemaReferenceWalkService: new SchemaReferenceWalkService(
-      referenceResolverService,
-      schemaDiagnosticService,
-      specPointerService,
-    ),
     enumModelService: new EnumModelService(schemaDiagnosticService),
     objectModelService: new ObjectModelService(
       schemaDiagnosticService,

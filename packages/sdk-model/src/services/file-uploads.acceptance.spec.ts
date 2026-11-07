@@ -441,3 +441,106 @@ describe('the other request encodings and response kinds (F15, fix round 1)', ()
     expect(image?.type).toMatchObject({ primitive: PrimitiveKind.string });
   });
 });
+
+/**
+ * A spec of the routes by which a multipart body reaches a declared model holding a file, and of a
+ * `$ref` without a file that a multipart body and a JSON response share (M2b task 69).
+ */
+const routesSpec = `openapi: 3.1.0
+info: { title: Routes, version: 1.0.0 }
+components:
+  schemas:
+    Document: { type: object, properties: { content: { type: string, format: binary }, title: { type: string } } }
+    Label: { type: object, properties: { text: { type: string } } }
+    Tag: { type: object, properties: { name: { type: string } } }
+paths:
+  /composed:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { allOf: [{ $ref: '#/components/schemas/Document' }, { type: object, properties: { note: { type: string } } }] }
+      responses: { '204': { description: ok } }
+  /copied:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { doc: { type: object, properties: { content: { type: string, format: binary }, title: { type: string } } } } }
+      responses: { '204': { description: ok } }
+  /siblings:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { labelled: { $ref: '#/components/schemas/Label', properties: { doc: { $ref: '#/components/schemas/Document' } } } } }
+      responses: { '204': { description: ok } }
+  /tagged:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { file: { type: string, format: binary }, tag: { $ref: '#/components/schemas/Tag' } } }
+      responses: { '200': { description: ok, content: { application/json: { schema: { type: object, properties: { tag: { $ref: '#/components/schemas/Tag' } } } } } } }
+`;
+
+/** The `/copied` body's `doc` property, an inline copy of `Document`. */
+const copiedDocumentPointer =
+  '/paths/~1copied/post/requestBody/content/multipart~1form-data/schema/properties/doc';
+
+/** The config binding every operation of the routes spec, with `/copied`'s copy deduplicated. */
+const routesConfig = `organization: { name: acme }
+environments: { production: https://api.acme.example }
+resources:
+  files:
+    models:
+      document: { openapi_uri: Document, deduplicate: ['#${copiedDocumentPointer}'] }
+    methods:
+      composed: post /composed
+      copied: post /copied
+      siblings: post /siblings
+      tagged: post /tagged
+edition: 2026-05-06
+`;
+
+describe('declared models and shared references in a multipart body (F15, M2b task 69)', () => {
+  it('an allOf entry that is a declared model holding a file is an unmodelled shape', async () => {
+    const { model } = await buildInlineSdkModel(routesSpec, routesConfig);
+
+    expect(requireMethod(model, 'composed').unmodelledShapes).toEqual([
+      {
+        kind: UnmodelledShapeKind.fileInDeclaredModel,
+        specPointer:
+          '/paths/~1composed/post/requestBody/content/multipart~1form-data/schema/allOf/0',
+      },
+    ]);
+  });
+
+  it('an inline copy a deduplicate entry makes a declared model holding a file is an unmodelled shape', async () => {
+    const { model } = await buildInlineSdkModel(routesSpec, routesConfig);
+
+    expect(requireMethod(model, 'copied').unmodelledShapes).toEqual([
+      { kind: UnmodelledShapeKind.fileInDeclaredModel, specPointer: copiedDocumentPointer },
+    ]);
+  });
+
+  it('the siblings of a $ref are walked for a declared model holding a file', async () => {
+    const { model } = await buildInlineSdkModel(routesSpec, routesConfig);
+
+    expect(requireMethod(model, 'siblings').unmodelledShapes).toEqual([
+      {
+        kind: UnmodelledShapeKind.fileInDeclaredModel,
+        specPointer:
+          '/paths/~1siblings/post/requestBody/content/multipart~1form-data/schema/properties/labelled/properties/doc',
+      },
+    ]);
+  });
+
+  it('a $ref holding no file is shared in a multipart body as at its JSON use', async () => {
+    const { model } = await buildInlineSdkModel(routesSpec, routesConfig);
+    const tag = requireMethod(model, 'tagged').parameters.find(({ name }) => name === 'tag');
+
+    expect(tag?.type).toMatchObject({ kind: TypeReferenceKind.model, name: 'Tag' });
+    expect(model.models.filter(({ name }) => name === 'Tag')).toHaveLength(1);
+  });
+});

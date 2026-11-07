@@ -10,6 +10,7 @@ import type { SchemaReferenceWalkService } from '../services/schema-reference-wa
 import type { SchemaDiagnosticService } from '../services/schema-diagnostic.service.js';
 import type { SchemaExtensionService } from '../services/schema-extension.service.js';
 import type { UnionModelService } from '../services/union-model.service.js';
+import type { UploadSchemaWalkService } from '../services/upload-schema-walk.service.js';
 
 /**
  * The collaborators `TypeReferenceService` delegates to.
@@ -37,4 +38,9 @@ export interface ITypeReferenceParts {
   primitiveModelService: PrimitiveModelService;
   /** Applies the `required` written beside a union to its variants. */
   objectConstraintService: ObjectConstraintService;
+  /**
+   * Tells whether a `$ref` in a multipart body holds a file, so it is expanded there rather than
+   * shared with its JSON uses (F15, M2b task 69).
+   */
+  uploadSchemaWalkService: UploadSchemaWalkService;
 }

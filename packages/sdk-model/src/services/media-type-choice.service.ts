@@ -1,11 +1,6 @@
 import { isJsonArray } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import type {
-  IOpenApiMediaType,
-  IOpenApiSchema,
-  OpenApiSchemaNode,
-  SpecPointerService,
-} from '@stainlex/openapi';
+import type { IOpenApiMediaType, IOpenApiSchema, SpecPointerService } from '@stainlex/openapi';
 
 import {
   eventStreamMediaType,
@@ -17,28 +12,18 @@ import {
   jsonMediaType,
   toMediaTypeEssence,
 } from '../constants/openapi.constant.js';
-import {
-  binaryFormat,
-  isFileSchema,
-  isObjectSchema,
-  openApi31Prefix,
-} from '../constants/schema-shape.constant.js';
+import { binaryFormat, isObjectSchema } from '../constants/schema-shape.constant.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IEndpointBody } from '../interfaces/i-endpoint-body.js';
-import type { ILocatedSchemaNode } from '../interfaces/i-located-schema-node.js';
 import type { IMediaTypeModel } from '../interfaces/i-media-type-model.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
-import type { IUploadSchemaWalk } from '../interfaces/i-upload-schema-walk.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import type { TargetAttributeService } from './target-attribute.service.js';
-import type { TypeReferenceService } from './type-reference.service.js';
+import type { UploadSchemaWalkService } from './upload-schema-walk.service.js';
 
 /** The prefix of the multipart media types, none of which a response is read as (MB-4). */
 const multipartMediaTypePrefix = 'multipart/';
-
-/** The keywords whose entries are composed into a schema, each walked for a file (F15). */
-const compositionKeys = ['allOf', 'anyOf', 'oneOf'] as const;
 
 /** The prefix of the text media types, whose response is read as a string (MB-4). */
 const textMediaTypePrefix = 'text/';
@@ -57,13 +42,14 @@ export class MediaTypeChoiceService {
    * @param targetAttributeService - reads an `x-stainless-only` list as the targets it leaves out.
    * @param schemaDiagnosticService - raises each finding once per build.
    * @param specPointerService - writes the pointer each finding sits at.
-   * @param typeReferenceService - follows a body schema's `$ref` chain to the schema it ends at.
+   * @param uploadSchemaWalkService - follows a body schema's `$ref` chain to the schema it ends at,
+   *   and walks a multipart body's schemas for a file.
    */
   constructor(
     private readonly targetAttributeService: TargetAttributeService,
     private readonly schemaDiagnosticService: SchemaDiagnosticService,
     private readonly specPointerService: SpecPointerService,
-    private readonly typeReferenceService: TypeReferenceService,
+    private readonly uploadSchemaWalkService: UploadSchemaWalkService,
   ) {}
 
   /**
@@ -221,7 +207,8 @@ export class MediaTypeChoiceService {
     if (!essence.startsWith(textMediaTypePrefix) || essence === eventStreamMediaType) {
       return false;
     }
-    const schema = written === null ? null : this.typeReferenceService.findSchema(written, context);
+    const schema =
+      written === null ? null : this.uploadSchemaWalkService.findSchema(written, context);
     return schema !== null && schema.type !== 'string';
   }
 
@@ -232,11 +219,12 @@ export class MediaTypeChoiceService {
    */
   private findUploadFault(requestBody: IEndpointBody, context: ISchemaContext): string | null {
     const written = requestBody.schema;
-    const schema = written === null ? null : this.typeReferenceService.findSchema(written, context);
+    const schema =
+      written === null ? null : this.uploadSchemaWalkService.findSchema(written, context);
     if (written === null || schema === null || !isObjectSchema(schema)) {
       return 'its schema is not an object';
     }
-    const pointer = this.walkUpload(
+    const pointer = this.uploadSchemaWalkService.walk(
       written,
       this.specPointerService.format(requestBody.schemaLocation),
       {
@@ -271,7 +259,7 @@ export class MediaTypeChoiceService {
       return null;
     }
     const bodyPointer = this.specPointerService.format(requestBody.schemaLocation);
-    return this.walkUpload(written, bodyPointer, {
+    return this.uploadSchemaWalkService.walk(written, bodyPointer, {
       context,
       followedReferences: new Set<string>(),
       findAt: (schema, jsonPointer) =>
@@ -293,77 +281,7 @@ export class MediaTypeChoiceService {
     const isDeclared =
       (schema.$ref !== undefined && context.modelNamesByReference.has(schema.$ref)) ||
       context.modelNamesByDuplicatePointer.has(jsonPointer);
-    const isOpenApi31 = context.spec.document.openapi.startsWith(openApi31Prefix);
-    return (
-      isDeclared &&
-      this.walkUpload(schema, jsonPointer, {
-        context,
-        followedReferences: new Set<string>(),
-        findAt: (node, at) => (isFileSchema(node, isOpenApi31) ? at : null),
-      }) !== null
-    );
-  }
-
-  /**
-   * Walks a schema and every schema under it, through each `$ref` once, until `walk.findAt` finds
-   * one.
-   *
-   * @returns the pointer `findAt` gives, or `null` when nothing matches.
-   */
-  private walkUpload(
-    node: OpenApiSchemaNode | undefined,
-    jsonPointer: string,
-    walk: IUploadSchemaWalk,
-  ): string | null {
-    if (node === undefined || typeof node === 'boolean') {
-      return null;
-    }
-    const found = walk.findAt(node, jsonPointer);
-    const reference = node.$ref;
-    if (found !== null || reference === undefined) {
-      return found ?? this.walkChildren(node, jsonPointer, walk);
-    }
-    if (walk.followedReferences.has(reference)) {
-      return null;
-    }
-    walk.followedReferences.add(reference);
-    const target = this.typeReferenceService.findSchema(node, walk.context);
-    return this.walkUpload(
-      target ?? undefined,
-      this.schemaDiagnosticService.toSchemaPointer(reference),
-      walk,
-    );
-  }
-
-  /** Walks each child schema of a schema: its properties, compositions, items and extra keys. */
-  private walkChildren(
-    schema: IOpenApiSchema,
-    jsonPointer: string,
-    walk: IUploadSchemaWalk,
-  ): string | null {
-    const segments = this.specPointerService.parse(jsonPointer) ?? [];
-    const { items, additionalProperties } = schema;
-    const children: Array<Omit<ILocatedSchemaNode, 'fallbackName'>> = [
-      ...Object.entries(schema.properties ?? {}).map(([name, node]) => ({
-        node,
-        location: ['properties', name],
-      })),
-      ...compositionKeys.flatMap((key) =>
-        (schema[key] ?? []).map((node, index) => ({ node, location: [key, String(index)] })),
-      ),
-      ...(items === undefined ? [] : [{ node: items, location: ['items'] }]),
-      ...(additionalProperties === undefined
-        ? []
-        : [{ node: additionalProperties, location: ['additionalProperties'] }]),
-    ];
-    for (const { node, location } of children) {
-      const pointer = this.specPointerService.format([...segments, ...location]);
-      const found = this.walkUpload(node, pointer, walk);
-      if (found !== null) {
-        return found;
-      }
-    }
-    return null;
+    return isDeclared && this.uploadSchemaWalkService.holdsFile(schema, jsonPointer, context);
   }
 
   /** Whether a body travels as a media type of this essence. */

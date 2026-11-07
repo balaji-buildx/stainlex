@@ -35,7 +35,11 @@ import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SchemaExtensionService } from './schema-extension.service.js';
 import { TargetAttributeService } from './target-attribute.service.js';
 import { buildInlineSdkModel, type IInlineBuild } from './sdk-model-build.spec-support.js';
-import { createTypeReferenceService, defaultCasing } from './type-reference.spec-support.js';
+import {
+  createTypeReferenceService,
+  createUploadSchemaWalkService,
+  defaultCasing,
+} from './type-reference.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
@@ -153,7 +157,7 @@ const endpointAccountingService = new EndpointAccountingService(
       new TargetAttributeService(),
       schemaDiagnosticService,
       openapiModule.specPointerService,
-      typeReferenceService,
+      createUploadSchemaWalkService(openapiModule),
     ),
   ),
 );

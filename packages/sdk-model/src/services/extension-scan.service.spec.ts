@@ -36,7 +36,7 @@ import { MediaTypeChoiceService } from './media-type-choice.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SpecReachabilityService } from './spec-reachability.service.js';
 import { TargetAttributeService } from './target-attribute.service.js';
-import { createTypeReferenceService } from './type-reference.spec-support.js';
+import { createUploadSchemaWalkService } from './type-reference.spec-support.js';
 
 const { yamlSourceService } = createSourcePositionsModule();
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
@@ -118,7 +118,7 @@ async function scan(
               new TargetAttributeService(),
               new SchemaDiagnosticService(specPointerService),
               specPointerService,
-              createTypeReferenceService(openapiModule),
+              createUploadSchemaWalkService(openapiModule),
             ),
           ),
         ).listEndpoints(spec, collector, ['typescript']);
