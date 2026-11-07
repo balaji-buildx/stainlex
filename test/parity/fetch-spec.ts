@@ -3,7 +3,7 @@
 //
 // Nothing fetched is committed, and nothing fetched is ever executed: it is read as data.
 // - The spec (licence unclear) from its pinned web.archive.org URL.
-// - `api.md` (MIT) from Anthropic's anthropic-sdk-typescript at tag sdk-v0.85.0 (commit 43686025cc44).
+// - `api.md` (MIT) from Anthropic's anthropic-sdk-typescript at the full commit of tag sdk-v0.85.0.
 // - Two pinned sources (M2c task 101, OD-45): that repository's `tests/`, `scripts/` and build configs
 //   at the same commit, and the cloudflare-typescript files M2c tasks 111 to 114 read at 6dbe1fc4.
 //   Content comes only from raw.githubusercontent.com at the full commit SHA. A source not pinned yet
@@ -24,10 +24,9 @@ import cloudflareReference from './cloudflare-typescript/reference.json' with { 
 import type { IPinnedFile } from './interfaces/i-pinned-file.js';
 import type { IPinnedSource } from './interfaces/i-pinned-source.js';
 import {
+  downloadPinnedEntries,
   isGitTree,
   rawFileUrl,
-  selectPinnedEntries,
-  toGitBlobSha1,
   toSha256,
   treeUrl,
 } from './pinned-source.ts';
@@ -137,16 +136,16 @@ async function fetchPinnedFile(
 
 /**
  * Pins a source that has no pinned files yet: lists its commit's tree once, downloads each file the
- * include rules keep, checks it against the listing's git blob hash, and stores it.
+ * include rules keep and checks it against the listing's git blob hash, then stores them all.
  *
  * @remarks
- * A file that fails is reported and skipped rather than ending the run, so one bad path costs one
- * file. The listing is kept in the cache beside the files, so later questions about paths need no
- * network.
+ * All or nothing (`downloadPinnedEntries`): a truncated listing, or any file that fails to download
+ * or match, refuses the whole pin, so no file is stored and no pin is written. The listing is kept in
+ * the cache, so later questions about paths need no network.
  *
  * @param source - the unpinned source.
- * @returns the pins of every file that was stored, sorted by path.
- * @throws Error when the listing itself cannot be read.
+ * @returns the pins of every file, sorted by path.
+ * @throws Error when the listing cannot be read, is truncated, or any file failed.
  */
 async function pinSource(source: IPinnedSource): Promise<IPinnedFile[]> {
   console.log(`Listing ${treeUrl(source)} for the rules ${source.include.join(', ')}.`);
@@ -156,29 +155,12 @@ async function pinSource(source: IPinnedSource): Promise<IPinnedFile[]> {
   if (!isGitTree(listing)) {
     throw new Error(`${treeUrl(source)} did not answer with a tree listing.`);
   }
-  if (listing.truncated) {
-    console.error(
-      `The listing of ${source.repository} is truncated: some matching files may be missing.`,
-    );
+  const downloads = await downloadPinnedEntries(source, listing, (url) => download(url));
+  for (const file of downloads) {
+    storeCacheFile(join(source.cacheDirectory, file.path), file.bytes);
+    console.log(`Pinned ${file.path} (${String(file.bytes.byteLength)} bytes).`);
   }
-  const pins: IPinnedFile[] = [];
-  for (const entry of selectPinnedEntries(listing, source.include)) {
-    try {
-      const bytes = await download(rawFileUrl(source, entry.path));
-      if (toGitBlobSha1(bytes) !== entry.sha) {
-        throw new Error(`its git blob hash is not the listed ${entry.sha}`);
-      }
-      storeCacheFile(join(source.cacheDirectory, entry.path), bytes);
-      pins.push({ path: entry.path, sha256: toSha256(bytes) });
-      console.log(`Pinned ${entry.path} (${String(bytes.byteLength)} bytes).`);
-    } catch (error) {
-      process.exitCode = 1;
-      console.error(
-        `Skipped ${entry.path}: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-  }
-  return pins;
+  return downloads.map((file) => ({ path: file.path, sha256: file.sha256 }));
 }
 
 /**
@@ -216,7 +198,7 @@ async function fetchSource(
     recordPins(pins);
     console.log(`Wrote ${String(pins.length)} pins for ${source.repository} at ${source.commit}.`);
   } catch (error) {
-    // A listing that cannot be read leaves this source unpinned, but not the next one.
+    // A refused pin leaves this source unpinned and writes nothing, but does not stop the next one.
     process.exitCode = 1;
     console.error(
       `Did not pin ${source.repository}: ${error instanceof Error ? error.message : String(error)}`,

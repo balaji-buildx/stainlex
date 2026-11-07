@@ -2,7 +2,7 @@
   "specUrl": "https://web.archive.org/web/2026id_/https://storage.googleapis.com/stainless-sdk-openapi-specs/anthropic/anthropic-04225437444990f383d0581df2f07022baab6ad510de0f3a8bd6b07c38d83cc9.yml",
   "specSha256": "04225437444990f383d0581df2f07022baab6ad510de0f3a8bd6b07c38d83cc9",
   "specCacheFile": "anthropic-0.85.0-openapi.json",
-  "apiMdUrl": "https://raw.githubusercontent.com/anthropics/anthropic-sdk-typescript/sdk-v0.85.0/api.md",
+  "apiMdUrl": "https://raw.githubusercontent.com/anthropics/anthropic-sdk-typescript/43686025cc44432f41a957a7738484a9c492d5e1/api.md",
   "apiMdSha256": "76296e8dfa24424969515e338fcd0f37d3464a40446336465a5f882617c93e73",
   "apiMdCacheFile": "anthropic-0.85.0-api.md",
   "tests": {

@@ -297,7 +297,7 @@ export class ParityWorkspace {
       outputLimitChars: childOutputLimitChars,
       isEnvironmentIsolated: false,
     });
-    const hasErrorLines = /\): error TS\d+:/.test(check.output);
+    const hasErrorLines = /(?:^|\): )error TS\d+:/m.test(check.output);
     if (check.timedOut || check.spawnError !== null || (check.exitCode !== 0 && !hasErrorLines)) {
       throw new Error(`tsc did not finish its check:\n${check.output.slice(-4_000)}`);
     }

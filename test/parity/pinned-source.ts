@@ -1,5 +1,6 @@
-// The pure half of `pnpm parity:fetch`'s pinned sources: which listed files a pin keeps, how a
-// download is checked against the listing, and the only two URLs a source is ever read from.
+// The network-free half of `pnpm parity:fetch`'s pinned sources: which listed files a pin keeps, how a
+// download is checked against the listing, the all-or-nothing pin over an injected download, and the
+// only two URLs a source is ever read from.
 //
 // Run under plain Node by fetch-spec.ts, with its built-in type stripping, so it uses only erasable
 // TypeScript and imports nothing but Node built-ins and types.
@@ -8,6 +9,7 @@ import { createHash } from 'node:crypto';
 
 import type { IGitTree } from './interfaces/i-git-tree.js';
 import type { IGitTreeEntry } from './interfaces/i-git-tree-entry.js';
+import type { IPinnedDownload } from './interfaces/i-pinned-download.js';
 import type { IPinnedSource } from './interfaces/i-pinned-source.js';
 
 /** GitHub's REST API host: used for one tree listing per source, and only while it is unpinned. */
@@ -94,4 +96,46 @@ export function isGitTree(value: unknown): value is IGitTree {
     'truncated' in value &&
     typeof value.truncated === 'boolean'
   );
+}
+
+/**
+ * Downloads every file a pin keeps and checks each against the listing's git blob hash, all or
+ * nothing.
+ *
+ * @remarks
+ * A pin is the moment trust is established, so it is never partial. A truncated listing refuses
+ * before any download. A file that fails to download or to match is collected, and when any did, the
+ * whole pin is refused naming each one, so the reference file is never written with a file missing.
+ *
+ * @param source - the unpinned source.
+ * @param listing - the commit's recursive tree listing.
+ * @param download - reads one URL's bytes (`fetch` in the script, a stub in tests).
+ * @returns every kept file with its bytes and SHA-256, sorted by path.
+ * @throws Error naming the source when the listing is truncated or any file failed.
+ */
+export async function downloadPinnedEntries(
+  source: IPinnedSource,
+  listing: IGitTree,
+  download: (url: string) => Promise<Uint8Array>,
+): Promise<IPinnedDownload[]> {
+  if (listing.truncated) {
+    throw new Error(`No pins written for ${source.repository}: its tree listing is truncated.`);
+  }
+  const downloads: IPinnedDownload[] = [];
+  const failures: string[] = [];
+  for (const entry of selectPinnedEntries(listing, source.include)) {
+    try {
+      const bytes = await download(rawFileUrl(source, entry.path));
+      if (toGitBlobSha1(bytes) !== entry.sha) {
+        throw new Error(`its git blob hash is not the listed ${entry.sha}`);
+      }
+      downloads.push({ path: entry.path, sha256: toSha256(bytes), bytes });
+    } catch (error) {
+      failures.push(`${entry.path}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  if (failures.length > 0) {
+    throw new Error(`No pins written for ${source.repository}:\n${failures.join('\n')}`);
+  }
+  return downloads;
 }

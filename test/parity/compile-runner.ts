@@ -24,8 +24,14 @@ const sdkPackageName = '@anthropic-ai/sdk';
 /** The `@types` packages the tests need, taken from stainlex's own installation. */
 const typePackageNames: readonly string[] = ['jest', 'node'];
 
-/** One `tsc --pretty false` error line: the file, then the TypeScript code. */
-const tscErrorPattern = /^(.+?)\(\d+,\d+\): error (TS\d+):/;
+/**
+ * One `tsc --pretty false` error line: the file and position when it has one, then the TypeScript
+ * code. A global or config error (`error TS2318: …`) has no file.
+ */
+const tscErrorPattern = /^(?:(.+?)\(\d+,\d+\): )?error (TS\d+):/;
+
+/** The file key an error with no file is counted under. */
+const globalErrorFile = '<global>';
 
 /**
  * A file `tsc` listed from an installed copy of the package: the real SDK, which the compile must never
@@ -80,7 +86,7 @@ function countOnce(tally: Record<string, number>, key: string): void {
  * @param output - what `tsc` printed.
  * @param compiledFiles - the test files that were compiled.
  * @param excludedFiles - the file names left out.
- * @returns the errors, by TypeScript code and by file.
+ * @returns the errors, by TypeScript code and by file; an error with no file counts under `<global>`.
  */
 export function summariseCompileOutput(
   output: string,
@@ -92,9 +98,9 @@ export function summariseCompileOutput(
   let errorCount = 0;
   for (const line of output.split(/\r?\n/)) {
     const match = tscErrorPattern.exec(line);
-    if (match?.[1] !== undefined && match[2] !== undefined) {
+    if (match?.[2] !== undefined) {
       errorCount += 1;
-      countOnce(errorsByFile, match[1]);
+      countOnce(errorsByFile, match[1] ?? globalErrorFile);
       countOnce(errorsByCode, match[2]);
     }
   }
@@ -223,6 +229,10 @@ export class CompileRunner {
    * Copies the tests into a fresh temporary directory, writes their tsconfig, runs `tsc` and removes
    * the directory. `tsc`'s output is kept in the scratch directory.
    *
+   * @param testFiles - the compiled tests and their support files, already checked against their pins.
+   * @param selection - which pinned files are compiled.
+   * @param excludedFiles - the file names left out, for the outcome.
+   * @returns the compile's outcome.
    * @throws Error when `tsc` read any file from an installed copy of the real SDK.
    */
   private async compile(
@@ -252,6 +262,9 @@ export class CompileRunner {
    * Writes the compile's tsconfig: the SDK's own, with only the test files, `paths` and types added.
    * `include` is emptied, because an inheriting config that sets only `files` keeps the base's
    * `include` (the SDK's `src`, `tests` and `examples`).
+   *
+   * @param selection - which pinned files are compiled.
+   * @returns the tsconfig's text.
    */
   private buildTsconfig(selection: ICompileFileSelection): string {
     const sdkPath = this.workspace.compileSdkPath;

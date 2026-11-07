@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { IGitTree } from './interfaces/i-git-tree.js';
 import type { IPinnedSource } from './interfaces/i-pinned-source.js';
-import { rawFileUrl, selectPinnedEntries, toGitBlobSha1, treeUrl } from './pinned-source.ts';
+import {
+  downloadPinnedEntries,
+  rawFileUrl,
+  selectPinnedEntries,
+  toGitBlobSha1,
+  treeUrl,
+} from './pinned-source.ts';
 
 /** A source with two include rules and nothing pinned yet. */
 const source: IPinnedSource = {
@@ -47,5 +53,36 @@ describe('pinned sources: the one-time pin of a repository at a commit', () => {
       `https://api.github.com/repos/example/sdk/git/trees/${source.commit}?recursive=1`,
       `https://raw.githubusercontent.com/example/sdk/${source.commit}/tests/lib/mock%20fetch.ts`,
     ]);
+  });
+
+  it('writes no pins when any listed file fails its git blob hash, and names the file', async () => {
+    const goodBytes = new TextEncoder().encode('x');
+    const listing: IGitTree = {
+      sha: 'c'.repeat(40),
+      truncated: false,
+      tree: [
+        { path: 'tests/good.test.ts', type: 'blob', sha: toGitBlobSha1(goodBytes) },
+        { path: 'tests/bad.test.ts', type: 'blob', sha: '0'.repeat(40) },
+      ],
+    };
+    const download = (): Promise<Uint8Array> => Promise.resolve(goodBytes);
+
+    await expect(downloadPinnedEntries(source, listing, download)).rejects.toThrow(
+      /No pins written[\s\S]*tests\/bad\.test\.ts: its git blob hash is not the listed 0{40}/,
+    );
+  });
+
+  it('writes no pins from a truncated listing, before downloading anything', async () => {
+    const listing: IGitTree = { ...tree, truncated: true };
+    let downloads = 0;
+    const download = (): Promise<Uint8Array> => {
+      downloads += 1;
+      return Promise.resolve(new Uint8Array());
+    };
+
+    await expect(downloadPinnedEntries(source, listing, download)).rejects.toThrow(
+      'No pins written for example/sdk: its tree listing is truncated.',
+    );
+    expect(downloads).toBe(0);
   });
 });

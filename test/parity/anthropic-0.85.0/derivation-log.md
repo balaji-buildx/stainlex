@@ -246,5 +246,6 @@ lists exactly, so the rules were applied as written. The script is not committed
 - **No `pagination` block, no `stream_event_model`.** The derivation states neither, as before.
 - **Not in `api.md`: `completions`.** The repository's `tests/api-resources/completions.test.ts` tests
   `client.completions`, but `api.md` has no `Completions` heading. The spec does have `POST /v1/complete`. The rules
-  derive resources from `api.md` only, so the compile config has no `completions` resource. The measurement owns
-  that as a new finding (parity gate plan §15).
+  derive resources from `api.md` only, so the compile config has no `completions` resource. **OD-51.1 (2026-11-07):**
+  the compile case excludes `completions.test.ts` by name, beside the two stream tests, rather than widening the
+  derivation beyond `api.md`.

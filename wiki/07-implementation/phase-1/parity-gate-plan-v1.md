@@ -329,8 +329,9 @@ This amends §2, §5 and §11. It follows §14, the M2b amendments (OD-51.3).
      `@anthropic-ai/sdk/*` into the SDK's `src` and the workspace's `@types/jest` and `@types/node`.
   4. It writes `compile-outcome.json` in the scratch directory.
 
-  The listing gives 12 files under `tests/api-resources`. 10 are compiled, and `MessageStream.test.ts` and
-  `BetaMessageStream.test.ts` are excluded and named in the output.
+  The listing gives 12 files under `tests/api-resources`. 9 are compiled, and 3 are excluded by name and named in the
+  output: `MessageStream.test.ts` and `BetaMessageStream.test.ts` (hand-written `src/lib` helpers, F37), and
+  `completions.test.ts` (OD-51.1: `client.completions` has no `api.md` heading, so the derivation has no such resource).
   - **Deviation from "beside the SDK", with the reason.** The temporary directory sits outside the repository. When a
     `paths` target is missing, `tsc` falls back to `node_modules`, and inside the repository it found the installed
     real SDK's `internal/builtin-types.d.ts`. The first in-repo run hid four errors that way. The runner now lists the
@@ -343,29 +344,33 @@ This amends §2, §5 and §11. It follows §14, the M2b amendments (OD-51.3).
     `tsconfig.json` `paths` (`@anthropic-ai/sdk/*` maps to `./src/*`), not through `exports` (AN-M2c 4). The compile
     case does the same, so the import resolves exactly when the generated `src/internal/builtin-types.ts` exists.
 
-**The first measurement (2026-11-07, branch `m2c-lane-f-101` from `923d9e2f`).** The build did not refuse: there are
-no Error or Fatal diagnostics and it exits 0. The compile reports **29 errors in 9 files**. Grouped by owner:
+**The measurement (2026-11-07, fix round 1: branch `m2c-lane-f-101` rebased on `0b9d21e4`, after OD-51.1).** The
+build did not refuse: there are no Error or Fatal diagnostics and it exits 0. The compile reports **27 errors in 8
+files**. Grouped by owner:
 
 | Owner | Errors | TypeScript code and files | What is missing |
 |---|---|---|---|
 | **M2c task 135** | 22 | TS2353 in `models`, `messages/batches`, `beta/files`, `beta/models`, `beta/messages/batches`, `beta/skills/skills` and `beta/skills/versions` test files | The request option `path`: every `request options and params are passed correctly` test passes `{ path: '/_stainless_unknown_path' }`, and the generated `RequestOptions` has no `path` |
 | **M2c task 135** | 4 | `tests/lib/mock-fetch.ts`: TS2307 (one), and TS7006 and TS1361 ×2, which follow from it (UNCONFIRMED that they clear with it) | `src/internal/builtin-types.ts` with `Fetch`, `RequestInfo`, `RequestInit` and `Response` |
 | **new** (controller) | 1 | TS2353 in `messages/batches.test.ts`, test `cancel: request options instead of params are passed correctly` | The generated `batches.cancel` takes a `BatchCancelParams` argument holding the spec's `anthropic-version` header, where the real SDK takes request options only. This is M2a protocol task 49's header form meeting a spec header the real config presumably sets client-wide (UNCONFIRMED) |
-| **new** (controller) | 2 | TS2339 in `completions.test.ts` | `client.completions`: the test is under `tests/api-resources`, but `api.md` has no `Completions` heading, so TS-1's "every `api.md` heading" derives no resource. Either TS-1 excludes the file by name or the derivation adds `completions` from the spec's `POST /v1/complete`. A TS-1 ruling |
 
 No error is owned by an M2b step. M2c tasks 108 to 110 (`XParam`) show no error here, because the tests pass literal
-values and never name a `Param` type. Task 108 starts from this table.
+values and never name a `Param` type (a grep of the compiled files finds no `Param`). Task 108 starts from this table.
+The first measurement, before OD-51.1 and on `923d9e2f`, was 29 errors in 9 files: the same 27, plus 2 TS2339 in
+`completions.test.ts`, which the exclusion removes.
 
-**Parity tally: 47 passed, 3 skipped,** from `npx vitest run --project parity --maxWorkers=2` after `pnpm build`.
-That is **+8 on the M2b plan's 39 / 3**, not the brief's +5. `47 − 8 = 39` agrees with that baseline, and task 87's
-own count is not on this branch. The changes:
-- **+3, the brief's tests in `compile-runner.spec.ts`:** `the compile case reads 12 test files, compiles 10 and
-  excludes 2 by name`, `an outcome with 0 errors passes`, and `an outcome with errors reports them by TypeScript
-  code and file`.
+**Parity tally: 49 passed, 3 skipped,** from `npx vitest run --project parity --maxWorkers=2` after `pnpm build`, on
+the rebased branch, which holds M2b task 87. That is **+10 on task 87's 39 / 3** (§14), not the brief's +5. The
+changes:
+- **+3, the brief's tests in `compile-runner.spec.ts`:** `the compile case reads 12 test files, compiles 9 and
+  excludes 3 by name` (OD-51.1 changed the counts), `an outcome with 0 errors passes`, and `an outcome with errors
+  reports them by TypeScript code and file`.
 - **+2, the brief's refusals in `parity-workspace.spec.ts`:** a missing test-file copy, and a test file whose hash
   differs. Both name `pnpm parity:fetch`.
 - **+3, not in the brief: `pinned-source.spec.ts`,** the offline tests of the pin logic.
   - Include rules keep only the matching blobs.
   - The git blob hash check.
   - The two hosts and the commit-pinned URLs.
+- **+2, fix round 1, also in `pinned-source.spec.ts`:** a pin writes nothing when any listed file fails its git blob
+  hash, and nothing from a truncated listing (review finding 2).
 - **0 from the compile case:** it was a planned expected failure and is still one.
