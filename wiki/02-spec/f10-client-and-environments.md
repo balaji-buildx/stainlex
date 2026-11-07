@@ -225,6 +225,12 @@ Every other runtime feature reads its settings from the client this feature buil
     `stringifyQuery`) and a multipart body (inside `multipartFormRequestOptions`) also start with it,
     under the call's own value. The wire forms are in the [F15](f15-file-uploads.md) note of the same
     date.
+  - A body sent whole as binary or text is no object, so ruling N6 covers it too: the option is not
+    sent on it. That is no longer silent (P1): when any written method has such a body, each
+    `send_as_body_param` raises `Config/KeyNotApplicable` (**Warning**) at that key, naming those
+    endpoints (`put /raw, put /notes`). It is a Warning, not the code's usual Error, because the key
+    still applies to every object body; the severity is stainlex's own and awaits confirmation
+    ([F4](f04-diagnostics.md) note of the same date). A JSON body sent whole keeps N6's silent rule.
 - Reference: [config reference](../03-stainless-reference/config-reference.md),
   [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md).
 

@@ -91,7 +91,7 @@ export class ClientModelService {
     const securitySchemes = this.buildSecuritySchemes(options, specSchemes, context);
     this.reportMissingSecuritySchemes(options, specSchemes, context);
     this.parts.securitySchemeSourceService.reportMissingRootSecurity(context);
-    this.parts.clientOptionModelService.reportInertPathTransports(options, writtenMethods, context);
+    this.parts.clientOptionModelService.reportUnsentTransports(options, writtenMethods, context);
     this.parts.securityRoleCheckService.reportInvalidRoles(options, securitySchemes, context);
     this.parts.securitySchemeAuthService.reportDigestSchemes(securitySchemes, context);
     this.parts.securitySchemeAuthService.reportUnappliedConfigAuth(

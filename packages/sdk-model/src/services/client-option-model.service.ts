@@ -9,6 +9,7 @@ import {
 import { OptionTransportLocation } from '../enums/option-transport-location.enum.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
+import { RequestEncoding } from '../enums/request-encoding.enum.js';
 import type { ClientOptionValue, IClientOptionModel } from '../interfaces/i-client-option-model.js';
 import type { IHeaderEntryModel } from '../interfaces/i-header-entry-model.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
@@ -22,6 +23,12 @@ const primitiveKindByOptionType: Readonly<Record<IClientOptionConfig['type'], Pr
   string: PrimitiveKind.string,
   integer: PrimitiveKind.integer,
 };
+
+/** The encodings of a body sent whole, which no body option can join (ruling N6). */
+const wholeBodyEncodings: readonly RequestEncoding[] = [
+  RequestEncoding.binary,
+  RequestEncoding.text,
+];
 
 /**
  * Whether a config value is a value of each option `type`: a `number` takes finite numbers only
@@ -74,6 +81,23 @@ export class ClientOptionModelService {
   }
 
   /**
+   * Reports each option transport some methods never send, so none is dropped silently (P1):
+   * `reportInertPathTransports` and `reportWholeBodyTransports`.
+   *
+   * @param options - the client options.
+   * @param methods - every method of the SDK.
+   * @param context - the config positions and the collector.
+   */
+  reportUnsentTransports(
+    options: readonly IClientOptionModel[],
+    methods: readonly IMethodModel[],
+    context: ISdkModelBuildContext,
+  ): void {
+    this.reportInertPathTransports(options, methods, context);
+    this.reportWholeBodyTransports(options, methods, context);
+  }
+
+  /**
    * Raises `Config/NotYetHonoured` (Warning) at each `send_as_path_param` that names no path
    * parameter of any method: the option would never be sent, so a misspelt name is surfaced (P1).
    * Unconfirmed name.
@@ -82,7 +106,7 @@ export class ClientOptionModelService {
    * @param methods - every method of the SDK.
    * @param context - the config positions and the collector.
    */
-  reportInertPathTransports(
+  private reportInertPathTransports(
     options: readonly IClientOptionModel[],
     methods: readonly IMethodModel[],
     context: ISdkModelBuildContext,
@@ -111,6 +135,56 @@ export class ClientOptionModelService {
         location: { spec: null, config: context.configDocument.positions.positionOf(keyPath) },
         target: null,
         fix: `Name a path parameter of the spec in ${keyPath}, or remove it.`,
+      });
+    }
+  }
+
+  /**
+   * Raises `Config/KeyNotApplicable` (Warning) at each `send_as_body_param` when some method sends
+   * its body whole as binary or text: such a body is no object, so the option is never sent on it
+   * (ruling N6), and P1 forbids dropping it silently. One finding per option names every such
+   * endpoint. The key still applies to the methods with an object body, so it is a Warning, not the
+   * code's usual Error. Unconfirmed against Stainless.
+   *
+   * @remarks
+   * An option bound to a security scheme is skipped, because its scheme alone sends it (the writers
+   * never join it to a body). A JSON body sent whole is outside this check, as ruling N6 leaves it.
+   *
+   * @param options - the client options.
+   * @param methods - every method of the SDK.
+   * @param context - the config positions and the collector.
+   */
+  private reportWholeBodyTransports(
+    options: readonly IClientOptionModel[],
+    methods: readonly IMethodModel[],
+    context: ISdkModelBuildContext,
+  ): void {
+    const endpoints = methods
+      .filter(
+        ({ requestEncoding }) =>
+          requestEncoding !== null && wholeBodyEncodings.includes(requestEncoding),
+      )
+      .map(({ httpMethod, path }) => `${httpMethod} ${path}`);
+    if (endpoints.length === 0) {
+      return;
+    }
+    for (const { name, transport, securitySchemeName } of options) {
+      if (transport?.location !== OptionTransportLocation.body || securitySchemeName !== null) {
+        continue;
+      }
+      const keyPath = this.keyPathService.format([
+        'client_settings',
+        'opts',
+        name,
+        'send_as_body_param',
+      ]);
+      context.collector.add({
+        code: 'Config/KeyNotApplicable',
+        severity: DiagnosticSeverity.warning,
+        message: `${keyPath} does not apply to a binary or text body, so ${transport.name} is not sent on ${endpoints.join(', ')}.`,
+        location: { spec: null, config: context.configDocument.positions.positionOf(keyPath) },
+        target: null,
+        fix: 'Accept that these endpoints go without the option, or send it in a header or the query instead.',
       });
     }
   }

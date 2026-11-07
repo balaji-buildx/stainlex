@@ -749,4 +749,44 @@ describe('body options in form and multipart bodies (F10 contract 6, F15, UNCONF
     expect(outcome.output).toBe('');
     expect(outcome.status).toBe(0);
   });
+
+  it('a body option on a binary or text body is a KeyNotApplicable warning, never dropped silently (P1, N6)', async () => {
+    const wholeBodies = [
+      '  /raw:',
+      '    put:',
+      '      requestBody:',
+      '        required: true',
+      '        content: { application/octet-stream: { schema: { type: string, format: binary } } }',
+      "      responses: { '204': { description: ok } }",
+      '  /notes:',
+      '    put:',
+      '      requestBody:',
+      '        required: true',
+      '        content: { text/plain: { schema: { type: string } } }',
+      "      responses: { '204': { description: ok } }",
+    ];
+    const { findings } = await buildModel(
+      formConfigYaml.replace(
+        '      upload: post /uploads',
+        [
+          '      upload: post /uploads',
+          '      put_raw: put /raw',
+          '      write_note: put /notes',
+        ].join('\n'),
+      ),
+      [formSpecYaml, ...wholeBodies].join('\n'),
+    );
+    const notApplicable = findings.filter(({ code }) => code === 'Config/KeyNotApplicable');
+
+    expect(
+      notApplicable.map(({ severity, location }) => [severity, location.config?.keyPath]),
+    ).toEqual([[DiagnosticSeverity.warning, 'client_settings.opts.tenant.send_as_body_param']]);
+    expect(notApplicable[0]?.message).toContain('put /raw, put /notes');
+  });
+
+  it('a body option with only object bodies raises no KeyNotApplicable', async () => {
+    const { findings } = await buildModel(formConfigYaml, formSpecYaml);
+
+    expect(findings.filter(({ code }) => code === 'Config/KeyNotApplicable')).toEqual([]);
+  });
 });

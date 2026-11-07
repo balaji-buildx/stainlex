@@ -110,7 +110,7 @@ code, except at Fatal severity.
 | Code | Severity | Raised when | Specified on |
 |---|---|---|---|
 | `Config/NotYetHonoured` | Warning if it enables a target not yet shipped (target skipped); Error if it changes a generated target's output; Note otherwise | A documented key's owning feature has not shipped | [F2](f02-config-file.md), [key mapping](../04-migration/key-mapping.md) |
-| `Config/KeyNotApplicable` | Error | A config key is written where it can never apply, so it is ignored: `to` on an `http` method, `endpoint` on an alias method, or a resource key `$client` or `$shared` cannot hold ([D49](../06-decisions/decision-log-phase-1.md), ruling M45) | [F6](f06-resources-and-methods.md) |
+| `Config/KeyNotApplicable` | Error; **Warning** for a client option's `send_as_body_param` that some methods cannot apply (dated note below) | A config key is written where it can never apply, so it is ignored: `to` on an `http` method, `endpoint` on an alias method, or a resource key `$client` or `$shared` cannot hold ([D49](../06-decisions/decision-log-phase-1.md), ruling M45) | [F6](f06-resources-and-methods.md) |
 | `Config/DiscoveryStep` | Note | `--verbose` is on and a discovery step found the config file; it names the step and the workspace-relative path | [F2](f02-config-file.md) |
 | `Config/UndocumentedKey` | Warning; **Error** for an unknown target name ([D18](../06-decisions/decision-log.md)) | A config key or `x-stainless-*` extension appears in no documented Stainless source | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
 | `Config/WorkspaceFileShadowed` | Warning | `.stainlex/workspace.json` and `.stainless/workspace.json` sit in the same directory, so the `.stainlex` one wins | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
@@ -189,6 +189,13 @@ code, except at Fatal severity.
    output. With the default threshold, the same build exits zero.
 4. `--format json` output for the same inputs is byte-identical across two runs.
 5. An attempt to ignore `OpenAPISpecFatalError` is itself an Error.
+
+**Note, 2026-11-07 (M2a × M2b integration fix-ups, ruling N6).** `Config/KeyNotApplicable` may also be
+raised as a **Warning**, at a client option's `send_as_body_param`, when some written method sends its
+body whole as binary or text: that body is not an object, so the option is never sent there (P1). The
+key still applies to every other method, so the run is not failed, which an Error would do. The code is
+D49's; the Warning severity is stainlex's own choice and awaits the user's confirmation
+([F10](f10-client-and-environments.md) note of the same date).
 
 **M1a status** (2026-11-02, `in-progress`). Every acceptance criterion passes as a test named
 `f4-acceptance-N`: config plan task 5 built the ignore rules (the three `location` forms, stale-ignore
