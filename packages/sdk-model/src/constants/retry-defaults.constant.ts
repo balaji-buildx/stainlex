@@ -22,3 +22,9 @@ export const retryDefaults: IRetryPolicyModel = {
  * (M2a task 28).
  */
 export const timeoutDefaultMs = 60000;
+
+/**
+ * The milliseconds in one second: the config writes retry delays in seconds and durations may count
+ * seconds, while the SDK model holds milliseconds (F12, M2a task 28).
+ */
+export const millisecondsPerSecond = 1000;

@@ -1,6 +1,7 @@
 import type { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 
+import { millisecondsPerSecond } from '../constants/retry-defaults.constant.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 
 /**
@@ -11,7 +12,12 @@ const isoDurationPattern =
   /^P(?!$)(?:(\d+)D)?(?:T(?=\d)(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/;
 
 /** The milliseconds in one day, hour, minute and second, in the order the pattern captures them. */
-const millisecondsPerField: readonly number[] = [86_400_000, 3_600_000, 60_000, 1000];
+const millisecondsPerField: readonly number[] = [
+  86_400 * millisecondsPerSecond,
+  3600 * millisecondsPerSecond,
+  60 * millisecondsPerSecond,
+  millisecondsPerSecond,
+];
 
 /**
  * Reads the timeouts of `stainless.yml`: `client_settings.default_timeout` and a method's
@@ -23,7 +29,13 @@ const millisecondsPerField: readonly number[] = [86_400_000, 3_600_000, 60_000, 
  * milliseconds is not fixed. The config schema checks only that the value is a number or a string,
  * so this is the one place the grammar lives, and a bad value is `Config/InvalidDuration` (Error) at
  * its key, beside every other finding. Which ISO 8601 forms Stainless itself accepts is UNCONFIRMED:
- * the config reference says only "ms or ISO 8601".
+ * the config reference says only "ms or ISO 8601". Two refusals in particular are stainlex's own and
+ * UNCONFIRMED: a quoted millisecond value such as `'60000'`, and a lowercase duration such as
+ * `pt60s`. If Stainless accepts either, stainlex fails a file Stainless builds.
+ *
+ * A known limit (M2a task 28 fix round 1): a timeout above 2,147,483,647 ms (2³¹−1, about 24.8 days,
+ * for example `P30D`) is accepted, but Node's `setTimeout` clamps it to 1 ms, so every attempt of the
+ * generated client times out at once. It is not refused; the controller logs it as a decision.
  */
 export class DurationService {
   /**
@@ -91,7 +103,7 @@ export class DurationService {
           : {
               code: 'Config/InvalidDuration',
               severity: DiagnosticSeverity.error,
-              message: `${keyPath} is ${JSON.stringify(value)}, which is neither a whole number of milliseconds nor an ISO 8601 duration of days, hours, minutes and seconds, so the default applies.`,
+              message: `${keyPath} is ${JSON.stringify(value)}, which is neither a whole number of milliseconds nor an ISO 8601 duration of days, hours, minutes and seconds, so it is ignored and the timeout it would override applies.`,
               location,
               target: null,
               fix: 'Write milliseconds, such as 60000, or an ISO 8601 duration, such as PT60S.',

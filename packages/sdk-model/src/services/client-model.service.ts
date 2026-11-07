@@ -3,7 +3,11 @@ import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSecurityScheme } from '@stainlex/openapi';
 
 import { parameterLocationByIn } from '../constants/openapi.constant.js';
-import { retryDefaults, timeoutDefaultMs } from '../constants/retry-defaults.constant.js';
+import {
+  millisecondsPerSecond,
+  retryDefaults,
+  timeoutDefaultMs,
+} from '../constants/retry-defaults.constant.js';
 import { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IClientModelParts } from '../interfaces/i-client-model-parts.js';
@@ -28,9 +32,6 @@ const defaultHeadersKeyTokens = ['client_settings', 'default_headers'];
 
 /** The key tokens of the client's timeout of one attempt (F12 contract 1). */
 const defaultTimeoutKeyTokens = ['client_settings', 'default_timeout'];
-
-/** The milliseconds in one second, for the retry delays the config writes in seconds. */
-const millisecondsPerSecond = 1000;
 
 /**
  * Builds the client model: the client class, its options and the security schemes they supply,

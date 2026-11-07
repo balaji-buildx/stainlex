@@ -122,11 +122,15 @@ export const clientSettingsSchema: SchemaObject = group(
     }),
     omit_stainless_headers: flag('Stops every X-Stainless-* header from being sent.'),
     default_headers: { type: 'object', description: 'Headers sent on every request.' },
-    default_timeout: either(['number', 'string'], 'The default timeout of one request.'),
+    default_timeout: either(
+      ['number', 'string'],
+      'The default timeout of one request: milliseconds, or an ISO 8601 duration of days to seconds such as PT60S.',
+      { examples: [60000, 'PT60S'] },
+    ),
     default_retries: group('The retry policy for failed requests.', {
-      max_retries: whole('Retries per request; 0 turns retrying off.'),
-      initial_delay_seconds: real('The wait before the first retry.'),
-      max_delay_seconds: real('The cap on the exponential backoff.'),
+      max_retries: { ...whole('Retries per request; 0 turns retrying off.'), minimum: 0 },
+      initial_delay_seconds: { ...real('The wait before the first retry.'), minimum: 0 },
+      max_delay_seconds: { ...real('The cap on the exponential backoff.'), minimum: 0 },
     }),
     response_headers: mapOf(text('A header value.'), 'Purpose unconfirmed in the reference.'),
     python: group('Python-only client settings.', {

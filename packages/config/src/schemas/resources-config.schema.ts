@@ -153,8 +153,12 @@ const methodObject: SchemaObject = group('A method written as an object.', {
     additionalProperties: { type: 'string' },
   }),
   default_request_options: group('Per-method request options.', {
-    timeout: either(['number', 'string', 'null'], 'The per-method timeout.'),
-    max_retries: real('The per-method retry count.'),
+    timeout: either(
+      ['number', 'string', 'null'],
+      'The per-method timeout: milliseconds, or an ISO 8601 duration of days to seconds such as PT60S.',
+      { examples: [60000, 'PT60S'] },
+    ),
+    max_retries: { ...real('The per-method retry count.'), minimum: 0 },
   }),
   docs: group('Snippet documentation of the method.', {
     response_property: either(['string', 'boolean'], 'The response property snippets refer to.'),

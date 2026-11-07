@@ -129,7 +129,7 @@ interface IGeneratedClient {
 
 /** The part of the generated `src/client.ts` these tests import. */
 interface IGeneratedClientModule {
-  Acme: new (options: Record<string, string>) => IGeneratedClient;
+  Acme: new (options: Record<string, string | number>) => IGeneratedClient;
 }
 
 /**
@@ -241,6 +241,13 @@ describe('method request defaults in TypeScript (F12 contract 2, M2-Q45, M2a tas
     stubServer.reset(() => ({ status: 503, body: {} }));
     await expect(client.cards.export({ maxRetries: 1 })).rejects.toThrow();
     expect(stubServer.received).toHaveLength(2);
+  });
+
+  it('a method maxRetries 0 beats a constructor maxRetries 5: a 503 gets one attempt', async () => {
+    const client = new Acme({ baseURL: stubServer.baseUrl, maxRetries: 5 });
+    stubServer.reset(() => ({ status: 503, body: {} }));
+    await expect(client.cards.export()).rejects.toThrow();
+    expect(stubServer.received).toHaveLength(1);
   });
 
   it('the SDK compiles strictly, with its generated tests, and nothing is unwritable', () => {

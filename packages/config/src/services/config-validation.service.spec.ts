@@ -296,6 +296,71 @@ describe('ConfigValidationService', () => {
     expect(config?.client_settings?.default_timeout).toBe('fast');
   });
 
+  it('a client default_timeout of a boolean is still Config/SchemaViolation', () => {
+    const { config, diagnostics } = validateData({
+      ...defaultedSections,
+      organization: { name: 'acme' },
+      client_settings: { default_timeout: true },
+    });
+
+    expect(config).toBeNull();
+    expect(
+      diagnostics.map(({ code, location }) => [code, location.config?.keyPath]),
+    ).toContainEqual(['Config/SchemaViolation', 'client_settings.default_timeout']);
+  });
+
+  it('a negative retry count or delay is Config/SchemaViolation at its key (F12, M2a task 28)', () => {
+    const { config, diagnostics } = validateData({
+      ...defaultedSections,
+      organization: { name: 'acme' },
+      client_settings: {
+        default_retries: { max_retries: -1, initial_delay_seconds: -0.5, max_delay_seconds: -3 },
+      },
+      resources: {
+        cards: {
+          methods: {
+            list: { endpoint: 'get /cards', default_request_options: { max_retries: -1 } },
+          },
+        },
+      },
+    });
+
+    expect(config).toBeNull();
+    expect(
+      diagnostics
+        .map(({ code, location }) => [code, location.config?.keyPath])
+        .filter(([, keyPath]) => keyPath?.includes('.default_') === true),
+    ).toEqual([
+      ['Config/SchemaViolation', 'client_settings.default_retries.max_retries'],
+      ['Config/SchemaViolation', 'client_settings.default_retries.initial_delay_seconds'],
+      ['Config/SchemaViolation', 'client_settings.default_retries.max_delay_seconds'],
+      [
+        'Config/SchemaViolation',
+        'resources.cards.methods.list.default_request_options.max_retries',
+      ],
+    ]);
+  });
+
+  it('zero retries, zero delays and a fractional method max_retries validate', () => {
+    const { config, diagnostics } = validateData({
+      ...defaultedSections,
+      organization: { name: 'acme' },
+      client_settings: {
+        default_retries: { max_retries: 0, initial_delay_seconds: 0, max_delay_seconds: 0 },
+      },
+      resources: {
+        cards: {
+          methods: {
+            list: { endpoint: 'get /cards', default_request_options: { max_retries: 1.5 } },
+          },
+        },
+      },
+    });
+
+    expect(diagnostics).toEqual([]);
+    expect(config).not.toBeNull();
+  });
+
   it('a method timeout of a boolean is still Config/SchemaViolation', () => {
     const { config, diagnostics } = validateData({
       ...defaultedSections,

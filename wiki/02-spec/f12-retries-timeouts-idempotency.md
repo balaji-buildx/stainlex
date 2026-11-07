@@ -118,9 +118,21 @@ suggestion (P7).
   - **`timeout: null` (N8)** is `Config/NotYetHonoured` (Error) at the key. Whether it means "no
     timeout" or "the client's timeout" is UNCONFIRMED, so the client's timeout applies.
   - A negative or fractional `max_retries`, and a negative delay, are written as given; nothing
-    refuses them yet.
+    refuses them yet (amended by fix round 1, below).
   - Task 27's refusal of `resources.$client.default_request_options` (resource level, `headers`
     only) stays: this task honours only the method-level key.
+- **Note, 2026-11-07 (M2a task 28, fix round 1).** This amends the note above where it differs:
+  - Two refusals are stainlex's own and UNCONFIRMED: a quoted millisecond value such as `'60000'`, and
+    a lowercase duration such as `pt60s`. Both are `Config/InvalidDuration` (Error). If Stainless
+    accepts either, stainlex fails a file Stainless builds.
+  - **Known limit.** A timeout above 2,147,483,647 ms (2³¹−1, about 24.8 days, for example `P30D`) is
+    accepted, but Node's `setTimeout` clamps it to 1 ms, so every attempt of the TypeScript client
+    times out at once. It is not refused; the controller logs it as a decision.
+  - A negative `max_retries` (client or method), `initial_delay_seconds` or `max_delay_seconds` is now
+    `Config/SchemaViolation` (Error) at its key (`minimum: 0`). A fractional method `max_retries` is
+    still written as given, because the config reference types it as a number.
+  - The two timeout keys' schema descriptions now state the format (milliseconds, or an ISO 8601
+    duration of days to seconds such as `PT60S`) and give `examples: [60000, 'PT60S']`.
 
 **Out of scope**
 - Circuit breakers, rate-limit token buckets and hedged requests. Stainless has none of these.
