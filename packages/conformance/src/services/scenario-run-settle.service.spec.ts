@@ -85,6 +85,7 @@ function runWithClient(closeAfterMs: number): Promise<IScenarioResult> {
             requestedOrigins: [],
             refusedOrigins: [],
             faults: [],
+            logs: [],
           }),
           exitCode: 0,
           isTimedOut: false,

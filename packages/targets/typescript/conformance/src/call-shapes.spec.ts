@@ -137,7 +137,11 @@ describe('runCalls, the call shapes', () => {
       signing.payload,
     );
 
-    expect(report).toEqual({ outcomes: [{ result: { type: 'card.created' } }], faults: [] });
+    expect(report).toEqual({
+      outcomes: [{ result: { type: 'card.created' } }],
+      faults: [],
+      logs: [],
+    });
     expect(receivedArguments).toEqual([
       [
         signing.payload,
@@ -186,6 +190,7 @@ describe('runCalls, the call shapes', () => {
         },
       ],
       faults: [],
+      logs: [],
     });
   });
 
@@ -223,7 +228,7 @@ describe('runCalls, the call shapes', () => {
   ])('%s is a fault, and no method runs', async (_case, call, fault) => {
     const report = await runCalls({ default: Acme }, nameMap, inputOf([call]), runEnvironment);
 
-    expect(report).toEqual({ outcomes: [{}], faults: [fault] });
+    expect(report).toEqual({ outcomes: [{}], faults: [fault], logs: [] });
     expect(receivedArguments).toEqual([]);
   });
 
@@ -238,6 +243,6 @@ describe('runCalls, the call shapes', () => {
       runEnvironment,
     );
 
-    expect(report).toEqual({ outcomes: [{ missing: true }, { result: 1 }], faults: [] });
+    expect(report).toEqual({ outcomes: [{ missing: true }, { result: 1 }], faults: [], logs: [] });
   });
 });

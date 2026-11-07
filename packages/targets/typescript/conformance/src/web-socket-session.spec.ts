@@ -238,6 +238,7 @@ describe('runCalls, the webSocketSession mode', () => {
     expect(report).toEqual({
       outcomes: [{ result: { received: [{ type: 'pong' }], closeCode: 1000, reconnects: 0 } }],
       faults: [],
+      logs: [],
     });
     expect(importedPaths).toEqual(['resources/realtime/ws']);
     const [connection] = builtConnections;
@@ -370,6 +371,7 @@ describe('runCalls, the webSocketSession mode', () => {
     expect(report).toEqual({
       outcomes: [{}],
       faults: ['call 0: no reconnecting item arrived within 10000 ms'],
+      logs: [],
     });
     expect(builtConnections[0]?.sent).toEqual([]);
     expect(builtConnections[0]?.closedWith).toEqual({ code: 1000, reason: '' });
@@ -388,6 +390,7 @@ describe('runCalls, the webSocketSession mode', () => {
     expect(report).toEqual({
       outcomes: [{ result: { received: [{ type: 'pong' }], closeCode: 1000, reconnects: 0 } }],
       faults: [],
+      logs: [],
     });
     expect(importedPaths).toEqual(['resources/realtime/websocket']);
   });
@@ -403,6 +406,7 @@ describe('runCalls, the webSocketSession mode', () => {
     expect(report).toEqual({
       outcomes: [{}],
       faults: ["call 0: target 'realtime.nodeOnly' has no browser WebSocket class in the name map"],
+      logs: [],
     });
     expect(builtConnections).toEqual([]);
   });
@@ -461,7 +465,7 @@ describe('runCalls, the webSocketSession mode', () => {
   ])('%s is a fault (extra)', async (_case, input, environment, fault) => {
     const report = await runCalls({ default: Acme }, nameMap, input, environment);
 
-    expect(report).toEqual({ outcomes: [{}], faults: [fault] });
+    expect(report).toEqual({ outcomes: [{}], faults: [fault], logs: [] });
     expect(builtConnections).toEqual([]);
   });
 
@@ -473,7 +477,7 @@ describe('runCalls, the webSocketSession mode', () => {
       environmentWith(),
     );
 
-    expect(report).toEqual({ outcomes: [{ missing: true }], faults: [] });
+    expect(report).toEqual({ outcomes: [{ missing: true }], faults: [], logs: [] });
     expect(importedPaths).toEqual([]);
   });
 
@@ -501,6 +505,7 @@ describe('runCalls, the webSocketSession mode', () => {
       faults: [
         "call 0: target 'realtime.connect' is a WebSocket class, which only a webSocketSession call reaches",
       ],
+      logs: [],
     });
   });
 });

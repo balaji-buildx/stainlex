@@ -159,7 +159,7 @@ describe('runCalls, file arguments', () => {
     const params: unknown = receivedArguments[0]?.[0];
     const file: unknown =
       typeof params === 'object' && params !== null ? Reflect.get(params, 'file') : null;
-    expect(report).toEqual({ outcomes: [{ result: { id: 'file_1' } }], faults: [] });
+    expect(report).toEqual({ outcomes: [{ result: { id: 'file_1' } }], faults: [], logs: [] });
     expect(file).toBeInstanceOf(ReadStream);
     if (file instanceof ReadStream) {
       expect(file.path).toBe(filePath);
@@ -243,6 +243,7 @@ describe('runCalls, file arguments', () => {
     expect(report).toEqual({
       outcomes: [{}],
       faults: ["call 0: file argument 'file' needs toFile, and the SDK exports none"],
+      logs: [],
     });
     expect(receivedArguments).toEqual([]);
   });
@@ -289,6 +290,6 @@ describe('runCalls, file arguments', () => {
       runEnvironment,
     );
 
-    expect(report).toEqual({ outcomes: [{ result: { id: 'file_1' } }], faults: [] });
+    expect(report).toEqual({ outcomes: [{ result: { id: 'file_1' } }], faults: [], logs: [] });
   });
 });
