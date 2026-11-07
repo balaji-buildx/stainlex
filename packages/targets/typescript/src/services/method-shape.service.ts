@@ -101,6 +101,7 @@ export class MethodShapeService {
       ),
       ...this.listCarriedFieldShapes(method, shape),
       ...this.listBodyShapes(method, shape),
+      ...this.listStreamingShapes(method, shape),
       ...this.listParameterShapes(method, shape),
       ...this.listContentParameterShapes(method, shape),
       ...this.pathParameterShapeService.listHeaderTypeShapes(method, shape, scope),
@@ -184,6 +185,27 @@ export class MethodShapeService {
               `success response sent as ${responseMediaType}`,
             ),
           ]),
+    ];
+  }
+
+  /**
+   * Lists a method the SDK model marks as streaming, unless its `streaming` skips TypeScript.
+   *
+   * @remarks
+   * Temporary (F14, M2b task 71): the writer does not write `Stream` or `JSONLDecoder` methods
+   * until task 73, which retires this refusal. Without it, a dual-mode method whose chosen response
+   * is JSON would be written as a plain JSON method with streaming silently dropped (P1).
+   */
+  private listStreamingShapes(method: IMethodModel, shape: MethodShapeFactory): IUnwritableShape[] {
+    const { streaming } = method;
+    if (streaming === null || streaming.excludedTargets.includes(typescriptTarget)) {
+      return [];
+    }
+    return [
+      shape(
+        UnwritableShapeKind.streamingMethod,
+        `the TypeScript streaming method (${streaming.format}) is not written yet`,
+      ),
     ];
   }
 

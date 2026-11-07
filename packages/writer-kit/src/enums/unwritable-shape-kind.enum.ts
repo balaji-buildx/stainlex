@@ -128,6 +128,12 @@ export enum UnwritableShapeKind {
    * would declare or export one name twice.
    */
   webSocketTypeNameClash = 'webSocketTypeNameClash',
+  /**
+   * A method the SDK model marks as streaming (F14): its `streaming` block, or a JSON Lines response
+   * (MB-1). Temporary: M2b task 73 writes streaming methods and retires this refusal, so a dual-mode
+   * method is never written as a plain JSON method in the meantime (P1).
+   */
+  streamingMethod = 'streamingMethod',
   /** A `type: webhook_unwrap` method (F17), written from task 80. */
   webhookUnwrapMethod = 'webhookUnwrapMethod',
 }

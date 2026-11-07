@@ -295,6 +295,9 @@ const m0RefuseCases: readonly IRefuseCase[] = [
         'method messages_batches.results: success response sent as application/x-jsonl',
     },
   },
+  // 2026-11-07 (M2b task 71): F14 now honours `streaming`, so the case is refused by the TypeScript
+  // writer's temporary `streamingMethod` shape instead of `Config/NotYetHonoured`. Task 73 writes
+  // streaming methods and retires this case for `wire.messages.create.streaming`.
   {
     id: 'refuse.streaming-config',
     kind: ParityCaseKind.refuse,
@@ -309,8 +312,9 @@ const m0RefuseCases: readonly IRefuseCase[] = [
       '',
     ].join('\n'),
     expectedRefusal: {
-      code: 'Config/NotYetHonoured',
-      messageFragment: 'resources.messages.methods.create.streaming is not honoured yet (F14',
+      code: 'Unsupported/NotYetWritten',
+      messageFragment:
+        'method messages.create: the TypeScript streaming method (sse) is not written yet',
     },
   },
 ];
