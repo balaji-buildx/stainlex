@@ -14,16 +14,17 @@ import type { ICallContext } from './interfaces/i-call-context';
 import type { ICallRunReport } from './interfaces/i-call-run-report';
 import type { IConformanceMethodName } from './interfaces/i-conformance-method-name';
 import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
-import type { IConformanceNamePair } from './interfaces/i-conformance-name-pair';
 import type { IDriverCallOutcome } from './interfaces/i-driver-call-outcome';
 import type { IDriverInput } from './interfaces/i-driver-input';
-import type { IJsonObject, JsonValue } from './interfaces/i-json-value';
-import type { IMappedOptions } from './interfaces/i-mapped-options';
+import type { JsonValue } from './interfaces/i-json-value';
 import type { IModeRun, ModeRunner } from './interfaces/i-mode-run';
 import type { IPreparedCall } from './interfaces/i-prepared-call';
+import type { IRunEnvironment } from './interfaces/i-run-environment';
 import type { IScenarioCall } from './interfaces/i-scenario-call';
 import type { SdkMethod } from './interfaces/i-sdk-method';
 import type { ISdkModule } from './interfaces/i-sdk-module';
+import { mapOptionNames } from './option-names';
+import { prepareWebSocketSession, runWebSocketSession } from './web-socket-session';
 
 /**
  * The modes this driver runs, by the text of the harness's `CallMode`, each with its runner. A mode
@@ -45,33 +46,6 @@ const modeRunners: ReadonlyMap<string, ModeRunner> = new Map<string, ModeRunner>
   ['consumeStream', runConsumeStreamMode],
   ['downloadToFile', runDownloadToFileMode],
 ]);
-
-/**
- * Renames options from neutral names to the SDK's through the name map's pairs.
- *
- * @param values - the options by neutral name.
- * @param pairs - the name pairs.
- * @returns the options by SDK name, and the neutral names with no pair.
- */
-function mapOptionNames(
-  values: IJsonObject,
-  pairs: readonly IConformanceNamePair[],
-): IMappedOptions {
-  const options: Record<string, JsonValue> = {};
-  const unknownNames: string[] = [];
-
-  for (const [name, value] of Object.entries(values)) {
-    const pair = pairs.find((candidate) => candidate.neutral === name);
-
-    if (pair === undefined) {
-      unknownNames.push(name);
-    } else {
-      options[pair.target] = value;
-    }
-  }
-
-  return { options, unknownNames };
-}
 
 /**
  * Walks the member path from the client to the method, and checks the method is there.
@@ -137,7 +111,7 @@ function buildLeadingArguments(
  * @param client - the built client.
  * @param nameMap - the SDK's name map.
  * @param call - the call.
- * @param context - the SDK's `toFile` and the run's folder.
+ * @param context - the SDK's `toFile`, the run's folder and the module importer.
  * @returns the call ready to run, or the faults that stop it running.
  */
 function prepareCall(
@@ -216,12 +190,36 @@ function runPreparedCall(prepared: IPreparedCall): Promise<IModeRun> {
 }
 
 /**
+ * Prepares and runs one call: a `webSocketSession` call through its own path, which reaches a class
+ * rather than a method, and every other call through its mode's runner.
+ *
+ * @param client - the built client.
+ * @param nameMap - the SDK's name map.
+ * @param call - the call.
+ * @param context - the SDK's `toFile`, the run's folder and the module importer.
+ * @returns how the call ended, or the faults that stopped it running.
+ */
+async function runCall(
+  client: object,
+  nameMap: IConformanceNameMap,
+  call: IScenarioCall,
+  context: ICallContext,
+): Promise<IModeRun | string[]> {
+  if (call.mode === 'webSocketSession') {
+    const session = prepareWebSocketSession(client, nameMap, call, context);
+    return Array.isArray(session) ? session : runWebSocketSession(session);
+  }
+  const prepared = prepareCall(client, nameMap, call, context);
+  return Array.isArray(prepared) ? prepared : runPreparedCall(prepared);
+}
+
+/**
  * Runs the calls against a built client, in order.
  *
  * @param client - the client.
  * @param nameMap - the SDK's name map.
  * @param calls - the calls.
- * @param context - the SDK's `toFile` and the run's folder.
+ * @param context - the SDK's `toFile`, the run's folder and the module importer.
  * @returns one outcome per call, and the faults, each naming its call.
  */
 async function runEachCall(
@@ -233,14 +231,12 @@ async function runEachCall(
   const report: ICallRunReport = { outcomes: [], faults: [] };
 
   for (const [index, call] of calls.entries()) {
-    const prepared = prepareCall(client, nameMap, call, context);
+    const run = await runCall(client, nameMap, call, context);
 
-    if (Array.isArray(prepared)) {
-      report.faults.push(...prepared.map((fault) => `call ${index}: ${fault}`));
+    if (Array.isArray(run)) {
+      report.faults.push(...run.map((fault) => `call ${index}: ${fault}`));
       report.outcomes.push({});
     } else {
-      const run = await runPreparedCall(prepared);
-
       report.outcomes.push(run.outcome);
 
       if (run.fault !== undefined) {
@@ -262,21 +258,23 @@ async function runEachCall(
  * - An unknown target, a method the SDK lacks, an unknown request option, a mode this driver does
  *   not run, a `bytes` or `stream` file argument with no `toFile` on the SDK, or what a mode needs
  *   and the SDK lacks (`withResponse`, a page, a stream, a `Response`) is a fault,
- *   and that call does not run. Every call that did not run reports `{}`, so the outcomes stay one
+ *   and that call does not run. So is a `webSocketSession` target with no WebSocket entry, module or
+ *   class, or a `reconnect` other than `continue`. Every call that did not run reports `{}`, so the outcomes stay one
  *   per call.
  * - A call that throws or rejects is an outcome, never a fault.
  *
  * @param sdk - the SDK's entry module.
  * @param nameMap - the SDK's name map.
  * @param input - the scenario's client options and calls, by neutral name.
- * @param runDirectory - `runs/<key>/`, the folder of the input file, where `downloadToFile` writes.
+ * @param environment - `runs/<key>/`, the folder of the input file, where `downloadToFile` writes, and
+ *   the importer that reaches an SDK module by its path.
  * @returns the outcomes and faults.
  */
 export function runCalls(
   sdk: ISdkModule,
   nameMap: IConformanceNameMap,
   input: IDriverInput,
-  runDirectory: string,
+  environment: IRunEnvironment,
 ): Promise<ICallRunReport> {
   const clientOptions = mapOptionNames(input.clientOptions, nameMap.clientOptions);
 
@@ -298,5 +296,5 @@ export function runCalls(
     return Promise.resolve({ outcomes: input.calls.map(() => outcome), faults: [] });
   }
 
-  return runEachCall(client, nameMap, input.calls, { toFile: sdk.toFile, runDirectory });
+  return runEachCall(client, nameMap, input.calls, { ...environment, toFile: sdk.toFile });
 }

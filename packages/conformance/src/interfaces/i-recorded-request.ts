@@ -1,3 +1,5 @@
+import type { JsonValue } from '@stainlex/config';
+
 import type { ResponseEnd } from '../enums/response-end.enum.js';
 import type { IRecordedBody } from './i-recorded-body.js';
 
@@ -27,4 +29,14 @@ export interface IRecordedRequest extends IRecordedBody {
   responseEnd: ResponseEnd | null;
   /** How many chunks of a `chunks` response were fully written before it ended; 0 for other actions. */
   chunksWritten: number;
+  /**
+   * The client's messages on an accepted WebSocket, in arrival order, each parsed as JSON (a message
+   * that is not JSON is kept as its text). `null` for every request that was not upgraded.
+   */
+  webSocketMessages: JsonValue[] | null;
+  /**
+   * The close code the server saw on an accepted WebSocket: 1006 when the socket ended with no close
+   * frame. `null` while it is open, and for every request that was not upgraded.
+   */
+  closeCode: number | null;
 }

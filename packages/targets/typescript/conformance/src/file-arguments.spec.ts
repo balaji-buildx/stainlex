@@ -8,11 +8,17 @@ import { runCalls } from './call-runner';
 import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
 import type { IDriverInput } from './interfaces/i-driver-input';
 import type { IJsonObject } from './interfaces/i-json-value';
+import type { IRunEnvironment } from './interfaces/i-run-environment';
 import type { ISdkFileOptions } from './interfaces/i-sdk-file-options';
 import type { ISdkModule } from './interfaces/i-sdk-module';
 
 /** The run's folder, holding `files/report.pdf` as the harness writes it. */
 const runDirectory = mkdtempSync(join(tmpdir(), 'stainlex-driver-files-'));
+/** The run's environment: its folder, and an importer these calls never reach. */
+const runEnvironment: IRunEnvironment = {
+  runDirectory,
+  importSdkModule: (modulePath) => Promise.reject(new Error(`no module ${modulePath}`)),
+};
 /** The file argument's path. */
 const filePath = join(runDirectory, 'report.pdf');
 /** The file's content. */
@@ -141,7 +147,7 @@ describe('runCalls, file arguments', () => {
       sdk,
       nameMap,
       inputWithFile({ path: filePath, name: 'report.pdf', source: 'path' }),
-      runDirectory,
+      runEnvironment,
     );
 
     const params: unknown = receivedArguments[0]?.[0];
@@ -166,7 +172,7 @@ describe('runCalls, file arguments', () => {
         type: 'application/pdf',
         source: 'bytes',
       }),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report.faults).toEqual([]);
@@ -179,7 +185,7 @@ describe('runCalls, file arguments', () => {
       { default: Acme, toFile },
       nameMap,
       inputWithFile({ path: filePath, name: 'report.pdf', source: 'stream' }),
-      runDirectory,
+      runEnvironment,
     );
 
     const [content, name, options] = toFileArguments[0] ?? [];
@@ -200,7 +206,7 @@ describe('runCalls, file arguments', () => {
       { default: Acme },
       nameMap,
       inputWithFile({ path: filePath, name: 'report.pdf', source: 'bytes' }),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report).toEqual({
@@ -219,7 +225,7 @@ describe('runCalls, file arguments', () => {
       calls: call === undefined ? [] : [{ ...call, args: { meta: nested } }],
     };
 
-    const report = await runCalls({ default: Acme, toFile }, nameMap, nestedInput, runDirectory);
+    const report = await runCalls({ default: Acme, toFile }, nameMap, nestedInput, runEnvironment);
 
     expect(report.faults).toEqual([]);
     expect(toFileArguments).toEqual([]);
@@ -249,7 +255,7 @@ describe('runCalls, file arguments', () => {
       { default: AcmeSignalAware, toFile: slowToFile },
       nameMap,
       abortInput,
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report).toEqual({ outcomes: [{ result: { id: 'file_1' } }], faults: [] });

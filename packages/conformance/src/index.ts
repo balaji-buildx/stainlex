@@ -73,6 +73,7 @@ export type { IScriptedResponse } from './interfaces/i-scripted-response.js';
 export type { IScriptedRoute } from './interfaces/i-scripted-route.js';
 export type { IScriptedServerHandle } from './interfaces/i-scripted-server-handle.js';
 export type { IValueMatcher } from './interfaces/i-value-matcher.js';
+export type { IWebSocketStep } from './interfaces/i-web-socket-step.js';
 export type { IDriverRunner } from './ports/driver-runner.port.js';
 export type { IMonotonicClock } from './ports/monotonic-clock.port.js';
 export type { IScriptedServer } from './ports/scripted-server.port.js';

@@ -24,6 +24,7 @@ import type { IScriptedServer } from '../ports/scripted-server.port.js';
 import { NodeScriptedServer } from './node.scripted-server.js';
 import { RequestBodyReaderService } from './request-body-reader.service.js';
 import { ScriptedResponseWriterService } from './scripted-response-writer.service.js';
+import { ScriptedWebSocketService } from './scripted-web-socket.service.js';
 
 const { scriptedServer, requestLogComparisonService } = createConformanceModule(
   createSourcePositionsModule().yamlSourceService,
@@ -259,6 +260,7 @@ describe('NodeScriptedServer', () => {
         fakeClock,
         new RequestBodyReaderService(),
         new ScriptedResponseWriterService(),
+        new ScriptedWebSocketService(),
       ),
     );
 

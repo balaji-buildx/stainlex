@@ -1,0 +1,325 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { runCalls } from './call-runner';
+import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
+import type { IDriverInput } from './interfaces/i-driver-input';
+import type { IJsonObject, JsonValue } from './interfaces/i-json-value';
+import type { IRunEnvironment } from './interfaces/i-run-environment';
+import type { IScenarioCall } from './interfaces/i-scenario-call';
+import type {
+  ISdkReconnectOptions,
+  ISdkWebSocketCloseOptions,
+  ISdkWebSocketConnection,
+  ISdkWebSocketMessage,
+  SdkWebSocketOptions,
+} from './interfaces/i-sdk-web-socket';
+import type { IWebSocketStep } from './interfaces/i-web-socket-step';
+
+/** Every module path the fake importer was asked for, in order. */
+let importedPaths: string[];
+/** Every fake connection built, in order. */
+let builtConnections: FakeRealtimeWS[];
+/** The items each new fake connection publishes as soon as it is built, before any step runs. */
+let itemsOnOpen: ISdkWebSocketMessage[];
+
+/** The fake SDK's client class. */
+class Acme {
+  constructor(readonly options: IJsonObject) {}
+}
+
+/**
+ * A fake generated `<Resource>WS`: like the runtime, it hands an item only to an iterator that exists
+ * when the item is published, and it answers `{type: ping}` with `{type: pong}`.
+ */
+class FakeRealtimeWS implements ISdkWebSocketConnection {
+  readonly sent: JsonValue[] = [];
+  closedWith: ISdkWebSocketCloseOptions | null = null;
+  private readonly buffered: ISdkWebSocketMessage[] = [];
+  private isIterated = false;
+  private wake: (() => void) | null = null;
+
+  constructor(
+    readonly client: object,
+    readonly options: SdkWebSocketOptions,
+  ) {
+    builtConnections.push(this);
+    const opening = [...itemsOnOpen];
+    // Published a microtask later, as the runtime's socket events are.
+    queueMicrotask(() => {
+      opening.forEach((item) => {
+        this.publish(item);
+      });
+    });
+  }
+
+  send(event: JsonValue): void {
+    this.sent.push(event);
+    if (typeof event === 'object' && event !== null && Reflect.get(event, 'type') === 'ping') {
+      this.publish({ type: 'message', message: { type: 'pong' } });
+    }
+  }
+
+  close(options: ISdkWebSocketCloseOptions): void {
+    this.closedWith = options;
+    this.publish({ type: 'close', code: options.code });
+  }
+
+  [Symbol.asyncIterator](): AsyncIterator<ISdkWebSocketMessage> {
+    this.isIterated = true;
+    return this.iterate();
+  }
+
+  private publish(item: ISdkWebSocketMessage): void {
+    if (this.isIterated) {
+      this.buffered.push(item);
+      this.wake?.();
+    }
+  }
+
+  private async *iterate(): AsyncGenerator<ISdkWebSocketMessage> {
+    for (;;) {
+      const item = this.buffered.shift();
+      if (item === undefined) {
+        await new Promise<void>((resolve) => {
+          this.wake = resolve;
+        });
+        continue;
+      }
+      yield item;
+      if (item.type === 'close') {
+        return;
+      }
+    }
+  }
+}
+
+/**
+ * Narrows a built option to the runtime's reconnect options.
+ *
+ * @param value - the option.
+ * @returns whether it has an `onReconnecting` function.
+ */
+function isReconnectOptions(value: unknown): value is ISdkReconnectOptions {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof Reflect.get(value, 'onReconnecting') === 'function'
+  );
+}
+
+/** The name-map entry of the WebSocket target, with the entry task 66 writes. */
+const realtimeConnect = {
+  neutral: 'realtime.connect',
+  memberPath: ['realtime', 'connect'],
+  positionalArguments: [],
+  hasParamsArgument: false,
+  webSocketEntry: { modulePath: 'resources/realtime/ws', className: 'RealtimeWS' },
+};
+
+/** A target whose entry names no WebSocket class. */
+const realtimeWithoutEntry = {
+  neutral: 'realtime.plain',
+  memberPath: ['realtime', 'plain'],
+  positionalArguments: [],
+  hasParamsArgument: false,
+};
+
+const nameMap: IConformanceNameMap = {
+  clientOptions: [{ neutral: 'api_key', target: 'apiKey' }],
+  requestOptions: [
+    { neutral: 'query', target: 'query' },
+    { neutral: 'reconnect', target: 'reconnect' },
+  ],
+  methods: [realtimeConnect, realtimeWithoutEntry],
+};
+
+/**
+ * Builds a run environment whose importer answers with the given module.
+ *
+ * @param module - what every import resolves to; `null` makes it reject.
+ * @returns the environment.
+ */
+function environmentWith(module: object | null = { RealtimeWS: FakeRealtimeWS }): IRunEnvironment {
+  return {
+    runDirectory: '.',
+    importSdkModule: (modulePath): Promise<object> => {
+      importedPaths.push(modulePath);
+      return module === null
+        ? Promise.reject(new Error(`Cannot find module '${modulePath}'`))
+        : Promise.resolve(module);
+    },
+  };
+}
+
+/**
+ * Builds the driver input of one `webSocketSession` call.
+ *
+ * @param session - the client's steps.
+ * @param overrides - the call's fields that differ.
+ * @returns the input.
+ */
+function sessionInput(
+  session: IWebSocketStep[],
+  overrides: Partial<IScenarioCall> = {},
+): IDriverInput {
+  return {
+    serverOrigin: 'http://127.0.0.1:4555',
+    fixtureHostSuffix: '.conformance.invalid',
+    clientOptions: { api_key: 'k' },
+    calls: [{ target: 'realtime.connect', mode: 'webSocketSession', session, ...overrides }],
+  };
+}
+
+beforeEach(() => {
+  importedPaths = [];
+  builtConnections = [];
+  itemsOnOpen = [];
+});
+
+describe('runCalls, the webSocketSession mode', () => {
+  it('a session sends {type: ping} and receives {type: pong}', async () => {
+    const report = await runCalls(
+      { default: Acme },
+      nameMap,
+      sessionInput([{ send: { type: 'ping' } }, { receive: 1 }, { waitMs: 5 }, { close: 1000 }]),
+      environmentWith(),
+    );
+
+    expect(report).toEqual({
+      outcomes: [{ result: { received: [{ type: 'pong' }], closeCode: 1000, reconnects: 0 } }],
+      faults: [],
+    });
+    expect(importedPaths).toEqual(['resources/realtime/ws']);
+    const [connection] = builtConnections;
+    expect(connection?.client).toBeInstanceOf(Acme);
+    expect(connection?.options).toEqual({});
+    expect(connection?.sent).toEqual([{ type: 'ping' }]);
+    expect(connection?.closedWith).toEqual({ code: 1000, reason: '' });
+  });
+
+  it('an item published before the first step is not lost, because iteration starts at once', async () => {
+    itemsOnOpen = [
+      { type: 'message', message: { type: 'hello' } },
+      { type: 'close', code: 1006 },
+    ];
+
+    const report = await runCalls(
+      { default: Acme },
+      nameMap,
+      sessionInput([{ waitMs: 5 }, { receive: 1 }]),
+      environmentWith(),
+    );
+
+    expect(report.outcomes).toEqual([
+      { result: { received: [{ type: 'hello' }], closeCode: 1006, reconnects: 0 } },
+    ]);
+  });
+
+  it('after the last step the session reads on to the close item for its code (extra)', async () => {
+    itemsOnOpen = [
+      { type: 'message', message: { type: 'hello' } },
+      { type: 'error' },
+      { type: 'message', message: { type: 'late' } },
+      { type: 'close', code: 1006 },
+    ];
+
+    const report = await runCalls(
+      { default: Acme },
+      nameMap,
+      sessionInput([{ receive: 1 }]),
+      environmentWith(),
+    );
+
+    expect(report.outcomes).toEqual([
+      {
+        result: { received: [{ type: 'hello' }, { type: 'late' }], closeCode: 1006, reconnects: 0 },
+      },
+    ]);
+  });
+
+  it('reconnect continue installs a handler returning nothing, and reconnected items are counted', async () => {
+    itemsOnOpen = [
+      { type: 'reconnecting' },
+      { type: 'reconnected' },
+      { type: 'message', message: { type: 'ack' } },
+    ];
+
+    const report = await runCalls(
+      { default: Acme },
+      nameMap,
+      sessionInput([{ receive: 1 }, { close: 1000 }], {
+        requestOptions: { reconnect: 'continue', query: { a: '1' } },
+      }),
+      environmentWith(),
+    );
+
+    expect(report.outcomes).toEqual([
+      { result: { received: [{ type: 'ack' }], closeCode: 1000, reconnects: 1 } },
+    ]);
+    const options = builtConnections[0]?.options;
+    expect(options?.['query']).toEqual({ a: '1' });
+    const reconnect = options?.['reconnect'];
+    expect(isReconnectOptions(reconnect)).toBe(true);
+    if (isReconnectOptions(reconnect)) {
+      expect(reconnect.onReconnecting()).toBeUndefined();
+    }
+  });
+
+  it('a close during a receive ends the session with the items read so far (extra)', async () => {
+    itemsOnOpen = [{ type: 'close', code: 1011 }];
+
+    const report = await runCalls(
+      { default: Acme },
+      nameMap,
+      sessionInput([{ receive: 2 }, { send: { type: 'never' } }]),
+      environmentWith(),
+    );
+
+    expect(report.outcomes).toEqual([{ result: { received: [], closeCode: 1011, reconnects: 0 } }]);
+    expect(builtConnections[0]?.sent).toEqual([]);
+  });
+
+  it.each<[string, IDriverInput, IRunEnvironment, string]>([
+    [
+      'a target with no WebSocket entry',
+      sessionInput([], { target: 'realtime.plain' }),
+      environmentWith(),
+      "call 0: target 'realtime.plain' has no WebSocket entry in the name map",
+    ],
+    [
+      'a missing module',
+      sessionInput([]),
+      environmentWith(null),
+      "call 0: the SDK has no module resources/realtime/ws for target 'realtime.connect'",
+    ],
+    [
+      'a missing class',
+      sessionInput([]),
+      environmentWith({ OtherWS: FakeRealtimeWS }),
+      "call 0: the SDK module resources/realtime/ws exports no class RealtimeWS for target 'realtime.connect'",
+    ],
+    [
+      'a reconnect value other than continue',
+      sessionInput([], { requestOptions: { reconnect: 'stop' } }),
+      environmentWith(),
+      "call 0: request option reconnect must be 'continue'",
+    ],
+    [
+      'an unknown request option',
+      sessionInput([], { requestOptions: { max_retries: 1 } }),
+      environmentWith(),
+      "call 0: unknown request option 'max_retries'",
+    ],
+    [
+      'an unknown target',
+      sessionInput([], { target: 'realtime.nowhere' }),
+      environmentWith(),
+      "call 0: unknown target 'realtime.nowhere'",
+    ],
+  ])('%s is a fault (extra)', async (_case, input, environment, fault) => {
+    const report = await runCalls({ default: Acme }, nameMap, input, environment);
+
+    expect(report).toEqual({ outcomes: [{}], faults: [fault] });
+    expect(builtConnections).toEqual([]);
+  });
+});

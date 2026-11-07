@@ -42,6 +42,8 @@ function recordedRequest(overrides: Partial<IRecordedRequest> = {}): IRecordedRe
     isUnmatched: false,
     responseEnd: null,
     chunksWritten: 0,
+    webSocketMessages: null,
+    closeCode: null,
     bodySize: 0,
     bodySha256: '',
     parts: null,
@@ -212,6 +214,30 @@ describe('RequestLogComparisonService', () => {
       ]);
 
       expect(failures).toEqual(["request 0 responseEnd: expected 'finished', got 'null'"]);
+    });
+
+    it('webSocketMessages that differ fail naming request 0', () => {
+      const failures = compareOne(expectedRequest({ webSocketMessages: [{ type: 'm1' }] }), [
+        recordedRequest({ webSocketMessages: [{ type: 'm2' }], closeCode: 1000 }),
+      ]);
+
+      expect(failures).toEqual([
+        'request 0 webSocketMessages: expected [{"type":"m1"}], got [{"type":"m2"}]',
+      ]);
+    });
+
+    it('expected webSocketMessages fail a request that was not upgraded (extra)', () => {
+      const failures = compareOne(expectedRequest({ webSocketMessages: [] }), [recordedRequest()]);
+
+      expect(failures).toEqual(['request 0 webSocketMessages: expected [], got null']);
+    });
+
+    it('equal webSocketMessages pass (extra)', () => {
+      const failures = compareOne(expectedRequest({ webSocketMessages: [{ type: 'm1' }] }), [
+        recordedRequest({ webSocketMessages: [{ type: 'm1' }] }),
+      ]);
+
+      expect(failures).toEqual([]);
     });
   });
 

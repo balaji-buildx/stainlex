@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
+import type { Duplex } from 'node:stream';
 
 import {
   scriptedServerHost,
@@ -14,10 +15,12 @@ import type { IScriptedResponse } from '../interfaces/i-scripted-response.js';
 import type { IScriptedRoute } from '../interfaces/i-scripted-route.js';
 import type { IScriptedServerHandle } from '../interfaces/i-scripted-server-handle.js';
 import type { IScriptedServerSession } from '../interfaces/i-scripted-server-session.js';
+import type { IWebSocketUpgrade } from '../interfaces/i-web-socket-upgrade.js';
 import type { IMonotonicClock } from '../ports/monotonic-clock.port.js';
 import type { IScriptedServer } from '../ports/scripted-server.port.js';
 import type { RequestBodyReaderService } from './request-body-reader.service.js';
 import type { ScriptedResponseWriterService } from './scripted-response-writer.service.js';
+import type { ScriptedWebSocketService } from './scripted-web-socket.service.js';
 
 /** What a request with no scripted response left is answered with. */
 const unmatchedResponse: IScriptedResponse = {
@@ -36,6 +39,11 @@ const unmatchedResponse: IScriptedResponse = {
  * the monotonic stamp, the queue entry it takes and its slot in the log. Only then is the body read,
  * so concurrent requests can never swap queue entries. Every answer carries `connection: close`, so
  * each attempt of a retrying client arrives on a fresh connection (Review Focus 2).
+ *
+ * A `GET` with `Upgrade: websocket` takes its route's next response the same way. When that is a
+ * `webSocket` action, the WebSocket is accepted and its steps run; otherwise the upgrade is answered 599
+ * and recorded as unmatched. A plain request that draws a `webSocket` response is answered 599 and
+ * recorded as unmatched too (M2b task 65).
  */
 export class NodeScriptedServer implements IScriptedServer {
   /**
@@ -43,11 +51,13 @@ export class NodeScriptedServer implements IScriptedServer {
    * @param requestBodyReaderService - reads each body into its text, size, hash and multipart parts.
    * @param scriptedResponseWriterService - writes the `respond`, `delayHeaders` and `binary` answers,
    *   and the headers of every answer.
+   * @param scriptedWebSocketService - accepts `webSocket` upgrades, records them and runs their steps.
    */
   constructor(
     private readonly monotonicClock: IMonotonicClock,
     private readonly requestBodyReaderService: RequestBodyReaderService,
     private readonly scriptedResponseWriterService: ScriptedResponseWriterService,
+    private readonly scriptedWebSocketService: ScriptedWebSocketService,
   ) {}
 
   /**
@@ -64,10 +74,14 @@ export class NodeScriptedServer implements IScriptedServer {
       connectionCount: 0,
       connectionIndexBySocket: new WeakMap<Socket, number>(),
       pendingDelayTimers: new Set<NodeJS.Timeout>(),
-      pendingChunkResponses: new Set<Promise<void>>(),
+      pendingResponseEnds: new Set<Promise<void>>(),
+      webSocketServer: this.scriptedWebSocketService.createWebSocketServer(),
     };
     const server = createServer((request, response) => {
       this.handleRequest(session, request, response);
+    });
+    server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
+      this.handleUpgrade(session, { request, socket, head });
     });
     server.on('connection', (socket: Socket) => {
       session.connectionIndexBySocket.set(socket, session.connectionCount);
@@ -101,7 +115,9 @@ export class NodeScriptedServer implements IScriptedServer {
     response: ServerResponse,
   ): void {
     const receivedAtMs = this.monotonicClock.nowMs();
-    const scriptedResponse = this.takeScriptedResponse(session, request);
+    const takenResponse = this.takeScriptedResponse(session, request);
+    const scriptedResponse =
+      takenResponse?.action === ScriptedAction.webSocket ? undefined : takenResponse;
     const isUnmatched = scriptedResponse === undefined;
     const recordedRequest = this.toRecordedRequest(session, request, receivedAtMs, isUnmatched);
     const slot = session.recordedRequests.push(recordedRequest) - 1;
@@ -114,6 +130,37 @@ export class NodeScriptedServer implements IScriptedServer {
       },
       () => undefined,
     );
+  }
+
+  /**
+   * Stamps, routes and logs one upgrade, then accepts the WebSocket when its response is `webSocket`,
+   * or answers 599 and closes the socket when it is not.
+   *
+   * @param session - the server's state.
+   * @param upgrade - the `upgrade` event, whose request head has just arrived.
+   */
+  private handleUpgrade(session: IScriptedServerSession, upgrade: IWebSocketUpgrade): void {
+    const receivedAtMs = this.monotonicClock.nowMs();
+    const scriptedResponse = this.takeScriptedResponse(session, upgrade.request);
+    const steps =
+      scriptedResponse?.action === ScriptedAction.webSocket
+        ? (scriptedResponse.webSocket ?? [])
+        : undefined;
+    const recordedRequest = this.toRecordedRequest(
+      session,
+      upgrade.request,
+      receivedAtMs,
+      steps === undefined,
+    );
+    if (steps === undefined) {
+      session.recordedRequests.push(recordedRequest);
+      upgrade.socket.end(
+        `HTTP/1.1 ${unmatchedRequestStatus} Unmatched\r\nconnection: close\r\ncontent-length: 0\r\n\r\n`,
+      );
+      return;
+    }
+    const slot = session.recordedRequests.push({ ...recordedRequest, webSocketMessages: [] }) - 1;
+    this.scriptedWebSocketService.acceptSession(session, slot, upgrade, steps);
   }
 
   /**
@@ -175,6 +222,8 @@ export class NodeScriptedServer implements IScriptedServer {
       isUnmatched,
       responseEnd: null,
       chunksWritten: 0,
+      webSocketMessages: null,
+      closeCode: null,
     };
   }
 
@@ -201,6 +250,10 @@ export class NodeScriptedServer implements IScriptedServer {
    * @param slot - the request's index in the log, where `chunks` records how the response ended.
    * @param response - where the answer goes; its request's socket is what `resetSocket` and `refuse` end.
    * @param scriptedResponse - the action to carry out.
+   *
+   * @remarks
+   * The actions are a record keyed by every `ScriptedAction`, so a new action fails to compile until it
+   * has an entry, as an exhaustive `switch` would, without one branch per action in this method.
    */
   private answer(
     session: IScriptedServerSession,
@@ -208,29 +261,30 @@ export class NodeScriptedServer implements IScriptedServer {
     response: ServerResponse,
     scriptedResponse: IScriptedResponse,
   ): void {
-    switch (scriptedResponse.action) {
-      case ScriptedAction.hang:
-        return;
-      case ScriptedAction.resetSocket:
-        // Sends an RST, so the client sees ECONNRESET.
-        response.req.socket.resetAndDestroy();
-        return;
-      case ScriptedAction.refuse:
-        // Closes once the request has been read, with a FIN and no answer (builder's call H-3, D83).
-        response.req.socket.destroy();
-        return;
-      case ScriptedAction.delayHeaders:
+    const actions: Record<ScriptedAction, () => void> = {
+      [ScriptedAction.hang]: () => undefined,
+      // Sends an RST, so the client sees ECONNRESET.
+      [ScriptedAction.resetSocket]: () => response.req.socket.resetAndDestroy(),
+      // Closes once the request has been read, with a FIN and no answer (builder's call H-3, D83).
+      [ScriptedAction.refuse]: () => response.req.socket.destroy(),
+      [ScriptedAction.delayHeaders]: () => {
         this.writeResponseLater(session, response, scriptedResponse);
-        return;
-      case ScriptedAction.chunks:
+      },
+      [ScriptedAction.chunks]: () => {
         this.writeChunks(session, slot, response, scriptedResponse);
-        return;
-      case ScriptedAction.binary:
+      },
+      [ScriptedAction.binary]: () => {
         void this.scriptedResponseWriterService.writeBinary(response, scriptedResponse);
-        return;
-      case ScriptedAction.respond:
+      },
+      [ScriptedAction.respond]: () => {
         this.scriptedResponseWriterService.writeResponse(response, scriptedResponse);
-    }
+      },
+      // Never reached: `handleRequest` answers a plain request that draws `webSocket` as unmatched.
+      [ScriptedAction.webSocket]: () => {
+        this.scriptedResponseWriterService.writeResponse(response, unmatchedResponse);
+      },
+    };
+    actions[scriptedResponse.action]();
   }
 
   /**
@@ -260,7 +314,7 @@ export class NodeScriptedServer implements IScriptedServer {
    * A chunk counts once its write has completed. When the response closes, the log entry at `slot` is
    * replaced, never changed in place, with `finished` when the body had been fully written, else
    * `closedByClient`, and the chunk count so far. A closed response gets no further writes. The close
-   * handler resolves a promise held in `pendingChunkResponses` after it writes the entry, which is
+   * handler resolves a promise held in `pendingResponseEnds` after it writes the entry, which is
    * what `settle` waits for.
    *
    * @param session - the server's state, which tracks the pending chunk timer and response and holds the
@@ -286,11 +340,11 @@ export class NodeScriptedServer implements IScriptedServer {
         if (recordedRequest !== undefined) {
           session.recordedRequests[slot] = { ...recordedRequest, responseEnd, chunksWritten };
         }
-        session.pendingChunkResponses.delete(closed);
+        session.pendingResponseEnds.delete(closed);
         resolve();
       });
     });
-    session.pendingChunkResponses.add(closed);
+    session.pendingResponseEnds.add(closed);
     response.writeHead(
       scriptedResponse.status ?? unmatchedRequestStatus,
       this.scriptedResponseWriterService.toResponseHeaders(scriptedResponse),
@@ -323,7 +377,7 @@ export class NodeScriptedServer implements IScriptedServer {
   /**
    * Waits for every open `chunks` response to close, or for the timeout.
    *
-   * @param session - the server's state, whose `pendingChunkResponses` are awaited.
+   * @param session - the server's state, whose `pendingResponseEnds` are awaited.
    * @param timeoutMs - the longest to wait.
    * @returns `true` once every response has closed and logged its end, `false` on timeout. The timer
    *   is always cleared, so it never keeps the process alive.
@@ -340,7 +394,7 @@ export class NodeScriptedServer implements IScriptedServer {
     });
     try {
       return await Promise.race([
-        Promise.all(session.pendingChunkResponses).then(() => true),
+        Promise.all(session.pendingResponseEnds).then(() => true),
         timedOut,
       ]);
     } finally {
@@ -349,8 +403,8 @@ export class NodeScriptedServer implements IScriptedServer {
   }
 
   /**
-   * Cancels the pending `delayHeaders` timers, drops every open connection, including a `hang`
-   * socket, then closes the server.
+   * Cancels the pending `delayHeaders` timers, ends every accepted WebSocket, drops every open
+   * connection, including a `hang` socket, then closes the server.
    *
    * @param server - the server to close.
    * @param session - the server's state, whose pending timers are cleared.
@@ -361,6 +415,7 @@ export class NodeScriptedServer implements IScriptedServer {
       clearTimeout(timer);
     }
     session.pendingDelayTimers.clear();
+    this.scriptedWebSocketService.terminateSessions(session);
     server.closeAllConnections();
     return new Promise((resolve, reject) => {
       server.close((error) => {

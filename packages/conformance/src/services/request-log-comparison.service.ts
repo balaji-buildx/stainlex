@@ -202,7 +202,32 @@ export class RequestLogComparisonService {
             expected.responseEnd,
             request.responseEnd ?? 'null',
           )),
+      ...this.compareWebSocketMessages(label, expected, request),
     ];
+  }
+
+  /**
+   * Compares the client's messages on an accepted WebSocket exactly, when they are expected.
+   *
+   * @param label - `request <index>`.
+   * @param expected - the expected request.
+   * @param request - the recorded request; `webSocketMessages` is `null` when it was not upgraded.
+   * @returns one failure, or none.
+   */
+  private compareWebSocketMessages(
+    label: string,
+    expected: IExpectedRequest,
+    request: IRecordedRequest,
+  ): string[] {
+    if (
+      expected.webSocketMessages === undefined ||
+      isDeepStrictEqual(expected.webSocketMessages, request.webSocketMessages)
+    ) {
+      return [];
+    }
+    const subject = `${label} webSocketMessages`;
+    const got = JSON.stringify(request.webSocketMessages);
+    return [`${subject}: expected ${JSON.stringify(expected.webSocketMessages)}, got ${got}`];
   }
 
   /** The header and query matchers of one expected request, with `sameAs` read from the log. */

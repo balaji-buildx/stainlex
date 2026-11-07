@@ -1,12 +1,13 @@
 import type { IFetchGuardOrigins } from './interfaces/i-fetch-guard-origins';
 
 /**
- * Adds an origin to a list unless it is already there, keeping first-use order.
+ * Adds an origin to a list unless it is already there, keeping first-use order. The WebSocket guard
+ * records its origins through it too.
  *
  * @param origins - the list to add to.
  * @param origin - the origin.
  */
-function recordOrigin(origins: string[], origin: string): void {
+export function recordOrigin(origins: string[], origin: string): void {
   if (!origins.includes(origin)) {
     origins.push(origin);
   }

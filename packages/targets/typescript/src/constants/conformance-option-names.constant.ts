@@ -27,9 +27,12 @@ export const builtInClientOptionNames: readonly IConformanceNamePair[] = [
  * the runtime's member names.
  *
  * @remarks
- * The member names are the runtime's own, cited to `@anthropic-ai/sdk` 0.85.0
- * `src/internal/request-options.ts` (the `RequestOptions` type). A name the SDK runtime does not
- * have yet is still mapped, as for the client options.
+ * - The member names are the runtime's own, cited to `@anthropic-ai/sdk` 0.85.0
+ *   `src/internal/request-options.ts` (the `RequestOptions` type). A name the SDK runtime does not
+ *   have yet is still mapped, as for the client options.
+ * - `reconnect` is not a Stainless key: it is the harness's neutral name for the `reconnect` member of
+ *   stainlex's own `WebSocketConnectionOptions` (`runtime/src/core/websocket.ts`, task 76), which the
+ *   driver's `webSocketSession` mode passes with the request options (M2b task 65).
  */
 export const builtInRequestOptionNames: readonly IConformanceNamePair[] = [
   { neutral: 'query', target: 'query' },
@@ -39,4 +42,5 @@ export const builtInRequestOptionNames: readonly IConformanceNamePair[] = [
   { neutral: 'max_retries', target: 'maxRetries' },
   { neutral: 'fetch_options', target: 'fetchOptions' },
   { neutral: 'idempotency_key', target: 'idempotencyKey' },
+  { neutral: 'reconnect', target: 'reconnect' },
 ];

@@ -1,6 +1,6 @@
 /**
- * What the scripted server does with one request to a route (M2a actions, then M2b's `chunks` and
- * `binary`; the design's `echoMultipart` is not built, MB-11, because the log records multipart parts).
+ * What the scripted server does with one request to a route (M2a actions, then M2b's `chunks`,
+ * `binary` and `webSocket`; the design's `echoMultipart` is not built, MB-11, because the log records multipart parts).
  */
 export enum ScriptedAction {
   /** Answers at once with `status`, `headers` and a body. */
@@ -24,4 +24,9 @@ export enum ScriptedAction {
    * bytes and leaves the socket open (M2b task 64).
    */
   binary = 'binary',
+  /**
+   * Answers a `GET` with `Upgrade: websocket` by accepting the WebSocket, then runs the `webSocket`
+   * steps in order on it (M2b task 65).
+   */
+  webSocket = 'webSocket',
 }

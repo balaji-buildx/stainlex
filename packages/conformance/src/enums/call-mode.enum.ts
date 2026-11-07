@@ -1,6 +1,6 @@
 /**
  * How the driver makes one scenario call and what it reports back (M2a modes, then M2b's
- * `consumeStream` and `downloadToFile`).
+ * `consumeStream`, `downloadToFile` and `webSocketSession`).
  */
 export enum CallMode {
   /** Awaits the call and reports the parsed data. */
@@ -25,4 +25,9 @@ export enum CallMode {
    * `readBytes` when set, and reports `{ bytesWritten, sha256 }` of the file (M2b task 64).
    */
   downloadToFile = 'downloadToFile',
+  /**
+   * Opens the target's WebSocket class with the client and the request options, runs the `session`
+   * steps in order, and reports `{ received, closeCode, reconnects }` (M2b task 65).
+   */
+  webSocketSession = 'webSocketSession',
 }

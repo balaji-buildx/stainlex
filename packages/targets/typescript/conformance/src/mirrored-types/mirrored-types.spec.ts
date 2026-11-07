@@ -9,6 +9,7 @@ import type {
   IDriverReport as SourceDriverReport,
   IDriverResponse as SourceDriverResponse,
   IScenarioCall as SourceScenarioCall,
+  IWebSocketStep as SourceWebSocketStep,
 } from '@stainlex/conformance';
 import type {
   IConformanceMethodName as SourceConformanceMethodName,
@@ -32,6 +33,7 @@ import type { IDriverReport } from '../interfaces/i-driver-report';
 import type { IDriverResponse } from '../interfaces/i-driver-response';
 import type { JsonValue } from '../interfaces/i-json-value';
 import type { IScenarioCall } from '../interfaces/i-scenario-call';
+import type { IWebSocketStep } from '../interfaces/i-web-socket-step';
 
 /*
  * The drift check for the template's mirrored types.
@@ -46,10 +48,11 @@ import type { IScenarioCall } from '../interfaces/i-scenario-call';
  *   so they are compared with each kind replaced by its value, because two enums are never assignable.
  * - Template to source: `IDriverReport`, which the template writes and the harness reads.
  * - Source to template: `IScenarioCall`, `IDriverInput`, `IDriverFileArgument` and its `{ $file }`
- *   wrapper `IDriverFileArgumentValue`, which the harness writes and the template reads. `CallMode` is
+ *   wrapper `IDriverFileArgumentValue`, and `IWebSocketStep`, which the harness writes and the
+ *   template reads. `CallMode` is
  *   assignable to the template's `mode: string`, and `FileSource` to its `source: string`.
- *   `IScenarioCall` and `IDriverFileArgument` also have the same keys as their sources, so a key the
- *   template lacks (an optional one, which assignability allows) fails.
+ *   `IScenarioCall`, `IDriverFileArgument` and `IWebSocketStep` also have the same keys as their
+ *   sources, so a key the template lacks (an optional one, which assignability allows) fails.
  */
 
 /** `true` exactly when `A` and `B` are the same type (the generic-function identity idiom). */
@@ -85,9 +88,13 @@ type MirrorChecks = [
   IsAssignable<SourceDriverFileArgument, IDriverFileArgument>,
   Equals<keyof IDriverFileArgument, keyof SourceDriverFileArgument>,
   IsAssignable<SourceDriverFileArgumentValue, IDriverFileArgumentValue>,
+  IsAssignable<SourceWebSocketStep, IWebSocketStep>,
+  Equals<keyof IWebSocketStep, keyof SourceWebSocketStep>,
 ];
 
 const mirrorChecks: MirrorChecks = [
+  true,
+  true,
   true,
   true,
   true,

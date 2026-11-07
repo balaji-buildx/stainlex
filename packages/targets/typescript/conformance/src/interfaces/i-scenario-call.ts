@@ -1,4 +1,5 @@
 import type { IJsonObject } from './i-json-value';
+import type { IWebSocketStep } from './i-web-socket-step';
 
 /**
  * One call the driver makes through the SDK, as the harness passes it, with neutral names (D77).
@@ -24,4 +25,6 @@ export interface IScenarioCall {
   breakAfter?: number;
   /** The byte count after which a `downloadToFile` call stops writing and aborts. */
   readBytes?: number;
+  /** The client's steps of a `webSocketSession` call. */
+  session?: IWebSocketStep[];
 }

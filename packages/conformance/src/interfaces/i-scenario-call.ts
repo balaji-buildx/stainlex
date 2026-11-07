@@ -1,6 +1,7 @@
 import type { JsonValue } from '@stainlex/config';
 
 import type { CallMode } from '../enums/call-mode.enum.js';
+import type { IWebSocketStep } from './i-web-socket-step.js';
 
 /**
  * One call the driver makes through the generated client.
@@ -34,4 +35,9 @@ export interface IScenarioCall {
    * after this many bytes and aborts the call through its signal.
    */
   readBytes?: number;
+  /**
+   * Required exactly when `mode` is `webSocketSession`: the client's steps, run in order on the
+   * target's WebSocket connection.
+   */
+  session?: IWebSocketStep[];
 }

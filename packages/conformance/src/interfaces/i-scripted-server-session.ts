@@ -1,5 +1,7 @@
 import type { Socket } from 'node:net';
 
+import type { WebSocketServer } from 'ws';
+
 import type { IRecordedRequest } from './i-recorded-request.js';
 import type { IScriptedRoute } from './i-scripted-route.js';
 
@@ -23,8 +25,11 @@ export interface IScriptedServerSession {
   /** The `delayHeaders` and `chunks` timers still waiting; `stop` clears them so none fires after it. */
   pendingDelayTimers: Set<NodeJS.Timeout>;
   /**
-   * One promise per `chunks` response still open. Each resolves in the response's `close` handler,
-   * after the log entry is written, and removes itself, so `settle` can wait for the log to be final.
+   * One promise per `chunks` response or accepted WebSocket still open. Each resolves in its `close`
+   * handler, after the log entry is written, and removes itself, so `settle` can wait for the log to be
+   * final.
    */
-  pendingChunkResponses: Set<Promise<void>>;
+  pendingResponseEnds: Set<Promise<void>>;
+  /** Accepts the `webSocket` upgrades; it listens on nothing, the HTTP server's `upgrade` event feeds it. */
+  webSocketServer: WebSocketServer;
 }

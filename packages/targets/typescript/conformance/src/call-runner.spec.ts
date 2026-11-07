@@ -10,10 +10,16 @@ import { ErrorKind } from './error-kind';
 import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
 import type { IDriverInput } from './interfaces/i-driver-input';
 import type { IJsonObject } from './interfaces/i-json-value';
+import type { IRunEnvironment } from './interfaces/i-run-environment';
 import type { IScenarioCall } from './interfaces/i-scenario-call';
 
 /** The run's folder, where `downloadToFile` writes `download.bin`; removed after the spec. */
 const runDirectory = mkdtempSync(join(tmpdir(), 'stainlex-driver-run-'));
+/** The run's environment: its folder, and an importer these calls never reach. */
+const runEnvironment: IRunEnvironment = {
+  runDirectory,
+  importSdkModule: (modulePath) => Promise.reject(new Error(`no module ${modulePath}`)),
+};
 /** The byte cycle's modulus: byte `i` of the cycle is `i mod 251`, as the harness defines it. */
 const byteCycleModulus = 251;
 
@@ -154,7 +160,7 @@ describe('runCalls', () => {
         retrieveCall({ requestOptions: { max_retries: 0 } }),
         retrieveCall({ target: 'cards.retrieve', args: { account_id: 'acc_1', page_size: 2 } }),
       ]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(receivedOptions).toEqual([{ apiKey: 'k' }]);
@@ -169,7 +175,7 @@ describe('runCalls', () => {
   });
 
   it('calls the method on its owning resource', async () => {
-    await runCalls({ default: Acme }, nameMap, inputOf([retrieveCall()]), runDirectory);
+    await runCalls({ default: Acme }, nameMap, inputOf([retrieveCall()]), runEnvironment);
 
     expect(receivedOwners).toEqual([builtAccounts]);
     expect(receivedOwners[0]).toBe(builtAccounts);
@@ -180,7 +186,7 @@ describe('runCalls', () => {
       { default: AcmeEmpty },
       nameMap,
       inputOf([retrieveCall()]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report.outcomes).toEqual([{ result: null }]);
@@ -191,7 +197,7 @@ describe('runCalls', () => {
       { default: AcmeFailing },
       nameMap,
       inputOf([retrieveCall()]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report.outcomes).toEqual([
@@ -212,7 +218,7 @@ describe('runCalls', () => {
       { default: AcmeMissingKey },
       nameMap,
       inputOf([retrieveCall(), retrieveCall({ target: 'cards.retrieve' })]),
-      runDirectory,
+      runEnvironment,
     );
     const error = {
       kind: ErrorKind.client,
@@ -231,7 +237,7 @@ describe('runCalls', () => {
       { default: Acme },
       nameMap,
       inputOf([retrieveCall({ target: 'accounts.nope' })]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report.faults).toEqual(["call 0: unknown target 'accounts.nope'"]);
@@ -244,7 +250,7 @@ describe('runCalls', () => {
       { default: Acme },
       nameMap,
       inputOf([retrieveCall({ target: 'accounts.nope' }), retrieveCall()]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report.outcomes).toEqual([{}, { result: accountResult }]);
@@ -256,7 +262,7 @@ describe('runCalls', () => {
       { default: Acme },
       { ...nameMap, methods: [{ ...accountsRetrieve, memberPath: ['accounts', 'missing'] }] },
       inputOf([retrieveCall()]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report.faults).toEqual([
@@ -270,7 +276,7 @@ describe('runCalls', () => {
       { default: Acme },
       nameMap,
       inputOf([retrieveCall({ requestOptions: { retries: 1 } })]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report.faults).toEqual(["call 0: unknown request option 'retries'"]);
@@ -283,7 +289,7 @@ describe('runCalls', () => {
       { default: Acme },
       nameMap,
       inputOf([retrieveCall()], { api_key: 'k', region: 'eu' }),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report).toEqual({ outcomes: [{}], faults: ["unknown client option 'region'"] });
@@ -295,7 +301,7 @@ describe('runCalls', () => {
       { default: Acme },
       nameMap,
       inputOf([retrieveCall({ mode: 'stream' })]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report.faults).toEqual(["call 0: mode 'stream' is not available in this driver"]);
@@ -358,7 +364,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'iterateAll' })]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report).toEqual({ outcomes: [{ result: [1, 2, 3] }], faults: [] });
@@ -373,7 +379,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'pages' })]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report).toEqual({ outcomes: [{ result: [[1, 2], [3]] }], faults: [] });
@@ -403,7 +409,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'abortAfterMs', abortAfterMs: 20 })]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(signals[0]?.aborted).toBe(true);
@@ -426,7 +432,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'concurrent', concurrency: 3 })]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(mostInFlight).toBe(3);
@@ -450,7 +456,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'withResponse' })]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report.outcomes).toEqual([
@@ -465,7 +471,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'withResponse' })]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report.faults).toEqual(['call 0: withResponse is not available on this SDK']);
@@ -479,7 +485,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'withResponse' })]),
-      runDirectory,
+      runEnvironment,
     );
     await turnEventLoop();
 
@@ -499,7 +505,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'withResponse', requestOptions: { max_retries: 0 } })]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(receivedArguments).toEqual([['acc_1', { maxRetries: 0 }]]);
@@ -513,7 +519,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'iterateAll' })]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report).toEqual({ outcomes: [{ result: [1, 2, 3] }], faults: [] });
@@ -526,7 +532,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'iterateAll' })]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report.outcomes[0]?.error?.className).toBe('TypeError');
@@ -541,7 +547,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       { default: Acme },
       nameMap,
       inputOf([retrieveCall({ mode })]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report).toEqual({ outcomes: [{}], faults: [fault] });
@@ -566,7 +572,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
           requestOptions: { max_retries: 0 },
         }),
       ]),
-      runDirectory,
+      runEnvironment,
     );
 
     const [first, second] = receivedArguments;
@@ -612,7 +618,7 @@ describe('runCalls, the consumeStream mode', () => {
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'consumeStream' })]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report).toEqual({ outcomes: [{ result: [1, 2, 3] }], faults: [] });
@@ -626,7 +632,7 @@ describe('runCalls, the consumeStream mode', () => {
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'consumeStream', breakAfter: 1 })]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report).toEqual({ outcomes: [{ result: [1] }], faults: [] });
@@ -644,7 +650,7 @@ describe('runCalls, the consumeStream mode', () => {
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'consumeStream' })]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report.outcomes[0]?.error?.className).toBe('TypeError');
@@ -657,7 +663,7 @@ describe('runCalls, the consumeStream mode', () => {
       { default: Acme },
       nameMap,
       inputOf([retrieveCall({ mode: 'consumeStream' })]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report).toEqual({
@@ -743,7 +749,7 @@ describe('runCalls, the downloadToFile mode', () => {
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'downloadToFile', readBytes: 65_536 })]),
-      runDirectory,
+      runEnvironment,
     );
 
     const written = readFileSync(join(runDirectory, 'download.bin'));
@@ -767,7 +773,7 @@ describe('runCalls, the downloadToFile mode', () => {
       { default: client },
       nameMap,
       inputOf([retrieveCall({ mode: 'downloadToFile' })]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report.outcomes).toEqual([
@@ -781,7 +787,7 @@ describe('runCalls, the downloadToFile mode', () => {
       { default: Acme },
       nameMap,
       inputOf([retrieveCall({ mode: 'downloadToFile' })]),
-      runDirectory,
+      runEnvironment,
     );
 
     expect(report).toEqual({

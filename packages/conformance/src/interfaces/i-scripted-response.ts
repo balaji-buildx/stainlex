@@ -2,6 +2,7 @@ import type { JsonValue } from '@stainlex/config';
 
 import type { ScriptedAction } from '../enums/scripted-action.enum.js';
 import type { IScriptedBinary } from './i-scripted-binary.js';
+import type { IWebSocketStep } from './i-web-socket-step.js';
 
 /**
  * What the scripted server does with one request.
@@ -11,7 +12,8 @@ import type { IScriptedBinary } from './i-scripted-binary.js';
  * `chunks`; `hang`, `resetSocket` and `refuse` take no other key. `body` and `rawBody` are mutually
  * exclusive. `chunks` and `chunkDelayMs` are only for `chunks`, which takes no `body`, `rawBody` or
  * `delayMs`. `binary` needs `status` and `binary`, the one action that takes `binary`, and takes no
- * other body key nor `delayMs`.
+ * other body key nor `delayMs`. `webSocket` needs `webSocket`, the one action that takes it, and takes
+ * no status, header or body key.
  */
 export interface IScriptedResponse {
   /** What to do. */
@@ -32,4 +34,6 @@ export interface IScriptedResponse {
   chunkDelayMs?: number;
   /** The byte-cycle body of a `binary` action. */
   binary?: IScriptedBinary;
+  /** The server's steps of a `webSocket` action, run in order once the upgrade is accepted. */
+  webSocket?: IWebSocketStep[];
 }

@@ -1,0 +1,8 @@
+fixture: basic
+description: A client session step the client does not run.
+client: {}
+routes: []
+calls:
+  - { target: realtime.connect, mode: webSocketSession, session: [{ terminate: true }] }
+expect: { requests: [], outcomes: [{}] }
+divergences: []

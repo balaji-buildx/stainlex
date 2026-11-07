@@ -1,3 +1,5 @@
+import type { JsonValue } from '@stainlex/config';
+
 import type { ResponseEnd } from '../enums/response-end.enum.js';
 import type { IExpectedBody } from './i-expected-body.js';
 import type { IValueMatcher } from './i-value-matcher.js';
@@ -20,4 +22,9 @@ export interface IExpectedRequest {
   body?: IExpectedBody;
   /** How the response to a `chunks` request must have ended; a request with none recorded fails it. */
   responseEnd?: ResponseEnd;
+  /**
+   * The client's messages on the accepted WebSocket, compared exactly; a request that was not upgraded
+   * fails it.
+   */
+  webSocketMessages?: JsonValue[];
 }

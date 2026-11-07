@@ -13,6 +13,7 @@ import { ScenarioConsistencyService } from './services/scenario-consistency.serv
 import { ScenarioLoaderService } from './services/scenario-loader.service.js';
 import { ScenarioRunService } from './services/scenario-run.service.js';
 import { ScriptedResponseWriterService } from './services/scripted-response-writer.service.js';
+import { ScriptedWebSocketService } from './services/scripted-web-socket.service.js';
 import { ValueMatcherService } from './services/value-matcher.service.js';
 
 /**
@@ -44,6 +45,7 @@ export function createConformanceModule(
     new PerformanceClock(),
     new RequestBodyReaderService(),
     new ScriptedResponseWriterService(),
+    new ScriptedWebSocketService(),
   );
   const requestLogComparisonService = new RequestLogComparisonService(
     valueMatcherService,

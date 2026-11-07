@@ -239,7 +239,7 @@ describe('TypeScriptConformanceDriver', () => {
     ]);
   });
 
-  it('idempotency_key maps to idempotencyKey', () => {
+  it('idempotency_key maps to idempotencyKey, and reconnect to reconnect', () => {
     const nameMap = typeScriptConformanceDriver.buildNameMap(acmeModel);
 
     expect(nameMap.requestOptions).toEqual([
@@ -250,6 +250,7 @@ describe('TypeScriptConformanceDriver', () => {
       { neutral: 'max_retries', target: 'maxRetries' },
       { neutral: 'fetch_options', target: 'fetchOptions' },
       { neutral: 'idempotency_key', target: 'idempotencyKey' },
+      { neutral: 'reconnect', target: 'reconnect' },
     ]);
   });
 

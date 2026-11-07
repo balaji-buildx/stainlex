@@ -1,0 +1,18 @@
+fixture: basic
+description: A WebSocket route, a session and a messages expectation, all valid.
+client: {}
+routes:
+  - method: GET
+    path: /rt
+    responses:
+      - action: webSocket
+        webSocket: [{ receive: 1 }, { send: { type: pong } }, { close: 1000 }]
+calls:
+  - target: realtime.connect
+    requestOptions: { reconnect: continue }
+    mode: webSocketSession
+    session: [{ send: { type: ping } }, { receive: 1 }, { waitMs: 10 }, { close: 1000 }]
+expect:
+  requests: [{ method: GET, path: /rt, webSocketMessages: [{ type: ping }] }]
+  outcomes: [{ result: { received: [{ type: pong }], closeCode: 1000, reconnects: 0 } }]
+divergences: []

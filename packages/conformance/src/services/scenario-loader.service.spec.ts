@@ -259,6 +259,38 @@ describe('ScenarioLoaderService', () => {
     });
   });
 
+  it('a WebSocket step with two keys is refused', async () => {
+    const error = await loadRefusedCase('web-socket-step-two-keys');
+
+    expect(error.message).toBe(
+      `${loaderPath}/web-socket-step-two-keys/client/a.yml:4:81: /routes/0/responses/0/webSocket/0 must NOT have more than 1 properties`,
+    );
+  });
+
+  it.each([
+    ['web-socket-session-terminate', 6, 69, '/calls/0/session/0/terminate is not a known key'],
+    // The first anyOf branch names the error; the code is refused either way.
+    ['web-socket-close-1006', 4, 83, '/routes/0/responses/0/webSocket/0/close must be <= 1003'],
+    ['session-on-await', 6, 43, '/calls/0/session is not allowed here'],
+  ])('the %s case is refused at %i:%i (extra)', async (caseName, line, column, reason) => {
+    const error = await loadRefusedCase(caseName);
+
+    expect(error.message).toBe(
+      `${loaderPath}/${caseName}/client/a.yml:${line}:${column}: ${reason}`,
+    );
+  });
+
+  it('a WebSocket route, a webSocketSession call and a messages expectation load (extra)', async () => {
+    const [loaded] = await loadCase('web-socket-valid');
+
+    expect(loaded?.scenario.routes[0]?.responses[0]?.webSocket).toEqual([
+      { receive: 1 },
+      { send: { type: 'pong' } },
+      { close: 1000 },
+    ]);
+    expect(loaded?.scenario.calls[0]?.session).toHaveLength(4);
+  });
+
   it('a divergence for ruby with editions [ruby.2025-10-08] loads', async () => {
     const [loaded] = await loadCase('divergence');
 
