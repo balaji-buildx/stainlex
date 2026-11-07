@@ -15,6 +15,7 @@ import {
   type IConformanceDriver,
   type IConformanceMethodName,
   type IConformanceNameMap,
+  type IConformanceWebSocketEntry,
   type IOutputFile,
   type IToolCommand,
 } from '@stainlex/writer-kit';
@@ -24,12 +25,18 @@ import {
   builtInRequestOptionNames,
 } from '../constants/conformance-option-names.constant.js';
 import { listParamsLocations } from '../constants/params-argument.constant.js';
-import { nodeWebSocketFileName } from '../constants/resource-file-paths.constant.js';
+import {
+  browserWebSocketFileName,
+  nodeWebSocketFileName,
+} from '../constants/resource-file-paths.constant.js';
 import {
   typescriptCompilerCommand,
   typescriptTarget,
 } from '../constants/typescript-target.constant.js';
-import { findWrittenWebSocketMethod } from '../constants/web-socket-method.constant.js';
+import {
+  findWrittenWebSocketMethod,
+  isBrowserWebSocketWritten,
+} from '../constants/web-socket-method.constant.js';
 import { listWrittenWebhookMethods } from '../constants/webhook-method.constant.js';
 import type { IBuildPackageJson } from '../interfaces/i-build-package-json.js';
 import type { IDriverTsconfig } from '../interfaces/i-driver-tsconfig.js';
@@ -153,7 +160,7 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
       methods: [
         ...resourceLayoutService
           .listWrittenResources(model)
-          .flatMap((location) => this.listResourceEntries(location, casing)),
+          .flatMap((location) => this.listResourceEntries(location, model)),
         ...resourceLayoutService
           .listWrittenMethods(model.client.methods)
           .map((method) => this.toMethodName(method, [], [], casing)),
@@ -180,14 +187,15 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
    * Lists one written resource's name-map entries (M2b task 66).
    *
    * @param location - the resource, its names, property path, class name and file.
-   * @param casing - the SDK model's casing.
+   * @param model - the SDK model, for its casing and its client's security schemes.
    * @returns its HTTP methods, its webhook-unwrap methods, then its WebSocket class, each only when
    *   TypeScript writes it.
    */
   private listResourceEntries(
     location: IResourceLocation,
-    casing: ICasingModel,
+    model: ISdkModel,
   ): IConformanceMethodName[] {
+    const { casing } = model;
     const { resource, names, propertyPath } = location;
     const webSocketMethod = findWrittenWebSocketMethod(resource);
     return [
@@ -199,7 +207,7 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
       ),
       ...(webSocketMethod === null
         ? []
-        : [this.toWebSocketEntry(webSocketMethod, location, casing)]),
+        : [this.toWebSocketEntry(webSocketMethod, location, model)]),
     ];
   }
 
@@ -228,45 +236,67 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
       callShape: ConformanceCallShape.webhookUnwrap,
       hasRequestOptionsArgument: false,
       webSocketEntry: null,
+      browserWebSocketEntry: null,
     };
   }
 
   /**
    * Maps one resource's written websocket method to its name-map entry (F14): the Node class the
-   * driver imports, `<Resource>WS` in `ws.ts`, never the browser one.
+   * driver imports by default, `<Resource>WS` in `ws.ts`, and the browser class, `<Resource>WebSocket`
+   * in `websocket.ts`, exactly when the writer writes it (`isBrowserWebSocketWritten`, task 78).
    *
    * @param method - the websocket method.
    * @param location - its resource.
-   * @param casing - the SDK model's casing.
-   * @returns the entry, with the class's module path below `src/` and its name, as the writer writes
+   * @param model - the SDK model, for its casing and its client's security schemes.
+   * @returns the entry, with each class's module path below `src/` and its name, as the writer writes
    *   them (`ResourceLayoutService.toWebSocketFilePath`, `TypeScriptNamingService.toWebSocketNames`).
    */
   private toWebSocketEntry(
     method: IWebSocketMethodModel,
     location: IResourceLocation,
-    casing: ICasingModel,
+    model: ISdkModel,
   ): IConformanceMethodName {
-    const filePath = this.resourceLayoutService.toWebSocketFilePath(
-      location,
-      nodeWebSocketFileName,
+    const { nodeClassName, browserClassName } = this.typeScriptNamingService.toWebSocketNames(
+      location.className,
+      method,
+      model.casing,
     );
     return {
       neutral: [...location.names, method.name].join('.'),
       memberPath: [
         ...location.propertyPath,
-        this.typeScriptNamingService.toCamelCase(method.name, casing),
+        this.typeScriptNamingService.toCamelCase(method.name, model.casing),
       ],
       positionalArguments: [],
       hasParamsArgument: false,
       callShape: ConformanceCallShape.webSocket,
       hasRequestOptionsArgument: false,
-      webSocketEntry: {
-        modulePath: filePath
-          .replace(sdkSourcePrefixPattern, '')
-          .replace(sourceExtensionPattern, ''),
-        className: this.typeScriptNamingService.toWebSocketNames(location.className, method, casing)
-          .nodeClassName,
-      },
+      webSocketEntry: this.toWebSocketClassEntry(location, nodeWebSocketFileName, nodeClassName),
+      browserWebSocketEntry: isBrowserWebSocketWritten(model.client)
+        ? this.toWebSocketClassEntry(location, browserWebSocketFileName, browserClassName)
+        : null,
+    };
+  }
+
+  /**
+   * Says where one WebSocket class lives.
+   *
+   * @param location - its resource.
+   * @param fileName - its file's name, `ws.ts` or `websocket.ts`.
+   * @param className - the class's name.
+   * @returns the class's module path below `src/`, without extension, and its name.
+   */
+  private toWebSocketClassEntry(
+    location: IResourceLocation,
+    fileName: string,
+    className: string,
+  ): IConformanceWebSocketEntry {
+    return {
+      modulePath: this.resourceLayoutService
+        .toWebSocketFilePath(location, fileName)
+        .replace(sdkSourcePrefixPattern, '')
+        .replace(sourceExtensionPattern, ''),
+      className,
     };
   }
 
@@ -298,6 +328,7 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
       callShape: ConformanceCallShape.request,
       hasRequestOptionsArgument: true,
       webSocketEntry: null,
+      browserWebSocketEntry: null,
     };
   }
 

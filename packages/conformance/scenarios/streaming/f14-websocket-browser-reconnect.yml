@@ -1,0 +1,36 @@
+fixture: websocket
+description: 'F14 WebSockets: the browser class reconnects after a 1006 close when a handler is given, with the API key on both handshakes, and delivers a message sent during the reconnect to the second connection.'
+client: { options: { api_key: test-key } }
+routes:
+  - method: GET
+    path: /realtime
+    responses:
+      - action: webSocket
+        webSocket: [{ send: { type: hello } }, { terminate: true }]
+      - action: webSocket
+        webSocket: [{ receive: 1 }, { send: { type: ack } }]
+calls:
+  - target: realtime.connect
+    requestOptions: { reconnect: continue }
+    mode: webSocketSession
+    browser: true
+    session:
+      - { receive: 1 }
+      - { waitForReconnecting: true }
+      - { send: { type: m1 } }
+      - { receive: 1 }
+      - { close: 1000 }
+expect:
+  requests:
+    - method: GET
+      path: /realtime
+      rawQuery: api_key=test-key
+      webSocketMessages: []
+    - method: GET
+      path: /realtime
+      rawQuery: api_key=test-key
+      webSocketMessages: [{ type: m1 }]
+  outcomes:
+    - result: { received: [{ type: hello }, { type: ack }], closeCode: 1000, reconnects: 1 }
+  origins: [wss://api.conformance.invalid]
+divergences: []

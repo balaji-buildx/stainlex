@@ -28,18 +28,15 @@ expect:
   requests:
     - method: GET
       path: /realtime
-      rawQuery: ''
-      headers: { x-api-key: { equals: test-key } }
+      rawQuery: api_key=test-key
       webSocketMessages: []
     - method: GET
       path: /realtime
-      rawQuery: ''
-      headers: { x-api-key: { equals: test-key } }
+      rawQuery: api_key=test-key
       webSocketMessages: []
     - method: GET
       path: /realtime
-      rawQuery: ''
-      headers: { x-api-key: { equals: test-key } }
+      rawQuery: api_key=test-key
       webSocketMessages: [{ type: m1 }]
   outcomes:
     - result: { received: [{ type: hello }], closeCode: 1006, reconnects: 0 }

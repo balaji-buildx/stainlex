@@ -100,6 +100,7 @@ const nameMap: IConformanceNameMap = {
       callShape: ConformanceCallShape.request,
       hasRequestOptionsArgument: true,
       webSocketEntry: null,
+      browserWebSocketEntry: null,
     },
   ],
 };

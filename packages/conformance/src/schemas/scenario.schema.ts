@@ -193,6 +193,7 @@ const scenarioCallSchema: SchemaObject = {
       breakAfter: positiveCount,
       readBytes: positiveCount,
       session: webSocketStepSchema({ waitMs: milliseconds, waitForReconnecting: isTrue }),
+      browser: isTrue,
       webhook: webhookSigningSchema,
     },
     ['target', 'mode'],
@@ -202,9 +203,11 @@ const scenarioCallSchema: SchemaObject = {
     requiredExactlyForMode(CallMode.concurrent, 'concurrency'),
     requiredExactlyForMode(CallMode.webSocketSession, 'session'),
     // A session opens a class with the client and the request options; it has no arguments to pass.
+    // Only a session opens a class, so only it chooses the browser one.
     {
       if: { properties: { mode: { const: CallMode.webSocketSession } } },
       then: { properties: { args: forbidden } },
+      else: { properties: { browser: forbidden } },
     },
     // Optional on `consumeStream`, so only its absence elsewhere is checked.
     {

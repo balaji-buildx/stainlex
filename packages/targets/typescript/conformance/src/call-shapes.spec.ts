@@ -68,6 +68,7 @@ function webhookEntry(methodName: string, isVerified: boolean): IConformanceMeth
     callShape: ConformanceCallShape.webhookUnwrap,
     hasRequestOptionsArgument: false,
     webSocketEntry: null,
+    browserWebSocketEntry: null,
   };
 }
 
@@ -86,6 +87,7 @@ const nameMap: IConformanceNameMap = {
       callShape: ConformanceCallShape.request,
       hasRequestOptionsArgument: true,
       webSocketEntry: null,
+      browserWebSocketEntry: null,
     },
   ],
 };

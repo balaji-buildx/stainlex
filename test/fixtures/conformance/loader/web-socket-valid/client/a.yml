@@ -11,6 +11,7 @@ calls:
   - target: realtime.connect
     requestOptions: { reconnect: continue }
     mode: webSocketSession
+    browser: true
     session:
       - { send: { type: ping } }
       - { receive: 1 }

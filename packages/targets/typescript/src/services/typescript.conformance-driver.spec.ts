@@ -139,6 +139,7 @@ const requestShape = {
   callShape: ConformanceCallShape.request,
   hasRequestOptionsArgument: true,
   webSocketEntry: null,
+  browserWebSocketEntry: null,
 };
 
 describe('TypeScriptConformanceDriver', () => {

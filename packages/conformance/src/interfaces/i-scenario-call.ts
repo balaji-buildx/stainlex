@@ -42,6 +42,12 @@ export interface IScenarioCall {
    */
   session?: IWebSocketStep[];
   /**
+   * Allowed only when `mode` is `webSocketSession`: the session opens the target's browser class, the
+   * one built on the platform's global `WebSocket`, instead of its Node class (task 78). A target whose
+   * SDK writes no browser class is a fault, never the Node class.
+   */
+  browser?: true;
+  /**
    * Allowed only when `mode` is `await`: the driver signs the payload and passes it, with the signed
    * headers, to a webhook-unwrap target as its `body` and `headers` (MB-16).
    */

@@ -28,6 +28,8 @@ export interface IScenarioCall {
   readBytes?: number;
   /** The client's steps of a `webSocketSession` call. */
   session?: IWebSocketStep[];
+  /** Whether a `webSocketSession` call opens the target's browser class instead of its Node class. */
+  browser?: true;
   /** The signing directive of a call to a webhook-unwrap target. */
   webhook?: IWebhookSigning;
 }

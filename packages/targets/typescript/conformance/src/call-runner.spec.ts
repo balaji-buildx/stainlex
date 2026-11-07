@@ -96,6 +96,7 @@ const accountsRetrieve = {
   callShape: ConformanceCallShape.request,
   hasRequestOptionsArgument: true,
   webSocketEntry: null,
+  browserWebSocketEntry: null,
 };
 
 const nameMap: IConformanceNameMap = {
@@ -114,6 +115,7 @@ const nameMap: IConformanceNameMap = {
       callShape: ConformanceCallShape.request,
       hasRequestOptionsArgument: true,
       webSocketEntry: null,
+      browserWebSocketEntry: null,
     },
   ],
 };

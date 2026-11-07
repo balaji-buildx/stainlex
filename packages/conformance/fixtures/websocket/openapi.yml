@@ -9,8 +9,8 @@ components:
   securitySchemes:
     ApiKeyAuth:
       type: apiKey
-      in: header
-      name: X-Api-Key
+      in: query
+      name: api_key
   schemas:
     ClientEvent:
       oneOf:

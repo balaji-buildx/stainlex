@@ -86,7 +86,8 @@ function mapSessionOptions(
  * Resolves a `webSocketSession` call against its name-map entry.
  *
  * @param client - the built client.
- * @param method - the call's name-map entry, which must be a `webSocket` entry with its class.
+ * @param method - the call's name-map entry, which must be a `webSocket` entry with its class, and
+ *   with its browser class when the call sets `browser`.
  * @param call - the call.
  * @param context - the request option names, and how the class's module is imported.
  * @returns the session ready to run, or the faults that stop it running.
@@ -97,9 +98,12 @@ export function prepareWebSocketSession(
   call: IScenarioCall,
   context: ICallContext,
 ): IPreparedWebSocketSession | string[] {
-  const entry = method.webSocketEntry;
-  if (method.callShape !== ConformanceCallShape.webSocket || entry === null) {
+  if (method.callShape !== ConformanceCallShape.webSocket || method.webSocketEntry === null) {
     return [`target '${call.target}' has no WebSocket entry in the name map`];
+  }
+  const entry = call.browser === true ? method.browserWebSocketEntry : method.webSocketEntry;
+  if (entry === null) {
+    return [`target '${call.target}' has no browser WebSocket class in the name map`];
   }
   const options = mapSessionOptions(call.requestOptions ?? {}, context.requestOptionNames);
   if (Array.isArray(options)) {

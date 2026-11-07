@@ -290,8 +290,27 @@ describe('the TypeScript WebSocket classes (F14, MB-8)', () => {
       callShape: ConformanceCallShape.webSocket,
       hasRequestOptionsArgument: false,
       webSocketEntry: { modulePath: 'resources/realtime/ws', className: 'RealtimeWS' },
+      browserWebSocketEntry: {
+        modulePath: 'resources/realtime/websocket',
+        className: 'RealtimeWebSocket',
+      },
     });
-    expect(files.map(({ path }) => path)).toContain(`src/${entry?.webSocketEntry?.modulePath}.ts`);
+    const paths = files.map(({ path }) => path);
+    expect(paths).toContain(`src/${entry?.webSocketEntry?.modulePath}.ts`);
+    expect(paths).toContain(`src/${entry?.browserWebSocketEntry?.modulePath}.ts`);
+  });
+
+  it("a bearer-auth API's name-map entry has no browser class, as it gets no websocket.ts (task 78)", async () => {
+    const model = await buildModel({ componentLines: bearerScheme, configLines: bearerOption });
+    const entry = typeScriptConformanceDriver
+      .buildNameMap(model)
+      .methods.find(({ neutral }) => neutral === 'realtime.connect');
+
+    expect(entry?.webSocketEntry).toEqual({
+      modulePath: 'resources/realtime/ws',
+      className: 'RealtimeWS',
+    });
+    expect(entry?.browserWebSocketEntry).toBeNull();
   });
 
   it('a websocket method skipped for TypeScript has no name-map entry (task 66)', async () => {

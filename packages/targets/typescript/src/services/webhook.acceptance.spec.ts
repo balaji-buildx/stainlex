@@ -364,6 +364,7 @@ describe('the TypeScript webhook-unwrap methods (F17, MB-12, OD-12)', () => {
       callShape: ConformanceCallShape.webhookUnwrap,
       hasRequestOptionsArgument: false,
       webSocketEntry: null,
+      browserWebSocketEntry: null,
     });
 
     expect(nameMap.methods.filter(({ neutral }) => neutral.startsWith('webhooks.'))).toEqual([

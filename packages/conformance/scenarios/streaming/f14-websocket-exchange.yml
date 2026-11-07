@@ -1,5 +1,5 @@
 fixture: websocket
-description: 'F14 WebSockets: a client event is sent as JSON on a handshake that carries the credentials, and a server event is read back.'
+description: 'F14 WebSockets: a client event is sent as JSON on a handshake whose query carries the API key, and a server event is read back.'
 client: { options: { api_key: test-key } }
 routes:
   - method: GET
@@ -15,8 +15,7 @@ expect:
   requests:
     - method: GET
       path: /realtime
-      rawQuery: ''
-      headers: { x-api-key: { equals: test-key } }
+      rawQuery: api_key=test-key
       webSocketMessages: [{ type: m1 }]
   outcomes:
     - result: { received: [{ type: ack }], closeCode: 1000, reconnects: 0 }

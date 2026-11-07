@@ -1,0 +1,46 @@
+openapi: 3.1.0
+info:
+  title: Conformance WebSocket API
+  version: 1.0.0
+security:
+  - ApiKeyAuth: []
+paths: {}
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+  schemas:
+    ClientEvent:
+      oneOf:
+        - $ref: '#/components/schemas/MessageEvent'
+      discriminator:
+        propertyName: type
+    ServerEvent:
+      oneOf:
+        - $ref: '#/components/schemas/HelloEvent'
+        - $ref: '#/components/schemas/AckEvent'
+      discriminator:
+        propertyName: type
+    MessageEvent:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [m1]
+    HelloEvent:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [hello]
+    AckEvent:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [ack]

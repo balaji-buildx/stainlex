@@ -139,6 +139,18 @@ const realtimeConnect = {
   callShape: ConformanceCallShape.webSocket,
   hasRequestOptionsArgument: false,
   webSocketEntry: { modulePath: 'resources/realtime/ws', className: 'RealtimeWS' },
+  browserWebSocketEntry: {
+    modulePath: 'resources/realtime/websocket',
+    className: 'RealtimeWebSocket',
+  },
+};
+
+/** A WebSocket target whose SDK writes no browser class, as for a header-auth API (task 78). */
+const realtimeNodeOnly = {
+  ...realtimeConnect,
+  neutral: 'realtime.nodeOnly',
+  memberPath: ['realtime', 'nodeOnly'],
+  browserWebSocketEntry: null,
 };
 
 /** A target whose entry names no WebSocket class: an HTTP method. */
@@ -150,6 +162,7 @@ const realtimeWithoutEntry = {
   callShape: ConformanceCallShape.request,
   hasRequestOptionsArgument: true,
   webSocketEntry: null,
+  browserWebSocketEntry: null,
 };
 
 const nameMap: IConformanceNameMap = {
@@ -160,7 +173,7 @@ const nameMap: IConformanceNameMap = {
     { neutral: 'timeout', target: 'timeout' },
     { neutral: 'headers', target: 'headers' },
   ],
-  methods: [realtimeConnect, realtimeWithoutEntry],
+  methods: [realtimeConnect, realtimeWithoutEntry, realtimeNodeOnly],
 };
 
 /**
@@ -359,6 +372,38 @@ describe('runCalls, the webSocketSession mode', () => {
     });
     expect(builtConnections[0]?.sent).toEqual([]);
     expect(builtConnections[0]?.closedWith).toEqual({ code: 1000, reason: '' });
+  });
+
+  it('browser: true builds the browser class from its own module (task 78)', async () => {
+    const report = await runCalls(
+      { default: Acme },
+      nameMap,
+      sessionInput([{ send: { type: 'ping' } }, { receive: 1 }, { close: 1000 }], {
+        browser: true,
+      }),
+      environmentWith({ RealtimeWebSocket: FakeRealtimeWS }),
+    );
+
+    expect(report).toEqual({
+      outcomes: [{ result: { received: [{ type: 'pong' }], closeCode: 1000, reconnects: 0 } }],
+      faults: [],
+    });
+    expect(importedPaths).toEqual(['resources/realtime/websocket']);
+  });
+
+  it('browser: true on a target whose SDK has no browser class is a fault, never the Node class (task 78)', async () => {
+    const report = await runCalls(
+      { default: Acme },
+      nameMap,
+      sessionInput(closingSession, { target: 'realtime.nodeOnly', browser: true }),
+      environmentWith(),
+    );
+
+    expect(report).toEqual({
+      outcomes: [{}],
+      faults: ["call 0: target 'realtime.nodeOnly' has no browser WebSocket class in the name map"],
+    });
+    expect(builtConnections).toEqual([]);
   });
 
   it('a close during a receive ends the session with the items read so far (extra)', async () => {

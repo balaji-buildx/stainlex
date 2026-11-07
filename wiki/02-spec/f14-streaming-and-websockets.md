@@ -263,7 +263,7 @@ the `streaming` row pass against the TypeScript target:
 - **Fixture `websocket`:** resource `realtime`, method `connect` (`type: websocket`, `path: /realtime`), client
   events `{type: m1}` and server events `{type: hello}` / `{type: ack}`, discriminated by `type`. The SDK gets
   `RealtimeWS` in `realtime/ws.ts`, which the harness drives through the `ws` guard.
-- **Auth deviation:** the plan pins an API key in the query, but a query API key is still refused for TypeScript
+- **Auth deviation (superseded 2026-11-07, see "Query key" below):** the plan pins an API key in the query, but a query API key is still refused for TypeScript
   on this branch (protocol tasks 42–43 are not merged into M2b yet). The fixture uses a header API key
   (`X-Api-Key`) instead, so the upgrade's credentials are asserted, and no browser `RealtimeWebSocket` is
   written for it. The browser class is left unproved end to end until the query key lands.
@@ -271,8 +271,8 @@ the `streaming` row pass against the TypeScript target:
   - `f14-acceptance-5`: acceptance 5. Without a handler, a `terminate` (1006) ends the call with one handshake
     and no reconnect. With `reconnect: continue`, the client reconnects once, and an `m1` sent during the
     reconnect delay reaches the second connection only (`webSocketMessages` `[]` then `[{type: m1}]`).
-  - `f14-websocket-exchange`: a client event goes out as JSON on a handshake carrying `X-Api-Key`, and a server
-    event comes back.
+  - `f14-websocket-exchange`: a client event goes out as JSON on a handshake carrying the credentials (`X-Api-Key`
+    then; the query key since the switch below), and a server event comes back.
   - `f14-websocket-no-reconnect-1000`: a server close 1000 never reconnects, even with a handler.
 - **Not covered:** a server `type: 'error'` event is still routed only to `event` and the iterator (task 76,
   finding 5). The fixture's server union has no `error` member, so the OD-12 routing is not added here.
@@ -281,13 +281,26 @@ the `streaming` row pass against the TypeScript target:
     could lose the race with close detection under load. It uses a new client session step,
     `waitForReconnecting: true`. The step waits for a `reconnecting` item that has not been waited for yet,
     and it is a fault after 10 s.
-  - **Tracker, open (owner: the M2a → M2b integration, after protocol tasks 42–43):** switch the `websocket`
+  - **Tracker, done 2026-11-07 (see "Query key" below):** switch the `websocket`
     fixture from the header key to `in: query`. When it switches, three things change:
     - each upgrade's `rawQuery` will carry the key;
     - the `x-api-key` header assertions go;
     - `RealtimeWebSocket` (browser) gets written. Add a scenario or compile check for it then.
   - **Tracker, open (harness):** an error raised after the session's iterator has ended kills the driver
     (an unheard `WebSocketError`). It must be fixed before any scenario expects a WebSocket error outcome.
+- **Query key** (2026-11-07, after the M2a merge brought protocol tasks 42–43):
+  - **Fixture `websocket` now pins the plan's query key**: `ApiKeyAuth` is `apiKey` `in: query`, named `api_key`. Every
+    handshake's `rawQuery` is `api_key=test-key`, including the reconnect handshake in `f14-acceptance-5` call 2.
+    `f14-acceptance-5`, `f14-websocket-exchange` and `f14-websocket-no-reconnect-1000` run on it.
+  - **The browser class is written and proved end to end.** The name map's WebSocket entry gains
+    `browserWebSocketEntry` (`resources/realtime/websocket`, `RealtimeWebSocket`), filled by the same
+    `isBrowserWebSocketWritten` rule the writer uses, and `null` when no browser class is written. A
+    `webSocketSession` call with `browser: true` opens it. A target with no browser class is a fault, never the
+    Node class. Two scenarios pass on Node's global `WebSocket`, behind the harness guard:
+    `f14-websocket-browser-exchange` and `f14-websocket-browser-reconnect` (1006, one reconnect, the key on both
+    handshakes, `m1` on the second connection only).
+  - **Header-key coverage kept**: fixture `websocket-header-key` (`X-Api-Key`) with `f14-websocket-header-key`
+    proves that header credentials reach the Node socket's handshake.
 
 ---
 

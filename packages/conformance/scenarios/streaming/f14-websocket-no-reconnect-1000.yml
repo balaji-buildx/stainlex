@@ -16,8 +16,7 @@ expect:
   requests:
     - method: GET
       path: /realtime
-      rawQuery: ''
-      headers: { x-api-key: { equals: test-key } }
+      rawQuery: api_key=test-key
       webSocketMessages: []
   outcomes:
     - result: { received: [{ type: hello }], closeCode: 1000, reconnects: 0 }

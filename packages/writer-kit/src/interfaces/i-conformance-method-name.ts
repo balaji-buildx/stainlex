@@ -20,4 +20,10 @@ export interface IConformanceMethodName {
   hasRequestOptionsArgument: boolean;
   /** Where the WebSocket class lives, exactly for a `webSocket` entry; `null` for every other shape. */
   webSocketEntry: IConformanceWebSocketEntry | null;
+  /**
+   * Where the browser WebSocket class lives, the one built on the platform's global `WebSocket`, for a
+   * `webSocket` entry whose SDK writes one; `null` otherwise. A `browser: true` session uses it
+   * (task 78).
+   */
+  browserWebSocketEntry: IConformanceWebSocketEntry | null;
 }

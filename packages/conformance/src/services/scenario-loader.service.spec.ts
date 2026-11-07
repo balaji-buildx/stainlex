@@ -285,6 +285,7 @@ describe('ScenarioLoaderService', () => {
       '/routes/0/responses/0/webSocket/0/waitForReconnecting is not a known key',
     ],
     ['session-on-await', 6, 43, '/calls/0/session is not allowed here'],
+    ['browser-on-await', 6, 43, '/calls/0/browser is not allowed here'],
     ['session-with-args', 6, 33, '/calls/0/args is not allowed here'],
     [
       'web-socket-on-post',
@@ -342,6 +343,7 @@ describe('ScenarioLoaderService', () => {
     ]);
     expect(loaded?.scenario.calls[0]?.session).toHaveLength(5);
     expect(loaded?.scenario.calls[0]?.session?.[3]).toEqual({ waitForReconnecting: true });
+    expect(loaded?.scenario.calls[0]?.browser).toBe(true);
   });
 
   it('a divergence for ruby with editions [ruby.2025-10-08] loads', async () => {
