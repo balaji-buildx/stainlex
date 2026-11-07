@@ -276,7 +276,9 @@ export class BaseStainlexClient {
     const choices: string[] = [];
     for (const alternative of [security].flat()) {
       const keys = Object.keys(alternative);
-      const picked = keys.flatMap((key) => schemes[key] ?? []);
+      const picked = keys.flatMap(
+        (key) => (Object.prototype.hasOwnProperty.call(schemes, key) ? schemes[key] : undefined) ?? [],
+      );
       if (picked.length < keys.length) {
         continue;
       }

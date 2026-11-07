@@ -470,6 +470,19 @@ describe('per-endpoint security', () => {
     expect(server.times).toEqual([]);
   });
 
+  it('a scheme named like an Object.prototype member is never satisfied, and rejects with StainlexError', async () => {
+    const server = scriptServer();
+    const client = buildClient(server.fetch, { apiKey: 'k', bearerToken: 't' });
+
+    const outcome = await settle(
+      client.get('/x', { __security: [{ constructor: true }, { toString: true }] }),
+    );
+
+    const reason = requireRejection(outcome);
+    expect(reason).toBeInstanceOf(StainlexError);
+    expect(server.times).toEqual([]);
+  });
+
   it("a query key sends ?api_key=k; the call's own api_key wins", async () => {
     const keyServer = scriptServer();
     const ownServer = scriptServer();
