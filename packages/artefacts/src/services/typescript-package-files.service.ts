@@ -119,6 +119,7 @@ export class TypeScriptPackageFilesService {
       { path: 'scripts/utils/postprocess-files.cjs', content: sdkPostprocessScript },
       { path: 'tsconfig.build.json', content: this.buildBuildTsconfig() },
       { path: 'tsconfig.deno.json', content: this.buildDenoTsconfig() },
+      { path: 'tsconfig.dist-src.json', content: this.buildDistSourceTsconfig() },
       { path: tsconfigFileName, content: this.buildTsconfig(packageName) },
     ];
     return files.map((file) => this.stampFileHeader(file, model.client.fileHeader));
@@ -344,6 +345,27 @@ export class TypeScriptPackageFilesService {
       extends: './tsconfig.json',
       include: ['src'],
       compilerOptions: { noEmit: false, declaration: true, rootDir: 'src', outDir: 'dist' },
+    });
+  }
+
+  /**
+   * Writes `tsconfig.dist-src.json`, the editor config AN's build copies into `dist/src` as
+   * `tsconfig.json`, so an editor that follows declaration maps into the published sources shows
+   * no errors there (AN-M2c 5, 7: the published `src/tsconfig.json`).
+   *
+   * @remarks
+   * Inert in a generated SDK: `scripts/build` publishes no `src` and emits no declaration maps (the
+   * parity harness compiles `tsconfig.build.json` as it is). It is written for the reference layout,
+   * ready for a build that publishes sources.
+   */
+  private buildDistSourceTsconfig(): string {
+    return toJson({
+      include: ['index.ts'],
+      compilerOptions: {
+        target: 'ES2015',
+        lib: ['DOM', 'DOM.Iterable', 'ES2018'],
+        moduleResolution: 'node',
+      },
     });
   }
 

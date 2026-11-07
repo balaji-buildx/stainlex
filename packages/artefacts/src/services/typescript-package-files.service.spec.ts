@@ -176,6 +176,7 @@ describe('TypeScriptPackageFilesService', () => {
       'scripts/utils/postprocess-files.cjs',
       'tsconfig.build.json',
       'tsconfig.deno.json',
+      'tsconfig.dist-src.json',
       'tsconfig.json',
     ]);
   });
@@ -707,6 +708,17 @@ describe('TypeScriptPackageFilesService: the dual ESM and CommonJS build (F21 ac
 
     expect(status).not.toBe(0);
     expect(output).toContain("'./missing'");
+  });
+
+  it('tsconfig.dist-src.json is the editor config AN publishes beside its sources (AN-M2c 5, 7)', () => {
+    expect(JSON.parse(contentOf('tsconfig.dist-src.json'))).toEqual({
+      include: ['index.ts'],
+      compilerOptions: {
+        target: 'ES2015',
+        lib: ['DOM', 'DOM.Iterable', 'ES2018'],
+        moduleResolution: 'node',
+      },
+    });
   });
 
   it('tsconfig.deno.json extends the SDK tsconfig over dist-deno and emits nothing (AN-M2c 5)', () => {

@@ -241,6 +241,12 @@ describe('a generated SDK resolves through its exports map (F21 acceptance 2, TS
     expect(imported).toEqual({ output: '', status: 0 });
   });
 
+  it("a webhook SDK's ES modules load standardwebhooks: scripts/build-all requires and imports it (F17)", async () => {
+    const sdk = await buildFixtureSdk('webhooks', 'conformance-webhooks');
+
+    expect(sdk.build.status, sdk.build.output).toBe(0);
+  });
+
   it("a websocket SDK's resources/<resource>/ws and websocket subpaths compile under nodenext (MB-8)", async () => {
     const sdk = await buildFixtureSdk('websocket', 'conformance-websocket');
     expect(sdk.build.status, sdk.build.output).toBe(0);
