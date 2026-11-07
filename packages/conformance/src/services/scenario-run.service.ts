@@ -106,7 +106,7 @@ export class ScenarioRunService {
   }
 
   /**
-   * Waits for the server's chunked responses to log their end, then compares the log.
+   * Waits for the server's chunked responses and WebSockets to log their end, then compares the log.
    *
    * @remarks
    * The wait comes first so a response closing a moment after the driver exited is never read as

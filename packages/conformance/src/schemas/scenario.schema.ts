@@ -292,6 +292,11 @@ const scenarioCallSchema: SchemaObject = {
     requiredExactlyForMode(CallMode.abortAfterMs, 'abortAfterMs'),
     requiredExactlyForMode(CallMode.concurrent, 'concurrency'),
     requiredExactlyForMode(CallMode.webSocketSession, 'session'),
+    // A session opens a class with the client and the request options; it has no arguments to pass.
+    {
+      if: { properties: { mode: { const: CallMode.webSocketSession } } },
+      then: { properties: { args: forbidden } },
+    },
     // Optional on `consumeStream`, so only its absence elsewhere is checked.
     {
       if: { properties: { mode: { const: CallMode.consumeStream } } },

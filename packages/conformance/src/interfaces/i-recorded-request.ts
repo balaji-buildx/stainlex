@@ -20,7 +20,10 @@ export interface IRecordedRequest extends IRecordedBody {
   receivedAtMs: number;
   /** Which connection carried it: 0 for the server's first connection, counting up. */
   connectionIndex: number;
-  /** True when no scripted response was left for it, so it was answered 599. */
+  /**
+   * True when it was answered 599: no scripted response was left for it, an upgrade drew a response
+   * that is not `webSocket`, or a plain request drew a `webSocket` one.
+   */
   isUnmatched: boolean;
   /**
    * How a `chunks` response ended: `closedByClient` when the socket closed before the response was fully

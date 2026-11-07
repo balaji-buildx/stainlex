@@ -272,6 +272,7 @@ describe('ScenarioLoaderService', () => {
     // The first anyOf branch names the error; the code is refused either way.
     ['web-socket-close-1006', 4, 83, '/routes/0/responses/0/webSocket/0/close must be <= 1003'],
     ['session-on-await', 6, 43, '/calls/0/session is not allowed here'],
+    ['session-with-args', 6, 33, '/calls/0/args is not allowed here'],
   ])('the %s case is refused at %i:%i (extra)', async (caseName, line, column, reason) => {
     const error = await loadRefusedCase(caseName);
 

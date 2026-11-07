@@ -12,8 +12,8 @@ export const gapToleranceBelowMs = 25;
 export const gapToleranceAboveMs = 250;
 
 /**
- * How long the runner waits for the server's chunked responses to close after the driver has exited,
- * in milliseconds (D68).
+ * How long the runner waits for the server's chunked responses and WebSockets to close after the
+ * driver has exited, in milliseconds (D68).
  *
  * @remarks
  * The driver's exit closes its sockets, so a response normally settles within a few milliseconds. The

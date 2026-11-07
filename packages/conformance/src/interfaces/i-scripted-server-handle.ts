@@ -14,12 +14,13 @@ export interface IScriptedServerHandle {
   listRecordedRequests(): readonly IRecordedRequest[];
   /**
    * Waits until every chunked response that is open has closed and written its `responseEnd` and
-   * `chunksWritten` to the log, so the log read that follows is complete.
+   * `chunksWritten` to the log, and every accepted WebSocket has closed and written its
+   * `webSocketMessages` and `closeCode`, so the log read that follows is complete.
    *
    * @param timeoutMs - the longest to wait.
-   * @returns `true` once every open chunked response has closed, `false` if `timeoutMs` passed first.
-   *   On `false` the still-open entries keep `responseEnd: null`; the caller must treat that as a
-   *   failure, never as a pass.
+   * @returns `true` once every open chunked response and WebSocket has closed, `false` if `timeoutMs`
+   *   passed first. On `false` the still-open entries keep `responseEnd: null` or `closeCode: null`;
+   *   the caller must treat that as a failure, never as a pass.
    */
   settle(timeoutMs: number): Promise<boolean>;
   /**
@@ -27,7 +28,8 @@ export interface IScriptedServerHandle {
    *
    * @remarks
    * A chunked response still open when `stop` runs is destroyed, and its entry records
-   * `closedByClient`. Callers that read the log call `settle` first, so this never decides a result.
+   * `closedByClient`; an accepted WebSocket still open is terminated, and its entry records 1006.
+   * Callers that read the log call `settle` first, so this never decides a result.
    */
   stop(): Promise<void>;
 }

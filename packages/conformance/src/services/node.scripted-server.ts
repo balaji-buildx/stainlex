@@ -97,7 +97,7 @@ export class NodeScriptedServer implements IScriptedServer {
     return {
       origin: `http://${scriptedServerHost}:${port}`,
       listRecordedRequests: () => [...session.recordedRequests],
-      settle: (timeoutMs) => this.settleChunkResponses(session, timeoutMs),
+      settle: (timeoutMs) => this.settleOpenResponses(session, timeoutMs),
       stop: () => (stopping ??= this.closeServer(server, session)),
     };
   }
@@ -375,14 +375,14 @@ export class NodeScriptedServer implements IScriptedServer {
   }
 
   /**
-   * Waits for every open `chunks` response to close, or for the timeout.
+   * Waits for every open `chunks` response and accepted WebSocket to close, or for the timeout.
    *
    * @param session - the server's state, whose `pendingResponseEnds` are awaited.
    * @param timeoutMs - the longest to wait.
-   * @returns `true` once every response has closed and logged its end, `false` on timeout. The timer
+   * @returns `true` once every one has closed and logged its end, `false` on timeout. The timer
    *   is always cleared, so it never keeps the process alive.
    */
-  private async settleChunkResponses(
+  private async settleOpenResponses(
     session: IScriptedServerSession,
     timeoutMs: number,
   ): Promise<boolean> {
