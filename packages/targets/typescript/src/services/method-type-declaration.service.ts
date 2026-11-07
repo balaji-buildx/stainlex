@@ -240,6 +240,9 @@ export class MethodTypeDeclarationService {
         members: [],
         initializer: this.typeDeclarationService.renderType(spread, requestScope),
       },
+      // `buildNestedNamespaces` names the namespace of the variants after the root it is given, so
+      // the declaration named `paramsTypeName` is that namespace; it becomes `declare namespace`, as
+      // CF-M2c 2 writes it. `ResourceFileService` leaves both namespace kinds out of the re-exports.
       ...nested.map((declaration) =>
         declaration.name === paramsTypeName
           ? { ...declaration, kind: TypeScriptDeclarationKind.namespace }

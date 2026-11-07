@@ -16,15 +16,12 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
-import {
-  findWrittenDiscriminator,
-  isStreamRead,
-  resolveSplitParamsBase,
-} from '../constants/streaming-method.constant.js';
+import { findWrittenDiscriminator, isStreamRead } from '../constants/streaming-method.constant.js';
 import {
   findSpreadBodyUnion,
   findWholeBodyField,
   renderSpreadBodyEntries,
+  toCallArguments,
 } from '../constants/params-argument.constant.js';
 import { isFileSent } from '../constants/upload-writing.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
@@ -313,29 +310,8 @@ export class EndpointTestFileService {
     });
     return {
       ...outcome,
-      result: this.toArguments(method, positional, [...composed.result, ...fieldEntries]),
+      result: toCallArguments(method, positional, [...composed.result, ...fieldEntries]),
     };
-  }
-
-  /**
-   * Joins a call's positional arguments and its params object's entries. With no entry, the params
-   * object is left out, unless the method is a dual-mode stream, whose params argument is required
-   * (F14), so it passes `{}`.
-   *
-   * @param method - the method under test.
-   * @param positional - the positional arguments.
-   * @param entries - the params object's entries.
-   * @returns the arguments, in order.
-   */
-  private toArguments(
-    method: IMethodModel,
-    positional: readonly string[],
-    entries: readonly string[],
-  ): string[] {
-    if (entries.length > 0) {
-      return [...positional, `{ ${entries.join(', ')} }`];
-    }
-    return resolveSplitParamsBase(method) === null ? [...positional] : [...positional, '{}'];
   }
 
   /**

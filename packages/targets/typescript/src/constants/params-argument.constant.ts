@@ -2,7 +2,6 @@ import {
   type IMethodModel,
   type IModelTypeReference,
   type IParameterModel,
-  isParameterRequiredInSignature,
   isParamsField,
   type IUnionTypeReference,
   jsonMediaType,
@@ -89,46 +88,17 @@ export const findWholeBodyField = (method: IMethodModel): IParameterModel | unde
  * Finds the union a whole body spreads into per-variant params types, as Cloudflare's SDK writes
  * `ApplicationCreateParams` (CF-M2c 2, read at `cloudflare-typescript@6dbe1fc4`,
  * `zero-trust/access/applications/applications.ts`): a union of `<Params>.<Variant>` interfaces,
- * each holding its variant's fields and the other params fields, sent as the `...body` rest.
- *
- * @remarks
- * Spread only when every variant's fields can be listed and none can clash, else the body stays
- * one `body: A | B` field: the method is not a dual-mode stream, whose params type is split
- * (`resolveSplitParamsBase`); the body field is required and its union is not nullable; every variant
- * is an inline object with no composed model, unmerged part or extra keys; every other params
- * field travels in the path or a header, as CF-M2c 2's `account_id` and `zone_id` do; and no variant
- * field shares a name with one of them. CF-M2c 2 is an `anyOf`; a `oneOf` is spread alike
- * (UNCONFIRMED: CF-M2c 3's `oneOf` body was written flat from an older spec).
+ * each holding its variant's fields and the other params fields, sent as the `...body` rest. The
+ * SDK model decides it (`IMethodModel.isBodySpread`), so the README example agrees.
  *
  * @param method - the method.
  * @returns the union, or `null` when the body is not spread.
  */
 export const findSpreadBodyUnion = (method: IMethodModel): IUnionTypeReference | null => {
   const wholeBody = findWholeBodyField(method);
-  if (wholeBody?.type.kind !== TypeReferenceKind.union) {
-    return null;
-  }
-  const others = method.parameters.filter(
-    (parameter) => isParamsField(parameter) && parameter !== wholeBody,
-  );
-  const otherNames = new Set(others.map(({ name }) => name));
-  const isSpread =
-    resolveSplitParamsBase(method) === null &&
-    isParameterRequiredInSignature(wholeBody) &&
-    !wholeBody.type.isNullable &&
-    others.every(
-      ({ location }) =>
-        location === ParameterLocation.path || location === ParameterLocation.header,
-    ) &&
-    wholeBody.type.variants.every(
-      ({ type }) =>
-        type.kind === TypeReferenceKind.object &&
-        type.composedModels.length === 0 &&
-        type.unmergedTypes.length === 0 &&
-        type.additionalProperties === null &&
-        type.properties.every(({ wireName }) => !otherNames.has(wireName)),
-    );
-  return isSpread ? wholeBody.type : null;
+  return method.isBodySpread && wholeBody?.type.kind === TypeReferenceKind.union
+    ? wholeBody.type
+    : null;
 };
 
 /**
@@ -142,7 +112,7 @@ export const findSpreadBodyUnion = (method: IMethodModel): IUnionTypeReference |
 export const findSentWholeBody = (method: IMethodModel): IParameterModel | undefined =>
   method.parameters.find(
     ({ isPositional, location, wireName }) =>
-      (isPositional || findSpreadBodyUnion(method) === null) &&
+      (isPositional || !method.isBodySpread) &&
       location === ParameterLocation.body &&
       wireName === method.bodyParameterName,
   );
@@ -151,6 +121,11 @@ export const findSentWholeBody = (method: IMethodModel): IParameterModel | undef
  * Writes a spread body's value as entries of the params object (`findSpreadBodyUnion`): the chosen
  * variant's object literal without its braces, beside the other fields, as Cloudflare's tests pass
  * them (`tests/api-resources/zero-trust/access/applications/applications.test.ts`, `create`).
+ *
+ * @remarks
+ * It reads the rendered text, which `TestValueService` writes as a bare `{ key: value, … }` literal
+ * for an object, with no comment around it. Any other text, should that change, is spread as it
+ * is (`...value`), which still type-checks and sends the same body.
  *
  * @param value - the body's test value, as TypeScript: an object literal for an object variant.
  * @returns the entries; none for an empty object, and the value spread for any other text.
@@ -298,4 +273,25 @@ export const renderPlaceEntry = (
 ): string[] => {
   const value = renderPlaceValue(base, extras);
   return value === null ? [] : [value === place ? place : `${place}: ${value}`];
+};
+
+/**
+ * Joins a generated test call's positional arguments and its params object's entries. With no
+ * entry, the params object is left out, unless the method is a dual-mode stream, whose params
+ * argument is required (F14), so it passes `{}`.
+ *
+ * @param method - the method under test.
+ * @param positional - the positional arguments.
+ * @param entries - the params object's entries.
+ * @returns the arguments, in order.
+ */
+export const toCallArguments = (
+  method: IMethodModel,
+  positional: readonly string[],
+  entries: readonly string[],
+): string[] => {
+  if (entries.length > 0) {
+    return [...positional, `{ ${entries.join(', ')} }`];
+  }
+  return resolveSplitParamsBase(method) === null ? [...positional] : [...positional, '{}'];
 };

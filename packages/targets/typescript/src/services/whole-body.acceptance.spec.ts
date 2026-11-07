@@ -7,12 +7,13 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import type { IOutputFile } from '@stainlex/writer-kit';
+import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
 import { createStubServer, importGeneratedClient } from './stub-server.spec-support.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
+import { requireShape } from './unwritable-shape.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
@@ -88,6 +89,42 @@ const specYaml = [
   '                - { title: Named Tag, type: object, properties: { name: { type: string } } }',
   '                - { title: Coded Tag, type: object, properties: { code: { type: integer } } }',
   "      responses: { '204': { description: ok } }",
+  '  /accounts/{account_id}/labels:',
+  '    put:',
+  '      parameters:',
+  '        - { name: account_id, in: path, required: true, schema: { type: string } }',
+  '      requestBody:',
+  '        required: true',
+  '        content:',
+  '          application/json:',
+  '            schema:',
+  '              oneOf:',
+  '                - { title: Named Label, type: object, properties: { name: { type: string } } }',
+  '                - { title: Coded Label, type: object, properties: { code: { type: integer } } }',
+  "      responses: { '204': { description: ok } }",
+  '  /tenants/excludes:',
+  '    put:',
+  '      parameters:',
+  '        - { name: x-tenant, in: header, required: true, schema: { type: string } }',
+  '      requestBody:',
+  '        required: true',
+  '        content:',
+  '          application/json:',
+  "            schema: { type: array, items: { $ref: '#/components/schemas/Exclude' } }",
+  "      responses: { '204': { description: ok } }",
+  '  /apps/{body}/clone:',
+  '    post:',
+  '      parameters:',
+  '        - { name: body, in: path, required: true, schema: { type: string } }',
+  '      requestBody:',
+  '        required: true',
+  '        content:',
+  '          application/json:',
+  '            schema:',
+  '              anyOf:',
+  '                - { title: Full Clone, type: object, properties: { deep: { type: boolean } } }',
+  '                - { title: Shallow Clone, type: object, properties: { name: { type: string } } }',
+  "      responses: { '204': { description: ok } }",
   'components:',
   '  schemas:',
   '    Exclude:',
@@ -116,7 +153,12 @@ const configLines = [
   '    methods:',
   "      replace: { endpoint: 'put /accounts/{account_id}/tags', positional_params: [] }",
   "      replace_named: { endpoint: 'put /accounts/{account_id}/policies/{policy_id}/excludes', body_param_name: excludes }",
-  '',
+  '  labels:',
+  '    methods:',
+  "      replace: { endpoint: 'put /accounts/{account_id}/labels', positional_params: [] }",
+  '  tenants:',
+  '    methods:',
+  '      update_excludes: put /tenants/excludes',
 ];
 
 const stubServer = createStubServer();
@@ -129,6 +171,8 @@ interface IGeneratedClient {
   policies: Record<'updateExcludes', GeneratedMethod>;
   apps: Record<'create', GeneratedMethod>;
   tags: Record<'replace' | 'replaceNamed', GeneratedMethod>;
+  labels: Record<'replace', GeneratedMethod>;
+  tenants: Record<'updateExcludes', GeneratedMethod>;
 }
 
 /** The part of the generated `src/client.ts` the wire tests import. */
@@ -148,14 +192,15 @@ afterAll(async () => {
 /**
  * Builds the spec's SDK model through the real pipeline.
  *
+ * @param extraLines - config lines added at the end, under `resources:`.
  * @returns the SDK model.
  */
-async function buildModel(): Promise<ISdkModel> {
+async function buildModel(extraLines: readonly string[] = []): Promise<ISdkModel> {
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
   const specPath = join(directory, 'openapi.yml');
   const configPath = join(directory, 'stainless.yml');
   writeFileSync(specPath, specYaml);
-  writeFileSync(configPath, configLines.join('\n'));
+  writeFileSync(configPath, [...configLines, ...extraLines, ''].join('\n'));
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(configPath, collector);
   const config = configModule.configValidationService.validate(configDocument, collector);
@@ -305,5 +350,53 @@ describe('a whole non-object body beside other params in TypeScript (M2-Q30, CF-
     expect(stubServer.received).toEqual([
       { method: 'PUT', url: '/accounts/a1/tags?dry_run=true', body: { name: 'n' } },
     ]);
+  });
+
+  it('a oneOf body beside account_id stays one body field: no spread oneOf was observed', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const labels = contentOf(files, 'src/resources/labels.ts');
+    const client = await startClient();
+
+    await client.labels.replace({ account_id: 'a1', body: { code: 7 } });
+
+    expect(labels).toMatch(
+      /body: LabelReplaceParams\.NamedLabel \| LabelReplaceParams\.CodedLabel;/,
+    );
+    expect(labels).toContain('const { account_id: accountID, body } = params;');
+    expect(stubServer.received).toEqual([
+      { method: 'PUT', url: '/accounts/a1/labels', body: { code: 7 } },
+    ]);
+  });
+
+  it('an array body beside a header field is a params field too, and both are sent (UNCONFIRMED trigger)', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const tenants = contentOf(files, 'src/resources/tenants.ts');
+    const client = await startClient();
+
+    await client.tenants.updateExcludes({ 'x-tenant': 't1', body: [{ address: 'x' }] });
+
+    expect(tenants).toMatch(/const \{ 'x-tenant': xTenant, body \} = params;/);
+    expect(stubServer.received).toEqual([
+      { method: 'PUT', url: '/tenants/excludes', body: [{ address: 'x' }] },
+    ]);
+    expect(stubServer.receivedHeaders[0]).toMatchObject({ 'x-tenant': 't1' });
+  });
+
+  it('refuses a path field whose local is body beside a spread body, which declares the ...body rest', async () => {
+    const model = await buildModel([
+      '  clones:',
+      '    methods:',
+      "      create: { endpoint: 'post /apps/{body}/clone', positional_params: [], body_param_name: payload }",
+    ]);
+
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.unsafeLocalName,
+      ),
+    ).toMatchObject({
+      description:
+        "method clones.create: parameter body would be the local 'body', which is reserved or already used in the method",
+    });
   });
 });

@@ -13,6 +13,10 @@ import {
   isParamsField,
   isPositionalArgument,
 } from '../constants/parameter-presence.constant.js';
+import {
+  isSpreadBody,
+  listSpreadBodyFieldNames,
+} from '../constants/whole-body-placement.constant.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IReadmeExampleModel } from '../interfaces/i-readme-example-model.js';
@@ -238,18 +242,25 @@ export class ReadmeExampleService {
     return leftOut.length > 0;
   }
 
-  /** Keeps the params the method takes, reporting each other one. */
+  /**
+   * Keeps the params the method takes, reporting each other one. A body that spreads into its
+   * variants (`IMethodModel.isBodySpread`) is taken as its variants' fields
+   * (`listSpreadBodyFieldNames`), not as the body field, which the spread params type has no key for.
+   */
   private keepKnownParams(
     slot: ReadmeExampleSlotName,
     request: IReadmeExampleSlotConfig,
     method: IMethodModel,
     context: IModelDeclarationContext,
   ): IJsonObject {
-    const known = new Set(
-      method.parameters
-        .filter((parameter) => !isParameterFilledBySdk(parameter))
+    const known = new Set([
+      ...method.parameters
+        .filter(
+          (parameter) => !isParameterFilledBySdk(parameter) && !isSpreadBody(method, parameter),
+        )
         .map(({ wireName }) => wireName),
-    );
+      ...listSpreadBodyFieldNames(method),
+    ]);
     const filled = new Set(
       method.parameters.filter(isParameterFilledBySdk).map(({ wireName }) => wireName),
     );
@@ -274,7 +285,8 @@ export class ReadmeExampleService {
   /**
    * Whether the example gives every param the signature needs a value, reporting each it does not:
    * each positional argument, and each params field the signature requires, soft-required ones
-   * included. A constant the SDK fills in is neither.
+   * included. A constant the SDK fills in is neither, nor is a body spread into its variants, whose
+   * fields the example gives instead (which variant they fit is the example author's to choose).
    */
   private hasEveryNeededParam(
     slot: ReadmeExampleSlotName,
@@ -284,6 +296,7 @@ export class ReadmeExampleService {
   ): boolean {
     const missing = method.parameters.filter(
       (parameter) =>
+        !isSpreadBody(method, parameter) &&
         (isPositionalArgument(parameter) ||
           (isParamsField(parameter) && isParameterRequiredInSignature(parameter))) &&
         params[parameter.wireName] === undefined,

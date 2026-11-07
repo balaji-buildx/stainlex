@@ -71,6 +71,13 @@ export interface IMethodModel {
    */
   bodyParameterName: string | null;
   /**
+   * Whether the body sent whole from the params object spreads into its variants' fields
+   * (`isWholeBodySpread`, CF-M2c 2): an `anyOf` of plain objects beside path or header fields
+   * only. The params object is then one of the variants, so the README example passes a variant's
+   * fields (`listSpreadBodyFieldNames`), not the body field. `false` for every other method.
+   */
+  isBodySpread: boolean;
+  /**
    * The media type the request body is sent as, or `null` when the endpoint takes no body.
    *
    * @remarks

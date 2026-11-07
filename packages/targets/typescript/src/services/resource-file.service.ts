@@ -93,6 +93,9 @@ export class ResourceFileService {
         this.buildNamespaceDeclaration(
           location.className,
           typeDeclarations
+            // No namespace is re-exported: neither a nested-type one nor the `declare namespace` of
+            // a spread body's variants (`MethodTypeDeclarationService.buildSpreadParams`), whose
+            // type alias of the same name is.
             .filter(
               ({ kind }) =>
                 kind !== TypeScriptDeclarationKind.typeNamespace &&

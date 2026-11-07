@@ -19,6 +19,10 @@ export {
   isParamsField,
   isPositionalArgument,
 } from './constants/parameter-presence.constant.js';
+export {
+  isSpreadBody,
+  listSpreadBodyFieldNames,
+} from './constants/whole-body-placement.constant.js';
 export { noValueConstraints } from './constants/no-value-constraints.constant.js';
 export { mergeStrictestConstraints } from './constants/value-constraint-merge.constant.js';
 export { retryDefaults, timeoutDefaultMs } from './constants/retry-defaults.constant.js';

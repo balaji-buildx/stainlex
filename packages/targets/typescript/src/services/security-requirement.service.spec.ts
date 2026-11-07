@@ -54,6 +54,7 @@ function buildMethod(
     parameters: [],
     paramsTypeName: null,
     bodyParameterName: null,
+    isBodySpread: false,
     requestMediaType: null,
     responseType: null,
     responseEnvelopeProperty: null,

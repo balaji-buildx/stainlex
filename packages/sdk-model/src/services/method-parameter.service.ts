@@ -34,9 +34,9 @@ const missingParameterSchema: IOpenApiSchema = { type: 'string' };
  *   the first parameter of that wire name in spec order (UNCONFIRMED, D38).
  * - The request body's parameters come from `BodyParameterService`. A body sent whole is one
  *   positional parameter, after the listed positional ones, unless `placeWholeBody` moves a JSON
- *   one into the params object beside a path or header field (CF-M2c 1). One with no `body_param_name` is
- *   `Method/BodyRootParamUnnamed`, and `body_param_name` on a method without such a body is
- *   `Config/NotYetHonoured`, not ignored.
+ *   one into the params object beside a path or header field (CF-M2c 1). One with no
+ *   `body_param_name` is `Method/BodyRootParamUnnamed`, and `body_param_name` on a method without
+ *   such a body is `Config/NotYetHonoured`, not ignored.
  * - A string `x-stainless-param` on a parameter, or on its own schema (Anthropic writes it in the
  *   schema's `x-stainless-override-schema`), is the name the SDK gives it (erratum 40-R1); the
  *   Parameter Object's wins over its schema's (UNCONFIRMED, D38). `false` there names nothing and is

@@ -155,6 +155,7 @@ function buildMethod(
     parameters,
     paramsTypeName: parameters.length === 0 ? null : 'ThingParams',
     bodyParameterName: null,
+    isBodySpread: false,
     requestMediaType: null,
     requestEncoding: null,
     responseType: null,

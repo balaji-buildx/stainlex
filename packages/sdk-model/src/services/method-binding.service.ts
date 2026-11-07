@@ -4,6 +4,7 @@ import {
   toResponseKind,
 } from '../constants/media-type-encoding.constant.js';
 import { isParamsField } from '../constants/parameter-presence.constant.js';
+import { isWholeBodySpread } from '../constants/whole-body-placement.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { RequestEncoding } from '../enums/request-encoding.enum.js';
@@ -78,17 +79,20 @@ export class MethodBindingService {
       responseEnvelopeService.buildResponseType(source, endpoint, context);
     const paramsTypeName = this.claimParamsTypeName(source, endpoint, methodParameters, context);
     const responseTypeName = this.nameResponseType(responseType, source, context);
+    const parameters = this.nameParameters(source, methodParameters, paramsTypeName, context);
+    const streaming = this.buildStreaming(source, endpoint, paramsTypeName, context);
     return {
       name: methodTokens.at(-1) ?? '',
       specPointer: endpoint.specPointer,
       aliasOf: null,
       httpMethod: endpoint.httpMethod,
       path: endpoint.path,
-      parameters: this.nameParameters(source, methodParameters, paramsTypeName, context),
+      parameters,
       paramsTypeName,
       paramsComposedModels: composedModels,
       paramsObjectConstraints: methodParameters.objectConstraints,
       bodyParameterName,
+      isBodySpread: isWholeBodySpread(parameters, bodyParameterName, streaming),
       requestMediaType: endpoint.requestBody?.mediaType ?? null,
       ...encodings,
       responseType: methodTypeNamingService.nameNestedResponse(
@@ -101,7 +105,7 @@ export class MethodBindingService {
       isResponseEnvelopePropertyRequired,
       responseTypeName,
       responseMediaType: endpoint.successResponse?.mediaType ?? null,
-      streaming: this.buildStreaming(source, endpoint, paramsTypeName, context),
+      streaming,
       unmodelledShapes: this.listUnmodelledShapes(endpoint, methodParameters, context),
       excludedTargets: [],
       deprecation: this.methodParts.schemaExtensionService.readDeprecation(
