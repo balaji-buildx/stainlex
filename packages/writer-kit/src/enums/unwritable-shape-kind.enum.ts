@@ -56,11 +56,17 @@ export enum UnwritableShapeKind {
   /** A client method, or a top-level resource, named like another member of the client. */
   clientMemberCollision = 'clientMemberCollision',
   /**
-   * A security scheme whose credentials the target cannot send: an API key in a cookie, and OAuth2
-   * client credentials, which fetch their own token (protocol task 45). A digest scheme is skipped
-   * with a Warning, not refused.
+   * A security scheme whose credentials the target cannot send: an API key in a cookie (phase 2).
+   * OAuth2 client credentials are `oauth2ClientCredentials`. A digest scheme is skipped with a
+   * Warning, not refused.
    */
   unsupportedSecurityScheme = 'unsupportedSecurityScheme',
+  /**
+   * An OAuth2 scheme with a client-credentials flow, whose SDK fetches and refreshes its own token.
+   * It has its own kind, and so its own owner, because protocol task 45 (M2) writes it while a cookie
+   * key waits for phase 2.
+   */
+  oauth2ClientCredentials = 'oauth2ClientCredentials',
   /**
    * An `x-stainless-auth` key on a scheme it does not apply to (`scheme_keyword` beside an API key,
    * `disable_base64` beside anything but basic), which the writer would drop silently.

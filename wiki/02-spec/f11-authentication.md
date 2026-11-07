@@ -200,8 +200,8 @@ selection order and the error wording are UNCONFIRMED. An older edition, or
 by the client's `authQuery` member, which the reference SDK has no counterpart of (UNCONFIRMED). An
 OAuth2 scheme without a client-credentials token URL sends its token as a bearer token, as this
 page's OAuth2 section says. `unsupportedSecurityScheme` now covers only an API key in a cookie,
-owner F11 (phase 2), and OAuth2 client credentials, which task 45 writes. That kind's owner reads
-F11 (phase 2) for both until then.
+owner F11 (phase 2). OAuth2 client credentials are refused as their own kind,
+`oauth2ClientCredentials`, owner F11 (M2), until task 45 writes them.
 
 A new kind, `authBoundTransport` (owner F11 (M2)), refuses a client option bound to a scheme whose
 `send_*` transport sends it anywhere the scheme does not. A bound option is sent by its scheme

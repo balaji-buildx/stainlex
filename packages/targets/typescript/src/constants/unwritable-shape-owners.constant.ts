@@ -33,6 +33,7 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.filePathCollision]: 'F21 (M2)',
   [UnwritableShapeKind.clientMemberCollision]: 'F21 (M2)',
   [UnwritableShapeKind.unsupportedSecurityScheme]: 'F11 (phase 2)',
+  [UnwritableShapeKind.oauth2ClientCredentials]: 'F11 (M2)',
   [UnwritableShapeKind.misplacedAuthKey]: 'F11 (M2)',
   [UnwritableShapeKind.missingCredentialOption]: 'F11 (M2)',
   [UnwritableShapeKind.authBoundTransport]: 'F11 (M2)',

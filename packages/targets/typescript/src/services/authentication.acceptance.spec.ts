@@ -486,22 +486,19 @@ describe('authentication in TypeScript (F11, F10)', () => {
         '    id: { type: string, auth: { security_scheme: OAuth, role: client_id } }',
         '    secret: { type: string, auth: { security_scheme: OAuth, role: client_secret } }',
       ],
+      [[UnwritableShapeKind.oauth2ClientCredentials, 'F11 (M2)']],
     ],
     [
       'an apiKey scheme sent in a cookie',
       ['    KeyAuth:', '      type: apiKey', '      in: cookie', '      name: session'],
       [apiKeyOption],
+      [[UnwritableShapeKind.unsupportedSecurityScheme, 'F11 (phase 2)']],
     ],
-  ])('lists %s until its target writes it', async (_label, schemes, options) => {
+  ])('lists %s until its target writes it', async (_label, schemes, options, expectedShapes) => {
     const model = await buildModel({ schemes, options });
 
-    const shape = requireShape(
-      typeScriptWriter.findUnwritableShapes(model),
-      UnwritableShapeKind.unsupportedSecurityScheme,
-    );
-    expect(shape.owner).toBe('F11 (phase 2)');
-    expect(typeScriptWriter.findUnwritableShapes(model).map(({ kind }) => kind)).toEqual([
-      UnwritableShapeKind.unsupportedSecurityScheme,
-    ]);
+    expect(
+      typeScriptWriter.findUnwritableShapes(model).map(({ kind, owner }) => [kind, owner]),
+    ).toEqual(expectedShapes);
   });
 });

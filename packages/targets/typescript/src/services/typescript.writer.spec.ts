@@ -454,10 +454,10 @@ describe('TypeScriptWriter', () => {
 
     expect(findShapes(oauth2Model)).toEqual([
       {
-        kind: UnwritableShapeKind.unsupportedSecurityScheme,
+        kind: UnwritableShapeKind.oauth2ClientCredentials,
         specPointer: '/components/securitySchemes/BearerAuth',
         configKeyPath: null,
-        owner: 'F11 (phase 2)',
+        owner: 'F11 (M2)',
         description: 'security scheme BearerAuth: OAuth2 client credentials are not written yet',
       },
     ]);

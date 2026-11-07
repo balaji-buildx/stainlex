@@ -103,8 +103,9 @@ export class SecuritySchemeShapeService {
   }
 
   /**
-   * Lists what about one security scheme the writer cannot send: an API key in a cookie and OAuth2
-   * client credentials (`unsupportedSecurityScheme`), and an `x-stainless-auth` key that applies to
+   * Lists what about one security scheme the writer cannot send: an API key in a cookie
+   * (`unsupportedSecurityScheme`, phase 2), OAuth2 client credentials (`oauth2ClientCredentials`,
+   * protocol task 45), and an `x-stainless-auth` key that applies to
    * a kind of scheme it does not (`misplacedAuthKey`), which would be dropped. An API key in the
    * query is written by `authQuery`, which the reference SDK has no counterpart of (UNCONFIRMED,
    * D38); an OAuth2 scheme without a token URL is sent its token as a bearer token. A digest scheme
@@ -114,21 +115,29 @@ export class SecuritySchemeShapeService {
     if (scheme.kind === SecuritySchemeKind.digest) {
       return [];
     }
-    const isUnwritten =
-      (scheme.kind === SecuritySchemeKind.apiKey &&
-        scheme.apiKeyLocation === ParameterLocation.cookie) ||
-      (scheme.kind === SecuritySchemeKind.oauth2 && scheme.tokenUrl !== null);
-    const credentials =
-      scheme.kind === SecuritySchemeKind.apiKey
-        ? 'apiKey credentials in a cookie'
-        : 'OAuth2 client credentials';
+    const isCookieKey =
+      scheme.kind === SecuritySchemeKind.apiKey &&
+      scheme.apiKeyLocation === ParameterLocation.cookie;
+    const isClientCredentials =
+      scheme.kind === SecuritySchemeKind.oauth2 && scheme.tokenUrl !== null;
+    const describe = (credentials: string): string =>
+      `security scheme ${scheme.name}: ${credentials} are not written yet`;
     return [
-      ...(isUnwritten
+      ...(isCookieKey
         ? [
             toUnwritableShape(
               UnwritableShapeKind.unsupportedSecurityScheme,
               scheme.specPointer,
-              `security scheme ${scheme.name}: ${credentials} are not written yet`,
+              describe('apiKey credentials in a cookie'),
+            ),
+          ]
+        : []),
+      ...(isClientCredentials
+        ? [
+            toUnwritableShape(
+              UnwritableShapeKind.oauth2ClientCredentials,
+              scheme.specPointer,
+              describe('OAuth2 client credentials'),
             ),
           ]
         : []),
