@@ -159,11 +159,10 @@ these ways, and tasks 79 and 80 follow this note:
    headers (UNCONFIRMED; widening it is a follow-up). A `null` `headers` is the missing-headers error. A `utf-8` key is
    passed to the library as its UTF-8 bytes with `format: 'raw'`, so a non-ASCII key verifies.
 
-
 **2026-11-07 (M2b task 81): conformance status.** The `webhooks` fixture (`packages/conformance/fixtures/webhooks/`, an
 OpenAPI 3.1 spec with the webhooks `card.created` and `card.updated`, discriminator `type`, and no HTTP paths) gives
 the `webhooks` resource three methods: `unwrap` (`webhook_key_opt: webhook_secret`, base64), `unwrap_raw`
-(`webhook_raw_secret`, `encoding: utf-8`) and `unsafe_unwrap` (`null`). Nine scenarios under
+(`webhook_raw_secret`, `encoding: utf-8`) and `unsafe_unwrap` (`null`). Eleven scenarios under
 `packages/conformance/scenarios/webhooks/` pass against the TypeScript target. Each sends no request; the driver signs
 the payload at run time (task 66's `webhook` directive).
 
@@ -178,6 +177,8 @@ the payload at run time (task 66's `webhook` directive).
 | `f17-utf8-key` | A non-ASCII key without the prefix verifies as its UTF-8 bytes on `unwrap_raw` |
 | `f17-unknown-event` | An undeclared `type` (`card.deleted`) still parses, as the union is open (F19) |
 | `f17-no-key` | No key anywhere is a `client` error whose message names `CONFORMANCE_WEBHOOK_SECRET` |
+| `f17-no-headers` | A verified call with a body and no headers at all throws before parsing (OD-34, appended after review) |
+| `f17-wrong-key` | A signature made under a different key is the verification error (appended after review) |
 
 - **The verification error's neutral key.** The TypeScript driver now reports `standardwebhooks`'
   `WebhookVerificationError` as kind `client` with `errorClass: webhook_verification`, from the same key table
