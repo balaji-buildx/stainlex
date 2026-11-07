@@ -1,5 +1,13 @@
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { join, relative, sep } from 'node:path';
@@ -70,15 +78,50 @@ export interface IJestSummary {
   numPassedTests: number;
   /** How many failed. */
   numFailedTests: number;
+  /** How many were skipped. */
+  numPendingTests: number;
+  /** Each test file's result. */
+  testResults: readonly IJestFileResult[];
 }
 
-/** What a run of a generated SDK's own Jest suite against Prism reported. */
+/** One test file's result in Jest's `--json` output. */
+export interface IJestFileResult {
+  /** The file's absolute path. */
+  name: string;
+  /** Each test in it. */
+  assertionResults: readonly IJestAssertionResult[];
+}
+
+/** One test's result in Jest's `--json` output. */
+export interface IJestAssertionResult {
+  /** The test's title. */
+  title: string;
+  /** How it ended: `passed`, `failed`, `pending` for a skipped test. */
+  status: string;
+}
+
+/** What a run of a generated SDK's own Jest suite against Prism, or of its `scripts/test`, reported. */
 export interface IGeneratedTestRun {
   /** How Jest ended and what it printed. */
   run: IChildProcessOutcome;
   /** Jest's `--json` result, read from its output file; `null` when Jest wrote none. */
   report: IJestSummary | null;
 }
+
+/** How `runGeneratedSdkTestScript` reaches the mock server. */
+export interface IGeneratedScriptOptions {
+  /**
+   * Whether a mock server this helper starts serves the tests, with `TEST_API_BASE_URL` pointing at
+   * it, so `scripts/test` starts none; otherwise `scripts/test` starts its own.
+   */
+  isMockServedElsewhere: boolean;
+}
+
+/**
+ * How many Jest workers a generated SDK's `scripts/test` may use here: the e2e suites run on a
+ * laptop that shut down from too many Node processes.
+ */
+const sdkScriptJestWorkers = 2;
 
 /** One CLI run: how it ended and its result, validated against the published result schema. */
 export interface ICliRun {
@@ -213,18 +256,20 @@ export function runBin(
  * @param command - the executable.
  * @param args - its arguments.
  * @param cwd - where it runs.
+ * @param environment - variables to set on top of the inherited environment.
  * @returns how it ended and what it printed.
  */
 export function runTool(
   command: string,
   args: readonly string[],
   cwd: string,
+  environment: Readonly<Record<string, string>> = {},
 ): Promise<IChildProcessOutcome> {
   return childProcessService.run({
     command,
     args,
     cwd,
-    environment: {},
+    environment,
     timeoutMs: childTimeoutMs,
     outputLimitChars: toolOutputLimitChars,
     isEnvironmentIsolated: false,
@@ -329,5 +374,69 @@ export async function runGeneratedTests(
     return { run, report };
   } finally {
     await handle.stop();
+  }
+}
+
+/**
+ * Installs a generated SDK's dependencies with no network: a `node_modules` link to stainlex's own
+ * installation, which holds the SDK's devDependencies (Jest, ts-jest, Prism, TypeScript). This is the
+ * offline install of M2-Q33 for the e2e suites that run an SDK's own scripts.
+ *
+ * @param outputPath - the generated SDK.
+ * @returns a function that removes the link only, so removing the SDK afterwards never reaches into
+ *   stainlex's installation.
+ */
+export function linkSdkDependencies(outputPath: string): () => void {
+  const link = join(outputPath, 'node_modules');
+  symlinkSync(join(repositoryRoot, 'node_modules'), link, 'junction');
+  return () => {
+    if (existsSync(link)) {
+      unlinkSync(link);
+    }
+  };
+}
+
+/**
+ * Runs a generated SDK's own `scripts/test`, as a user does, with Jest's `--json` result written
+ * to a file and its workers capped.
+ *
+ * @param outputPath - the generated SDK, with its dependencies linked.
+ * @param resultPath - where Jest writes its full `--json` result.
+ * @param options - how the mock server is reached.
+ * @returns how the script ended and Jest's result, `null` when Jest wrote none.
+ * @remarks
+ * `scripts/test` passes its arguments to Jest, which is how `--maxWorkers` reaches it. Without a mock
+ * served elsewhere the run sets no `TEST_API_BASE_URL`: an empty one would defeat the generated
+ * tests' `??` fallback to the shared mock address, so the variable must not be set in the
+ * environment the suite runs in.
+ */
+export async function runGeneratedSdkTestScript(
+  outputPath: string,
+  resultPath: string,
+  options: IGeneratedScriptOptions,
+): Promise<IGeneratedTestRun> {
+  const { mockServer } = createMockServerModule(childProcessService);
+  const handle = options.isMockServedElsewhere
+    ? await mockServer.start(join(outputPath, 'scripts/mock-spec.json'), await findFreePort())
+    : null;
+  try {
+    const run = await runTool(
+      'bash',
+      [
+        'scripts/test',
+        '--ci',
+        '--json',
+        `--outputFile=${resultPath}`,
+        `--maxWorkers=${String(sdkScriptJestWorkers)}`,
+      ],
+      outputPath,
+      handle === null ? {} : { TEST_API_BASE_URL: handle.baseUrl },
+    );
+    const report = existsSync(resultPath)
+      ? (JSON.parse(readFileSync(resultPath, 'utf8')) as IJestSummary)
+      : null;
+    return { run, report };
+  } finally {
+    await handle?.stop();
   }
 }

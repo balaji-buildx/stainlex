@@ -22,13 +22,17 @@ import {
   runConformanceCli,
   runConformanceOnRuntime,
 } from './e2e-runtime-matrix.js';
+import { replaceOnce } from '../support/replace-once.mjs';
 import {
   copyFixture,
   type ICliRun,
+  type IGeneratedTestRun,
+  linkSdkDependencies,
   listFiles,
   repositoryRoot,
   resolveSuiteScratchRoot,
   runBin,
+  runGeneratedSdkTestScript,
   runJson,
   runTool,
   testTimeoutMs,
@@ -397,4 +401,170 @@ describe('M2c task 125: the client-core unit tests pass with no mock server runn
     expect(jestRun.exitCode, jestRun.output).toBe(0);
     expect(jestRun.output).toMatch(/Tests:\s+\d+ passed, \d+ total/);
   });
+});
+
+describe('M2c task 127: the 30-endpoint fixture, tested through scripts/test of the generated SDK (F35 acceptance 1 to 5)', () => {
+  const scenarioDirectory = join(scratchRoot, 'f35-acceptance');
+  const endpointsFixtureDirectory = join(repositoryRoot, 'test/fixtures/endpoints-30');
+  const skipReason = 'invoices are never deleted against a mock';
+  const mockTestsDisabledSetting = 'settings:\n  disable_mock_tests: true\n';
+  /** Every endpoint test of the fixture: 30 methods, two tests each. */
+  const endpointTestCount = 60;
+  /** The two tests of the one method that carries `skip_test_reason`. */
+  const configuredSkipCount = 2;
+  let unlinkDependencies: ReadonlyArray<() => void> = [];
+  let enabledOutputPath = '';
+  let disabledOutputPath = '';
+  let enabledRun: IGeneratedTestRun;
+  let disabledRun: IGeneratedTestRun;
+  let externalMockRun: IGeneratedTestRun;
+
+  /**
+   * Builds a copy of the fixture without running its tests, and links its dependencies.
+   *
+   * @param name - the copy's directory name.
+   * @param extraConfig - text added to the end of its `stainless.yml`.
+   * @returns the generated SDK's directory.
+   */
+  async function buildSdk(name: string, extraConfig: string): Promise<string> {
+    const directory = copyFixture(endpointsFixtureDirectory, join(scenarioDirectory, name));
+    const configPath = join(directory, 'stainless.yml');
+    writeFileSync(configPath, readFileSync(configPath, 'utf8') + extraConfig);
+    const build = await runJson(directory, ['build', '--skip-tests']);
+    expect(build.outcome.exitCode, build.outcome.output).toBe(0);
+    const outputPath = join(directory, outputRelativePath);
+    unlinkDependencies = [...unlinkDependencies, linkSdkDependencies(outputPath)];
+    return outputPath;
+  }
+
+  beforeAll(async () => {
+    rmSync(scenarioDirectory, { recursive: true, force: true });
+    mkdirSync(scenarioDirectory, { recursive: true });
+    // One SDK and one Jest run at a time, to keep the machine's load down.
+    enabledOutputPath = await buildSdk('enabled', '');
+    enabledRun = await runGeneratedSdkTestScript(
+      enabledOutputPath,
+      join(scenarioDirectory, 'enabled.json'),
+      {
+        isMockServedElsewhere: false,
+      },
+    );
+    // The first run's Prism left its log behind; acceptance 4 checks that its own run writes none.
+    rmSync(join(enabledOutputPath, '.prism.log'), { force: true });
+    externalMockRun = await runGeneratedSdkTestScript(
+      enabledOutputPath,
+      join(scenarioDirectory, 'external.json'),
+      { isMockServedElsewhere: true },
+    );
+    disabledOutputPath = await buildSdk('disabled', mockTestsDisabledSetting);
+    disabledRun = await runGeneratedSdkTestScript(
+      disabledOutputPath,
+      join(scenarioDirectory, 'disabled.json'),
+      { isMockServedElsewhere: false },
+    );
+  }, testTimeoutMs * 4);
+
+  afterAll(() => {
+    // The links go first, so removing the scenario never reaches into stainlex's installation.
+    for (const unlink of unlinkDependencies) {
+      unlink();
+    }
+    rmSync(scenarioDirectory, { recursive: true, force: true });
+  });
+
+  it('f35-acceptance-1: scripts/test runs the 60 endpoint tests of the 30-endpoint fixture offline, and they pass', () => {
+    expect(enabledRun.run.exitCode, enabledRun.run.output).toBe(0);
+    expect(enabledRun.report).toMatchObject({
+      success: true,
+      numTotalTests: endpointTestCount,
+      numPassedTests: endpointTestCount - configuredSkipCount,
+      numPendingTests: configuredSkipCount,
+      numFailedTests: 0,
+    });
+    expect(enabledRun.run.output).toContain('Mock server is running with your OpenAPI spec');
+    expect(existsSync(join(enabledOutputPath, '.prism.pid'))).toBe(false);
+  });
+
+  it('f35-acceptance-2: a method with skip_test_reason has its reason beside its skipped tests', () => {
+    const generated = readFileSync(
+      join(enabledOutputPath, 'tests/api-resources/invoices.test.ts'),
+      'utf8',
+    );
+    const skippedTitles = (enabledRun.report?.testResults ?? [])
+      .flatMap(({ assertionResults }) => assertionResults)
+      .filter(({ status }) => status === 'pending')
+      .map(({ title }) => title);
+
+    expect(generated).toContain(
+      `// skipped: ${skipReason}\n  test.skip('delete: only required params'`,
+    );
+    expect(generated).toContain(
+      `// skipped: ${skipReason}\n  test.skip('delete: required and optional params'`,
+    );
+    expect(skippedTitles).toEqual([
+      'delete: only required params',
+      'delete: required and optional params',
+    ]);
+  });
+
+  it('f35-acceptance-3: disable_mock_tests skips every endpoint test, and no other test is skipped or fails', () => {
+    const testResults = disabledRun.report?.testResults ?? [];
+    const unitAssertions = testResults
+      .filter(({ name }) => !name.replaceAll('\\', '/').includes('/tests/api-resources/'))
+      .flatMap(({ assertionResults }) => assertionResults);
+
+    expect(disabledRun.run.exitCode, disabledRun.run.output).toBe(0);
+    expect(disabledRun.report).toMatchObject({
+      numPendingTests: endpointTestCount,
+      numFailedTests: 0,
+      numPassedTests: unitAssertions.length,
+    });
+    expect(unitAssertions.every(({ status }) => status === 'passed')).toBe(true);
+  });
+
+  it('f35-acceptance-4: with TEST_API_BASE_URL set scripts/test starts no mock server of its own', () => {
+    expect(externalMockRun.run.exitCode, externalMockRun.run.output).toBe(0);
+    expect(externalMockRun.run.output).toMatch(/Running tests against http:\/\/127\.0\.0\.1:\d+/);
+    expect(externalMockRun.run.output).not.toContain('Starting mock server');
+    expect(existsSync(join(enabledOutputPath, '.prism.log'))).toBe(false);
+    expect(externalMockRun.report).toMatchObject({
+      numPassedTests: endpointTestCount - configuredSkipCount,
+    });
+  });
+
+  it(
+    'f35-acceptance-5: a deliberately failing endpoint test makes stainlex build report TestCommandError for typescript',
+    async () => {
+      // Only the widgets resource is kept, so the build's own Jest run has one test file to run: it
+      // takes up to four workers and cannot be capped from here.
+      const directory = copyFixture(endpointsFixtureDirectory, join(scenarioDirectory, 'failing'));
+      const configPath = join(directory, 'stainless.yml');
+      const config = readFileSync(configPath, 'utf8');
+      writeFileSync(
+        configPath,
+        `${config.slice(0, config.indexOf('  gadgets:'))}${config.slice(config.indexOf('targets:'))}`,
+      );
+      // A required body integer carries a multipleOf its test value breaks, so Prism answers 422.
+      const specPath = join(directory, 'openapi/openapi.yaml');
+      const widgetBody =
+        '      operationId: create_widget\n      requestBody:\n        required: true\n        content:\n          application/json:\n            schema:\n              type: object\n              required: [name]\n              properties:\n';
+      writeFileSync(
+        specPath,
+        replaceOnce(
+          readFileSync(specPath, 'utf8'),
+          widgetBody,
+          `${widgetBody.replace('[name]', '[name, seats]')}                seats: { type: integer, minimum: 1, multipleOf: 2 }\n`,
+        ),
+      );
+
+      const build = await runJson(directory, ['build']);
+
+      expect(build.outcome.exitCode).toBe(1);
+      expect(build.result.failedTargets).toEqual(['typescript']);
+      expect(build.result.diagnostics).toContainEqual(
+        expect.objectContaining({ code: 'TestCommandError', target: 'typescript' }),
+      );
+    },
+    testTimeoutMs,
+  );
 });
