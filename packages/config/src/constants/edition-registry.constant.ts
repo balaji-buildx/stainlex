@@ -16,7 +16,8 @@ export const topLevelEditionScope = 'topLevel';
  *   (`EditionService.reportUnhonouredSwitches`), rather than building output that silently ignores
  *   the edition. `unionVariantNameFromTitle` is honoured by F7's union variant naming (M1a task 15),
  *   `normalizerV2` by F7's normalizers (M1a task 17), and `perEndpointSecurity` by F11's
- *   per-endpoint credential selection (M2a protocol tasks 42 and 43).
+ *   per-endpoint credential selection (M2a protocol tasks 42 and 43), and `typescriptPnpm` by F21's
+ *   default package manager (M2c task 107).
  * - `normalizerV2` has a caveat: Stainless documents only some of what V2 changes, so while it is on
  *   one `Config/NormalizerV2Unverified` Warning says undocumented differences may remain (D34). It
  *   replaces G49's Error for that switch.
@@ -56,7 +57,7 @@ export const editionSwitchDefinitions: Readonly<Record<EditionSwitch, IEditionSw
     behaviour: 'pnpm as the default package manager',
     features: 'F21',
     severity: DiagnosticSeverity.error,
-    isHonoured: false,
+    isHonoured: true,
     caveat: null,
   },
 };

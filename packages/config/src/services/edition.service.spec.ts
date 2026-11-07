@@ -484,7 +484,21 @@ describe('EditionService.reportUnhonouredSwitches', () => {
     ).toEqual([]);
   });
 
-  it('edition 2026-05-06 and typescript.2025-10-10 raise one Error per unhonoured switch, each naming its features, and the V2 normalizer’s Warning', () => {
+  it('typescript.2025-10-10 raises no Config/NotYetHonoured for typescriptPnpm: F21 reads it into the package manager (M2c task 107)', () => {
+    expect(
+      reportSwitches(
+        'pnpm.yml',
+        [
+          'organization: { name: acme }',
+          'targets:',
+          '  typescript: { package_name: acme, edition: typescript.2025-10-10 }',
+          '',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('edition 2026-05-06 raises the V2 normalizer Warning, and typescript.2025-10-10 beside it adds nothing', () => {
     const diagnostics = reportSwitches(
       'every-switch.yml',
       [
@@ -504,12 +518,6 @@ describe('EditionService.reportUnhonouredSwitches', () => {
         diagnostic.message,
       ]),
     ).toEqual([
-      [
-        DiagnosticSeverity.error,
-        'targets.typescript.edition',
-        'typescript',
-        'pnpm as the default package manager, which edition typescript.2025-10-10 switches on, is not honoured yet (F21, phase 1).',
-      ],
       [
         DiagnosticSeverity.warning,
         'edition',
@@ -581,6 +589,24 @@ describe('EditionService.reportUnhonouredSwitches', () => {
     ).toEqual([]);
   });
 
+  /**
+   * An edition service over the real registry whose switch table holds one unhonoured TypeScript
+   * Error switch, `typescriptPnpm`, so the downgrade path (G51) stays tested while every real
+   * TypeScript switch is honoured (M2c task 107).
+   */
+  const unhonouredPnpmService = new EditionService(
+    editionRegistry,
+    new EditionSwitchDiagnosticService({
+      ...editionSwitchDefinitions,
+      [EditionSwitch.typescriptPnpm]: {
+        ...editionSwitchDefinitions[EditionSwitch.typescriptPnpm],
+        isHonoured: false,
+      },
+    }),
+    new KeyPathService(),
+    ambiguousKeyPlacements,
+  );
+
   it('reports a switch as a Note when its target is not being generated', () => {
     const text = [
       'organization: { name: acme }',
@@ -590,7 +616,9 @@ describe('EditionService.reportUnhonouredSwitches', () => {
     ].join('\n');
 
     expect(
-      reportSwitches('skipped-target.yml', text, []).map((diagnostic) => diagnostic.severity),
+      reportSwitches('skipped-target.yml', text, [], unhonouredPnpmService).map(
+        (diagnostic) => diagnostic.severity,
+      ),
     ).toEqual([DiagnosticSeverity.note]);
   });
 

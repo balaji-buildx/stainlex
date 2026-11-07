@@ -13,6 +13,11 @@ import { loadAcmeFixture } from './acme-fixture.spec-support.js';
 import { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
 import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
 
+/** The `scripts` of a written `package.json`. */
+interface IParsedScripts {
+  scripts: Record<string, string>;
+}
+
 const { model } = await loadAcmeFixture();
 
 const packageFilesService = new TypeScriptPackageFilesService(
@@ -89,9 +94,9 @@ describe('TypeScriptPackageFilesService repository scripts and CI workflow (F34,
   });
 
   it('package.json scripts run lint, format and fix through bash like the test scripts', () => {
-    const { scripts } = JSON.parse(contentOf(buildWith(PackageManager.pnpm), 'package.json')) as {
-      scripts: Record<string, string>;
-    };
+    const { scripts } = JSON.parse(
+      contentOf(buildWith(PackageManager.pnpm), 'package.json'),
+    ) as IParsedScripts;
 
     expect(scripts.lint).toBe('bash ./scripts/lint');
     expect(scripts.format).toBe('bash ./scripts/format');

@@ -343,8 +343,8 @@ export class SdkModelBuilderService {
 
   /**
    * Builds the client model, with the edition switches it reads: per-endpoint security (F11 target
-   * contract 5) and the default package manager (F21); and warns when the WebSocket dependencies are required with no websocket
-   * method (F14, MB-6).
+   * contract 5) and the default package manager (F21); and warns when the WebSocket dependencies
+   * are required with no websocket method (F14, MB-6).
    */
   private buildClientModel(
     source: ISdkModelSource,
