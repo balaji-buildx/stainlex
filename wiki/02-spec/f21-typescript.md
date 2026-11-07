@@ -311,3 +311,27 @@ are gaps until M3. The full table is on [F20](f20-target-contract.md).
 - Proof: scenarios `client/f21-acceptance-6` (fixture `browser`) and `client/f21-browser-dangerous-allow`
   (fixture `browser-dangerous-allow`, name UNCONFIRMED), through the harness extension `client.browserLike`;
   and `browser-guard.acceptance.spec.ts`. The Anthropic parity config states `dangerous_allow`.
+
+**Status note, 2026-11-07 (M2c task 120, acceptance 1; D72, TS-13).** The runtime matrix was rerun on task 105's
+dual ESM/CommonJS build, through `stainlex conformance --target typescript --runtime <executable>`, one runtime
+at a time. The suite now holds 119 scenarios (117 at M2b task 87; M2c added two). Nothing was installed or fetched.
+`f21-acceptance-1` in `test/e2e/m2-typescript-target.e2e.spec.ts` records one entry per runtime, a gap when it is
+absent, and asserts only that Node 24 (the runtime stainlex runs on) fails nothing (D64).
+
+| Runtime | Passed | Failed | Cause |
+|---|---|---|---|
+| Node 24.16.0 (default) | 119 | 0 | none |
+| Node 22.23.4 (nvm) | 119 | 0 | none |
+| Bun | not run | not run | gap: not on `PATH`; M2b's 1.2.19 install is gone from this machine |
+| Deno | not run | not run | gap: not on `PATH` |
+| Node 18 | not run | not run | gap, as before |
+
+No scenario regressed against the CommonJS-only build: Node 22 held 117/117 and now holds 119/119. The Bun
+`uploads/f15-acceptance-5` stall (32 MiB download, owner M3) cannot be re-measured here, so it stays open. Bun,
+Deno and Node 18 are held for M3's Linux CI (D72). No core change was made: the driver's compile step was not extended to offer the ESM build, because no
+runtime that needs it (Deno) was present.
+
+Flake note, same date: an earlier run of the same matrix, taken while other lanes loaded the machine, failed
+3 scenarios on Node 24 (`f18-acceptance-1`, `f18-acceptance-4`, `harness-smoke-1`) and 1 on Node 22
+(`f19-acceptance-1-b`). All four pass when rerun alone and the full matrix then passed 119/119 on both, so the
+cause is load, not the dual build. The failure text was not captured on that run; the record now keeps it.

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
-import { join, relative, sep } from 'node:path';
+import { delimiter, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -15,6 +15,7 @@ import { createMockServerModule } from '@stainlex/mock-server';
 import { Ajv } from 'ajv';
 
 import type { IJsonReport } from '../../apps/cli/src/interfaces/i-json-report.js';
+import { conformanceResultSchema } from '../../apps/cli/src/schemas/conformance-result.schema.js';
 import { cliResultSchema } from '../../apps/cli/src/schemas/cli-result.schema.js';
 import {
   compileStrictly,
@@ -99,11 +100,160 @@ export interface IDocumentedItemScenario {
   scenarioId: string;
 }
 
+/** One JS runtime the matrix looks for: its name and the executable found, or `null` when absent. */
+export interface IRuntimeCandidate {
+  /** `node 24`, `node 22`, `bun` or `deno`. */
+  name: string;
+  /** The absolute path of the executable, or `null` when the runtime was not found. */
+  executable: string | null;
+}
+
+/** What the matrix records for one runtime: the scenario counts, or the reason it is a gap. */
+export interface IRuntimeMatrixEntry extends IRuntimeCandidate {
+  /** The report's `<name> <--version output>`, or an empty string for the default Node and for a gap. */
+  runtime: string;
+  /** How many scenarios ran; `0` for a gap. */
+  total: number;
+  /** How many passed. */
+  passed: number;
+  /** How many failed. */
+  failed: number;
+  /** Each failed scenario as `<id>: <its failures>`, in the report's order: the cause to record. */
+  failures: string[];
+  /** Whether the run exits `1`: a scenario failed or a contract row is uncovered. */
+  isFailing: boolean;
+  /** Why the runtime was not run; an empty string when it was. */
+  gap: string;
+}
+
+/** The Node major M2b's matrix also ran, found in an nvm-managed install. */
+const matrixNodeMajor = 22;
+
+/** The file name of a runtime executable on this platform. */
+const executableSuffix = process.platform === 'win32' ? '.exe' : '';
+
+/**
+ * Reads one environment variable through `EnvService`, matching its name case-insensitively
+ * because Windows spells `PATH` as `Path`.
+ *
+ * @param name - the variable's upper-case name.
+ * @returns its value, or an empty string when unset.
+ */
+function readEnvironmentVariable(name: string): string {
+  const environment = new EnvService().resolveChildEnvironment({});
+  const key = Object.keys(environment).find((candidate) => candidate.toUpperCase() === name);
+  return (key === undefined ? undefined : environment[key]) ?? '';
+}
+
+/**
+ * Finds an executable on `PATH`. A `.cmd` shim is not an executable the runner accepts, so only
+ * the real binary counts.
+ *
+ * @param name - the runtime's command name.
+ * @returns its absolute path, or `null`.
+ */
+function findOnPath(name: string): string | null {
+  const directories = readEnvironmentVariable('PATH')
+    .split(delimiter)
+    .filter((entry) => entry !== '');
+  const found = directories
+    .map((directory) => join(directory, `${name}${executableSuffix}`))
+    .find((candidate) => existsSync(candidate));
+  return found ?? null;
+}
+
+/**
+ * Finds the newest nvm-managed Node of the matrix's second major, the way M2b's runner is given it.
+ *
+ * @returns the path of its `node` executable, or `null` when nvm or that major is absent.
+ */
+function findNvmNode(): string | null {
+  const nvmHomeVariable = readEnvironmentVariable('NVM_HOME');
+  const nvmHome =
+    nvmHomeVariable === '' ? join(readEnvironmentVariable('LOCALAPPDATA'), 'nvm') : nvmHomeVariable;
+  if (!existsSync(nvmHome)) {
+    return null;
+  }
+  const newest = readdirSync(nvmHome)
+    .filter((entry) => entry.startsWith(`v${matrixNodeMajor}.`))
+    .sort((left, right) => left.localeCompare(right, 'en', { numeric: true }))
+    .at(-1);
+  const executable = newest === undefined ? '' : join(nvmHome, newest, `node${executableSuffix}`);
+  return existsSync(executable) ? executable : null;
+}
+
+/**
+ * Looks for every runtime of the matrix without installing or fetching any (TS-13).
+ *
+ * @returns Node of the running major (always found), Node 22, Bun and Deno, in that order.
+ */
+export function discoverRuntimes(): IRuntimeCandidate[] {
+  return [
+    { name: `node ${process.versions.node.split('.')[0]}`, executable: process.execPath },
+    { name: `node ${matrixNodeMajor}`, executable: findNvmNode() },
+    { name: 'bun', executable: findOnPath('bun') },
+    { name: 'deno', executable: findOnPath('deno') },
+  ];
+}
+
+/**
+ * Runs the whole conformance suite on one runtime through the built CLI, or records its absence.
+ *
+ * @param cwd - where the CLI runs.
+ * @param candidate - the runtime.
+ * @returns its counts, or a gap entry when the runtime was not found.
+ * @throws Error when the CLI neither passes nor reports failures (it exits other than `0` or `1`).
+ */
+export async function runConformanceOnRuntime(
+  cwd: string,
+  candidate: IRuntimeCandidate,
+): Promise<IRuntimeMatrixEntry> {
+  const empty = { runtime: '', total: 0, passed: 0, failed: 0, failures: [] };
+  if (candidate.executable === null) {
+    return { ...candidate, ...empty, isFailing: false, gap: 'not found on PATH or under nvm' };
+  }
+  const outcome = await runCli(cwd, [
+    'conformance',
+    '--target',
+    'typescript',
+    '--runtime',
+    candidate.executable,
+    '--format',
+    'json',
+  ]);
+  if (outcome.exitCode !== 0 && outcome.exitCode !== 1) {
+    throw new Error(
+      `conformance on ${candidate.name} exited ${outcome.exitCode}: ${outcome.output}`,
+    );
+  }
+  const parsed: unknown = JSON.parse(outcome.stdout);
+  if (!validateConformanceResult(parsed)) {
+    throw new Error(
+      `the conformance result does not fit its schema: ${ajv.errorsText(validateConformanceResult.errors)}`,
+    );
+  }
+  const report = parsed;
+  const failures = report.results
+    .filter(({ isPassed }) => !isPassed)
+    .map(({ id, failures: messages }) => `${id}: ${messages.join('; ')}`);
+  return {
+    ...candidate,
+    runtime: report.runtime ?? '',
+    total: report.results.length,
+    passed: report.results.length - failures.length,
+    failed: failures.length,
+    failures,
+    isFailing: report.isFailing,
+    gap: '',
+  };
+}
+
 /** The codes only `build` can raise: its target's check commands, which `lint` never runs. */
 export const checkCommandCodes: readonly string[] = ['LinterCommandError', 'TestCommandError'];
 
 const ajv = new Ajv({ allErrors: true });
 const validateCliResult = ajv.compile(cliResultSchema);
+const validateConformanceResult = ajv.compile(conformanceResultSchema);
 
 /**
  * Returns a suite's scratch directory, `test/e2e/.tmp/<suite>`.

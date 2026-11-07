@@ -14,10 +14,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   copyFixture,
+  discoverRuntimes,
   type ICliRun,
+  type IRuntimeCandidate,
+  type IRuntimeMatrixEntry,
   listFiles,
   repositoryRoot,
   resolveSuiteScratchRoot,
+  runConformanceOnRuntime,
   runJson,
   runTool,
   testTimeoutMs,
@@ -200,5 +204,49 @@ describe('M2c task 105: the SDK builds as ES modules and CommonJS behind an expo
     expect(existsSync(join(outputPath, 'dist-esm'))).toBe(false);
     expect(required.exitCode, required.output).toBe(0);
     expect(imported.exitCode, imported.output).toBe(0);
+  });
+});
+
+describe('M2c task 120: the runtime matrix on the dual ESM/CJS build (F21 acceptance 1, D72, TS-13)', () => {
+  const scenarioDirectory = join(scratchRoot, 'f21-acceptance-1');
+  const recordPath = join(scenarioDirectory, 'matrix.json');
+  let candidates: IRuntimeCandidate[];
+  const matrix: IRuntimeMatrixEntry[] = [];
+
+  beforeAll(async () => {
+    rmSync(scenarioDirectory, { recursive: true, force: true });
+    mkdirSync(scenarioDirectory, { recursive: true });
+    candidates = discoverRuntimes();
+    // One runtime at a time: each run already starts up to four scenario processes.
+    for (const candidate of candidates) {
+      matrix.push(await runConformanceOnRuntime(scenarioDirectory, candidate));
+    }
+    writeFileSync(
+      recordPath,
+      `${JSON.stringify(matrix, null, 2)}
+`,
+      'utf8',
+    );
+  }, testTimeoutMs * 8);
+
+  it('f21-acceptance-1 records a result for every runtime found and a gap for each one missing', () => {
+    expect(matrix.map(({ name }) => name)).toEqual(candidates.map(({ name }) => name));
+    for (const entry of matrix) {
+      if (entry.executable === null) {
+        expect(entry.gap, entry.name).not.toBe('');
+        expect(entry.total, entry.name).toBe(0);
+      } else {
+        expect(entry.gap, entry.name).toBe('');
+        expect(entry.passed + entry.failed, entry.name).toBe(entry.total);
+        expect(entry.total, entry.name).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('Node 24, the runtime stainlex itself runs on, passes every scenario (D64 gates it alone)', () => {
+    const [defaultNode] = matrix;
+    expect(defaultNode?.name).toBe('node 24');
+    expect(defaultNode?.failed).toBe(0);
+    expect(defaultNode?.isFailing).toBe(false);
   });
 });
