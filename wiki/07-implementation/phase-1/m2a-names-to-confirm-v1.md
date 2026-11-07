@@ -84,3 +84,6 @@ Names the foundation implementers added (tasks 2–9) beyond the plans:
 - the interface `IClientCredentialsScheme`;
 - the model field `ISecuritySchemeModel.rootScopes`, with the alternative `defaultScopes`;
 - the generated `#<key>Tokens` manager field.
+
+**Note, 2026-11-07 (protocol task 46, ruling OD-43):** the conformance fixture `auth-oauth`, which
+pairs OAuth2 with `KeyAuth`, is to confirm. The alternatives are `auth-client-credentials` and `oauth`.
