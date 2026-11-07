@@ -9,6 +9,7 @@ import type { IArtefactsModule } from './interfaces/i-artefacts-module.js';
 import { ApiMdFileService } from './services/api-md-file.service.js';
 import { ApiMdMethodLineService } from './services/api-md-method-line.service.js';
 import { LicenseFileService } from './services/license-file.service.js';
+import { MigrationFileService } from './services/migration-file.service.js';
 import { MockSpecFileService } from './services/mock-spec-file.service.js';
 import { OrganisationFilesService } from './services/organisation-files.service.js';
 import { ReadmeExampleCallService } from './services/readme-example-call.service.js';
@@ -48,6 +49,7 @@ export function createArtefactsModule(
   return {
     apiMdFileService,
     licenseFileService: new LicenseFileService(),
+    migrationFileService: new MigrationFileService(typeScriptPackageFilesService),
     mockSpecFileService: new MockSpecFileService(specPointerService),
     organisationFilesService: new OrganisationFilesService(),
     readmeExampleCallService,

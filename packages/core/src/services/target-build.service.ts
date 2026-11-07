@@ -289,7 +289,8 @@ export class TargetBuildService {
 
   /**
    * Builds the files beside the target's source: package files, README, `.stats.yml`, and the
-   * organisation files (`CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`).
+   * organisation files (`CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`) and, when `node_migration`
+   * is set, `MIGRATION.md`.
    *
    * @remarks
    * M0 has artefacts for TypeScript only (F34), so any other target gets none. The artefacts read
@@ -310,13 +311,16 @@ export class TargetBuildService {
       apiMdFileService,
       organisationFilesService,
       licenseFileService,
+      migrationFileService,
       readmeFileService,
       statsFileService,
       typeScriptPackageFilesService,
     } = this.parts.artefactsModule;
+    const migrationFile = migrationFileService.build(inputs.model, inputs.config);
     return [
       ...organisationFilesService.build(inputs.model, inputs.config),
       licenseFileService.build(inputs.model),
+      ...(migrationFile === null ? [] : [migrationFile]),
       ...typeScriptPackageFilesService.build(inputs.model, sourcePaths),
       readmeFileService.build(inputs.model),
       apiMdFileService.build(inputs.model),

@@ -357,6 +357,23 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
     expect(readFileSync(join(output, 'CODEOWNERS'), 'utf8')).toBe('/src/lib @acme/sdk\n');
   });
 
+  it('node_migration writes MIGRATION.md beside the SDK, and the three keys raise no Config/NotYetHonoured (M2c task 106)', async () => {
+    const request = prepareFixture('stainless.yml', (text) =>
+      replaceOnce(
+        text,
+        'typescript: { package_name: acme }',
+        'typescript: { package_name: acme, options: { node_migration: { previous_version: 1.2.3, migrated_version: 2.0.0 } } }',
+      ),
+    );
+    fakeChecks([TargetCheckStep.lint, TargetCheckStep.test]);
+
+    const outcome = await core.build(request);
+
+    expect(outcome.diagnostics.map(({ code }) => code)).not.toContain('Config/NotYetHonoured');
+    const migration = readFileSync(join(outputPathOf(request), 'MIGRATION.md'), 'utf8');
+    expect(migration).toContain('from version 1.2.3 to version 2.0.0.');
+  });
+
   it('settings.license and settings.file_header reach the written SDK: LICENSE, the header on source files, none elsewhere (F34 acceptance 3)', async () => {
     const request = {
       ...prepareFixture(
