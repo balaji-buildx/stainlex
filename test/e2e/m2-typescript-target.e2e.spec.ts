@@ -1,6 +1,7 @@
 import {
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -9,19 +10,24 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 
-import type { IChildProcessOutcome } from '@stainlex/core';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ContractRow, type IChildProcessOutcome } from '@stainlex/core';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { cliResultSchemaVersion } from '../../apps/cli/src/constants/cli-result-schema-version.constant.js';
+import type { IConformanceJsonReport } from '../../apps/cli/src/interfaces/i-conformance-json-report.js';
 import {
-  copyFixture,
   discoverRuntimes,
-  type ICliRun,
   type IRuntimeCandidate,
   type IRuntimeMatrixEntry,
+  runConformanceCli,
+  runConformanceOnRuntime,
+} from './e2e-runtime-matrix.js';
+import {
+  copyFixture,
+  type ICliRun,
   listFiles,
   repositoryRoot,
   resolveSuiteScratchRoot,
-  runConformanceOnRuntime,
   runJson,
   runTool,
   testTimeoutMs,
@@ -208,23 +214,26 @@ describe('M2c task 105: the SDK builds as ES modules and CommonJS behind an expo
 });
 
 describe('M2c task 120: the runtime matrix on the dual ESM/CJS build (F21 acceptance 1, D72, TS-13)', () => {
-  const scenarioDirectory = join(scratchRoot, 'f21-acceptance-1');
-  const recordPath = join(scenarioDirectory, 'matrix.json');
-  let candidates: IRuntimeCandidate[];
+  let recordDirectory = '';
+  let candidates: IRuntimeCandidate[] = [];
   const matrix: IRuntimeMatrixEntry[] = [];
 
   beforeAll(async () => {
-    rmSync(scenarioDirectory, { recursive: true, force: true });
-    mkdirSync(scenarioDirectory, { recursive: true });
+    // A unique directory per run: lanes and killed runs never collide on one path.
+    mkdirSync(scratchRoot, { recursive: true });
+    recordDirectory = mkdtempSync(join(scratchRoot, 'f21-acceptance-1-'));
     candidates = discoverRuntimes();
     // One runtime at a time: each run already starts up to four scenario processes.
-    for (const candidate of candidates) {
-      matrix.push(await runConformanceOnRuntime(scenarioDirectory, candidate));
+    for (const [index, candidate] of candidates.entries()) {
+      matrix.push(
+        await runConformanceOnRuntime(candidate, index === 0, (args) =>
+          runConformanceCli(recordDirectory, args),
+        ),
+      );
     }
     writeFileSync(
-      recordPath,
-      `${JSON.stringify(matrix, null, 2)}
-`,
+      join(recordDirectory, 'matrix.json'),
+      `${JSON.stringify(matrix, null, 2)}\n`,
       'utf8',
     );
   }, testTimeoutMs * 8);
@@ -238,15 +247,103 @@ describe('M2c task 120: the runtime matrix on the dual ESM/CJS build (F21 accept
       } else {
         expect(entry.gap, entry.name).toBe('');
         expect(entry.passed + entry.failed, entry.name).toBe(entry.total);
-        expect(entry.total, entry.name).toBeGreaterThan(0);
       }
     }
   });
 
-  it('Node 24, the runtime stainlex itself runs on, passes every scenario (D64 gates it alone)', () => {
+  /**
+   * The gate (D64): only Node of the running major gates, and only on scenario failures that
+   * survive a rerun. Each scenario that failed the first pass is rerun once on its own through
+   * `--scenario`; one that then passes is recorded as `flaky` with its first failure's text and
+   * does not fail the gate, one that fails again does. Node 22, Bun and Deno never reach here:
+   * their failures and errors are recorded only.
+   */
+  it('Node of the running major passes every scenario, after one rerun of each that failed (D64 gates it alone)', () => {
     const [defaultNode] = matrix;
-    expect(defaultNode?.name).toBe('node 24');
-    expect(defaultNode?.failed).toBe(0);
-    expect(defaultNode?.isFailing).toBe(false);
+    expect(defaultNode?.name).toBe(`node ${process.versions.node.split('.')[0]}`);
+    expect(defaultNode?.error).toBe('');
+    expect(defaultNode?.failures).toEqual([]);
+    expect(defaultNode?.total).toBeGreaterThan(0);
+  });
+});
+
+describe('M2c task 120: a runtime that fails is recorded, never thrown (D64)', () => {
+  const executable = process.execPath;
+  const scenarioIdentity = { id: 'f99-stub', fixture: 'stub', row: ContractRow.escapeHatches };
+
+  /** An outcome of the CLI child, with the fields a stub does not set left neutral. */
+  function outcomeOf(overrides: Partial<IChildProcessOutcome>): IChildProcessOutcome {
+    return {
+      exitCode: 0,
+      signal: null,
+      timedOut: false,
+      spawnError: null,
+      stdout: '',
+      stderr: '',
+      output: '',
+      outputHead: '',
+      outputChars: 0,
+      isOutputCut: false,
+      ...overrides,
+    };
+  }
+
+  /** A conformance JSON document whose only scenario passed or failed. */
+  function reportOf(isPassed: boolean): IChildProcessOutcome {
+    const report: IConformanceJsonReport = {
+      schemaVersion: cliResultSchemaVersion,
+      target: 'typescript',
+      runtime: 'stub 1.0.0',
+      results: [{ ...scenarioIdentity, isPassed, failures: isPassed ? [] : ['boom'] }],
+      uncoveredRows: [],
+      isFailing: !isPassed,
+    };
+    return outcomeOf({ exitCode: isPassed ? 0 : 1, stdout: JSON.stringify(report) });
+  }
+
+  it.each([
+    ['timed out', outcomeOf({ timedOut: true, exitCode: null }), 'timed out'],
+    ['exited 2', outcomeOf({ exitCode: 2, output: 'usage' }), 'exited 2'],
+    ['printed no JSON', outcomeOf({ stdout: 'not json' }), 'printed no JSON'],
+    ['printed a wrong document', outcomeOf({ stdout: '{}' }), 'does not fit its schema'],
+  ])('a non-gating runtime that %s is an error entry, not a throw', async (_, outcome, cause) => {
+    const entry = await runConformanceOnRuntime({ name: 'node 22', executable }, false, () =>
+      Promise.resolve(outcome),
+    );
+
+    expect(entry.error).toContain(cause);
+    expect(entry.isFailing).toBe(true);
+    expect(entry.total).toBe(0);
+  });
+
+  it('a non-gating runtime with a failed scenario is recorded and not rerun', async () => {
+    const invoke = vi.fn(() => Promise.resolve(reportOf(false)));
+    const entry = await runConformanceOnRuntime({ name: 'bun', executable }, false, invoke);
+
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(entry.failures).toEqual(['f99-stub: boom']);
+    expect(entry.flaky).toEqual([]);
+  });
+
+  it('the gating runtime reruns a failed scenario once: a pass is flaky, not failed', async () => {
+    const invoke = vi
+      .fn<(args: readonly string[]) => Promise<IChildProcessOutcome>>()
+      .mockResolvedValueOnce(reportOf(false))
+      .mockResolvedValueOnce(reportOf(true));
+    const entry = await runConformanceOnRuntime({ name: 'node 24', executable }, true, invoke);
+
+    expect(invoke).toHaveBeenLastCalledWith(['--runtime', executable, '--scenario', 'f99-stub']);
+    expect(entry.flaky).toEqual(['f99-stub: boom']);
+    expect(entry.failures).toEqual([]);
+    expect(entry.isFailing).toBe(false);
+  });
+
+  it('the gating runtime that fails the rerun too is failed', async () => {
+    const invoke = vi.fn(() => Promise.resolve(reportOf(false)));
+    const entry = await runConformanceOnRuntime({ name: 'node 24', executable }, true, invoke);
+
+    expect(invoke).toHaveBeenCalledTimes(2);
+    expect(entry.failures).toEqual(['f99-stub: boom']);
+    expect(entry.flaky).toEqual([]);
   });
 });

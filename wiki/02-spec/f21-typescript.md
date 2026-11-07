@@ -328,10 +328,23 @@ absent, and asserts only that Node 24 (the runtime stainlex runs on) fails nothi
 
 No scenario regressed against the CommonJS-only build: Node 22 held 117/117 and now holds 119/119. The Bun
 `uploads/f15-acceptance-5` stall (32 MiB download, owner M3) cannot be re-measured here, so it stays open. Bun,
-Deno and Node 18 are held for M3's Linux CI (D72). No core change was made: the driver's compile step was not extended to offer the ESM build, because no
-runtime that needs it (Deno) was present.
+Deno and Node 18 are held for M3's Linux CI (D72). No core change was made: the driver's compile step
+was not extended to offer the ESM build, because no runtime that needs it (Deno) was present.
 
 Flake note, same date: an earlier run of the same matrix, taken while other lanes loaded the machine, failed
 3 scenarios on Node 24 (`f18-acceptance-1`, `f18-acceptance-4`, `harness-smoke-1`) and 1 on Node 22
 (`f19-acceptance-1-b`). All four pass when rerun alone and the full matrix then passed 119/119 on both, so the
 cause is load, not the dual build. The failure text was not captured on that run; the record now keeps it.
+
+**Fix round 1, 2026-11-07 (M2c task 120).** The matrix code moved to `test/e2e/e2e-runtime-matrix.ts`. The rules:
+- A timeout, an exit other than `0` or `1`, or output that is not a conformance result, on Node 22, Bun or Deno,
+  is recorded as that runtime's `error` and never thrown, so it cannot fail the Node 24 gate (D64). Each full
+  run has a 600 s ceiling (it was 240 s).
+- The gate is Node of the running major alone, and it asserts an empty `failures` list, so the failure text shows
+  in the message. A Node scenario that fails the first pass is rerun once on its own through `--scenario`. If it
+  then passes, it is recorded as `flaky` with the first failure's text and does not fail the gate. If it fails
+  again, the gate fails.
+- Each run writes its record to its own `mkdtemp` directory under `test/e2e/.tmp/m2-typescript-target/`.
+- Node 22 is found only through nvm-windows (`NVM_HOME` or `%LOCALAPPDATA%
+vm`), so on Linux it is a recorded
+  gap until M3 gives it a lookup.
