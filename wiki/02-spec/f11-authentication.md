@@ -88,7 +88,8 @@ scheme.
    ([F18](f18-escape-hatches.md)).
 
 **Per-language surface**
-- **TypeScript:** `new Acme({ apiKey })`, or `{ clientId, clientSecret }` for OAuth2.
+- **TypeScript:** `new Acme({ apiKey })`, or `{ clientID, clientSecret }` for OAuth2: `client_id`
+  cased by the F7 initialism rule (ruling OD-41).
 - **Python:** `Acme(api_key=...)`, or `client_id=` / `client_secret=` for OAuth2.
 - **Go:** `option.WithAPIKey(...)`, or one `option.With<Opt>` per credential.
 - Digest auth: Stainless skipped it on unsupported targets with `Security/DigestAuthNotSupported`
@@ -260,8 +261,8 @@ credentials. The `oauth2ClientCredentials` refusal is removed, so `unsupportedSe
   `ISecuritySchemeModel.rootScopes`: the scopes of the first root alternative that names the scheme
   (choosing the first is UNCONFIRMED).
 - **Option names** are the config's own, cased by the F7 rule. `id` is a default initialism, so
-  `client_id` is written `clientID`, as `account_id` is `accountID`. The `{ clientId }` in this page's
-  per-language surface and in the task plan is UNCONFIRMED against that rule.
+  `client_id` is written `clientID`, as `account_id` is `accountID`. Ruling OD-41 confirms
+  `clientID`; the casing stays UNCONFIRMED against a Stainless-generated OAuth2 SDK.
 - An authorizationCode-only scheme is still sent its `value` option as a bearer token.
 - Rulings OD-37 (the token request goes through the client pipeline, the replay keeps its retries,
   a string `expires_in` means no expiry), OD-5 and OD-32 are unchanged.
