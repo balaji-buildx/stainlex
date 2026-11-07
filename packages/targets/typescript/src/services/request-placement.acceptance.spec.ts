@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
 import { createStubServer, importGeneratedClient } from './stub-server.spec-support.js';
-import { compileStrictly } from './typescript-compile.spec-support.js';
+import { compileStrictly, type ICompileOutcome } from './typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };
@@ -693,5 +693,76 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
       description:
         "method items.create_options: parameter options would be the local 'options', which is reserved or already used in the method",
     });
+  });
+});
+
+/** The text of a consumer's `Acme` client, which every consumer file below starts from. */
+const consumerPreamble = [
+  "import { Acme } from 'acme';",
+  "import type { APIPromise } from 'acme/core/api-promise';",
+  '',
+  'type IsExact<Left, Right> = (<T>() => T extends Left ? 1 : 2) extends <T>() => T extends Right ? 1 : 2 ? true : false;',
+  "const client = new Acme({ baseURL: 'http://localhost' });",
+  '',
+];
+
+/**
+ * Compiles the SDK beside one consumer file, which holds `consumerLines` after the preamble.
+ *
+ * @param consumerLines - the consumer's statements, which call `client.items`.
+ * @returns tsc's outcome for the SDK, its generated tests and the consumer.
+ */
+async function compileWithConsumer(consumerLines: readonly string[]): Promise<ICompileOutcome> {
+  const files = await typeScriptWriter.write(await buildModel(), context);
+  const consumer: IOutputFile = {
+    path: 'tests/items-consumer.ts',
+    content: [...consumerPreamble, ...consumerLines, ''].join('\n'),
+  };
+  return compileStrictly([...files, consumer], temporaryDirectory, packageName);
+}
+
+describe('the items.open, items.ping and items.close methods type-check for a consumer (F21)', () => {
+  it('client.items.ping() compiles and is APIPromise<void>', async () => {
+    const outcome = await compileWithConsumer([
+      'const pending = client.items.ping();',
+      'const isVoidPromise: IsExact<typeof pending, APIPromise<void>> = true;',
+      'export { isVoidPromise };',
+    ]);
+
+    expect(outcome).toEqual({ status: 0, output: '' });
+  });
+
+  it('client.items.open(42) does not compile, for its body is a Record<string, unknown>', async () => {
+    const outcome = await compileWithConsumer(['client.items.open(42);']);
+
+    expect(outcome.status).not.toBe(0);
+    expect(outcome.output).toContain('tests/items-consumer.ts');
+    expect(outcome.output).toContain(
+      "TS2345: Argument of type 'number' is not assignable to parameter of type 'Record<string, unknown>'",
+    );
+  });
+
+  it('client.items.open({ … }) compiles with a free-form body', async () => {
+    const outcome = await compileWithConsumer(['client.items.open({ reason: 1, nested: {} });']);
+
+    expect(outcome).toEqual({ status: 0, output: '' });
+  });
+
+  it('client.items.close({ … }) compiles with its params, and client.items.close(null) does not', async () => {
+    const accepted = await compileWithConsumer([
+      "import type { ItemCloseParams } from 'acme/resources/items';",
+      'const params: ItemCloseParams = {};',
+      'client.items.close(params);',
+      'client.items.close({});',
+      'client.items.close();',
+    ]);
+    const refused = await compileWithConsumer(['client.items.close(null);']);
+
+    expect(accepted).toEqual({ status: 0, output: '' });
+    expect(refused.status).not.toBe(0);
+    expect(refused.output).toContain('tests/items-consumer.ts');
+    expect(refused.output).toContain(
+      "TS2345: Argument of type 'null' is not assignable to parameter of type 'ItemCloseParams | undefined'",
+    );
   });
 });
