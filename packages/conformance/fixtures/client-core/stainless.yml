@@ -8,6 +8,8 @@ client_settings:
     api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
     acme_version: { type: string, send_in_header: Acme-Version, default: v3 }
     region: { type: string, server_variable: region, default: eu }
+  idempotency:
+    header: Idempotency-Key
 resources:
   cards:
     models: { card: Card }
@@ -17,5 +19,9 @@ resources:
       list: get /cards
       retrieve: get /cards/{card_id}
       create: post /cards
+      export:
+        endpoint: get /cards/export
+        default_request_options:
+          timeout: 2000
 targets:
   typescript: { package_name: conformance-client-core }

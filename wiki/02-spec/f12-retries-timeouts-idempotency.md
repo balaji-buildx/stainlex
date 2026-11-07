@@ -182,6 +182,25 @@ suggestion (P7).
 6. A method with `default_request_options: {timeout: 2000}` times out at 2 s, while a sibling method
    uses 60 s.
 
+- **Note, 2026-11-07 (M2a task 30, D68 and M2-Q14).** This amends acceptance 1 and 6 as they are
+  observed:
+  - **Acceptance 1 (D68).** The scenario asserts each delay **within its band**, not an exact delay at
+    `U=0`: a `backoff` gap of base 500 then 1000 ms must fall in `[0.75·base − 25, base + 250]` ms,
+    measured from the scripted server's arrival stamps. Exact-jitter checks stay in the runtime unit
+    tests.
+  - **Acceptance 6 (M2-Q14, D79).** It is observed as `cards.export`
+    (`default_request_options.timeout: 2000`) ending in a `timeout` error against a 3 s header delay
+    and sending `X-Stainless-Timeout: 2`, while the sibling `cards.retrieve` survives the same delay
+    and sends `60`. Both run with `max_retries: 0`, so one attempt each.
+  - The conformance fixture `client-core` gains `idempotency.header: Idempotency-Key` and
+    `cards.export` (`GET /cards/export`). The scenarios `f12-acceptance-1` to `-4`,
+    `f12-zero-retries`, `f12-connection-reset` and `f12-retry-count` (row `retries`),
+    `f12-acceptance-5` and `f12-caller-key` (row `idempotency`) and `f12-acceptance-6` (row
+    `timeouts`) prove acceptance 1–6 and contracts 1, 3, 7 and 8 against the TypeScript target.
+  - Acceptance 3's two halves are two calls, so the `retry-after: 120` half is the call's first retry
+    and its backoff base is 500 ms. Acceptance 4's `400` with `x-should-retry: true` is followed by a
+    `200`, so the second call succeeds after 2 attempts.
+
 ---
 
 **Depends on:** [F10](f10-client-and-environments.md)

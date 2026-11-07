@@ -35,6 +35,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Card'
+  /cards/export:
+    get:
+      operationId: exportCards
+      responses:
+        '200':
+          description: The exported card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
   /cards/{card_id}:
     get:
       operationId: getCard
