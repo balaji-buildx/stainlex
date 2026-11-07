@@ -25,7 +25,10 @@ const webhookPointerPrefix = '#/webhooks/';
 
 /**
  * The honoured method keys a webhook-unwrap method can never apply (D49), because it binds no
- * endpoint: they belong to an `http` or `alias` method, `streaming` included (F14, M2b task 71).
+ * endpoint: they belong to an `http` or `alias` method, `streaming` included (F14, M2b task 71),
+ * and `skip_test_reason`, since stainlex writes no endpoint test for a webhook-unwrap method (F35,
+ * OD-52). Whether Stainless tests one is UNCONFIRMED; if it does, `Config/NotYetHonoured` is the
+ * code.
  */
 const notApplicableKeys: ReadonlyArray<keyof IMethodConfig> = [
   'endpoint',
@@ -35,6 +38,7 @@ const notApplicableKeys: ReadonlyArray<keyof IMethodConfig> = [
   'body_param_name',
   'paginated',
   'streaming',
+  'skip_test_reason',
 ];
 
 /**

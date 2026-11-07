@@ -83,6 +83,27 @@ export class ConfigDiagnosticService {
   }
 
   /**
+   * Records `organization.upload_spec`, which in Stainless published the spec to Stainless storage
+   * so CI could fetch it for the mock tests (F35, OD-52; key mapping, config).
+   *
+   * @param collector - the run's collector.
+   * @param location - the `upload_spec` key.
+   * @remarks
+   * The key is still honoured, as "bundle the spec" (TS-12, P8): the Note states that local
+   * meaning, whatever the value.
+   */
+  reportHostedSpecUpload(collector: DiagnosticCollector, location: IConfigLocation): void {
+    collector.add(
+      this.build(
+        'Migration/HostedServiceKey',
+        DiagnosticSeverity.note,
+        location,
+        'organization.upload_spec published the spec to Stainless storage for CI mock tests; stainlex uploads nothing and bundles the spec into the SDK as scripts/mock-spec.json, whatever the value.',
+      ),
+    );
+  }
+
+  /**
    * Records a `generator_version` in a workspace file stainlex does not read it from.
    *
    * @param collector - the run's collector.

@@ -24,6 +24,9 @@ import type { KeyPathService } from './key-path.service.js';
 /** Where a finding goes when neither the key nor any ancestor of it is in the file. */
 const documentStart = { line: 1, column: 1 };
 
+/** The key that published the spec to Stainless's hosted storage (F35, key mapping, config). */
+const uploadSpecKeyPath = 'organization.upload_spec';
+
 /** The deprecated spelling of the TypeScript target, read as `typescript` (F21). */
 const nodeTarget: keyof ITargetsConfig = 'node';
 
@@ -81,6 +84,7 @@ export class ConfigValidationService {
       collector.add(this.toDuplicateKeyDiagnostic(duplicateKey));
     }
     this.reportDeprecatedKeys(document, collector);
+    this.reportHostedSpecUpload(document, collector);
     const data = document.data ?? {};
     if (this.validateConfig(data)) {
       const config = this.applyDeprecatedKeysAndDefaults(document, data, collector);
@@ -94,6 +98,17 @@ export class ConfigValidationService {
       collector.add(violation);
     }
     return null;
+  }
+
+  /**
+   * Raises `Migration/HostedServiceKey` (Note) when the document sets `organization.upload_spec`,
+   * a key tied to Stainless's hosted spec storage (F35, OD-52).
+   */
+  private reportHostedSpecUpload(document: IConfigDocument, collector: DiagnosticCollector): void {
+    const location = document.positions.positionOf(uploadSpecKeyPath);
+    if (location !== null) {
+      this.configDiagnosticService.reportHostedSpecUpload(collector, location);
+    }
   }
 
   private reportDeprecatedKeys(document: IConfigDocument, collector: DiagnosticCollector): void {

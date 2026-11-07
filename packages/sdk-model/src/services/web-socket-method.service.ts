@@ -16,7 +16,9 @@ import type { WebSocketEventService } from './web-socket-event.service.js';
 
 /**
  * The `http` and `alias` keys, which can never apply to a websocket method (D49): `streaming` among
- * them, since only an `http` method streams SSE or JSON Lines (F14, M2b task 71).
+ * them, since only an `http` method streams SSE or JSON Lines (F14, M2b task 71); and
+ * `skip_test_reason`, since stainlex writes no endpoint test for a websocket method (F35, OD-52).
+ * Whether Stainless tests one is UNCONFIRMED; if it does, `Config/NotYetHonoured` is the code.
  */
 const httpOnlyKeys: ReadonlyArray<keyof IMethodConfig> = [
   'endpoint',
@@ -26,6 +28,7 @@ const httpOnlyKeys: ReadonlyArray<keyof IMethodConfig> = [
   'unwrap_response',
   'body_param_name',
   'streaming',
+  'skip_test_reason',
 ];
 
 /** The shared method keys a websocket method does not honour yet. */

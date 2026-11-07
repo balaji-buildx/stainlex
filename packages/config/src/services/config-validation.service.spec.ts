@@ -771,3 +771,27 @@ describe('ConfigValidationService targets.node package_name (M2-Q34, M2c task 10
     expect(summarise(diagnostics)).toEqual([['Migration/DeprecatedTarget', 'targets.node']]);
   });
 });
+
+describe('ConfigValidationService hosted service keys (F35, OD-52)', () => {
+  it('organization.upload_spec raises Migration/HostedServiceKey (Note) stating its local meaning, whatever its value (F35, OD-52)', () => {
+    const { diagnostics } = validateFixture('tests-and-mock-server.yml');
+
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'Migration/HostedServiceKey')
+        .map(({ severity, message, location }) => [
+          severity,
+          message,
+          location.config?.keyPath,
+          location.config?.line,
+        ]),
+    ).toEqual([
+      [
+        DiagnosticSeverity.note,
+        'organization.upload_spec published the spec to Stainless storage for CI mock tests; stainlex uploads nothing and bundles the spec into the SDK as scripts/mock-spec.json, whatever the value.',
+        'organization.upload_spec',
+        3,
+      ],
+    ]);
+  });
+});

@@ -351,9 +351,17 @@ below is stainlex's own, UNCONFIRMED against Stainless.
   A method's own reason wins over it.
 - **A configured skip derives no test value**, so it raises no `Test/ValueOmitted` and no `testValue`
   finding for that method; it wins over a D4 or operation-level skip. Every skip, configured or not, is
-  written by one renderer, so one marker form is used (M2b's stream skips included).
+  written by one renderer, so one marker form is used (M2b's stream skips included). Removing the key
+  brings the method's `testValue` findings and `Test/ValueOmitted` Warnings back, since its values are
+  derived again.
+- **Only `http` and `alias` methods take `skip_test_reason`** (OD-52). On a `websocket` or
+  `webhook_unwrap` method it raises `Config/KeyNotApplicable` (D49), because stainlex writes no endpoint
+  test for one. Whether Stainless tests such methods is UNCONFIRMED; if it does, the code becomes
+  `Config/NotYetHonoured`.
 - **`mock_server: steady`** raises `Config/MockServerSubstituted` (Note): stainlex runs upstream Prism
   behind `scripts/mock` (D11).
 - **`organization.upload_spec`** is honoured as "bundle the spec" whatever its value (TS-12, P8):
-  `scripts/mock-spec.json` is written either way.
+  `scripts/mock-spec.json` is written either way. Because the key was tied to Stainless's hosted spec
+  storage, it also raises `Migration/HostedServiceKey` (Note) stating that local meaning (OD-52). The
+  substituted `mock_server` does not: it names a local mock command, not a hosted service.
 - `client_settings.opts.*.required_in_tests` still raises `Config/NotYetHonoured` until task 122 writes it.

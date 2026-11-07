@@ -282,6 +282,21 @@ describe('WebhookUnwrapMethodService', () => {
     expect(listWebhookMethods(build)).toEqual([]);
   });
 
+  it('skip_test_reason on a webhook_unwrap method raises Config/KeyNotApplicable, since no endpoint test is written for it (F35, OD-52)', async () => {
+    const build = await buildInlineSdkModel(
+      twoWebhooksSpecYaml,
+      toConfigYaml([
+        '      unwrap:',
+        '        type: webhook_unwrap',
+        '        skip_test_reason: needs a signed payload',
+      ]),
+    );
+
+    expect(listFindings(build, webhookCodes)).toEqual([
+      'Config/KeyNotApplicable error resources.webhooks.methods.unwrap.skip_test_reason',
+    ]);
+  });
+
   it('reports the keys each method type cannot apply, and keeps refusing a webhook method on $client', async () => {
     const build = await buildInlineSdkModel(
       twoWebhooksSpecYaml,

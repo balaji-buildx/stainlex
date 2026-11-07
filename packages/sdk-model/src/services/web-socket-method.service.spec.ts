@@ -427,6 +427,21 @@ describe('WebSocketMethodService (F14; MB-6, MB-7, MB-13)', () => {
     expect(requireWebSocketMethod(build).name).toBe('connect');
   });
 
+  it('skip_test_reason on a websocket method raises Config/KeyNotApplicable, since no endpoint test is written for it (F35, OD-52)', async () => {
+    const build = await buildWith([
+      ...resourcesHead,
+      '  realtime:',
+      '    methods:',
+      '      connect: { type: websocket, path: /realtime, client_event_schema_uri: ClientEvent, server_event_schema_uri: ServerEvent, skip_test_reason: needs a socket }',
+    ]);
+
+    expect(
+      build.diagnostics
+        .filter(({ code }) => code === 'Config/KeyNotApplicable')
+        .map(({ location }) => location.config?.keyPath),
+    ).toEqual(['resources.realtime.methods.connect.skip_test_reason']);
+  });
+
   it('reports each foreign variant key once: webhook keys on websocket, http and alias methods, websocket keys on an alias', async () => {
     const build = await buildWith([
       ...resourcesHead,

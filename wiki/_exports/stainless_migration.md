@@ -310,7 +310,7 @@ a different source say so in their notes. Archive copies are at
 | `organization.security_policy_url` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | |
 | `organization.security_policy_terms` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | |
 | `organization.github_org` | honoured | [F37](../02-spec/f37-custom-code-preservation.md) | 2 | Default owner for production repos. |
-| `organization.upload_spec` | honoured (local) | [F35](../02-spec/f35-tests-and-mock-server.md) | 1 | In Stainless it published the spec to Stainless storage, so that CI mock tests could fetch it. In stainlex, `true` copies the (transformed) spec into the SDK repo for the local mock server; nothing is uploaded. Raises `Migration/HostedServiceKey`. |
+| `organization.upload_spec` | honoured (local) | [F35](../02-spec/f35-tests-and-mock-server.md) | 1 | In Stainless it published the spec to Stainless storage, so that CI mock tests could fetch it. In stainlex, the (transformed) spec is copied into the SDK repo for the local mock server whatever the value (TS-12, 2026-11-07); nothing is uploaded. Raises `Migration/HostedServiceKey`. |
 
 ---
 
@@ -439,7 +439,7 @@ Source: https://www.stainless.com/docs/sdks/configure/streaming/ (retrieved 2026
 | `settings.license.extension` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | |
 | `settings.per_endpoint_security` | honoured | [F11](../02-spec/f11-authentication.md) | 1 | On by default from edition `2026-01-30`. `false` opts out. |
 | `settings.file_header` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | |
-| `settings.mock_server` | honoured (local) | [F35](../02-spec/f35-tests-and-mock-server.md) | 1 | Stainless accepted only `steady`, the mock server it ran from `@stdy/cli`. Stainlex accepts `steady` and runs its own local mock server ([F35](../02-spec/f35-tests-and-mock-server.md)). **UNCONFIRMED:** whether `@stdy/cli` remains installable after the wind-down. Raises `Migration/HostedServiceKey`. |
+| `settings.mock_server` | honoured (local) | [F35](../02-spec/f35-tests-and-mock-server.md) | 1 | Stainless accepted only `steady`, the mock server it ran from `@stdy/cli`. Stainlex accepts `steady` and runs its own local mock server ([F35](../02-spec/f35-tests-and-mock-server.md)). **UNCONFIRMED:** whether `@stdy/cli` remains installable after the wind-down. Raises `Config/MockServerSubstituted` (Note), because stainlex runs upstream Prism behind `scripts/mock` ([D11](../06-decisions/decision-log.md)); it names a local mock command, not a hosted service, so it raises no `Migration/HostedServiceKey` (OD-52, 2026-11-07). |
 | `settings.disable_mock_tests` | honoured | [F35](../02-spec/f35-tests-and-mock-server.md) | 1 | Mock tests are free in stainlex ([P10](../01-principles/principles.md)). |
 | `settings.disable_tests` | renamed → `settings.disable_mock_tests` | [F35](../02-spec/f35-tests-and-mock-server.md) | 1 | Deprecated old name, found only in the 2026-05-17 schema capture. Raises `Config/Deprecated` (Note). |
 | `settings.unwrap_response_fields` | honoured | [F6](../02-spec/f06-resources-and-methods.md) | 1 | |
@@ -486,6 +486,7 @@ Source: https://www.stainless.com/docs/sdks/configure/readme/ (retrieved 2026-10
 | `readme.example_types.enum` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 |  |
 | `readme.example_types.union` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 |  |
 | `readme.example_types.intersection` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 |  |
+| `readme.example_types.*.type` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | **UNCONFIRMED (shape-derived):** the reference shows the value form `{type: model, ...}` for each form (config reference lines 72-76) but has no row for this key. |
 | `readme.example_types.*.model` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | A dotted model path, which must resolve to a declared model. |
 | `readme.example_types.*.property` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | Object, nullable, union and intersection forms. |
 | `readme.example_types.*.option` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | Enum form. |
@@ -512,6 +513,17 @@ Source for transforms: https://www.stainless.com/docs/openapi/transforms/referen
 | `openapi.transforms[].args.from` | honoured | [F5](../02-spec/f05-openapi-transforms.md) | 1 | copy and move. |
 | `openapi.transforms[].args.to` | honoured | [F5](../02-spec/f05-openapi-transforms.md) | 1 | copy and move. |
 | `openapi.transformations` | renamed → `openapi.transforms` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | The old name. The reference treats the two as interchangeable; the schema capture marks this one deprecated. Raises `Config/Deprecated` (Note). |
+| `openapi.transformations[].command` | renamed → `openapi.transforms[].command` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
+| `openapi.transformations[].reason` | renamed → `openapi.transforms[].reason` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
+| `openapi.transformations[].args` | renamed → `openapi.transforms[].args` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
+| `openapi.transformations[].args.target` | renamed → `openapi.transforms[].args.target` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
+| `openapi.transformations[].args.target[].matches_schema` | renamed → `openapi.transforms[].args.target[].matches_schema` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
+| `openapi.transformations[].args.target[].ignore` | renamed → `openapi.transforms[].args.target[].ignore` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
+| `openapi.transformations[].args.value` | renamed → `openapi.transforms[].args.value` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
+| `openapi.transformations[].args.template` | renamed → `openapi.transforms[].args.template` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
+| `openapi.transformations[].args.keys` | renamed → `openapi.transforms[].args.keys` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
+| `openapi.transformations[].args.from` | renamed → `openapi.transforms[].args.from` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
+| `openapi.transformations[].args.to` | renamed → `openapi.transforms[].args.to` | [F5](../02-spec/f05-openapi-transforms.md) | 1 | Read as its `transforms` twin when `transforms` is unset. |
 | `openapi.code_samples` | honoured | [F36](../02-spec/f36-code-samples.md) | 4 | Either a provider-name string or an object of booleans. |
 | `openapi.code_samples.readme` | honoured | [F36](../02-spec/f36-code-samples.md) | 4 | Writes `x-readme.samples-languages` (ReadMe.com, not the SDK README). |
 | `openapi.code_samples.x-codeSamples` | honoured | [F36](../02-spec/f36-code-samples.md) | 4 | |

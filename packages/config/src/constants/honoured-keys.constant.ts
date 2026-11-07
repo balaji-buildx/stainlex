@@ -154,11 +154,15 @@
  *
  * The test keys are F35's (M2c task 121): a method's `skip_test_reason` (the string, or the
  * per-language map's `typescript` or `node` entry) writes both its endpoint tests as skipped with
- * that reason; `settings.disable_mock_tests`, and its deprecated spelling `settings.disable_tests`
- * that validation copies onto it with `Config/Deprecated` (TS-7), write every endpoint test as
- * skipped; `settings.mock_server` raises `Config/MockServerSubstituted`, because stainlex runs
- * Prism (D11); and `organization.upload_spec` is honoured as "bundle the spec", which
- * `scripts/mock-spec.json` does whatever its value (TS-12, P8).
+ * that reason, on an `http` or `alias` method (a `websocket` or `webhook_unwrap` one reports it
+ * `Config/KeyNotApplicable`, OD-52); `settings.disable_mock_tests`, and its deprecated spelling
+ * `settings.disable_tests` that validation copies onto it with `Config/Deprecated` (TS-7), write
+ * every endpoint test as skipped; `settings.mock_server` raises `Config/MockServerSubstituted`,
+ * because stainlex runs Prism (D11); and `organization.upload_spec` is honoured as "bundle the
+ * spec", which `scripts/mock-spec.json` does whatever its value (TS-12, P8), with
+ * `Migration/HostedServiceKey` (OD-52). UNCONFIRMED against Stainless: `typescript` winning over
+ * `node` in the map, a method's reason winning over `disable_mock_tests`, and the skip comment's
+ * wording.
  * `client_settings.opts.*.required_in_tests` stays unhonoured until task 122 writes it.
  */
 export const honouredKeys: readonly string[] = [
