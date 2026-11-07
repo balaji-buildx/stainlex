@@ -27,6 +27,7 @@ paths:
                 base: { $ref: '#/components/schemas/Base' }
                 node: { $ref: '#/components/schemas/Node' }
                 card: { $ref: '#/components/schemas/Card' }
+                wrapper: { type: object, properties: { token: { $ref: '#/components/schemas/Token' } } }
       responses:
         '200':
           description: ok
@@ -64,7 +65,9 @@ webhooks:
       responses: { '200': { description: ok } }
 components:
   schemas:
-    BodyOnly: { type: object, properties: { inner: { $ref: '#/components/schemas/Inner' } } }
+    BodyOnly:
+      type: object
+      properties: { inner: { $ref: '#/components/schemas/Inner' }, gift: { $ref: '#/components/schemas/Gift' } }
     Inner: { type: object, properties: { id: { type: string } } }
     ResponseOnly: { type: object, properties: { id: { type: string } } }
     Both: { type: object, properties: { id: { type: string } } }
@@ -76,6 +79,10 @@ components:
     Card: { type: object, properties: { id: { type: string } } }
     RequestBase: { type: object, properties: { id: { type: string } } }
     CardParams: { type: object, properties: { id: { type: string } } }
+    Gift: { type: object, properties: { id: { type: string } } }
+    GiftParams: { type: object, properties: { id: { type: string } } }
+    Token: { type: object, properties: { id: { type: string } } }
+    TokenParams: { type: object, properties: { id: { type: string } } }
     Unreached: { type: object, properties: { id: { type: string } } }
     StreamEvent: { type: object, properties: { type: { type: string } } }
     StreamPrompt: { type: object, properties: { options: { $ref: '#/components/schemas/PromptOptions' } } }
@@ -114,6 +121,10 @@ resources:
       node: Node
       card: { openapi_uri: Card, param_model: items.card_params }
       card_params: CardParams
+      gift: { openapi_uri: Gift, param_model: items.gift_params }
+      gift_params: GiftParams
+      token: { openapi_uri: Token, param_model: items.token_params }
+      token_params: TokenParams
       request_base: RequestBase
       base_alias: { type: alias, to: items.both }
       unreached: Unreached
@@ -192,11 +203,22 @@ describe('ModelWireUseService', () => {
     ]);
   });
 
-  it('a model whose fields a sub-resource method flattens into its params is not a request use; its fields are', async () => {
+  it('a flattened body model is not a request use, but the models its fields name are', async () => {
     // As Cloudflare writes `AccountUpdateParams` from the body's fields, with no `AccountParam` (CF-M2c 4).
     expect(await readWireUses('StreamPrompt', 'PromptOptions')).toEqual([
       ['StreamPrompt', ModelWireUse.response],
       ['PromptOptions', ModelWireUse.request],
+    ]);
+  });
+
+  it('a param_model swap follows the writer at nested positions: an inline object swaps, a declared model field does not', async () => {
+    // `TypePositionService` swaps every model a request position names, inline objects included,
+    // and declares a model once in the response scope, so a declared model's fields keep the model.
+    expect(await readWireUses('Token', 'TokenParams', 'Gift', 'GiftParams')).toEqual([
+      ['Token', ModelWireUse.response],
+      ['TokenParams', ModelWireUse.request],
+      ['Gift', ModelWireUse.request],
+      ['GiftParams', ModelWireUse.response],
     ]);
   });
 

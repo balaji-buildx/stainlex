@@ -136,7 +136,8 @@ export class SdkModelBuilderService {
 
   /**
    * Defines the `$shared` models after the others and records each model's wire use (TS-2), then
-   * reads the pagination schemes and pages the methods by them (F13): paging waits for every model, because a page's fields may sit on one.
+   * reads the pagination schemes and pages the methods by them (F13): paging waits for every
+   * model, because a page's fields may sit on one.
    *
    * @returns every model, the client and the resources with each method's page set, and the
    *   schemes.

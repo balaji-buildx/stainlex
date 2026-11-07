@@ -37,10 +37,18 @@ export class ModelWireUseService {
    *   names it, and it stays `response` whatever its target's use. UNCONFIRMED (D38): whether
    *   Stainless gives `type A = X` a params form when `X` is used on both sides.
    * - A request names a model's `param_model` in its place, as the writer swaps it
-   *   (`TypePositionService.resolveModelName`): only at the reference a request position names,
-   *   never inside a declared model's own fields. UNCONFIRMED (D38): whether Stainless counts the
-   *   swapped model's request use.
-   * - Every method counts, whatever targets it is excluded from: the SDK model is target-neutral.
+   *   (`TypePositionService.resolveModelName`): at every reference a request position names, an
+   *   inline object nested in a params field included, never inside a declared model's own fields,
+   *   which the writer declares once as their spec authors them. So a `param_model` model that a
+   *   request model's field names is request-used itself. UNCONFIRMED (D38): whether Stainless
+   *   counts the swapped model's request use.
+   * - A body the SDK model flattens into params fields names no model of its own, so the model
+   *   whose fields it copies is not request-used; only the models those fields name are. Seen once
+   *   at Cloudflare (CF-M2c 4: `AccountUpdateParams`, no `AccountParam`); UNCONFIRMED as a rule.
+   * - A schema the SDK model types in place (a websocket handshake query, an inline body) is not a
+   *   use of the declared model that shares it; only the models its fields name are.
+   * - Every method counts, whatever targets it is excluded from, because the SDK model is
+   *   target-neutral. UNCONFIRMED: whether Stainless leaves out a method a target skips.
    * - Pagination sets only each method's page, so the tree before paging gives the same uses.
    *
    * @param tree - every built method: the client's and each resource's, at any depth.
