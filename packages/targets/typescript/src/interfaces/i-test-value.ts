@@ -1,4 +1,5 @@
 import type { ITestAmbiguousValue } from './i-test-ambiguous-value.js';
+import type { ITestFileValue } from './i-test-file-value.js';
 import type { ITestListValue } from './i-test-list-value.js';
 import type { ITestObjectValue } from './i-test-object-value.js';
 import type { ITestOmittedValue } from './i-test-omitted-value.js';
@@ -15,4 +16,9 @@ import type { ITestScalarValue } from './i-test-scalar-value.js';
  * (`"1"`, `"200"`) ahead of the others and change the written order (P3).
  */
 export type TestValue =
-  ITestScalarValue | ITestListValue | ITestObjectValue | ITestAmbiguousValue | ITestOmittedValue;
+  | ITestScalarValue
+  | ITestFileValue
+  | ITestListValue
+  | ITestObjectValue
+  | ITestAmbiguousValue
+  | ITestOmittedValue;

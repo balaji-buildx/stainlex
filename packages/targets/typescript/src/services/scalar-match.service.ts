@@ -33,7 +33,8 @@ export class ScalarMatchService {
   constructor(private readonly patternValueService: PatternValueService) {}
 
   /**
-   * Whether a value may satisfy a primitive: any value for `unknown`, else a scalar of its kind.
+   * Whether a value may satisfy a primitive: any value for `unknown`, a file for a file (F15), else
+   * a scalar of its kind.
    *
    * @param value - the value, not `null` and not ambiguous.
    * @param type - the primitive.
@@ -43,6 +44,9 @@ export class ScalarMatchService {
   matchesPrimitive(value: TestValue, type: IPrimitiveTypeReference, isCoerced: boolean): boolean {
     if (type.primitive === PrimitiveKind.unknown) {
       return true;
+    }
+    if (type.primitive === PrimitiveKind.file) {
+      return value.kind === TestValueKind.file;
     }
     if (value.kind !== TestValueKind.scalar || value.value === null) {
       return false;

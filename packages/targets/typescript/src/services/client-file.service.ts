@@ -27,9 +27,18 @@ const clientFilePath = 'src/client.ts';
 
 /**
  * A module of the SDK runtime. The client base template imports every runtime binding the client
- * and its own methods use, so the client's imports never name one a second time.
+ * and its own methods use, except the upload ones (`uploadModuleSpecifiers`), so the client's
+ * imports never name one a second time.
  */
 const runtimeModuleSpecifierPattern = /^\.\/(core|internal)\//;
+
+/**
+ * The runtime modules a `$client` method may import from that the client base template does not
+ * already import those bindings from: `Uploadable` and `multipartFormRequestOptions` (F15). Their
+ * imports are kept beside the template's; a second import of `./internal/uploads` names other
+ * bindings than the template's, so none is declared twice.
+ */
+const uploadModuleSpecifiers: readonly string[] = ['./core/uploads', './internal/uploads'];
 
 /**
  * Builds `src/client.ts`, the filled client base followed by the client class, and `src/index.ts`,
@@ -106,8 +115,10 @@ export class ClientFileService implements IClientBaseSlotWriter {
   }
 
   /**
-   * Builds the entry point, which re-exports the client and its base class, `APIPromise` and the error classes, and
-   * exports the `constants.package` values (F7).
+   * Builds the entry point, which re-exports the client and its base class, `APIPromise`, the error
+   * classes, and `toFile` with the `Uploadable` type (F15, AN `src/index.ts`; the conformance driver
+   * reads `toFile` from the module a CommonJS `import()` gives), and exports the `constants.package`
+   * values (F7).
    *
    * @param model - the SDK model.
    * @returns the source file at `src/index.ts`.
@@ -128,6 +139,10 @@ export class ClientFileService implements IClientBaseSlotWriter {
       this.sourceFileRendererService.buildNamedImport('./core/error', [
         `${className}Error`,
         ...apiErrorClassNames,
+      ]),
+      this.sourceFileRendererService.buildNamedImport('./core/uploads', [
+        'type Uploadable',
+        'toFile',
       ]),
     ];
     return {
@@ -157,7 +172,11 @@ export class ClientFileService implements IClientBaseSlotWriter {
         : []),
       ...this.resourceFileService
         .buildClientMethodImports(model)
-        .filter(({ moduleSpecifier }) => !runtimeModuleSpecifierPattern.test(moduleSpecifier)),
+        .filter(
+          ({ moduleSpecifier }) =>
+            !runtimeModuleSpecifierPattern.test(moduleSpecifier) ||
+            uploadModuleSpecifiers.includes(moduleSpecifier),
+        ),
     ];
     return this.sourceFileRendererService
       .render({ path: clientFilePath, imports, declarations: [] })

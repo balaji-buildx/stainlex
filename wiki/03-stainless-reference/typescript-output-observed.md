@@ -264,6 +264,13 @@ stainlex choices, UNCONFIRMED against Stainless:
    and query types (`<Resource>ClientEvent`, `<Resource>ServerEvent`, `<Resource><Method>Params`) and no option type.
    These are type-only exports, so the root import still never loads `ws`.
 
+### M2b writer pins (2026-11-07, M2b task 69)
+
+| Row | What is pinned | Source |
+|---|---|---|
+| AN-M2b 11 | The root index re-exports `type Uploadable` and `toFile` from `core/uploads` | AN `src/index.ts:5`, read in the installed package |
+| AN-M2b 12 | A generated test sends a file as `await toFile(Buffer.from('# my file contents'), 'README.md')` | M2b plan, task 69, which names it as AN's test form. AN's `tests/` is not in the installed package and was not fetched (no network in task 69), so the row is UNCONFIRMED until read at tag `sdk-v0.85.0` |
+
 ## Related
 
 - [OpenAPI extensions](openapi-extensions.md), [resources and models](config-reference-resources.md) and

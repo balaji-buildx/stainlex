@@ -17,7 +17,9 @@ import {
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import { fileTestValueCode } from '../constants/upload-writing.constant.js';
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
+import type { ITestFileValue } from '../interfaces/i-test-file-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { ITestValueOutcome } from '../interfaces/i-test-value-outcome.js';
 import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
@@ -135,9 +137,9 @@ export class TestValueService implements ITestValueRenderer {
       case TypeReferenceKind.model:
         return this.testValueObjectService.deriveModel(type, name, this.toScope(context), null);
       case TypeReferenceKind.enum:
-        return this.toScalar(this.parts.scalarValueService.deriveEnumValue(type));
+        return this.toTestValue(this.parts.scalarValueService.deriveEnumValue(type));
       case TypeReferenceKind.constant:
-        return this.toScalar(type.value);
+        return this.toTestValue(type.value);
       case TypeReferenceKind.union:
         return this.deriveUnionValue(type, name, context);
     }
@@ -154,8 +156,8 @@ export class TestValueService implements ITestValueRenderer {
     const { scalarValueService, typeScriptNamingService } = this.parts;
     return option.type === PrimitiveKind.string || option.type === PrimitiveKind.unknown
       ? `'My ${typeScriptNamingService.toTitleWords(option.name, model.casing)}'`
-      : scalarValueService.renderLiteral(
-          scalarValueService.deriveUnconstrained(option.type, option.name),
+      : this.writeValue(
+          this.toTestValue(scalarValueService.deriveUnconstrained(option.type, option.name)),
         );
   }
 
@@ -265,13 +267,14 @@ export class TestValueService implements ITestValueRenderer {
       case TestValueKind.ambiguous:
         return this.holdsObjectInList(value.value, isInList);
       case TestValueKind.scalar:
+      case TestValueKind.file:
       case TestValueKind.omitted:
         return false;
     }
   }
 
   /**
-   * Writes a structured value as TypeScript: a scalar as its literal, a list as `[a, b]`, an object
+   * Writes a structured value as TypeScript: a scalar as its literal, a file as `fileTestValueCode`, a list as `[a, b]`, an object
    * as `{ key: value, … }` with each wire name cased as a property key, `{}` with no entry, and an
    * ambiguous value as the value it holds.
    *
@@ -281,6 +284,8 @@ export class TestValueService implements ITestValueRenderer {
     switch (value.kind) {
       case TestValueKind.scalar:
         return this.parts.scalarValueService.renderLiteral(value.value);
+      case TestValueKind.file:
+        return fileTestValueCode;
       case TestValueKind.list:
         return `[${value.items.map((item) => this.writeValue(item)).join(', ')}]`;
       case TestValueKind.object: {
@@ -399,7 +404,7 @@ export class TestValueService implements ITestValueRenderer {
           this.parts.scalarValueService.describeUnsatisfiable(type),
           context,
         )
-      : this.toScalar(value);
+      : this.toTestValue(value);
   }
 
   /**
@@ -450,9 +455,9 @@ export class TestValueService implements ITestValueRenderer {
     return this.deriveValue(type, name, scope);
   }
 
-  /** Wraps a scalar as a structured value. */
-  private toScalar(value: string | number | boolean): TestValue {
-    return { kind: TestValueKind.scalar, value };
+  /** Wraps a scalar as a structured value; a file is one already. */
+  private toTestValue(value: string | number | boolean | ITestFileValue): TestValue {
+    return typeof value === 'object' ? value : { kind: TestValueKind.scalar, value };
   }
 
   /**

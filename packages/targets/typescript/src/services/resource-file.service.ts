@@ -1,4 +1,9 @@
-import { type IMethodModel, type ISdkModel, ParameterLocation } from '@stainlex/sdk-model';
+import {
+  type IMethodModel,
+  type ISdkModel,
+  ParameterLocation,
+  RequestEncoding,
+} from '@stainlex/sdk-model';
 
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
@@ -8,6 +13,7 @@ import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-fi
 import { resolveAcceptMediaType } from '../constants/accept-media-type.constant.js';
 import { resolveContentTypeMediaType } from '../constants/content-type-media-type.constant.js';
 import { paginationFilePath, topLevelFilePath } from '../constants/resource-file-paths.constant.js';
+import { isFileSent } from '../constants/upload-writing.constant.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { ResourceMethodService } from './resource-method.service.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
@@ -77,6 +83,7 @@ export class ResourceFileService {
         this.importFrom(filePath, 'src/core/api-promise.ts', ['APIPromise']),
         ...this.buildHeaderImports(filePath, methods),
         this.importFrom(filePath, 'src/internal/request-options.ts', ['RequestOptions']),
+        ...this.buildUploadImports(filePath, methods),
         ...this.buildPageImports(filePath, methods, model),
         ...children.map((child) =>
           this.sourceFileRendererService.buildNamespaceImport(
@@ -158,6 +165,7 @@ export class ResourceFileService {
     return {
       path: topLevelFilePath,
       imports: [
+        ...(isFileSent(methods) ? [this.importUploadable(topLevelFilePath)] : []),
         ...this.buildPageClassImports(topLevelFilePath, methods, model),
         ...this.buildModelImports(
           topLevelFilePath,
@@ -181,6 +189,7 @@ export class ResourceFileService {
     const typeNames = this.resourceTypeDeclarationService.listMethodTypeNames(methods, model);
     return [
       ...this.buildHeaderImports(clientFilePath, methods),
+      ...this.buildUploadImports(clientFilePath, methods),
       ...this.buildPageImports(clientFilePath, methods, model),
       ...(typeNames.length === 0
         ? []
@@ -247,6 +256,38 @@ export class ResourceFileService {
     )
       ? [this.importFrom(fromPath, 'src/internal/headers.ts', ['buildHeaders'])]
       : [];
+  }
+
+  /**
+   * Imports what the file's methods need to send a non-JSON body (F15): `Uploadable` when a
+   * parameter holds a file, `multipartFormRequestOptions` for a multipart body, and `stringifyQuery`
+   * with the SDK's `queryFormat` for a form-urlencoded body; none otherwise.
+   */
+  private buildUploadImports(
+    fromPath: string,
+    methods: readonly IMethodModel[],
+  ): ITypeScriptImport[] {
+    const isEncodedAs = (encoding: RequestEncoding): boolean =>
+      methods.some(({ requestEncoding }) => requestEncoding === encoding);
+    return [
+      ...(isFileSent(methods) ? [this.importUploadable(fromPath)] : []),
+      ...(isEncodedAs(RequestEncoding.multipart)
+        ? [this.importFrom(fromPath, 'src/internal/uploads.ts', ['multipartFormRequestOptions'])]
+        : []),
+      ...(isEncodedAs(RequestEncoding.formUrlEncoded)
+        ? [
+            this.importFrom(fromPath, 'src/internal/utils/query.ts', [
+              'queryFormat',
+              'stringifyQuery',
+            ]),
+          ]
+        : []),
+    ];
+  }
+
+  /** Imports the runtime's `Uploadable` type, which a file parameter is written as (F15). */
+  private importUploadable(fromPath: string): ITypeScriptImport {
+    return this.importFrom(fromPath, 'src/core/uploads.ts', ['type Uploadable']);
   }
 
   /** Imports named bindings of one generated file into another. */

@@ -5,7 +5,9 @@ import { ParityCaseKind } from '../enums/parity-case-kind.enum.js';
 import { SurfaceCheck } from '../enums/surface-check.enum.js';
 import { WireAspect } from '../enums/wire-aspect.enum.js';
 import type { IBuildCase } from '../interfaces/i-build-case.js';
+import type { IDownloadedFile } from '../interfaces/i-downloaded-file.js';
 import type { IGeneratedClient } from '../interfaces/i-generated-client.js';
+import type { IGeneratedFilesResource } from '../interfaces/i-generated-files-resource.js';
 import type { IGeneratedMessagesResource } from '../interfaces/i-generated-messages-resource.js';
 import type { IGeneratedRequestOptions } from '../interfaces/i-generated-request-options.js';
 import type { IInjectedResponse } from '../interfaces/i-injected-response.js';
@@ -257,31 +259,10 @@ const m0WireCases: readonly IWireCase[] = [
  *
  * @remarks
  * The streaming refusal uses the documented method-level `streaming` key (F14). Streaming is never
- * guessed from a body property named `stream`.
+ * guessed from a body property named `stream`. The multipart and binary refusals were retired at M2b
+ * (2026-11-07, task 69), when F15's writer lifted them: `m2bWireCases` replaces them.
  */
 const m0RefuseCases: readonly IRefuseCase[] = [
-  {
-    id: 'refuse.multipart-request-body',
-    kind: ParityCaseKind.refuse,
-    dueAt: Milestone.m0,
-    needsRealConfig: false,
-    resourcesYaml: 'files:\n  methods:\n    upload: post /v1/files\n',
-    expectedRefusal: {
-      code: 'Unsupported/NotYetWritten',
-      messageFragment: 'method files.upload: request body sent as multipart/form-data',
-    },
-  },
-  {
-    id: 'refuse.binary-response',
-    kind: ParityCaseKind.refuse,
-    dueAt: Milestone.m0,
-    needsRealConfig: false,
-    resourcesYaml: 'files:\n  methods:\n    download: get /v1/files/{file_id}/content\n',
-    expectedRefusal: {
-      code: 'Unsupported/NotYetWritten',
-      messageFragment: 'method files.download: success response sent as application/octet-stream',
-    },
-  },
   {
     id: 'refuse.jsonl-response',
     kind: ParityCaseKind.refuse,
@@ -440,6 +421,74 @@ const laterWireCases: readonly IWireCase[] = [
   },
 ];
 
+/** The file both SDKs upload: a standard `File` with its own type, which each `Uploadable` takes. */
+function uploadedFile(): File {
+  return new File(['# my file contents'], 'README.md', { type: 'text/plain' });
+}
+
+/** The bytes the download case serves, with a binary media type no SDK parses. */
+const downloadResponse: IInjectedResponse = {
+  status: 200,
+  headers: { 'content-type': 'application/octet-stream' },
+  body: 'parity file bytes',
+  delayMs: 0,
+};
+
+/**
+ * Reads what the download cases compare of a `Response`: its status, media type and text.
+ *
+ * @param response - the unread `Response` an SDK resolved to.
+ * @returns the parts compared.
+ */
+async function readDownload(response: Response): Promise<IDownloadedFile> {
+  return {
+    status: response.status,
+    contentType: response.headers.get('content-type'),
+    text: await response.text(),
+  };
+}
+
+/**
+ * Returns the generated SDK's `beta.files` resource.
+ *
+ * @param client - the generated client.
+ * @returns the resource.
+ * @throws Error while the build does not write it (before M2b).
+ */
+function requireBetaFiles(client: IGeneratedClient): IGeneratedFilesResource {
+  const files = client.beta?.files;
+  if (files === undefined) {
+    throw new Error('The generated SDK has no beta.files resource yet.');
+  }
+  return files;
+}
+
+/**
+ * M2b wire cases (task 69, assumption 6): a multipart upload, compared as parsed parts, and a binary
+ * download, compared as status, media type and text. Each replaces the `refuse.*` case of the same
+ * feature.
+ */
+const m2bWireCases: readonly IWireCase[] = [
+  {
+    ...wireDefaults,
+    id: 'wire.beta.files.upload.multipart',
+    dueAt: Milestone.m2b,
+    aspects: [WireAspect.request, WireAspect.attempts, WireAspect.error, WireAspect.result],
+    callReal: (client) => client.beta.files.upload({ file: uploadedFile() }),
+    callGenerated: (client) => requireBetaFiles(client).upload({ file: uploadedFile() }),
+  },
+  {
+    ...wireDefaults,
+    id: 'wire.beta.files.download.binary',
+    dueAt: Milestone.m2b,
+    aspects: [WireAspect.request, WireAspect.attempts, WireAspect.error, WireAspect.result],
+    injectedResponses: [downloadResponse],
+    callReal: async (client) => readDownload(await client.beta.files.download('file_parity')),
+    callGenerated: async (client) =>
+      readDownload(await requireBetaFiles(client).download('file_parity')),
+  },
+];
+
 /** The `api.md` headings the M1 derived config builds (derivation log, M1 row). */
 const m1ApiMdHeadings: readonly string[] = ['Messages', 'Messages > Batches', 'Models'];
 
@@ -484,20 +533,6 @@ const m1SurfaceCases: readonly ISurfaceCase[] = [
  */
 const plannedCases: readonly IPlannedCase[] = [
   {
-    id: 'wire.beta.files.upload.multipart',
-    kind: ParityCaseKind.wire,
-    dueAt: Milestone.m2,
-    needsRealConfig: false,
-    plannedWork: 'multipart request bodies (F15); refuse.multipart-request-body becomes this case',
-  },
-  {
-    id: 'wire.beta.files.download.binary',
-    kind: ParityCaseKind.wire,
-    dueAt: Milestone.m2,
-    needsRealConfig: false,
-    plannedWork: 'binary responses (F15); refuse.binary-response becomes this case',
-  },
-  {
     id: 'wire.messages.batches.results.jsonl',
     kind: ParityCaseKind.wire,
     dueAt: Milestone.m2,
@@ -539,14 +574,15 @@ const plannedCases: readonly IPlannedCase[] = [
  * Every case for `@anthropic-ai/sdk` 0.85.0: the manifest (parity gate plan §3 and §5).
  *
  * @remarks
- * Ids are stable. When a refusal becomes a wire case at M2, the refusal is removed and the planned
- * wire case named in it gets its check.
+ * Ids are stable. When a refusal becomes a wire case (at M2b or later), the refusal is removed and
+ * the planned wire case named in it gets its check.
  */
 export const parityCases: readonly ParityCase[] = [
   ...m0WireCases,
   ...m0RefuseCases,
   m0BuildCase,
   ...laterWireCases,
+  ...m2bWireCases,
   ...m1SurfaceCases,
   ...plannedCases,
 ];

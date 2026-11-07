@@ -7,6 +7,7 @@ import {
   isPositionalArgument,
   ParameterLocation,
   PrimitiveKind,
+  RequestEncoding,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
@@ -110,6 +111,8 @@ export class RequestEntryService {
         ...this.renderLocalEntries(placedAt(ParameterLocation.body), casing),
       ],
       wholeBodyLocal: wholeBody === undefined ? null : this.toLocal(wholeBody, casing),
+      isFormBody: method.requestEncoding === RequestEncoding.formUrlEncoded,
+      isParamsNullable: !context.isParamsRequired,
     };
     const [statements, options] =
       paramsArgument === mixedParamsArgument
@@ -186,10 +189,10 @@ export class RequestEntryService {
         ...fills.query,
         ...queryDefaults,
       ]),
-      ...this.renderEntry(
-        bodyArgument,
+      ...this.renderBodyEntry(
         paramsArgument === bodyArgument ? bodyArgument : fills.wholeBodyLocal,
-        fills.body,
+        fills,
+        paramsArgument === bodyArgument && fills.isParamsNullable,
       ),
     ];
   }
@@ -227,7 +230,7 @@ export class RequestEntryService {
             ...this.renderLocalEntries(boundQueryFields, casing),
             ...fills.query,
           ]),
-          ...this.renderEntry(bodyArgument, bodyArgument, fills.body),
+          ...this.renderBodyEntry(bodyArgument, fills, false),
         ],
       ];
     }
@@ -248,7 +251,7 @@ export class RequestEntryService {
           ...queryDefaults,
           ...this.renderLocalEntries(boundQueryFields, casing),
         ]),
-        ...this.renderEntry(bodyArgument, fills.wholeBodyLocal, fills.body),
+        ...this.renderBodyEntry(fills.wholeBodyLocal, fills, false),
       ],
     ];
   }
@@ -262,11 +265,48 @@ export class RequestEntryService {
    * @returns the option, or none when there is neither a base nor an extra.
    */
   private renderEntry(place: string, base: string | null, extras: readonly string[]): string[] {
+    const value = this.renderPlaceValue(base, extras);
+    return value === null ? [] : [value === place ? place : `${place}: ${value}`];
+  }
+
+  /**
+   * Writes the `body` option, as `renderEntry` does, except that a form-urlencoded body is sent as
+   * `URLSearchParams` built with the runtime's `stringifyQuery` and the SDK's query format, the
+   * query rules F15 names for a form (M2a X3 passthrough; how Stainless encodes a form is
+   * UNCONFIRMED). A params argument the caller may leave `null` is read as `body ?? {}`.
+   *
+   * @param base - the expression of the object the caller's fields are in, or `null` when none is.
+   * @param fills - the entries the SDK adds to the body, and how the body is encoded.
+   * @param isNullable - whether `base` is a params argument that may be `null`.
+   * @returns the option, or none when there is neither a base nor an extra.
+   */
+  private renderBodyEntry(
+    base: string | null,
+    fills: IRequestFills,
+    isNullable: boolean,
+  ): string[] {
+    const value = this.renderPlaceValue(base, fills.body);
+    if (value === null || !fills.isFormBody) {
+      return this.renderEntry(bodyArgument, base, fills.body);
+    }
+    const source = isNullable && value === base ? `${value} ?? {}` : value;
+    return [`${bodyArgument}: new URLSearchParams(stringifyQuery(${source}, queryFormat))`];
+  }
+
+  /**
+   * Writes the value of one request option: the object the caller's fields are in, alone or spread
+   * into an object with the entries the SDK adds.
+   *
+   * @param base - the expression of the object the caller's fields are in, or `null` when none is.
+   * @param extras - the `key: value` entries the SDK adds.
+   * @returns the value, or `null` when there is neither a base nor an extra.
+   */
+  private renderPlaceValue(base: string | null, extras: readonly string[]): string | null {
     if (extras.length === 0) {
-      return base === null ? [] : [base === place ? place : `${place}: ${base}`];
+      return base;
     }
     const spread = base === null ? [] : [`...${base}`];
-    return [`${place}: { ${[...spread, ...extras].join(', ')} }`];
+    return `{ ${[...spread, ...extras].join(', ')} }`;
   }
 
   /**

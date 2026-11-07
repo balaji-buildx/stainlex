@@ -383,10 +383,9 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   }
 
   /**
-   * Writes a scalar as its TypeScript type. JSON has one number type, so integers are `number`.
-   *
-   * @throws UnwritableSdkModelException for a file (F15): only a multipart or binary request body
-   *   holds one, and its method is refused (`nonJsonRequestBody`) until the writer sends uploads.
+   * Writes a scalar as its TypeScript type. JSON has one number type, so integers are `number`. A
+   * file, which only a multipart or binary request body holds (F15), is the runtime's `Uploadable`,
+   * which the file holding it imports (`ResourceFileService`).
    */
   renderPrimitive(primitive: PrimitiveKind): string {
     switch (primitive) {
@@ -400,11 +399,7 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
       case PrimitiveKind.unknown:
         return 'unknown';
       case PrimitiveKind.file:
-        throw new UnwritableSdkModelException(
-          typescriptTarget,
-          'a file type',
-          'file uploads are not written yet (F15 (M2)); a method with one is refused as nonJsonRequestBody',
-        );
+        return 'Uploadable';
     }
   }
 

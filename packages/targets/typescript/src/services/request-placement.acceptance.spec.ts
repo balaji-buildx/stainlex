@@ -586,7 +586,7 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     });
   });
 
-  it('a success media type x-stainless-only leaves TypeScript out of is refused, owner F15 (M2)', async () => {
+  it('a success media type x-stainless-only leaves TypeScript out of is refused, owner F15 (phase 2)', async () => {
     const model = await buildModel(['      report: get /items/report']);
 
     expect(
@@ -595,7 +595,7 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
         UnwritableShapeKind.excludedResponseMediaType,
       ),
     ).toMatchObject({
-      owner: 'F15 (M2)',
+      owner: 'F15 (phase 2)',
       description:
         'method items.report: x-stainless-only leaves TypeScript out of the application/json response, and reading another media type is not written yet',
     });

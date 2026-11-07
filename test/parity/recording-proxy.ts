@@ -9,6 +9,7 @@ import {
 
 import type { IInjectedResponse } from './interfaces/i-injected-response.js';
 import type { IRecordedRequest } from './interfaces/i-recorded-request.js';
+import { isMultipartForm, readMultipartParts } from './wire-comparison.js';
 
 /** The status the proxy answers with when Prism cannot be reached, so the failure is visible. */
 const upstreamUnreachableStatus = 599;
@@ -46,20 +47,27 @@ function parseBody(text: string): unknown {
 }
 
 /**
- * Records one request in the form the comparison reads.
+ * Records one request in the form the comparison reads. A multipart form body is recorded as its
+ * parsed parts (`readMultipartParts`), any other as JSON or text.
  *
  * @param incoming - the request.
  * @param body - its body.
  * @returns the recorded request.
  */
-function toRecordedRequest(incoming: IncomingMessage, body: Buffer): IRecordedRequest {
+async function toRecordedRequest(
+  incoming: IncomingMessage,
+  body: Buffer,
+): Promise<IRecordedRequest> {
   const url = new URL(incoming.url ?? '/', 'http://recording-proxy');
   url.searchParams.sort();
+  const contentType = incoming.headers['content-type'];
   return {
     method: incoming.method ?? '',
     path: url.pathname,
     query: url.searchParams.toString(),
-    body: parseBody(body.toString('utf8')),
+    body: isMultipartForm(contentType)
+      ? await readMultipartParts(body, contentType)
+      : parseBody(body.toString('utf8')),
     headers: toHeaderRecord(incoming.headers),
   };
 }
@@ -165,7 +173,7 @@ export class RecordingProxy {
 
   private async handle(incoming: IncomingMessage, outgoing: ServerResponse): Promise<void> {
     const body = await readBody(incoming);
-    this.recording.push(toRecordedRequest(incoming, body));
+    this.recording.push(await toRecordedRequest(incoming, body));
     const injected = this.injectedResponses.shift();
     if (injected === undefined) {
       this.forward(incoming, body, outgoing);

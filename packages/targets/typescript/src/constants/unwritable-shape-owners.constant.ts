@@ -8,16 +8,19 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
  * Declared once, so every `Unsupported/NotYetWritten` of one kind names the same owner. An owner the
  * plan does not pin (the HTTP verbs, the media types, the layout collisions, the client member
  * collisions, a type nested past `typeNestingLimit`) is the
- * closest feature page's, UNCONFIRMED (D38).
+ * closest feature page's, UNCONFIRMED (D38). Since M2b task 69, an NDJSON request body waits for M3
+ * (M2-Q22), an SSE or JSON Lines response for F14's writer later in M2 (task 73; ruling R29 names
+ * no `M2b` owner, so it is `F14 (M2)`), and an `x-stainless-only` conflict between generated
+ * targets for phase 2 (MB-5).
  */
 const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.jsonBodyWithoutFields]: 'F19 (phase 2)',
   [UnwritableShapeKind.fileInDeclaredModel]: 'F15 (M2)',
   [UnwritableShapeKind.httpMethod]: 'F21 (M2)',
-  [UnwritableShapeKind.nonJsonRequestBody]: 'F15 (M2)',
-  [UnwritableShapeKind.nonJsonResponse]: 'F14, F15 (M2)',
-  [UnwritableShapeKind.excludedMediaType]: 'F15 (M2)',
-  [UnwritableShapeKind.excludedResponseMediaType]: 'F15 (M2)',
+  [UnwritableShapeKind.nonJsonRequestBody]: 'F15 (M3)',
+  [UnwritableShapeKind.nonJsonResponse]: 'F14 (M2)',
+  [UnwritableShapeKind.excludedMediaType]: 'F15 (phase 2)',
+  [UnwritableShapeKind.excludedResponseMediaType]: 'F15 (phase 2)',
   [UnwritableShapeKind.namingOverride]: 'F7 (M2)',
   [UnwritableShapeKind.paramsLocation]: 'F19 (phase 2)',
   [UnwritableShapeKind.unsafeLocalName]: 'F21 (M2)',

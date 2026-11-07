@@ -11,18 +11,32 @@ export enum UnwritableShapeKind {
   jsonBodyWithoutFields = 'jsonBodyWithoutFields',
   /**
    * A multipart request body that reaches a declared model holding a file
-   * (`UnmodelledShapeKind.fileInDeclaredModel`, F15).
+   * (`UnmodelledShapeKind.fileInDeclaredModel`, F15). Still refused once uploads are written (M2b
+   * task 69): a declared model is typed once for all its uses, so typing its file as an upload would
+   * leak into its JSON uses.
    */
   fileInDeclaredModel = 'fileInDeclaredModel',
   /** A method whose HTTP verb the client has no helper for. */
   httpMethod = 'httpMethod',
-  /** A request body that is not JSON, such as `multipart/form-data`. */
+  /**
+   * A request body no encoding writes yet. Since M2b (task 69) multipart, form-urlencoded, binary and
+   * text bodies are written, so only an NDJSON body is (M2-Q22).
+   */
   nonJsonRequestBody = 'nonJsonRequestBody',
-  /** A success response that is not JSON, such as `application/octet-stream`. */
+  /**
+   * A success response no reader handles yet. Since M2b (task 69) binary and text responses are
+   * read, so only an event stream (SSE) and JSON Lines are (F14).
+   */
   nonJsonResponse = 'nonJsonResponse',
-  /** A request media type that `x-stainless-only` keeps from the target. */
+  /**
+   * A request media type that `x-stainless-only` keeps from the target although it was chosen: only
+   * when no media type serves every generated target (MB-5's conflict).
+   */
   excludedMediaType = 'excludedMediaType',
-  /** A success response media type that `x-stainless-only` keeps from the target. */
+  /**
+   * A success response media type that `x-stainless-only` keeps from the target although it was
+   * chosen: only when no media type serves every generated target (MB-5's conflict).
+   */
   excludedResponseMediaType = 'excludedResponseMediaType',
   /** An `x-stainless-naming` override for the target. */
   namingOverride = 'namingOverride',

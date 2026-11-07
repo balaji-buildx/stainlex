@@ -2,10 +2,11 @@ import {
   type ICasingModel,
   type IMediaTypeModel,
   type IMethodModel,
-  isJsonMediaType,
   isParamsField,
   isPositionalArgument,
   ParameterLocation,
+  RequestEncoding,
+  ResponseKind,
   UnmodelledShapeKind,
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
@@ -74,7 +75,7 @@ export class MethodShapeService {
   /**
    * Lists what about one method the writer cannot write: an HTTP verb the client has no helper for,
    * a part the SDK model could not describe (P1, D26), a carried F8 field that would change its
-   * output, a body that is not JSON, params sent in a cookie, a local name the method
+   * output, a body it does not send or read yet, params sent in a cookie, a local name the method
    * cannot declare, and two params fields of one name.
    *
    * @param ownerPath - the dotted resource path, or `client` for a `$client` method.
@@ -159,32 +160,35 @@ export class MethodShapeService {
   }
 
   /**
-   * Lists a request body or success response that is not JSON, the only body the writer sends and
-   * reads.
+   * Lists a request body or success response the writer does not send or read yet: an NDJSON body
+   * (M2-Q22), and an event-stream or JSON Lines response (F14). JSON, multipart, form-urlencoded,
+   * binary and text bodies, and JSON, binary and text responses, are written (F15, M2b task 69).
    *
    * @remarks
-   * Without these, a multipart upload would be written with no body parameter and a binary, JSONL
-   * or event-stream response typed `void`: code that compiles and cannot work (P1).
+   * Without these, an NDJSON body would be written with no body parameter and an event-stream or
+   * JSONL response typed `void`: code that compiles and cannot work (P1).
    */
   private listBodyShapes(method: IMethodModel, shape: MethodShapeFactory): IUnwritableShape[] {
-    const { requestMediaType, responseMediaType } = method;
+    const { requestMediaType, responseMediaType, requestEncoding, responseKind } = method;
+    const isResponseUnread =
+      responseKind === ResponseKind.sse || responseKind === ResponseKind.jsonl;
     return [
-      ...(requestMediaType === null || isJsonMediaType(requestMediaType)
-        ? []
-        : [
+      ...(requestEncoding === RequestEncoding.ndjson
+        ? [
             shape(
               UnwritableShapeKind.nonJsonRequestBody,
-              `request body sent as ${requestMediaType}`,
+              `request body sent as ${requestMediaType ?? ''}`,
             ),
-          ]),
-      ...(responseMediaType === null || isJsonMediaType(responseMediaType)
-        ? []
-        : [
+          ]
+        : []),
+      ...(isResponseUnread
+        ? [
             shape(
               UnwritableShapeKind.nonJsonResponse,
-              `success response sent as ${responseMediaType}`,
+              `success response sent as ${responseMediaType ?? ''}`,
             ),
-          ]),
+          ]
+        : []),
     ];
   }
 

@@ -18,6 +18,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import { testValueOmittedCode } from '../constants/test-value-omitted-code.constant.js';
+import { isFileSent } from '../constants/upload-writing.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
@@ -62,7 +63,8 @@ export class EndpointTestFileService {
   ) {}
 
   /**
-   * Builds one endpoint test file.
+   * Builds one endpoint test file. It imports the client class, and `toFile` beside it when a
+   * tested method sends a file, which its tests upload through `toFile` (F15).
    *
    * @param scope - the file's path, the methods it tests and what they are called on.
    * @param model - the SDK model, for the client's options and the models the parameters name.
@@ -96,7 +98,9 @@ export class EndpointTestFileService {
     return {
       path: scope.path,
       content: [
-        `import ${className} from '${packageName}';`,
+        isFileSent(scope.methods)
+          ? `import ${className}, { toFile } from '${packageName}';`
+          : `import ${className} from '${packageName}';`,
         '',
         this.buildClientConstant(model),
         '',

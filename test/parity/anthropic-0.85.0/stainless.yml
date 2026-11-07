@@ -82,5 +82,11 @@ resources:
     methods:
       retrieve: get /v1/models/{model_id}
       list: get /v1/models
+  beta:
+    subresources:
+      files:
+        methods:
+          upload: post /v1/files
+          download: get /v1/files/{file_id}/content
 targets:
   typescript: { package_name: '@anthropic-ai/sdk' }

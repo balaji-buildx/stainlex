@@ -8,10 +8,9 @@ import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openap
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
-import { MethodShapeService } from './method-shape.service.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
@@ -305,13 +304,7 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
         multipartMediaType: '            x-stainless-only: [python]\n',
       },
       UnwritableShapeKind.excludedMediaType,
-      'F15 (M2)',
-    ],
-    [
-      'the multipart body MB-5 chooses when x-stainless-only keeps JSON from TypeScript',
-      { jsonMediaType: '            x-stainless-only: [python]\n' },
-      UnwritableShapeKind.nonJsonRequestBody,
-      'F15 (M2)',
+      'F15 (phase 2)',
     ],
     [
       'a TypeScript naming override on an inline schema',
@@ -337,7 +330,19 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
     expect(requireShape(typeScriptWriter.findUnwritableShapes(model), kind).owner).toBe(owner);
   });
 
-  it('refuses a multipart upload with file fields as nonJsonRequestBody without writing its file types (F15)', async () => {
+  it('writes the multipart body MB-5 chooses when x-stainless-only keeps JSON from TypeScript (F15, M2b task 69)', async () => {
+    const model = await buildModel(
+      widgetSpec({ jsonMediaType: '            x-stainless-only: [python]\n' }),
+    );
+    const files = await typeScriptWriter.write(model, context);
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(files.find(({ path }) => path === 'src/resources/widgets.ts')?.content).toContain(
+      'multipartFormRequestOptions(',
+    );
+  });
+
+  it('writes a multipart upload with file fields as Uploadable, a nullable list of files included (F15, M2b task 69)', async () => {
     const [beforeMultipart = '', multipart = ''] = widgetSpec({
       jsonMediaType: '            x-stainless-only: [python]\n',
     }).split('multipart/form-data:');
@@ -352,19 +357,16 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
         fileSchema,
       )}`,
     );
+    const files = await typeScriptWriter.write(model, context);
+    const resource = files.find(({ path }) => path === 'src/resources/widgets.ts')?.content ?? '';
 
-    expect(
-      requireShape(
-        typeScriptWriter.findUnwritableShapes(model),
-        UnwritableShapeKind.nonJsonRequestBody,
-      ),
-    ).toMatchObject({
-      owner: 'F15 (M2)',
-      description: 'method widgets.create: request body sent as multipart/form-data',
-    });
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(resource).toContain('file: Uploadable;');
+    expect(resource).toContain('files?: Array<Uploadable> | null;');
+    expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
   });
 
-  it('inspects a multipart method in full once nothing refuses its body (the skip follows the refusal)', async () => {
+  it('inspects a multipart method in full now that its body is written: the skip ended with the refusal (M2b task 69)', async () => {
     const [beforeMultipart = '', multipart = ''] = widgetSpec({
       jsonMediaType: '            x-stainless-only: [python]\n',
     }).split('multipart/form-data:');
@@ -374,19 +376,10 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
         '{ type: object, properties: { kind: { type: string, enum: [a, b], x-stainless-naming: { typescript: { type_name: Kind } } } } }',
       )}`,
     );
-    const listMethodShapes = vi
-      .spyOn(MethodShapeService.prototype, 'listMethodShapes')
-      .mockReturnValue([]);
 
-    try {
-      expect(
-        requireShape(
-          typeScriptWriter.findUnwritableShapes(model),
-          UnwritableShapeKind.namingOverride,
-        ).owner,
-      ).toBe('F7 (M2)');
-    } finally {
-      listMethodShapes.mockRestore();
-    }
+    expect(
+      requireShape(typeScriptWriter.findUnwritableShapes(model), UnwritableShapeKind.namingOverride)
+        .owner,
+    ).toBe('F7 (M2)');
   });
 });

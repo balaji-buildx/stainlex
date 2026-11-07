@@ -5,6 +5,8 @@
 export enum TestValueKind {
   /** A string, number, boolean or `null`: `ITestScalarValue`. */
   scalar = 'scalar',
+  /** A file the test uploads (F15): `ITestFileValue`. */
+  file = 'file',
   /** An array: `ITestListValue`. */
   list = 'list',
   /** An object, its entries in the order they are written: `ITestObjectValue`. */

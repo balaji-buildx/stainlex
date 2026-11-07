@@ -6,6 +6,8 @@ import {
   isParameterRequiredInSignature,
   isParamsField,
   isPositionalArgument,
+  RequestEncoding,
+  ResponseKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
@@ -27,6 +29,15 @@ import type { IRequestEntries } from '../interfaces/i-request-entries.js';
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
+
+/**
+ * What a method resolves to for a success response that is not JSON (F15, AN-M2b 9): the unread
+ * `Response` of a binary body, the text of a text body.
+ */
+const typeByResponseKind: ReadonlyMap<ResponseKind, string> = new Map([
+  [ResponseKind.binary, 'Response'],
+  [ResponseKind.text, 'string'],
+]);
 
 /**
  * Writes one SDK method as a method of its resource class:
@@ -107,7 +118,11 @@ export class ResourceMethodService {
         : [this.renderParamsArgument(subject, method, paramsArgument, requestScope)]),
       'options?: RequestOptions',
     ];
-    const requestOptions = this.renderRequestOptions(method, entries);
+    const requestOptions = this.wrapUpload(
+      method,
+      this.renderRequestOptions(method, entries),
+      clientReference,
+    );
     const methodName = this.parts.typeScriptNamingService.toCamelCase(method.name, casing);
     const path = this.parts.requestEntryService.renderPath(method, casing, requestScope);
     const request = `${path}, ${requestOptions}`;
@@ -131,6 +146,29 @@ export class ResourceMethodService {
   }
 
   /**
+   * Wraps a multipart method's options in the runtime's `multipartFormRequestOptions`, which turns
+   * the `body` into `FormData` (F15), as the reference SDK writes an upload (AN-M2b 9):
+   * `multipartFormRequestOptions({ body, ...options }, this._client)`. Any other method's options
+   * are returned as they are.
+   *
+   * @param method - the method.
+   * @param requestOptions - the options, from `renderRequestOptions`.
+   * @param clientReference - how the method reaches the client: `this._client` or `this`.
+   * @returns the options the HTTP helper is called with, as TypeScript.
+   */
+  private wrapUpload(
+    method: IMethodModel,
+    requestOptions: string,
+    clientReference: string,
+  ): string {
+    if (method.requestEncoding !== RequestEncoding.multipart) {
+      return requestOptions;
+    }
+    const options = requestOptions === 'options' ? '{ ...options }' : requestOptions;
+    return `multipartFormRequestOptions(${options}, ${clientReference})`;
+  }
+
+  /**
    * Writes the options the HTTP helper is called with: the caller's `options` alone, or an object
    * of the entries `listOptionEntries` lists.
    *
@@ -151,7 +189,8 @@ export class ResourceMethodService {
    * a `+json` body, F19), the header parameters' entries, then the `Accept` `resolveAcceptMediaType`
    * names, if any, in one object as the reference SDK writes them (AN, `beta/files.ts:87-91`,
    * `typescript-output-observed.md`; erratum 40-R2, evidence CF: two DELETEs checked against a
-   * nearby spec).
+   * nearby spec). A binary response adds `__binaryResponse: true` last, so the runtime hands back
+   * the unread `Response` (F15, AN-M2b 9).
    *
    * @param method - the method.
    * @param entries - what the params add to the request, from `renderRequestEntries`.
@@ -175,6 +214,7 @@ export class ResourceMethodService {
       ...(headers.length === 0
         ? []
         : [`headers: buildHeaders([{ ${headers.join(', ')} }, options?.headers])`]),
+      ...(method.responseKind === ResponseKind.binary ? ['__binaryResponse: true'] : []),
     ];
   }
 
@@ -302,10 +342,15 @@ export class ResourceMethodService {
   }
 
   /**
-   * Writes the response type: its inferred name, which the resource file declares, else the
-   * response type itself (a model), else `void`.
+   * Writes the response type: the unread `Response` of a binary response and the `string` of a text
+   * one (F15), else its inferred name, which the resource file declares, else the response type
+   * itself (a model), else `void`.
    */
   private renderUnwrappedType(method: IMethodModel, responseScope: ITypeScope): string {
+    const bodyType = typeByResponseKind.get(method.responseKind);
+    if (bodyType !== undefined) {
+      return bodyType;
+    }
     if (method.responseType === null) {
       return 'void';
     }

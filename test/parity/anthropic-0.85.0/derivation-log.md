@@ -102,3 +102,32 @@ exactly these.
 |---|---|---|
 | `wire.models.retrieve.raw-response` | Both SDKs call `.withResponse()`; the `result` aspect compares `{ status, data }` | Promoted from planned work (F18-a) |
 | `wire.models.retrieve.request-id` | `request_id` from `.withResponse()` | `needsRealConfig`: the real SDK reads `request-id`, the generated runtime reads `x-request-id` from one constant (M2-Q15, UNCONFIRMED) |
+
+## M2b: uploads and downloads (task 69, 2026-11-07)
+
+`Milestone.m2b` sits between `m2a` and `m2`, and `currentMilestone` is now `m2b` (plan assumption 6). F15's
+writer lifts the multipart and binary refusals, so the derived config gains the two methods the wire cases
+call, from the `Beta > Files` heading of `api.md`:
+
+| Heading | Methods kept | Types listed | Kept as models | Dropped (no component) |
+|---|---|---|---|---|
+| `Beta > Files` | `upload: post /v1/files`, `download: get /v1/files/{file_id}/content` | 2 | 0 | 2 |
+
+- **Endpoints.** `api.md` titles both methods with a `?beta=true` path, and the spec has an operation
+  under each path, with and without the query. The real SDK sends no `?beta=true`: its `beta/files.ts`
+  calls `/v1/files` and `/v1/files/{fileID}/content`, as a recording of both calls showed. The derived
+  config therefore binds the spec operations without the query, whose bodies, responses and
+  parameters are the same.
+- **Models.** Neither `DeletedFile` nor `FileMetadata` is kept: the spec's components are
+  `BetaFileDeleteResponse` and `BetaFileMetadataSchema`, which differ by more than the case of a run of
+  capitals, so the M1 rule drops them. `Beta > Files` is not added to the surface headings, so the M1
+  surface counts are unchanged.
+- **Other methods.** `list`, `delete` and `retrieve_metadata` wait for later milestones; no case calls them.
+
+| Case | Compares | Status |
+|---|---|---|
+| `wire.beta.files.upload.multipart` | Request (method, path, query and the multipart body as parsed parts, by field name, never the boundary), attempts, error and result | Replaces `refuse.multipart-request-body` |
+| `wire.beta.files.download.binary` | Request, attempts, error and `{ status, contentType, text }` of an injected `application/octet-stream` answer | Replaces `refuse.binary-response` |
+
+Both SDKs upload one standard `File` (`README.md`, `text/plain`), which each `Uploadable` takes, so no case
+depends on either SDK's fallback media type. The tally moves from M2a's 43 passed and 3 skipped to 41 and 3.

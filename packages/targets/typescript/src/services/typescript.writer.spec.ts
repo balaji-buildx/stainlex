@@ -14,6 +14,8 @@ import {
   type ISecuritySchemeModel,
   type TypeReference,
   ParameterLocation,
+  RequestEncoding,
+  ResponseKind,
   SecuritySchemeKind,
   TypeReferenceKind,
   UnmodelledShapeKind,
@@ -490,35 +492,53 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
-  it('lists a request body that is not JSON rather than writing the method without it', () => {
-    const multipartModel = withMethods((method) => ({
+  it('lists an NDJSON request body rather than writing the method without it (M2-Q22)', () => {
+    const ndjsonModel = withMethods((method) => ({
       ...method,
-      requestMediaType: method.name === 'create' ? 'multipart/form-data' : null,
+      requestMediaType: method.name === 'create' ? 'application/x-ndjson' : null,
+      requestEncoding: method.name === 'create' ? RequestEncoding.ndjson : null,
     }));
 
-    expect(findShapes(multipartModel)).toEqual([
+    expect(findShapes(ndjsonModel)).toEqual([
       expect.objectContaining({
         kind: UnwritableShapeKind.nonJsonRequestBody,
-        description: 'method accounts.create: request body sent as multipart/form-data',
+        owner: 'F15 (M3)',
+        description: 'method accounts.create: request body sent as application/x-ndjson',
       }),
     ]);
   });
 
-  it('lists a success response that is not JSON rather than typing it void', () => {
-    const binaryModel = withMethods((method) => ({
+  it('lists a JSON Lines response rather than typing it void (F14)', () => {
+    const jsonLinesModel = withMethods((method) => ({
       ...method,
       responseType: method.name === 'retrieve' ? null : method.responseType,
       responseMediaType:
-        method.name === 'retrieve' ? 'application/octet-stream' : method.responseMediaType,
+        method.name === 'retrieve' ? 'application/x-jsonl' : method.responseMediaType,
+      responseKind: method.name === 'retrieve' ? ResponseKind.jsonl : method.responseKind,
     }));
 
-    expect(findShapes(binaryModel)).toEqual([
+    expect(findShapes(jsonLinesModel)).toEqual([
       expect.objectContaining({
         kind: UnwritableShapeKind.nonJsonResponse,
         specPointer: '/paths/~1accounts~1{account_id}/get',
-        description: 'method accounts.retrieve: success response sent as application/octet-stream',
+        owner: 'F14 (M2)',
+        description: 'method accounts.retrieve: success response sent as application/x-jsonl',
       }),
     ]);
+  });
+
+  it('lists nothing for a multipart body or a binary response, which are written (F15, M2b task 69)', () => {
+    const uploadModel = withMethods((method) => ({
+      ...method,
+      requestMediaType: method.name === 'create' ? 'multipart/form-data' : null,
+      requestEncoding: method.name === 'create' ? RequestEncoding.multipart : null,
+      responseType: method.name === 'retrieve' ? null : method.responseType,
+      responseMediaType:
+        method.name === 'retrieve' ? 'application/octet-stream' : method.responseMediaType,
+      responseKind: method.name === 'retrieve' ? ResponseKind.binary : method.responseKind,
+    }));
+
+    expect(findShapes(uploadModel)).toEqual([]);
   });
 
   it('reads application/vnd.api+json; charset=UTF-8 as JSON, so it lists nothing', () => {
@@ -535,7 +555,8 @@ describe('TypeScriptWriter', () => {
   it('lists a non-JSON body and a cookie parameter of one method, each once', () => {
     const cookieAndMultipartModel = withMethods((method) => ({
       ...method,
-      requestMediaType: method.name === 'create' ? 'multipart/form-data' : null,
+      requestMediaType: method.name === 'create' ? 'application/x-ndjson' : null,
+      requestEncoding: method.name === 'create' ? RequestEncoding.ndjson : null,
       parameters: method.parameters.map((parameter) => ({
         ...parameter,
         location: parameter.isPositional ? parameter.location : ParameterLocation.cookie,

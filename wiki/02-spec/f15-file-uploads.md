@@ -179,6 +179,34 @@ behaves the same way (`AN-M2b 8`).
   `fetch` that cannot (node-fetch v2, for example) sends a form it cannot encode. This is out of scope
   for M2b; whether Stainless needs the check is UNCONFIRMED.
 
+
+**Writer status** (2026-11-07, M2b task 69). The TypeScript writer now writes F15's bodies and responses.
+These are the task 69 pins (AN-M2b rows 1 and 9; MB-3):
+- **Multipart:** the call is `multipartFormRequestOptions({ body, ...options }, this._client)`, with any
+  `headers` inside the wrapped options. A file field is `Uploadable`. No `Content-Type` is set, because the
+  `FormData` body carries its own boundary.
+- **Form-urlencoded:** the body is sent as `new URLSearchParams(stringifyQuery(body, queryFormat))`, with
+  `Content-Type: application/x-www-form-urlencoded`. It uses the SDK's query format; Stainless's own
+  encoding of a form is UNCONFIRMED. AN instead converts such a body inside its client base (`AN-M2b 8`).
+- **Binary and text bodies:** one positional `body: Uploadable` or `body: string`, with the spec's media
+  type as `Content-Type`.
+- **Binary response:** `APIPromise<Response>`, sending the spec's media type as `Accept` and
+  `__binaryResponse: true`. A text response is `APIPromise<string>` with the same `Accept`.
+- **Root export:** `src/index.ts` exports `toFile` and `type Uploadable` (AN `src/index.ts:5`).
+- **Tests:** a generated test uploads `await toFile(Buffer.from('# my file contents'), 'README.md')`.
+  The M2b plan pins this as AN's test form; it was not re-read at the tag (UNCONFIRMED).
+
+The refusals left are these:
+- `nonJsonRequestBody`, only for NDJSON (owner `F15 (M3)`, M2-Q22).
+- `nonJsonResponse`, only for SSE and JSON Lines. The plan names owner `F14 (M2b)`; ruling R29 allows no
+  `M2b` owner, so it is `F14 (M2)`, and task 73 lifts it.
+- `excludedMediaType` and `excludedResponseMediaType`, only for MB-5's conflict (owner `F15 (phase 2)`).
+- `fileInDeclaredModel` (owner `F15 (M2)`). Typing the model's file `Uploadable` would leak into its JSON
+  uses.
+
+The SDK-model ruling "expand, don't share" is narrowed. Inside a multipart body, only a `$ref` that
+holds a file at any depth is expanded. Any other `$ref` is shared as at its JSON uses (still
+UNCONFIRMED). The upload walk now also walks the keywords written beside a `$ref`.
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F8](f08-openapi-extensions.md),

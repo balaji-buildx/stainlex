@@ -9,6 +9,8 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { PatternFailure } from '../enums/pattern-failure.enum.js';
+import { TestValueKind } from '../enums/test-value-kind.enum.js';
+import type { ITestFileValue } from '../interfaces/i-test-file-value.js';
 import type { LiteralTypeService } from './literal-type.service.js';
 import type { PatternValueService } from './pattern-value.service.js';
 
@@ -56,7 +58,10 @@ export class ScalarValueService {
    * @param name - the property or parameter the value is for, which a string takes as its text.
    * @returns the value, or `null` when no value satisfies the schema.
    */
-  derivePrimitive(type: IPrimitiveTypeReference, name: string): string | number | boolean | null {
+  derivePrimitive(
+    type: IPrimitiveTypeReference,
+    name: string,
+  ): string | number | boolean | ITestFileValue | null {
     const { primitive } = type;
     if (primitive === PrimitiveKind.integer || primitive === PrimitiveKind.number) {
       return this.deriveNumber(
@@ -75,10 +80,12 @@ export class ScalarValueService {
    *
    * @param primitive - the primitive kind.
    * @param name - the property, parameter or option the value is for, which a string takes as its text.
-   * @returns the value.
-   * @throws UnwritableSdkModelException for a file (F15), which only a refused method holds.
+   * @returns the value: for a file (F15), the one file every test uploads.
    */
-  deriveUnconstrained(primitive: PrimitiveKind, name: string): string | number | boolean {
+  deriveUnconstrained(
+    primitive: PrimitiveKind,
+    name: string,
+  ): string | number | boolean | ITestFileValue {
     switch (primitive) {
       case PrimitiveKind.integer:
       case PrimitiveKind.number:
@@ -89,11 +96,7 @@ export class ScalarValueService {
       case PrimitiveKind.unknown:
         return name;
       case PrimitiveKind.file:
-        throw new UnwritableSdkModelException(
-          typescriptTarget,
-          `a test value for the file ${name}`,
-          'file uploads are not written yet (F15 (M2)); a method with one is refused as nonJsonRequestBody',
-        );
+        return { kind: TestValueKind.file };
     }
   }
 
