@@ -216,7 +216,7 @@ UNCONFIRMED). The upload walk now also walks the keywords written beside a `$ref
   is still a binary response, written as `APIPromise<Response>`. One with a block is a streaming
   method; task 71 refuses it as `streamingMethod`, and `nonJsonResponse` refuses it too, until task 73.
 
-**2026-11-07 (M2b task 70): conformance status.** The `uploads` row has fourteen scenarios over two
+**2026-11-07 (M2b task 70): conformance status.** The `uploads` row has thirteen scenarios over two
 fixtures: `uploads`, with `multipart_settings` unset, and `uploads-repeat`, with `array_format: repeat`.
 All of them pass against the TypeScript target:
 - **Acceptance 1 to 5.**
