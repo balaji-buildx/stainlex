@@ -30,12 +30,13 @@ import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-cont
  *   sub-resource. Reported with `Config/KeyNotApplicable` (Error, D49) and ignored: the keys a
  *   reserved resource cannot apply (`$client`: `subresources`, `description`, `custom`,
  *   `deprecated` and the type-name keys; `$shared`: `subresources`, `description`, `custom`, `skip`,
- *   `only` and `deprecated`) (UNCONFIRMED, D38).
+ *   `only`, `deprecated` and `default_request_options`) (UNCONFIRMED, D38).
  * - A conflicting method is left out before mapping, so it claims no type name and raises nothing
  *   of its own, and an alias of it is left out too.
  * - Each resource's excluded targets include its ancestors', and its methods' include its own.
  * - Each resource's default headers (`default_request_options.headers`, F10, M2a task 27) include its
- *   ancestors', the nearest resource winning for a name in any case (UNCONFIRMED). `$client`'s are
+ *   ancestors', the nearest resource, and the later of two spellings on one resource, winning for a
+ *   name in any case (OD-29, UNCONFIRMED). `$client`'s are
  *   refused and `$shared`'s reported by `ResourceTreeReportService`.
  *
  * `ResourceTreeReportService` words and locates these findings; this service decides what is built.
@@ -145,9 +146,10 @@ export class ResourceTreeService {
   }
 
   /**
-   * Resolves the headers every request of a resource sends: its ancestors', less each name the
-   * resource sets again (matched case-insensitively, so the nearest resource wins, UNCONFIRMED), then
-   * its own `default_request_options.headers`, in config order.
+   * Resolves the headers every request of a resource sends: its ancestors', then its own
+   * `default_request_options.headers` in config order, keeping only the last entry of each name
+   * matched case-insensitively. So the nearest resource wins over an ancestor, and the later of two
+   * spellings on one resource wins (OD-24, OD-29; UNCONFIRMED).
    */
   private resolveDefaultHeaders(
     keyTokens: readonly string[],
@@ -160,11 +162,11 @@ export class ResourceTreeService {
       config?.default_request_options?.headers,
       context,
     );
-    const ownNames = ownHeaders.map(({ name }) => name.toLowerCase());
-    return [
-      ...inheritedHeaders.filter(({ name }) => !ownNames.includes(name.toLowerCase())),
-      ...ownHeaders,
-    ];
+    const headers = [...inheritedHeaders, ...ownHeaders];
+    return headers.filter(
+      ({ name }, index) =>
+        !headers.slice(index + 1).some((later) => later.name.toLowerCase() === name.toLowerCase()),
+    );
   }
 
   /**

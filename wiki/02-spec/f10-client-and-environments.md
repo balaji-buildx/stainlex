@@ -183,21 +183,27 @@ Every other runtime feature reads its settings from the client this feature buil
     shape `pathTransportTypeMismatch` (owner F10, M2), at its `send_as_path_param`.
   - A `send_as_path_param` that names no path parameter of any method is `Config/NotYetHonoured`
     (Warning) at that key, because it would never be sent.
-- **Note, 2026-11-07 (M2a task 27, resource default headers).** Stainlex's own forms, UNCONFIRMED
-  against Stainless:
+- **Note, 2026-11-07 (M2a task 27, resource default headers; ruling OD-29).** Stainlex's own forms,
+  UNCONFIRMED against Stainless:
   - A resource's `default_request_options.headers` are sent on its methods and on every
     sub-resource's. A sub-resource that names a header again (matched case-insensitively) replaces the
-    ancestor's value, so the nearest resource wins. The SDK model holds the resolved set per resource
-    (`IResourceModel.defaultHeaders`).
+    ancestor's value, so the nearest resource wins. Two spellings of one header on one resource are
+    one header, the later winning, as in the client group (OD-24). The SDK model holds the resolved
+    set per resource (`IResourceModel.defaultHeaders`).
   - TypeScript writes them first in the method's own headers object,
     `headers: buildHeaders([{ 'X-Cards': "1", … }, options?.headers])`. The method's `Content-Type`,
     `Accept` and header constants follow, and a resource header of the same name is left out, so the
     method's own value wins and no key is written twice. A header parameter the caller sets follows as
     a spread, so it wins when given.
-  - Because that object is the method's group, the resource's headers come after auth and the
-    `defaultHeaders` client option in the D67 order, and so beat both. Contract 7's original order put
-    resource defaults before auth; which one Stainless writes is unknown. A per-request header still
-    wins, and a per-request `null` removes it.
+  - Because that object is the method's group, it reaches the request in the per-request slot of the
+    D67 order. The resource's headers therefore beat the client's own group (`Accept` and
+    `default_headers`), the credentials (auth), the `defaultHeaders` client option and the body
+    headers. So a resource `Authorization` replaces the F11 credential, and a resource `Content-Type`
+    replaces a plain-JSON body's `application/json`. Only the caller's per-request `options.headers`
+    beat them, and a per-request `null` removes one. Contract 7's original order put resource defaults
+    before auth; which one Stainless writes is unknown. OD-29 keeps the pinned form until Stainless
+    evidence says otherwise, and records the alternatives (resource headers before auth, or refusing a
+    resource header that names `Authorization` or a security-scheme header).
   - A header value that is not a string is `Config/NotYetHonoured` (Error) at its key and is not sent,
     as for `default_headers`.
   - Under `$client`, `default_request_options` is `Config/NotYetHonoured` (Error), because whether its

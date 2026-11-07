@@ -12,7 +12,7 @@ calls:
   - { target: cards.list, requestOptions: { headers: { X-Cards: '2' } }, mode: await }
 expect:
   requests:
-    - { method: GET, path: /cards, rawQuery: '', headers: { x-cards: { present: true } } }
+    - { method: GET, path: /cards, rawQuery: '', headers: { x-cards: { equals: '1' } } }
     - { method: GET, path: /cards, rawQuery: '', headers: { x-cards: { equals: '2' } } }
   outcomes: [{ result: [{ id: c1 }] }, { result: [{ id: c1 }] }]
   origins: [https://production.conformance.invalid]

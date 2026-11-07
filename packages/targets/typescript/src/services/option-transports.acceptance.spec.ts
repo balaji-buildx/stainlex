@@ -88,6 +88,21 @@ const specYaml = [
   '              properties:',
   '                reason: { type: string, enum: [manual], x-stainless-const: true }',
   "      responses: { '204': { description: ok } }",
+  '  /cards/history:',
+  '    get:',
+  '      parameters:',
+  '        - { name: after, in: query, schema: { type: string } }',
+  '      responses:',
+  "        '200':",
+  '          description: ok',
+  '          content:',
+  '            application/json:',
+  '              schema:',
+  '                type: object',
+  '                properties:',
+  '                  data: { type: array, items: { type: object } }',
+  '                  next_cursor: { type: string, nullable: true }',
+  '                  has_more: { type: boolean }',
   '  /cards/{card_id}/limits:',
   '    get:',
   '      parameters:',
@@ -142,6 +157,17 @@ const configYaml = [
   '    tenant: { type: string, nullable: true, send_as_body_param: tenant }',
   '    account_id: { type: string, nullable: true, send_as_path_param: account_id }',
   '    reason: { type: string, nullable: true, send_as_body_param: reason }',
+  'pagination:',
+  '  - name: cursor_page',
+  '    type: cursor',
+  '    request:',
+  '      after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }',
+  '    response:',
+  '      data: { type: array, x-stainless-pagination-property: { purpose: items } }',
+  '      next_cursor:',
+  '        type: string',
+  '        x-stainless-pagination-property: { purpose: next_cursor_field }',
+  '      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }',
   'targets:',
   `  typescript: { package_name: ${packageName} }`,
   'resources:',
@@ -155,6 +181,7 @@ const configYaml = [
   '      list: get /cards',
   '      create: post /cards',
   '      archive: post /cards/{card_id}/archive',
+  '      history: { endpoint: get /cards/history, paginated: cursor_page }',
   '    subresources:',
   '      limits:',
   '        default_request_options:',
@@ -189,6 +216,10 @@ interface IGeneratedLimits {
 interface IGeneratedCards {
   limits: IGeneratedLimits;
   list(options?: IGeneratedRequestOptions): PromiseLike<unknown>;
+  history(
+    params?: Record<string, string>,
+    options?: IGeneratedRequestOptions,
+  ): PromiseLike<unknown>;
   create(body: Record<string, string>, options?: IGeneratedRequestOptions): PromiseLike<unknown>;
   archive(cardId: string): PromiseLike<unknown>;
 }
@@ -271,13 +302,6 @@ async function buildModel(config: string = configYaml): Promise<IBuiltModel> {
 let built: IBuiltSdk;
 let Acme: IGeneratedClientModule['Acme'];
 
-/**
- * The time the build hook may take: it builds the model, writes the SDK and imports its client, which
- * under the parallel unit run outlasted Vitest's 10 s hook default (M2a task 27). It matches the unit
- * project's `testTimeout` (OD-3).
- */
-const buildHookTimeoutMs = 90_000;
-
 beforeAll(async () => {
   const transportsModel = await buildModel();
   built = {
@@ -286,7 +310,7 @@ beforeAll(async () => {
   };
   expect(built.findings.filter(({ code }) => code === 'Config/NotYetHonoured')).toEqual([]);
   ({ Acme } = await importGeneratedClient<IGeneratedClientModule>(built.files, temporaryDirectory));
-}, buildHookTimeoutMs);
+});
 
 /**
  * Builds a client pointed at the stub server, with an API key and the options given.
@@ -390,6 +414,14 @@ describe('resource default headers in TypeScript (F10, M2a task 27, UNCONFIRMED)
 
     await createClient().cards.limits.retrieve('c1', { 'X-Trace': 'from-call' });
     expect(readHeader('x-trace')).toBe('from-call');
+  });
+
+  it("a paginated method sends its resource's headers, and a per-request value wins", async () => {
+    await createClient().cards.history();
+    expect([readRequest().url, readHeader('x-cards')]).toEqual(['/cards/history', '1']);
+
+    await createClient().cards.history({}, { headers: { 'X-Cards': '2' } });
+    expect(readHeader('x-cards')).toBe('2');
   });
 
   it('a resource without default headers sends none of another resource', async () => {

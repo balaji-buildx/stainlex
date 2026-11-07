@@ -429,6 +429,22 @@ describe('ResourceTreeService: resource default headers (F10, M2a task 27)', () 
     ]);
   });
 
+  it('two spellings of one header on a resource are one header, the later winning (OD-24, OD-29)', async () => {
+    const { model, diagnostics } = await buildWithResources([
+      '  accounts:',
+      '    default_request_options:',
+      '      headers: { X-A: one, X-B: b, x-a: two }',
+      '    methods:',
+      '      retrieve: get /accounts/{id}',
+    ]);
+
+    expect(listCodes(diagnostics)).toEqual([]);
+    expect(findResource(model.resources, 'accounts').defaultHeaders).toEqual([
+      { name: 'X-B', value: 'b' },
+      { name: 'x-a', value: 'two' },
+    ]);
+  });
+
   it('a resource without default_request_options sends no headers of its own', async () => {
     const { model } = await buildInlineSdkModel(specYaml, fixtureConfig);
 
