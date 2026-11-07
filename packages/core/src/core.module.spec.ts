@@ -177,7 +177,9 @@ ${text}`,
     expect(resolved?.message).toContain('perEndpointSecurity');
   });
 
-  it('lint reports a skipped target edition switch as a Note, and passes (skip itself is honoured)', async () => {
+  // Every edition switch is honoured since task 107 (typescriptPnpm), so a skipped target's edition
+  // raises nothing; the Note downgrade for an unhonoured switch is covered in edition.service.spec.ts.
+  it('lint raises no Config/NotYetHonoured for a skipped target edition, and passes (skip itself is honoured)', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
       replaceOnce(
         text,
@@ -192,7 +194,7 @@ ${text}`,
       outcome.diagnostics
         .filter((diagnostic) => diagnostic.code === 'Config/NotYetHonoured')
         .map((diagnostic) => [diagnostic.severity, diagnostic.location.config?.keyPath]),
-    ).toEqual([['note', 'targets.typescript.edition']]);
+    ).toEqual([]);
     expect(outcome.isFailing).toBe(false);
   });
 
