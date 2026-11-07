@@ -749,6 +749,7 @@ describe('TypeScriptWriter client base (D71)', () => {
       'fetch',
       'makeRequest',
       'methodRequest',
+      'replayWithFreshToken',
       'retryRequest',
       'shouldRetry',
     ]);

@@ -108,12 +108,13 @@ describe('ClientAuthHeaderService', () => {
   );
 
   it('fills authMembers with validateHeaders, authHeaders and a protected async helper per scheme', () => {
-    const [fill, queryFill, ...others] = service.listSlotFills(
+    const [fill, queryFill, fieldsFill, ...others] = service.listSlotFills(
       buildModel([bearerScheme], [tokenOption]),
     );
 
     expect(others).toEqual([]);
     expect(queryFill).toEqual({ slot: ClientBaseSlot.authQuery, code: '' });
+    expect(fieldsFill).toEqual({ slot: ClientBaseSlot.authFields, code: '' });
     expect(fill?.slot).toBe(ClientBaseSlot.authMembers);
     expect(fill?.code).toContain('protected validateHeaders(_headers: NullableHeaders): void {');
     expect(fill?.code).toContain(

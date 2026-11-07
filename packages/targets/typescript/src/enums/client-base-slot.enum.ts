@@ -43,6 +43,12 @@ export enum ClientBaseSlot {
   initialRetryDelay = 'initialRetryDelay',
   /** Value: the longest backoff delay in seconds, from `retryPolicy`. */
   maxRetryDelay = 'maxRetryDelay',
+  /**
+   * Block: the instance fields the credentials need, before the constructor: an OAuth2
+   * client-credentials scheme's token manager (F11 contract 6). Empty until protocol task 45 writes
+   * such a scheme (protocol task 44).
+   */
+  authFields = 'authFields',
   /** Block: `validateHeaders`, `authHeaders` and one helper per security scheme. */
   authMembers = 'authMembers',
   /**

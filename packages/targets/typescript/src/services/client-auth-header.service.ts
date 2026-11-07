@@ -62,16 +62,17 @@ const templateSpecialPattern = /[\\`]|\$\{/g;
  * Writes the client's authentication into the client base template (F11, N9, protocol X2): the
  * `authMembers` slot's `validateHeaders`, `authHeaders`, `authQuery`, one helper per scheme that
  * sends a header and, under per-endpoint security, `#selectHelpers`; the `authQuery` slot, which
- * lays the query credentials into the request's query. `SecurityRequirementService` writes each
+ * lays the query credentials into the request's query; the `authFields` slot, the fields the
+ * credentials need, which is empty until protocol task 45. `SecurityRequirementService` writes each
  * method's `__security`.
  *
  * @remarks
- * The single owner of the `authMembers` and `authQuery` fills (CP2): further credential kinds extend
- * this writer, and no other writer fills those slots. Each helper is `protected async
- * <scheme>Auth(opts)`, named by `TypeScriptNamingService.toAuthHelperName` (ruling OD-5); each
- * `__security` key is the plain camelCased scheme name (protocol X2). Without per-endpoint security
- * the members keep their M1b form, so a legacy SDK's `client.ts` does not move (Review Focus 4). A
- * digest scheme writes nothing.
+ * The single owner of the `authMembers`, `authQuery` and `authFields` fills (CP2): further
+ * credential kinds extend this writer, and no other writer fills those slots. Each helper is
+ * `protected async <scheme>Auth(opts)`, named by `TypeScriptNamingService.toAuthHelperName` (ruling
+ * OD-5); each `__security` key is the plain camelCased scheme name (protocol X2). Without
+ * per-endpoint security the members keep their M1b form, so a
+ * legacy SDK's `client.ts` does not move (Review Focus 4). A digest scheme writes nothing.
  */
 export class ClientAuthHeaderService implements IClientBaseSlotWriter {
   /**
@@ -96,6 +97,9 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
           ? '(await this.authQuery(options).then((authQuery) => authQuery && { ...authQuery, ...this.defaultQuery(), ...options.query })) ??'
           : '',
       },
+      // An OAuth2 client-credentials scheme's token manager goes here from protocol task 45; every
+      // such scheme is refused until then.
+      { slot: ClientBaseSlot.authFields, code: '' },
     ];
   }
 

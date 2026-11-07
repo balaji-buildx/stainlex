@@ -19,6 +19,7 @@ import { sleep } from './internal/utils/sleep';
 import { uuid4 } from './internal/utils/uuid';
 import { isAbsoluteURL, isEmptyObj, safeJSON } from './internal/utils/values';
 // @stainlex-slot clientImports
+import { ClientCredentialsTokenManager } from './internal/oauth';
 // @stainlex-slot-end
 
 // @stainlex-slot environments
@@ -40,6 +41,16 @@ export interface ClientOptions {
    * Defaults to process.env['STAINLEX_BEARER_TOKEN'].
    */
   bearerToken?: string | null | undefined;
+
+  /**
+   * Defaults to process.env['STAINLEX_CLIENT_ID'].
+   */
+  clientId?: string | null | undefined;
+
+  /**
+   * Defaults to process.env['STAINLEX_CLIENT_SECRET'].
+   */
+  clientSecret?: string | null | undefined;
 
   /**
    * Which named environment to send requests to. The first is the default.
@@ -136,6 +147,8 @@ export class BaseStainlexClient {
   // @stainlex-slot optionFields
   apiKey: string | null;
   bearerToken: string | null;
+  clientId: string | null;
+  clientSecret: string | null;
   // @stainlex-slot-end
 
   baseURL: string;
@@ -144,6 +157,28 @@ export class BaseStainlexClient {
 
   private fetch: Fetch;
   protected _options: ClientOptions;
+  /**
+   * For each call that sent an OAuth2 token, how to discard the token its latest attempt sent, so a
+   * 401 can stop it being reused. The calls are the keys, so a finished call holds nothing.
+   */
+  #tokenInvalidators = new WeakMap<FinalRequestOptions, () => void>();
+  /** The calls already replayed after a 401, each of which is replayed at most once. */
+  #replayedCalls = new WeakSet<FinalRequestOptions>();
+  // @stainlex-slot authFields
+  /**
+   * The OAuth2 client-credentials tokens of the `OAuth` security scheme. Each client has its own, so a
+   * `withOptions` copy fetches its own tokens.
+   */
+  #oAuthTokens = new ClientCredentialsTokenManager(this, () =>
+    this.clientId === null || this.clientSecret === null ?
+      null
+    : {
+        tokenURL: 'https://auth.example.invalid/oauth/token',
+        clientID: this.clientId,
+        clientSecret: this.clientSecret,
+      },
+  );
+  // @stainlex-slot-end
   // @stainlex-slot idempotencyHeader
   protected idempotencyHeader?: string;
   // @stainlex-slot-end
@@ -154,6 +189,8 @@ export class BaseStainlexClient {
    *
    * @param {string | null | undefined} [opts.apiKey=process.env['STAINLEX_API_KEY'] ?? null]
    * @param {string | null | undefined} [opts.bearerToken=process.env['STAINLEX_BEARER_TOKEN'] ?? null]
+   * @param {string | null | undefined} [opts.clientId=process.env['STAINLEX_CLIENT_ID'] ?? null]
+   * @param {string | null | undefined} [opts.clientSecret=process.env['STAINLEX_CLIENT_SECRET'] ?? null]
    * @param {Environment} [opts.environment=production] - The named environment to send requests to.
    * @param {string} [opts.baseURL=process.env['STAINLEX_BASE_URL'] ?? https://api.example.invalid] - A base URL to use instead of the environment's.
    * @param {number} [opts.timeout=60000] - The time limit on each attempt, in milliseconds.
@@ -168,11 +205,13 @@ export class BaseStainlexClient {
     baseURL = readEnv('STAINLEX_BASE_URL'),
     apiKey = readEnv('STAINLEX_API_KEY') ?? null,
     bearerToken = readEnv('STAINLEX_BEARER_TOKEN') ?? null,
+    clientId = readEnv('STAINLEX_CLIENT_ID') ?? null,
+    clientSecret = readEnv('STAINLEX_CLIENT_SECRET') ?? null,
     // @stainlex-slot-end
     ...opts
   }: ClientOptions = {}) {
     // @stainlex-slot requiredChecks
-    // Both credentials are optional, so nothing is required here.
+    // Every credential is optional, so nothing is required here.
     // @stainlex-slot-end
     // @stainlex-slot baseUrl
     if (baseURL !== undefined && baseURL !== null && opts.environment !== undefined) {
@@ -189,6 +228,8 @@ export class BaseStainlexClient {
     // @stainlex-slot optionAssignments
     this.apiKey = apiKey;
     this.bearerToken = bearerToken;
+    this.clientId = clientId;
+    this.clientSecret = clientSecret;
     // @stainlex-slot-end
   }
 
@@ -211,6 +252,8 @@ export class BaseStainlexClient {
       environment: (options.baseURL ?? '') === '' ? this._options.environment : undefined,
       apiKey: this.apiKey,
       bearerToken: this.bearerToken,
+      clientId: this.clientId,
+      clientSecret: this.clientSecret,
       // @stainlex-slot-end
       ...options,
     });
@@ -233,12 +276,13 @@ export class BaseStainlexClient {
     return buildHeaders([
       helpers.includes('apiKeyAuth') ? await this.apiKeyAuth(opts) : undefined,
       helpers.includes('bearerAuth') ? await this.bearerAuth(opts) : undefined,
+      helpers.includes('oAuth') ? await this.oAuth(opts) : undefined,
     ]);
   }
 
   /**
-   * The credentials a request carries in its query. Both of the stand-in's schemes send headers,
-   * so it sends none.
+   * The credentials a request carries in its query. Every one of the stand-in's schemes sends
+   * headers, so it sends none.
    */
   protected authQuery(_opts: FinalRequestOptions): Promise<Record<string, string> | undefined> {
     return Promise.resolve(undefined);
@@ -261,6 +305,24 @@ export class BaseStainlexClient {
   }
 
   /**
+   * The headers the `OAuth` security scheme sends: `Authorization: Bearer <token>`, with a token for the
+   * scopes the request's `__security` asks of the scheme. Nothing when the client id or secret is unset.
+   * The token sent is recorded, so a 401 can discard it before the request is replayed.
+   */
+  protected async oAuth(opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {
+    if (this.clientId === null || this.clientSecret === null) {
+      return undefined;
+    }
+    const requested = [opts.__security ?? []].flat().map((alternative) => alternative['oAuth']);
+    const scopes = requested.find((entry): entry is readonly string[] => typeof entry === 'object') ?? [];
+    const token = await this.#oAuthTokens.getToken(scopes);
+    this.#tokenInvalidators.set(opts, () => {
+      this.#oAuthTokens.invalidate(token);
+    });
+    return buildHeaders([{ Authorization: `Bearer ${token}` }]);
+  }
+
+  /**
    * The helpers of the security schemes whose credentials a request carries. Without `__security`,
    * every scheme's. With it, the first alternative, in listed order, whose client options are all
    * set; `{}` picks none. A scheme the client does not have is never set.
@@ -272,6 +334,10 @@ export class BaseStainlexClient {
     const schemes: Record<string, { helper: string; options: Record<string, boolean> } | undefined> = {
       apiKeyAuth: { helper: 'apiKeyAuth', options: { apiKey: this.apiKey !== null } },
       bearerAuth: { helper: 'bearerAuth', options: { bearerToken: this.bearerToken !== null } },
+      oAuth: {
+        helper: 'oAuth',
+        options: { clientId: this.clientId !== null, clientSecret: this.clientSecret !== null },
+      },
     };
     const security = opts.__security;
     if (security === undefined) {
@@ -452,6 +518,12 @@ export class BaseStainlexClient {
     if (response.ok) {
       return { response, options, controller: attemptController };
     }
+    if (response.status === 401) {
+      const replayed = await this.replayWithFreshToken(options, retriesLeft, response);
+      if (replayed !== undefined) {
+        return replayed;
+      }
+    }
     if (retriesLeft > 0 && (await this.shouldRetry(response))) {
       // Nothing is read from a response that is retried.
       await response.body?.cancel().catch(() => undefined);
@@ -561,6 +633,34 @@ export class BaseStainlexClient {
       ),
     );
     return this.makeRequest(options, retriesRemaining - 1);
+  }
+
+  /**
+   * Sends a call again at once after a 401 rejected the OAuth2 token it sent: the token is discarded,
+   * if it is still the cached one, so the replay is sent with a fresh one.
+   *
+   * The replay is not a retry: it waits for nothing and leaves the retries remaining as they were, so
+   * it sends the same idempotency key and `X-Stainless-Retry-Count` as the rejected attempt. A call is
+   * replayed once, so a second 401 is thrown as `AuthenticationError`. Whether a failure of the replay
+   * is then retried under the remaining retries, as here, is UNCONFIRMED.
+   *
+   * @returns the replay's outcome, or `undefined` when the call sent no OAuth2 token or was replayed
+   *   already.
+   */
+  private async replayWithFreshToken(
+    options: FinalRequestOptions,
+    retriesRemaining: number,
+    response: Response,
+  ): Promise<APIResponseProps | undefined> {
+    const invalidateToken = this.#tokenInvalidators.get(options);
+    if (invalidateToken === undefined || this.#replayedCalls.has(options)) {
+      return undefined;
+    }
+    this.#replayedCalls.add(options);
+    invalidateToken();
+    // Nothing is read from a response that is replayed.
+    await response.body?.cancel().catch(() => undefined);
+    return this.makeRequest(options, retriesRemaining);
   }
 
   /**

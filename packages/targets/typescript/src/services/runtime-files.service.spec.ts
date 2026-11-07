@@ -15,6 +15,13 @@ describe('RuntimeFilesService', () => {
     expect(paths).toEqual([...paths].sort());
   });
 
+  it('ships no internal/oauth.ts while no SDK writes OAuth2 client credentials (protocol task 45 adds it)', async () => {
+    const paths = (await runtimeFilesService.readRuntimeFiles('Acme')).map(({ path }) => path);
+
+    expect(paths).toContain('src/internal/headers.ts');
+    expect(paths).not.toContain('src/internal/oauth.ts');
+  });
+
   it('renames all three placeholders in every copied file', async () => {
     const files = await runtimeFilesService.readRuntimeFiles('Acme');
     const contentOf = (path: string): string =>
