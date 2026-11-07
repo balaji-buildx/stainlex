@@ -490,6 +490,21 @@ changed. F14, F15 and F17 have passing acceptance scenarios, but F20's acceptanc
 and the rows flip only after task 87's proof run, in part 2 of task 86. The open items are collected in
 [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
 
+**M2b close, part 2 (2026-11-07, task 87 proof run).** Statuses flipped from the proof run's evidence (`e66d194`:
+conformance 117 passed, 0 failed, rows covered 12/12; parity 39 passed, 3 skipped). Under ruling M74:
+- **F17 is `built`.** Acceptance 1 to 5 pass, and nothing the page owns is open.
+- **F14 is `in-progress`.** Acceptance 1 to 5 pass, but F14 still owns `streamingMethodShape` and `stream_event_model` (M3),
+  and the WebSocket upgrade with an OAuth2 401 does not replay the token (M3, F14 and F11).
+- **F15 is `in-progress`.** Acceptance 1 to 5 pass, but F15 still owns NDJSON request bodies (M3) and
+  `excludedMediaType` and `excludedResponseMediaType` (phase 2). `uploads/f15-acceptance-5` stalls on Bun
+  (owner M3, D72).
+- **F20 is `in-progress`.** Acceptance 1, 2, 5 and 6 pass. The task 87 report records no evidence for acceptance 3
+  and 4, and an enabled writerless target whose inner typos go unreported is owed to M3 (F20). M2b's benchmark is
+  deferred to the combined M2c run (OD-48).
+
+The owners are in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md). F42's M2b note
+(`f42-stainlex-cli.md`, task 83) was verified present.
+
 **The spec doubles as the parity checklist.** Each page's `stainless_keys` front-matter names the
 Stainless config it is responsible for. The [key mapping](../04-migration/key-mapping.md) points every
 documented key at exactly one owning feature.
@@ -513,13 +528,13 @@ documented key at exactly one owning feature.
 | **F11** | [Authentication](f11-authentication.md) | runtime | 1 | in-progress |
 | **F12** | [Retries, timeouts and idempotency](f12-retries-timeouts-idempotency.md) | runtime | 1 | in-progress |
 | **F13** | [Pagination](f13-pagination.md) | runtime | 1 | in-progress |
-| **F14** | [Streaming (SSE / JSONL) and WebSockets](f14-streaming-and-websockets.md) | runtime | 1 | specified |
-| **F15** | [File uploads, multipart and binary responses](f15-file-uploads.md) | runtime | 1 | specified |
+| **F14** | [Streaming (SSE / JSONL) and WebSockets](f14-streaming-and-websockets.md) | runtime | 1 | in-progress |
+| **F15** | [File uploads, multipart and binary responses](f15-file-uploads.md) | runtime | 1 | in-progress |
 | **F16** | [Error hierarchy](f16-errors.md) | runtime | 1 | in-progress |
-| **F17** | [Webhook verification and unwrap](f17-webhooks.md) | runtime | 1 | specified |
+| **F17** | [Webhook verification and unwrap](f17-webhooks.md) | runtime | 1 | built |
 | **F18** | [Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers](f18-escape-hatches.md) | runtime | 1 | in-progress |
 | **F19** | [Serialisation and field presence (query, multipart, nullable vs omitted)](f19-serialisation-and-presence.md) | runtime | 1 | in-progress |
-| **F20** | [Target contract and conformance suite](f20-target-contract.md) | target | 1 | specified |
+| **F20** | [Target contract and conformance suite](f20-target-contract.md) | target | 1 | in-progress |
 | **F21** | [TypeScript target](f21-typescript.md) | target | 1 | in-progress |
 | **F22** | [Python target](f22-python.md) | target | 2 | specified |
 | **F23** | [Go target](f23-go.md) | target | 2 | specified |
@@ -3595,6 +3610,8 @@ Acceptance 1 to 5 each have a passing scenario; acceptance 2 was met after the M
 - The runtime-matrix rerun over these scenarios is owed to task 87. The index status stays `specified` until task 87's
   proof run; part 2 of task 86 flips it.
 
+**Status note, 2026-11-07 (M2b close, part 2 of task 86).** The index status moves from `specified` to `in-progress`: acceptance 1 to 5 pass in the task 87 proof run (conformance 117 passed, 0 failed, 12/12 rows), and the runtime-matrix rerun is done (see [F20](f20-target-contract.md)). The Bun websocket close-reason failure was fixed in `e66d194`. Still owed to F14 (M3): `streamingMethodShape` refusals and `stream_event_model`. A WebSocket upgrade rejected with 401 under OAuth2 does not replay the token (M3, F14 and F11).
+
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md),
@@ -3866,6 +3883,8 @@ which cover acceptance 1 to 5. Still owed:
 - `nonJsonRequestBody` for NDJSON request bodies: owner F15 (M3).
 - `excludedMediaType` and `excludedResponseMediaType` stay refused: owner F15 (phase 2).
 - The runtime-matrix rerun is owed to task 87. The index status stays `specified` until then.
+
+**Status note, 2026-11-07 (M2b close, part 2 of task 86).** The index status moves from `specified` to `in-progress`: acceptance 1 to 5 pass in the task 87 proof run. Still owed: NDJSON request bodies (F15, M3), `excludedMediaType` and `excludedResponseMediaType` (F15, phase 2), and the Bun stall of `uploads/f15-acceptance-5`, the 32 MiB download (owner M3, D72; cause not found). It passes on Node 24 and Node 22.
 
 ---
 
@@ -4239,6 +4258,8 @@ table), which cover acceptance 1 to 5. Still owed:
   [pending work](../05-roadmap/pending-work-m2b-close.md).
 - A `concurrent` call with an expected `missing` cannot load; scenarios use `await` only (parked).
 - The runtime-matrix rerun is owed to task 87. The index status stays `specified` until then.
+
+**Status note, 2026-11-07 (M2b close, part 2 of task 86).** The index status moves from `specified` to `built`: acceptance 1 to 5 pass in the task 87 proof run, and under ruling M74 the open items listed above are not Must-dos of this page.
 
 ---
 
@@ -4932,6 +4953,49 @@ compile still uses stainlex's own Node; only the driver run moves to the given e
 - The skipped-target undocumented key (OD-40 item 1) was already fixed by `8638c2f`. Its test was re-proved to
   bite.
 
+**Status note, 2026-11-07 (M2b task 87, the proof run).** Run on branch `m2b-lane-c-87`, from `095fd58` and both
+M2a merges (`283983c`, `40831a7`), on Node 24.16.0. The final figures are at `e66d194`, which adds the Bun fix below.
+- `pnpm harness && pnpm lint && pnpm typecheck && pnpm build`: exit 0. These, the unit run and e2e are the parts of
+  `pnpm check`, run one at a time.
+- Unit and unit-process (`--maxWorkers=2`): 234 files, 3,106 tests passed (3,105 at `095fd58`, plus the Bun test).
+- e2e: 4 files, 144 tests passed. `m2a-conformance` has 122 of them, Task 85's coverage assertions included.
+- Parity, unfiltered, so `build.adapted` is included: **39 passed, 3 skipped**. That is M2a's 43/3 less the four
+  refusals retired by tasks 69 and 73, and the second M2a merge did not change it. Passed: 19 M0 (with
+  `build.adapted`), 6 M1, 3 M2a, 4 M2b, four expected failures (2 M2, 2 M3, `wire.models.list.page-result` among
+  them), 2 workspace and 1 adaptations. Skipped: `request-id`, `auth-headers` and `api-headers`, which need the real
+  config.
+- `python tools/verify-wiki.py`: PASS.
+- **Acceptance 1 is met.** `stainlex conformance --target typescript` exits 0 with 117 passed, 0 failed and rows
+  covered 12/12. `retries/f20-acceptance-2` and `streaming/f14-acceptance-5` pass.
+- The runtime matrix replaces the 15-scenario table above. It never gates.
+
+| Runtime | Passed | Failed | Cause of each failure |
+|---|---|---|---|
+| Node 24.16.0 (default) | 117/117 | 0 | none |
+| Node 22.23.4 | 117/117 | 0 | none, before and after the fix |
+| Bun 1.2.19, first run | 112/117 | 5 | see the two causes below |
+| Bun 1.2.19, at `e66d194` | 116/117 | 1 | `uploads/f15-acceptance-5`, as below |
+| Node 18, Deno | not run | not run | gap until M3 (D72): not installed |
+
+- Four websocket scenarios failed on Bun: `f14-acceptance-5`, `f14-websocket-exchange`, `f14-websocket-header-key`
+  and `f14-websocket-no-reconnect-1000`. Bun's built-in `ws` passes the close reason as a string, which a probe
+  confirmed, and `decoder.decode` threw. Fixed in the runtime's `internal/ws/node-socket.ts` by `e66d194`, red
+  test first. All 20 streaming scenarios then pass on Bun and on Node 24.
+- `uploads/f15-acceptance-5`, the 32 MiB download, times out after 60 s on Bun, and also when run alone. Only the
+  first 64 KiB chunk reaches `download.bin`. A bare Bun `fetch` with `pipeline` against a server that holds back
+  after 1 MiB writes the whole 1 MiB, with or without `content-length`, so the stall is somewhere in the SDK and
+  driver path. Its cause is not found, and the fix is not small. Owner: the M3 runtime-matrix work (D72).
+- The `internal/oauth.ts` exclusion is on the `tokenUrl` condition (`isClientCredentialsScheme`), as amendment 6
+  asks.
+
+**Status note, 2026-11-07 (M2b close, part 2 of task 86).** The index status moves from `specified` to
+`in-progress`. Acceptance 1, 2, 5 and 6 pass in the task 87 proof run; the task 87 report records no evidence for
+acceptance 3 and 4, so they are not claimed here. Still owed: an enabled target with no writer whose inner
+undocumented keys go unreported (owner M3, F20; the skipped-target case of OD-40 is fixed), and the Bun
+`uploads/f15-acceptance-5` stall above (owner M3, D72). **Benchmark:** M2b's benchmark (Task 88) is deferred to the
+combined M2c run (OD-48), so the "at most 100 refused methods" bound is checked once, on the M2c-era tip. Owners are
+in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
+
 <!-- source: 02-spec/f21-typescript.md -->
 
 ## F21 — TypeScript target
@@ -5210,6 +5274,33 @@ and the endpoint test file's `UnwritableSdkModelException`, because no user inpu
 it is no longer dropped silently (P1). The `Migration/DeprecatedTarget` Warning names the value, for
 example "…read as targets.typescript, without its edition node.2025-10-08", and the fix asks the user
 to delete it. The edition mapping itself stays UNCONFIRMED.
+**Status note, 2026-11-07 (M2b task 87, MB-15, D72).** The matrix was rerun with all 117 scenarios and all 12
+rows covered. Node 22.23.4 passed 117/117. Bun 1.2.19 passed 112/117 at first: Bun's built-in `ws` passes a
+close reason as a string, so four websocket scenarios failed. `e66d194` fixed that in `internal/ws/node-socket.ts`
+and Bun then passed 116/117. The one left, `uploads/f15-acceptance-5`, is a 32 MiB streamed download that stalls
+after its first 64 KiB on Bun. Its cause is not found; owner: the M3 runtime-matrix work (D72). Node 18 and Deno
+are gaps until M3. The full table is on [F20](f20-target-contract.md).
+
+**Status note, 2026-11-07 (M2c task 117, acceptance 6; M2-Q26, TS-9).** The browser guard is built.
+- `targets.typescript.options.browser.state`, `.message` and `.headers` are honoured, and so is
+  `targets.node.options.browser.state`, through its `targets.typescript` twin once the node target is renamed
+  (task 103). The SDK model holds them as `IClientModel.browser`. Unset is `disallow` (M2-Q26).
+- `disallow` writes a private `#assertBrowserAllowed()` that the constructor calls; in a browser-like
+  environment it throws `<Client>Error` with `message`, or stainlex's own text naming the risk (UNCONFIRMED:
+  Stainless's default text is not known, and the reference SDK's is not copied). `dangerous_allow` adds the
+  `dangerouslyAllowBrowser` option, and the check passes when it is `true`; the option is read from `opts`, so a
+  `withOptions` copy keeps it. `allow` writes no check, no option and no import.
+- Browser-like means a `window` holding a `document`, and a `navigator`, read on every call by the runtime's
+  `isRunningInBrowser` (`internal/detect-platform.ts`). Node 21+'s `navigator` alone, and Deno 1's `window`
+  without a `document`, are not browser-like.
+- `headers` are sent only from a browser-like environment, as one spread after the platform headers in the
+  client's own group, whatever `omit_stainless_headers` says. A default header or header option of the same
+  name, written after it, wins (OD-24; UNCONFIRMED). A value that is not a string is `Config/NotYetHonoured`.
+- Where `dangerouslyAllowBrowser` sits in `ClientOptions` is UNCONFIRMED: it follows the per-SDK options and
+  `baseURL`, while the reference SDK declares it after `defaultQuery`.
+- Proof: scenarios `client/f21-acceptance-6` (fixture `browser`) and `client/f21-browser-dangerous-allow`
+  (fixture `browser-dangerous-allow`, name UNCONFIRMED), through the harness extension `client.browserLike`;
+  and `browser-guard.acceptance.spec.ts`. The Anthropic parity config states `dangerous_allow`.
 
 <!-- source: 02-spec/f22-python.md -->
 
