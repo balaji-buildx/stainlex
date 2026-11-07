@@ -85,18 +85,7 @@ export class ResourceFileService {
             `${child.className}API`,
           ),
         ),
-        ...this.buildModelImports(
-          filePath,
-          [
-            ...this.parts.resourceTypeDeclarationService.listUsedModelNames(
-              location.names,
-              methods,
-              model,
-            ),
-            ...this.parts.methodOwnedTypeService.listMethodOwnedModelNames(location, model),
-          ],
-          model,
-        ),
+        ...this.buildUsedModelImports(location, methods, model),
       ],
       declarations: [
         this.buildClassDeclaration(location, children, methods, model),
@@ -109,6 +98,31 @@ export class ResourceFileService {
         ),
       ],
     };
+  }
+
+  /**
+   * Imports the models a resource's file uses: those its declarations and methods name, and those
+   * its websocket and webhook methods own.
+   *
+   * @param location - the resource and where it goes.
+   * @param methods - the resource's written methods.
+   * @param model - the SDK model.
+   * @returns the model imports, as `buildModelImports` writes them.
+   */
+  private buildUsedModelImports(
+    location: IResourceLocation,
+    methods: readonly IMethodModel[],
+    model: ISdkModel,
+  ): ITypeScriptImport[] {
+    const usedModelNames = [
+      ...this.parts.resourceTypeDeclarationService.listUsedModelNames(
+        location.names,
+        methods,
+        model,
+      ),
+      ...this.parts.methodOwnedTypeService.listMethodOwnedModelNames(location, model),
+    ];
+    return this.buildModelImports(location.filePath, usedModelNames, model);
   }
 
   /**
