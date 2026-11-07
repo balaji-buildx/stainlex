@@ -265,10 +265,12 @@ describe('ScalarCompositionService', () => {
     expect(service.resolveScalarComposition([part([string, arrayOfString])])).toEqual({
       valueType: null,
       refusal: mixed,
+      hasNoDerivation: true,
     });
     expect(service.resolveScalarComposition([part([string]), part([], [idProperty])])).toEqual({
       valueType: null,
       refusal: mixed,
+      hasNoDerivation: true,
     });
   });
 

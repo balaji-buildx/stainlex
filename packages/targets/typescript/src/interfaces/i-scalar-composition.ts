@@ -12,4 +12,10 @@ export interface IScalarComposition {
   valueType: TypeReference | null;
   /** Why no value is proved, written for a finding; `null` when `valueType` is set. */
   refusal: string | null;
+  /**
+   * `true` when the refusal is a value with no valid derivation (T11, D4; F35, task 124), which the
+   * test leaves out or skips with `Test/ValueOmitted`, rather than a shape that blocks the target.
+   * Absent for every other refusal and for a proved value. A stainlex rule, UNCONFIRMED.
+   */
+  hasNoDerivation?: true;
 }

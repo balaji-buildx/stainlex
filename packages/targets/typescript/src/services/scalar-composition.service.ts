@@ -7,7 +7,6 @@ import {
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
-import { scalarWithMemberPartsRefusal } from '../constants/scalar-with-member-parts-refusal.constant.js';
 import type { IComposedPart } from '../interfaces/i-composed-part.js';
 import type { IScalarComposition } from '../interfaces/i-scalar-composition.js';
 
@@ -44,7 +43,8 @@ export class ScalarCompositionService {
     if (hasMembers || scalars.length < constrainingTypes.length) {
       return {
         valueType: null,
-        refusal: scalarWithMemberPartsRefusal,
+        refusal: 'a scalar is composed with an object, array, union or model part',
+        hasNoDerivation: true,
       };
     }
     return this.narrowScalars(scalars);

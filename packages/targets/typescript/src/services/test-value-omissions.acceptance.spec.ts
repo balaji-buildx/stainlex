@@ -739,16 +739,31 @@ describe('a not of forbidden alternatives leaves each forbidden property out of 
   });
 });
 
+/** The spec's `openapi`, `info` and the start of `paths`, up to `/tails:`. */
+const tailsSpecHeader = [
+  'openapi: 3.0.3',
+  'info: { title: Tail API, version: 1.0.0 }',
+  'paths:',
+  '  /tails:',
+];
+
+/** The `components` of a string composed with an object part, `StringAndObject`. */
+const stringAndObjectComponent = [
+  'components:',
+  '  schemas:',
+  '    StringAndObject:',
+  '      allOf:',
+  '        - { type: string }',
+  '        - { type: object, properties: { unit: { type: string } } }',
+];
+
 describe('a scalar composed with an object part has no valid derivation (F35, task 124)', () => {
   /**
    * `code` is a string composed with an object; it is optional in the `post` body and required in the
    * `put` body.
    */
   const specYaml = [
-    'openapi: 3.0.3',
-    'info: { title: Tail API, version: 1.0.0 }',
-    'paths:',
-    '  /tails:',
+    ...tailsSpecHeader,
     '    post:',
     '      requestBody:',
     '        required: true',
@@ -760,6 +775,8 @@ describe('a scalar composed with an object part has no valid derivation (F35, ta
     '              properties:',
     '                name: { type: string }',
     "                code: { $ref: '#/components/schemas/StringAndObject' }",
+    "                pick: { anyOf: [{ $ref: '#/components/schemas/StringAndObject' }, { type: integer }] }",
+    "                items: { type: array, items: { $ref: '#/components/schemas/StringAndObject' } }",
     "      responses: { '204': { description: Done. } }",
     '    put:',
     '      requestBody:',
@@ -771,19 +788,16 @@ describe('a scalar composed with an object part has no valid derivation (F35, ta
     '              required: [code]',
     "              properties: { code: { $ref: '#/components/schemas/StringAndObject' } }",
     "      responses: { '204': { description: Done. } }",
-    'components:',
-    '  schemas:',
-    '    StringAndObject:',
-    '      allOf:',
-    '        - { type: string }',
-    '        - { type: object, properties: { unit: { type: string } } }',
+    ...stringAndObjectComponent,
   ].join('\n');
 
   it('a string allOf an object part omits the value with Test/ValueOmitted', async () => {
     const { tests, warnings, shapes } = await writeTailsTests(specYaml);
 
     expect(shapes).toEqual([]);
-    expect(tests).toContain("await client.tails.create({ name: 'name' });");
+    // The union takes its next variant and the list may be empty, so neither value is lost: no warning.
+    expect(tests).toContain("await client.tails.create({ name: 'name', pick: 0, items: [] });");
+    expect(tests).not.toContain('unit');
     expect(tests).toContain("test.skip('update: only required params'");
     const reason =
       'code is a composition no one value satisfies (a scalar is composed with an object, array, union or model part)';
@@ -805,10 +819,7 @@ describe('a scalar composed with an object part has no valid derivation (F35, ta
 describe('a required property that refers back to a model being filled (F35, task 124)', () => {
   /** `Node` is a declared model whose required `parent` is a `Node` again, optional in the body. */
   const specYaml = [
-    'openapi: 3.0.3',
-    'info: { title: Tail API, version: 1.0.0 }',
-    'paths:',
-    '  /tails:',
+    ...tailsSpecHeader,
     '    post:',
     '      requestBody:',
     '        required: true',
@@ -851,10 +862,7 @@ describe('a required property that refers back to a model being filled (F35, tas
 describe('a scalar composition only a request body composes (F35, task 124)', () => {
   /** The `post` body is itself a string composed with an object; no parameter or model holds it. */
   const specYaml = [
-    'openapi: 3.0.3',
-    'info: { title: Tail API, version: 1.0.0 }',
-    'paths:',
-    '  /tails:',
+    ...tailsSpecHeader,
     '    post:',
     '      requestBody:',
     '        required: true',
@@ -868,9 +876,11 @@ describe('a scalar composition only a request body composes (F35, task 124)', ()
   ].join('\n');
 
   it('a body-only scalar composition is recorded', async () => {
-    const { warnings, shapes } = await writeTailsTests(specYaml);
+    const { tests, warnings, shapes } = await writeTailsTests(specYaml);
 
     expect(shapes).toEqual([]);
+    expect(tests).toContain("test.skip('create: only required params', async () => {});");
+    expect(tests).not.toContain('unit');
     expect(warnings).toEqual([
       {
         code: 'Test/ValueOmitted',

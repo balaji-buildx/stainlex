@@ -5,10 +5,10 @@ import {
 } from '@stainlex/sdk-model';
 
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
+import type { IScalarComposition } from '../interfaces/i-scalar-composition.js';
 import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
-import { scalarWithMemberPartsRefusal } from '../constants/scalar-with-member-parts-refusal.constant.js';
 import { isStreamRead } from '../constants/streaming-method.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
@@ -34,14 +34,20 @@ export class TestValueFindingService {
    * shape first, so reaching it there is a bug. Both rules are stainlex's own, UNCONFIRMED against
    * Stainless.
    *
-   * @param refusal - why no value is proved, as the resolution wrote it.
+   * @param composition - the refused composition, as the resolution wrote it: why no value is proved,
+   *   and whether that is a value with no valid derivation.
    * @param name - the property or parameter the value is for.
    * @param context - the render's findings, or none when a test is being written.
    * @returns a value with no valid derivation, or `{}`, an object with no entry.
    * @throws UnwritableSdkModelException when a recorded refusal has no finding being collected.
    */
-  recordScalarRefusal(refusal: string | null, name: string, context: ITestValueContext): TestValue {
-    if (refusal === scalarWithMemberPartsRefusal) {
+  resolveScalarRefusal(
+    composition: IScalarComposition,
+    name: string,
+    context: ITestValueContext,
+  ): TestValue {
+    const { refusal, hasNoDerivation } = composition;
+    if (hasNoDerivation === true) {
       return this.toOmittedValue(
         name,
         `a composition no one value satisfies (${refusal})`,

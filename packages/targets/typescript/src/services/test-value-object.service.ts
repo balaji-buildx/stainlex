@@ -108,7 +108,7 @@ export class TestValueObjectService {
       return object;
     }
     if (scalar.valueType === null) {
-      return this.parts.testValueFindingService.recordScalarRefusal(scalar.refusal, name, scope);
+      return this.parts.testValueFindingService.resolveScalarRefusal(scalar, name, scope);
     }
     return scope.renderer.deriveValue(scalar.valueType, name, scope) ?? object;
   }
