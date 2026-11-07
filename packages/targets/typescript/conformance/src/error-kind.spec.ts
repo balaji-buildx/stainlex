@@ -69,6 +69,7 @@ describe('toDriverError', () => {
       message: 'Missing required headers',
       status: null,
       requestID: null,
+      errorClass: null,
     });
   });
 

@@ -88,7 +88,10 @@ class TestConnection extends WebSocketConnection<ClientEvent, ServerEvent, 'type
 /** Lets pending promise callbacks and the connection's async steps run. */
 const settle = (): Promise<void> => new Promise<void>((resolve) => setImmediate(resolve));
 
-const client = new BaseStainlexClient({ apiKey: 'key', baseURL: 'http://api.example.invalid/v1' });
+const client = new BaseStainlexClient({
+  bearerToken: 'key',
+  baseURL: 'http://api.example.invalid/v1',
+});
 
 /** A connection under test with the close and error events it reported. */
 type ConnectedTest = {

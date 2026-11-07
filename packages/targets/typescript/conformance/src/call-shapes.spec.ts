@@ -179,6 +179,7 @@ describe('runCalls, the call shapes', () => {
             message: 'No matching signature found',
             status: null,
             requestID: null,
+            errorClass: null,
           },
         },
       ],
