@@ -77,3 +77,10 @@ Names the foundation implementers added (tasks 2–9) beyond the plans:
 
 **Note, 2026-11-07 (protocol task 44, review I2):** row 18 gains the block slots `authFields` (alternative
 `credentialFields`) and `authReplay` (alternative `tokenReplay`), both protocol 44. Both are to confirm.
+
+**Note, 2026-11-07 (protocol task 45):** these new names are to confirm:
+- `OAuthClientCredentialsService`, with the alternative `ClientCredentialsAuthService`;
+- `CredentialReferenceService`, with the alternative `CredentialOptionService`;
+- the interface `IClientCredentialsScheme`;
+- the model field `ISecuritySchemeModel.rootScopes`, with the alternative `defaultScopes`;
+- the generated `#<key>Tokens` manager field.

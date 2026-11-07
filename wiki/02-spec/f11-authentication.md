@@ -243,6 +243,29 @@ any SDK yet: task 45 writes the scheme and ships the file with it.
 - The 401 replay is written only for a client with an OAuth2 client-credentials scheme, in the
   `authFields`, `authReplay` and `authMembers` slots. No other SDK carries it.
 
+**Note 2026-11-07** (M2a protocol task 45, contract 6). The TypeScript writer writes OAuth2 client
+credentials. The `oauth2ClientCredentials` refusal is removed, so `unsupportedSecurityScheme`
+(an API key in a cookie, phase 2) is the only scheme refusal left besides `misplacedAuthKey`,
+`authBoundTransport` and `duplicateAuthHeader`.
+- `internal/oauth.ts`, the 401 replay, the token manager field and the `ClientCredentialsTokenManager`
+  import are written only when a scheme has a client-credentials `tokenUrl`. An older-edition SDK
+  without one does not move (Review Focus 4).
+- The scheme's helper sends `Authorization: Bearer <token>` (or its `scheme_keyword`), and nothing
+  while an optional client id or secret is unset. A required one is not checked for `null`.
+- **Scopes.** Under per-endpoint security they come from the alternative `#selectHelpers` picks.
+  `#selectHelpers` now returns each picked helper with what its alternative asks of the scheme, so an
+  earlier alternative it skipped never supplies them. A request without `__security` under
+  per-endpoint security uses the root list's scopes (UNCONFIRMED). Without per-endpoint security the
+  helper writes the root list's scopes as a constant. The SDK model carries them as
+  `ISecuritySchemeModel.rootScopes`: the scopes of the first root alternative that names the scheme
+  (choosing the first is UNCONFIRMED).
+- **Option names** are the config's own, cased by the F7 rule. `id` is a default initialism, so
+  `client_id` is written `clientID`, as `account_id` is `accountID`. The `{ clientId }` in this page's
+  per-language surface and in the task plan is UNCONFIRMED against that rule.
+- An authorizationCode-only scheme is still sent its `value` option as a bearer token.
+- Rulings OD-37 (the token request goes through the client pipeline, the replay keeps its retries,
+  a string `expires_in` means no expiry), OD-5 and OD-32 are unchanged.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md)
