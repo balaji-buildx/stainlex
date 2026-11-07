@@ -192,7 +192,7 @@ const scenarioCallSchema: SchemaObject = {
       concurrency: { type: 'integer', minimum: 2 },
       breakAfter: positiveCount,
       readBytes: positiveCount,
-      session: webSocketStepSchema({ waitMs: milliseconds }),
+      session: webSocketStepSchema({ waitMs: milliseconds, waitForReconnecting: isTrue }),
       webhook: webhookSigningSchema,
     },
     ['target', 'mode'],

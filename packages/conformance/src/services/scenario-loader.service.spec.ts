@@ -278,6 +278,12 @@ describe('ScenarioLoaderService', () => {
     ['web-socket-session-terminate', 6, 69, '/calls/0/session/0/terminate is not a known key'],
     // The first anyOf branch names the error; the code is refused either way.
     ['web-socket-close-1006', 4, 83, '/routes/0/responses/0/webSocket/0/close must be <= 1003'],
+    [
+      'web-socket-route-wait-for-reconnecting',
+      4,
+      83,
+      '/routes/0/responses/0/webSocket/0/waitForReconnecting is not a known key',
+    ],
     ['session-on-await', 6, 43, '/calls/0/session is not allowed here'],
     ['session-with-args', 6, 33, '/calls/0/args is not allowed here'],
     [
@@ -334,7 +340,8 @@ describe('ScenarioLoaderService', () => {
       { send: { type: 'pong' } },
       { close: 1000 },
     ]);
-    expect(loaded?.scenario.calls[0]?.session).toHaveLength(4);
+    expect(loaded?.scenario.calls[0]?.session).toHaveLength(5);
+    expect(loaded?.scenario.calls[0]?.session?.[3]).toEqual({ waitForReconnecting: true });
   });
 
   it('a divergence for ruby with editions [ruby.2025-10-08] loads', async () => {

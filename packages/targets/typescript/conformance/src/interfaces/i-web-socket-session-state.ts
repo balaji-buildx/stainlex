@@ -11,6 +11,8 @@ export interface IWebSocketSessionState {
   closeCode: number | null;
   /** How many `reconnected` items arrived. */
   reconnects: number;
+  /** How many `reconnecting` items arrived that no `waitForReconnecting` step has waited for yet. */
+  unawaitedReconnectings: number;
   /** Whether the iteration has ended, with a `close` item or without one. */
   isClosed: boolean;
 }

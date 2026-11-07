@@ -1,0 +1,7 @@
+fixture: basic
+description: A server step the server does not run.
+client: {}
+routes: [{ method: GET, path: /rt, responses: [{ action: webSocket, webSocket: [{ waitForReconnecting: true }] }] }]
+calls: []
+expect: { requests: [], outcomes: [] }
+divergences: []

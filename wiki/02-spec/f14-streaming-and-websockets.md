@@ -276,6 +276,18 @@ the `streaming` row pass against the TypeScript target:
   - `f14-websocket-no-reconnect-1000`: a server close 1000 never reconnects, even with a handler.
 - **Not covered:** a server `type: 'error'` event is still routed only to `event` and the iterator (task 76,
   finding 5). The fixture's server union has no `error` member, so the OD-12 routing is not added here.
+- **Fix round 1 (2026-11-07, task 78 review):**
+  - **Synchronised send:** `f14-acceptance-5` no longer waits a fixed 50 ms before sending `m1`, a wait that
+    could lose the race with close detection under load. It uses a new client session step,
+    `waitForReconnecting: true`. The step waits for a `reconnecting` item that has not been waited for yet,
+    and it is a fault after 10 s.
+  - **Tracker, open (owner: the M2a → M2b integration, after protocol tasks 42–43):** switch the `websocket`
+    fixture from the header key to `in: query`. When it switches, three things change:
+    - each upgrade's `rawQuery` will carry the key;
+    - the `x-api-key` header assertions go;
+    - `RealtimeWebSocket` (browser) gets written. Add a scenario or compile check for it then.
+  - **Tracker, open (harness):** an error raised after the session's iterator has ended kills the driver
+    (an unheard `WebSocketError`). It must be fixed before any scenario expects a WebSocket error outcome.
 
 ---
 

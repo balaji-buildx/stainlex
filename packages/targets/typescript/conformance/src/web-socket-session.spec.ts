@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runCalls } from './call-runner';
 import { ConformanceCallShape } from './conformance-call-shape';
@@ -22,6 +22,8 @@ let importedPaths: string[];
 let builtConnections: FakeRealtimeWS[];
 /** The items each new fake connection publishes as soon as it is built, before any step runs. */
 let itemsOnOpen: ISdkWebSocketMessage[];
+/** The items each new fake connection publishes 20 ms after it is built, on a timer. */
+let itemsLater: ISdkWebSocketMessage[];
 
 /** The fake SDK's client class. */
 class Acme {
@@ -34,8 +36,11 @@ class Acme {
  */
 class FakeRealtimeWS implements ISdkWebSocketConnection {
   readonly sent: JsonValue[] = [];
+  /** For each send, the types of the items published before it. */
+  readonly publishedBeforeSends: string[][] = [];
   closedWith: ISdkWebSocketCloseOptions | null = null;
   private readonly buffered: ISdkWebSocketMessage[] = [];
+  private readonly publishedTypes: string[] = [];
   private isIterated = false;
   private wake: (() => void) | null = null;
 
@@ -51,10 +56,19 @@ class FakeRealtimeWS implements ISdkWebSocketConnection {
         this.publish(item);
       });
     });
+    const later = [...itemsLater];
+    if (later.length > 0) {
+      setTimeout(() => {
+        later.forEach((item) => {
+          this.publish(item);
+        });
+      }, 20);
+    }
   }
 
   send(event: JsonValue): void {
     this.sent.push(event);
+    this.publishedBeforeSends.push([...this.publishedTypes]);
     if (typeof event === 'object' && event !== null && Reflect.get(event, 'type') === 'ping') {
       this.publish({ type: 'message', message: { type: 'pong' } });
     }
@@ -71,6 +85,7 @@ class FakeRealtimeWS implements ISdkWebSocketConnection {
   }
 
   private publish(item: ISdkWebSocketMessage): void {
+    this.publishedTypes.push(item.type);
     if (this.isIterated) {
       this.buffered.push(item);
       this.wake?.();
@@ -190,6 +205,11 @@ beforeEach(() => {
   importedPaths = [];
   builtConnections = [];
   itemsOnOpen = [];
+  itemsLater = [];
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('runCalls, the webSocketSession mode', () => {
@@ -279,6 +299,66 @@ describe('runCalls, the webSocketSession mode', () => {
     if (isReconnectOptions(reconnect)) {
       expect(reconnect.onReconnecting()).toBeUndefined();
     }
+  });
+
+  it('waitForReconnecting holds the next step until the reconnecting item arrives (task 78)', async () => {
+    itemsOnOpen = [{ type: 'message', message: { type: 'hello' } }];
+    itemsLater = [{ type: 'reconnecting' }];
+
+    const report = await runCalls(
+      { default: Acme },
+      nameMap,
+      sessionInput(
+        [{ receive: 1 }, { waitForReconnecting: true }, { send: { type: 'm1' } }, { close: 1000 }],
+        { requestOptions: { reconnect: 'continue' } },
+      ),
+      environmentWith(),
+    );
+
+    expect(report.outcomes).toEqual([
+      { result: { received: [{ type: 'hello' }], closeCode: 1000, reconnects: 0 } },
+    ]);
+    expect(builtConnections[0]?.sent).toEqual([{ type: 'm1' }]);
+    expect(builtConnections[0]?.publishedBeforeSends).toEqual([['message', 'reconnecting']]);
+  });
+
+  it('waitForReconnecting counts a reconnecting item read before the step (task 78)', async () => {
+    itemsOnOpen = [{ type: 'reconnecting' }, { type: 'message', message: { type: 'hello' } }];
+
+    const report = await runCalls(
+      { default: Acme },
+      nameMap,
+      sessionInput([{ receive: 1 }, { waitForReconnecting: true }, { close: 1000 }], {
+        requestOptions: { reconnect: 'continue' },
+      }),
+      environmentWith(),
+    );
+
+    expect(report.outcomes).toEqual([
+      { result: { received: [{ type: 'hello' }], closeCode: 1000, reconnects: 0 } },
+    ]);
+  });
+
+  it('waitForReconnecting gives up after 10000 ms with a fault, and closes the connection (task 78)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const running = runCalls(
+      { default: Acme },
+      nameMap,
+      sessionInput([{ waitForReconnecting: true }, { send: { type: 'never' } }], {
+        requestOptions: { reconnect: 'continue' },
+      }),
+      environmentWith(),
+    );
+    await vi.advanceTimersByTimeAsync(10_000);
+    const report = await running;
+
+    expect(report).toEqual({
+      outcomes: [{}],
+      faults: ['call 0: no reconnecting item arrived within 10000 ms'],
+    });
+    expect(builtConnections[0]?.sent).toEqual([]);
+    expect(builtConnections[0]?.closedWith).toEqual({ code: 1000, reason: '' });
   });
 
   it('a close during a receive ends the session with the items read so far (extra)', async () => {

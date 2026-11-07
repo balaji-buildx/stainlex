@@ -26,7 +26,8 @@ const sendableCloseCode: SchemaObject = {
 /**
  * Builds the schema of one WebSocket step on one side: exactly one of the given keys.
  *
- * @param lastStep - the side's own key: `terminate` on the server, `waitMs` on the client.
+ * @param lastStep - the side's own keys: `terminate` on the server, `waitMs` and
+ *   `waitForReconnecting` on the client.
  * @returns the step schema.
  */
 export function webSocketStepSchema(lastStep: Record<string, SchemaObject>): SchemaObject {

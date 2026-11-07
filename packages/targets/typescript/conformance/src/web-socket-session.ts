@@ -33,6 +33,11 @@ const continueReconnecting: ISdkReconnectOptions = { onReconnecting: () => undef
  * `timeout`, `max_retries` and the others the class would ignore are refused, not passed.
  */
 const sessionOptionNames: ReadonlySet<string> = new Set(['query', reconnectOptionName]);
+/**
+ * How long a `waitForReconnecting` step waits for a `reconnecting` item before it is a fault. It is
+ * well inside the runner's 60 s scenario timeout, so the fault names the step instead of a timeout.
+ */
+const reconnectingWaitMs = 10_000;
 
 /**
  * Narrows a module's export to a WebSocket class.
@@ -108,11 +113,13 @@ export function prepareWebSocketSession(
  * Applies one item of the connection's iteration to the session's state.
  *
  * @param state - the state, changed in place.
- * @param item - the item; `error` and `reconnecting` items change nothing.
+ * @param item - the item; `error` items change nothing.
  */
 function applyItem(state: IWebSocketSessionState, item: ISdkWebSocketMessage): void {
   if (item.type === 'message') {
     state.received.push(item.message ?? null);
+  } else if (item.type === 'reconnecting') {
+    state.unawaitedReconnectings += 1;
   } else if (item.type === 'reconnected') {
     state.reconnects += 1;
   } else if (item.type === 'close') {
@@ -144,35 +151,94 @@ async function readItems(
 }
 
 /**
- * Runs the client's steps in order; a close read during a `receive` ends the run early.
+ * Reads items until a `reconnecting` item not yet waited for has arrived, or the iteration closes,
+ * within {@link reconnectingWaitMs}.
+ *
+ * @remarks
+ * When the wait runs out, the read started here is left pending; the caller stops reading the
+ * connection and closes it, so the item it may still take is never needed.
+ *
+ * @param items - the connection's one iterator.
+ * @param state - the state, changed in place; one unawaited `reconnecting` item is consumed.
+ * @returns whether the wait ended before its bound.
+ */
+async function waitForReconnecting(
+  items: AsyncIterator<ISdkWebSocketMessage>,
+  state: IWebSocketSessionState,
+): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), reconnectingWaitMs);
+  });
+  const read = readItems(items, state, () => state.unawaitedReconnectings > 0).then(() => true);
+  const isInTime = await Promise.race([read, expired]);
+  clearTimeout(timer);
+  if (isInTime && state.unawaitedReconnectings > 0) {
+    state.unawaitedReconnectings -= 1;
+  }
+  return isInTime;
+}
+
+/**
+ * Runs one client step.
+ *
+ * @param connection - the connection.
+ * @param items - the connection's one iterator.
+ * @param step - the step.
+ * @param state - the state, changed in place.
+ * @returns the fault that stops the session, or `null`.
+ */
+async function runClientStep(
+  connection: ISdkWebSocketConnection,
+  items: AsyncIterator<ISdkWebSocketMessage>,
+  step: IWebSocketStep,
+  state: IWebSocketSessionState,
+): Promise<string | null> {
+  if (step.receive !== undefined) {
+    const total = state.received.length + step.receive;
+    await readItems(items, state, () => state.received.length >= total);
+  } else if (step.waitMs !== undefined) {
+    const waitMs = step.waitMs;
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+  } else if (step.waitForReconnecting !== undefined) {
+    if (!(await waitForReconnecting(items, state))) {
+      return `no reconnecting item arrived within ${reconnectingWaitMs} ms`;
+    }
+  } else if (step.close !== undefined) {
+    connection.close({ code: step.close, reason: '' });
+  } else {
+    connection.send(step.send ?? null);
+  }
+  return null;
+}
+
+/**
+ * Runs the client's steps in order; a close read during a `receive` or a `waitForReconnecting` ends
+ * the run early. A step's fault closes the connection with 1000 and ends the run.
  *
  * @param connection - the connection.
  * @param items - the connection's one iterator.
  * @param steps - the client's steps.
  * @param state - the state, changed in place.
+ * @returns the fault that stopped the session, or `null`.
  */
 async function runClientSteps(
   connection: ISdkWebSocketConnection,
   items: AsyncIterator<ISdkWebSocketMessage>,
   steps: readonly IWebSocketStep[],
   state: IWebSocketSessionState,
-): Promise<void> {
+): Promise<string | null> {
   for (const step of steps) {
     if (state.isClosed) {
-      return;
+      return null;
     }
-    if (step.receive !== undefined) {
-      const total = state.received.length + step.receive;
-      await readItems(items, state, () => state.received.length >= total);
-    } else if (step.waitMs !== undefined) {
-      const waitMs = step.waitMs;
-      await new Promise((resolve) => setTimeout(resolve, waitMs));
-    } else if (step.close !== undefined) {
-      connection.close({ code: step.close, reason: '' });
-    } else {
-      connection.send(step.send ?? null);
+    const fault = await runClientStep(connection, items, step, state);
+    if (fault !== null) {
+      connection.close({ code: 1000, reason: '' });
+      return fault;
     }
   }
+  return null;
 }
 
 /**
@@ -208,8 +274,9 @@ async function importWebSocketClass(
  *   missing module or class is a fault.
  * - The connection's iterator is taken at once, before any step, because the runtime hands an item
  *   only to an iterator that exists when it is published.
- * - `receive: n` counts `message` items only; `reconnects` counts `reconnected` items; `error` and
- *   `reconnecting` items are not reported.
+ * - `receive: n` counts `message` items only; `reconnects` counts `reconnected` items; a
+ *   `waitForReconnecting` step waits for a `reconnecting` item, and gives up with a fault after
+ *   {@link reconnectingWaitMs}; `error` items are not reported.
  * - The result is `{ received, closeCode, reconnects }`. A constructor or iterator that throws is the
  *   error outcome.
  * - After the steps it waits for the `close` item with no bound of its own. A scenario in which
@@ -227,12 +294,16 @@ export async function runWebSocketSession(prepared: IPreparedWebSocketSession): 
     received: [],
     closeCode: null,
     reconnects: 0,
+    unawaitedReconnectings: 0,
     isClosed: false,
   };
   try {
     const connection = new webSocketClass(prepared.client, prepared.options);
     const items = connection[Symbol.asyncIterator]();
-    await runClientSteps(connection, items, prepared.steps, state);
+    const fault = await runClientSteps(connection, items, prepared.steps, state);
+    if (fault !== null) {
+      return { outcome: {}, fault };
+    }
     await readItems(items, state, () => false);
   } catch (caught) {
     return { outcome: { error: toDriverError(caught) } };

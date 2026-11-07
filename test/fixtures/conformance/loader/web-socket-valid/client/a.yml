@@ -11,7 +11,12 @@ calls:
   - target: realtime.connect
     requestOptions: { reconnect: continue }
     mode: webSocketSession
-    session: [{ send: { type: ping } }, { receive: 1 }, { waitMs: 10 }, { close: 1000 }]
+    session:
+      - { send: { type: ping } }
+      - { receive: 1 }
+      - { waitMs: 10 }
+      - { waitForReconnecting: true }
+      - { close: 1000 }
 expect:
   requests: [{ method: GET, path: /rt, webSocketMessages: [{ type: ping }] }]
   outcomes: [{ result: { received: [{ type: pong }], closeCode: 1000, reconnects: 0 } }]

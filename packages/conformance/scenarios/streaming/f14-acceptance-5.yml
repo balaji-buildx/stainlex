@@ -1,5 +1,5 @@
 fixture: websocket
-description: 'F14 acceptance 5: a 1006 close reconnects only when a reconnect handler is given, and a message sent during the reconnect is delivered after it.'
+description: 'F14 acceptance 5: a 1006 close reconnects only when a reconnect handler is given, and a message sent during the reconnect is delivered after it. Exactly three handshakes are expected, which is the proof that call 1 does not reconnect.'
 client: { options: { api_key: test-key } }
 routes:
   - method: GET
@@ -20,7 +20,7 @@ calls:
     mode: webSocketSession
     session:
       - { receive: 1 }
-      - { waitMs: 50 }
+      - { waitForReconnecting: true }
       - { send: { type: m1 } }
       - { receive: 1 }
       - { close: 1000 }
