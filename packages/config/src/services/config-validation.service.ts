@@ -164,7 +164,8 @@ export class ConfigValidationService {
    *   before anything is built, so neither block is read.
    * - The block's `edition` is not carried over. `node.2025-10-08`, the only `node` edition, is no
    *   `typescript` edition, so the target resolves to the oldest `typescript` edition, as an unset
-   *   one does. Whether Stainless's `node` target built anything different from that edition is
+   *   one does. The Warning names the dropped value, so it is not ignored without a word (P1).
+   *   Whether Stainless's `node` target built anything different from that edition is
    *   UNCONFIRMED (compatibility mode §5); output parity settles it for each customer.
    */
   private renameNodeTarget(
@@ -178,10 +179,12 @@ export class ConfigValidationService {
     }
     const keyPath = this.keyPathService.format([targetsSection, nodeTarget]);
     const isTypescriptSet = targets.typescript !== undefined;
+    const nodeEdition = targets.node.edition;
     this.configDiagnosticService.reportDeprecatedTarget(
       collector,
       this.locateKey(document, keyPath),
       isTypescriptSet,
+      isTypescriptSet ? null : (nodeEdition ?? null),
     );
     if (isTypescriptSet) {
       return;

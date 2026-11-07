@@ -279,3 +279,8 @@ kind and its F34 owner entry are deleted. Writers are picked only from the confi
 config without `targets.typescript` or `targets.node` writes TypeScript (conformance builds from its own
 `stainless.yml` too). Two guards stay as internal faults: the artefacts' `MissingPackageNameException`
 and the endpoint test file's `UnwritableSdkModelException`, because no user input reaches either one.
+
+**Status note, 2026-11-07 (M2c task 103, fix).** A `targets.node.edition` is still not carried over, but
+it is no longer dropped silently (P1). The `Migration/DeprecatedTarget` Warning names the value, for
+example "…read as targets.typescript, without its edition node.2025-10-08", and the fix asks the user
+to delete it. The edition mapping itself stays UNCONFIRMED.

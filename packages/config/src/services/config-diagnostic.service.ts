@@ -160,6 +160,9 @@ export class ConfigDiagnosticService {
    * @param collector - the run's collector.
    * @param location - the `targets.node` key.
    * @param isTypescriptSet - whether the file also sets `targets.typescript`.
+   * @param droppedEdition - the `targets.node.edition` that is not carried to `targets.typescript`,
+   *   or `null` when none is written or nothing is renamed. It is named in the Warning, because the
+   *   renamed target resolves to the oldest `typescript` edition instead (P1: never dropped silently).
    * @remarks
    * Alone, `targets.node` is a Warning: it is read as `targets.typescript`. Beside
    * `targets.typescript` it is a Fatal, because stainlex cannot tell which block is meant, and
@@ -170,19 +173,32 @@ export class ConfigDiagnosticService {
     collector: DiagnosticCollector,
     location: IConfigLocation,
     isTypescriptSet: boolean,
+    droppedEdition: string | null,
   ): void {
+    if (isTypescriptSet) {
+      collector.add({
+        ...this.build(
+          'Migration/DeprecatedTarget',
+          DiagnosticSeverity.fatal,
+          location,
+          'targets.node and targets.typescript are both set, so stainlex cannot tell which one is meant.',
+        ),
+        fix: 'Move what targets.node still needs into targets.typescript, then delete targets.node.',
+      });
+      return;
+    }
+    const read = 'targets.node is deprecated; it is read as targets.typescript';
     collector.add({
       ...this.build(
         'Migration/DeprecatedTarget',
-        isTypescriptSet ? DiagnosticSeverity.fatal : DiagnosticSeverity.warning,
+        DiagnosticSeverity.warning,
         location,
-        isTypescriptSet
-          ? 'targets.node and targets.typescript are both set, so stainlex cannot tell which one is meant.'
-          : 'targets.node is deprecated; it is read as targets.typescript.',
+        droppedEdition === null ? `${read}.` : `${read}, without its edition ${droppedEdition}.`,
       ),
-      fix: isTypescriptSet
-        ? 'Move what targets.node still needs into targets.typescript, then delete targets.node.'
-        : 'Rename targets.node to targets.typescript.',
+      fix:
+        droppedEdition === null
+          ? 'Rename targets.node to targets.typescript.'
+          : 'Rename targets.node to targets.typescript and delete its edition.',
     });
   }
 

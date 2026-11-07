@@ -661,7 +661,8 @@ describe('ConfigValidationService targets.node (F21, M2c task 103)', () => {
       {
         code: 'Migration/DeprecatedTarget',
         severity: DiagnosticSeverity.warning,
-        message: 'targets.node is deprecated; it is read as targets.typescript.',
+        message:
+          'targets.node is deprecated; it is read as targets.typescript, without its edition node.2025-10-08.',
         location: {
           spec: null,
           config: {
@@ -672,7 +673,7 @@ describe('ConfigValidationService targets.node (F21, M2c task 103)', () => {
           },
         },
         target: null,
-        fix: 'Rename targets.node to targets.typescript.',
+        fix: 'Rename targets.node to targets.typescript and delete its edition.',
       },
     ]);
     expect(config?.targets?.node).toBeUndefined();
@@ -685,6 +686,27 @@ describe('ConfigValidationService targets.node (F21, M2c task 103)', () => {
 
     expect(config?.targets?.typescript).toEqual({ package_name: 'acme', publish: { npm: true } });
   });
+
+  it.each([
+    [{ package_name: 'acme' }, 'targets.node is deprecated; it is read as targets.typescript.'],
+    [
+      { package_name: 'acme', edition: 'node.2025-1O-08' },
+      'targets.node is deprecated; it is read as targets.typescript, without its edition node.2025-1O-08.',
+    ],
+  ])(
+    'names a dropped node edition, whatever its value, in the Warning: %o',
+    (nodeBlock, message) => {
+      const { diagnostics } = validateData({
+        ...defaultedSections,
+        organization: { name: 'acme' },
+        targets: { node: nodeBlock },
+      });
+
+      expect(diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.message])).toEqual([
+        ['Migration/DeprecatedTarget', message],
+      ]);
+    },
+  );
 
   it('targets.node and targets.typescript together are Fatal', () => {
     const fixtureName = 'node-and-typescript-targets.yml';
