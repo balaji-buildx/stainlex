@@ -261,13 +261,17 @@ interface IBuiltSdk extends IBuiltModel {
  * Builds an SDK model through the real pipeline.
  *
  * @param config - the `stainless.yml` text; the transports config by default.
+ * @param specText - the OpenAPI text; the transports spec by default.
  * @returns the SDK model and the findings.
  */
-async function buildModel(config: string = configYaml): Promise<IBuiltModel> {
+async function buildModel(
+  config: string = configYaml,
+  specText: string = specYaml,
+): Promise<IBuiltModel> {
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
   const specPath = join(directory, 'openapi.yml');
   const configPath = join(directory, 'stainless.yml');
-  writeFileSync(specPath, specYaml);
+  writeFileSync(specPath, specText);
   writeFileSync(configPath, config);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(configPath, collector);
@@ -566,5 +570,183 @@ describe('option transports the TypeScript writer refuses (F10, UNCONFIRMED)', (
         .filter(({ code }) => code === 'Config/NotYetHonoured')
         .map(({ severity, location }) => [severity, location.config?.keyPath]),
     ).toEqual([[DiagnosticSeverity.warning, 'client_settings.opts.account_id.send_as_path_param']]);
+  });
+});
+
+/**
+ * A form-urlencoded body the call must give, one it may leave out, and a multipart upload, each with
+ * a `tenant` property of its own.
+ */
+const formSpecYaml = [
+  'openapi: 3.0.3',
+  'info: { title: Forms, version: 1.0.0 }',
+  'paths:',
+  '  /forms:',
+  '    post:',
+  '      requestBody:',
+  '        required: true',
+  '        content:',
+  '          application/x-www-form-urlencoded:',
+  '            schema:',
+  '              type: object',
+  '              required: [name]',
+  '              properties: { name: { type: string }, tenant: { type: string } }',
+  "      responses: { '204': { description: ok } }",
+  '  /forms/optional:',
+  '    post:',
+  '      requestBody:',
+  '        content:',
+  '          application/x-www-form-urlencoded:',
+  '            schema:',
+  '              type: object',
+  '              properties: { name: { type: string }, tenant: { type: string } }',
+  "      responses: { '204': { description: ok } }",
+  '  /uploads:',
+  '    post:',
+  '      requestBody:',
+  '        required: true',
+  '        content:',
+  '          multipart/form-data:',
+  '            schema:',
+  '              type: object',
+  '              required: [file]',
+  '              properties: { file: { type: string, format: binary }, tenant: { type: string } }',
+  "      responses: { '204': { description: ok } }",
+].join('\n');
+
+/** The config: one option, `tenant`, sent as a body property, and the three methods. */
+const formConfigYaml = [
+  'organization: { name: acme }',
+  'environments: { production: https://api.acme.example }',
+  'client_settings:',
+  '  opts:',
+  '    tenant: { type: string, nullable: true, send_as_body_param: tenant }',
+  'targets:',
+  `  typescript: { package_name: ${packageName} }`,
+  'resources:',
+  '  forms:',
+  '    methods:',
+  '      submit: post /forms',
+  '      submit_optional: post /forms/optional',
+  '      upload: post /uploads',
+  '',
+].join('\n');
+
+/** The `init` argument of the `fetch` these tests give the generated client. */
+interface ICapturedInit {
+  body?: unknown;
+}
+
+/** The `forms` resource of the generated client. */
+interface IGeneratedForms {
+  submit(body: Record<string, string>): PromiseLike<unknown>;
+}
+
+/** The constructor options of the form client: the option, the base URL and a capturing `fetch`. */
+interface IFormClientOptions {
+  tenant: string;
+  baseURL: string;
+  maxRetries: number;
+  fetch: (url: string, init: ICapturedInit) => Promise<Response>;
+}
+
+/** The generated client, through the `forms` resource. */
+interface IGeneratedFormClient {
+  forms: IGeneratedForms;
+}
+
+/** The part of the generated `src/client.ts` the form tests import. */
+interface IGeneratedFormClientModule {
+  Acme: new (options: IFormClientOptions) => IGeneratedFormClient;
+}
+
+/**
+ * Collapses whitespace and drops trailing commas, so an assertion does not depend on how Prettier
+ * wraps a call (the rule `file-uploads.acceptance.spec.ts` uses).
+ *
+ * @param text - the source.
+ * @returns the source with each run of whitespace one space, and none inside a bracket's edge.
+ */
+function squash(text: string): string {
+  return text
+    .replace(/\s+/g, ' ')
+    .replace(/,\s*([)\]}])/g, ' $1')
+    .replace(/([([])\s+/g, '$1')
+    .replace(/\s+([)\]])/g, '$1')
+    .replace(/\s+}/g, ' }');
+}
+
+describe('body options in form and multipart bodies (F10 contract 6, F15, UNCONFIRMED)', () => {
+  let formFiles: readonly IOutputFile[];
+
+  beforeAll(async () => {
+    const { model } = await buildModel(formConfigYaml, formSpecYaml);
+    formFiles = await typeScriptWriter.write(model, context);
+  });
+
+  /** The squashed text of the generated `forms` resource. */
+  function readFormsResource(): string {
+    const file = formFiles.find(({ path }) => path === 'src/resources/forms.ts');
+    if (file === undefined) {
+      throw new Error('src/resources/forms.ts was not written');
+    }
+    return squash(file.content);
+  }
+
+  it('a form body the call must give starts with the body options, then goes through stringifyQuery', () => {
+    const resource = readFormsResource();
+
+    expect(resource).toContain(
+      'body: stringifyQuery({ ...{ tenant: this._client.tenant ?? undefined }, ...body }, queryFormat)',
+    );
+    expect(resource).toContain(
+      "import { queryFormat, stringifyQuery } from '../internal/utils/query';",
+    );
+  });
+
+  it('a form body the call may leave out spreads it as it is, with no ?? {}', () => {
+    const resource = readFormsResource();
+
+    const formBody =
+      'body: stringifyQuery({ ...{ tenant: this._client.tenant ?? undefined }, ...body }, queryFormat)';
+
+    expect(resource).toContain('body: FormSubmitOptionalParams | null | undefined = {}');
+    expect(resource.split(formBody)).toHaveLength(3);
+    expect(resource).not.toContain('?? {}');
+  });
+
+  it('a multipart body starts with the body options inside multipartFormRequestOptions', () => {
+    expect(readFormsResource()).toContain(
+      'multipartFormRequestOptions({ body: { ...{ tenant: this._client.tenant ?? undefined }, ...body }, ...options }, this._client)',
+    );
+  });
+
+  it("sends tenant=t&name=n on the wire, and the call's own tenant wins", async () => {
+    const { Acme: FormClient } = await importGeneratedClient<IGeneratedFormClientModule>(
+      formFiles,
+      temporaryDirectory,
+    );
+    const sent: unknown[] = [];
+    const client = new FormClient({
+      tenant: 't',
+      baseURL: 'http://127.0.0.1:9',
+      maxRetries: 0,
+      fetch: (_url, init): Promise<Response> => {
+        sent.push(init.body);
+        return Promise.resolve(new Response(null, { status: 204 }));
+      },
+    });
+
+    await client.forms.submit({ name: 'n' });
+    await client.forms.submit({ name: 'n', tenant: 'own' });
+
+    expect(sent).toEqual(['tenant=t&name=n', 'tenant=own&name=n']);
+  });
+
+  it('the form SDK compiles strictly, with its generated tests', () => {
+    const outcome = compileStrictly(formFiles, temporaryDirectory, packageName);
+
+    expect(outcome.output).toBe('');
+    expect(outcome.status).toBe(0);
   });
 });

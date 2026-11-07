@@ -297,8 +297,9 @@ export class RequestEntryService {
   }
 
   /**
-   * Writes the `body` option. A JSON-object body starts with the options sent as body properties
-   * (`OptionTransportService.renderDefaultedBody`); a body sent whole is sent as the caller gave it.
+   * Writes the `body` option. An object body (JSON, form-urlencoded or multipart) starts with the
+   * options sent as body properties (`OptionTransportService.renderDefaultedBody`); a body sent whole
+   * is sent as the caller gave it.
    *
    * A form-urlencoded body is sent as the string the runtime's `stringifyQuery` builds with the
    * SDK's query format, the query rules F15 names for a form (M2a X3 passthrough; how Stainless

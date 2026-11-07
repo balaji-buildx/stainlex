@@ -249,6 +249,17 @@ All of them pass against the TypeScript target:
   form body, because the generated call uses the runtime's `stringifyQuery` directly. The reference SDK
   routes a form through the overridable method. This is left for task 86.
 
+**2026-11-07 (M2a × M2b integration fix-ups): body options in form and multipart bodies.** An option
+sent as a body property ([F10](f10-client-and-environments.md) contract 6, `send_as_body_param`) now
+also joins a form-urlencoded or multipart body, as the first property, under the call's own value:
+`stringifyQuery({ ...{ tenant: this._client.tenant ?? undefined }, ...body }, queryFormat)` for a form,
+and `multipartFormRequestOptions({ body: { ...{ tenant: … }, ...body }, ...options }, this._client)`
+for multipart. An unset option sends nothing, because both encoders skip `undefined`. With
+`tenant: t`, a form call `{ name: n }` sends `tenant=t&name=n`, and a call that gives its own `tenant`
+sends that value instead (`option-transports.acceptance.spec.ts`). Whether Stainless joins body options
+to a form or multipart body is UNCONFIRMED. A binary or text body never takes them; see the F10 note of
+the same date.
+
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F8](f08-openapi-extensions.md),

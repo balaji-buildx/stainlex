@@ -40,7 +40,8 @@ const acceptHeaderName = 'Accept';
  *   over them (D67);
  * - the query options are `defaultQuery()`, before the `defaultQuery` option, which the call's query
  *   overrides;
- * - a body option is the first property of every JSON-object body, under the call's own value;
+ * - a body option is the first property of every object body (JSON, form-urlencoded or multipart),
+ *   under the call's own value;
  * - a path option is the value of a path parameter the call leaves out.
  *
  * An option that resolves to `null` sends nothing in any of the four places.
@@ -71,8 +72,9 @@ export class OptionTransportService implements IClientBaseSlotWriter {
   }
 
   /**
-   * Writes the entries every JSON-object body starts with: one per option sent as a body property,
-   * `tenant: this._client.tenant ?? undefined`, which the call's own properties follow and override.
+   * Writes the entries every object body (JSON, form-urlencoded or multipart) starts with: one per
+   * option sent as a body property, `tenant: this._client.tenant ?? undefined`, which the call's own
+   * properties follow and override.
    *
    * @param context - the client, how the method reaches it, and the casing.
    * @returns the entries, in option order; empty when no option is sent in the body.
@@ -85,8 +87,9 @@ export class OptionTransportService implements IClientBaseSlotWriter {
   }
 
   /**
-   * Writes a JSON-object body (the params object, or the entries the SDK adds) that starts with the
-   * options sent as body properties, spread from an object literal of their own:
+   * Writes an object body (JSON, form-urlencoded or multipart: the params object, or the entries the
+   * SDK adds) that starts with the options sent as body properties, spread from an object literal of
+   * their own:
    * `{ ...{ tenant: … }, ...body }`. The spread lets the caller's object, and an entry the SDK adds,
    * replace a property of the same name without writing one key twice, which strict TypeScript
    * refuses (TS2783, TS1117). A body sent whole is sent as the caller gave it, because it need not
@@ -95,7 +98,12 @@ export class OptionTransportService implements IClientBaseSlotWriter {
    * @param base - the expression of the object the caller's fields are in, or `null` when none is.
    * @param fills - the entries the SDK adds, the body defaults (`listBodyDefaults`) and the local of
    *   a body sent whole.
-   * @returns the body's value, or `null` when the body is no JSON object or no option is sent in it.
+   * @returns the body's value, or `null` when the body is sent whole or no option is sent in it.
+   *
+   * @remarks
+   * A form body's value then goes through `stringifyQuery`, and a multipart body's through
+   * `multipartFormRequestOptions`; both skip an `undefined` property, so an unset option sends
+   * nothing. Whether Stainless joins body options to a form or multipart body is UNCONFIRMED.
    */
   renderDefaultedBody(base: string | null, fills: IRequestFills): string | null {
     const isObjectBody = base === null ? fills.body.length > 0 : base !== fills.wholeBodyLocal;

@@ -219,6 +219,12 @@ Every other runtime feature reads its settings from the client this feature buil
   `X Trace`, is `Config/SchemaViolation` (Error) at that name, so the config is refused at load
   instead of writing an SDK that fails at send time. It is one finding: Ajv's `propertyNames` summary
   at the map is dropped (task 30 fix round 1). The refusal is stainlex's own; whether Stainless refuses such a name is UNCONFIRMED.
+- **Note, 2026-11-07 (M2a × M2b integration fix-ups, ruling N6).** Stainlex's own forms, UNCONFIRMED
+  against Stainless:
+  - A body option joins every object body, not only a JSON one: a form-urlencoded body (before
+    `stringifyQuery`) and a multipart body (inside `multipartFormRequestOptions`) also start with it,
+    under the call's own value. The wire forms are in the [F15](f15-file-uploads.md) note of the same
+    date.
 - Reference: [config reference](../03-stainless-reference/config-reference.md),
   [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md).
 
