@@ -206,3 +206,18 @@ Both runs exit `1` and print `UNCOVERED` for ten rows (`client`, `authentication
 `idempotency`, `pagination`, `streaming`, `uploads`, `errors`, `webhooks`): their scenarios are authored by the
 M2b feature tasks, so the row audit is expected red until then. That is not a runtime failure. The driver
 compile still uses stainlex's own Node; only the driver run moves to the given executable.
+
+**Status note, 2026-11-07 (M2b task 85).** Acceptance 2, 5 and 6 pass; acceptance 1 is asserted.
+- **Acceptance 2** is the scenario `retries/f20-acceptance-2` (`client-core`). It is a `POST`, because the fixture
+  sends no idempotency key on a `GET`. It checks three requests, one idempotency key, retry counts `0`, `1`, `2`,
+  and backoff gaps of 0.5 s and 1 s.
+- **Acceptance 5** is `conformance-runner.acceptance.spec.ts`. `createStainlexCore` takes an optional
+  `conformanceDirectories` (`IConformanceDirectories`), defaulting to the package's own folders. The spec runs
+  one new scenario, on `basic` in `await` mode, from a temporary scenarios directory with the driver unchanged.
+- **Acceptance 6** also asserts that no Error or Fatal is raised beside the Kotlin warning.
+- **Acceptance 1.** The e2e entry runs unfiltered and asserts that every contract row has a passing scenario.
+  It also checks that every documented item has its own (ten statuses, five handler actions, four query
+  formats, two multipart formats, eight pagination kinds). Both stay red until the second M2a merge brings the
+  `authentication` and `pagination` rows (protocol tasks 46 and 55).
+- The skipped-target undocumented key (OD-40 item 1) was already fixed by `8638c2f`. Its test was re-proved to
+  bite.
