@@ -222,7 +222,11 @@ const scenarioCallSchema: SchemaObject = {
     },
     {
       if: { required: ['webhook'] },
-      then: { properties: { args: { properties: { body: forbidden, headers: forbidden } } } },
+      then: {
+        properties: {
+          args: { type: 'object', properties: { body: forbidden, headers: forbidden } },
+        },
+      },
     },
   ],
 };
