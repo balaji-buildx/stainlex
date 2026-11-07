@@ -15,6 +15,15 @@ import type { NestedTypeNamingService } from './nested-type-naming.service.js';
 /** The first suffix a colliding inferred name gets: `AccountCreateParams2` (UNCONFIRMED, D38). */
 const firstFallbackSuffix = 2;
 
+/** What an inline stream event adds to its method's name: `MessageCreateStreamEvent` (UNCONFIRMED). */
+const streamEventSuffix = 'StreamEvent';
+
+/**
+ * What a dual-mode method's split params types add to their base name (F14, AN-M2b 10):
+ * `<base>Base` holds every field, and `<base>NonStreaming` and `<base>Streaming` extend it.
+ */
+const splitParamsSuffixes: readonly string[] = ['Base', 'NonStreaming', 'Streaming'];
+
 /** What an array response's inline item adds to the response's name: `ScanListResponseItem`. */
 const arrayResponseItemSuffix = 'Item';
 
@@ -82,6 +91,81 @@ export class MethodTypeNamingService {
       context.casing,
     );
     return this.claim(name, 'Response', source, context);
+  }
+
+  /**
+   * Names the type of a streaming method's events when it is not a declared model, and claims it:
+   * `<Resource><Method>StreamEvent` (F14; UNCONFIRMED, Stainless's name for an inline event schema
+   * is not documented).
+   *
+   * @param source - the method, as `claimParamsTypeName` takes it.
+   * @param context - the build context, whose claimed names this name joins.
+   * @returns the unique name.
+   */
+  claimStreamEventTypeName(source: IMethodBindingSource, context: ISdkModelBuildContext): string {
+    const methodName = source.methodTokens.at(-1) ?? '';
+    const name = `${source.typePrefix}${this.modelNamingService.resolveTypeName(methodName, context.casing)}${streamEventSuffix}`;
+    return this.claim(name, 'Event', source, context);
+  }
+
+  /**
+   * Claims the names of a dual-mode method's split params types (F14): the base itself, unless it is
+   * the params type name the method already claimed, and `<base>Base`, `<base>NonStreaming` and
+   * `<base>Streaming`.
+   *
+   * @param base - the base name, `params_type_name` or the method's params type name.
+   * @param paramsTypeName - the params type name the method claimed, or `null`.
+   * @param source - the method, where a clash is located.
+   * @param context - the build context, whose claimed names these names join.
+   * @returns the base all four names share. One a declared model already has is kept, after
+   *   `Model/GeneratedNameClash` (Error); one whose names another inferred type has moves, all four
+   *   names together, to the first `<base><n>` from 2 that frees them, after `Name/Collision`
+   *   (Warning), so the split types always share one base.
+   */
+  claimSplitParamsBaseName(
+    base: string,
+    paramsTypeName: string | null,
+    source: IMethodBindingSource,
+    context: ISdkModelBuildContext,
+  ): string {
+    const location = this.locateMethod(source, context);
+    const methodPath = this.formatMethodPath(source);
+    const splitNames = (candidate: string): string[] => [
+      ...(candidate === paramsTypeName ? [] : [candidate]),
+      ...splitParamsSuffixes.map((suffix) => `${candidate}${suffix}`),
+    ];
+    const declaredName = splitNames(base).find((name) => context.declaredModelNames.has(name));
+    if (declaredName !== undefined) {
+      context.collector.add({
+        code: 'Model/GeneratedNameClash',
+        severity: DiagnosticSeverity.error,
+        message: `The streaming params types of ${methodPath} are based on ${base}, and ${declaredName} is a declared model already.`,
+        location,
+        target: null,
+        fix: 'Rename the model, or set another params_type_name.',
+      });
+      return base;
+    }
+    let unique = base;
+    for (
+      let suffix = firstFallbackSuffix;
+      splitNames(unique).some((name) => context.claimedTypeNames.has(name));
+      suffix += 1
+    ) {
+      unique = `${base}${String(suffix)}`;
+    }
+    if (unique !== base) {
+      context.collector.add({
+        code: 'Name/Collision',
+        severity: DiagnosticSeverity.warning,
+        message: `The streaming params types of ${methodPath} would be based on ${base}, whose names another inferred type already has, so they are based on ${unique}.`,
+        location,
+        target: null,
+        fix: 'Set another params_type_name.',
+      });
+    }
+    splitNames(unique).forEach((name) => context.claimedTypeNames.add(name));
+    return unique;
   }
 
   /**
@@ -247,7 +331,7 @@ export class MethodTypeNamingService {
     context: ISdkModelBuildContext,
   ): string {
     const location = this.locateMethod(source, context);
-    const methodPath = source.methodTokens.filter((_token, index) => index % 2 === 1).join('.');
+    const methodPath = this.formatMethodPath(source);
     if (!/^[A-Za-z_$]/.test(name)) {
       context.collector.add({
         code: 'Schema/CannotInferName',
@@ -283,6 +367,11 @@ export class MethodTypeNamingService {
     }
     context.claimedTypeNames.add(unique);
     return unique;
+  }
+
+  /** Writes a method's dotted path from its config key tokens: `messages.batches.results`. */
+  private formatMethodPath(source: IMethodBindingSource): string {
+    return source.methodTokens.filter((_token, index) => index % 2 === 1).join('.');
   }
 
   /** The name itself when unclaimed, else the first `<name><n>` that is. */

@@ -43,9 +43,11 @@ const formatsByType: Readonly<Record<NonNullable<IMethodStreamingConfig['type']>
  *   split types, so raises nothing (stainlex's reading, UNCONFIRMED).
  * - Params that are a union are `Streaming/UnsupportedParamsStructure` (Error), and the method is
  *   left out (F14).
- * - `stream_event_model` names a declared model as `resources.*.models` links do
- *   (`<resource>.<model>`, aliases excluded); one that names none is `Model/NotFound` (Error), and
- *   the events are typed as without it: by the streamed media type's schema, else the chosen one's.
+ * - `stream_event_model` names a declared model of the method's own resource as `resources.*.models`
+ *   links do (`<resource>.<model>`, aliases excluded); one that names none there is `Model/NotFound`
+ *   (Error), and the events are typed as without it: by the streamed media type's schema, else the
+ *   chosen one's. The event type's name and the split params names are claimed by the method
+ *   binding, which owns the name claims (`MethodTypeNamingService`).
  * - `skip` lists the targets that get no streaming for the method.
  */
 export class StreamingModelService {
@@ -117,6 +119,7 @@ export class StreamingModelService {
     }
     const streamedBody = this.findStreamedBody(endpoint);
     return {
+      isConfigured: true,
       format:
         (block.type === undefined ? undefined : formatsByType[block.type]) ??
         streamedBody?.format ??
@@ -126,6 +129,7 @@ export class StreamingModelService {
       eventType:
         this.resolveEventModel(source, block, context) ??
         this.buildEventType(endpoint, streamedBody, context),
+      eventTypeName: null,
       excludedTargets: this.targetAttributeService.resolveExcludedTargets(
         { skip: block.skip },
         [],
@@ -147,10 +151,12 @@ export class StreamingModelService {
       return null;
     }
     return {
+      isConfigured: false,
       format: StreamFormat.jsonl,
       paramDiscriminator: null,
       paramsBaseName: null,
       eventType: this.buildEventType(endpoint, null, context),
+      eventTypeName: null,
       excludedTargets: [],
     };
   }
@@ -209,7 +215,10 @@ export class StreamingModelService {
    * Resolves `stream_event_model` to a use of the declared model it links to.
    *
    * @returns the model, or `null` when the block names none or, after `Model/NotFound`, names a
-   *   link no declared model has.
+   *   link no declared model of the method's own resource has. The config reference says the model
+   *   must be defined in the same resource; the catalogue gives that rule no code of its own, so a
+   *   model of another resource, parent and child resources included, is reported as not found
+   *   (stainlex's reading, UNCONFIRMED).
    */
   private resolveEventModel(
     source: IMethodBindingSource,
@@ -221,17 +230,21 @@ export class StreamingModelService {
       return null;
     }
     const name = context.modelNamesByLink.get(link);
-    if (name !== undefined) {
+    const resourcePath = source.methodTokens
+      .filter((_token, index) => index % 2 === 1)
+      .slice(0, -1)
+      .join('.');
+    if (name !== undefined && link.slice(0, link.lastIndexOf('.')) === resourcePath) {
       return { kind: TypeReferenceKind.model, name, isNullable: false, isEmptyObject: false };
     }
     const keyNames = ['stream_event_model'];
     context.collector.add({
       code: 'Model/NotFound',
       severity: DiagnosticSeverity.error,
-      message: `${this.formatStreamingKey(source, keyNames)} links to ${link}, which is not a declared model.`,
+      message: `${this.formatStreamingKey(source, keyNames)} links to ${link}, which is not a declared model of the method's resource, ${resourcePath}.`,
       location: this.locateStreamingKey(source, keyNames, context),
       target: null,
-      fix: 'Name a declared model as <resource>.<model>, or <resource>.<subresource>.<model>.',
+      fix: "Name a model the method's own resource declares, as <resource>.<model> or <resource>.<subresource>.<model>.",
     });
     return null;
   }

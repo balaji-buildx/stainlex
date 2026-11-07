@@ -134,6 +134,7 @@ describe('streaming methods (F14)', () => {
     const { model } = await buildInlineSdkModel(streamingSpec, streamingConfig);
 
     expect(requireMethod(model, 'create').streaming).toEqual({
+      isConfigured: true,
       format: StreamFormat.sse,
       paramDiscriminator: 'stream',
       paramsBaseName: 'MessageCreateParams',
@@ -143,6 +144,7 @@ describe('streaming methods (F14)', () => {
         isNullable: false,
         isEmptyObject: false,
       },
+      eventTypeName: null,
       excludedTargets: ['typescript'],
     });
   });
@@ -151,6 +153,7 @@ describe('streaming methods (F14)', () => {
     const { model } = await buildInlineSdkModel(streamingSpec, streamingConfig);
 
     expect(requireMethod(model, 'results').streaming).toEqual({
+      isConfigured: false,
       format: StreamFormat.jsonl,
       paramDiscriminator: null,
       paramsBaseName: null,
@@ -160,6 +163,7 @@ describe('streaming methods (F14)', () => {
         isNullable: false,
         isEmptyObject: false,
       },
+      eventTypeName: null,
       excludedTargets: [],
     });
   });
@@ -543,5 +547,154 @@ ${methodLines}`,
     expect(findings.map(({ code, severity }) => [code, severity])).toEqual([
       ['Config/KeyNotApplicable', 'error'],
     ]);
+  });
+});
+
+/**
+ * A spec for the streaming names (F14, task 73): an inline event object with a nested object, and a
+ * second resource's model that a `stream_event_model` link may not reach.
+ */
+const namingSpec = `openapi: 3.1.0
+info: { title: Streams, version: 1.0.0 }
+components:
+  schemas:
+    Event: { type: object, properties: { type: { type: string } } }
+    Message: { type: object, properties: { id: { type: string } } }
+    OtherEvent: { type: object, properties: { kind: { type: string } } }
+paths:
+  /messages:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { model: { type: string }, stream: { type: boolean } } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Message' } }
+            text/event-stream:
+              schema: { type: object, properties: { delta: { type: object, properties: { text: { type: string } } } } }
+  /complete:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { prompt: { type: string }, stream: { type: boolean } } }
+      responses:
+        '200': { description: ok, content: { text/event-stream: { schema: { $ref: '#/components/schemas/Event' } } } }
+`;
+
+/** Builds the naming spec with the given `messages` methods. */
+async function buildNaming(methodsYaml: string): Promise<{
+  model: ISdkModel;
+  diagnostics: readonly IDiagnostic[];
+}> {
+  return buildInlineSdkModel(
+    namingSpec,
+    `organization: { name: acme }
+environments: { production: https://api.acme.example }
+resources:
+  messages:
+    models: { event: Event, message: Message }
+    methods:
+${methodsYaml}  others:
+    models: { other_event: OtherEvent }
+`,
+  );
+}
+
+describe('streaming names (F14, task 73)', () => {
+  it('an inline event schema is named <Resource><Method>StreamEvent, with its nested objects named under it', async () => {
+    const { model } = await buildNaming(
+      '      create: { endpoint: post /messages, streaming: { param_discriminator: stream } }\n',
+    );
+    const streaming = requireMethod(model, 'create').streaming;
+
+    expect(streaming?.eventTypeName).toBe('MessageCreateStreamEvent');
+    expect(streaming?.eventType).toMatchObject({
+      kind: TypeReferenceKind.object,
+      properties: [
+        {
+          type: {
+            kind: TypeReferenceKind.object,
+            nestedName: { parentNames: ['MessageCreateStreamEvent'], name: 'Delta' },
+          },
+        },
+      ],
+    });
+  });
+
+  it('a model event type has no event type name', async () => {
+    const { model } = await buildNaming(
+      '      complete: { endpoint: post /complete, streaming: { param_discriminator: null } }\n',
+    );
+
+    expect(requireMethod(model, 'complete').streaming?.eventTypeName).toBeNull();
+  });
+
+  it('the inferred params base name does not collide with the params type it is', async () => {
+    const { model, diagnostics } = await buildNaming(
+      '      create: { endpoint: post /messages, streaming: { param_discriminator: stream } }\n',
+    );
+
+    expect(requireMethod(model, 'create').streaming?.paramsBaseName).toBe('MessageCreateParams');
+    expect(findingsOf(diagnostics, 'Name/Collision')).toEqual([]);
+  });
+
+  it('a params_type_name another dual-mode method claimed is Name/Collision, and every split name moves to the next free base', async () => {
+    const { model, diagnostics } = await buildNaming(
+      [
+        '      create: { endpoint: post /messages, streaming: { param_discriminator: stream, params_type_name: Chat } }',
+        '      complete: { endpoint: post /complete, streaming: { param_discriminator: stream, params_type_name: Chat } }',
+        '',
+      ].join('\n'),
+    );
+
+    expect(requireMethod(model, 'create').streaming?.paramsBaseName).toBe('Chat');
+    expect(requireMethod(model, 'complete').streaming?.paramsBaseName).toBe('Chat2');
+    expect(findingsOf(diagnostics, 'Name/Collision')).toMatchObject([
+      {
+        severity: 'warning',
+        message:
+          'The streaming params types of messages.complete would be based on Chat, whose names another inferred type already has, so they are based on Chat2.',
+      },
+    ]);
+  });
+
+  it('a params_type_name a declared model has is Model/GeneratedNameClash, and the name is kept', async () => {
+    const { model, diagnostics } = await buildNaming(
+      '      create: { endpoint: post /messages, streaming: { param_discriminator: stream, params_type_name: Message } }\n',
+    );
+
+    expect(requireMethod(model, 'create').streaming?.paramsBaseName).toBe('Message');
+    expect(findingsOf(diagnostics, 'Model/GeneratedNameClash')).toMatchObject([
+      {
+        severity: 'error',
+        message:
+          'The streaming params types of messages.create are based on Message, and Message is a declared model already.',
+      },
+    ]);
+  });
+
+  it('a stream_event_model in another resource is Model/NotFound, and the stream schema types the events', async () => {
+    const { model, diagnostics } = await buildNaming(
+      '      complete: { endpoint: post /complete, streaming: { param_discriminator: null, stream_event_model: others.other_event } }\n',
+    );
+
+    expect(findingsOf(diagnostics, 'Model/NotFound')).toMatchObject([
+      {
+        severity: 'error',
+        message:
+          "resources.messages.methods.complete.streaming.stream_event_model links to others.other_event, which is not a declared model of the method's resource, messages.",
+        location: {
+          config: { keyPath: 'resources.messages.methods.complete.streaming.stream_event_model' },
+        },
+      },
+    ]);
+    expect(requireMethod(model, 'complete').streaming?.eventType).toMatchObject({
+      kind: TypeReferenceKind.model,
+      name: 'Event',
+    });
   });
 });

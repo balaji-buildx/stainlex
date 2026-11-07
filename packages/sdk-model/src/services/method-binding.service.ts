@@ -5,6 +5,7 @@ import {
 } from '../constants/media-type-encoding.constant.js';
 import { isParamsField } from '../constants/parameter-presence.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
+import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { RequestEncoding } from '../enums/request-encoding.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
@@ -12,6 +13,7 @@ import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
 import type { IMethodMappingParts } from '../interfaces/i-method-mapping-parts.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
+import type { IMethodStreamingModel } from '../interfaces/i-method-streaming-model.js';
 import type { IMethodParameters } from '../interfaces/i-method-parameters.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
@@ -96,12 +98,7 @@ export class MethodBindingService {
       isResponseEnvelopePropertyRequired,
       responseTypeName,
       responseMediaType: endpoint.successResponse?.mediaType ?? null,
-      streaming: this.methodParts.streamingModelService.buildMethodStreaming(
-        source,
-        endpoint,
-        paramsTypeName,
-        context,
-      ),
+      streaming: this.buildStreaming(source, endpoint, paramsTypeName, context),
       unmodelledShapes: this.listUnmodelledShapes(endpoint, methodParameters, context),
       excludedTargets: [],
       deprecation: this.methodParts.schemaExtensionService.readDeprecation(
@@ -112,6 +109,61 @@ export class MethodBindingService {
       isDocumented: true,
       pagination: null,
       ...this.methodParts.carriedExtensionService.readOperationExtensions(endpoint, context),
+    };
+  }
+
+  /**
+   * Models how a bound method streams (`StreamingModelService`, F14), then claims its names: the
+   * event type's when it is neither a declared model nor `unknown`, with its nested objects named
+   * under it as a response type's are, and a dual-mode method's split params names.
+   *
+   * @param source - the method, with its `streaming` block.
+   * @param endpoint - its endpoint.
+   * @param paramsTypeName - its params type name, already claimed.
+   * @param context - the build context, whose claimed type names these names join.
+   * @returns the streaming model, or `null` when the method does not stream.
+   */
+  private buildStreaming(
+    source: IMethodBindingSource,
+    endpoint: IEndpoint,
+    paramsTypeName: string | null,
+    context: ISdkModelBuildContext,
+  ): IMethodStreamingModel | null {
+    const { streamingModelService, methodTypeNamingService } = this.methodParts;
+    const streaming = streamingModelService.buildMethodStreaming(
+      source,
+      endpoint,
+      paramsTypeName,
+      context,
+    );
+    if (streaming === null) {
+      return null;
+    }
+    const { eventType, paramDiscriminator, paramsBaseName } = streaming;
+    const isEventNamed =
+      eventType.kind !== TypeReferenceKind.model &&
+      !(
+        eventType.kind === TypeReferenceKind.primitive &&
+        eventType.primitive === PrimitiveKind.unknown
+      );
+    const eventTypeName = isEventNamed
+      ? methodTypeNamingService.claimStreamEventTypeName(source, context)
+      : null;
+    return {
+      ...streaming,
+      paramsBaseName:
+        paramDiscriminator === null || paramsBaseName === null
+          ? paramsBaseName
+          : methodTypeNamingService.claimSplitParamsBaseName(
+              paramsBaseName,
+              paramsTypeName,
+              source,
+              context,
+            ),
+      eventType:
+        methodTypeNamingService.nameNestedResponse(eventType, eventTypeName, source, context) ??
+        eventType,
+      eventTypeName,
     };
   }
 
