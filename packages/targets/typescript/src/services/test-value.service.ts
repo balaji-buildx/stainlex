@@ -182,7 +182,11 @@ export class TestValueService implements ITestValueRenderer {
   }
 
   /**
-   * Writes a placeholder for a required client option: `'My API Key'` for a string.
+   * Writes a placeholder for a client option the test client sets (a required option, a
+   * `required_in_tests` option or a test credential option): `'My API Key'` for a string, else the
+   * unconstrained value of its type (`0`, `true`). The option's configured `example` and `default`
+   * are not read, so the value is a placeholder even where the option's transport is constrained by
+   * the spec.
    *
    * @param option - the client option.
    * @param model - the SDK model, whose casing words the label.

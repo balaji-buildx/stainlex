@@ -239,6 +239,7 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
         '                seats:\n                  type: integer\n                  minimum: 1\n                  multipleOf: 2\n';
       const spec = readFileSync(specPath, 'utf8');
       expect(spec).toContain(requiredName);
+      expect(spec).toContain(nicknameProperty);
       writeFileSync(
         specPath,
         spec

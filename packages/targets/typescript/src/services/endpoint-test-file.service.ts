@@ -169,6 +169,8 @@ export class EndpointTestFileService {
    * Writes the client every test shares: the required options, the `required_in_tests` options and
    * the credential options of the test alternative (`IClientModel.testCredentialOptionNames`, P12-c)
    * with placeholder values, pointed at the mock server unless `TEST_API_BASE_URL` names another.
+   * Which security alternative Stainless fills in its own tests, and the rule for choosing it, are
+   * UNCONFIRMED (D38).
    */
   private buildClientConstant(model: ISdkModel): string {
     const { options: clientOptions, testCredentialOptionNames } = model.client;

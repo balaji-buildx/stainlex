@@ -164,7 +164,9 @@
  * `node` in the map, a method's reason winning over `disable_mock_tests`, and the skip comment's
  * wording.
  * `client_settings.opts.*.required_in_tests` is honoured from M2c task 122: the generated test client
- * sets the option.
+ * sets the option. Which options the test client sets beyond it (the credential options of one
+ * satisfiable security alternative, `IClientModel.testCredentialOptionNames`) and the rule for
+ * choosing that alternative are stainlex's own, UNCONFIRMED against Stainless (D38).
  */
 export const honouredKeys: readonly string[] = [
   'organization.name',

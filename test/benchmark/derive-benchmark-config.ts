@@ -63,7 +63,8 @@ export function deriveMethods(spec: IBenchmarkSpec): IDerivedMethod[] {
  * nullable client option of the same name. The generated test client sets the options of one
  * satisfiable security alternative (`IClientModel.testCredentialOptionNames`, the AND pair
  * `api_email` + `api_key`, or `api_token`), so nullable options clear
- * `ClientOpt/UnnecessarilyRequired` without leaving the tests credential-less (OD-4, M2c task 122).
+ * `ClientOpt/UnnecessarilyRequired` without leaving the tests credential-less (OD-4, M2c task 122;
+ * which alternative Stainless fills in its own tests is UNCONFIRMED, D38).
  */
 const credentialSchemeNames: readonly string[] = ['api_token', 'api_key', 'api_email'];
 

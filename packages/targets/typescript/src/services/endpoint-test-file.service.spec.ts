@@ -337,6 +337,19 @@ describe('EndpointTestFileService', () => {
       );
     });
 
+    it('required_in_tests on a nullable non-string option sets its type’s unconstrained value, not its example or default', () => {
+      const retryBudget = {
+        ...nullableKey,
+        name: 'retry_budget',
+        type: PrimitiveKind.integer,
+        isRequiredInTests: true,
+        example: 7,
+        defaultValue: 3,
+      };
+
+      expect(buildWithClient([retryBudget], [])).toContain('retryBudget: 0,');
+    });
+
     it('a nullable option that is neither a test credential nor required_in_tests is left out', () => {
       expect(buildWithClient([nullableKey], [])).not.toContain('apiKey');
     });
