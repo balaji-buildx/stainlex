@@ -16,9 +16,9 @@ import { scenariosDirectory } from '../../packages/conformance/src/index.js';
 /**
  * M2a conformance, end to end (harness plan task 19, F20): every scenario under
  * `packages/conformance/scenarios/<row>/<id>.yml` runs through `runConformance` against the
- * TypeScript target, each against the SDK the pipeline builds from its fixture. The run names every
- * scenario id as a pattern, so it is filtered and the row audit does not run: rows still without a
- * scenario do not fail it until the coverage assertions land (M2b task 85).
+ * TypeScript target, each against the SDK the pipeline builds from its fixture. The run is
+ * unfiltered, so the runner's row audit runs too: every contract row needs a passing scenario, and
+ * every documented item its own (F20 acceptance 1, M2b task 85).
  *
  * There is one `it` per scenario id, read from the scenarios directory when the file is collected,
  * so adding a scenario needs no edit here (plan page, "Adding a scenario"). `vitest run --project e2e
@@ -77,8 +77,9 @@ const splitPartPattern = /^-[a-z]$/;
 
 /**
  * Every documented item and the scenario that proves it, declared once (M2b task 85): F16's ten
- * statuses, F14's five handler actions, F19's query formats and F15's multipart array formats. A
- * missing scenario fails the run naming its item.
+ * statuses, F14's five handler actions, F19's query formats, F15's multipart array formats and
+ * F13's pagination kinds (protocol task 55's fixture). A missing scenario fails the run naming its
+ * item.
  *
  * @remarks
  * The query formats are those protocol task 52 proves by scenario: `indices` and array `brackets`
@@ -100,6 +101,14 @@ const documentedItemScenarios: readonly IDocumentedItemScenario[] = [
   { item: 'query nested dots', scenarioId: 'f19-acceptance-1-b' },
   { item: 'multipart array repeat', scenarioId: 'f15-acceptance-2' },
   { item: 'multipart array brackets', scenarioId: 'f15-acceptance-3' },
+  { item: 'pagination cursor_id', scenarioId: 'f13-acceptance-1' },
+  { item: 'pagination cursor', scenarioId: 'f13-acceptance-2' },
+  { item: 'pagination cursor_url', scenarioId: 'f13-acceptance-3' },
+  { item: 'pagination offset', scenarioId: 'f13-offset' },
+  { item: 'pagination page_number', scenarioId: 'f13-page-number' },
+  { item: 'pagination fake_page', scenarioId: 'f13-fake-page' },
+  { item: 'pagination body placement', scenarioId: 'f13-body-location' },
+  { item: 'pagination continue_on_empty_items', scenarioId: 'f13-acceptance-4-b' },
 ];
 
 describe('M2a conformance: every scenario against the TypeScript target', () => {
@@ -112,7 +121,7 @@ describe('M2a conformance: every scenario against the TypeScript target', () => 
   beforeAll(async () => {
     report = await core.runConformance({
       target: 'typescript',
-      scenarioPatterns: scenarioIds,
+      scenarioPatterns: null,
       runtime: null,
     });
   }, testTimeoutMs);
@@ -162,6 +171,14 @@ describe('M2a conformance: every scenario against the TypeScript target', () => 
         return requiredIds.filter((id) => !isPassed(id));
       });
       expect(missingIds).toEqual([]);
+    },
+    testTimeoutMs,
+  );
+
+  it(
+    'every contract row has a passing scenario',
+    () => {
+      expect(report.uncoveredRows).toEqual([]);
     },
     testTimeoutMs,
   );
