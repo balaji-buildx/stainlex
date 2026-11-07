@@ -278,7 +278,9 @@ describe('ClientModelService', () => {
     expect(client.environmentVariablePrefix).toBe('ACME_CORP');
     expect(client.options).toEqual([]);
   });
+});
 
+describe('ClientModelService security schemes', () => {
   it('describes an apiKey scheme with its name and location, a digest scheme, and leaves out a scheme it cannot describe', async () => {
     const configText = [
       'organization: { name: acme }',
