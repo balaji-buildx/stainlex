@@ -284,3 +284,9 @@ and the endpoint test file's `UnwritableSdkModelException`, because no user inpu
 it is no longer dropped silently (P1). The `Migration/DeprecatedTarget` Warning names the value, for
 example "…read as targets.typescript, without its edition node.2025-10-08", and the fix asks the user
 to delete it. The edition mapping itself stays UNCONFIRMED.
+**Status note, 2026-11-07 (M2b task 87, MB-15, D72).** The matrix was rerun with all 117 scenarios and all 12
+rows covered. Node 22.23.4 passed 117/117. Bun 1.2.19 passed 112/117 at first: Bun's built-in `ws` passes a
+close reason as a string, so four websocket scenarios failed. `e66d194` fixed that in `internal/ws/node-socket.ts`
+and Bun then passed 116/117. The one left, `uploads/f15-acceptance-5`, is a 32 MiB streamed download that stalls
+after its first 64 KiB on Bun. Its cause is not found; owner: the M3 runtime-matrix work (D72). Node 18 and Deno
+are gaps until M3. The full table is on [F20](f20-target-contract.md).

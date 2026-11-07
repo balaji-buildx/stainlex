@@ -9,7 +9,7 @@ Companion to [pending work](pending-work.md). Task 86 swept the M2b and M2a ledg
 overnight decision log (OD-40 sets the owners for the first batch). Each row is dated 2026-11-07, names an owner, and
 cites the task or ruling it came from. Owner `none` means no task is scheduled; the item is recorded, not forgotten.
 Rows are removed when they land, as on the main page. The parity amendment and the final tallies are written in
-part 2, after task 87's proof run, so they are absent here.
+part 2 (section 7), after task 87's proof run.
 
 ## 1. Owed to the closing tasks
 
@@ -99,6 +99,44 @@ Recorded so the second M2a merge is not read as complete. The first M2a merge in
   with `MethodImportService`, `renderDefaultedBody`, `renderResourceHeaders` and the OD-26 names added.
 - **UNCONFIRMED behaviours:** each is already labelled on its feature page's status note (the draft's section 3 lists
   them by ruling). None gains a source here.
+
+## 7. Part 2 appends (2026-11-07, after the task 87 proof run)
+
+Task 87 proved the M2b tip at `e66d194` (conformance 117 passed, 0 failed, 12/12 rows; parity 39 passed, 3 skipped).
+Section 1's rows owned by tasks 85 and 87 are closed by that run, except as listed here. The parity amendment is
+[section 14 of the parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md).
+
+| Item | Owner | Source |
+|---|---|---|
+| Bun 1.2.19 `uploads/f15-acceptance-5` (the 32 MiB download) times out after 60 s with only the first 64 KiB written; a bare Bun `fetch` with `pipeline` is fine, so the cause is in the SDK and driver path and is not found | M3, runtime matrix (D72); proposed by task 87, not yet confirmed | task 87 report |
+| A WebSocket upgrade rejected with 401 under OAuth2 does not invalidate or replay the token; M2a's replay lives only in `makeRequest`. Untested | M3, F14 and F11 | M2a integration review 2, concern 3 |
+| An enabled target with no writer, whose inner undocumented keys go unreported (P1) | M3, F20 | task 85, OD-40 |
+| A verb target on `webSocketSession` is refused as "mode not available"; neither side specified it | none | M2a integration review 2, concern 4 |
+| The runtime-matrix gap: Node 18 and Deno are not installed and not run | M3 (D72) | task 87 report |
+| `pnpm check` was run in its parts, not as one command | none | task 87 report, concern 3 |
+| `e66d194` widens an SDK runtime file (`internal/ws/node-socket.ts`) beyond a "record only" proof run; it only widens what is accepted | none (recorded for review) | task 87 report, concern 2 |
+| `wire.models.list.page-result` is still an expected failure (the derived config has no `pagination` block) | M2a Task 55 (section 5) | parity gate plan section 14 |
+| Benchmark (Task 88) and the "at most 100 refused methods" bound | combined M2c run (OD-48) | OD-48 |
+
+**Decision-log amendments.** The overnight decision log already carries all three: the OD-15 amendment (the separate
+`unknownScenarioIds` list is retired by task 83), OD-33 (it narrows OD-12) and OD-34 (it diverges from lithic). Nothing
+is owed.
+
+**OD-9 correction.** The M2a pages' "42/3" is corrected in
+[parity gate plan section 13](../07-implementation/phase-1/parity-gate-plan-v1.md) (M2a task 56, task 57), which
+supersedes it with 43 / 3. Section 14 carries the M2b figure.
+
+**Derivation log.** The merged 39 / 3 entry the integration report found missing is now in
+`test/parity/anthropic-0.85.0/derivation-log.md`.
+
+**Names to confirm (suggest-and-confirm; the user decides), from the two M2a integrations.** All three are
+UNCONFIRMED:
+- `createClientAuthHeaderService` (private function in `typescript.module.ts`);
+- `ClientModelService.resolveClientNames`;
+- the `ResolvedTarget` alias in `call-runner.ts`.
+
+**Index statuses flipped** by part 2: F17 `built`; F14, F15 and F20 `in-progress` (each owns an item above). F42's
+"Built" note (`f42-stainlex-cli.md`, task 83) was verified present.
 
 ## Related
 

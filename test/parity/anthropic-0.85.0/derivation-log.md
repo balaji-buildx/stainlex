@@ -195,3 +195,13 @@ F14's writer lifts the streaming and JSON Lines refusals, so the derived config 
 Both promotions were first predicted by reading the code. The controller's parity run found
 `stainless-headers` failing on `x-stainless-timeout`, which led to OD-42. After fix round 1 the case was
 re-run, filtered, and passes.
+
+## M2b close: the merged tally, 39 passed and 3 skipped (task 86 part 2, 2026-11-07)
+
+The task 87 proof run (`e66d194`, parity unfiltered) shows 39 passed and 3 skipped. This is M2a's 43 and 3, less the
+four `refuse.*` cases that tasks 69 and 73 retired (43 to 41 to 39), with M2a's two promotions
+(`wire.models.retrieve.stainless-headers` and `wire.models.retrieve.user-agent`) counted as must-pass. They sat as M2
+expected failures, which already counted as passed, so the count did not move, and they now pass as real comparisons.
+Skipped: `request-id`, `auth-headers` and `api-headers` (`needsRealConfig`). `wire.models.list.page-result` is still an
+expected failure at `m2`. The case-by-case table is in
+[the parity gate plan, section 14](../../../wiki/07-implementation/phase-1/parity-gate-plan-v1.md).

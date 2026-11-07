@@ -1,7 +1,7 @@
 ---
 id: F17
 title: Webhook verification and unwrap
-status: specified
+status: built
 area: runtime
 phase: 1
 depends_on: [F1, F6, F7, F10, F16]
@@ -198,6 +198,8 @@ table), which cover acceptance 1 to 5. Still owed:
   [pending work](../05-roadmap/pending-work-m2b-close.md).
 - A `concurrent` call with an expected `missing` cannot load; scenarios use `await` only (parked).
 - The runtime-matrix rerun is owed to task 87. The index status stays `specified` until then.
+
+**Status note, 2026-11-07 (M2b close, part 2 of task 86).** The index status moves from `specified` to `built`: acceptance 1 to 5 pass in the task 87 proof run, and under ruling M74 the open items listed above are not Must-dos of this page.
 
 ---
 

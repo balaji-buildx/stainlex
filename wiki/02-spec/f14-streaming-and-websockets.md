@@ -1,7 +1,7 @@
 ---
 id: F14
 title: Streaming (SSE / JSONL) and WebSockets
-status: specified
+status: in-progress
 area: runtime
 phase: 1
 depends_on: [F6, F7, F10, F12, F16]
@@ -335,6 +335,8 @@ Acceptance 1 to 5 each have a passing scenario; acceptance 2 was met after the M
   [pending work](../05-roadmap/pending-work-m2b-close.md).
 - The runtime-matrix rerun over these scenarios is owed to task 87. The index status stays `specified` until task 87's
   proof run; part 2 of task 86 flips it.
+
+**Status note, 2026-11-07 (M2b close, part 2 of task 86).** The index status moves from `specified` to `in-progress`: acceptance 1 to 5 pass in the task 87 proof run (conformance 117 passed, 0 failed, 12/12 rows), and the runtime-matrix rerun is done (see [F20](f20-target-contract.md)). The Bun websocket close-reason failure was fixed in `e66d194`. Still owed to F14 (M3): `streamingMethodShape` refusals and `stream_event_model`. A WebSocket upgrade rejected with 401 under OAuth2 does not replay the token (M3, F14 and F11).
 
 ---
 

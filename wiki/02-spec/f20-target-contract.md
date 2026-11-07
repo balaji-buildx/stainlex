@@ -1,7 +1,7 @@
 ---
 id: F20
 title: Target contract and conformance suite
-status: specified
+status: in-progress
 area: target
 phase: 1
 depends_on: [F3, F4, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19]
@@ -221,3 +221,46 @@ compile still uses stainlex's own Node; only the driver run moves to the given e
   `authentication` and `pagination` rows (protocol tasks 46 and 55).
 - The skipped-target undocumented key (OD-40 item 1) was already fixed by `8638c2f`. Its test was re-proved to
   bite.
+
+**Status note, 2026-11-07 (M2b task 87, the proof run).** Run on branch `m2b-lane-c-87`, from `095fd58` and both
+M2a merges (`283983c`, `40831a7`), on Node 24.16.0. The final figures are at `e66d194`, which adds the Bun fix below.
+- `pnpm harness && pnpm lint && pnpm typecheck && pnpm build`: exit 0. These, the unit run and e2e are the parts of
+  `pnpm check`, run one at a time.
+- Unit and unit-process (`--maxWorkers=2`): 234 files, 3,106 tests passed (3,105 at `095fd58`, plus the Bun test).
+- e2e: 4 files, 144 tests passed. `m2a-conformance` has 122 of them, Task 85's coverage assertions included.
+- Parity, unfiltered, so `build.adapted` is included: **39 passed, 3 skipped**. That is M2a's 43/3 less the four
+  refusals retired by tasks 69 and 73, and the second M2a merge did not change it. Passed: 19 M0 (with
+  `build.adapted`), 6 M1, 3 M2a, 4 M2b, four expected failures (2 M2, 2 M3, `wire.models.list.page-result` among
+  them), 2 workspace and 1 adaptations. Skipped: `request-id`, `auth-headers` and `api-headers`, which need the real
+  config.
+- `python tools/verify-wiki.py`: PASS.
+- **Acceptance 1 is met.** `stainlex conformance --target typescript` exits 0 with 117 passed, 0 failed and rows
+  covered 12/12. `retries/f20-acceptance-2` and `streaming/f14-acceptance-5` pass.
+- The runtime matrix replaces the 15-scenario table above. It never gates.
+
+| Runtime | Passed | Failed | Cause of each failure |
+|---|---|---|---|
+| Node 24.16.0 (default) | 117/117 | 0 | none |
+| Node 22.23.4 | 117/117 | 0 | none, before and after the fix |
+| Bun 1.2.19, first run | 112/117 | 5 | see the two causes below |
+| Bun 1.2.19, at `e66d194` | 116/117 | 1 | `uploads/f15-acceptance-5`, as below |
+| Node 18, Deno | not run | not run | gap until M3 (D72): not installed |
+
+- Four websocket scenarios failed on Bun: `f14-acceptance-5`, `f14-websocket-exchange`, `f14-websocket-header-key`
+  and `f14-websocket-no-reconnect-1000`. Bun's built-in `ws` passes the close reason as a string, which a probe
+  confirmed, and `decoder.decode` threw. Fixed in the runtime's `internal/ws/node-socket.ts` by `e66d194`, red
+  test first. All 20 streaming scenarios then pass on Bun and on Node 24.
+- `uploads/f15-acceptance-5`, the 32 MiB download, times out after 60 s on Bun, and also when run alone. Only the
+  first 64 KiB chunk reaches `download.bin`. A bare Bun `fetch` with `pipeline` against a server that holds back
+  after 1 MiB writes the whole 1 MiB, with or without `content-length`, so the stall is somewhere in the SDK and
+  driver path. Its cause is not found, and the fix is not small. Owner: the M3 runtime-matrix work (D72).
+- The `internal/oauth.ts` exclusion is on the `tokenUrl` condition (`isClientCredentialsScheme`), as amendment 6
+  asks.
+
+**Status note, 2026-11-07 (M2b close, part 2 of task 86).** The index status moves from `specified` to
+`in-progress`. Acceptance 1, 2, 5 and 6 pass in the task 87 proof run; the task 87 report records no evidence for
+acceptance 3 and 4, so they are not claimed here. Still owed: an enabled target with no writer whose inner
+undocumented keys go unreported (owner M3, F20; the skipped-target case of OD-40 is fixed), and the Bun
+`uploads/f15-acceptance-5` stall above (owner M3, D72). **Benchmark:** M2b's benchmark (Task 88) is deferred to the
+combined M2c run (OD-48), so the "at most 100 refused methods" bound is checked once, on the M2c-era tip. Owners are
+in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).

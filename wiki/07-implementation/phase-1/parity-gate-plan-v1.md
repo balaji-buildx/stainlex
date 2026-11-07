@@ -268,3 +268,37 @@ from the tally above: task 34 adds no parity case and moves none. `stainless-hea
 still an expected failure at `m2`, and `adaptations` is empty. The brief's pin that `page-result` passes at
 M2a is not met; its owner is in pending work. `stripHeaderParameters` no longer appears in `packages/` or
 `test/`.
+
+## 14. Amendments during M2b (2026-11-07)
+
+This amends §5, §11 and §13. It explains the M2b tally that §13 left open (OD-44).
+
+- **Final M2b tally: 39 passed, 3 skipped (OD-44).** This is the task 87 proof run at `e66d194`, parity unfiltered
+  (so `build.adapted` is included), on the M2b branch with both M2a merges (`283983c`, `40831a7`). The second
+  M2a merge did not change the figure. Before and after the Bun fix, the run is the same. Case by case, from
+  §13's 43 passed and 3 skipped at the M2a close:
+  - **-4 passed:** the refusals that tasks 69 and 73 retired. M2a still had four `refuse.*` cases, for multipart,
+    binary, streaming and JSON Lines. M2b replaced them with four wire cases and removed the refusals: 43 to 41 at
+    task 69, then to 39 at task 73. `m0RefuseCases` is now empty.
+  - **+2 promotions, no change in count:** `wire.models.retrieve.stainless-headers` and
+    `wire.models.retrieve.user-agent` moved from the M2 expected failures to the M2a must-pass group (client task
+    32). They now run and pass. An expected failure already counted as passed, so the count did not move (CP6).
+  - **Skipped (3), unchanged:** `wire.models.retrieve.request-id`, `auth-headers` and `api-headers`, which need the
+    real config.
+- **The 39 passed**, by group:
+
+  | Group | Count | Cases |
+  |---|---|---|
+  | M0 | 19 | the 18 `wire.models.*` cases and `build.adapted-passes-own-tests` |
+  | M1 | 6 | the messages and batches wire cases, `surface.api-md-type-names` and `surface.acronym-casing` |
+  | M2a | 3 | `raw-response`, `stainless-headers` and `user-agent` (`request-id` is skipped) |
+  | M2b | 4 | `wire.beta.files.upload.multipart`, `wire.beta.files.download.binary`, `wire.messages.create.streaming` and `wire.messages.batches.results.jsonl` |
+  | M2 expected failures | 2 | `wire.models.list.page-result` and `compile.real-api-resources-tests` |
+  | M3 expected failures | 2 | `wire.all-33-methods` and `surface.check-2-diff` |
+  | Workspace and adaptations | 3 | `parity-workspace.spec.ts` (2) and `adaptations.spec.ts` (1) |
+
+- **`wire.models.list.page-result` is still an expected failure at `m2`.** The derived config has no `pagination`
+  block. Owner: the parity gate's M2 widening, held by M2a Task 55 in
+  [M2b close: pending work](../../05-roadmap/pending-work-m2b-close.md) (section 5).
+- **Derivation log.** The integration report found no entry for the merged 39 / 3. A dated entry now sits at the end
+  of `test/parity/anthropic-0.85.0/derivation-log.md` (task 86 part 2).

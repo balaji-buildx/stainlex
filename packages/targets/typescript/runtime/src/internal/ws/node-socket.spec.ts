@@ -76,4 +76,14 @@ describe('openNodeSocket', () => {
     expect(listeners.onError).toHaveBeenCalledWith(failure);
     expect(listeners.onClose).toHaveBeenCalledWith(1006, 'gone');
   });
+
+  it('hands on a close reason given as a string, as Bun 1.2 `ws` gives it', () => {
+    const listeners = recordListeners();
+    openNodeSocket(FakeNodeWebSocket, new URL('ws://localhost/'), {}, listeners);
+    const built = FakeNodeWebSocket.built[FakeNodeWebSocket.built.length - 1];
+
+    built?.fire('close', 1000, 'bye');
+
+    expect(listeners.onClose).toHaveBeenCalledWith(1000, 'bye');
+  });
 });
