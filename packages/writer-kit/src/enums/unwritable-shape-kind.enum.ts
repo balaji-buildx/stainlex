@@ -118,6 +118,16 @@ export enum UnwritableShapeKind {
    * connection options only, so no value could fill them.
    */
   webSocketPathParameter = 'webSocketPathParameter',
+  /**
+   * A WebSocket method (F14) whose server events are not all objects declaring the discriminator, or
+   * whose query is not an object: the runtime's connection class cannot be typed with them.
+   */
+  webSocketEventShape = 'webSocketEventShape',
+  /**
+   * A WebSocket method (F14) whose event or query type name another written type already has, which
+   * would declare or export one name twice.
+   */
+  webSocketTypeNameClash = 'webSocketTypeNameClash',
   /** A `type: webhook_unwrap` method (F17), written from task 80. */
   webhookUnwrapMethod = 'webhookUnwrapMethod',
 }

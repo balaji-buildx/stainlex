@@ -13,9 +13,11 @@ import { sdkTestScript } from '../constants/sdk-test-script.constant.js';
 import {
   sdkWebSocketDependencies,
   webSocketPeerPackageName,
+  webSocketPeerRange,
 } from '../constants/sdk-web-socket-dependencies.constant.js';
 import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
 import type { ICheckConfigContext } from '../interfaces/i-check-config-context.js';
+import type { ISdkPackageDependencyFields } from '../interfaces/i-sdk-package-dependency-fields.js';
 
 /** The directories the SDK's sources and tests live in, relative to the package root. */
 const sourceDirectories = ['src', 'tests', 'examples'];
@@ -42,7 +44,8 @@ const typesScope = '@types/';
  * @remarks
  * Shaped like a lithic-node v0.143.0 repository (F34). The package has no `dependencies`: the SDK
  * runs on native `fetch` alone (P4). An SDK with a written websocket method also declares `ws` as a
- * peer dependency, optional unless `settings.require_websocket_dependencies` (D23, MB-6), and `ws`
+ * peer dependency at the reference's range (OD-27), optional unless
+ * `settings.require_websocket_dependencies` (D23, MB-6), and `ws`
  * and `@types/ws` as devDependencies, so its own lint and tests resolve them (F21; OA `package.json`,
  * WS-M2b 7). Whether it has one is the target's own rule, `hasWrittenWebSocketMethod`, so the
  * dependency is declared exactly when the WebSocket classes and runtime are written. The test scripts are run through `bash` by `package.json`
@@ -80,7 +83,8 @@ export class TypeScriptPackageFilesService {
    * @throws MissingPackageNameException when `targets.typescript.package_name` is absent.
    * @remarks
    * - The tsconfig extends the SDK's own, so it checks exactly the SDK's files with its options,
-   *   and adds only where the SDK's `@types` devDependencies are installed.
+   *   and adds only where the SDK's `@types` devDependencies are installed: the same set its
+   *   `package.json` declares, so a websocket SDK's `@types/ws` is found with the rest (OD-28).
    * - The Jest config is the SDK's `jest.config.ts` with its preset written out, because the preset
    *   names its transformer `ts-jest`, which Jest would look for above the SDK. Its `rootDir` is
    *   the SDK, and ts-jest type-checks with the check-only tsconfig.
@@ -88,8 +92,8 @@ export class TypeScriptPackageFilesService {
    */
   buildCheckConfigFiles(model: ISdkModel, context: ICheckConfigContext): readonly IOutputFile[] {
     const packageName = this.requirePackageName(model);
-    const typePackageNames = Object.keys(sdkDevDependencies).filter((name) =>
-      name.startsWith(typesScope),
+    const typePackageNames = Object.keys(this.buildDependencyFields(model).devDependencies).filter(
+      (name) => name.startsWith(typesScope),
     );
     const typeRoots = typePackageNames.map((name) =>
       dirname(context.resolvePackageDirectory(name)),
@@ -156,10 +160,11 @@ export class TypeScriptPackageFilesService {
    *
    * @param model - the SDK model, which says whether the SDK has a websocket method and whether
    *   `settings.require_websocket_dependencies` makes `ws` required.
-   * @returns `devDependencies`, sorted by name as npm writes them, then `peerDependencies` and,
-   *   unless `ws` is required, `peerDependenciesMeta` marking it optional.
+   * @returns `devDependencies`, sorted by name as npm writes them, then `peerDependencies` (`ws` at
+   *   the reference's range, OD-27) and, unless `ws` is required, `peerDependenciesMeta` marking it
+   *   optional.
    */
-  private buildDependencyFields(model: ISdkModel): object {
+  private buildDependencyFields(model: ISdkModel): ISdkPackageDependencyFields {
     if (!hasWrittenWebSocketMethod(model)) {
       return { devDependencies: sdkDevDependencies };
     }
@@ -168,9 +173,7 @@ export class TypeScriptPackageFilesService {
         ([first], [second]) => (first < second ? -1 : 1),
       ),
     );
-    const peerDependencies = {
-      [webSocketPeerPackageName]: sdkWebSocketDependencies[webSocketPeerPackageName],
-    };
+    const peerDependencies = { [webSocketPeerPackageName]: webSocketPeerRange };
     return model.client.requiresWebSocketDependencies
       ? { devDependencies, peerDependencies }
       : {

@@ -1,11 +1,16 @@
-import type { ISdkModel } from '@stainlex/sdk-model';
+import type { ISdkModel, IWebSocketMethodModel } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import {
   browserWebSocketFileName,
   nodeWebSocketFileName,
 } from '../constants/resource-file-paths.constant.js';
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
+import {
+  declaresEventProperty,
+  isObjectEventType,
+} from '../constants/web-socket-event-shape.constant.js';
 import {
   findWrittenWebSocketMethod,
   isBrowserWebSocketWritten,
@@ -18,6 +23,7 @@ import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-fi
 import type { IWebSocketClassFile } from '../interfaces/i-web-socket-class-file.js';
 import type { IWebSocketClassScope } from '../interfaces/i-web-socket-class-scope.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
+import type { ResourceTypeDeclarationService } from './resource-type-declaration.service.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -54,19 +60,23 @@ const pathParameterPattern = /\{[^}]*\}/;
  *   the browser class with the global one.
  * - Only `ws.ts` imports `ws`, and no generated file imports either class file, so the SDK's root
  *   import never loads `ws` (Review Focus 4; OA re-exports only option types, WS-M2b 2).
- * - A path with path parameters is refused (`listWebSocketShapes`): the classes take the client
- *   and the connection options only.
+ * - `listWebSocketShapes` refuses what would not compile: a path with path parameters (the classes
+ *   take the client and the connection options only), server events or a query the runtime's type
+ *   parameters do not accept, and a type name another type already has.
  */
 export class WebSocketFileService {
   /**
    * @param resourceLayoutService - places the class files and writes import specifiers.
    * @param typeScriptNamingService - names the classes and the types they use.
    * @param sourceFileRendererService - describes the imports and doc comments.
+   * @param resourceTypeDeclarationService - names the event and query types the resource file
+   *   declares, and the other types the SDK declares.
    */
   constructor(
     private readonly resourceLayoutService: ResourceLayoutService,
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly sourceFileRendererService: SourceFileRendererService,
+    private readonly resourceTypeDeclarationService: ResourceTypeDeclarationService,
   ) {}
 
   /**
@@ -130,28 +140,126 @@ export class WebSocketFileService {
   }
 
   /**
-   * Lists what a written resource's websocket method cannot be written with: a path with path
-   * parameters, which neither class could fill.
+   * Lists what the written resources' websocket methods cannot be written with, resource by
+   * resource:
+   * - a path with path parameters, which neither class could fill;
+   * - server events that are not all objects declaring the discriminator, or a query that is not
+   *   an object, which the runtime's `WebSocketConnection` cannot be typed with;
+   * - an event or query type name another written type already has, which would declare or export
+   *   one name twice.
    *
-   * @param location - the written resource.
-   * @returns the shapes; none for a resource without a written websocket method.
+   * @param locations - every written resource.
+   * @param model - the SDK model, as the writer writes it: its declared models, and its methods'
+   *   inferred type names.
+   * @returns the shapes, in resource order, each at its method's config key; none for an SDK
+   *   without a written websocket method.
    */
-  listWebSocketShapes(location: IResourceLocation): IUnwritableShape[] {
-    const method = findWrittenWebSocketMethod(location.resource);
-    if (method === null || !pathParameterPattern.test(method.path)) {
-      return [];
-    }
+  listWebSocketShapes(
+    locations: readonly IResourceLocation[],
+    model: ISdkModel,
+  ): IUnwritableShape[] {
+    const typeNames = locations.flatMap((location) =>
+      this.resourceTypeDeclarationService
+        .listWebSocketTypes(location, model)
+        .map(({ name }) => name),
+    );
+    const takenNames = new Set([
+      ...this.listOtherTypeNames(locations, model),
+      ...typeNames.filter((name, index) => typeNames.indexOf(name) !== index),
+    ]);
+    return locations.flatMap((location) => {
+      const method = findWrittenWebSocketMethod(location.resource);
+      if (method === null) {
+        return [];
+      }
+      const subject = `websocket method ${[...location.names, method.name].join('.')}`;
+      const toShape = (kind: UnwritableShapeKind, problem: string): IUnwritableShape =>
+        toUnwritableShape(kind, null, `${subject}: ${problem}`, method.configKeyPath);
+      const clashingNames = this.resourceTypeDeclarationService
+        .listWebSocketTypes(location, model)
+        .filter(({ name }) => takenNames.has(name));
+      return [
+        ...(pathParameterPattern.test(method.path)
+          ? [
+              toShape(
+                UnwritableShapeKind.webSocketPathParameter,
+                `its path ${method.path} has path parameters, which the WebSocket classes cannot fill`,
+              ),
+            ]
+          : []),
+        ...this.listEventProblems(method, model).map((problem) =>
+          toShape(UnwritableShapeKind.webSocketEventShape, problem),
+        ),
+        ...clashingNames.map(({ name }) =>
+          toShape(
+            UnwritableShapeKind.webSocketTypeNameClash,
+            `its type name ${name} is a name another type already has`,
+          ),
+        ),
+      ];
+    });
+  }
+
+  /**
+   * Says what about a method's event and query types the runtime's `WebSocketConnection` cannot be
+   * typed with: `ServerEvent extends object`, `Discriminator extends keyof ServerEvent` and
+   * `Query extends object` (task 76).
+   *
+   * @param method - the written websocket method.
+   * @param model - the SDK model, whose declared models a model reference is read through.
+   * @returns the problems, worded to follow the method; none when both types fit.
+   */
+  private listEventProblems(method: IWebSocketMethodModel, model: ISdkModel): string[] {
+    const { serverEvent, serverDiscriminator, query } = method;
+    const isServerEventTyped =
+      isObjectEventType(serverEvent, model.models) &&
+      declaresEventProperty(serverEvent, serverDiscriminator, model.models);
     return [
-      toUnwritableShape(
-        UnwritableShapeKind.webSocketPathParameter,
-        null,
-        `websocket method ${[...location.names, method.name].join('.')}: its path ${method.path} has path parameters, which the WebSocket classes cannot fill`,
-        method.configKeyPath,
+      ...(isServerEventTyped
+        ? []
+        : [
+            `its server events are not all objects declaring ${serverDiscriminator}, which the WebSocket classes need`,
+          ]),
+      ...(query === null || isObjectEventType(query, model.models)
+        ? []
+        : ['its query is not an object, which the WebSocket classes need']),
+    ];
+  }
+
+  /**
+   * Lists the names the SDK's other types have: every written model's, and every inferred type name
+   * of the written methods (their response and params types and page aliases).
+   *
+   * @param locations - every written resource.
+   * @param model - the SDK model.
+   * @returns the names, possibly repeated.
+   */
+  private listOtherTypeNames(locations: readonly IResourceLocation[], model: ISdkModel): string[] {
+    const { resourceLayoutService, resourceTypeDeclarationService } = this;
+    const methodLists = [
+      model.client.methods,
+      ...locations.map(({ resource }) => resource.methods),
+    ];
+    return [
+      ...model.models
+        .filter(({ excludedTargets }) => !excludedTargets.includes(typescriptTarget))
+        .map(({ name }) => name),
+      ...methodLists.flatMap((methods) =>
+        resourceTypeDeclarationService.listMethodTypeNames(
+          resourceLayoutService.listWrittenMethods(methods),
+          model,
+        ),
       ),
     ];
   }
 
-  /** Builds one class file: its imports, then the class. */
+  /**
+   * Builds one class file: its imports, then the class.
+   *
+   * @param classFile - the class's file, name and socket opener.
+   * @param scope - the resource, its method, the names and the client class.
+   * @returns the source file.
+   */
   private buildClassFile(
     classFile: IWebSocketClassFile,
     scope: IWebSocketClassScope,
@@ -188,6 +296,10 @@ export class WebSocketFileService {
   /**
    * Declares one WebSocket class: a constructor that connects at once, and the `openSocket`
    * override that opens its kind of socket.
+   *
+   * @param classFile - the class's name, runtime note and socket opener.
+   * @param scope - the method, the names and the client class.
+   * @returns the class declaration.
    */
   private buildClassDeclaration(
     classFile: IWebSocketClassFile,
@@ -235,7 +347,14 @@ export class WebSocketFileService {
     };
   }
 
-  /** Imports named bindings of one generated file into another. */
+  /**
+   * Imports named bindings of one generated file into another.
+   *
+   * @param fromPath - the importing file.
+   * @param toPath - the imported file.
+   * @param namedBindings - the bindings, each optionally `type`-prefixed.
+   * @returns the import statement.
+   */
   private importFrom(
     fromPath: string,
     toPath: string,

@@ -1,13 +1,13 @@
 /**
- * The WebSocket packages a TypeScript SDK with a written websocket method declares, by name, at the
- * exact versions `@stainlex/conformance` pins for the fixture SDKs (OD-23, D78): `ws` as a peer and
- * a devDependency, `@types/ws` as a devDependency (D23, F21). No other SDK declares either.
+ * The WebSocket packages a TypeScript SDK with a written websocket method declares as
+ * devDependencies, by name, at the exact versions `@stainlex/conformance` pins for the fixture SDKs
+ * and stainlex's root installs for the check toolchain (OD-23, D78, OD-28): `ws` and `@types/ws`
+ * (D23, F21). No other SDK declares either.
  *
  * @remarks
- * Declared once here, and `typescript-package-files.service.spec.ts` asserts each value equals the
- * one in `packages/conformance/package.json`, so a fixture compiles and runs against the versions
- * its SDK declares. The peer is the same exact pin (controller ruling for task 77); OA declares the
- * range `^8.18.0` (WS-M2b 7), so widening it is a one-line change here.
+ * Declared once here. `typescript-package-files.service.spec.ts` asserts that each value equals the
+ * one in `packages/conformance/package.json` and in the root `package.json`, so a fixture compiles
+ * and `stainlex build`'s check step type-checks against the versions the SDK declares.
  */
 export const sdkWebSocketDependencies = {
   '@types/ws': '8.18.2',
@@ -16,3 +16,10 @@ export const sdkWebSocketDependencies = {
 
 /** The package a WebSocket SDK declares as a peer dependency: `ws`, which only `ws.ts` imports. */
 export const webSocketPeerPackageName = 'ws';
+
+/**
+ * The version range of the `ws` peer: the reference SDK's caret range (OA `package.json`, WS-M2b 7;
+ * OD-27). A published library takes a range so its consumers' own `ws` satisfies it; the exact pins
+ * above stay where stainlex controls the install.
+ */
+export const webSocketPeerRange = '^8.18.0';

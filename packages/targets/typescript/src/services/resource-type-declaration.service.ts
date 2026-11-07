@@ -149,12 +149,30 @@ export class ResourceTypeDeclarationService {
     }
     const { clientEventTypeName, serverEventTypeName, queryTypeName } =
       this.typeScriptNamingService.toWebSocketNames(location.className, method, model.casing);
+    const { configKeyPath } = method;
     return [
-      { name: clientEventTypeName, type: method.clientEvent, position: TypePosition.request },
-      { name: serverEventTypeName, type: method.serverEvent, position: TypePosition.response },
+      {
+        name: clientEventTypeName,
+        type: method.clientEvent,
+        position: TypePosition.request,
+        configKeyPath,
+      },
+      {
+        name: serverEventTypeName,
+        type: method.serverEvent,
+        position: TypePosition.response,
+        configKeyPath,
+      },
       ...(method.query === null || queryTypeName === null
         ? []
-        : [{ name: queryTypeName, type: method.query, position: TypePosition.request }]),
+        : [
+            {
+              name: queryTypeName,
+              type: method.query,
+              position: TypePosition.request,
+              configKeyPath,
+            },
+          ]),
     ];
   }
 

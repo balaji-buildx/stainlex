@@ -130,7 +130,12 @@ export class RuntimeFilesService {
       );
   }
 
-  /** Whether a runtime path is part of the WebSocket runtime. */
+  /**
+   * Whether a runtime path is part of the WebSocket runtime.
+   *
+   * @param path - a POSIX path relative to `runtime/src/`.
+   * @returns `true` for `core/websocket.ts` and every file under `internal/ws/`.
+   */
   private isWebSocketRuntimePath(path: string): boolean {
     return path === webSocketRuntimePath || path.startsWith(webSocketRuntimeDirectory);
   }

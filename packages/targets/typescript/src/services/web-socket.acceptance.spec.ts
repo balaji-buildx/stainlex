@@ -99,6 +99,16 @@ function buildSpecYaml(componentLines: readonly string[]): string {
     '    ConnectQuery:',
     '      type: object',
     '      properties: { model: { type: string } }',
+    '    LossyServerEvent:',
+    '      oneOf: [{ $ref: "#/components/schemas/Pong" }, { $ref: "#/components/schemas/Shout" }]',
+    '      discriminator: { propertyName: type }',
+    '    Shout:',
+    '      type: object',
+    '      required: [type]',
+    '      properties:',
+    '        type: { const: shout, x-stainless-skip: [typescript] }',
+    '    QueryText:',
+    '      type: string',
     '',
   ].join('\n');
 }
@@ -329,6 +339,63 @@ describe('what TypeScript refuses about a websocket method (F14, P1 writer rule)
     ).toBe(
       'resource realtime.ws: its file src/resources/realtime/ws.ts would replace that of the Node WebSocket class of resource realtime',
     );
+  });
+
+  it('a server union with a variant TypeScript writes without the discriminator is refused', async () => {
+    const model = await buildModel({
+      webSocketLine:
+        '      connect: { type: websocket, path: /realtime, client_event_schema_uri: ClientEvent, server_event_schema_uri: LossyServerEvent }',
+    });
+
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.webSocketEventShape,
+      ),
+    ).toEqual({
+      kind: UnwritableShapeKind.webSocketEventShape,
+      specPointer: null,
+      configKeyPath: 'resources.realtime.methods.connect',
+      owner: 'F14 (M2)',
+      description:
+        'websocket method realtime.connect: its server events are not all objects declaring type, which the WebSocket classes need',
+    });
+  });
+
+  it('a query that is not an object is refused', async () => {
+    const model = await buildModel({
+      webSocketLine:
+        '      connect: { type: websocket, path: /realtime, client_event_schema_uri: ClientEvent, server_event_schema_uri: ServerEvent, query_params_schema_uri: QueryText }',
+    });
+
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.webSocketEventShape,
+      ).description,
+    ).toBe(
+      'websocket method realtime.connect: its query is not an object, which the WebSocket classes need',
+    );
+  });
+
+  it('an event type named like a model is refused rather than declared twice', async () => {
+    const model = await buildModel({
+      realtimeLines: ['    models:', "      realtime_server_event: '#/components/schemas/Pong'"],
+    });
+
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.webSocketTypeNameClash,
+      ),
+    ).toEqual({
+      kind: UnwritableShapeKind.webSocketTypeNameClash,
+      specPointer: null,
+      configKeyPath: 'resources.realtime.methods.connect',
+      owner: 'F14 (M2)',
+      description:
+        'websocket method realtime.connect: its type name RealtimeServerEvent is a name another type already has',
+    });
   });
 
   it('an event type that uses a model TypeScript leaves out is refused', async () => {

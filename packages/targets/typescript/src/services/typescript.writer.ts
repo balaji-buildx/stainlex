@@ -166,7 +166,13 @@ export class TypeScriptWriter implements ITargetWriter {
     );
   }
 
-  /** Builds every written resource's WebSocket class files (F14), in resource order. */
+  /**
+   * Builds every written resource's WebSocket class files (F14).
+   *
+   * @param locations - every written resource.
+   * @param model - the SDK model, as the writer writes it.
+   * @returns the files, in resource order; none for an SDK without a written websocket method.
+   */
   private buildWebSocketFiles(
     locations: readonly IResourceLocation[],
     model: ISdkModel,

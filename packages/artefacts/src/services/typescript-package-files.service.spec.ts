@@ -154,7 +154,7 @@ describe('TypeScriptPackageFilesService', () => {
     it('an SDK with a websocket method declares ws as an optional peer and ws and @types/ws as devDependencies', () => {
       const packageJson = parsePackageJson(withWebSocketMethod(connectMethod, false));
 
-      expect(packageJson.peerDependencies).toEqual({ ws: '8.22.0' });
+      expect(packageJson.peerDependencies).toEqual({ ws: '^8.18.0' });
       expect(packageJson.peerDependenciesMeta).toEqual({ ws: { optional: true } });
       expect(packageJson.devDependencies).toEqual({
         ...sdkDevDependencies,
@@ -167,7 +167,7 @@ describe('TypeScriptPackageFilesService', () => {
     it('with require_websocket_dependencies ws is a non-optional peer', () => {
       const packageJson = parsePackageJson(withWebSocketMethod(connectMethod, true));
 
-      expect(packageJson.peerDependencies).toEqual({ ws: '8.22.0' });
+      expect(packageJson.peerDependencies).toEqual({ ws: '^8.18.0' });
       expect(packageJson).not.toHaveProperty('peerDependenciesMeta');
     });
 
@@ -188,14 +188,33 @@ describe('TypeScriptPackageFilesService', () => {
       expect(packageJson.devDependencies).toEqual(sdkDevDependencies);
     });
 
-    it('pins ws and @types/ws exactly as @stainlex/conformance does (OD-23)', () => {
-      const conformancePackageJson = JSON.parse(
-        readFileSync(conformancePackageJsonPath, 'utf8'),
-      ) as IParsedPackageJson;
+    it('pins ws and @types/ws exactly as @stainlex/conformance and the check toolchain do (OD-23, OD-28)', () => {
+      for (const path of [conformancePackageJsonPath, rootPackageJsonPath]) {
+        const installingPackageJson = JSON.parse(readFileSync(path, 'utf8')) as IParsedPackageJson;
 
-      for (const [name, version] of Object.entries(sdkWebSocketDependencies)) {
-        expect(conformancePackageJson.devDependencies[name], name).toBe(version);
+        for (const [name, version] of Object.entries(sdkWebSocketDependencies)) {
+          expect(installingPackageJson.devDependencies[name], `${name} in ${path}`).toBe(version);
+        }
       }
+    });
+
+    it('the check tsconfig of a websocket SDK also finds the ws types (OD-28)', () => {
+      const checkFiles = new TypeScriptPackageFilesService().buildCheckConfigFiles(
+        withWebSocketMethod(connectMethod, false),
+        {
+          sdkPath: join(tmpdir(), 'acme sdk'),
+          configDirectory: join(tmpdir(), 'acme check'),
+          resolvePackageDirectory: (packageName) => join(tmpdir(), 'toolchain', packageName),
+        },
+      );
+      const tsconfig = checkFiles.find(({ path }) => path === 'tsconfig.json')?.content ?? '{}';
+
+      expect(JSON.parse(tsconfig)).toMatchObject({
+        compilerOptions: {
+          typeRoots: [join(tmpdir(), 'toolchain', '@types')],
+          types: ['jest', 'node', 'ws'],
+        },
+      });
     });
   });
 

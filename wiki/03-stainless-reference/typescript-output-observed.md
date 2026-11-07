@@ -254,6 +254,16 @@ may override the query parameters or abort, not headers; (3) a single message la
 queue. **Unchanged, UNCONFIRMED in generated code:** the Node and browser class names and files beyond `ws.ts`
 (`ResponsesWS` fits `<Resource>WS`), and "never both". Tasks 75 to 78 follow this note.
 
+**Appended 2026-11-07 (task 77 fix round 1): where the generated classes differ from WS-M2b 2.** All three are
+stainlex choices, UNCONFIRMED against Stainless:
+1. **Loading `ws`.** OA throws a plain `Error` naming the `ws` package when it cannot be loaded. Stainlex's `ws.ts`
+   imports `ws` statically (`import * as WS from 'ws'`), so a missing package gives Node's own `MODULE_NOT_FOUND`.
+2. **Options.** OA's options extend `ws`'s own client options (agent, headers and so on). Stainlex's classes take
+   the runtime's `WebSocketConnectionOptions<Query>` alone: the query, `reconnect` and `maxQueueSize`.
+3. **Re-exports.** OA's resource index re-exports only the classes' option types. Stainlex re-exports the event union
+   and query types (`<Resource>ClientEvent`, `<Resource>ServerEvent`, `<Resource><Method>Params`) and no option type.
+   These are type-only exports, so the root import still never loads `ws`.
+
 ## Related
 
 - [OpenAPI extensions](openapi-extensions.md), [resources and models](config-reference-resources.md) and

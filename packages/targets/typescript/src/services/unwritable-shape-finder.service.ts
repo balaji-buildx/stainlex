@@ -66,7 +66,7 @@ export class UnwritableShapeFinderService {
       ...this.listPackageShapes(model),
       ...clientShapeService.listClientShapes(model),
       ...resourceLayoutService.listLayoutShapes(locations, model),
-      ...locations.flatMap((location) => this.listWebSocketShapes(location, model)),
+      ...this.listWebSocketShapes(locations, model),
       ...methods.flatMap(({ shapes }) => shapes),
       ...writtenModels.flatMap((definition) => this.listModelShapes(definition, responseScope)),
       ...this.parts.namingOverrideShapeService.listClashShapes(model, writtenModels),
@@ -107,29 +107,34 @@ export class UnwritableShapeFinderService {
   }
 
   /**
-   * Lists what a written resource's websocket method cannot be written with (F14): a path with path
-   * parameters, then what each event union and the query, declared as a response type is, cannot
-   * hold.
+   * Lists what the written resources' websocket methods cannot be written with (F14): their own
+   * shapes (`WebSocketFileService.listWebSocketShapes`), then what each event union and query,
+   * declared as a response type is, cannot hold, located at the method's config key.
    */
-  private listWebSocketShapes(location: IResourceLocation, model: ISdkModel): IUnwritableShape[] {
-    const { resourceTypeDeclarationService, typePositionService, webSocketFileService } =
-      this.parts;
+  private listWebSocketShapes(
+    locations: readonly IResourceLocation[],
+    model: ISdkModel,
+  ): IUnwritableShape[] {
+    const { resourceTypeDeclarationService, typePositionService, typeShapeService } = this.parts;
     return [
-      ...webSocketFileService.listWebSocketShapes(location),
-      ...resourceTypeDeclarationService
-        .listWebSocketTypes(location, model)
-        .flatMap(({ name, type, position }) =>
-          this.parts.typeShapeService.listDeclaredTypeShapes(
-            {
-              name,
-              type,
-              subject: `websocket type ${name}`,
-              declaredSubject: `websocket type ${name}`,
-              specPointer: null,
-            },
-            typePositionService.buildScope(position, model.models),
+      ...this.parts.webSocketFileService.listWebSocketShapes(locations, model),
+      ...locations.flatMap((location) =>
+        resourceTypeDeclarationService
+          .listWebSocketTypes(location, model)
+          .flatMap(({ name, type, position, configKeyPath }) =>
+            typeShapeService.listDeclaredTypeShapes(
+              {
+                name,
+                type,
+                subject: `websocket type ${name}`,
+                declaredKind: 'websocket type',
+                specPointer: null,
+                configKeyPath,
+              },
+              typePositionService.buildScope(position, model.models),
+            ),
           ),
-        ),
+      ),
     ];
   }
 
@@ -267,8 +272,9 @@ export class UnwritableShapeFinderService {
             name: responseTypeName,
             type: responseType,
             subject: `the response of ${subject}`,
-            declaredSubject: `response type ${responseTypeName ?? ''}`,
+            declaredKind: 'response type',
             specPointer,
+            configKeyPath: null,
           },
           responseScope,
         );

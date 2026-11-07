@@ -263,11 +263,31 @@ export class TypeShapeService implements ITypeShapeLister {
    * properties under its name when it is a plain object, else written in place, and the nested
    * types of an object either way, as `ResourceTypeDeclarationService` declares them.
    *
-   * @param declared - the type, its name and how the findings name it.
+   * @param declared - the type, its name, how the findings name it and the config key that locates
+   *   them.
    * @param scope - where the type is written.
-   * @returns the shapes: what the type holds, then its nested types and how deep they nest.
+   * @returns the shapes: what the type holds, then its nested types and how deep they nest; a
+   *   finding with no config key of its own carries the declared type's.
    */
   listDeclaredTypeShapes(declared: IDeclaredType, scope: ITypeScope): IUnwritableShape[] {
+    const { configKeyPath } = declared;
+    return this.listDeclaredTypeBodyShapes(declared, scope).map((shape) =>
+      configKeyPath === null || shape.configKeyPath !== null ? shape : { ...shape, configKeyPath },
+    );
+  }
+
+  /**
+   * Lists what a declared type's body cannot hold, as `listDeclaredTypeShapes` describes, before the
+   * findings are located at its config key.
+   *
+   * @param declared - the type, its name and how the findings name it.
+   * @param scope - where the type is written.
+   * @returns the shapes.
+   */
+  private listDeclaredTypeBodyShapes(
+    declared: IDeclaredType,
+    scope: ITypeScope,
+  ): IUnwritableShape[] {
     const { typeDeclarationService } = this;
     const { name, type, subject, specPointer } = declared;
     const nestedShapes = [
@@ -284,7 +304,7 @@ export class TypeShapeService implements ITypeShapeLister {
       return [...this.listTypeShapes(type, subject, specPointer), ...nestedShapes];
     }
     return [
-      ...this.listMemberTypeShapes(declared.declaredSubject, type, specPointer),
+      ...this.listMemberTypeShapes(`${declared.declaredKind} ${name}`, type, specPointer),
       ...nestedShapes,
     ];
   }

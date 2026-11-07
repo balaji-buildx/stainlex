@@ -16,4 +16,6 @@ export interface IWebSocketType {
    * query), the response position for the server's events.
    */
   position: TypePosition;
+  /** The websocket method's config key, which locates findings on the type. */
+  configKeyPath: string;
 }

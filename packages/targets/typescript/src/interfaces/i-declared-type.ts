@@ -9,10 +9,21 @@ export interface IDeclaredType {
   name: string | null;
   /** The type. */
   type: TypeReference;
-  /** What has the type, for the findings on it written in place, for example `the response of method cards.list`. */
+  /**
+   * What has the type, for the findings on it written in place, for example
+   * `the response of method cards.list`.
+   */
   subject: string;
-  /** What declares the type, for the findings on its interface, for example `response type CardListResponse`. */
-  declaredSubject: string;
+  /**
+   * What kind of declaration it is, which with its name says what declares an interface's members,
+   * for example `response type` in `response type CardListResponse`.
+   */
+  declaredKind: string;
   /** The spec node that locates the findings, or `null`. */
   specPointer: string | null;
+  /**
+   * The config key that locates findings without a key of their own, such as a websocket method's
+   * `resources.realtime.methods.connect`, or `null`.
+   */
+  configKeyPath: string | null;
 }

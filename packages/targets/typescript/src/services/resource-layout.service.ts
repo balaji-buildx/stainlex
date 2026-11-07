@@ -156,6 +156,11 @@ export class ResourceLayoutService {
   /**
    * Lists the WebSocket class files of a resource with a written websocket method: `ws.ts`, then
    * `websocket.ts` when the browser class is written (F14 contract 4).
+   *
+   * @param location - the resource.
+   * @param model - the SDK model, whose client says whether the browser class is written.
+   * @param owner - the resource, as the claims name their owner.
+   * @returns the claims; none for a resource without a written websocket method.
    */
   private listWebSocketClaims(
     location: IResourceLocation,

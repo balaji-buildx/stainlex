@@ -304,6 +304,7 @@ function createResourceServices(
       resourceLayoutService,
       typeScriptNamingService,
       sourceFileRendererService,
+      resourceTypeDeclarationService,
     ),
   };
 }
