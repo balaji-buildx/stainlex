@@ -26,6 +26,7 @@ import { describe, expect, it } from 'vitest';
 import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
 import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
 import { EndpointTestFileService } from './endpoint-test-file.service.js';
+import { EndpointTestSkipService } from './endpoint-test-skip.service.js';
 import { ComposedTypeService } from './composed-type.service.js';
 import { ScalarCompositionService } from './scalar-composition.service.js';
 import { IndexSignatureService } from './index-signature.service.js';
@@ -248,16 +249,17 @@ describe('EndpointTestFileService', () => {
     testValueVariantService: sharedTestValueParts.testValueVariantService,
     testValueOmissionService: sharedTestValueParts.testValueOmissionService,
   };
-  const service = new EndpointTestFileService(
+  const service = new EndpointTestFileService({
     typeScriptNamingService,
-    testValueParts.testValueFindingService,
-    new TestValueService(
+    testValueFindingService: testValueParts.testValueFindingService,
+    testValueService: new TestValueService(
       testValueParts,
       new TestValueObjectService(testValueParts),
       new TestValueListService(testValueParts),
     ),
     typePositionService,
-  );
+    endpointTestSkipService: new EndpointTestSkipService(),
+  });
   const [accounts] = acme.resources;
   if (accounts === undefined) {
     throw new Error('the acme M0 fixture has the accounts resource');

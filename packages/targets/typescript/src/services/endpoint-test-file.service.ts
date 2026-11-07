@@ -26,14 +26,11 @@ import { testValueOmittedCode } from '../constants/test-value-omitted-code.const
 import { isFileSent } from '../constants/upload-writing.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
+import type { IEndpointTestFileParts } from '../interfaces/i-endpoint-test-file-parts.js';
 import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
 import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { ITestValueOutcome } from '../interfaces/i-test-value-outcome.js';
-import type { TestValueService } from './test-value.service.js';
-import type { TestValueFindingService } from './test-value-finding.service.js';
-import type { TypePositionService } from './type-position.service.js';
-import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /** The two tests every method gets, in order: the second sends every parameter, the first does not. */
 const testVariants = [
@@ -55,17 +52,10 @@ const testVariants = [
  */
 export class EndpointTestFileService {
   /**
-   * @param typeScriptNamingService - cases the method, option and argument names.
-   * @param testValueFindingService - finds why no test of an operation can pass against a mock.
-   * @param testValueService - derives the value each parameter and client option is given.
-   * @param typePositionService - builds the request scope the values are derived in.
+   * @param parts - the naming, test value, type position and skip services the tests are written
+   *   with.
    */
-  constructor(
-    private readonly typeScriptNamingService: TypeScriptNamingService,
-    private readonly testValueFindingService: TestValueFindingService,
-    private readonly testValueService: TestValueService,
-    private readonly typePositionService: TypePositionService,
-  ) {}
+  constructor(private readonly parts: IEndpointTestFileParts) {}
 
   /**
    * Builds one endpoint test file. It imports the client class, and `toFile` beside it when a
@@ -82,7 +72,7 @@ export class EndpointTestFileService {
     const baseContext: ITestValueContext = {
       includesOptional: false,
       model,
-      typeScope: this.typePositionService.buildScope(TypePosition.request, model.models),
+      typeScope: this.parts.typePositionService.buildScope(TypePosition.request, model.models),
       isCoerced: false,
       modelsInProgress: [],
       findings: null,
@@ -149,7 +139,7 @@ export class EndpointTestFileService {
     model: ISdkModel,
     shapes: IUnwritableShape[],
   ): Array<ITestValueOutcome<string[]>> {
-    const typeScope = this.typePositionService.buildScope(TypePosition.request, model.models);
+    const typeScope = this.parts.typePositionService.buildScope(TypePosition.request, model.models);
     return testVariants.map(({ includesOptional }) =>
       this.buildArguments(method, {
         includesOptional,
@@ -185,7 +175,7 @@ export class EndpointTestFileService {
       .filter((option) => option.isRequired)
       .map(
         (option) =>
-          `${this.typeScriptNamingService.toCamelCase(option.name, model.casing)}: ${this.testValueService.renderOptionValue(option, model)},`,
+          `${this.parts.typeScriptNamingService.toCamelCase(option.name, model.casing)}: ${this.parts.testValueService.renderOptionValue(option, model)},`,
       );
     return [
       `const client = new ${model.client.className}({`,
@@ -207,7 +197,7 @@ export class EndpointTestFileService {
     variant: (typeof testVariants)[number],
     baseContext: ITestValueContext,
   ): string {
-    const methodName = this.typeScriptNamingService.toCamelCase(
+    const methodName = this.parts.typeScriptNamingService.toCamelCase(
       method.name,
       baseContext.model.casing,
     );
@@ -228,13 +218,13 @@ export class EndpointTestFileService {
     if (cause === undefined) {
       return [`test('${title}', async () => {`, ...body, '});'].join('\n');
     }
+    const { endpointTestSkipService } = this.parts;
     const isCallKept = blocking.length === 1 && isStreamRead(method);
-    return [
-      `// skipped: ${cause.name} is ${cause.reason}`,
-      isCallKept
-        ? [`test.skip('${title}', async () => {`, ...body, '});'].join('\n')
-        : `test.skip('${title}', async () => {});`,
-    ].join('\n');
+    return endpointTestSkipService.writeSkippedTest(
+      title,
+      endpointTestSkipService.describeBlockingValue(cause),
+      isCallKept ? body : null,
+    );
   }
 
   /**
@@ -251,7 +241,7 @@ export class EndpointTestFileService {
     method: IMethodModel,
     context: ITestValueContext,
   ): ITestValueOutcome<string[]> {
-    const skip = this.testValueFindingService.findOperationSkip(method, context);
+    const skip = this.parts.testValueFindingService.findOperationSkip(method, context);
     if (skip === null) {
       return this.buildCallArguments(method, context);
     }
@@ -277,7 +267,7 @@ export class EndpointTestFileService {
       .filter(isPositionalArgument)
       .flatMap((parameter) => this.renderParameter(parameter, false, context, outcome) ?? []);
     const paramsFields = method.parameters.filter(isParamsField);
-    const bodySelection = this.testValueService.selectParamsFields(
+    const bodySelection = this.parts.testValueService.selectParamsFields(
       paramsFields.filter(({ location }) => location === ParameterLocation.body),
       method.paramsObjectConstraints,
       context,
@@ -290,7 +280,7 @@ export class EndpointTestFileService {
         ? [parameter]
         : [];
     });
-    const composed = this.testValueService.renderComposedEntries(
+    const composed = this.parts.testValueService.renderComposedEntries(
       method.paramsComposedModels,
       fields.map(({ name }) => name),
       context,
@@ -303,7 +293,7 @@ export class EndpointTestFileService {
         parameter === discriminator
           ? 'false'
           : this.renderParameter(parameter, isOmittable, context, outcome);
-      const key = this.typeScriptNamingService.toPropertyKey(parameter.name);
+      const key = this.parts.typeScriptNamingService.toPropertyKey(parameter.name);
       return text === null ? [] : [`${key}: ${text}`];
     });
     return {
@@ -388,7 +378,15 @@ export class EndpointTestFileService {
             },
           };
     return parameter.location === ParameterLocation.query
-      ? this.testValueService.renderQueryValue(parameter.type, parameter.name, parameterContext)
-      : this.testValueService.renderPrunedValue(parameter.type, parameter.name, parameterContext);
+      ? this.parts.testValueService.renderQueryValue(
+          parameter.type,
+          parameter.name,
+          parameterContext,
+        )
+      : this.parts.testValueService.renderPrunedValue(
+          parameter.type,
+          parameter.name,
+          parameterContext,
+        );
   }
 }

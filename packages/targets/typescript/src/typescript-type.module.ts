@@ -3,6 +3,7 @@ import type { ITypeServices } from './interfaces/i-type-services.js';
 import { ComposedTypeService } from './services/composed-type.service.js';
 import { IndexSignatureService } from './services/index-signature.service.js';
 import { EndpointTestFileService } from './services/endpoint-test-file.service.js';
+import { EndpointTestSkipService } from './services/endpoint-test-skip.service.js';
 import { LiteralTypeService } from './services/literal-type.service.js';
 import type { NestedTypeDeclarationService } from './services/nested-type-declaration.service.js';
 import { PatternCharacterService } from './services/pattern-character.service.js';
@@ -69,16 +70,17 @@ export function createTypeServices(
   );
   return {
     typeDeclarationService,
-    endpointTestFileService: new EndpointTestFileService(
+    endpointTestFileService: new EndpointTestFileService({
       typeScriptNamingService,
-      testValueParts.testValueFindingService,
-      new TestValueService(
+      testValueFindingService: testValueParts.testValueFindingService,
+      testValueService: new TestValueService(
         testValueParts,
         new TestValueObjectService(testValueParts),
         new TestValueListService(testValueParts),
       ),
       typePositionService,
-    ),
+      endpointTestSkipService: new EndpointTestSkipService(),
+    }),
     typeShapeService: new TypeShapeService(
       typeDeclarationService,
       nestedTypeDeclarationService,
