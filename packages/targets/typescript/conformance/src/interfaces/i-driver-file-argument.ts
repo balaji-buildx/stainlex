@@ -3,8 +3,9 @@
  * 64, MB-17). Unconfirmed name.
  *
  * @remarks
- * The harness's scenario runner has already written the file. `source` is the text of the harness's
- * `FileSource`: `path`, `bytes` or `stream`.
+ * Mirrors `IDriverFileArgument` in `@stainlex/conformance` (see `i-json-value.ts`), which
+ * `mirrored-types.spec.ts` checks key for key. The harness's scenario runner has already written the
+ * file. `source` is the text of the harness's `FileSource`: `path`, `bytes` or `stream`.
  */
 export interface IDriverFileArgument {
   /** The written file, as an absolute operating-system path. */
@@ -18,9 +19,10 @@ export interface IDriverFileArgument {
 }
 
 /**
- * An `args` value that is a file argument: an object whose only key is `$file`. Unconfirmed name.
+ * An `args` value that is a file argument: an object whose only key is `$file`. Mirrors
+ * `IDriverFileArgumentValue` in `@stainlex/conformance`. Unconfirmed name.
  */
-export interface IFileReference {
+export interface IDriverFileArgumentValue {
   /** The file argument. */
   $file: IDriverFileArgument;
 }

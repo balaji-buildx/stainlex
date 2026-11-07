@@ -10,7 +10,7 @@ import {
 } from './call-modes';
 import { toDriverError } from './error-kind';
 import { checkFileArguments } from './file-arguments';
-import type { ICallEnvironment } from './interfaces/i-call-environment';
+import type { ICallContext } from './interfaces/i-call-context';
 import type { ICallRunReport } from './interfaces/i-call-run-report';
 import type { IConformanceMethodName } from './interfaces/i-conformance-method-name';
 import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
@@ -137,14 +137,14 @@ function buildLeadingArguments(
  * @param client - the built client.
  * @param nameMap - the SDK's name map.
  * @param call - the call.
- * @param environment - the SDK's `toFile` and the run's folder.
+ * @param context - the SDK's `toFile` and the run's folder.
  * @returns the call ready to run, or the faults that stop it running.
  */
 function prepareCall(
   client: object,
   nameMap: IConformanceNameMap,
   call: IScenarioCall,
-  environment: ICallEnvironment,
+  context: ICallContext,
 ): IPreparedCall | string[] {
   const method = nameMap.methods.find((candidate) => candidate.neutral === call.target);
 
@@ -164,7 +164,7 @@ function prepareCall(
     return requestOptions.unknownNames.map((name) => `unknown request option '${name}'`);
   }
 
-  const faults = [...checkMode(call), ...checkFileArguments(call, environment.toFile)];
+  const faults = [...checkMode(call), ...checkFileArguments(call, context.toFile)];
 
   if (faults.length > 0) {
     return faults;
@@ -173,9 +173,10 @@ function prepareCall(
   return {
     ...resolved,
     leadingArguments: buildLeadingArguments(method, call),
+    hasParamsArgument: method.hasParamsArgument,
     requestOptions: requestOptions.options,
     call,
-    environment,
+    context,
   };
 }
 
@@ -220,19 +221,19 @@ function runPreparedCall(prepared: IPreparedCall): Promise<IModeRun> {
  * @param client - the client.
  * @param nameMap - the SDK's name map.
  * @param calls - the calls.
- * @param environment - the SDK's `toFile` and the run's folder.
+ * @param context - the SDK's `toFile` and the run's folder.
  * @returns one outcome per call, and the faults, each naming its call.
  */
 async function runEachCall(
   client: object,
   nameMap: IConformanceNameMap,
   calls: readonly IScenarioCall[],
-  environment: ICallEnvironment,
+  context: ICallContext,
 ): Promise<ICallRunReport> {
   const report: ICallRunReport = { outcomes: [], faults: [] };
 
   for (const [index, call] of calls.entries()) {
-    const prepared = prepareCall(client, nameMap, call, environment);
+    const prepared = prepareCall(client, nameMap, call, context);
 
     if (Array.isArray(prepared)) {
       report.faults.push(...prepared.map((fault) => `call ${index}: ${fault}`));

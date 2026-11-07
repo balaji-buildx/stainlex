@@ -38,6 +38,10 @@ export { ScenarioInvalidException } from './exceptions/scenario-invalid.exceptio
 export type { IConformanceModule } from './interfaces/i-conformance-module.js';
 export type { IDriverCallOutcome } from './interfaces/i-driver-call-outcome.js';
 export type { IDriverError } from './interfaces/i-driver-error.js';
+export type {
+  IDriverFileArgument,
+  IDriverFileArgumentValue,
+} from './interfaces/i-driver-file-argument.js';
 export type { IDriverReport } from './interfaces/i-driver-report.js';
 export type { IDriverInput } from './interfaces/i-driver-input.js';
 export type { IDriverResponse } from './interfaces/i-driver-response.js';
@@ -53,6 +57,7 @@ export type { IFileArgument } from './interfaces/i-file-argument.js';
 export type { IExpectedRequest } from './interfaces/i-expected-request.js';
 export type { IExpectedResponse } from './interfaces/i-expected-response.js';
 export type { ILoadedScenario } from './interfaces/i-loaded-scenario.js';
+export type { IRecordedBody } from './interfaces/i-recorded-body.js';
 export type { IRecordedPart } from './interfaces/i-recorded-part.js';
 export type { IRecordedRequest } from './interfaces/i-recorded-request.js';
 export type { IRequestTarget } from './interfaces/i-request-target.js';

@@ -13,6 +13,10 @@ import {
 } from '../constants/conformance-run.constant.js';
 import { responseSettleTimeoutMs } from '../constants/gap-tolerance.constant.js';
 import { ScenarioInvalidException } from '../exceptions/scenario-invalid.exception.js';
+import type {
+  IDriverFileArgument,
+  IDriverFileArgumentValue,
+} from '../interfaces/i-driver-file-argument.js';
 import type { IDriverReport } from '../interfaces/i-driver-report.js';
 import type { IDriverRunOutcome } from '../interfaces/i-driver-run-outcome.js';
 import type { IDriverRunRequest } from '../interfaces/i-driver-run-request.js';
@@ -210,15 +214,18 @@ export class ScenarioRunService {
       Object.entries(args).map(([name, value]) => [
         name,
         this.isFileArgumentValue(value)
-          ? this.toDriverFileArgument(value.$file, filesDirectory)
+          ? this.toJsonValue(this.toDriverFileArgument(value.$file, filesDirectory))
           : value,
       ]),
     );
   }
 
   /** `{ $file: { path, name, type, source } }`, with `type` only when the scenario gives one. */
-  private toDriverFileArgument(file: IFileArgument, filesDirectory: string): JsonValue {
-    const driverFile: Record<string, JsonValue> = {
+  private toDriverFileArgument(
+    file: IFileArgument,
+    filesDirectory: string,
+  ): IDriverFileArgumentValue {
+    const driverFile: IDriverFileArgument = {
       path: join(filesDirectory, file.name),
       name: file.name,
       source: file.source,
@@ -227,6 +234,17 @@ export class ScenarioRunService {
       driverFile.type = file.type;
     }
     return { $file: driverFile };
+  }
+
+  /**
+   * The driver's file argument as the JSON the input file carries.
+   *
+   * @remarks
+   * An interface has no index signature, so it is not a `JsonValue`; the spread copies are object
+   * literal types, which are, because every field is a string.
+   */
+  private toJsonValue(value: IDriverFileArgumentValue): JsonValue {
+    return { $file: { ...value.$file } };
   }
 
   /** The driver run for one scenario: its input, and its exact environment. */

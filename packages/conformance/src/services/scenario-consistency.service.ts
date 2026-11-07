@@ -1,4 +1,4 @@
-import { isJsonObject } from '@stainlex/config';
+import { isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
 
 import { CallMode } from '../enums/call-mode.enum.js';
 import {
@@ -13,6 +13,7 @@ import type { IScenarioCall } from '../interfaces/i-scenario-call.js';
 import type { IScenarioExpectation } from '../interfaces/i-scenario-expectation.js';
 import type { IScenarioOutcome } from '../interfaces/i-scenario-outcome.js';
 import type { IScenarioSource } from '../interfaces/i-scenario-source.js';
+import type { IScriptedRoute } from '../interfaces/i-scripted-route.js';
 
 /** The matcher maps of an expected request. */
 const requestMatcherParts = ['headers', 'query'] as const;
@@ -31,8 +32,10 @@ const gapEnds = ['from', 'to'] as const;
  * - every `sameAs` (request headers and query, expected response headers) and every gap end below
  *   the number of expected requests;
  * - every `pattern` compiles with {@link matcherPatternFlags}, multipart part matchers included;
- * - no two file arguments of the calls share a `name`, because each is written to
- *   `runs/<key>/files/<name>` (checked by {@link ScenarioConsistencyService.assertUniqueFileNames}).
+ * - every `$file` is a top-level `args` value, and no two share a `name`, case aside
+ *   ({@link ScenarioConsistencyService.assertFileArguments});
+ * - every `binary.hangAfterBytes` is below its `size`
+ *   ({@link ScenarioConsistencyService.assertBinaryResponses}).
  */
 export class ScenarioConsistencyService {
   /**
@@ -76,34 +79,99 @@ export class ScenarioConsistencyService {
   }
 
   /**
-   * Refuses a file argument whose `name` an earlier one already uses.
+   * Checks the calls' file arguments: each sits at the top level of `args`, and no two share a name.
    *
    * @remarks
-   * Every file argument is written to `runs/<key>/files/<name>` before the driver starts, so two with
-   * one name would be written to one file at once and leave its bytes undefined (P3).
+   * Only a top-level `args` value is written to `runs/<key>/files/<name>` and rewritten for the
+   * driver, so a `$file` deeper in a value could never run as written (P1). Names are compared without
+   * regard to case, because two names that differ only in case are one file on a case-insensitive
+   * file system, and two writes to one file at once leave its bytes undefined (P3).
    *
    * @param source - the parsed scenario file, to locate a refusal.
    * @param calls - the scenario's calls, already valid against the schema.
-   * @throws ScenarioInvalidException at the second use's `name`, naming the first.
+   * @throws ScenarioInvalidException at a nested `$file` key, or at the second use's `name`, naming
+   *   the first.
    */
-  assertUniqueFileNames(source: IScenarioSource, calls: readonly IScenarioCall[]): void {
+  assertFileArguments(source: IScenarioSource, calls: readonly IScenarioCall[]): void {
     const pointerByName = new Map<string, string>();
     calls.forEach((call, callIndex) => {
       for (const [argumentName, value] of Object.entries(call.args ?? {})) {
+        const argumentSegments = ['calls', String(callIndex), 'args', argumentName];
         const file = isJsonObject(value) ? value.$file : undefined;
-        const name = isJsonObject(file) ? file.name : undefined;
-        if (typeof name !== 'string') {
+        if (!isJsonObject(file)) {
+          this.refuseNestedFileArgument(source, value, argumentSegments);
           continue;
         }
-        const segments = ['calls', String(callIndex), 'args', argumentName, '$file', 'name'];
-        const earlierPointer = pointerByName.get(name);
+        // The schema has made `name` a string on every file argument.
+        const name = typeof file.name === 'string' ? file.name : '';
+        const segments = [...argumentSegments, '$file', 'name'];
+        const earlierPointer = pointerByName.get(name.toLowerCase());
         if (earlierPointer !== undefined) {
-          const reason = `${toNodePointer(segments)} '${name}' is also ${earlierPointer}`;
-          this.refuse(source, segments, reason);
+          this.refuse(
+            source,
+            segments,
+            `${toNodePointer(segments)} '${name}' is also ${earlierPointer}`,
+          );
         }
-        pointerByName.set(name, toNodePointer(segments));
+        pointerByName.set(name.toLowerCase(), toNodePointer(segments));
       }
     });
+  }
+
+  /**
+   * Checks every `binary` answer stops before its end when it hangs.
+   *
+   * @remarks
+   * `hangAfterBytes` at or past `size` would write the whole body and then never end it, which no
+   * scenario means; a whole body is scripted without `hangAfterBytes`.
+   *
+   * @param source - the parsed scenario file, to locate a refusal.
+   * @param routes - the scenario's routes, already valid against the schema.
+   * @throws ScenarioInvalidException at the first `hangAfterBytes` not below its `size`.
+   */
+  assertBinaryResponses(source: IScenarioSource, routes: readonly IScriptedRoute[]): void {
+    routes.forEach((route, routeIndex) => {
+      route.responses.forEach((response, responseIndex) => {
+        const { binary } = response;
+        if (binary?.hangAfterBytes === undefined || binary.hangAfterBytes < binary.size) {
+          return;
+        }
+        const segments = ['routes', String(routeIndex), 'responses', String(responseIndex)];
+        const hangSegments = [...segments, 'binary', 'hangAfterBytes'];
+        const reason = `${toNodePointer(hangSegments)} ${binary.hangAfterBytes} is not below size ${binary.size}`;
+        this.refuse(source, hangSegments, reason);
+      });
+    });
+  }
+
+  /**
+   * Refuses the first `$file` key anywhere inside an `args` value that is not itself a file argument.
+   *
+   * @param source - the parsed scenario file, to locate a refusal.
+   * @param value - the value, or a value nested in it.
+   * @param segments - the value's node.
+   */
+  private refuseNestedFileArgument(
+    source: IScenarioSource,
+    value: JsonValue,
+    segments: readonly string[],
+  ): void {
+    if (isJsonObject(value) && value.$file !== undefined) {
+      const fileSegments = [...segments, '$file'];
+      this.refuse(
+        source,
+        fileSegments,
+        `${toNodePointer(fileSegments)} is only allowed as a top-level args value`,
+      );
+    }
+    const children: Array<[string, JsonValue]> = isJsonObject(value)
+      ? Object.entries(value)
+      : isJsonArray(value)
+        ? value.map((item, index) => [String(index), item])
+        : [];
+    for (const [key, child] of children) {
+      this.refuseNestedFileArgument(source, child, [...segments, key]);
+    }
   }
 
   /**

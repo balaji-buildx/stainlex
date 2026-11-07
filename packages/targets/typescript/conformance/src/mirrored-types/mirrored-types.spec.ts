@@ -3,6 +3,8 @@ import type {
   ErrorKind as SourceErrorKind,
   IDriverCallOutcome as SourceDriverCallOutcome,
   IDriverError as SourceDriverError,
+  IDriverFileArgument as SourceDriverFileArgument,
+  IDriverFileArgumentValue as SourceDriverFileArgumentValue,
   IDriverInput as SourceDriverInput,
   IDriverReport as SourceDriverReport,
   IDriverResponse as SourceDriverResponse,
@@ -21,6 +23,10 @@ import type { IConformanceNameMap } from '../interfaces/i-conformance-name-map';
 import type { IConformanceNamePair } from '../interfaces/i-conformance-name-pair';
 import type { IDriverCallOutcome } from '../interfaces/i-driver-call-outcome';
 import type { IDriverError } from '../interfaces/i-driver-error';
+import type {
+  IDriverFileArgument,
+  IDriverFileArgumentValue,
+} from '../interfaces/i-driver-file-argument';
 import type { IDriverInput } from '../interfaces/i-driver-input';
 import type { IDriverReport } from '../interfaces/i-driver-report';
 import type { IDriverResponse } from '../interfaces/i-driver-response';
@@ -39,9 +45,11 @@ import type { IScenarioCall } from '../interfaces/i-scenario-call';
  *   `IDriverResponse`, and `IDriverError` and `IDriverCallOutcome`. The last two carry `ErrorKind`,
  *   so they are compared with each kind replaced by its value, because two enums are never assignable.
  * - Template to source: `IDriverReport`, which the template writes and the harness reads.
- * - Source to template: `IScenarioCall` and `IDriverInput`, which the harness writes and the template
- *   reads. `CallMode` is assignable to the template's `mode: string`. `IScenarioCall` also has the same
- *   keys as its source, so a key the template lacks (an optional one, which assignability allows) fails.
+ * - Source to template: `IScenarioCall`, `IDriverInput`, `IDriverFileArgument` and its `{ $file }`
+ *   wrapper `IDriverFileArgumentValue`, which the harness writes and the template reads. `CallMode` is
+ *   assignable to the template's `mode: string`, and `FileSource` to its `source: string`.
+ *   `IScenarioCall` and `IDriverFileArgument` also have the same keys as their sources, so a key the
+ *   template lacks (an optional one, which assignability allows) fails.
  */
 
 /** `true` exactly when `A` and `B` are the same type (the generic-function identity idiom). */
@@ -74,9 +82,15 @@ type MirrorChecks = [
   IsAssignable<SourceScenarioCall, IScenarioCall>,
   Equals<keyof IScenarioCall, keyof SourceScenarioCall>,
   IsAssignable<SourceDriverInput, IDriverInput>,
+  IsAssignable<SourceDriverFileArgument, IDriverFileArgument>,
+  Equals<keyof IDriverFileArgument, keyof SourceDriverFileArgument>,
+  IsAssignable<SourceDriverFileArgumentValue, IDriverFileArgumentValue>,
 ];
 
 const mirrorChecks: MirrorChecks = [
+  true,
+  true,
+  true,
   true,
   true,
   true,

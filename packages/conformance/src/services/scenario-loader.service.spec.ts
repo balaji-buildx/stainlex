@@ -190,6 +190,24 @@ describe('ScenarioLoaderService', () => {
     ['binary-without-binary', 4, 47, "/routes/0/responses/0 must have required property 'binary'"],
     ['read-bytes-on-await', 5, 51, '/calls/0/readBytes is not allowed here'],
     [
+      'file-nested',
+      6,
+      52,
+      '/calls/0/args/meta/doc/$file is only allowed as a top-level args value',
+    ],
+    [
+      'file-name-case-clash',
+      7,
+      54,
+      "/calls/1/args/file/$file/name 'A.bin' is also /calls/0/args/file/$file/name",
+    ],
+    [
+      'binary-hang-at-size',
+      4,
+      117,
+      '/routes/0/responses/0/binary/hangAfterBytes 4096 is not below size 4096',
+    ],
+    [
       'file-name-reused',
       7,
       54,

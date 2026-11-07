@@ -1,0 +1,8 @@
+fixture: basic
+description: The file-nested case.
+client: {}
+routes: []
+calls:
+  - { target: files.create, args: { meta: { doc: { $file: { name: a.bin, size: 1, source: path } } } }, mode: await }
+expect: { requests: [], outcomes: [{}] }
+divergences: []

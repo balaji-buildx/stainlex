@@ -22,7 +22,7 @@ import type { IScriptedServerHandle } from '../interfaces/i-scripted-server-hand
 import type { IMonotonicClock } from '../ports/monotonic-clock.port.js';
 import type { IScriptedServer } from '../ports/scripted-server.port.js';
 import { NodeScriptedServer } from './node.scripted-server.js';
-import { RequestBodyService } from './request-body.service.js';
+import { RequestBodyReaderService } from './request-body-reader.service.js';
 import { ScriptedResponseWriterService } from './scripted-response-writer.service.js';
 
 const { scriptedServer, requestLogComparisonService } = createConformanceModule(
@@ -257,7 +257,7 @@ describe('NodeScriptedServer', () => {
       [getRoute('/v1/a', respondWith(200), respondWith(200))],
       new NodeScriptedServer(
         fakeClock,
-        new RequestBodyService(),
+        new RequestBodyReaderService(),
         new ScriptedResponseWriterService(),
       ),
     );
@@ -703,7 +703,7 @@ describe('NodeScriptedServer request bytes, multipart parts and binary', () => {
     expect(received).toBe(65_536);
     expect(isStillPending).toBe(true);
     await expect(handle.stop()).resolves.toBeUndefined();
-    // Under `connection: close` the body is delimited by the close, so the client may read a clean end.
+    // undici ends a dropped `connection: close` chunked body cleanly, so the read may end or reject.
     expect(['ended', 'closed']).toContain(await nextRead);
   });
 

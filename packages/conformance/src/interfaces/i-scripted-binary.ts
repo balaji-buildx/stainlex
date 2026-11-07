@@ -8,7 +8,7 @@ export interface IScriptedBinary {
   chunkSize: number;
   /**
    * When set, the server stops writing after this many bytes and keeps the socket open, never ending
-   * the body; `stop` drops it.
+   * the body; `stop` drops it. It must be below `size`, which the loader checks.
    */
   hangAfterBytes?: number;
 }

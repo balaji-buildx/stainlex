@@ -340,6 +340,19 @@ Tasks 64–66 add their extension rows to this block.
 | `$file` arguments (`IFileArgument { name, type?, size, source: FileSource }`, `FileSource { path, bytes, stream }`), checked on top-level `args` values. `name` is one path segment, never `.` or `..`. `ScenarioRunService` writes the byte cycle to `runs/<key>/files/<name>` and passes the driver `{ $file: { path, name, type, source } }`. `runsDirectoryName` and `filesDirectoryName` are now conformance constants, which core reads | M2b 64 | 10, 17, 18 |
 | `CallMode.downloadToFile`; `IScenarioCall.readBytes?` (1 or more, only on `downloadToFile`; a harness choice). The driver pipes the `Response` body to `runs/<key>/download.bin`. With `readBytes` it stops there and aborts the call's signal. It reports `{ bytesWritten, sha256 }` of the file. File arguments are opened per invocation; `toFile` is read from the SDK's module object, and a `bytes` or `stream` argument with no `toFile` is a fault | M2b 64 | 14, 15 |
 
+**Appended 2026-11-07 (M2b task 64, fix round 1).** These are corrections to the task 64 rows above.
+- **File arguments.**
+  - A `$file` is valid only as a top-level `args` value. One deeper in a value is refused at load, at its `$file` node.
+  - The driver opens only argument-level values: positional values and the params object's own members.
+  - File names are unique without regard to case.
+  - The harness types the driver's value as `IDriverFileArgument` and `IDriverFileArgumentValue`, and the template's drift check mirrors both.
+- **`binary`.**
+  - `hangAfterBytes` must be below `size`.
+  - No `content-length` is added. Node frames the body with chunked encoding.
+  - When `stop` drops a hanging socket mid-body, undici's `fetch` reports a clean end of a `connection: close` message. With a scripted `content-length` it rejects with `terminated` instead. So a scenario that needs the truncation detected scripts that header.
+- **Timing.** `abortAfterMs` now starts once the file arguments are open.
+- **Names.** `RequestBodyService` is now `RequestBodyReaderService`, and the template's `ICallEnvironment` is now `ICallContext`. Both names are still unconfirmed.
+
 ## Tasks
 
 The task bodies are on two pages, split out for the page budget: [tasks 10–14](m2a-harness-plan-tasks-v1.md)

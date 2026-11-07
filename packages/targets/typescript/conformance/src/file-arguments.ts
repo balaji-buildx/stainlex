@@ -1,7 +1,11 @@
 import { createReadStream, readFileSync } from 'node:fs';
 
-import type { IDriverFileArgument, IFileReference } from './interfaces/i-driver-file-argument';
+import type {
+  IDriverFileArgument,
+  IDriverFileArgumentValue,
+} from './interfaces/i-driver-file-argument';
 import type { IJsonObject, JsonValue } from './interfaces/i-json-value';
+import type { IPreparedCall } from './interfaces/i-prepared-call';
 import type { IScenarioCall } from './interfaces/i-scenario-call';
 import type { ISdkArgumentObject, SdkArgument } from './interfaces/i-sdk-argument';
 import type { ISdkFileOptions } from './interfaces/i-sdk-file-options';
@@ -10,10 +14,12 @@ import type { SdkToFile } from './interfaces/i-sdk-module';
 /**
  * Narrows a value to a file argument the harness wrote, `{ $file: { path, name, type, source } }`.
  *
- * @param value - an argument value, or a value nested in one.
+ * @param value - an argument value.
  * @returns whether it is a JSON object with a `$file` object.
  */
-function isFileReference(value: JsonValue | undefined): value is IJsonObject & IFileReference {
+function isFileArgumentValue(
+  value: JsonValue | undefined,
+): value is IJsonObject & IDriverFileArgumentValue {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return false;
   }
@@ -40,17 +46,21 @@ async function* readChunks(path: string): AsyncGenerator<Uint8Array> {
  * Opens one file argument as the SDK's native input.
  *
  * @param file - the file argument.
- * @param toFile - the SDK's `toFile`; `checkFileArguments` has refused a `bytes` or `stream` argument
- *   when the SDK exports none.
+ * @param toFile - the SDK's `toFile`.
  * @returns `fs.createReadStream(path)` for `path`; `await toFile(readFileSync(path), name, { type })`
  *   for `bytes`; `await toFile(<async iterable of the file>, name, { type })` for `stream`.
+ * @throws TypeError for a `bytes` or `stream` argument with no `toFile`. `checkFileArguments` faults
+ *   such a call before it runs, so this never fires; no other input is ever substituted.
  */
 async function openFileArgument(
   file: IDriverFileArgument,
   toFile: SdkToFile | undefined,
 ): Promise<SdkArgument> {
-  if (file.source === 'path' || toFile === undefined) {
+  if (file.source === 'path') {
     return createReadStream(file.path);
+  }
+  if (toFile === undefined) {
+    throw new TypeError(`file argument '${file.name}' needs toFile, and the SDK exports none`);
   }
   const options: ISdkFileOptions = file.type === undefined ? {} : { type: file.type };
   const content = file.source === 'bytes' ? readFileSync(file.path) : readChunks(file.path);
@@ -59,25 +69,34 @@ async function openFileArgument(
 }
 
 /**
- * Copies a JSON value, opening every file argument in it.
+ * Copies one argument, opening it when it is a file argument.
  *
- * @param value - the value.
+ * @param value - an argument: a positional value, or a member of the params object.
  * @param toFile - the SDK's `toFile`.
- * @returns a fresh copy, so an SDK that changes what it is given cannot leak that change into another
- *   invocation.
+ * @returns the opened file, or a deep copy of the JSON. A `$file` deeper in the value is copied as
+ *   JSON, never opened: the loader refuses one, and the runner never writes its file.
  */
-async function openValue(value: JsonValue, toFile: SdkToFile | undefined): Promise<SdkArgument> {
-  if (isFileReference(value)) {
-    return openFileArgument(value.$file, toFile);
-  }
-  if (typeof value !== 'object' || value === null) {
-    return value;
-  }
-  if (Array.isArray(value)) {
-    return Promise.all(value.map((item: JsonValue) => openValue(item, toFile)));
+function openArgument(value: JsonValue, toFile: SdkToFile | undefined): Promise<SdkArgument> {
+  return isFileArgumentValue(value)
+    ? openFileArgument(value.$file, toFile)
+    : Promise.resolve(structuredClone(value));
+}
+
+/**
+ * Copies the params object, opening each of its own members that is a file argument.
+ *
+ * @param params - the params object.
+ * @param toFile - the SDK's `toFile`.
+ * @returns the copy.
+ */
+async function openParams(params: JsonValue, toFile: SdkToFile | undefined): Promise<SdkArgument> {
+  if (typeof params !== 'object' || params === null || Array.isArray(params)) {
+    return structuredClone(params);
   }
   const entries = await Promise.all(
-    Object.entries(value).map(async ([key, item]) => [key, await openValue(item, toFile)] as const),
+    Object.entries(params).map(
+      async ([key, value]) => [key, await openArgument(value, toFile)] as const,
+    ),
   );
   const opened: ISdkArgumentObject = Object.fromEntries(entries);
 
@@ -85,20 +104,30 @@ async function openValue(value: JsonValue, toFile: SdkToFile | undefined): Promi
 }
 
 /**
- * Builds one invocation's leading arguments: a fresh copy of each, with every file argument opened.
+ * Builds one invocation's leading arguments: a fresh copy of each, with every argument-level file
+ * argument opened. Those are the positional values and the params object's own members, exactly the
+ * scenario's top-level `args` values.
  *
- * @param leadingArguments - the prepared call's leading arguments, as JSON.
- * @param toFile - the SDK's `toFile`.
- * @returns the arguments to pass the method.
+ * @param prepared - the call; its leading arguments, whether the last is the params object, and the
+ *   SDK's `toFile`.
+ * @returns the arguments to pass the method. A fresh copy each time, so an SDK that changes what it is
+ *   given cannot leak that change into another invocation, and a stream is never read twice.
  */
 export function openLeadingArguments(
-  leadingArguments: ReadonlyArray<JsonValue | undefined>,
-  toFile: SdkToFile | undefined,
+  prepared: IPreparedCall,
 ): Promise<Array<SdkArgument | undefined>> {
+  const { leadingArguments, hasParamsArgument, context } = prepared;
+  const paramsIndex = hasParamsArgument ? leadingArguments.length - 1 : -1;
+
   return Promise.all(
-    leadingArguments.map(async (value) =>
-      value === undefined ? undefined : openValue(value, toFile),
-    ),
+    leadingArguments.map(async (value, index) => {
+      if (value === undefined) {
+        return undefined;
+      }
+      return index === paramsIndex
+        ? openParams(value, context.toFile)
+        : openArgument(value, context.toFile);
+    }),
   );
 }
 
@@ -116,7 +145,7 @@ export function checkFileArguments(call: IScenarioCall, toFile: SdkToFile | unde
   }
 
   return Object.entries(call.args ?? {}).flatMap(([name, value]) =>
-    isFileReference(value) && value.$file.source !== 'path'
+    isFileArgumentValue(value) && value.$file.source !== 'path'
       ? [`file argument '${name}' needs toFile, and the SDK exports none`]
       : [],
   );

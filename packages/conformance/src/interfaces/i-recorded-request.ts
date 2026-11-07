@@ -1,27 +1,17 @@
 import type { ResponseEnd } from '../enums/response-end.enum.js';
-import type { IRecordedPart } from './i-recorded-part.js';
+import type { IRecordedBody } from './i-recorded-body.js';
 
 /**
- * One request the scripted server received, as the request-log comparison reads it.
+ * One request the scripted server received, as the request-log comparison reads it. The body fields
+ * are {@link IRecordedBody}'s.
  */
-export interface IRecordedRequest {
+export interface IRecordedRequest extends IRecordedBody {
   /** The HTTP method, as sent (Node upper-cases it). */
   method: string;
   /** The pathname, everything in the request target before the first `?`, unnormalised. */
   path: string;
   /** Everything after the first `?`, undecoded; empty when there is none. */
   rawQuery: string;
-  /** The request body, read in full and decoded as UTF-8; empty when there is none. */
-  body: string;
-  /** The body's length in bytes, before decoding; 0 until it has been read. */
-  bodySize: number;
-  /** The lower-case hex SHA-256 of the body's bytes; until it has been read, the hash of no bytes. */
-  bodySha256: string;
-  /**
-   * The parts of a `multipart/form-data` body, in wire order, as `Request.formData()` parses it.
-   * `null` for any other content type, and for a multipart body that does not parse.
-   */
-  parts: IRecordedPart[] | null;
   /** Header names lower-cased; a repeated header's values joined with `, `, in the order sent. */
   headers: Record<string, string>;
   /** The server's monotonic stamp, in milliseconds, taken when the request head arrived. */

@@ -16,7 +16,7 @@ import type { IScriptedServerHandle } from '../interfaces/i-scripted-server-hand
 import type { IScriptedServerSession } from '../interfaces/i-scripted-server-session.js';
 import type { IMonotonicClock } from '../ports/monotonic-clock.port.js';
 import type { IScriptedServer } from '../ports/scripted-server.port.js';
-import type { RequestBodyService } from './request-body.service.js';
+import type { RequestBodyReaderService } from './request-body-reader.service.js';
 import type { ScriptedResponseWriterService } from './scripted-response-writer.service.js';
 
 /** What a request with no scripted response left is answered with. */
@@ -40,13 +40,13 @@ const unmatchedResponse: IScriptedResponse = {
 export class NodeScriptedServer implements IScriptedServer {
   /**
    * @param monotonicClock - stamps each request's arrival.
-   * @param requestBodyService - reads each body into its text, size, hash and multipart parts.
+   * @param requestBodyReaderService - reads each body into its text, size, hash and multipart parts.
    * @param scriptedResponseWriterService - writes the `respond`, `delayHeaders` and `binary` answers,
    *   and the headers of every answer.
    */
   constructor(
     private readonly monotonicClock: IMonotonicClock,
-    private readonly requestBodyService: RequestBodyService,
+    private readonly requestBodyReaderService: RequestBodyReaderService,
     private readonly scriptedResponseWriterService: ScriptedResponseWriterService,
   ) {}
 
@@ -107,7 +107,7 @@ export class NodeScriptedServer implements IScriptedServer {
     const slot = session.recordedRequests.push(recordedRequest) - 1;
     // A client that aborts mid-body leaves nothing to answer; its request stays logged, body empty.
     // A multipart body that does not parse is not a rejection: it records `parts: null`.
-    void this.requestBodyService.readRecordedBody(request).then(
+    void this.requestBodyReaderService.readRecordedBody(request).then(
       (recordedBody) => {
         session.recordedRequests[slot] = { ...recordedRequest, ...recordedBody };
         this.answer(session, slot, response, scriptedResponse ?? unmatchedResponse);
@@ -168,7 +168,7 @@ export class NodeScriptedServer implements IScriptedServer {
       method: request.method ?? '',
       path,
       rawQuery,
-      ...this.requestBodyService.emptyBody,
+      ...this.requestBodyReaderService.emptyBody,
       headers,
       receivedAtMs,
       connectionIndex: session.connectionIndexBySocket.get(request.socket) ?? -1,

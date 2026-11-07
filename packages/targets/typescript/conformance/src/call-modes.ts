@@ -7,7 +7,7 @@ import { toDriverError } from './error-kind';
 import { openLeadingArguments } from './file-arguments';
 import type { IDriverCallOutcome } from './interfaces/i-driver-call-outcome';
 import type { JsonValue } from './interfaces/i-json-value';
-import type { IMethodInvocation } from './interfaces/i-method-invocation';
+import type { AbortSignalStarter, IMethodInvocation } from './interfaces/i-method-invocation';
 import type { IModeRun } from './interfaces/i-mode-run';
 import type { IPreparedCall } from './interfaces/i-prepared-call';
 import type { ISdkPage } from './interfaces/i-sdk-page';
@@ -36,19 +36,18 @@ function toJson(value: unknown): JsonValue {
  * arguments, because a stream can be read only once.
  *
  * @param prepared - the call.
- * @param signal - the abort signal, when the call has one.
+ * @param startSignal - gives the abort signal, when the call has one; called after the file arguments
+ *   are open.
  * @returns what the SDK method returned, not awaited, in a box.
  */
 async function invokeMethod(
   prepared: IPreparedCall,
-  signal?: AbortSignal,
+  startSignal?: AbortSignalStarter,
 ): Promise<IMethodInvocation> {
-  const leadingArguments = await openLeadingArguments(
-    prepared.leadingArguments,
-    prepared.environment.toFile,
-  );
+  const leadingArguments = await openLeadingArguments(prepared);
   const requestOptions = structuredClone(prepared.requestOptions);
-  const options = signal === undefined ? requestOptions : { ...requestOptions, signal };
+  const options =
+    startSignal === undefined ? requestOptions : { ...requestOptions, signal: startSignal() };
 
   return { returned: prepared.method.apply(prepared.owner, [...leadingArguments, options]) };
 }
@@ -101,15 +100,15 @@ function hasWithResponse(value: unknown): value is ISdkResponsePromise {
  * Runs a prepared call in `await` mode.
  *
  * @param prepared - the call.
- * @param signal - the abort signal, for an `abortAfterMs` call.
+ * @param startSignal - gives the abort signal of an `abortAfterMs` call, once its files are open.
  * @returns the result, `JSON.parse(JSON.stringify(value ?? null))`, or the classified error.
  */
 export async function runAwaitMode(
   prepared: IPreparedCall,
-  signal?: AbortSignal,
+  startSignal?: AbortSignalStarter,
 ): Promise<IDriverCallOutcome> {
   try {
-    const { returned } = await invokeMethod(prepared, signal);
+    const { returned } = await invokeMethod(prepared, startSignal);
 
     return { result: toJson(await returned) };
   } catch (caught) {
@@ -174,6 +173,10 @@ export async function runPagesMode(prepared: IPreparedCall): Promise<IModeRun> {
  * Runs a prepared call in `abortAfterMs` mode: passes the `signal` of an `AbortController` that aborts
  * after the call's `abortAfterMs` delay.
  *
+ * @remarks
+ * The delay starts once the file arguments are open, just before the method runs, so the time spent
+ * reading a file or draining it into `toFile` never counts against it.
+ *
  * @param prepared - the call; `checkMode` has made sure it has `abortAfterMs`.
  * @returns the outcome; an aborted call is the `abort` error.
  */
@@ -181,12 +184,16 @@ export async function runAbortAfterMsMode(prepared: IPreparedCall): Promise<IDri
   // The default only satisfies the optional type; `checkMode` has already refused a call without it.
   const { abortAfterMs = 0 } = prepared.call;
   const controller = new AbortController();
-  const timer = setTimeout(() => {
-    controller.abort();
-  }, abortAfterMs);
+  let timer: NodeJS.Timeout | undefined;
+  const startSignal = (): AbortSignal => {
+    timer = setTimeout(() => {
+      controller.abort();
+    }, abortAfterMs);
+    return controller.signal;
+  };
 
   try {
-    return await runAwaitMode(prepared, controller.signal);
+    return await runAwaitMode(prepared, startSignal);
   } finally {
     clearTimeout(timer);
   }
@@ -316,13 +323,15 @@ export async function runDownloadToFileMode(prepared: IPreparedCall): Promise<IM
   const controller = new AbortController();
 
   try {
-    const response: unknown = await (await invokeMethod(prepared, controller.signal)).returned;
+    const response: unknown = await (
+      await invokeMethod(prepared, () => controller.signal)
+    ).returned;
 
     if (!(response instanceof Response) || response.body === null) {
       return { outcome: {}, fault: 'the call did not return a Response with a body' };
     }
 
-    const downloadPath = join(prepared.environment.runDirectory, downloadFileName);
+    const downloadPath = join(prepared.context.runDirectory, downloadFileName);
 
     await pipeline(takeBytes(response.body, readBytes), createWriteStream(downloadPath));
 

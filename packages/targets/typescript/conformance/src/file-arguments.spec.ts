@@ -45,6 +45,24 @@ class Acme {
   readonly files = new FilesResource();
 }
 
+/** A `files` resource whose `create` rejects when its signal has already aborted, as `fetch` does. */
+class SignalAwareFilesResource {
+  create(...args: unknown[]): Promise<object> {
+    const options: unknown = args[args.length - 1];
+    const signal: unknown =
+      typeof options === 'object' && options !== null ? Reflect.get(options, 'signal') : null;
+    if (signal instanceof AbortSignal && signal.aborted) {
+      return Promise.reject(new Error('aborted before the request was sent'));
+    }
+    return Promise.resolve({ id: 'file_1' });
+  }
+}
+
+/** A client whose `files.create` honours an aborted signal. */
+class AcmeSignalAware {
+  readonly files = new SignalAwareFilesResource();
+}
+
 /**
  * The fake `toFile`, recording what it was given.
  *
@@ -190,5 +208,50 @@ describe('runCalls, file arguments', () => {
       faults: ["call 0: file argument 'file' needs toFile, and the SDK exports none"],
     });
     expect(receivedArguments).toEqual([]);
+  });
+
+  it("a $file below an argument's top level is passed on as JSON, never opened", async () => {
+    const nested = { doc: { $file: { path: filePath, name: 'report.pdf', source: 'bytes' } } };
+    const input = inputWithFile({ path: filePath, name: 'report.pdf', source: 'path' });
+    const [call] = input.calls;
+    const nestedInput: IDriverInput = {
+      ...input,
+      calls: call === undefined ? [] : [{ ...call, args: { meta: nested } }],
+    };
+
+    const report = await runCalls({ default: Acme, toFile }, nameMap, nestedInput, runDirectory);
+
+    expect(report.faults).toEqual([]);
+    expect(toFileArguments).toEqual([]);
+    expect(receivedArguments[0]?.[0]).toEqual({ meta: nested });
+  });
+
+  it('abortAfterMs starts once the file arguments are open, so a slow toFile cannot abort the call', async () => {
+    const slowToFile = (
+      value: Uint8Array | AsyncIterable<Uint8Array>,
+      name: string,
+      options: ISdkFileOptions,
+    ): Promise<Blob> =>
+      new Promise((resolve) => {
+        setTimeout(() => {
+          resolve(uploadable);
+        }, 80);
+        toFileArguments.push([value, name, options]);
+      });
+    const input = inputWithFile({ path: filePath, name: 'report.pdf', source: 'bytes' });
+    const [call] = input.calls;
+    const abortInput: IDriverInput = {
+      ...input,
+      calls: call === undefined ? [] : [{ ...call, mode: 'abortAfterMs', abortAfterMs: 40 }],
+    };
+
+    const report = await runCalls(
+      { default: AcmeSignalAware, toFile: slowToFile },
+      nameMap,
+      abortInput,
+      runDirectory,
+    );
+
+    expect(report).toEqual({ outcomes: [{ result: { id: 'file_1' } }], faults: [] });
   });
 });

@@ -64,6 +64,12 @@ export class ScriptedResponseWriterService {
    * socket stays open until the client leaves or `stop` drops it. A closed response gets no further
    * writes. A `binary` response is not one `settle` waits for, because a hanging one never closes.
    *
+   * No `content-length` is added: Node frames the body with `transfer-encoding: chunked`. When `stop`
+   * drops a hanging socket mid-body, undici's `fetch` reports a clean end of a truncated body, because
+   * it completes a `connection: close` message when the socket ends; with a `content-length` it
+   * rejects with `terminated` instead. A scenario that needs the client to detect the truncation
+   * scripts `content-length` in `headers`. Other targets' clients may differ.
+   *
    * @param response - where the answer goes.
    * @param scriptedResponse - a `binary` action.
    * @returns resolves once the last piece is handed to the socket, or the response has closed.
@@ -79,17 +85,35 @@ export class ScriptedResponseWriterService {
       scriptedResponse.status ?? unmatchedRequestStatus,
       this.toResponseHeaders(scriptedResponse),
     );
-    const closed = new Promise<void>((resolve) => response.once('close', resolve));
     for (let offset = 0; offset < bytes.byteLength; offset += chunkSize) {
       if (response.destroyed) {
         return;
       }
       if (!response.write(bytes.subarray(offset, offset + chunkSize))) {
-        await Promise.race([new Promise((resolve) => response.once('drain', resolve)), closed]);
+        await this.waitForDrainOrClose(response);
       }
     }
     if (hangAfterBytes === undefined) {
       response.end();
     }
+  }
+
+  /**
+   * Waits until the socket can take more bytes or the response has closed, and leaves no listener
+   * behind either way.
+   *
+   * @param response - the response whose last write returned `false`.
+   * @returns resolves on the first of `drain` and `close`.
+   */
+  private waitForDrainOrClose(response: ServerResponse): Promise<void> {
+    return new Promise((resolve) => {
+      const settle = (): void => {
+        response.off('drain', settle);
+        response.off('close', settle);
+        resolve();
+      };
+      response.once('drain', settle);
+      response.once('close', settle);
+    });
   }
 }

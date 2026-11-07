@@ -1,4 +1,4 @@
-import type { ICallEnvironment } from './i-call-environment';
+import type { ICallContext } from './i-call-context';
 import type { IJsonObject, JsonValue } from './i-json-value';
 import type { IScenarioCall } from './i-scenario-call';
 import type { SdkMethod } from './i-sdk-method';
@@ -13,13 +13,15 @@ export interface IPreparedCall {
   method: SdkMethod;
   /**
    * The positional values, then the params object if the method takes one; a file argument is still
-   * its `{ $file: … }` reference, opened afresh for each invocation.
+   * its `{ $file: … }` value, opened afresh for each invocation.
    */
   leadingArguments: Array<JsonValue | undefined>;
+  /** Whether the last leading argument is the params object, whose own members are arguments too. */
+  hasParamsArgument: boolean;
   /** The mapped request options, the method's last argument. */
   requestOptions: IJsonObject;
   /** The scenario call, for its mode and the mode's numbers. */
   call: IScenarioCall;
   /** The SDK's `toFile` and the run's folder. */
-  environment: ICallEnvironment;
+  context: ICallContext;
 }
