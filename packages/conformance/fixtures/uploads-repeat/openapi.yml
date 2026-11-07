@@ -1,0 +1,146 @@
+openapi: 3.0.3
+info:
+  title: Conformance Uploads API
+  version: 1.0.0
+paths:
+  /files:
+    post:
+      operationId: uploadFile
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                purpose:
+                  type: string
+                tags:
+                  type: array
+                  items:
+                    type: string
+                meta:
+                  type: object
+                  properties:
+                    k:
+                      type: string
+      responses:
+        '200':
+          description: The stored file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StoredFile'
+  /files/{file_id}/content:
+    get:
+      operationId: downloadFile
+      parameters:
+        - name: file_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The file's content.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+  /files/{file_id}/raw:
+    put:
+      operationId: putRawFile
+      parameters:
+        - name: file_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: The stored file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StoredFile'
+  /files/{file_id}/note:
+    put:
+      operationId: putFileNote
+      parameters:
+        - name: file_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+      responses:
+        '200':
+          description: The stored file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StoredFile'
+  /files/{file_id}/summary:
+    get:
+      operationId: summariseFile
+      parameters:
+        - name: file_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The file's summary.
+          content:
+            text/plain:
+              schema:
+                type: string
+  /forms:
+    post:
+      operationId: submitForm
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                purpose:
+                  type: string
+                tags:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: The stored file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StoredFile'
+components:
+  schemas:
+    StoredFile:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string

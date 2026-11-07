@@ -1,0 +1,17 @@
+fixture: uploads-repeat
+description: 'F15 acceptance 2: under multipart_settings.array_format repeat, a list is one part per item, each named after the property.'
+client: {}
+routes:
+  - method: POST
+    path: /files
+    responses: [{ action: respond, status: 200, body: { id: file_1 } }]
+calls: [{ target: files.upload, args: { tags: [a, b] }, mode: await }]
+expect:
+  requests:
+    - method: POST
+      path: /files
+      rawQuery: ''
+      body: { multipart: [{ name: tags, text: a }, { name: tags, text: b }] }
+  outcomes: [{ result: { id: file_1 } }]
+  origins: [https://api.conformance.invalid]
+divergences: []

@@ -1,0 +1,75 @@
+fixture: uploads
+description: 'F15 acceptance 4 (M2-Q20): an upload built from bytes, then one built from a one-shot stream, each answered 503 then 200, is retried with equal parts and succeeds.'
+client: {}
+routes:
+  - method: POST
+    path: /files
+    responses:
+      - { action: respond, status: 503, body: { error: unavailable } }
+      - { action: respond, status: 200, body: { id: file_1 } }
+      - { action: respond, status: 503, body: { error: unavailable } }
+      - { action: respond, status: 200, body: { id: file_2 } }
+calls:
+  - target: files.upload
+    args:
+      file:
+        {
+          $file:
+            { name: from-bytes.bin, type: application/octet-stream, size: 65536, source: bytes },
+        }
+      purpose: bytes
+    mode: await
+  - target: files.upload
+    args:
+      file:
+        {
+          $file:
+            { name: from-stream.bin, type: application/octet-stream, size: 65536, source: stream },
+        }
+      purpose: stream
+    mode: await
+expect:
+  requests:
+    - method: POST
+      path: /files
+      rawQuery: ''
+      body:
+        multipart:
+          - name: file
+            filename: { equals: from-bytes.bin }
+            contentType: { equals: application/octet-stream }
+            bytes: { byteCycleSize: 65536 }
+          - { name: purpose, text: bytes }
+    - method: POST
+      path: /files
+      rawQuery: ''
+      body:
+        multipart:
+          - name: file
+            filename: { equals: from-bytes.bin }
+            contentType: { equals: application/octet-stream }
+            bytes: { byteCycleSize: 65536 }
+          - { name: purpose, text: bytes }
+    - method: POST
+      path: /files
+      rawQuery: ''
+      body:
+        multipart:
+          - name: file
+            filename: { equals: from-stream.bin }
+            contentType: { equals: application/octet-stream }
+            bytes: { byteCycleSize: 65536 }
+          - { name: purpose, text: stream }
+    - method: POST
+      path: /files
+      rawQuery: ''
+      body:
+        multipart:
+          - name: file
+            filename: { equals: from-stream.bin }
+            contentType: { equals: application/octet-stream }
+            bytes: { byteCycleSize: 65536 }
+          - { name: purpose, text: stream }
+  outcomes: [{ result: { id: file_1 } }, { result: { id: file_2 } }]
+  origins: [https://api.conformance.invalid]
+divergences: []

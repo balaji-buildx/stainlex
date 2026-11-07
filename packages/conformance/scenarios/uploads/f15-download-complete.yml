@@ -1,0 +1,24 @@
+fixture: uploads
+description: 'F15 contract 6: a whole PDF download is written to disk, byte for byte.'
+client: {}
+routes:
+  - method: GET
+    path: /files/file_1/content
+    responses:
+      - action: binary
+        status: 200
+        headers: { content-type: application/pdf }
+        binary: { size: 262144, chunkSize: 65536 }
+calls: [{ target: files.download, args: { file_id: file_1 }, mode: downloadToFile }]
+expect:
+  requests:
+    - method: GET
+      path: /files/file_1/content
+      rawQuery: ''
+      headers: { accept: { equals: application/pdf } }
+  outcomes:
+    - result:
+        bytesWritten: 262144
+        sha256: 31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be
+  origins: [https://api.conformance.invalid]
+divergences: []

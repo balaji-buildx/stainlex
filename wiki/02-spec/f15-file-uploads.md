@@ -179,7 +179,6 @@ behaves the same way (`AN-M2b 8`).
   `fetch` that cannot (node-fetch v2, for example) sends a form it cannot encode. This is out of scope
   for M2b; whether Stainless needs the check is UNCONFIRMED.
 
-
 **Writer status** (2026-11-07, M2b task 69). The TypeScript writer now writes F15's bodies and responses.
 These are the task 69 pins (AN-M2b rows 1 and 9; MB-3):
 - **Multipart:** the call is `multipartFormRequestOptions({ body, ...options }, this._client)`, with any
@@ -216,6 +215,37 @@ UNCONFIRMED). The upload walk now also walks the keywords written beside a `$ref
 - **Streaming and binary responses (MB-2).** A `text/event-stream` response with no `streaming` block
   is still a binary response, written as `APIPromise<Response>`. One with a block is a streaming
   method; task 71 refuses it as `streamingMethod`, and `nonJsonResponse` refuses it too, until task 73.
+
+**2026-11-07 (M2b task 70): conformance status.** The `uploads` row has thirteen scenarios over two
+fixtures: `uploads`, with `multipart_settings` unset, and `uploads-repeat`, with `array_format: repeat`.
+All of them pass against the TypeScript target:
+- **Acceptance 2 to 5.**
+  - `2` sends `tags: [a, b]` as two `tags` parts under `repeat`.
+  - `3` sends two `tags[]` parts with the setting unset. The Ruby half is not M2.
+  - `4` uploads once from bytes and once from a one-shot stream, each answered 503 then 200. The four
+    requests carry equal parts in pairs, and both calls succeed (M2-Q20). These are `toFile` uploads,
+    so `4` also proves that the SDK index exports `toFile` where the driver finds it.
+  - `5` writes the first 1 MiB of a 32 MiB PDF download to disk while the server holds the rest back
+    (MB-17).
+- **Beyond the acceptance list.**
+  - An object in a form is sent as `meta[k]`.
+  - A `null` in a form is refused by the client, and no request is sent.
+  - An octet-stream body built with `toFile` is sent as its bytes. A `text/plain` body is sent as its
+    string, and a `text/plain` response comes back as a string.
+  - A whole download is written to disk and its hash matches.
+  - Two form-urlencoded cases follow.
+- **Form-urlencoded bodies now match the reference SDK on the wire.** The body is the
+  `stringifyQuery(body, queryFormat)` string itself, sent as it is under its `Content-Type`. Before, it
+  was re-serialised through `URLSearchParams`. So a space is now `%20`, not `+`, and `~` is sent
+  literally (`AN-M2b 8`). With the default query format (`array_format: comma`), `{ purpose: a, tags:
+  [x] }` is `purpose=a&tags=x`. The plan's `purpose=a&tags[]=x` assumed `brackets`, and the brackets
+  would be sent as `%5B%5D` in any case.
+- **Acceptance 1 is not yet met.** An upload from a path is a bare `fs.ReadStream`, which carries no
+  media type, so the part's type is `application/octet-stream`, not `application/pdf`. The reference SDK
+  derives no media type from a file name either (`AN-M2b 1`; its async-iterable branch passes no type),
+  and no cited source says Stainless does. The scenario stays out of the suite until that is ruled on
+  (task 70 report).
+
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F8](f08-openapi-extensions.md),

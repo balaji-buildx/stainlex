@@ -1,0 +1,17 @@
+fixture: uploads
+description: 'F15 contract 1: an object in a form is one text part per property, named name[property].'
+client: {}
+routes:
+  - method: POST
+    path: /files
+    responses: [{ action: respond, status: 200, body: { id: file_1 } }]
+calls: [{ target: files.upload, args: { meta: { k: v } }, mode: await }]
+expect:
+  requests:
+    - method: POST
+      path: /files
+      rawQuery: ''
+      body: { multipart: [{ name: 'meta[k]', text: v }] }
+  outcomes: [{ result: { id: file_1 } }]
+  origins: [https://api.conformance.invalid]
+divergences: []

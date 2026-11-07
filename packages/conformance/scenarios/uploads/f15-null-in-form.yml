@@ -1,0 +1,12 @@
+fixture: uploads
+description: 'F15 contract 4: a null value in a form is refused by the client, and no request is sent.'
+client: {}
+routes:
+  - method: POST
+    path: /files
+    responses: [{ action: respond, status: 200, body: { id: file_1 } }]
+calls: [{ target: files.upload, args: { purpose: null }, mode: await }]
+expect:
+  requests: []
+  outcomes: [{ error: { kind: client } }]
+divergences: []
