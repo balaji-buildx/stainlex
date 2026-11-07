@@ -1,9 +1,12 @@
+import { Script } from 'node:vm';
+
 import type { ILicenseModel } from '@stainlex/sdk-model';
 import { FileHeaderService } from '@stainlex/target-typescript';
 import type { IOutputFile } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
+import { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
 import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
 
 const { model } = await loadAcmeFixture();
@@ -11,7 +14,13 @@ const { model } = await loadAcmeFixture();
 /** The header the tests configure: two lines, so a per-line prefix is visible. */
 const fileHeader = 'Copyright Acme.\nAll rights reserved.';
 
-const packageFilesService = new TypeScriptPackageFilesService(new FileHeaderService());
+const packageFilesService = new TypeScriptPackageFilesService(
+  new FileHeaderService(),
+  new TypeScriptExportsMapService(),
+);
+
+/** The written source paths the `exports` map reads; the header does not depend on them. */
+const sourcePaths = ['src/index.ts'];
 
 /**
  * Builds the package files of the acme model with the settings given.
@@ -22,14 +31,17 @@ function buildWith(settings: {
   readonly fileHeader: string | null;
   readonly license?: ILicenseModel;
 }): readonly IOutputFile[] {
-  return packageFilesService.build({
-    ...model,
-    client: {
-      ...model.client,
-      fileHeader: settings.fileHeader,
-      license: settings.license ?? model.client.license,
+  return packageFilesService.build(
+    {
+      ...model,
+      client: {
+        ...model.client,
+        fileHeader: settings.fileHeader,
+        license: settings.license ?? model.client.license,
+      },
     },
-  });
+    sourcePaths,
+  );
 }
 
 /**
@@ -75,14 +87,20 @@ describe('TypeScriptPackageFilesService file_header and license (F34)', () => {
     );
   });
 
-  it('every script carries the header as # comments after its shebang, and runs the same', () => {
+  it('every bash script carries the header as # comments after its shebang, and runs the same', () => {
     const headedFiles = buildWith({ fileHeader });
     const unheadedFiles = buildWith({ fileHeader: null });
     const scripts = headedFiles.filter(
-      ({ path }) => path.startsWith('scripts/') && !path.endsWith('.json'),
+      ({ path }) =>
+        path.startsWith('scripts/') && !path.endsWith('.json') && !path.endsWith('.cjs'),
     );
 
-    expect(scripts.map(({ path }) => path)).toEqual(['scripts/mock', 'scripts/test']);
+    expect(scripts.map(({ path }) => path)).toEqual([
+      'scripts/build',
+      'scripts/build-all',
+      'scripts/mock',
+      'scripts/test',
+    ]);
     for (const script of scripts) {
       const [shebang, ...rest] = script.content.split('\n');
       expect(shebang, script.path).toBe('#!/usr/bin/env bash');
@@ -98,6 +116,19 @@ describe('TypeScriptPackageFilesService file_header and license (F34)', () => {
     }
   });
 
+  it('the post-process script carries the header as // comments, so Node still parses it (F21)', () => {
+    const path = 'scripts/utils/postprocess-files.cjs';
+    const headed = contentOf(buildWith({ fileHeader }), path);
+
+    expect(headed).toBe(
+      `// Copyright Acme.
+// All rights reserved.
+
+${contentOf(buildWith({ fileHeader: null }), path)}`,
+    );
+    expect(() => new Script(headed)).not.toThrow();
+  });
+
   it('a script without a shebang gets the header first, and a commented header is not doubled', () => {
     expect(packageFilesService.stampScript('set -e\necho hi\n', fileHeader)).toBe(
       '# Copyright Acme.\n# All rights reserved.\n\nset -e\necho hi\n',
@@ -111,10 +142,16 @@ describe('TypeScriptPackageFilesService file_header and license (F34)', () => {
   it('package.json and the tsconfigs carry no header, and no config sets none by default', () => {
     const headedFiles = buildWith({ fileHeader });
 
-    for (const path of ['package.json', 'tsconfig.json', 'tsconfig.build.json']) {
+    for (const path of [
+      'package.json',
+      'tsconfig.json',
+      'tsconfig.build.json',
+      'tsconfig.deno.json',
+      'tsconfig.dist-src.json',
+    ]) {
       expect(contentOf(headedFiles, path), path).not.toContain('Copyright Acme.');
     }
-    expect(buildWith({ fileHeader: null })).toEqual(packageFilesService.build(model));
+    expect(buildWith({ fileHeader: null })).toEqual(packageFilesService.build(model, sourcePaths));
     expect(contentOf(buildWith({ fileHeader: null }), 'jest.config.ts')).toMatch(/^import /);
   });
 });

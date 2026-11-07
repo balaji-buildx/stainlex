@@ -228,7 +228,11 @@ export class TargetBuildService {
     const mockSpecFile = this.parts.artefactsModule.mockSpecFileService.build(inputs.spec);
     const prepared = await outputFileWriterService.prepare(outputPath, [
       ...sourceFiles,
-      ...this.buildArtefactFiles(selectedTarget, inputs),
+      ...this.buildArtefactFiles(
+        selectedTarget,
+        inputs,
+        sourceFiles.map(({ path }) => path),
+      ),
       mockSpecFile,
     ]);
     const checksPassed = await this.runInCheckDirectory(
@@ -291,11 +295,13 @@ export class TargetBuildService {
    * M0 has artefacts for TypeScript only (F34), so any other target gets none. The artefacts read
    * the SDK model alone: its package name, from `targets.typescript.package_name`, which config
    * validation requires of an enabled TypeScript target (D21) and the artefacts still guard with
-   * `MissingPackageNameException`.
+   * `MissingPackageNameException`. `package.json`'s `exports` map is derived from `sourcePaths`,
+   * the paths the target writer wrote.
    */
   private buildArtefactFiles(
     selectedTarget: ISelectedTarget,
     inputs: ITargetBuildInputs,
+    sourcePaths: readonly string[],
   ): readonly IOutputFile[] {
     if (selectedTarget.writer.target !== this.parts.typeScriptWriter.target) {
       return [];
@@ -311,7 +317,7 @@ export class TargetBuildService {
     return [
       ...organisationFilesService.build(inputs.model, inputs.config),
       licenseFileService.build(inputs.model),
-      ...typeScriptPackageFilesService.build(inputs.model),
+      ...typeScriptPackageFilesService.build(inputs.model, sourcePaths),
       readmeFileService.build(inputs.model),
       apiMdFileService.build(inputs.model),
       statsFileService.build(inputs.model),

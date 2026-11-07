@@ -1,19 +1,17 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createConfigModule } from '@stainlex/config';
-import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
-import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
-import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { createTypescriptModule, FileHeaderService } from '@stainlex/target-typescript';
+import type { ISdkModel } from '@stainlex/sdk-model';
+import { FileHeaderService } from '@stainlex/target-typescript';
 import type { IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { buildModel, typeScriptWriter, writeFiles } from './sdk-pipeline.spec-support.js';
+import { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
 import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
 
 /** The repository root, whose installation is the check toolchain (ruling G42, OD-28). */
@@ -24,15 +22,6 @@ const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
  * `node_modules` directories above the repository root's `package.json`.
  */
 const toolchainRequire = createRequire(join(repositoryRoot, 'package.json'));
-
-const { yamlSourceService } = createSourcePositionsModule();
-const configModule = createConfigModule(yamlSourceService);
-const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
-  openapiModule,
-  configModule,
-);
-const { typeScriptWriter } = createTypescriptModule(modelNamingService);
 
 /** What a check step printed, and how it exited. */
 interface ICheckOutcome {
@@ -147,63 +136,6 @@ const webhooksConfigYaml = [
 ].join('\n');
 
 /**
- * Builds an SDK model through the real pipeline.
- *
- * @param specYaml - the spec.
- * @param configYaml - the config.
- * @returns the SDK model.
- */
-async function buildModel(specYaml: string, configYaml: string): Promise<ISdkModel> {
-  const directory = mkdtempSync(join(temporaryDirectory, 'input-'));
-  writeFileSync(join(directory, 'openapi.yml'), specYaml);
-  writeFileSync(join(directory, 'stainless.yml'), configYaml);
-  const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const configDocument = configModule.configLoaderService.load(
-    join(directory, 'stainless.yml'),
-    collector,
-  );
-  const config = configModule.configValidationService.validate(configDocument, collector);
-  const spec = await openapiModule.specLoaderService.load(
-    {
-      specPaths: [join(directory, 'openapi.yml')],
-      allowRemoteRefs: false,
-      readPaths: [],
-      transforms: [],
-      configPositions: null,
-    },
-    collector,
-  );
-  if (config === null || spec === null) {
-    throw new Error('the spec did not load');
-  }
-  return sdkModelBuilderService.build(
-    {
-      spec,
-      configDocument,
-      config,
-      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
-      extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
-      reservedTypeNames: ['Array', 'Record'],
-    },
-    collector,
-  );
-}
-
-/**
- * Writes files below a directory.
- *
- * @param directory - the directory.
- * @param files - the files, at paths relative to it.
- */
-function writeFiles(directory: string, files: readonly IOutputFile[]): void {
-  for (const file of files) {
-    const target = join(directory, file.path);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, file.content);
-  }
-}
-
-/**
  * Resolves a package in the check toolchain, as `CheckCommandRunnerService.resolveInstalledPath`
  * does.
  *
@@ -235,12 +167,19 @@ async function prepareCheck(
   model: ISdkModel,
   extraFiles: readonly IOutputFile[] = [],
 ): Promise<ICheckDirectories> {
-  const packageFilesService = new TypeScriptPackageFilesService(new FileHeaderService());
+  const packageFilesService = new TypeScriptPackageFilesService(
+    new FileHeaderService(),
+    new TypeScriptExportsMapService(),
+  );
   const sdkPath = mkdtempSync(join(temporaryDirectory, 'sdk-'));
   const configDirectory = mkdtempSync(join(temporaryDirectory, 'check-'));
+  const sourceFiles = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
   writeFiles(sdkPath, [
-    ...(await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' })),
-    ...packageFilesService.build(model),
+    ...sourceFiles,
+    ...packageFilesService.build(
+      model,
+      sourceFiles.map(({ path }) => path),
+    ),
     ...extraFiles,
   ]);
   writeFiles(
@@ -299,14 +238,18 @@ async function runLintStep(model: ISdkModel): Promise<ICheckOutcome> {
 
 describe("an SDK's third-party dependencies and stainlex build's check step (OD-28)", () => {
   it('a websocket SDK passes the build check: its lint step type-checks with the toolchain', async () => {
-    const lint = await runLintStep(await buildModel(realtimeSpecYaml, realtimeConfigYaml));
+    const lint = await runLintStep(
+      await buildModel(temporaryDirectory, realtimeSpecYaml, realtimeConfigYaml),
+    );
 
     expect(lint.output).toBe('');
     expect(lint.status).toBe(0);
   });
 
   it('a webhook SDK passes the build check: standardwebhooks resolves from the toolchain (F17)', async () => {
-    const lint = await runLintStep(await buildModel(webhooksSpecYaml, webhooksConfigYaml));
+    const lint = await runLintStep(
+      await buildModel(temporaryDirectory, webhooksSpecYaml, webhooksConfigYaml),
+    );
 
     expect(lint.output).toBe('');
     expect(lint.status).toBe(0);
@@ -314,7 +257,7 @@ describe("an SDK's third-party dependencies and stainlex build's check step (OD-
 
   it("a webhook SDK's test step loads standardwebhooks and its dependencies through the check Jest config", async () => {
     const { sdkPath, configDirectory } = await prepareCheck(
-      await buildModel(webhooksSpecYaml, webhooksConfigYaml),
+      await buildModel(temporaryDirectory, webhooksSpecYaml, webhooksConfigYaml),
       [webhookUnwrapTest],
     );
 

@@ -14,6 +14,7 @@ import { OrganisationFilesService } from './services/organisation-files.service.
 import { ReadmeExampleCallService } from './services/readme-example-call.service.js';
 import { ReadmeFileService } from './services/readme-file.service.js';
 import { StatsFileService } from './services/stats-file.service.js';
+import { TypeScriptExportsMapService } from './services/typescript-exports-map.service.js';
 import { TypeScriptPackageFilesService } from './services/typescript-package-files.service.js';
 
 /**
@@ -33,7 +34,10 @@ export function createArtefactsModule(
   specPointerService: SpecPointerService,
 ): IArtefactsModule {
   const readmeExampleCallService = new ReadmeExampleCallService(typeScriptNamingService);
-  const typeScriptPackageFilesService = new TypeScriptPackageFilesService(new FileHeaderService());
+  const typeScriptPackageFilesService = new TypeScriptPackageFilesService(
+    new FileHeaderService(),
+    new TypeScriptExportsMapService(),
+  );
   // api.md: reads the writer's own layout, so its links and names match the files written.
   const resourceLayoutService = new ResourceLayoutService(typeScriptNamingService);
   const apiMdFileService = new ApiMdFileService(

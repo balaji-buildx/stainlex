@@ -10,11 +10,13 @@ import {
 } from '@stainlex/target-typescript';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
+import { sdkBuildAllScript, sdkBuildScript } from '../constants/sdk-build-script.constant.js';
 import { sdkCompilerOptions } from '../constants/sdk-compiler-options.constant.js';
 import { sdkDevDependencies } from '../constants/sdk-dev-dependencies.constant.js';
 import { sdkJestConfig, sdkJestPresetExpansion } from '../constants/sdk-jest-config.constant.js';
 import { sdkMockScript } from '../constants/sdk-mock-script.constant.js';
 import { initialSdkVersion } from '../constants/sdk-package.constant.js';
+import { sdkPostprocessScript } from '../constants/sdk-postprocess-script.constant.js';
 import { sdkTestScript } from '../constants/sdk-test-script.constant.js';
 import {
   sdkWebSocketDependencies,
@@ -24,7 +26,9 @@ import {
 import { sdkWebhookDependencies } from '../constants/sdk-webhook-dependencies.constant.js';
 import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
 import type { ICheckConfigContext } from '../interfaces/i-check-config-context.js';
+import type { ISdkExportConditions } from '../interfaces/i-sdk-package-exports.js';
 import type { ISdkPackageDependencyFields } from '../interfaces/i-sdk-package-dependency-fields.js';
+import type { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
 
 /** The directories the SDK's sources and tests live in, relative to the package root. */
 const sourceDirectories = ['src', 'tests', 'examples'];
@@ -44,12 +48,18 @@ const tsJestPackageName = 'ts-jest';
 /** What opens a comment line in a shell script, so in each of the SDK's `scripts/*`. */
 const scriptCommentMarker = '#';
 
+/**
+ * The package files whose header takes the `//` marker: TypeScript, and the CommonJS post-process
+ * script, which Node would fail to parse with a `#` line.
+ */
+const javaScriptCommentedExtensions = ['.ts', '.cjs'];
+
 /** The scope of the type packages the SDK declares, `@types/node` and `@types/jest`. */
 const typesScope = '@types/';
 
 /**
  * Writes the files that turn a generated TypeScript source tree into an npm package that builds,
- * type-checks and tests: `package.json`, the two tsconfigs, `jest.config.ts` and the test scripts.
+ * type-checks and tests: `package.json`, the tsconfigs, `jest.config.ts`, and the build and test scripts.
  *
  * @remarks
  * Shaped like a lithic-node v0.143.0 repository (F34). The package has no `dependencies`: the SDK
@@ -67,28 +77,48 @@ const typesScope = '@types/';
  * `settings.file_header` (F34) is written at the top of each source file here, `jest.config.ts` and
  * every `scripts/*` file, behind its own comment marker and, in a script, after the shebang. The JSON
  * files, which cannot hold a comment, carry none.
+ *
+ * The package builds as CommonJS and as ES modules into `dist` (`scripts/build`), and resolves
+ * through an `exports` map in AN's shape (F21 acceptance 2, TS-5; AN-M2c 5, 6).
  */
 export class TypeScriptPackageFilesService {
   /**
    * @param fileHeaderService - renders `settings.file_header` as a comment block.
+   * @param exportsMapService - builds the `exports` map of `package.json` from the written paths.
    */
-  constructor(private readonly fileHeaderService: FileHeaderService) {}
+  constructor(
+    private readonly fileHeaderService: FileHeaderService,
+    private readonly exportsMapService: TypeScriptExportsMapService,
+  ) {}
 
   /**
    * Builds the package files for one SDK.
    *
    * @param model - the SDK model, which names the client and the package.
+   * @param sourcePaths - the POSIX paths of the files the target writer wrote, from which the
+   *   `exports` map takes the root modules and directories under `src/`.
    * @returns the files, in path order so the output is the same on every run (P3).
    * @throws MissingPackageNameException when the model names no TypeScript package.
    */
-  build(model: ISdkModel): readonly IOutputFile[] {
+  build(model: ISdkModel, sourcePaths: readonly string[]): readonly IOutputFile[] {
     const packageName = this.requirePackageName(model);
     const files = [
       { path: 'jest.config.ts', content: this.buildJestConfig(packageName) },
-      { path: 'package.json', content: this.buildPackageJson(model, packageName) },
+      {
+        path: 'package.json',
+        content: this.buildPackageJson(
+          model,
+          packageName,
+          this.exportsMapService.build(sourcePaths),
+        ),
+      },
+      { path: 'scripts/build', content: sdkBuildScript },
+      { path: 'scripts/build-all', content: sdkBuildAllScript },
       { path: 'scripts/mock', content: sdkMockScript },
       { path: 'scripts/test', content: sdkTestScript },
+      { path: 'scripts/utils/postprocess-files.cjs', content: sdkPostprocessScript },
       { path: 'tsconfig.build.json', content: this.buildBuildTsconfig() },
+      { path: 'tsconfig.deno.json', content: this.buildDenoTsconfig() },
       { path: tsconfigFileName, content: this.buildTsconfig(packageName) },
     ];
     return files.map((file) => this.stampFileHeader(file, model.client.fileHeader));
@@ -99,12 +129,13 @@ export class TypeScriptPackageFilesService {
    *
    * @param file - a package file.
    * @param fileHeader - `settings.file_header`, or `null` when the config sets none.
-   * @returns the file with the header as comments: a `.ts` file starts with it; a script, under
-   *   `scripts/` and not JSON, keeps its shebang first and has it below. A file that is neither is
-   *   returned unchanged, as is any file when there is no header.
+   * @returns the file with the header as comments: a `.ts` file, and the `.cjs` post-process
+   *   script, start with it as `//` comments; a shell script, under `scripts/` and not JSON, keeps
+   *   its shebang first and has it below as `#` comments. A file that is neither is returned
+   *   unchanged, as is any file when there is no header.
    */
   private stampFileHeader(file: IOutputFile, fileHeader: string | null): IOutputFile {
-    if (file.path.endsWith('.ts')) {
+    if (javaScriptCommentedExtensions.some((extension) => file.path.endsWith(extension))) {
       const block = this.fileHeaderService.buildCommentBlock(fileHeader, typeScriptCommentMarker);
       return block === '' ? file : { ...file, content: `${block}\n${file.content}` };
     }
@@ -216,8 +247,15 @@ export class TypeScriptPackageFilesService {
    *
    * @param model - the SDK model, for the client's name.
    * @param packageName - the npm package name.
+   * @param exportsMap - the `exports` map.
+   * @remarks `main` and `types` stay, for resolvers that ignore `exports` (`moduleResolution:
+   *   node`). `exports` comes last, as in AN's `package.json` (AN-M2c 6).
    */
-  private buildPackageJson(model: ISdkModel, packageName: string): string {
+  private buildPackageJson(
+    model: ISdkModel,
+    packageName: string,
+    exportsMap: Readonly<Record<string, ISdkExportConditions>>,
+  ): string {
     return toJson({
       name: packageName,
       version: initialSdkVersion,
@@ -228,12 +266,13 @@ export class TypeScriptPackageFilesService {
       types: 'dist/index.d.ts',
       files: ['dist'],
       scripts: {
-        build: 'tsc -p tsconfig.build.json',
+        build: 'bash ./scripts/build-all',
         lint: 'tsc --noEmit -p tsconfig.json',
         mock: 'bash ./scripts/mock',
         test: 'bash ./scripts/test',
       },
       ...this.buildDependencyFields(model),
+      exports: exportsMap,
     });
   }
 
@@ -305,6 +344,25 @@ export class TypeScriptPackageFilesService {
       extends: './tsconfig.json',
       include: ['src'],
       compilerOptions: { noEmit: false, declaration: true, rootDir: 'src', outDir: 'dist' },
+    });
+  }
+
+  /**
+   * Writes `tsconfig.deno.json`, which type-checks a Deno build in `dist-deno` with the SDK's
+   * options and emits nothing (AN-M2c 5).
+   *
+   * @remarks
+   * Only the keys that take effect with `noEmit` are written. Nothing writes `dist-deno` yet: AN's
+   * `scripts/build` runs a `scripts/build-deno` only when one exists, and AN ships none (AN-M2c 5),
+   * so the file is the reference layout's, inert until a Deno build is added (UNCONFIRMED: what a
+   * Deno build writes there).
+   */
+  private buildDenoTsconfig(): string {
+    return toJson({
+      extends: './tsconfig.json',
+      include: ['dist-deno'],
+      exclude: [],
+      compilerOptions: { rootDir: './dist-deno', lib: ['es2020', 'DOM'], noEmit: true },
     });
   }
 

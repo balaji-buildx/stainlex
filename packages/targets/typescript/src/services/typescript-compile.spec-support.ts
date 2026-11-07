@@ -42,7 +42,9 @@ interface ITsconfigCompilerOptions {
   baseUrl?: string;
   /**
    * Resolves the SDK's package name to its entry point, and `<pkg>/<path>` to `src/<path>`, for
-   * the generated tests and a consumer's deep imports such as `<pkg>/pagination`.
+   * the generated tests, as AN's root tsconfig `paths` do for its tests (AN-M2c 4). A consumer's
+   * deep import such as `<pkg>/pagination` resolves through the built package's `exports` map
+   * instead (artefacts' `sdk-exports.acceptance.spec.ts`).
    */
   paths?: Readonly<Record<string, string[]>>;
 }

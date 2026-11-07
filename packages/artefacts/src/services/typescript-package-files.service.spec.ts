@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -14,7 +15,7 @@ import {
 } from '@stainlex/sdk-model';
 import { FileHeaderService } from '@stainlex/target-typescript';
 import { createDefaultEsmPreset } from 'ts-jest';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 
 import { sdkDevDependencies } from '../constants/sdk-dev-dependencies.constant.js';
 import { sdkJestConfig, sdkJestPresetExpansion } from '../constants/sdk-jest-config.constant.js';
@@ -22,16 +23,30 @@ import { sdkWebSocketDependencies } from '../constants/sdk-web-socket-dependenci
 import { sdkWebhookDependencies } from '../constants/sdk-webhook-dependencies.constant.js';
 import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
+import { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
 import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
 
 interface IParsedPackageJson {
   name: string;
   version: string;
+  main: string;
+  types: string;
   scripts: Record<string, string>;
+  exports: Record<string, unknown>;
   dependencies?: Record<string, string>;
   devDependencies: Record<string, string>;
   peerDependencies?: Record<string, string>;
   peerDependenciesMeta?: Record<string, Record<string, boolean>>;
+}
+
+/** One run of the written post-process script. */
+interface IPostprocessRun {
+  /** The package directory the script ran in; its `dist` holds the result. */
+  packageDirectory: string;
+  /** The script's exit status. */
+  status: number | null;
+  /** What it printed. */
+  output: string;
 }
 
 interface IParsedTsconfig {
@@ -88,41 +103,79 @@ const unwrapMethod: IWebhookUnwrapMethodModel = {
 const acmeFixture = await loadAcmeFixture();
 
 /**
+ * The source paths of an SDK shaped like the acme M1 build: root modules, the `core`, `internal`
+ * and `resources` directories, a declaration-only stand-in and a test, which the exports map skips.
+ */
+const sourcePaths = [
+  'src/client.d.ts',
+  'src/client.ts',
+  'src/core/api-promise.ts',
+  'src/core/error.ts',
+  'src/index.ts',
+  'src/internal/utils/values.ts',
+  'src/pagination.ts',
+  'src/resources/accounts.ts',
+  'src/resources/accounts/cards.ts',
+  'src/resources/index.ts',
+  'src/version.ts',
+  'tests/api-resources/accounts.test.ts',
+];
+
+/** A scratch directory for the post-process script's runs. */
+const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-package-files-'));
+
+afterAll(() => {
+  rmSync(temporaryDirectory, { recursive: true, force: true });
+});
+
+/** Builds the service under test with its real collaborators. */
+function createPackageFilesService(): TypeScriptPackageFilesService {
+  return new TypeScriptPackageFilesService(
+    new FileHeaderService(),
+    new TypeScriptExportsMapService(),
+  );
+}
+
+/**
  * Writes and parses the package.json of a model.
  *
  * @param sdkModel - the SDK model.
  */
 function parsePackageJson(sdkModel: ISdkModel): IParsedPackageJson {
-  const packageJson = new TypeScriptPackageFilesService(new FileHeaderService())
-    .build(sdkModel)
+  const packageJson = createPackageFilesService()
+    .build(sdkModel, sourcePaths)
     .find(({ path }) => path === 'package.json')?.content;
   return JSON.parse(packageJson ?? '{}') as IParsedPackageJson;
 }
 
-describe('TypeScriptPackageFilesService', () => {
-  const { model } = acmeFixture;
-  const files = new TypeScriptPackageFilesService(new FileHeaderService()).build(model);
+const { model } = acmeFixture;
+const files = createPackageFilesService().build(model, sourcePaths);
 
-  /**
-   * Finds one output file's content by path.
-   *
-   * @param path - the POSIX path to find.
-   */
-  function contentOf(path: string): string {
-    const file = files.find((candidate) => candidate.path === path);
-    if (file === undefined) {
-      throw new Error(`${path} was not written`);
-    }
-    return file.content;
+/**
+ * Finds one output file's content by path.
+ *
+ * @param path - the POSIX path to find.
+ */
+function contentOf(path: string): string {
+  const file = files.find((candidate) => candidate.path === path);
+  if (file === undefined) {
+    throw new Error(`${path} was not written`);
   }
+  return file.content;
+}
 
+describe('TypeScriptPackageFilesService', () => {
   it('writes the package files in path order', () => {
     expect(files.map((file) => file.path)).toEqual([
       'jest.config.ts',
       'package.json',
+      'scripts/build',
+      'scripts/build-all',
       'scripts/mock',
       'scripts/test',
+      'scripts/utils/postprocess-files.cjs',
       'tsconfig.build.json',
+      'tsconfig.deno.json',
       'tsconfig.json',
     ]);
   });
@@ -219,13 +272,14 @@ describe('TypeScriptPackageFilesService', () => {
     });
 
     it('the check tsconfig of a websocket SDK also finds the ws types (OD-28)', () => {
-      const checkFiles = new TypeScriptPackageFilesService(
-        new FileHeaderService(),
-      ).buildCheckConfigFiles(withWebSocketMethod(connectMethod, false), {
-        sdkPath: join(tmpdir(), 'acme sdk'),
-        configDirectory: join(tmpdir(), 'acme check'),
-        resolvePackageDirectory: (packageName) => join(tmpdir(), 'toolchain', packageName),
-      });
+      const checkFiles = createPackageFilesService().buildCheckConfigFiles(
+        withWebSocketMethod(connectMethod, false),
+        {
+          sdkPath: join(tmpdir(), 'acme sdk'),
+          configDirectory: join(tmpdir(), 'acme check'),
+          resolvePackageDirectory: (packageName) => join(tmpdir(), 'toolchain', packageName),
+        },
+      );
       const tsconfig = checkFiles.find(({ path }) => path === 'tsconfig.json')?.content ?? '{}';
 
       expect(JSON.parse(tsconfig)).toMatchObject({
@@ -280,9 +334,7 @@ describe('TypeScriptPackageFilesService', () => {
       expect(unverified).not.toHaveProperty('dependencies');
       expect(skipped).not.toHaveProperty('dependencies');
       expect(withExcludedResource([unwrapMethod])).not.toHaveProperty('dependencies');
-      expect(
-        new TypeScriptPackageFilesService(new FileHeaderService()).build(withWebhookMethods([])),
-      ).toEqual(files);
+      expect(createPackageFilesService().build(withWebhookMethods([]), sourcePaths)).toEqual(files);
     });
 
     it("with one, dependencies is {standardwebhooks: '^1.0.0'}, before devDependencies", () => {
@@ -310,13 +362,14 @@ describe('TypeScriptPackageFilesService', () => {
     it('the check configs map standardwebhooks to the toolchain for tsc and Jest', () => {
       const sdkPath = join(tmpdir(), 'acme sdk');
       const toolchain = join(tmpdir(), 'toolchain');
-      const checkFiles = new TypeScriptPackageFilesService(
-        new FileHeaderService(),
-      ).buildCheckConfigFiles(withWebhookMethods([unwrapMethod]), {
-        sdkPath,
-        configDirectory: join(tmpdir(), 'acme check'),
-        resolvePackageDirectory: (packageName) => join(toolchain, packageName),
-      });
+      const checkFiles = createPackageFilesService().buildCheckConfigFiles(
+        withWebhookMethods([unwrapMethod]),
+        {
+          sdkPath,
+          configDirectory: join(tmpdir(), 'acme check'),
+          resolvePackageDirectory: (packageName) => join(toolchain, packageName),
+        },
+      );
       const readCheckFile = (path: string): IParsedTsconfig =>
         JSON.parse(
           checkFiles.find((file) => file.path === path)?.content ?? '{}',
@@ -369,9 +422,7 @@ describe('TypeScriptPackageFilesService', () => {
       ...model,
       targetPackages: [{ target: 'typescript', packageName: '@acme/sdk.node' }],
     };
-    const scopedFiles = new TypeScriptPackageFilesService(new FileHeaderService()).build(
-      scopedModel,
-    );
+    const scopedFiles = createPackageFilesService().build(scopedModel, sourcePaths);
     const jestConfig = scopedFiles.find((file) => file.path === 'jest.config.ts')?.content;
 
     expect(jestConfig).toContain("'^@acme/sdk\\\\.node$': '<rootDir>/src/index.ts'");
@@ -433,9 +484,7 @@ describe('TypeScriptPackageFilesService', () => {
       ['@types/jest', join(tmpdir(), 'toolchain', '@types', 'jest')],
       ['@types/node', join(tmpdir(), 'toolchain', '@types', 'node')],
     ]);
-    const checkFiles = new TypeScriptPackageFilesService(
-      new FileHeaderService(),
-    ).buildCheckConfigFiles(model, {
+    const checkFiles = createPackageFilesService().buildCheckConfigFiles(model, {
       sdkPath,
       configDirectory,
       resolvePackageDirectory: (packageName) => installed.get(packageName) ?? '',
@@ -502,8 +551,170 @@ describe('TypeScriptPackageFilesService', () => {
   it('fails clearly when the SDK model names no package for the typescript target', () => {
     const nameless = { ...model, targetPackages: [] };
 
-    expect(() =>
-      new TypeScriptPackageFilesService(new FileHeaderService()).build(nameless),
-    ).toThrow(MissingPackageNameException);
+    expect(() => createPackageFilesService().build(nameless, sourcePaths)).toThrow(
+      MissingPackageNameException,
+    );
+  });
+});
+
+describe('TypeScriptPackageFilesService: the dual ESM and CommonJS build (F21 acceptance 2, TS-5)', () => {
+  /**
+   * Writes files below a directory.
+   *
+   * @param directory - the directory.
+   * @param contents - each file's content, by its POSIX path relative to the directory.
+   */
+  function writeTree(directory: string, contents: Readonly<Record<string, string>>): void {
+    for (const [path, content] of Object.entries(contents)) {
+      mkdirSync(dirname(join(directory, path)), { recursive: true });
+      writeFileSync(join(directory, path), content);
+    }
+  }
+
+  /**
+   * Runs the written post-process script over an ESNext build.
+   *
+   * @param buildFiles - the ESNext build's files, by path.
+   * @returns the package directory, whose `dist` holds the result, and how the script exited.
+   */
+  function runPostprocess(buildFiles: Readonly<Record<string, string>>): IPostprocessRun {
+    const packageDirectory = mkdtempSync(join(temporaryDirectory, 'sdk-'));
+    writeTree(packageDirectory, {
+      'scripts/utils/postprocess-files.cjs': contentOf('scripts/utils/postprocess-files.cjs'),
+    });
+    writeTree(join(packageDirectory, 'dist-esm'), buildFiles);
+    const run = spawnSync(
+      process.execPath,
+      ['scripts/utils/postprocess-files.cjs', 'dist-esm', 'dist'],
+      { cwd: packageDirectory, encoding: 'utf8' },
+    );
+    return { packageDirectory, status: run.status, output: `${run.stdout}${run.stderr}` };
+  }
+
+  it("package.json exports '.' as AN does: a nested require condition, then types and default, with no import", () => {
+    const packageJson = JSON.parse(contentOf('package.json')) as IParsedPackageJson;
+
+    expect(packageJson.exports['.']).toEqual({
+      require: { types: './dist/index.d.ts', default: './dist/index.js' },
+      types: './dist/index.d.mts',
+      default: './dist/index.mjs',
+    });
+    expect(Object.keys(packageJson.exports['.'] as object)).toEqual([
+      'require',
+      'types',
+      'default',
+    ]);
+    expect(packageJson.main).toBe('dist/index.js');
+    expect(packageJson.types).toBe('dist/index.d.ts');
+  });
+
+  it('exports each root module and each directory but internal, in the order AN writes them (AN-M2c 6)', () => {
+    const packageJson = JSON.parse(contentOf('package.json')) as IParsedPackageJson;
+    const moduleEntries = (name: string): Record<string, unknown> => ({
+      [`./${name}`]: { import: `./dist/${name}.mjs`, require: `./dist/${name}.js` },
+      [`./${name}.js`]: { default: `./dist/${name}.js` },
+      [`./${name}.mjs`]: { default: `./dist/${name}.mjs` },
+    });
+    const directoryEntries = (name: string): Record<string, unknown> => ({
+      [`./${name}/*.mjs`]: { default: `./dist/${name}/*.mjs` },
+      [`./${name}/*.js`]: { default: `./dist/${name}/*.js` },
+      [`./${name}/*`]: { import: `./dist/${name}/*.mjs`, require: `./dist/${name}/*.js` },
+    });
+    const expected = {
+      '.': packageJson.exports['.'],
+      ...moduleEntries('client'),
+      ...directoryEntries('core'),
+      ...moduleEntries('index'),
+      ...moduleEntries('pagination'),
+      ...directoryEntries('resources'),
+      ...moduleEntries('version'),
+    };
+
+    expect(packageJson.exports).toEqual(expected);
+    expect(Object.keys(packageJson.exports)).toEqual(Object.keys(expected));
+    expect(Object.keys(packageJson).at(-1)).toBe('exports');
+  });
+
+  it('a directory sorts before the module of the same name, and client-base before client, as a directory listing does', () => {
+    const packageJson = JSON.parse(
+      createPackageFilesService()
+        .build(model, [
+          'src/resources.ts',
+          'src/resources/cards.ts',
+          'src/client.ts',
+          'src/client-base.ts',
+        ])
+        .find(({ path }) => path === 'package.json')?.content ?? '{}',
+    ) as IParsedPackageJson;
+
+    expect(Object.keys(packageJson.exports)).toEqual([
+      '.',
+      './client-base',
+      './client-base.js',
+      './client-base.mjs',
+      './client',
+      './client.js',
+      './client.mjs',
+      './resources/*.mjs',
+      './resources/*.js',
+      './resources/*',
+      './resources',
+      './resources.js',
+      './resources.mjs',
+    ]);
+  });
+
+  it('scripts.build runs scripts/build-all, which runs scripts/build: two tsc passes, the post-process, then a require and an import', () => {
+    const { scripts } = JSON.parse(contentOf('package.json')) as IParsedPackageJson;
+    const buildScript = contentOf('scripts/build');
+
+    expect(scripts.build).toBe('bash ./scripts/build-all');
+    expect(contentOf('scripts/build-all')).toContain('bash ./scripts/build');
+    expect(buildScript).toContain('./node_modules/.bin/tsc -p tsconfig.build.json\n');
+    expect(buildScript).toContain('--module esnext --outDir dist-esm');
+    expect(buildScript).toContain('node scripts/utils/postprocess-files.cjs dist-esm dist');
+    expect(buildScript).toContain(`node -e 'require(require("./package.json").name)'`);
+    expect(buildScript).toContain(`node -e 'import(require("./package.json").name)'`);
+    expect(buildScript).not.toContain('tsc-multi');
+  });
+
+  it("postprocess rewrites './core/error' to './core/error.mjs' in an .mjs file", () => {
+    const { packageDirectory, status, output } = runPostprocess({
+      'index.js': "export * from './core/error';\nexport { Cards } from './resources';\n",
+      'index.d.ts': "export * from './core/error';\nexport type E = import('./core/error').E;\n",
+      'core/error.js': "import { thing } from '../resources/index';\nexport class E {}\n",
+      'core/error.d.ts': 'export declare class E {}\n',
+      'resources/index.js': 'export class Cards {}\n',
+      'resources/index.d.ts': 'export declare class Cards {}\n',
+    });
+    const readDist = (path: string): string =>
+      readFileSync(join(packageDirectory, 'dist', path), 'utf8');
+
+    expect(output).toBe('');
+    expect(status).toBe(0);
+    expect(readDist('index.mjs')).toBe(
+      "export * from './core/error.mjs';\nexport { Cards } from './resources/index.mjs';\n",
+    );
+    expect(readDist('index.d.mts')).toBe(
+      "export * from './core/error.mjs';\nexport type E = import('./core/error.mjs').E;\n",
+    );
+    expect(readDist('core/error.mjs')).toContain("from '../resources/index.mjs'");
+    expect(readDist('resources/index.d.mts')).toBe('export declare class Cards {}\n');
+  });
+
+  it('postprocess fails, naming the file, on a relative specifier that resolves to no file', () => {
+    const { status, output } = runPostprocess({ 'index.js': "export * from './missing';\n" });
+
+    expect(status).not.toBe(0);
+    expect(output).toContain("'./missing'");
+  });
+
+  it('tsconfig.deno.json extends the SDK tsconfig over dist-deno and emits nothing (AN-M2c 5)', () => {
+    expect(JSON.parse(contentOf('tsconfig.deno.json'))).toEqual({
+      extends: './tsconfig.json',
+      include: ['dist-deno'],
+      exclude: [],
+      compilerOptions: { rootDir: './dist-deno', lib: ['es2020', 'DOM'], noEmit: true },
+    });
   });
 });

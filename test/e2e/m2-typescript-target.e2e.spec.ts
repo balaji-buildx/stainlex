@@ -1,6 +1,15 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
+import type { IChildProcessOutcome } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
@@ -10,6 +19,7 @@ import {
   repositoryRoot,
   resolveSuiteScratchRoot,
   runJson,
+  runTool,
   testTimeoutMs,
   withoutCheckCommandFindings,
 } from './e2e-support.js';
@@ -126,5 +136,69 @@ describe('M2c task 103: targets.node is read as targets.typescript (F21 acceptan
     expect(nodeFindings.filter(({ code }) => code !== 'Migration/DeprecatedTarget')).toEqual(
       withoutCheckCommandFindings(typescriptBuild.result),
     );
+  });
+});
+
+describe('M2c task 105: the SDK builds as ES modules and CommonJS behind an exports map (F21 acceptance 2)', () => {
+  const scenarioDirectory = join(scratchRoot, 'f21-acceptance-2');
+  /** The SDK's `node_modules`: a link to stainlex's installation, which holds its devDependencies. */
+  let nodeModulesLink = '';
+  let build: ICliRun;
+  let outputPath = '';
+  let productionDependencies: IChildProcessOutcome;
+  let sdkBuild: IChildProcessOutcome;
+
+  beforeAll(async () => {
+    rmSync(scenarioDirectory, { recursive: true, force: true });
+    mkdirSync(scenarioDirectory, { recursive: true });
+    const directory = copyFixture(acmeFixtureDirectory, join(scenarioDirectory, 'acme'));
+    build = await runJson(directory, ['build', '--skip-tests']);
+    outputPath = join(directory, outputRelativePath);
+    // Offline: npm ls reads package.json and node_modules only, and the SDK has no node_modules yet.
+    // `--omit=dev` is what npm 11 expands the deprecated `--prod` to.
+    productionDependencies = await runTool(
+      'bash',
+      ['-c', 'npm ls --omit=dev --offline'],
+      outputPath,
+    );
+    nodeModulesLink = join(outputPath, 'node_modules');
+    symlinkSync(join(repositoryRoot, 'node_modules'), nodeModulesLink, 'junction');
+    sdkBuild = await runTool('bash', ['scripts/build-all'], outputPath);
+  }, testTimeoutMs * 2);
+
+  afterAll(() => {
+    // The link goes first, so removing the scenario never reaches into stainlex's installation.
+    if (nodeModulesLink !== '' && existsSync(nodeModulesLink)) {
+      unlinkSync(nodeModulesLink);
+    }
+    rmSync(scenarioDirectory, { recursive: true, force: true });
+  });
+
+  it('f21-acceptance-2: npm ls --prod is empty for the acme fixture', () => {
+    expect(build.outcome.exitCode).toBe(0);
+    expect(productionDependencies.exitCode, productionDependencies.output).toBe(0);
+    expect(productionDependencies.stdout).toContain('acme@0.1.0-alpha.1');
+    expect(productionDependencies.stdout).toContain('(empty)');
+  });
+
+  it('the built SDK loads by require and by import', async () => {
+    const check = "if (typeof m.Acme !== 'function') process.exit(2);";
+    const required = await runTool(
+      process.execPath,
+      ['-e', `const m = require('acme'); ${check}`],
+      outputPath,
+    );
+    const imported = await runTool(
+      process.execPath,
+      ['--input-type=module', '-e', `const m = await import('acme'); ${check}`],
+      outputPath,
+    );
+
+    expect(sdkBuild.exitCode, sdkBuild.output).toBe(0);
+    expect(existsSync(join(outputPath, 'dist/index.js'))).toBe(true);
+    expect(existsSync(join(outputPath, 'dist/index.d.mts'))).toBe(true);
+    expect(existsSync(join(outputPath, 'dist-esm'))).toBe(false);
+    expect(required.exitCode, required.output).toBe(0);
+    expect(imported.exitCode, imported.output).toBe(0);
   });
 });

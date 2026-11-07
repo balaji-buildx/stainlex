@@ -684,31 +684,14 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
     expectCompiles(files);
   });
 
-  it('a consumer imports the page classes and the page machinery from <pkg>/pagination, as from a Stainless SDK (T43-b)', async () => {
+  // A consumer importing <pkg>/pagination resolves it through the built package's `exports` map,
+  // under bundler and nodenext: artefacts' sdk-exports.acceptance.spec.ts (M2c task 105).
+  it('src/pagination.ts re-exports the page machinery beside the page classes (T43-b)', async () => {
     const { files } = await buildSdk(cursorIdScheme, ['list_cards: get /cards']);
-    const consumer: IOutputFile = {
-      path: 'tests/pagination-import.test.ts',
-      content: [
-        "import { AbstractPage, CursorIDPage, PagePromise } from 'acme/pagination';",
-        '',
-        'type CardPage = CursorIDPage<{ id: string }>;',
-        'const isCardPage = (value: unknown): value is CardPage => value instanceof CursorIDPage;',
-        '',
-        "describe('pagination import', () => {",
-        "  test('exports the page classes', () => {",
-        '    expect(isCardPage).toBeDefined();',
-        '    expect(AbstractPage).toBeDefined();',
-        '    expect(PagePromise).toBeDefined();',
-        '  });',
-        '});',
-        '',
-      ].join('\n'),
-    };
 
     expect(files.find(({ path }) => path === 'src/pagination.ts')?.content).toContain(
       "export * from './core/pagination';",
     );
-    expectCompiles([...files, consumer]);
   });
 
   it('writes no hasNextPage override for continue_on_empty_items without a stop field, and one with', async () => {
