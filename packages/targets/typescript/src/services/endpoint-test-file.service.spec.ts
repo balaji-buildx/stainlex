@@ -34,6 +34,7 @@ import { PatternCharacterService } from './pattern-character.service.js';
 import { PatternValueService } from './pattern-value.service.js';
 import { ScalarValueService } from './scalar-value.service.js';
 import { ResourceLayoutService } from './resource-layout.service.js';
+import { TestValueListService } from './test-value-list.service.js';
 import { TestValueObjectService } from './test-value-object.service.js';
 import { testValueParts as sharedTestValueParts } from './test-value.spec-support.js';
 import { TestValueService } from './test-value.service.js';
@@ -249,7 +250,11 @@ describe('EndpointTestFileService', () => {
   const service = new EndpointTestFileService(
     typeScriptNamingService,
     testValueParts.testValueFindingService,
-    new TestValueService(testValueParts, new TestValueObjectService(testValueParts)),
+    new TestValueService(
+      testValueParts,
+      new TestValueObjectService(testValueParts),
+      new TestValueListService(testValueParts),
+    ),
     typePositionService,
   );
   const [accounts] = acme.resources;

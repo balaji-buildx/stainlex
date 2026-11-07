@@ -10,6 +10,7 @@ import { PatternValueService } from './services/pattern-value.service.js';
 import { ScalarCompositionService } from './services/scalar-composition.service.js';
 import { ScalarValueService } from './services/scalar-value.service.js';
 import type { SourceFileRendererService } from './services/source-file-renderer.service.js';
+import { TestValueListService } from './services/test-value-list.service.js';
 import { TestValueObjectService } from './services/test-value-object.service.js';
 import { TestValueOmissionService } from './services/test-value-omission.service.js';
 import { TestValueVariantService } from './services/test-value-variant.service.js';
@@ -71,7 +72,11 @@ export function createTypeServices(
     endpointTestFileService: new EndpointTestFileService(
       typeScriptNamingService,
       testValueParts.testValueFindingService,
-      new TestValueService(testValueParts, new TestValueObjectService(testValueParts)),
+      new TestValueService(
+        testValueParts,
+        new TestValueObjectService(testValueParts),
+        new TestValueListService(testValueParts),
+      ),
       typePositionService,
     ),
     typeShapeService: new TypeShapeService(

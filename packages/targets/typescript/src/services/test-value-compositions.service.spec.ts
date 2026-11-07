@@ -29,6 +29,7 @@ import { ScalarValueService } from './scalar-value.service.js';
 import { TestValueFindingService } from './test-value-finding.service.js';
 import { FieldSelectionService } from './field-selection.service.js';
 import { ObjectVariantService } from './object-variant.service.js';
+import { TestValueListService } from './test-value-list.service.js';
 import { TestValueObjectService } from './test-value-object.service.js';
 import { testValueParts } from './test-value.spec-support.js';
 import { TestValueService } from './test-value.service.js';
@@ -59,7 +60,11 @@ const parts: ITestValueParts = {
   testValueVariantService: testValueParts.testValueVariantService,
   testValueOmissionService: testValueParts.testValueOmissionService,
 };
-const service = new TestValueService(parts, new TestValueObjectService(parts));
+const service = new TestValueService(
+  parts,
+  new TestValueObjectService(parts),
+  new TestValueListService(parts),
+);
 
 /** Builds the SDK model of the test-values fixture, for a context that finds no shape. */
 async function buildContext(): Promise<ITestValueContext> {

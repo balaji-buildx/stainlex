@@ -1,5 +1,4 @@
 import {
-  type IArrayTypeReference,
   type IClientOptionModel,
   type IModelTypeReference,
   type IObjectConstraintsModel,
@@ -27,6 +26,7 @@ import type { ITestValueRenderer } from '../interfaces/i-test-value-renderer.js'
 import type { ITestValueScope } from '../interfaces/i-test-value-scope.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
 
+import type { TestValueListService } from './test-value-list.service.js';
 import type { TestValueObjectService } from './test-value-object.service.js';
 
 /**
@@ -53,10 +53,13 @@ export class TestValueService implements ITestValueRenderer {
    *   composition of scalars, choose a union's variant and record what no value satisfies.
    * @param testValueObjectService - fills objects and declared models, calling back into this
    *   service for each property through the scope.
+   * @param testValueListService - gives a list its elements, calling back into this service for
+   *   the element's value through the scope.
    */
   constructor(
     private readonly parts: ITestValueParts,
     private readonly testValueObjectService: TestValueObjectService,
+    private readonly testValueListService: TestValueListService,
   ) {}
 
   /**
@@ -131,7 +134,7 @@ export class TestValueService implements ITestValueRenderer {
       case TypeReferenceKind.primitive:
         return this.derivePrimitiveValue(type, name, context);
       case TypeReferenceKind.array:
-        return this.deriveArrayValue(type, name, context);
+        return this.testValueListService.deriveArrayValue(type, name, this.toScope(context));
       case TypeReferenceKind.object:
         return this.testValueObjectService.deriveObject(type, name, this.toScope(context), null);
       case TypeReferenceKind.model:
@@ -304,81 +307,6 @@ export class TestValueService implements ITestValueRenderer {
           'a value with no derivation is pruned before it is written, so reaching it is a bug',
         );
     }
-  }
-
-  /**
-   * Gives a list `max(minItems, 1)` elements, cut to `maxItems`, each the element's value, and none
-   * for `maxItems` of `0`.
-   *
-   * @returns the list, or a value with no valid derivation (T11, D4; ruling D4-b) when the schema
-   *   asks for elements that no value can be given: a `minItems` above `maxItems`, or an element with
-   *   no finite value; `null` when the element already recorded its own finding.
-   */
-  private deriveArrayValue(
-    type: IArrayTypeReference,
-    name: string,
-    context: ITestValueContext,
-  ): TestValue | null {
-    const { minItems, maxItems } = type;
-    if (minItems !== null && maxItems !== null && minItems > maxItems) {
-      return this.parts.testValueFindingService.toOmittedValue(
-        name,
-        `a list of at least ${String(minItems)} items and at most ${String(maxItems)}`,
-        context,
-      );
-    }
-    const count = Math.min(Math.max(minItems ?? 0, 1), maxItems ?? Infinity);
-    return count === 0
-      ? { kind: TestValueKind.list, items: [] }
-      : this.deriveListItems(type, count, name, context);
-  }
-
-  /**
-   * Gives a list `count` copies of the element's value. An element with no finite value gives an
-   * empty list when the list may be empty, else no valid derivation. An element with no valid value (one that
-   * pruning blocks, T11) also gives an empty list when the list may be empty; otherwise the list
-   * holds it, and pruning blocks the list (D4 review I1).
-   */
-  private deriveListItems(
-    type: IArrayTypeReference,
-    count: number,
-    name: string,
-    context: ITestValueContext,
-  ): TestValue | null {
-    const shapeCount = context.findings?.shapes.length ?? 0;
-    const item = this.deriveValue(type.items, name, context);
-    if (item === null) {
-      return this.refuseValuelessItems(type, name, shapeCount, context);
-    }
-    const isItemBlocked = this.parts.testValueOmissionService.pruneValue(item).result === null;
-    return isItemBlocked && (type.minItems ?? 0) === 0
-      ? { kind: TestValueKind.list, items: [] }
-      : { kind: TestValueKind.list, items: Array<TestValue>(count).fill(item) };
-  }
-
-  /**
-   * Handles a list whose element has no finite value: an empty list when the list may be empty, else
-   * a value with no valid derivation (ruling D4-b), or `null` when the element already recorded its
-   * own finding.
-   */
-  private refuseValuelessItems(
-    type: IArrayTypeReference,
-    name: string,
-    shapeCount: number,
-    context: ITestValueContext,
-  ): TestValue | null {
-    const minItems = type.minItems ?? 0;
-    if (minItems === 0) {
-      return { kind: TestValueKind.list, items: [] };
-    }
-    const isItemRecorded = (context.findings?.shapes.length ?? 0) > shapeCount;
-    return isItemRecorded
-      ? null
-      : this.parts.testValueFindingService.toOmittedValue(
-          name,
-          `a list of at least ${String(minItems)} items whose item has no finite value`,
-          context,
-        );
   }
 
   /**

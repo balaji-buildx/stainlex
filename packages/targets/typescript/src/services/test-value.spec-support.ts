@@ -13,6 +13,7 @@ import { ScalarValueService } from './scalar-value.service.js';
 import { TestValueFindingService } from './test-value-finding.service.js';
 import { FieldSelectionService } from './field-selection.service.js';
 import { ObjectVariantService } from './object-variant.service.js';
+import { TestValueListService } from './test-value-list.service.js';
 import { TestValueObjectService } from './test-value-object.service.js';
 import { TestValueOmissionService } from './test-value-omission.service.js';
 import { TestValueVariantService } from './test-value-variant.service.js';
@@ -58,6 +59,7 @@ export const testValueParts: ITestValueParts = {
 export const testValueService = new TestValueService(
   testValueParts,
   new TestValueObjectService(testValueParts),
+  new TestValueListService(testValueParts),
 );
 
 /**
