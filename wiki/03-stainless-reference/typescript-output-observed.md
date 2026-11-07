@@ -195,6 +195,14 @@ on a union variant or a request-body schema, and an `only` list on either side (
 
 The consonant-and-`y` plural (`Policy` gives `PoliciesPage`) and a clash rule are UNCONFIRMED.
 
+### Append, 2026-11-07 (M2a protocol task 44): form bodies
+
+Read from the same `@anthropic-ai/sdk` 0.85.0 `src/`. Paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| 24 | The private `buildBody` sends a `FormData` body and a `URLSearchParams` body as they are, with no body headers of their own, so `fetch` sets the multipart or form content type. A plain object body whose call headers give `content-type: application/x-www-form-urlencoded` is encoded with the client's `stringifyQuery` and sent with that content type; any other object is JSON. Stainlex's runtime passes `URLSearchParams` through (row 16), which the OAuth2 token request uses; the `FormData` and form-object branches are F15 | `client.ts:1002-1045` (`FormData` `:1021`, `URLSearchParams` `:1023`, form object `:1034-1041`) |
+
 ## Related
 
 - [OpenAPI extensions](openapi-extensions.md), [resources and models](config-reference-resources.md) and

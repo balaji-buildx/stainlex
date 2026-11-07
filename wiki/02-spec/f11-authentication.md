@@ -212,6 +212,25 @@ concern 7 and is UNCONFIRMED. The call is logged as decision OD-32 (M2 overnight
 option (b), sending the transport beside the scheme under a non-per-endpoint edition, is the
 additive reversal.
 
+**Note 2026-11-07** (M2a protocol task 44, contract 6, rulings M2-Q35 and M2-Q36). The TypeScript
+runtime has an OAuth2 client-credentials token manager, `internal/oauth.ts`. It is not shipped in
+any SDK yet: task 45 writes the scheme and ships the file with it.
+- The token request is a form `POST` of `grant_type=client_credentials`, plus `scope` (the sorted
+  scopes, joined by spaces) when there are any. It authenticates with HTTP Basic over the
+  form-encoded id and secret, and sends `__security: {}`, so it carries none of the client's other
+  credentials. It follows the client's retry policy.
+- One token is cached per sorted, de-duplicated scope set, and concurrent callers share one request.
+  A failed request is forgotten. A token is replaced 30 seconds before its `expires_in` deadline; with
+  no `expires_in`, it is kept until a 401.
+- A response without a string `access_token` throws `<Client>Error`; `token_type` is not checked
+  (UNCONFIRMED).
+- A 401 to a call that sent a token discards that token, if it is still cached, and sends the call
+  again at once with a fresh one, keeping its idempotency key and `X-Stainless-Retry-Count`. A call
+  is replayed once, so a second 401 is `AuthenticationError`. Whether a failure of the replay is
+  retried under the call's remaining retries, as it is, is UNCONFIRMED.
+- The writer now writes `#selectHelpers` for a client with an OAuth2 client-credentials scheme under
+  every edition, so the token request's `{}` is honoured. That case stays refused until task 45.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md)
