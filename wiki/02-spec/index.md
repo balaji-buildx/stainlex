@@ -57,6 +57,21 @@ changed. F14, F15 and F17 have passing acceptance scenarios, but F20's acceptanc
 and the rows flip only after task 87's proof run, in part 2 of task 86. The open items are collected in
 [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
 
+**M2b close, part 2 (2026-11-07, task 87 proof run).** Statuses flipped from the proof run's evidence (`e66d194`:
+conformance 117 passed, 0 failed, rows covered 12/12; parity 39 passed, 3 skipped). Under ruling M74:
+- **F17 is `built`.** Acceptance 1 to 5 pass, and nothing the page owns is open.
+- **F14 is `in-progress`.** Acceptance 1 to 5 pass, but F14 still owns `streamingMethodShape` and `stream_event_model` (M3),
+  and the WebSocket upgrade with an OAuth2 401 does not replay the token (M3, F14 and F11).
+- **F15 is `in-progress`.** Acceptance 1 to 5 pass, but F15 still owns NDJSON request bodies (M3) and
+  `excludedMediaType` and `excludedResponseMediaType` (phase 2). `uploads/f15-acceptance-5` stalls on Bun
+  (owner M3, D72).
+- **F20 is `in-progress`.** Acceptance 1, 2, 5 and 6 pass. The task 87 report records no evidence for acceptance 3
+  and 4, and an enabled writerless target whose inner typos go unreported is owed to M3 (F20). M2b's benchmark is
+  deferred to the combined M2c run (OD-48).
+
+The owners are in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md). F42's M2b note
+(`f42-stainlex-cli.md`, task 83) was verified present.
+
 **The spec doubles as the parity checklist.** Each page's `stainless_keys` front-matter names the
 Stainless config it is responsible for. The [key mapping](../04-migration/key-mapping.md) points every
 documented key at exactly one owning feature.
@@ -80,13 +95,13 @@ documented key at exactly one owning feature.
 | **F11** | [Authentication](f11-authentication.md) | runtime | 1 | in-progress |
 | **F12** | [Retries, timeouts and idempotency](f12-retries-timeouts-idempotency.md) | runtime | 1 | in-progress |
 | **F13** | [Pagination](f13-pagination.md) | runtime | 1 | in-progress |
-| **F14** | [Streaming (SSE / JSONL) and WebSockets](f14-streaming-and-websockets.md) | runtime | 1 | specified |
-| **F15** | [File uploads, multipart and binary responses](f15-file-uploads.md) | runtime | 1 | specified |
+| **F14** | [Streaming (SSE / JSONL) and WebSockets](f14-streaming-and-websockets.md) | runtime | 1 | in-progress |
+| **F15** | [File uploads, multipart and binary responses](f15-file-uploads.md) | runtime | 1 | in-progress |
 | **F16** | [Error hierarchy](f16-errors.md) | runtime | 1 | in-progress |
-| **F17** | [Webhook verification and unwrap](f17-webhooks.md) | runtime | 1 | specified |
+| **F17** | [Webhook verification and unwrap](f17-webhooks.md) | runtime | 1 | built |
 | **F18** | [Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers](f18-escape-hatches.md) | runtime | 1 | in-progress |
 | **F19** | [Serialisation and field presence (query, multipart, nullable vs omitted)](f19-serialisation-and-presence.md) | runtime | 1 | in-progress |
-| **F20** | [Target contract and conformance suite](f20-target-contract.md) | target | 1 | specified |
+| **F20** | [Target contract and conformance suite](f20-target-contract.md) | target | 1 | in-progress |
 | **F21** | [TypeScript target](f21-typescript.md) | target | 1 | in-progress |
 | **F22** | [Python target](f22-python.md) | target | 2 | specified |
 | **F23** | [Go target](f23-go.md) | target | 2 | specified |

@@ -1,7 +1,7 @@
 ---
 id: F20
 title: Target contract and conformance suite
-status: specified
+status: in-progress
 area: target
 phase: 1
 depends_on: [F3, F4, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19]
@@ -256,3 +256,11 @@ M2a merges (`283983c`, `40831a7`), on Node 24.16.0. The final figures are at `e6
   driver path. Its cause is not found, and the fix is not small. Owner: the M3 runtime-matrix work (D72).
 - The `internal/oauth.ts` exclusion is on the `tokenUrl` condition (`isClientCredentialsScheme`), as amendment 6
   asks.
+
+**Status note, 2026-11-07 (M2b close, part 2 of task 86).** The index status moves from `specified` to
+`in-progress`. Acceptance 1, 2, 5 and 6 pass in the task 87 proof run; the task 87 report records no evidence for
+acceptance 3 and 4, so they are not claimed here. Still owed: an enabled target with no writer whose inner
+undocumented keys go unreported (owner M3, F20; the skipped-target case of OD-40 is fixed), and the Bun
+`uploads/f15-acceptance-5` stall above (owner M3, D72). **Benchmark:** M2b's benchmark (Task 88) is deferred to the
+combined M2c run (OD-48), so the "at most 100 refused methods" bound is checked once, on the M2c-era tip. Owners are
+in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).

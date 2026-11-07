@@ -1,7 +1,7 @@
 ---
 id: F15
 title: File uploads, multipart and binary responses
-status: specified
+status: in-progress
 area: runtime
 phase: 1
 depends_on: [F6, F8, F12, F19]
@@ -271,6 +271,8 @@ which cover acceptance 1 to 5. Still owed:
 - `nonJsonRequestBody` for NDJSON request bodies: owner F15 (M3).
 - `excludedMediaType` and `excludedResponseMediaType` stay refused: owner F15 (phase 2).
 - The runtime-matrix rerun is owed to task 87. The index status stays `specified` until then.
+
+**Status note, 2026-11-07 (M2b close, part 2 of task 86).** The index status moves from `specified` to `in-progress`: acceptance 1 to 5 pass in the task 87 proof run. Still owed: NDJSON request bodies (F15, M3), `excludedMediaType` and `excludedResponseMediaType` (F15, phase 2), and the Bun stall of `uploads/f15-acceptance-5`, the 32 MiB download (owner M3, D72; cause not found). It passes on Node 24 and Node 22.
 
 ---
 
