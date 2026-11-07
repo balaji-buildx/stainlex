@@ -185,8 +185,9 @@ function createResourceFileParts(
 /**
  * Wires the client file writer around the client class writer, which reads the resource layout and
  * writes each resource's methods on the client, and the client base template's filler around the
- * three writers that fill its slots: the client file, the client class and the auth members (D71),
- * with the runtime files service that reads the template and renames its placeholders.
+ * five writers that fill its slots: the client file, the client class, the base URL, the auth members
+ * and the option transports (D71), with the runtime files service that reads the template and renames
+ * its placeholders.
  *
  * @param typeScriptNamingService - cases the client's names.
  * @param sourceFileRendererService - renders the client file's declarations and doc comments.

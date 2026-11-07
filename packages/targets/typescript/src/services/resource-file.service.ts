@@ -65,11 +65,17 @@ export class ResourceFileService {
       path: filePath,
       imports: [
         ...this.parts.webhookMethodService.buildImports(location, model),
-        this.importFrom(filePath, 'src/core/resource.ts', ['APIResource']),
-        this.importFrom(filePath, 'src/core/api-promise.ts', ['APIPromise']),
+        this.parts.methodImportService.importFrom(filePath, 'src/core/resource.ts', [
+          'APIResource',
+        ]),
+        this.parts.methodImportService.importFrom(filePath, 'src/core/api-promise.ts', [
+          'APIPromise',
+        ]),
         ...methodImportService.buildHeaderImports(filePath, methods, resource.defaultHeaders),
         ...methodImportService.buildErrorImports(filePath, methods, model),
-        this.importFrom(filePath, 'src/internal/request-options.ts', ['RequestOptions']),
+        this.parts.methodImportService.importFrom(filePath, 'src/internal/request-options.ts', [
+          'RequestOptions',
+        ]),
         ...methodImportService.buildUploadImports(filePath, methods, isFileSent(methods)),
         ...methodImportService.buildStreamImports(filePath, methods),
         ...this.buildPageImports(filePath, methods, model),
@@ -194,7 +200,16 @@ export class ResourceFileService {
       ...this.buildPageImports(clientFilePath, methods, model),
       ...(typeNames.length === 0
         ? []
-        : [{ ...this.importFrom(clientFilePath, topLevelFilePath, typeNames), isTypeOnly: true }]),
+        : [
+            {
+              ...this.parts.methodImportService.importFrom(
+                clientFilePath,
+                topLevelFilePath,
+                typeNames,
+              ),
+              isTypeOnly: true,
+            },
+          ]),
       ...this.buildModelImports(
         clientFilePath,
         this.parts.resourceTypeDeclarationService.listUsedModelNames(null, methods, model),
@@ -218,7 +233,16 @@ export class ResourceFileService {
     );
     return pageClassNames.length === 0
       ? []
-      : [{ ...this.importFrom(fromPath, paginationFilePath, pageClassNames), isTypeOnly: true }];
+      : [
+          {
+            ...this.parts.methodImportService.importFrom(
+              fromPath,
+              paginationFilePath,
+              pageClassNames,
+            ),
+            isTypeOnly: true,
+          },
+        ];
   }
 
   /**
@@ -234,21 +258,11 @@ export class ResourceFileService {
     return pageClassNames.length === 0
       ? []
       : [
-          this.importFrom(fromPath, 'src/core/pagination.ts', ['PagePromise']),
-          this.importFrom(fromPath, paginationFilePath, pageClassNames),
+          this.parts.methodImportService.importFrom(fromPath, 'src/core/pagination.ts', [
+            'PagePromise',
+          ]),
+          this.parts.methodImportService.importFrom(fromPath, paginationFilePath, pageClassNames),
         ];
-  }
-
-  /** Imports named bindings of one generated file into another. */
-  private importFrom(
-    fromPath: string,
-    toPath: string,
-    namedBindings: readonly string[],
-  ): ITypeScriptImport {
-    return this.parts.sourceFileRendererService.buildNamedImport(
-      this.parts.resourceLayoutService.toModuleSpecifier(fromPath, toPath),
-      namedBindings,
-    );
   }
 
   /**
@@ -272,7 +286,7 @@ export class ResourceFileService {
       }
     }
     return [...importedByFile].map(([modelPath, names]) => ({
-      ...this.importFrom(fromPath, modelPath, [...names]),
+      ...this.parts.methodImportService.importFrom(fromPath, modelPath, [...names]),
       isTypeOnly: true,
     }));
   }

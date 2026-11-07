@@ -138,8 +138,16 @@ export class MethodImportService {
       : [];
   }
 
-  /** Imports named bindings of one generated file into another. */
-  private importFrom(
+  /**
+   * Imports named bindings of one generated file into another. Public so the resource file writer
+   * imports through the same helper, rather than keeping a copy of it (integration review finding 5).
+   *
+   * @param fromPath - the importing file.
+   * @param toPath - the imported file.
+   * @param namedBindings - the bindings, each optionally `type`-prefixed.
+   * @returns the import statement.
+   */
+  importFrom(
     fromPath: string,
     toPath: string,
     namedBindings: readonly string[],
