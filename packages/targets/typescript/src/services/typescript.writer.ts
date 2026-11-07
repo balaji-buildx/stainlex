@@ -126,20 +126,10 @@ export class TypeScriptWriter implements ITargetWriter {
     const locations = this.parts.resourceLayoutService.listWrittenResources(model);
     const topLevelFile = resourceFileService.buildTopLevelFile(model);
     const pagesFile = this.parts.paginationFileService.buildPagesFile(model);
-    const [clientBaseTemplate, runtimeTemplates] = await Promise.all([
+    const [clientBaseTemplate, runtimeFiles] = await Promise.all([
       runtimeFilesService.readClientBaseTemplate(),
-      runtimeFilesService.readRuntimeFiles(
-        model.client.className,
-        hasWrittenWebSocketMethod(model),
-      ),
+      this.buildRuntimeFiles(model),
     ]);
-    const runtimeFiles = this.parts.multipartFormatFillService.fillUploadsTemplate(
-      model,
-      this.parts.streamingHandlerFillService.fillStreamingTemplate(
-        model,
-        this.parts.clientBaseTemplateService.fillQueryFormat(model.querySettings, runtimeTemplates),
-      ),
-    );
     const clientFile = clientFileService.buildClientFile(
       model,
       this.parts.clientBaseTemplateService.buildClientBase(model, clientBaseTemplate),
@@ -165,6 +155,28 @@ export class TypeScriptWriter implements ITargetWriter {
         ...this.buildTestFiles(locations, model),
       ].map((file) =>
         this.parts.formatter.format({ path: file.path, content: `${header}${file.content}` }),
+      ),
+    );
+  }
+
+  /**
+   * Reads the runtime files the SDK ships and fills their templates from the model: the query
+   * format (F19), the streaming handlers (F14) and the multipart array format (F15).
+   *
+   * @param model - the SDK model, as the writer writes it.
+   * @returns the runtime files, filled; the WebSocket runtime only for an SDK with a written
+   *   websocket method.
+   */
+  private async buildRuntimeFiles(model: ISdkModel): Promise<readonly IOutputFile[]> {
+    const runtimeTemplates = await this.parts.runtimeFilesService.readRuntimeFiles(
+      model.client.className,
+      hasWrittenWebSocketMethod(model),
+    );
+    return this.parts.multipartFormatFillService.fillUploadsTemplate(
+      model,
+      this.parts.streamingHandlerFillService.fillStreamingTemplate(
+        model,
+        this.parts.clientBaseTemplateService.fillQueryFormat(model.querySettings, runtimeTemplates),
       ),
     );
   }
