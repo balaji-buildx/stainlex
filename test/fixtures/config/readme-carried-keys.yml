@@ -1,0 +1,15 @@
+organization:
+  name: acme
+client_settings:
+  default_client_example_name: acme
+readme:
+  include_stainless_attribution: false
+  example_requests:
+    default:
+      endpoint: get /health
+    errors:
+      assign_to: health
+targets:
+  typescript:
+    package_name: acme-sdk
+    readme_title: Acme API Library

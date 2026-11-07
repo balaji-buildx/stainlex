@@ -25,7 +25,10 @@ export interface IReadmeExampleModel {
   assignTo: string | null;
   /** The request parameter that holds the file, from `file_param`, or `null`. */
   fileParam: string | null;
-  /** The path of the file the example uploads, from `file_path`, or `null`: the writer picks the default. */
+  /**
+   * The path of the file the example uploads, from `file_path`, or `null`: the writer picks the
+   * default. UNCONFIRMED: the schema capture's `my/file.txt` is the only source for it.
+   */
   filePath: string | null;
   /** The response properties the example shows, from `example_properties`, or `null`. */
   exampleProperties: IJsonObject | null;

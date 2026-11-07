@@ -39,7 +39,7 @@ export interface IReadmeExampleSlotConfig {
   readonly example_properties?: IJsonObject;
   /** The request parameter that holds the file, for `file_uploads`. */
   readonly file_param?: string;
-  /** The path of the file the `file_uploads` example uploads. */
+  /** The path of the file the `file_uploads` example uploads (UNCONFIRMED default `my/file.txt`). */
   readonly file_path?: string;
 }
 

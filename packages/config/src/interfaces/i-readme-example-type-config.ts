@@ -2,7 +2,7 @@
  * One `readme.example_types.<form>` entry: the model used to illustrate a kind of type (F34).
  */
 export interface IReadmeExampleTypeConfig {
-  /** The kind of reference; Stainless has one, `model`. */
+  /** The kind of reference. UNCONFIRMED (shape-derived): the reference shows only `type: model`. */
   readonly type?: 'model';
   /** The dotted path of the model, such as `cards.transactions.transaction`. */
   readonly model?: string;

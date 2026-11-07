@@ -12,7 +12,7 @@ export interface ITypeScriptTargetConfig extends ISkippableTargetConfig {
   readonly package_name?: string;
   /** The TypeScript target edition, `typescript.<YYYY-MM-DD>`. Absent means the oldest (F3). */
   readonly edition?: string;
-  /** The README heading, as written, for example `Acme API Library` (F34). */
+  /** The README heading as written (F34). UNCONFIRMED: "Acme" or the full "Acme API Library". */
   readonly readme_title?: string;
   /** A demo video URL for the README: .mp4, .webm or .mov (F34). */
   readonly screencast?: string;

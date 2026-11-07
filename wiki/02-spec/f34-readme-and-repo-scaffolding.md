@@ -47,8 +47,14 @@ the CI workflows, and `.stats.yml`. Every file is generated deterministically an
     `params` is replaced whole rather than merged (**UNCONFIRMED**: the config reference says only that a
     slot inherits `default`). A slot left with no endpoint is `ReadmeExample/EndpointNotConfigured`. The
     settings (`readme_title`, `screencast`, the client variable, attribution, `example_types`) are in
-    `ISdkModel.readme`. Honoured for the TypeScript target only: `targets.typescript.readme_title` and
-    `screencast`. The README writer renders them in tasks 132 and 133.
+    `ISdkModel.readme`, for the TypeScript target only (`targets.typescript.readme_title` and
+    `screencast`). The example's own `name` holds the slot; there is no separate `slot` field. These keys
+    are carried, not yet honoured: they keep raising `Config/NotYetHonoured` until the README writer
+    renders each (tasks 132 and 133). **UNCONFIRMED:** whether `readme_title` holds "Acme" or the full
+    "Acme API Library" (carried as written), and the default `file_path` (`my/file.txt`, a schema-capture
+    value; the model carries `null` and the writer chooses). `readme.example_types.*.type` is
+    shape-derived: the config reference gives the value form `{type: model, ...}` (lines 72-76) but no
+    row for the key.
   - Every example is type-checked against the generated SDK during the build; a failing example is a
     diagnostic, never a broken README ([P6](../01-principles/principles.md)).
 - **`api.md`.** Grouped by resource and sub-resource. Each group lists its types, then its methods; each

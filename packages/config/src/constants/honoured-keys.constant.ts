@@ -1,10 +1,3 @@
-import {
-  readmeExampleOwnSlotKeys,
-  readmeExampleSlotKeys,
-  readmeExampleSlotNames,
-  readmeExampleTypeForms,
-} from './readme-example-slots.constant.js';
-
 /**
  * The config keys M0 honours: every one of them changes the generated SDK exactly as Stainless's
  * does.
@@ -133,12 +126,11 @@ import {
  * (`pagination.name`) match the `pagination[]` patterns, because `KeyPathService` reads them as the
  * list's first item.
  *
- * The README keys are F34's (M2c task 128): every `readme.example_requests` slot with its flow-map
- * keys (`errors.example_properties`, `file_uploads.file_param` and `file_path` besides), every
- * `readme.example_types` form, `readme.include_stainless_attribution`,
- * `client_settings.default_client_example_name`, and the TypeScript target's `readme_title` and
- * `screencast`: each is read into the SDK model's README (task 128) and written by tasks 132 and 133.
- * The per-language slot overrides and `raw_streaming_response` stay unhonoured.
+ * The README keys beyond `readme.example_requests.default` (the other slots, `example_types`,
+ * `include_stainless_attribution`, `default_client_example_name`, `readme_title`, `screencast`) are
+ * carried in the SDK model since M2c task 128 but stay unhonoured here (P1): the README writer does
+ * not render them yet, so the report keeps raising `Config/NotYetHonoured`. Tasks 132 and 133 list
+ * each key here as they render it.
  *
  * The `openapi.transforms` keys are the F5 transform entries, applied by `SpecTransformService`.
  * `openapi.transformations` is their deprecated spelling, with the same child keys: validation
@@ -285,21 +277,9 @@ export const honouredKeys: readonly string[] = [
   'resources.*.skip',
   'resources.*.only',
   'resources.*.deprecated',
-  ...readmeExampleSlotNames.flatMap((slot) => [
-    ...readmeExampleSlotKeys.map((key) => `readme.example_requests.${slot}.${key}`),
-    ...(readmeExampleOwnSlotKeys[slot] ?? []).map(
-      (key) => `readme.example_requests.${slot}.${key}`,
-    ),
-  ]),
-  ...readmeExampleTypeForms.flatMap((form) =>
-    ['type', 'model', form === 'enum' ? 'option' : 'property'].map(
-      (key) => `readme.example_types.${form}.${key}`,
-    ),
-  ),
-  'readme.include_stainless_attribution',
-  'client_settings.default_client_example_name',
-  'targets.typescript.readme_title',
-  'targets.typescript.screencast',
+  'readme.example_requests.default.type',
+  'readme.example_requests.default.endpoint',
+  'readme.example_requests.default.params',
   'targets.typescript.package_name',
   'edition',
   'targets.*.edition',

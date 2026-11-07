@@ -25,21 +25,6 @@ export const readmeExampleSlotNames = [
 /** One of the `readme.example_requests` slots. */
 export type ReadmeExampleSlotName = (typeof readmeExampleSlotNames)[number];
 
-/** The keys every slot's flow map takes. */
-export const readmeExampleSlotKeys = [
-  'type',
-  'endpoint',
-  'params',
-  'response_property',
-  'assign_to',
-] as const;
-
-/** The keys only one slot takes, by slot. */
-export const readmeExampleOwnSlotKeys: Readonly<Record<string, readonly string[]>> = {
-  errors: ['example_properties'],
-  file_uploads: ['file_param', 'file_path'],
-};
-
 /** The forms `readme.example_types` illustrates, in schema order. */
 export const readmeExampleTypeForms = [
   'object',

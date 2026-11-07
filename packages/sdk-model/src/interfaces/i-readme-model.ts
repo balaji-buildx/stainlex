@@ -8,7 +8,10 @@ import type { IReadmeExampleTypeModel } from './i-readme-example-type-model.js';
  * here is rendered by the SDK model; the README writer decides how each setting shows.
  */
 export interface IReadmeModel {
-  /** The TypeScript target's `readme_title` as written, or `null`; the writer builds the heading. */
+  /**
+   * The TypeScript target's `readme_title` as written, or `null`; the writer builds the heading.
+   * UNCONFIRMED: whether the config holds "Acme" or the full "Acme API Library".
+   */
   title: string | null;
   /** The TypeScript target's `screencast` URL, or `null` (F34). */
   screencastUrl: string | null;

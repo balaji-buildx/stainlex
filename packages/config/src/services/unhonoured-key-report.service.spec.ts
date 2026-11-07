@@ -153,6 +153,19 @@ describe('UnhonouredKeyReportService', () => {
     ]);
   });
 
+  it('the README keys the SDK model carries but no writer renders yet still raise Config/NotYetHonoured (F34, task 128)', () => {
+    expect(summarise(reportFixture('readme-carried-keys.yml'))).toEqual([
+      [
+        'Config/NotYetHonoured',
+        DiagnosticSeverity.error,
+        'client_settings.default_client_example_name',
+      ],
+      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'readme.include_stainless_attribution'],
+      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'readme.example_requests.errors'],
+      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'targets.typescript.readme_title'],
+    ]);
+  });
+
   it('the five keys raise no Config/NotYetHonoured: default_client_name, default_env_prefix and an option description, example and default (F10)', () => {
     expect(reportFixture('client-keys.yml')).toEqual([]);
   });
