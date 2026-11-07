@@ -24,7 +24,7 @@ const webhookPointerPrefix = '#/webhooks/';
 
 /**
  * The honoured method keys a webhook-unwrap method can never apply (D49), because it binds no
- * endpoint: they belong to an `http` or `alias` method.
+ * endpoint: they belong to an `http` or `alias` method, `streaming` included (F14, M2b task 71).
  */
 const notApplicableKeys: ReadonlyArray<keyof IMethodConfig> = [
   'endpoint',
@@ -33,6 +33,7 @@ const notApplicableKeys: ReadonlyArray<keyof IMethodConfig> = [
   'unwrap_response',
   'body_param_name',
   'paginated',
+  'streaming',
 ];
 
 /**

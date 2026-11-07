@@ -172,22 +172,31 @@ and were missing from this page), the reconnect and queue lines, and `require_we
   together (contract 2). Both stay as written, from S7.
 
 
-**M2b SDK-model rulings** (2026-11-07, task 71; M2-Q41, MB-1, MB-7). Stainlex's readings where the sources are
-silent, each UNCONFIRMED against Stainless:
-- `param_discriminator`, a handler's `handle`, and the `event_type` or `data_starts_with` of an explicit `event` or
-  `data` kind are required by the config schema, as the config reference marks them, so a block without one fails
-  validation.
-- `Streaming/CannotInferParamsName` is raised only for a dual-mode method (`param_discriminator` set): an
-  always-streaming method has no split params types. Without `params_type_name` the base name is the method's params
-  type name; `params_type_name` is kept as written, not re-cased.
+**M2b SDK-model rulings** (2026-11-07, task 71; M2-Q41, MB-1, MB-7, OD-30).
+
+Sourced from the [config reference](../03-stainless-reference/config-reference-resources.md) rows
+`…streaming.param_discriminator` and, in the [client and runtime reference](../03-stainless-reference/config-reference-client-and-runtime.md),
+`on_event[].handle`, `event_type` ("yes (event kind)") and `data_starts_with` ("yes (data kind)"): the config schema
+requires each, so a block without one fails validation. A `streaming` block on an `alias` method is
+`Config/NotYetHonoured`, and on a `websocket` or `webhook_unwrap` method `Config/KeyNotApplicable` (D49).
+
+Overlapping handlers follow the [diagnostics catalogue](../03-stainless-reference/diagnostics-catalogue.md) (OD-30):
+the handlers involved are ignored. Every fallthrough handler is dropped when there are two or more, and every `event`
+handler matching an event type another one matches is dropped **whole**, not only for that type (the granularity is
+stainlex's reading of the catalogue's "all are ignored", UNCONFIRMED). `Streaming/NoYieldHandler` is checked on the list
+left. A handler keeps only the key it matches on.
+
+Stainlex's readings where the sources are silent, each UNCONFIRMED against Stainless:
+- `Streaming/CannotInferParamsName` follows this page's text, not the catalogue's "no params type name can be inferred":
+  it is raised for every dual-mode method (`param_discriminator` set) without `params_type_name`, even though a name is
+  inferred, and never for an always-streaming method, which has no split params types. Without `params_type_name` the
+  base name is the method's params type name; `params_type_name` is kept as written, not re-cased.
 - `Streaming/UnsupportedParamsStructure` applies to any method with a `streaming` block whose request body is a bare
   `oneOf`/`anyOf`; the method is left out and its endpoint is not reported as not configured.
 - Without `stream_event_model`, the event type is the schema of the success response's first streamed media type in
   spec order (`text/event-stream` or a JSON Lines type), not the media type chosen for the non-streaming response;
   failing that, the chosen one's. `type` is inferred from that same media type.
 - A handler with neither `kind`, `event_type` nor `data_starts_with` is a fallthrough handler.
-- The two overlap Warnings keep every handler in declared order (contract 2). The diagnostics catalogue says
-  Stainless ignores the handlers involved; that is not modelled.
 - `stream_event_model` resolves anywhere in the resource tree, as `resources.*.models` links do. The config
   reference's "same resource" rule is not enforced.
 

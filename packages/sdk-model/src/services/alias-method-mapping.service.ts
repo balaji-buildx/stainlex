@@ -75,7 +75,8 @@ export class AliasMethodMappingService {
   /**
    * Reports the keys an alias does not apply. Its `endpoint` can never apply, because an alias
    * binds through `to` (`Config/KeyNotApplicable`, D49, ruling T36-b). Its `positional_params`,
-   * `unwrap_response` and `body_param_name` are not honoured on an alias yet
+   * `unwrap_response`, `body_param_name` and `streaming` (F14, M2b task 71) are not honoured on an
+   * alias yet
    * (`Config/NotYetHonoured`): the alias calls its target with the target's own, and whether
    * Stainless lets an alias override them is UNCONFIRMED.
    */
@@ -94,6 +95,7 @@ export class AliasMethodMappingService {
       ['positional_params', declaration.positional_params !== undefined],
       ['unwrap_response', declaration.unwrap_response !== undefined],
       ['body_param_name', declaration.body_param_name !== undefined],
+      ['streaming', declaration.streaming !== undefined],
     ];
     for (const [key, isSet] of overrideKeys) {
       this.methodConfigReadService.reportIgnoredKey(

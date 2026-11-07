@@ -296,7 +296,9 @@ describe('streaming methods (F14)', () => {
       plain: get /plain
 `),
       ),
-    ).rejects.toThrow('did not load');
+    ).rejects.toThrow(
+      "Config/SchemaViolation: resources.messages.methods.complete.streaming.param_discriminator: must have required property 'param_discriminator'",
+    );
   });
 });
 
@@ -378,42 +380,86 @@ describe('streaming handlers (F14, M2-Q41)', () => {
   });
 
   it.each([
-    ['kind: event without event_type', '{ kind: event, handle: yield }'],
-    ['kind: data without data_starts_with', '{ kind: data, handle: done }'],
-  ])('%s fails validation', async (_case, handler) => {
+    ['kind: event without event_type', '{ kind: event, handle: yield }', 'event_type'],
+    ['kind: data without data_starts_with', '{ kind: data, handle: done }', 'data_starts_with'],
+  ])('%s fails validation', async (_case, handler, key) => {
     await expect(
       buildWithHandlers(`streaming:
   on_event:
     - ${handler}
 `),
-    ).rejects.toThrow('did not load');
+    ).rejects.toThrow(
+      `Config/SchemaViolation: streaming.on_event[0].${key}: must have required property '${key}'`,
+    );
   });
 
-  it('two fallthroughs warn', async () => {
-    const { diagnostics } = await buildWithHandlers(`streaming:
+  it('two fallthroughs warn and both are ignored (OD-30)', async () => {
+    const { model, diagnostics } = await buildWithHandlers(`streaming:
   on_event:
+    - { event_type: message, handle: yield }
     - { kind: fallthrough, handle: yield }
     - { kind: fallthrough, handle: done }
 `);
+    const findings = findingsOf(diagnostics, 'Streaming/DuplicateFallthroughEvents');
 
-    expect(findingsOf(diagnostics, 'Streaming/DuplicateFallthroughEvents')).toMatchObject([
-      { severity: 'warning', location: { config: { keyPath: 'streaming.on_event[1]' } } },
+    expect(findings).toMatchObject([
+      { severity: 'warning', location: { config: { keyPath: 'streaming.on_event[2]' } } },
+    ]);
+    expect(findings[0]?.message).toContain('every fallthrough handler is ignored');
+    expect(model.streamingHandlers).toEqual([
+      {
+        match: StreamingMatch.event,
+        eventTypes: ['message'],
+        dataStartsWith: null,
+        action: StreamingAction.yield,
+        errorProperty: null,
+      },
     ]);
   });
 
-  it('event_type error twice warns', async () => {
-    const { diagnostics } = await buildWithHandlers(`streaming:
+  it('event_type error twice warns and both handlers are ignored (OD-30)', async () => {
+    const { model, diagnostics } = await buildWithHandlers(`streaming:
   on_event:
     - { event_type: error, handle: error }
     - { event_type: [message, error], handle: yield }
+    - { kind: fallthrough, handle: yield }
+`);
+    const findings = findingsOf(diagnostics, 'Streaming/ConflictingEventTypeHandling');
+
+    expect(findings).toMatchObject([
+      { severity: 'warning', location: { config: { keyPath: 'streaming.on_event[1]' } } },
+    ]);
+    expect(findings[0]?.message).toContain('event type error');
+    expect(findings[0]?.message).toContain('every handler of it is ignored');
+    expect(model.streamingHandlers).toMatchObject([
+      { match: StreamingMatch.fallthrough, action: StreamingAction.yield },
+    ]);
+  });
+
+  it('dropping the overlapping handlers can leave no yield, which warns', async () => {
+    const { model, diagnostics } = await buildWithHandlers(`streaming:
+  on_event:
+    - { data_starts_with: '[DONE]', handle: done }
+    - { kind: fallthrough, handle: yield }
+    - { kind: fallthrough, handle: yield }
 `);
 
-    expect(findingsOf(diagnostics, 'Streaming/ConflictingEventTypeHandling')).toMatchObject([
-      {
-        severity: 'warning',
-        message: expect.stringContaining('error') as unknown,
-        location: { config: { keyPath: 'streaming.on_event[1]' } },
-      },
+    expect(model.streamingHandlers).toMatchObject([{ match: StreamingMatch.data }]);
+    expect(findingsOf(diagnostics, 'Streaming/NoYieldHandler')).toMatchObject([
+      { severity: 'warning' },
+    ]);
+  });
+
+  it('keeps only the key a handler matches on', async () => {
+    const { model } = await buildWithHandlers(`streaming:
+  on_event:
+    - { kind: data, data_starts_with: '[DONE]', event_type: done, handle: done }
+    - { kind: fallthrough, event_type: x, handle: yield }
+`);
+
+    expect(model.streamingHandlers).toMatchObject([
+      { match: StreamingMatch.data, eventTypes: [], dataStartsWith: '[DONE]' },
+      { match: StreamingMatch.fallthrough, eventTypes: [], dataStartsWith: null },
     ]);
   });
 
@@ -426,6 +472,76 @@ describe('streaming handlers (F14, M2-Q41)', () => {
 
     expect(findingsOf(diagnostics, 'Streaming/NoYieldHandler')).toMatchObject([
       { severity: 'warning', location: { config: { keyPath: 'streaming.on_event' } } },
+    ]);
+  });
+});
+
+/** A spec with an endpoint, a discriminated event union for a socket, and one 3.1 webhook. */
+const variantsSpec = `openapi: 3.1.0
+info: { title: Variants, version: 1.0.0 }
+components:
+  schemas:
+    Ping: { type: object, required: [type], properties: { type: { type: string, enum: [ping] } } }
+    Pong: { type: object, required: [type], properties: { type: { type: string, enum: [pong] } } }
+    SocketEvent:
+      oneOf: [{ $ref: '#/components/schemas/Ping' }, { $ref: '#/components/schemas/Pong' }]
+      discriminator: { propertyName: type }
+paths:
+  /messages:
+    post:
+      responses: { '200': { description: ok, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } } }
+webhooks:
+  pinged:
+    post:
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Ping' } } } }
+      responses: { '200': { description: ok } }
+`;
+
+describe('a streaming block on a method that is not http (F14, P1)', () => {
+  /** Builds the variants spec with `create` and the given extra method lines. */
+  async function buildVariant(methodLines: string): Promise<readonly IDiagnostic[]> {
+    const { diagnostics } = await buildInlineSdkModel(
+      variantsSpec,
+      `organization: { name: acme }
+environments: { production: https://api.acme.example }
+resources:
+  messages:
+    methods:
+      create: post /messages
+${methodLines}`,
+    );
+    return diagnostics.filter(
+      ({ location }) => location.config?.keyPath === 'resources.messages.methods.other.streaming',
+    );
+  }
+
+  it('an alias streaming block is Config/NotYetHonoured', async () => {
+    const findings = await buildVariant(
+      '      other: { type: alias, to: create, streaming: { param_discriminator: null } }\n',
+    );
+
+    expect(findings.map(({ code, severity }) => [code, severity])).toEqual([
+      ['Config/NotYetHonoured', 'error'],
+    ]);
+  });
+
+  it('a websocket streaming block is Config/KeyNotApplicable', async () => {
+    const findings = await buildVariant(
+      '      other: { type: websocket, path: /socket, client_event_schema_uri: SocketEvent, server_event_schema_uri: SocketEvent, streaming: { param_discriminator: null } }\n',
+    );
+
+    expect(findings.map(({ code, severity }) => [code, severity])).toEqual([
+      ['Config/KeyNotApplicable', 'error'],
+    ]);
+  });
+
+  it('a webhook_unwrap streaming block is Config/KeyNotApplicable', async () => {
+    const findings = await buildVariant(
+      '      other: { type: webhook_unwrap, streaming: { param_discriminator: null } }\n',
+    );
+
+    expect(findings.map(({ code, severity }) => [code, severity])).toEqual([
+      ['Config/KeyNotApplicable', 'error'],
     ]);
   });
 });

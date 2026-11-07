@@ -76,7 +76,8 @@ async function buildFromFiles(
     collector,
   );
   if (config === null || spec === null) {
-    throw new Error('the inline spec or config did not load');
+    const findings = collector.list().map(({ code, message }) => `${code}: ${message}`);
+    throw new Error(`the inline spec or config did not load: ${findings.join('; ')}`);
   }
   const model = sdkModelBuilderService.build(
     {

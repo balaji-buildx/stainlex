@@ -13,7 +13,10 @@ import type { IWebSocketMethodModel } from '../interfaces/i-web-socket-method-mo
 import type { MethodConfigReadService } from './method-config-read.service.js';
 import type { WebSocketEventService } from './web-socket-event.service.js';
 
-/** The `http` and `alias` keys, which can never apply to a websocket method (D49). */
+/**
+ * The `http` and `alias` keys, which can never apply to a websocket method (D49): `streaming` among
+ * them, since only an `http` method streams SSE or JSON Lines (F14, M2b task 71).
+ */
 const httpOnlyKeys: ReadonlyArray<keyof IMethodConfig> = [
   'endpoint',
   'to',
@@ -21,6 +24,7 @@ const httpOnlyKeys: ReadonlyArray<keyof IMethodConfig> = [
   'positional_params',
   'unwrap_response',
   'body_param_name',
+  'streaming',
 ];
 
 /** The shared method keys a websocket method does not honour yet. */
