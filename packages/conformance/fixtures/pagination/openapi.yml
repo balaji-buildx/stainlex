@@ -1,0 +1,145 @@
+openapi: 3.0.3
+info:
+  title: Conformance Pagination API
+  version: 1.0.0
+paths:
+  /cards:
+    get:
+      operationId: listCards
+      parameters:
+        - { name: limit, in: query, schema: { type: integer } }
+        - { name: starting_after, in: query, schema: { type: string } }
+        - { name: ending_before, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: A page of cards.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Card' } }
+                  has_more: { type: boolean }
+  /accounts:
+    get:
+      operationId: listAccounts
+      parameters:
+        - { name: after, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: A page of accounts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Account' } }
+                  next_cursor: { type: string, nullable: true }
+                  has_more: { type: boolean }
+  /transfers:
+    get:
+      operationId: listTransfers
+      parameters:
+        - { name: limit, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: A page of transfers; the Link header names the next one.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Transfer' } }
+  /payouts:
+    get:
+      operationId: listPayouts
+      parameters:
+        - { name: offset, in: query, schema: { type: integer } }
+        - { name: limit, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: A page of payouts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Payout' } }
+                  total: { type: integer }
+  /invoices:
+    get:
+      operationId: listInvoices
+      parameters:
+        - { name: page, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: A page of invoices.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Invoice' } }
+                  total_pages: { type: integer }
+  /events:
+    get:
+      operationId: listEvents
+      responses:
+        '200':
+          description: Every event, as one array.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Event' } }
+  /charges/search:
+    post:
+      operationId: searchCharges
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cursor: { type: string }
+                status: { type: string }
+      responses:
+        '200':
+          description: A page of matching charges.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Charge' } }
+                  next_cursor: { type: string, nullable: true }
+  /refunds:
+    get:
+      operationId: listRefunds
+      parameters:
+        - { name: after, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: A page of refunds, which may be empty before the last.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Refund' } }
+                  next_cursor: { type: string, nullable: true }
+components:
+  schemas:
+    Card: { type: object, required: [id], properties: { id: { type: string } } }
+    Account: { type: object, required: [id], properties: { id: { type: string } } }
+    Transfer: { type: object, required: [id], properties: { id: { type: string } } }
+    Payout: { type: object, required: [id], properties: { id: { type: string } } }
+    Invoice: { type: object, required: [id], properties: { id: { type: string } } }
+    Event: { type: object, required: [id], properties: { id: { type: string } } }
+    Charge: { type: object, required: [id], properties: { id: { type: string } } }
+    Refund: { type: object, required: [id], properties: { id: { type: string } } }
