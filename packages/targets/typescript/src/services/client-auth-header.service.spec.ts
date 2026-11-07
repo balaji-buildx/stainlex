@@ -81,6 +81,7 @@ function buildModel(
     retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },
     isPerEndpointSecurity: false,
     idempotencyHeader: null,
+    isStainlessHeadersOmitted: false,
     timeoutMs: 60000,
     methods: [],
   };

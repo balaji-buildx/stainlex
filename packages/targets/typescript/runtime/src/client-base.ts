@@ -1,6 +1,7 @@
 import * as Errors from './core/error';
 import { APIPromise } from './core/api-promise';
 import { PagePromise, type AbstractPage, type PageConstructor } from './core/pagination';
+import { getPlatformHeaders } from './internal/detect-platform';
 import { castToError, isAbortError } from './internal/errors';
 import { buildHeaders, type HeadersLike, type NullableHeaders } from './internal/headers';
 import type { APIResponseProps } from './internal/parse';
@@ -18,6 +19,7 @@ import { queryFormat, stringifyQuery } from './internal/utils/query';
 import { sleep } from './internal/utils/sleep';
 import { uuid4 } from './internal/utils/uuid';
 import { isAbsoluteURL, isEmptyObj, safeJSON } from './internal/utils/values';
+import { VERSION } from './version';
 // @stainlex-slot clientImports
 import { ClientCredentialsTokenManager } from './internal/oauth';
 // @stainlex-slot-end
@@ -408,6 +410,14 @@ export class BaseStainlexClient {
   }
 
   /**
+   * The `User-Agent` every request sends: the client class's name, `/JS ` and the SDK's version, such
+   * as `Acme/JS 0.1.0-alpha.1`.
+   */
+  private getUserAgent(): string {
+    return `${this.constructor.name}/JS ${VERSION}`;
+  }
+
+  /**
    * Encodes a request's query string. Override it to encode a query another way.
    */
   protected stringifyQuery(query: object): string {
@@ -707,15 +717,18 @@ export class BaseStainlexClient {
   }
 
   /**
-   * Merges a request's headers, later winning: the idempotency key, the retry visibility headers, the
-   * client's own (`Accept`, the configured default headers and the options sent as headers), the
+   * Merges a request's headers, later winning: the idempotency key, the client's own, the
    * credentials, the `defaultHeaders` option, the body's headers, then the call's own. A `null`
    * removes a header an earlier group set.
    *
+   * The client's own are `Accept`, `User-Agent`, the retry visibility headers, the platform headers,
+   * the configured default headers and the options sent as headers. Every attempt sends
+   * `X-Stainless-Retry-Count`, and `X-Stainless-Timeout`, the attempt's time limit in whole seconds,
+   * when that limit is above 0.
+   *
    * A non-GET request of a client with an idempotency header sends the call's `idempotencyKey`. A
    * call that gives none gets `defaultIdempotencyKey()` written back to its options on its first
-   * attempt, so every retry sends the same key. Every attempt sends `X-Stainless-Retry-Count`, and
-   * `X-Stainless-Timeout`, the attempt's time limit in whole seconds, when that limit is above 0.
+   * attempt, so every retry sends the same key.
    */
   private async buildHeaders(
     options: FinalRequestOptions,
@@ -727,16 +740,17 @@ export class BaseStainlexClient {
       options.idempotencyKey ??= this.defaultIdempotencyKey();
       idempotencyHeaders[this.idempotencyHeader] = options.idempotencyKey;
     }
-    const timeout = options.timeout ?? this.timeout;
     const headers = buildHeaders([
       idempotencyHeaders,
       {
-        'X-Stainless-Retry-Count': String(retryCount),
-        ...(timeout > 0 ? { 'X-Stainless-Timeout': String(Math.trunc(timeout / 1000)) } : {}),
-      },
-      {
         // @stainlex-slot defaultHeaders
         Accept: 'application/json',
+        'User-Agent': this.getUserAgent(),
+        'X-Stainless-Retry-Count': String(retryCount),
+        ...((options.timeout ?? this.timeout) > 0 ?
+          { 'X-Stainless-Timeout': String(Math.trunc((options.timeout ?? this.timeout) / 1000)) }
+        : {}),
+        ...getPlatformHeaders(),
         // @stainlex-slot-end
       },
       await this.authHeaders(options),

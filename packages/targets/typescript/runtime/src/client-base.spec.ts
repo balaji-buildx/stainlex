@@ -9,6 +9,7 @@ import {
   InternalServerError,
   StainlexError,
 } from './core/error';
+import { getPlatformHeaders } from './internal/detect-platform';
 import { buildHeaders } from './internal/headers';
 import type { FinalRequestOptions, RequestOptions } from './internal/request-options';
 
@@ -661,5 +662,43 @@ describe('retry visibility headers (F12 contract 8, AN-M2a row 5)', () => {
 
     expect(headerOnEachAttempt(server, 'x-stainless-retry-count')).toEqual(['7', '7']);
     expect(headerOnEachAttempt(server, 'x-stainless-timeout')).toEqual(['9', '9']);
+  });
+});
+
+describe('User-Agent and platform headers (F18 contract 9, AN-M2a rows 3 and 8)', () => {
+  it('User-Agent is <client class>/JS <VERSION>: StandInClient/JS 0.1.0-alpha.1', async () => {
+    const server = scriptServer();
+
+    await settle(buildClient(server.fetch).get('/x'));
+
+    expect(headerOnEachAttempt(server, 'user-agent')).toEqual(['StandInClient/JS 0.1.0-alpha.1']);
+  });
+
+  it('every attempt sends the six platform headers, js, 0.1.0-alpha.1 and node among them', async () => {
+    const server = scriptServer({ status: 503 });
+
+    await settle(buildClient(server.fetch).get('/x'));
+
+    const platform = getPlatformHeaders();
+    for (const [name, value] of Object.entries(platform)) {
+      expect(headerOnEachAttempt(server, name)).toEqual([value, value]);
+    }
+    expect(Object.keys(platform)).toHaveLength(6);
+    expect(platform).toMatchObject({
+      'X-Stainless-Lang': 'js',
+      'X-Stainless-Package-Version': '0.1.0-alpha.1',
+      'X-Stainless-Runtime': 'node',
+    });
+  });
+
+  it("a caller's User-Agent and X-Stainless-OS are kept", async () => {
+    const server = scriptServer();
+
+    await settle(
+      buildClient(server.fetch).get('/x', { headers: { 'User-Agent': 'mine/1', 'X-Stainless-OS': 'Plan9' } }),
+    );
+
+    expect(headerOnEachAttempt(server, 'user-agent')).toEqual(['mine/1']);
+    expect(headerOnEachAttempt(server, 'x-stainless-os')).toEqual(['Plan9']);
   });
 });

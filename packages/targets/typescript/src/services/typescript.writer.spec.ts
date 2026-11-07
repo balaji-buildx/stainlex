@@ -251,6 +251,7 @@ describe('TypeScriptWriter', () => {
       'src/core/pagination.ts',
       'src/core/resource.ts',
       'src/index.ts',
+      'src/internal/detect-platform.ts',
       'src/internal/errors.ts',
       'src/internal/headers.ts',
       'src/internal/parse.ts',
@@ -264,6 +265,7 @@ describe('TypeScriptWriter', () => {
       'src/internal/utils/values.ts',
       'src/resources/accounts.ts',
       'src/resources/index.ts',
+      'src/version.ts',
       'tests/api-resources/accounts.test.ts',
     ]);
   });
@@ -757,6 +759,7 @@ describe('TypeScriptWriter client base (D71)', () => {
       'buildHeaders',
       'calculateDefaultRetryTimeoutMillis',
       'fetch',
+      'getUserAgent',
       'makeRequest',
       'methodRequest',
       'retryRequest',

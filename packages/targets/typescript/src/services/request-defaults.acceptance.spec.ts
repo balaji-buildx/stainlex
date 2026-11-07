@@ -280,6 +280,25 @@ describe('method request defaults in TypeScript (F12 contract 2, M2-Q45, M2a tas
     );
   });
 
+  it('User-Agent is Acme/JS 0.1.0-alpha.1, beside the six platform headers (F18 contract 9, M2a task 32)', async () => {
+    const client = new Acme({ baseURL: stubServer.baseUrl });
+    stubServer.reset(() => ({ status: 204, body: {} }));
+    await client.cards.retrieve('c_1');
+
+    const [headers] = stubServer.receivedHeaders;
+    expect(headers?.['user-agent']).toBe('Acme/JS 0.1.0-alpha.1');
+    expect(headers).toMatchObject({
+      'x-stainless-lang': 'js',
+      'x-stainless-package-version': '0.1.0-alpha.1',
+      'x-stainless-runtime': 'node',
+      'x-stainless-runtime-version': process.version,
+    });
+    expect(headers?.['x-stainless-os']).toMatch(
+      /^(?:MacOS|Linux|Windows|FreeBSD|OpenBSD|Other:.+)$/,
+    );
+    expect(headers?.['x-stainless-arch']).toMatch(/^(?:x32|x64|arm|arm64|other:.+)$/);
+  });
+
   it('the SDK compiles strictly, with its generated tests, and nothing is unwritable', () => {
     expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
     const outcome = compileStrictly(files, temporaryDirectory, packageName);

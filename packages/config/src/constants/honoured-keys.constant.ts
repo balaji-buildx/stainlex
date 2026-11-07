@@ -89,6 +89,10 @@
  * sends its idempotency key, `stainless-node-retry-<uuid4>` unless the caller gives one, in that
  * header, the same key on every attempt. Without `header`, no key is sent.
  *
+ * `client_settings.omit_stainless_headers` is F18's (M2a task 32): when `true`, no request sends the
+ * platform headers, `X-Stainless-Retry-Count` or `X-Stainless-Timeout`; the `User-Agent` is still
+ * sent. It is `false` when unset.
+ *
  * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38; M2a
  * tasks 47 and 48, which supersede ruling R22): every value is honoured, carried in the SDK model's
  * `querySettings` and sent by the runtime's query encoder.
@@ -135,6 +139,7 @@ export const honouredKeys: readonly string[] = [
   'resources.*.methods.*.default_request_options.max_retries',
   'client_settings.idempotency',
   'client_settings.idempotency.header',
+  'client_settings.omit_stainless_headers',
   'client_settings.default_client_name',
   'client_settings.default_env_prefix',
   'query_settings',

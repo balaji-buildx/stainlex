@@ -141,3 +141,23 @@ Anthropic's TypeScript SDK 0.85.0 declares both as public client options and mer
 The open item for them in [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md) and the
 [TypeScript target](../03-stainless-reference/targets/typescript.md) (a "raw 02 gap") is resolved, and the list in
 "Stainless behaviour honoured" above stands as written.
+
+**Status note, 2026-11-07 (M2a task 32, contracts 9 and 10, AN-M2a rows 3 and 8).** TypeScript sends the
+platform headers, the `User-Agent` and honours `omit_stainless_headers`.
+- **Platform headers.** The runtime's `internal/detect-platform.ts` reads them once, on the first request,
+  from typed `globalThis` reads: Deno, an edge runtime, Node, then a browser's user agent.
+  - `X-Stainless-Lang` is `js` and `X-Stainless-Package-Version` is `VERSION`.
+  - The OS, arch and runtime values are contract 9's vocabularies. A Deno `windows` is `Other:windows`,
+    as in the reference SDK.
+  - The values are read at run time in the shipped SDK, so the generator stays deterministic (P3).
+- **`User-Agent`.** It is `` `${this.constructor.name}/JS ${VERSION}` ``. `VERSION` is `0.1.0-alpha.1`
+  in `src/version.ts` until F37 or F38 supplies a release version (ruling N3).
+- **`omit_stainless_headers: true`** drops the six platform headers, `X-Stainless-Retry-Count` and
+  `X-Stainless-Timeout`. The `User-Agent` stays. The default is `false`.
+- **Not handled (UNCONFIRMED).**
+  - A configured default header that names an `X-Stainless-*` header is still sent with
+    `omit_stainless_headers: true`. Contract 10 says "every", but how Stainless treats a user's own
+    header is not known, so none is dropped.
+  - A configured `User-Agent` or `X-Stainless-*` default header replaces the client's value.
+- **Acceptance 5** is split into `f18-acceptance-5-a` (fixture `client-core`) and `f18-acceptance-5-b`
+  (fixture `client-quiet`, which adds `omit_stainless_headers: true`), as protocol X7 allows.

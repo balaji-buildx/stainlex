@@ -205,3 +205,10 @@ suggestion (P7).
 
 **Depends on:** [F10](f10-client-and-environments.md)
 **Applies:** [P2, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Status note, 2026-11-07 (M2a task 32).** Two lines of the task 29 note above have changed.
+- `omit_stainless_headers` is now honoured ([F18](f18-escape-hatches.md) contract 10): `true` drops
+  `X-Stainless-Retry-Count` and `X-Stainless-Timeout` together with the platform headers.
+- The retry count and timeout are no longer a group of their own. They sit in the client's own group,
+  after `Accept` and `User-Agent` and before the platform headers, as in the reference SDK (AN-M2a row
+  3). A configured default header or a caller's header of the same name still replaces them.

@@ -18,7 +18,10 @@ export enum WireAspect {
   perRequestHeader = 'perRequestHeader',
   /** Every `X-Stainless-*` header; machine-varying values by presence only. */
   stainlessHeaders = 'stainlessHeaders',
-  /** The `user-agent` header, exactly. */
+  /**
+   * The `user-agent` header: `<client class>/JS ` exactly, and the version after it by presence only,
+   * because no config sets the SDK's release version (ruling N4).
+   */
   userAgent = 'userAgent',
   /** The credential headers, `x-api-key` and `authorization`. */
   authHeaders = 'authHeaders',

@@ -361,6 +361,10 @@ describe('client keys and option values in TypeScript (F10 contracts 1 and 2)', 
       'default_headers',
       /option default_headers: defaultHeaders is already taken by the client constructor/,
     ],
+    [
+      'get_user_agent',
+      /option get_user_agent: getUserAgent is already a member of the client class/,
+    ],
   ])(
     'lists an option named %s as clientMemberCollision rather than writing a client that does not compile',
     async (optionName, description) => {
@@ -421,6 +425,40 @@ describe('the idempotency header in TypeScript (F12 contract 7, M2a task 29)', (
     const { files } = await buildSdk(acmeNameSetting);
 
     expect(readClientFile(files)).toContain('protected idempotencyHeader?: string;\n');
+  });
+});
+
+describe('User-Agent and the platform headers in TypeScript (F18 contracts 9 and 10, M2a task 32)', () => {
+  it('by default the client group sends Accept, User-Agent, the retry headers and the platform headers, in that order', async () => {
+    const { model, files } = await buildSdk(acmeNameSetting);
+
+    expect(model.client.isStainlessHeadersOmitted).toBe(false);
+    expect(readClientFile(files)).toMatch(
+      /Accept: 'application\/json',\s+'User-Agent': this\.getUserAgent\(\),\s+'X-Stainless-Retry-Count': String\(retryCount\),\s+\.\.\.\(\(options\.timeout \?\? this\.timeout\) > 0 \?[\s\S]*?: \{\}\),\s+\.\.\.getPlatformHeaders\(\),/,
+    );
+  });
+
+  it('omit_stainless_headers true drops the retry headers and the platform headers, keeps User-Agent, and compiles', async () => {
+    const { files } = await buildSdk(['  omit_stainless_headers: true']);
+
+    const client = readClientFile(files);
+    expect(client).toContain("'User-Agent': this.getUserAgent(),");
+    expect(client).not.toContain("'X-Stainless-Retry-Count':");
+    expect(client).not.toContain("'X-Stainless-Timeout':");
+    expect(client).not.toContain('...getPlatformHeaders()');
+    expectCompiles(files);
+  });
+
+  it('a default header named User-Agent takes its place, one named X-Stainless-Lang follows the platform headers, and both compile', async () => {
+    const { files } = await buildSdk([
+      '  default_headers: { User-Agent: mine/1, X-Stainless-Lang: x }',
+    ]);
+
+    const client = readClientFile(files);
+    expect(client).not.toContain('this.getUserAgent()');
+    expect(client).toMatch(/Accept: 'application\/json',\s+'User-Agent': 'mine\/1',/);
+    expect(client).toMatch(/\.\.\.getPlatformHeaders\(\),\s+'X-Stainless-Lang': 'x',/);
+    expectCompiles(files);
   });
 });
 

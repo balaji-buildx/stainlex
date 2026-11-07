@@ -80,9 +80,11 @@ export enum ClientBaseSlot {
    */
   defaultQuery = 'defaultQuery',
   /**
-   * Block: the entries of the client's own header group: `Accept`, the configured default headers,
-   * then the options sent as headers, a later one of the same name replacing an earlier one (F10
-   * contracts 6 and 7).
+   * Block: the entries of the client's own header group: `Accept`, the `User-Agent`, the retry
+   * visibility headers and the platform headers unless `omit_stainless_headers` drops them, the
+   * configured default headers, then the options sent as headers, a later one of the same name
+   * replacing an earlier one (F10 contracts 6 and 7, F18 contracts 9 and 10). The fill reads
+   * `buildHeaders`' `retryCount` and `options`.
    */
   defaultHeaders = 'defaultHeaders',
   /** Block: `static <Client> = this` and the error classes. */

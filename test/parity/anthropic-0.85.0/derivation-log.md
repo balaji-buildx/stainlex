@@ -102,3 +102,18 @@ exactly these.
 |---|---|---|
 | `wire.models.retrieve.raw-response` | Both SDKs call `.withResponse()`; the `result` aspect compares `{ status, data }` | Promoted from planned work (F18-a) |
 | `wire.models.retrieve.request-id` | `request_id` from `.withResponse()` | `needsRealConfig`: the real SDK reads `request-id`, the generated runtime reads `x-request-id` from one constant (M2-Q15, UNCONFIRMED) |
+
+## M2a: platform headers and `User-Agent` (client task 32, 2026-11-07)
+
+- `client_settings.default_timeout: 600000` is added. It is the SDK's own default of 10 minutes
+  (`BaseAnthropic.DEFAULT_TIMEOUT`, `client.ts:402`), not a value read from a Stainless config. The
+  `x-stainless-timeout` header is compared by value, and the real SDK sends `600` on a call that sets no
+  timeout, so the derived config must give the generated client the same default.
+
+| Case | Compares | Status |
+|---|---|---|
+| `wire.models.retrieve.stainless-headers` | Every `x-stainless-*` header; OS, arch, runtime version and package version by presence | Promoted from M2 to M2a: the generated client now sends the six platform headers beside the retry count and the timeout (F18 contract 9) |
+| `wire.models.retrieve.user-agent` | `<client class>/JS ` exactly, the version after it by presence (ruling N4) | Promoted from M2 to M2a: the generated client sends `Anthropic/JS 0.1.0-alpha.1`, and the version is the one part no config sets (N3) |
+
+Both promotions were predicted by reading the two clients' header code. The parity check was not run in
+task 32.

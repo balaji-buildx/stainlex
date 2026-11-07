@@ -28,6 +28,7 @@ function buildClient(isPerEndpointSecurity: boolean): IClientModel {
     retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },
     isPerEndpointSecurity,
     idempotencyHeader: null,
+    isStainlessHeadersOmitted: false,
     timeoutMs: 60000,
     methods: [],
   };

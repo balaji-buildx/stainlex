@@ -41,6 +41,7 @@ const defaultTimeoutKeyTokens = ['client_settings', 'default_timeout'];
  * It reads only the keys it honours: `organization.name`, `client_settings.default_client_name`,
  * `client_settings.default_env_prefix`, `client_settings.default_timeout` and
  * `client_settings.default_retries` (M2a task 28), `client_settings.idempotency.header` (M2a task 29),
+ * `client_settings.omit_stainless_headers` (M2a task 32, `false` when unset),
  * with the options and
  * `client_settings.default_headers` built by `ClientOptionModelService`, the timeout parsed by
  * `DurationService` and the environments by `EnvironmentModelService`. Everything else is a default:
@@ -130,6 +131,7 @@ export class ClientModelService {
       environments: this.parts.environmentModelService.buildEnvironments(context, options),
       ...this.resolveRetryPolicyAndTimeout(context),
       idempotencyHeader: this.resolveIdempotencyHeader(context),
+      isStainlessHeadersOmitted: clientSettings?.omit_stainless_headers === true,
       methods,
     };
   }

@@ -1,0 +1,9 @@
+organization:
+  name: acme
+environments:
+  production: https://api.acme.example
+client_settings:
+  omit_stainless_headers: true
+targets:
+  typescript:
+    package_name: acme

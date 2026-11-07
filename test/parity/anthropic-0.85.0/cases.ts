@@ -369,14 +369,14 @@ const laterWireCases: readonly IWireCase[] = [
     ...wireDefaults,
     ...retrieveCalls(),
     id: 'wire.models.retrieve.stainless-headers',
-    dueAt: Milestone.m2,
+    dueAt: Milestone.m2a,
     aspects: [WireAspect.stainlessHeaders],
   },
   {
     ...wireDefaults,
     ...retrieveCalls(),
     id: 'wire.models.retrieve.user-agent',
-    dueAt: Milestone.m2,
+    dueAt: Milestone.m2a,
     aspects: [WireAspect.userAgent],
   },
   {

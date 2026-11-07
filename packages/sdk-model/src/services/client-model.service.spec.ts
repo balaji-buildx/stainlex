@@ -234,9 +234,28 @@ describe('ClientModelService', () => {
       environments: [{ name: 'production', baseUrl: 'https://api.acme.example' }],
       retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },
       idempotencyHeader: null,
+      isStainlessHeadersOmitted: false,
       timeoutMs: 60000,
       methods: [],
     });
+  });
+
+  it('omit_stainless_headers true is isStainlessHeadersOmitted, and false or unset is not (F18 contract 10)', async () => {
+    const configPath = join(temporaryDirectory, 'omit-stainless-headers.yml');
+    const writeOmitConfig = (lines: readonly string[]): string => {
+      writeFileSync(configPath, ['organization: { name: acme }', ...lines, ''].join('\n'));
+      return configPath;
+    };
+
+    expect(
+      (await buildClient(writeOmitConfig(['client_settings:', '  omit_stainless_headers: true'])))
+        .isStainlessHeadersOmitted,
+    ).toBe(true);
+    expect(
+      (await buildClient(writeOmitConfig(['client_settings:', '  omit_stainless_headers: false'])))
+        .isStainlessHeadersOmitted,
+    ).toBe(false);
+    expect((await buildClient(writeOmitConfig([]))).isStainlessHeadersOmitted).toBe(false);
   });
 
   it('keeps environments in source order even when a name is integer-like', async () => {
