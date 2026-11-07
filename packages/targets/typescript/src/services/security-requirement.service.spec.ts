@@ -6,6 +6,7 @@ import {
   defaultInitialisms,
   HttpMethod,
   ModelNamingService,
+  ResponseKind,
 } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
@@ -28,6 +29,7 @@ function buildClient(isPerEndpointSecurity: boolean): IClientModel {
     retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },
     isPerEndpointSecurity,
     idempotencyHeader: null,
+    requiresWebSocketDependencies: false,
     timeoutMs: 60000,
     methods: [],
   };
@@ -66,6 +68,9 @@ function buildMethod(
     paramsObjectConstraints: null,
     pagination: null,
     requestDefaults: null,
+    requestEncoding: null,
+    responseKind: ResponseKind.none,
+    streaming: null,
   };
 }
 
