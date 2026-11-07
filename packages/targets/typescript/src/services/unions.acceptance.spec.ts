@@ -180,7 +180,8 @@ describe('unions, written (F21, F7)', () => {
 
     expect(unwritableKinds).toEqual([]);
     expect(cards).toContain('export type PrimaryCard = Card | null;');
-    expect(cards).toContain('export type OnlyCard = Card;');
+    // OnlyCard is used in requests only, so its schema names Card's Param form (OD-58).
+    expect(cards).toContain('export type OnlyCard = CardParam;');
     expect(compileStrictly(files, temporaryDirectory, 'aliases')).toEqual({
       status: 0,
       output: '',

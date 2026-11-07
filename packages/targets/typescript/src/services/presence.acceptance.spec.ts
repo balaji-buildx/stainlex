@@ -589,7 +589,7 @@ describe('presence in TypeScript (F19, F8; M58)', () => {
       });
     });
 
-    it('a request-only model is unchanged byte for byte', async () => {
+    it('a request-only model that holds no both-sided model is unchanged byte for byte', async () => {
       const files = await writeSdk();
 
       expect(contentOf(files, 'src/resources/labels.ts')).toBe(
@@ -721,14 +721,14 @@ describe('presence in TypeScript (F19, F8; M58)', () => {
       expect(policies.match(/meta\?: EveryoneRule\.Meta;/g)).toHaveLength(2);
     });
 
-    it('a request-only model holding a both-sided model names its response form (UNCONFIRMED, D38), and its generated test compiles', async () => {
+    it('a request-only model holding a both-sided model names its Param form, imports it, and its generated test compiles (OD-58)', async () => {
       const files = await writeSdk();
+      const teams = contentOf(files, 'src/resources/teams.ts');
 
-      expect(contentOf(files, 'src/resources/teams.ts')).toContain(
-        'export interface Team {\n  group: GroupRule;\n}',
-      );
+      expect(teams).toContain('export interface Team {\n  group: GroupRuleParam;\n}');
+      expect(teams).toContain("import type { GroupRuleParam } from './policies';");
       expect(contentOf(files, 'tests/api-resources/teams.test.ts')).toContain(
-        "team: { group: { id: 'id', name: 'name' } }",
+        "team: { group: { name: 'name', pin: 'pin' } }",
       );
       expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
         status: 0,

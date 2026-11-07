@@ -132,10 +132,10 @@ export class TypePositionService {
    */
   resolveModelName(name: string, scope: ITypeScope): string {
     const definition = scope.definitions.get(name);
-    if (scope.position !== TypePosition.request || definition === undefined) {
+    if (scope.position === TypePosition.response || definition === undefined) {
       return name;
     }
-    if (definition.paramsModelName !== null) {
+    if (scope.position === TypePosition.request && definition.paramsModelName !== null) {
       return definition.paramsModelName;
     }
     return this.hasParamVariant(definition)
@@ -195,14 +195,14 @@ export class TypePositionService {
     if (scope.isSharedType) {
       return true;
     }
-    return scope.position === TypePosition.request ? !property.isReadOnly : !property.isWriteOnly;
+    return scope.position === TypePosition.response ? !property.isWriteOnly : !property.isReadOnly;
   }
 
   /**
-   * Builds the scope a declared model's own fields are written in, as its declaration writes them:
-   * the request scope for a both-sided model named in a request position, whose Param form names
-   * the Param forms of the models it holds, else the response scope (the model as its spec authors
-   * it).
+   * Builds the scope a declared model's own fields are written in, as its declaration writes them
+   * (`buildDeclarationScope`), when a request position names it: the request scope for a both-sided
+   * model's Param form, the request-model scope for a model used in requests only, else the response
+   * scope (the model as its spec authors it).
    *
    * @param name - the referenced model's name, before `resolveModelName`.
    * @param scope - where the reference is written.
@@ -210,11 +210,43 @@ export class TypePositionService {
    */
   resolveFieldScope(name: string, scope: ITypeScope): ITypeScope {
     const definition = scope.definitions.get(name);
-    const isParamVariant =
-      scope.position === TypePosition.request &&
-      definition !== undefined &&
-      this.hasParamVariant(definition);
-    return isParamVariant ? scope : this.changePosition(scope, TypePosition.response);
+    if (scope.position === TypePosition.response || definition === undefined) {
+      return this.changePosition(scope, TypePosition.response);
+    }
+    if (this.hasParamVariant(definition)) {
+      return this.changePosition(scope, TypePosition.request);
+    }
+    return this.isRequestOnly(definition)
+      ? this.changePosition(scope, TypePosition.requestModel)
+      : this.changePosition(scope, TypePosition.response);
+  }
+
+  /**
+   * Builds the scope a declared model is declared in: a both-sided model in the response scope (its
+   * Param form is declared in the request scope), a model used in requests only in the shared
+   * request-model scope, whose fields name both-sided models' Param forms (OD-58), and any other in
+   * the shared response scope. Both shared scopes write `readOnly` and `writeOnly` fields optional
+   * (protocol task 51).
+   *
+   * @param definition - the declared model.
+   * @param models - every declared model of the SDK model.
+   * @returns the scope.
+   */
+  buildDeclarationScope(
+    definition: IModelDefinition,
+    models: readonly IModelDefinition[],
+  ): ITypeScope {
+    if (this.hasParamVariant(definition)) {
+      return this.buildScope(TypePosition.response, models);
+    }
+    return this.isRequestOnly(definition)
+      ? { ...this.buildScope(TypePosition.requestModel, models), isSharedType: true }
+      : this.buildSharedTypeScope(models);
+  }
+
+  /** Whether a declared model is used in requests only and is its own request form. */
+  private isRequestOnly(definition: IModelDefinition): boolean {
+    return definition.wireUse === ModelWireUse.request && definition.paramsModelName === null;
   }
 
   /**

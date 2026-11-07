@@ -38,8 +38,12 @@ import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declarat
  * `EveryoneRule` and `EveryoneRuleParam`). `X` leaves out the `writeOnly` fields and `XParam` the
  * `readOnly` ones, each keeping the others required as the spec says; a request position names
  * `XParam`. A model used on one side keeps protocol task 51's one shared type, with both kinds
- * written optional. X's nested types are declared once, in X's namespace, and both forms name
- * them, so they keep the shared form until XParam declares its own (task 110).
+ * written optional; a field of a model used in requests only is a request position, so it names a
+ * both-sided model's Param form (OD-58). A Param name another written type already has is refused
+ * (`listParamVariantClashShapes`). X's nested types are declared once, in X's namespace, and both
+ * forms name them, so they keep the shared form until XParam declares its own (task 110). An alias
+ * of a both-sided model stays one type and names the model's response form (UNCONFIRMED, D38; a
+ * follow-up for task 110).
  *
  * The types of a resource's websocket and webhook-unwrap methods are `MethodOwnedTypeService`'s.
  */
@@ -87,21 +91,18 @@ export class ResourceTypeDeclarationService {
   ): ITypeScriptDeclaration[] {
     const { typePositionService, typeDeclarationService } = this.parts;
     const sharedScope = typePositionService.buildSharedTypeScope(model.models);
-    const responseScope = typePositionService.buildScope(TypePosition.response, model.models);
     const requestScope = typePositionService.buildScope(TypePosition.request, model.models);
     return this.parts.resourceLayoutService
       .listWrittenModels(resourcePath, model)
       .flatMap((definition) => {
         const paramVariant = typePositionService.toParamVariant(definition);
+        const scope = typePositionService.buildDeclarationScope(definition, model.models);
         return [
-          typeDeclarationService.buildModelDeclaration(
-            definition,
-            paramVariant === null ? sharedScope : responseScope,
-          ),
+          typeDeclarationService.buildModelDeclaration(definition, scope),
           ...typeDeclarationService.buildNestedNamespaces(
             definition.name,
             this.toNestedHolders(definition),
-            sharedScope,
+            paramVariant === null ? scope : sharedScope,
           ),
           ...(paramVariant === null
             ? []
@@ -325,6 +326,41 @@ export class ResourceTypeDeclarationService {
   }
 
   /**
+   * Lists each both-sided model whose Param form another written type is already named, such as a
+   * declared model `AddressParam` beside a both-sided `Address` (OD-58): both would be declared and
+   * exported under one name. Refused as `hiddenModel`, the writer's refusal of a name that hides a
+   * model, so no new kind is added (UNCONFIRMED which kind the user prefers).
+   *
+   * @param locations - every written resource.
+   * @param model - the SDK model.
+   * @returns one shape per claimed Param name, at the both-sided model's schema.
+   */
+  listParamVariantClashShapes(
+    locations: readonly IResourceLocation[],
+    model: ISdkModel,
+  ): IUnwritableShape[] {
+    const writtenNames = this.listWrittenTypeNames(locations, model);
+    return model.models
+      .filter(({ excludedTargets }) => !excludedTargets.includes(typescriptTarget))
+      .flatMap((definition) => {
+        const paramVariant = this.parts.typePositionService.toParamVariant(definition);
+        if (
+          paramVariant === null ||
+          writtenNames.indexOf(paramVariant.name) === writtenNames.lastIndexOf(paramVariant.name)
+        ) {
+          return [];
+        }
+        return [
+          toUnwritableShape(
+            UnwritableShapeKind.hiddenModel,
+            definition.specPointer,
+            `model ${definition.name}: its Param form ${paramVariant.name} is a name another type already has; rename one of the models`,
+          ),
+        ];
+      });
+  }
+
+  /**
    * Finds the declared model a written type name names: the model itself, or the model whose Param
    * form it is (TS-2), which is declared in the same file.
    *
@@ -364,7 +400,7 @@ export class ResourceTypeDeclarationService {
     return [
       ...this.listDeclarationModelNames(
         definition,
-        typePositionService.buildScope(TypePosition.response, model.models),
+        typePositionService.buildDeclarationScope(definition, model.models),
       ),
       ...(paramVariant === null
         ? []

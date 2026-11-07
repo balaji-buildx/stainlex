@@ -12,4 +12,10 @@ export enum TypePosition {
   request = 'request',
   /** A type the API returns, and the declaration of a model as the spec authors it. */
   response = 'response',
+  /**
+   * A field of a declared model used in requests only (OD-58): a model used on both sides is named
+   * by its Param form (TS-2), and a `param_model` is not swapped, since the model is written as its
+   * spec authors it.
+   */
+  requestModel = 'requestModel',
 }

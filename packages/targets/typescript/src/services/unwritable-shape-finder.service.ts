@@ -70,6 +70,7 @@ export class UnwritableShapeFinderService {
       ...methods.flatMap(({ shapes }) => shapes),
       ...writtenModels.flatMap((definition) => this.listModelShapes(definition, responseScope)),
       ...this.parts.namingOverrideShapeService.listClashShapes(model, writtenModels),
+      ...this.parts.resourceTypeDeclarationService.listParamVariantClashShapes(locations, model),
       ...this.parts.resourceTypeDeclarationService.listExcludedModelShapes(
         locations,
         model,

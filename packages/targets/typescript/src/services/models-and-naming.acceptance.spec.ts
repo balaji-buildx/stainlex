@@ -449,6 +449,22 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     );
   });
 
+  it('refuses a both-sided model whose Param form another declared model is named, AddressParam beside Address (TS-2, OD-58)', async () => {
+    const configPath = writeConfigVariant(
+      '',
+      'models: { address: Address }',
+      'models: { address: Address, address_param: Merchant }',
+    );
+
+    expect((await buildFixture('openapi/models.yaml', configPath)).shapes).toContainEqual(
+      expect.objectContaining({
+        kind: UnwritableShapeKind.hiddenModel,
+        description:
+          'model Address: its Param form AddressParam is a name another type already has; rename one of the models',
+      }),
+    );
+  });
+
   it('refuses a models-only file whose path a resource file already has', async () => {
     const configPath = writeConfigVariant(
       '',
