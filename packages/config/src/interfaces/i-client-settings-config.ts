@@ -32,6 +32,8 @@ export interface IClientSettingsConfig {
   readonly default_retries?: IDefaultRetriesConfig;
   /** How the generated client sends idempotency keys (F12). */
   readonly idempotency?: IIdempotencyConfig;
+  /** The variable the client has in README examples; `client` when unset (F34). */
+  readonly default_client_example_name?: string;
   /**
    * Whether the generated client leaves out the platform headers, `X-Stainless-Retry-Count` and
    * `X-Stainless-Timeout` (F18); `false` when unset.

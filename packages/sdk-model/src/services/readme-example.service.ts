@@ -1,4 +1,10 @@
-import type { IJsonObject, IReadmeExampleRequestConfig, KeyPathService } from '@stainlex/config';
+import {
+  type IJsonObject,
+  type IReadmeExampleSlotConfig,
+  type KeyPathService,
+  type ReadmeExampleSlotName,
+  readmeExampleSlotNames,
+} from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import {
@@ -10,23 +16,25 @@ import {
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IReadmeExampleModel } from '../interfaces/i-readme-example-model.js';
+import type { IReadmeExampleScope } from '../interfaces/i-readme-example-scope.js';
 import type { IReadmeExampleTarget } from '../interfaces/i-readme-example-target.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
 
 /** An example request's endpoint: a verb, whitespace, then the path template. */
 const endpointPattern = /^(\S+)\s+(\S+)$/;
 
-/** The config keys of the README example slots this build reads (F34). */
+/** The config keys that lead to the README example slots (F34). */
 const exampleSlotTokens = ['readme', 'example_requests'];
 
-/** The one slot M1a reads; every other is reported as not yet honoured by the config report. */
-const defaultSlotName = 'default';
-
 /**
- * Resolves the config's README example requests to the SDK methods they call, so `lint` reports an
- * example that does not fit the SDK, as `build` does (F34, G47-I3).
+ * Resolves the config's README example requests, every slot, to the SDK methods they call, so
+ * `lint` reports an example that does not fit the SDK, as `build` does (F34, G47-I3).
  *
  * @remarks
+ * - A slot other than `default` is its own keys over `default`'s, key by key: `params` is replaced
+ *   whole, not merged (UNCONFIRMED, D38: the config reference says only that a slot inherits
+ *   `default`). A slot left with no endpoint is `ReadmeExample/EndpointNotConfigured` (Error),
+ *   located at the slot.
  * - An endpoint that is not `"<verb> <path>"` of a configured method is
  *   `ReadmeExample/EndpointNotConfigured` (Error), and the README has no example call.
  * - A param the method does not take is `ReadmeExample/UnknownProperty` (Note) and left out of the
@@ -47,13 +55,13 @@ export class ReadmeExampleService {
   constructor(private readonly keyPathService: KeyPathService) {}
 
   /**
-   * Resolves every README example request the config sets.
+   * Resolves every README example slot the config sets.
    *
    * @param resources - the SDK model's resources.
    * @param clientMethods - the client's own methods.
    * @param context - the config and the collector.
    * @param generatedTargets - the targets generated, each of which must write the method.
-   * @returns the examples that fit, in slot order.
+   * @returns the examples that fit, `default` first and then the schema's slot order.
    */
   resolveReadmeExamples(
     resources: readonly IResourceModel[],
@@ -61,37 +69,101 @@ export class ReadmeExampleService {
     context: IModelDeclarationContext,
     generatedTargets: readonly string[],
   ): IReadmeExampleModel[] {
-    const request = context.config.readme?.example_requests?.default;
-    if (request === undefined) {
+    const requests = context.config.readme?.example_requests;
+    if (requests === undefined) {
       return [];
     }
-    const endpointKey = this.toEndpointKey(request.endpoint);
-    const target =
-      this.findTarget(endpointKey, resources, []) ??
-      this.matchMethod(endpointKey, clientMethods, []);
-    if (target === null) {
-      this.report(context, 'ReadmeExample/EndpointNotConfigured', ['endpoint'], {
-        severity: DiagnosticSeverity.error,
-        message: `The README example endpoint '${request.endpoint}' is not a configured method, so the README has no example call.`,
-        fix: "Write it as '<verb> <path>' exactly as a method under resources binds it.",
-        target: null,
-      });
-      return [];
+    const scope: IReadmeExampleScope = { resources, clientMethods, context, generatedTargets };
+    return readmeExampleSlotNames.flatMap((slot) => {
+      const slotConfig = requests[slot];
+      const example =
+        slotConfig === undefined
+          ? null
+          : this.resolveSlot(slot, { ...requests.default, ...slotConfig }, scope);
+      return example === null ? [] : [example];
+    });
+  }
+
+  /**
+   * Resolves one slot, written over `default`'s keys, to the method it calls.
+   *
+   * @param slot - the slot's name.
+   * @param request - the slot's keys over `default`'s.
+   * @param scope - the methods it may call and where it reports.
+   * @returns the example, or `null` when it does not fit the SDK, which is reported.
+   */
+  private resolveSlot(
+    slot: ReadmeExampleSlotName,
+    request: IReadmeExampleSlotConfig,
+    scope: IReadmeExampleScope,
+  ): IReadmeExampleModel | null {
+    const { endpoint } = request;
+    const target = endpoint === undefined ? null : this.findEndpointTarget(endpoint, scope);
+    if (endpoint === undefined || target === null) {
+      this.reportUnresolvedEndpoint(slot, endpoint, scope.context);
+      return null;
     }
-    if (this.reportLeftOutTargets(request.endpoint, target, generatedTargets, context)) {
-      return [];
+    if (this.reportLeftOutTargets(slot, endpoint, target, scope)) {
+      return null;
     }
-    const params = this.keepKnownParams(request, target.method, context);
-    return this.hasEveryNeededParam(params, target.method, context)
-      ? [
-          {
-            name: defaultSlotName,
-            resourcePath: target.resourcePath,
-            methodName: target.method.name,
-            params,
-          },
-        ]
-      : [];
+    const params = this.keepKnownParams(slot, request, target.method, scope.context);
+    return this.hasEveryNeededParam(slot, params, target.method, scope.context)
+      ? this.toExampleModel(slot, request, target, params)
+      : null;
+  }
+
+  /** Builds the example a slot resolves to: the method it calls, the kept params and the slot's own keys. */
+  private toExampleModel(
+    slot: ReadmeExampleSlotName,
+    request: IReadmeExampleSlotConfig,
+    target: IReadmeExampleTarget,
+    params: IJsonObject,
+  ): IReadmeExampleModel {
+    return {
+      name: slot,
+      resourcePath: target.resourcePath,
+      methodName: target.method.name,
+      params,
+      responseProperty: request.response_property ?? null,
+      assignTo: request.assign_to ?? null,
+      fileParam: request.file_param ?? null,
+      filePath: request.file_path ?? null,
+      exampleProperties: request.example_properties ?? null,
+    };
+  }
+
+  /** Finds the method an endpoint is bound to: under the resources, then the client's own. */
+  private findEndpointTarget(
+    endpoint: string,
+    scope: IReadmeExampleScope,
+  ): IReadmeExampleTarget | null {
+    const endpointKey = this.toEndpointKey(endpoint);
+    return (
+      this.findTarget(endpointKey, scope.resources, []) ??
+      this.matchMethod(endpointKey, scope.clientMethods, [])
+    );
+  }
+
+  /**
+   * Reports a slot whose endpoint is missing, because neither it nor `default` writes one, or is
+   * bound to no configured method.
+   *
+   * @param endpoint - the slot's endpoint, or `undefined` when it has none.
+   */
+  private reportUnresolvedEndpoint(
+    slot: ReadmeExampleSlotName,
+    endpoint: string | undefined,
+    context: IModelDeclarationContext,
+  ): void {
+    this.report(context, 'ReadmeExample/EndpointNotConfigured', [slot, 'endpoint'], {
+      severity: DiagnosticSeverity.error,
+      message:
+        endpoint === undefined
+          ? `The README example '${slot}' has no endpoint and inherits none from default, so the README has no example call.`
+          : `The README example endpoint '${endpoint}' is not a configured method, so the README has no example call.`,
+      fix: "Write it as '<verb> <path>' exactly as a method under resources binds it.",
+      target: null,
+    });
   }
 
   /**
@@ -146,17 +218,17 @@ export class ReadmeExampleService {
    * @returns whether any does, so the example is left out.
    */
   private reportLeftOutTargets(
+    slot: ReadmeExampleSlotName,
     endpoint: string,
     target: IReadmeExampleTarget,
-    generatedTargets: readonly string[],
-    context: IModelDeclarationContext,
+    scope: IReadmeExampleScope,
   ): boolean {
     const callee = [...target.resourcePath, target.method.name].join('.');
-    const leftOut = generatedTargets.filter((generated) =>
+    const leftOut = scope.generatedTargets.filter((generated) =>
       target.method.excludedTargets.includes(generated),
     );
     for (const generated of leftOut) {
-      this.report(context, 'ReadmeExample/EndpointNotConfigured', ['endpoint'], {
+      this.report(scope.context, 'ReadmeExample/EndpointNotConfigured', [slot, 'endpoint'], {
         severity: DiagnosticSeverity.error,
         message: `The README example endpoint '${endpoint}' calls ${callee}, which ${generated} leaves out (skip or only), so its README has no example call.`,
         fix: `Name an endpoint ${generated} writes, or stop leaving ${callee} out of ${generated}.`,
@@ -168,7 +240,8 @@ export class ReadmeExampleService {
 
   /** Keeps the params the method takes, reporting each other one. */
   private keepKnownParams(
-    request: IReadmeExampleRequestConfig,
+    slot: ReadmeExampleSlotName,
+    request: IReadmeExampleSlotConfig,
     method: IMethodModel,
     context: IModelDeclarationContext,
   ): IJsonObject {
@@ -186,7 +259,7 @@ export class ReadmeExampleService {
       const reason = isFilled
         ? `which the SDK fills in itself (x-stainless-const) and the caller does not pass`
         : `which is not a parameter of ${method.name}`;
-      this.report(context, 'ReadmeExample/UnknownProperty', ['params', name], {
+      this.report(context, 'ReadmeExample/UnknownProperty', [slot, 'params', name], {
         severity: DiagnosticSeverity.note,
         message: `The README example passes ${name}, ${reason}, so it is left out of the call.`,
         fix: isFilled
@@ -204,6 +277,7 @@ export class ReadmeExampleService {
    * included. A constant the SDK fills in is neither.
    */
   private hasEveryNeededParam(
+    slot: ReadmeExampleSlotName,
     params: IJsonObject,
     method: IMethodModel,
     context: IModelDeclarationContext,
@@ -215,7 +289,7 @@ export class ReadmeExampleService {
         params[parameter.wireName] === undefined,
     );
     for (const { wireName } of missing) {
-      this.report(context, 'ReadmeExample/MissingParam', ['params'], {
+      this.report(context, 'ReadmeExample/MissingParam', [slot, 'params'], {
         severity: DiagnosticSeverity.note,
         message: `The README example gives no ${wireName}, which ${method.name} requires, so the README has no example call.`,
         fix: `Add ${wireName} to the example's params.`,
@@ -226,8 +300,10 @@ export class ReadmeExampleService {
   }
 
   /**
-   * Raises one finding at a key under the default example, or at the example itself when the
-   * config does not write that key.
+   * Raises one finding at a key under a slot, or at the slot itself when the config does not write
+   * that key (an inherited one, or an absent one).
+   *
+   * @param keyNames - the slot's name, then the key names below it.
    */
   private report(
     context: IModelDeclarationContext,
@@ -235,10 +311,11 @@ export class ReadmeExampleService {
     keyNames: readonly string[],
     finding: Pick<IDiagnostic, 'severity' | 'message' | 'fix' | 'target'>,
   ): void {
-    const slotTokens = [...exampleSlotTokens, defaultSlotName];
+    const [slot = ''] = keyNames;
+    const slotTokens = [...exampleSlotTokens, slot];
     const { configDocument } = context;
     const keyLocation = this.keyPathService.locateConfigKey(configDocument, [
-      ...slotTokens,
+      ...exampleSlotTokens,
       ...keyNames,
     ]);
     context.collector.add({

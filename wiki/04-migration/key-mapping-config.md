@@ -242,6 +242,7 @@ Source: https://www.stainless.com/docs/sdks/configure/readme/ (retrieved 2026-10
 | `readme.example_types.enum` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 |  |
 | `readme.example_types.union` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 |  |
 | `readme.example_types.intersection` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 |  |
+| `readme.example_types.*.type` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | The kind of reference; Stainless has one, `model`. |
 | `readme.example_types.*.model` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | A dotted model path, which must resolve to a declared model. |
 | `readme.example_types.*.property` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | Object, nullable, union and intersection forms. |
 | `readme.example_types.*.option` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | Enum form. |

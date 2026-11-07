@@ -126,6 +126,13 @@ function buildModel(
     targetPackages: [],
     docsUrl: null,
     readmeExamples: [],
+    readme: {
+      title: null,
+      screencastUrl: null,
+      clientVariableName: 'client',
+      includeAttribution: true,
+      exampleTypes: [],
+    },
     paginationSchemes: [],
     querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
     multipartSettings: { arrayFormat: ArrayFormat.brackets },

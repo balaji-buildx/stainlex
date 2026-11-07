@@ -163,17 +163,18 @@ export class SdkModelBuilderService {
 
   /**
    * Reads what the files beside an SDK's source need (F34, G47-I3): each target's package name,
-   * the docs link and the README examples, resolved to their methods.
+   * the docs link, the README settings and the README examples, resolved to their methods.
    */
   private buildArtefactFields(
     resources: readonly IResourceModel[],
     clientMethods: readonly IMethodModel[],
     context: IModelDeclarationContext,
     source: ISdkModelSource,
-  ): Pick<ISdkModel, 'targetPackages' | 'docsUrl' | 'readmeExamples'> {
+  ): Pick<ISdkModel, 'targetPackages' | 'docsUrl' | 'readmeExamples' | 'readme'> {
     return {
       targetPackages: this.listTargetPackages(context),
       docsUrl: context.config.organization.docs ?? null,
+      readme: this.parts.readmeModelService.buildReadmeModel(context.config),
       readmeExamples: this.parts.readmeExampleService.resolveReadmeExamples(
         resources,
         clientMethods,

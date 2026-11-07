@@ -5,7 +5,7 @@ status: in-progress
 area: artefact
 phase: 1
 depends_on: [F6, F10, F20, F21]
-stainless_keys: [client_settings.default_client_example_name, readme, readme.example_requests, readme.example_requests.default, readme.example_requests.headline, readme.example_requests.pagination, readme.example_requests.errors, readme.example_requests.retries, readme.example_requests.nested_params, readme.example_requests.http_agent, readme.example_requests.raw_response, readme.example_requests.timeouts, readme.example_requests.default_headers, readme.example_requests.streaming, readme.example_requests.file_uploads, "readme.example_requests.*.type", "readme.example_requests.*.endpoint", "readme.example_requests.*.params", "readme.example_requests.*.response_property", "readme.example_requests.*.assign_to", readme.example_types, readme.include_stainless_attribution, "targets.*.readme_title", "targets.*.screencast", settings.license, settings.license.name, settings.license.contents, settings.license.extension, settings.file_header, organization.contact, organization.docs, organization.security_contact, organization.security_policy_url, organization.security_policy_terms, "resources.*.methods.*.docs.response_property", codeflow.code_owners, readme.example_requests.errors.example_properties, readme.example_requests.file_uploads.file_param, readme.example_requests.file_uploads.file_path, readme.example_types.object, readme.example_types.nullable, readme.example_types.enum, readme.example_types.union, readme.example_types.intersection, "readme.example_types.*.model", "readme.example_types.*.property", "readme.example_types.*.option", "resources.*.document", "resources.*.methods.*.document"]
+stainless_keys: [client_settings.default_client_example_name, readme, readme.example_requests, readme.example_requests.default, readme.example_requests.headline, readme.example_requests.pagination, readme.example_requests.errors, readme.example_requests.retries, readme.example_requests.nested_params, readme.example_requests.http_agent, readme.example_requests.raw_response, readme.example_requests.timeouts, readme.example_requests.default_headers, readme.example_requests.streaming, readme.example_requests.file_uploads, "readme.example_requests.*.type", "readme.example_requests.*.endpoint", "readme.example_requests.*.params", "readme.example_requests.*.response_property", "readme.example_requests.*.assign_to", readme.example_types, readme.include_stainless_attribution, "targets.*.readme_title", "targets.*.screencast", settings.license, settings.license.name, settings.license.contents, settings.license.extension, settings.file_header, organization.contact, organization.docs, organization.security_contact, organization.security_policy_url, organization.security_policy_terms, "resources.*.methods.*.docs.response_property", codeflow.code_owners, readme.example_requests.errors.example_properties, readme.example_requests.file_uploads.file_param, readme.example_requests.file_uploads.file_path, readme.example_types.object, readme.example_types.nullable, readme.example_types.enum, readme.example_types.union, readme.example_types.intersection, "readme.example_types.*.type", "readme.example_types.*.model", "readme.example_types.*.property", "readme.example_types.*.option", "resources.*.document", "resources.*.methods.*.document"]
 ---
 
 # F34 — README, `api.md` and repo scaffolding
@@ -39,8 +39,16 @@ the CI workflows, and `.stats.yml`. Every file is generated deterministically an
     `client`).
   - `readme.include_stainless_attribution` controls the attribution line. Stainless required a paid plan
     to turn it off; that is free in stainlex ([P10](../01-principles/principles.md)). Its default is
-    **UNCONFIRMED**. A migrated config keeps whatever the SDK's README already shows; stainlex never adds
+    `true`, as the config reference cites (M2-Q31, amended 2026-11-07, M2c task 128; it was
+    **UNCONFIRMED**). A migrated config keeps whatever the SDK's README already shows; stainlex never adds
     a Stainless or stainlex attribution line to a migrated SDK unless the config asks for one.
+  - *Amended 2026-11-07 (M2c task 128).* The SDK model reads every slot above into
+    `ISdkModel.readmeExamples`, `default` first. A slot is its own keys over `default`'s, key by key, and
+    `params` is replaced whole rather than merged (**UNCONFIRMED**: the config reference says only that a
+    slot inherits `default`). A slot left with no endpoint is `ReadmeExample/EndpointNotConfigured`. The
+    settings (`readme_title`, `screencast`, the client variable, attribution, `example_types`) are in
+    `ISdkModel.readme`. Honoured for the TypeScript target only: `targets.typescript.readme_title` and
+    `screencast`. The README writer renders them in tasks 132 and 133.
   - Every example is type-checked against the generated SDK during the build; a failing example is a
     diagnostic, never a broken README ([P6](../01-principles/principles.md)).
 - **`api.md`.** Grouped by resource and sub-resource. Each group lists its types, then its methods; each

@@ -29,6 +29,7 @@ import { ModelDefinitionService } from './services/model-definition.service.js';
 import { ModelRecommendationService } from './services/model-recommendation.service.js';
 import { ExtensionValueService } from './services/extension-value.service.js';
 import { ReadmeExampleService } from './services/readme-example.service.js';
+import { ReadmeModelService } from './services/readme-model.service.js';
 import { ResourceMappingService } from './services/resource-mapping.service.js';
 import { ResourceTreeReportService } from './services/resource-tree-report.service.js';
 import { ResourceTreeService } from './services/resource-tree.service.js';
@@ -105,6 +106,7 @@ export function createSdkModelModule(
     ...createSpecBindingParts(configModule, shared, clientOptionModelService),
     inputHashService: openapiModule.inputHashService,
     readmeExampleService: new ReadmeExampleService(keyPathService),
+    readmeModelService: new ReadmeModelService(),
     editionService: configModule.editionService,
     normalizerService: shared.normalizerService,
     ...createPaginationParts(shared),

@@ -54,6 +54,15 @@ function accountsConfig(example: string | null, methods: readonly string[] = [])
   ].join('\n');
 }
 
+/** The slot keys an example that sets none of them carries: all `null`. */
+const noSlotKeys = {
+  responseProperty: null,
+  assignTo: null,
+  fileParam: null,
+  filePath: null,
+  exampleProperties: null,
+};
+
 describe('README examples in the SDK model (F34, G47-I3)', () => {
   it('resolves an example to its method, with its params, the package name and the docs link', async () => {
     const { model } = await buildInlineSdkModel(
@@ -67,6 +76,7 @@ describe('README examples in the SDK model (F34, G47-I3)', () => {
         resourcePath: ['accounts'],
         methodName: 'create',
         params: { name: 'Jane' },
+        ...noSlotKeys,
       },
     ]);
     expect(model.targetPackages).toEqual([{ target: 'typescript', packageName: 'acme' }]);
@@ -87,7 +97,7 @@ describe('README examples in the SDK model (F34, G47-I3)', () => {
     );
 
     expect(model.readmeExamples).toEqual([
-      { name: 'default', resourcePath: [], methodName: 'health', params: {} },
+      { name: 'default', resourcePath: [], methodName: 'health', params: {}, ...noSlotKeys },
     ]);
   });
 
@@ -241,7 +251,13 @@ describe('README examples and constants the SDK fills in (F34, F19)', () => {
     );
 
     expect(model.readmeExamples).toEqual([
-      { name: 'default', resourcePath: ['tokens'], methodName: 'create', params: { name: 'Jane' } },
+      {
+        name: 'default',
+        resourcePath: ['tokens'],
+        methodName: 'create',
+        params: { name: 'Jane' },
+        ...noSlotKeys,
+      },
     ]);
     expect(diagnostics.filter(({ code }) => code.startsWith('ReadmeExample/'))).toEqual([]);
   });
@@ -288,5 +304,114 @@ describe('README examples and soft-required params (F34, F6)', () => {
         'The README example gives no region, which create requires, so the README has no example call.',
       ],
     ]);
+  });
+});
+
+/**
+ * Writes the accounts config with the given README example slots, each a `name: flow map` line.
+ *
+ * @param slots - the lines under `readme.example_requests`.
+ */
+function slotsConfig(slots: readonly string[]): string {
+  return accountsConfig(null).replace(
+    'targets:',
+    ['readme:', '  example_requests:', ...slots.map((slot) => `    ${slot}`), 'targets:'].join(
+      '\n',
+    ),
+  );
+}
+
+describe('every README example slot (F34, M2-Q31)', () => {
+  it("the errors slot inherits default's endpoint and params, and keeps its example_properties", async () => {
+    const { model } = await buildInlineSdkModel(
+      accountsSpec,
+      slotsConfig([
+        'default: { endpoint: post /accounts, params: { name: Jane } }',
+        'errors: { example_properties: { code: 1 } }',
+      ]),
+    );
+
+    expect(model.readmeExamples.map(({ name }) => name)).toEqual(['default', 'errors']);
+    expect(model.readmeExamples[1]).toMatchObject({
+      resourcePath: ['accounts'],
+      methodName: 'create',
+      params: { name: 'Jane' },
+      exampleProperties: { code: 1 },
+    });
+  });
+
+  it("a slot's own endpoint and params replace default's, and the slot order is the schema's", async () => {
+    const { model } = await buildInlineSdkModel(
+      accountsSpec,
+      slotsConfig([
+        'timeouts: { endpoint: get /health }',
+        'default: { endpoint: post /accounts, params: { name: Jane } }',
+      ]),
+    );
+
+    expect(model.readmeExamples.map(({ name, methodName }) => [name, methodName])).toEqual([
+      ['default', 'create'],
+      ['timeouts', 'health'],
+    ]);
+    expect(model.readmeExamples[1]?.params).toEqual({});
+  });
+
+  it('assign_to names the result variable and response_property the property shown', async () => {
+    const { model } = await buildInlineSdkModel(
+      accountsSpec,
+      slotsConfig([
+        'default: { endpoint: post /accounts, params: { name: Jane } }',
+        'headline: { assign_to: account, response_property: id }',
+      ]),
+    );
+
+    expect(model.readmeExamples.find(({ name }) => name === 'headline')).toMatchObject({
+      assignTo: 'account',
+      responseProperty: 'id',
+    });
+  });
+
+  it('file_uploads carries its file_param and file_path', async () => {
+    const { model } = await buildInlineSdkModel(
+      accountsSpec,
+      slotsConfig([
+        'default: { endpoint: post /accounts, params: { name: Jane } }',
+        'file_uploads: { file_param: name, file_path: docs/report.pdf }',
+      ]),
+    );
+
+    expect(model.readmeExamples.find(({ name }) => name === 'file_uploads')).toMatchObject({
+      fileParam: 'name',
+      filePath: 'docs/report.pdf',
+    });
+  });
+
+  it('a slot with no endpoint of its own and no default is ReadmeExample/EndpointNotConfigured, at the slot', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      accountsSpec,
+      slotsConfig(['retries: { assign_to: account }']),
+    );
+
+    expect(model.readmeExamples).toEqual([]);
+    expect(
+      diagnostics.find(({ code }) => code === 'ReadmeExample/EndpointNotConfigured'),
+    ).toMatchObject({
+      severity: DiagnosticSeverity.error,
+      location: { spec: null, config: { keyPath: 'readme.example_requests.retries' } },
+    });
+  });
+
+  it('reports a slot finding at that slot, not at default', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      accountsSpec,
+      slotsConfig([
+        'default: { endpoint: post /accounts, params: { name: Jane } }',
+        'errors: { params: { name: Jane, age: 3 } }',
+      ]),
+    );
+
+    expect(diagnostics.find(({ code }) => code === 'ReadmeExample/UnknownProperty')).toMatchObject({
+      location: { spec: null, config: { keyPath: 'readme.example_requests.errors.params.age' } },
+    });
   });
 });

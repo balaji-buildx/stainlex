@@ -12,6 +12,7 @@ import type { PaginationSchemeService } from '../services/pagination-scheme.serv
 import type { PaginationService } from '../services/pagination.service.js';
 import type { ParameterSerialisationService } from '../services/parameter-serialisation.service.js';
 import type { ReadmeExampleService } from '../services/readme-example.service.js';
+import type { ReadmeModelService } from '../services/readme-model.service.js';
 import type { ResourceTreeService } from '../services/resource-tree.service.js';
 import type { SpecBindingService } from '../services/spec-binding.service.js';
 import type { StreamingHandlerService } from '../services/streaming-handler.service.js';
@@ -48,6 +49,8 @@ export interface ISdkModelBuilderParts extends IModelBuilderParts {
   normalizerService: NormalizerService;
   /** Resolves the README example requests to their methods (F34). */
   readmeExampleService: ReadmeExampleService;
+  /** Reads the README settings (F34). */
+  readmeModelService: ReadmeModelService;
   /** Reads the config's pagination schemes (F13). */
   paginationSchemeService: PaginationSchemeService;
   /** Decides which methods are paginated, by which scheme (F13). */

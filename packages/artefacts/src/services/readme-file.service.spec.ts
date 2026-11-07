@@ -77,7 +77,19 @@ describe('ReadmeFileService', () => {
   function withExample(methodName: string, params: IJsonObject): ISdkModel {
     return {
       ...model,
-      readmeExamples: [{ name: 'default', resourcePath: ['accounts'], methodName, params }],
+      readmeExamples: [
+        {
+          name: 'default',
+          resourcePath: ['accounts'],
+          methodName,
+          params,
+          responseProperty: null,
+          assignTo: null,
+          fileParam: null,
+          filePath: null,
+          exampleProperties: null,
+        },
+      ],
     };
   }
 

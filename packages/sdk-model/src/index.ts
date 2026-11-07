@@ -70,6 +70,8 @@ export type { INamingOverrideModel } from './interfaces/i-naming-override-model.
 export type { IObjectTypeReference } from './interfaces/i-object-type-reference.js';
 export type { IPackageConstantModel } from './interfaces/i-package-constant-model.js';
 export type { IReadmeExampleModel } from './interfaces/i-readme-example-model.js';
+export type { IReadmeExampleTypeModel } from './interfaces/i-readme-example-type-model.js';
+export type { IReadmeModel } from './interfaces/i-readme-model.js';
 export type { IParameterModel } from './interfaces/i-parameter-model.js';
 export type { IPrimitiveTypeReference } from './interfaces/i-primitive-type-reference.js';
 export type { IObjectConstraintsModel } from './interfaces/i-object-constraints-model.js';

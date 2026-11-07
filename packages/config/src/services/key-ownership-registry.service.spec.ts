@@ -88,6 +88,26 @@ describe('KeyOwnershipRegistryService', () => {
     expect(unowned).toEqual([]);
   });
 
+  it('honours every README slot key, example type and README setting (F34, task 128)', () => {
+    expect(honouredKeys).toEqual(
+      expect.arrayContaining([
+        'readme.example_requests.errors.endpoint',
+        'readme.example_requests.errors.example_properties',
+        'readme.example_requests.file_uploads.file_param',
+        'readme.example_requests.file_uploads.file_path',
+        'readme.example_requests.headline.assign_to',
+        'readme.example_requests.pagination.response_property',
+        'readme.example_types.enum.option',
+        'readme.example_types.object.property',
+        'readme.include_stainless_attribution',
+        'client_settings.default_client_example_name',
+        'targets.typescript.readme_title',
+        'targets.typescript.screencast',
+      ]),
+    );
+    expect(honouredKeys).not.toContain('readme.example_types.enum.property');
+  });
+
   it('suggests the nearest of the given names, within three edits, ties to the earlier name', () => {
     const names = ['x-stainless-model', 'x-stainless-model-skip', 'x-stainless-method'];
 

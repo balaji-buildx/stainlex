@@ -6,6 +6,7 @@ import type { IPackageConstantModel } from './i-package-constant-model.js';
 import type { IPaginationSchemeModel } from './i-pagination-scheme-model.js';
 import type { IQuerySettingsModel } from './i-query-settings-model.js';
 import type { IReadmeExampleModel } from './i-readme-example-model.js';
+import type { IReadmeModel } from './i-readme-model.js';
 import type { IResourceModel } from './i-resource-model.js';
 import type { IStreamingHandlerModel } from './i-streaming-handler-model.js';
 import type { ITargetPackageModel } from './i-target-package-model.js';
@@ -50,8 +51,13 @@ export interface ISdkModel {
   targetPackages: readonly ITargetPackageModel[];
   /** The API documentation link, from `organization.docs`, or `null` (F34). */
   docsUrl: string | null;
-  /** The README example requests that fit the SDK, resolved to their methods (F34). */
+  /**
+   * The README example requests that fit the SDK, resolved to their methods: one per
+   * `readme.example_requests` slot the config sets, `default` first (F34).
+   */
   readmeExamples: readonly IReadmeExampleModel[];
+  /** The README settings besides the examples: title, screencast, client variable, attribution (F34). */
+  readme: IReadmeModel;
   /**
    * The pagination schemes, in config order: every scheme that passed its checks, whether or not a
    * method returns it (F13). Empty when the config has no `pagination`.

@@ -4,6 +4,12 @@ export { deprecatedKeys } from './constants/deprecated-keys.constant.js';
 export { editionRegistry, topLevelEditionScope } from './constants/edition-registry.constant.js';
 export { keyOwnership } from './constants/key-ownership.constant.js';
 export { honouredKeys } from './constants/honoured-keys.constant.js';
+export {
+  readmeExampleSlotNames,
+  readmeExampleTypeForms,
+  type ReadmeExampleSlotName,
+  type ReadmeExampleTypeForm,
+} from './constants/readme-example-slots.constant.js';
 export { languageNames } from './constants/schema-fragments.constant.js';
 export { undocumentedEffectKeys } from './constants/undocumented-effect-keys.constant.js';
 export { EditionSwitch } from './enums/edition-switch.enum.js';
@@ -55,8 +61,10 @@ export type { IReadmeConfig } from './interfaces/i-readme-config.js';
 export type {
   IReadmeExampleParamObject,
   IReadmeExampleRequestConfig,
+  IReadmeExampleSlotConfig,
   ReadmeExampleParamValue,
 } from './interfaces/i-readme-example-request-config.js';
+export type { IReadmeExampleTypeConfig } from './interfaces/i-readme-example-type-config.js';
 export type { IReadmeExampleRequestsConfig } from './interfaces/i-readme-example-requests-config.js';
 export type { IResolvedEditions } from './interfaces/i-resolved-editions.js';
 export type { IResourceConfig } from './interfaces/i-resource-config.js';
