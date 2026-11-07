@@ -1,3 +1,9 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import type { INodeMigrationConfig, IStainlessConfig } from '@stainlex/config';
 import { FileHeaderService } from '@stainlex/target-typescript';
 import { describe, expect, it } from 'vitest';
@@ -8,6 +14,10 @@ import { TypeScriptExportsMapService } from './typescript-exports-map.service.js
 import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
 
 const acmeFixture = await loadAcmeFixture();
+
+const hostedStainlessChecker = fileURLToPath(
+  new URL('../../../../tools/check-no-hosted-stainless.mjs', import.meta.url),
+);
 
 /**
  * Builds a config that is the fixture's with the given `node_migration`.
@@ -81,12 +91,25 @@ describe('MigrationFileService', () => {
     expect(service.build(model, configWith({ previous_version: '  ' }))).toBeNull();
   });
 
-  it('the text holds no stainless-sdks or pkg.stainless.com', () => {
+  it('the text holds no hosted-Stainless identifier (P8)', () => {
     const content =
       service.build(model, configWith({ previous_version: '3.1.0', migrated_version: '4.0.0' }))
         ?.content ?? '';
+    const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-migration-'));
+    writeFileSync(join(temporaryRoot, 'MIGRATION.md'), content);
 
-    expect(content).not.toContain('stainless-sdks');
-    expect(content).not.toContain('pkg.stainless.com');
+    try {
+      // The checker exits non-zero, which makes execFileSync throw, when it finds an identifier.
+      const checkerOutput = execFileSync(
+        process.execPath,
+        [hostedStainlessChecker, '--root', temporaryRoot],
+        { encoding: 'utf8' },
+      );
+
+      expect(content).toContain('4.0.0');
+      expect(checkerOutput).toContain('No hosted-Stainless identifiers');
+    } finally {
+      rmSync(temporaryRoot, { recursive: true, force: true });
+    }
   });
 });
