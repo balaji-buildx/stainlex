@@ -141,11 +141,14 @@
  * (`pagination.name`) match the `pagination[]` patterns, because `KeyPathService` reads them as the
  * list's first item.
  *
- * The README keys beyond `readme.example_requests.default` (the other slots, `example_types`,
- * `include_stainless_attribution`, `default_client_example_name`, `readme_title`, `screencast`) are
- * carried in the SDK model since M2c task 128 but stay unhonoured here (P1): the README writer does
- * not render them yet, so the report keeps raising `Config/NotYetHonoured`. Tasks 132 and 133 list
- * each key here as they render it.
+ * The README keys the writer renders are F34's (M2c task 132), carried in the SDK model since task 128:
+ * `readme_title`, `screencast`, `include_stainless_attribution`, `client_settings.default_client_example_name`,
+ * and each example slot the writer shows with the keys it reads. Every rendered slot's `type`,
+ * `endpoint` and `params`; `assign_to` and `response_property` on `default` and `headline` (the usage
+ * example assigns and logs the result), `assign_to` on `errors` and `pagination` (the caught error's
+ * result and each item); and `errors.example_properties`. A slot key the writer does not read, such
+ * as `retries.assign_to`, stays `Config/NotYetHonoured` (P1), as does every `streaming`,
+ * `file_uploads` and `example_types` key until task 133 renders it.
  *
  * The `openapi.transforms` keys are the F5 transform entries, applied by `SpecTransformService`.
  * `openapi.transformations` is their deprecated spelling, with the same child keys: validation
@@ -327,6 +330,44 @@ export const honouredKeys: readonly string[] = [
   'readme.example_requests.default.type',
   'readme.example_requests.default.endpoint',
   'readme.example_requests.default.params',
+  'readme.example_requests.default.assign_to',
+  'readme.example_requests.default.response_property',
+  'readme.example_requests.headline.type',
+  'readme.example_requests.headline.endpoint',
+  'readme.example_requests.headline.params',
+  'readme.example_requests.headline.assign_to',
+  'readme.example_requests.headline.response_property',
+  'readme.example_requests.errors.type',
+  'readme.example_requests.errors.endpoint',
+  'readme.example_requests.errors.params',
+  'readme.example_requests.errors.assign_to',
+  'readme.example_requests.errors.example_properties',
+  'readme.example_requests.pagination.type',
+  'readme.example_requests.pagination.endpoint',
+  'readme.example_requests.pagination.params',
+  'readme.example_requests.pagination.assign_to',
+  'readme.example_requests.retries.type',
+  'readme.example_requests.retries.endpoint',
+  'readme.example_requests.retries.params',
+  'readme.example_requests.timeouts.type',
+  'readme.example_requests.timeouts.endpoint',
+  'readme.example_requests.timeouts.params',
+  'readme.example_requests.raw_response.type',
+  'readme.example_requests.raw_response.endpoint',
+  'readme.example_requests.raw_response.params',
+  'readme.example_requests.default_headers.type',
+  'readme.example_requests.default_headers.endpoint',
+  'readme.example_requests.default_headers.params',
+  'readme.example_requests.nested_params.type',
+  'readme.example_requests.nested_params.endpoint',
+  'readme.example_requests.nested_params.params',
+  'readme.example_requests.http_agent.type',
+  'readme.example_requests.http_agent.endpoint',
+  'readme.example_requests.http_agent.params',
+  'targets.typescript.readme_title',
+  'targets.typescript.screencast',
+  'readme.include_stainless_attribution',
+  'client_settings.default_client_example_name',
   'targets.typescript.package_name',
   'targets.node',
   'targets.node.package_name',

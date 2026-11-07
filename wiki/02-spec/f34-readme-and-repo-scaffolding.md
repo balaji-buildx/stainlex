@@ -49,8 +49,12 @@ the CI workflows, and `.stats.yml`. Every file is generated deterministically an
     settings (`readme_title`, `screencast`, the client variable, attribution, `example_types`) are in
     `ISdkModel.readme`, for the TypeScript target only (`targets.typescript.readme_title` and
     `screencast`). The example's own `name` holds the slot; there is no separate `slot` field. These keys
-    are carried, not yet honoured: they keep raising `Config/NotYetHonoured` until the README writer
-    renders each (tasks 132 and 133). **UNCONFIRMED:** whether `readme_title` holds "Acme" or the full
+    are carried, and each is honoured as the README writer renders it: task 132 (2026-11-07) renders `readme_title`,
+    `screencast`, the client variable, attribution, and the `default`, `headline`, `errors`, `retries`,
+    `timeouts`, `pagination`, `raw_response`, `default_headers`, `nested_params` and `http_agent` slots (a slot's
+    `assign_to` and `response_property` only where its section assigns or logs the result), and
+    `errors.example_properties`; `streaming`, `file_uploads` and `example_types` keep raising
+    `Config/NotYetHonoured` until task 133. **UNCONFIRMED:** whether `readme_title` holds "Acme" or the full
     "Acme API Library" (carried as written), and the default `file_path` (`my/file.txt`, a schema-capture
     value; the model carries `null` and the writer chooses). `readme.example_types.*.type` is
     shape-derived: the config reference gives the value form `{type: model, ...}` (lines 72-76) but no

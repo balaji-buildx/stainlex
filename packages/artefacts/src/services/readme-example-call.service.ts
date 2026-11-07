@@ -11,7 +11,6 @@ import {
 } from '@stainlex/sdk-model';
 import type { TypeScriptNamingService } from '@stainlex/target-typescript';
 
-import { exampleClientName } from '../constants/readme-example.constant.js';
 import type { IReadmeExampleCall } from '../interfaces/i-readme-example-call.js';
 
 /**
@@ -35,8 +34,8 @@ export class ReadmeExampleCallService {
    *
    * @param model - the SDK model, which holds the method the example calls.
    * @param example - the example, resolved to its method.
-   * @returns the callee and its arguments, for example `client.accounts.create` and
-   *   `["{ name: 'Jane' }"]`.
+   * @returns the callee, its arguments and the method, for example `client.accounts.create` and
+   *   `["{ name: 'Jane' }"]`. The client is named `model.readme.clientVariableName`.
    * @throws Error when the example names no method of the model, or gives a positional parameter
    *   no value, which the SDK model never lets through: a broken invariant, not a user error.
    */
@@ -53,7 +52,7 @@ export class ReadmeExampleCallService {
       });
     const fields = this.buildFields(method, example);
     const callee = [
-      exampleClientName,
+      model.readme.clientVariableName,
       ...[...example.resourcePath, method.name].map((name) =>
         this.typeScriptNamingService.toCamelCase(name, model.casing),
       ),
@@ -61,6 +60,7 @@ export class ReadmeExampleCallService {
     return {
       callee,
       args: fields === null ? positionalArguments : [...positionalArguments, fields],
+      method,
     };
   }
 
@@ -121,7 +121,7 @@ export class ReadmeExampleCallService {
    *
    * @param value - the value from the example's `params`.
    */
-  private toLiteral(value: JsonValue): string {
+  toLiteral(value: JsonValue): string {
     if (typeof value === 'string') {
       const escaped = value
         .replace(/\\/g, '\\\\')

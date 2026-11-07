@@ -12,8 +12,11 @@ import { LicenseFileService } from './services/license-file.service.js';
 import { MigrationFileService } from './services/migration-file.service.js';
 import { MockSpecFileService } from './services/mock-spec-file.service.js';
 import { OrganisationFilesService } from './services/organisation-files.service.js';
+import { ReadmeAdvancedSectionService } from './services/readme-advanced-section.service.js';
 import { ReadmeExampleCallService } from './services/readme-example-call.service.js';
 import { ReadmeFileService } from './services/readme-file.service.js';
+import { ReadmeSectionService } from './services/readme-section.service.js';
+import { ReadmeSnippetService } from './services/readme-snippet.service.js';
 import { StatsFileService } from './services/stats-file.service.js';
 import { TypeScriptExportsMapService } from './services/typescript-exports-map.service.js';
 import { TypeScriptPackageFilesService } from './services/typescript-package-files.service.js';
@@ -35,6 +38,7 @@ export function createArtefactsModule(
   specPointerService: SpecPointerService,
 ): IArtefactsModule {
   const readmeExampleCallService = new ReadmeExampleCallService(typeScriptNamingService);
+  const readmeSnippetService = new ReadmeSnippetService(typeScriptNamingService);
   const typeScriptPackageFilesService = new TypeScriptPackageFilesService(
     new FileHeaderService(),
     new TypeScriptExportsMapService(),
@@ -54,8 +58,9 @@ export function createArtefactsModule(
     organisationFilesService: new OrganisationFilesService(),
     readmeExampleCallService,
     readmeFileService: new ReadmeFileService(
-      typeScriptNamingService,
       readmeExampleCallService,
+      new ReadmeSectionService(readmeSnippetService, readmeExampleCallService),
+      new ReadmeAdvancedSectionService(readmeSnippetService),
       typeScriptPackageFilesService,
     ),
     statsFileService: new StatsFileService(),

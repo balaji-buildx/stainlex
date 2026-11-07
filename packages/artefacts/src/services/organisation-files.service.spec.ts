@@ -1,5 +1,5 @@
 import type { ICodeflowConfig, IStainlessConfig } from '@stainlex/config';
-import type { ISdkModel } from '@stainlex/sdk-model';
+import { PackageManager, type ISdkModel } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
@@ -41,15 +41,36 @@ describe('OrganisationFilesService', () => {
   const { model } = acmeFixture;
 
   it('always writes CONTRIBUTING.md, naming the client, the scripts and src/lib', () => {
-    const content = contentAt(model, configWith({}), 'CONTRIBUTING.md');
+    const content = contentAt(
+      { ...model, client: { ...model.client, packageManager: PackageManager.pnpm } },
+      configWith({}),
+      'CONTRIBUTING.md',
+    );
 
     expect(content).toContain('Acme');
-    expect(content).toContain('npm install');
-    for (const script of ['build', 'lint', 'mock']) {
-      expect(content).toContain(`npm run ${script}`);
+    expect(content).toContain('pnpm install');
+    for (const script of ['build', 'lint', 'test', 'mock']) {
+      expect(content).toContain(`pnpm run ${script}`);
     }
-    expect(content).toContain('npm test');
     expect(content).toContain('src/lib');
+  });
+
+  it.each([
+    [PackageManager.pnpm, 'pnpm install', 'pnpm run build'],
+    [PackageManager.yarn, 'yarn install', 'yarn build'],
+    [PackageManager.npm, 'npm install', 'npm run build'],
+  ])('CONTRIBUTING.md follows the package manager %s', (packageManager, install, build) => {
+    const content = contentAt(
+      { ...model, client: { ...model.client, packageManager } },
+      configWith({}),
+      'CONTRIBUTING.md',
+    );
+
+    expect(content).toContain(install);
+    expect(content).toContain(build);
+    for (const other of Object.values(PackageManager).filter((name) => name !== packageManager)) {
+      expect(content).not.toMatch(new RegExp(String.raw`\b${other} `));
+    }
   });
 
   it('SECURITY.md reports to organization.security_contact', () => {

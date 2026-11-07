@@ -50,8 +50,8 @@ describe('ReadmeFileService', () => {
     expect(readme.content).toContain('Requests time out after 60 seconds by default');
   });
 
-  it('documents only what the M0 runtime has', () => {
-    for (const heading of ['Pagination', 'Streaming', 'Webhooks', 'Logging', 'raw Response']) {
+  it('documents only what the SDK has: no streaming, webhooks or pagination for the M0 runtime', () => {
+    for (const heading of ['Pagination', 'Streaming', 'Webhooks']) {
       expect(readme.content).not.toContain(heading);
     }
   });

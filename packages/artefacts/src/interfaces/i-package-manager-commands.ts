@@ -4,6 +4,8 @@ export interface IPackageManagerCommands {
   install: string;
   /** The command prefix that runs a binary from the SDK's own devDependencies. */
   execute: string;
+  /** The command prefix that runs one of the SDK's `package.json` scripts, such as `pnpm run` (`build`, `lint`, `test`, `mock`). */
+  runScript: string;
   /** The CI steps that install the package manager itself, empty when the runner has it. */
   setupSteps: string;
 }

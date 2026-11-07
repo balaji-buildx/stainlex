@@ -144,6 +144,6 @@ describe('the README example of a method whose body spreads into its variants (F
     const [model, codes] = await buildModel('{ account_id: a1, body: { url: u } }');
 
     expect(codes).toContain('ReadmeExample/UnknownProperty');
-    expect(readmeFileService.build(model).content).not.toContain('body:');
+    expect(readmeFileService.build(model).content).not.toContain('body: { url');
   });
 });

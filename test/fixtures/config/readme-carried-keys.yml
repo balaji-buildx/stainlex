@@ -9,7 +9,15 @@ readme:
       endpoint: get /health
     errors:
       assign_to: health
+    retries:
+      assign_to: health
+    streaming:
+      endpoint: get /health
+  example_types:
+    object:
+      model: health
 targets:
   typescript:
     package_name: acme-sdk
     readme_title: Acme API Library
+    screencast: https://cdn.acme.example/demo.mp4

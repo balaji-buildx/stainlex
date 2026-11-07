@@ -9,16 +9,28 @@ import type { IPackageManagerCommands } from '../interfaces/i-package-manager-co
  *
  * @remarks
  * `pnpm exec` and `npm exec --` run a local binary; Yarn 1 runs it as `yarn <bin>`. `setupSteps`
- * is what a GitHub-hosted runner lacks: `ubuntu-latest` ships Yarn and npm but not pnpm.
+ * is what a GitHub-hosted runner lacks: `ubuntu-latest` ships Yarn and npm but not pnpm. `runScript`
+ * runs a `package.json` script, which `CONTRIBUTING.md` names.
  */
-const packageManagerCommands: Readonly<Record<PackageManager, IPackageManagerCommands>> = {
+export const packageManagerCommands: Readonly<Record<PackageManager, IPackageManagerCommands>> = {
   [PackageManager.pnpm]: {
     install: 'pnpm install',
     execute: 'pnpm exec',
+    runScript: 'pnpm run',
     setupSteps: '      - name: Install pnpm\n        run: npm install --global pnpm\n',
   },
-  [PackageManager.yarn]: { install: 'yarn install', execute: 'yarn', setupSteps: '' },
-  [PackageManager.npm]: { install: 'npm install', execute: 'npm exec --', setupSteps: '' },
+  [PackageManager.yarn]: {
+    install: 'yarn install',
+    execute: 'yarn',
+    runScript: 'yarn',
+    setupSteps: '',
+  },
+  [PackageManager.npm]: {
+    install: 'npm install',
+    execute: 'npm exec --',
+    runScript: 'npm run',
+    setupSteps: '',
+  },
 };
 
 /** The text every repository script starts with: bash, strict, in the SDK's root. */

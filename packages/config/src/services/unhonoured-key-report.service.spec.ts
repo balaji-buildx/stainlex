@@ -153,16 +153,15 @@ describe('UnhonouredKeyReportService', () => {
     ]);
   });
 
-  it('the README keys the SDK model carries but no writer renders yet still raise Config/NotYetHonoured (F34, task 128)', () => {
+  it('only the README keys no writer renders yet raise Config/NotYetHonoured: a slot key it does not read, streaming and example_types (F34, task 132)', () => {
     expect(summarise(reportFixture('readme-carried-keys.yml'))).toEqual([
       [
         'Config/NotYetHonoured',
         DiagnosticSeverity.error,
-        'client_settings.default_client_example_name',
+        'readme.example_requests.retries.assign_to',
       ],
-      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'readme.include_stainless_attribution'],
-      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'readme.example_requests.errors'],
-      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'targets.typescript.readme_title'],
+      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'readme.example_requests.streaming'],
+      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'readme.example_types'],
     ]);
   });
 

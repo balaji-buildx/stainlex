@@ -2,6 +2,7 @@ import type { IStainlessConfig } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
+import { packageManagerCommands } from '../constants/sdk-repository-files.constant.js';
 /**
  * Writes the documents an SDK repository carries for the people around it: `CONTRIBUTING.md`,
  * `SECURITY.md` and `CODEOWNERS` (F34).
@@ -41,28 +42,30 @@ export class OrganisationFilesService {
   /**
    * Writes `CONTRIBUTING.md`: how to set up, which scripts to run, and where custom code lives.
    *
-   * @param model - the SDK model, for the client's name.
+   * @param model - the SDK model, for the client's name and the package manager.
    * @remarks
-   * Only the scripts the generated `package.json` defines are named, so the guide never describes a
-   * command the repository lacks. `src/lib` is the directory regeneration never writes (F21, F37).
+   * The commands are the package manager's (`IClientModel.packageManager`), as the SDK's own scripts
+   * use. Only the scripts the generated `package.json` defines are named, so the guide never
+   * describes a command the repository lacks. `src/lib` is the directory regeneration never writes (F21, F37).
    */
   private buildContributing(model: ISdkModel): IOutputFile {
-    const { className } = model.client;
+    const { className, packageManager } = model.client;
+    const { install, runScript } = packageManagerCommands[packageManager];
     const sections = [
       `# Contributing to the ${className} TypeScript library`,
       [
         '## Setting up',
         'Clone the repository, then install its dependencies:',
-        this.fence(['npm install']),
+        this.fence([install]),
       ].join('\n\n'),
       [
         '## Scripts',
         'Run these from the repository root:',
         [
-          '- `npm run build` compiles the library.',
-          '- `npm run lint` type-checks the library and its tests.',
-          '- `npm test` runs the tests against a mock server, starting one if none is running.',
-          '- `npm run mock` starts the mock server on its own.',
+          `- \`${runScript} build\` compiles the library.`,
+          `- \`${runScript} lint\` type-checks the library and its tests.`,
+          `- \`${runScript} test\` runs the tests against a mock server, starting one if none is running.`,
+          `- \`${runScript} mock\` starts the mock server on its own.`,
         ].join('\n'),
       ].join('\n\n'),
       [
