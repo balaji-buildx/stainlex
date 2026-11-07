@@ -25,6 +25,7 @@ const writtenTypeByPrimitive: Readonly<Record<PrimitiveKind, string>> = {
   [PrimitiveKind.number]: 'number',
   [PrimitiveKind.boolean]: 'boolean',
   [PrimitiveKind.unknown]: 'unknown',
+  [PrimitiveKind.file]: 'Uploadable',
 };
 
 /**
