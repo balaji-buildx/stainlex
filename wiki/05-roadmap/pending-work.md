@@ -110,10 +110,12 @@ later is in §2 and on each feature page's **M1b status** note.
   comment is its `Path param:`, `Query param:` or `Body param:` prefix alone, where the reference SDK
   writes the description after it; and a rename rule for params fields whose local name is reserved
   or taken (refused as `unsafeLocalName`).
-- [ ] F11 (moved from M1b; task 42 built bearer, basic and header API-key auth): OAuth2 client
-  credentials (M2a protocol task 45) and an API key in a cookie (phase 2), refused as
-  `unsupportedSecurityScheme`; F11 acceptance 2–5. Per-endpoint security and an API key in the query
-  are written since M2a protocol tasks 42 and 43 (2026-11-07), and `multipleSecuritySchemes` is gone.
+- [x] F11 (moved from M1b; task 42 built bearer, basic and header API-key auth): OAuth2 client
+  credentials, refused as `oauth2ClientCredentials`; F11 acceptance 1–5. Per-endpoint security and an
+  API key in the query are written since M2a protocol tasks 42 and 43, and `multipleSecuritySchemes` is
+  gone. **Done 2026-11-07 (M2a protocol tasks 44–46):** the refusal is retired, and the `f11-*`
+  conformance scenarios pass (F11 dated note).
+- [ ] F11 (owner phase 2): an API key in a cookie is refused as `unsupportedSecurityScheme`.
 - [ ] F11 (M2, ruling P12-b): a config that binds no option to a scheme some configured operation requires
   (its own `security`, else the root list, unless `{}` is an alternative) is refused as
   `missingCredentialOption`, because the client would send no credential. A bound digest option does not

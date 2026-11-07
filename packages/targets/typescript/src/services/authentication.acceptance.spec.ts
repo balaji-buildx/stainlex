@@ -242,7 +242,7 @@ const basicOptions = [
 ];
 
 describe('authentication in TypeScript (F11, F10)', () => {
-  it('f11-acceptance-1: scheme_keyword Token sends Authorization: Token abc', async () => {
+  it('a scheme keyword replaces Bearer', async () => {
     const { files } = await buildSdk({
       schemes: [...bearerScheme, '      x-stainless-auth: { scheme_keyword: Token }'],
       options: [tokenOption],

@@ -1,0 +1,19 @@
+edition: 2026-01-30
+organization: { name: conformance }
+environments:
+  production: https://api.conformance.invalid
+client_settings:
+  opts:
+    api_key: { type: string, nullable: true, auth: { security_scheme: KeyAuth } }
+    client_id: { type: string, nullable: true, auth: { security_scheme: OAuth, role: client_id } }
+    client_secret:
+      { type: string, nullable: true, auth: { security_scheme: OAuth, role: client_secret } }
+  idempotency:
+    header: Idempotency-Key
+resources:
+  records:
+    models: { record: Record }
+    methods:
+      retrieve: get /records/{record_id}
+targets:
+  typescript: { package_name: conformance-auth-oauth }

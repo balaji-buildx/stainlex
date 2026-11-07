@@ -309,6 +309,12 @@ second configuration (split `-a`/`-b` scenarios). This is the one list; other pl
 | `pagination` | protocol 55 | F13: every scheme kind |
 | `pagination-single` | protocol 55 | F13 acceptance 5: one scheme, no `paginated` key |
 
+**Note 2026-11-07** (protocol task 46, ruling OD-43). OAuth2 left `auth` for a tenth fixture,
+`auth-oauth`, which pairs it with an API-key scheme (`KeyAuth`) because `duplicateAuthHeader` still
+refuses OAuth2 beside a bearer scheme. `auth` keeps the per-endpoint and query-key cases. The token
+route is each scenario's own `POST /oauth/token`, reached through the fixture host
+`auth.conformance.invalid`.
+
 ## Tasks
 
 The task bodies are on two pages, split out for the page budget: [tasks 10–14](m2a-harness-plan-tasks-v1.md)

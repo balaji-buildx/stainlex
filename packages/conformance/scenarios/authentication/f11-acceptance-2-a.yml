@@ -1,0 +1,15 @@
+fixture: auth-legacy
+description: 'F11 acceptance 2 (edition 2025-10-08): with both credentials set, an operation that lists only BearerAuth still sends x-api-key and authorization.'
+client: { options: { api_key: k, bearer_token: t } }
+routes:
+  - method: GET
+    path: /records/r1
+    responses: [{ action: respond, status: 200, body: { id: r1 } }]
+calls: [{ target: records.retrieve, args: { record_id: r1 }, mode: await }]
+expect:
+  requests:
+    - method: GET
+      path: /records/r1
+      headers: { x-api-key: { equals: k }, authorization: { equals: Token t } }
+  outcomes: [{ result: { id: r1 } }]
+divergences: []

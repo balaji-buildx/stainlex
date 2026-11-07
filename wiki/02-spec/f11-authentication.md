@@ -267,6 +267,32 @@ credentials. The `oauth2ClientCredentials` refusal is removed, so `unsupportedSe
 - Rulings OD-37 (the token request goes through the client pipeline, the replay keeps its retries,
   a string `expires_in` means no expiry), OD-5 and OD-32 are unchanged.
 
+**Note 2026-11-07** (M2a status, protocol task 46, rulings M2-Q35, OD-37, OD-41 and OD-43). Acceptance
+1–5 run as conformance scenarios in `packages/conformance/scenarios/authentication/`, with six more
+`f11-*` scenarios beside them, and all of them pass on the TypeScript target. The OAuth2
+pending-work row is ticked. An API key in a cookie stays refused (phase 2).
+- **Fixtures.** There are three: `auth-legacy` (edition `2025-10-08`), `auth` (ApiKeyAuth, BearerAuth
+  and QueryKey) and `auth-oauth` (OAuth plus KeyAuth, so `duplicateAuthHeader` keeps refusing OAuth
+  beside a bearer scheme; lifting it under per-endpoint security is M3 work, OD-43). The token route
+  is the scenario's own `POST /oauth/token`, served for `https://auth.conformance.invalid`. Each
+  OAuth scenario lists the origins it expects, which proves the token request went to the `tokenUrl`
+  host.
+- **Acceptance 4 ruling (M2-Q35).** The expiry runs on real time, not a mock clock. The token answers
+  `expires_in: 31`, which against the 30 s skew is fresh for 1 s. A later call made with `waitMs:
+  1500` (a new scenario call field) therefore fetches a second token. Removing the wait leaves one
+  token POST, so the scenario fails, which shows the wait is what ages the token.
+- **Pinned by the scenarios.** All ten concurrent calls share a single token POST. Its body is
+  exactly `grant_type=client_credentials&scope=read`, and its `Authorization` is
+  `Basic Y2lkOmNzZWNyZXQ=`. Retries of the token POST send `x-stainless-retry-count` 0, 1 and 2,
+  with gaps in the F12 bands. The token POST also carries an `Idempotency-Key`, which its retries
+  reuse; that comes from OD-37 and is UNCONFIRMED.
+- **UNCONFIRMED, as scenarios.**
+  - `f11-optional-auth-with-key`: the first satisfiable alternative is `{}`, so a key that is set is
+    not sent.
+  - `f11-token-rejected-replayed`: the replay keeps `x-stainless-retry-count` `0` (OD-37).
+  - `f11-token-rejected-twice`: a second 401 ends the call as `status` 401.
+- The vitest test that was named `f11-acceptance-1` is now `a scheme keyword replaces Bearer` (D66).
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md)

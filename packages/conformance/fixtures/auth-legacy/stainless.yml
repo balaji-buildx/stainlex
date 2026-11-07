@@ -1,0 +1,15 @@
+edition: 2025-10-08
+organization: { name: conformance }
+environments:
+  production: https://api.conformance.invalid
+client_settings:
+  opts:
+    api_key: { type: string, nullable: true, auth: { security_scheme: ApiKeyAuth } }
+    bearer_token: { type: string, nullable: true, auth: { security_scheme: BearerAuth } }
+resources:
+  records:
+    models: { record: Record }
+    methods:
+      retrieve: get /records/{record_id}
+targets:
+  typescript: { package_name: conformance-auth-legacy }

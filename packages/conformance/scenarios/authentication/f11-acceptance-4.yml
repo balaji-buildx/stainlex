@@ -1,0 +1,71 @@
+fixture: auth-oauth
+description: 'F11 acceptance 4 (M2-Q35): ten concurrent calls share one token POST; a token with expires_in 31 is stale 1.5 s later against the 30 s skew, so the next call fetches a second token.'
+client: { options: { client_id: cid, client_secret: csecret } }
+routes:
+  - method: POST
+    path: /oauth/token
+    responses:
+      - {
+          action: respond,
+          status: 200,
+          body: { access_token: t1, token_type: bearer, expires_in: 31 },
+        }
+      - {
+          action: respond,
+          status: 200,
+          body: { access_token: t2, token_type: bearer, expires_in: 31 },
+        }
+  - method: GET
+    path: /records/r1
+    responses:
+      - { action: respond, status: 200, body: { id: r1 } }
+      - { action: respond, status: 200, body: { id: r1 } }
+      - { action: respond, status: 200, body: { id: r1 } }
+      - { action: respond, status: 200, body: { id: r1 } }
+      - { action: respond, status: 200, body: { id: r1 } }
+      - { action: respond, status: 200, body: { id: r1 } }
+      - { action: respond, status: 200, body: { id: r1 } }
+      - { action: respond, status: 200, body: { id: r1 } }
+      - { action: respond, status: 200, body: { id: r1 } }
+      - { action: respond, status: 200, body: { id: r1 } }
+      - { action: respond, status: 200, body: { id: r1 } }
+calls:
+  - { target: records.retrieve, args: { record_id: r1 }, mode: concurrent, concurrency: 10 }
+  - { target: records.retrieve, args: { record_id: r1 }, mode: await, waitMs: 1500 }
+expect:
+  requests:
+    - method: POST
+      path: /oauth/token
+      headers:
+        authorization: { equals: Basic Y2lkOmNzZWNyZXQ= }
+        content-type: { equals: application/x-www-form-urlencoded }
+      body: { text: grant_type=client_credentials&scope=read }
+    - { method: GET, path: /records/r1, headers: { authorization: { equals: Bearer t1 } } }
+    - { method: GET, path: /records/r1, headers: { authorization: { equals: Bearer t1 } } }
+    - { method: GET, path: /records/r1, headers: { authorization: { equals: Bearer t1 } } }
+    - { method: GET, path: /records/r1, headers: { authorization: { equals: Bearer t1 } } }
+    - { method: GET, path: /records/r1, headers: { authorization: { equals: Bearer t1 } } }
+    - { method: GET, path: /records/r1, headers: { authorization: { equals: Bearer t1 } } }
+    - { method: GET, path: /records/r1, headers: { authorization: { equals: Bearer t1 } } }
+    - { method: GET, path: /records/r1, headers: { authorization: { equals: Bearer t1 } } }
+    - { method: GET, path: /records/r1, headers: { authorization: { equals: Bearer t1 } } }
+    - { method: GET, path: /records/r1, headers: { authorization: { equals: Bearer t1 } } }
+    - method: POST
+      path: /oauth/token
+      body: { text: grant_type=client_credentials&scope=read }
+    - { method: GET, path: /records/r1, headers: { authorization: { equals: Bearer t2 } } }
+  outcomes:
+    - runs:
+        - { result: { id: r1 } }
+        - { result: { id: r1 } }
+        - { result: { id: r1 } }
+        - { result: { id: r1 } }
+        - { result: { id: r1 } }
+        - { result: { id: r1 } }
+        - { result: { id: r1 } }
+        - { result: { id: r1 } }
+        - { result: { id: r1 } }
+        - { result: { id: r1 } }
+    - { result: { id: r1 } }
+  origins: [https://auth.conformance.invalid, https://api.conformance.invalid]
+divergences: []
