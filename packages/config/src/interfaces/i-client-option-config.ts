@@ -5,8 +5,7 @@ import type { JsonValue } from './i-json-value.js';
  * One `client_settings.opts.<name>` entry: a client constructor argument (F10).
  *
  * @remarks
- * Only the keys stainlex honours are typed. `required_in_tests` stays in the runtime object and is
- * reported as not yet honoured.
+ * Only the keys stainlex honours are typed.
  */
 export interface IClientOptionConfig {
   /** The value type. Required by the Stainless config reference. */
@@ -25,6 +24,8 @@ export interface IClientOptionConfig {
   readonly server_variable?: string;
   /** Whether the caller may leave the option out: `true` makes it optional (F10 target contract 2). */
   readonly nullable?: boolean;
+  /** Whether generated tests set the option even when it is nullable (F35, M2c task 122). */
+  readonly required_in_tests?: boolean;
   /** The header that carries the option's value on every request (F10 target contract 6). */
   readonly send_in_header?: string;
   /** The query parameter the option's value fills on every request (F10 target contract 6). */

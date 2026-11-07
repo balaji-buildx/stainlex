@@ -166,12 +166,19 @@ export class EndpointTestFileService {
   }
 
   /**
-   * Writes the client every test shares: required options with placeholder values, pointed at the
-   * mock server unless `TEST_API_BASE_URL` names another.
+   * Writes the client every test shares: the required options, the `required_in_tests` options and
+   * the credential options of the test alternative (`IClientModel.testCredentialOptionNames`, P12-c)
+   * with placeholder values, pointed at the mock server unless `TEST_API_BASE_URL` names another.
    */
   private buildClientConstant(model: ISdkModel): string {
-    const options = model.client.options
-      .filter((option) => option.isRequired)
+    const { options: clientOptions, testCredentialOptionNames } = model.client;
+    const options = clientOptions
+      .filter(
+        (option) =>
+          option.isRequired ||
+          option.isRequiredInTests ||
+          testCredentialOptionNames.includes(option.name),
+      )
       .map(
         (option) =>
           `${this.parts.typeScriptNamingService.toCamelCase(option.name, model.casing)}: ${this.parts.testValueService.renderOptionValue(option, model)},`,

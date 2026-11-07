@@ -126,7 +126,7 @@ later is in §2 and on each feature page's **M1b status** note.
   count (decision M10, 2026-11-05). Stainless may build it as a credential-less SDK
   (UNCONFIRMED, D38). Reading the `security` lists in full (choosing an option set per operation,
   `ClientOpt/UnnecessarilyRequired`) stays here.
-- [ ] F11, F20 (M2, ruling P12-c): generated test clients set only required options, so a client whose
+- [x] F11, F20 (M2, ruling P12-c; done in M2c task 122, 2026-11-07: tests set `testCredentialOptionNames` and `required_in_tests` options, and E2E case 4b now fails for a `multipleOf` its test value breaks): generated test clients set only required options, so a client whose
   credential options are all `nullable: true` sends nothing in its tests and every authenticated operation
   fails against the mock. Either fill one satisfiable alternative's options in the tests, as Stainless
   appears to (UNCONFIRMED), or refuse an all-nullable credential set.

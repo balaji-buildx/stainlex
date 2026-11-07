@@ -6779,7 +6779,7 @@ test values the pruned benchmark build wrote as `{}` are fixed (rulings P9 and P
 satisfies is refused as `scalarComposition`. The benchmark's TypeScript lint step passes since. Still
 left for M2, owner F35: the kinds above, test values from examples, the required self-reference and
 the body-only scalar composition ([pending work](../05-roadmap/pending-work.md) §2); and, with F11 and F20, a client whose credential options
-are all `nullable` sends nothing in its generated tests (ruling P12-c, [pending work](../05-roadmap/pending-work.md) §2).
+are all `nullable` sent nothing in its generated tests (ruling P12-c, [pending work](../05-roadmap/pending-work.md) §2); fixed in M2c task 122.
 
 ---
 
@@ -6970,7 +6970,12 @@ below is stainlex's own, UNCONFIRMED against Stainless.
   `scripts/mock-spec.json` is written either way. Because the key was tied to Stainless's hosted spec
   storage, it also raises `Migration/HostedServiceKey` (Note) stating that local meaning (OD-52). The
   substituted `mock_server` does not: it names a local mock command, not a hosted service.
-- `client_settings.opts.*.required_in_tests` still raises `Config/NotYetHonoured` until task 122 writes it.
+- **2026-11-07 (M2c task 122, M2-Q17, D79, P12-c):** `client_settings.opts.*.required_in_tests` is honoured
+  (`IClientOptionModel.isRequiredInTests`, `false` when unset). The generated test client sets every
+  required option, every `required_in_tests` option and every option named by
+  `IClientModel.testCredentialOptionNames`, so a client whose credential options are all `nullable` now
+  sends one satisfiable alternative in its tests. Each is set to its placeholder (`'My Api Key'`). That
+  Stainless fills one alternative in its own tests, and the rule for choosing it, stay UNCONFIRMED (D38).
 
 <!-- source: 02-spec/f36-code-samples.md -->
 

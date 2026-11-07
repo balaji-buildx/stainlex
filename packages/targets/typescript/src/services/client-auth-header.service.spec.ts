@@ -46,6 +46,7 @@ const tokenOption: IClientOptionModel = {
   securitySchemeName: 'bearerAuth',
   credentialRole: CredentialRole.value,
   isRequired: true,
+  isRequiredInTests: false,
   description: null,
   example: null,
   defaultValue: null,
@@ -68,6 +69,7 @@ const nullableKeyOption: IClientOptionModel = {
   environmentVariable: 'ACME_API_KEY',
   securitySchemeName: 'ApiKeyAuth',
   isRequired: false,
+  isRequiredInTests: false,
 };
 
 const oAuthScheme: ISecuritySchemeModel = {
@@ -86,6 +88,7 @@ const clientIdOption: IClientOptionModel = {
   securitySchemeName: 'OAuth',
   credentialRole: CredentialRole.clientId,
   isRequired: false,
+  isRequiredInTests: false,
 };
 
 const clientSecretOption: IClientOptionModel = {

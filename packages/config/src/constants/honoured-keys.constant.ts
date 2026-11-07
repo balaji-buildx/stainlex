@@ -163,7 +163,8 @@
  * `Migration/HostedServiceKey` (OD-52). UNCONFIRMED against Stainless: `typescript` winning over
  * `node` in the map, a method's reason winning over `disable_mock_tests`, and the skip comment's
  * wording.
- * `client_settings.opts.*.required_in_tests` stays unhonoured until task 122 writes it.
+ * `client_settings.opts.*.required_in_tests` is honoured from M2c task 122: the generated test client
+ * sets the option.
  */
 export const honouredKeys: readonly string[] = [
   'organization.name',
@@ -180,6 +181,7 @@ export const honouredKeys: readonly string[] = [
   'client_settings.opts.*.auth.security_scheme',
   'client_settings.opts.*.auth.role',
   'client_settings.opts.*.nullable',
+  'client_settings.opts.*.required_in_tests',
   'client_settings.opts.*.description',
   'client_settings.opts.*.example',
   'client_settings.opts.*.default',

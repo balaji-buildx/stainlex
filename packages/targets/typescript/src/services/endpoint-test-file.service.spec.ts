@@ -306,6 +306,40 @@ describe('EndpointTestFileService', () => {
     );
   });
 
+  describe('test client options (P12-c, required_in_tests; M2c task 122)', () => {
+    const [apiKey] = acme.client.options;
+    if (apiKey === undefined) {
+      throw new Error('the acme M0 fixture has the api_key option');
+    }
+    const nullableKey = { ...apiKey, isRequired: false };
+
+    /** Writes the accounts test file for a client with the given options and credential names. */
+    const buildWithClient = (
+      options: ISdkModel['client']['options'],
+      testCredentialOptionNames: readonly string[],
+    ): string => {
+      const model: ISdkModel = {
+        ...acme,
+        client: { ...acme.client, options, testCredentialOptionNames },
+      };
+      return service.buildTestFile(toScope(accounts, model), model).content;
+    };
+
+    it('an all-nullable bearer credential is set in the test client', () => {
+      expect(buildWithClient([nullableKey], ['api_key'])).toContain("apiKey: 'My API Key',");
+    });
+
+    it('required_in_tests on a nullable option sets it', () => {
+      expect(buildWithClient([{ ...nullableKey, isRequiredInTests: true }], [])).toContain(
+        "apiKey: 'My API Key',",
+      );
+    });
+
+    it('a nullable option that is neither a test credential nor required_in_tests is left out', () => {
+      expect(buildWithClient([nullableKey], [])).not.toContain('apiKey');
+    });
+  });
+
   it('calls a positional path parameter with its own name as the value', () => {
     expect(accountsFile.content).toContain("client.accounts.retrieve('account_id')");
   });

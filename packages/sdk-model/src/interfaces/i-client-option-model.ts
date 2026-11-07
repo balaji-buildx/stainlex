@@ -28,6 +28,11 @@ export interface IClientOptionModel {
    * which one with a `default` never does.
    */
   isRequired: boolean;
+  /**
+   * Whether `required_in_tests: true`: the generated test client sets the option even when it is
+   * nullable (F35, M2c task 122); `false` when unset.
+   */
+  isRequiredInTests: boolean;
   /** The option's `description`, its doc comment, or `null`. */
   description: string | null;
   /** The option's `example`, for generated tests and snippets (F34, F35), or `null`. */

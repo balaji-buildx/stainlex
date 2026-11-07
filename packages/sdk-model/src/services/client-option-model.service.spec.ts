@@ -144,6 +144,22 @@ describe('ClientOptionModelService transports and default headers (F10 contracts
     expect(findings).toEqual([]);
   });
 
+  it('required_in_tests sets isRequiredInTests, and an option without it is false (M2c task 122)', async () => {
+    const { options, findings } = await buildClientOptions([
+      '  opts:',
+      '    marked: { type: string, nullable: true, required_in_tests: true }',
+      '    unmarked: { type: string, nullable: true }',
+      '    declined_mark: { type: string, required_in_tests: false }',
+    ]);
+
+    expect(options.map(({ name, isRequiredInTests }) => [name, isRequiredInTests])).toEqual([
+      ['marked', true],
+      ['unmarked', false],
+      ['declined_mark', false],
+    ]);
+    expect(findings).toEqual([]);
+  });
+
   it('an option with no send_* key has no transport', async () => {
     const { options } = await buildClientOptions(['  opts:', '    value: { type: string }']);
 

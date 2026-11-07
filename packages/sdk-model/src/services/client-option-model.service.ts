@@ -254,6 +254,7 @@ export class ClientOptionModelService {
       credentialRole:
         option.auth === undefined ? null : credentialRoleByConfigRole[option.auth.role ?? 'value'],
       isRequired: option.nullable !== true,
+      isRequiredInTests: option.required_in_tests === true,
       description: option.description ?? null,
       example: this.resolveOptionValue(name, option, 'example', context),
       defaultValue,

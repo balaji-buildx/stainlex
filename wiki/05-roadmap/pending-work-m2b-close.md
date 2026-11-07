@@ -71,7 +71,7 @@ part 2 (section 7), after task 87's proof run.
 | A user model named `Stream`, `JSONLDecoder` or `Errors` shadows a runtime import (`reservedTypeNames` covers only `Array` and `Record`) | M2c F21 name-collision work | OD-40 (4) |
 | `browserGuard` and `clientMemberCollision` | M2c F21 | M2a client tasks 22 to 26 |
 | Both-sided models get `X` plus `XParam` | M2c tasks 108 to 110 | OD-6 |
-| Make `api_token`, `api_key` and `api_email` nullable once `testCredentialOptionNames` fills one alternative (three `ClientOpt/UnnecessarilyRequired` warnings stay) | M2c | OD-4 |
+| Make `api_token`, `api_key` and `api_email` nullable once `testCredentialOptionNames` fills one alternative (three `ClientOpt/UnnecessarilyRequired` warnings stay) | M2c | OD-4 (done in task 122: `derive-benchmark-config.ts` makes them nullable; the benchmark itself not re-run) |
 
 ## 5. M2a items still open on their own tasks
 

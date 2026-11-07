@@ -315,6 +315,7 @@ describe('SecurityRequirementService', () => {
           securitySchemeName: 'ApiKeyAuth',
           credentialRole: null,
           isRequired: false,
+          isRequiredInTests: false,
           description: null,
           example: null,
           defaultValue: null,

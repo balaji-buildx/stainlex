@@ -217,6 +217,7 @@ describe('ClientModelService', () => {
           securitySchemeName: 'BearerAuth',
           credentialRole: CredentialRole.value,
           isRequired: true,
+          isRequiredInTests: false,
           description: null,
           example: null,
           defaultValue: null,

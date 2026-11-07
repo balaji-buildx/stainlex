@@ -223,16 +223,27 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
   );
 
   it(
-    '4b. a build whose test step fails leaves the previous output untouched (Review Focus 4)',
+    '4b. a build whose test step fails, for a multipleOf the test value breaks, leaves the previous output untouched (Review Focus 4)',
     async () => {
       // Built and verified identical to the first build by 4a.
       const directory = join(scratchRoot, 'elsewhere/deeper/acme');
       const previousOutputPath = join(directory, outputRelativePath);
-      // A nullable API key is bound, so lint passes, but the generated tests set only required
-      // options (pending work, ruling P12-c): no credential is sent, Prism answers 401 to every
-      // test, and the test step fails.
-      editConfig(directory, (text) =>
-        text.replace('api_key: { type: string,', 'api_key: { type: string, nullable: true,'),
+      // A required body integer carries a `multipleOf` its test value breaks: the value is the
+      // `minimum`, 1, and F35 does not model `multipleOf`. Lint passes, Prism answers 422 to the
+      // create tests, and the test step fails. (The earlier trigger, a nullable API key whose test
+      // client sent no credential, ended with task 122: tests now set the credential options.)
+      const specPath = join(directory, 'openapi.yml');
+      const requiredName = '              required:\n                - name\n';
+      const nicknameProperty = '                nickname:\n                  type: string\n';
+      const seatsProperty =
+        '                seats:\n                  type: integer\n                  minimum: 1\n                  multipleOf: 2\n';
+      const spec = readFileSync(specPath, 'utf8');
+      expect(spec).toContain(requiredName);
+      writeFileSync(
+        specPath,
+        spec
+          .replace(requiredName, `${requiredName}                - seats\n`)
+          .replace(nicknameProperty, `${nicknameProperty}${seatsProperty}`),
       );
 
       const run = await runCli(directory, ['build', '--format', 'json']);
