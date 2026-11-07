@@ -1,0 +1,48 @@
+fixture: websocket
+description: 'F14 acceptance 5: a 1006 close reconnects only when a reconnect handler is given, and a message sent during the reconnect is delivered after it.'
+client: { options: { api_key: test-key } }
+routes:
+  - method: GET
+    path: /realtime
+    responses:
+      - action: webSocket
+        webSocket: [{ send: { type: hello } }, { terminate: true }]
+      - action: webSocket
+        webSocket: [{ send: { type: hello } }, { terminate: true }]
+      - action: webSocket
+        webSocket: [{ receive: 1 }, { send: { type: ack } }]
+calls:
+  - target: realtime.connect
+    mode: webSocketSession
+    session: [{ receive: 1 }]
+  - target: realtime.connect
+    requestOptions: { reconnect: continue }
+    mode: webSocketSession
+    session:
+      - { receive: 1 }
+      - { waitMs: 50 }
+      - { send: { type: m1 } }
+      - { receive: 1 }
+      - { close: 1000 }
+expect:
+  requests:
+    - method: GET
+      path: /realtime
+      rawQuery: ''
+      headers: { x-api-key: { equals: test-key } }
+      webSocketMessages: []
+    - method: GET
+      path: /realtime
+      rawQuery: ''
+      headers: { x-api-key: { equals: test-key } }
+      webSocketMessages: []
+    - method: GET
+      path: /realtime
+      rawQuery: ''
+      headers: { x-api-key: { equals: test-key } }
+      webSocketMessages: [{ type: m1 }]
+  outcomes:
+    - result: { received: [{ type: hello }], closeCode: 1006, reconnects: 0 }
+    - result: { received: [{ type: hello }, { type: ack }], closeCode: 1000, reconnects: 1 }
+  origins: [wss://api.conformance.invalid]
+divergences: []

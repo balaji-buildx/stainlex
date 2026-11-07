@@ -258,6 +258,25 @@ the `streaming` row pass against the TypeScript target:
   The TypeScript driver now gives a `client` error its neutral class key too, so a status-less `APIError` is `api`;
   a `connection`, `timeout` or `abort` error still has none.
 
+**WebSockets conformance status** (2026-11-07, M2b task 78; D63, M2-Q24, MB-8, OD-12).
+
+- **Fixture `websocket`:** resource `realtime`, method `connect` (`type: websocket`, `path: /realtime`), client
+  events `{type: m1}` and server events `{type: hello}` / `{type: ack}`, discriminated by `type`. The SDK gets
+  `RealtimeWS` in `realtime/ws.ts`, which the harness drives through the `ws` guard.
+- **Auth deviation:** the plan pins an API key in the query, but a query API key is still refused for TypeScript
+  on this branch (protocol tasks 42–43 are not merged into M2b yet). The fixture uses a header API key
+  (`X-Api-Key`) instead, so the upgrade's credentials are asserted, and no browser `RealtimeWebSocket` is
+  written for it. The browser class is left unproved end to end until the query key lands.
+- **Scenarios** (`scenarios/streaming/`), all passing:
+  - `f14-acceptance-5`: acceptance 5. Without a handler, a `terminate` (1006) ends the call with one handshake
+    and no reconnect. With `reconnect: continue`, the client reconnects once, and an `m1` sent during the
+    reconnect delay reaches the second connection only (`webSocketMessages` `[]` then `[{type: m1}]`).
+  - `f14-websocket-exchange`: a client event goes out as JSON on a handshake carrying `X-Api-Key`, and a server
+    event comes back.
+  - `f14-websocket-no-reconnect-1000`: a server close 1000 never reconnects, even with a handler.
+- **Not covered:** a server `type: 'error'` event is still routed only to `event` and the iterator (task 76,
+  finding 5). The fixture's server union has no `error` member, so the OD-12 routing is not added here.
+
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md),
