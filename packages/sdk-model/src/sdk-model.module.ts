@@ -27,6 +27,7 @@ import { ModelReferenceService } from './services/model-reference.service.js';
 import { ModelExtensionService } from './services/model-extension.service.js';
 import { ModelDefinitionService } from './services/model-definition.service.js';
 import { ModelRecommendationService } from './services/model-recommendation.service.js';
+import { ModelWireUseService } from './services/model-wire-use.service.js';
 import { ExtensionValueService } from './services/extension-value.service.js';
 import { ReadmeExampleService } from './services/readme-example.service.js';
 import { ReadmeModelService } from './services/readme-model.service.js';
@@ -255,6 +256,7 @@ function createModelParts(
       specReachabilityService,
       specPointerService,
     ),
+    modelWireUseService: new ModelWireUseService(),
   };
 }
 

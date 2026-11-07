@@ -135,8 +135,8 @@ export class SdkModelBuilderService {
   }
 
   /**
-   * Defines the `$shared` models after the others, then reads the pagination schemes and pages the
-   * methods by them (F13): paging waits for every model, because a page's fields may sit on one.
+   * Defines the `$shared` models after the others and records each model's wire use (TS-2), then
+   * reads the pagination schemes and pages the methods by them (F13): paging waits for every model, because a page's fields may sit on one.
    *
    * @returns every model, the client and the resources with each method's page set, and the
    *   schemes.
@@ -147,10 +147,10 @@ export class SdkModelBuilderService {
     declaredDefinitions: readonly IModelDefinition[],
     context: ISdkModelBuildContext,
   ): Pick<ISdkModel, 'models' | 'client' | 'resources' | 'paginationSchemes'> {
-    const models = [
+    const models = this.parts.modelWireUseService.recordWireUse(tree, [
       ...declaredDefinitions,
       ...this.parts.modelDefinitionService.buildSharedModelDefinitions(context),
-    ];
+    ]);
     const paginationSchemes = this.parts.paginationSchemeService.buildSchemes(context);
     const { resources, clientMethods } = this.parts.paginationService.paginateTree(
       tree,

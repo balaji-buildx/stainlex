@@ -8,6 +8,7 @@ import {
   createSdkModelModule,
   HttpMethod,
   ModelNamingService,
+  ModelWireUse,
   type IMethodModel,
   type IModelDefinition,
   type IPrimitiveTypeReference,
@@ -448,6 +449,7 @@ describe('EndpointTestFileService', () => {
       isParamsForced: false,
       keepsGoParamsName: false,
       namingOverrides: [],
+      wireUse: ModelWireUse.response,
       properties: [
         {
           wireName: 'label',

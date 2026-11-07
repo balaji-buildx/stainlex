@@ -29,6 +29,7 @@ export {
 export { ArrayFormat } from './enums/array-format.enum.js';
 export { BrowserState } from './enums/browser-state.enum.js';
 export { HttpMethod } from './enums/http-method.enum.js';
+export { ModelWireUse } from './enums/model-wire-use.enum.js';
 export { NestedFormat } from './enums/nested-format.enum.js';
 export { OptionTransportLocation } from './enums/option-transport-location.enum.js';
 export { PaginationKind } from './enums/pagination-kind.enum.js';

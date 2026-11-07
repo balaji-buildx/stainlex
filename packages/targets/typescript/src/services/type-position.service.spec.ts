@@ -5,6 +5,7 @@ import {
   type IPrimitiveTypeReference,
   type IPropertyModel,
   ModelNamingService,
+  ModelWireUse,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
@@ -94,6 +95,7 @@ function buildModel(
     isParamsForced: false,
     keepsGoParamsName: false,
     namingOverrides: [],
+    wireUse: ModelWireUse.response,
   };
 }
 

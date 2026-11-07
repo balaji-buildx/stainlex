@@ -7,6 +7,7 @@ import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openap
 import {
   createSdkModelModule,
   ModelNamingService,
+  ModelWireUse,
   type IEnumTypeReference,
   type IModelDefinition,
   type IObjectTypeReference,
@@ -127,6 +128,7 @@ function buildModelOf(name: string, nonObjectType: TypeReference): IModelDefinit
     isParamsForced: false,
     keepsGoParamsName: false,
     namingOverrides: [],
+    wireUse: ModelWireUse.response,
   };
 }
 

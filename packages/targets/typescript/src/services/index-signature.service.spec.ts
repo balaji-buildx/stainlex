@@ -1,5 +1,6 @@
 import {
   ModelNamingService,
+  ModelWireUse,
   PrimitiveKind,
   TypeReferenceKind,
   type IModelDefinition,
@@ -173,6 +174,7 @@ describe('IndexSignatureService', () => {
       isParamsForced: false,
       keepsGoParamsName: false,
       namingOverrides: [],
+      wireUse: ModelWireUse.response,
     };
 
     expect(renderer.buildModelDeclaration(model, scope)).toMatchObject({

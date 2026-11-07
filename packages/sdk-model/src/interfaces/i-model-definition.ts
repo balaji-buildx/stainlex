@@ -1,3 +1,4 @@
+import type { ModelWireUse } from '../enums/model-wire-use.enum.js';
 import type { IDeprecationModel } from './i-deprecation-model.js';
 import type { IModelTypeReference } from './i-model-type-reference.js';
 import type { INamingOverrideModel } from './i-naming-override-model.js';
@@ -87,4 +88,14 @@ export interface IModelDefinition {
   keepsGoParamsName: boolean;
   /** The schema's `x-stainless-naming` overrides, in the order the spec writes them. */
   namingOverrides: readonly INamingOverrideModel[];
+  /**
+   * Which sides of the wire use the model (TS-2, OD-6), read by the writer to decide whether it
+   * also writes a params form. Recorded once every method is built, by walking each method's
+   * request and response types and, through them, every model they reach
+   * (`ModelWireUseService.recordWireUse`).
+   *
+   * @remarks
+   * A model reached from no method is `response`, which writes it unchanged.
+   */
+  wireUse: ModelWireUse;
 }

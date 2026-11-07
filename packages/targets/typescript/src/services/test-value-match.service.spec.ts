@@ -8,6 +8,7 @@ import {
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
+  ModelWireUse,
 } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
@@ -334,6 +335,7 @@ describe('TestValueMatchService (T8b)', () => {
       isParamsForced: false,
       keepsGoParamsName: false,
       namingOverrides: [],
+      wireUse: ModelWireUse.response,
     };
     const thingScope: ITestValueMatchScope = {
       ...scope,

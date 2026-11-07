@@ -9,6 +9,7 @@ import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openap
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { ModelWireUse } from '../enums/model-wire-use.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
@@ -398,6 +399,7 @@ describe('ModelDefinitionService', () => {
         isParamsForced: false,
         keepsGoParamsName: false,
         namingOverrides: [],
+        wireUse: ModelWireUse.response,
         properties: [
           {
             wireName: 'id',

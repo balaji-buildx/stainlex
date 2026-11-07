@@ -1,0 +1,212 @@
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
+import { describe, expect, it } from 'vitest';
+
+import { ModelWireUse } from '../enums/model-wire-use.enum.js';
+import { buildInlineSdkModel } from './sdk-model-build.spec-support.js';
+
+/**
+ * A spec whose declared models are each reached from one side of the wire, both sides or neither:
+ * through a body, a response, a nested property, a union variant, an `allOf`, a cycle, a stream
+ * event, a websocket's client and server events and handshake query, a webhook event and a
+ * `param_model` link (TS-2, OD-6).
+ */
+const wireUseSpecYaml = `openapi: 3.1.0
+info: { title: Wire API, version: 1.0.0 }
+paths:
+  /items:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bodyOnly: { $ref: '#/components/schemas/BodyOnly' }
+                both: { $ref: '#/components/schemas/Both' }
+                shape: { oneOf: [{ $ref: '#/components/schemas/Circle' }, { type: string }] }
+                base: { $ref: '#/components/schemas/Base' }
+                node: { $ref: '#/components/schemas/Node' }
+                card: { $ref: '#/components/schemas/Card' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  responseOnly: { $ref: '#/components/schemas/ResponseOnly' }
+                  both: { $ref: '#/components/schemas/Both' }
+                  circles: { type: array, items: { $ref: '#/components/schemas/Circle' } }
+                  derived: { $ref: '#/components/schemas/Derived' }
+                  card: { $ref: '#/components/schemas/Card' }
+  /stream:
+    post:
+      requestBody:
+        content: { application/json: { schema: { $ref: '#/components/schemas/StreamPrompt' } } }
+      responses:
+        '200':
+          description: ok
+          content: { text/event-stream: { schema: { $ref: '#/components/schemas/StreamEvent' } } }
+webhooks:
+  cardCreated:
+    post:
+      requestBody:
+        content: { application/json: { schema: { $ref: '#/components/schemas/CardCreatedEvent' } } }
+      responses: { '200': { description: ok } }
+components:
+  schemas:
+    BodyOnly: { type: object, properties: { inner: { $ref: '#/components/schemas/Inner' } } }
+    Inner: { type: object, properties: { id: { type: string } } }
+    ResponseOnly: { type: object, properties: { id: { type: string } } }
+    Both: { type: object, properties: { id: { type: string } } }
+    Circle: { type: object, properties: { radius: { type: number } } }
+    Base: { type: object, properties: { id: { type: string } } }
+    Derived:
+      allOf: [{ $ref: '#/components/schemas/Base' }, { type: object, properties: { extra: { type: string } } }]
+    Node: { type: object, properties: { children: { type: array, items: { $ref: '#/components/schemas/Node' } } } }
+    Card: { type: object, properties: { id: { type: string } } }
+    CardParams: { type: object, properties: { id: { type: string } } }
+    Unreached: { type: object, properties: { id: { type: string } } }
+    StreamEvent: { type: object, properties: { type: { type: string } } }
+    StreamPrompt: { type: object, properties: { options: { $ref: '#/components/schemas/PromptOptions' } } }
+    PromptOptions: { type: object, properties: { prompt: { type: string } } }
+    ClientEvent:
+      oneOf: [{ $ref: '#/components/schemas/Ping' }]
+      discriminator: { propertyName: type }
+    ServerEvent:
+      oneOf: [{ $ref: '#/components/schemas/Hello' }]
+      discriminator: { propertyName: type }
+    Ping: { type: object, required: [type], properties: { type: { const: ping } } }
+    Hello: { type: object, required: [type], properties: { type: { const: hello } } }
+    ConnectQuery: { type: object, properties: { options: { $ref: '#/components/schemas/QueryOptions' } } }
+    QueryOptions: { type: object, properties: { model: { type: string } } }
+    CardCreatedEvent: { type: object, required: [type], properties: { type: { type: string, const: card.created } } }
+`;
+
+/** The config declaring every model of `wireUseSpecYaml`, with one method of each kind. */
+const wireUseConfigYaml = `organization: { name: acme }
+environments: { production: https://api.acme.example }
+targets:
+  typescript: { package_name: acme }
+client_settings:
+  opts:
+    webhook_secret: { type: string, nullable: true, read_env: ACME_WEBHOOK_SECRET }
+resources:
+  items:
+    models:
+      body_only: BodyOnly
+      inner: Inner
+      response_only: ResponseOnly
+      both: Both
+      circle: Circle
+      base: Base
+      derived: Derived
+      node: Node
+      card: { openapi_uri: Card, param_model: items.card_params }
+      card_params: CardParams
+      unreached: Unreached
+      stream_event: StreamEvent
+      stream_prompt: StreamPrompt
+      prompt_options: PromptOptions
+      ping: Ping
+      hello: Hello
+      query_options: QueryOptions
+      card_created_event: CardCreatedEvent
+    methods:
+      create: post /items
+      connect: { type: websocket, path: /realtime, client_event_schema_uri: ClientEvent, server_event_schema_uri: ServerEvent, query_params_schema_uri: ConnectQuery }
+    subresources:
+      streams:
+        methods:
+          stream: { endpoint: post /stream, streaming: { param_discriminator: null } }
+  webhooks:
+    methods:
+      unwrap: { type: webhook_unwrap, event_types: { card.created: cardCreated }, discriminator: type, webhook_key_opt: webhook_secret }
+`;
+
+/** One build of the wire-use spec, shared by every test: each reads its own models' uses. */
+const wireUseBuild = buildInlineSdkModel(wireUseSpecYaml, wireUseConfigYaml);
+
+/**
+ * Reads the recorded wire use of some declared models.
+ *
+ * @param names - the models' type names.
+ * @returns each name with its `wireUse`, in the order given; `undefined` for a model not built.
+ */
+async function readWireUses(
+  ...names: readonly string[]
+): Promise<Array<[string, ModelWireUse | undefined]>> {
+  const { model } = await wireUseBuild;
+  return names.map((name) => [
+    name,
+    model.models.find((candidate) => candidate.name === name)?.wireUse,
+  ]);
+}
+
+describe('ModelWireUseService', () => {
+  it('builds the wire-use spec with no Error', async () => {
+    const { diagnostics } = await wireUseBuild;
+
+    expect(diagnostics.filter(({ severity }) => severity === DiagnosticSeverity.error)).toEqual([]);
+  });
+
+  it('a model in a body only is request', async () => {
+    expect(await readWireUses('BodyOnly')).toEqual([['BodyOnly', ModelWireUse.request]]);
+  });
+
+  it('in a response only is response', async () => {
+    expect(await readWireUses('ResponseOnly')).toEqual([['ResponseOnly', ModelWireUse.response]]);
+  });
+
+  it('in both is both', async () => {
+    expect(await readWireUses('Both')).toEqual([['Both', ModelWireUse.both]]);
+  });
+
+  it('a model nested in a request model is request', async () => {
+    expect(await readWireUses('Inner')).toEqual([['Inner', ModelWireUse.request]]);
+  });
+
+  it('an unreached model is response', async () => {
+    expect(await readWireUses('Unreached')).toEqual([['Unreached', ModelWireUse.response]]);
+  });
+
+  it('a union variant, a composed model and a model on a cycle take the use of every path', async () => {
+    expect(await readWireUses('Circle', 'Base', 'Derived', 'Node')).toEqual([
+      ['Circle', ModelWireUse.both],
+      ['Base', ModelWireUse.both],
+      ['Derived', ModelWireUse.response],
+      ['Node', ModelWireUse.request],
+    ]);
+  });
+
+  it('a model whose fields a sub-resource method flattens into its params is not a request use; its fields are', async () => {
+    // As Cloudflare writes `AccountUpdateParams` from the body's fields, with no `AccountParam` (CF-M2c 4).
+    expect(await readWireUses('StreamPrompt', 'PromptOptions')).toEqual([
+      ['StreamPrompt', ModelWireUse.response],
+      ['PromptOptions', ModelWireUse.request],
+    ]);
+  });
+
+  it('a stream event and a webhook event are response', async () => {
+    expect(await readWireUses('StreamEvent', 'CardCreatedEvent')).toEqual([
+      ['StreamEvent', ModelWireUse.response],
+      ['CardCreatedEvent', ModelWireUse.response],
+    ]);
+  });
+
+  it('a websocket client event and a model in its handshake query are request, a server event response', async () => {
+    expect(await readWireUses('Ping', 'QueryOptions', 'Hello')).toEqual([
+      ['Ping', ModelWireUse.request],
+      ['QueryOptions', ModelWireUse.request],
+      ['Hello', ModelWireUse.response],
+    ]);
+  });
+
+  it('a request names a param_model in its place, as the writer writes it', async () => {
+    expect(await readWireUses('Card', 'CardParams')).toEqual([
+      ['Card', ModelWireUse.response],
+      ['CardParams', ModelWireUse.request],
+    ]);
+  });
+});
