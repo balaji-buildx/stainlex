@@ -47,6 +47,9 @@ At the M2a close (2026-11-07), F10, F11, F12, F13, F16, F18 and F19 end with an 
 F18 carry several, one per task). F18 moves from `specified` to `in-progress`: M2a built its raw responses,
 platform headers, `fetchOptions` and undocumented requests. None of the seven is `built`: under ruling M74 each
 still owns an open item, which its own status note names, and F18's logging (client task 34) is not on this branch.
+**Dated note, 2026-11-07 (M2a task 57).** Client task 34 is now merged, so F18's logging is on the branch:
+its status notes on the [F18 page](f18-escape-hatches.md) (task 34 and its fix round 1) record it, and
+`f18-acceptance-4`, `f18-log-query-api-key` and `f18-log-oauth-token-request` pass. F18 stays `in-progress`.
 
 **The spec doubles as the parity checklist.** Each page's `stainless_keys` front-matter names the
 Stainless config it is responsible for. The [key mapping](../04-migration/key-mapping.md) points every

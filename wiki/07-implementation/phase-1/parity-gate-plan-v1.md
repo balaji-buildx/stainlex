@@ -259,3 +259,12 @@ count (OD-9, OD-44). M2b's amendments are §14.
     that points here.
 - **Not final for the branch.** The tally is whatever the branch shows after the M2a to M2b integration
   (OD-38) and the OD-42 fix. M2b's retired refusal cases take it to 39 / 3 (OD-44); §14 explains that change.
+
+**Dated note, 2026-11-07 (M2a protocol task 57, the M2a close).** Rerun on branch `m2a-lane-b-57` (from the
+`m2a-runtime` tip `cc5200bb`, which adds client task 34's logging over `51741e2`) after `pnpm build`:
+`npx vitest run --project parity --maxWorkers=2`, 3 files, 46 tests, **43 passed and 3 skipped**. No change
+from the tally above: task 34 adds no parity case and moves none. `stainless-headers`, `user-agent` and
+`raw-response` pass; `request-id`, `auth-headers` and `api-headers` are the three skips; `page-result` is
+still an expected failure at `m2`, and `adaptations` is empty. The brief's pin that `page-result` passes at
+M2a is not met; its owner is in pending work. `stripHeaderParameters` no longer appears in `packages/` or
+`test/`.

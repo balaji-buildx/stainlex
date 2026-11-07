@@ -1,6 +1,6 @@
 ---
 title: Pending work by phase
-status: living list, updated 2026-11-07 (M2a close)
+status: living list, updated 2026-11-07 (M2a close, task 57)
 ---
 
 # Pending work by phase
@@ -194,6 +194,11 @@ later is in §2 and on each feature page's **M1b status** note.
   `openapi.module.ts`, and `typescript.module.ts` and `artefacts.module.ts` each build a
   `ModelNamingService` apart from `sdk-model.module.ts`'s. Share one instance each.
 
+- [ ] F18, F21 (added 2026-11-07 by M2a task 57, from the client task 34 review, concern 3): the generated
+  `index.ts` does not re-export `Logger` and `LogLevel`, as the reference SDK's `client.ts` does. The fix is
+  `type Logger` and `type LogLevel` beside `type ClientOptions` in `ClientFileService.buildIndexFile`, plus a
+  parity row. Owner: the M2c F21 surface-parity pass.
+
 ### Deferred minors carried from M1a, by owner
 
 Moved here from §0 at the M1b final review (row 58). Each names its owner.
@@ -250,6 +255,13 @@ Moved here from §0 at the M1b final review (row 58). Each names its owner.
   42 / 3. The run shows 43 passed and 3 skipped, and the pages now carry a dated note
   ([parity gate plan §13](../07-implementation/phase-1/parity-gate-plan-v1.md#13-amendments-during-m2a-2026-11-07)).
   The tally for the M2a to M2b integration is M2b task 86's (§14). Owner: M2b.
+- [ ] F18 (added 2026-11-07 by M2a task 57, from the client task 34 re-review): log redaction is shallow.
+  A redacted name nested inside a body object is not walked, and a query value in message text is caught only
+  after a literal `?` or `&` (an encoded name is missed). Accepted as low risk. Owner: F18, the M3
+  test-hardening pass.
+- [ ] F20 (added 2026-11-07 by M2a task 57, from M2b task 85 concern 2): an enabled target with no writer
+  (for example `python`) raises `Config/NotYetHonoured` for its block and skips it, so a typo inside it
+  (`targets.python.optoins`) is not reported (P1). Owner: M3, under F20.
 
 ---
 

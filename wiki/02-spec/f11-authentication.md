@@ -293,6 +293,13 @@ pending-work row is ticked. An API key in a cookie stays refused (phase 2).
   - `f11-token-rejected-twice`: a second 401 ends the call as `status` 401.
 - The vitest test that was named `f11-acceptance-1` is now `a scheme keyword replaces Bearer` (D66).
 
+**Dated note, 2026-11-07 (M2a task 57, from the task 46 review, M2).** Three more pinned token-POST
+details are UNCONFIRMED against a Stainless source:
+- the token POST carries no `x-api-key` (`f11-acceptance-2-b`; OD-37's no-leak reasoning);
+- its body is the form `grant_type=client_credentials&scope=read` (`f11-acceptance-4`, `-5`);
+- its `Authorization` is the `Basic` client pair (`f11-acceptance-4`, `-5`).
+The body and header follow RFC 6749 §2.3.1 and §4.4.2, not a cited Stainless SDK.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md)
