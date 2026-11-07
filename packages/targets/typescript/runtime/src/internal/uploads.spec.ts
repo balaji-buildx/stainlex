@@ -6,7 +6,15 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BaseStainlexClient, type Fetch } from '../client-base';
 import { StainlexError } from '../core/error';
-import { checkFileSupport, createForm, multipartFormRequestOptions, type BlobShaped } from './uploads';
+import {
+  checkFileSupport,
+  createForm,
+  isBlobShaped,
+  isFileShaped,
+  isResponseShaped,
+  multipartFormRequestOptions,
+  type BlobShaped,
+} from './uploads';
 
 /** A directory for the real files the read-stream specs upload. */
 const fileDirectory = mkdtempSync(join(tmpdir(), 'stainlex-uploads-runtime-'));
@@ -246,6 +254,63 @@ describe('multipartFormRequestOptions', () => {
       requests.map(async (request) => requireFilePart(await request.formData(), 'file').text()),
     );
     expect(sent).toEqual(['read once', 'read once']);
+  });
+});
+
+/** A complete blob-like plain object, for the near-miss specs to take members away from. */
+function buildBlobMembers(): Record<string, unknown> {
+  return {
+    size: 1,
+    type: 'text/plain',
+    arrayBuffer: () => Promise.resolve(new ArrayBuffer(1)),
+    slice: () => undefined,
+    text: () => Promise.resolve('x'),
+  };
+}
+
+/** A blob-like plain object without one of its members. */
+function buildBlobMembersWithout(member: string): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(buildBlobMembers()).filter(([name]) => name !== member));
+}
+
+describe('the structural guards reject near-misses (AN-M2b 3)', () => {
+  it('isResponseShaped rejects { url } with no blob(), a plain {}, and a url that is not a string', () => {
+    expect(isResponseShaped({ url: 'https://files.example.invalid/a.pdf' })).toBe(false);
+    expect(isResponseShaped({})).toBe(false);
+    expect(isResponseShaped({ url: 1, blob: () => Promise.resolve(new Blob([])) })).toBe(false);
+    expect(isResponseShaped({ url: 'u', blob: () => Promise.resolve(new Blob([])) })).toBe(true);
+  });
+
+  it.each(['size', 'type', 'arrayBuffer', 'slice', 'text'])(
+    'isBlobShaped rejects a blob-like object with no %s',
+    (member) => {
+      expect(isBlobShaped(buildBlobMembersWithout(member))).toBe(false);
+    },
+  );
+
+  it('isBlobShaped rejects a plain {} and a size that is not a number, and accepts the complete shape', () => {
+    expect(isBlobShaped({})).toBe(false);
+    expect(isBlobShaped({ ...buildBlobMembers(), size: '1' })).toBe(false);
+    expect(isBlobShaped(buildBlobMembers())).toBe(true);
+  });
+
+  it('isFileShaped rejects a file-like object with no name or no lastModified, and a plain blob-like', () => {
+    expect(isFileShaped({ ...buildBlobMembers(), lastModified: 1 })).toBe(false);
+    expect(isFileShaped({ ...buildBlobMembers(), name: 'a.txt' })).toBe(false);
+    expect(isFileShaped({})).toBe(false);
+    expect(isFileShaped({ ...buildBlobMembers(), name: 'a.txt', lastModified: 1 })).toBe(true);
+  });
+
+  it('a form value { url } with no blob() is an object of text parts, not a file', async () => {
+    const form = await createForm({ link: { url: 'https://files.example.invalid/a.pdf' } });
+
+    expect(describeParts(form)).toEqual(['link[url]=https://files.example.invalid/a.pdf']);
+  });
+
+  it('a form value that is blob-like but has no text() is an object of parts, not a file', async () => {
+    const form = await createForm({ meta: { size: 1, type: 'text/plain' } });
+
+    expect(describeParts(form)).toEqual(['meta[size]=1', 'meta[type]=text/plain']);
   });
 });
 

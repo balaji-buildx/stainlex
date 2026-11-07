@@ -116,6 +116,25 @@ describe('toFile (AN-M2b 3)', () => {
     expect(file.size).toBe(3);
   });
 
+  it('a { url } with no blob() is neither typed nor read as a response', async () => {
+    // @ts-expect-error -- a value with a url but no blob() is not a ToFileInput.
+    const call = toFile({ url: 'https://files.example.invalid/a.pdf' });
+
+    await expect(call).rejects.toBeInstanceOf(TypeError);
+  });
+
+  it('a blob-like object with no text() is neither typed nor read as a blob', async () => {
+    const withoutText = {
+      size: 1,
+      type: 'text/plain',
+      arrayBuffer: (): Promise<ArrayBuffer> => Promise.resolve(new ArrayBuffer(1)),
+      slice: (): undefined => undefined,
+    };
+
+    // @ts-expect-error -- a blob-like value with no text() is not a ToFileInput.
+    await expect(toFile(withoutText)).rejects.toBeInstanceOf(TypeError);
+  });
+
   it('a value it cannot read throws TypeError', async () => {
     const unreadable: unknown = 42;
 
