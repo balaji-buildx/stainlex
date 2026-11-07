@@ -131,3 +131,13 @@ call, from the `Beta > Files` heading of `api.md`:
 
 Both SDKs upload one standard `File` (`README.md`, `text/plain`), which each `Uploadable` takes, so no case
 depends on either SDK's fallback media type. The tally moves from M2a's 43 passed and 3 skipped to 41 and 3.
+
+**Header differences the cases do not compare (2026-11-07, task 70).** Two request headers differ between
+the SDKs on these two cases:
+- The generated `download` sends the spec's media type, `Accept: application/octet-stream`, where the real
+  SDK sends `Accept: application/binary`.
+- Neither generated call sends the real SDK's built-in `anthropic-beta: files-api-2025-04-14`.
+
+Neither difference weakens a case. The `request` aspect compares method, path, query and body only, and the
+API-header cases are `needsRealConfig` skips. They are named here so that a later header aspect does not
+rediscover them.

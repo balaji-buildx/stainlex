@@ -9,7 +9,7 @@ import {
 
 import type { IInjectedResponse } from './interfaces/i-injected-response.js';
 import type { IRecordedRequest } from './interfaces/i-recorded-request.js';
-import { isMultipartForm, readMultipartParts } from './wire-comparison.js';
+import { isMultipartForm, readMultipartParts } from './multipart-body.js';
 
 /** The status the proxy answers with when Prism cannot be reached, so the failure is visible. */
 const upstreamUnreachableStatus = 599;
