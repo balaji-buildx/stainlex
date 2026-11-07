@@ -8,6 +8,7 @@ import type { IUnwritableShapeFinderParts } from './interfaces/i-unwritable-shap
 import { ClientAuthHeaderService } from './services/client-auth-header.service.js';
 import { ClientBaseUrlService } from './services/client-base-url.service.js';
 import { ClientBaseTemplateService } from './services/client-base-template.service.js';
+import { ClientCoreTestFileService } from './services/client-core-test-file.service.js';
 import { ClientClassService } from './services/client-class.service.js';
 import { ClientFileService } from './services/client-file.service.js';
 import { ClientNamespaceService } from './services/client-namespace.service.js';
@@ -34,7 +35,6 @@ import { MultipartFormatFillService } from './services/multipart-format-fill.ser
 import { StreamingHandlerFillService } from './services/streaming-handler-fill.service.js';
 import { SecuritySchemeShapeService } from './services/security-scheme-shape.service.js';
 import { SourceFileRendererService } from './services/source-file-renderer.service.js';
-import type { TypeDeclarationService } from './services/type-declaration.service.js';
 import { TypeScriptNamingService } from './services/typescript-naming.service.js';
 import type { TypeShapeService } from './services/type-shape.service.js';
 import { TypeScriptConformanceDriver } from './services/typescript.conformance-driver.js';
@@ -125,7 +125,7 @@ function createWriterParts(
     ...createClientFileParts(
       typeScriptNamingService,
       sourceFileRendererService,
-      typeDeclarationService,
+      typeServices,
       resourceServices,
     ),
     endpointTestFileService,
@@ -222,18 +222,21 @@ function createClientAuthHeaderService(
  *
  * @param typeScriptNamingService - cases the client's names.
  * @param sourceFileRendererService - renders the client file's declarations and doc comments.
- * @param typeDeclarationService - declares and writes the types the client names.
+ * @param typeServices - the type services: the type declaration service declares and writes the types
+ * the client names, and the test value service writes the client-core tests' option values.
  * @param resourceServices - the layout, method, type declaration and resource file services.
  * @returns the client file service, the client base template service, the runtime files service, the
- * streaming handler fill service and the multipart format fill service.
+ * streaming handler fill service, the multipart format fill service and the client-core test file
+ * service.
  */
 function createClientFileParts(
   typeScriptNamingService: TypeScriptNamingService,
   sourceFileRendererService: SourceFileRendererService,
-  typeDeclarationService: TypeDeclarationService,
+  typeServices: ITypeServices,
   resourceServices: IResourceServices,
 ): Pick<
   ITypeScriptWriterParts,
+  | 'clientCoreTestFileService'
   | 'clientFileService'
   | 'clientBaseTemplateService'
   | 'runtimeFilesService'
@@ -248,7 +251,7 @@ function createClientFileParts(
   } = resourceServices;
   const clientClassService = new ClientClassService(
     typeScriptNamingService,
-    typeDeclarationService,
+    typeServices.typeDeclarationService,
     { resourceLayoutService, resourceMethodService, sourceFileRendererService },
   );
   const clientFileService = new ClientFileService(
@@ -269,6 +272,12 @@ function createClientFileParts(
     runtimeFilesService,
   );
   return {
+    clientCoreTestFileService: new ClientCoreTestFileService(
+      clientBaseTemplateService,
+      runtimeFilesService,
+      typeServices.testValueService,
+      typeScriptNamingService,
+    ),
     clientFileService,
     clientBaseTemplateService,
     runtimeFilesService,

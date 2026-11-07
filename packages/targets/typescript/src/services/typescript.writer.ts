@@ -33,7 +33,8 @@ import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-p
  * Only the client, the entry point, the resource files, the WebSocket classes (F14), the page
  * classes and the root modules that only re-export (M2c task 118) are generated in `src/`; everything else there is a runtime file copied from `runtime/src/`. The client file starts
  * with the client base template, `runtime/src/client-base.ts`, filled from the SDK model (D71). Each resource also gets an endpoint test file
- * under `tests/api-resources/` (F35). Every file is stamped with the generator version and
+ * under `tests/api-resources/` (F35), and `tests/` holds the client-core unit tests built from
+ * `runtime/tests/` (Gate TS-8, M2c task 125). Every file is stamped with the generator version and
  * formatted by Prettier, so the output is the same bytes on every platform and run (P3).
  *
  * The check commands are package bin specifiers, resolved from stainlex's own installation and run
@@ -148,6 +149,7 @@ export class TypeScriptWriter implements ITargetWriter {
       ...(pagesFile === null ? [] : [pagesFile]),
       resourceIndexFile,
     ].map((sourceFile) => sourceFileRendererService.render(sourceFile));
+    const clientCoreTestFiles = await this.parts.clientCoreTestFileService.buildTestFiles(model);
     const header = this.parts.fileHeaderService.buildSourceFileHeader(
       model.client.fileHeader,
       context.generatorVersion,
@@ -158,6 +160,7 @@ export class TypeScriptWriter implements ITargetWriter {
         ...generatedFiles,
         ...resourceIndexFileService.buildRootModuleFiles(model),
         ...runtimeFiles,
+        ...clientCoreTestFiles,
         ...this.buildTestFiles(locations, model),
       ].map((file) =>
         this.parts.formatter.format({ path: file.path, content: `${header}${file.content}` }),

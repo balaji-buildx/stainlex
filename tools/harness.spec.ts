@@ -241,6 +241,24 @@ describe('check-file-placement', () => {
     );
   });
 
+  it('lets a runtime test import the runtime source beside it, and flags one reaching outside runtime/', async () => {
+    const allowed = await createRepositoryWith(
+      'packages/targets/typescript/runtime/tests/index.test.ts',
+      "import StainlexClient from '../src/client';\n",
+    );
+    const refused = await createRepositoryWith(
+      'packages/targets/typescript/runtime/tests/index.test.ts',
+      "import { writeSdk } from '../../src/services/typescript.writer';\n",
+    );
+
+    expect(runChecker('check-file-placement.mjs', allowed).status).toBe(0);
+    const run = runChecker('check-file-placement.mjs', refused);
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "index.test.ts: a runtime file may not import outside its own runtime/ tree, not '../../src/services/typescript.writer'",
+    );
+  });
+
   it('the placement checker refuses @stainlex/sdk-model in conformance/src/', async () => {
     const root = await createRepositoryWith(
       'packages/targets/typescript/conformance/src/call-runner.ts',

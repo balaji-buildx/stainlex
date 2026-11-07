@@ -28,6 +28,7 @@ import {
   listFiles,
   repositoryRoot,
   resolveSuiteScratchRoot,
+  runBin,
   runJson,
   runTool,
   testTimeoutMs,
@@ -352,5 +353,48 @@ describe('M2c task 120: a runtime that fails is recorded, never thrown (D64)', (
     expect(invoke).toHaveBeenCalledTimes(2);
     expect(entry.failures).toEqual(['f99-stub: boom']);
     expect(entry.flaky).toEqual([]);
+  });
+});
+
+describe('M2c task 125: the client-core unit tests pass with no mock server running (Gate TS-8)', () => {
+  const scenarioDirectory = join(scratchRoot, 'gate-ts-8-client-core');
+  /** The SDK's `node_modules`: a link to stainlex's installation, which holds its devDependencies. */
+  let nodeModulesLink = '';
+  let outputPath = '';
+  let jestRun: IChildProcessOutcome;
+
+  beforeAll(async () => {
+    rmSync(scenarioDirectory, { recursive: true, force: true });
+    mkdirSync(scenarioDirectory, { recursive: true });
+    const directory = copyFixture(acmeFixtureDirectory, join(scenarioDirectory, 'acme'));
+    await runJson(directory, ['build', '--skip-tests']);
+    outputPath = join(directory, outputRelativePath);
+    nodeModulesLink = join(outputPath, 'node_modules');
+    symlinkSync(join(repositoryRoot, 'node_modules'), nodeModulesLink, 'junction');
+    // `TEST_API_BASE_URL` names an address nothing listens on: a client-core test that read it would fail.
+    jestRun = await runBin(
+      'jest/bin/jest',
+      ['--ci', '--maxWorkers=2', 'tests/index.test.ts', 'tests/buildHeaders.test.ts'],
+      outputPath,
+      { TEST_API_BASE_URL: 'http://127.0.0.1:9' },
+    );
+  }, testTimeoutMs * 2);
+
+  afterAll(() => {
+    // The link goes first, so removing the scenario never reaches into stainlex's installation.
+    if (nodeModulesLink !== '' && existsSync(nodeModulesLink)) {
+      unlinkSync(nodeModulesLink);
+    }
+    rmSync(scenarioDirectory, { recursive: true, force: true });
+  });
+
+  it('the acme SDK has tests/index.test.ts and tests/buildHeaders.test.ts', () => {
+    expect(existsSync(join(outputPath, 'tests/index.test.ts'))).toBe(true);
+    expect(existsSync(join(outputPath, 'tests/buildHeaders.test.ts'))).toBe(true);
+  });
+
+  it('it passes with no mock running', () => {
+    expect(jestRun.exitCode, jestRun.output).toBe(0);
+    expect(jestRun.output).toMatch(/Tests:\s+\d+ passed, \d+ total/);
   });
 });

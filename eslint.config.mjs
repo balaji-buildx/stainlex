@@ -315,6 +315,13 @@ export default tseslint.config(
     },
   },
 
+  // The runtime's `tests/` ship as the SDK's own unit tests, which set and read environment variables
+  // the way a user's code does, so they read `process.env` where generator code may not.
+  {
+    files: ['packages/targets/*/runtime/tests/**/*.ts'],
+    rules: { 'no-restricted-properties': ['error', ...processStreamRestrictions] },
+  },
+
   // Specs, both spellings of a test directory. A describe block is a scenario, and nesting is how a
   // scenario reads, so the structural caps that would punish one are off. The parity check's runner
   // and manifest are test code too, so they take the same test budget as the end-to-end suite.

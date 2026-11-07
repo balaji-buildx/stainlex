@@ -1,6 +1,7 @@
 import type { IFormatter } from '@stainlex/writer-kit';
 
 import type { ClientBaseTemplateService } from '../services/client-base-template.service.js';
+import type { ClientCoreTestFileService } from '../services/client-core-test-file.service.js';
 import type { ClientFileService } from '../services/client-file.service.js';
 import type { ClientNamespaceService } from '../services/client-namespace.service.js';
 import type { EndpointTestFileService } from '../services/endpoint-test-file.service.js';
@@ -29,6 +30,8 @@ import type { WebSocketFileService } from '../services/web-socket-file.service.j
 export interface ITypeScriptWriterParts {
   /** Fills the client base template, the top of `src/client.ts` (D71). */
   clientBaseTemplateService: ClientBaseTemplateService;
+  /** Builds `tests/index.test.ts` and `tests/buildHeaders.test.ts`, the client-core unit tests. */
+  clientCoreTestFileService: ClientCoreTestFileService;
   /** Builds `src/client.ts` and `src/index.ts`. */
   clientFileService: ClientFileService;
   /** Writes the resource statics and the namespace merged with the client class (M2c task 118). */

@@ -38,7 +38,8 @@ import { TypeShapeService } from './services/type-shape.service.js';
  * @param typeScriptNamingService - cases property names and option labels.
  * @param nestedTypeDeclarationService - declares the namespaces of nested types.
  * @param sourceFileRendererService - writes the doc comments of models and properties.
- * @returns the type declaration, endpoint test file, type shape and type position services.
+ * @returns the type declaration, endpoint test file, test value, type shape and type position
+ * services.
  */
 export function createTypeServices(
   typeScriptNamingService: TypeScriptNamingService,
@@ -68,16 +69,18 @@ export function createTypeServices(
     typePositionService,
     composedTypeService,
   );
+  const testValueService = new TestValueService(
+    testValueParts,
+    new TestValueObjectService(testValueParts),
+    new TestValueListService(testValueParts),
+  );
   return {
     typeDeclarationService,
+    testValueService,
     endpointTestFileService: new EndpointTestFileService({
       typeScriptNamingService,
       testValueFindingService: testValueParts.testValueFindingService,
-      testValueService: new TestValueService(
-        testValueParts,
-        new TestValueObjectService(testValueParts),
-        new TestValueListService(testValueParts),
-      ),
+      testValueService,
       typePositionService,
       endpointTestSkipService: new EndpointTestSkipService(),
     }),
