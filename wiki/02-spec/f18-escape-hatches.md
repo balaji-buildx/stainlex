@@ -169,3 +169,19 @@ platform headers, the `User-Agent` and honours `omit_stainless_headers`.
   the platform headers are sent. An SDK with `omit_stainless_headers: true` does not import it.
 - **Accepted:** with `omit_stainless_headers: true`, `buildHeaders` keeps its `retryCount` parameter,
   which is then unused. The signature is the reference SDK's, and a replay passes the count.
+
+**Status note, 2026-11-07 (M2a task 33, contracts 3 to 7, acceptance 2 and 3).**
+- **`fetchOptions`.** TypeScript has the `fetchOptions` client option and instance field, and a per-request
+  `fetchOptions`. Both are typed `MergedRequestInit`, the reference SDK's name: a `RequestInit` without
+  `body`, `headers`, `method` or `signal`. `buildRequest` lays the client's, then the call's, over the built
+  request, as the reference SDK does, so `prepareRequest` sees them. `withOptions` carries them.
+  - **UNCONFIRMED, deferred:** the reference SDK widens the type with each runtime's own `RequestInit`
+    (undici, Bun, node-fetch). Stainlex uses the global `RequestInit` alone.
+- **A custom `fetch`** is called with no `this` (since task 22; now tested).
+- **Undocumented calls** are the client's `get`, `post`, `put`, `patch` and `delete` helpers, which go
+  through `request()`. The conformance driver calls one for a target of that name with the args
+  `{path, body, query}` when the name map has no such method.
+- **Undocumented params.** A param the method does not declare reaches the body through the params rest
+  spread on a method with a body, and the query on a GET that declares a query. `options.body` and
+  `options.query` replace them. This already shipped; task 33 adds the tests.
+- **Acceptance 2 and 3** are `f18-acceptance-2` and `-3`, on the `client-core` fixture.

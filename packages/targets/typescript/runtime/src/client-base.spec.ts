@@ -702,3 +702,53 @@ describe('User-Agent and platform headers (F18 contract 9, AN-M2a rows 3 and 8)'
     expect(headerOnEachAttempt(server, 'x-stainless-os')).toEqual(['Plan9']);
   });
 });
+
+describe('fetch and fetchOptions (F18 contract 7, AN client.ts:948-949)', () => {
+  /** Builds a fetch that records the raw `init` of each attempt, then answers 200 `{}`. */
+  function recordInits(): { fetch: Fetch; inits: Array<RequestInit | undefined> } {
+    const inits: Array<RequestInit | undefined> = [];
+    return {
+      inits,
+      fetch: (_url, init): Promise<Response> => {
+        inits.push(init);
+        return Promise.resolve(new Response('{}', { headers: { 'content-type': 'application/json' } }));
+      },
+    };
+  }
+
+  it('fetchOptions {keepalive: true} reaches fetch, and the per-request value wins', async () => {
+    const recorder = recordInits();
+    const client = buildClient(recorder.fetch, { fetchOptions: { keepalive: true, cache: 'no-store' } });
+
+    await settle(client.get('/x'));
+    await settle(client.get('/x', { fetchOptions: { keepalive: false } }));
+
+    expect(recorder.inits[0]).toMatchObject({ keepalive: true, cache: 'no-store' });
+    expect(recorder.inits[1]).toMatchObject({ keepalive: false, cache: 'no-store' });
+    expect(client.fetchOptions).toEqual({ keepalive: true, cache: 'no-store' });
+  });
+
+  it('withOptions carries fetchOptions, and an override replaces them', async () => {
+    const recorder = recordInits();
+    const client = buildClient(recorder.fetch, { fetchOptions: { keepalive: true } });
+
+    await settle(client.withOptions({}).get('/x'));
+    await settle(client.withOptions({ fetchOptions: { cache: 'no-store' } }).get('/x'));
+
+    expect(recorder.inits[0]).toMatchObject({ keepalive: true });
+    expect(recorder.inits[1]).toMatchObject({ cache: 'no-store' });
+    expect(recorder.inits[1]).not.toHaveProperty('keepalive');
+  });
+
+  it('a custom fetch is called with this undefined', async () => {
+    const receivers: unknown[] = [];
+    const fetch = function (this: unknown): Promise<Response> {
+      receivers.push(this);
+      return Promise.resolve(new Response('{}', { headers: { 'content-type': 'application/json' } }));
+    };
+
+    await settle(buildClient(fetch).get('/x'));
+
+    expect(receivers).toEqual([undefined]);
+  });
+});

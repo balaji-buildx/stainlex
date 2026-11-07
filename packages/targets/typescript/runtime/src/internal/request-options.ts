@@ -1,5 +1,5 @@
 import type { HeadersLike } from './headers';
-import type { HTTPMethod } from './types';
+import type { HTTPMethod, MergedRequestInit } from './types';
 
 /**
  * One way a request may authenticate: the security schemes it sends together, each by its key (the
@@ -46,6 +46,12 @@ export type RequestOptions = {
    * attempt. A client with no idempotency header sends none.
    */
   idempotencyKey?: string;
+
+  /**
+   * Extra `RequestInit` options passed to `fetch` for this call. They are laid over the client's
+   * `fetchOptions`, so a property given here wins.
+   */
+  fetchOptions?: MergedRequestInit;
 
   /**
    * Cancels the call when aborted. An aborted call is never retried.

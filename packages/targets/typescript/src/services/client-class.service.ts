@@ -186,6 +186,7 @@ export class ClientClassService implements IClientBaseSlotWriter {
             `@param {string} [opts.baseURL=${baseUrlEnvironment} ?? ${defaultEnvironment.baseUrl}] - A base URL to use instead of the environment's.`,
           ]),
       `@param {number} [opts.timeout=${client.timeoutMs}] - The time limit on each attempt, in milliseconds.`,
+      '@param {MergedRequestInit} [opts.fetchOptions] - Extra `RequestInit` options passed to every `fetch` call.',
       '@param {Fetch} [opts.fetch] - The `fetch` function requests are sent with.',
       `@param {number} [opts.maxRetries=${client.retryPolicy.maxRetries}] - How many times a transient failure is retried.`,
       '@param {HeadersLike} opts.defaultHeaders - Headers sent with every request.',

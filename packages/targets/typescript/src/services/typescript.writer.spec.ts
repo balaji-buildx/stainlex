@@ -669,6 +669,9 @@ describe('TypeScriptWriter client base (D71)', () => {
       "@param {string} [opts.baseURL=process.env['ACME_BASE_URL'] ?? https://api.acme.example]",
     );
     expect(client).toContain('@param {number} [opts.timeout=60000]');
+    expect(client).toContain(
+      '@param {MergedRequestInit} [opts.fetchOptions] - Extra `RequestInit` options passed to every `fetch` call.',
+    );
     expect(client).toContain('@param {number} [opts.maxRetries=2]');
     expect(client).toMatch(/@default 2\n\s*\*\/\n\s*maxRetries\?: number \| undefined;/);
   });
@@ -721,6 +724,7 @@ describe('TypeScriptWriter client base (D71)', () => {
 
     expect(members.filter(({ access }) => access === 'public').map(({ name }) => name)).toEqual(
       expect.arrayContaining([
+        'fetchOptions',
         'withOptions',
         'buildURL',
         'request',

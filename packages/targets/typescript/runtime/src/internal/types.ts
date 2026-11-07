@@ -8,6 +8,14 @@ export type HTTPMethod = 'get' | 'post' | 'put' | 'patch' | 'delete';
 /** A `RequestInit` whose headers are already merged into one `Headers`. */
 export type FinalizedRequestInit = RequestInit & { headers: Headers };
 
+/**
+ * The extra `fetch` options a caller may give, on the client or on one call: any `RequestInit` option
+ * of the runtime, such as `keepalive` or `cache`. `body`, `headers`, `method` and `signal` are left
+ * out, because the client sets them on every request.
+ */
+export type MergedRequestInit = RequestInit &
+  Partial<Record<'body' | 'headers' | 'method' | 'signal', never>>;
+
 /** A request ready to send: what `fetch` is given, and the time limit on the attempt in milliseconds. */
 export type FinalizedRequest = { req: FinalizedRequestInit; url: string; timeout: number };
 

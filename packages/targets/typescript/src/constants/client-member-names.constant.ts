@@ -2,19 +2,20 @@ import { clientHttpHelperMethods } from './client-http-helpers.constant.js';
 
 /**
  * The members every generated client inherits from its base class besides its options and
- * resources: the resolved defaults, the options they were resolved from (`_options`), the
- * constructor, `withOptions`, `defaultQuery` (task 26), the authentication and request machinery
- * (`authQuery`, protocol task 42, whether or not the client writes it), the idempotency header
- * field and `defaultIdempotencyKey` (F12, task 29, whether or not the SDK sets a header),
- * `getUserAgent` (F18, task 32), one
- * HTTP helper per method and the page-list helpers (F13, D62). A `$client` method with one of these
- * names would replace one, or clash with a private one, so it is refused. The per-scheme auth
- * helpers are named after the client's security schemes and are listed with them.
+ * resources: the resolved defaults and `fetchOptions` (F18, task 33), the options they were
+ * resolved from (`_options`), the constructor, `withOptions`, `defaultQuery` (task 26), the
+ * authentication and request machinery (`authQuery`, protocol task 42, whether or not the client
+ * writes it), the idempotency header field and `defaultIdempotencyKey` (F12, task 29, whether or
+ * not the SDK sets a header), `getUserAgent` (F18, task 32), one HTTP helper per method and the
+ * page-list helpers (F13, D62). A `$client` method with one of these names would replace one, or
+ * clash with a private one, so it is refused. The per-scheme auth helpers are named after the
+ * client's security schemes and are listed with them.
  */
 export const clientMemberNames: readonly string[] = [
   'baseURL',
   'maxRetries',
   'timeout',
+  'fetchOptions',
   'fetch',
   '_options',
   'constructor',

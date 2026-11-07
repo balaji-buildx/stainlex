@@ -10,6 +10,7 @@ import type {
   FinalizedRequest,
   FinalizedRequestInit,
   HTTPMethod,
+  MergedRequestInit,
   PromiseOrValue,
   RequestTarget,
 } from './internal/types';
@@ -75,6 +76,12 @@ export interface ClientOptions {
    * @unit milliseconds
    */
   timeout?: number | undefined;
+
+  /**
+   * Extra `RequestInit` options passed to every `fetch` call, such as `keepalive`, or a runtime's
+   * own, such as a proxy agent. A call's own `fetchOptions` are laid over them.
+   */
+  fetchOptions?: MergedRequestInit | undefined;
 
   /**
    * The `fetch` function requests are sent with. If not given, the global `fetch` is used.
@@ -156,6 +163,7 @@ export class BaseStainlexClient {
   baseURL: string;
   maxRetries: number;
   timeout: number;
+  fetchOptions: MergedRequestInit | undefined;
 
   private fetch: Fetch;
   protected _options: ClientOptions;
@@ -196,6 +204,7 @@ export class BaseStainlexClient {
    * @param {Environment} [opts.environment=production] - The named environment to send requests to.
    * @param {string} [opts.baseURL=process.env['STAINLEX_BASE_URL'] ?? https://api.example.invalid] - A base URL to use instead of the environment's.
    * @param {number} [opts.timeout=60000] - The time limit on each attempt, in milliseconds.
+   * @param {MergedRequestInit} [opts.fetchOptions] - Extra `RequestInit` options passed to every `fetch` call.
    * @param {Fetch} [opts.fetch] - The `fetch` function requests are sent with.
    * @param {number} [opts.maxRetries=2] - How many times a transient failure is retried.
    * @param {HeadersLike} opts.defaultHeaders - Headers sent with every request.
@@ -224,6 +233,7 @@ export class BaseStainlexClient {
     this._options = { ...opts, baseURL };
     this.timeout = opts.timeout ?? BaseStainlexClient.DEFAULT_TIMEOUT;
     this.maxRetries = opts.maxRetries ?? /* @stainlex-slot defaultMaxRetries */ 2;
+    this.fetchOptions = opts.fetchOptions;
     // A bare global `fetch` called as a method of this client would get the wrong `this`, which
     // browsers reject, so the default calls it as a plain function.
     this.fetch = opts.fetch ?? ((url, init): Promise<Response> => fetch(url, init));
@@ -245,6 +255,7 @@ export class BaseStainlexClient {
       ...this._options,
       maxRetries: this.maxRetries,
       timeout: this.timeout,
+      fetchOptions: this.fetchOptions,
       fetch: this.fetch,
       // @stainlex-slot withOptionsCarry
       // A base URL that came from an environment is not carried, so the copy resolves its own.
@@ -697,6 +708,9 @@ export class BaseStainlexClient {
   /**
    * Builds one attempt of a request: its URL, its `fetch` arguments and its time limit. `retryCount`
    * is how many attempts of the call came before this one, `0` on the first.
+   *
+   * The `fetch` arguments end with the client's `fetchOptions`, then the call's, the later winning.
+   * They are merged here, not in `fetchWithTimeout`, so `prepareRequest` sees them.
    */
   async buildRequest(
     options: FinalRequestOptions,
@@ -719,6 +733,8 @@ export class BaseStainlexClient {
       headers: await this.buildHeaders(options, bodyHeaders, retryCount),
       ...(options.signal ? { signal: options.signal } : {}),
       ...(body === undefined ? {} : { body }),
+      ...this.fetchOptions,
+      ...options.fetchOptions,
     };
     return { req, url, timeout: options.timeout ?? this.timeout };
   }

@@ -365,6 +365,7 @@ describe('client keys and option values in TypeScript (F10 contracts 1 and 2)', 
       'get_user_agent',
       /option get_user_agent: getUserAgent is already a member of the client class/,
     ],
+    ['fetch_options', /option fetch_options: fetchOptions is already a member of the client class/],
   ])(
     'lists an option named %s as clientMemberCollision rather than writing a client that does not compile',
     async (optionName, description) => {

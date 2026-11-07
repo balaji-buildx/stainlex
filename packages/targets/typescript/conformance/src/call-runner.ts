@@ -117,6 +117,80 @@ function buildLeadingArguments(
 }
 
 /**
+ * The client's verb helpers, which a target names when the name map has no method of that name: an
+ * undocumented call (F18 contract 3). They mirror the generated client's HTTP helpers, written here
+ * because the driver ships on its own and cannot import the generator's list.
+ */
+const verbHelperNames: readonly string[] = ['get', 'post', 'put', 'patch', 'delete'];
+
+/**
+ * Resolves a verb target to the client's helper of that name, called as `post(path, { body, query,
+ * ...options })` from the call's `args` `{path, body, query}`. A `body` or `query` the args leave
+ * out is not passed.
+ *
+ * @param client - the built client.
+ * @param call - the call, whose target is a verb.
+ * @returns the helper, `[path]` and, as its `requestOptions`, the `body` and `query` options; or
+ *   the fault that stops it.
+ */
+function resolveVerbHelper(
+  client: object,
+  call: IScenarioCall,
+): Omit<IPreparedCall, 'call'> | string[] {
+  const { path, body, query } = call.args ?? {};
+
+  if (typeof path !== 'string') {
+    return [`target '${call.target}' needs a text args.path`];
+  }
+
+  const resolved = resolveMethod(client, [call.target]);
+
+  if (resolved === null) {
+    return [`the SDK has no method ${call.target} for target '${call.target}'`];
+  }
+
+  return {
+    ...resolved,
+    leadingArguments: [path],
+    requestOptions: {
+      ...(body === undefined ? {} : { body }),
+      ...(query === undefined ? {} : { query }),
+    },
+  };
+}
+
+/**
+ * Resolves a call's target: the name map's method of that name first, else a verb helper.
+ *
+ * @param client - the built client.
+ * @param nameMap - the SDK's name map.
+ * @param call - the call.
+ * @returns the method, its leading arguments and, as its `requestOptions`, the options the target
+ *   itself adds (none for a name-map method); or the faults.
+ */
+function resolveTarget(
+  client: object,
+  nameMap: IConformanceNameMap,
+  call: IScenarioCall,
+): Omit<IPreparedCall, 'call'> | string[] {
+  const method = nameMap.methods.find((candidate) => candidate.neutral === call.target);
+
+  if (method === undefined) {
+    return verbHelperNames.includes(call.target)
+      ? resolveVerbHelper(client, call)
+      : [`unknown target '${call.target}'`];
+  }
+
+  const resolved = resolveMethod(client, method.memberPath);
+
+  if (resolved === null) {
+    return [`the SDK has no method ${method.memberPath.join('.')} for target '${call.target}'`];
+  }
+
+  return { ...resolved, leadingArguments: buildLeadingArguments(method, call), requestOptions: {} };
+}
+
+/**
  * Resolves one call against the client: its target, its method, its request options and its mode.
  *
  * @param client - the built client.
@@ -129,16 +203,10 @@ function prepareCall(
   nameMap: IConformanceNameMap,
   call: IScenarioCall,
 ): IPreparedCall | string[] {
-  const method = nameMap.methods.find((candidate) => candidate.neutral === call.target);
+  const target = resolveTarget(client, nameMap, call);
 
-  if (method === undefined) {
-    return [`unknown target '${call.target}'`];
-  }
-
-  const resolved = resolveMethod(client, method.memberPath);
-
-  if (resolved === null) {
-    return [`the SDK has no method ${method.memberPath.join('.')} for target '${call.target}'`];
+  if (Array.isArray(target)) {
+    return target;
   }
 
   const requestOptions = mapOptionNames(call.requestOptions ?? {}, nameMap.requestOptions);
@@ -154,9 +222,8 @@ function prepareCall(
   }
 
   return {
-    ...resolved,
-    leadingArguments: buildLeadingArguments(method, call),
-    requestOptions: requestOptions.options,
+    ...target,
+    requestOptions: { ...target.requestOptions, ...requestOptions.options },
     call,
   };
 }
@@ -250,8 +317,10 @@ async function runEachCall(
  * - An unknown client option is a fault: no client is built and no call runs.
  * - A constructor that throws gives every call that error as its outcome (kind `client` for a
  *   `<Client>Error`), and no call runs. This is how a scenario expects a missing required option.
- * - An unknown target, a method the SDK lacks, an unknown request option, a mode this driver does
- *   not run, or what a mode needs and the SDK lacks (`withResponse`, a page) is a fault, and that
+ * - A target the name map lacks that is a verb (`get`, `post`, `put`, `patch`, `delete`) calls the
+ *   client's helper of that name with the args `{path, body, query}` (F18 contract 3).
+ * - An unknown target, a method the SDK lacks, a verb target without a text `path`, an unknown
+ *   request option, a mode this driver does not run, or what a mode needs and the SDK lacks (`withResponse`, a page) is a fault, and that
  *   call does not run. Every call that did not run reports `{}`, so the
  *   outcomes stay one per call.
  * - A call that throws or rejects is an outcome, never a fault.

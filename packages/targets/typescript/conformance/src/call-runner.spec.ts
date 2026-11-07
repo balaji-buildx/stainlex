@@ -39,6 +39,13 @@ class Acme {
     receivedOptions.push(options);
     builtAccounts = this.accounts;
   }
+
+  /** The client's `post` verb helper, recording its path and options and the client it ran on. */
+  post(path: unknown, options: unknown): Promise<typeof account> {
+    receivedArguments.push([path, options]);
+    receivedOwners.push(this);
+    return Promise.resolve(account);
+  }
 }
 
 /** The client error a generated SDK throws for a missing required option. */
@@ -211,6 +218,53 @@ describe('runCalls', () => {
 
     expect(report.faults).toEqual(["call 0: unknown target 'accounts.nope'"]);
     expect(report.outcomes).toEqual([{}]);
+    expect(receivedArguments).toEqual([]);
+  });
+
+  it("a post target the name map lacks calls the client's post(path, {body, query, ...options})", async () => {
+    const report = await runCalls(
+      { default: Acme },
+      nameMap,
+      inputOf([
+        {
+          target: 'post',
+          args: { path: '/undocumented', body: { a: 1 }, query: { q: 'x' } },
+          requestOptions: { max_retries: 0 },
+          mode: 'await',
+        },
+        { target: 'post', args: { path: '/bare' }, mode: 'await' },
+      ]),
+    );
+
+    expect(receivedArguments).toEqual([
+      ['/undocumented', { body: { a: 1 }, query: { q: 'x' }, maxRetries: 0 }],
+      ['/bare', {}],
+    ]);
+    expect(receivedOwners.map((owner) => owner instanceof Acme && owner.accounts)).toEqual([
+      builtAccounts,
+      builtAccounts,
+    ]);
+    expect(report).toEqual({
+      outcomes: [{ result: accountResult }, { result: accountResult }],
+      faults: [],
+    });
+  });
+
+  it('a verb target without a text path, or one the client lacks, is a fault, and no method runs', async () => {
+    const report = await runCalls(
+      { default: Acme },
+      nameMap,
+      inputOf([
+        { target: 'post', args: { body: { a: 1 } }, mode: 'await' },
+        { target: 'put', args: { path: '/x' }, mode: 'await' },
+      ]),
+    );
+
+    expect(report.faults).toEqual([
+      "call 0: target 'post' needs a text args.path",
+      "call 1: the SDK has no method put for target 'put'",
+    ]);
+    expect(report.outcomes).toEqual([{}, {}]);
     expect(receivedArguments).toEqual([]);
   });
 
