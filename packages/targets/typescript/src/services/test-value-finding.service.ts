@@ -8,6 +8,7 @@ import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
+import { scalarWithMemberPartsRefusal } from '../constants/scalar-with-member-parts-refusal.constant.js';
 import { isStreamRead } from '../constants/streaming-method.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
@@ -22,18 +23,31 @@ import { UnwritableShapeKind, UnwritableSdkModelException } from '@stainlex/writ
  */
 export class TestValueFindingService {
   /**
-   * Records a composition no one value satisfies as an `unsatisfiableComposition` finding when the finder
-   * runs this render, and gives `{}`, which no test uses. The caller has already resolved the
-   * composition (`ComposedTypeService.resolveScalarComposition`), so its refusal is used as given
-   * rather than resolved again. A test being written throws instead: the finder refuses the shape
-   * first, so reaching it there is a bug.
+   * Gives a composition no one value satisfies. A scalar composed with an object, array, union or
+   * model part has no valid derivation (T11, D4; F35, task 124): it is a value that is left out of
+   * the test with its nearest optional holder, or skips the test, with a `Test/ValueOmitted`
+   * warning, as every other value with no valid derivation is. Any other refusal is still
+   * recorded as an `unsatisfiableComposition` finding when the finder runs this render, and gives
+   * `{}`, which no test uses. The caller has already resolved the composition
+   * (`ComposedTypeService.resolveScalarComposition`), so its refusal is used as given rather than
+   * resolved again. A test being written throws for a recorded one instead: the finder refuses the
+   * shape first, so reaching it there is a bug. Both rules are stainlex's own, UNCONFIRMED against
+   * Stainless.
    *
    * @param refusal - why no value is proved, as the resolution wrote it.
+   * @param name - the property or parameter the value is for.
    * @param context - the render's findings, or none when a test is being written.
-   * @returns `{}`, an object with no entry.
-   * @throws UnwritableSdkModelException when no finding is being collected.
+   * @returns a value with no valid derivation, or `{}`, an object with no entry.
+   * @throws UnwritableSdkModelException when a recorded refusal has no finding being collected.
    */
-  recordScalarRefusal(refusal: string | null, context: ITestValueContext): TestValue {
+  recordScalarRefusal(refusal: string | null, name: string, context: ITestValueContext): TestValue {
+    if (refusal === scalarWithMemberPartsRefusal) {
+      return this.toOmittedValue(
+        name,
+        `a composition no one value satisfies (${refusal})`,
+        context,
+      );
+    }
     const reason = refusal ?? 'no value satisfies every part';
     const { findings } = context;
     if (findings === null) {

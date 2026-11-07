@@ -253,7 +253,7 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
     });
   });
 
-  it('refuses, in what a test sends, an allOf of scalars that no one value satisfies (P5)', async () => {
+  it('refuses, in what a test sends, an allOf of scalars that no one value satisfies, but not one composed with an object, array or union part (P5, task 124)', async () => {
     const { unwritableShapes, files } = await buildCompositionFixture(
       'stainless.yml',
       'refused-scalar-compositions',
@@ -262,19 +262,15 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
       kind: UnwritableShapeKind.unsatisfiableComposition,
       specPointer,
       configKeyPath: null,
-      owner: 'F35 (M2)',
+      owner: 'F35 (phase 2)',
       description: `${subject}: ${reason}, so no test value satisfies every part`,
     });
     const model = (name: string, reason: string): IUnwritableShape =>
       refused(`model ${name}`, `/components/schemas/${name}`, reason);
-    const mixed = 'a scalar is composed with an object, array, union or model part';
 
     expect(unwritableShapes).toEqual([
-      model('StringAndList', mixed),
-      model('StringAndUnion', mixed),
       model('StringAndCount', 'its scalar parts are of different types'),
       model('DisjointKinds', 'its enums and constants share no value'),
-      model('StringAndObject', mixed),
       refused(
         'parameter inline_count of method rules.list',
         '/paths/~1rules/get/parameters/5',

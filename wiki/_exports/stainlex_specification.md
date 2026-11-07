@@ -6741,7 +6741,7 @@ reaches the `generated` branch unnoticed.
     lookaround, a back-reference or a Unicode property, or lengths the generator cannot reach; crossed
     bounds, lengths or item counts (`minItems` above `maxItems`); a format whose value is outside the
     lengths; and a list that needs items whose item has no finite value (a required recursive list). A
-    composition of scalars with two formats or two patterns is refused as `unsatisfiableComposition` (also F35, M2).
+    composition of scalars with two formats or two patterns is refused as `unsatisfiableComposition` (also F35, phase 2).
   - **2026-11-05 (D1, T9):** the pattern refusals above no longer apply when the property's name matches the
     pattern, because the name is tried first (the `u`-flag `RegExp` accepts a lookaround, so a name can match
     one the generator cannot walk). They still apply when the name does not match.
@@ -6766,9 +6766,10 @@ reaches the `generated` branch unnoticed.
 
 **M1b status** (2026-11-04, task 48). Test values respect the spec (task 44, above), and the acme M1
 SDK's 18 generated tests pass against Prism (`test/e2e/m1b-real-apis.e2e.spec.ts`). No `f35-acceptance-N` test exists yet. Left,
-owner F35: the shapes refused as `unsatisfiableComposition` and `testValue` (M2); test values from examples
+owner F35: the shapes refused as `unsatisfiableComposition` (phase 2) and `testValue` (M2); test values from examples
 (M2); a required property that refers back to a model being filled, which is left out of the test
 value with no finding (M2); a scalar composition that only a request body composes (M2).
+Since M2c task 124 the last two and a scalar composed with an object, array, union or model part are handled: see the note below.
 
 **M1b composition refusals** (2026-11-04, task 47 fix rounds, UNCONFIRMED, D38). The test-value rule for an `allOf` is stainlex's own, since no Stainless source gives one. Besides scalars, a composition of lists only is one list (merged items, largest `minItems`, smallest `maxItems`); and a composition no object literal can satisfy is refused, never written as `{}`: a list beside own properties, two unions of non-objects, a list beside a union, lists whose items share no value or are not all scalars. All are recorded as `scalarComposition` (owner F35 (M2)), a name that now covers more than scalars and is to be renamed once the user picks one.
 
@@ -6988,6 +6989,15 @@ below is stainlex's own, UNCONFIRMED against Stainless.
   model `multipleOf`, `uniqueItems` or a format missing from `formatShapePatterns`, so an example that breaks one of
   them is still taken; whether Prism rejects it is UNCONFIRMED. Examples never reach the mock spec or a generated type. That Stainless takes examples into its tests
   at all, and this precedence, stay UNCONFIRMED (D38).
+
+**2026-11-07, M2c task 124 (UNCONFIRMED, D38; each rule is stainlex's own, as D4a's).** A scalar composed with an
+object, array, union or model part has no valid derivation: it is a value left out of the test with its nearest
+optional holder, or it skips the test, with the stainlex-only Warning `Test/ValueOmitted` (D4a's mechanism), and
+no longer blocks the target as `unsatisfiableComposition`. That frees the Cloudflare `saved_queries` and `shared`
+methods. `unsatisfiableComposition` keeps what still blocks (scalars of different types or formats, enums with no
+common value, list compositions, parts that are not all objects, lists or scalars), owner F35 (phase 2). A required
+property that refers back to a model being filled is left out with the same warning (it is not silent), and a scalar
+composition that only a request body composes is written the same way as any other (its warning names `body`).
 
 <!-- source: 02-spec/f36-code-samples.md -->
 

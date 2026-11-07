@@ -123,10 +123,11 @@ export enum UnwritableShapeKind {
   /** Object types nested deeper than the writer's formatter can format. */
   nestingDepth = 'nestingDepth',
   /**
-   * An `allOf` that no one test value satisfies: scalars with no common value, a scalar beside
-   * another part, lists whose items cannot be narrowed to one, a list beside own properties, two
-   * unions of non-objects, or parts that are not all objects, lists or scalars. Its parts may be
-   * lists or non-object parts, not only scalars.
+   * An `allOf` that no one test value satisfies: scalars with no common value, lists whose items
+   * cannot be narrowed to one, a list beside own properties, two unions of non-objects, or parts that
+   * are not all objects, lists or scalars. A scalar beside an object, array, union or model part is
+   * not this: it is a value with no valid derivation, left out with `Test/ValueOmitted` (F35,
+   * task 124). Its parts may be lists or non-object parts, not only scalars.
    */
   unsatisfiableComposition = 'unsatisfiableComposition',
   /** A union whose every variant the config or the spec excludes from the target. */

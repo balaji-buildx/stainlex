@@ -252,7 +252,7 @@ describe('a path parameter that is an allOf with no scalar value (F19)', () => {
         kind: UnwritableShapeKind.unsatisfiableComposition,
         specPointer: '/paths/~1mixtures~1{mixture}/get/parameters/0',
         configKeyPath: null,
-        owner: 'F35 (M2)',
+        owner: 'F35 (phase 2)',
         description:
           'parameter mixture of method things.by_mixture: its scalar parts are of different types, so no test value satisfies every part',
       },
@@ -263,14 +263,6 @@ describe('a path parameter that is an allOf with no scalar value (F19)', () => {
         owner: 'F19 (phase 2)',
         description:
           'method things.by_hybrid: path parameter hybrid is a composition no one value satisfies (a scalar is composed with an object, array, union or model part), which no URL segment carries without a serialisation Stainless does not document',
-      },
-      {
-        kind: UnwritableShapeKind.unsatisfiableComposition,
-        specPointer: '/paths/~1hybrids~1{hybrid}/get/parameters/0',
-        configKeyPath: null,
-        owner: 'F35 (M2)',
-        description:
-          'parameter hybrid of method things.by_hybrid: a scalar is composed with an object, array, union or model part, so no test value satisfies every part',
       },
       {
         kind: UnwritableShapeKind.pathParameterType,
