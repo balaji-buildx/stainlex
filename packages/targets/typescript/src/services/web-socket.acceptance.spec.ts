@@ -257,6 +257,18 @@ describe('the TypeScript WebSocket classes (F14, MB-8)', () => {
     );
   });
 
+  it('under per-endpoint security with no root list the handshake passes __security: {}, so it sends no credential (UNCONFIRMED)', async () => {
+    const files = await writeSdk({
+      ...perEndpointVariant,
+      configLines: perEndpointVariant.configLines.filter((line) => !line.startsWith('security:')),
+    });
+    const nodeClass = contentOf(files, 'src/resources/realtime/ws.ts').replace(/\s+/g, ' ');
+
+    expect(nodeClass).toContain(
+      "super(client, '/realtime', 'type', { ...options, __security: {} });",
+    );
+  });
+
   it('without per-endpoint security the handshake passes the options alone, so every credential is sent', async () => {
     const files = await writeSdk({ componentLines: bearerScheme, configLines: bearerOption });
 

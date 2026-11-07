@@ -312,6 +312,11 @@ default headers. It sent no `__security`, so under per-endpoint security ([F11](
   so a caller cannot replace it. The runtime hands it to `buildRequest`, so `#selectHelpers` picks the first
   alternative whose options are all set, and a handshake with none set is refused before any socket opens.
 - Without per-endpoint security nothing is passed, and every credential is sent, as for an HTTP method.
+- Under per-endpoint security with no root `security` list, the alternatives are empty and the classes pass
+  `__security: {}`, as an HTTP operation with no effective security does, so the handshake sends no credential.
+  Unlike an operation, a websocket method cannot declare security of its own, so a spec that lists security only
+  per operation gets an unauthenticated socket. This is open for the user to decide: keep it, pass no `__security`
+  when the root list is empty, or refuse that shape.
 
 Stainless's own handshake credentials are UNCONFIRMED; this is stainlex's reading. The refusal fallback (refusing a
 websocket method on a per-endpoint-security client with several schemes) was not needed.
