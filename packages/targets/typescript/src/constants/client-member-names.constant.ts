@@ -5,8 +5,7 @@ import { clientHttpHelperMethods } from './client-http-helpers.constant.js';
  * resources: the resolved defaults, the options they were resolved from (`_options`), the
  * constructor, `withOptions`, `defaultQuery` (task 26), the authentication and request machinery
  * (`authQuery`, protocol task 42, whether or not the client writes it), the idempotency header
- * field and `defaultIdempotencyKey` (F12, task 29, whether or not the SDK sets a header),
- * `replayWithFreshToken` (F11 contract 6, protocol task 44, whether or not the SDK has OAuth2), one
+ * field and `defaultIdempotencyKey` (F12, task 29, whether or not the SDK sets a header), one
  * HTTP helper per method and the page-list helpers (F13, D62). A `$client` method with one of these
  * names would replace one, or clash with a private one, so it is refused. The per-scheme auth
  * helpers are named after the client's security schemes and are listed with them.
@@ -38,7 +37,6 @@ export const clientMemberNames: readonly string[] = [
   'fetchWithTimeout',
   'shouldRetry',
   'retryRequest',
-  'replayWithFreshToken',
   'calculateDefaultRetryTimeoutMillis',
   'buildRequest',
   'buildHeaders',
@@ -46,6 +44,13 @@ export const clientMemberNames: readonly string[] = [
   'buildBody',
   ...clientHttpHelperMethods,
 ];
+
+/**
+ * The members a client with an OAuth2 client-credentials scheme also inherits: the 401 replay of
+ * F11 contract 6 (protocol task 44). Only such a client has them, so only there do they take a name
+ * (task 44 review I1). `ClientMemberShapeService` adds them to `clientMemberNames` for it.
+ */
+export const tokenReplayMemberNames: readonly string[] = ['replayWithFreshToken'];
 
 /**
  * The names the client constructor already takes besides the members of the client class:

@@ -45,11 +45,22 @@ export enum ClientBaseSlot {
   maxRetryDelay = 'maxRetryDelay',
   /**
    * Block: the instance fields the credentials need, before the constructor: an OAuth2
-   * client-credentials scheme's token manager (F11 contract 6). Empty until protocol task 45 writes
-   * such a scheme (protocol task 44).
+   * client-credentials scheme's token manager, and the record of the token each call sent, which the
+   * 401 replay reads (F11 contract 6). Empty until protocol task 45 writes such a scheme (protocol
+   * task 44). Unconfirmed name.
    */
   authFields = 'authFields',
-  /** Block: `validateHeaders`, `authHeaders` and one helper per security scheme. */
+  /**
+   * Block: in `makeRequest`, after a response that is not ok, the branch that replays a call whose
+   * OAuth2 token a 401 rejected (`replayWithFreshToken`, written in `authMembers`). Empty unless the
+   * client has an OAuth2 client-credentials scheme, so no other SDK carries the replay (protocol task
+   * 44 review I1). Empty until protocol task 45. Unconfirmed name.
+   */
+  authReplay = 'authReplay',
+  /**
+   * Block: `validateHeaders`, `authHeaders` and one helper per security scheme; with an OAuth2
+   * client-credentials scheme, also `replayWithFreshToken` (protocol task 44).
+   */
   authMembers = 'authMembers',
   /**
    * Block: inside `buildRequest`'s call of `buildURL`, the expression that lays the credentials sent

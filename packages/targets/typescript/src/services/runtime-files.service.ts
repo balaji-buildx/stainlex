@@ -39,8 +39,9 @@ const runtimeSpecSuffix = '.spec.ts';
  * placeholder names they are copied byte for byte: `BaseStainlexClient` becomes `Base<Client>`, which
  * the runtime types its client as; `StainlexClient` becomes the client class; `StainlexError` becomes
  * the root error class (F16). The runtime's specs, its client stand-in, the client base template and,
- * until protocol task 45, the OAuth2 token manager are left behind. `core/pagination.ts` ships in every SDK, paginated or not, as the reference's
- * does, because the client base's `getAPIList` and `requestAPIList` use it (N1).
+ * until protocol task 45, the OAuth2 token manager are left behind. `core/pagination.ts` ships in
+ * every SDK, paginated or not, as the reference's does, because the client base's `getAPIList` and
+ * `requestAPIList` use it (N1).
  */
 export class RuntimeFilesService {
   /**

@@ -461,6 +461,38 @@ describe('authentication in TypeScript (F11, F10)', () => {
     },
   );
 
+  it('an option named replay_with_fresh_token is taken beside an OAuth2 client-credentials scheme, which writes the token replay (task 44 review I1)', async () => {
+    const model = await buildModel({
+      schemes: [
+        '    OAuth:',
+        '      type: oauth2',
+        '      flows: { clientCredentials: { tokenUrl: https://auth.acme.example/token, scopes: {} } }',
+      ],
+      options: [
+        '    id: { type: string, auth: { security_scheme: OAuth, role: client_id } }',
+        '    secret: { type: string, auth: { security_scheme: OAuth, role: client_secret } }',
+        '    replay_with_fresh_token: { type: string }',
+      ],
+    });
+
+    const shape = requireShape(
+      typeScriptWriter.findUnwritableShapes(model),
+      UnwritableShapeKind.clientMemberCollision,
+    );
+    expect(shape.description).toMatch(
+      /option replay_with_fresh_token: replayWithFreshToken is already a member of the client class/,
+    );
+  });
+
+  it('an option named replay_with_fresh_token is free without an OAuth2 client-credentials scheme', async () => {
+    const model = await buildModel({
+      schemes: bearerScheme,
+      options: [tokenOption, '    replay_with_fresh_token: { type: string }'],
+    });
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+  });
+
   it('lists an apiKey scheme given a scheme_keyword rather than dropping the keyword', async () => {
     const model = await buildModel({
       schemes: [...apiKeyScheme, '      x-stainless-auth: { scheme_keyword: Token }'],

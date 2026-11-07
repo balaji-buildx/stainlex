@@ -157,6 +157,7 @@ export class BaseStainlexClient {
 
   private fetch: Fetch;
   protected _options: ClientOptions;
+  // @stainlex-slot authFields
   /**
    * For each call that sent an OAuth2 token, how to discard the token its latest attempt sent, so a
    * 401 can stop it being reused. The calls are the keys, so a finished call holds nothing.
@@ -164,7 +165,6 @@ export class BaseStainlexClient {
   #tokenInvalidators = new WeakMap<FinalRequestOptions, () => void>();
   /** The calls already replayed after a 401, each of which is replayed at most once. */
   #replayedCalls = new WeakSet<FinalRequestOptions>();
-  // @stainlex-slot authFields
   /**
    * The OAuth2 client-credentials tokens of the `OAuth` security scheme. Each client has its own, so a
    * `withOptions` copy fetches its own tokens.
@@ -320,6 +320,34 @@ export class BaseStainlexClient {
       this.#oAuthTokens.invalidate(token);
     });
     return buildHeaders([{ Authorization: `Bearer ${token}` }]);
+  }
+
+  /**
+   * Sends a call again at once after a 401 rejected the OAuth2 token it sent: the token is discarded,
+   * if it is still the cached one, so the replay is sent with a fresh one.
+   *
+   * The replay is not a retry: it waits for nothing and leaves the retries remaining as they were, so
+   * it sends the same idempotency key and `X-Stainless-Retry-Count` as the rejected attempt. A call is
+   * replayed once, so a second 401 is thrown as `AuthenticationError`. Whether a failure of the replay
+   * is then retried under the remaining retries, as here, is UNCONFIRMED.
+   *
+   * @returns the replay's outcome, or `undefined` when the call sent no OAuth2 token or was replayed
+   *   already.
+   */
+  private async replayWithFreshToken(
+    options: FinalRequestOptions,
+    retriesRemaining: number,
+    response: Response,
+  ): Promise<APIResponseProps | undefined> {
+    const invalidateToken = this.#tokenInvalidators.get(options);
+    if (invalidateToken === undefined || this.#replayedCalls.has(options)) {
+      return undefined;
+    }
+    this.#replayedCalls.add(options);
+    invalidateToken();
+    // Nothing is read from a response that is replayed.
+    await response.body?.cancel().catch(() => undefined);
+    return this.makeRequest(options, retriesRemaining);
   }
 
   /**
@@ -518,12 +546,14 @@ export class BaseStainlexClient {
     if (response.ok) {
       return { response, options, controller: attemptController };
     }
+    // @stainlex-slot authReplay
     if (response.status === 401) {
       const replayed = await this.replayWithFreshToken(options, retriesLeft, response);
       if (replayed !== undefined) {
         return replayed;
       }
     }
+    // @stainlex-slot-end
     if (retriesLeft > 0 && (await this.shouldRetry(response))) {
       // Nothing is read from a response that is retried.
       await response.body?.cancel().catch(() => undefined);
@@ -633,34 +663,6 @@ export class BaseStainlexClient {
       ),
     );
     return this.makeRequest(options, retriesRemaining - 1);
-  }
-
-  /**
-   * Sends a call again at once after a 401 rejected the OAuth2 token it sent: the token is discarded,
-   * if it is still the cached one, so the replay is sent with a fresh one.
-   *
-   * The replay is not a retry: it waits for nothing and leaves the retries remaining as they were, so
-   * it sends the same idempotency key and `X-Stainless-Retry-Count` as the rejected attempt. A call is
-   * replayed once, so a second 401 is thrown as `AuthenticationError`. Whether a failure of the replay
-   * is then retried under the remaining retries, as here, is UNCONFIRMED.
-   *
-   * @returns the replay's outcome, or `undefined` when the call sent no OAuth2 token or was replayed
-   *   already.
-   */
-  private async replayWithFreshToken(
-    options: FinalRequestOptions,
-    retriesRemaining: number,
-    response: Response,
-  ): Promise<APIResponseProps | undefined> {
-    const invalidateToken = this.#tokenInvalidators.get(options);
-    if (invalidateToken === undefined || this.#replayedCalls.has(options)) {
-      return undefined;
-    }
-    this.#replayedCalls.add(options);
-    invalidateToken();
-    // Nothing is read from a response that is replayed.
-    await response.body?.cancel().catch(() => undefined);
-    return this.makeRequest(options, retriesRemaining);
   }
 
   /**

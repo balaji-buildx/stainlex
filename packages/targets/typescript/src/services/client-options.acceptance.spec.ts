@@ -358,10 +358,6 @@ describe('client keys and option values in TypeScript (F10 contracts 1 and 2)', 
       /option default_idempotency_key: defaultIdempotencyKey is already a member of the client class/,
     ],
     [
-      'replay_with_fresh_token',
-      /option replay_with_fresh_token: replayWithFreshToken is already a member of the client class/,
-    ],
-    [
       'default_headers',
       /option default_headers: defaultHeaders is already taken by the client constructor/,
     ],

@@ -63,12 +63,12 @@ const templateSpecialPattern = /[\\`]|\$\{/g;
  * `authMembers` slot's `validateHeaders`, `authHeaders`, `authQuery`, one helper per scheme that
  * sends a header and, under per-endpoint security, `#selectHelpers`; the `authQuery` slot, which
  * lays the query credentials into the request's query; the `authFields` slot, the fields the
- * credentials need, which is empty until protocol task 45. `SecurityRequirementService` writes each
- * method's `__security`.
+ * credentials need, and the `authReplay` slot, the 401 replay, both empty until protocol task 45.
+ * `SecurityRequirementService` writes each method's `__security`.
  *
  * @remarks
- * The single owner of the `authMembers`, `authQuery` and `authFields` fills (CP2): further
- * credential kinds extend this writer, and no other writer fills those slots. Each helper is
+ * The single owner of the `authMembers`, `authQuery`, `authFields` and `authReplay` fills (CP2):
+ * further credential kinds extend this writer, and no other writer fills those slots. Each helper is
  * `protected async <scheme>Auth(opts)`, named by `TypeScriptNamingService.toAuthHelperName` (ruling
  * OD-5); each `__security` key is the plain camelCased scheme name (protocol X2). Without
  * per-endpoint security or an OAuth2 client-credentials scheme the members keep their M1b form, so a
@@ -97,9 +97,10 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
           ? '(await this.authQuery(options).then((authQuery) => authQuery && { ...authQuery, ...this.defaultQuery(), ...options.query })) ??'
           : '',
       },
-      // An OAuth2 client-credentials scheme's token manager goes here from protocol task 45; every
-      // such scheme is refused until then.
+      // An OAuth2 client-credentials scheme's token manager and sent-token record, and its 401
+      // replay branch, go here from protocol task 45; every such scheme is refused until then.
       { slot: ClientBaseSlot.authFields, code: '' },
+      { slot: ClientBaseSlot.authReplay, code: '' },
     ];
   }
 

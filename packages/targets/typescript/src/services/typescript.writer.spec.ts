@@ -699,6 +699,16 @@ describe('TypeScriptWriter client base (D71)', () => {
     expect(contentOf(files, 'src/index.ts')).not.toContain('PagePromise');
   });
 
+  it('a client with no OAuth2 client-credentials scheme writes none of the token replay (task 44 review I1)', () => {
+    const client = contentOf(files, 'src/client.ts');
+
+    expect(client).not.toContain('replayWithFreshToken');
+    expect(client).not.toContain('#tokenInvalidators');
+    expect(client).not.toContain('#replayedCalls');
+    expect(client).not.toContain('status === 401');
+    expect(client).not.toContain('ClientCredentialsTokenManager');
+  });
+
   it('the members have the pinned modifiers', () => {
     const members = listClassMembers(contentOf(files, 'src/client.ts'), 'BaseAcme');
 
@@ -749,7 +759,6 @@ describe('TypeScriptWriter client base (D71)', () => {
       'fetch',
       'makeRequest',
       'methodRequest',
-      'replayWithFreshToken',
       'retryRequest',
       'shouldRetry',
     ]);
