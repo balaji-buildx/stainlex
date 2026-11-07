@@ -100,6 +100,14 @@ describe('KeyOwnershipRegistryService', () => {
     );
   });
 
+  it('documents every typescript key under its node synonym, and suggests in the spelling written (OD-53)', () => {
+    expect(registry.ownerOf('targets.node.options.enable_treeshaking')?.feature).toBe('F21');
+    expect(registry.hasDocumentedDescendants('targets.node.options.browser')).toBe(true);
+    expect(registry.nearestDocumentedKey('targets.node.options.package_managr')).toBe(
+      'targets.node.options.package_manager',
+    );
+  });
+
   it('suggests the nearest of the given names, within three edits, ties to the earlier name', () => {
     const names = ['x-stainless-model', 'x-stainless-model-skip', 'x-stainless-method'];
 

@@ -1,0 +1,17 @@
+organization:
+  name: acme
+environments:
+  production: https://api.acme.example
+targets:
+  node:
+    package_name: acme
+    options:
+      browser:
+        state: disallow
+        message: Use the Acme SDK from your server.
+        headers:
+          X-Acme-Browser: '1'
+      enable_treeshaking: true
+      node_migration:
+        previous_version: 1.0.0
+      package_managr: pnpm

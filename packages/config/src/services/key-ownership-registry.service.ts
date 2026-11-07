@@ -1,4 +1,5 @@
 import { targetsSection } from '../constants/config-sections.constant.js';
+import { nodeTargetSynonyms } from '../constants/node-target-synonyms.constant.js';
 import type { IFeatureKeyOwnership } from '../interfaces/i-feature-key-ownership.js';
 import type { IKeyOwnershipEntry } from '../interfaces/i-key-ownership-entry.js';
 import type { KeyPathService } from './key-path.service.js';
@@ -42,7 +43,7 @@ export class KeyOwnershipRegistryService {
    *   (ruling R4). A name nothing documents stays unowned, which makes it an unknown target.
    */
   ownerOf(keyPath: string): IKeyOwnershipEntry | null {
-    const tokens = this.keyPathService.parse(keyPath);
+    const tokens = this.parseAsDocumented(keyPath);
     return this.resolveMostSpecificOwner(tokens) ?? this.resolveTargetOwner(tokens);
   }
 
@@ -57,7 +58,10 @@ export class KeyOwnershipRegistryService {
   nearestDocumentedKey(keyPath: string): string | null {
     const tokens = this.keyPathService.parse(keyPath);
     const parentTokens = tokens.slice(0, -1);
-    const nearest = this.findNearestName(tokens.at(-1) ?? '', this.listSiblingNames(parentTokens));
+    const nearest = this.findNearestName(
+      tokens.at(-1) ?? '',
+      this.listSiblingNames(this.parseAsDocumented(keyPath).slice(0, -1)),
+    );
     return nearest === null ? null : this.keyPathService.format([...parentTokens, nearest]);
   }
 
@@ -110,8 +114,25 @@ export class KeyOwnershipRegistryService {
    * @returns `true` when some pattern names a descendant of it.
    */
   hasDocumentedDescendants(keyPath: string): boolean {
-    const tokens = this.keyPathService.parse(keyPath);
+    const tokens = this.parseAsDocumented(keyPath);
     return this.entries.some((entry) => this.keyPathService.isAncestorOf(entry.keyPattern, tokens));
+  }
+
+  /**
+   * Parses a key path as the documented key it stands for: under `targets`, a synonym's name is
+   * read as the target it spells, `node` as `typescript` (`nodeTargetSynonyms`, F21, ruling OD-53),
+   * so every key documented under that target is documented under its synonym too.
+   *
+   * @param keyPath - the key, as written.
+   * @returns its tokens, with the target name resolved.
+   */
+  parseAsDocumented(keyPath: string): readonly string[] {
+    const tokens = this.keyPathService.parse(keyPath);
+    const [section, targetName] = tokens;
+    if (section !== targetsSection || targetName === undefined) {
+      return tokens;
+    }
+    return [section, nodeTargetSynonyms[targetName] ?? targetName, ...tokens.slice(2)];
   }
 
   private resolveMostSpecificOwner(tokens: readonly string[]): IKeyOwnershipEntry | null {

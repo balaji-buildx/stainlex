@@ -126,11 +126,15 @@ export class UnhonouredKeyReportService {
     if (tokens.length === 2 && tokens[0] === targetsSection) {
       return this.inspectTargetName(keyPath, tokens, scope);
     }
-    if (this.honouredKeys.some((keyPattern) => this.keyPathService.matches(keyPattern, tokens))) {
+    // A synonym target's key is honoured when its twin is (OD-53): `node` is read as `typescript`.
+    const documentedTokens = this.keyOwnershipRegistryService.parseAsDocumented(keyPath);
+    if (this.isHonoured(tokens, documentedTokens)) {
       return this.keyOwnershipRegistryService.hasDocumentedDescendants(keyPath);
     }
     if (
-      this.honouredKeys.some((keyPattern) => this.keyPathService.isAncestorOf(keyPattern, tokens))
+      this.honouredKeys.some((keyPattern) =>
+        this.keyPathService.isAncestorOf(keyPattern, documentedTokens),
+      )
     ) {
       return true;
     }
@@ -209,6 +213,18 @@ export class UnhonouredKeyReportService {
       tokens[0] === targetsSection &&
       !scope.enabledTargets.includes(targetName) &&
       !scope.shippedTargets.includes(targetName)
+    );
+  }
+
+  /**
+   * Tells whether a key is honoured as written, or as the documented key it stands for (a `node`
+   * key as its `typescript` twin, OD-53).
+   */
+  private isHonoured(tokens: readonly string[], documentedTokens: readonly string[]): boolean {
+    return this.honouredKeys.some(
+      (keyPattern) =>
+        this.keyPathService.matches(keyPattern, tokens) ||
+        this.keyPathService.matches(keyPattern, documentedTokens),
     );
   }
 
