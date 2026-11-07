@@ -1,6 +1,6 @@
 ---
 title: Pending work by phase
-status: living list, updated 2026-11-07 (M2b close, part 1)
+status: living list, updated 2026-11-07 (M2a close, task 57; M2b close, part 1)
 ---
 
 # Pending work by phase
@@ -110,10 +110,12 @@ later is in §2 and on each feature page's **M1b status** note.
   comment is its `Path param:`, `Query param:` or `Body param:` prefix alone, where the reference SDK
   writes the description after it; and a rename rule for params fields whose local name is reserved
   or taken (refused as `unsafeLocalName`).
-- [ ] F11 (moved from M1b; task 42 built bearer, basic and header API-key auth): OAuth2 client
-  credentials (M2a protocol task 45) and an API key in a cookie (phase 2), refused as
-  `unsupportedSecurityScheme`; F11 acceptance 2–5. Per-endpoint security and an API key in the query
-  are written since M2a protocol tasks 42 and 43 (2026-11-07), and `multipleSecuritySchemes` is gone.
+- [x] F11 (moved from M1b; task 42 built bearer, basic and header API-key auth): OAuth2 client
+  credentials, refused as `oauth2ClientCredentials`; F11 acceptance 1–5. Per-endpoint security and an
+  API key in the query are written since M2a protocol tasks 42 and 43, and `multipleSecuritySchemes` is
+  gone. **Done 2026-11-07 (M2a protocol tasks 44–46):** the refusal is retired, and the `f11-*`
+  conformance scenarios pass (F11 dated note).
+- [ ] F11 (owner phase 2): an API key in a cookie is refused as `unsupportedSecurityScheme`.
 - [ ] F11 (M2, ruling P12-b): a config that binds no option to a scheme some configured operation requires
   (its own `security`, else the root list, unless `{}` is an alternative) is refused as
   `missingCredentialOption`, because the client would send no credential. A bound digest option does not
@@ -140,6 +142,9 @@ later is in §2 and on each feature page's **M1b status** note.
   alias; and `continue_on_empty_items` on an `offset` or `page_number` scheme with no stop field,
   refused with `Config/NotYetHonoured` (Error) at the key since the M1b final fix wave (I1): honouring
   it needs a stop rule Stainless documents.
+  **Dated note, 2026-11-07 (M2a tasks 53–55):** the `<Items>Page` alias is done (task 54), and the F13
+  `pagination` conformance row passes (task 55, F13 dated note). The spec-schema keys moved to an M3 row
+  (OD-7). T43-a (M2-Q39) and the `continue_on_empty_items` stop-field refusal stay open here, owner F13.
 - [ ] F7 (moved from M1b): the TypeScript naming overrides other than a declared model's `type_name`
   (`namingOverride`); a union all of whose variants TypeScript omits (`emptyUnion`); `param_model`'s
   conversion helpers ([Q29](../06-decisions/open-questions.md)); and a params form for
@@ -167,6 +172,9 @@ later is in §2 and on each feature page's **M1b status** note.
   [M2b close page](pending-work-m2b-close.md).
 - [ ] F18: the real `APIPromise` with `.asResponse()`/`.withResponse()`, and `_thenUnwrap` given the
   published body (task 19).
+  **Dated note, 2026-11-07 (M2a close, task 56):** `.withResponse()` is proven against the reference SDK by
+  parity case `wire.models.retrieve.raw-response` (client task 23). `.asResponse()` and `_thenUnwrap` have no
+  recorded proof in this task, so the row stays open. Owner: F18, M2b with F14's streaming responses.
 - [ ] F34: an `api.md`/snippet writer that honours `IMethodModel.isDocumented` (M42).
 - [ ] F35 completed. Make generated test values type-derived from examples, enums and formats.
 - [x] G47-I6, process control. **Done 2026-11-06 (M2a foundation task 6):** Prism is launched through
@@ -190,6 +198,11 @@ later is in §2 and on each feature page's **M1b status** note.
 - [ ] Composition root (M1b final review M17, predates M1b): `TransformTargetService` is built twice in
   `openapi.module.ts`, and `typescript.module.ts` and `artefacts.module.ts` each build a
   `ModelNamingService` apart from `sdk-model.module.ts`'s. Share one instance each.
+
+- [ ] F18, F21 (added 2026-11-07 by M2a task 57, from the client task 34 review, concern 3): the generated
+  `index.ts` does not re-export `Logger` and `LogLevel`, as the reference SDK's `client.ts` does. The fix is
+  `type Logger` and `type LogLevel` beside `type ClientOptions` in `ClientFileService.buildIndexFile`, plus a
+  parity row. Owner: the M2c F21 surface-parity pass.
 
 ### Deferred minors carried from M1a, by owner
 
@@ -229,6 +242,31 @@ Moved here from §0 at the M1b final review (row 58). Each names its owner.
 - [ ] CI green on both operating systems. Make the phase gate pass, with each built feature at `status: built`.
 - [ ] F4's machine-applicable `fix` patch. It is the only thing holding F4 at `in-progress` (M74).
 - [ ] Mark F3, F6, F7, F8 and F42 `built` once their remaining criteria pass. Each page says what is left.
+- [ ] F13 (OD-7, added 2026-11-07 by M2a task 55): honour `x-stainless-pagination-property` keys other
+  than `purpose` (`from_header`, `is_top_level_array`, `required`) on a spec schema. They raise
+  `Config/NotYetHonoured` (Note) until then; the design needs a per-method schema overlay and a rule for an
+  ambiguous wire-name match.
+- [ ] Parity gate, M2 widening (added 2026-11-07 by M2a task 55 review): parity case `page-result` stays an
+  expected failure because the derived parity `stainless.yml` has no `pagination` block, so the generated
+  `models.list` returns the plain body where the reference SDK returns a `Page`. Once a scheme is derived,
+  two more differences are expected to surface: the reference fills an absent `has_more` with `false`
+  where the generated page keeps `null`, and the page's `options` object may not match key for key. Owner:
+  the parity gate's M2 widening, not F13.
+- [ ] F6, F21 (added 2026-11-07 by M2a task 56, from M1b Task 40 review minor 4): a renamed path field is
+  untested in `request-entry.service.ts`'s
+  `renderPath` value map. A positional path rename in the existing fixture would cover it. Not re-checked
+  since the M1b review. Owner: the M3 test-hardening pass, with the F21 `open`, `ping` and `close` row.
+- [ ] Parity gate (added 2026-11-07 by M2a task 56, OD-9): the M2a plan pages said the final tally was
+  42 / 3. The run shows 43 passed and 3 skipped, and the pages now carry a dated note
+  ([parity gate plan §13](../07-implementation/phase-1/parity-gate-plan-v1.md#13-amendments-during-m2a-2026-11-07)).
+  The tally for the M2a to M2b integration is M2b task 86's (§14). Owner: M2b.
+- [ ] F18 (added 2026-11-07 by M2a task 57, from the client task 34 re-review): log redaction is shallow.
+  A redacted name nested inside a body object is not walked, and a query value in message text is caught only
+  after a literal `?` or `&` (an encoded name is missed). Accepted as low risk. Owner: F18, the M3
+  test-hardening pass.
+- [ ] F20 (added 2026-11-07 by M2a task 57, from M2b task 85 concern 2): an enabled target with no writer
+  (for example `python`) raises `Config/NotYetHonoured` for its block and skips it, so a typo inside it
+  (`targets.python.optoins`) is not reported (P1). Owner: M3, under F20.
 
 ---
 

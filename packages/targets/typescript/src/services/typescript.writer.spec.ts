@@ -257,6 +257,7 @@ describe('TypeScriptWriter', () => {
       'src/index.ts',
       'src/internal/decoders/jsonl.ts',
       'src/internal/decoders/line.ts',
+      'src/internal/detect-platform.ts',
       'src/internal/errors.ts',
       'src/internal/headers.ts',
       'src/internal/parse.ts',
@@ -267,12 +268,14 @@ describe('TypeScriptWriter', () => {
       'src/internal/uploads.ts',
       'src/internal/utils/base64.ts',
       'src/internal/utils/env.ts',
+      'src/internal/utils/log.ts',
       'src/internal/utils/query.ts',
       'src/internal/utils/sleep.ts',
       'src/internal/utils/uuid.ts',
       'src/internal/utils/values.ts',
       'src/resources/accounts.ts',
       'src/resources/index.ts',
+      'src/version.ts',
       'tests/api-resources/accounts.test.ts',
     ]);
   });
@@ -450,25 +453,27 @@ describe('TypeScriptWriter', () => {
   });
 
   it('lists a security scheme it cannot write rather than dropping the credential', () => {
-    const oauth2Model: ISdkModel = {
+    const cookieKeyModel: ISdkModel = {
       ...model,
       client: {
         ...model.client,
         securitySchemes: model.client.securitySchemes.map((scheme) => ({
           ...scheme,
-          kind: SecuritySchemeKind.oauth2,
-          tokenUrl: 'https://auth.acme.example/token',
+          kind: SecuritySchemeKind.apiKey,
+          apiKeyName: 'session',
+          apiKeyLocation: ParameterLocation.cookie,
         })),
       },
     };
 
-    expect(findShapes(oauth2Model)).toEqual([
+    expect(findShapes(cookieKeyModel)).toEqual([
       {
-        kind: UnwritableShapeKind.oauth2ClientCredentials,
+        kind: UnwritableShapeKind.unsupportedSecurityScheme,
         specPointer: '/components/securitySchemes/BearerAuth',
         configKeyPath: null,
-        owner: 'F11 (M2)',
-        description: 'security scheme BearerAuth: OAuth2 client credentials are not written yet',
+        owner: 'F11 (phase 2)',
+        description:
+          'security scheme BearerAuth: apiKey credentials in a cookie are not written yet',
       },
     ]);
   });
@@ -587,26 +592,29 @@ describe('TypeScriptWriter', () => {
   });
 
   it('refuses to write a model with an unwritable shape: an internal guard that exits 1', async () => {
-    const oauth2Model: ISdkModel = {
+    const cookieKeyModel: ISdkModel = {
       ...model,
       client: {
         ...model.client,
         securitySchemes: model.client.securitySchemes.map((scheme) => ({
           ...scheme,
-          kind: SecuritySchemeKind.oauth2,
-          tokenUrl: 'https://auth.acme.example/token',
+          kind: SecuritySchemeKind.apiKey,
+          apiKeyName: 'session',
+          apiKeyLocation: ParameterLocation.cookie,
         })),
       },
     };
 
-    const writing = typeScriptWriter.write(oauth2Model, context);
+    const writing = typeScriptWriter.write(cookieKeyModel, context);
 
     await expect(writing).rejects.toMatchObject({
       code: 'unwritableSdkModel',
       exitCode: 1,
       target: 'typescript',
     });
-    await expect(writing).rejects.toThrow('security scheme BearerAuth: OAuth2 client credentials');
+    await expect(writing).rejects.toThrow(
+      'security scheme BearerAuth: apiKey credentials in a cookie',
+    );
   });
 
   it('lists nothing for two security schemes under per-endpoint security, which each method selects from (protocol task 43)', () => {
@@ -683,6 +691,9 @@ describe('TypeScriptWriter client base (D71)', () => {
       "@param {string} [opts.baseURL=process.env['ACME_BASE_URL'] ?? https://api.acme.example]",
     );
     expect(client).toContain('@param {number} [opts.timeout=60000]');
+    expect(client).toContain(
+      '@param {MergedRequestInit} [opts.fetchOptions] - Extra `RequestInit` options passed to every `fetch` call.',
+    );
     expect(client).toContain('@param {number} [opts.maxRetries=2]');
     expect(client).toMatch(/@default 2\n\s*\*\/\n\s*maxRetries\?: number \| undefined;/);
   });
@@ -791,6 +802,7 @@ describe('TypeScriptWriter client base (D71)', () => {
       'buildHeaders',
       'calculateDefaultRetryTimeoutMillis',
       'fetch',
+      'getUserAgent',
       'makeRequest',
       'methodRequest',
       'retryRequest',

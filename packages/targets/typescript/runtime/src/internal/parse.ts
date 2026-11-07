@@ -6,13 +6,17 @@ import { requestIDHeader } from './headers';
 import type { FinalRequestOptions } from './request-options';
 
 /**
- * What a sent request produced: its response, body unread, the options it was sent with, and the
- * controller that aborts it.
+ * What a sent request produced: its response, body unread, the options it was sent with, the
+ * controller that aborts it, and what its log lines share: the attempt's log ID, the ID of the call's
+ * first attempt when it was a retry, and when it was sent.
  */
 export type APIResponseProps = {
   response: Response;
   options: FinalRequestOptions;
   controller: AbortController;
+  requestLogID: string;
+  retryOfRequestLogID: string | undefined;
+  startTime: number;
 };
 
 /**

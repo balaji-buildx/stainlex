@@ -8,6 +8,7 @@ import {
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { apiErrorClassNames } from '../constants/api-error-class-names.constant.js';
+import { isClientCredentialsScheme } from '../constants/client-credentials-scheme.constant.js';
 import { clientBaseClassPrefix } from '../constants/runtime-placeholders.constant.js';
 import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
@@ -164,16 +165,33 @@ export class ClientFileService implements IClientBaseSlotWriter {
 
   /**
    * Writes the client's own imports, after the template's: the resources, `toBase64` when a basic
-   * scheme encodes its credentials, and the types the client's own methods use.
+   * scheme encodes its credentials, `getPlatformHeaders` unless `omit_stainless_headers` drops the
+   * platform headers (F18 contract 10), `ClientCredentialsTokenManager` when an OAuth2 scheme has a
+   * token URL (protocol task 45), and the types the client's own methods use.
    */
   private renderClientImports(model: ISdkModel): string {
     const isBase64Written = model.client.securitySchemes.some(
       ({ kind, isBase64Disabled }) => kind === SecuritySchemeKind.basic && !isBase64Disabled,
     );
+    const isTokenManagerUsed = model.client.securitySchemes.some(isClientCredentialsScheme);
     const imports: ITypeScriptImport[] = [
       this.sourceFileRendererService.buildNamespaceImport('./resources/index', 'API'),
       ...(isBase64Written
         ? [this.sourceFileRendererService.buildNamedImport('./internal/utils/base64', ['toBase64'])]
+        : []),
+      ...(model.client.isStainlessHeadersOmitted
+        ? []
+        : [
+            this.sourceFileRendererService.buildNamedImport('./internal/detect-platform', [
+              'getPlatformHeaders',
+            ]),
+          ]),
+      ...(isTokenManagerUsed
+        ? [
+            this.sourceFileRendererService.buildNamedImport('./internal/oauth', [
+              'ClientCredentialsTokenManager',
+            ]),
+          ]
         : []),
       ...this.resourceFileService
         .buildClientMethodImports(model)

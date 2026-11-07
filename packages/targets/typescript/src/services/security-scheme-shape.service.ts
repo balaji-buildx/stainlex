@@ -26,8 +26,7 @@ export class SecuritySchemeShapeService {
    * Lists what about the client's security schemes cannot be written: an option bound to a scheme
    * whose `send_*` transport sends it elsewhere (`authBoundTransport`); two schemes that write one
    * header or query parameter (`duplicateAuthHeader`); an API key in a cookie
-   * (`unsupportedSecurityScheme`); OAuth2 client credentials (`oauth2ClientCredentials`); and a
-   * misplaced `x-stainless-auth` key (`misplacedAuthKey`).
+   * (`unsupportedSecurityScheme`); and a misplaced `x-stainless-auth` key (`misplacedAuthKey`).
    *
    * @param client - the client model.
    * @returns the shapes, in that order.
@@ -107,12 +106,12 @@ export class SecuritySchemeShapeService {
 
   /**
    * Lists what about one security scheme the writer cannot send: an API key in a cookie
-   * (`unsupportedSecurityScheme`, phase 2), OAuth2 client credentials (`oauth2ClientCredentials`,
-   * protocol task 45), and an `x-stainless-auth` key that applies to
-   * a kind of scheme it does not (`misplacedAuthKey`), which would be dropped. An API key in the
-   * query is written by `authQuery`, which the reference SDK has no counterpart of (UNCONFIRMED,
-   * D38); an OAuth2 scheme without a token URL is sent its token as a bearer token. A digest scheme
-   * is skipped, with `Security/DigestAuthNotSupported`, so it is not listed.
+   * (`unsupportedSecurityScheme`, phase 2), and an `x-stainless-auth` key that applies to a kind of
+   * scheme it does not (`misplacedAuthKey`), which would be dropped. An API key in the query is
+   * written by `authQuery`, which the reference SDK has no counterpart of (UNCONFIRMED, D38); an
+   * OAuth2 scheme with a token URL fetches its own token (protocol task 45), and one without is sent
+   * its token as a bearer token. A digest scheme is skipped, with `Security/DigestAuthNotSupported`,
+   * so it is not listed.
    */
   private listSchemeShapes(scheme: ISecuritySchemeModel): IUnwritableShape[] {
     if (scheme.kind === SecuritySchemeKind.digest) {
@@ -121,8 +120,6 @@ export class SecuritySchemeShapeService {
     const isCookieKey =
       scheme.kind === SecuritySchemeKind.apiKey &&
       scheme.apiKeyLocation === ParameterLocation.cookie;
-    const isClientCredentials =
-      scheme.kind === SecuritySchemeKind.oauth2 && scheme.tokenUrl !== null;
     const describe = (credentials: string): string =>
       `security scheme ${scheme.name}: ${credentials} are not written yet`;
     return [
@@ -132,15 +129,6 @@ export class SecuritySchemeShapeService {
               UnwritableShapeKind.unsupportedSecurityScheme,
               scheme.specPointer,
               describe('apiKey credentials in a cookie'),
-            ),
-          ]
-        : []),
-      ...(isClientCredentials
-        ? [
-            toUnwritableShape(
-              UnwritableShapeKind.oauth2ClientCredentials,
-              scheme.specPointer,
-              describe('OAuth2 client credentials'),
             ),
           ]
         : []),

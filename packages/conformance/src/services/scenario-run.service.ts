@@ -265,6 +265,7 @@ export class ScenarioRunService {
         fixtureHostSuffix,
         clientOptions: client.options ?? {},
         calls,
+        ...(client.captureLogs === undefined ? {} : { captureLogs: client.captureLogs }),
       },
       environment: client.env ?? {},
       timeoutMs: scenarioTimeoutMs,

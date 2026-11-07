@@ -22,6 +22,9 @@ function buildProps(
     }),
     options,
     controller: new AbortController(),
+    requestLogID: 'log_000001',
+    retryOfRequestLogID: undefined,
+    startTime: 0,
   };
 }
 

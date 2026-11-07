@@ -171,6 +171,7 @@ export class TypeScriptWriter implements ITargetWriter {
     const runtimeTemplates = await this.parts.runtimeFilesService.readRuntimeFiles(
       model.client.className,
       hasWrittenWebSocketMethod(model),
+      model.client.securitySchemes,
     );
     return this.parts.multipartFormatFillService.fillUploadsTemplate(
       model,

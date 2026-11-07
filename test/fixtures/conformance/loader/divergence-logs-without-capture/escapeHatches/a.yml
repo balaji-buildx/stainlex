@@ -1,0 +1,10 @@
+fixture: basic
+description: A divergence that expects logs from a client that does not capture them.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect: { requests: [], outcomes: [{ result: null }] }
+divergences:
+  - target: ruby
+    editions: [ruby.2025-10-08]
+    expect: { requests: [], outcomes: [{ result: null }], logs: { absent: [secret_k] } }

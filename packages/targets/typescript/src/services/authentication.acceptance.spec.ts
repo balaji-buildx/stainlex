@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { formatWithOptions } from 'node:util';
 
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
@@ -8,10 +9,14 @@ import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openap
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
-import { createStubServer, importGeneratedClient } from './stub-server.spec-support.js';
+import {
+  createStubServer,
+  importGeneratedClient,
+  type StubHandler,
+} from './stub-server.spec-support.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
@@ -153,9 +158,10 @@ function contentOf(files: readonly IOutputFile[], path: string): string {
 }
 
 /**
- * The headers a request carries whatever its credentials: the client's own `Accept`, its retry
- * visibility headers (F12 contract 8), and what Node's `fetch` adds. Every other header the stub
- * server records is reported, so a stray credential shows.
+ * The headers a request carries whatever its credentials: the client's own `Accept` and
+ * `User-Agent`, its retry visibility headers (F12 contract 8), its platform headers (F18 contract
+ * 9), and what Node's `fetch` adds. Every other header the stub server records is reported, so a
+ * stray credential shows.
  */
 const nonCredentialHeaderNames: ReadonlySet<string> = new Set([
   'accept',
@@ -167,7 +173,13 @@ const nonCredentialHeaderNames: ReadonlySet<string> = new Set([
   'host',
   'sec-fetch-mode',
   'user-agent',
+  'x-stainless-arch',
+  'x-stainless-lang',
+  'x-stainless-os',
+  'x-stainless-package-version',
   'x-stainless-retry-count',
+  'x-stainless-runtime',
+  'x-stainless-runtime-version',
   'x-stainless-timeout',
 ]);
 
@@ -207,6 +219,59 @@ async function sendHeaders(
   );
 }
 
+/** A logger for a generated client that records each line, its details printed in full. */
+interface IRecordingLogger {
+  lines: string[];
+  error(message: string, ...rest: unknown[]): void;
+  warn(message: string, ...rest: unknown[]): void;
+  info(message: string, ...rest: unknown[]): void;
+  debug(message: string, ...rest: unknown[]): void;
+}
+
+/** The part of a generated `src/client.ts` the logging tests import. */
+interface ILoggedClientModule {
+  /** The client class, `Acme`, built with its credentials, a logger and maybe a log level. */
+  Acme: new (options: Record<string, string | IRecordingLogger>) => IGeneratedClient;
+}
+
+/** Builds a logger that records `<level> <message> <details>`, the details printed to any depth. */
+function recordLines(): IRecordingLogger {
+  const lines: string[] = [];
+  const recordAt =
+    (level: string) =>
+    (message: string, ...rest: unknown[]): void => {
+      lines.push(`${level} ${formatWithOptions({ depth: null }, message, ...rest)}`);
+    };
+  return {
+    lines,
+    error: recordAt('error'),
+    warn: recordAt('warn'),
+    info: recordAt('info'),
+    debug: recordAt('debug'),
+  };
+}
+
+/**
+ * Sends one `GET /probe` from a generated SDK's client to the stub server with a recording logger,
+ * the stub answering each request with `handler`'s reply, else `{}`.
+ *
+ * @param files - the writer's output.
+ * @param options - the client's options besides its base URL and logger, such as `logLevel`.
+ * @param handler - the stub's handler.
+ * @returns the lines the client logged.
+ */
+async function sendLogged(
+  files: readonly IOutputFile[],
+  options: Record<string, string>,
+  handler: StubHandler = () => ({ body: {} }),
+): Promise<string[]> {
+  const generated = await importGeneratedClient<ILoggedClientModule>(files, temporaryDirectory);
+  const logger = recordLines();
+  stubServer.reset(handler);
+  await new generated.Acme({ ...options, baseURL: stubServer.baseUrl, logger }).get('/probe');
+  return logger.lines;
+}
+
 /**
  * Asserts that a written SDK compiles as both kinds of consumer (R35).
  *
@@ -235,7 +300,7 @@ const basicOptions = [
 ];
 
 describe('authentication in TypeScript (F11, F10)', () => {
-  it('f11-acceptance-1: scheme_keyword Token sends Authorization: Token abc', async () => {
+  it('a scheme keyword replaces Bearer', async () => {
     const { files } = await buildSdk({
       schemes: [...bearerScheme, '      x-stainless-auth: { scheme_keyword: Token }'],
       options: [tokenOption],
@@ -509,31 +574,102 @@ describe('authentication in TypeScript (F11, F10)', () => {
     ]);
   });
 
-  it.each([
-    [
-      'an oauth2 client-credentials scheme',
-      [
+  it('unsupportedSecurityScheme is raised only for a cookie key', async () => {
+    const oAuthModel = await buildModel({
+      schemes: [
         '    OAuth:',
         '      type: oauth2',
         '      flows: { clientCredentials: { tokenUrl: https://auth.acme.example/token, scopes: {} } }',
       ],
-      [
+      options: [
         '    id: { type: string, auth: { security_scheme: OAuth, role: client_id } }',
         '    secret: { type: string, auth: { security_scheme: OAuth, role: client_secret } }',
       ],
-      [[UnwritableShapeKind.oauth2ClientCredentials, 'F11 (M2)']],
-    ],
-    [
-      'an apiKey scheme sent in a cookie',
-      ['    KeyAuth:', '      type: apiKey', '      in: cookie', '      name: session'],
-      [apiKeyOption],
-      [[UnwritableShapeKind.unsupportedSecurityScheme, 'F11 (phase 2)']],
-    ],
-  ])('lists %s until its target writes it', async (_label, schemes, options, expectedShapes) => {
-    const model = await buildModel({ schemes, options });
+    });
+    const cookieModel = await buildModel({
+      schemes: ['    KeyAuth:', '      type: apiKey', '      in: cookie', '      name: session'],
+      options: [apiKeyOption],
+    });
 
+    expect(typeScriptWriter.findUnwritableShapes(oAuthModel)).toEqual([]);
     expect(
-      typeScriptWriter.findUnwritableShapes(model).map(({ kind, owner }) => [kind, owner]),
-    ).toEqual(expectedShapes);
+      typeScriptWriter.findUnwritableShapes(cookieModel).map(({ kind, owner }) => [kind, owner]),
+    ).toEqual([[UnwritableShapeKind.unsupportedSecurityScheme, 'F11 (phase 2)']]);
+  });
+  it('ACME_LOG=debug logs, and logLevel off logs nothing (F18 contract 8)', async () => {
+    const { files } = await buildSdk({ schemes: bearerScheme, options: [tokenOption] });
+    vi.stubEnv('ACME_LOG', 'debug');
+
+    const fromEnvironment = await sendLogged(files, { token: 'abc' });
+    const silenced = await sendLogged(files, { token: 'abc', logLevel: 'off' });
+    vi.unstubAllEnvs();
+
+    expect(contentOf(files, 'src/client.ts')).toContain("const logEnvName = 'ACME_LOG';");
+    expect(
+      files.filter(({ content }) => content.includes('STAINLEX_')).map(({ path }) => path),
+    ).toEqual([]);
+    expect(fromEnvironment[0]).toMatch(/^debug \[log_\d+\] sending request /);
+    expect(silenced).toEqual([]);
+  });
+
+  it('a basic-auth debug log has no credential (Review Focus 5)', async () => {
+    const { files } = await buildSdk({ schemes: basicScheme, options: basicOptions });
+
+    const lines = await sendLogged(files, {
+      username: 'alice',
+      password: 's3cret',
+      logLevel: 'debug',
+    });
+
+    expect(stubServer.receivedHeaders[0]?.authorization).toBe(`Basic ${btoa('alice:s3cret')}`);
+    expect(lines.join(' ')).toContain("authorization: '***'");
+    expect(lines.join(' ')).not.toContain('s3cret');
+    expect(lines.join(' ')).not.toContain(btoa('alice:s3cret'));
+    expectCompiles(files);
+  });
+
+  it('a query API key is *** in the logged URL (Review Focus 5)', async () => {
+    const { files } = await buildSdk({
+      schemes: ['    KeyAuth:', '      type: apiKey', '      in: query', '      name: api_key'],
+      options: [apiKeyOption],
+    });
+
+    const lines = await sendLogged(files, { apiKey: 'q5ecret', logLevel: 'debug' });
+
+    expect(stubServer.received[0]?.url).toBe('/probe?api_key=q5ecret');
+    expect(contentOf(files, 'src/client.ts')).toContain(
+      "#redactedLogNames: readonly string[] = ['api_key'];",
+    );
+    expect(lines.join(' ')).toContain('/probe?api_key=***');
+    expect(lines.join(' ')).not.toContain('q5ecret');
+  });
+
+  it('an OAuth2 token request log has no credential (OD-37)', async () => {
+    const { files } = await buildSdk({
+      schemes: [
+        '    OAuth:',
+        '      type: oauth2',
+        '      flows: { clientCredentials: { tokenUrl: /oauth/token, scopes: {} } }',
+      ],
+      options: [
+        '    client_id: { type: string, auth: { security_scheme: OAuth, role: client_id } }',
+        '    client_secret: { type: string, auth: { security_scheme: OAuth, role: client_secret } }',
+      ],
+    });
+
+    const lines = await sendLogged(
+      files,
+      { clientID: 'cid', clientSecret: 'c5ecret', logLevel: 'debug' },
+      (request) =>
+        request.url === '/oauth/token'
+          ? { body: { access_token: 't0ken_abc', token_type: 'bearer', expires_in: 3600 } }
+          : { body: {} },
+    );
+
+    expect(stubServer.received.map(({ url }) => url)).toEqual(['/oauth/token', '/probe']);
+    expect(lines.filter((line) => line.includes('sending request'))).toHaveLength(2);
+    expect(lines.join(' ')).not.toContain('c5ecret');
+    expect(lines.join(' ')).not.toContain(btoa('cid:c5ecret'));
+    expect(lines.join(' ')).not.toContain('t0ken_abc');
   });
 });

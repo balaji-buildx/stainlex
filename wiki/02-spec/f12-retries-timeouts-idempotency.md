@@ -205,3 +205,21 @@ suggestion (P7).
 
 **Depends on:** [F10](f10-client-and-environments.md)
 **Applies:** [P2, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Status note, 2026-11-07 (M2a task 32).** Two lines of the task 29 note above have changed.
+- `omit_stainless_headers` is now honoured ([F18](f18-escape-hatches.md) contract 10): `true` drops
+  `X-Stainless-Retry-Count` and `X-Stainless-Timeout` together with the platform headers.
+- The retry count and timeout are no longer a group of their own. They sit in the client's own group,
+  after `Accept` and `User-Agent` and before the platform headers, as in the reference SDK (AN-M2a row
+  3). A configured default header or a caller's header of the same name still replaces them.
+
+**Status note, 2026-11-07 (M2a task 32 fix round 1, ruling OD-42).** `X-Stainless-Timeout` is sent only
+when the call or its method sets a timeout: a per-request `timeout`, or a method's
+`default_request_options.timeout`. The client's own timeout is never sent, so a call that sets none
+sends no header. This replaces the task 29 note's resolved limit (`options.timeout ?? client timeout`,
+read from D79 / M2-Q14).
+- The evidence is a recorded wire request of the reference SDK (AN 0.85.0): a call that set no timeout
+  carried no `X-Stainless-Timeout`. Its `buildHeaders` reads the call's own options (`client.ts:939`),
+  not the copy that `client.ts:937` fills with the client's timeout.
+- M2-Q14 still holds for the time limit itself: the sibling method waits the client's 60 s. Only the
+  header changed. `f12-acceptance-6` now expects no header on that call.

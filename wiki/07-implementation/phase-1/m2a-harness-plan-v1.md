@@ -314,6 +314,12 @@ M2b task 63, 64 and 65 extension and fixture rows, and the M2a client task 27 am
 companion page [M2a harness plan notes v1](m2a-harness-plan-notes-v1.md), unchanged. Later tasks add their
 extension rows there, not to this page.
 
+**Note 2026-11-07** (protocol task 46, ruling OD-43). OAuth2 left `auth` for a tenth fixture,
+`auth-oauth`, which pairs it with an API-key scheme (`KeyAuth`) because `duplicateAuthHeader` still
+refuses OAuth2 beside a bearer scheme. `auth` keeps the per-endpoint and query-key cases. The token
+route is each scenario's own `POST /oauth/token`, reached through the fixture host
+`auth.conformance.invalid`.
+
 ## Tasks
 
 The task bodies are on two pages, split out for the page budget: [tasks 10–14](m2a-harness-plan-tasks-v1.md)

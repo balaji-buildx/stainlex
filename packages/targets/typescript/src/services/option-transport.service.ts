@@ -28,9 +28,39 @@ const clientSelfReference = 'this';
 const acceptHeaderName = 'Accept';
 
 /**
+ * The client group's `User-Agent` entry, keyed as `renderHeaderEntries` keys its map. It is sent
+ * whatever `omit_stainless_headers` says (F18 contracts 9 and 10, AN-M2a rows 3 and 8).
+ */
+const userAgentEntry: readonly [string, string] = [
+  'user-agent',
+  "'User-Agent': this.getUserAgent(),",
+];
+
+/**
+ * The entries `omit_stainless_headers` drops: the retry visibility headers and the platform headers,
+ * in the reference SDK's order (AN-M2a rows 3, 5 and 8). They read `buildHeaders`' `retryCount` and
+ * `options`, so they are written only in that group. The timeout is the call's or its method's,
+ * never the client's own (ruling OD-42). `ClientFileService` imports `getPlatformHeaders` only when
+ * these entries are written. The platform
+ * spread is keyed by a name no header can have (a space is not allowed in one), so a configured
+ * header never replaces it; one written after it wins instead, and one before it would not compile
+ * (TS2783), because the spread's keys are required.
+ */
+const stainlessHeaderEntries: ReadonlyArray<readonly [string, string]> = [
+  ['x-stainless-retry-count', "'X-Stainless-Retry-Count': String(retryCount),"],
+  [
+    'x-stainless-timeout',
+    "...((options.timeout ?? 0) > 0 ? { 'X-Stainless-Timeout': String(Math.trunc((options.timeout ?? 0) / 1000)) } : {}),",
+  ],
+  ['platform headers', '...getPlatformHeaders(),'],
+];
+
+/**
  * Writes what the client sends on every request besides the caller's own values (F10 contracts 6
  * and 7): `client_settings.default_headers`, and each option's `send_in_header`,
- * `send_as_query_param`, `send_as_body_param` and `send_as_path_param`. Unconfirmed name.
+ * `send_as_query_param`, `send_as_body_param` and `send_as_path_param`. It is also the one writer of
+ * the client's own header group, so it writes the `User-Agent`, the retry visibility headers and the
+ * platform headers there too (F18 contracts 9 and 10, M2a task 32). Unconfirmed name.
  *
  * @remarks
  * Every form is UNCONFIRMED against Stainless (ruling N6, D82), and follows the reference SDK's
@@ -216,15 +246,18 @@ export class OptionTransportService implements IClientBaseSlotWriter {
   }
 
   /**
-   * Writes the client's own header group: `Accept`, then the config's default headers, then the
-   * options sent as headers. A header named again, matched case-insensitively, replaces the earlier
-   * entry, so the config can replace `Accept` and an option the config's header; one key is never
-   * written twice (TS1117). That precedence is UNCONFIRMED.
+   * Writes the client's own header group: `Accept`, the `User-Agent`, the retry visibility headers
+   * and the platform headers unless `omit_stainless_headers` drops them, then the config's default
+   * headers, then the options sent as headers. A header named again, matched case-insensitively,
+   * replaces the earlier entry, so the config can replace `Accept` or the `User-Agent` and an option
+   * the config's header; one key is never written twice (TS1117). That precedence is UNCONFIRMED.
    */
   private renderHeaderEntries(model: ISdkModel): string[] {
     const { client } = model;
     const entries = new Map<string, string>([
       [acceptHeaderName.toLowerCase(), `${acceptHeaderName}: 'application/json',`],
+      userAgentEntry,
+      ...(client.isStainlessHeadersOmitted ? [] : stainlessHeaderEntries),
     ]);
     for (const { name, value } of client.defaultHeaders) {
       entries.set(

@@ -19,6 +19,7 @@ const valueSlots: ReadonlySet<ClientBaseSlot> = new Set([
   ClientBaseSlot.defaultMaxRetries,
   ClientBaseSlot.initialRetryDelay,
   ClientBaseSlot.maxRetryDelay,
+  ClientBaseSlot.logEnvName,
 ]);
 
 /** Writes one slot's site as the template marks it: an indented block, or a value in a const. */
@@ -378,7 +379,7 @@ describe('the query template, runtime/src/internal/utils/query.ts (task 48, ruli
 
   /** Reads the query template as it ships, before its slots are filled. */
   async function readQueryTemplate(): Promise<IOutputFile> {
-    const files = await new RuntimeFilesService().readRuntimeFiles('Acme', false);
+    const files = await new RuntimeFilesService().readRuntimeFiles('Acme', false, []);
     const template = files.find(({ path }) => path === queryTemplatePath);
     if (template === undefined) {
       throw new Error(`${queryTemplatePath} is not a runtime file`);

@@ -27,6 +27,7 @@ const validReport = {
   requestedOrigins: ['https://api.conformance.invalid'],
   refusedOrigins: [],
   faults: [],
+  logs: ['debug [log_000000] sending request'],
 };
 
 describe('driverReportSchema', () => {
@@ -47,7 +48,9 @@ describe('driverReportSchema', () => {
   it.each([
     ['missing: false', { ...validReport, outcomes: [{ missing: false }] }],
     ['a missing faults list', { ...validReport, faults: undefined }],
-    ['an unknown top-level key', { ...validReport, logs: [] }],
+    ['a missing logs list (M2a task 34)', { ...validReport, logs: undefined }],
+    ['a log line that is not text', { ...validReport, logs: [1] }],
+    ['an unknown top-level key', { ...validReport, lines: [] }],
     [
       'an unknown error kind',
       { ...validReport, outcomes: [{ error: { ...validError, kind: 'other' } }] },

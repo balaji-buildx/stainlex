@@ -2,18 +2,23 @@ import { clientHttpHelperMethods } from './client-http-helpers.constant.js';
 
 /**
  * The members every generated client inherits from its base class besides its options and
- * resources: the resolved defaults, the options they were resolved from (`_options`), the
- * constructor, `withOptions`, `defaultQuery` (task 26), the authentication and request machinery
- * (`authQuery`, protocol task 42, whether or not the client writes it), the idempotency header
- * field and `defaultIdempotencyKey` (F12, task 29, whether or not the SDK sets a header), one
- * HTTP helper per method and the page-list helpers (F13, D62). A `$client` method with one of these
- * names would replace one, or clash with a private one, so it is refused. The per-scheme auth
- * helpers are named after the client's security schemes and are listed with them.
+ * resources: the resolved defaults, `logger` and `logLevel` (F18, task 34) and `fetchOptions` (F18,
+ * task 33), the options they were
+ * resolved from (`_options`), the constructor, `withOptions`, `defaultQuery` (task 26), the
+ * authentication and request machinery (`authQuery`, protocol task 42, whether or not the client
+ * writes it), the idempotency header field and `defaultIdempotencyKey` (F12, task 29, whether or
+ * not the SDK sets a header), `getUserAgent` (F18, task 32), one HTTP helper per method and the
+ * page-list helpers (F13, D62). A `$client` method with one of these names would replace one, or
+ * clash with a private one, so it is refused. The per-scheme auth helpers are named after the
+ * client's security schemes and are listed with them.
  */
 export const clientMemberNames: readonly string[] = [
   'baseURL',
   'maxRetries',
   'timeout',
+  'logger',
+  'logLevel',
+  'fetchOptions',
   'fetch',
   '_options',
   'constructor',
@@ -25,6 +30,7 @@ export const clientMemberNames: readonly string[] = [
   'stringifyQuery',
   'idempotencyHeader',
   'defaultIdempotencyKey',
+  'getUserAgent',
   'makeStatusError',
   'buildURL',
   'prepareOptions',
@@ -54,10 +60,14 @@ export const tokenReplayMemberNames: readonly string[] = ['replayWithFreshToken'
 
 /**
  * The names the client constructor already takes besides the members of the client class:
- * `ClientOptions.environment` and `ClientOptions.defaultHeaders` (task 26); `opts`, the binding the constructor gathers its other options in; and
- * `environmentURL`, the local the server variables are filled into (task 25). An option with one of
- * these names would declare `environment` twice in `ClientOptions`, or bind `opts` or
- * `environmentURL` twice, so it is refused. Resources and `$client` methods may use them: none is a
+ * `ClientOptions.environment` and `ClientOptions.defaultHeaders` (task 26); `opts`, the binding the
+ * constructor gathers its other options in; `environmentURL`, the local the server variables are
+ * filled into (task 25); and the names the constructor body reads to resolve the log level and
+ * logger (F18, task 34): the module constants `logEnvName` and `defaultLogLevel`, the imports
+ * `readLogLevel` and `readEnv` (which the options' own defaults also call; task 34 review finding 5)
+ * and the global `console`. An option with one of these names would declare
+ * `environment` twice in `ClientOptions`, bind `opts` or `environmentURL` twice, or shadow a name the
+ * constructor body reads, so it is refused. Resources and `$client` methods may use them: none is a
  * member of the class (task 22 review; UNCONFIRMED against Stainless, owner F21).
  *
  * @remarks
@@ -70,4 +80,9 @@ export const constructorOptionNames: readonly string[] = [
   'defaultHeaders',
   'opts',
   'environmentURL',
+  'logEnvName',
+  'defaultLogLevel',
+  'readLogLevel',
+  'console',
+  'readEnv',
 ];

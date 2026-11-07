@@ -17,4 +17,6 @@ export interface IDriverInput {
   clientOptions: IJsonObject;
   /** The calls, run in order. */
   calls: IScenarioCall[];
+  /** Whether the client's log lines are recorded, by a logger the driver passes it. */
+  captureLogs?: true;
 }

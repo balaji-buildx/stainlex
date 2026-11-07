@@ -176,7 +176,9 @@ type GeneratedMethod = (...args: unknown[]) => Promise<unknown>;
 /** The generated client, as the wire tests reach its resources. */
 interface IGeneratedClient {
   cards: { search: GeneratedMethod; lookup: GeneratedMethod; trace: GeneratedMethod };
-  customers: { cards: { retrieve: GeneratedMethod; setLimit: GeneratedMethod } };
+  customers: {
+    cards: { retrieve: GeneratedMethod; setLimit: GeneratedMethod; listEvents: GeneratedMethod };
+  };
 }
 
 /** The part of the generated `src/client.ts` the wire tests import. */
@@ -353,6 +355,40 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
         url: '/customers/c1/cards/k1/limit?dry_run=true',
         body: { amount: 5, note: 'raise' },
       },
+    ]);
+  });
+
+  it('an undocumented param on a POST reaches the body through the rest spread, and options.body replaces the body (F18 contract 4)', async () => {
+    const client = await startClient();
+    const params: WireParams = { customer_id: 'c1', amount: 5, undocumented: 'kept' };
+
+    await client.customers.cards.setLimit('k1', params);
+    await client.customers.cards.setLimit('k1', params, { body: { replaced: true } });
+
+    expect(stubServer.received).toEqual([
+      {
+        method: 'POST',
+        url: '/customers/c1/cards/k1/limit',
+        body: { amount: 5, undocumented: 'kept' },
+      },
+      { method: 'POST', url: '/customers/c1/cards/k1/limit', body: { replaced: true } },
+    ]);
+  });
+
+  it('an undocumented param on a GET reaches the query through the rest spread, and options.query replaces the query (F18 contract 4)', async () => {
+    const client = await startClient();
+    const params: WireParams = { customer_id: 'c1', status: 'open', undocumented: 'kept' };
+
+    await client.customers.cards.listEvents('k1', params);
+    await client.customers.cards.listEvents('k1', params, { query: { replaced: 'yes' } });
+
+    expect(stubServer.received).toEqual([
+      {
+        method: 'GET',
+        url: '/customers/c1/cards/k1/events?status=open&undocumented=kept',
+        body: null,
+      },
+      { method: 'GET', url: '/customers/c1/cards/k1/events?replaced=yes', body: null },
     ]);
   });
 

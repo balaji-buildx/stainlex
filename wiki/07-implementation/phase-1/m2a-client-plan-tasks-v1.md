@@ -346,3 +346,7 @@ null`, where `ClientOptionValue = string | number | boolean`.
 ---
 
 Tasks 26–34 and the names to confirm continue on [tasks, part 2](m2a-client-plan-tasks-2-v1.md).
+
+**Dated note, 2026-11-07 (OD-9, protocol task 56).** The final M2a parity tally is 43 passed and 3 skipped, not
+42 / 3: `adaptations.spec.ts` (task 49) added one passed test. The case-by-case account is
+[parity gate plan §13](parity-gate-plan-v1.md#13-amendments-during-m2a-2026-11-07).

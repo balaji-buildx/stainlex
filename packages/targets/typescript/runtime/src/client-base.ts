@@ -10,17 +10,30 @@ import type {
   FinalizedRequest,
   FinalizedRequestInit,
   HTTPMethod,
+  MergedRequestInit,
   PromiseOrValue,
   RequestTarget,
 } from './internal/types';
 import { toFile } from './internal/to-file';
 import { isAsyncIterable, isBlobShaped, isResponseShaped } from './internal/uploads';
 import { readEnv } from './internal/utils/env';
+import {
+  logAttemptStart,
+  logConnectionFailure,
+  logFailedResponse,
+  logResponse,
+  logRetriedResponse,
+  readLogLevel,
+  type Logger,
+  type LogLevel,
+} from './internal/utils/log';
 import { queryFormat, stringifyQuery } from './internal/utils/query';
 import { sleep } from './internal/utils/sleep';
 import { uuid4 } from './internal/utils/uuid';
 import { isAbsoluteURL, isEmptyObj, safeJSON } from './internal/utils/values';
+import { VERSION } from './version';
 // @stainlex-slot clientImports
+import { getPlatformHeaders } from './internal/detect-platform';
 import { ClientCredentialsTokenManager } from './internal/oauth';
 // @stainlex-slot-end
 
@@ -77,6 +90,12 @@ export interface ClientOptions {
   timeout?: number | undefined;
 
   /**
+   * Extra `RequestInit` options passed to every `fetch` call, such as `keepalive`, or a runtime's
+   * own, such as a proxy agent. A call's own `fetchOptions` are laid over them.
+   */
+  fetchOptions?: MergedRequestInit | undefined;
+
+  /**
    * The `fetch` function requests are sent with. If not given, the global `fetch` is used.
    */
   fetch?: Fetch | undefined;
@@ -104,6 +123,23 @@ export interface ClientOptions {
    * A request removes one by setting it to `undefined` in its own `query`.
    */
   defaultQuery?: Record<string, string | undefined> | undefined;
+
+  /**
+   * How much the client logs: `off`, `error`, `warn`, `info` or `debug`.
+   *
+   * Defaults to the SDK's `_LOG` environment variable, named with the prefix of its `_BASE_URL`
+   * variable, or `'warn'` when that is not set. A value that is not a level is warned about and
+   * ignored.
+   */
+  logLevel?: LogLevel | undefined;
+
+  /**
+   * Where the client writes its log lines. Each value of `Authorization`, a cookie or an API key is
+   * written as `***`.
+   *
+   * Defaults to `globalThis.console`.
+   */
+  logger?: Logger | undefined;
 }
 
 /** A function with the signature of the global `fetch`, which the client sends requests with. */
@@ -135,6 +171,11 @@ const bufferBinaryBody = async (options: FinalRequestOptions): Promise<FinalRequ
   const isBufferedBody = isResponseShaped(body) || isForeignBlob || isOneShotStream;
   return isBufferedBody ? { ...options, body: await toFile(body) } : options;
 };
+/** The environment variable the log level is read from when the `logLevel` option gives none. */
+const logEnvName = /* @stainlex-slot logEnvName */ 'STAINLEX_LOG';
+
+/** The log level when neither the `logLevel` option nor the log environment variable gives one. */
+const defaultLogLevel: LogLevel = 'warn';
 
 /** The longest server-directed delay before a retry (`retry-after-ms` / `retry-after`) that is honoured. */
 const maxServerRetryDelayMs = 60 * 1000;
@@ -183,10 +224,18 @@ export class BaseStainlexClient {
   baseURL: string;
   maxRetries: number;
   timeout: number;
+  logger: Logger;
+  logLevel: LogLevel | undefined;
+  fetchOptions: MergedRequestInit | undefined;
 
   private fetch: Fetch;
   protected _options: ClientOptions;
   // @stainlex-slot authFields
+  /**
+   * The header and query names whose values a log line writes as `***`, besides `authorization`,
+   * `cookie` and `set-cookie`: each API-key security scheme's.
+   */
+  #redactedLogNames: readonly string[] = ['X-Api-Key'];
   /**
    * For each call that sent an OAuth2 token, how to discard the token its latest attempt sent, so a
    * 401 can stop it being reused. The calls are the keys, so a finished call holds nothing.
@@ -223,6 +272,7 @@ export class BaseStainlexClient {
    * @param {Environment} [opts.environment=production] - The named environment to send requests to.
    * @param {string} [opts.baseURL=process.env['STAINLEX_BASE_URL'] ?? https://api.example.invalid] - A base URL to use instead of the environment's.
    * @param {number} [opts.timeout=60000] - The time limit on each attempt, in milliseconds.
+   * @param {MergedRequestInit} [opts.fetchOptions] - Extra `RequestInit` options passed to every `fetch` call.
    * @param {Fetch} [opts.fetch] - The `fetch` function requests are sent with.
    * @param {number} [opts.maxRetries=2] - How many times a transient failure is retried.
    * @param {HeadersLike} opts.defaultHeaders - Headers sent with every request.
@@ -250,7 +300,15 @@ export class BaseStainlexClient {
     // @stainlex-slot-end
     this._options = { ...opts, baseURL };
     this.timeout = opts.timeout ?? BaseStainlexClient.DEFAULT_TIMEOUT;
+    this.logger = opts.logger ?? console;
+    // The default is set first, so a bad value below is warned about at the default level.
+    this.logLevel = defaultLogLevel;
+    this.logLevel =
+      readLogLevel(opts.logLevel, 'ClientOptions.logLevel', this) ??
+      readLogLevel(readEnv(logEnvName), `process.env['${logEnvName}']`, this) ??
+      defaultLogLevel;
     this.maxRetries = opts.maxRetries ?? /* @stainlex-slot defaultMaxRetries */ 2;
+    this.fetchOptions = opts.fetchOptions;
     // A bare global `fetch` called as a method of this client would get the wrong `this`, which
     // browsers reject, so the default calls it as a plain function.
     this.fetch = opts.fetch ?? ((url, init): Promise<Response> => fetch(url, init));
@@ -272,6 +330,9 @@ export class BaseStainlexClient {
       ...this._options,
       maxRetries: this.maxRetries,
       timeout: this.timeout,
+      logger: this.logger,
+      logLevel: this.logLevel,
+      fetchOptions: this.fetchOptions,
       fetch: this.fetch,
       // @stainlex-slot withOptionsCarry
       // A base URL that came from an environment is not carried, so the copy resolves its own.
@@ -303,9 +364,9 @@ export class BaseStainlexClient {
   protected async authHeaders(opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {
     const helpers = this.#selectHelpers(opts);
     return buildHeaders([
-      helpers.includes('apiKeyAuth') ? await this.apiKeyAuth(opts) : undefined,
-      helpers.includes('bearerAuth') ? await this.bearerAuth(opts) : undefined,
-      helpers.includes('oAuth') ? await this.oAuth(opts) : undefined,
+      helpers.has('apiKeyAuth') ? await this.apiKeyAuth(opts) : undefined,
+      helpers.has('bearerAuth') ? await this.bearerAuth(opts) : undefined,
+      helpers.has('oAuth') ? await this.oAuth(opts) : undefined,
     ]);
   }
 
@@ -335,16 +396,17 @@ export class BaseStainlexClient {
 
   /**
    * The headers the `OAuth` security scheme sends: `Authorization: Bearer <token>`, with a token for the
-   * scopes the request's `__security` asks of the scheme. Nothing when the client id or secret is unset.
+   * scopes the alternative `#selectHelpers` picks asks of the scheme. The stand-in has no root
+   * security list, so a request without `__security` asks for no scopes here; the generated helper
+   * asks for the scheme's root scopes. Nothing when the client id or secret is unset.
    * The token sent is recorded, so a 401 can discard it before the request is replayed.
    */
   protected async oAuth(opts: FinalRequestOptions): Promise<NullableHeaders | undefined> {
     if (this.clientId === null || this.clientSecret === null) {
       return undefined;
     }
-    const requested = [opts.__security ?? []].flat().map((alternative) => alternative['oAuth']);
-    const scopes = requested.find((entry): entry is readonly string[] => typeof entry === 'object') ?? [];
-    const token = await this.#oAuthTokens.getToken(scopes);
+    const requirement = opts.__security === undefined ? [] : this.#selectHelpers(opts).get('oAuth');
+    const token = await this.#oAuthTokens.getToken(typeof requirement === 'object' ? requirement : []);
     this.#tokenInvalidators.set(opts, () => {
       this.#oAuthTokens.invalidate(token);
     });
@@ -380,14 +442,15 @@ export class BaseStainlexClient {
   }
 
   /**
-   * The helpers of the security schemes whose credentials a request carries. Without `__security`,
-   * every scheme's. With it, the first alternative, in listed order, whose client options are all
-   * set; `{}` picks none. A scheme the client does not have is never set.
+   * The helpers of the security schemes whose credentials a request carries, each with what the
+   * request asks of its scheme (`true`, or the scopes). Without `__security`, every scheme's, each
+   * `true`. With it, the first alternative, in listed order, whose client options are all set; `{}`
+   * picks none. A scheme the client does not have is never set.
    *
    * @throws {StainlexError} when no alternative's options are all set, naming the options that
    * would satisfy each, before anything is sent.
    */
-  #selectHelpers(opts: FinalRequestOptions): readonly string[] {
+  #selectHelpers(opts: FinalRequestOptions): ReadonlyMap<string, true | readonly string[]> {
     const schemes: Record<string, { helper: string; options: Record<string, boolean> } | undefined> = {
       apiKeyAuth: { helper: 'apiKeyAuth', options: { apiKey: this.apiKey !== null } },
       bearerAuth: { helper: 'bearerAuth', options: { bearerToken: this.bearerToken !== null } },
@@ -398,19 +461,24 @@ export class BaseStainlexClient {
     };
     const security = opts.__security;
     if (security === undefined) {
-      return Object.values(schemes).flatMap((scheme) => (scheme === undefined ? [] : [scheme.helper]));
+      return new Map(
+        Object.values(schemes).flatMap((scheme) =>
+          scheme === undefined ? [] : [[scheme.helper, true] as const],
+        ),
+      );
     }
     const choices: string[] = [];
     for (const alternative of [security].flat()) {
-      const keys = Object.keys(alternative);
-      const picked = keys.flatMap(
-        (key) => (Object.prototype.hasOwnProperty.call(schemes, key) ? schemes[key] : undefined) ?? [],
-      );
-      if (picked.length < keys.length) {
+      const entries = Object.entries(alternative);
+      const picked = entries.flatMap(([key, requirement]) => {
+        const scheme = Object.prototype.hasOwnProperty.call(schemes, key) ? schemes[key] : undefined;
+        return scheme === undefined ? [] : [{ ...scheme, requirement }];
+      });
+      if (picked.length < entries.length) {
         continue;
       }
       if (picked.every(({ options }) => Object.values(options).every(Boolean))) {
-        return picked.map(({ helper }) => helper);
+        return new Map(picked.map(({ helper, requirement }) => [helper, requirement] as const));
       }
       choices.push(picked.flatMap(({ options }) => Object.keys(options)).join(' and '));
     }
@@ -434,6 +502,14 @@ export class BaseStainlexClient {
    */
   protected defaultIdempotencyKey(): string {
     return `stainless-node-retry-${uuid4()}`;
+  }
+
+  /**
+   * The `User-Agent` every request sends: the client class's name, `/JS ` and the SDK's version, such
+   * as `Acme/JS 0.1.0-alpha.1`.
+   */
+  private getUserAgent(): string {
+    return `${this.constructor.name}/JS ${VERSION}`;
   }
 
   /**
@@ -537,10 +613,15 @@ export class BaseStainlexClient {
    * A failure to get any response is retried while retries remain; after the last it is a timeout
    * when the attempt was cut short, else a connection error. A failed response is retried when
    * `shouldRetry` says so, else read into its status error. The caller's abort wins over everything.
+   *
+   * Each attempt is logged (F18 contract 8): `sending request` at debug, then its response or failure
+   * at info and debug, with the credentials redacted. A retry is logged with the ID of the call's
+   * first attempt, `retryOfRequestLogID`. The lines are written by the `internal/utils/log` helpers.
    */
   private async makeRequest(
     optionsInput: PromiseOrValue<FinalRequestOptions>,
     retriesRemaining: number | null,
+    retryOfRequestLogID?: string,
   ): Promise<APIResponseProps> {
     const options = await bufferBinaryBody(await optionsInput);
     const maxRetries = options.maxRetries ?? this.maxRetries;
@@ -551,6 +632,12 @@ export class BaseStainlexClient {
     await this.prepareOptions(options);
     const attempt = await this.buildRequest(options, { retryCount: maxRetries - retriesLeft });
     await this.prepareRequest(attempt.req, { url: attempt.url, options });
+    const attemptLog = logAttemptStart(this, this.#redactedLogNames, {
+      options,
+      url: attempt.url,
+      headers: attempt.req.headers,
+      retryOfRequestLogID,
+    });
     if (isAbortedByCaller()) {
       throw new Errors.APIUserAbortError();
     }
@@ -563,17 +650,28 @@ export class BaseStainlexClient {
       if (isAbortedByCaller()) {
         throw new Errors.APIUserAbortError();
       }
-      if (retriesLeft > 0) {
-        return this.retryRequest(options, retriesLeft);
-      }
       const failure = castToError(thrown);
-      throw attemptController.signal.aborted || isAbortError(failure) ?
+      const isTimeout = attemptController.signal.aborted || isAbortError(failure);
+      logConnectionFailure(attemptLog, failure, isTimeout, retriesLeft);
+      if (retriesLeft > 0) {
+        return this.retryRequest(options, retriesLeft, attemptLog.retryLogID);
+      }
+      throw isTimeout ?
           new Errors.APIConnectionTimeoutError()
         : new Errors.APIConnectionError({ cause: failure });
     }
 
     if (response.ok) {
-      return { response, options, controller: attemptController };
+      logResponse(attemptLog, response);
+      const { requestLogID, startTime } = attemptLog;
+      return {
+        response,
+        options,
+        controller: attemptController,
+        requestLogID,
+        retryOfRequestLogID,
+        startTime,
+      };
     }
     // @stainlex-slot authReplay
     if (response.status === 401) {
@@ -583,10 +681,12 @@ export class BaseStainlexClient {
       }
     }
     // @stainlex-slot-end
-    if (retriesLeft > 0 && (await this.shouldRetry(response))) {
+    const isRetryable = await this.shouldRetry(response);
+    if (retriesLeft > 0 && isRetryable) {
       // Nothing is read from a response that is retried.
       await response.body?.cancel().catch(() => undefined);
-      return this.retryRequest(options, retriesLeft, response.headers);
+      logRetriedResponse(attemptLog, response, retriesLeft);
+      return this.retryRequest(options, retriesLeft, attemptLog.retryLogID, response.headers);
     }
     let failedBodyText = '';
     try {
@@ -600,6 +700,7 @@ export class BaseStainlexClient {
     const parsedBody = safeJSON(failedBodyText);
     const errorObject = typeof parsedBody === 'object' && parsedBody !== null ? parsedBody : undefined;
     const message = errorObject === undefined && failedBodyText !== '' ? failedBodyText : undefined;
+    logFailedResponse(attemptLog, response, isRetryable, message);
     throw this.makeStatusError(response.status, errorObject, message, response.headers);
   }
 
@@ -676,11 +777,13 @@ export class BaseStainlexClient {
    *
    * A delay the server asks for (`retry-after-ms`, else `retry-after` in seconds or as an HTTP date)
    * is honoured when it is between 0 and 60 seconds, `0` included (F12 contract 4); otherwise the
-   * backoff is used.
+   * backoff is used. The next attempt is logged as a retry of `retryOfRequestLogID`, the call's first
+   * attempt.
    */
   private async retryRequest(
     options: FinalRequestOptions,
     retriesRemaining: number,
+    retryOfRequestLogID: string,
     responseHeaders?: Headers,
   ): Promise<APIResponseProps> {
     const serverDelayMs = readServerDelayMs(responseHeaders);
@@ -691,7 +794,7 @@ export class BaseStainlexClient {
         this.calculateDefaultRetryTimeoutMillis(retriesRemaining, options.maxRetries ?? this.maxRetries)
       ),
     );
-    return this.makeRequest(options, retriesRemaining - 1);
+    return this.makeRequest(options, retriesRemaining - 1, retryOfRequestLogID);
   }
 
   /**
@@ -709,6 +812,9 @@ export class BaseStainlexClient {
   /**
    * Builds one attempt of a request: its URL, its `fetch` arguments and its time limit. `retryCount`
    * is how many attempts of the call came before this one, `0` on the first.
+   *
+   * The `fetch` arguments end with the client's `fetchOptions`, then the call's, the later winning.
+   * They are merged here, not in `fetchWithTimeout`, so `prepareRequest` sees them.
    */
   async buildRequest(
     options: FinalRequestOptions,
@@ -733,20 +839,25 @@ export class BaseStainlexClient {
       ...(body === undefined ? {} : { body }),
       // A stream body is sent while the response may already be arriving, which fetch must be told.
       ...(body instanceof ReadableStream ? { duplex: 'half' } : {}),
+      ...this.fetchOptions,
+      ...options.fetchOptions,
     };
     return { req, url, timeout: options.timeout ?? this.timeout };
   }
 
   /**
-   * Merges a request's headers, later winning: the idempotency key, the retry visibility headers, the
-   * client's own (`Accept`, the configured default headers and the options sent as headers), the
+   * Merges a request's headers, later winning: the idempotency key, the client's own, the
    * credentials, the `defaultHeaders` option, the body's headers, then the call's own. A `null`
    * removes a header an earlier group set.
    *
+   * The client's own are `Accept`, `User-Agent`, the retry visibility headers, the platform headers,
+   * the configured default headers and the options sent as headers. Every attempt sends
+   * `X-Stainless-Retry-Count`, and `X-Stainless-Timeout`, in whole seconds, when the call or its
+   * method sets a timeout above 0. The client's own timeout is never sent (ruling OD-42).
+   *
    * A non-GET request of a client with an idempotency header sends the call's `idempotencyKey`. A
    * call that gives none gets `defaultIdempotencyKey()` written back to its options on its first
-   * attempt, so every retry sends the same key. Every attempt sends `X-Stainless-Retry-Count`, and
-   * `X-Stainless-Timeout`, the attempt's time limit in whole seconds, when that limit is above 0.
+   * attempt, so every retry sends the same key.
    */
   private async buildHeaders(
     options: FinalRequestOptions,
@@ -758,16 +869,17 @@ export class BaseStainlexClient {
       options.idempotencyKey ??= this.defaultIdempotencyKey();
       idempotencyHeaders[this.idempotencyHeader] = options.idempotencyKey;
     }
-    const timeout = options.timeout ?? this.timeout;
     const headers = buildHeaders([
       idempotencyHeaders,
       {
-        'X-Stainless-Retry-Count': String(retryCount),
-        ...(timeout > 0 ? { 'X-Stainless-Timeout': String(Math.trunc(timeout / 1000)) } : {}),
-      },
-      {
         // @stainlex-slot defaultHeaders
         Accept: 'application/json',
+        'User-Agent': this.getUserAgent(),
+        'X-Stainless-Retry-Count': String(retryCount),
+        ...((options.timeout ?? 0) > 0 ?
+          { 'X-Stainless-Timeout': String(Math.trunc((options.timeout ?? 0) / 1000)) }
+        : {}),
+        ...getPlatformHeaders(),
         // @stainlex-slot-end
       },
       await this.authHeaders(options),

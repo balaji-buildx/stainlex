@@ -1,0 +1,14 @@
+fixture: pagination
+description: 'F13 acceptance 4, stopping half: an empty first page ends the list after 1 request, though it names a next cursor and has_more is true.'
+client: {}
+routes:
+  - method: GET
+    path: /accounts
+    responses:
+      - { action: respond, status: 200, body: { data: [], next_cursor: c2, has_more: true } }
+calls: [{ target: accounts.list, mode: iterateAll }]
+expect:
+  requests:
+    - { method: GET, path: /accounts, rawQuery: '' }
+  outcomes: [{ result: [] }]
+divergences: []

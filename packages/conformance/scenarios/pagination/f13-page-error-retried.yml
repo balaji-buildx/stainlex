@@ -1,0 +1,31 @@
+fixture: pagination
+description: 'F13 with F12: a 500 on page 2 is retried and every item arrives; the page-2 attempts send x-stainless-retry-count 0 then 1, and no GET sends an idempotency key.'
+client: {}
+routes:
+  - method: GET
+    path: /cards
+    responses:
+      - {
+          action: respond,
+          status: 200,
+          body: { data: [{ id: card_1 }, { id: card_2 }], has_more: true },
+        }
+      - { action: respond, status: 500, body: { error: { message: unavailable } } }
+      - { action: respond, status: 200, body: { data: [{ id: card_3 }], has_more: false } }
+calls: [{ target: cards.list, args: { limit: 2 }, mode: iterateAll }]
+expect:
+  requests:
+    - method: GET
+      path: /cards
+      query: { starting_after: { absent: true } }
+      headers: { x-stainless-retry-count: { equals: '0' }, idempotency-key: { absent: true } }
+    - method: GET
+      path: /cards
+      query: { starting_after: { equals: card_2 } }
+      headers: { x-stainless-retry-count: { equals: '0' }, idempotency-key: { absent: true } }
+    - method: GET
+      path: /cards
+      query: { starting_after: { equals: card_2 } }
+      headers: { x-stainless-retry-count: { equals: '1' }, idempotency-key: { absent: true } }
+  outcomes: [{ result: [{ id: card_1 }, { id: card_2 }, { id: card_3 }] }]
+divergences: []

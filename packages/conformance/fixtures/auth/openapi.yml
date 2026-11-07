@@ -1,0 +1,77 @@
+openapi: 3.0.3
+info:
+  title: Conformance Auth API
+  version: 1.0.0
+paths:
+  /records:
+    get:
+      operationId: listRecords
+      security:
+        - {}
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: The records.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Record'
+  /records/search:
+    get:
+      operationId: searchRecords
+      security:
+        - QueryKey: []
+      responses:
+        '200':
+          description: The matching records.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Record'
+  /records/{record_id}:
+    get:
+      operationId: getRecord
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: record_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+components:
+  schemas:
+    Record:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+    BearerAuth:
+      type: http
+      scheme: bearer
+    QueryKey:
+      type: apiKey
+      in: query
+      name: api_key
+security:
+  - ApiKeyAuth: []
+  - BearerAuth: []
+  - QueryKey: []

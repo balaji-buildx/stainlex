@@ -129,6 +129,16 @@ describe('ScenarioLoaderService', () => {
     );
   });
 
+  it('a call with waitMs 1500 loads, and waitMs -1 is refused (harness tasks 10 and 15)', async () => {
+    const [loaded] = await loadCase('wait-valid');
+    const refused = await loadRefusedCase('wait-negative');
+
+    expect(loaded?.scenario.calls[1]?.waitMs).toBe(1500);
+    expect(refused.message).toMatch(
+      new RegExp(`^${loaderPath}/wait-negative/authentication/a\\.yml:5:\\d+: /calls/0/waitMs `),
+    );
+  });
+
   it('a matcher with two keys is refused', async () => {
     const error = await loadRefusedCase('matcher-two-keys');
 
@@ -141,6 +151,23 @@ describe('ScenarioLoaderService', () => {
     expect(error.message).toBe(
       `${loaderPath}/two-calls-one-outcome/client/a.yml:10:3: /expect/outcomes has 1 entries for 2 calls`,
     );
+  });
+
+  it('expect.logs without client.captureLogs is refused, so absent cannot pass vacuously (M2a task 34)', async () => {
+    const error = await loadRefusedCase('logs-without-capture');
+
+    expect(error.message).toBe(
+      `${loaderPath}/logs-without-capture/escapeHatches/a.yml:10:3: /expect/logs needs client.captureLogs: true`,
+    );
+  });
+
+  it('a divergence expect.logs without client.captureLogs is refused too (task 34 review finding 4)', async () => {
+    const error = await loadRefusedCase('divergence-logs-without-capture');
+
+    expect(error.message).toContain(
+      `${loaderPath}/divergence-logs-without-capture/escapeHatches/a.yml:`,
+    );
+    expect(error.message).toContain(': /divergences/0/expect/logs needs client.captureLogs: true');
   });
 
   it('sameAs 3 against two expected requests is refused', async () => {

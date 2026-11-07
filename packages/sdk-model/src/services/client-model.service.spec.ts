@@ -15,6 +15,7 @@ import {
   type IOpenApiSecurityScheme,
   type ISpecDocument,
   NodeRemoteDocumentFetcher,
+  type OpenApiSecurityRequirement,
 } from '@stainlex/openapi';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -229,6 +230,7 @@ describe('ClientModelService', () => {
           authKeyword: null,
           isBase64Disabled: false,
           tokenUrl: null,
+          rootScopes: [],
         },
       ],
       testCredentialOptionNames: ['api_key'],
@@ -238,9 +240,28 @@ describe('ClientModelService', () => {
       environments: [{ name: 'production', baseUrl: 'https://api.acme.example' }],
       retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },
       idempotencyHeader: null,
+      isStainlessHeadersOmitted: false,
       timeoutMs: 60000,
       methods: [],
     });
+  });
+
+  it('omit_stainless_headers true is isStainlessHeadersOmitted, and false or unset is not (F18 contract 10)', async () => {
+    const configPath = join(temporaryDirectory, 'omit-stainless-headers.yml');
+    const writeOmitConfig = (lines: readonly string[]): string => {
+      writeFileSync(configPath, ['organization: { name: acme }', ...lines, ''].join('\n'));
+      return configPath;
+    };
+
+    expect(
+      (await buildClient(writeOmitConfig(['client_settings:', '  omit_stainless_headers: true'])))
+        .isStainlessHeadersOmitted,
+    ).toBe(true);
+    expect(
+      (await buildClient(writeOmitConfig(['client_settings:', '  omit_stainless_headers: false'])))
+        .isStainlessHeadersOmitted,
+    ).toBe(false);
+    expect((await buildClient(writeOmitConfig([]))).isStainlessHeadersOmitted).toBe(false);
   });
 
   it('keeps environments in source order even when a name is integer-like', async () => {
@@ -261,7 +282,9 @@ describe('ClientModelService', () => {
     expect(client.environmentVariablePrefix).toBe('ACME_CORP');
     expect(client.options).toEqual([]);
   });
+});
 
+describe('ClientModelService security schemes', () => {
   it('describes an apiKey scheme with its name and location, a digest scheme, and leaves out a scheme it cannot describe', async () => {
     const configText = [
       'organization: { name: acme }',
@@ -317,6 +340,7 @@ describe('ClientModelService', () => {
         authKeyword: null,
         isBase64Disabled: false,
         tokenUrl: null,
+        rootScopes: [],
       },
       {
         name: 'DigestAuth',
@@ -327,6 +351,7 @@ describe('ClientModelService', () => {
         authKeyword: null,
         isBase64Disabled: false,
         tokenUrl: null,
+        rootScopes: [],
       },
     ]);
     expect(client.options.map((option) => option.securitySchemeName)).toEqual([
@@ -560,6 +585,35 @@ describe('ClientModelService', () => {
 
     expect(findings.list().map((finding) => [finding.code, finding.message])).toEqual([
       ['Security/InvalidSchemeRole', message],
+    ]);
+  });
+
+  it('an OAuth2 scheme takes the scopes of the first root security alternative naming it; others take none (task 45)', async () => {
+    const spec = await withSecuritySchemes({
+      OAuth: {
+        type: 'oauth2',
+        flows: { clientCredentials: { tokenUrl: 'https://auth.example.com/token', scopes: {} } },
+      },
+      KeyAuth: { type: 'apiKey', in: 'header', name: 'X-Key' },
+    });
+    const security: OpenApiSecurityRequirement[] = [
+      { KeyAuth: [] },
+      { OAuth: ['read', 'write'] },
+      { OAuth: ['admin'] },
+    ];
+
+    const client = await buildClient(
+      writeOptionsConfig([
+        '    id: { type: string, auth: { security_scheme: OAuth, role: client_id } }',
+        '    secret: { type: string, auth: { security_scheme: OAuth, role: client_secret } }',
+        '    key: { type: string, auth: { security_scheme: KeyAuth } }',
+      ]),
+      { ...spec, document: { ...spec.document, security } },
+    );
+
+    expect(client.securitySchemes.map(({ name, rootScopes }) => [name, rootScopes])).toEqual([
+      ['OAuth', ['read', 'write']],
+      ['KeyAuth', []],
     ]);
   });
 

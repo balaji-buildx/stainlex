@@ -1,0 +1,23 @@
+fixture: client-core
+description: 'F18 acceptance 2: an undocumented post /undocumented through the client verb helper is authenticated and retried like a generated method.'
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: POST
+    path: /undocumented
+    responses:
+      - { action: respond, status: 503 }
+      - { action: respond, status: 200, body: { ok: true } }
+calls:
+  - { target: post, args: { path: /undocumented, body: { a: 1 } }, mode: await }
+expect:
+  requests:
+    - method: POST
+      path: /undocumented
+      headers: { authorization: { present: true } }
+      body: { json: { a: 1 } }
+    - method: POST
+      path: /undocumented
+      headers: { authorization: { present: true } }
+      body: { json: { a: 1 } }
+  outcomes: [{ result: { ok: true } }]
+divergences: []

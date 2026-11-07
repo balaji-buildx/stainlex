@@ -175,3 +175,23 @@ F14's writer lifts the streaming and JSON Lines refusals, so the derived config 
   non-JSON response is an open question (UNCONFIRMED); the writer is not aligned yet.
 - **Tally.** The planned cases already counted as passes (expected failures), so promoting them changes nothing;
   removing the two refusals moves the run from 41 passed and 3 skipped to 39 and 3.
+
+## M2a: platform headers and `User-Agent` (client task 32, 2026-11-07)
+
+- `client_settings.default_timeout: 600000` is added. It is the SDK's own default of 10 minutes
+  (`BaseAnthropic.DEFAULT_TIMEOUT`, `client.ts:402`), not a value read from a Stainless config, so each
+  attempt of the generated client has the real one's time limit.
+- **Correction, 2026-11-07 (task 32 fix round 1, ruling OD-42).** The first version of this entry said
+  the real SDK sends `x-stainless-timeout: 600` on a call that sets no timeout. The recorded request
+  has no such header: `buildHeaders` reads the call's own options (`client.ts:939`), not the copy that
+  `client.ts:937` fills with the client's timeout. Neither SDK now sends the header for such a call, so
+  the `stainless-headers` comparison no longer depends on this default.
+
+| Case | Compares | Status |
+|---|---|---|
+| `wire.models.retrieve.stainless-headers` | Every `x-stainless-*` header; OS, arch, runtime version and package version by presence | Promoted from M2 to M2a: the generated client now sends the six platform headers beside the retry count (F18 contract 9), and no timeout header for a call that sets none (OD-42) |
+| `wire.models.retrieve.user-agent` | `<client class>/JS ` exactly, the version after it by presence (ruling N4) | Promoted from M2 to M2a: the generated client sends `Anthropic/JS 0.1.0-alpha.1`, and the version is the one part no config sets (N3) |
+
+Both promotions were first predicted by reading the code. The controller's parity run found
+`stainless-headers` failing on `x-stainless-timeout`, which led to OD-42. After fix round 1 the case was
+re-run, filtered, and passes.

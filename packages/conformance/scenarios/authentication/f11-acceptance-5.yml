@@ -1,0 +1,35 @@
+fixture: auth-oauth
+description: 'F11 acceptance 5: a token route answering 503, 503, 200 is retried under the F12 policy (sdk-runtime-features [C]), with backoff gaps in the bands of 0.5 s and 1 s, and the API call succeeds; that the token POST carries an Idempotency-Key is OD-37 and UNCONFIRMED.'
+client: { options: { client_id: cid, client_secret: csecret } }
+routes:
+  - method: POST
+    path: /oauth/token
+    responses:
+      - { action: respond, status: 503 }
+      - { action: respond, status: 503 }
+      - {
+          action: respond,
+          status: 200,
+          body: { access_token: t1, token_type: bearer, expires_in: 3600 },
+        }
+  - method: GET
+    path: /records/r1
+    responses: [{ action: respond, status: 200, body: { id: r1 } }]
+calls: [{ target: records.retrieve, args: { record_id: r1 }, mode: await }]
+expect:
+  requests:
+    - method: POST
+      path: /oauth/token
+      headers: { x-stainless-retry-count: { equals: '0' }, idempotency-key: { present: true } }
+    - method: POST
+      path: /oauth/token
+      headers: { x-stainless-retry-count: { equals: '1' }, idempotency-key: { sameAs: 0 } }
+    - method: POST
+      path: /oauth/token
+      headers: { x-stainless-retry-count: { equals: '2' }, idempotency-key: { sameAs: 0 } }
+    - { method: GET, path: /records/r1, headers: { authorization: { equals: Bearer t1 } } }
+  gaps:
+    - { from: 0, to: 1, kind: backoff, baseMs: 500 }
+    - { from: 1, to: 2, kind: backoff, baseMs: 1000 }
+  outcomes: [{ result: { id: r1 } }]
+divergences: []

@@ -22,4 +22,6 @@ export interface IDriverInput {
    * `{ $file: { path, name, type, source } }`, `path` naming the file the runner wrote (M2b task 64).
    */
   calls: IScenarioCall[];
+  /** Whether the driver records the client's log lines: the scenario client's `captureLogs`. */
+  captureLogs?: true;
 }

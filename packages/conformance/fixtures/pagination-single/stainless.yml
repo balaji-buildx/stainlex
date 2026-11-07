@@ -1,0 +1,26 @@
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+# The one scheme pages list_cards, which names none (F13 acceptance 5).
+pagination:
+  - name: cursor_id_page
+    type: cursor_id
+    request:
+      starting_after:
+        { type: string, x-stainless-pagination-property: { purpose: next_cursor_id_param } }
+    response:
+      data:
+        type: array
+        x-stainless-pagination-property: { purpose: items }
+        items:
+          type: object
+          properties:
+            id: { type: string, x-stainless-pagination-property: { purpose: cursor_item_id } }
+      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }
+resources:
+  cards:
+    models: { card: Card }
+    methods:
+      list_cards: get /cards
+targets:
+  typescript: { package_name: conformance-pagination-single }

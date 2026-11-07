@@ -21,6 +21,7 @@ import { ContractRow } from '../enums/contract-row.enum.js';
 import { ScenarioInvalidException } from '../exceptions/scenario-invalid.exception.js';
 import type { ILoadedScenario } from '../interfaces/i-loaded-scenario.js';
 import type { IScenario } from '../interfaces/i-scenario.js';
+import type { IScenarioExpectation } from '../interfaces/i-scenario-expectation.js';
 import type { IScenarioFile } from '../interfaces/i-scenario-file.js';
 import type { IScenarioSource } from '../interfaces/i-scenario-source.js';
 import { scenarioSchema } from '../schemas/scenario.schema.js';
@@ -150,8 +151,10 @@ export class ScenarioLoaderService {
     this.scenarioConsistencyService.assertBinaryResponses(source, scenario.routes);
     this.scenarioConsistencyService.assertWebSocketRoutes(source, scenario.routes);
     this.scenarioConsistencyService.assertExpectation(source, calls, scenario.expect, ['expect']);
+    this.assertLogsCaptured(source, scenario, scenario.expect, ['expect']);
     scenario.divergences.forEach((divergence, divergenceIndex) => {
       const expectSegments = ['divergences', String(divergenceIndex), 'expect'];
+      this.assertLogsCaptured(source, scenario, divergence.expect, expectSegments);
       this.scenarioConsistencyService.assertExpectation(
         source,
         calls,
@@ -164,6 +167,26 @@ export class ScenarioLoaderService {
         source,
         ['fixture'],
         `the fixture '${scenario.fixture}' has no fixtures/${scenario.fixture}/${fixtureConfigName}`,
+      );
+    }
+  }
+
+  /**
+   * Refuses an expectation's `logs` when the client does not set `captureLogs`: the driver then
+   * records no line, so an `absent` text would pass without anything being checked (M2a task 34).
+   */
+  private assertLogsCaptured(
+    source: IScenarioSource,
+    scenario: IScenario,
+    expectation: IScenarioExpectation,
+    segments: readonly string[],
+  ): void {
+    if (expectation.logs !== undefined && scenario.client.captureLogs !== true) {
+      const logsSegments = [...segments, 'logs'];
+      this.refuse(
+        source,
+        logsSegments,
+        `${toNodePointer(logsSegments)} needs client.captureLogs: true`,
       );
     }
   }

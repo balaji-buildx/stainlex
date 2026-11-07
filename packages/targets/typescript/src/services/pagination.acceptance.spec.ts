@@ -426,8 +426,8 @@ function expectCompiles(files: readonly IOutputFile[]): void {
   expect(outcome.status).toBe(0);
 }
 
-describe('F13 acceptance: pagination in TypeScript', () => {
-  it('f13-acceptance-1: a cursor_id list of 25 items in pages of 10 takes 3 requests, after card_10 then card_20', async () => {
+describe('F13 TypeScript: how a list pages, and which scheme pages it', () => {
+  it('a cursor_id list of 25 items in pages of 10 takes 3 requests, after card_10 then card_20', async () => {
     const client = await startSdk(cursorIdScheme, ['list_cards: get /cards'], (request) => {
       const after = Number((queryOf(request, 'starting_after') ?? 'card_0').slice('card_'.length));
       const page = cards(after + 1, Math.min(after + 10, 25));
@@ -449,7 +449,7 @@ describe('F13 acceptance: pagination in TypeScript', () => {
     ]);
   });
 
-  it('f13-acceptance-2: a cursor page with has_more: false and 10 items stops after one request', async () => {
+  it('a cursor page with has_more: false and 10 items stops after one request', async () => {
     const client = await startSdk(cursorScheme(), ['list_cards: get /cards'], () => ({
       body: { data: cards(1, 10), has_more: false, next_cursor: 'card_10' },
     }));
@@ -460,7 +460,7 @@ describe('F13 acceptance: pagination in TypeScript', () => {
     expect(stubServer.received).toHaveLength(1);
   });
 
-  it('f13-acceptance-3: a cursor_url scheme with from_header: Link follows the header URL, and stops when it is absent', async () => {
+  it('a cursor_url scheme with from_header: Link follows the header URL, and stops when it is absent', async () => {
     const client = await startSdk(linkScheme, ['list_cards: get /cards'], (request, origin) =>
       queryOf(request, 'page') === '2'
         ? { body: { data: cards(3, 4) } }
@@ -476,7 +476,7 @@ describe('F13 acceptance: pagination in TypeScript', () => {
     expect(stubServer.received.map(({ url }) => url)).toEqual(['/cards?limit=2', '/cards?page=2']);
   });
 
-  it('f13-acceptance-4: an empty first page stops at once, and continue_on_empty_items fetches the next', async () => {
+  it('an empty first page stops at once, and continue_on_empty_items fetches the next', async () => {
     const stub: StubHandler = (request) =>
       queryOf(request, 'after') === null
         ? { body: { data: [], next_cursor: 'c2' } }
@@ -496,7 +496,7 @@ describe('F13 acceptance: pagination in TypeScript', () => {
     expect(stubServer.received.map((request) => queryOf(request, 'after'))).toEqual([null, 'c2']);
   });
 
-  it("f13-acceptance-5: list_cards and plain list, with no paginated key, return the only scheme's page; retrieve does not", async () => {
+  it("list_cards and plain list, with no paginated key, return the only scheme's page; retrieve does not", async () => {
     const { model, files } = await buildSdk(cursorIdScheme, [
       'list_cards: get /cards',
       'list: get /cards',
@@ -632,7 +632,7 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
     ]);
   });
 
-  it('exposes hasNextPage, getNextPage, iterPages, and pages backwards from ending_before', async () => {
+  it('exposes hasNextPage, getNextPage and iterPages, pages backwards from ending_before, and throws on getNextPage past the last page (contract 4)', async () => {
     const client = await startSdk(cursorIdScheme, ['list_cards: get /cards'], (request) => {
       const before = queryOf(request, 'ending_before');
       return before === 'card_7'

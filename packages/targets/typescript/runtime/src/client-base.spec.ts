@@ -9,8 +9,10 @@ import {
   InternalServerError,
   StainlexError,
 } from './core/error';
+import { getPlatformHeaders } from './internal/detect-platform';
 import { buildHeaders } from './internal/headers';
 import type { FinalRequestOptions, RequestOptions } from './internal/request-options';
+import type { Logger } from './internal/utils/log';
 
 /** A client built from the template's stand-ins: one option, one environment. */
 class StandInClient extends BaseStainlexClient {}
@@ -753,18 +755,18 @@ describe('retry visibility headers (F12 contract 8, AN-M2a row 5)', () => {
     expect(headerOnEachAttempt(server, 'x-stainless-timeout')).toEqual(['2']);
   });
 
-  it("the client's own timeout is sent when the call sets none: 60000 sends 60", async () => {
+  it("a call that sets no timeout sends no X-Stainless-Timeout, whatever the client's own (ruling OD-42)", async () => {
     const server = scriptServer();
 
-    await settle(buildClient(server.fetch).get('/x'));
+    await settle(buildClient(server.fetch, { timeout: 60000 }).get('/x'));
 
-    expect(headerOnEachAttempt(server, 'x-stainless-timeout')).toEqual(['60']);
+    expect(headerOnEachAttempt(server, 'x-stainless-timeout')).toEqual([null]);
   });
 
-  it('timeout 0 sends no X-Stainless-Timeout', async () => {
+  it('a call timeout of 0 sends no X-Stainless-Timeout', async () => {
     const server = scriptServer();
 
-    await settle(buildClient(server.fetch, { timeout: 0 }).get('/x'));
+    await settle(buildClient(server.fetch).get('/x', { timeout: 0 }));
 
     expect(headerOnEachAttempt(server, 'x-stainless-timeout')).toEqual([null]);
   });
@@ -780,5 +782,207 @@ describe('retry visibility headers (F12 contract 8, AN-M2a row 5)', () => {
 
     expect(headerOnEachAttempt(server, 'x-stainless-retry-count')).toEqual(['7', '7']);
     expect(headerOnEachAttempt(server, 'x-stainless-timeout')).toEqual(['9', '9']);
+  });
+});
+
+describe('User-Agent and platform headers (F18 contract 9, AN-M2a rows 3 and 8)', () => {
+  it('User-Agent is <client class>/JS <VERSION>: StandInClient/JS 0.1.0-alpha.1', async () => {
+    const server = scriptServer();
+
+    await settle(buildClient(server.fetch).get('/x'));
+
+    expect(headerOnEachAttempt(server, 'user-agent')).toEqual(['StandInClient/JS 0.1.0-alpha.1']);
+  });
+
+  it('every attempt sends the six platform headers, js, 0.1.0-alpha.1 and node among them', async () => {
+    const server = scriptServer({ status: 503 });
+
+    await settle(buildClient(server.fetch).get('/x'));
+
+    const platform = getPlatformHeaders();
+    for (const [name, value] of Object.entries(platform)) {
+      expect(headerOnEachAttempt(server, name)).toEqual([value, value]);
+    }
+    expect(Object.keys(platform)).toHaveLength(6);
+    expect(platform).toMatchObject({
+      'X-Stainless-Lang': 'js',
+      'X-Stainless-Package-Version': '0.1.0-alpha.1',
+      'X-Stainless-Runtime': 'node',
+    });
+  });
+
+  it("a caller's User-Agent and X-Stainless-OS are kept", async () => {
+    const server = scriptServer();
+
+    await settle(
+      buildClient(server.fetch).get('/x', { headers: { 'User-Agent': 'mine/1', 'X-Stainless-OS': 'Plan9' } }),
+    );
+
+    expect(headerOnEachAttempt(server, 'user-agent')).toEqual(['mine/1']);
+    expect(headerOnEachAttempt(server, 'x-stainless-os')).toEqual(['Plan9']);
+  });
+});
+
+describe('fetch and fetchOptions (F18 contract 7, AN client.ts:948-949)', () => {
+  /** Builds a fetch that records the raw `init` of each attempt, then answers 200 `{}`. */
+  /** A fetch that records the init of each attempt. */
+  type InitRecorder = { fetch: Fetch; inits: Array<RequestInit | undefined> };
+
+  function recordInits(): InitRecorder {
+    const inits: Array<RequestInit | undefined> = [];
+    return {
+      inits,
+      fetch: (_url, init): Promise<Response> => {
+        inits.push(init);
+        return Promise.resolve(new Response('{}', { headers: { 'content-type': 'application/json' } }));
+      },
+    };
+  }
+
+  it('fetchOptions {keepalive: true} reaches fetch, and the per-request value wins', async () => {
+    const recorder = recordInits();
+    const client = buildClient(recorder.fetch, { fetchOptions: { keepalive: true, cache: 'no-store' } });
+
+    await settle(client.get('/x'));
+    await settle(client.get('/x', { fetchOptions: { keepalive: false } }));
+
+    expect(recorder.inits[0]).toMatchObject({ keepalive: true, cache: 'no-store' });
+    expect(recorder.inits[1]).toMatchObject({ keepalive: false, cache: 'no-store' });
+    expect(client.fetchOptions).toEqual({ keepalive: true, cache: 'no-store' });
+  });
+
+  it('withOptions carries fetchOptions, and an override replaces them', async () => {
+    const recorder = recordInits();
+    const client = buildClient(recorder.fetch, { fetchOptions: { keepalive: true } });
+
+    await settle(client.withOptions({}).get('/x'));
+    await settle(client.withOptions({ fetchOptions: { cache: 'no-store' } }).get('/x'));
+
+    expect(recorder.inits[0]).toMatchObject({ keepalive: true });
+    expect(recorder.inits[1]).toMatchObject({ cache: 'no-store' });
+    expect(recorder.inits[1]).not.toHaveProperty('keepalive');
+  });
+
+  it('a custom fetch is called with this undefined', async () => {
+    const receivers: unknown[] = [];
+    const fetch = function (this: unknown): Promise<Response> {
+      receivers.push(this);
+      return Promise.resolve(new Response('{}', { headers: { 'content-type': 'application/json' } }));
+    };
+
+    await settle(buildClient(fetch).get('/x'));
+
+    expect(receivers).toEqual([undefined]);
+  });
+});
+
+describe('logging (F18 contract 8, AN-M2a row 9)', () => {
+  /** A logger that records each line as `<level> <message>`, then its details as JSON. */
+  type LineRecorder = Logger & { lines: string[] };
+
+  function recordLines(): LineRecorder {
+    const lines: string[] = [];
+    const recordAt =
+      (level: string) =>
+      (message: string, ...rest: unknown[]): void => {
+        lines.push([`${level} ${message}`, ...rest.map((value) => JSON.stringify(value))].join(' '));
+      };
+    return {
+      lines,
+      error: recordAt('error'),
+      warn: recordAt('warn'),
+      info: recordAt('info'),
+      debug: recordAt('debug'),
+    };
+  }
+
+  /** The lines with each attempt ID renamed `#1`, `#2`, … in order of first appearance. */
+  function numberIDs(lines: readonly string[]): string[] {
+    const ids: string[] = [];
+    return lines.map((line) =>
+      line.replace(/log_\d+/g, (id) => {
+        if (!ids.includes(id)) {
+          ids.push(id);
+        }
+        return `#${ids.indexOf(id) + 1}`;
+      }),
+    );
+  }
+
+  it('STAINLEX_LOG=debug logs, the logLevel option beats it, and logLevel off logs nothing', async () => {
+    vi.stubEnv('STAINLEX_LOG', 'debug');
+    const fromEnv = recordLines();
+    const silenced = recordLines();
+
+    await settle(buildClient(scriptServer().fetch, { logger: fromEnv }).get('/x'));
+    await settle(buildClient(scriptServer().fetch, { logger: silenced, logLevel: 'off' }).get('/x'));
+    vi.unstubAllEnvs();
+
+    expect(fromEnv.lines[0]).toMatch(/^debug \[log_\d+\] sending request /);
+    expect(silenced.lines).toEqual([]);
+  });
+
+  it('defaults to warn, and a bad value is warned about and ignored', () => {
+    vi.stubEnv('STAINLEX_LOG', 'chatty');
+    const logger = recordLines();
+
+    const client = buildClient(scriptServer().fetch, { logger });
+    vi.unstubAllEnvs();
+
+    expect(client.logLevel).toBe('warn');
+    expect(logger.lines).toEqual([
+      `warn Ignoring process.env['STAINLEX_LOG'] "chatty": a log level is one of off, error, warn, info or debug.`,
+    ]);
+  });
+
+  it('logs a retried attempt with the first attempt ID, and the bearer token as ***', async () => {
+    const logger = recordLines();
+    const server = scriptServer({ status: 503, headers: { 'x-request-id': 'req_1' } });
+
+    await settle(buildClient(server.fetch, { logger, logLevel: 'debug', maxRetries: 1 }).get('/x'));
+
+    const lines = numberIDs(logger.lines);
+    expect(lines.map((line) => line.split(' {')[0])).toEqual([
+      'debug [#1] sending request',
+      'info [#1, x-request-id req_1] GET https://api.example.invalid/x: 503 after 0ms, retrying (1 left)',
+      'debug [#1] response 503, retrying (1 left)',
+      'debug [#2] sending request',
+      'info [#2, retry of #1] GET https://api.example.invalid/x: 200 after 0ms',
+      'debug [#2] response 200',
+    ]);
+    expect(lines[3]).toContain('"retryOf":"#1"');
+    expect(logger.lines[0]).toContain('"authorization":"***"');
+    expect(logger.lines.join(' ')).not.toContain('Bearer key');
+  });
+
+  it('logs a connection failure that is not retried, and a status error that is not retryable', async () => {
+    const logger = recordLines();
+    const client = buildClient(
+      scriptServer(new TypeError('fetch failed'), { status: 400, body: 'bad' }).fetch,
+      {
+        logger,
+        logLevel: 'info',
+        maxRetries: 0,
+      },
+    );
+
+    await settle(client.get('/x'));
+    await settle(client.get('/x'));
+
+    expect(numberIDs(logger.lines)).toEqual([
+      'info [#1] GET https://api.example.invalid/x: no response (connection failed) after 0ms, giving up (no retries left)',
+      'info [#2] GET https://api.example.invalid/x: 400 after 0ms, giving up (not retryable)',
+    ]);
+  });
+
+  it('withOptions carries the logger and the log level, even one read from STAINLEX_LOG', async () => {
+    const logger = recordLines();
+    vi.stubEnv('STAINLEX_LOG', 'info');
+    const client = buildClient(scriptServer().fetch, { logger });
+    vi.unstubAllEnvs();
+
+    await settle(client.withOptions({}).get('/x'));
+
+    expect(numberIDs(logger.lines)).toEqual(['info [#1] GET https://api.example.invalid/x: 200 after 0ms']);
   });
 });

@@ -230,6 +230,15 @@ until protocol task 45 writes an OAuth2 client-credentials scheme.
 | `authFields` | block | instance fields before the constructor: the token manager, and the per-call record of the token sent with the replayed calls (none in AN) | `securitySchemes`, an `oauth2` scheme with a `tokenUrl`; empty fill otherwise | protocol 44, 45 |
 | `authReplay` | block | in `makeRequest`, the 401 branch that calls `replayWithFreshToken` (in `authMembers`) before `shouldRetry` (none in AN) | the same; empty fill otherwise | protocol 44, 45 |
 
+**Note, 2026-11-07 (task 32, carry-overs from tasks 26 and 29):** no slot was added and none was split.
+`defaultHeaders` now holds AN row 3's whole client group: `Accept`, `User-Agent`, `X-Stainless-Retry-Count`,
+the conditional `X-Stainless-Timeout`, `...getPlatformHeaders()`, then the default headers and header
+transports. Task 29's retry and timeout group moved into it, so `omit_stainless_headers` drops that group
+and the platform spread from one fill. `OptionTransportService` stays the slot's single writer. The fill
+reads `buildHeaders`' `retryCount` and `options`. `User-Agent` is still built from `this.constructor.name`
+and `VERSION`, and is a fill entry only so that a configured `User-Agent` replaces it rather than
+duplicating the key (TS1117).
+
 `User-Agent` needs no slot: it is built from `this.constructor.name` and `VERSION` (design §5.1).
 
 There are three placeholders:
@@ -314,3 +323,7 @@ is never renamed.
   - Promotion does not move the vitest count (CP6). From task 23 on, the count is 42 passed and 3
     skipped: the new skip is `request-id`. The final M2a tally, also 42 / 3, is protocol task 57's (CP7).
 - **Names to confirm.** These are on [tasks, part 2](m2a-client-plan-tasks-2-v1.md#names-to-confirm).
+
+**Dated note, 2026-11-07 (OD-9, protocol task 56).** The final M2a parity tally is 43 passed and 3 skipped, not
+42 / 3: `adaptations.spec.ts` (task 49) added one passed test. The case-by-case account is
+[parity gate plan §13](parity-gate-plan-v1.md#13-amendments-during-m2a-2026-11-07).

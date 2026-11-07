@@ -99,6 +99,16 @@ async function buildWithDiagnostics(variant: IRequirementVariant): Promise<IRequ
       '    DigestAuth: { type: http, scheme: digest }',
       '    ApiKeyAuth: { type: apiKey, in: query, name: api_key }',
       '    CookieAuth: { type: apiKey, in: cookie, name: session }',
+      '    OAuth:',
+      '      type: oauth2',
+      '      flows: { clientCredentials: { tokenUrl: https://auth.acme.example/token, scopes: { read: Read } } }',
+      '    CodeAuth:',
+      '      type: oauth2',
+      '      flows:',
+      '        authorizationCode:',
+      '          authorizationUrl: https://auth.acme.example/authorize',
+      '          tokenUrl: https://auth.acme.example/token',
+      '          scopes: {}',
       ...(variant.rootSecurity === undefined ? [] : [`security: ${variant.rootSecurity}`]),
       'paths:',
       ...suffixes.flatMap((suffix) => [
@@ -541,11 +551,13 @@ describe('per-endpoint security in TypeScript (F11 contract 5)', () => {
 
     expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
     const client = contentOf(files, 'src/client.ts');
-    expect(client).toContain('#selectHelpers(opts: FinalRequestOptions): readonly string[] {');
+    expect(client).toContain(
+      '#selectHelpers(opts: FinalRequestOptions): ReadonlyMap<string, true | readonly string[]> {',
+    );
     expect(client).toContain(
       "bearerAuth: { helper: 'bearerAuth', options: { token: this.token !== null } },",
     );
-    expect(client).toContain("helpers.includes('keyAuth') ? await this.keyAuth(opts) : undefined");
+    expect(client).toContain("helpers.has('keyAuth') ? await this.keyAuth(opts) : undefined");
     expect(client).toContain('throw new Errors.AcmeError(');
   });
 
@@ -591,7 +603,7 @@ describe('per-endpoint security in TypeScript (F11 contract 5)', () => {
 
     expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
     expect(contentOf(files, 'src/client.ts')).toContain(
-      "return { ...(helpers.includes('apiKeyAuth') && this.apiKey !== null ? { api_key: this.apiKey } : {}) };",
+      "return { ...(helpers.has('apiKeyAuth') && this.apiKey !== null ? { api_key: this.apiKey } : {}) };",
     );
     const outcome = compileStrictly(files, temporaryDirectory, 'acme');
     expect(outcome.output).toBe('');
@@ -606,6 +618,106 @@ describe('per-endpoint security in TypeScript (F11 contract 5)', () => {
     });
 
     expect(diagnostics.filter(({ code }) => code === 'Config/NotYetHonoured')).toEqual([]);
+  });
+});
+
+const clientIdOption =
+  '    client_id: { type: string, nullable: true, auth: { security_scheme: OAuth, role: client_id } }';
+const clientSecretOption =
+  '    client_secret: { type: string, nullable: true, auth: { security_scheme: OAuth, role: client_secret } }';
+
+describe('OAuth2 client credentials in TypeScript (F11 contract 6, task 45)', () => {
+  it('an oauth2 clientCredentials config builds with clientId and clientSecret options, and copies internal/oauth.ts', async () => {
+    const { model, files } = await writeVariant({
+      rootSecurity: '[{ OAuth: [read] }]',
+      options: [clientIdOption, clientSecretOption],
+    });
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(files.map(({ path }) => path)).toContain('src/internal/oauth.ts');
+    const client = contentOf(files, 'src/client.ts');
+    // The config's own names, cased: `id` is a default initialism, so `client_id` is `clientID`
+    // as `account_id` is `accountID` (F7 casing; the plan's `clientId` is UNCONFIRMED against it).
+    expect(client).toContain('clientID?: string | null | undefined;');
+    expect(client).toContain('clientSecret?: string | null | undefined;');
+    expect(client).toContain("import { ClientCredentialsTokenManager } from './internal/oauth';");
+    expect(client).toContain("tokenURL: 'https://auth.acme.example/token',");
+    expect(client).toContain("const token = await this.#oAuthTokens.getToken(['read']);");
+  });
+
+  it('an SDK with no OAuth2 scheme ships no internal/oauth.ts', async () => {
+    const { files } = await writeVariant({
+      rootSecurity: '[{ BearerAuth: [] }]',
+      options: [tokenOption],
+    });
+
+    expect(files.map(({ path }) => path)).not.toContain('src/internal/oauth.ts');
+    expect(contentOf(files, 'src/client.ts')).not.toContain('ClientCredentialsTokenManager');
+  });
+
+  it("an operation requiring {OAuth: [read]} writes __security: { oAuth: ['read'] }", async () => {
+    const { model, files } = await writeVariant({
+      configHead: perEndpointEdition,
+      operationSecurity: '[{ OAuth: [read] }]',
+      options: [clientIdOption, clientSecretOption],
+    });
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(contentOf(files, 'src/resources/pings.ts')).toContain(
+      "{ ...options, __security: { oAuth: ['read'] } }",
+    );
+    expect(contentOf(files, 'src/client.ts')).toContain(".get('oAuth');");
+  });
+
+  it('an authorizationCode-only scheme writes a bearer helper', async () => {
+    const { model, files } = await writeVariant({
+      rootSecurity: '[{ CodeAuth: [] }]',
+      options: ['    code_token: { type: string, auth: { security_scheme: CodeAuth } }'],
+    });
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(contentOf(files, 'src/client.ts')).toContain(
+      `Authorization: \`Bearer \${this.codeToken}\``,
+    );
+    expect(files.map(({ path }) => path)).not.toContain('src/internal/oauth.ts');
+  });
+
+  it('the generated OAuth2 SDK type-checks', async () => {
+    const { model, files } = await writeVariant({
+      configHead: perEndpointEdition,
+      rootSecurity: '[{ OAuth: [read] }, { KeyAuth: [] }]',
+      operationSecurity: '[{ KeyAuth: [], OAuth: [read] }, { OAuth: [] }]',
+      options: [
+        nullableKeyOption,
+        '    client_id: { type: string, auth: { security_scheme: OAuth, role: client_id } }',
+        '    client_secret: { type: string, auth: { security_scheme: OAuth, role: client_secret } }',
+      ],
+    });
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    const outcome = compileStrictly(files, temporaryDirectory, 'acme');
+    expect(outcome.output).toBe('');
+    expect(outcome.status).toBe(0);
+  });
+
+  it('a 2025-10-08 OAuth2 client writes #selectHelpers, and its token request carries no other credential', async () => {
+    const { model, files } = await writeVariant({
+      configHead: ['edition: 2025-10-08'],
+      rootSecurity: '[{ KeyAuth: [] }, { OAuth: [read] }]',
+      options: [keyOption, clientIdOption, clientSecretOption],
+    });
+
+    expect(model.client.isPerEndpointSecurity).toBe(false);
+    const client = contentOf(files, 'src/client.ts');
+    expect(client).toContain('#selectHelpers(opts: FinalRequestOptions)');
+    expect(client).toContain("helpers.has('keyAuth') ? await this.keyAuth(opts) : undefined");
+    expect(client).not.toContain('await this.keyAuth(opts),');
+    expect(contentOf(files, 'src/resources/pings.ts')).not.toContain('__security');
+    // The guard is the structural proof; oauth.spec.ts proves on the runtime stand-in that the
+    // token request's `__security: {}` sends no other credential.
+    const outcome = compileStrictly(files, temporaryDirectory, 'acme');
+    expect(outcome.output).toBe('');
+    expect(outcome.status).toBe(0);
   });
 });
 

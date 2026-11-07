@@ -1,0 +1,20 @@
+fixture: pagination
+description: "F13 contract 2, cursor_url: the next URL's query is authoritative, so the call's limit=10 is not carried over and the next request sends exactly cursor=c2 and limit=5."
+client: {}
+routes:
+  - method: GET
+    path: /transfers
+    responses:
+      - action: respond
+        status: 200
+        headers:
+          Link: '<https://production.conformance.invalid/transfers?cursor=c2&limit=5>; rel="next"'
+        body: { data: [{ id: tr_1 }] }
+      - { action: respond, status: 200, body: { data: [{ id: tr_2 }] } }
+calls: [{ target: transfers.list, args: { limit: 10 }, mode: iterateAll }]
+expect:
+  requests:
+    - { method: GET, path: /transfers, rawQuery: limit=10 }
+    - { method: GET, path: /transfers, rawQuery: cursor=c2&limit=5 }
+  outcomes: [{ result: [{ id: tr_1 }, { id: tr_2 }] }]
+divergences: []

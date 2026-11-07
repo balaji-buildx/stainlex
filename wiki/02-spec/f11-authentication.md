@@ -88,7 +88,8 @@ scheme.
    ([F18](f18-escape-hatches.md)).
 
 **Per-language surface**
-- **TypeScript:** `new Acme({ apiKey })`, or `{ clientId, clientSecret }` for OAuth2.
+- **TypeScript:** `new Acme({ apiKey })`, or `{ clientID, clientSecret }` for OAuth2: `client_id`
+  cased by the F7 initialism rule (ruling OD-41).
 - **Python:** `Acme(api_key=...)`, or `client_id=` / `client_secret=` for OAuth2.
 - **Go:** `option.WithAPIKey(...)`, or one `option.With<Opt>` per credential.
 - Digest auth: Stainless skipped it on unsupported targets with `Security/DigestAuthNotSupported`
@@ -242,6 +243,62 @@ any SDK yet: task 45 writes the scheme and ships the file with it.
   concurrent callers still share one. This follows the pinned formula and is UNCONFIRMED.
 - The 401 replay is written only for a client with an OAuth2 client-credentials scheme, in the
   `authFields`, `authReplay` and `authMembers` slots. No other SDK carries it.
+
+**Note 2026-11-07** (M2a protocol task 45, contract 6). The TypeScript writer writes OAuth2 client
+credentials. The `oauth2ClientCredentials` refusal is removed, so `unsupportedSecurityScheme`
+(an API key in a cookie, phase 2) is the only scheme refusal left besides `misplacedAuthKey`,
+`authBoundTransport` and `duplicateAuthHeader`.
+- `internal/oauth.ts`, the 401 replay, the token manager field and the `ClientCredentialsTokenManager`
+  import are written only when a scheme has a client-credentials `tokenUrl`. An older-edition SDK
+  without one does not move (Review Focus 4).
+- The scheme's helper sends `Authorization: Bearer <token>` (or its `scheme_keyword`), and nothing
+  while an optional client id or secret is unset. A required one is not checked for `null`.
+- **Scopes.** Under per-endpoint security they come from the alternative `#selectHelpers` picks.
+  `#selectHelpers` now returns each picked helper with what its alternative asks of the scheme, so an
+  earlier alternative it skipped never supplies them. A request without `__security` under
+  per-endpoint security uses the root list's scopes (UNCONFIRMED). Without per-endpoint security the
+  helper writes the root list's scopes as a constant. The SDK model carries them as
+  `ISecuritySchemeModel.rootScopes`: the scopes of the first root alternative that names the scheme
+  (choosing the first is UNCONFIRMED).
+- **Option names** are the config's own, cased by the F7 rule. `id` is a default initialism, so
+  `client_id` is written `clientID`, as `account_id` is `accountID`. Ruling OD-41 confirms
+  `clientID`; the casing stays UNCONFIRMED against a Stainless-generated OAuth2 SDK.
+- An authorizationCode-only scheme is still sent its `value` option as a bearer token.
+- Rulings OD-37 (the token request goes through the client pipeline, the replay keeps its retries,
+  a string `expires_in` means no expiry), OD-5 and OD-32 are unchanged.
+
+**Note 2026-11-07** (M2a status, protocol task 46, rulings M2-Q35, OD-37, OD-41 and OD-43). Acceptance
+1–5 run as conformance scenarios in `packages/conformance/scenarios/authentication/`, with six more
+`f11-*` scenarios beside them, and all of them pass on the TypeScript target. The OAuth2
+pending-work row is ticked. An API key in a cookie stays refused (phase 2).
+- **Fixtures.** There are three: `auth-legacy` (edition `2025-10-08`), `auth` (ApiKeyAuth, BearerAuth
+  and QueryKey) and `auth-oauth` (OAuth plus KeyAuth, so `duplicateAuthHeader` keeps refusing OAuth
+  beside a bearer scheme; lifting it under per-endpoint security is M3 work, OD-43). The token route
+  is the scenario's own `POST /oauth/token`, served for `https://auth.conformance.invalid`. Each
+  OAuth scenario lists the origins it expects, which proves the token request went to the `tokenUrl`
+  host.
+- **Acceptance 4 ruling (M2-Q35).** The expiry runs on real time, not a mock clock. The token answers
+  `expires_in: 31`, which against the 30 s skew is fresh for 1 s. A later call made with `waitMs:
+  1500` (a new scenario call field) therefore fetches a second token. Removing the wait leaves one
+  token POST, so the scenario fails, which shows the wait is what ages the token.
+- **Pinned by the scenarios.** All ten concurrent calls share a single token POST. Its body is
+  exactly `grant_type=client_credentials&scope=read`, and its `Authorization` is
+  `Basic Y2lkOmNzZWNyZXQ=`. Retries of the token POST send `x-stainless-retry-count` 0, 1 and 2,
+  with gaps in the F12 bands. The token POST also carries an `Idempotency-Key`, which its retries
+  reuse; that comes from OD-37 and is UNCONFIRMED.
+- **UNCONFIRMED, as scenarios.**
+  - `f11-optional-auth-with-key`: the first satisfiable alternative is `{}`, so a key that is set is
+    not sent.
+  - `f11-token-rejected-replayed`: the replay keeps `x-stainless-retry-count` `0` (OD-37).
+  - `f11-token-rejected-twice`: a second 401 ends the call as `status` 401.
+- The vitest test that was named `f11-acceptance-1` is now `a scheme keyword replaces Bearer` (D66).
+
+**Dated note, 2026-11-07 (M2a task 57, from the task 46 review, M2).** Three more pinned token-POST
+details are UNCONFIRMED against a Stainless source:
+- the token POST carries no `x-api-key` (`f11-acceptance-2-b`; OD-37's no-leak reasoning);
+- its body is the form `grant_type=client_credentials&scope=read` (`f11-acceptance-4`, `-5`);
+- its `Authorization` is the `Basic` client pair (`f11-acceptance-4`, `-5`).
+The body and header follow RFC 6749 §2.3.1 and §4.4.2, not a cited Stainless SDK.
 
 ---
 

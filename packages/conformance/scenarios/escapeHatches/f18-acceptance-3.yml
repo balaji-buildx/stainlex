@@ -1,0 +1,13 @@
+fixture: client-core
+description: 'F18 acceptance 3: an unknown response property foo is kept on the result.'
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards/card_1
+    responses: [{ action: respond, status: 200, body: { id: card_1, foo: bar } }]
+calls: [{ target: cards.retrieve, args: { card_id: card_1 }, mode: await }]
+expect:
+  requests:
+    - { method: GET, path: /cards/card_1 }
+  outcomes: [{ result: { id: card_1, foo: bar } }]
+divergences: []

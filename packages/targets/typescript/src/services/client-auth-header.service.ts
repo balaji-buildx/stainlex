@@ -9,12 +9,15 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { isClientCredentialsScheme } from '../constants/client-credentials-scheme.constant.js';
 import { selectHelpersBody } from '../constants/select-helpers-body.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
 import type { IClientBaseSlotWriter } from '../interfaces/i-client-base-slot-writer.js';
 import type { ICredentialReference } from '../interfaces/i-credential-reference.js';
+import type { CredentialReferenceService } from './credential-reference.service.js';
+import type { OAuthClientCredentialsService } from './oauth-client-credentials.service.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -37,7 +40,7 @@ const authQueryDocComment =
 
 /** What `#selectHelpers` says it does. */
 const selectHelpersDocComment =
-  "The helpers of the security schemes whose credentials a request carries. Without `__security`, every scheme's. With it, the first alternative, in listed order, whose client options are all set; `{}` picks none. A scheme the client does not have is never set.\n\n@throws when no alternative's options are all set, naming the options that would satisfy each, before anything is sent.";
+  "The helpers of the security schemes whose credentials a request carries, each with what the request asks of its scheme (`true`, or the scopes). Without `__security`, every scheme's, each `true`. With it, the first alternative, in listed order, whose client options are all set; `{}` picks none. A scheme the client does not have is never set.\n\n@throws when no alternative's options are all set, naming the options that would satisfy each, before anything is sent.";
 
 /**
  * `validateHeaders`, which runs on a request's merged headers before it is sent. It checks nothing
@@ -52,18 +55,21 @@ const validateHeadersMember = [
   '}',
 ].join('\n');
 
+/** What `#redactedLogNames` says it holds. */
+const redactedLogNamesDocComment =
+  "The header and query names whose values a log line writes as `***`, besides `authorization`, `cookie` and `set-cookie`: each API-key security scheme's.";
+
 /** The parameters and return type `authHeaders` and every scheme's helper share, after the name. */
 const authMemberSignature = '(opts: FinalRequestOptions): Promise<NullableHeaders | undefined>';
-
-/** The characters a template literal reads as code: a backslash, a backtick and `${`. */
-const templateSpecialPattern = /[\\`]|\$\{/g;
 
 /**
  * Writes the client's authentication into the client base template (F11, N9, protocol X2): the
  * `authMembers` slot's `validateHeaders`, `authHeaders`, `authQuery`, one helper per scheme that
  * sends a header and, under per-endpoint security, `#selectHelpers`; the `authQuery` slot, which
- * lays the query credentials into the request's query; the `authFields` slot, the fields the
- * credentials need, and the `authReplay` slot, the 401 replay, both empty until protocol task 45.
+ * lays the query credentials into the request's query; the `authFields` slot, `#redactedLogNames` in
+ * every SDK (M2a task 34), then the fields an OAuth2 client-credentials scheme needs; and the
+ * `authReplay` slot, the 401 replay. The OAuth2 fields and the replay are written only for such a
+ * scheme (protocol task 45, by `OAuthClientCredentialsService`).
  * `SecurityRequirementService` writes each method's `__security`.
  *
  * @remarks
@@ -76,13 +82,17 @@ const templateSpecialPattern = /[\\`]|\$\{/g;
  */
 export class ClientAuthHeaderService implements IClientBaseSlotWriter {
   /**
-   * @param typeScriptNamingService - cases the option names the credentials are read from, and the
-   *   scheme names the helpers and the `__security` keys take.
+   * @param typeScriptNamingService - cases the scheme names the helpers and the `__security` keys
+   *   take.
    * @param sourceFileRendererService - renders the members' doc comments.
+   * @param credentialReferenceService - finds the options each scheme's credentials are read from.
+   * @param oAuthClientCredentialsService - writes what an OAuth2 client-credentials scheme adds.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly sourceFileRendererService: SourceFileRendererService,
+    private readonly credentialReferenceService: CredentialReferenceService,
+    private readonly oAuthClientCredentialsService: OAuthClientCredentialsService,
   ) {}
 
   /** {@inheritDoc IClientBaseSlotWriter.listSlotFills} */
@@ -97,24 +107,32 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
           ? '(await this.authQuery(options).then((authQuery) => authQuery && { ...authQuery, ...this.defaultQuery(), ...options.query })) ??'
           : '',
       },
-      // An OAuth2 client-credentials scheme's token manager and sent-token record, and its 401
-      // replay branch, go here from protocol task 45; every such scheme is refused until then.
-      { slot: ClientBaseSlot.authFields, code: '' },
-      { slot: ClientBaseSlot.authReplay, code: '' },
+      {
+        slot: ClientBaseSlot.authFields,
+        code: [
+          this.renderRedactedLogNames(client),
+          this.oAuthClientCredentialsService.renderFields(client, casing),
+        ].join('\n'),
+      },
+      {
+        slot: ClientBaseSlot.authReplay,
+        code: this.oAuthClientCredentialsService.renderReplay(client),
+      },
     ];
   }
 
   /**
    * Writes the `authMembers` fill: `validateHeaders`, `authHeaders`, `authQuery` when a scheme sends
-   * its key in the query, one helper per scheme that sends a header, and, under per-endpoint
-   * security, `#selectHelpers`, which both `authHeaders` and `authQuery` send through.
+   * its key in the query, one helper per scheme that sends a header (an OAuth2 client-credentials
+   * scheme's, with `replayWithFreshToken`, from `OAuthClientCredentialsService`, after the others),
+   * and, under per-endpoint security or with such a scheme,
+   * `#selectHelpers`, which both `authHeaders` and `authQuery` send through.
    *
    * @remarks
    * Per-endpoint security or an OAuth2 client-credentials scheme writes `#selectHelpers`
    * (`isSelectionWritten`), so an older-edition client with neither ignores `__security`, which
    * nothing passes it. An OAuth2 token request passes `__security: {}` under every edition (protocol
-   * task 44). Its OAuth2 helper is written from protocol task 45; until then such a scheme is refused
-   * as `oauth2ClientCredentials`, so the widened condition has no writable case yet.
+   * task 44), so it carries none of the client's other credentials.
    *
    * @param client - the client model, whose schemes and options supply the credentials.
    * @param casing - the SDK model's casing.
@@ -130,11 +148,25 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
       ...(querySchemes.length === 0
         ? []
         : [this.buildAuthQueryMember(client, querySchemes, casing)]),
-      ...headerSchemes.map((scheme) => this.buildSchemeMember(client, scheme, casing)),
+      ...headerSchemes
+        .filter((scheme) => !isClientCredentialsScheme(scheme))
+        .map((scheme) => this.buildSchemeMember(client, scheme, casing)),
+      ...this.oAuthClientCredentialsService.renderMembers(client, casing),
       ...(this.isSelectionWritten(client)
         ? [this.buildSelectHelpersMember(client, schemes, casing)]
         : []),
     ].join('\n\n');
+  }
+
+  /**
+   * Writes `#redactedLogNames`, which `makeRequest` hands the log helpers: the names
+   * `CredentialReferenceService.listRedactedNames` lists, `[]` when there are none. Every SDK has it,
+   * because `makeRequest` reads it (N5; a private field rather than a static, because the template's
+   * `member-ordering` rule puts statics before the option fields).
+   */
+  private renderRedactedLogNames(client: IClientModel): string {
+    const names = this.credentialReferenceService.listRedactedNames(client);
+    return `${this.sourceFileRendererService.renderDocComment(redactedLogNamesDocComment)}#redactedLogNames: readonly string[] = [${names.map((name) => JSON.stringify(name)).join(', ')}];`;
   }
 
   /**
@@ -145,12 +177,12 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
    * keep their M1b form.
    */
   private isSelectionWritten(client: IClientModel): boolean {
-    return (
-      client.isPerEndpointSecurity ||
-      client.securitySchemes.some(
-        ({ kind, tokenUrl }) => kind === SecuritySchemeKind.oauth2 && tokenUrl !== null,
-      )
-    );
+    return client.isPerEndpointSecurity || this.hasClientCredentialsScheme(client);
+  }
+
+  /** Whether the client has an OAuth2 scheme with a client-credentials token URL. */
+  private hasClientCredentialsScheme(client: IClientModel): boolean {
+    return client.securitySchemes.some(isClientCredentialsScheme);
   }
 
   /** Whether a scheme sends its credential in the query: an API key `in: query`. */
@@ -179,7 +211,7 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
     );
     const helperCalls = this.isSelectionWritten(client)
       ? helperNames.map(
-          (helper) => `helpers.includes('${helper}') ? await this.${helper}(opts) : undefined`,
+          (helper) => `helpers.has('${helper}') ? await this.${helper}(opts) : undefined`,
         )
       : helperNames.map((helper) => `await this.${helper}(opts)`);
     const selection = this.renderSelection(client, helperNames.length > 0);
@@ -197,13 +229,16 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
     casing: ICasingModel,
   ): string {
     const entries = schemes.map((scheme) => {
-      const key = this.resolveCredential(client, scheme, CredentialRole.value, casing);
+      const key = this.credentialReferenceService.resolveCredential(
+        client,
+        scheme,
+        CredentialRole.value,
+        casing,
+      );
       const entry = `${this.typeScriptNamingService.toPropertyKey(scheme.apiKeyName ?? scheme.name)}: ${key.reference}`;
       const conditions = [
         ...(this.isSelectionWritten(client)
-          ? [
-              `helpers.includes('${this.typeScriptNamingService.toAuthHelperName(scheme.name, casing)}')`,
-            ]
+          ? [`helpers.has('${this.typeScriptNamingService.toAuthHelperName(scheme.name, casing)}')`]
           : []),
         ...(key.isRequired ? [] : [`${key.reference} !== null`]),
       ];
@@ -238,27 +273,16 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
   ): string {
     const rows = schemes.map((scheme) => {
       const helper = this.typeScriptNamingService.toAuthHelperName(scheme.name, casing);
-      const options = this.listCredentials(client, scheme, casing).map(
-        ({ optionName, reference, isRequired }) =>
-          `${optionName}: ${isRequired ? 'true' : `${reference} !== null`}`,
-      );
+      const options = this.credentialReferenceService
+        .listCredentials(client, scheme, casing)
+        .map(
+          ({ optionName, reference, isRequired }) =>
+            `${optionName}: ${isRequired ? 'true' : `${reference} !== null`}`,
+        );
       return `${this.typeScriptNamingService.toSecurityRequirementKey(scheme.name, casing)}: { helper: '${helper}', options: { ${options.join(', ')} } },`;
     });
     const throwStatement = `throw new Errors.${client.className}Error(\`No credentials for this request: set \${choices.join(', or ')}.\`);`;
-    return `${this.sourceFileRendererService.renderDocComment(selectHelpersDocComment)}#selectHelpers(opts: FinalRequestOptions): readonly string[] {\nconst schemes: Record<string, { helper: string; options: Record<string, boolean> } | undefined> = {\n${rows.join('\n')}\n};\n${selectHelpersBody}\n${throwStatement}\n}`;
-  }
-
-  /** Lists the credentials one scheme is made of: the username and password of basic, else its value. */
-  private listCredentials(
-    client: IClientModel,
-    scheme: ISecuritySchemeModel,
-    casing: ICasingModel,
-  ): ICredentialReference[] {
-    const roles =
-      scheme.kind === SecuritySchemeKind.basic
-        ? [CredentialRole.username, CredentialRole.password]
-        : [CredentialRole.value];
-    return roles.map((role) => this.resolveCredential(client, scheme, role, casing));
+    return `${this.sourceFileRendererService.renderDocComment(selectHelpersDocComment)}#selectHelpers(opts: FinalRequestOptions): ReadonlyMap<string, true | readonly string[]> {\nconst schemes: Record<string, { helper: string; options: Record<string, boolean> } | undefined> = {\n${rows.join('\n')}\n};\n${selectHelpersBody}\n${throwStatement}\n}`;
   }
 
   /**
@@ -302,7 +326,12 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
       scheme.apiKeyName !== null &&
       scheme.apiKeyLocation === ParameterLocation.header
     ) {
-      const key = this.resolveCredential(client, scheme, CredentialRole.value, casing);
+      const key = this.credentialReferenceService.resolveCredential(
+        client,
+        scheme,
+        CredentialRole.value,
+        casing,
+      );
       return `${JSON.stringify(scheme.apiKeyName)}: ${key.reference}`;
     }
     throw new UnwritableSdkModelException(
@@ -318,8 +347,13 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
     scheme: ISecuritySchemeModel,
     casing: ICasingModel,
   ): string {
-    const token = this.resolveCredential(client, scheme, CredentialRole.value, casing);
-    const keyword = this.escapeKeyword(scheme.authKeyword ?? 'Bearer');
+    const token = this.credentialReferenceService.resolveCredential(
+      client,
+      scheme,
+      CredentialRole.value,
+      casing,
+    );
+    const keyword = this.credentialReferenceService.resolveKeyword(scheme, 'Bearer');
     return this.renderHeaderEntry(
       'Authorization',
       [token],
@@ -338,9 +372,19 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
     scheme: ISecuritySchemeModel,
     casing: ICasingModel,
   ): string {
-    const username = this.resolveCredential(client, scheme, CredentialRole.username, casing);
-    const password = this.resolveCredential(client, scheme, CredentialRole.password, casing);
-    const keyword = this.escapeKeyword(scheme.authKeyword ?? 'Basic');
+    const username = this.credentialReferenceService.resolveCredential(
+      client,
+      scheme,
+      CredentialRole.username,
+      casing,
+    );
+    const password = this.credentialReferenceService.resolveCredential(
+      client,
+      scheme,
+      CredentialRole.password,
+      casing,
+    );
+    const keyword = this.credentialReferenceService.resolveKeyword(scheme, 'Basic');
     const pair = `\${${username.reference}}:\${${password.reference}}`;
     const credentials = scheme.isBase64Disabled ? pair : `\${toBase64(\`${pair}\`)}`;
     return this.renderHeaderEntry(
@@ -348,35 +392,6 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
       [username, password],
       `\`${keyword} ${credentials}\``,
     );
-  }
-
-  /** Escapes what a template literal reads as code, in a keyword the config chose. */
-  private escapeKeyword(keyword: string): string {
-    return keyword.replace(templateSpecialPattern, '\\$&');
-  }
-
-  /**
-   * Finds the option that supplies one role of a scheme's credentials, and how the client reads it.
-   */
-  private resolveCredential(
-    client: IClientModel,
-    scheme: ISecuritySchemeModel,
-    role: CredentialRole,
-    casing: ICasingModel,
-  ): ICredentialReference {
-    const option = client.options.find(
-      (candidate) =>
-        candidate.securitySchemeName === scheme.name && candidate.credentialRole === role,
-    );
-    if (option === undefined) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        `security scheme ${scheme.name}`,
-        `no option supplies its ${role} credential`,
-      );
-    }
-    const optionName = this.typeScriptNamingService.toOptionName(option, casing);
-    return { optionName, reference: `this.${optionName}`, isRequired: option.isRequired };
   }
 
   /**

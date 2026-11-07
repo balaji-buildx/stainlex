@@ -1,0 +1,44 @@
+openapi: 3.0.3
+info:
+  title: Conformance Auth Legacy API
+  version: 1.0.0
+paths:
+  /records/{record_id}:
+    get:
+      operationId: getRecord
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: record_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+components:
+  schemas:
+    Record:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+    BearerAuth:
+      type: http
+      scheme: bearer
+      x-stainless-auth: { scheme_keyword: Token }
+security:
+  - ApiKeyAuth: []
+  - BearerAuth: []

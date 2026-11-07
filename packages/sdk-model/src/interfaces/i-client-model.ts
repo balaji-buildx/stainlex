@@ -53,6 +53,12 @@ export interface IClientModel {
    * (F12 contract 7).
    */
   idempotencyHeader: string | null;
+  /**
+   * Whether requests leave out the platform headers, `X-Stainless-Retry-Count` and
+   * `X-Stainless-Timeout`, from `client_settings.omit_stainless_headers`; `false` when unset (F18
+   * contract 10). The `User-Agent` is sent either way.
+   */
+  isStainlessHeadersOmitted: boolean;
   /** The default timeout of one attempt. */
   timeoutMs: number;
   /**

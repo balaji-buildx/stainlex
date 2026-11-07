@@ -1,0 +1,220 @@
+import { describe, expect, it } from 'vitest';
+
+import { BaseStainlexClient } from '../../client-base';
+import type { FinalRequestOptions } from '../request-options';
+import {
+  formatRequestDetails,
+  logAttemptStart,
+  logResponse,
+  readLogLevel,
+  redactURL,
+  writeLog,
+  type Logger,
+  type LogLevel,
+} from './log';
+
+/** A logger that records each line as its level and message, then its details as JSON. */
+type RecordingLogger = Logger & { lines: string[] };
+
+/** A stand-in client with a recording logger. */
+type LoggedClient = { client: BaseStainlexClient; logger: RecordingLogger };
+
+/** Builds a logger that records `<level> <message> <details as JSON>` for each line. */
+function recordLines(): RecordingLogger {
+  const lines: string[] = [];
+  const recordAt =
+    (level: string) =>
+    (message: string, ...rest: unknown[]): void => {
+      lines.push([`${level} ${message}`, ...rest.map((value) => JSON.stringify(value))].join(' '));
+    };
+  return {
+    lines,
+    error: recordAt('error'),
+    warn: recordAt('warn'),
+    info: recordAt('info'),
+    debug: recordAt('debug'),
+  };
+}
+
+/** Builds a stand-in client with a recording logger at the level given. */
+function clientAt(logLevel: LogLevel): LoggedClient {
+  const logger = recordLines();
+  return { client: new BaseStainlexClient({ logger, logLevel, bearerToken: 'k' }), logger };
+}
+
+describe('readLogLevel', () => {
+  it('gives each level back, and nothing for a source that gives none', () => {
+    const { client } = clientAt('warn');
+
+    expect(
+      ['off', 'error', 'warn', 'info', 'debug'].map((level) => readLogLevel(level, 'x', client)),
+    ).toEqual(['off', 'error', 'warn', 'info', 'debug']);
+    expect(readLogLevel(undefined, 'x', client)).toBeUndefined();
+    expect(readLogLevel('', 'x', client)).toBeUndefined();
+  });
+
+  it('warns about a bad value, naming its source, and ignores it', () => {
+    const { client, logger } = clientAt('warn');
+
+    expect(readLogLevel('loud', 'ClientOptions.logLevel', client)).toBeUndefined();
+    expect(logger.lines).toEqual([
+      'warn Ignoring ClientOptions.logLevel "loud": a log level is one of off, error, warn, info or debug.',
+    ]);
+  });
+});
+
+describe('writeLog', () => {
+  it('writes the lines at the client level and above, and nothing below it', () => {
+    const { client, logger } = clientAt('info');
+
+    writeLog(client, 'debug', 'd');
+    writeLog(client, 'info', 'i', { at: 1 });
+    writeLog(client, 'warn', 'w');
+    writeLog(client, 'error', 'e');
+
+    expect(logger.lines).toEqual(['info i {"at":1}', 'warn w', 'error e']);
+  });
+
+  it('writes nothing at off', () => {
+    const { client, logger } = clientAt('off');
+
+    writeLog(client, 'error', 'e');
+
+    expect(logger.lines).toEqual([]);
+  });
+});
+
+describe('formatRequestDetails', () => {
+  it('writes *** for authorization, cookie, set-cookie and each redacted name, in any case', () => {
+    const headers = new Headers({
+      Authorization: 'Basic dTpw',
+      Cookie: 'a=1',
+      'X-Api-Key': 'secret',
+      Accept: 'application/json',
+    });
+
+    expect(formatRequestDetails({ headers }, ['x-api-KEY']).headers).toEqual({
+      authorization: '***',
+      cookie: '***',
+      'x-api-key': '***',
+      accept: 'application/json',
+    });
+    expect(formatRequestDetails({ headers: { 'x-api-key': 'secret' } }, []).headers).toEqual({
+      'x-api-key': 'secret',
+    });
+  });
+
+  it('writes *** for a set-cookie response header', () => {
+    const response = new Response(null, { headers: { 'Set-Cookie': 'session=s3cret' } });
+
+    expect(formatRequestDetails({ headers: response.headers }, []).headers).toEqual({
+      'set-cookie': '***',
+    });
+  });
+
+  it('drops the options headers, which can carry a credential', () => {
+    const options: FinalRequestOptions = {
+      method: 'post',
+      path: '/oauth/token',
+      headers: { Authorization: 'Basic dTpw' },
+    };
+
+    expect(formatRequestDetails({ options }, []).options).toEqual({
+      method: 'post',
+      path: '/oauth/token',
+    });
+    expect(options.headers).toEqual({ Authorization: 'Basic dTpw' });
+  });
+
+  it('writes *** for a redacted name in the call query and in an object or form body', () => {
+    const query: FinalRequestOptions = {
+      method: 'get',
+      path: '/x',
+      query: { api_key: 'secret', limit: 1 },
+    };
+    const json: FinalRequestOptions = {
+      method: 'post',
+      path: '/x',
+      body: { API_KEY: 'secret', name: 'n' },
+    };
+    const form: FinalRequestOptions = {
+      method: 'post',
+      path: '/x',
+      body: new URLSearchParams([
+        ['api_key', 'secret'],
+        ['grant_type', 'client_credentials'],
+      ]),
+    };
+
+    expect(formatRequestDetails({ options: query }, ['api_key']).options?.query).toEqual({
+      api_key: '***',
+      limit: 1,
+    });
+    expect(formatRequestDetails({ options: json }, ['api_key']).options?.body).toEqual({
+      API_KEY: '***',
+      name: 'n',
+    });
+    expect(formatRequestDetails({ options: form }, ['api_key']).options?.body).toBe(
+      'api_key=***&grant_type=client_credentials',
+    );
+    expect(query.query).toEqual({ api_key: 'secret', limit: 1 });
+  });
+
+  it('writes *** for a redacted query parameter of the URL, in any case, and keeps the rest as sent', () => {
+    expect(
+      formatRequestDetails({ url: 'https://api.example.invalid/x?a=%5B1%5D&API_KEY=secret#top' }, ['api_key'])
+        .url,
+    ).toBe('https://api.example.invalid/x?a=%5B1%5D&API_KEY=***#top');
+  });
+
+  it('writes *** for a redacted query value inside a message', () => {
+    expect(
+      formatRequestDetails(
+        { message: 'fetch failed: https://api.example.invalid/x?api_key=secret&b=1 refused' },
+        ['api_key'],
+      ).message,
+    ).toBe('fetch failed: https://api.example.invalid/x?api_key=***&b=1 refused');
+  });
+
+  it('prints retryOfRequestLogID as retryOf, and only when it is set', () => {
+    expect(formatRequestDetails({ retryOfRequestLogID: 'log_1' }, [])).toEqual({ retryOf: 'log_1' });
+    expect(formatRequestDetails({ retryOfRequestLogID: undefined }, [])).toEqual({});
+  });
+});
+
+describe('redactURL', () => {
+  it('keeps a URL without a query, and a text that is not a URL', () => {
+    expect(redactURL('https://api.example.invalid/x', ['api_key'])).toBe('https://api.example.invalid/x');
+    expect(redactURL('', ['api_key'])).toBe('');
+  });
+
+  it('matches an encoded name and leaves a pair without a value', () => {
+    expect(redactURL('/x?api%5Fkey=s&api_key', ['api_key'])).toBe('/x?api%5Fkey=***&api_key');
+  });
+});
+
+describe('response lines', () => {
+  it('print the response URL and its set-cookie header redacted', () => {
+    const { client, logger } = clientAt('debug');
+    const options: FinalRequestOptions = { method: 'get', path: '/x' };
+    const attempt = logAttemptStart(client, ['api_key'], {
+      options,
+      url: 'https://api.example.invalid/x?api_key=sent',
+      headers: new Headers(),
+      retryOfRequestLogID: undefined,
+    });
+    const response = new Response('{}', { headers: { 'set-cookie': 'session=s3cret' } });
+    Object.defineProperty(response, 'url', {
+      value: 'https://api.example.invalid/x?api_key=answered',
+    });
+
+    logResponse(attempt, response);
+
+    const text = logger.lines.join(' ');
+    expect(text).toContain('https://api.example.invalid/x?api_key=***');
+    expect(text).toContain('"set-cookie":"***"');
+    expect(text).not.toContain('sent');
+    expect(text).not.toContain('answered');
+    expect(text).not.toContain('s3cret');
+  });
+});

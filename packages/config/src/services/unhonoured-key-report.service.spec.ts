@@ -173,6 +173,10 @@ describe('UnhonouredKeyReportService', () => {
     expect(reportFixture('idempotency.yml')).toEqual([]);
   });
 
+  it('client_settings.omit_stainless_headers raises nothing (F18, M2a task 32)', () => {
+    expect(reportFixture('omit-stainless-headers.yml')).toEqual([]);
+  });
+
   it('raises nothing for a config of honoured keys only, dotted map names included', () => {
     expect(reportFixture('honoured-only.yml')).toEqual([]);
   });

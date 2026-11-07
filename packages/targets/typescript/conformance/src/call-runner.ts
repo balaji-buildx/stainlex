@@ -1,3 +1,5 @@
+import { formatWithOptions } from 'node:util';
+
 import {
   runAbortAfterMsMode,
   runAwaitMode,
@@ -17,13 +19,14 @@ import type { IConformanceMethodName } from './interfaces/i-conformance-method-n
 import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
 import type { IDriverCallOutcome } from './interfaces/i-driver-call-outcome';
 import type { IDriverInput } from './interfaces/i-driver-input';
+import type { IDriverLogger } from './interfaces/i-driver-logger';
 import type { JsonValue } from './interfaces/i-json-value';
 import type { IModeRun, ModeRunner } from './interfaces/i-mode-run';
 import type { IPreparedCall } from './interfaces/i-prepared-call';
 import type { IRunEnvironment } from './interfaces/i-run-environment';
 import type { IScenarioCall } from './interfaces/i-scenario-call';
 import type { SdkMethod } from './interfaces/i-sdk-method';
-import type { ISdkModule } from './interfaces/i-sdk-module';
+import type { ISdkModule, SdkClientOptions } from './interfaces/i-sdk-module';
 import { mapOptionNames } from './option-names';
 import { prepareWebSocketSession, runWebSocketSession } from './web-socket-session';
 import { applyWebhookSigning } from './webhook-signer';
@@ -48,6 +51,9 @@ const modeRunners: ReadonlyMap<string, ModeRunner> = new Map<string, ModeRunner>
   ['consumeStream', runConsumeStreamMode],
   ['downloadToFile', runDownloadToFileMode],
 ]);
+
+/** A call's target resolved against the client: everything a prepared call holds but the call. */
+type ResolvedTarget = Omit<IPreparedCall, 'call' | 'context'>;
 
 /**
  * The modes that abort a call through a `signal` in its request options, which a method without the
@@ -158,21 +164,66 @@ function checkWithoutRequestOptions(subject: string, call: IScenarioCall): strin
 }
 
 /**
- * Resolves one call against the client: its call shape, its method, its request options and its mode.
+ * The client's verb helpers, which a target names when the name map has no method of that name: an
+ * undocumented call (F18 contract 3). They mirror the generated client's HTTP helpers, written here
+ * because the driver ships on its own and cannot import the generator's list.
+ */
+const verbHelperNames: readonly string[] = ['get', 'post', 'put', 'patch', 'delete'];
+
+/**
+ * Resolves a verb target to the client's helper of that name, called as `post(path, { body, query,
+ * ...options })` from the call's `args` `{path, body, query}`. A `body` or `query` the args leave
+ * out is not passed.
  *
  * @param client - the built client.
- * @param method - the call's name-map entry.
- * @param call - the call.
- * @param context - the SDK's `toFile`, the request option names, the run's folder, the module
- *   importer and the clock.
- * @returns the call ready to run, or the faults that stop it running.
+ * @param call - the call, whose target is a verb.
+ * @returns the helper, `[path]` and, as its `requestOptions`, the `body` and `query` options; or
+ *   the fault that stops it.
  */
-function prepareCall(
+function resolveVerbHelper(client: object, call: IScenarioCall): ResolvedTarget | string[] {
+  const { path, body, query } = call.args ?? {};
+
+  if (typeof path !== 'string') {
+    return [`target '${call.target}' needs a text args.path`];
+  }
+
+  const resolved = resolveMethod(client, [call.target]);
+
+  if (resolved === null) {
+    return [`the SDK has no method ${call.target} for target '${call.target}'`];
+  }
+
+  return {
+    ...resolved,
+    leadingArguments: [path],
+    hasParamsArgument: false,
+    requestOptions: {
+      ...(body === undefined ? {} : { body }),
+      ...(query === undefined ? {} : { query }),
+    },
+    hasRequestOptionsArgument: true,
+  };
+}
+
+/**
+ * Resolves a call's target: the name map's method, once the call fits its call shape, or else a verb
+ * helper.
+ *
+ * @param client - the built client.
+ * @param method - the call's name-map entry, or `undefined` for a verb target.
+ * @param call - the call.
+ * @returns the method, its leading arguments and, as its `requestOptions`, the options the target
+ *   itself adds (none for a name-map method); or the faults.
+ */
+function resolveTarget(
   client: object,
-  method: IConformanceMethodName,
+  method: IConformanceMethodName | undefined,
   call: IScenarioCall,
-  context: ICallContext,
-): IPreparedCall | string[] {
+): ResolvedTarget | string[] {
+  if (method === undefined) {
+    return resolveVerbHelper(client, call);
+  }
+
   const shapeFaults = checkCallShape(method, call);
 
   if (shapeFaults.length > 0) {
@@ -183,6 +234,37 @@ function prepareCall(
 
   if (resolved === null) {
     return [`the SDK has no method ${method.memberPath.join('.')} for target '${call.target}'`];
+  }
+
+  return {
+    ...resolved,
+    leadingArguments: buildLeadingArguments(method, call),
+    hasParamsArgument: method.hasParamsArgument,
+    requestOptions: {},
+    hasRequestOptionsArgument: method.hasRequestOptionsArgument,
+  };
+}
+
+/**
+ * Resolves one call against the client: its target, its method, its request options and its mode.
+ *
+ * @param client - the built client.
+ * @param method - the call's name-map entry, or `undefined` for a verb target.
+ * @param call - the call.
+ * @param context - the SDK's `toFile`, the request option names, the run's folder, the module
+ *   importer and the clock.
+ * @returns the call ready to run, or the faults that stop it running.
+ */
+function prepareCall(
+  client: object,
+  method: IConformanceMethodName | undefined,
+  call: IScenarioCall,
+  context: ICallContext,
+): IPreparedCall | string[] {
+  const target = resolveTarget(client, method, call);
+
+  if (Array.isArray(target)) {
+    return target;
   }
 
   const requestOptions = mapOptionNames(call.requestOptions ?? {}, context.requestOptionNames);
@@ -198,11 +280,8 @@ function prepareCall(
   }
 
   return {
-    ...resolved,
-    leadingArguments: buildLeadingArguments(method, call),
-    hasParamsArgument: method.hasParamsArgument,
-    requestOptions: requestOptions.options,
-    hasRequestOptionsArgument: method.hasRequestOptionsArgument,
+    ...target,
+    requestOptions: { ...target.requestOptions, ...requestOptions.options },
     call,
     context,
   };
@@ -244,8 +323,8 @@ function runPreparedCall(prepared: IPreparedCall): Promise<IModeRun> {
 }
 
 /**
- * Prepares and runs one call: a target the name map lacks as the outcome `missing`, a
- * `webSocketSession` call through its own path, which reaches a class rather than a method, and every
+ * Prepares and runs one call: a target the name map lacks as the outcome `missing`, unless it is a
+ * verb, which calls the client's helper of that name; a `webSocketSession` call through its own path, which reaches a class rather than a method, and every
  * other call, its webhook directive signed first, through its mode's runner.
  *
  * @param client - the built client.
@@ -262,10 +341,10 @@ async function runCall(
   context: ICallContext,
 ): Promise<IModeRun | string[]> {
   const method = nameMap.methods.find((candidate) => candidate.neutral === call.target);
-  if (method === undefined) {
+  if (method === undefined && !verbHelperNames.includes(call.target)) {
     return { outcome: { missing: true } };
   }
-  if (call.mode === 'webSocketSession') {
+  if (method !== undefined && call.mode === 'webSocketSession') {
     const session = prepareWebSocketSession(client, method, call, context);
     return Array.isArray(session) ? session : runWebSocketSession(session);
   }
@@ -278,7 +357,9 @@ async function runCall(
 }
 
 /**
- * Runs the calls against a built client, in order.
+ * Runs the calls against a built client, in order. A call with `waitMs` starts that many
+ * milliseconds after the previous call settled (harness tasks 10 and 15), so a scenario can let a
+ * cached value age between two calls.
  *
  * @param client - the client.
  * @param nameMap - the SDK's name map.
@@ -291,10 +372,16 @@ async function runEachCall(
   nameMap: IConformanceNameMap,
   calls: readonly IScenarioCall[],
   context: ICallContext,
-): Promise<ICallRunReport> {
-  const report: ICallRunReport = { outcomes: [], faults: [] };
+): Promise<Omit<ICallRunReport, 'logs'>> {
+  const report: Omit<ICallRunReport, 'logs'> = { outcomes: [], faults: [] };
 
   for (const [index, call] of calls.entries()) {
+    if (call.waitMs !== undefined) {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, call.waitMs);
+      });
+    }
+
     const run = await runCall(client, nameMap, call, context);
 
     if (Array.isArray(run)) {
@@ -313,15 +400,40 @@ async function runEachCall(
 }
 
 /**
+ * Builds the logger the driver gives a client that captures its logs: each line is recorded as its
+ * level, then the message and details as `util.format` prints them, to any depth, so a credential in
+ * a details object shows in the line (F18 contract 8).
+ *
+ * @param lines - the list each line is pushed to.
+ * @returns the logger.
+ */
+function createRecordingLogger(lines: string[]): IDriverLogger {
+  const recordAt =
+    (level: string) =>
+    (message: string, ...rest: unknown[]): void => {
+      lines.push(`${level} ${formatWithOptions({ depth: null }, message, ...rest)}`);
+    };
+
+  return {
+    error: recordAt('error'),
+    warn: recordAt('warn'),
+    info: recordAt('info'),
+    debug: recordAt('debug'),
+  };
+}
+
+/**
  * Runs a scenario's calls through the SDK, in order, and reports each one's outcome.
  *
  * @remarks
  * - An unknown client option is a fault: no client is built and no call runs.
  * - A constructor that throws gives every call that error as its outcome (kind `client` for a
  *   `<Client>Error`), and no call runs. This is how a scenario expects a missing required option.
- * - A target the name map does not list is the outcome `{ missing: true }`, and that call does not
- *   run (M2b task 66).
- * - A method the SDK lacks, an unknown request option, a mode this driver does not run, a `bytes` or
+ * - A target the name map lacks that is a verb (`get`, `post`, `put`, `patch`, `delete`) calls the
+ *   client's helper of that name with the args `{path, body, query}` (F18 contract 3).
+ * - Any other target the name map does not list is the outcome `{ missing: true }`, and that call
+ *   does not run (M2b task 66).
+ * - A method the SDK lacks, a verb target without a text `path`, an unknown request option, a mode this driver does not run, a `bytes` or
  *   `stream` file argument with no `toFile` on the SDK, or what a mode needs and the SDK lacks
  *   (`withResponse`, a page, a stream, a `Response`) is a fault, and that call does not run. So is a
  *   call that does not fit its entry's call shape (a WebSocket class outside a `webSocketSession`
@@ -333,13 +445,15 @@ async function runEachCall(
  * - A webhook directive is signed at the environment's clock, and the signed body and headers are
  *   the call's `body` and `headers` arguments.
  * - A call that throws or rejects is an outcome, never a fault.
+ * - With `captureLogs`, the client is built with a recording `logger` beside its options, and the
+ *   lines it logs, the constructor's included, are the report's `logs`.
  *
  * @param sdk - the SDK's entry module.
  * @param nameMap - the SDK's name map.
  * @param input - the scenario's client options and calls, by neutral name.
  * @param environment - `runs/<key>/`, the folder of the input file, where `downloadToFile` writes, and
  *   the importer that reaches an SDK module by its path.
- * @returns the outcomes and faults.
+ * @returns the outcomes, faults and log lines.
  */
 export function runCalls(
   sdk: ISdkModule,
@@ -348,28 +462,35 @@ export function runCalls(
   environment: IRunEnvironment,
 ): Promise<ICallRunReport> {
   const clientOptions = mapOptionNames(input.clientOptions, nameMap.clientOptions);
+  const logs: string[] = [];
 
   if (clientOptions.unknownNames.length > 0) {
     return Promise.resolve({
       outcomes: input.calls.map(() => ({})),
       faults: clientOptions.unknownNames.map((name) => `unknown client option '${name}'`),
+      logs,
     });
   }
 
+  // Built without an optional `logger` key, so it compiles without `exactOptionalPropertyTypes` too.
+  const sdkOptions: SdkClientOptions = { ...clientOptions.options };
+  if (input.captureLogs === true) {
+    sdkOptions['logger'] = createRecordingLogger(logs);
+  }
   let client: object;
 
   // The client is built once, as `new (default export)(options)`.
   try {
-    client = new sdk.default(clientOptions.options);
+    client = new sdk.default(sdkOptions);
   } catch (caught) {
     const outcome: IDriverCallOutcome = { error: toDriverError(caught) };
 
-    return Promise.resolve({ outcomes: input.calls.map(() => outcome), faults: [] });
+    return Promise.resolve({ outcomes: input.calls.map(() => outcome), faults: [], logs });
   }
 
   return runEachCall(client, nameMap, input.calls, {
     ...environment,
     toFile: sdk.toFile,
     requestOptionNames: nameMap.requestOptions,
-  });
+  }).then((report) => ({ ...report, logs }));
 }

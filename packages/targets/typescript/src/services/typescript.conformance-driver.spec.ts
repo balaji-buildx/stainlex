@@ -162,6 +162,7 @@ describe('TypeScriptConformanceDriver', () => {
       'default_headers',
       'default_query',
       'dangerously_allow_browser',
+      'log_level',
     ]);
     expect(requireMethodName(nameMap, 'accounts.retrieve')).toEqual({
       neutral: 'accounts.retrieve',
@@ -261,7 +262,14 @@ describe('TypeScriptConformanceDriver', () => {
       'default_headers',
       'default_query',
       'dangerously_allow_browser',
+      'log_level',
     ]);
+  });
+
+  it('log_level maps to logLevel, the client option the runtime reads (M2a task 34)', () => {
+    const { clientOptions } = typeScriptConformanceDriver.buildNameMap(acmeModel);
+
+    expect(clientOptions).toContainEqual({ neutral: 'log_level', target: 'logLevel' });
   });
 
   it('idempotency_key maps to idempotencyKey, and reconnect to reconnect', () => {

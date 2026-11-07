@@ -1,0 +1,44 @@
+fixture: pagination
+description: 'F13 acceptance 2: a cursor page with has_more false and 10 items is the last, though it names a next cursor, so the list takes 1 request.'
+client: {}
+routes:
+  - method: GET
+    path: /accounts
+    responses:
+      - action: respond
+        status: 200
+        body:
+          data:
+            [
+              { id: acct_1 },
+              { id: acct_2 },
+              { id: acct_3 },
+              { id: acct_4 },
+              { id: acct_5 },
+              { id: acct_6 },
+              { id: acct_7 },
+              { id: acct_8 },
+              { id: acct_9 },
+              { id: acct_10 },
+            ]
+          next_cursor: acct_10
+          has_more: false
+calls: [{ target: accounts.list, mode: iterateAll }]
+expect:
+  requests:
+    - { method: GET, path: /accounts, rawQuery: '' }
+  outcomes:
+    - result:
+        [
+          { id: acct_1 },
+          { id: acct_2 },
+          { id: acct_3 },
+          { id: acct_4 },
+          { id: acct_5 },
+          { id: acct_6 },
+          { id: acct_7 },
+          { id: acct_8 },
+          { id: acct_9 },
+          { id: acct_10 },
+        ]
+divergences: []

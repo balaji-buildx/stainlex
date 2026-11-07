@@ -2,8 +2,10 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import type { ISecuritySchemeModel } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
+import { isClientCredentialsScheme } from '../constants/client-credentials-scheme.constant.js';
 import { runtimePlaceholders } from '../constants/runtime-placeholders.constant.js';
 
 /** `runtime/src/`, resolved the same way from `src/services/` and from `dist/services/`. */
@@ -30,8 +32,9 @@ const webSocketRuntimePath = 'core/websocket.ts';
 const webSocketRuntimeDirectory = 'internal/ws/';
 
 /**
- * The OAuth2 client-credentials token manager (F11 contract 6, protocol task 44). It is left behind
- * while no SDK writes an OAuth2 client-credentials scheme; protocol task 45 ships it with one.
+ * The OAuth2 client-credentials token manager (F11 contract 6, protocol task 44). It ships only in
+ * an SDK with an OAuth2 scheme that has a token URL (protocol task 45): every other SDK would carry
+ * it as dead code, and its `__security: {}` would move an older edition's output (Review Focus 4).
  */
 const oauthTokenManagerPath = 'internal/oauth.ts';
 
@@ -46,13 +49,13 @@ const runtimeSpecSuffix = '.spec.ts';
  * The runtime files are hand-written SDK code shaped like the reference SDK, so apart from the three
  * placeholder names they are copied byte for byte: `BaseStainlexClient` becomes `Base<Client>`, which
  * the runtime types its client as; `StainlexClient` becomes the client class; `StainlexError` becomes
- * the root error class (F16). The runtime's specs, its client stand-in, the client base template and,
- * until protocol task 45, the OAuth2 token manager are left behind, and so is the WebSocket runtime
- * in an SDK without a websocket method. `core/pagination.ts` ships in every SDK, paginated or not,
- * as the reference's does, because the client base's `getAPIList` and `requestAPIList` use it (N1).
- * A templated runtime file, such as `core/streaming.ts` (M2-Q23) or `internal/uploads.ts` (M2-Q21),
- * is read with its slot markers like any other; the writer fills it from its own slot set before it
- * ships (`StreamingHandlerFillService`, `MultipartFormatFillService`).
+ * the root error class (F16). The runtime's specs, its client stand-in and the client base template
+ * are left behind, and so is the OAuth2 token manager unless a scheme has a token URL, and the
+ * WebSocket runtime in an SDK without a websocket method. `core/pagination.ts` ships in every SDK,
+ * paginated or not, as the reference's does, because the client base's `getAPIList` and
+ * `requestAPIList` use it (N1). A templated runtime file, such as `core/streaming.ts` (M2-Q23) or
+ * `internal/uploads.ts` (M2-Q21), is read with its slot markers like any other; the writer fills it
+ * from its own slot set before it ships (`StreamingHandlerFillService`, `MultipartFormatFillService`).
  */
 export class RuntimeFilesService {
   /**
@@ -66,14 +69,20 @@ export class RuntimeFilesService {
    * @param clientClassName - the SDK's client class, for example `Acme`.
    * @param shipsWebSocketRuntime - whether the SDK has a written websocket method
    *   (`hasWrittenWebSocketMethod`), so `core/websocket.ts` and `internal/ws/` ship too.
+   * @param securitySchemes - the client's security schemes: an OAuth2 one with a token URL ships
+   *   `internal/oauth.ts`.
    * @returns the files at `src/<path inside runtime/src>`, sorted by path so output order never
    *   depends on the file system (P3).
    */
   async readRuntimeFiles(
     clientClassName: string,
     shipsWebSocketRuntime: boolean,
+    securitySchemes: readonly ISecuritySchemeModel[],
   ): Promise<IOutputFile[]> {
-    const relativePaths = (await this.listShippedPaths(shipsWebSocketRuntime)).sort();
+    const isTokenManagerShipped = securitySchemes.some(isClientCredentialsScheme);
+    const relativePaths = (await this.listShippedPaths(shipsWebSocketRuntime))
+      .filter((path) => isTokenManagerShipped || path !== oauthTokenManagerPath)
+      .sort();
     return Promise.all(
       relativePaths.map(async (relativePath) => {
         const content = await readFile(join(this.runtimeSourceDirectory, relativePath), 'utf8');
@@ -133,7 +142,6 @@ export class RuntimeFilesService {
           path !== clientStandInPath &&
           path !== clientBaseTemplatePath &&
           (shipsWebSocketRuntime || !this.isWebSocketRuntimePath(path)) &&
-          path !== oauthTokenManagerPath &&
           !path.endsWith(runtimeSpecSuffix),
       );
   }

@@ -7,6 +7,7 @@ environments: { production: https://api.anthropic.com }
 client_settings:
   opts:
     api_key: { type: string, read_env: ANTHROPIC_API_KEY }
+  default_timeout: 600000
 custom_casings:
   pdf: { initialism: true }
   json: { initialism: true }

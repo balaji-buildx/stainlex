@@ -359,3 +359,16 @@ Names are suggest-and-confirm; none is used until confirmed.
 - `ClientAuthHeaderService` (foundation task 2) is grown in task 43 and again in task 45.
 - `query.ts` takes `QueryFormat` in task 48, and the two value slots fill its two members.
 - `ArrayFormat` (task 47) is the one vocabulary that F15 reuses for multipart in M2b.
+
+**Dated note, 2026-11-07 (OD-9, protocol task 56).** The final M2a parity tally is 43 passed and 3 skipped, not
+42 / 3: `adaptations.spec.ts` (task 49) added one passed test. The case-by-case account is
+[parity gate plan §13](parity-gate-plan-v1.md#13-amendments-during-m2a-2026-11-07).
+
+**Dated note, 2026-11-07 (protocol task 57, the M2a close).** Task 57 is done on branch `m2a-lane-b-57`:
+`test/e2e/m2a-conformance.e2e.spec.ts` asserts `every M2a acceptance criterion has a passing scenario` (35
+criteria; a split id counts once when every part passes), and it fails naming each missing id. The parts of
+`pnpm check` ran green, one at a time with `--maxWorkers=2`, after a driver-compile fix (client task 34
+regression). Parity is 43 passed and 3 skipped (§13's dated note); `page-result` stays an expected failure,
+so this task's pin that it passes at M2a is not met. Task 58 is not run here: OD-48 folds the M2a benchmark
+into one combined run in M2c. The `unknownScenarioIds` assertion stays until M2b retires it (OD-15). The full
+record is the task 57 report.

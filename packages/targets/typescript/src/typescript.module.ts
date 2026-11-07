@@ -13,12 +13,14 @@ import { ClientFileService } from './services/client-file.service.js';
 import { ClientMemberShapeService } from './services/client-member-shape.service.js';
 import { ClientShapeService } from './services/client-shape.service.js';
 import type { ComposedTypeService } from './services/composed-type.service.js';
+import { CredentialReferenceService } from './services/credential-reference.service.js';
 import { MemberExclusionService } from './services/member-exclusion.service.js';
 import { MethodShapeService } from './services/method-shape.service.js';
 import { NamingOverrideService } from './services/naming-override.service.js';
 import { NamingOverrideShapeService } from './services/naming-override-shape.service.js';
 import { LiteralTypeService } from './services/literal-type.service.js';
 import { NestedTypeDeclarationService } from './services/nested-type-declaration.service.js';
+import { OAuthClientCredentialsService } from './services/oauth-client-credentials.service.js';
 import { PageFieldService } from './services/page-field.service.js';
 import { PageNavigationService } from './services/page-navigation.service.js';
 import { PaginationFileService } from './services/pagination-file.service.js';
@@ -183,6 +185,31 @@ function createResourceFileParts(
 }
 
 /**
+ * Wires the auth members writer around one shared credential reference writer, which both it and the
+ * OAuth2 client-credentials writer (protocol task 45) use to read a credential from the client.
+ *
+ * @param typeScriptNamingService - cases the credential members' names.
+ * @param sourceFileRendererService - renders the auth members' declarations and doc comments.
+ * @returns the client auth header service.
+ */
+function createClientAuthHeaderService(
+  typeScriptNamingService: TypeScriptNamingService,
+  sourceFileRendererService: SourceFileRendererService,
+): ClientAuthHeaderService {
+  const credentialReferenceService = new CredentialReferenceService(typeScriptNamingService);
+  return new ClientAuthHeaderService(
+    typeScriptNamingService,
+    sourceFileRendererService,
+    credentialReferenceService,
+    new OAuthClientCredentialsService(
+      typeScriptNamingService,
+      credentialReferenceService,
+      sourceFileRendererService,
+    ),
+  );
+}
+
+/**
  * Wires the client file writer around the client class writer, which reads the resource layout and
  * writes each resource's methods on the client, and the client base template's filler around the
  * five writers that fill its slots: the client file, the client class, the base URL, the auth members
@@ -232,7 +259,7 @@ function createClientFileParts(
       clientFileService,
       clientClassService,
       new ClientBaseUrlService(typeScriptNamingService),
-      new ClientAuthHeaderService(typeScriptNamingService, sourceFileRendererService),
+      createClientAuthHeaderService(typeScriptNamingService, sourceFileRendererService),
       optionTransportService,
     ],
     runtimeFilesService,

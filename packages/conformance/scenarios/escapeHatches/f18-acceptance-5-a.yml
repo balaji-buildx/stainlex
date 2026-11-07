@@ -1,0 +1,23 @@
+fixture: client-core
+description: 'F18 acceptance 5, default half: without omit_stainless_headers, a request carries the six platform headers and the retry count.'
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards/c1
+    responses: [{ action: respond, status: 200, body: { id: c1 } }]
+calls: [{ target: cards.retrieve, args: { card_id: c1 }, mode: await }]
+expect:
+  requests:
+    - method: GET
+      path: /cards/c1
+      headers:
+        x-stainless-lang: { equals: js }
+        x-stainless-package-version: { present: true }
+        x-stainless-os: { present: true }
+        x-stainless-arch: { present: true }
+        x-stainless-runtime: { present: true }
+        x-stainless-runtime-version: { present: true }
+        x-stainless-retry-count: { equals: '0' }
+        user-agent: { present: true }
+  outcomes: [{ result: { id: c1 } }]
+divergences: []

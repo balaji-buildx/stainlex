@@ -7,7 +7,7 @@ import type { IJsonObject } from './i-json-value.js';
  * The `client_settings` section of `stainless.yml`, as far as stainlex reads it.
  *
  * @remarks
- * Only the honoured keys are modelled. Its other keys (`omit_stainless_headers`, `response_headers`, …)
+ * Only the honoured keys are modelled. Its other keys (`response_headers`, …)
  * are still accepted by the schema and are reported by `UnhonouredKeyReportService` until a feature
  * reads them.
  */
@@ -32,4 +32,9 @@ export interface IClientSettingsConfig {
   readonly default_retries?: IDefaultRetriesConfig;
   /** How the generated client sends idempotency keys (F12). */
   readonly idempotency?: IIdempotencyConfig;
+  /**
+   * Whether the generated client leaves out the platform headers, `X-Stainless-Retry-Count` and
+   * `X-Stainless-Timeout` (F18); `false` when unset.
+   */
+  readonly omit_stainless_headers?: boolean;
 }

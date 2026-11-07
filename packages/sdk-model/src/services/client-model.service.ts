@@ -41,6 +41,7 @@ const defaultTimeoutKeyTokens = ['client_settings', 'default_timeout'];
  * It reads only the keys it honours: `organization.name`, `client_settings.default_client_name`,
  * `client_settings.default_env_prefix`, `client_settings.default_timeout` and
  * `client_settings.default_retries` (M2a task 28), `client_settings.idempotency.header` (M2a task 29),
+ * `client_settings.omit_stainless_headers` (M2a task 32, `false` when unset),
  * with the options and
  * `client_settings.default_headers` built by `ClientOptionModelService`, the timeout parsed by
  * `DurationService` and the environments by `EnvironmentModelService`. Everything else is a default:
@@ -84,7 +85,6 @@ export class ClientModelService {
     isPerEndpointSecurity: boolean,
   ): IClientModel {
     const { config } = context;
-    const organizationName = config.organization.name;
     const clientSettings = config.client_settings;
     const options = this.parts.clientOptionModelService.buildOptions(context);
     const specSchemes = this.parts.securitySchemeSourceService.resolveSchemes(context);
@@ -108,13 +108,7 @@ export class ClientModelService {
       context,
     );
     return {
-      className: this.parts.modelNamingService.resolveTypeName(
-        clientSettings?.default_client_name ?? organizationName,
-        context.casing,
-      ),
-      environmentVariablePrefix: (clientSettings?.default_env_prefix ?? organizationName)
-        .replace(environmentVariableSeparatorPattern, '_')
-        .toUpperCase(),
+      ...this.resolveClientNames(context),
       options,
       securitySchemes,
       testCredentialOptionNames: this.parts.securityRequirementService.selectTestCredentialOptions(
@@ -131,7 +125,32 @@ export class ClientModelService {
       environments: this.parts.environmentModelService.buildEnvironments(context, options),
       ...this.resolveRetryPolicyAndTimeout(context),
       idempotencyHeader: this.resolveIdempotencyHeader(context),
+      isStainlessHeadersOmitted: clientSettings?.omit_stainless_headers === true,
       methods,
+    };
+  }
+
+  /**
+   * Resolves the client's class name and environment variable prefix.
+   *
+   * @param context - the validated config and its casing.
+   * @returns the class name, from `client_settings.default_client_name`, else `organization.name`; and
+   *   the environment variable prefix, from `client_settings.default_env_prefix`, else
+   *   `organization.name`, upper-cased with each separator run as `_`.
+   */
+  private resolveClientNames(
+    context: ISdkModelBuildContext,
+  ): Pick<IClientModel, 'className' | 'environmentVariablePrefix'> {
+    const organizationName = context.config.organization.name;
+    const clientSettings = context.config.client_settings;
+    return {
+      className: this.parts.modelNamingService.resolveTypeName(
+        clientSettings?.default_client_name ?? organizationName,
+        context.casing,
+      ),
+      environmentVariablePrefix: (clientSettings?.default_env_prefix ?? organizationName)
+        .replace(environmentVariableSeparatorPattern, '_')
+        .toUpperCase(),
     };
   }
 
@@ -242,13 +261,17 @@ export class ClientModelService {
   }
 
   /**
-   * Describes each scheme the options name, once, in the order the options first name it.
+   * Describes each scheme the options name, once, in the order the options first name it, with the
+   * scopes the first root alternative that names it asks for (choosing the first is UNCONFIRMED).
    */
   private buildSecuritySchemes(
     options: readonly IClientOptionModel[],
     schemes: ReadonlyMap<string, IOpenApiSecurityScheme>,
     context: ISdkModelBuildContext,
   ): ISecuritySchemeModel[] {
+    const rootRequirements = (
+      this.parts.securitySchemeSourceService.resolveRootSecurity(context) ?? []
+    ).flat();
     const names = [...new Set(options.flatMap((option) => option.securitySchemeName ?? []))];
     return names.flatMap((name) => {
       const scheme = schemes.get(name);
@@ -256,6 +279,7 @@ export class ClientModelService {
       return kind.map((schemeKind) => ({
         ...schemeKind,
         specPointer: this.parts.specPointerService.format(['components', 'securitySchemes', name]),
+        rootScopes: rootRequirements.find(({ schemeName }) => schemeName === name)?.scopes ?? [],
         ...this.parts.securitySchemeAuthService.resolveAuth(
           name,
           scheme?.['x-stainless-auth'],
@@ -271,7 +295,9 @@ export class ClientModelService {
   private toSchemeKind(
     name: string,
     scheme: IOpenApiSecurityScheme,
-  ): Array<Omit<ISecuritySchemeModel, 'authKeyword' | 'isBase64Disabled' | 'specPointer'>> {
+  ): Array<
+    Omit<ISecuritySchemeModel, 'authKeyword' | 'isBase64Disabled' | 'specPointer' | 'rootScopes'>
+  > {
     const apiKeyLocation = parameterLocationByIn.get(scheme.in ?? '');
     if (scheme.type === 'apiKey' && scheme.name !== undefined && apiKeyLocation !== undefined) {
       return [

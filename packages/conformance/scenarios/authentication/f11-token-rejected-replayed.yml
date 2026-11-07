@@ -1,0 +1,35 @@
+fixture: auth-oauth
+description: 'F11 contract 6 (OD-37, UNCONFIRMED): a 401 discards the token and replays the call once with a fresh one, keeping its retry count, and the call succeeds.'
+client: { options: { client_id: cid, client_secret: csecret } }
+routes:
+  - method: POST
+    path: /oauth/token
+    responses:
+      - {
+          action: respond,
+          status: 200,
+          body: { access_token: t1, token_type: bearer, expires_in: 3600 },
+        }
+      - {
+          action: respond,
+          status: 200,
+          body: { access_token: t2, token_type: bearer, expires_in: 3600 },
+        }
+  - method: GET
+    path: /records/r1
+    responses:
+      - { action: respond, status: 401, body: { error: unauthorized } }
+      - { action: respond, status: 200, body: { id: r1 } }
+calls: [{ target: records.retrieve, args: { record_id: r1 }, mode: await }]
+expect:
+  requests:
+    - { method: POST, path: /oauth/token }
+    - method: GET
+      path: /records/r1
+      headers: { authorization: { equals: Bearer t1 }, x-stainless-retry-count: { equals: '0' } }
+    - { method: POST, path: /oauth/token }
+    - method: GET
+      path: /records/r1
+      headers: { authorization: { equals: Bearer t2 }, x-stainless-retry-count: { equals: '0' } }
+  outcomes: [{ result: { id: r1 } }]
+divergences: []

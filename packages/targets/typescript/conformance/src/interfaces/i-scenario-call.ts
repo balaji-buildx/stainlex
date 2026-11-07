@@ -10,7 +10,11 @@ import type { IWebhookSigning } from './i-webhook-signing';
  * the harness's `CallMode`, so the driver can report a mode it does not run as a fault.
  */
 export interface IScenarioCall {
-  /** The neutral target: resource keys, then the method key, joined with dots. */
+  /**
+   * The neutral target: resource keys, then the method key, joined with dots. A verb (`get`, `post`,
+   * `put`, `patch`, `delete`) the name map has no method for calls the client's helper of that name,
+   * with the args `{path, body, query}`.
+   */
   target: string;
   /** Arguments by parameter wire name. */
   args?: IJsonObject;
@@ -32,4 +36,6 @@ export interface IScenarioCall {
   browser?: true;
   /** The signing directive of a call to a webhook-unwrap target. */
   webhook?: IWebhookSigning;
+  /** How long to wait, in milliseconds, after the previous call settled before starting this one. */
+  waitMs?: number;
 }

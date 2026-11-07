@@ -1,0 +1,89 @@
+fixture: pagination
+description: 'F13 acceptance 1: a cursor_id list of 25 items in pages of 10 takes 3 requests, the second after card_10 and the third after card_20.'
+client: {}
+routes:
+  - method: GET
+    path: /cards
+    responses:
+      - action: respond
+        status: 200
+        body:
+          data:
+            [
+              { id: card_1 },
+              { id: card_2 },
+              { id: card_3 },
+              { id: card_4 },
+              { id: card_5 },
+              { id: card_6 },
+              { id: card_7 },
+              { id: card_8 },
+              { id: card_9 },
+              { id: card_10 },
+            ]
+          has_more: true
+      - action: respond
+        status: 200
+        body:
+          data:
+            [
+              { id: card_11 },
+              { id: card_12 },
+              { id: card_13 },
+              { id: card_14 },
+              { id: card_15 },
+              { id: card_16 },
+              { id: card_17 },
+              { id: card_18 },
+              { id: card_19 },
+              { id: card_20 },
+            ]
+          has_more: true
+      - action: respond
+        status: 200
+        body:
+          data:
+            [{ id: card_21 }, { id: card_22 }, { id: card_23 }, { id: card_24 }, { id: card_25 }]
+          has_more: false
+calls: [{ target: cards.list, args: { limit: 10 }, mode: iterateAll }]
+expect:
+  requests:
+    - method: GET
+      path: /cards
+      query: { limit: { equals: '10' }, starting_after: { absent: true } }
+    - method: GET
+      path: /cards
+      query: { limit: { equals: '10' }, starting_after: { equals: card_10 } }
+    - method: GET
+      path: /cards
+      query: { limit: { equals: '10' }, starting_after: { equals: card_20 } }
+  outcomes:
+    - result:
+        [
+          { id: card_1 },
+          { id: card_2 },
+          { id: card_3 },
+          { id: card_4 },
+          { id: card_5 },
+          { id: card_6 },
+          { id: card_7 },
+          { id: card_8 },
+          { id: card_9 },
+          { id: card_10 },
+          { id: card_11 },
+          { id: card_12 },
+          { id: card_13 },
+          { id: card_14 },
+          { id: card_15 },
+          { id: card_16 },
+          { id: card_17 },
+          { id: card_18 },
+          { id: card_19 },
+          { id: card_20 },
+          { id: card_21 },
+          { id: card_22 },
+          { id: card_23 },
+          { id: card_24 },
+          { id: card_25 },
+        ]
+divergences: []

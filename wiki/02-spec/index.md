@@ -43,6 +43,14 @@ At the M1b close (2026-11-04), F6, F7, F8, F11, F13, F19, F21 and F35 end with a
 what M1b built and what holds the page at `in-progress`, with its owner. No status changed: under
 ruling M74 each of them still owns an item for M2 or a later phase.
 
+At the M2a close (2026-11-07), F10, F11, F12, F13, F16, F18 and F19 end with an M2a status note (F10, F12, F16 and
+F18 carry several, one per task). F18 moves from `specified` to `in-progress`: M2a built its raw responses,
+platform headers, `fetchOptions` and undocumented requests. None of the seven is `built`: under ruling M74 each
+still owns an open item, which its own status note names, and F18's logging (client task 34) is not on this branch.
+**Dated note, 2026-11-07 (M2a task 57).** Client task 34 is now merged, so F18's logging is on the branch:
+its status notes on the [F18 page](f18-escape-hatches.md) (task 34 and its fix round 1) record it, and
+`f18-acceptance-4`, `f18-log-query-api-key` and `f18-log-oauth-token-request` pass. F18 stays `in-progress`.
+
 **M2b close, part 1 (2026-11-07).** F14 (SSE, JSON Lines and WebSockets), F15, F17 and F20 end with a dated **M2b close**
 status note: what tasks 67 to 84 built and merged on the M2b branch, and what is still owed with its owner. No status
 changed. F14, F15 and F17 have passing acceptance scenarios, but F20's acceptance 1, 2 and 5 are unmet (tasks 85 and 87),
@@ -76,7 +84,7 @@ documented key at exactly one owning feature.
 | **F15** | [File uploads, multipart and binary responses](f15-file-uploads.md) | runtime | 1 | specified |
 | **F16** | [Error hierarchy](f16-errors.md) | runtime | 1 | in-progress |
 | **F17** | [Webhook verification and unwrap](f17-webhooks.md) | runtime | 1 | specified |
-| **F18** | [Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers](f18-escape-hatches.md) | runtime | 1 | specified |
+| **F18** | [Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers](f18-escape-hatches.md) | runtime | 1 | in-progress |
 | **F19** | [Serialisation and field presence (query, multipart, nullable vs omitted)](f19-serialisation-and-presence.md) | runtime | 1 | in-progress |
 | **F20** | [Target contract and conformance suite](f20-target-contract.md) | target | 1 | specified |
 | **F21** | [TypeScript target](f21-typescript.md) | target | 1 | in-progress |

@@ -389,3 +389,7 @@ Each is suggest-and-confirm. None is used until it is confirmed.
 | Fixtures | `client-core`, `client-quiet` | Tasks 27, 32 | `client`, `client-omit-headers` |
 | Harness additions | `IExpectedError.message`, `.errorClass` (and its neutral keys), `captureLogs`, `logs`, verb-helper targets | Tasks 27, 31, 33, 34 | — |
 | Parity | `wire.models.retrieve.request-id` | Task 23 | — |
+
+**Dated note, 2026-11-07 (OD-9, protocol task 56).** The final M2a parity tally is 43 passed and 3 skipped, not
+42 / 3: `adaptations.spec.ts` (task 49) added one passed test. The case-by-case account is
+[parity gate plan §13](parity-gate-plan-v1.md#13-amendments-during-m2a-2026-11-07).

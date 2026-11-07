@@ -1,0 +1,12 @@
+fixture: auth
+description: 'F11 contract 5 (UNCONFIRMED): with an API key set, an operation whose security is [{}, {ApiKeyAuth: []}] takes the first satisfiable alternative, {}, and sends no x-api-key.'
+client: { options: { api_key: k } }
+routes:
+  - method: GET
+    path: /records
+    responses: [{ action: respond, status: 200, body: [{ id: r1 }] }]
+calls: [{ target: records.list, mode: await }]
+expect:
+  requests: [{ method: GET, path: /records, headers: { x-api-key: { absent: true } } }]
+  outcomes: [{ result: [{ id: r1 }] }]
+divergences: []

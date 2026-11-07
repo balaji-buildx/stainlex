@@ -3,16 +3,18 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runCalls } from './call-runner';
 import { ConformanceCallShape } from './conformance-call-shape';
 import { ErrorKind } from './error-kind';
 import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
 import type { IDriverInput } from './interfaces/i-driver-input';
+import type { IDriverLogger } from './interfaces/i-driver-logger';
 import type { IJsonObject } from './interfaces/i-json-value';
 import type { IRunEnvironment } from './interfaces/i-run-environment';
 import type { IScenarioCall } from './interfaces/i-scenario-call';
+import type { SdkClientOptions } from './interfaces/i-sdk-module';
 
 /** The run's folder, where `downloadToFile` writes `download.bin`; removed after the spec. */
 const runDirectory = mkdtempSync(join(tmpdir(), 'stainlex-driver-run-'));
@@ -34,7 +36,7 @@ let receivedArguments: unknown[][];
 /** The `this` of every SDK method call, in call order. */
 let receivedOwners: unknown[];
 /** The options every client was built with, in build order. */
-let receivedOptions: IJsonObject[];
+let receivedOptions: SdkClientOptions[];
 /** The `accounts` resource of the client built last. */
 let builtAccounts: unknown;
 
@@ -57,9 +59,39 @@ class Acme {
   readonly accounts = new AccountsResource();
   readonly cards = new AccountsResource();
 
-  constructor(options: IJsonObject) {
+  constructor(options: SdkClientOptions) {
     receivedOptions.push(options);
     builtAccounts = this.accounts;
+  }
+
+  /** The client's `post` verb helper, recording its path and options and the client it ran on. */
+  post(path: unknown, options: unknown): Promise<typeof account> {
+    receivedArguments.push([path, options]);
+    receivedOwners.push(this);
+    return Promise.resolve(account);
+  }
+}
+
+/**
+ * Narrows an option to the recording logger.
+ *
+ * @param value the option
+ * @returns whether it has a `debug` method
+ */
+function isDriverLogger(value: unknown): value is IDriverLogger {
+  return (
+    typeof value === 'object' && value !== null && typeof Reflect.get(value, 'debug') === 'function'
+  );
+}
+
+/** A client that logs through the `logger` option it is given, as a generated client does. */
+class AcmeLogging extends Acme {
+  constructor(options: SdkClientOptions) {
+    super({});
+    const { logger } = options;
+    if (isDriverLogger(logger)) {
+      logger.debug('[log_1] sending request', { headers: { authorization: '***' } });
+    }
   }
 }
 
@@ -68,7 +100,7 @@ class AcmeError extends Error {}
 
 /** A client class whose constructor throws, as one does when a required option is missing. */
 class AcmeMissingKey extends Acme {
-  constructor(options: IJsonObject) {
+  constructor(options: SdkClientOptions) {
     super(options);
     throw new AcmeError('The ACME_API_KEY environment variable is missing or empty');
   }
@@ -181,6 +213,7 @@ describe('runCalls', () => {
     expect(report).toEqual({
       outcomes: [{ result: accountResult }, { result: accountResult }],
       faults: [],
+      logs: [],
     });
   });
 
@@ -240,7 +273,7 @@ describe('runCalls', () => {
       errorClass: null,
     };
 
-    expect(report).toEqual({ outcomes: [{ error }, { error }], faults: [] });
+    expect(report).toEqual({ outcomes: [{ error }, { error }], faults: [], logs: [] });
     expect(receivedArguments).toEqual([]);
   });
 
@@ -252,7 +285,57 @@ describe('runCalls', () => {
       runEnvironment,
     );
 
-    expect(report).toEqual({ outcomes: [{ missing: true }], faults: [] });
+    expect(report).toEqual({ outcomes: [{ missing: true }], faults: [], logs: [] });
+    expect(receivedArguments).toEqual([]);
+  });
+
+  it("a post target the name map lacks calls the client's post(path, {body, query, ...options})", async () => {
+    const report = await runCalls(
+      { default: Acme },
+      nameMap,
+      inputOf([
+        {
+          target: 'post',
+          args: { path: '/undocumented', body: { a: 1 }, query: { q: 'x' } },
+          requestOptions: { max_retries: 0 },
+          mode: 'await',
+        },
+        { target: 'post', args: { path: '/bare' }, mode: 'await' },
+      ]),
+      runEnvironment,
+    );
+
+    expect(receivedArguments).toEqual([
+      ['/undocumented', { body: { a: 1 }, query: { q: 'x' }, maxRetries: 0 }],
+      ['/bare', {}],
+    ]);
+    expect(receivedOwners.map((owner) => owner instanceof Acme && owner.accounts)).toEqual([
+      builtAccounts,
+      builtAccounts,
+    ]);
+    expect(report).toEqual({
+      outcomes: [{ result: accountResult }, { result: accountResult }],
+      faults: [],
+      logs: [],
+    });
+  });
+
+  it('a verb target without a text path, or one the client lacks, is a fault, and no method runs', async () => {
+    const report = await runCalls(
+      { default: Acme },
+      nameMap,
+      inputOf([
+        { target: 'post', args: { body: { a: 1 } }, mode: 'await' },
+        { target: 'put', args: { path: '/x' }, mode: 'await' },
+      ]),
+      runEnvironment,
+    );
+
+    expect(report.faults).toEqual([
+      "call 0: target 'post' needs a text args.path",
+      "call 1: the SDK has no method put for target 'put'",
+    ]);
+    expect(report.outcomes).toEqual([{}, {}]);
     expect(receivedArguments).toEqual([]);
   });
 
@@ -303,8 +386,32 @@ describe('runCalls', () => {
       runEnvironment,
     );
 
-    expect(report).toEqual({ outcomes: [{}], faults: ["unknown client option 'region'"] });
+    expect(report).toEqual({
+      outcomes: [{}],
+      faults: ["unknown client option 'region'"],
+      logs: [],
+    });
     expect(receivedOptions).toEqual([]);
+  });
+
+  it('captureLogs builds the client with a recording logger, whose lines are the report logs (M2a task 34)', async () => {
+    const captured = await runCalls(
+      { default: AcmeLogging },
+      nameMap,
+      { ...inputOf([retrieveCall()]), captureLogs: true },
+      runEnvironment,
+    );
+    const quiet = await runCalls(
+      { default: AcmeLogging },
+      nameMap,
+      inputOf([retrieveCall()]),
+      runEnvironment,
+    );
+
+    expect(captured.logs).toEqual([
+      "debug [log_1] sending request { headers: { authorization: '***' } }",
+    ]);
+    expect(quiet.logs).toEqual([]);
   });
 
   it('a mode this driver does not run is a fault', async () => {
@@ -360,7 +467,9 @@ class FakePage {
 }
 
 /** Builds a client whose `accounts.retrieve` is the given method. */
-function clientWith(retrieve: (...args: unknown[]) => unknown): new (options: IJsonObject) => Acme {
+function clientWith(
+  retrieve: (...args: unknown[]) => unknown,
+): new (options: SdkClientOptions) => Acme {
   return class extends Acme {
     override readonly accounts = Object.assign(new AccountsResource(), { retrieve });
   };
@@ -378,7 +487,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       runEnvironment,
     );
 
-    expect(report).toEqual({ outcomes: [{ result: [1, 2, 3] }], faults: [] });
+    expect(report).toEqual({ outcomes: [{ result: [1, 2, 3] }], faults: [], logs: [] });
   });
 
   it('pages returns [[1, 2], [3]] and calls getNextPage once', async () => {
@@ -393,7 +502,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       runEnvironment,
     );
 
-    expect(report).toEqual({ outcomes: [{ result: [[1, 2], [3]] }], faults: [] });
+    expect(report).toEqual({ outcomes: [{ result: [[1, 2], [3]] }], faults: [], logs: [] });
     expect(requested).toEqual([1]);
   });
 
@@ -533,7 +642,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       runEnvironment,
     );
 
-    expect(report).toEqual({ outcomes: [{ result: [1, 2, 3] }], faults: [] });
+    expect(report).toEqual({ outcomes: [{ result: [1, 2, 3] }], faults: [], logs: [] });
   });
 
   it('iterateAll over a call that rejects is an error outcome', async () => {
@@ -561,7 +670,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       runEnvironment,
     );
 
-    expect(report).toEqual({ outcomes: [{}], faults: [fault] });
+    expect(report).toEqual({ outcomes: [{}], faults: [fault], logs: [] });
     expect(receivedArguments).toEqual([]);
   });
 
@@ -632,7 +741,7 @@ describe('runCalls, the consumeStream mode', () => {
       runEnvironment,
     );
 
-    expect(report).toEqual({ outcomes: [{ result: [1, 2, 3] }], faults: [] });
+    expect(report).toEqual({ outcomes: [{ result: [1, 2, 3] }], faults: [], logs: [] });
   });
 
   it('breakAfter 1 returns [1] and calls return() on the iterator', async () => {
@@ -646,7 +755,7 @@ describe('runCalls, the consumeStream mode', () => {
       runEnvironment,
     );
 
-    expect(report).toEqual({ outcomes: [{ result: [1] }], faults: [] });
+    expect(report).toEqual({ outcomes: [{ result: [1] }], faults: [], logs: [] });
     expect(returned).toEqual([1]);
   });
 
@@ -680,6 +789,7 @@ describe('runCalls, the consumeStream mode', () => {
     expect(report).toEqual({
       outcomes: [{}],
       faults: ['call 0: the call did not return something to iterate'],
+      logs: [],
     });
   });
 });
@@ -767,6 +877,7 @@ describe('runCalls, the downloadToFile mode', () => {
     expect(report).toEqual({
       outcomes: [{ result: { bytesWritten: 65_536, sha256: sha256Of(byteCycleOf(65_536)) } }],
       faults: [],
+      logs: [],
     });
     expect(written.byteLength).toBe(65_536);
     expect(signals.map((signal) => signal.aborted)).toEqual([true]);
@@ -804,6 +915,46 @@ describe('runCalls, the downloadToFile mode', () => {
     expect(report).toEqual({
       outcomes: [{}],
       faults: ['call 0: the call did not return a Response with a body'],
+      logs: [],
     });
+  });
+});
+
+describe('runCalls, a wait before a call (harness tasks 10 and 15, X10)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('a call with waitMs: 200 starts no earlier than 200 ms after the previous call settled', async () => {
+    vi.useFakeTimers();
+    const startedAt: number[] = [];
+    const settledAt: number[] = [];
+    const client = clientWith(() => {
+      startedAt.push(Date.now());
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          settledAt.push(Date.now());
+          resolve(account);
+        }, 100);
+      });
+    });
+
+    const running = runCalls(
+      { default: client },
+      nameMap,
+      inputOf([retrieveCall(), retrieveCall({ waitMs: 200 })]),
+      runEnvironment,
+    );
+    await vi.advanceTimersByTimeAsync(299);
+
+    expect(startedAt).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(startedAt).toHaveLength(2);
+    expect((startedAt[1] ?? 0) - (settledAt[0] ?? 0)).toBe(200);
+    await vi.advanceTimersByTimeAsync(100);
+    expect((await running).outcomes).toEqual([
+      { result: accountResult },
+      { result: accountResult },
+    ]);
   });
 });

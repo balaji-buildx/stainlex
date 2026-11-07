@@ -1,0 +1,13 @@
+fixture: auth-legacy
+description: 'F11 acceptance 1: a BearerAuth scheme_keyword of Token sends authorization exactly Token abc.'
+client: { options: { bearer_token: abc } }
+routes:
+  - method: GET
+    path: /records/r1
+    responses: [{ action: respond, status: 200, body: { id: r1 } }]
+calls: [{ target: records.retrieve, args: { record_id: r1 }, mode: await }]
+expect:
+  requests:
+    - { method: GET, path: /records/r1, headers: { authorization: { equals: Token abc } } }
+  outcomes: [{ result: { id: r1 } }]
+divergences: []

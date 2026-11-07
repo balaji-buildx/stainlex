@@ -30,6 +30,7 @@ function buildClient(isPerEndpointSecurity: boolean): IClientModel {
     isPerEndpointSecurity,
     idempotencyHeader: null,
     requiresWebSocketDependencies: false,
+    isStainlessHeadersOmitted: false,
     timeoutMs: 60000,
     methods: [],
   };
