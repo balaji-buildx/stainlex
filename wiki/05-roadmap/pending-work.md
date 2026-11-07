@@ -1,6 +1,6 @@
 ---
 title: Pending work by phase
-status: living list, updated 2026-11-06 (M2a step 0 ticks)
+status: living list, updated 2026-11-07 (M2b close, part 1)
 ---
 
 # Pending work by phase
@@ -157,9 +157,14 @@ later is in §2 and on each feature page's **M1b status** note.
   task 40 stay UNCONFIRMED (ruling M48).
 - [ ] F8/F15 (M2): `x-stainless-param: false`, `Config/NotYetHonoured`; a request or success response media
   type `x-stainless-only` keeps from TypeScript, refused as `excludedMediaType` or `excludedResponseMediaType`.
+  **Dated note, 2026-11-07 (M2b task 86):** not ticked. Both refusals still stand, now owned by `F15 (phase 2)`
+  in the TypeScript writer's owner table.
 - [ ] F10–F19 runtime contract, F20 conformance suite, and F21 complete. That includes the `targets.node`
   alias (R17). **Dated note, 2026-11-06:** "enum output beyond M0's primitive" is stale and ticked off; M1b
   wrote enum output.
+  **Dated note, 2026-11-07 (M2b task 86):** not ticked. M2b built F14, F15, F17 and the F20 command and matrix runner,
+  but F20's acceptance 1, 2 and 5 and F21's close are open. Each item is on the
+  [M2b close page](pending-work-m2b-close.md).
 - [ ] F18: the real `APIPromise` with `.asResponse()`/`.withResponse()`, and `_thenUnwrap` given the
   published body (task 19).
 - [ ] F34: an `api.md`/snippet writer that honours `IMethodModel.isDocumented` (M42).
@@ -267,3 +272,4 @@ Moved here from §0 at the M1b final review (row 58). Each names its owner.
 - [Build order](build-order.md) — what each phase contains.
 - [Phase 1 plan](../07-implementation/phase-1-plan-v1.md) — milestones M0–M3.
 - [Open questions](../06-decisions/open-questions.md) — Q11–Q15.
+- [M2b close: pending work](pending-work-m2b-close.md) — the items carried out of M2b, dated 2026-11-07.

@@ -189,6 +189,16 @@ the payload at run time (task 66's `webhook` directive).
 - **Still UNCONFIRMED:** the harness signs a `whsec_` key as base64 and any other key as UTF-8 bytes (task 66), so
   the scenarios write base64 keys with their prefix.
 
+**Status note, 2026-11-07 (M2b close, part 1 of task 86).** Built and merged on the M2b branch at `ecb537d`: the webhook
+unwrap model (task 79), the TypeScript writer with `standardwebhooks` as a conditional dependency (task 80, OD-33,
+OD-34) and the eleven `webhooks` scenarios (task 81, with the `webhook_verification` key from the driver's one key
+table), which cover acceptance 1 to 5. Still owed:
+- The `headers` type is `Record<string, string>`; widening it has no owner, and the Standard Webhooks test vector
+  vendored from memory is unfetched (UNCONFIRMED, no owner). Both are recorded in
+  [pending work](../05-roadmap/pending-work-m2b-close.md).
+- A `concurrent` call with an expected `missing` cannot load; scenarios use `await` only (parked).
+- The runtime-matrix rerun is owed to task 87. The index status stays `specified` until then.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md),

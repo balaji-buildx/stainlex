@@ -43,6 +43,12 @@ At the M1b close (2026-11-04), F6, F7, F8, F11, F13, F19, F21 and F35 end with a
 what M1b built and what holds the page at `in-progress`, with its owner. No status changed: under
 ruling M74 each of them still owns an item for M2 or a later phase.
 
+**M2b close, part 1 (2026-11-07).** F14 (SSE, JSON Lines and WebSockets), F15, F17 and F20 end with a dated **M2b close**
+status note: what tasks 67 to 84 built and merged on the M2b branch, and what is still owed with its owner. No status
+changed. F14, F15 and F17 have passing acceptance scenarios, but F20's acceptance 1, 2 and 5 are unmet (tasks 85 and 87),
+and the rows flip only after task 87's proof run, in part 2 of task 86. The open items are collected in
+[M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
+
 **The spec doubles as the parity checklist.** Each page's `stainless_keys` front-matter names the
 Stainless config it is responsible for. The [key mapping](../04-migration/key-mapping.md) points every
 documented key at exactly one owning feature.

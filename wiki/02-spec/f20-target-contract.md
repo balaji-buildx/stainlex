@@ -162,6 +162,20 @@ keeps the behaviour its users already rely on ([P2](../01-principles/principles.
 6. A config with `targets: {typescript: {...}, kotlin: {...}}` before F25 ships builds the TypeScript
    SDK and reports `Config/NotYetHonoured` (Warning) naming F25 and phase 4. No Kotlin output is written.
 
+**Status note, 2026-11-07 (M2b close, part 1 of task 86).** Built and merged on the M2b branch at `ecb537d`: `targets.*.skip` honoured
+on every target with `Config/TargetDependencyMissing` (task 82, acceptance 6 met by `f20-acceptance-6`), the
+`stainlex conformance` command with the row audit (task 83, MB-14) and the `--runtime` matrix runner (task 84). The
+scan of 2026-11-07 finds scenarios under ten of the twelve rows; `authentication` and `pagination` arrive with M2a
+protocol tasks 46 and 55 at the second M2a merge, so acceptance 1 is not yet met. Still owed:
+- Acceptance 2 (`503, 503, 200` retry scenario) and acceptance 5 (the audit assertions, with `IConformanceDirectories`):
+  task 85.
+- An undocumented key inside a skipped target with no writer (`targets.python.optoins`) raises nothing, which breaks
+  P1: owner task 85, with a red-first test (OD-40).
+- `f20-acceptance-6` should also assert the Kotlin warning's key path `targets.kotlin` and no Error: task 85.
+- The runtime matrix above covered 2 of 12 rows; rerun it on Node 22.23.4 and Bun 1.2.19, and record the Node 18 and
+  Deno gaps: task 87.
+- The index status stays `specified` until task 87's proof run; part 2 of task 86 flips it.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F4](f04-diagnostics.md), [F10](f10-client-and-environments.md),

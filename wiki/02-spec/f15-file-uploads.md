@@ -259,6 +259,18 @@ for multipart. An unset option sends nothing, because both encoders skip `undefi
 sends that value instead (`option-transports.acceptance.spec.ts`). Whether Stainless joins body options
 to a form or multipart body is UNCONFIRMED. A binary or text body never takes them; see the F10 note of
 the same date.
+**Status note, 2026-11-07 (M2b close, part 1 of task 86).** Built and merged on the M2b branch at `ecb537d`: the SDK
+model's multipart and binary shapes (task 67), the uploads runtime and `toFile` (task 68), the writer for uploads,
+downloads and text bodies (task 69, two parity refusal cases retired) and the thirteen `uploads` scenarios (task 70),
+which cover acceptance 1 to 5. Still owed:
+- A client subclass's `stringifyQuery` override is ignored by the generated form-urlencoded call. No task owns it;
+  recorded in [pending work](../05-roadmap/pending-work-m2b-close.md) (task 86).
+- A form-urlencoded body together with `send_as_body_param` has no writer test: owner task 85.
+- `fileInDeclaredModel` stays a documented refusal through M2: owner M2c task 116. Its walk covers only the
+  property-`$ref` route; `allOf`, `deduplicate` and siblings of a `$ref` node have no owner.
+- `nonJsonRequestBody` for NDJSON request bodies: owner F15 (M3).
+- `excludedMediaType` and `excludedResponseMediaType` stay refused: owner F15 (phase 2).
+- The runtime-matrix rerun is owed to task 87. The index status stays `specified` until then.
 
 ---
 

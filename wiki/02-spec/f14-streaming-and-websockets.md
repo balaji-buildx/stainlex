@@ -321,6 +321,21 @@ default headers. It sent no `__security`, so under per-endpoint security ([F11](
 Stainless's own handshake credentials are UNCONFIRMED; this is stainlex's reading. The refusal fallback (refusing a
 websocket method on a per-endpoint-security client with several schemes) was not needed.
 
+**Status note, 2026-11-07 (M2b close, part 1 of task 86).** Built and merged on the M2b branch at `ecb537d`: the
+SSE and JSON Lines model, runtime and TypeScript writer (tasks 71 to 73), the WebSocket model, reconnecting runtime and
+writer (tasks 75 to 77), and the conformance scenarios for both (task 74, fourteen; task 78, six including the browser class).
+Acceptance 1 to 5 each have a passing scenario; acceptance 2 was met after the M2a merge (OD-38, OD-39). Still owed:
+- `streamingMethodShape` refusals (a dual-mode JSON Lines stream, a non-boolean discriminator, a paginated stream, and
+  the others listed above): owner F14 (M3).
+- `stream_event_model`: the parity events are typed `Message`, not `RawMessageStreamEvent`; deferred to M3.
+- An error raised after a WebSocket session's iterator has ended kills the conformance driver (an unheard
+  `WebSocketError`). Owner task 85, before the first scenario that expects a WebSocket error outcome.
+- No scenario covers a server `type: 'error'` event (the fixture's union has no `error` member), the `skip: [node]`
+  route, or a JSON Lines block with a `[DONE]` line. No scheduled owner; recorded in
+  [pending work](../05-roadmap/pending-work-m2b-close.md).
+- The runtime-matrix rerun over these scenarios is owed to task 87. The index status stays `specified` until task 87's
+  proof run; part 2 of task 86 flips it.
+
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md),
