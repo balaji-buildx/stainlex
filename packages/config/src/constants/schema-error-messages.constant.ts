@@ -8,7 +8,8 @@
  * forbid null explicitly. Ajv's own message for that, "must NOT be valid", says nothing useful.
  * The stainless.yml schema does not use `not`; it gets the same wording from
  * `emptyValueMessage`, which replaces any finding whose value is `null`.
- * `pattern` is used only by durations, whose own description says what the format is.
+ * `pattern` is used only by durations and by `client_settings.idempotency.header` (an HTTP header
+ * name, M2a task 29), each of whose descriptions says what the format is.
  */
 export const schemaErrorMessages: Readonly<Record<string, string>> = {
   not: 'must not be empty or null',

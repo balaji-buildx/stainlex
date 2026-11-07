@@ -527,3 +527,32 @@ describe('ConfigValidationService', () => {
     }
   });
 });
+
+describe('ConfigValidationService idempotency.header (F12, M2a task 29)', () => {
+  it.each(['', 'Idempotency Key'])(
+    'idempotency.header %j is Config/SchemaViolation at its key (F12, M2a task 29)',
+    (header) => {
+      const { config, diagnostics } = validateData({
+        ...defaultedSections,
+        organization: { name: 'acme' },
+        client_settings: { idempotency: { header } },
+      });
+
+      expect(config).toBeNull();
+      expect(
+        diagnostics.map(({ code, location }) => [code, location.config?.keyPath]),
+      ).toContainEqual(['Config/SchemaViolation', 'client_settings.idempotency.header']);
+    },
+  );
+
+  it('idempotency.header Idempotency-Key validates', () => {
+    const { config, diagnostics } = validateData({
+      ...defaultedSections,
+      organization: { name: 'acme' },
+      client_settings: { idempotency: { header: 'Idempotency-Key' } },
+    });
+
+    expect(diagnostics.map(({ code }) => code)).not.toContain('Config/SchemaViolation');
+    expect(config?.client_settings?.idempotency?.header).toBe('Idempotency-Key');
+  });
+});

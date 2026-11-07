@@ -153,9 +153,10 @@ suggestion (P7).
     a retry visibility header.
   - `uuid4` is `crypto.randomUUID()`, else an RFC 4122 v4 UUID from `crypto.getRandomValues`, else
     from `Math.random`.
-  - Not handled: an empty `header` makes every non-GET request fail at send time with an invalid
-    header name. No diagnostic is pinned, so none is raised. `omit_stainless_headers` stays
-    `Config/NotYetHonoured` until task 32.
+  - `header` must be one HTTP header name (an RFC 9110 §5.6.2 token, `` ^[!#$%&'*+.^_`|~0-9A-Za-z-]+$ ``),
+    so a value no request could send, such as `''` or `Idempotency Key`, is `Config/SchemaViolation`
+    (Error) at the key (task 29 fix round 1). The key's schema description states the format.
+  - `omit_stainless_headers` stays `Config/NotYetHonoured` until task 32.
 
 **Out of scope**
 - Circuit breakers, rate-limit token buckets and hedged requests. Stainless has none of these.

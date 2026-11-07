@@ -30,8 +30,9 @@ const millisecondsPerSecond = 1000;
  * Every default is baked in from the SDK model, never hard-coded here: the first environment, the
  * retry policy, the timeout and the idempotency header (F10, F12). The idempotency header is written
  * as the initial value of the `idempotencyHeader` field; that form is UNCONFIRMED, because the
- * reference SDK declares the field with no value (AN-M2a row 1). Construction never touches the network, and a required
- * option that resolves to nothing fails there, naming its environment variable (F10 contract 2).
+ * reference SDK declares the field with no value (AN-M2a row 1). Construction never touches the
+ * network, and a required option that resolves to nothing fails there, naming its environment
+ * variable (F10 contract 2).
  */
 export class ClientClassService implements IClientBaseSlotWriter {
   /**
@@ -50,6 +51,8 @@ export class ClientClassService implements IClientBaseSlotWriter {
   listSlotFills(model: ISdkModel): readonly IClientBaseSlotFill[] {
     const { client, casing } = model;
     const { maxRetries, initialDelayMs, maxDelayMs } = client.retryPolicy;
+    const idempotencyHeaderInitializer =
+      client.idempotencyHeader === null ? '' : ` = ${JSON.stringify(client.idempotencyHeader)}`;
     const optionNames = client.options.map((option) =>
       this.typeScriptNamingService.toOptionName(option, casing),
     );
@@ -75,7 +78,7 @@ export class ClientClassService implements IClientBaseSlotWriter {
       },
       {
         slot: ClientBaseSlot.idempotencyHeader,
-        code: `protected idempotencyHeader?: string${client.idempotencyHeader === null ? '' : ` = ${JSON.stringify(client.idempotencyHeader)}`};`,
+        code: `protected idempotencyHeader?: string${idempotencyHeaderInitializer};`,
       },
       { slot: ClientBaseSlot.defaultTimeout, code: String(client.timeoutMs) },
       { slot: ClientBaseSlot.defaultMaxRetries, code: String(maxRetries) },

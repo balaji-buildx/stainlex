@@ -17,6 +17,13 @@ import {
 const arrayFormats = ['comma', 'repeat', 'indices', 'brackets'];
 
 /**
+ * An HTTP header name: one RFC 9110 §5.6.2 token, a run of letters, digits and
+ * ``!#$%&'*+-.^_`|~``. It refuses the empty string and a name with a space, either of which would
+ * make every request that sends the header fail (F12, M2a task 29).
+ */
+const headerNamePattern = "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$";
+
+/**
  * `environments`: environment name to base URL.
  *
  * @remarks
@@ -118,7 +125,12 @@ export const clientSettingsSchema: SchemaObject = group(
     default_client_example_name: text('The variable name the client has in examples.'),
     default_env_prefix: text('The prefix of generated environment variable names.'),
     idempotency: group('Idempotency-key handling.', {
-      header: text('The header that carries the idempotency key.'),
+      header: {
+        ...text(
+          "The header that carries the idempotency key: an HTTP header name of letters, digits and !#$%&'*+-.^_`|~, such as Idempotency-Key.",
+        ),
+        pattern: headerNamePattern,
+      },
     }),
     omit_stainless_headers: flag('Stops every X-Stainless-* header from being sent.'),
     default_headers: { type: 'object', description: 'Headers sent on every request.' },
