@@ -233,6 +233,12 @@ Moved here from §0 at the M1b final review (row 58). Each names its owner.
   than `purpose` (`from_header`, `is_top_level_array`, `required`) on a spec schema. They raise
   `Config/NotYetHonoured` (Note) until then; the design needs a per-method schema overlay and a rule for an
   ambiguous wire-name match.
+- [ ] Parity gate, M2 widening (added 2026-11-07 by M2a task 55 review): parity case `page-result` stays an
+  expected failure because the derived parity `stainless.yml` has no `pagination` block, so the generated
+  `models.list` returns the plain body where the reference SDK returns a `Page`. Once a scheme is derived,
+  two more differences are expected to surface: the reference fills an absent `has_more` with `false`
+  where the generated page keeps `null`, and the page's `options` object may not match key for key. Owner:
+  the parity gate's M2 widening, not F13.
 
 ---
 
