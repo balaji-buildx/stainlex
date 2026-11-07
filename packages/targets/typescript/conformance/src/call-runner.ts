@@ -22,7 +22,7 @@ import type { IModeRun } from './interfaces/i-mode-run';
 import type { IPreparedCall } from './interfaces/i-prepared-call';
 import type { IScenarioCall } from './interfaces/i-scenario-call';
 import type { SdkMethod } from './interfaces/i-sdk-method';
-import type { ISdkModule } from './interfaces/i-sdk-module';
+import type { ISdkModule, SdkClientOptions } from './interfaces/i-sdk-module';
 
 /** The modes this driver runs: the text of the harness's `CallMode`. */
 const callModes: readonly string[] = [
@@ -384,12 +384,16 @@ export function runCalls(
     });
   }
 
-  const loggerOption = input.captureLogs === true ? { logger: createRecordingLogger(logs) } : {};
+  // Built without an optional `logger` key, so it compiles without `exactOptionalPropertyTypes` too.
+  const sdkOptions: SdkClientOptions = { ...clientOptions.options };
+  if (input.captureLogs === true) {
+    sdkOptions['logger'] = createRecordingLogger(logs);
+  }
   let client: object;
 
   // The client is built once, as `new (default export)(options)`.
   try {
-    client = new sdk.default({ ...clientOptions.options, ...loggerOption });
+    client = new sdk.default(sdkOptions);
   } catch (caught) {
     const outcome: IDriverCallOutcome = { error: toDriverError(caught) };
 
