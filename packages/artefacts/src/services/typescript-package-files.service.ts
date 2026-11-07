@@ -356,7 +356,9 @@ export class TypeScriptPackageFilesService {
    * @remarks
    * Inert in a generated SDK: `scripts/build` publishes no `src` and emits no declaration maps (the
    * parity harness compiles `tsconfig.build.json` as it is). It is written for the reference layout,
-   * ready for a build that publishes sources.
+   * ready for a build that publishes sources. Nothing runs it, and it does not run until a build
+   * writes its input: its `include` names an `index.ts` beside it, which exists only once copied
+   * into `dist/src`, so `tsc -p` on it at the SDK root reports no inputs (TS18003).
    */
   private buildDistSourceTsconfig(): string {
     return toJson({
@@ -377,7 +379,8 @@ export class TypeScriptPackageFilesService {
    * Only the keys that take effect with `noEmit` are written. Nothing writes `dist-deno` yet: AN's
    * `scripts/build` runs a `scripts/build-deno` only when one exists, and AN ships none (AN-M2c 5),
    * so the file is the reference layout's, inert until a Deno build is added (UNCONFIRMED: what a
-   * Deno build writes there).
+   * Deno build writes there). Nothing runs it, and it does not run until a build writes its input:
+   * `tsc -p tsconfig.deno.json` reports no inputs (TS18003) while `dist-deno` is absent.
    */
   private buildDenoTsconfig(): string {
     return toJson({

@@ -636,6 +636,29 @@ describe('TypeScriptPackageFilesService: the dual ESM and CommonJS build (F21 ac
     expect(Object.keys(packageJson).at(-1)).toBe('exports');
   });
 
+  it('a directory with no TypeScript module, only declarations or other files, gets no keys', () => {
+    const packageJson = JSON.parse(
+      createPackageFilesService()
+        .build(model, [
+          'src/index.ts',
+          'src/assets/logo.svg',
+          'src/types/globals.d.ts',
+          'src/core/error.ts',
+        ])
+        .find(({ path }) => path === 'package.json')?.content ?? '{}',
+    ) as IParsedPackageJson;
+
+    expect(Object.keys(packageJson.exports)).toEqual([
+      '.',
+      './core/*.mjs',
+      './core/*.js',
+      './core/*',
+      './index',
+      './index.js',
+      './index.mjs',
+    ]);
+  });
+
   it('a directory sorts before the module of the same name, and client-base before client, as a directory listing does', () => {
     const packageJson = JSON.parse(
       createPackageFilesService()
@@ -701,6 +724,27 @@ describe('TypeScriptPackageFilesService: the dual ESM and CommonJS build (F21 ac
     );
     expect(readDist('core/error.mjs')).toContain("from '../resources/index.mjs'");
     expect(readDist('resources/index.d.mts')).toBe('export declare class Cards {}\n');
+  });
+
+  it('postprocess leaves a specifier in a comment line alone, so a doc example never fails the build', () => {
+    const code = [
+      '/**',
+      " * import { Cards } from './not-a-module';",
+      ' */',
+      "// export * from './nor-this';",
+      "export * from './core/error';",
+      '',
+    ].join('\n');
+    const { packageDirectory, status, output } = runPostprocess({
+      'index.js': code,
+      'core/error.js': 'export class E {}\n',
+    });
+
+    expect(output).toBe('');
+    expect(status).toBe(0);
+    expect(readFileSync(join(packageDirectory, 'dist/index.mjs'), 'utf8')).toBe(
+      code.replace("'./core/error'", "'./core/error.mjs'"),
+    );
   });
 
   it('postprocess fails, naming the file, on a relative specifier that resolves to no file', () => {

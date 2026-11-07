@@ -113,18 +113,19 @@ export class TypeScriptExportsMapService {
    * Finds the root module or directory a source path belongs to.
    *
    * @param path - a written source path.
-   * @returns the module or directory, or `null` for a path outside `src/`, under `internal`, or a
-   *   root file that is not a module.
+   * @returns the module or directory, or `null` for a path outside `src/`, under `internal`, or
+   *   any file that is not a TypeScript module: only a `.ts` file (not a `.d.ts`) compiles to
+   *   output in `dist`, so only one makes its directory, or itself, an entry.
    */
   private toExportedEntry(path: string): ISdkExportedEntry | null {
-    if (!path.startsWith(exportedSourcePrefix)) {
+    const isModule = path.endsWith(moduleExtension) && !path.endsWith(declarationExtension);
+    if (!isModule || !path.startsWith(exportedSourcePrefix)) {
       return null;
     }
     const [name = '', ...rest] = path.slice(exportedSourcePrefix.length).split('/');
     if (rest.length > 0) {
       return name === unexportedDirectoryName ? null : { name, isDirectory: true };
     }
-    const isModule = name.endsWith(moduleExtension) && !name.endsWith(declarationExtension);
-    return isModule ? { name: name.slice(0, -moduleExtension.length), isDirectory: false } : null;
+    return { name: name.slice(0, -moduleExtension.length), isDirectory: false };
   }
 }

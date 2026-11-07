@@ -20,6 +20,13 @@
  *   `package.json`, so the text needs no placeholder.
  * - `tsc` is the SDK's own devDependency, run from `node_modules/.bin` as `scripts/test` runs Jest.
  * - Run through `bash` by `scripts/build-all`, so it needs no executable bit.
+ * - UNCONFIRMED: this `scripts/build` is stainlex's own (amendment 4). AN has a file of the same
+ *   name, but its steps here (two `tsc` passes, no copy into `dist/src`, no `dist/package.json`)
+ *   are not AN's, and whether a Stainless-generated SDK's `scripts/build` matches AN's is not
+ *   observed beyond AN.
+ * - UNCONFIRMED: AN's build also runs `scripts/utils/fix-index-exports.cjs` on the CommonJS index,
+ *   so that `new module.exports()` works for CommonJS callers (AN-M2c 5). Stainlex does not
+ *   reproduce that patch; what it changes beyond that stated purpose is not observed.
  */
 export const sdkBuildScript = `#!/usr/bin/env bash
 

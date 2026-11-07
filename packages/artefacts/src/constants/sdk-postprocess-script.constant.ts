@@ -13,6 +13,11 @@
  *   beside which a `nodenext` consumer finds its `.d.mts` declarations.
  * - A specifier that resolves to no file fails the build, naming the file and the specifier, so
  *   a broken import never ships.
+ * - The script does not parse JavaScript; it rewrites line by line. A line that starts a comment
+ *   (`//`, `/*` or a JSDoc `*`) is left alone, so a doc example never fails the build. Limits: a
+ *   `from './x'` inside a string literal, or after code on a line, is still rewritten (or fails
+ *   when it resolves to nothing), and a specifier on a different line from its `from` is missed.
+ *   tsc's output writes each import on one line and generated code holds no such strings.
  * - This rewrite is stainlex's own, standing in for `tsc-multi`, which writes the extensions itself
  *   (TS-5: no new devDependency). AN's `postprocess-files.cjs` does other work, stripping
  *   reference directives and writing the `exports` map (AN-M2c 5); stainlex writes the map into
@@ -30,6 +35,9 @@ const fs = require('fs');
 const path = require('path');
 
 const relativeSpecifier = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])(\.{1,2}(?:\/[^'"]*)?)\2/g;
+
+// A line that starts a comment (//, /* or a JSDoc *): an example import there is not code.
+const commentLine = /^\s*(\/\/|\/\*|\*)/;
 
 // A specifier names the .mjs file in a .d.mts file too: TypeScript reads the .d.mts beside it.
 const specifierExtension = '.mjs';
@@ -57,6 +65,12 @@ function resolveSpecifier(file, specifier, extension) {
   throw new Error(file + ": cannot resolve '" + specifier + "'");
 }
 
+function rewriteLine(line, file, extension) {
+  return line.replace(relativeSpecifier, (match, keyword, quote, specifier) =>
+    keyword + quote + resolveSpecifier(file, specifier, extension) + quote,
+  );
+}
+
 function postprocess(buildDirectory, distDirectory) {
   for (const file of listFiles(buildDirectory)) {
     const extension = moduleExtensions.find(({ source }) => file.endsWith(source));
@@ -65,9 +79,9 @@ function postprocess(buildDirectory, distDirectory) {
     }
     const code = fs
       .readFileSync(file, 'utf8')
-      .replace(relativeSpecifier, (match, keyword, quote, specifier) =>
-        keyword + quote + resolveSpecifier(file, specifier, extension) + quote,
-      );
+      .split('\n')
+      .map((line) => (commentLine.test(line) ? line : rewriteLine(line, file, extension)))
+      .join('\n');
     const modulePath = path.relative(buildDirectory, file).slice(0, -extension.source.length);
     const target = path.join(distDirectory, modulePath + extension.target);
     fs.mkdirSync(path.dirname(target), { recursive: true });
