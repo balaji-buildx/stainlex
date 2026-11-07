@@ -113,15 +113,21 @@ describe('M2a conformance: every scenario against the TypeScript target', () => 
   it(
     'every M2a acceptance criterion has a passing scenario',
     () => {
-      // A split criterion counts once, when its whole id or every `-a`/`-b` part passes (X7).
-      const missingIds = listM2aAcceptanceIds().filter((criterionId) => {
-        const parts = report.results.filter(
-          (result) =>
-            result.id === criterionId ||
-            (result.id.startsWith(criterionId) &&
-              splitPartPattern.test(result.id.slice(criterionId.length))),
-        );
-        return parts.length === 0 || parts.some((part) => part.failures.length > 0);
+      // A split criterion counts once, when its `-a` and `-b` parts (and any later part) all pass (X7).
+      const isPassed = (id: string): boolean =>
+        report.results.some((result) => result.id === id && result.failures.length === 0);
+      const missingIds = listM2aAcceptanceIds().flatMap((criterionId) => {
+        const partIds = report.results
+          .map((result) => result.id)
+          .filter(
+            (id) =>
+              id.startsWith(criterionId) && splitPartPattern.test(id.slice(criterionId.length)),
+          );
+        if (partIds.length === 0) {
+          return isPassed(criterionId) ? [] : [criterionId];
+        }
+        const requiredIds = [...new Set([`${criterionId}-a`, `${criterionId}-b`, ...partIds])];
+        return requiredIds.filter((id) => !isPassed(id));
       });
       expect(missingIds).toEqual([]);
     },
