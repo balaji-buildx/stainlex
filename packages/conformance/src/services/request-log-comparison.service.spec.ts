@@ -62,13 +62,20 @@ function expectation(overrides: Partial<IScenarioExpectation> = {}): IScenarioEx
 }
 
 /**
- * Builds a clean driver report: no outcomes, origins or faults.
+ * Builds a clean driver report: no outcomes, origins, faults or log lines.
  *
  * @param overrides - the fields that differ.
  * @returns the report.
  */
 function driverReport(overrides: Partial<IDriverReport> = {}): IDriverReport {
-  return { outcomes: [], requestedOrigins: [], refusedOrigins: [], faults: [], ...overrides };
+  return {
+    outcomes: [],
+    requestedOrigins: [],
+    refusedOrigins: [],
+    faults: [],
+    logs: [],
+    ...overrides,
+  };
 }
 
 /**
@@ -615,6 +622,36 @@ describe('RequestLogComparisonService outcomes, origins and faults', () => {
 
       expect(requestLogComparisonService.compare(expectation(), [], report)).toEqual([
         'the driver refused origin http://example.com',
+      ]);
+    });
+
+    it('passes logs that hold each present text and no absent one', () => {
+      const report = driverReport({
+        logs: ['debug [log_1] sending request { authorization: "***" }'],
+      });
+
+      expect(
+        requestLogComparisonService.compare(
+          expectation({ logs: { present: ['sending request'], absent: ['secret_k'] } }),
+          [],
+          report,
+        ),
+      ).toEqual([]);
+    });
+
+    it('fails a present text no line holds, and each line that holds an absent one', () => {
+      const report = driverReport({ logs: ['info a', 'debug secret_k', 'debug secret_k again'] });
+
+      expect(
+        requestLogComparisonService.compare(
+          expectation({ logs: { present: ['sending request'], absent: ['secret_k'] } }),
+          [],
+          report,
+        ),
+      ).toEqual([
+        "logs: no line contains 'sending request'",
+        "logs: line 1 contains 'secret_k'",
+        "logs: line 2 contains 'secret_k'",
       ]);
     });
 

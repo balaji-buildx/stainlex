@@ -3,6 +3,7 @@ import {
   type IClientModel,
   type ISecuritySchemeModel,
   CredentialRole,
+  ParameterLocation,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
@@ -92,6 +93,30 @@ export class CredentialReferenceService {
    */
   resolveKeyword(scheme: ISecuritySchemeModel, defaultKeyword: string): string {
     return (scheme.authKeyword ?? defaultKeyword).replace(templateSpecialPattern, '\\$&');
+  }
+
+  /**
+   * Lists the header and query names whose values the client's log writes as `***`, besides the
+   * runtime's fixed `authorization`, `cookie` and `set-cookie` (F18 contract 8, N5): each API-key
+   * scheme's header or query name, in scheme order.
+   *
+   * @remarks
+   * Bearer, basic and OAuth2 credentials travel in `Authorization`, which the fixed list covers. An
+   * auth-bound option with a differing `send_*` transport is refused as `authBoundTransport`, and one
+   * that repeats the scheme's own name is sent once, so the scheme names are the whole list (OD-32). A
+   * cookie key is refused as `unsupportedSecurityScheme`, so no cookie name is listed.
+   *
+   * @param client - the client model, whose schemes are read.
+   * @returns the names, as the schemes write them.
+   */
+  listRedactedNames(client: IClientModel): string[] {
+    return client.securitySchemes.flatMap(({ kind, apiKeyName, apiKeyLocation }) =>
+      kind === SecuritySchemeKind.apiKey &&
+      apiKeyName !== null &&
+      (apiKeyLocation === ParameterLocation.header || apiKeyLocation === ParameterLocation.query)
+        ? [apiKeyName]
+        : [],
+    );
   }
 
   /** The roles of the options one scheme's credentials are read from. */

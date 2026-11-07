@@ -12,6 +12,7 @@ import { RequestOrder } from '../enums/request-order.enum.js';
 import type { IDriverReport } from '../interfaces/i-driver-report.js';
 import type { IExpectedBody } from '../interfaces/i-expected-body.js';
 import type { IExpectedGap } from '../interfaces/i-expected-gap.js';
+import type { IExpectedLogs } from '../interfaces/i-expected-logs.js';
 import type { IExpectedRequest } from '../interfaces/i-expected-request.js';
 import type { IRecordedRequest } from '../interfaces/i-recorded-request.js';
 import type { IScenarioExpectation } from '../interfaces/i-scenario-expectation.js';
@@ -33,7 +34,9 @@ type RequestMatcherPart = (typeof requestMatcherParts)[number];
  * this order, and an empty list means the scenario passed:
  * 1. **Always fail** (D70 layer 5): every driver fault, every refused origin and every unmatched
  *    (599) request.
- * 2. **Origins**, when expected: the exact list, in first-use order.
+ * 2. **Origins**, when expected: the exact list, in first-use order. Then **logs**, when expected
+ *    (F18 contract 8): each `present` text must be in some line, and each line holding an `absent`
+ *    text fails.
  * 3. **Requests.** The count must match; the requests are then compared pairwise in arrival order
  *    as far as both lists reach. Unlike the outcome half, a count mismatch does not stop there: a
  *    short or long retry chain still has headers worth checking (an idempotency key, a retry count)
@@ -46,8 +49,7 @@ type RequestMatcherPart = (typeof requestMatcherParts)[number];
  * 4. **Gaps**, measured from the server's monotonic stamps against the D68 bands, never exactly.
  * 5. **Outcomes**, through the {@link OutcomeComparisonService}.
  *
- * A later field (driver logs, an error message or class matcher) adds one more step here or in the
- * outcome half, without changing the ones above.
+ * A later field adds one more step here or in the outcome half, without changing the ones above.
  */
 export class RequestLogComparisonService {
   /**
@@ -76,6 +78,7 @@ export class RequestLogComparisonService {
       ...report.faults.map((fault) => `driver fault: ${fault}`),
       ...report.refusedOrigins.map((origin) => `the driver refused origin ${origin}`),
       ...this.compareOrigins(expectation.origins, report.requestedOrigins),
+      ...this.compareLogs(expectation.logs, report.logs),
       ...this.listUnmatched(recorded),
       ...this.compareRequests(expectation, recorded),
       ...(expectation.gaps ?? []).flatMap((gap, gapIndex) =>
@@ -91,6 +94,25 @@ export class RequestLogComparisonService {
       return [];
     }
     return [`origins: expected ${JSON.stringify(expected)}, got ${JSON.stringify(requested)}`];
+  }
+
+  /**
+   * The driver's log lines against the expected texts, as substrings: one failure per `present` text
+   * no line holds, then one per line that holds an `absent` text, naming the line's index.
+   */
+  private compareLogs(expected: IExpectedLogs | undefined, lines: readonly string[]): string[] {
+    if (expected === undefined) {
+      return [];
+    }
+    const missing = (expected.present ?? []).flatMap((text) =>
+      lines.some((line) => line.includes(text)) ? [] : [`logs: no line contains '${text}'`],
+    );
+    const leaked = (expected.absent ?? []).flatMap((text) =>
+      lines.flatMap((line, index) =>
+        line.includes(text) ? [`logs: line ${index} contains '${text}'`] : [],
+      ),
+    );
+    return [...missing, ...leaked];
   }
 
   /** Every request the server answered 599 because no scripted response was left for it. */

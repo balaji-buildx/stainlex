@@ -12,6 +12,7 @@ import {
 import { getPlatformHeaders } from './internal/detect-platform';
 import { buildHeaders } from './internal/headers';
 import type { FinalRequestOptions, RequestOptions } from './internal/request-options';
+import type { Logger } from './internal/utils/log';
 
 /** A client built from the template's stand-ins: one option, one environment. */
 class StandInClient extends BaseStainlexClient {}
@@ -705,7 +706,10 @@ describe('User-Agent and platform headers (F18 contract 9, AN-M2a rows 3 and 8)'
 
 describe('fetch and fetchOptions (F18 contract 7, AN client.ts:948-949)', () => {
   /** Builds a fetch that records the raw `init` of each attempt, then answers 200 `{}`. */
-  function recordInits(): { fetch: Fetch; inits: Array<RequestInit | undefined> } {
+  /** A fetch that records the init of each attempt. */
+  type InitRecorder = { fetch: Fetch; inits: Array<RequestInit | undefined> };
+
+  function recordInits(): InitRecorder {
     const inits: Array<RequestInit | undefined> = [];
     return {
       inits,
@@ -750,5 +754,104 @@ describe('fetch and fetchOptions (F18 contract 7, AN client.ts:948-949)', () => 
     await settle(buildClient(fetch).get('/x'));
 
     expect(receivers).toEqual([undefined]);
+  });
+});
+
+describe('logging (F18 contract 8, AN-M2a row 9)', () => {
+  /** A logger that records each line as `<level> <message>`, then its details as JSON. */
+  type LineRecorder = Logger & { lines: string[] };
+
+  function recordLines(): LineRecorder {
+    const lines: string[] = [];
+    const recordAt =
+      (level: string) =>
+      (message: string, ...rest: unknown[]): void => {
+        lines.push([`${level} ${message}`, ...rest.map((value) => JSON.stringify(value))].join(' '));
+      };
+    return {
+      lines,
+      error: recordAt('error'),
+      warn: recordAt('warn'),
+      info: recordAt('info'),
+      debug: recordAt('debug'),
+    };
+  }
+
+  it('STAINLEX_LOG=debug logs, the logLevel option beats it, and logLevel off logs nothing', async () => {
+    vi.stubEnv('STAINLEX_LOG', 'debug');
+    const fromEnv = recordLines();
+    const silenced = recordLines();
+
+    await settle(buildClient(scriptServer().fetch, { logger: fromEnv }).get('/x'));
+    await settle(buildClient(scriptServer().fetch, { logger: silenced, logLevel: 'off' }).get('/x'));
+    vi.unstubAllEnvs();
+
+    expect(fromEnv.lines[0]).toMatch(/^debug \[log_000000\] sending request /);
+    expect(silenced.lines).toEqual([]);
+  });
+
+  it('defaults to warn, and a bad value is warned about and ignored', () => {
+    vi.stubEnv('STAINLEX_LOG', 'chatty');
+    const logger = recordLines();
+
+    const client = buildClient(scriptServer().fetch, { logger });
+    vi.unstubAllEnvs();
+
+    expect(client.logLevel).toBe('warn');
+    expect(logger.lines).toEqual([
+      `warn process.env['STAINLEX_LOG'] was set to "chatty", expected one of ["off","error","warn","info","debug"]`,
+    ]);
+  });
+
+  it('logs a retried attempt with the first attempt ID, and the bearer token as ***', async () => {
+    const logger = recordLines();
+    const server = scriptServer({ status: 503, headers: { 'x-request-id': 'req_1' } });
+
+    await settle(buildClient(server.fetch, { logger, logLevel: 'debug', maxRetries: 1 }).get('/x'));
+
+    expect(logger.lines.map((line) => line.split(' {')[0])).toEqual([
+      'debug [log_000000] sending request',
+      'info [log_000000, x-request-id: "req_1"] get https://api.example.invalid/x failed with status 503 in 0ms - retrying, 1 attempts remaining',
+      'debug [log_000000] response error (retrying, 1 attempts remaining)',
+      'debug [log_000000] sending request',
+      'info [log_000000, retryOf: log_000000] get https://api.example.invalid/x succeeded with status 200 in 0ms',
+      'debug [log_000000] response start',
+    ]);
+    expect(logger.lines[3]).toContain('"retryOf":"log_000000"');
+    expect(logger.lines[0]).toContain('"authorization":"***"');
+    expect(logger.lines.join(' ')).not.toContain('Bearer key');
+  });
+
+  it('logs a connection failure that is not retried, and a status error that is not retryable', async () => {
+    const logger = recordLines();
+    const client = buildClient(
+      scriptServer(new TypeError('fetch failed'), { status: 400, body: 'bad' }).fetch,
+      {
+        logger,
+        logLevel: 'info',
+        maxRetries: 0,
+      },
+    );
+
+    await settle(client.get('/x'));
+    await settle(client.get('/x'));
+
+    expect(logger.lines).toEqual([
+      'info [log_000000] connection failed - error; no more retries left',
+      'info [log_000000] get https://api.example.invalid/x failed with status 400 in 0ms - error; not retryable',
+    ]);
+  });
+
+  it('withOptions carries the logger and the log level, even one read from STAINLEX_LOG', async () => {
+    const logger = recordLines();
+    vi.stubEnv('STAINLEX_LOG', 'info');
+    const client = buildClient(scriptServer().fetch, { logger });
+    vi.unstubAllEnvs();
+
+    await settle(client.withOptions({}).get('/x'));
+
+    expect(logger.lines).toEqual([
+      'info [log_000000] get https://api.example.invalid/x succeeded with status 200 in 0ms',
+    ]);
   });
 });

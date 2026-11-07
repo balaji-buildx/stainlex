@@ -9,4 +9,9 @@ export interface ICallRunReport {
   outcomes: IDriverCallOutcome[];
   /** The faults, each naming its call, or the client option it is about. */
   faults: string[];
+  /**
+   * The client's log lines, each `<level> <message and details>` as `util.format` prints them;
+   * empty unless the input set `captureLogs`.
+   */
+  logs: string[];
 }

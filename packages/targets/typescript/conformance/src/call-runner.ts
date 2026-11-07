@@ -7,12 +7,15 @@ import {
   runWithResponseMode,
 } from './call-modes';
 import { toDriverError } from './error-kind';
+import { formatWithOptions } from 'node:util';
+
 import type { ICallRunReport } from './interfaces/i-call-run-report';
 import type { IConformanceMethodName } from './interfaces/i-conformance-method-name';
 import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
 import type { IConformanceNamePair } from './interfaces/i-conformance-name-pair';
 import type { IDriverCallOutcome } from './interfaces/i-driver-call-outcome';
 import type { IDriverInput } from './interfaces/i-driver-input';
+import type { IDriverLogger } from './interfaces/i-driver-logger';
 import type { IJsonObject, JsonValue } from './interfaces/i-json-value';
 import type { IMappedOptions } from './interfaces/i-mapped-options';
 import type { IModeRun } from './interfaces/i-mode-run';
@@ -283,14 +286,16 @@ async function runPreparedCall(prepared: IPreparedCall): Promise<IModeRun> {
  * @param client - the client.
  * @param nameMap - the SDK's name map.
  * @param calls - the calls.
- * @returns one outcome per call, and the faults, each naming its call.
+ * @param logs - the lines the client's logger records into, while the calls run.
+ * @returns one outcome per call, the faults, each naming its call, and the log lines.
  */
 async function runEachCall(
   client: object,
   nameMap: IConformanceNameMap,
   calls: readonly IScenarioCall[],
+  logs: string[],
 ): Promise<ICallRunReport> {
-  const report: ICallRunReport = { outcomes: [], faults: [] };
+  const report: ICallRunReport = { outcomes: [], faults: [], logs };
 
   for (const [index, call] of calls.entries()) {
     if (call.waitMs !== undefined) {
@@ -319,6 +324,29 @@ async function runEachCall(
 }
 
 /**
+ * Builds the logger the driver gives a client that captures its logs: each line is recorded as its
+ * level, then the message and details as `util.format` prints them, to any depth, so a credential in
+ * a details object shows in the line (F18 contract 8).
+ *
+ * @param lines - the list each line is pushed to.
+ * @returns the logger.
+ */
+function createRecordingLogger(lines: string[]): IDriverLogger {
+  const recordAt =
+    (level: string) =>
+    (message: string, ...rest: unknown[]): void => {
+      lines.push(`${level} ${formatWithOptions({ depth: null }, message, ...rest)}`);
+    };
+
+  return {
+    error: recordAt('error'),
+    warn: recordAt('warn'),
+    info: recordAt('info'),
+    debug: recordAt('debug'),
+  };
+}
+
+/**
  * Runs a scenario's calls through the SDK, in order, and reports each one's outcome.
  *
  * @remarks
@@ -328,15 +356,17 @@ async function runEachCall(
  * - A target the name map lacks that is a verb (`get`, `post`, `put`, `patch`, `delete`) calls the
  *   client's helper of that name with the args `{path, body, query}` (F18 contract 3).
  * - An unknown target, a method the SDK lacks, a verb target without a text `path`, an unknown
- *   request option, a mode this driver does not run, or what a mode needs and the SDK lacks (`withResponse`, a page) is a fault, and that
- *   call does not run. Every call that did not run reports `{}`, so the
- *   outcomes stay one per call.
+ *   request option, a mode this driver does not run, or what a mode needs and the SDK lacks
+ *   (`withResponse`, a page) is a fault, and that call does not run. Every call that did not run
+ *   reports `{}`, so the outcomes stay one per call.
  * - A call that throws or rejects is an outcome, never a fault.
+ * - With `captureLogs`, the client is built with a recording `logger` beside its options, and the
+ *   lines it logs, the constructor's included, are the report's `logs`.
  *
  * @param sdk - the SDK's entry module.
  * @param nameMap - the SDK's name map.
  * @param input - the scenario's client options and calls, by neutral name.
- * @returns the outcomes and faults.
+ * @returns the outcomes, faults and log lines.
  */
 export function runCalls(
   sdk: ISdkModule,
@@ -344,24 +374,27 @@ export function runCalls(
   input: IDriverInput,
 ): Promise<ICallRunReport> {
   const clientOptions = mapOptionNames(input.clientOptions, nameMap.clientOptions);
+  const logs: string[] = [];
 
   if (clientOptions.unknownNames.length > 0) {
     return Promise.resolve({
       outcomes: input.calls.map(() => ({})),
       faults: clientOptions.unknownNames.map((name) => `unknown client option '${name}'`),
+      logs,
     });
   }
 
+  const loggerOption = input.captureLogs === true ? { logger: createRecordingLogger(logs) } : {};
   let client: object;
 
   // The client is built once, as `new (default export)(options)`.
   try {
-    client = new sdk.default(clientOptions.options);
+    client = new sdk.default({ ...clientOptions.options, ...loggerOption });
   } catch (caught) {
     const outcome: IDriverCallOutcome = { error: toDriverError(caught) };
 
-    return Promise.resolve({ outcomes: input.calls.map(() => outcome), faults: [] });
+    return Promise.resolve({ outcomes: input.calls.map(() => outcome), faults: [], logs });
   }
 
-  return runEachCall(client, nameMap, input.calls);
+  return runEachCall(client, nameMap, input.calls, logs);
 }

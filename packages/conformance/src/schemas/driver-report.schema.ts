@@ -62,12 +62,13 @@ const driverCallOutcomeSchema: SchemaObject = {
 export const driverReportSchema: SchemaObject = {
   type: 'object',
   additionalProperties: false,
-  required: ['outcomes', 'requestedOrigins', 'refusedOrigins', 'faults'],
+  required: ['outcomes', 'requestedOrigins', 'refusedOrigins', 'faults', 'logs'],
   properties: {
     outcomes: { type: 'array', items: { $ref: '#/$defs/outcome' } },
     requestedOrigins: texts,
     refusedOrigins: texts,
     faults: texts,
+    logs: texts,
   },
   $defs: { outcome: driverCallOutcomeSchema },
 };

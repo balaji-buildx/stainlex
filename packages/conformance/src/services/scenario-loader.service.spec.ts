@@ -153,6 +153,14 @@ describe('ScenarioLoaderService', () => {
     );
   });
 
+  it('expect.logs without client.captureLogs is refused, so absent cannot pass vacuously (M2a task 34)', async () => {
+    const error = await loadRefusedCase('logs-without-capture');
+
+    expect(error.message).toBe(
+      `${loaderPath}/logs-without-capture/escapeHatches/a.yml:10:3: /expect/logs needs client.captureLogs: true`,
+    );
+  });
+
   it('sameAs 3 against two expected requests is refused', async () => {
     const error = await loadRefusedCase('same-as-out-of-bounds');
 

@@ -128,6 +128,10 @@ const scenarioExpectationSchema = closedObject(
     gaps: { type: 'array', items: expectedGapSchema },
     outcomes: { type: 'array', items: { $ref: '#/$defs/outcome' } },
     origins: { type: 'array', items: text },
+    logs: closedObject({
+      present: { type: 'array', items: text },
+      absent: { type: 'array', items: text },
+    }),
   },
   ['requests', 'outcomes'],
 );
@@ -227,6 +231,7 @@ export const scenarioSchema: SchemaObject = {
       client: closedObject({
         options: jsonMap,
         env: { type: 'object', additionalProperties: text },
+        captureLogs: { const: true },
       }),
       routes: { type: 'array', items: scriptedRouteSchema },
       calls: { type: 'array', items: scenarioCallSchema },

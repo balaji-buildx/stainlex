@@ -20,6 +20,7 @@ export const builtInClientOptionNames: readonly IConformanceNamePair[] = [
   { neutral: 'default_headers', target: 'defaultHeaders' },
   { neutral: 'default_query', target: 'defaultQuery' },
   { neutral: 'dangerously_allow_browser', target: 'dangerouslyAllowBrowser' },
+  { neutral: 'log_level', target: 'logLevel' },
 ];
 
 /**

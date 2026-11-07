@@ -2,7 +2,8 @@ import { clientHttpHelperMethods } from './client-http-helpers.constant.js';
 
 /**
  * The members every generated client inherits from its base class besides its options and
- * resources: the resolved defaults and `fetchOptions` (F18, task 33), the options they were
+ * resources: the resolved defaults, `logger` and `logLevel` (F18, task 34) and `fetchOptions` (F18,
+ * task 33), the options they were
  * resolved from (`_options`), the constructor, `withOptions`, `defaultQuery` (task 26), the
  * authentication and request machinery (`authQuery`, protocol task 42, whether or not the client
  * writes it), the idempotency header field and `defaultIdempotencyKey` (F12, task 29, whether or
@@ -15,6 +16,8 @@ export const clientMemberNames: readonly string[] = [
   'baseURL',
   'maxRetries',
   'timeout',
+  'logger',
+  'logLevel',
   'fetchOptions',
   'fetch',
   '_options',

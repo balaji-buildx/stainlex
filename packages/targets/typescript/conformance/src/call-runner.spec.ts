@@ -4,15 +4,17 @@ import { runCalls } from './call-runner';
 import { ErrorKind } from './error-kind';
 import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
 import type { IDriverInput } from './interfaces/i-driver-input';
+import type { IDriverLogger } from './interfaces/i-driver-logger';
 import type { IJsonObject } from './interfaces/i-json-value';
 import type { IScenarioCall } from './interfaces/i-scenario-call';
+import type { SdkClientOptions } from './interfaces/i-sdk-module';
 
 /** The arguments of every SDK method call, in call order. */
 let receivedArguments: unknown[][];
 /** The `this` of every SDK method call, in call order. */
 let receivedOwners: unknown[];
 /** The options every client was built with, in build order. */
-let receivedOptions: IJsonObject[];
+let receivedOptions: SdkClientOptions[];
 /** The `accounts` resource of the client built last. */
 let builtAccounts: unknown;
 
@@ -35,7 +37,7 @@ class Acme {
   readonly accounts = new AccountsResource();
   readonly cards = new AccountsResource();
 
-  constructor(options: IJsonObject) {
+  constructor(options: SdkClientOptions) {
     receivedOptions.push(options);
     builtAccounts = this.accounts;
   }
@@ -48,12 +50,35 @@ class Acme {
   }
 }
 
+/**
+ * Narrows an option to the recording logger.
+ *
+ * @param value the option
+ * @returns whether it has a `debug` method
+ */
+function isDriverLogger(value: unknown): value is IDriverLogger {
+  return (
+    typeof value === 'object' && value !== null && typeof Reflect.get(value, 'debug') === 'function'
+  );
+}
+
+/** A client that logs through the `logger` option it is given, as a generated client does. */
+class AcmeLogging extends Acme {
+  constructor(options: SdkClientOptions) {
+    super({});
+    const { logger } = options;
+    if (isDriverLogger(logger)) {
+      logger.debug('[log_1] sending request', { headers: { authorization: '***' } });
+    }
+  }
+}
+
 /** The client error a generated SDK throws for a missing required option. */
 class AcmeError extends Error {}
 
 /** A client class whose constructor throws, as one does when a required option is missing. */
 class AcmeMissingKey extends Acme {
-  constructor(options: IJsonObject) {
+  constructor(options: SdkClientOptions) {
     super(options);
     throw new AcmeError('The ACME_API_KEY environment variable is missing or empty');
   }
@@ -157,6 +182,7 @@ describe('runCalls', () => {
     expect(report).toEqual({
       outcomes: [{ result: accountResult }, { result: accountResult }],
       faults: [],
+      logs: [],
     });
   });
 
@@ -205,7 +231,7 @@ describe('runCalls', () => {
       errorClass: null,
     };
 
-    expect(report).toEqual({ outcomes: [{ error }, { error }], faults: [] });
+    expect(report).toEqual({ outcomes: [{ error }, { error }], faults: [], logs: [] });
     expect(receivedArguments).toEqual([]);
   });
 
@@ -247,6 +273,7 @@ describe('runCalls', () => {
     expect(report).toEqual({
       outcomes: [{ result: accountResult }, { result: accountResult }],
       faults: [],
+      logs: [],
     });
   });
 
@@ -311,8 +338,25 @@ describe('runCalls', () => {
       inputOf([retrieveCall()], { api_key: 'k', region: 'eu' }),
     );
 
-    expect(report).toEqual({ outcomes: [{}], faults: ["unknown client option 'region'"] });
+    expect(report).toEqual({
+      outcomes: [{}],
+      faults: ["unknown client option 'region'"],
+      logs: [],
+    });
     expect(receivedOptions).toEqual([]);
+  });
+
+  it('captureLogs builds the client with a recording logger, whose lines are the report logs (M2a task 34)', async () => {
+    const captured = await runCalls({ default: AcmeLogging }, nameMap, {
+      ...inputOf([retrieveCall()]),
+      captureLogs: true,
+    });
+    const quiet = await runCalls({ default: AcmeLogging }, nameMap, inputOf([retrieveCall()]));
+
+    expect(captured.logs).toEqual([
+      "debug [log_1] sending request { headers: { authorization: '***' } }",
+    ]);
+    expect(quiet.logs).toEqual([]);
   });
 
   it('a mode this driver does not run is a fault', async () => {
@@ -367,7 +411,9 @@ class FakePage {
 }
 
 /** Builds a client whose `accounts.retrieve` is the given method. */
-function clientWith(retrieve: (...args: unknown[]) => unknown): new (options: IJsonObject) => Acme {
+function clientWith(
+  retrieve: (...args: unknown[]) => unknown,
+): new (options: SdkClientOptions) => Acme {
   return class extends Acme {
     override readonly accounts = Object.assign(new AccountsResource(), { retrieve });
   };
@@ -384,7 +430,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       inputOf([retrieveCall({ mode: 'iterateAll' })]),
     );
 
-    expect(report).toEqual({ outcomes: [{ result: [1, 2, 3] }], faults: [] });
+    expect(report).toEqual({ outcomes: [{ result: [1, 2, 3] }], faults: [], logs: [] });
   });
 
   it('pages returns [[1, 2], [3]] and calls getNextPage once', async () => {
@@ -398,7 +444,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       inputOf([retrieveCall({ mode: 'pages' })]),
     );
 
-    expect(report).toEqual({ outcomes: [{ result: [[1, 2], [3]] }], faults: [] });
+    expect(report).toEqual({ outcomes: [{ result: [[1, 2], [3]] }], faults: [], logs: [] });
     expect(requested).toEqual([1]);
   });
 
@@ -531,7 +577,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
       inputOf([retrieveCall({ mode: 'iterateAll' })]),
     );
 
-    expect(report).toEqual({ outcomes: [{ result: [1, 2, 3] }], faults: [] });
+    expect(report).toEqual({ outcomes: [{ result: [1, 2, 3] }], faults: [], logs: [] });
   });
 
   it('iterateAll over a call that rejects is an error outcome', async () => {
@@ -553,7 +599,7 @@ describe('runCalls, the iterate, page, abort, concurrent and withResponse modes'
   ])('mode %s without its number is a fault, and no method runs', async (mode, fault) => {
     const report = await runCalls({ default: Acme }, nameMap, inputOf([retrieveCall({ mode })]));
 
-    expect(report).toEqual({ outcomes: [{}], faults: [fault] });
+    expect(report).toEqual({ outcomes: [{}], faults: [fault], logs: [] });
     expect(receivedArguments).toEqual([]);
   });
 

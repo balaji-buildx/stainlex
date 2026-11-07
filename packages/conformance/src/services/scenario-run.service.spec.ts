@@ -33,6 +33,7 @@ const matchingReport: IDriverReport = {
   requestedOrigins: ['https://api.conformance.invalid'],
   refusedOrigins: [],
   faults: [],
+  logs: [],
 };
 
 /**
@@ -161,6 +162,21 @@ describe('ScenarioRunService', () => {
       command: context.runCommand,
       timeoutMs: 60_000,
     });
+  });
+
+  it('the input sets captureLogs only when the client does (M2a task 34)', async () => {
+    const quiet = fakeRun();
+    const capturing = fakeRun();
+    const loaded = loadedScenario();
+
+    await runScenario(quiet, loaded);
+    await runScenario(
+      capturing,
+      loadedScenario({ client: { ...loaded.scenario.client, captureLogs: true } }),
+    );
+
+    expect(firstRequest(quiet).input).not.toHaveProperty('captureLogs');
+    expect(firstRequest(capturing).input.captureLogs).toBe(true);
   });
 
   it('the environment is exactly client.env', async () => {

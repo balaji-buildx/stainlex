@@ -259,6 +259,7 @@ describe('TypeScriptWriter', () => {
       'src/internal/types.ts',
       'src/internal/utils/base64.ts',
       'src/internal/utils/env.ts',
+      'src/internal/utils/log.ts',
       'src/internal/utils/query.ts',
       'src/internal/utils/sleep.ts',
       'src/internal/utils/uuid.ts',
@@ -724,7 +725,6 @@ describe('TypeScriptWriter client base (D71)', () => {
 
     expect(members.filter(({ access }) => access === 'public').map(({ name }) => name)).toEqual(
       expect.arrayContaining([
-        'fetchOptions',
         'withOptions',
         'buildURL',
         'request',

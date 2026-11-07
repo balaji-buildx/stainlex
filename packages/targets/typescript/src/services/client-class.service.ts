@@ -87,6 +87,7 @@ export class ClientClassService implements IClientBaseSlotWriter {
         code: String(initialDelayMs / millisecondsPerSecond),
       },
       { slot: ClientBaseSlot.maxRetryDelay, code: String(maxDelayMs / millisecondsPerSecond) },
+      { slot: ClientBaseSlot.logEnvName, code: `'${client.environmentVariablePrefix}_LOG'` },
       { slot: ClientBaseSlot.statics, code: this.renderStatics(client) },
     ];
   }

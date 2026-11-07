@@ -1,5 +1,6 @@
 import type { RequestOrder } from '../enums/request-order.enum.js';
 import type { IExpectedGap } from './i-expected-gap.js';
+import type { IExpectedLogs } from './i-expected-logs.js';
 import type { IExpectedRequest } from './i-expected-request.js';
 import type { IScenarioOutcome } from './i-scenario-outcome.js';
 
@@ -17,4 +18,6 @@ export interface IScenarioExpectation {
   outcomes: IScenarioOutcome[];
   /** The origins the driver saw before rewriting them, in first-use order. */
   origins?: string[];
+  /** What the client's log holds; the client must set `captureLogs`. */
+  logs?: IExpectedLogs;
 }

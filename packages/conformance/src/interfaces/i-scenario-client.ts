@@ -11,4 +11,10 @@ export interface IScenarioClient {
   options?: Record<string, JsonValue>;
   /** The child's environment, exactly; nothing else from the parent reaches it. */
   env?: Record<string, string>;
+  /**
+   * The driver builds the client with a logger that records every line, and reports them as
+   * `IDriverReport.logs`, for `expect.logs` (F18 contract 8). The log level is the client's own,
+   * which the neutral option `log_level` sets.
+   */
+  captureLogs?: true;
 }

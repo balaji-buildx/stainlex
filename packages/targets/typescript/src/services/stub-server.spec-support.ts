@@ -18,7 +18,7 @@ export interface IReceivedRequest {
   method: string;
   /** The path and query, for example `/cards?limit=10`. */
   url: string;
-  /** The JSON body, or `null` when none was sent. */
+  /** The JSON body, the text of a body that is not JSON (a form), or `null` when none was sent. */
   body: unknown;
 }
 
@@ -49,14 +49,21 @@ export interface IStubServer {
   reset(handler: StubHandler): void;
 }
 
-/** Reads a request's JSON body, or `null` when it has none. */
+/** Reads a request's JSON body, its text when it is not JSON, or `null` when it has none. */
 async function readBody(request: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
   for await (const chunk of request) {
     chunks.push(Buffer.from(chunk as Uint8Array));
   }
   const text = Buffer.concat(chunks).toString('utf8');
-  return text === '' ? null : (JSON.parse(text) as unknown);
+  if (text === '') {
+    return null;
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return text;
+  }
 }
 
 /**

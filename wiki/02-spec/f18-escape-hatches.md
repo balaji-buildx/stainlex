@@ -185,3 +185,27 @@ platform headers, the `User-Agent` and honours `omit_stainless_headers`.
   spread on a method with a body, and the query on a GET that declares a query. `options.body` and
   `options.query` replace them. This already shipped; task 33 adds the tests.
 - **Acceptance 2 and 3** are `f18-acceptance-2` and `-3`, on the `client-core` fixture.
+
+**Status note, 2026-11-07 (M2a task 34, contract 8, acceptance 4).** TypeScript logs requests, with the
+credentials redacted.
+- **Options.** `logLevel` (`off`, `error`, `warn`, `info`, `debug`; default `warn`) beats `<PREFIX>_LOG`.
+  A bad value is warned about and ignored. `logger` defaults to `console`. `withOptions` carries both.
+  The prefix comes from the template's `logEnvName` value slot.
+- **Lines.** The runtime's `internal/utils/log.ts` writes the reference SDK's lines: `sending request` at
+  debug, then the response or connection failure at info and debug, with the retry decision and timing.
+  A retry names the call's first attempt as `retryOf`. The calls live in log helpers, so `makeRequest`
+  keeps its complexity (21).
+- **Redaction.** The values of `authorization`, `cookie` and `set-cookie` are always `***`. So are the
+  SDK's API-key header and query names, in headers and in the URL. The client's `#redactedLogNames`
+  holds those names (N5). It is a private field, not a static, because the template's member ordering
+  puts statics first. Per OD-32, the scheme names are the whole list. The options a line prints drop
+  their `headers`, so the OAuth2 token request's `Basic` pair never shows (OD-37).
+- **Deviation.** Unlike the reference SDK, no `response parsed` line with the body is written. A body
+  can carry a credential, such as an OAuth2 `access_token`. `APIResponseProps` still has
+  `requestLogID`, `retryOfRequestLogID` and `startTime`.
+- **`client_settings.response_headers`** stays `Config/NotYetHonoured` (M2-Q42).
+- **Acceptance 4** is `f18-acceptance-4` on `basic`. `f18-log-query-api-key` (`auth`) and
+  `f18-log-oauth-token-request` (`auth-oauth`) cover the query key and the token request. A basic pair
+  is covered by a generated-SDK test, because no conformance fixture has basic auth. The harness adds
+  `client.captureLogs`, `expect.logs` with `present` and `absent`, the report's `logs`, and the
+  neutral option `log_level`.

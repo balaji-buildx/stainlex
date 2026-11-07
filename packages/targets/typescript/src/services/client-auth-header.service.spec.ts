@@ -152,7 +152,8 @@ describe('ClientAuthHeaderService', () => {
 
     expect(others).toEqual([]);
     expect(queryFill).toEqual({ slot: ClientBaseSlot.authQuery, code: '' });
-    expect(fieldsFill).toEqual({ slot: ClientBaseSlot.authFields, code: '' });
+    expect(fieldsFill?.slot).toBe(ClientBaseSlot.authFields);
+    expect(fieldsFill?.code).toContain('#redactedLogNames: readonly string[] = [];');
     expect(replayFill).toEqual({ slot: ClientBaseSlot.authReplay, code: '' });
     expect(fill?.slot).toBe(ClientBaseSlot.authMembers);
     expect(fill?.code).toContain('protected validateHeaders(_headers: NullableHeaders): void {');
@@ -177,6 +178,33 @@ describe('ClientAuthHeaderService', () => {
       'protected async authQuery(opts: FinalRequestOptions): Promise<Record<string, string> | undefined> {\nreturn { api_key: this.apiKey };\n}',
     );
     expect(fill?.code).toContain('return buildHeaders([]);');
+  });
+
+  it('fills authFields with #redactedLogNames: each API-key header and query name, and no bearer or OAuth2 name (N5, OD-32)', () => {
+    const headerKeyScheme: ISecuritySchemeModel = {
+      ...queryKeyScheme,
+      name: 'HeaderKey',
+      apiKeyName: 'X-Api-Key',
+      apiKeyLocation: ParameterLocation.header,
+    };
+    const headerKeyOption: IClientOptionModel = {
+      ...nullableKeyOption,
+      name: 'header_key',
+      securitySchemeName: 'HeaderKey',
+    };
+
+    const [, , fieldsFill] = service.listSlotFills(
+      buildModel(
+        [bearerScheme, headerKeyScheme, queryKeyScheme, oAuthScheme],
+        [tokenOption, headerKeyOption, nullableKeyOption, clientIdOption, clientSecretOption],
+      ),
+    );
+
+    const code = fieldsFill?.code ?? '';
+    expect(code.startsWith('/**')).toBe(true);
+    expect(code).toContain(
+      '*/\n#redactedLogNames: readonly string[] = ["X-Api-Key", "api_key"];\n/**',
+    );
   });
 
   it('renders #selectHelpers under per-endpoint security, and sends every member through it', () => {

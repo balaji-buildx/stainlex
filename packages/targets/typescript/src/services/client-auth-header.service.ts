@@ -55,6 +55,10 @@ const validateHeadersMember = [
   '}',
 ].join('\n');
 
+/** What `#redactedLogNames` says it holds. */
+const redactedLogNamesDocComment =
+  "The header and query names whose values a log line writes as `***`, besides `authorization`, `cookie` and `set-cookie`: each API-key security scheme's.";
+
 /** The parameters and return type `authHeaders` and every scheme's helper share, after the name. */
 const authMemberSignature = '(opts: FinalRequestOptions): Promise<NullableHeaders | undefined>';
 
@@ -104,7 +108,10 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
       },
       {
         slot: ClientBaseSlot.authFields,
-        code: this.oAuthClientCredentialsService.renderFields(client, casing),
+        code: [
+          this.renderRedactedLogNames(client),
+          this.oAuthClientCredentialsService.renderFields(client, casing),
+        ].join('\n'),
       },
       {
         slot: ClientBaseSlot.authReplay,
@@ -148,6 +155,17 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
         ? [this.buildSelectHelpersMember(client, schemes, casing)]
         : []),
     ].join('\n\n');
+  }
+
+  /**
+   * Writes `#redactedLogNames`, which `makeRequest` hands the log helpers: the names
+   * `CredentialReferenceService.listRedactedNames` lists, `[]` when there are none. Every SDK has it,
+   * because `makeRequest` reads it (N5; a private field rather than a static, because the template's
+   * `member-ordering` rule puts statics before the option fields).
+   */
+  private renderRedactedLogNames(client: IClientModel): string {
+    const names = this.credentialReferenceService.listRedactedNames(client);
+    return `${this.sourceFileRendererService.renderDocComment(redactedLogNamesDocComment)}#redactedLogNames: readonly string[] = [${names.map((name) => JSON.stringify(name)).join(', ')}];`;
   }
 
   /**

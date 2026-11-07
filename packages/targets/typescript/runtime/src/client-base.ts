@@ -15,6 +15,16 @@ import type {
   RequestTarget,
 } from './internal/types';
 import { readEnv } from './internal/utils/env';
+import {
+  logAttemptStart,
+  logConnectionFailure,
+  logFailedResponse,
+  logResponse,
+  logRetriedResponse,
+  parseLogLevel,
+  type Logger,
+  type LogLevel,
+} from './internal/utils/log';
 import { queryFormat, stringifyQuery } from './internal/utils/query';
 import { sleep } from './internal/utils/sleep';
 import { uuid4 } from './internal/utils/uuid';
@@ -111,10 +121,33 @@ export interface ClientOptions {
    * A request removes one by setting it to `undefined` in its own `query`.
    */
   defaultQuery?: Record<string, string | undefined> | undefined;
+
+  /**
+   * How much the client logs: `off`, `error`, `warn`, `info` or `debug`.
+   *
+   * Defaults to the SDK's `_LOG` environment variable, named with the prefix of its `_BASE_URL`
+   * variable, or `'warn'` when that is not set. A value that is not a level is warned about and
+   * ignored.
+   */
+  logLevel?: LogLevel | undefined;
+
+  /**
+   * Where the client writes its log lines. Each value of `Authorization`, a cookie or an API key is
+   * written as `***`.
+   *
+   * Defaults to `globalThis.console`.
+   */
+  logger?: Logger | undefined;
 }
 
 /** A function with the signature of the global `fetch`, which the client sends requests with. */
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+/** The environment variable the log level is read from when the `logLevel` option gives none. */
+const logEnvName = /* @stainlex-slot logEnvName */ 'STAINLEX_LOG';
+
+/** The log level when neither the `logLevel` option nor the log environment variable gives one. */
+const defaultLogLevel: LogLevel = 'warn';
 
 /** The longest server-directed delay before a retry (`retry-after-ms` / `retry-after`) that is honoured. */
 const maxServerRetryDelayMs = 60 * 1000;
@@ -163,11 +196,18 @@ export class BaseStainlexClient {
   baseURL: string;
   maxRetries: number;
   timeout: number;
+  logger: Logger;
+  logLevel: LogLevel | undefined;
   fetchOptions: MergedRequestInit | undefined;
 
   private fetch: Fetch;
   protected _options: ClientOptions;
   // @stainlex-slot authFields
+  /**
+   * The header and query names whose values a log line writes as `***`, besides `authorization`,
+   * `cookie` and `set-cookie`: each API-key security scheme's.
+   */
+  #redactedLogNames: readonly string[] = ['X-Api-Key'];
   /**
    * For each call that sent an OAuth2 token, how to discard the token its latest attempt sent, so a
    * 401 can stop it being reused. The calls are the keys, so a finished call holds nothing.
@@ -232,6 +272,13 @@ export class BaseStainlexClient {
     // @stainlex-slot-end
     this._options = { ...opts, baseURL };
     this.timeout = opts.timeout ?? BaseStainlexClient.DEFAULT_TIMEOUT;
+    this.logger = opts.logger ?? console;
+    // The default is set first, so a bad value below is warned about at the default level.
+    this.logLevel = defaultLogLevel;
+    this.logLevel =
+      parseLogLevel(opts.logLevel, 'ClientOptions.logLevel', this) ??
+      parseLogLevel(readEnv(logEnvName), `process.env['${logEnvName}']`, this) ??
+      defaultLogLevel;
     this.maxRetries = opts.maxRetries ?? /* @stainlex-slot defaultMaxRetries */ 2;
     this.fetchOptions = opts.fetchOptions;
     // A bare global `fetch` called as a method of this client would get the wrong `this`, which
@@ -255,6 +302,8 @@ export class BaseStainlexClient {
       ...this._options,
       maxRetries: this.maxRetries,
       timeout: this.timeout,
+      logger: this.logger,
+      logLevel: this.logLevel,
       fetchOptions: this.fetchOptions,
       fetch: this.fetch,
       // @stainlex-slot withOptionsCarry
@@ -536,10 +585,15 @@ export class BaseStainlexClient {
    * A failure to get any response is retried while retries remain; after the last it is a timeout
    * when the attempt was cut short, else a connection error. A failed response is retried when
    * `shouldRetry` says so, else read into its status error. The caller's abort wins over everything.
+   *
+   * Each attempt is logged (F18 contract 8): `sending request` at debug, then its response or failure
+   * at info and debug, with the credentials redacted. A retry is logged with the ID of the call's
+   * first attempt, `retryOfRequestLogID`. The lines are written by the `internal/utils/log` helpers.
    */
   private async makeRequest(
     optionsInput: PromiseOrValue<FinalRequestOptions>,
     retriesRemaining: number | null,
+    retryOfRequestLogID?: string,
   ): Promise<APIResponseProps> {
     const options = await optionsInput;
     const maxRetries = options.maxRetries ?? this.maxRetries;
@@ -550,6 +604,12 @@ export class BaseStainlexClient {
     await this.prepareOptions(options);
     const attempt = await this.buildRequest(options, { retryCount: maxRetries - retriesLeft });
     await this.prepareRequest(attempt.req, { url: attempt.url, options });
+    const attemptLog = logAttemptStart(this, this.#redactedLogNames, {
+      options,
+      url: attempt.url,
+      headers: attempt.req.headers,
+      retryOfRequestLogID,
+    });
     if (isAbortedByCaller()) {
       throw new Errors.APIUserAbortError();
     }
@@ -562,17 +622,28 @@ export class BaseStainlexClient {
       if (isAbortedByCaller()) {
         throw new Errors.APIUserAbortError();
       }
-      if (retriesLeft > 0) {
-        return this.retryRequest(options, retriesLeft);
-      }
       const failure = castToError(thrown);
-      throw attemptController.signal.aborted || isAbortError(failure) ?
+      const isTimeout = attemptController.signal.aborted || isAbortError(failure);
+      logConnectionFailure(attemptLog, failure, isTimeout, retriesLeft);
+      if (retriesLeft > 0) {
+        return this.retryRequest(options, retriesLeft, attemptLog.retryLogID);
+      }
+      throw isTimeout ?
           new Errors.APIConnectionTimeoutError()
         : new Errors.APIConnectionError({ cause: failure });
     }
 
     if (response.ok) {
-      return { response, options, controller: attemptController };
+      logResponse(attemptLog, response);
+      const { requestLogID, startTime } = attemptLog;
+      return {
+        response,
+        options,
+        controller: attemptController,
+        requestLogID,
+        retryOfRequestLogID,
+        startTime,
+      };
     }
     // @stainlex-slot authReplay
     if (response.status === 401) {
@@ -582,10 +653,12 @@ export class BaseStainlexClient {
       }
     }
     // @stainlex-slot-end
-    if (retriesLeft > 0 && (await this.shouldRetry(response))) {
+    const isRetryable = await this.shouldRetry(response);
+    if (retriesLeft > 0 && isRetryable) {
       // Nothing is read from a response that is retried.
       await response.body?.cancel().catch(() => undefined);
-      return this.retryRequest(options, retriesLeft, response.headers);
+      logRetriedResponse(attemptLog, response, retriesLeft);
+      return this.retryRequest(options, retriesLeft, attemptLog.retryLogID, response.headers);
     }
     let failedBodyText = '';
     try {
@@ -599,6 +672,7 @@ export class BaseStainlexClient {
     const parsedBody = safeJSON(failedBodyText);
     const errorObject = typeof parsedBody === 'object' && parsedBody !== null ? parsedBody : undefined;
     const message = errorObject === undefined && failedBodyText !== '' ? failedBodyText : undefined;
+    logFailedResponse(attemptLog, response, isRetryable, message);
     throw this.makeStatusError(response.status, errorObject, message, response.headers);
   }
 
@@ -675,11 +749,13 @@ export class BaseStainlexClient {
    *
    * A delay the server asks for (`retry-after-ms`, else `retry-after` in seconds or as an HTTP date)
    * is honoured when it is between 0 and 60 seconds, `0` included (F12 contract 4); otherwise the
-   * backoff is used.
+   * backoff is used. The next attempt is logged as a retry of `retryOfRequestLogID`, the call's first
+   * attempt.
    */
   private async retryRequest(
     options: FinalRequestOptions,
     retriesRemaining: number,
+    retryOfRequestLogID: string,
     responseHeaders?: Headers,
   ): Promise<APIResponseProps> {
     const serverDelayMs = readServerDelayMs(responseHeaders);
@@ -690,7 +766,7 @@ export class BaseStainlexClient {
         this.calculateDefaultRetryTimeoutMillis(retriesRemaining, options.maxRetries ?? this.maxRetries)
       ),
     );
-    return this.makeRequest(options, retriesRemaining - 1);
+    return this.makeRequest(options, retriesRemaining - 1, retryOfRequestLogID);
   }
 
   /**

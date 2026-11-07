@@ -16,4 +16,6 @@ export interface IDriverReport {
   refusedOrigins: string[];
   /** Driver-side faults, such as an unknown target or option. */
   faults: string[];
+  /** The client's log lines, in order; empty unless the input set `captureLogs`. */
+  logs: string[];
 }

@@ -19,4 +19,6 @@ export interface IDriverInput {
   clientOptions: Record<string, JsonValue>;
   /** The calls, run in order, exactly as the scenario states them. */
   calls: IScenarioCall[];
+  /** Whether the driver records the client's log lines: the scenario client's `captureLogs`. */
+  captureLogs?: true;
 }

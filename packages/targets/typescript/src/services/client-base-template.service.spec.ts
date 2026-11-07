@@ -19,6 +19,7 @@ const valueSlots: ReadonlySet<ClientBaseSlot> = new Set([
   ClientBaseSlot.defaultMaxRetries,
   ClientBaseSlot.initialRetryDelay,
   ClientBaseSlot.maxRetryDelay,
+  ClientBaseSlot.logEnvName,
 ]);
 
 /** Writes one slot's site as the template marks it: an indented block, or a value in a const. */

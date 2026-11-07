@@ -44,10 +44,16 @@ export enum ClientBaseSlot {
   /** Value: the longest backoff delay in seconds, from `retryPolicy`. */
   maxRetryDelay = 'maxRetryDelay',
   /**
-   * Block: the instance fields the credentials need, before the constructor: an OAuth2
-   * client-credentials scheme's token manager, and the record of the token each call sent, which the
-   * 401 replay reads (F11 contract 6). Empty until protocol task 45 writes such a scheme (protocol
-   * task 44). Unconfirmed name.
+   * Value: the environment variable the log level is read from, `'<PREFIX>_LOG'`, from the client's
+   * environment variable prefix (F18 contract 8; M2a task 34).
+   */
+  logEnvName = 'logEnvName',
+  /**
+   * Block: the instance fields the credentials need, before the constructor: `#redactedLogNames`,
+   * the API-key header and query names a log line writes as `***` (N5; M2a task 34), in every SDK;
+   * then an OAuth2 client-credentials scheme's token manager, and the record of the token each call
+   * sent, which the 401 replay reads (F11 contract 6), written only for such a scheme (protocol task
+   * 45). Unconfirmed name.
    */
   authFields = 'authFields',
   /**
