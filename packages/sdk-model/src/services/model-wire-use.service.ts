@@ -31,9 +31,11 @@ export class ModelWireUseService {
    *   webhook-unwrap method's event. This is the split the TypeScript writer's `TypePosition` makes
    *   (`MethodOwnedTypeService`, `MethodTypeDeclarationService`); a dual-mode streaming method's
    *   params split adds no type of its own.
-   * - A model reached through an inline type, a union variant, an `allOf`, an alias or another
-   *   model's fields takes the use of every path that reaches it. A model reached from nothing is
-   *   `response`, which writes it unchanged.
+   * - A model reached through an inline type, a union variant, an `allOf` or another model's fields
+   *   takes the use of every path that reaches it. A model reached from nothing is `response`,
+   *   which writes it unchanged. An alias model is never reached: it has no schema, so no type
+   *   names it, and it stays `response` whatever its target's use. UNCONFIRMED (D38): whether
+   *   Stainless gives `type A = X` a params form when `X` is used on both sides.
    * - A request names a model's `param_model` in its place, as the writer swaps it
    *   (`TypePositionService.resolveModelName`): only at the reference a request position names,
    *   never inside a declared model's own fields. UNCONFIRMED (D38): whether Stainless counts the
@@ -109,8 +111,8 @@ export class ModelWireUseService {
 
   /**
    * Collects the models some models reach, themselves included: through each one's fields, its
-   * composed models, its unmerged parts, its non-object type and the model it aliases. A model met
-   * twice, or on a cycle, is walked once.
+   * composed models, its unmerged parts and its non-object type. A model met twice, or on a cycle,
+   * is walked once.
    */
   private collectReachedModelNames(
     names: readonly string[],
@@ -126,7 +128,6 @@ export class ModelWireUseService {
       reached.add(name);
       const ownTypes = definition.nonObjectType === null ? [] : [definition.nonObjectType];
       pending.push(
-        ...(definition.aliasOf === null ? [] : [definition.aliasOf]),
         ...[...ownTypes, ...this.listPartTypes(definition)].flatMap((type) =>
           this.listNamedModels(type),
         ),

@@ -40,6 +40,14 @@ paths:
                   circles: { type: array, items: { $ref: '#/components/schemas/Circle' } }
                   derived: { $ref: '#/components/schemas/Derived' }
                   card: { $ref: '#/components/schemas/Card' }
+  /bases:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf: [{ $ref: '#/components/schemas/RequestBase' }, { type: object, properties: { note: { type: string } } }]
+      responses: { '200': { description: ok } }
   /stream:
     post:
       requestBody:
@@ -66,6 +74,7 @@ components:
       allOf: [{ $ref: '#/components/schemas/Base' }, { type: object, properties: { extra: { type: string } } }]
     Node: { type: object, properties: { children: { type: array, items: { $ref: '#/components/schemas/Node' } } } }
     Card: { type: object, properties: { id: { type: string } } }
+    RequestBase: { type: object, properties: { id: { type: string } } }
     CardParams: { type: object, properties: { id: { type: string } } }
     Unreached: { type: object, properties: { id: { type: string } } }
     StreamEvent: { type: object, properties: { type: { type: string } } }
@@ -105,6 +114,8 @@ resources:
       node: Node
       card: { openapi_uri: Card, param_model: items.card_params }
       card_params: CardParams
+      request_base: RequestBase
+      base_alias: { type: alias, to: items.both }
       unreached: Unreached
       stream_event: StreamEvent
       stream_prompt: StreamPrompt
@@ -115,6 +126,7 @@ resources:
       card_created_event: CardCreatedEvent
     methods:
       create: post /items
+      create_base: post /bases
       connect: { type: websocket, path: /realtime, client_event_schema_uri: ClientEvent, server_event_schema_uri: ServerEvent, query_params_schema_uri: ConnectQuery }
     subresources:
       streams:
@@ -185,6 +197,17 @@ describe('ModelWireUseService', () => {
     expect(await readWireUses('StreamPrompt', 'PromptOptions')).toEqual([
       ['StreamPrompt', ModelWireUse.response],
       ['PromptOptions', ModelWireUse.request],
+    ]);
+  });
+
+  it('a model a request body composes into its params is request', async () => {
+    expect(await readWireUses('RequestBase')).toEqual([['RequestBase', ModelWireUse.request]]);
+  });
+
+  it('an alias is reached from nothing, so it is response whatever its target is', async () => {
+    expect(await readWireUses('BaseAlias', 'Both')).toEqual([
+      ['BaseAlias', ModelWireUse.response],
+      ['Both', ModelWireUse.both],
     ]);
   });
 
