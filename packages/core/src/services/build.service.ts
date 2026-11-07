@@ -190,6 +190,7 @@ export class BuildService {
     const targetsOutcome = await targetBuildService.buildTargets(
       {
         model,
+        config: sources.modelSource.config,
         spec: sources.modelSource.spec,
         enabledTargets: sources.enabledTargets,
         blockedTargets,

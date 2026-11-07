@@ -1,4 +1,4 @@
-import type { IStainlessConfig } from '@stainlex/config';
+import type { ICodeflowConfig, IStainlessConfig } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
@@ -15,7 +15,7 @@ const acmeFixture = await loadAcmeFixture();
  */
 function configWith(
   organisation: Partial<IStainlessConfig['organization']>,
-  codeOwners?: Readonly<Record<string, readonly string[]>>,
+  codeOwners?: ICodeflowConfig['code_owners'],
 ): IStainlessConfig {
   return {
     ...acmeFixture.config,

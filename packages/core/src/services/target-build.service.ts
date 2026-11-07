@@ -284,7 +284,8 @@ export class TargetBuildService {
   }
 
   /**
-   * Builds the files beside the target's source: package files, README and `.stats.yml`.
+   * Builds the files beside the target's source: package files, README, `.stats.yml`, and the
+   * organisation files (`CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`).
    *
    * @remarks
    * M0 has artefacts for TypeScript only (F34), so any other target gets none. The artefacts read
@@ -299,9 +300,14 @@ export class TargetBuildService {
     if (selectedTarget.writer.target !== this.parts.typeScriptWriter.target) {
       return [];
     }
-    const { readmeFileService, statsFileService, typeScriptPackageFilesService } =
-      this.parts.artefactsModule;
+    const {
+      organisationFilesService,
+      readmeFileService,
+      statsFileService,
+      typeScriptPackageFilesService,
+    } = this.parts.artefactsModule;
     return [
+      ...organisationFilesService.build(inputs.model, inputs.config),
       ...typeScriptPackageFilesService.build(inputs.model),
       readmeFileService.build(inputs.model),
       statsFileService.build(inputs.model),

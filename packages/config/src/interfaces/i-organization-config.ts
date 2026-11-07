@@ -12,7 +12,7 @@ export interface IOrganizationConfig {
   readonly docs?: string;
   /** The contact address shown in generated READMEs. */
   readonly contact?: string;
-  /** The address vulnerabilities are reported to, written into `SECURITY.md`; `contact` when unset (F34). */
+  /** Where vulnerabilities are reported, written into `SECURITY.md`; `contact` when unset (F34). */
   readonly security_contact?: string;
   /** A link to the security policy, written into `SECURITY.md` (F34). */
   readonly security_policy_url?: string;

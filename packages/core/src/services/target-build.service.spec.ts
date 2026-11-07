@@ -322,4 +322,22 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
     expect(outcome.diagnostics.map(({ code }) => code)).not.toContain('Build/TestsSkipped');
     expect(outcome.writtenTargets.map(({ target }) => target)).toEqual(['typescript']);
   });
+
+  it('writes CONTRIBUTING.md, SECURITY.md and CODEOWNERS beside the SDK when the config asks for them', async () => {
+    const request = prepareFixture('stainless.yml', (text) =>
+      replaceOnce(
+        text,
+        'organization:',
+        "codeflow: { code_owners: { /src/lib: ['@acme/sdk'] } }\norganization:",
+      ),
+    );
+    fakeChecks([TargetCheckStep.lint, TargetCheckStep.test]);
+
+    await core.build(request);
+
+    const output = outputPathOf(request);
+    expect(existsSync(join(output, 'CONTRIBUTING.md'))).toBe(true);
+    expect(readFileSync(join(output, 'SECURITY.md'), 'utf8')).toContain('dev@acme.example');
+    expect(readFileSync(join(output, 'CODEOWNERS'), 'utf8')).toBe('/src/lib @acme/sdk\n');
+  });
 });

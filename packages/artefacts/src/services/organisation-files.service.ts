@@ -12,7 +12,8 @@ import type { IOutputFile } from '@stainlex/writer-kit';
  * config keys honoured are `organization.security_contact` (else `organization.contact`),
  * `organization.security_policy_url`, `organization.security_policy_terms` and
  * `codeflow.code_owners`. A document whose keys are all absent is not written, because inventing a
- * contact address or an owner would be inventing a fact.
+ * contact address or an owner would be inventing a fact. Whether Stainless writes `SECURITY.md`
+ * with none of its keys is UNCONFIRMED.
  */
 export class OrganisationFilesService {
   /**
@@ -76,7 +77,8 @@ export class OrganisationFilesService {
    * Writes `SECURITY.md`: where to report a vulnerability, the policy link and any extra terms.
    *
    * @param config - the validated config.
-   * @returns the file, or `null` when the config gives nothing to put in it.
+   * @returns the file, or `null` when the config gives nothing to put in it (omitting the file then
+   *   is UNCONFIRMED against Stainless).
    * @remarks
    * With a policy URL but no contact address, the reporting section sends the reader to the policy
    * and no address is invented.
@@ -90,23 +92,33 @@ export class OrganisationFilesService {
     if (contact === null && policyUrl === null && terms === null) {
       return null;
     }
-    const reporting = [
-      '## Reporting a vulnerability',
-      'Please do not report security problems in a public issue or pull request.',
-    ];
-    if (contact !== null) {
-      reporting.push(
-        `Email [${contact}](mailto:${contact}) with the details, and we will respond.`,
-      );
-    }
-    if (policyUrl !== null) {
-      reporting.push(`The full security policy is at [${policyUrl}](${policyUrl}).`);
-    }
-    const sections = ['# Security policy', reporting.join('\n\n')];
+    const sections = ['# Security policy', this.buildReportingSection(contact, policyUrl)];
     if (terms !== null) {
       sections.push(['## Policy terms', terms].join('\n\n'));
     }
     return { path: 'SECURITY.md', content: `${sections.join('\n\n')}\n` };
+  }
+
+  /**
+   * Writes the section that says where to report a vulnerability.
+   *
+   * @param contact - the address to email, or `null` when there is none.
+   * @param policyUrl - the policy link, or `null` when there is none.
+   * @returns the section. The contact is not validated as an email, so a URL there gives a
+   *   `mailto:` link that does not work.
+   */
+  private buildReportingSection(contact: string | null, policyUrl: string | null): string {
+    const lines = [
+      '## Reporting a vulnerability',
+      'Please do not report security problems in a public issue or pull request.',
+    ];
+    if (contact !== null) {
+      lines.push(`Email [${contact}](mailto:${contact}) with the details, and we will respond.`);
+    }
+    if (policyUrl !== null) {
+      lines.push(`The full security policy is at [${policyUrl}](${policyUrl}).`);
+    }
+    return lines.join('\n\n');
   }
 
   /**
