@@ -39,7 +39,7 @@ const authQueryDocComment =
 
 /** What `#selectHelpers` says it does. */
 const selectHelpersDocComment =
-  "The helpers of the security schemes whose credentials a request carries. Without `__security`, every scheme's. With it, the first alternative, in listed order, whose client options are all set; `{}` picks none. A scheme the client does not have is never set.\n\n@throws when no alternative's options are all set, naming the options that would satisfy each, before anything is sent.";
+  "The helpers of the security schemes whose credentials a request carries, each with what the request asks of its scheme (`true`, or the scopes). Without `__security`, every scheme's, each `true`. With it, the first alternative, in listed order, whose client options are all set; `{}` picks none. A scheme the client does not have is never set.\n\n@throws when no alternative's options are all set, naming the options that would satisfy each, before anything is sent.";
 
 /**
  * `validateHeaders`, which runs on a request's merged headers before it is sent. It checks nothing
