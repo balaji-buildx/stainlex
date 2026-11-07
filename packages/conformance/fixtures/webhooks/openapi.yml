@@ -1,0 +1,30 @@
+openapi: 3.1.0
+info: { title: Conformance webhooks API, version: 1.0.0 }
+paths: {}
+webhooks:
+  card.created:
+    post:
+      requestBody:
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/CardCreatedEvent' } }
+      responses: { '200': { description: OK } }
+  card.updated:
+    post:
+      requestBody:
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/CardUpdatedEvent' } }
+      responses: { '200': { description: OK } }
+components:
+  schemas:
+    CardCreatedEvent:
+      type: object
+      required: [type, id]
+      properties:
+        type: { const: card.created }
+        id: { type: string }
+    CardUpdatedEvent:
+      type: object
+      required: [type, id]
+      properties:
+        type: { const: card.updated }
+        id: { type: string }

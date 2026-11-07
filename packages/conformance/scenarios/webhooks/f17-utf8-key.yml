@@ -1,0 +1,16 @@
+fixture: webhooks
+description: 'F17 contract 3: with encoding utf-8, a non-ASCII key without the whsec_ prefix verifies as its UTF-8 bytes.'
+client: { options: { webhook_raw_secret: clé-ü-secret } }
+routes: []
+calls:
+  - target: webhooks.unwrap_raw
+    webhook:
+      secret: clé-ü-secret
+      payload: '{"type":"card.updated","id":"card_7"}'
+      timestampOffsetSeconds: 0
+      signatures: [valid]
+    mode: await
+expect:
+  requests: []
+  outcomes: [{ result: { type: card.updated, id: card_7 } }]
+divergences: []

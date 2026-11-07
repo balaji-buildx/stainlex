@@ -159,6 +159,34 @@ these ways, and tasks 79 and 80 follow this note:
    headers (UNCONFIRMED; widening it is a follow-up). A `null` `headers` is the missing-headers error. A `utf-8` key is
    passed to the library as its UTF-8 bytes with `format: 'raw'`, so a non-ASCII key verifies.
 
+
+**2026-11-07 (M2b task 81): conformance status.** The `webhooks` fixture (`packages/conformance/fixtures/webhooks/`, an
+OpenAPI 3.1 spec with the webhooks `card.created` and `card.updated`, discriminator `type`, and no HTTP paths) gives
+the `webhooks` resource three methods: `unwrap` (`webhook_key_opt: webhook_secret`, base64), `unwrap_raw`
+(`webhook_raw_secret`, `encoding: utf-8`) and `unsafe_unwrap` (`null`). Nine scenarios under
+`packages/conformance/scenarios/webhooks/` pass against the TypeScript target. Each sends no request; the driver signs
+the payload at run time (task 66's `webhook` directive).
+
+| Id | Proves |
+|---|---|
+| `f17-acceptance-1` | A `whsec_` key and one valid signature give the `card.created` event (key from the client option) |
+| `f17-acceptance-2` | `[stale, valid]` is accepted (key from the per-call `secret`, OD-12) |
+| `f17-acceptance-3` | A timestamp 301 s old is the verification error; one 299 s old gives the event |
+| `f17-acceptance-4` | A body altered after signing is the verification error |
+| `f17-acceptance-5` | `unsafe_unwrap(body)`, with no headers, gives the event |
+| `f17-missing-header` | A missing `webhook-id` header is the verification error (OD-34) |
+| `f17-utf8-key` | A non-ASCII key without the prefix verifies as its UTF-8 bytes on `unwrap_raw` |
+| `f17-unknown-event` | An undeclared `type` (`card.deleted`) still parses, as the union is open (F19) |
+| `f17-no-key` | No key anywhere is a `client` error whose message names `CONFORMANCE_WEBHOOK_SECRET` |
+
+- **The verification error's neutral key.** The TypeScript driver now reports `standardwebhooks`'
+  `WebhookVerificationError` as kind `client` with `errorClass: webhook_verification`, from a client-kind key table
+  beside the status keys of M2a client task 31. A missing key, a plain `Error`, has no key.
+- **Acceptance 5's other half**, "only the unverified method is generated", is task 80's writer test (`unsafe_unwrap
+  has one parameter`): one config method writes one method (OD-33), so a scenario cannot add to it.
+- **Still UNCONFIRMED:** the harness signs a `whsec_` key as base64 and any other key as UTF-8 bytes (task 66), so
+  the scenarios write base64 keys with their prefix.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md),

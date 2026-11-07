@@ -1,0 +1,18 @@
+organization: { name: conformance }
+environments:
+  production: https://api.conformance.invalid
+client_settings:
+  opts:
+    webhook_secret: { type: string, nullable: true, read_env: CONFORMANCE_WEBHOOK_SECRET }
+    webhook_raw_secret: { type: string, nullable: true, read_env: CONFORMANCE_WEBHOOK_RAW_SECRET }
+resources:
+  webhooks:
+    methods:
+      unwrap: { type: webhook_unwrap, discriminator: type, webhook_key_opt: webhook_secret }
+      unwrap_raw:
+        type: webhook_unwrap
+        discriminator: type
+        webhook_key_opt: { name: webhook_raw_secret, encoding: utf-8 }
+      unsafe_unwrap: { type: webhook_unwrap, discriminator: type, webhook_key_opt: null }
+targets:
+  typescript: { package_name: conformance-webhooks }

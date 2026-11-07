@@ -1,0 +1,17 @@
+fixture: webhooks
+description: 'F17 acceptance 4: a body altered by one byte after signing raises the verification error.'
+client: { options: { webhook_secret: whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw } }
+routes: []
+calls:
+  - target: webhooks.unwrap
+    webhook:
+      secret: whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw
+      payload: '{"type":"card.created","id":"card_4"}'
+      timestampOffsetSeconds: 0
+      signatures: [valid]
+      alterBodyAfterSigning: true
+    mode: await
+expect:
+  requests: []
+  outcomes: [{ error: { kind: client, errorClass: webhook_verification } }]
+divergences: []
