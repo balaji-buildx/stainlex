@@ -1,0 +1,207 @@
+import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
+import {
+  type IResourceLocation,
+  listWrittenWebhookMethods,
+  type ResourceLayoutService,
+  streamedResponseKinds,
+  topLevelFilePath,
+  type TypeScriptNamingService,
+} from '@stainlex/target-typescript';
+import type { IOutputFile } from '@stainlex/writer-kit';
+
+import type { IApiMdGroup } from '../interfaces/i-api-md-group.js';
+import type { ApiMdMethodLineService } from './api-md-method-line.service.js';
+
+/** Where `api.md` sits in an SDK repository. */
+const apiMdFilePath = 'api.md';
+
+/** The marker that starts the name of a models-only resource, `$shared`. */
+const modelOnlyPrefix = '$';
+
+/**
+ * Writes `api.md`, the SDK's reference of what it exports and which calls it offers (F34).
+ *
+ * @remarks
+ * Grouped by resource, a sub-resource under its parent at one heading deeper. Each group lists its
+ * `Types:` (declared models, then the inferred response types and webhook event unions its methods
+ * declare), then its `Methods:`. Entries follow the SDK model's order, which the writer's files
+ * follow too; AN's alphabetical type order cannot be told from its config order, because the config
+ * was derived from `api.md` (UNCONFIRMED). The format is that of `api.md` in `@anthropic-ai/sdk`
+ * 0.85.0, pinned in the parity cache; everything it shows no example of is UNCONFIRMED:
+ * - the methods that sit on the client are listed first, under no heading;
+ * - a models-only resource such as `$shared` comes before the resources, titled by its name;
+ * - `document: false` on a resource removes that resource only, not its sub-resources, and removes a
+ *   method's own response type with the method;
+ * - a WebSocket method is not listed.
+ */
+export class ApiMdFileService {
+  /**
+   * @param typeScriptNamingService - titles a models-only resource and names webhook event unions.
+   * @param resourceLayoutService - says which resources, methods and models are written, and where.
+   * @param apiMdMethodLineService - writes the method entries.
+   */
+  constructor(
+    private readonly typeScriptNamingService: TypeScriptNamingService,
+    private readonly resourceLayoutService: ResourceLayoutService,
+    private readonly apiMdMethodLineService: ApiMdMethodLineService,
+  ) {}
+
+  /**
+   * Builds `api.md`.
+   *
+   * @param model - the SDK model.
+   * @returns `api.md`: the title, the client's own methods, then one group per documented resource.
+   */
+  build(model: ISdkModel): IOutputFile {
+    const clientMethods = this.apiMdMethodLineService.listMethodLines(
+      'client',
+      topLevelFilePath,
+      model.client.methods,
+      model,
+    );
+    const sections = [
+      `# ${model.client.className}`,
+      ...(clientMethods.length === 0 ? [] : [this.renderList('Methods:', clientMethods)]),
+      ...[...this.buildModelOnlyGroups(model), ...this.buildResourceGroups(model)].map((group) =>
+        this.renderGroup(group),
+      ),
+    ];
+    return { path: apiMdFilePath, content: `${sections.join('\n\n')}\n` };
+  }
+
+  /**
+   * Builds the groups of the resources that only declare models, `$shared` among them.
+   *
+   * @param model - the SDK model.
+   * @returns one group per such resource, with its models as types and no methods.
+   */
+  private buildModelOnlyGroups(model: ISdkModel): IApiMdGroup[] {
+    return this.resourceLayoutService.listModelOnlyResourcePaths(model).map((resourcePath) => {
+      const filePath = this.resourceLayoutService.toModelOnlyFilePath(resourcePath);
+      const name = (resourcePath.at(-1) ?? '').replace(modelOnlyPrefix, '');
+      return {
+        heading: this.typeScriptNamingService.toPascalCase(name, model.casing),
+        depth: resourcePath.length,
+        typeLines: this.resourceLayoutService
+          .listWrittenModels(resourcePath, model)
+          .map(({ name: typeName }) => this.buildTypeLine(filePath, typeName)),
+        methodLines: [],
+      };
+    });
+  }
+
+  /**
+   * Builds the group of every written, documented resource, depth first.
+   *
+   * @param model - the SDK model.
+   * @returns the groups, in the order the layout lists the resources.
+   */
+  private buildResourceGroups(model: ISdkModel): IApiMdGroup[] {
+    return this.resourceLayoutService
+      .listWrittenResources(model)
+      .filter(({ resource }) => resource.isDocumented)
+      .map((location) => ({
+        heading: location.className,
+        depth: location.names.length,
+        typeLines: this.listTypeNames(location, model).map((name) =>
+          this.buildTypeLine(location.filePath, name),
+        ),
+        methodLines: this.apiMdMethodLineService.listLocationLines(location, model),
+      }));
+  }
+
+  /**
+   * Names the types a resource's file declares: its models, then the response type each documented
+   * method declares (an alias shares its target's), then its webhook event unions.
+   *
+   * @param location - a written resource.
+   * @param model - the SDK model.
+   * @returns the type names, in that order.
+   */
+  private listTypeNames(location: IResourceLocation, model: ISdkModel): string[] {
+    const { resource } = location;
+    const declaringMethods = this.resourceLayoutService
+      .listWrittenMethods(resource.methods)
+      .filter(
+        (method, index, written) =>
+          method.isDocumented &&
+          written.findIndex((earlier) => this.isSameDeclaration(earlier, method)) === index,
+      );
+    return [
+      ...this.resourceLayoutService
+        .listWrittenModels(location.names, model)
+        .map(({ name }) => name),
+      ...declaringMethods.flatMap((method) => this.listResponseTypeNames(method)),
+      ...listWrittenWebhookMethods(resource).map((method) =>
+        this.typeScriptNamingService.toWebhookEventTypeName(
+          location.className,
+          method,
+          model.casing,
+        ),
+      ),
+    ];
+  }
+
+  /**
+   * Names a method's response-side types: its inferred response type unless it is read as a stream,
+   * then its stream event type.
+   *
+   * @param method - a method that declares its types.
+   * @returns the names, in declaration order.
+   */
+  private listResponseTypeNames(method: IMethodModel): string[] {
+    const isDeclared = !streamedResponseKinds.includes(method.responseKind);
+    const eventTypeName = method.streaming?.eventTypeName ?? null;
+    return [
+      ...(isDeclared && method.responseTypeName !== null ? [method.responseTypeName] : []),
+      ...(eventTypeName === null ? [] : [eventTypeName]),
+    ];
+  }
+
+  /**
+   * Whether two methods declare the same types: an alias and its target do.
+   *
+   * @param first - a method.
+   * @param second - another method of the same resource.
+   * @returns `true` when they share a declaration.
+   */
+  private isSameDeclaration(first: IMethodModel, second: IMethodModel): boolean {
+    return (first.aliasOf ?? first.name) === (second.aliasOf ?? second.name);
+  }
+
+  /**
+   * Renders one group: its heading, then its non-empty `Types:` and `Methods:` lists.
+   *
+   * @param group - the group.
+   * @returns the group's text.
+   */
+  private renderGroup(group: IApiMdGroup): string {
+    return [
+      `${'#'.repeat(group.depth)} ${group.heading}`,
+      ...(group.typeLines.length === 0 ? [] : [this.renderList('Types:', group.typeLines)]),
+      ...(group.methodLines.length === 0 ? [] : [this.renderList('Methods:', group.methodLines)]),
+    ].join('\n\n');
+  }
+
+  /**
+   * Renders a labelled list.
+   *
+   * @param label - `Types:` or `Methods:`.
+   * @param lines - the entries.
+   * @returns the label, a blank line, then the entries.
+   */
+  private renderList(label: string, lines: readonly string[]): string {
+    return [label, '', ...lines].join('\n');
+  }
+
+  /**
+   * Writes a type entry: its name, linked to the file that declares it.
+   *
+   * @param filePath - the declaring file.
+   * @param name - the type's name.
+   * @returns the line.
+   */
+  private buildTypeLine(filePath: string, name: string): string {
+    return `- <code><a href="./${filePath}">${name}</a></code>`;
+  }
+}

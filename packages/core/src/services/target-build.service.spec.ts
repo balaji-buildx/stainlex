@@ -278,6 +278,22 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
     expect(existsSync(outputPathOf(request))).toBe(true);
   });
 
+  it('writes api.md beside the SDK, listing the config methods it was built from (F34)', async () => {
+    const request = {
+      ...prepareFixture('stainless.yml', (text) => text),
+      isTestStepSkipped: true,
+    };
+    fakeChecks([TargetCheckStep.lint]);
+
+    await core.build(request);
+
+    const apiMd = readFileSync(join(outputPathOf(request), 'api.md'), 'utf8');
+    expect(apiMd).toContain('# Accounts');
+    expect(apiMd).toContain(
+      '<code title="get /accounts/{account_id}">client.accounts.<a href="./src/resources/accounts.ts">retrieve</a>',
+    );
+  });
+
   it('with tests skipped, still fails the build when lint fails, and raises no Build/TestsSkipped', async () => {
     const request = {
       ...prepareFixture('stainless.yml', (text) => text),

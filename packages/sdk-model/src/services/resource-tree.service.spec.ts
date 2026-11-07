@@ -400,6 +400,24 @@ describe('ResourceTreeService', () => {
 
     expect(findResource(model.resources, 'accounts').isCustom).toBe(true);
   });
+
+  it('document: false sets isDocumented false, and a resource is documented by default', async () => {
+    const { model, diagnostics } = await buildWithResources([
+      '  accounts:',
+      '    document: false',
+      '    methods:',
+      '      retrieve: get /accounts/{id}',
+    ]);
+
+    expect(findResource(model.resources, 'accounts').isDocumented).toBe(false);
+    expect(listCodes(diagnostics)).not.toContain('Config/NotYetHonoured');
+    const { model: defaulted } = await buildWithResources([
+      '  accounts:',
+      '    methods:',
+      '      retrieve: get /accounts/{id}',
+    ]);
+    expect(findResource(defaulted.resources, 'accounts').isDocumented).toBe(true);
+  });
 });
 
 describe('ResourceTreeService: resource default headers (F10, M2a task 27)', () => {

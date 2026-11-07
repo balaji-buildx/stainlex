@@ -1,7 +1,13 @@
 import type { SpecPointerService } from '@stainlex/openapi';
-import { FileHeaderService, type TypeScriptNamingService } from '@stainlex/target-typescript';
+import {
+  FileHeaderService,
+  ResourceLayoutService,
+  type TypeScriptNamingService,
+} from '@stainlex/target-typescript';
 
 import type { IArtefactsModule } from './interfaces/i-artefacts-module.js';
+import { ApiMdFileService } from './services/api-md-file.service.js';
+import { ApiMdMethodLineService } from './services/api-md-method-line.service.js';
 import { LicenseFileService } from './services/license-file.service.js';
 import { MockSpecFileService } from './services/mock-spec-file.service.js';
 import { OrganisationFilesService } from './services/organisation-files.service.js';
@@ -28,7 +34,15 @@ export function createArtefactsModule(
 ): IArtefactsModule {
   const readmeExampleCallService = new ReadmeExampleCallService(typeScriptNamingService);
   const typeScriptPackageFilesService = new TypeScriptPackageFilesService(new FileHeaderService());
+  // api.md: reads the writer's own layout, so its links and names match the files written.
+  const resourceLayoutService = new ResourceLayoutService(typeScriptNamingService);
+  const apiMdFileService = new ApiMdFileService(
+    typeScriptNamingService,
+    resourceLayoutService,
+    new ApiMdMethodLineService(typeScriptNamingService, resourceLayoutService),
+  );
   return {
+    apiMdFileService,
     licenseFileService: new LicenseFileService(),
     mockSpecFileService: new MockSpecFileService(specPointerService),
     organisationFilesService: new OrganisationFilesService(),

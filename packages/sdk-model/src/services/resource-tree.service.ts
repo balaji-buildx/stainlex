@@ -78,6 +78,18 @@ export class ResourceTreeService {
   }
 
   /**
+   * Reads the two boolean flags a resource's config sets.
+   *
+   * @param config - the resource's config, or `undefined` when it has none.
+   * @returns `isCustom` (`custom: true`) and `isDocumented` (false only for `document: false`).
+   */
+  private readFlags(
+    config: IResourceConfig | undefined,
+  ): Pick<IResourceModel, 'isCustom' | 'isDocumented'> {
+    return { isCustom: config?.custom === true, isDocumented: config?.document !== false };
+  }
+
+  /**
    * Builds one resource and, recursively, its sub-resources.
    *
    * @param keyTokens - the resource's key tokens.
@@ -140,7 +152,7 @@ export class ResourceTreeService {
         ),
       excludedTargets,
       deprecation: this.parts.targetAttributeService.resolveDeprecation(config?.deprecated),
-      isCustom: config?.custom === true,
+      ...this.readFlags(config),
       defaultHeaders,
     };
   }

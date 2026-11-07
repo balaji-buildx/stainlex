@@ -56,7 +56,7 @@
  * both forms, `discriminator`, and `description` and `summary` (MB-13), reported on the other
  * variants as the websocket keys are; a `webhook_unwrap` method's `endpoint`, `to` and HTTP keys
  * are `Config/KeyNotApplicable` and its `document` `Config/NotYetHonoured`.
- * `resources.*.document` stays unhonoured.
+ * `resources.*.document` is F34's (M2c task 129): `false` leaves the resource out of `api.md`.
  *
  * The parameter, envelope and accounting keys are F6's (M1a task 19): a method's
  * `positional_params`, `unwrap_response` and `body_param_name` (each `Config/NotYetHonoured` on an
@@ -291,6 +291,7 @@ export const honouredKeys: readonly string[] = [
   'resources.*.subresources',
   'resources.*.description',
   'resources.*.custom',
+  'resources.*.document',
   'resources.*.skip',
   'resources.*.only',
   'resources.*.deprecated',

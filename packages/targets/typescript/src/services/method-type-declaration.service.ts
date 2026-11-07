@@ -21,7 +21,10 @@ import type { TypePositionService } from './type-position.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /** The response kinds a method never resolves to as their schema's type: they are read as streams. */
-const streamedResponseKinds: readonly ResponseKind[] = [ResponseKind.sse, ResponseKind.jsonl];
+export const streamedResponseKinds: readonly ResponseKind[] = [
+  ResponseKind.sse,
+  ResponseKind.jsonl,
+];
 
 /** The type of a dual-mode method's discriminator in `<Base>Base` (F14, AN-M2b 10). */
 const discriminatorType: IPrimitiveTypeReference = {

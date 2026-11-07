@@ -37,7 +37,7 @@ import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
  * the unread `Response` too when its streaming skips TypeScript (MB-2); a written stream's type is
  * `StreamingMethodService`'s.
  */
-const typeByResponseKind: ReadonlyMap<ResponseKind, string> = new Map([
+export const typeByResponseKind: ReadonlyMap<ResponseKind, string> = new Map([
   [ResponseKind.binary, 'Response'],
   [ResponseKind.text, 'string'],
   [ResponseKind.sse, 'Response'],

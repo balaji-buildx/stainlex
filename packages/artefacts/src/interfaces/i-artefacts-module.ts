@@ -1,4 +1,5 @@
 import type { LicenseFileService } from '../services/license-file.service.js';
+import type { ApiMdFileService } from '../services/api-md-file.service.js';
 import type { MockSpecFileService } from '../services/mock-spec-file.service.js';
 import type { OrganisationFilesService } from '../services/organisation-files.service.js';
 import type { ReadmeExampleCallService } from '../services/readme-example-call.service.js';
@@ -12,6 +13,8 @@ import type { TypeScriptPackageFilesService } from '../services/typescript-packa
 export interface IArtefactsModule {
   /** Writes the SDK's `LICENSE` from `settings.license`. */
   licenseFileService: LicenseFileService;
+  /** Writes the SDK's `api.md`. */
+  apiMdFileService: ApiMdFileService;
   /** Writes `scripts/mock-spec.json`, the spec the SDK's mock server serves. */
   mockSpecFileService: MockSpecFileService;
   /** Writes the SDK's `CONTRIBUTING.md`, `SECURITY.md` and `CODEOWNERS`. */

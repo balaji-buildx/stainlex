@@ -37,6 +37,11 @@ export interface IResourceModel {
    */
   isCustom: boolean;
   /**
+   * `false` for `document: false`: the resource is left out of `api.md` (F34). Its sub-resources
+   * keep their own flag (UNCONFIRMED: whether `document: false` hides them too).
+   */
+  isDocumented: boolean;
+  /**
    * The `type: webhook_unwrap` methods (F17), in the config's source order. A method left out with
    * an Error (no `webhooks`, a missing operation, a body that is not JSON) is not listed.
    */

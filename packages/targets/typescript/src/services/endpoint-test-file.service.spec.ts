@@ -194,6 +194,7 @@ function buildThingsModel(
     excludedTargets: [],
     deprecation: null,
     isCustom: false,
+    isDocumented: true,
     webhookUnwrapMethods: [],
     defaultHeaders: [],
   };

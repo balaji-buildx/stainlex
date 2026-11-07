@@ -301,6 +301,7 @@ export class TargetBuildService {
       return [];
     }
     const {
+      apiMdFileService,
       organisationFilesService,
       licenseFileService,
       readmeFileService,
@@ -312,6 +313,7 @@ export class TargetBuildService {
       licenseFileService.build(inputs.model),
       ...typeScriptPackageFilesService.build(inputs.model),
       readmeFileService.build(inputs.model),
+      apiMdFileService.build(inputs.model),
       statsFileService.build(inputs.model),
     ];
   }
