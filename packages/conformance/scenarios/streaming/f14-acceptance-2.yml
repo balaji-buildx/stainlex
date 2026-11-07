@@ -1,0 +1,18 @@
+fixture: streaming-handlers
+description: 'F14 acceptance 2: an error event matched by an error handler raises an API error carrying the event data.'
+client: {}
+routes:
+  - method: GET
+    path: /events
+    responses:
+      - action: chunks
+        status: 200
+        headers: { content-type: text/event-stream }
+        chunks:
+          - "event: error\ndata: {\"message\":\"overloaded\"}\n\n"
+calls: [{ target: events.stream, mode: consumeStream }]
+expect:
+  requests: [{ method: GET, path: /events, rawQuery: '' }]
+  outcomes: [{ error: { kind: client, errorClass: api, message: { equals: overloaded } } }]
+  origins: [https://api.conformance.invalid]
+divergences: []

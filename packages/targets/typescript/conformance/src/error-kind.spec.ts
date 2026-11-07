@@ -73,6 +73,19 @@ describe('toDriverError', () => {
     });
   });
 
+  it('a status-less APIError, as an SSE error event raises it, is client with the class key api (F14 acceptance 2)', () => {
+    expect(
+      toDriverError(new APIError(undefined, { message: 'overloaded' }, undefined, undefined)),
+    ).toEqual({
+      kind: ErrorKind.client,
+      className: 'APIError',
+      message: 'overloaded',
+      status: null,
+      requestID: null,
+      errorClass: 'api',
+    });
+  });
+
   it("reports the error's own string requestID, and null for any other value", () => {
     const withRequestId = Object.assign(new APIConnectionError({}), { requestID: 'req_1' });
     const withNumericId = Object.assign(new APIConnectionError({}), { requestID: 7 });

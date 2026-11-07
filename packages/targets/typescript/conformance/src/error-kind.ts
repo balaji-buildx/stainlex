@@ -102,16 +102,18 @@ function classifyError(classNames: readonly string[], status: number | null): Er
 }
 
 /**
- * Finds the neutral class key of a status error: the key of the nearest class in its chain that has
- * one. Only a `status` error has a key, because the connection, timeout and abort classes also extend
- * `APIError`, and `api` would misname them.
+ * Finds the neutral class key of a status or client error: the key of the nearest class in its chain
+ * that has one. A `connection`, `timeout` or `abort` error has no key, because those classes also
+ * extend `APIError`, and `api` would misname them. A `client` error keeps one: an `APIError` with no
+ * status, which an SSE `error` event raises (F14 acceptance 2), is `api`, while a `<Client>Error` or a
+ * `TypeError` has no keyed class in its chain and stays `null`.
  *
  * @param classNames - the error's prototype chain, nearest first.
  * @param kind - the kind already decided for it.
- * @returns the key, or `null` for an error that is not a status error.
+ * @returns the key, or `null` for an error that is neither a status nor a keyed client error.
  */
 function resolveErrorClass(classNames: readonly string[], kind: ErrorKind): string | null {
-  if (kind !== ErrorKind.status) {
+  if (kind !== ErrorKind.status && kind !== ErrorKind.client) {
     return null;
   }
   const keyedClassName = classNames.find((className) => errorClassKeys.has(className));

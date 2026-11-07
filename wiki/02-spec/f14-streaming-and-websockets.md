@@ -235,14 +235,14 @@ Stainlex's readings where the sources are silent, each UNCONFIRMED against Stain
   (UNCONFIRMED); `streamingMethodShape` also refuses a configured JSON Lines stream whose line loop reaches no `yield`
   and a `param_discriminator` that is not a boolean (UNCONFIRMED).
 
-**Conformance status** (2026-11-07, M2b task 74; Gate M2-Q41, MB-1, OD-22, OD-30).
+**Conformance status** (2026-11-07, M2b task 74; Gate M2-Q41, MB-1, OD-22, OD-30, OD-39).
 
 Three fixtures in `packages/conformance/fixtures/`, hosts `api.conformance.invalid`: `streaming` (acceptance 1's
 handler list, a dual-mode `messages.create`, and a JSON Lines `batches.results` with a block), `streaming-handlers`
 (`done`, `error`, `break`, `continue` and `yield` on distinct triggers, no fallthrough) and `streaming-default` (no
-`on_event`, an always-streaming `events.tail`, and a JSON Lines `batches.export` with no block). Thirteen scenarios in
+`on_event`, an always-streaming `events.tail`, and a JSON Lines `batches.export` with no block). Fourteen scenarios in
 the `streaming` row pass against the TypeScript target:
-- **Acceptance 1, 3 and 4.** Three events then `[DONE]` give exactly three items. A `break` closes the connection at
+- **Acceptance 1 to 4.** An `event: error` matched by the `error` handler raises a status-less API error (see below). Three events then `[DONE]` give exactly three items. A `break` closes the connection at
   once (`closedByClient`, one item) and a `done` reads to the end (`finished`, one item), each with events still to come
   100 ms apart. A dual-mode call with `stream: false` returns the whole object, and with `stream: true` its events.
 - **Contracts 1 and 3 to 8.** `continue` skips, an unmatched event is skipped, no `on_event` yields every event, a
@@ -250,12 +250,13 @@ the `streaming` row pass against the TypeScript target:
   caller's own `break` releases the connection, a 400 is a status error with no item, a 503 before the stream is
   retried, and JSON Lines with and without a block yield one item per line (with a block, a line split across chunks
   is joined and a blank line is skipped, OD-22).
-- **Not yet met: acceptance 2 as pinned.** The pinned expectation names the error's class (`api`) and message; the
-  harness keys for both (`IExpectedError.errorClass`, `.message`, client tasks 27 and 31) are not on this branch, so the
-  scenario is held back. The runtime does raise a status-less `APIError` whose message is the event's `message`.
-- **Config form.** The configuration reference types `on_event[].event_type` as a string, a list of strings or `null`,
-  so a list holding `null` fails validation. `streaming-handlers` therefore writes `event_type: [message, null]` as two
-  adjacent `yield` handlers, `message` and `null`, which match the same events in the same order.
+- **Config form** (OD-39). The configuration reference types `on_event[].event_type` as a string, a list of strings
+  or `null`, so a list holding `null` fails validation. `streaming-handlers` therefore writes `event_type: [message,
+  null]` as two adjacent `yield` handlers, `message` and `null`, which match the same events in the same order.
+- **Acceptance 2 met** (2026-11-07, after the M2a merge, OD-38 and OD-39(a)). The scenario is committed as pinned: an
+  `event: error` with `{message: overloaded}` gives error kind `client`, `errorClass api` and the message `overloaded`.
+  The TypeScript driver now gives a `client` error its neutral class key too, so a status-less `APIError` is `api`;
+  a `connection`, `timeout` or `abort` error still has none.
 
 ---
 
