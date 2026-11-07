@@ -106,16 +106,19 @@ export async function* readLines(body: AsyncIterable<Bytes>): AsyncGenerator<str
 /**
  * Gives a response's body as an async iterable of chunks, for a reader that is about to stream it.
  *
- * @throws {StainlexError} when the response has no body, after aborting the request: nothing will
- * ever arrive to read.
+ * @throws {StainlexError} when there is no body, after aborting the request: nothing will ever
+ * arrive to read.
  * @internal
  */
-export function requireBodyChunks(response: Response, controller: AbortController): AsyncIterable<Bytes> {
-  if (response.body === null) {
+export function requireBodyChunks(
+  body: ReadableStream<Bytes> | null,
+  controller: AbortController,
+): AsyncIterable<Bytes> {
+  if (body === null) {
     controller.abort();
     throw new StainlexError('The response has no body to stream.');
   }
-  return ReadableStreamToAsyncIterable<Bytes>(response.body);
+  return ReadableStreamToAsyncIterable<Bytes>(body);
 }
 
 /** Gives a chunk as bytes, encoding a string as UTF-8. */

@@ -9,6 +9,7 @@ import {
   ParameterLocation,
   testBaseUrlVariable,
 } from '@stainlex/sdk-model';
+import { resolveSplitParamsBase } from '../constants/streaming-method.constant.js';
 import {
   type IOutputFile,
   type ITargetInspection,
@@ -236,7 +237,8 @@ export class EndpointTestFileService {
    * allow (`TestValueService.selectParamsFields`, T4). An optional params field whose value has no
    * valid derivation is left out; any other such value blocks the test (T11, D4). An operation no
    * test can pass against a mock blocks it alone, and no value is derived
-   * (`TestValueFindingService.findOperationSkip`).
+   * (`TestValueFindingService.findOperationSkip`). A dual-mode stream's first test passes `{}`
+   * (`toArguments`), which its non-streaming overload takes.
    */
   private buildArguments(
     method: IMethodModel,
@@ -277,11 +279,31 @@ export class EndpointTestFileService {
       const key = this.typeScriptNamingService.toPropertyKey(parameter.name);
       return text === null ? [] : [`${key}: ${text}`];
     });
-    const entries = [...composed.result, ...fieldEntries];
     return {
       ...outcome,
-      result: entries.length === 0 ? positional : [...positional, `{ ${entries.join(', ')} }`],
+      result: this.toArguments(method, positional, [...composed.result, ...fieldEntries]),
     };
+  }
+
+  /**
+   * Joins a call's positional arguments and its params object's entries. With no entry, the params
+   * object is left out, unless the method is a dual-mode stream, whose params argument is required
+   * (F14), so it passes `{}`.
+   *
+   * @param method - the method under test.
+   * @param positional - the positional arguments.
+   * @param entries - the params object's entries.
+   * @returns the arguments, in order.
+   */
+  private toArguments(
+    method: IMethodModel,
+    positional: readonly string[],
+    entries: readonly string[],
+  ): string[] {
+    if (entries.length > 0) {
+      return [...positional, `{ ${entries.join(', ')} }`];
+    }
+    return resolveSplitParamsBase(method) === null ? [...positional] : [...positional, '{}'];
   }
 
   /**

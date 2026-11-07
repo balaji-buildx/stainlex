@@ -8,7 +8,10 @@ import {
   toMediaTypeEssence,
 } from '@stainlex/sdk-model';
 
-import { paramsArgumentByLocation } from './params-argument-names.constant.js';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+
+import { mixedParamsArgument, paramsArgumentByLocation } from './params-argument-names.constant.js';
+import { typescriptTarget } from './typescript-target.constant.js';
 
 /**
  * Lists where a params object's fields travel: the places of its params fields (`isParamsField`),
@@ -99,3 +102,66 @@ export const isParamsLocationWritten = (location: ParameterLocation): boolean =>
   location === ParameterLocation.path ||
   location === ParameterLocation.header ||
   paramsArgumentByLocation.has(location);
+
+/**
+ * Names a method's params argument, or returns `null` when there is none: `body` or `query` when
+ * every field travels there, else `params`, which the request destructures (a header field always
+ * is).
+ *
+ * @param subject - the method, for the error message.
+ * @param method - the method.
+ * @returns the argument's name.
+ * @throws UnwritableSdkModelException for params sent where no argument places them, which
+ *   `MethodShapeService.listMethodShapes` lists first.
+ */
+export const resolveParamsArgument = (subject: string, method: IMethodModel): string | null => {
+  const locations = listParamsLocations(method.parameters, method.paramsComposedModels);
+  const [location] = locations;
+  if (location === undefined) {
+    return null;
+  }
+  const unplaced = locations.filter((candidate) => !isParamsLocationWritten(candidate));
+  const fields = method.parameters.filter(isParamsField);
+  const argument = isParamsDestructured(locations, fields)
+    ? mixedParamsArgument
+    : paramsArgumentByLocation.get(location);
+  if (unplaced.length > 0 || argument === undefined) {
+    throw new UnwritableSdkModelException(
+      typescriptTarget,
+      subject,
+      `params sent in ${locations.join(' and ')}`,
+    );
+  }
+  return argument;
+};
+
+/**
+ * Writes a method's params argument. It defaults to `{}` when the caller need not pass it.
+ *
+ * @param subject - the method, for the error message.
+ * @param paramsTypeName - the params type's name: the method's, or a dual-mode method's split base,
+ *   the union of its streaming and non-streaming params (F14).
+ * @param paramsArgument - the argument's name.
+ * @param isParamsRequired - whether the caller must pass it: one of its fields is required or
+ *   soft-required, or the method is dual-mode, whose streaming params require the discriminator.
+ * @returns the argument as TypeScript.
+ * @throws UnwritableSdkModelException as a narrowing guard only: a method with params always has a
+ *   params type name (`MethodTypeNamingService.claimParamsTypeName`), so no finding lists it.
+ */
+export const renderParamsArgument = (
+  subject: string,
+  paramsTypeName: string | null,
+  paramsArgument: string,
+  isParamsRequired: boolean,
+): string => {
+  if (paramsTypeName === null) {
+    throw new UnwritableSdkModelException(
+      typescriptTarget,
+      subject,
+      'non-positional parameters without a params type name',
+    );
+  }
+  return isParamsRequired
+    ? `${paramsArgument}: ${paramsTypeName}`
+    : `${paramsArgument}: ${paramsTypeName} | null | undefined = {}`;
+};

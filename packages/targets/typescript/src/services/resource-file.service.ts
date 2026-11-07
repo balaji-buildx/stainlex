@@ -14,6 +14,7 @@ import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-fi
 import { resolveAcceptMediaType } from '../constants/accept-media-type.constant.js';
 import { resolveContentTypeMediaType } from '../constants/content-type-media-type.constant.js';
 import { paginationFilePath, topLevelFilePath } from '../constants/resource-file-paths.constant.js';
+import { isStreamReturned } from '../constants/streaming-method.constant.js';
 import { isFileArgumentSent, isFileSent } from '../constants/upload-writing.constant.js';
 
 /** The client file, which imports the types of the methods that sit on the client. */
@@ -76,6 +77,7 @@ export class ResourceFileService {
         ...this.buildHeaderImports(filePath, methods),
         this.importFrom(filePath, 'src/internal/request-options.ts', ['RequestOptions']),
         ...this.buildUploadImports(filePath, methods, isFileSent(methods)),
+        ...this.buildStreamImports(filePath, methods),
         ...this.buildPageImports(filePath, methods, model),
         ...children.map((child) =>
           this.parts.sourceFileRendererService.buildNamespaceImport(
@@ -187,6 +189,7 @@ export class ResourceFileService {
     return [
       ...this.buildHeaderImports(clientFilePath, methods),
       ...this.buildUploadImports(clientFilePath, methods, isFileArgumentSent(methods)),
+      ...this.buildStreamImports(clientFilePath, methods),
       ...this.buildPageImports(clientFilePath, methods, model),
       ...(typeNames.length === 0
         ? []
@@ -286,6 +289,24 @@ export class ResourceFileService {
               'stringifyQuery',
             ]),
           ]
+        : []),
+    ];
+  }
+
+  /**
+   * Imports what the file's streaming methods return (F14): `Stream`, and `JSONLDecoder` for a JSON
+   * Lines response with no block (MB-1); none otherwise.
+   */
+  private buildStreamImports(
+    fromPath: string,
+    methods: readonly IMethodModel[],
+  ): ITypeScriptImport[] {
+    return [
+      ...(isStreamReturned(methods, false)
+        ? [this.importFrom(fromPath, 'src/core/streaming.ts', ['Stream'])]
+        : []),
+      ...(isStreamReturned(methods, true)
+        ? [this.importFrom(fromPath, 'src/internal/decoders/jsonl.ts', ['JSONLDecoder'])]
         : []),
     ];
   }

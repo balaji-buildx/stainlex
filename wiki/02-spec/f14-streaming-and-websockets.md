@@ -200,6 +200,36 @@ Stainlex's readings where the sources are silent, each UNCONFIRMED against Stain
 - `stream_event_model` resolves anywhere in the resource tree, as `resources.*.models` links do. The config
   reference's "same resource" rule is not enforced.
 
+
+**TypeScript writer status** (2026-11-07, M2b task 73; AN-M2b 9–10, MB-1, M2-Q41).
+
+- **Dual mode:** `<Base>Base` (every field, the discriminator `boolean`), `<Base>NonStreaming` (`?: false`),
+  `<Base>Streaming` (`: true`) and the union `<Base>`; three overloads returning `APIPromise<R>`,
+  `APIPromise<Stream<E>>` and `APIPromise<Stream<E> | R>`; the call passes `stream: body.stream ?? false`. The params
+  argument is always required, because the streaming params require the discriminator (UNCONFIRMED for params with
+  no required field). The nested types stay in the params type name's namespace.
+- **Always streaming:** `APIPromise<Stream<E>>` with `stream: true`. **JSON Lines without a block** (MB-1):
+  `APIPromise<JSONLDecoder<E>>` through `_thenUnwrap`, with `stream: true` and `__binaryResponse: true`.
+  **JSON Lines with a block:** `APIPromise<Stream<E>>` through `Stream.fromReadableStream(props.response.body, …)`, so
+  the line handlers apply (stainlex's route, UNCONFIRMED; the runtime's `fromReadableStream` takes a `null` body and
+  aborts and throws, as `JSONLDecoder.fromResponse` does).
+- **Handlers:** each `on_event` handler is an `if` in declared order; an `event_type` list is an `||` chain and `null`
+  is `sse.event === null`; a fallthrough handler is written bare, and nothing after it. The JSON Lines loop takes only
+  `data_starts_with` and fallthrough handlers.
+- **Names** (UNCONFIRMED, suggest-and-confirm): an inline event schema is `<Resource><Method>StreamEvent`; the split
+  base and its three names are claimed together, a clash moving all four to `<base><n>`.
+- **`skip: [node]`** writes the event stream or JSON Lines response as an unread binary `Response`, as MB-2 does for
+  an unconfigured event stream (UNCONFIRMED).
+- **`stream_event_model`** must name a model of the method's own resource, as the config reference says; any other
+  link, a parent's or child's included, is `Model/NotFound` (the catalogue has no code of its own; UNCONFIRMED). This
+  replaces the "resolves anywhere" reading above.
+- **Refused** (`streamingMethodShape`, owner `F14 (M3)`, UNCONFIRMED): a dual-mode JSON Lines stream, a dual-mode
+  method whose non-streaming response is not JSON or is unwrapped from an envelope, a `param_discriminator` that is
+  no params field, and a paginated stream. The temporary `streamingMethod` refusal and `nonJsonResponse` are retired.
+- **Generated tests:** an operation whose success response is read as a stream (event stream or JSON Lines) gets
+  its endpoint tests written as skipped, with the reason, because the mock (Prism) has no serializer for those media
+  types and answers 500 (UNCONFIRMED: whether Stainless skips them).
+
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md),

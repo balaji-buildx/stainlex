@@ -1,7 +1,6 @@
 import { APIError, StainlexError } from './error';
 import { readLines, requireBodyChunks, type Bytes } from '../internal/decoders/line';
 import { isAbortError } from '../internal/errors';
-import { ReadableStreamToAsyncIterable } from '../internal/shims';
 import { safeJSON } from '../internal/utils/values';
 
 /**
@@ -63,14 +62,19 @@ export class Stream<Item> implements AsyncIterable<Item> {
 
   /**
    * Reads a newline-delimited body: each non-empty line is one JSON value, which goes through this
-   * SDK's line handlers in their declared order; a line no handler matches is skipped.
+   * SDK's line handlers in their declared order; a line no handler matches is skipped. The body is
+   * not touched until the stream is iterated.
+   *
+   * @throws {StainlexError} when there is no body (a response's `body` may be `null`), after
+   * aborting the request.
    */
   static fromReadableStream<Item>(
-    readableStream: ReadableStream<Bytes>,
+    readableStream: ReadableStream<Bytes> | null,
     controller: AbortController,
   ): Stream<Item> {
+    const chunks = requireBodyChunks(readableStream, controller);
     async function* readLineItems(): AsyncGenerator<Item, void, undefined> {
-      const lines = readLines(ReadableStreamToAsyncIterable(readableStream));
+      const lines = readLines(chunks);
       for await (const line of lines) {
         if (line === '') {
           continue;
@@ -215,7 +219,7 @@ export async function* _iterSSEMessages(
   controller: AbortController,
 ): AsyncGenerator<ServerSentEvent, void, undefined> {
   const sseDecoder = new SSEDecoder();
-  for await (const line of readLines(requireBodyChunks(response, controller))) {
+  for await (const line of readLines(requireBodyChunks(response.body, controller))) {
     const sse = sseDecoder.decode(line);
     if (sse !== null) {
       yield sse;

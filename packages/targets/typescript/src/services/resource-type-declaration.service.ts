@@ -2,7 +2,6 @@ import {
   type IMethodModel,
   type IModelDefinition,
   type ISdkModel,
-  isParamsField,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
@@ -12,12 +11,8 @@ import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant
 import { TypePosition } from '../enums/type-position.enum.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
-import type { ITypeScope } from '../interfaces/i-type-scope.js';
+import type { IResourceTypeDeclarationParts } from '../interfaces/i-resource-type-declaration-parts.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
-import type { ResourceLayoutService } from './resource-layout.service.js';
-import type { TypeDeclarationService } from './type-declaration.service.js';
-import type { TypePositionService } from './type-position.service.js';
-import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /**
  * Declares the types a resource file (or `top-level.ts`) owns, and lists the models those types use:
@@ -39,17 +34,11 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  */
 export class ResourceTypeDeclarationService {
   /**
-   * @param resourceLayoutService - lists the models TypeScript writes.
-   * @param typeDeclarationService - declares each type.
-   * @param typePositionService - builds each type's scope and lists the models a type uses.
-   * @param typeScriptNamingService - names each page alias and page class.
+   * @param parts - lists the models TypeScript writes, declares each type, builds each type's scope
+   *   and lists the models a type uses, names each page alias and page class, and declares each
+   *   method's own types.
    */
-  constructor(
-    private readonly resourceLayoutService: ResourceLayoutService,
-    private readonly typeDeclarationService: TypeDeclarationService,
-    private readonly typePositionService: TypePositionService,
-    private readonly typeScriptNamingService: TypeScriptNamingService,
-  ) {}
+  constructor(private readonly parts: IResourceTypeDeclarationParts) {}
 
   /**
    * Names the types a list of methods declares: each response type with an inferred name, then each
@@ -61,12 +50,13 @@ export class ResourceTypeDeclarationService {
    */
   listMethodTypeNames(methods: readonly IMethodModel[], model: ISdkModel): string[] {
     const declaringMethods = this.listDeclaringMethods(methods);
+    const { methodTypeDeclarationService } = this.parts;
     return [
-      ...declaringMethods.flatMap(({ responseTypeName }) =>
-        responseTypeName === null ? [] : [responseTypeName],
+      ...declaringMethods.flatMap((method) =>
+        methodTypeDeclarationService.listResponseTypeNames(method),
       ),
-      ...declaringMethods.flatMap(({ paramsTypeName }) =>
-        paramsTypeName === null ? [] : [paramsTypeName],
+      ...declaringMethods.flatMap((method) =>
+        methodTypeDeclarationService.listParamsTypeNames(method),
       ),
       ...this.buildPageAliasDeclarations(declaringMethods, model).map(({ name }) => name),
     ];
@@ -83,12 +73,12 @@ export class ResourceTypeDeclarationService {
     resourcePath: readonly string[],
     model: ISdkModel,
   ): ITypeScriptDeclaration[] {
-    const scope = this.typePositionService.buildSharedTypeScope(model.models);
-    return this.resourceLayoutService
+    const scope = this.parts.typePositionService.buildSharedTypeScope(model.models);
+    return this.parts.resourceLayoutService
       .listWrittenModels(resourcePath, model)
       .flatMap((definition) => [
-        this.typeDeclarationService.buildModelDeclaration(definition, scope),
-        ...this.typeDeclarationService.buildNestedNamespaces(
+        this.parts.typeDeclarationService.buildModelDeclaration(definition, scope),
+        ...this.parts.typeDeclarationService.buildNestedNamespaces(
           definition.name,
           definition.nonObjectType === null
             ? [
@@ -118,13 +108,16 @@ export class ResourceTypeDeclarationService {
     model: ISdkModel,
   ): ITypeScriptDeclaration[] {
     const declaringMethods = this.listDeclaringMethods(methods);
-    const requestScope = this.typePositionService.buildScope(TypePosition.request, model.models);
-    const responseScope = this.typePositionService.buildScope(TypePosition.response, model.models);
+    const requestScope = this.parts.typePositionService.buildScope(TypePosition.request, model.models);
+    const responseScope = this.parts.typePositionService.buildScope(TypePosition.response, model.models);
+    const { methodTypeDeclarationService } = this.parts;
     return [
       ...declaringMethods.flatMap((method) =>
-        this.buildResponseDeclarations(method, responseScope),
+        methodTypeDeclarationService.buildResponseDeclarations(method, responseScope),
       ),
-      ...declaringMethods.flatMap((method) => this.buildParamsDeclarations(method, requestScope)),
+      ...declaringMethods.flatMap((method) =>
+        methodTypeDeclarationService.buildParamsDeclarations(method, requestScope),
+      ),
       ...this.buildPageAliasDeclarations(declaringMethods, model),
     ];
   }
@@ -148,7 +141,7 @@ export class ResourceTypeDeclarationService {
         .filter(({ excludedTargets }) => !excludedTargets.includes(typescriptTarget))
         .map(({ name }) => name),
       ...methodLists.flatMap((methods) =>
-        this.listMethodTypeNames(this.resourceLayoutService.listWrittenMethods(methods), model),
+        this.listMethodTypeNames(this.parts.resourceLayoutService.listWrittenMethods(methods), model),
       ),
     ];
   }
@@ -165,7 +158,7 @@ export class ResourceTypeDeclarationService {
     declaringMethods: readonly IMethodModel[],
     model: ISdkModel,
   ): ITypeScriptDeclaration[] {
-    const scope = this.typePositionService.buildScope(TypePosition.response, model.models);
+    const scope = this.parts.typePositionService.buildScope(TypePosition.response, model.models);
     const declarations = new Map<string, ITypeScriptDeclaration>();
     for (const { pagination } of declaringMethods) {
       if (
@@ -174,11 +167,11 @@ export class ResourceTypeDeclarationService {
       ) {
         continue;
       }
-      const name = this.typeScriptNamingService.toPageAliasName(
+      const name = this.parts.typeScriptNamingService.toPageAliasName(
         pagination.itemType.name,
         model.casing,
       );
-      const pageClass = this.typeScriptNamingService.toPascalCase(
+      const pageClass = this.parts.typeScriptNamingService.toPascalCase(
         pagination.schemeName,
         model.casing,
       );
@@ -189,7 +182,7 @@ export class ResourceTypeDeclarationService {
         docComment: null,
         heritage: null,
         members: [],
-        initializer: `${pageClass}<${this.typeDeclarationService.renderType(pagination.itemType, scope)}>`,
+        initializer: `${pageClass}<${this.parts.typeDeclarationService.renderType(pagination.itemType, scope)}>`,
       });
     }
     return [...declarations.values()];
@@ -209,23 +202,24 @@ export class ResourceTypeDeclarationService {
     methods: readonly IMethodModel[],
     model: ISdkModel,
   ): string[] {
-    const requestScope = this.typePositionService.buildScope(TypePosition.request, model.models);
-    const responseScope = this.typePositionService.buildScope(TypePosition.response, model.models);
+    const requestScope = this.parts.typePositionService.buildScope(TypePosition.request, model.models);
+    const responseScope = this.parts.typePositionService.buildScope(TypePosition.response, model.models);
     return [
       ...(ownModelsPath === null
         ? []
-        : this.resourceLayoutService
+        : this.parts.resourceLayoutService
             .listWrittenModels(ownModelsPath, model)
             .flatMap((definition) => this.listDefinitionModelNames(definition, model))),
       ...methods.flatMap((method) => [
         ...(method.responseType === null
           ? []
-          : this.typePositionService.listModelNames(method.responseType, responseScope)),
-        ...this.typePositionService
+          : this.parts.typePositionService.listModelNames(method.responseType, responseScope)),
+        ...this.parts.methodTypeDeclarationService.listEventModelNames(method, responseScope),
+        ...this.parts.typePositionService
           .resolveComposedModels(method.paramsComposedModels, requestScope)
           .map(({ name }) => name),
         ...method.parameters.flatMap((parameter) =>
-          this.typePositionService.listModelNames(parameter.type, requestScope),
+          this.parts.typePositionService.listModelNames(parameter.type, requestScope),
         ),
       ]),
     ];
@@ -247,7 +241,7 @@ export class ResourceTypeDeclarationService {
     model: ISdkModel,
     methodOwnedModelNames: readonly string[],
   ): IUnwritableShape[] {
-    const { resourceLayoutService } = this;
+    const { resourceLayoutService } = this.parts;
     const methods = [
       ...locations.flatMap(({ resource }) =>
         resourceLayoutService.listWrittenMethods(resource.methods),
@@ -285,23 +279,23 @@ export class ResourceTypeDeclarationService {
    * @returns the model names, with repeats.
    */
   listDefinitionModelNames(definition: IModelDefinition, model: ISdkModel): string[] {
-    const responseScope = this.typePositionService.buildScope(TypePosition.response, model.models);
+    const responseScope = this.parts.typePositionService.buildScope(TypePosition.response, model.models);
     return [
       ...(definition.aliasOf === null ? [] : [definition.aliasOf]),
       ...definition.composedModels.map(({ name }) => name),
-      ...this.typePositionService.listInheritedPropertyModelNames(definition, responseScope),
+      ...this.parts.typePositionService.listInheritedPropertyModelNames(definition, responseScope),
       ...definition.unmergedTypes.flatMap((type) =>
-        this.typePositionService.listModelNames(type, responseScope),
+        this.parts.typePositionService.listModelNames(type, responseScope),
       ),
       ...definition.properties.flatMap((property) =>
-        this.typePositionService.listModelNames(property.type, responseScope),
+        this.parts.typePositionService.listModelNames(property.type, responseScope),
       ),
       ...(definition.additionalProperties === null
         ? []
-        : this.typePositionService.listModelNames(definition.additionalProperties, responseScope)),
+        : this.parts.typePositionService.listModelNames(definition.additionalProperties, responseScope)),
       ...(definition.nonObjectType === null
         ? []
-        : this.typePositionService.listModelNames(definition.nonObjectType, responseScope)),
+        : this.parts.typePositionService.listModelNames(definition.nonObjectType, responseScope)),
     ];
   }
 
@@ -316,51 +310,5 @@ export class ResourceTypeDeclarationService {
           (earlier) => (earlier.aliasOf ?? earlier.name) === (method.aliasOf ?? method.name),
         ) === index,
     );
-  }
-
-  /** Declares a method's response type when it has an inferred name, written in a response scope. */
-  private buildResponseDeclarations(
-    { responseTypeName, responseType }: IMethodModel,
-    responseScope: ITypeScope,
-  ): ITypeScriptDeclaration[] {
-    if (responseTypeName === null || responseType === null) {
-      return [];
-    }
-    return [
-      this.typeDeclarationService.buildResponseDeclaration(
-        responseTypeName,
-        responseType,
-        responseScope,
-      ),
-      ...this.typeDeclarationService.buildNestedNamespaces(
-        responseTypeName,
-        this.typeDeclarationService.toResponseHolders(responseType, null),
-        responseScope,
-      ),
-    ];
-  }
-
-  /** Declares a method's params type when it has one, written in a request scope. */
-  private buildParamsDeclarations(
-    { paramsTypeName, parameters, paramsComposedModels }: IMethodModel,
-    requestScope: ITypeScope,
-  ): ITypeScriptDeclaration[] {
-    if (paramsTypeName === null) {
-      return [];
-    }
-    const fields = parameters.filter(isParamsField);
-    return [
-      this.typeDeclarationService.buildParamsDeclaration(
-        paramsTypeName,
-        fields,
-        paramsComposedModels,
-        requestScope,
-      ),
-      ...this.typeDeclarationService.buildNestedNamespaces(
-        paramsTypeName,
-        this.typeDeclarationService.toParamsProperties(fields),
-        requestScope,
-      ),
-    ];
   }
 }

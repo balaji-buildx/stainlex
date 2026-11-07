@@ -9,16 +9,15 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
  * plan does not pin (the HTTP verbs, the media types, the layout collisions, the client member
  * collisions, a type nested past `typeNestingLimit`) is the
  * closest feature page's, UNCONFIRMED (D38). Since M2b task 69, an NDJSON request body waits for M3
- * (M2-Q22), an SSE or JSON Lines response for F14's writer later in M2 (task 73; ruling R29 names
- * no `M2b` owner, so it is `F14 (M2)`), and an `x-stainless-only` conflict between generated
- * targets for phase 2 (MB-5).
+ * (M2-Q22), and an `x-stainless-only` conflict between generated targets for phase 2 (MB-5). Since
+ * M2b task 73 streaming methods are written; the forms it does not write wait for M3 (UNCONFIRMED,
+ * the plan pins no owner for them).
  */
 const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.jsonBodyWithoutFields]: 'F19 (phase 2)',
   [UnwritableShapeKind.fileInDeclaredModel]: 'F15 (M2)',
   [UnwritableShapeKind.httpMethod]: 'F21 (M2)',
   [UnwritableShapeKind.nonJsonRequestBody]: 'F15 (M3)',
-  [UnwritableShapeKind.nonJsonResponse]: 'F14 (M2)',
   [UnwritableShapeKind.paginatedMultipartBody]: 'F15 (M2)',
   [UnwritableShapeKind.excludedMediaType]: 'F15 (phase 2)',
   [UnwritableShapeKind.excludedResponseMediaType]: 'F15 (phase 2)',
@@ -52,7 +51,7 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.webSocketPathParameter]: 'F14 (M2)',
   [UnwritableShapeKind.webSocketEventShape]: 'F14 (M2)',
   [UnwritableShapeKind.webSocketTypeNameClash]: 'F14 (M2)',
-  [UnwritableShapeKind.streamingMethod]: 'F14 (M2)',
+  [UnwritableShapeKind.streamingMethodShape]: 'F14 (M3)',
   [UnwritableShapeKind.webhookKeyOptionType]: 'F17 (M2)',
   [UnwritableShapeKind.webhookEventTypeNameClash]: 'F17 (M2)',
 };

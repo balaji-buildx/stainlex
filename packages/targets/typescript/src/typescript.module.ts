@@ -24,26 +24,18 @@ import { PageNavigationService } from './services/page-navigation.service.js';
 import { PaginationFileService } from './services/pagination-file.service.js';
 import { PathParameterShapeService } from './services/path-parameter-shape.service.js';
 import { PrettierFormatter } from './services/prettier.formatter.js';
-import { RequestEntryService } from './services/request-entry.service.js';
-import { ResourceFileService } from './services/resource-file.service.js';
 import { ResourceIndexFileService } from './services/resource-index-file.service.js';
-import { ResourceLayoutService } from './services/resource-layout.service.js';
-import { ResourceMethodService } from './services/resource-method.service.js';
-import { ResourceTypeDeclarationService } from './services/resource-type-declaration.service.js';
 import { RuntimeFilesService } from './services/runtime-files.service.js';
 import { MultipartFormatFillService } from './services/multipart-format-fill.service.js';
 import { StreamingHandlerFillService } from './services/streaming-handler-fill.service.js';
 import { SourceFileRendererService } from './services/source-file-renderer.service.js';
 import type { TypeDeclarationService } from './services/type-declaration.service.js';
-import type { TypePositionService } from './services/type-position.service.js';
 import { TypeScriptNamingService } from './services/typescript-naming.service.js';
 import type { TypeShapeService } from './services/type-shape.service.js';
 import { TypeScriptConformanceDriver } from './services/typescript.conformance-driver.js';
 import { TypeScriptWriter } from './services/typescript.writer.js';
 import { UnwritableShapeFinderService } from './services/unwritable-shape-finder.service.js';
-import { MethodOwnedTypeService } from './services/method-owned-type.service.js';
-import { WebhookMethodService } from './services/webhook-method.service.js';
-import { WebSocketFileService } from './services/web-socket-file.service.js';
+import { createResourceServices } from './typescript-resource.module.js';
 import { createTypeServices } from './typescript-type.module.js';
 
 /**
@@ -241,7 +233,10 @@ function createClientFileParts(
     clientFileService,
     clientBaseTemplateService,
     runtimeFilesService,
-    streamingHandlerFillService: new StreamingHandlerFillService(clientBaseTemplateService),
+    streamingHandlerFillService: new StreamingHandlerFillService(
+      clientBaseTemplateService,
+      new LiteralTypeService(),
+    ),
     multipartFormatFillService: new MultipartFormatFillService(clientBaseTemplateService),
   };
 }
@@ -264,72 +259,6 @@ function createPaginationFileService(
     pageNavigationService,
     sourceFileRendererService,
   );
-}
-
-/**
- * Wires the services that write a resource's file: the layout, the method writer, the type
- * declarations and the file writer.
- *
- * @param typeScriptNamingService - cases method and file names.
- * @param sourceFileRendererService - renders the file's declarations.
- * @param typeDeclarationService - declares and writes the types.
- * @param typePositionService - builds the scope each type is written in.
- * @returns the layout, the method, the type declaration, the resource file and the WebSocket file
- *   services.
- */
-function createResourceServices(
-  typeScriptNamingService: TypeScriptNamingService,
-  sourceFileRendererService: SourceFileRendererService,
-  typeDeclarationService: TypeDeclarationService,
-  typePositionService: TypePositionService,
-): IResourceServices {
-  const resourceLayoutService = new ResourceLayoutService(typeScriptNamingService);
-  const resourceMethodService = new ResourceMethodService({
-    typeScriptNamingService,
-    typeDeclarationService,
-    typePositionService,
-    sourceFileRendererService,
-    requestEntryService: new RequestEntryService(typeScriptNamingService, typeDeclarationService),
-    literalTypeService: new LiteralTypeService(),
-  });
-  const resourceTypeDeclarationService = new ResourceTypeDeclarationService(
-    resourceLayoutService,
-    typeDeclarationService,
-    typePositionService,
-    typeScriptNamingService,
-  );
-  const methodOwnedTypeService = new MethodOwnedTypeService(
-    resourceTypeDeclarationService,
-    typeDeclarationService,
-    typePositionService,
-    typeScriptNamingService,
-  );
-  const webhookMethodService = new WebhookMethodService(
-    typeScriptNamingService,
-    sourceFileRendererService,
-    methodOwnedTypeService,
-  );
-  return {
-    resourceLayoutService,
-    resourceMethodService,
-    webhookMethodService,
-    resourceTypeDeclarationService,
-    methodOwnedTypeService,
-    resourceFileService: new ResourceFileService({
-      resourceLayoutService,
-      resourceTypeDeclarationService,
-      methodOwnedTypeService,
-      resourceMethodService,
-      sourceFileRendererService,
-      webhookMethodService,
-    }),
-    webSocketFileService: new WebSocketFileService(
-      resourceLayoutService,
-      typeScriptNamingService,
-      sourceFileRendererService,
-      methodOwnedTypeService,
-    ),
-  };
 }
 
 /**

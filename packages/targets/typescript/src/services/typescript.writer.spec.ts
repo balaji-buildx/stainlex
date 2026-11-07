@@ -508,7 +508,7 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
-  it('lists a JSON Lines response rather than typing it void (F14)', () => {
+  it('lists nothing for a JSON Lines response, which is written as a stream or, unstreamed, read unread (F14, M2b task 73)', () => {
     const jsonLinesModel = withMethods((method) => ({
       ...method,
       responseType: method.name === 'retrieve' ? null : method.responseType,
@@ -517,14 +517,7 @@ describe('TypeScriptWriter', () => {
       responseKind: method.name === 'retrieve' ? ResponseKind.jsonl : method.responseKind,
     }));
 
-    expect(findShapes(jsonLinesModel)).toEqual([
-      expect.objectContaining({
-        kind: UnwritableShapeKind.nonJsonResponse,
-        specPointer: '/paths/~1accounts~1{account_id}/get',
-        owner: 'F14 (M2)',
-        description: 'method accounts.retrieve: success response sent as application/x-jsonl',
-      }),
-    ]);
+    expect(findShapes(jsonLinesModel)).toEqual([]);
   });
 
   it('lists nothing for a multipart body or a binary response, which are written (F15, M2b task 69)', () => {

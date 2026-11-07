@@ -407,7 +407,7 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     });
   });
 
-  it('writes an event stream without a streaming block as a binary response (MB-2), and refuses one with a block (F14)', async () => {
+  it('writes an event stream without a streaming block as a binary response (MB-2), and one with a block as a Stream (F14)', async () => {
     const plain = await buildModel(['      events: get /events']);
     const streamed = await buildModel([
       '      events: { endpoint: get /events, streaming: { param_discriminator: null } }',
@@ -421,12 +421,10 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     expect(resource).toContain(
       "{ ...options, headers: buildHeaders([{ Accept: 'text/event-stream' }, options?.headers]), __binaryResponse: true }",
     );
-    expect(typeScriptWriter.findUnwritableShapes(streamed).map(({ kind }) => kind)).toEqual(
-      expect.arrayContaining([
-        UnwritableShapeKind.streamingMethod,
-        UnwritableShapeKind.nonJsonResponse,
-      ]),
-    );
+    expect(typeScriptWriter.findUnwritableShapes(streamed)).toEqual([]);
+    expect(
+      squash(contentOf(await typeScriptWriter.write(streamed, context), 'src/resources/files.ts')),
+    ).toContain('events(options?: RequestOptions): APIPromise<Stream<');
   });
 
   it('inspects an upload in full: its tests send a file through toFile and nothing is refused', async () => {

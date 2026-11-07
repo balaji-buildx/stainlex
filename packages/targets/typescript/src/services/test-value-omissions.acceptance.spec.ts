@@ -404,6 +404,41 @@ describe('an operation no mock answers with success (T16)', () => {
   });
 });
 
+describe('an operation whose response is read as a stream (F14, M2b task 73)', () => {
+  /** `post` answers JSON Lines (MB-1), which the mock has no serializer for; `put` answers 204. */
+  const specYaml = [
+    'openapi: 3.0.3',
+    'info: { title: Tail API, version: 1.0.0 }',
+    'paths:',
+    '  /tails:',
+    '    post:',
+    "      responses: { '200': { description: Lines., content: { application/x-jsonl: { schema: { type: object } } } } }",
+    '    put:',
+    "      responses: { '204': { description: Done. } }",
+  ].join('\n');
+
+  it('generates the stream tests as skipped, with a reason, and keeps the others', async () => {
+    const { tests, warnings, shapes } = await writeTailsTests(specYaml);
+    const reason = 'the operation is a stream (application/x-jsonl), which the mock cannot serve';
+
+    expect(shapes).toEqual([]);
+    expect(tests).toContain(
+      [
+        `  // skipped: ${reason}`,
+        "  test.skip('create: only required params', async () => {});",
+      ].join('\n'),
+    );
+    expect(tests).toContain("test('update: only required params', async () => {");
+    expect(warnings).toEqual([
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: '/paths/~1tails/post',
+        description: `method tails.create: the test is skipped, because ${reason}`,
+      },
+    ]);
+  });
+});
+
 describe('an operation whose only security alternative is `{}`, no authentication (T17, ruling I1)', () => {
   /** `post` needs no authentication; `put` accepts a bearer token or none. */
   const specYaml = [

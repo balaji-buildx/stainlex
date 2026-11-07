@@ -27,18 +27,23 @@ const clientFilePath = 'src/client.ts';
 
 /**
  * A module of the SDK runtime. The client base template imports every runtime binding the client
- * and its own methods use, except the upload ones (`uploadModuleSpecifiers`), so the client's
- * imports never name one a second time.
+ * and its own methods use, except the upload and stream ones (`methodModuleSpecifiers`), so the
+ * client's imports never name one a second time.
  */
 const runtimeModuleSpecifierPattern = /^\.\/(core|internal)\//;
 
 /**
  * The runtime modules a `$client` method may import from that the client base template does not
- * already import those bindings from: `Uploadable` and `multipartFormRequestOptions` (F15). Their
- * imports are kept beside the template's; a second import of `./internal/uploads` names other
- * bindings than the template's, so none is declared twice.
+ * already import those bindings from: `Uploadable` and `multipartFormRequestOptions` (F15), and
+ * `Stream` and `JSONLDecoder` (F14). Their imports are kept beside the template's; a second import
+ * of `./internal/uploads` names other bindings than the template's, so none is declared twice.
  */
-const uploadModuleSpecifiers: readonly string[] = ['./core/uploads', './internal/uploads'];
+const methodModuleSpecifiers: readonly string[] = [
+  './core/uploads',
+  './internal/uploads',
+  './core/streaming',
+  './internal/decoders/jsonl',
+];
 
 /**
  * Builds `src/client.ts`, the filled client base followed by the client class, and `src/index.ts`,
@@ -175,7 +180,7 @@ export class ClientFileService implements IClientBaseSlotWriter {
         .filter(
           ({ moduleSpecifier }) =>
             !runtimeModuleSpecifierPattern.test(moduleSpecifier) ||
-            uploadModuleSpecifiers.includes(moduleSpecifier),
+            methodModuleSpecifiers.includes(moduleSpecifier),
         ),
     ];
     return this.sourceFileRendererService

@@ -21,7 +21,7 @@ export class JSONLDecoder<T> {
    * @throws {StainlexError} when the response has no body to read, after aborting the request.
    */
   static fromResponse<T>(response: Response, controller: AbortController): JSONLDecoder<T> {
-    return new JSONLDecoder<T>(requireBodyChunks(response, controller), controller);
+    return new JSONLDecoder<T>(requireBodyChunks(response.body, controller), controller);
   }
 
   async *[Symbol.asyncIterator](): AsyncGenerator<T, void, undefined> {

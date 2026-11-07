@@ -7,6 +7,7 @@ import {
   ParameterLocation,
   RequestEncoding,
   ResponseKind,
+  StreamFormat,
   UnmodelledShapeKind,
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
@@ -23,6 +24,10 @@ import {
   bodyArgument,
   paramsArgumentByLocation,
 } from '../constants/params-argument-names.constant.js';
+import {
+  findDiscriminatorField,
+  findWrittenStreaming,
+} from '../constants/streaming-method.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import {
@@ -161,56 +166,71 @@ export class MethodShapeService {
   }
 
   /**
-   * Lists a request body or success response the writer does not send or read yet: an NDJSON body
-   * (M2-Q22), and an event-stream or JSON Lines response (F14). JSON, multipart, form-urlencoded,
-   * binary and text bodies, and JSON, binary and text responses, are written (F15, M2b task 69).
+   * Lists a request body the writer does not send yet: an NDJSON body (M2-Q22). JSON, multipart,
+   * form-urlencoded, binary and text bodies are written (F15, M2b task 69), and so is every
+   * response: JSON, binary and text ones (task 69), and event-stream and JSON Lines ones, as streams
+   * or, when the method's streaming skips TypeScript, as an unread binary `Response` (task 73).
    *
    * @remarks
-   * Without these, an NDJSON body would be written with no body parameter and an event-stream or
-   * JSONL response typed `void`: code that compiles and cannot work (P1).
+   * Without this, an NDJSON body would be written with no body parameter: code that compiles and
+   * cannot work (P1).
    */
   private listBodyShapes(method: IMethodModel, shape: MethodShapeFactory): IUnwritableShape[] {
-    const { requestMediaType, responseMediaType, requestEncoding, responseKind } = method;
-    const isResponseUnread =
-      responseKind === ResponseKind.sse || responseKind === ResponseKind.jsonl;
-    return [
-      ...(requestEncoding === RequestEncoding.ndjson
-        ? [
-            shape(
-              UnwritableShapeKind.nonJsonRequestBody,
-              `request body sent as ${requestMediaType ?? ''}`,
-            ),
-          ]
-        : []),
-      ...(isResponseUnread
-        ? [
-            shape(
-              UnwritableShapeKind.nonJsonResponse,
-              `success response sent as ${responseMediaType ?? ''}`,
-            ),
-          ]
-        : []),
-    ];
+    return method.requestEncoding === RequestEncoding.ndjson
+      ? [
+          shape(
+            UnwritableShapeKind.nonJsonRequestBody,
+            `request body sent as ${method.requestMediaType ?? ''}`,
+          ),
+        ]
+      : [];
   }
 
   /**
-   * Lists a method the SDK model marks as streaming, unless its `streaming` skips TypeScript.
-   *
-   * @remarks
-   * Temporary (F14, M2b task 71): the writer does not write `Stream` or `JSONLDecoder` methods
-   * until task 73, which retires this refusal. Without it, a dual-mode method whose chosen response
-   * is JSON would be written as a plain JSON method with streaming silently dropped (P1).
+   * Lists a streaming method (F14) in a form the writer does not write: a paginated stream, whose
+   * page request cannot read events; and for a dual-mode method, a JSON Lines stream (its
+   * `stream: true` request would be read as server-sent events), a non-streaming response that is
+   * not JSON or is unwrapped from an envelope (its overloads type it as the plain JSON result), and
+   * a `param_discriminator` that is no params field (the call reads it from the params argument).
    */
   private listStreamingShapes(method: IMethodModel, shape: MethodShapeFactory): IUnwritableShape[] {
-    const { streaming } = method;
-    if (streaming === null || streaming.excludedTargets.includes(typescriptTarget)) {
+    const streaming = findWrittenStreaming(method);
+    if (streaming === null) {
       return [];
     }
+    const reasons = [
+      ...(method.pagination === null ? [] : ['paginated streaming method']),
+      ...(streaming.paramDiscriminator === null
+        ? []
+        : this.listDualModeReasons(method, streaming.format, streaming.paramDiscriminator)),
+    ];
+    return reasons.map((reason) => shape(UnwritableShapeKind.streamingMethodShape, reason));
+  }
+
+  /**
+   * Says why the writer cannot write a dual-mode streaming method, as `listStreamingShapes` lists.
+   *
+   * @param method - the method.
+   * @param format - how it streams.
+   * @param discriminator - its `param_discriminator`.
+   * @returns the reasons; none when it is written.
+   */
+  private listDualModeReasons(
+    method: IMethodModel,
+    format: StreamFormat,
+    discriminator: string,
+  ): string[] {
     return [
-      shape(
-        UnwritableShapeKind.streamingMethod,
-        `the TypeScript streaming method (${streaming.format}) is not written yet`,
-      ),
+      ...(format === StreamFormat.jsonl ? ['dual-mode JSON Lines stream'] : []),
+      ...(method.responseKind === ResponseKind.json
+        ? []
+        : [`dual-mode stream whose non-streaming response is not JSON (${method.responseKind})`]),
+      ...(method.responseEnvelopeProperty === null
+        ? []
+        : ['dual-mode stream whose non-streaming response is unwrapped from an envelope']),
+      ...(findDiscriminatorField(method, discriminator) === undefined
+        ? [`param_discriminator ${discriminator} is not a params field`]
+        : []),
     ];
   }
 

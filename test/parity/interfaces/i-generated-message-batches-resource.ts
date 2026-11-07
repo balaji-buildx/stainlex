@@ -4,4 +4,6 @@
 export interface IGeneratedMessageBatchesResource {
   /** `GET /v1/messages/batches/{message_batch_id}`. */
   retrieve(messageBatchId: string): Promise<unknown>;
+  /** `GET /v1/messages/batches/{message_batch_id}/results`, a JSON Lines download, from M2b. */
+  results(messageBatchId: string): Promise<unknown>;
 }

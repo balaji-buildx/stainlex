@@ -61,7 +61,7 @@ resources:
       message_stop_event: MessageStopEvent
       content_block_delta_event: ContentBlockDeltaEvent
     methods:
-      create: post /v1/messages
+      create: { endpoint: post /v1/messages, streaming: { param_discriminator: stream } }
       count_tokens: post /v1/messages/count_tokens
     subresources:
       batches:
@@ -70,6 +70,7 @@ resources:
           message_batch_individual_response: MessageBatchIndividualResponse
         methods:
           retrieve: get /v1/messages/batches/{message_batch_id}
+          results: get /v1/messages/batches/{message_batch_id}/results
   models:
     models:
       capability_support: CapabilitySupport

@@ -24,11 +24,6 @@ export enum UnwritableShapeKind {
    */
   nonJsonRequestBody = 'nonJsonRequestBody',
   /**
-   * A success response no reader handles yet. Since M2b (task 69) binary and text responses are
-   * read, so only an event stream (SSE) and JSON Lines are (F14).
-   */
-  nonJsonResponse = 'nonJsonResponse',
-  /**
    * A paginated method whose request body is multipart (F15): the page request is sent with plain
    * options, so its body would not be encoded as a form (M2b task 69).
    */
@@ -148,11 +143,11 @@ export enum UnwritableShapeKind {
    */
   webSocketTypeNameClash = 'webSocketTypeNameClash',
   /**
-   * A method the SDK model marks as streaming (F14): its `streaming` block, or a JSON Lines response
-   * (MB-1). Temporary: M2b task 73 writes streaming methods and retires this refusal, so a dual-mode
-   * method is never written as a plain JSON method in the meantime (P1).
+   * A streaming method (F14) in a form the writer does not write (M2b task 73): a dual-mode JSON
+   * Lines stream, a dual-mode method whose non-streaming response is not JSON or is unwrapped from
+   * an envelope, a `param_discriminator` that is no params field, or a paginated stream.
    */
-  streamingMethod = 'streamingMethod',
+  streamingMethodShape = 'streamingMethodShape',
   /**
    * A webhook-unwrap method (F17) whose key option is not a string: `standardwebhooks` builds its
    * verifier from a string key.

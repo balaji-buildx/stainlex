@@ -2,6 +2,7 @@ import {
   declaresSuccessResponse,
   type IMethodModel,
   type IPropertyModel,
+  ResponseKind,
 } from '@stainlex/sdk-model';
 
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
@@ -11,6 +12,9 @@ import type { TestValue } from '../interfaces/i-test-value.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import { UnwritableShapeKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
+
+/** The response kinds read as a stream (F14), which the mock has no serializer for. */
+const streamedResponseKinds: readonly ResponseKind[] = [ResponseKind.sse, ResponseKind.jsonl];
 
 /**
  * Records the values `TestValueService` cannot give as findings for the unwritable-shape finder,
@@ -158,7 +162,9 @@ export class TestValueFindingService {
    * WebSocket upgrade (T16). An operation whose only security alternative is `{}` (no
    * authentication) still sends the configured credentials at runtime, which the mock refuses; only
    * its tests are skipped (T17, F11, ruling I1). One that also accepts credentials keeps its tests.
-   * Whether Stainless skips either is UNCONFIRMED.
+   * An operation whose success response is read as a stream, an event stream or JSON Lines (F14), is
+   * one the mock has no serializer for (Prism answers 500, "Cannot find serializer"), so its tests
+   * are skipped too (M2b task 73). Whether Stainless skips any of them is UNCONFIRMED.
    *
    * @returns the reason, or `null` when the operation's tests can run.
    */
@@ -168,6 +174,9 @@ export class TestValueFindingService {
       return responseStatuses.includes('101')
         ? 'a WebSocket upgrade (101), which no mock answers'
         : 'declared with no success response, so no mock answers it';
+    }
+    if (streamedResponseKinds.includes(method.responseKind)) {
+      return `a stream (${method.responseMediaType ?? ''}), which the mock cannot serve`;
     }
     const isUnauthenticated =
       securityAlternatives.length > 0 &&

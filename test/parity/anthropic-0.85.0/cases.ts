@@ -8,6 +8,7 @@ import type { IBuildCase } from '../interfaces/i-build-case.js';
 import type { IDownloadedFile } from '../interfaces/i-downloaded-file.js';
 import type { IGeneratedClient } from '../interfaces/i-generated-client.js';
 import type { IGeneratedFilesResource } from '../interfaces/i-generated-files-resource.js';
+import type { IGeneratedMessageBatchesResource } from '../interfaces/i-generated-message-batches-resource.js';
 import type { IGeneratedMessagesResource } from '../interfaces/i-generated-messages-resource.js';
 import type { IGeneratedRequestOptions } from '../interfaces/i-generated-request-options.js';
 import type { IInjectedResponse } from '../interfaces/i-injected-response.js';
@@ -258,47 +259,13 @@ const m0WireCases: readonly IWireCase[] = [
  * `unwritableSdkModel` exception.
  *
  * @remarks
- * The streaming refusal uses the documented method-level `streaming` key (F14). Streaming is never
- * guessed from a body property named `stream`. The multipart and binary refusals were retired at M2b
- * (2026-11-07, task 69), when F15's writer lifted them: `m2bWireCases` replaces them.
+ * Every M0 refusal has been retired for the wire case of its feature. The multipart and binary
+ * refusals went at M2b (2026-11-07, task 69), when F15's writer lifted them. The JSON Lines and
+ * streaming refusals (`refuse.jsonl-response`, `refuse.streaming-config`) went at M2b (2026-11-07,
+ * task 73), when F14's writer lifted them: `wire.messages.batches.results.jsonl` and
+ * `wire.messages.create.streaming` replace them. The list stays for the refusals later milestones add.
  */
-const m0RefuseCases: readonly IRefuseCase[] = [
-  {
-    id: 'refuse.jsonl-response',
-    kind: ParityCaseKind.refuse,
-    dueAt: Milestone.m0,
-    needsRealConfig: false,
-    resourcesYaml:
-      'messages_batches:\n  methods:\n    results: get /v1/messages/batches/{message_batch_id}/results\n',
-    expectedRefusal: {
-      code: 'Unsupported/NotYetWritten',
-      messageFragment:
-        'method messages_batches.results: success response sent as application/x-jsonl',
-    },
-  },
-  // 2026-11-07 (M2b task 71): F14 now honours `streaming`, so the case is refused by the TypeScript
-  // writer's temporary `streamingMethod` shape instead of `Config/NotYetHonoured`. Task 73 writes
-  // streaming methods and retires this case for `wire.messages.create.streaming`.
-  {
-    id: 'refuse.streaming-config',
-    kind: ParityCaseKind.refuse,
-    dueAt: Milestone.m0,
-    needsRealConfig: false,
-    resourcesYaml: [
-      'messages:',
-      '  methods:',
-      '    create:',
-      '      endpoint: post /v1/messages',
-      '      streaming: { param_discriminator: stream }',
-      '',
-    ].join('\n'),
-    expectedRefusal: {
-      code: 'Unsupported/NotYetWritten',
-      messageFragment:
-        'method messages.create: the TypeScript streaming method (sse) is not written yet',
-    },
-  },
-];
+const m0RefuseCases: readonly IRefuseCase[] = [];
 
 /** The adapted build of the derived config passes its own generated tests against Prism. */
 const m0BuildCase: IBuildCase = {
@@ -489,6 +456,125 @@ const m2bWireCases: readonly IWireCase[] = [
   },
 ];
 
+/** The batch whose results the JSON Lines case downloads. */
+const batchId = 'msgbatch_parity';
+
+/**
+ * The event stream both SDKs read: two events the reference SDK yields (its `Stream` keeps only
+ * named message and content-block events), as the API sends them. Prism cannot serve it: the spec
+ * gives `POST /v1/messages` no `text/event-stream` response.
+ */
+const eventStreamResponse: IInjectedResponse = {
+  status: 200,
+  headers: { 'content-type': 'text/event-stream' },
+  body: [
+    'event: message_start',
+    'data: {"type":"message_start","message":{"id":"msg_parity","type":"message","role":"assistant","content":[]}}',
+    '',
+    'event: message_stop',
+    'data: {"type":"message_stop"}',
+    '',
+    '',
+  ].join('\n'),
+  delayMs: 0,
+};
+
+/** The JSON Lines body both SDKs read: two results, one per line, with no blank line. */
+const jsonLinesResponse: IInjectedResponse = {
+  status: 200,
+  headers: { 'content-type': 'application/x-jsonl' },
+  body: [
+    '{"custom_id":"first","result":{"type":"succeeded"}}',
+    '{"custom_id":"second","result":{"type":"canceled"}}',
+    '',
+  ].join('\n'),
+  delayMs: 0,
+};
+
+/**
+ * Whether a value can be read with `for await`.
+ *
+ * @param value - what an SDK resolved to.
+ * @returns `true` for an async iterable, such as a `Stream` or a `JSONLDecoder`.
+ */
+function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
+  return typeof value === 'object' && value !== null && Symbol.asyncIterator in value;
+}
+
+/**
+ * Reads every item a stream gives, so the result aspect compares items, not stream objects.
+ *
+ * @param stream - what an SDK resolved to.
+ * @returns the items, in order.
+ * @throws Error when the SDK did not resolve to a stream.
+ */
+async function collectItems(stream: unknown): Promise<unknown[]> {
+  if (!isAsyncIterable(stream)) {
+    throw new Error('The SDK did not resolve to a stream.');
+  }
+  const items: unknown[] = [];
+  for await (const item of stream) {
+    items.push(item);
+  }
+  return items;
+}
+
+/**
+ * Returns the generated SDK's `messages.batches` resource.
+ *
+ * @param client - the generated client.
+ * @returns the resource.
+ * @throws Error while the build does not write it.
+ */
+function requireBatches(client: IGeneratedClient): IGeneratedMessageBatchesResource {
+  const batches = requireMessages(client).batches;
+  if (batches === undefined) {
+    throw new Error('The generated SDK has no messages.batches resource yet.');
+  }
+  return batches;
+}
+
+/**
+ * M2b wire cases (task 73): a dual-mode `messages.create` streamed as server-sent events, and the
+ * JSON Lines download of `messages.batches.results`, each read to its items. Each replaces the
+ * `refuse.*` case of its feature.
+ *
+ * @remarks
+ * The reference SDK's `messages.batches.results` is custom code: it retrieves the batch and
+ * downloads its `results_url`, which the generated method cannot know. The real call therefore uses
+ * the reference client's own `get` with the options its generated JSON Lines methods send (AN-M2b 9),
+ * and reads the lines itself; the request compared is the download.
+ */
+const m2bStreamingCases: readonly IWireCase[] = [
+  {
+    ...wireDefaults,
+    id: 'wire.messages.create.streaming',
+    dueAt: Milestone.m2b,
+    aspects: [WireAspect.request, WireAspect.attempts, WireAspect.error, WireAspect.result],
+    injectedResponses: [eventStreamResponse],
+    callReal: async (client) =>
+      collectItems(await client.messages.create({ ...helloBody, max_tokens: 16, stream: true })),
+    callGenerated: async (client) =>
+      collectItems(await requireMessages(client).create({ ...helloBody, stream: true })),
+  },
+  {
+    ...wireDefaults,
+    id: 'wire.messages.batches.results.jsonl',
+    dueAt: Milestone.m2b,
+    aspects: [WireAspect.request, WireAspect.attempts, WireAspect.error, WireAspect.result],
+    injectedResponses: [jsonLinesResponse],
+    callReal: async (client): Promise<unknown> => {
+      const response = await client.get<Response>(`/v1/messages/batches/${batchId}/results`, {
+        headers: { Accept: 'application/binary' },
+        __binaryResponse: true,
+      });
+      const lines = (await response.text()).split('\n').filter((line) => line !== '');
+      return lines.map((line): unknown => JSON.parse(line));
+    },
+    callGenerated: async (client) => collectItems(await requireBatches(client).results(batchId)),
+  },
+];
+
 /** The `api.md` headings the M1 derived config builds (derivation log, M1 row). */
 const m1ApiMdHeadings: readonly string[] = ['Messages', 'Messages > Batches', 'Models'];
 
@@ -533,20 +619,6 @@ const m1SurfaceCases: readonly ISurfaceCase[] = [
  */
 const plannedCases: readonly IPlannedCase[] = [
   {
-    id: 'wire.messages.batches.results.jsonl',
-    kind: ParityCaseKind.wire,
-    dueAt: Milestone.m2,
-    needsRealConfig: false,
-    plannedWork: 'JSONL responses (F14); refuse.jsonl-response becomes this case',
-  },
-  {
-    id: 'wire.messages.create.streaming',
-    kind: ParityCaseKind.wire,
-    dueAt: Milestone.m2,
-    needsRealConfig: false,
-    plannedWork: 'SSE streaming (F14); refuse.streaming-config becomes this case',
-  },
-  {
     id: 'compile.real-api-resources-tests',
     kind: ParityCaseKind.compile,
     dueAt: Milestone.m2,
@@ -583,6 +655,7 @@ export const parityCases: readonly ParityCase[] = [
   m0BuildCase,
   ...laterWireCases,
   ...m2bWireCases,
+  ...m2bStreamingCases,
   ...m1SurfaceCases,
   ...plannedCases,
 ];

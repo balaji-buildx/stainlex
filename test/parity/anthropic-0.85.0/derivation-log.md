@@ -141,3 +141,32 @@ the SDKs on these two cases:
 Neither difference weakens a case. The `request` aspect compares method, path, query and body only, and the
 API-header cases are `needsRealConfig` skips. They are named here so that a later header aspect does not
 rediscover them.
+
+## M2b: streaming and JSON Lines (task 73, 2026-11-07)
+
+F14's writer lifts the streaming and JSON Lines refusals, so the derived config gains what the two wire cases call:
+
+| Change | Derived from |
+|---|---|
+| `messages.create` becomes `{ endpoint: post /v1/messages, streaming: { param_discriminator: stream } }` | `api.md` lists `create` as `({ ...params }) -> Message`, but the real SDK's `messages.ts` has three overloads switched by the body's `stream` property, one returning `Stream<RawMessageStreamEvent>` (AN-M2b 10); the block is the plan's pinned value |
+| `messages.batches.results: get /v1/messages/batches/{message_batch_id}/results` | `api.md`'s `Messages > Batches` heading lists `results(messageBatchID) -> MessageBatchIndividualResponse`; the spec answers it with `application/x-jsonl`, so it is MB-1 and needs no block, and the real SDK returns a `JSONLDecoder` of that type (AN-M2b 9) |
+
+- **Event type.** No `stream_event_model` is set, as the plan pins the block. The spec gives `POST /v1/messages`
+  no `text/event-stream` response, so the events are typed by the chosen JSON schema, `Message`, where the real
+  SDK types them `RawMessageStreamEvent`. The spec's `MessageStreamEvent` component is the closest model, and is
+  declared as `message_stream_event`; naming it in `stream_event_model` is left for the surface work (M3). The
+  wire cases compare items as JSON, so the type does not change what they compare.
+- **No `on_event`.** The generated SDK yields every event (one fallthrough `yield`, M2-Q41); the real SDK yields
+  only its named message and content-block events. The injected stream sends only events of that kind.
+
+| Case | Compares | Status |
+|---|---|---|
+| `wire.messages.create.streaming` | Request (the body carries `stream: true`), attempts, error, and the items both streams yield from an injected `text/event-stream` answer (`message_start`, `message_stop`); Prism cannot serve one for this spec | Replaces `refuse.streaming-config` |
+| `wire.messages.batches.results.jsonl` | Request, attempts, error, and the items of an injected `application/x-jsonl` answer of two lines | Replaces `refuse.jsonl-response` |
+
+- **The real `results()` is custom code.** In 0.85.0 it retrieves the batch first and downloads its `results_url`,
+  which no generated method can know. The real call therefore uses the reference client's own `get` on the
+  results path with the options its generated JSON Lines methods send (`Accept: application/binary`,
+  `__binaryResponse: true`; AN-M2b 9), and reads the lines itself. The request compared is that download.
+- **Tally.** The planned cases already counted as passes (expected failures), so promoting them changes nothing;
+  removing the two refusals moves the run from 41 passed and 3 skipped to 39 and 3.

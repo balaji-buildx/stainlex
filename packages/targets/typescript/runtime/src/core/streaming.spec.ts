@@ -149,12 +149,16 @@ describe('Stream', () => {
   });
 
   it('fromReadableStream yields each non-empty JSON line', async () => {
-    const body = new Response('{"n":1}\n\n{"n":2}\n').body;
-    if (body === null) {
-      throw new Error('the test response has no body');
-    }
+    const { body } = new Response('{"n":1}\n\n{"n":2}\n');
     const stream = Stream.fromReadableStream<{ n: number }>(body, new AbortController());
 
     expect(await collect(stream)).toEqual([{ n: 1 }, { n: 2 }]);
+  });
+
+  it('fromReadableStream of a response with no body aborts the request and throws', () => {
+    const controller = new AbortController();
+
+    expect(() => Stream.fromReadableStream(new Response(null).body, controller)).toThrow(StainlexError);
+    expect(controller.signal.aborted).toBe(true);
   });
 });

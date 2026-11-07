@@ -10,33 +10,37 @@ import {
   ResponseKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import {
-  mixedParamsArgument,
-  paramsArgumentByLocation,
-} from '../constants/params-argument-names.constant.js';
-import {
-  isParamsDestructured,
-  isParamsLocationWritten,
-  listParamsLocations,
+  renderParamsArgument,
+  resolveParamsArgument,
 } from '../constants/params-argument.constant.js';
 import { resolveAcceptMediaType } from '../constants/accept-media-type.constant.js';
 import { resolveContentTypeMediaType } from '../constants/content-type-media-type.constant.js';
-import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import {
+  findWrittenStreaming,
+  resolveSplitParamsBase,
+} from '../constants/streaming-method.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
+import type { IMethodArguments } from '../interfaces/i-method-arguments.js';
+import type { IPlainCallSource } from '../interfaces/i-plain-call-source.js';
 import type { IRequestEntries } from '../interfaces/i-request-entries.js';
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
+import type { IStreamingCall } from '../interfaces/i-streaming-call.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
 
 /**
  * What a method resolves to for a success response that is not JSON (F15, AN-M2b 9): the unread
- * `Response` of a binary body, the text of a text body.
+ * `Response` of a binary body, the text of a text body. An event stream or JSON Lines response is
+ * the unread `Response` too when its streaming skips TypeScript (MB-2); a written stream's type is
+ * `StreamingMethodService`'s.
  */
 const typeByResponseKind: ReadonlyMap<ResponseKind, string> = new Map([
   [ResponseKind.binary, 'Response'],
   [ResponseKind.text, 'string'],
+  [ResponseKind.sse, 'Response'],
+  [ResponseKind.jsonl, 'Response'],
 ]);
 
 /**
@@ -95,17 +99,72 @@ export class ResourceMethodService {
     clientReference: string,
   ): ITypeScriptMember {
     const { casing } = model;
-    const requestScope = this.parts.typePositionService.buildScope(
-      TypePosition.request,
-      model.models,
-    );
-    const responseScope = this.parts.typePositionService.buildScope(
-      TypePosition.response,
-      model.models,
-    );
+    const { typePositionService, requestEntryService, streamingMethodService } = this.parts;
+    const requestScope = typePositionService.buildScope(TypePosition.request, model.models);
+    const responseScope = typePositionService.buildScope(TypePosition.response, model.models);
     const subject = `method ${ownerPath}.${method.name}`;
-    const paramsArgument = this.resolveParamsArgument(subject, method);
-    const isParamsRequired = this.hasRequiredParams(method, requestScope);
+    const streaming = findWrittenStreaming(method);
+    const { paramsArgument, statements, entries, signature } = this.renderArguments(
+      subject,
+      method,
+      casing,
+      requestScope,
+    );
+    const requestOptions = this.wrapUpload(
+      method,
+      this.renderRequestOptions(method, entries, paramsArgument),
+      clientReference,
+    );
+    const methodName = this.parts.typeScriptNamingService.toCamelCase(method.name, casing);
+    const path = requestEntryService.renderPath(method, casing, requestScope);
+    const request = `${path}, ${requestOptions}`;
+    const { overloads, returnType, call } =
+      streaming === null
+        ? this.renderPlainCall(method, model, clientReference, { path, request, entries })
+        : streamingMethodService.renderStreamingCall({
+            streaming,
+            methodName,
+            signature,
+            paramsArgument,
+            responseType: this.renderResponseType(method, responseScope),
+            call: `${clientReference}.${method.httpMethod}(${request})`,
+            responseScope,
+          });
+    return {
+      docComment: this.parts.sourceFileRendererService.buildDocComment(null, method.deprecation),
+      code: [
+        ...overloads,
+        `${methodName}(${signature.join(', ')}): ${returnType} {`,
+        ...statements,
+        `return ${call};`,
+        '}',
+      ].join('\n'),
+    };
+  }
+
+  /**
+   * Writes a method's arguments and the statements that place its params: the positional arguments,
+   * then the params argument, typed as its params type or a dual-mode stream's split union (F14),
+   * then `options?: RequestOptions`.
+   *
+   * @param subject - the method, for error messages.
+   * @param method - the method.
+   * @param casing - the SDK model's casing, for the argument names.
+   * @param requestScope - a request scope.
+   * @returns the params argument's name, the statements, the request entries and the signature. A
+   *   dual-mode method's params argument is always required: its streaming params require the
+   *   discriminator.
+   */
+  private renderArguments(
+    subject: string,
+    method: IMethodModel,
+    casing: ICasingModel,
+    requestScope: ITypeScope,
+  ): IMethodArguments {
+    const splitParamsBase = resolveSplitParamsBase(method);
+    const paramsArgument = resolveParamsArgument(subject, method);
+    const isParamsRequired =
+      splitParamsBase !== null || this.hasRequiredParams(method, requestScope);
     const [statements, entries] = this.parts.requestEntryService.renderRequestEntries(
       method,
       paramsArgument,
@@ -115,33 +174,48 @@ export class ResourceMethodService {
       ...this.renderPositionalArguments(method, casing, requestScope, isParamsRequired),
       ...(paramsArgument === null
         ? []
-        : [this.renderParamsArgument(subject, method, paramsArgument, requestScope)]),
+        : [
+            renderParamsArgument(
+              subject,
+              splitParamsBase ?? method.paramsTypeName,
+              paramsArgument,
+              isParamsRequired,
+            ),
+          ]),
       'options?: RequestOptions',
     ];
-    const requestOptions = this.wrapUpload(
-      method,
-      this.renderRequestOptions(method, entries),
-      clientReference,
+    return { paramsArgument, statements, entries, signature };
+  }
+
+  /**
+   * Writes the return type and call of a method that does not stream: `APIPromise<R>` over the
+   * client's HTTP helper (`renderRequestCall`), or a paginated method's page (`renderListCall`).
+   *
+   * @param method - the method.
+   * @param model - the SDK model, whose casing names a page class.
+   * @param clientReference - how the method reaches the client: `this._client` or `this`.
+   * @param request - the written path, the path and options the helper is called with, and the
+   *   request options the params add.
+   * @returns the call parts, with no overloads.
+   */
+  private renderPlainCall(
+    method: IMethodModel,
+    model: ISdkModel,
+    clientReference: string,
+    { path, request, entries }: IPlainCallSource,
+  ): IStreamingCall {
+    const responseScope = this.parts.typePositionService.buildScope(
+      TypePosition.response,
+      model.models,
     );
-    const methodName = this.parts.typeScriptNamingService.toCamelCase(method.name, casing);
-    const path = this.parts.requestEntryService.renderPath(method, casing, requestScope);
-    const request = `${path}, ${requestOptions}`;
-    const [returnType, listCall] =
-      method.pagination === null
-        ? [`APIPromise<${this.renderResponseType(method, responseScope)}>`, null]
-        : this.renderListCall(method, path, entries, model);
-    const call =
-      listCall === null
-        ? this.renderRequestCall(clientReference, method, request, responseScope)
-        : `${clientReference}.${listCall}`;
+    if (method.pagination !== null) {
+      const [returnType, listCall] = this.renderListCall(method, path, entries, model);
+      return { overloads: [], returnType, call: `${clientReference}.${listCall}` };
+    }
     return {
-      docComment: this.parts.sourceFileRendererService.buildDocComment(null, method.deprecation),
-      code: [
-        `${methodName}(${signature.join(', ')}): ${returnType} {`,
-        ...statements,
-        `return ${call};`,
-        '}',
-      ].join('\n'),
+      overloads: [],
+      returnType: `APIPromise<${this.renderResponseType(method, responseScope)}>`,
+      call: this.renderRequestCall(clientReference, method, request, responseScope),
     };
   }
 
@@ -174,10 +248,16 @@ export class ResourceMethodService {
    *
    * @param method - the method.
    * @param entries - the request options the params add, from `renderRequestEntries`.
+   * @param paramsArgument - the params argument's name, which a dual-mode stream reads its
+   *   discriminator from; `null` when there is none.
    * @returns the options as TypeScript.
    */
-  private renderRequestOptions(method: IMethodModel, entries: IRequestEntries): string {
-    const optionEntries = this.listOptionEntries(method, entries);
+  private renderRequestOptions(
+    method: IMethodModel,
+    entries: IRequestEntries,
+    paramsArgument: string | null,
+  ): string {
+    const optionEntries = this.listOptionEntries(method, entries, paramsArgument);
     return optionEntries.length === 1 ? 'options' : `{ ${optionEntries.join(', ')} }`;
   }
 
@@ -189,14 +269,20 @@ export class ResourceMethodService {
    * a `+json` body, F19), the header parameters' entries, then the `Accept` `resolveAcceptMediaType`
    * names, if any, in one object as the reference SDK writes them (AN, `beta/files.ts:87-91`,
    * `typescript-output-observed.md`; erratum 40-R2, evidence CF: two DELETEs checked against a
-   * nearby spec). A binary response adds `__binaryResponse: true` last, so the runtime hands back
-   * the unread `Response` (F15, AN-M2b 9).
+   * nearby spec). The entries that say how the response is read come last
+   * (`StreamingMethodService.listReadEntries`): `__binaryResponse: true` for a binary response, so
+   * the runtime hands back the unread `Response` (F15, AN-M2b 9), and `stream` for a stream (F14).
    *
    * @param method - the method.
    * @param entries - what the params add to the request, from `renderRequestEntries`.
+   * @param paramsArgument - the params argument's name, or `null`.
    * @returns the entries as TypeScript, in that order.
    */
-  private listOptionEntries(method: IMethodModel, entries: IRequestEntries): string[] {
+  private listOptionEntries(
+    method: IMethodModel,
+    entries: IRequestEntries,
+    paramsArgument: string | null,
+  ): string[] {
     const acceptMediaType = resolveAcceptMediaType(method);
     const contentTypeMediaType = resolveContentTypeMediaType(method);
     const headers = [
@@ -214,7 +300,7 @@ export class ResourceMethodService {
       ...(headers.length === 0
         ? []
         : [`headers: buildHeaders([{ ${headers.join(', ')} }, options?.headers])`]),
-      ...(method.responseKind === ResponseKind.binary ? ['__binaryResponse: true'] : []),
+      ...this.parts.streamingMethodService.listReadEntries(method, paramsArgument),
     ];
   }
 
@@ -299,8 +385,8 @@ export class ResourceMethodService {
         : page;
     const call =
       method.httpMethod === HttpMethod.get
-        ? `getAPIList(${path}, ${page}, ${this.renderRequestOptions(method, entries)})`
-        : `requestAPIList(${page}, { ${[`method: '${method.httpMethod}'`, `path: ${path}`, ...this.listOptionEntries(method, entries)].join(', ')} })`;
+        ? `getAPIList(${path}, ${page}, ${this.renderRequestOptions(method, entries, null)})`
+        : `requestAPIList(${page}, { ${[`method: '${method.httpMethod}'`, `path: ${path}`, ...this.listOptionEntries(method, entries, null)].join(', ')} })`;
     return [`PagePromise<${itemsPage}, ${itemType}>`, call];
   }
 
@@ -361,31 +447,6 @@ export class ResourceMethodService {
   }
 
   /**
-   * Names the params argument, or returns `null` when there is none: `body` or `query` when every
-   * field travels there, else `params`, which the request destructures (a header field always is).
-   */
-  private resolveParamsArgument(subject: string, method: IMethodModel): string | null {
-    const locations = listParamsLocations(method.parameters, method.paramsComposedModels);
-    const [location] = locations;
-    if (location === undefined) {
-      return null;
-    }
-    const unplaced = locations.filter((candidate) => !isParamsLocationWritten(candidate));
-    const fields = method.parameters.filter(isParamsField);
-    const argument = isParamsDestructured(locations, fields)
-      ? mixedParamsArgument
-      : paramsArgumentByLocation.get(location);
-    if (unplaced.length > 0 || argument === undefined) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        `params sent in ${locations.join(' and ')}`,
-      );
-    }
-    return argument;
-  }
-
-  /**
    * Whether the caller must pass the params argument: one of its fields is required or
    * soft-required, whether the method's own or one of the declared models its body composes.
    */
@@ -399,31 +460,5 @@ export class ResourceMethodService {
         .filter(isParamsField)
         .some((parameter) => isParameterRequiredInSignature(parameter))
     );
-  }
-
-  /**
-   * Writes the params argument. It defaults to `{}` when none of its fields is required or
-   * soft-required, whether the method's own or one of the declared models its body composes.
-   *
-   * @throws UnwritableSdkModelException as a narrowing guard only: a method with params always has a
-   *   params type name (`MethodTypeNamingService.claimParamsTypeName`), so no finding lists it.
-   */
-  private renderParamsArgument(
-    subject: string,
-    method: IMethodModel,
-    paramsArgument: string,
-    requestScope: ITypeScope,
-  ): string {
-    const { paramsTypeName } = method;
-    if (paramsTypeName === null) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        subject,
-        'non-positional parameters without a params type name',
-      );
-    }
-    return this.hasRequiredParams(method, requestScope)
-      ? `${paramsArgument}: ${paramsTypeName}`
-      : `${paramsArgument}: ${paramsTypeName} | null | undefined = {}`;
   }
 }

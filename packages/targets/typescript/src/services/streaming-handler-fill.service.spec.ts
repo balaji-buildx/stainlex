@@ -3,13 +3,19 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import type { ISdkModel } from '@stainlex/sdk-model';
+import {
+  type ISdkModel,
+  type IStreamingHandlerModel,
+  StreamingAction,
+  StreamingMatch,
+} from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { StreamingSlot } from '../enums/streaming-slot.enum.js';
 import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
 import { ClientBaseTemplateService } from './client-base-template.service.js';
+import { LiteralTypeService } from './literal-type.service.js';
 import { RuntimeFilesService } from './runtime-files.service.js';
 import { StreamingHandlerFillService } from './streaming-handler-fill.service.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
@@ -99,9 +105,74 @@ const everyActionFills: ReadonlyArray<IClientBaseSlotFill<StreamingSlot>> = [
 ];
 
 const clientBaseTemplateService = new ClientBaseTemplateService([], new RuntimeFilesService());
-const service = new StreamingHandlerFillService(clientBaseTemplateService);
-/** The model is not read by the default fills. */
-const model = {} as ISdkModel;
+const service = new StreamingHandlerFillService(
+  clientBaseTemplateService,
+  new LiteralTypeService(),
+);
+
+/**
+ * Builds the part of an SDK model the fills read: its handlers.
+ *
+ * @param streamingHandlers - the handlers, in declared order.
+ * @returns the model.
+ */
+function withHandlers(streamingHandlers: readonly IStreamingHandlerModel[]): ISdkModel {
+  return { streamingHandlers } as ISdkModel;
+}
+
+/**
+ * Builds one handler.
+ *
+ * @param match - what it matches on.
+ * @param action - what it does.
+ * @param key - its event types, its data prefix, or nothing for a fallthrough handler.
+ * @param errorProperty - its `error_property`, if any.
+ * @returns the handler, keeping only the key it matches on, as the SDK model does.
+ */
+function handler(
+  match: StreamingMatch,
+  action: StreamingAction,
+  key: ReadonlyArray<string | null> | string | null = null,
+  errorProperty: string | null = null,
+): IStreamingHandlerModel {
+  return {
+    match,
+    eventTypes: match === StreamingMatch.event && Array.isArray(key) ? key : [],
+    dataStartsWith: match === StreamingMatch.data && typeof key === 'string' ? key : null,
+    action,
+    errorProperty,
+  };
+}
+
+/** The default handler list the SDK model gives when no `on_event` is configured (M2-Q41). */
+const model = withHandlers([handler(StreamingMatch.fallthrough, StreamingAction.yield)]);
+
+/** F14 acceptance 1's list: `[DONE]` is done, anything else yields. */
+const acceptanceOneModel = withHandlers([
+  handler(StreamingMatch.data, StreamingAction.done, '[DONE]'),
+  handler(StreamingMatch.fallthrough, StreamingAction.yield),
+]);
+
+/** A handler of every action, the SDK-model form of `everyActionFills`' SSE slot. */
+const everyActionModel = withHandlers([
+  handler(StreamingMatch.event, StreamingAction.done, ['stop']),
+  handler(StreamingMatch.event, StreamingAction.break, ['halt']),
+  handler(StreamingMatch.event, StreamingAction.error, ['failure']),
+  handler(StreamingMatch.event, StreamingAction.error, ['failure-detail'], 'detail'),
+  handler(StreamingMatch.event, StreamingAction.yield, ['checked'], 'error'),
+  handler(StreamingMatch.event, StreamingAction.continue, ['skip']),
+  handler(StreamingMatch.event, StreamingAction.yield, [null]),
+]);
+
+/** Reads a fill's code as trimmed lines, so a comparison ignores indentation. */
+function toTrimmedLines(
+  fills: ReadonlyArray<IClientBaseSlotFill<StreamingSlot>>,
+  slot: StreamingSlot,
+): string[] {
+  return (fills.find((fill) => fill.slot === slot)?.code ?? '')
+    .split('\n')
+    .map((line) => line.trim());
+}
 
 /** Reads the whole runtime tree as `src/` files, the template and client stand-in included. */
 function readRuntimeTree(): IOutputFile[] {
@@ -189,6 +260,87 @@ describe('StreamingHandlerFillService', () => {
     );
     expect(file?.content).toBe(unmarked);
   });
+
+  it("the handler fill for acceptance 1's list is a done if, then a yield", () => {
+    const fills = service.listSlotFills(acceptanceOneModel);
+
+    expect(fills.find(({ slot }) => slot === StreamingSlot.sseEventHandlers)?.code).toBe(
+      [
+        "        if (sse.data.startsWith('[DONE]')) {",
+        '          await readToEnd(events);',
+        '          return;',
+        '        }',
+        '        yield parseEventItem<Item>(sse.data, response.headers);',
+      ].join('\n'),
+    );
+    expect(fills.find(({ slot }) => slot === StreamingSlot.jsonlLineHandlers)?.code).toBe(
+      [
+        "        if (line.startsWith('[DONE]')) {",
+        '          await readToEnd(lines);',
+        '          return;',
+        '        }',
+        '        yield parseEventItem<Item>(line, undefined);',
+      ].join('\n'),
+    );
+  });
+
+  it('renders every action as the vocabulary the runtime specs prove, event_type null as sse.event === null', () => {
+    expect(
+      toTrimmedLines(service.listSlotFills(everyActionModel), StreamingSlot.sseEventHandlers),
+    ).toEqual(toTrimmedLines(everyActionFills, StreamingSlot.sseEventHandlers));
+  });
+
+  it('an event_type list is an || chain, and a JSONL slot takes no event handler', () => {
+    const fills = service.listSlotFills(
+      withHandlers([
+        handler(StreamingMatch.event, StreamingAction.continue, ['ping', "it's"]),
+        handler(StreamingMatch.fallthrough, StreamingAction.yield),
+      ]),
+    );
+
+    expect(toTrimmedLines(fills, StreamingSlot.sseEventHandlers)[0]).toBe(
+      "if (sse.event === 'ping' || sse.event === 'it\\'s') {",
+    );
+    expect(toTrimmedLines(fills, StreamingSlot.jsonlLineHandlers)).toEqual([
+      'yield parseEventItem<Item>(line, undefined);',
+    ]);
+  });
+
+  it('nothing after the first fallthrough handler is rendered, since it cannot be reached', () => {
+    const fills = service.listSlotFills(
+      withHandlers([
+        handler(StreamingMatch.fallthrough, StreamingAction.yield),
+        handler(StreamingMatch.data, StreamingAction.done, '[DONE]'),
+      ]),
+    );
+
+    expect(toTrimmedLines(fills, StreamingSlot.sseEventHandlers)).toEqual([
+      'yield parseEventItem<Item>(sse.data, response.headers);',
+    ]);
+  });
+
+  it(
+    "the template type-checks filled with acceptance 1's list, every action, and no handler at all",
+    () => {
+      const tree = readRuntimeTree();
+      const files = [acceptanceOneModel, everyActionModel, withHandlers([])].map(
+        (handlerModel, index) => ({
+          path: `src/core/streaming-rendered-${String(index)}.ts`,
+          content: clientBaseTemplateService.fillTemplate(
+            readTemplate(),
+            Object.values(StreamingSlot),
+            service.listSlotFills(handlerModel),
+          ),
+        }),
+      );
+
+      expect(compileStrictly([...tree, ...files], temporaryDirectory)).toEqual({
+        status: 0,
+        output: '',
+      });
+    },
+    compileTimeoutMs,
+  );
 
   it('fills only src/core/streaming.ts', () => {
     const other = { path: 'src/core/error.ts', content: '// @stainlex-slot sseEventHandlers\n' };
