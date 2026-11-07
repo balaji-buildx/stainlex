@@ -1,0 +1,17 @@
+fixture: client-core
+description: 'F10 acceptance 1, environment half: with no api_key argument, the key is read from ACME_API_KEY.'
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards/c1
+    responses: [{ action: respond, status: 200, body: { id: c1 } }]
+calls: [{ target: cards.retrieve, args: { card_id: c1 }, mode: await }]
+expect:
+  requests:
+    - method: GET
+      path: /cards/c1
+      rawQuery: ''
+      headers: { authorization: { equals: Bearer k_env } }
+  outcomes: [{ result: { id: c1 } }]
+  origins: [https://production.conformance.invalid]
+divergences: []

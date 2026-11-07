@@ -1,0 +1,22 @@
+organization:
+  name: acme
+environments:
+  production: https://api.acme.example
+resources:
+  cards:
+    default_request_options:
+      headers:
+        X-Cards: '1'
+        x.dotted-name: one
+    methods:
+      list: get /cards
+    subresources:
+      limits:
+        default_request_options:
+          headers:
+            X-Limits: '2'
+        methods:
+          retrieve: get /cards/{card_id}/limits
+targets:
+  typescript:
+    package_name: acme

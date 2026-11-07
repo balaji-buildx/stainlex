@@ -187,6 +187,7 @@ function buildThingsModel(
     excludedTargets: [],
     deprecation: null,
     isCustom: false,
+    defaultHeaders: [],
   };
   return { model: { ...acme, resources: [resource], models }, resource };
 }

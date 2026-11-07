@@ -1,4 +1,9 @@
-import { type IMethodModel, type ISdkModel, ParameterLocation } from '@stainlex/sdk-model';
+import {
+  type IHeaderEntryModel,
+  type IMethodModel,
+  type ISdkModel,
+  ParameterLocation,
+} from '@stainlex/sdk-model';
 
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
@@ -74,7 +79,7 @@ export class ResourceFileService {
       imports: [
         this.importFrom(filePath, 'src/core/resource.ts', ['APIResource']),
         this.importFrom(filePath, 'src/core/api-promise.ts', ['APIPromise']),
-        ...this.buildHeaderImports(filePath, methods),
+        ...this.buildHeaderImports(filePath, methods, resource.defaultHeaders),
         ...this.buildErrorImports(filePath, methods, model),
         this.importFrom(filePath, 'src/internal/request-options.ts', ['RequestOptions']),
         ...this.buildPageImports(filePath, methods, model),
@@ -173,7 +178,7 @@ export class ResourceFileService {
     const methods = this.resourceLayoutService.listWrittenMethods(model.client.methods);
     const typeNames = this.resourceTypeDeclarationService.listMethodTypeNames(methods, model);
     return [
-      ...this.buildHeaderImports(clientFilePath, methods),
+      ...this.buildHeaderImports(clientFilePath, methods, []),
       ...this.buildPageImports(clientFilePath, methods, model),
       ...(typeNames.length === 0
         ? []
@@ -225,19 +230,27 @@ export class ResourceFileService {
   /**
    * Imports `buildHeaders` from the runtime when a method of the file sends a header: an `Accept` of
    * its own (`resolveAcceptMediaType`: erratum 40-R2, T12), a `Content-Type` of its own
-   * (`resolveContentTypeMediaType`) or a header parameter (F19), which it
-   * merges under the caller's headers; none otherwise.
+   * (`resolveContentTypeMediaType`), a header parameter (F19) or its resource's default headers
+   * (F10, M2a task 27), which it merges under the caller's headers; none otherwise.
+   *
+   * @param fromPath - the importing file's path.
+   * @param methods - the file's written methods.
+   * @param resourceHeaders - the headers the file's resource sends; empty for the client file.
+   * @returns the import, or none.
    */
   private buildHeaderImports(
     fromPath: string,
     methods: readonly IMethodModel[],
+    resourceHeaders: readonly IHeaderEntryModel[],
   ): ITypeScriptImport[] {
-    return methods.some(
-      (method) =>
-        resolveAcceptMediaType(method) !== null ||
-        resolveContentTypeMediaType(method) !== null ||
-        method.parameters.some(({ location }) => location === ParameterLocation.header),
-    )
+    const isResourceHeaderSent = resourceHeaders.length > 0 && methods.length > 0;
+    return isResourceHeaderSent ||
+      methods.some(
+        (method) =>
+          resolveAcceptMediaType(method) !== null ||
+          resolveContentTypeMediaType(method) !== null ||
+          method.parameters.some(({ location }) => location === ParameterLocation.header),
+      )
       ? [this.importFrom(fromPath, 'src/internal/headers.ts', ['buildHeaders'])]
       : [];
   }
@@ -332,10 +345,13 @@ export class ResourceFileService {
         })),
         ...methods.map((method) =>
           this.resourceMethodService.buildMethodMember(
-            location.names.join('.'),
+            {
+              path: location.names.join('.'),
+              clientReference: 'this._client',
+              defaultHeaders: resource.defaultHeaders,
+            },
             method,
             model,
-            'this._client',
           ),
         ),
       ],

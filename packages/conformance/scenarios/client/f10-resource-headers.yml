@@ -1,0 +1,19 @@
+fixture: client-core
+description: "F10, M2a task 27: the cards resource's default header X-Cards is sent, and a per-request X-Cards wins."
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards
+    responses:
+      - { action: respond, status: 200, body: [{ id: c1 }] }
+      - { action: respond, status: 200, body: [{ id: c1 }] }
+calls:
+  - { target: cards.list, mode: await }
+  - { target: cards.list, requestOptions: { headers: { X-Cards: '2' } }, mode: await }
+expect:
+  requests:
+    - { method: GET, path: /cards, rawQuery: '', headers: { x-cards: { present: true } } }
+    - { method: GET, path: /cards, rawQuery: '', headers: { x-cards: { equals: '2' } } }
+  outcomes: [{ result: [{ id: c1 }] }, { result: [{ id: c1 }] }]
+  origins: [https://production.conformance.invalid]
+divergences: []

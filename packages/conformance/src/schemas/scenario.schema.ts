@@ -47,8 +47,23 @@ function requiredExactlyForMode(modeValue: CallMode, key: string): SchemaObject 
   };
 }
 
+/** The checks a value matcher may make, but `sameAs`. */
+const valueChecks: Record<string, SchemaObject> = {
+  equals: text,
+  present: isTrue,
+  absent: isTrue,
+  pattern: text,
+};
+
 const valueMatcherSchema: SchemaObject = {
-  ...closedObject({ equals: text, present: isTrue, absent: isTrue, sameAs: index, pattern: text }),
+  ...closedObject({ ...valueChecks, sameAs: index }),
+  minProperties: 1,
+  maxProperties: 1,
+};
+
+/** An error message's matcher: `sameAs` names a recorded request, which has no message. */
+const messageMatcherSchema: SchemaObject = {
+  ...closedObject({ ...valueChecks, sameAs: forbidden }),
   minProperties: 1,
   maxProperties: 1,
 };
@@ -84,7 +99,12 @@ const expectedGapSchema = closedObject(
 );
 
 const expectedErrorSchema = closedObject(
-  { kind: { enum: Object.values(ErrorKind) }, status: statusCode, requestID: text },
+  {
+    kind: { enum: Object.values(ErrorKind) },
+    status: statusCode,
+    requestID: text,
+    message: messageMatcherSchema,
+  },
   ['kind'],
 );
 

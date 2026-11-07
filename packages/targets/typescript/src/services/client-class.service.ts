@@ -140,7 +140,11 @@ export class ClientClassService implements IClientBaseSlotWriter {
     return this.parts.resourceLayoutService
       .listWrittenMethods(model.client.methods)
       .map((method) =>
-        this.parts.resourceMethodService.buildMethodMember('client', method, model, 'this'),
+        this.parts.resourceMethodService.buildMethodMember(
+          { path: 'client', clientReference: 'this', defaultHeaders: [] },
+          method,
+          model,
+        ),
       );
   }
 

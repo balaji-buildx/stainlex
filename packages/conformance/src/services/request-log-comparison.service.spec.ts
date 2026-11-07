@@ -458,6 +458,18 @@ describe('RequestLogComparisonService outcomes, origins and faults', () => {
         ["call 0 error requestID: expected 'req_1', got none"],
       ],
       [
+        'a message pattern that matches passes (M2a task 27)',
+        { error: { kind: ErrorKind.client, message: { pattern: 'ACME_API_KEY' } } },
+        { error: driverError({ kind: ErrorKind.client, message: 'The ACME_API_KEY is missing' }) },
+        [],
+      ],
+      [
+        'a different message fails (M2a task 27)',
+        { error: { kind: ErrorKind.status, message: { equals: 'gone' } } },
+        { error: driverError() },
+        ["call 0 error message: expected 'gone', got '404 not found'"],
+      ],
+      [
         'an expected error that came back as a result fails',
         { error: { kind: ErrorKind.status } },
         { result: { id: 'a' } },

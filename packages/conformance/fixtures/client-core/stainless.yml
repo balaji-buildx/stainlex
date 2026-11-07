@@ -1,0 +1,21 @@
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+  sandbox: https://sandbox.conformance.invalid
+  regional: https://{region}.conformance.invalid
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+    acme_version: { type: string, send_in_header: Acme-Version, default: v3 }
+    region: { type: string, server_variable: region, default: eu }
+resources:
+  cards:
+    models: { card: Card }
+    default_request_options:
+      headers: { X-Cards: '1' }
+    methods:
+      list: get /cards
+      retrieve: get /cards/{card_id}
+      create: post /cards
+targets:
+  typescript: { package_name: conformance-client-core }

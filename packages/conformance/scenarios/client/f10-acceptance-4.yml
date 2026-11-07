@@ -1,0 +1,11 @@
+fixture: client-core
+description: 'F10 acceptance 4: ACME_BASE_URL and an environment together fail construction as an ambiguous URL, and nothing is sent.'
+client:
+  options: { environment: sandbox }
+  env: { ACME_API_KEY: k_env, ACME_BASE_URL: https://override.conformance.invalid }
+routes: []
+calls: [{ target: cards.retrieve, args: { card_id: c1 }, mode: await }]
+expect:
+  requests: []
+  outcomes: [{ error: { kind: client, message: { pattern: Ambiguous URL } } }]
+divergences: []

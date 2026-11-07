@@ -1,4 +1,5 @@
 import type { IDeprecationModel } from './i-deprecation-model.js';
+import type { IHeaderEntryModel } from './i-header-entry-model.js';
 import type { IMethodModel } from './i-method-model.js';
 
 /**
@@ -28,4 +29,12 @@ export interface IResourceModel {
    * implementation for it (F6, F37).
    */
   isCustom: boolean;
+  /**
+   * The headers every request of the resource sends (F10, M2a task 27): its own
+   * `default_request_options.headers` and every ancestor's, so a writer never walks up the tree. A
+   * name the resource sets, matched case-insensitively, replaces an ancestor's entry, so the nearest
+   * resource wins (UNCONFIRMED); the ancestors' remaining entries come first, then the resource's
+   * own, each in config order. Empty when no resource on the path sets any.
+   */
+  defaultHeaders: readonly IHeaderEntryModel[];
 }

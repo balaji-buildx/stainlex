@@ -183,6 +183,29 @@ Every other runtime feature reads its settings from the client this feature buil
     shape `pathTransportTypeMismatch` (owner F10, M2), at its `send_as_path_param`.
   - A `send_as_path_param` that names no path parameter of any method is `Config/NotYetHonoured`
     (Warning) at that key, because it would never be sent.
+- **Note, 2026-11-07 (M2a task 27, resource default headers).** Stainlex's own forms, UNCONFIRMED
+  against Stainless:
+  - A resource's `default_request_options.headers` are sent on its methods and on every
+    sub-resource's. A sub-resource that names a header again (matched case-insensitively) replaces the
+    ancestor's value, so the nearest resource wins. The SDK model holds the resolved set per resource
+    (`IResourceModel.defaultHeaders`).
+  - TypeScript writes them first in the method's own headers object,
+    `headers: buildHeaders([{ 'X-Cards': "1", … }, options?.headers])`. The method's `Content-Type`,
+    `Accept` and header constants follow, and a resource header of the same name is left out, so the
+    method's own value wins and no key is written twice. A header parameter the caller sets follows as
+    a spread, so it wins when given.
+  - Because that object is the method's group, the resource's headers come after auth and the
+    `defaultHeaders` client option in the D67 order, and so beat both. Contract 7's original order put
+    resource defaults before auth; which one Stainless writes is unknown. A per-request header still
+    wins, and a per-request `null` removes it.
+  - A header value that is not a string is `Config/NotYetHonoured` (Error) at its key and is not sent,
+    as for `default_headers`.
+  - Under `$client`, `default_request_options` is `Config/NotYetHonoured` (Error), because whether its
+    headers reach the client's own methods is unknown. Under `$shared`, which has no methods, it is
+    `Config/KeyNotApplicable` (Error).
+  - The conformance fixture `client-core` and the `client` scenarios `f10-acceptance-1-a` to
+    `f10-acceptance-5`, `f10-server-variable` and `f10-resource-headers` prove acceptance 1–5, contract 4's
+    server variable and the resource headers against the TypeScript target.
 - Reference: [config reference](../03-stainless-reference/config-reference.md),
   [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md).
 

@@ -54,6 +54,7 @@ export type {
 export type { IReadmeExampleRequestsConfig } from './interfaces/i-readme-example-requests-config.js';
 export type { IResolvedEditions } from './interfaces/i-resolved-editions.js';
 export type { IResourceConfig } from './interfaces/i-resource-config.js';
+export type { IResourceRequestOptionsConfig } from './interfaces/i-resource-request-options-config.js';
 export type { IQuerySettingsConfig } from './interfaces/i-query-settings-config.js';
 export type { ISettingsConfig } from './interfaces/i-settings-config.js';
 export type { IStainlessConfig } from './interfaces/i-stainless-config.js';

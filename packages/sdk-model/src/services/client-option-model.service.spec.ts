@@ -116,7 +116,11 @@ async function buildClientOptions(lines: readonly string[]): Promise<IBuiltClien
   };
   return {
     options: clientOptionModelService.buildOptions(context),
-    defaultHeaders: clientOptionModelService.buildDefaultHeaders(context),
+    defaultHeaders: clientOptionModelService.buildDefaultHeaders(
+      ['client_settings', 'default_headers'],
+      context.config.client_settings?.default_headers,
+      context,
+    ),
     findings: collector.list(),
   };
 }

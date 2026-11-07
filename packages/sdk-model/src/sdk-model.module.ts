@@ -169,17 +169,18 @@ function createResourceTreeService(
       shared.schemaDiagnosticService,
     ),
   });
-  return new ResourceTreeService(
-    new ResourceTreeReportService(keyPathService),
+  return new ResourceTreeService({
+    resourceTreeReportService: new ResourceTreeReportService(keyPathService),
     modelNamingService,
-    shared.targetAttributeService,
-    new ResourceMappingService(
+    targetAttributeService: shared.targetAttributeService,
+    resourceMappingService: new ResourceMappingService(
       keyPathService,
       methodBindingService,
       endpointAccountingService,
       shared.targetAttributeService,
     ),
-  );
+    clientOptionModelService: new ClientOptionModelService(keyPathService),
+  });
 }
 
 /**

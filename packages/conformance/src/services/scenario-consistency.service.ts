@@ -27,7 +27,10 @@ const gapEnds = ['from', 'to'] as const;
  * - `response` only for a `withResponse` call, and never inside a run;
  * - every `sameAs` (request headers and query, expected response headers) and every gap end below
  *   the number of expected requests;
- * - every `pattern` compiles with {@link matcherPatternFlags}.
+ * - every `pattern` compiles with {@link matcherPatternFlags}, an expected error's `message` included
+ *   (M2a client task 27).
+ *
+ * A matcher inside a run of a concurrent call is not listed, as before.
  */
 export class ScenarioConsistencyService {
   /**
@@ -104,7 +107,10 @@ export class ScenarioConsistencyService {
     }
   }
 
-  /** Every value matcher of an expectation, with its node, in source order of the expectation. */
+  /**
+   * Every value matcher of an expectation, with its node: the request matchers, the response header
+   * matchers, then the error message matchers.
+   */
   private listMatcherSites(
     expectation: IScenarioExpectation,
     segments: readonly string[],
@@ -123,7 +129,17 @@ export class ScenarioConsistencyService {
         matcher,
       })),
     );
-    return [...requestSites, ...responseSites];
+    const messageSites = expectation.outcomes.flatMap((outcome, outcomeIndex) =>
+      outcome.error?.message === undefined
+        ? []
+        : [
+            {
+              segments: [...segments, 'outcomes', String(outcomeIndex), 'error', 'message'],
+              matcher: outcome.error.message,
+            },
+          ],
+    );
+    return [...requestSites, ...responseSites, ...messageSites];
   }
 
   /** A matcher's `sameAs` names an expected request, and its `pattern` compiles. */

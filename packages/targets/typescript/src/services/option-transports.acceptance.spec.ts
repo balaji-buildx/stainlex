@@ -51,7 +51,9 @@ afterAll(async () => {
  * An API with a bearer token, a listing, a create whose body requires a `tenant` of its own, an
  * archive whose body is a `reason` constant the SDK fills in, two reads under
  * `/accounts/{account_id}` (one where the account is the positional argument, and one where it is a
- * field of the params object), and a summary the client itself reads (`$client`).
+ * field of the params object), and a summary the client itself reads (`$client`). A card's limits
+ * (a sub-resource of `cards`) answer in `application/vnd.limits+json`, so the method writes its own `Accept`, and take a
+ * header the SDK fills in (`X-Mode`) and one the call may set (`X-Trace`).
  */
 const specYaml = [
   'openapi: 3.0.3',
@@ -86,6 +88,19 @@ const specYaml = [
   '              properties:',
   '                reason: { type: string, enum: [manual], x-stainless-const: true }',
   "      responses: { '204': { description: ok } }",
+  '  /cards/{card_id}/limits:',
+  '    get:',
+  '      parameters:',
+  '        - { name: card_id, in: path, required: true, schema: { type: string } }',
+  '        - name: X-Mode',
+  '          in: header',
+  '          required: true',
+  '          schema: { type: string, enum: [strict], x-stainless-const: true }',
+  '        - { name: X-Trace, in: header, schema: { type: string } }',
+  '      responses:',
+  "        '200':",
+  '          description: ok',
+  '          content: { application/vnd.limits+json: { schema: { type: object } } }',
   '  /accounts/{account_id}/summary:',
   '    get:',
   '      parameters:',
@@ -104,7 +119,11 @@ const specYaml = [
   "      responses: { '204': { description: ok } }",
 ].join('\n');
 
-/** The config: default headers, and one option per transport location. */
+/**
+ * The config: default headers, one option per transport location, and resource default headers on
+ * `cards`, which its sub-resource `limits` inherits beside its own; `limits` also names `Accept` and
+ * both of its method's header parameters.
+ */
 const configYaml = [
   'organization: { name: acme }',
   'environments: { production: https://api.acme.example }',
@@ -130,10 +149,21 @@ const configYaml = [
   '    methods:',
   '      account_summary: get /accounts/{account_id}/summary',
   '  cards:',
+  '    default_request_options:',
+  "      headers: { X-Cards: '1' }",
   '    methods:',
   '      list: get /cards',
   '      create: post /cards',
   '      archive: post /cards/{card_id}/archive',
+  '    subresources:',
+  '      limits:',
+  '        default_request_options:',
+  '          headers:',
+  '            Accept: application/json',
+  '            X-Mode: loose',
+  '            X-Trace: from-resource',
+  '        methods:',
+  '          retrieve: get /cards/{card_id}/limits',
   '  accounts:',
   '    methods:',
   '      retrieve: get /accounts/{account_id}',
@@ -150,8 +180,14 @@ interface IGeneratedRequestOptions {
   query?: Record<string, GeneratedValue>;
 }
 
+/** The `cards.limits` sub-resource of the generated client. */
+interface IGeneratedLimits {
+  retrieve(cardId: string, params?: Record<string, string>): PromiseLike<unknown>;
+}
+
 /** The `cards` resource of the generated client. */
 interface IGeneratedCards {
+  limits: IGeneratedLimits;
   list(options?: IGeneratedRequestOptions): PromiseLike<unknown>;
   create(body: Record<string, string>, options?: IGeneratedRequestOptions): PromiseLike<unknown>;
   archive(cardId: string): PromiseLike<unknown>;
@@ -235,6 +271,13 @@ async function buildModel(config: string = configYaml): Promise<IBuiltModel> {
 let built: IBuiltSdk;
 let Acme: IGeneratedClientModule['Acme'];
 
+/**
+ * The time the build hook may take: it builds the model, writes the SDK and imports its client, which
+ * under the parallel unit run outlasted Vitest's 10 s hook default (M2a task 27). It matches the unit
+ * project's `testTimeout` (OD-3).
+ */
+const buildHookTimeoutMs = 90_000;
+
 beforeAll(async () => {
   const transportsModel = await buildModel();
   built = {
@@ -243,7 +286,7 @@ beforeAll(async () => {
   };
   expect(built.findings.filter(({ code }) => code === 'Config/NotYetHonoured')).toEqual([]);
   ({ Acme } = await importGeneratedClient<IGeneratedClientModule>(built.files, temporaryDirectory));
-});
+}, buildHookTimeoutMs);
 
 /**
  * Builds a client pointed at the stub server, with an API key and the options given.
@@ -321,6 +364,37 @@ describe('default headers and default query in TypeScript (F10 contract 7, D67)'
       query: { trace: undefined },
     });
     expect(readRequest().url).toBe('/cards');
+  });
+});
+
+describe('resource default headers in TypeScript (F10, M2a task 27, UNCONFIRMED)', () => {
+  it("a resource's headers are sent, and a per-request value wins", async () => {
+    await createClient().cards.list();
+    expect(readHeader('x-cards')).toBe('1');
+
+    await createClient().cards.list({ headers: { 'X-Cards': '2' } });
+    expect(readHeader('x-cards')).toBe('2');
+
+    await createClient({ defaultHeaders: { 'X-Cards': 'option' } }).cards.list();
+    expect(readHeader('x-cards')).toBe('1');
+  });
+
+  it("a sub-resource inherits X-Cards, and its method's own Accept, constant and header argument win", async () => {
+    await createClient().cards.limits.retrieve('c1');
+    expect(['x-cards', 'x-trace', 'x-mode', 'accept'].map((name) => readHeader(name))).toEqual([
+      '1',
+      'from-resource',
+      'strict',
+      'application/vnd.limits+json',
+    ]);
+
+    await createClient().cards.limits.retrieve('c1', { 'X-Trace': 'from-call' });
+    expect(readHeader('x-trace')).toBe('from-call');
+  });
+
+  it('a resource without default headers sends none of another resource', async () => {
+    await createClient().accounts.retrieve('acc_1');
+    expect(readHeader('x-cards')).toBeUndefined();
   });
 });
 

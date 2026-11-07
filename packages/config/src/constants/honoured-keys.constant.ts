@@ -70,6 +70,12 @@
  * transport key on one option, and a default header whose value is not a string, with
  * `Config/NotYetHonoured`.
  *
+ * A resource's `default_request_options.headers`, with every header name under it, is F10's (M2a
+ * task 27): the headers are sent on every request of that resource and of its sub-resources, the
+ * nearest resource's value winning for one name (UNCONFIRMED). The SDK model refuses a header whose
+ * value is not a string, and the key under `$client`, with `Config/NotYetHonoured`, and reports it
+ * under `$shared`, which has no methods, with `Config/KeyNotApplicable`.
+ *
  * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38; M2a
  * tasks 47 and 48, which supersede ruling R22): every value is honoured, carried in the SDK model's
  * `querySettings` and sent by the runtime's query encoder.
@@ -105,6 +111,7 @@ export const honouredKeys: readonly string[] = [
   'client_settings.opts.*.send_as_body_param',
   'client_settings.opts.*.send_as_path_param',
   'client_settings.default_headers',
+  'resources.*.default_request_options.headers',
   'client_settings.default_client_name',
   'client_settings.default_env_prefix',
   'query_settings',

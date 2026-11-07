@@ -1,5 +1,6 @@
 import type { IMethodConfig } from './i-method-config.js';
 import type { IModelConfig } from './i-model-config.js';
+import type { IResourceRequestOptionsConfig } from './i-resource-request-options-config.js';
 
 /**
  * One `resources.<name>` entry of `stainless.yml`, as far as the SDK model reads it; also the shape
@@ -31,4 +32,6 @@ export interface IResourceConfig {
   readonly standalone_api?: boolean;
   /** Keeps (`true`) or drops (`false`) ancestor resource names in its inferred type names (F7). */
   readonly use_namespace_in_type_names?: boolean;
+  /** The request options of every method of the resource and its sub-resources (F10). */
+  readonly default_request_options?: IResourceRequestOptionsConfig;
 }

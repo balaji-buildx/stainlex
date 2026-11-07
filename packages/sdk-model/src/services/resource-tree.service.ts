@@ -6,14 +6,12 @@ import {
   reservedNamePrefix,
   sharedResourceName,
 } from '../constants/reserved-resource-names.constant.js';
+import type { IHeaderEntryModel } from '../interfaces/i-header-entry-model.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { IResourceTree } from '../interfaces/i-resource-tree.js';
+import type { IResourceTreeParts } from '../interfaces/i-resource-tree-parts.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
-import type { ModelNamingService } from './model-naming.service.js';
-import type { ResourceMappingService } from './resource-mapping.service.js';
-import type { ResourceTreeReportService } from './resource-tree-report.service.js';
-import type { TargetAttributeService } from './target-attribute.service.js';
 
 /**
  * Builds the resource tree from `resources` (F6): the resources, nested to any depth through
@@ -36,22 +34,18 @@ import type { TargetAttributeService } from './target-attribute.service.js';
  * - A conflicting method is left out before mapping, so it claims no type name and raises nothing
  *   of its own, and an alias of it is left out too.
  * - Each resource's excluded targets include its ancestors', and its methods' include its own.
+ * - Each resource's default headers (`default_request_options.headers`, F10, M2a task 27) include its
+ *   ancestors', the nearest resource winning for a name in any case (UNCONFIRMED). `$client`'s are
+ *   refused and `$shared`'s reported by `ResourceTreeReportService`.
  *
  * `ResourceTreeReportService` words and locates these findings; this service decides what is built.
  */
 export class ResourceTreeService {
   /**
-   * @param resourceTreeReportService - locates and reports what the tree leaves out or flags.
-   * @param modelNamingService - names each resource's type prefix.
-   * @param targetAttributeService - reads each resource's excluded targets and deprecation.
-   * @param resourceMappingService - maps each resource's methods.
+   * @param parts - the services that report the tree's findings, name type prefixes, read target
+   *   attributes, map methods and read default headers.
    */
-  constructor(
-    private readonly resourceTreeReportService: ResourceTreeReportService,
-    private readonly modelNamingService: ModelNamingService,
-    private readonly targetAttributeService: TargetAttributeService,
-    private readonly resourceMappingService: ResourceMappingService,
-  ) {}
+  constructor(private readonly parts: IResourceTreeParts) {}
 
   /**
    * Builds the resource tree of one config.
@@ -61,11 +55,11 @@ export class ResourceTreeService {
    */
   buildTree(context: ISdkModelBuildContext): IResourceTree {
     const names = context.keyOrder.listChildNames(['resources']);
-    this.resourceTreeReportService.reportReservedResources(context);
+    this.parts.resourceTreeReportService.reportReservedResources(context);
     const resourceNames = names.filter(
       (name) => name !== clientResourceName && name !== sharedResourceName,
     );
-    const conflictingNames = this.resourceTreeReportService.reportConflicts(
+    const conflictingNames = this.parts.resourceTreeReportService.reportConflicts(
       ['resources', clientResourceName],
       resourceNames,
       ['resources'],
@@ -74,7 +68,7 @@ export class ResourceTreeService {
     return {
       resources: resourceNames
         .filter((name) => !conflictingNames.includes(name))
-        .flatMap((name) => this.buildResource(['resources', name], [], context) ?? []),
+        .flatMap((name) => this.buildResource(['resources', name], [], [], context) ?? []),
       clientMethods:
         names.includes(clientResourceName) || this.hasSpecClientMethods(context)
           ? this.mapClientMethods(conflictingNames, context)
@@ -85,33 +79,39 @@ export class ResourceTreeService {
   /**
    * Builds one resource and, recursively, its sub-resources.
    *
+   * @param keyTokens - the resource's key tokens.
+   * @param inheritedTargets - the targets its ancestors exclude.
+   * @param inheritedHeaders - the default headers its ancestors send.
+   * @param context - the build context.
    * @returns the resource, or `null` when it is left out with a finding.
    */
   private buildResource(
     keyTokens: readonly string[],
     inheritedTargets: readonly string[],
+    inheritedHeaders: readonly IHeaderEntryModel[],
     context: ISdkModelBuildContext,
   ): IResourceModel | null {
-    const location = this.resourceTreeReportService.locate(keyTokens, context);
+    const location = this.parts.resourceTreeReportService.locate(keyTokens, context);
     if (!this.isBuildable(keyTokens, location, context)) {
       return null;
     }
     const config = this.findConfig(keyTokens, context);
-    const excludedTargets = this.targetAttributeService.resolveExcludedTargets(
+    const excludedTargets = this.parts.targetAttributeService.resolveExcludedTargets(
       config ?? {},
       inheritedTargets,
       () => {
-        this.targetAttributeService.reportSkipAndOnly(location, context.collector);
+        this.parts.targetAttributeService.reportSkipAndOnly(location, context.collector);
       },
     );
+    const defaultHeaders = this.resolveDefaultHeaders(keyTokens, config, inheritedHeaders, context);
     const subresourceTokens = [...keyTokens, 'subresources'];
-    const conflictingNames = this.resourceTreeReportService.reportConflicts(
+    const conflictingNames = this.parts.resourceTreeReportService.reportConflicts(
       keyTokens,
       context.keyOrder.listChildNames(subresourceTokens),
       subresourceTokens,
       context,
     );
-    const methods = this.resourceMappingService.mapMethods(
+    const methods = this.parts.resourceMappingService.mapMethods(
       {
         keyTokens,
         config,
@@ -130,12 +130,41 @@ export class ResourceTreeService {
         .filter((name) => !conflictingNames.includes(name))
         .flatMap(
           (name) =>
-            this.buildResource([...subresourceTokens, name], excludedTargets, context) ?? [],
+            this.buildResource(
+              [...subresourceTokens, name],
+              excludedTargets,
+              defaultHeaders,
+              context,
+            ) ?? [],
         ),
       excludedTargets,
-      deprecation: this.targetAttributeService.resolveDeprecation(config?.deprecated),
+      deprecation: this.parts.targetAttributeService.resolveDeprecation(config?.deprecated),
       isCustom: config?.custom === true,
+      defaultHeaders,
     };
+  }
+
+  /**
+   * Resolves the headers every request of a resource sends: its ancestors', less each name the
+   * resource sets again (matched case-insensitively, so the nearest resource wins, UNCONFIRMED), then
+   * its own `default_request_options.headers`, in config order.
+   */
+  private resolveDefaultHeaders(
+    keyTokens: readonly string[],
+    config: IResourceConfig | undefined,
+    inheritedHeaders: readonly IHeaderEntryModel[],
+    context: ISdkModelBuildContext,
+  ): IHeaderEntryModel[] {
+    const ownHeaders = this.parts.clientOptionModelService.buildDefaultHeaders(
+      [...keyTokens, 'default_request_options', 'headers'],
+      config?.default_request_options?.headers,
+      context,
+    );
+    const ownNames = ownHeaders.map(({ name }) => name.toLowerCase());
+    return [
+      ...inheritedHeaders.filter(({ name }) => !ownNames.includes(name.toLowerCase())),
+      ...ownHeaders,
+    ];
   }
 
   /**
@@ -148,19 +177,19 @@ export class ResourceTreeService {
   ): IMethodModel[] {
     const keyTokens = ['resources', clientResourceName];
     const config = context.config.resources?.[clientResourceName];
-    this.resourceTreeReportService.reportMethodNames(keyTokens, context);
-    return this.resourceMappingService.mapMethods(
+    this.parts.resourceTreeReportService.reportMethodNames(keyTokens, context);
+    return this.parts.resourceMappingService.mapMethods(
       {
         keyTokens,
         config,
         typePrefix: '',
         droppedMethodNames,
-        excludedTargets: this.targetAttributeService.resolveExcludedTargets(
+        excludedTargets: this.parts.targetAttributeService.resolveExcludedTargets(
           config ?? {},
           [],
           () => {
-            this.targetAttributeService.reportSkipAndOnly(
-              this.resourceTreeReportService.locate(keyTokens, context),
+            this.parts.targetAttributeService.reportSkipAndOnly(
+              this.parts.resourceTreeReportService.locate(keyTokens, context),
               context.collector,
             );
           },
@@ -201,15 +230,15 @@ export class ResourceTreeService {
       return false;
     }
     if (isNested && name.startsWith(reservedNamePrefix)) {
-      this.resourceTreeReportService.refuse(
+      this.parts.resourceTreeReportService.refuse(
         keyTokens,
         `${name} is reserved at the top level of resources only, so this sub-resource is not generated`,
         context,
       );
       return false;
     }
-    this.resourceTreeReportService.reportNotSnakeCase(name, location, context);
-    this.resourceTreeReportService.reportMethodNames(keyTokens, context);
+    this.parts.resourceTreeReportService.reportNotSnakeCase(name, location, context);
+    this.parts.resourceTreeReportService.reportMethodNames(keyTokens, context);
     return true;
   }
 
@@ -221,7 +250,7 @@ export class ResourceTreeService {
     config: IResourceConfig | undefined,
     context: ISdkModelBuildContext,
   ): string {
-    return this.modelNamingService.resolveTypePrefix(
+    return this.parts.modelNamingService.resolveTypePrefix(
       this.listResourceNames(keyTokens),
       config?.standalone_api === true,
       config?.use_namespace_in_type_names === true,

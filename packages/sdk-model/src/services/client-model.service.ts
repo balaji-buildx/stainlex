@@ -21,6 +21,9 @@ const securitySchemeKindByHttpScheme: ReadonlyMap<string, SecuritySchemeKind> = 
 /** Runs of characters that cannot appear in an environment variable name. */
 const environmentVariableSeparatorPattern = /[^A-Za-z0-9]+/g;
 
+/** The key tokens of the client's own default headers (F10 contract 7). */
+const defaultHeadersKeyTokens = ['client_settings', 'default_headers'];
+
 /**
  * Builds the client model: the client class, its options and the security schemes they supply,
  * environments, retries and timeout (F10, F11, F12).
@@ -106,7 +109,11 @@ export class ClientModelService {
         alternatives,
       ),
       isPerEndpointSecurity,
-      defaultHeaders: this.parts.clientOptionModelService.buildDefaultHeaders(context),
+      defaultHeaders: this.parts.clientOptionModelService.buildDefaultHeaders(
+        defaultHeadersKeyTokens,
+        clientSettings?.default_headers,
+        context,
+      ),
       environments: this.parts.environmentModelService.buildEnvironments(context, options),
       retryPolicy: { ...retryDefaults },
       timeoutMs: timeoutDefaultMs,

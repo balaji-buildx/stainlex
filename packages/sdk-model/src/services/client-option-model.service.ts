@@ -1,4 +1,4 @@
-import type { IClientOptionConfig, JsonValue, KeyPathService } from '@stainlex/config';
+import type { IClientOptionConfig, IJsonObject, JsonValue, KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 
 import { credentialRoleByConfigRole } from '../constants/credential-roles.constant.js';
@@ -116,38 +116,43 @@ export class ClientOptionModelService {
   }
 
   /**
-   * Builds the headers sent on every request, from `client_settings.default_headers`, in the
-   * config's source order (F10 contract 7). Unconfirmed name.
+   * Builds a map of headers sent on every request, in the config's source order (F10): the client's
+   * `client_settings.default_headers` (contract 7), or a resource's
+   * `default_request_options.headers` (M2a task 27). Unconfirmed name.
    *
    * @remarks
    * The config schema accepts any value for a header. The reference names it a string map, so a
    * value that is not a string is refused with `Config/NotYetHonoured` at its key and not sent.
    * Whether Stainless converts or rejects such a value is UNCONFIRMED.
    *
+   * @param keyTokens - the key tokens of the header map, such as
+   *   `['client_settings', 'default_headers']`, which give the source order and locate a refusal.
+   * @param headers - the header map as validated, or `undefined` when the config sets none.
    * @param context - the validated config, its key order and positions, and the collector.
    * @returns the headers, empty when the config sets none.
    */
-  buildDefaultHeaders(context: ISdkModelBuildContext): IHeaderEntryModel[] {
-    const headers = context.config.client_settings?.default_headers ?? {};
-    return context.keyOrder
-      .listChildNames(['client_settings', 'default_headers'])
-      .flatMap((name) => {
-        const value = headers[name];
-        if (value === undefined) {
-          return [];
-        }
-        if (typeof value === 'string') {
-          return [{ name, value }];
-        }
-        const keyPath = this.keyPathService.format(['client_settings', 'default_headers', name]);
-        this.reportNotYetHonoured(
-          keyPath,
-          `${keyPath}: ${JSON.stringify(value)} is not honoured yet, because a default header value must be a string.`,
-          `Write ${keyPath} as a string, or remove it.`,
-          context,
-        );
+  buildDefaultHeaders(
+    keyTokens: readonly string[],
+    headers: IJsonObject | undefined,
+    context: ISdkModelBuildContext,
+  ): IHeaderEntryModel[] {
+    return context.keyOrder.listChildNames(keyTokens).flatMap((name) => {
+      const value = headers?.[name];
+      if (value === undefined) {
         return [];
-      });
+      }
+      if (typeof value === 'string') {
+        return [{ name, value }];
+      }
+      const keyPath = this.keyPathService.format([...keyTokens, name]);
+      this.reportNotYetHonoured(
+        keyPath,
+        `${keyPath}: ${JSON.stringify(value)} is not honoured yet, because a default header value must be a string.`,
+        `Write ${keyPath} as a string, or remove it.`,
+        context,
+      );
+      return [];
+    });
   }
 
   /**
