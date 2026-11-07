@@ -643,7 +643,7 @@ describe('NodeScriptedServer request bytes, multipart parts and binary', () => {
         outcomes: [],
       },
       handle.listRecordedRequests(),
-      { outcomes: [], requestedOrigins: [], refusedOrigins: [], faults: [] },
+      { outcomes: [], requestedOrigins: [], refusedOrigins: [], faults: [], logs: [] },
     );
     expect(failures).toEqual([]);
   });

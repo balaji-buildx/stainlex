@@ -6,9 +6,9 @@ import { ErrorKind } from './error-kind';
 import type { IConformanceMethodName } from './interfaces/i-conformance-method-name';
 import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
 import type { IDriverInput } from './interfaces/i-driver-input';
-import type { IJsonObject } from './interfaces/i-json-value';
 import type { IRunEnvironment } from './interfaces/i-run-environment';
 import type { IScenarioCall } from './interfaces/i-scenario-call';
+import type { SdkClientOptions } from './interfaces/i-sdk-module';
 import type { IWebhookSigning } from './interfaces/i-webhook-signing';
 import { computeWebhookSignature } from './webhook-signer';
 
@@ -49,7 +49,7 @@ class WebhooksResource {
 class Acme {
   readonly webhooks = new WebhooksResource();
 
-  constructor(readonly options: IJsonObject) {}
+  constructor(readonly options: SdkClientOptions) {}
 }
 
 /**

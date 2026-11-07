@@ -4,9 +4,10 @@ import { runCalls } from './call-runner';
 import { ConformanceCallShape } from './conformance-call-shape';
 import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
 import type { IDriverInput } from './interfaces/i-driver-input';
-import type { IJsonObject, JsonValue } from './interfaces/i-json-value';
+import type { JsonValue } from './interfaces/i-json-value';
 import type { IRunEnvironment } from './interfaces/i-run-environment';
 import type { IScenarioCall } from './interfaces/i-scenario-call';
+import type { SdkClientOptions } from './interfaces/i-sdk-module';
 import type {
   ISdkReconnectOptions,
   ISdkWebSocketCloseOptions,
@@ -27,7 +28,7 @@ let itemsLater: ISdkWebSocketMessage[];
 
 /** The fake SDK's client class. */
 class Acme {
-  constructor(readonly options: IJsonObject) {}
+  constructor(readonly options: SdkClientOptions) {}
 }
 
 /**

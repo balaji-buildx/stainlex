@@ -10,7 +10,14 @@ const client = new BaseStainlexClient({ apiKey: 'key', baseURL: 'https://api.exa
 
 /** Builds the props of a sent request with the options and body given. */
 function buildProps(options: FinalRequestOptions, body: string): APIResponseProps {
-  return { response: new Response(body), options, controller: new AbortController() };
+  return {
+    response: new Response(body),
+    options,
+    controller: new AbortController(),
+    requestLogID: 'log_000001',
+    retryOfRequestLogID: undefined,
+    startTime: 0,
+  };
 }
 
 /** A `Stream` subclass, to tell `__streamClass` apart from the default. */
@@ -72,6 +79,9 @@ describe('defaultParseResponse with __binaryResponse (AN-M2b 7)', () => {
       response: new Response('{"a":1}', { headers: { 'content-type': 'application/json' } }),
       options: { method: 'get', path: '/x', __binaryResponse: true },
       controller: new AbortController(),
+      requestLogID: 'log_000001',
+      retryOfRequestLogID: undefined,
+      startTime: 0,
     };
 
     const parsed = await defaultParseResponse<Response>(client, props);
@@ -85,6 +95,9 @@ describe('defaultParseResponse with __binaryResponse (AN-M2b 7)', () => {
       response: new Response(null, { status: 204 }),
       options: { method: 'get', path: '/x', __binaryResponse: true },
       controller: new AbortController(),
+      requestLogID: 'log_000001',
+      retryOfRequestLogID: undefined,
+      startTime: 0,
     };
 
     expect(await defaultParseResponse<Response>(client, props)).toBeUndefined();
@@ -95,6 +108,9 @@ describe('defaultParseResponse with __binaryResponse (AN-M2b 7)', () => {
       response: new Response('plain words', { headers: { 'content-type': 'text/plain' } }),
       options: { method: 'get', path: '/x' },
       controller: new AbortController(),
+      requestLogID: 'log_000001',
+      retryOfRequestLogID: undefined,
+      startTime: 0,
     };
 
     expect(await defaultParseResponse<string>(client, props)).toBe('plain words');
