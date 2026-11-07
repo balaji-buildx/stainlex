@@ -99,14 +99,18 @@ afterAll(() => {
   rmSync(temporaryDirectory, { recursive: true, force: true });
 });
 
-/** A config that names one target edition, on the fifth line. */
+/**
+ * A config that names one target edition, on the fifth line. The deprecated `node` target also
+ * names its `package_name`, which its schema requires (M2-Q34, M2c Task 103).
+ */
 function targetEditionText(edition: string): string {
   const [target] = edition.split('.');
+  const packageNameLine = target === 'node' ? '\n    package_name: acme' : '';
   return `organization:
   name: Acme
 targets:
   ${target}:
-    edition: ${edition}
+    edition: ${edition}${packageNameLine}
 environments: {}
 resources: {}
 readme: {}
@@ -344,12 +348,21 @@ describe('EditionService', () => {
     'cli.2025-10-08',
     'openapi.2025-10-08',
     'sql.2025-12-08',
-    'node.2025-10-08',
   ])('accepts %s as a verified edition', (edition) => {
     const { editions, diagnostics } = resolveText(`${edition}.yml`, targetEditionText(edition));
 
     expect(diagnostics).toEqual([]);
     expect(editions.byTarget).toEqual([{ target: edition.split('.')[0], edition }]);
+  });
+
+  it('reads targets.node as typescript without its node.2025-10-08 edition, with one Migration/DeprecatedTarget warning (M2c Task 103)', () => {
+    const { editions, diagnostics } = resolveText(
+      'node.2025-10-08.yml',
+      targetEditionText('node.2025-10-08'),
+    );
+
+    expect(diagnostics.map(({ code }) => code)).toEqual(['Migration/DeprecatedTarget']);
+    expect(editions.byTarget).toEqual([{ target: 'typescript', edition: 'typescript.2025-10-08' }]);
   });
 
   it('accepts python.2025-11-20 as a known edition', () => {
