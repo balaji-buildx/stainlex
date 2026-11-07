@@ -108,8 +108,14 @@ export class ResourceTypeDeclarationService {
     model: ISdkModel,
   ): ITypeScriptDeclaration[] {
     const declaringMethods = this.listDeclaringMethods(methods);
-    const requestScope = this.parts.typePositionService.buildScope(TypePosition.request, model.models);
-    const responseScope = this.parts.typePositionService.buildScope(TypePosition.response, model.models);
+    const requestScope = this.parts.typePositionService.buildScope(
+      TypePosition.request,
+      model.models,
+    );
+    const responseScope = this.parts.typePositionService.buildScope(
+      TypePosition.response,
+      model.models,
+    );
     const { methodTypeDeclarationService } = this.parts;
     return [
       ...declaringMethods.flatMap((method) =>
@@ -141,7 +147,10 @@ export class ResourceTypeDeclarationService {
         .filter(({ excludedTargets }) => !excludedTargets.includes(typescriptTarget))
         .map(({ name }) => name),
       ...methodLists.flatMap((methods) =>
-        this.listMethodTypeNames(this.parts.resourceLayoutService.listWrittenMethods(methods), model),
+        this.listMethodTypeNames(
+          this.parts.resourceLayoutService.listWrittenMethods(methods),
+          model,
+        ),
       ),
     ];
   }
@@ -202,8 +211,14 @@ export class ResourceTypeDeclarationService {
     methods: readonly IMethodModel[],
     model: ISdkModel,
   ): string[] {
-    const requestScope = this.parts.typePositionService.buildScope(TypePosition.request, model.models);
-    const responseScope = this.parts.typePositionService.buildScope(TypePosition.response, model.models);
+    const requestScope = this.parts.typePositionService.buildScope(
+      TypePosition.request,
+      model.models,
+    );
+    const responseScope = this.parts.typePositionService.buildScope(
+      TypePosition.response,
+      model.models,
+    );
     return [
       ...(ownModelsPath === null
         ? []
@@ -279,7 +294,10 @@ export class ResourceTypeDeclarationService {
    * @returns the model names, with repeats.
    */
   listDefinitionModelNames(definition: IModelDefinition, model: ISdkModel): string[] {
-    const responseScope = this.parts.typePositionService.buildScope(TypePosition.response, model.models);
+    const responseScope = this.parts.typePositionService.buildScope(
+      TypePosition.response,
+      model.models,
+    );
     return [
       ...(definition.aliasOf === null ? [] : [definition.aliasOf]),
       ...definition.composedModels.map(({ name }) => name),
@@ -292,7 +310,10 @@ export class ResourceTypeDeclarationService {
       ),
       ...(definition.additionalProperties === null
         ? []
-        : this.parts.typePositionService.listModelNames(definition.additionalProperties, responseScope)),
+        : this.parts.typePositionService.listModelNames(
+            definition.additionalProperties,
+            responseScope,
+          )),
       ...(definition.nonObjectType === null
         ? []
         : this.parts.typePositionService.listModelNames(definition.nonObjectType, responseScope)),

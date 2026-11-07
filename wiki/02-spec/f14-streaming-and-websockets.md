@@ -197,8 +197,9 @@ Stainlex's readings where the sources are silent, each UNCONFIRMED against Stain
   spec order (`text/event-stream` or a JSON Lines type), not the media type chosen for the non-streaming response;
   failing that, the chosen one's. `type` is inferred from that same media type.
 - A handler with neither `kind`, `event_type` nor `data_starts_with` is a fallthrough handler.
-- `stream_event_model` resolves anywhere in the resource tree, as `resources.*.models` links do. The config
-  reference's "same resource" rule is not enforced.
+- `stream_event_model` must name a model of the method's own resource, as the config reference says (enforced since
+  task 73); a link to any other resource, a parent's or child's included, is `Model/NotFound` (UNCONFIRMED for parent
+  and child resources: the catalogue has no code of its own).
 
 
 **TypeScript writer status** (2026-11-07, M2b task 73; AN-M2b 9–10, MB-1, M2-Q41).
@@ -221,14 +222,18 @@ Stainlex's readings where the sources are silent, each UNCONFIRMED against Stain
 - **`skip: [node]`** writes the event stream or JSON Lines response as an unread binary `Response`, as MB-2 does for
   an unconfigured event stream (UNCONFIRMED).
 - **`stream_event_model`** must name a model of the method's own resource, as the config reference says; any other
-  link, a parent's or child's included, is `Model/NotFound` (the catalogue has no code of its own; UNCONFIRMED). This
-  replaces the "resolves anywhere" reading above.
+  link, a parent's or child's included, is `Model/NotFound` (the catalogue has no code of its own; UNCONFIRMED).
 - **Refused** (`streamingMethodShape`, owner `F14 (M3)`, UNCONFIRMED): a dual-mode JSON Lines stream, a dual-mode
   method whose non-streaming response is not JSON or is unwrapped from an envelope, a `param_discriminator` that is
   no params field, and a paginated stream. The temporary `streamingMethod` refusal and `nonJsonResponse` are retired.
 - **Generated tests:** an operation whose success response is read as a stream (event stream or JSON Lines) gets
   its endpoint tests written as skipped, with the reason, because the mock (Prism) has no serializer for those media
   types and answers 500 (UNCONFIRMED: whether Stainless skips them).
+- **Fix round 1 (2026-11-07, task 73 review):** the discriminator is optional in `<Base>Base` even when the spec
+  requires it, as the reference types it (UNCONFIRMED for a spec-required one); a skipped stream test keeps its call,
+  so the SDK's compile still checks it; a dual-mode test sends the discriminator `false`, the non-streaming overload
+  (UNCONFIRMED); `streamingMethodShape` also refuses a configured JSON Lines stream whose line loop reaches no `yield`
+  and a `param_discriminator` that is not a boolean (UNCONFIRMED).
 
 ---
 

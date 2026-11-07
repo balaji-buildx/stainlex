@@ -2,19 +2,16 @@ import {
   declaresSuccessResponse,
   type IMethodModel,
   type IPropertyModel,
-  ResponseKind,
 } from '@stainlex/sdk-model';
 
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
+import { isStreamRead } from '../constants/streaming-method.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import { UnwritableShapeKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
-
-/** The response kinds read as a stream (F14), which the mock has no serializer for. */
-const streamedResponseKinds: readonly ResponseKind[] = [ResponseKind.sse, ResponseKind.jsonl];
 
 /**
  * Records the values `TestValueService` cannot give as findings for the unwritable-shape finder,
@@ -175,7 +172,7 @@ export class TestValueFindingService {
         ? 'a WebSocket upgrade (101), which no mock answers'
         : 'declared with no success response, so no mock answers it';
     }
-    if (streamedResponseKinds.includes(method.responseKind)) {
+    if (isStreamRead(method)) {
       return `a stream (${method.responseMediaType ?? ''}), which the mock cannot serve`;
     }
     const isUnauthenticated =

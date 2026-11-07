@@ -168,5 +168,10 @@ F14's writer lifts the streaming and JSON Lines refusals, so the derived config 
   which no generated method can know. The real call therefore uses the reference client's own `get` on the
   results path with the options its generated JSON Lines methods send (`Accept: application/binary`,
   `__binaryResponse: true`; AN-M2b 9), and reads the lines itself. The request compared is that download.
+- **`Accept` differs, outside the comparison** (2026-11-07, task 73 fix round 1). The request aspect compares the
+  method, path, query and body, never headers. The generated `results` sends `Accept: application/x-jsonl`, the
+  spec's media type (T12); the real SDK sends `Accept: application/binary`, as it does for task 69's binary download,
+  where the generated SDK sends `application/octet-stream`. Whether Stainless sends `application/binary` for every
+  non-JSON response is an open question (UNCONFIRMED); the writer is not aligned yet.
 - **Tally.** The planned cases already counted as passes (expected failures), so promoting them changes nothing;
   removing the two refusals moves the run from 41 passed and 3 skipped to 39 and 3.

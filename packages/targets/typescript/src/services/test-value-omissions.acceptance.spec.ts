@@ -417,7 +417,7 @@ describe('an operation whose response is read as a stream (F14, M2b task 73)', (
     "      responses: { '204': { description: Done. } }",
   ].join('\n');
 
-  it('generates the stream tests as skipped, with a reason, and keeps the others', async () => {
+  it('generates the stream tests as skipped, keeping their calls, with a reason, and keeps the others', async () => {
     const { tests, warnings, shapes } = await writeTailsTests(specYaml);
     const reason = 'the operation is a stream (application/x-jsonl), which the mock cannot serve';
 
@@ -425,7 +425,8 @@ describe('an operation whose response is read as a stream (F14, M2b task 73)', (
     expect(tests).toContain(
       [
         `  // skipped: ${reason}`,
-        "  test.skip('create: only required params', async () => {});",
+        "  test.skip('create: only required params', async () => {",
+        '    await client.tails.create();',
       ].join('\n'),
     );
     expect(tests).toContain("test('update: only required params', async () => {");

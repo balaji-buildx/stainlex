@@ -1,4 +1,5 @@
 import type { IRequestEntries } from './i-request-entries.js';
+import type { ITypeScope } from './i-type-scope.js';
 
 /** What `ResourceMethodService` has written of a method that does not stream, to write its call. */
 export interface IPlainCallSource {
@@ -8,4 +9,6 @@ export interface IPlainCallSource {
   request: string;
   /** The request options the params add, from `RequestEntryService.renderRequestEntries`. */
   entries: IRequestEntries;
+  /** A response scope, in which the response type is written. */
+  responseScope: ITypeScope;
 }

@@ -7,7 +7,7 @@ import {
   isDecodedAsJsonLines,
 } from '../constants/streaming-method.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
-import type { IStreamingCall } from '../interfaces/i-streaming-call.js';
+import type { IMethodCall } from '../interfaces/i-method-call.js';
 import type { IStreamingCallSource } from '../interfaces/i-streaming-call-source.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -102,7 +102,7 @@ export class StreamingMethodService {
    *   discriminator is a params field has a params argument and a base name, and
    *   `MethodShapeService.listMethodShapes` refuses any other first.
    */
-  renderStreamingCall(source: IStreamingCallSource): IStreamingCall {
+  renderStreamingCall(source: IStreamingCallSource): IMethodCall {
     const { streaming, call } = source;
     const eventType =
       streaming.eventTypeName ??
@@ -135,7 +135,7 @@ export class StreamingMethodService {
    * @param streamType - `Stream<E>`.
    * @returns the call parts.
    */
-  private renderDualModeCall(source: IStreamingCallSource, streamType: string): IStreamingCall {
+  private renderDualModeCall(source: IStreamingCallSource, streamType: string): IMethodCall {
     const { streaming, methodName, signature, paramsArgument, responseType } = source;
     const base = streaming.paramsBaseName;
     if (paramsArgument === null || base === null) {

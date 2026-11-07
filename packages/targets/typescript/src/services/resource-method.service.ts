@@ -26,7 +26,7 @@ import type { IMethodArguments } from '../interfaces/i-method-arguments.js';
 import type { IPlainCallSource } from '../interfaces/i-plain-call-source.js';
 import type { IRequestEntries } from '../interfaces/i-request-entries.js';
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
-import type { IStreamingCall } from '../interfaces/i-streaming-call.js';
+import type { IMethodCall } from '../interfaces/i-method-call.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
 
@@ -120,7 +120,12 @@ export class ResourceMethodService {
     const request = `${path}, ${requestOptions}`;
     const { overloads, returnType, call } =
       streaming === null
-        ? this.renderPlainCall(method, model, clientReference, { path, request, entries })
+        ? this.renderPlainCall(method, model, clientReference, {
+            path,
+            request,
+            entries,
+            responseScope,
+          })
         : streamingMethodService.renderStreamingCall({
             streaming,
             methodName,
@@ -194,20 +199,16 @@ export class ResourceMethodService {
    * @param method - the method.
    * @param model - the SDK model, whose casing names a page class.
    * @param clientReference - how the method reaches the client: `this._client` or `this`.
-   * @param request - the written path, the path and options the helper is called with, and the
-   *   request options the params add.
+   * @param request - the written path, the path and options the helper is called with, the
+   *   request options the params add, and the response scope.
    * @returns the call parts, with no overloads.
    */
   private renderPlainCall(
     method: IMethodModel,
     model: ISdkModel,
     clientReference: string,
-    { path, request, entries }: IPlainCallSource,
-  ): IStreamingCall {
-    const responseScope = this.parts.typePositionService.buildScope(
-      TypePosition.response,
-      model.models,
-    );
+    { path, request, entries, responseScope }: IPlainCallSource,
+  ): IMethodCall {
     if (method.pagination !== null) {
       const [returnType, listCall] = this.renderListCall(method, path, entries, model);
       return { overloads: [], returnType, call: `${clientReference}.${listCall}` };

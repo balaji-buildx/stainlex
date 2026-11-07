@@ -181,7 +181,7 @@ export class UnwritableShapeFinderService {
     const methodShapes = methodShapeService.listMethodShapes(
       ownerPath,
       method,
-      model.casing,
+      model,
       responseScope,
     );
     if (methodShapes.some(({ kind }) => kind === UnwritableShapeKind.nonJsonRequestBody)) {

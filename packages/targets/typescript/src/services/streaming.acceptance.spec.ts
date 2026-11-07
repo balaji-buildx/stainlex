@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
-import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
+import { createSdkModelModule, type ISdkModel, TypeReferenceKind } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -66,6 +66,31 @@ paths:
   /tail:
     get:
       responses: { '200': { description: OK, content: { application/x-jsonl: { schema: { $ref: '#/components/schemas/Event' } } } } }
+  /required:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [model, stream], properties: { model: { type: string }, stream: { type: boolean } } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Message' } }
+            text/event-stream: { schema: { $ref: '#/components/schemas/Event' } }
+  /modes:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { mode: { type: string } } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Message' } }
+            text/event-stream: { schema: { $ref: '#/components/schemas/Event' } }
   /drafts:
     post:
       requestBody:
@@ -287,6 +312,37 @@ describe('streaming methods in TypeScript (F14, AN-M2b 9-10)', () => {
     });
   });
 
+  it('a spec-required discriminator is still optional in <Base>Base, so the split types compile (I1)', async () => {
+    const model = await buildModel([
+      '      ask: { endpoint: post /required, streaming: { param_discriminator: stream } }',
+    ]);
+    const files = await typeScriptWriter.write(model, context);
+
+    expect(squash(contentOf(files, resourcePath))).toContain(
+      'export interface MessageAskParamsBase { model: string; stream?: boolean; }',
+    );
+    expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
+  it('a dual-mode test sends the discriminator false, the non-streaming overload (UNCONFIRMED)', async () => {
+    const files = await typeScriptWriter.write(await buildModel(writtenMethods), context);
+
+    expect(squash(contentOf(files, 'tests/api-resources/messages.test.ts'))).toContain(
+      "client.messages.create({ model: 'model', stream: false })",
+    );
+  });
+
+  it('a skipped stream test keeps its call, so the SDK compile still checks it', async () => {
+    const files = await typeScriptWriter.write(await buildModel(writtenMethods), context);
+
+    expect(squash(contentOf(files, 'tests/api-resources/messages.test.ts'))).toContain(
+      "test.skip('results: only required params', async () => { await client.messages.results(); });",
+    );
+  });
+
   it('a stream whose streaming skips TypeScript is written as its unread binary response', async () => {
     const resource = await writeResource([
       '      events: { endpoint: get /events, streaming: { param_discriminator: null, skip: [node] } }',
@@ -344,6 +400,74 @@ describe('streaming methods TypeScript refuses (F14, P1)', () => {
         UnwritableShapeKind.streamingMethodShape,
       ).description,
     ).toBe('method messages.create: param_discriminator nope is not a params field');
+  });
+
+  it('a configured JSON Lines stream whose line loop has no yield is refused (I2)', async () => {
+    const model = await buildModel(
+      [
+        '      tail: { endpoint: get /tail, streaming: { type: jsonl, param_discriminator: null } }',
+      ],
+      ['streaming:', '  on_event:', '    - { event_type: message, handle: yield }'],
+    );
+
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.streamingMethodShape,
+      ).description,
+    ).toBe('method messages.tail: JSON Lines stream with no handler that yields a line');
+  });
+
+  it('a param_discriminator that is not a boolean is refused', async () => {
+    const model = await buildModel([
+      '      mode: { endpoint: post /modes, streaming: { param_discriminator: mode } }',
+    ]);
+
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.streamingMethodShape,
+      ).description,
+    ).toBe('method messages.mode: param_discriminator mode is not a boolean');
+  });
+
+  it('a paginated stream and a dual-mode stream unwrapped from an envelope are refused', async () => {
+    const model = await buildModel(writtenMethods);
+    const changed: ISdkModel = {
+      ...model,
+      resources: model.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.map((method) => {
+          if (method.name === 'create') {
+            return { ...method, responseEnvelopeProperty: 'data' };
+          }
+          return method.name === 'events'
+            ? {
+                ...method,
+                pagination: {
+                  schemeName: 'cursor',
+                  itemType: {
+                    kind: TypeReferenceKind.model,
+                    name: 'Event',
+                    isNullable: false,
+                    isEmptyObject: false,
+                  },
+                  hasPageAlias: false,
+                },
+              }
+            : method;
+        }),
+      })),
+    };
+    const descriptions = typeScriptWriter
+      .findUnwritableShapes(changed)
+      .filter(({ kind }) => kind === UnwritableShapeKind.streamingMethodShape)
+      .map(({ description }) => description);
+
+    expect(descriptions).toEqual([
+      'method messages.create: dual-mode stream whose non-streaming response is unwrapped from an envelope',
+      'method messages.events: paginated streaming method',
+    ]);
   });
 
   it('the same method without a streaming block is written as plain JSON, and nothing is refused', async () => {

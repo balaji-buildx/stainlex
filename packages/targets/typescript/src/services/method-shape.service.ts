@@ -2,12 +2,16 @@ import {
   type ICasingModel,
   type IMediaTypeModel,
   type IMethodModel,
+  type ISdkModel,
+  type IStreamingHandlerModel,
   isParamsField,
   isPositionalArgument,
   ParameterLocation,
+  PrimitiveKind,
   RequestEncoding,
   ResponseKind,
   StreamFormat,
+  TypeReferenceKind,
   UnmodelledShapeKind,
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
@@ -27,6 +31,7 @@ import {
 import {
   findDiscriminatorField,
   findWrittenStreaming,
+  isLineYielded,
 } from '../constants/streaming-method.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
@@ -85,16 +90,18 @@ export class MethodShapeService {
    *
    * @param ownerPath - the dotted resource path, or `client` for a `$client` method.
    * @param method - the method.
-   * @param casing - the SDK model's casing, for the local names of params fields.
+   * @param model - the SDK model: its casing, for the local names of params fields, and its
+   *   streaming handlers, which a configured JSON Lines stream must be able to yield through.
    * @param scope - every declared model, which a path parameter's type is followed through.
    * @returns the shapes, in that order. Its types are listed separately, by the type writer.
    */
   listMethodShapes(
     ownerPath: string,
     method: IMethodModel,
-    casing: ICasingModel,
+    model: ISdkModel,
     scope: ITypeScope,
   ): IUnwritableShape[] {
+    const { casing } = model;
     const subject = `method ${ownerPath}.${method.name}`;
     const shape: MethodShapeFactory = (kind, reason, specPointer = method.specPointer) =>
       toUnwritableShape(kind, specPointer, `${subject}: ${reason}`);
@@ -108,7 +115,7 @@ export class MethodShapeService {
       ...this.listCarriedFieldShapes(method, shape),
       ...this.listBodyShapes(method, shape),
       ...this.listPaginatedUploadShapes(method, shape),
-      ...this.listStreamingShapes(method, shape),
+      ...this.listStreamingShapes(method, model.streamingHandlers, shape),
       ...this.listParameterShapes(method, shape),
       ...this.listContentParameterShapes(method, shape),
       ...this.pathParameterShapeService.listHeaderTypeShapes(method, shape, scope),
@@ -188,18 +195,29 @@ export class MethodShapeService {
 
   /**
    * Lists a streaming method (F14) in a form the writer does not write: a paginated stream, whose
-   * page request cannot read events; and for a dual-mode method, a JSON Lines stream (its
+   * page request cannot read events; a configured JSON Lines stream whose line loop reaches no
+   * handler that yields, which would compile and yield nothing (only `data_starts_with` and
+   * fallthrough handlers apply to a line, M2-Q41); and for a dual-mode method, a JSON Lines stream (its
    * `stream: true` request would be read as server-sent events), a non-streaming response that is
    * not JSON or is unwrapped from an envelope (its overloads type it as the plain JSON result), and
    * a `param_discriminator` that is no params field (the call reads it from the params argument).
    */
-  private listStreamingShapes(method: IMethodModel, shape: MethodShapeFactory): IUnwritableShape[] {
+  private listStreamingShapes(
+    method: IMethodModel,
+    handlers: readonly IStreamingHandlerModel[],
+    shape: MethodShapeFactory,
+  ): IUnwritableShape[] {
     const streaming = findWrittenStreaming(method);
     if (streaming === null) {
       return [];
     }
     const reasons = [
       ...(method.pagination === null ? [] : ['paginated streaming method']),
+      ...(streaming.isConfigured &&
+      streaming.format === StreamFormat.jsonl &&
+      !isLineYielded(handlers)
+        ? ['JSON Lines stream with no handler that yields a line']
+        : []),
       ...(streaming.paramDiscriminator === null
         ? []
         : this.listDualModeReasons(method, streaming.format, streaming.paramDiscriminator)),
@@ -228,10 +246,27 @@ export class MethodShapeService {
       ...(method.responseEnvelopeProperty === null
         ? []
         : ['dual-mode stream whose non-streaming response is unwrapped from an envelope']),
-      ...(findDiscriminatorField(method, discriminator) === undefined
-        ? [`param_discriminator ${discriminator} is not a params field`]
-        : []),
+      ...this.listDiscriminatorReasons(method, discriminator),
     ];
+  }
+
+  /**
+   * Says why a dual-mode method's discriminator cannot switch it: it is no params field, or it is
+   * not a boolean, which the split types would retype `boolean` against the spec (UNCONFIRMED).
+   *
+   * @param method - the method.
+   * @param discriminator - its `param_discriminator`.
+   * @returns the reason, or none.
+   */
+  private listDiscriminatorReasons(method: IMethodModel, discriminator: string): string[] {
+    const field = findDiscriminatorField(method, discriminator);
+    if (field === undefined) {
+      return [`param_discriminator ${discriminator} is not a params field`];
+    }
+    const isBoolean =
+      field.type.kind === TypeReferenceKind.primitive &&
+      field.type.primitive === PrimitiveKind.boolean;
+    return isBoolean ? [] : [`param_discriminator ${discriminator} is not a boolean`];
   }
 
   /**

@@ -2,7 +2,11 @@ import {
   type IMethodModel,
   type IMethodStreamingModel,
   type IParameterModel,
+  type IStreamingHandlerModel,
   isParamsField,
+  ResponseKind,
+  StreamingAction,
+  StreamingMatch,
   StreamFormat,
 } from '@stainlex/sdk-model';
 
@@ -75,3 +79,54 @@ export const resolveSplitParamsBase = (method: IMethodModel): string | null => {
     ? null
     : (streaming?.paramsBaseName ?? null);
 };
+
+/**
+ * Lists the handlers one loop of the streaming template can reach (F14 contract 2, M2-Q41): an
+ * `event` handler only where items have an event name, and nothing after the first fallthrough
+ * handler, which matches anything.
+ *
+ * @param handlers - every handler, in declared order.
+ * @param hasEventName - whether the loop's items have an event name: `true` for SSE, `false` for a
+ *   JSON Lines line.
+ * @returns the reachable handlers, in order.
+ */
+export const listReachedHandlers = (
+  handlers: readonly IStreamingHandlerModel[],
+  hasEventName: boolean,
+): IStreamingHandlerModel[] => {
+  const applied = handlers.filter(({ match }) => match !== StreamingMatch.event || hasEventName);
+  const fallthroughIndex = applied.findIndex(({ match }) => match === StreamingMatch.fallthrough);
+  return fallthroughIndex === -1 ? applied : applied.slice(0, fallthroughIndex + 1);
+};
+
+/**
+ * Whether a configured JSON Lines stream can yield anything: one of the handlers its line loop
+ * reaches yields. The SDK-wide `Streaming/NoYieldHandler` checks the whole list, which an
+ * event-type handler can satisfy although a line has no event name.
+ *
+ * @param handlers - every handler, in declared order.
+ * @returns `true` when a reachable line handler yields.
+ */
+export const isLineYielded = (handlers: readonly IStreamingHandlerModel[]): boolean =>
+  listReachedHandlers(handlers, false).some(({ action }) => action === StreamingAction.yield);
+
+/**
+ * Finds the discriminator field of a method TypeScript writes as a dual-mode stream (F14).
+ *
+ * @param method - the method.
+ * @returns the params field its `param_discriminator` names; `undefined` for any other method.
+ */
+export const findWrittenDiscriminator = (method: IMethodModel): IParameterModel | undefined => {
+  const discriminator = findWrittenStreaming(method)?.paramDiscriminator ?? null;
+  return discriminator === null ? undefined : findDiscriminatorField(method, discriminator);
+};
+
+/**
+ * Whether a method's success response is read as a stream, an event stream or JSON Lines (F14),
+ * which the mock server has no serializer for.
+ *
+ * @param method - the method.
+ * @returns `true` for an `sse` or `jsonl` response kind.
+ */
+export const isStreamRead = ({ responseKind }: IMethodModel): boolean =>
+  responseKind === ResponseKind.sse || responseKind === ResponseKind.jsonl;

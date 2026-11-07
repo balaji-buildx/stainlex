@@ -9,7 +9,6 @@ import {
   ParameterLocation,
   testBaseUrlVariable,
 } from '@stainlex/sdk-model';
-import { resolveSplitParamsBase } from '../constants/streaming-method.constant.js';
 import {
   type IOutputFile,
   type ITargetInspection,
@@ -18,6 +17,11 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
+import {
+  findWrittenDiscriminator,
+  isStreamRead,
+  resolveSplitParamsBase,
+} from '../constants/streaming-method.constant.js';
 import { testValueOmittedCode } from '../constants/test-value-omitted-code.constant.js';
 import { isFileSent } from '../constants/upload-writing.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
@@ -213,13 +217,6 @@ export class EndpointTestFileService {
     };
     const title = `${methodName}: ${variant.title}`;
     const { result, blocking } = this.buildArguments(method, context);
-    const [cause] = blocking;
-    if (cause !== undefined) {
-      return [
-        `// skipped: ${cause.name} is ${cause.reason}`,
-        `test.skip('${title}', async () => {});`,
-      ].join('\n');
-    }
     const call = `${receiver}.${methodName}(${result.join(', ')})`;
     const isAlwaysPresent =
       method.responseType !== null &&
@@ -227,7 +224,17 @@ export class EndpointTestFileService {
     const body = isAlwaysPresent
       ? [`const response = await ${call};`, 'expect(response).toBeDefined();']
       : [`await ${call};`];
-    return [`test('${title}', async () => {`, ...body, '});'].join('\n');
+    const [cause] = blocking;
+    if (cause === undefined) {
+      return [`test('${title}', async () => {`, ...body, '});'].join('\n');
+    }
+    const isCallKept = blocking.length === 1 && isStreamRead(method);
+    return [
+      `// skipped: ${cause.name} is ${cause.reason}`,
+      isCallKept
+        ? [`test.skip('${title}', async () => {`, ...body, '});'].join('\n')
+        : `test.skip('${title}', async () => {});`,
+    ].join('\n');
   }
 
   /**
@@ -237,17 +244,34 @@ export class EndpointTestFileService {
    * allow (`TestValueService.selectParamsFields`, T4). An optional params field whose value has no
    * valid derivation is left out; any other such value blocks the test (T11, D4). An operation no
    * test can pass against a mock blocks it alone, and no value is derived
-   * (`TestValueFindingService.findOperationSkip`). A dual-mode stream's first test passes `{}`
-   * (`toArguments`), which its non-streaming overload takes.
+   * (`TestValueFindingService.findOperationSkip`), except a stream's: its call is still written in
+   * the skipped test, so the SDK's compile checks it.
    */
   private buildArguments(
     method: IMethodModel,
     context: ITestValueContext,
   ): ITestValueOutcome<string[]> {
     const skip = this.testValueFindingService.findOperationSkip(method, context);
-    if (skip !== null) {
+    if (skip === null) {
+      return this.buildCallArguments(method, context);
+    }
+    if (!isStreamRead(method)) {
       return { result: [], leftOut: [], blocking: [skip] };
     }
+    const call = this.buildCallArguments(method, context);
+    return { ...call, blocking: [skip, ...call.blocking] };
+  }
+
+  /**
+   * Derives the call's arguments, as `buildArguments` describes. A dual-mode stream's first test
+   * passes `{}` (`toArguments`), which its non-streaming overload takes, and its discriminator is
+   * sent `false`, the non-streaming overload (UNCONFIRMED against Stainless's tests).
+   */
+  private buildCallArguments(
+    method: IMethodModel,
+    context: ITestValueContext,
+  ): ITestValueOutcome<string[]> {
+    const discriminator = findWrittenDiscriminator(method);
     const outcome: ITestValueOutcome<string[]> = { result: [], leftOut: [], blocking: [] };
     const positional = method.parameters
       .filter(isPositionalArgument)
@@ -275,7 +299,10 @@ export class EndpointTestFileService {
     outcome.blocking.push(...bodySelection.blocking, ...composed.blocking);
     const fieldEntries = fields.flatMap((parameter) => {
       const isOmittable = !isParameterRequiredInSignature(parameter);
-      const text = this.renderParameter(parameter, isOmittable, context, outcome);
+      const text =
+        parameter === discriminator
+          ? 'false'
+          : this.renderParameter(parameter, isOmittable, context, outcome);
       const key = this.typeScriptNamingService.toPropertyKey(parameter.name);
       return text === null ? [] : [`${key}: ${text}`];
     });

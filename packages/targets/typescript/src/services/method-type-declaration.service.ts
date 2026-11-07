@@ -1,6 +1,5 @@
 import {
   type IMethodModel,
-  type IParameterModel,
   type IPrimitiveTypeReference,
   isParamsField,
   PrimitiveKind,
@@ -10,7 +9,7 @@ import {
 } from '@stainlex/sdk-model';
 
 import {
-  findDiscriminatorField,
+  findWrittenDiscriminator,
   findWrittenStreaming,
   resolveSplitParamsBase,
 } from '../constants/streaming-method.constant.js';
@@ -41,7 +40,8 @@ const discriminatorType: IPrimitiveTypeReference = {
  *
  * @remarks
  * A dual-mode method declares, as the reference SDK does (AN-M2b 10): `<Base>Base`, which holds every
- * field with the discriminator as `boolean`; `<Base>NonStreaming extends <Base>Base` with the
+ * field with the discriminator as an optional `boolean`, even when the spec requires it (so the
+ * `?: false` of `<Base>NonStreaming` can extend it; UNCONFIRMED for a spec-required discriminator); `<Base>NonStreaming extends <Base>Base` with the
  * discriminator `?: false`; `<Base>Streaming extends <Base>Base` with it `: true`; and `<Base>`, their
  * union. The nested types stay in the params type name's namespace, where the SDK model names them,
  * which merges with the union when the base is that name.
@@ -134,10 +134,14 @@ export class MethodTypeDeclarationService {
       return [];
     }
     const base = resolveSplitParamsBase(method);
-    const discriminator = base === null ? undefined : this.findDiscriminator(method);
+    const discriminator = base === null ? undefined : findWrittenDiscriminator(method);
     const fields = parameters
       .filter(isParamsField)
-      .map((field) => (field === discriminator ? { ...field, type: discriminatorType } : field));
+      .map((field) =>
+        field === discriminator
+          ? { ...field, type: discriminatorType, isRequired: false, isSoftRequired: false }
+          : field,
+      );
     const nested = this.typeDeclarationService.buildNestedNamespaces(
       paramsTypeName,
       this.typeDeclarationService.toParamsProperties(fields),
@@ -204,12 +208,6 @@ export class MethodTypeDeclarationService {
         responseScope,
       ),
     ];
-  }
-
-  /** The params field a written dual-mode method's discriminator names, if any. */
-  private findDiscriminator(method: IMethodModel): IParameterModel | undefined {
-    const discriminator = findWrittenStreaming(method)?.paramDiscriminator ?? null;
-    return discriminator === null ? undefined : findDiscriminatorField(method, discriminator);
   }
 
   /** Declares `<Base>NonStreaming` or `<Base>Streaming`: `<Base>Base` with the discriminator fixed. */

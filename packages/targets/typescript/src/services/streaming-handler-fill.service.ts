@@ -6,6 +6,7 @@ import {
 } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
+import { listReachedHandlers } from '../constants/streaming-method.constant.js';
 import { StreamingSlot } from '../enums/streaming-slot.enum.js';
 import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
 import type { IClientBaseSlotWriter } from '../interfaces/i-client-base-slot-writer.js';
@@ -124,12 +125,7 @@ export class StreamingHandlerFillService implements IClientBaseSlotWriter<Stream
     handlers: readonly IStreamingHandlerModel[],
     loop: IStreamingLoop,
   ): string[] {
-    const applied = handlers.filter(
-      ({ match }) => match !== StreamingMatch.event || loop.eventName !== null,
-    );
-    const fallthroughIndex = applied.findIndex(({ match }) => match === StreamingMatch.fallthrough);
-    const reached = fallthroughIndex === -1 ? applied : applied.slice(0, fallthroughIndex + 1);
-    return reached.flatMap((handler) => {
+    return listReachedHandlers(handlers, loop.eventName !== null).flatMap((handler) => {
       const condition = this.renderCondition(handler, loop);
       if (condition === null) {
         return this.renderAction(handler, loop, false).map((line) => `${handlerIndent}${line}`);
