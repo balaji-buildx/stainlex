@@ -301,6 +301,20 @@ the `streaming` row pass against the TypeScript target:
     handshakes, `m1` on the second connection only).
   - **Header-key coverage kept**: fixture `websocket-header-key` (`X-Api-Key`) with `f14-websocket-header-key`
     proves that header credentials reach the Node socket's handshake.
+**WebSocket handshake credentials** (2026-11-07, M2a × M2b integration fix-ups; review finding 8). After the M2a merge
+the handshake is built by the client's `buildRequest`, so it carries the auth query, the default query and the
+default headers. It sent no `__security`, so under per-endpoint security ([F11](f11-authentication.md), edition
+`2026-01-30`) it sent every credential the client had. It now selects credentials as an HTTP request does:
+- A websocket method has no OpenAPI operation, so its security alternatives are the root `security` list (the
+  config's, else the spec's), held as `IWebSocketMethodModel.securityAlternatives`; empty when none is set.
+- Under per-endpoint security the TypeScript classes pass them as the internal `__security` connection option,
+  `super(client, '/realtime', 'type', { ...options, __security: { bearerAuth: true } })`, written after the spread
+  so a caller cannot replace it. The runtime hands it to `buildRequest`, so `#selectHelpers` picks the first
+  alternative whose options are all set, and a handshake with none set is refused before any socket opens.
+- Without per-endpoint security nothing is passed, and every credential is sent, as for an HTTP method.
+
+Stainless's own handshake credentials are UNCONFIRMED; this is stainlex's reading. The refusal fallback (refusing a
+websocket method on a per-endpoint-security client with several schemes) was not needed.
 
 ---
 

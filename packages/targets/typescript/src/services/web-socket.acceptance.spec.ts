@@ -48,6 +48,23 @@ const bearerOption = [
   '    token: { type: string, auth: { security_scheme: BearerAuth } }',
 ];
 
+/**
+ * Two schemes under per-endpoint security (edition 2026-01-30), with a root `security` list of the
+ * bearer scheme alone, which the websocket method inherits.
+ */
+const perEndpointVariant = {
+  componentLines: [
+    ...bearerScheme,
+    '    ApiKeyAuth: { type: apiKey, in: header, name: X-Api-Key }',
+  ],
+  configLines: [
+    'edition: 2026-01-30',
+    'security: [{ BearerAuth: [] }]',
+    ...bearerOption,
+    '    api_key: { type: string, auth: { security_scheme: ApiKeyAuth } }',
+  ],
+};
+
 /** What one variant of the realtime SDK is made of, beside its websocket method. */
 interface IWebSocketSdkVariant {
   /** The method's line under `resources.realtime.methods`. */
@@ -231,6 +248,23 @@ describe('the TypeScript WebSocket classes (F14, MB-8)', () => {
     expect(listModuleSpecifiers(browserClass)).not.toContain('ws');
   });
 
+  it('under per-endpoint security the handshake passes the root security as __security, as an HTTP method does', async () => {
+    const files = await writeSdk(perEndpointVariant);
+    const nodeClass = contentOf(files, 'src/resources/realtime/ws.ts').replace(/\s+/g, ' ');
+
+    expect(nodeClass).toContain(
+      "super(client, '/realtime', 'type', { ...options, __security: { bearerAuth: true } });",
+    );
+  });
+
+  it('without per-endpoint security the handshake passes the options alone, so every credential is sent', async () => {
+    const files = await writeSdk({ componentLines: bearerScheme, configLines: bearerOption });
+
+    expect(contentOf(files, 'src/resources/realtime/ws.ts')).toContain(
+      "super(client, '/realtime', 'type', options);",
+    );
+  });
+
   it('a bearer-auth API gets no websocket.ts', async () => {
     const files = await writeSdk({ componentLines: bearerScheme, configLines: bearerOption });
 
@@ -268,8 +302,16 @@ describe('the TypeScript WebSocket classes (F14, MB-8)', () => {
 
       expect(unauthenticated.output).toBe('');
       expect(unauthenticated.status).toBe(0);
+      const perEndpoint = compileStrictly(
+        await writeSdk(perEndpointVariant),
+        parentDirectory,
+        'acme',
+      );
+
       expect(bearer.output).toBe('');
       expect(bearer.status).toBe(0);
+      expect(perEndpoint.output).toBe('');
+      expect(perEndpoint.status).toBe(0);
     } finally {
       rmSync(parentDirectory, { recursive: true, force: true });
     }

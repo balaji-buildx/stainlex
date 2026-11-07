@@ -21,10 +21,7 @@ import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
 import type { IWebSocketClassFile } from '../interfaces/i-web-socket-class-file.js';
 import type { IWebSocketClassScope } from '../interfaces/i-web-socket-class-scope.js';
-import type { MethodOwnedTypeService } from './method-owned-type.service.js';
-import type { ResourceLayoutService } from './resource-layout.service.js';
-import type { SourceFileRendererService } from './source-file-renderer.service.js';
-import type { TypeScriptNamingService } from './typescript-naming.service.js';
+import type { IWebSocketFileParts } from '../interfaces/i-web-socket-file-parts.js';
 
 /** The generated client file, whose class the WebSocket classes take. */
 const clientFilePath = 'src/client.ts';
@@ -65,18 +62,10 @@ const pathParameterPattern = /\{[^}]*\}/;
  */
 export class WebSocketFileService {
   /**
-   * @param resourceLayoutService - places the class files and writes import specifiers.
-   * @param typeScriptNamingService - names the classes and the types they use.
-   * @param sourceFileRendererService - describes the imports and doc comments.
-   * @param methodOwnedTypeService - names the event and query types the resource file declares,
-   *   and finds those whose name another type already has.
+   * @param parts - the layout, naming, rendering, method-owned type and security requirement
+   *   services.
    */
-  constructor(
-    private readonly resourceLayoutService: ResourceLayoutService,
-    private readonly typeScriptNamingService: TypeScriptNamingService,
-    private readonly sourceFileRendererService: SourceFileRendererService,
-    private readonly methodOwnedTypeService: MethodOwnedTypeService,
-  ) {}
+  constructor(private readonly parts: IWebSocketFileParts) {}
 
   /**
    * Builds one written resource's WebSocket class files.
@@ -91,12 +80,12 @@ export class WebSocketFileService {
     if (method === null) {
       return [];
     }
-    const names = this.typeScriptNamingService.toWebSocketNames(
+    const names = this.parts.typeScriptNamingService.toWebSocketNames(
       location.className,
       method,
       model.casing,
     );
-    const nodePath = this.resourceLayoutService.toWebSocketFilePath(
+    const nodePath = this.parts.resourceLayoutService.toWebSocketFilePath(
       location,
       nodeWebSocketFileName,
     );
@@ -106,7 +95,7 @@ export class WebSocketFileService {
         className: names.nodeClassName,
         runtimeNote: 'It runs on Node and needs the `ws` package.',
         socketImports: [
-          this.sourceFileRendererService.buildNamespaceImport(wsPackageName, wsNamespace),
+          this.parts.sourceFileRendererService.buildNamespaceImport(wsPackageName, wsNamespace),
           this.importFrom(nodePath, nodeSocketFilePath, ['openNodeSocket']),
         ],
         openSocketParameters:
@@ -115,7 +104,7 @@ export class WebSocketFileService {
       },
     ];
     if (isBrowserWebSocketWritten(model.client)) {
-      const browserPath = this.resourceLayoutService.toWebSocketFilePath(
+      const browserPath = this.parts.resourceLayoutService.toWebSocketFilePath(
         location,
         browserWebSocketFileName,
       );
@@ -134,6 +123,11 @@ export class WebSocketFileService {
       method,
       names,
       clientClassName: model.client.className,
+      securityRequirement: this.parts.securityRequirementService.renderRequirement(
+        method,
+        model.client,
+        model.casing,
+      ),
     };
     return classFiles.map((classFile) => this.buildClassFile(classFile, scope));
   }
@@ -157,7 +151,7 @@ export class WebSocketFileService {
     locations: readonly IResourceLocation[],
     model: ISdkModel,
   ): IUnwritableShape[] {
-    const clashingTypes = this.methodOwnedTypeService.listClashingTypes(locations, model);
+    const clashingTypes = this.parts.methodOwnedTypeService.listClashingTypes(locations, model);
     return locations.flatMap((location) => {
       const method = findWrittenWebSocketMethod(location.resource);
       if (method === null) {
@@ -267,9 +261,13 @@ export class WebSocketFileService {
    */
   private buildClassDeclaration(
     classFile: IWebSocketClassFile,
-    { method, names, clientClassName }: IWebSocketClassScope,
+    { method, names, clientClassName, securityRequirement }: IWebSocketClassScope,
   ): ITypeScriptDeclaration {
     const queryTypeName = names.queryTypeName ?? defaultQueryTypeName;
+    const options =
+      securityRequirement === null
+        ? 'options'
+        : `{ ...options, __security: ${securityRequirement} }`;
     const typeArguments = [
       names.clientEventTypeName,
       names.serverEventTypeName,
@@ -294,7 +292,7 @@ export class WebSocketFileService {
           ].join('\n'),
           code: [
             `constructor(client: ${clientClassName}, options?: WebSocketConnectionOptions<${queryTypeName}>) {`,
-            `  super(client, ${toQuoted(method.path)}, ${toQuoted(method.serverDiscriminator)}, options);`,
+            `  super(client, ${toQuoted(method.path)}, ${toQuoted(method.serverDiscriminator)}, ${options});`,
             '}',
           ].join('\n'),
         },
@@ -324,8 +322,8 @@ export class WebSocketFileService {
     toPath: string,
     namedBindings: readonly string[],
   ): ITypeScriptImport {
-    return this.sourceFileRendererService.buildNamedImport(
-      this.resourceLayoutService.toModuleSpecifier(fromPath, toPath),
+    return this.parts.sourceFileRendererService.buildNamedImport(
+      this.parts.resourceLayoutService.toModuleSpecifier(fromPath, toPath),
       namedBindings,
     );
   }

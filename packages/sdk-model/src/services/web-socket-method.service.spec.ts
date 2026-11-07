@@ -191,6 +191,34 @@ describe('WebSocketMethodService (F14; MB-6, MB-7, MB-13)', () => {
     expect(build.model.client.requiresWebSocketDependencies).toBe(false);
   });
 
+  it('a method takes the root security as its alternatives, having no operation of its own', async () => {
+    const securedSpec = specYaml
+      .replace('paths:', 'security: [{ BearerAuth: [] }, { ApiKeyAuth: [] }]\npaths:')
+      .replace(
+        'components:\n  schemas:',
+        [
+          'components:',
+          '  securitySchemes:',
+          '    BearerAuth: { type: http, scheme: bearer }',
+          '    ApiKeyAuth: { type: apiKey, in: header, name: X-Api-Key }',
+          '  schemas:',
+        ].join('\n'),
+      );
+    const build = await buildInlineSdkModel(
+      securedSpec,
+      `${configHead}\n${[...resourcesHead, '  realtime:', '    methods:', connectMethod].join('\n')}\n`,
+    );
+
+    expect(requireWebSocketMethod(build).securityAlternatives).toEqual([
+      [{ schemeName: 'BearerAuth', scopes: [] }],
+      [{ schemeName: 'ApiKeyAuth', scopes: [] }],
+    ]);
+    expect(
+      requireWebSocketMethod(await buildWithEvents('ClientEvent', 'ServerEvent'))
+        .securityAlternatives,
+    ).toEqual([]);
+  });
+
   it('an event schema that is not a union is WebSocket/EventSchemaIsNotAUnion and the method is left out', async () => {
     const build = await buildWithEvents('#/components/schemas/Ping', 'ServerEvent');
 

@@ -1,5 +1,6 @@
 import type { BaseStainlexClient } from '../client';
 import { StainlexError } from './error';
+import type { SecurityRequirement } from '../internal/request-options';
 import { sleep } from '../internal/utils/sleep';
 import { isReconnectCloseCode } from '../internal/ws/close-codes';
 import { SendQueue } from '../internal/ws/send-queue';
@@ -108,6 +109,14 @@ export type WebSocketConnectionOptions<Query> = {
    * @default 1048576
    */
   maxQueueSize?: number | undefined;
+
+  /**
+   * @internal
+   * The credentials the handshake may send, written by the SDK for each WebSocket class as it writes
+   * an HTTP method's: one requirement, or several tried in order. Without it, every credential the
+   * client has is sent.
+   */
+  __security?: SecurityRequirement | readonly SecurityRequirement[];
 };
 
 /** The code and reason `close()` closes with. */
@@ -208,6 +217,7 @@ export abstract class WebSocketConnection<
   >();
   private readonly reconnectOptions: WebSocketReconnectOptions<Query> | null;
   private readonly sendQueue: SendQueue<ClientEvent>;
+  private readonly security: SecurityRequirement | readonly SecurityRequirement[] | undefined;
 
   /**
    * Starts connecting at once. Sends made before the socket opens are queued.
@@ -224,6 +234,7 @@ export abstract class WebSocketConnection<
     options: WebSocketConnectionOptions<Query> = {},
   ) {
     this.query = options.query;
+    this.security = options.__security;
     this.reconnectOptions = options.reconnect ?? null;
     this.sendQueue = new SendQueue<ClientEvent>(options.maxQueueSize);
     this.openNextSocket().catch((err: unknown) => {
@@ -375,13 +386,16 @@ export abstract class WebSocketConnection<
 
   /**
    * Builds the handshake from the client's request for the path, so it carries the client's base URL,
-   * query and headers, and opens a socket on it.
+   * query and headers, and opens a socket on it. The credentials are the ones `__security` picks, as
+   * for an HTTP request; a handshake with none of its alternatives' credentials set is refused before
+   * any socket opens.
    */
   private async openNextSocket(): Promise<void> {
     const { url, req } = await this.client.buildRequest({
       method: 'get',
       path: this.path,
       query: this.query,
+      ...(this.security === undefined ? {} : { __security: this.security }),
     });
     if (this.phase === 'closed') {
       return;

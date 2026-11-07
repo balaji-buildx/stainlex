@@ -11,6 +11,7 @@ import type { IResourceScope } from '../interfaces/i-resource-scope.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { IWebSocketMethodModel } from '../interfaces/i-web-socket-method-model.js';
 import type { MethodConfigReadService } from './method-config-read.service.js';
+import type { SecuritySchemeSourceService } from './security-scheme-source.service.js';
 import type { WebSocketEventService } from './web-socket-event.service.js';
 
 /**
@@ -56,11 +57,13 @@ export class WebSocketMethodService {
    * @param keyPathService - writes and locates each method's key path.
    * @param methodConfigReadService - reads each method's excluded targets and reports ignored keys.
    * @param webSocketEventService - resolves, checks and types each schema URI.
+   * @param securitySchemeSourceService - resolves the root security list each method is sent under.
    */
   constructor(
     private readonly keyPathService: KeyPathService,
     private readonly methodConfigReadService: MethodConfigReadService,
     private readonly webSocketEventService: WebSocketEventService,
+    private readonly securitySchemeSourceService: SecuritySchemeSourceService,
   ) {}
 
   /**
@@ -208,6 +211,7 @@ export class WebSocketMethodService {
       summary: declaration.summary ?? null,
       excludedTargets,
       configKeyPath: this.keyPathService.format(methodTokens),
+      securityAlternatives: this.securitySchemeSourceService.resolveRootSecurity(context) ?? [],
     };
   }
 

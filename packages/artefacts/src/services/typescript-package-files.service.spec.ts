@@ -67,6 +67,7 @@ const connectMethod: IWebSocketMethodModel = {
   summary: null,
   excludedTargets: [],
   configKeyPath: 'resources.realtime.methods.connect',
+  securityAlternatives: [],
 };
 
 /** A webhook-unwrap method; `key` decides whether it verifies. */

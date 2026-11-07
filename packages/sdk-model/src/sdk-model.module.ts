@@ -152,6 +152,7 @@ function createMethodMappingServices(
       specPointerService,
       unionModelService: shared.unionModelService,
     }),
+    shared.securitySchemeSourceService,
   );
   const webhookUnwrapMethodService = new WebhookUnwrapMethodService({
     keyPathService,

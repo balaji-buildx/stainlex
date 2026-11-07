@@ -1,3 +1,4 @@
+import type { ISecurityRequirementModel } from './i-security-requirement-model.js';
 import type { TypeReference } from './i-type-reference.js';
 
 /**
@@ -35,4 +36,11 @@ export interface IWebSocketMethodModel {
   excludedTargets: readonly string[];
   /** The config key path it is declared at, for example `resources.realtime.methods.connect`. */
   configKeyPath: string;
+  /**
+   * The security alternatives the handshake is sent under: the root `security` list (the config's,
+   * else the spec's), because a websocket method has no OpenAPI operation of its own. Empty when no
+   * root list is set. A writer reads them as it reads an HTTP method's `securityAlternatives`, so
+   * under per-endpoint security the handshake sends only the credentials they pick (UNCONFIRMED).
+   */
+  securityAlternatives: ReadonlyArray<readonly ISecurityRequirementModel[]>;
 }

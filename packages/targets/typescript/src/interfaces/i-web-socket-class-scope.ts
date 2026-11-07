@@ -13,4 +13,10 @@ export interface IWebSocketClassScope {
   names: IWebSocketNames;
   /** The SDK's client class, which the classes take, for example `Acme`. */
   clientClassName: string;
+  /**
+   * The handshake's `__security` literal, as an HTTP method of the client writes it
+   * (`SecurityRequirementService.renderRequirement`), or `null` without per-endpoint security, when
+   * the classes pass the caller's options alone and every credential is sent.
+   */
+  securityRequirement: string | null;
 }

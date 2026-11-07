@@ -1,4 +1,5 @@
 import type { IResourceServices } from './interfaces/i-resource-services.js';
+import type { IResourceMethodParts } from './interfaces/i-resource-method-parts.js';
 import type { TypeDeclarationService } from './services/type-declaration.service.js';
 import type { TypePositionService } from './services/type-position.service.js';
 import { LiteralTypeService } from './services/literal-type.service.js';
@@ -37,12 +38,13 @@ export function createResourceServices(
   typePositionService: TypePositionService,
 ): IResourceServices {
   const resourceLayoutService = new ResourceLayoutService(typeScriptNamingService);
-  const { resourceMethodService, optionTransportService } = createMethodWriters(
-    typeScriptNamingService,
-    sourceFileRendererService,
-    typeDeclarationService,
-    typePositionService,
-  );
+  const { resourceMethodService, optionTransportService, securityRequirementService } =
+    createMethodWriters(
+      typeScriptNamingService,
+      sourceFileRendererService,
+      typeDeclarationService,
+      typePositionService,
+    );
   const { resourceTypeDeclarationService, methodOwnedTypeService } = createDeclarationServices(
     resourceLayoutService,
     typeDeclarationService,
@@ -72,33 +74,37 @@ export function createResourceServices(
         resourceLayoutService,
       ),
     }),
-    webSocketFileService: new WebSocketFileService(
+    webSocketFileService: new WebSocketFileService({
       resourceLayoutService,
       typeScriptNamingService,
       sourceFileRendererService,
       methodOwnedTypeService,
-    ),
+      securityRequirementService,
+    }),
     optionTransportService,
   };
 }
 
 /**
- * Wires the HTTP method writer with the services it hands each method to, and the option transport
- * writer it shares with the client base (F10).
+ * Wires the HTTP method writer with the services it hands each method to, the option transport
+ * writer it shares with the client base (F10), and the security requirement writer it shares with
+ * the WebSocket class writer (F11, F14).
  *
  * @param typeScriptNamingService - cases method, argument and option names.
  * @param sourceFileRendererService - writes each method's doc comment.
  * @param typeDeclarationService - writes argument and response types.
  * @param typePositionService - builds the scope each type is written in.
- * @returns the resource method and option transport services.
+ * @returns the resource method, option transport and security requirement services.
  */
 function createMethodWriters(
   typeScriptNamingService: TypeScriptNamingService,
   sourceFileRendererService: SourceFileRendererService,
   typeDeclarationService: TypeDeclarationService,
   typePositionService: TypePositionService,
-): Pick<IResourceServices, 'resourceMethodService' | 'optionTransportService'> {
+): Pick<IResourceServices, 'resourceMethodService' | 'optionTransportService'> &
+  Pick<IResourceMethodParts, 'securityRequirementService'> {
   const optionTransportService = new OptionTransportService(typeScriptNamingService);
+  const securityRequirementService = new SecurityRequirementService(typeScriptNamingService);
   const resourceMethodService = new ResourceMethodService({
     typeScriptNamingService,
     typeDeclarationService,
@@ -110,14 +116,14 @@ function createMethodWriters(
       optionTransportService,
     ),
     literalTypeService: new LiteralTypeService(),
-    securityRequirementService: new SecurityRequirementService(typeScriptNamingService),
+    securityRequirementService,
     streamingMethodService: new StreamingMethodService(
       typeDeclarationService,
       typeScriptNamingService,
     ),
     optionTransportService,
   });
-  return { resourceMethodService, optionTransportService };
+  return { resourceMethodService, optionTransportService, securityRequirementService };
 }
 
 /**

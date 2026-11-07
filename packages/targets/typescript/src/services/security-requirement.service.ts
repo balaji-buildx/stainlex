@@ -30,14 +30,15 @@ export class SecurityRequirementService {
    * carries them (`{ oAuth: ['read'] }`). A scheme the client does not have keeps its key, so its
    * alternative is never read as `{}` and the client refuses it before sending.
    *
-   * @param method - the method, with its effective security alternatives.
+   * @param method - the method, with its effective security alternatives: an HTTP method's, or a
+   *   websocket method's root alternatives (`IWebSocketMethodModel.securityAlternatives`).
    * @param client - the client model, which says whether per-endpoint security is on.
    * @param casing - the SDK model's casing, for the keys.
    * @returns the literal, or `null` without per-endpoint security, when nothing is written and the
    *   output does not move (Review Focus 4).
    */
   renderRequirement(
-    method: IMethodModel,
+    method: Pick<IMethodModel, 'securityAlternatives'>,
     client: IClientModel,
     casing: ICasingModel,
   ): string | null {

@@ -130,6 +130,45 @@ describe('WebSocketConnection', () => {
     expect(socket?.headers['authorization']).toBe('Bearer key');
   });
 
+  it("an API-key client's handshake carries its X-Api-Key header", async () => {
+    const keyed = new BaseStainlexClient({ apiKey: 'k1', baseURL: 'http://api.example.invalid' });
+    const connection = new TestConnection(keyed, '/realtime', 'type');
+    await settle();
+
+    expect(connection.sockets[0]?.headers['x-api-key']).toBe('k1');
+  });
+
+  it("sends only the credentials the method's __security picks, as an HTTP request does", async () => {
+    const both = new BaseStainlexClient({
+      apiKey: 'k1',
+      bearerToken: 'b1',
+      baseURL: 'http://api.example.invalid',
+    });
+    const picked = new TestConnection(both, '/realtime', 'type', { __security: { bearerAuth: true } });
+    const unpicked = new TestConnection(both, '/realtime', 'type');
+    await settle();
+
+    expect(picked.sockets[0]?.headers['authorization']).toBe('Bearer b1');
+    expect(picked.sockets[0]?.headers['x-api-key']).toBeUndefined();
+    expect(unpicked.sockets[0]?.headers['x-api-key']).toBe('k1');
+    expect(unpicked.sockets[0]?.headers['authorization']).toBe('Bearer b1');
+  });
+
+  it('refuses to open a socket when no __security alternative has its credentials set', async () => {
+    const keyed = new BaseStainlexClient({ apiKey: 'k1', baseURL: 'http://api.example.invalid' });
+    const connection = new TestConnection(keyed, '/realtime', 'type', {
+      __security: { bearerAuth: true },
+    });
+    const closes: number[] = [];
+    connection.on('close', (code) => closes.push(code));
+    connection.on('error', () => undefined);
+    await settle();
+    await settle();
+
+    expect(connection.sockets).toEqual([]);
+    expect(closes).toHaveLength(1);
+  });
+
   it('connects to an https base URL as wss', async () => {
     const secure = new BaseStainlexClient({ apiKey: 'key', baseURL: 'https://api.example.invalid' });
     const connection = new TestConnection(secure, '/realtime', 'type');
