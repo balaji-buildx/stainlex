@@ -1,3 +1,4 @@
+export { ConformanceCallShape } from './enums/conformance-call-shape.enum.js';
 export { TargetCheckStep } from './enums/target-check-step.enum.js';
 export { UnwritableShapeKind } from './enums/unwritable-shape-kind.enum.js';
 export { DuplicateTargetWriterException } from './exceptions/duplicate-target-writer.exception.js';
@@ -7,6 +8,7 @@ export { UnwritableSdkModelException } from './exceptions/unwritable-sdk-model.e
 export type { IConformanceMethodName } from './interfaces/i-conformance-method-name.js';
 export type { IConformanceNameMap } from './interfaces/i-conformance-name-map.js';
 export type { IConformanceNamePair } from './interfaces/i-conformance-name-pair.js';
+export type { IConformanceWebSocketEntry } from './interfaces/i-conformance-web-socket-entry.js';
 export type { IFileSystemEntry } from './interfaces/i-file-system-entry.js';
 export type { IOutputFile } from './interfaces/i-output-file.js';
 export type { IPreparedOutput } from './interfaces/i-prepared-output.js';

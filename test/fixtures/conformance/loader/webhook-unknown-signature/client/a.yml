@@ -1,0 +1,8 @@
+fixture: basic
+description: A webhook signature kind that does not exist.
+client: {}
+routes: []
+calls:
+  - { target: webhooks.unwrap, mode: await, webhook: { secret: k, payload: '{}', timestampOffsetSeconds: 0, signatures: [forged] } }
+expect: { requests: [], outcomes: [{}] }
+divergences: []

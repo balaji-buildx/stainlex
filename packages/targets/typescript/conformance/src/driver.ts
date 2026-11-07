@@ -51,6 +51,7 @@ async function runDriver(): Promise<void> {
   const run = await runCalls(sdk, nameMap, input, {
     runDirectory: dirname(inputPath),
     importSdkModule: (modulePath) => import(join(sdkDirectory, 'src', modulePath)),
+    now: () => Date.now(),
   });
   const report: IDriverReport = { ...run, ...origins };
 

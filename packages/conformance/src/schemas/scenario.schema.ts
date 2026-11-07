@@ -8,6 +8,7 @@ import { RequestOrder } from '../enums/request-order.enum.js';
 import { ResponseEnd } from '../enums/response-end.enum.js';
 import { ScriptedAction } from '../enums/scripted-action.enum.js';
 import { scenarioIdPattern } from '../constants/scenario-patterns.constant.js';
+import { webhookSigningSchema } from './webhook-signing.schema.js';
 
 const text: SchemaObject = { type: 'string' };
 const anyJson: SchemaObject = {};
@@ -124,13 +125,23 @@ const expectedResponseSchema = closedObject({ status: statusCode, headers: heade
   'status',
 ]);
 
-/** `runs` nests an outcome in an outcome, so the shape refers to itself through `$defs`. */
-const scenarioOutcomeSchema = closedObject({
-  result: anyJson,
-  error: expectedErrorSchema,
-  response: expectedResponseSchema,
-  runs: { type: 'array', items: { $ref: '#/$defs/outcome' } },
-});
+/**
+ * `runs` nests an outcome in an outcome, so the shape refers to itself through `$defs`. `missing`
+ * stands alone: a target the SDK lacks ran nothing to compare.
+ */
+const scenarioOutcomeSchema: SchemaObject = {
+  ...closedObject({
+    result: anyJson,
+    error: expectedErrorSchema,
+    response: expectedResponseSchema,
+    runs: { type: 'array', items: { $ref: '#/$defs/outcome' } },
+    missing: isTrue,
+  }),
+  if: { required: ['missing'] },
+  then: {
+    properties: { result: forbidden, error: forbidden, response: forbidden, runs: forbidden },
+  },
+};
 
 const scenarioExpectationSchema = closedObject(
   {
@@ -285,6 +296,7 @@ const scenarioCallSchema: SchemaObject = {
       breakAfter: positiveCount,
       readBytes: positiveCount,
       session: webSocketStepSchema({ waitMs: milliseconds }),
+      webhook: webhookSigningSchema,
     },
     ['target', 'mode'],
   ),
@@ -305,6 +317,15 @@ const scenarioCallSchema: SchemaObject = {
     {
       if: { properties: { mode: { const: CallMode.downloadToFile } } },
       else: { properties: { readBytes: forbidden } },
+    },
+    // The driver writes `body` and `headers` from a signing directive, which only an await call takes.
+    {
+      if: { properties: { mode: { const: CallMode.await } } },
+      else: { properties: { webhook: forbidden } },
+    },
+    {
+      if: { required: ['webhook'] },
+      then: { properties: { args: { properties: { body: forbidden, headers: forbidden } } } },
     },
   ],
 };

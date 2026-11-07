@@ -284,3 +284,26 @@ callShape request`.
 - [ ] Steps 1–5. Commit `feat(writer-kit,conformance,target-typescript): add call shapes, webhook signing and missing targets`.
 
 Tasks 67–74 continue on [part 2](m2b-capabilities-plan-tasks-2-v1.md).
+
+---
+
+**Appended 2026-11-07 (M2b task 66): corrections to the task 65 and task 66 text, as built.**
+
+- **Task 65, `reconnect: continue`.** The handler returns nothing, not `true`. Task 76's
+  `WebSocketConnection` reads a handler's result as void or overrides, and `true` would throw inside its
+  reconnect loop. Returning nothing reconnects with the same query and headers, which is what "returning
+  `true`" meant.
+- **Task 66, webhook dispatch.** A verified `webhookUnwrap` entry is called `(body, { headers, secret })`,
+  with `headers` required, and an unverified one `(body)` (OD-12 names the per-call key `secret`, not
+  `key`; OD-33, OD-34). The name map says so through `positionalArguments: ['body']` and
+  `hasParamsArgument` (true exactly when the method has a key), so `secret` is an ordinary call argument.
+  A missing signature header raises standardwebhooks' `WebhookVerificationError`, which the driver
+  reports as kind `client`.
+- **Task 66, the neutral key.** `webhook_verification` needs client task 31's `IExpectedError.errorClass`
+  and its key table, which are not built yet. Task 66 adds no `errorClass` field; the key is added beside
+  task 31's when that lands (task 81 already waits on task 31).
+- **Task 66, sessions.** A `webSocketSession` passes only `query` and `reconnect` to the class; any other
+  mapped request option is a fault (task 65 concern 6).
+- **Task 66, the signing key.** `IWebhookSigning` carries no encoding, so a `whsec_` secret is stripped and
+  base64-decoded and any other secret is used as its UTF-8 bytes (a harness rule, UNCONFIRMED against a
+  Stainless source).

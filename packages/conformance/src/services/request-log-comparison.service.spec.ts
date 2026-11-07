@@ -653,6 +653,28 @@ describe('RequestLogComparisonService outcomes, origins and faults', () => {
       expect(compareOutcome(expected, reported)).toEqual(failures);
     });
 
+    it('an unknown target is missing, and fails against an expected result', () => {
+      expect(compareOutcome({ result: { id: 'a' } }, { missing: true })).toEqual([
+        'call 0: expected {"id":"a"}, got a target the SDK does not have',
+      ]);
+      expect(compareOutcome({ error: { kind: ErrorKind.status } }, { missing: true })).toEqual([
+        'call 0: expected a status error, got a target the SDK does not have',
+      ]);
+    });
+
+    it('expected missing passes', () => {
+      expect(compareOutcome({ missing: true }, { missing: true })).toEqual([]);
+    });
+
+    it('expected missing fails a target that ran (task 66)', () => {
+      expect(compareOutcome({ missing: true }, { result: { id: 'a' } })).toEqual([
+        'call 0: expected a target the SDK does not have, got the result {"id":"a"}',
+      ]);
+      expect(compareOutcome({ missing: true }, { error: driverError() })).toEqual([
+        "call 0: expected a target the SDK does not have, got a status error ('404 not found')",
+      ]);
+    });
+
     it('fails a missing outcome', () => {
       const failures = requestLogComparisonService.compare(
         expectation({ outcomes: [{ result: 1 }, { result: 2 }] }),

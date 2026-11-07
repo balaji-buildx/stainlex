@@ -1,11 +1,11 @@
+import { ConformanceCallShape } from './conformance-call-shape';
 import { toDriverError } from './error-kind';
-import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
+import type { ICallContext } from './interfaces/i-call-context';
+import type { IConformanceMethodName } from './interfaces/i-conformance-method-name';
 import type { IConformanceNamePair } from './interfaces/i-conformance-name-pair';
-import type { IConformanceWebSocketEntry } from './interfaces/i-conformance-web-socket-entry';
 import type { IJsonObject, JsonValue } from './interfaces/i-json-value';
 import type { IModeRun } from './interfaces/i-mode-run';
 import type { IPreparedWebSocketSession } from './interfaces/i-prepared-web-socket-session';
-import type { IRunEnvironment } from './interfaces/i-run-environment';
 import type { IScenarioCall } from './interfaces/i-scenario-call';
 import type {
   ISdkReconnectOptions,
@@ -28,21 +28,11 @@ const reconnectContinue = 'continue';
  * `true` result, so the brief's "handler returning `true`" is this.
  */
 const continueReconnecting: ISdkReconnectOptions = { onReconnecting: () => undefined };
-
 /**
- * Narrows a name-map entry's `webSocketEntry` (written by task 66) to where the class lives.
- *
- * @param value - the member read from the entry.
- * @returns whether it holds a module path and a class name.
+ * The request options a WebSocket class takes (task 76's `WebSocketConnectionOptions`): `headers`,
+ * `timeout`, `max_retries` and the others the class would ignore are refused, not passed.
  */
-function isWebSocketEntry(value: unknown): value is IConformanceWebSocketEntry {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof Reflect.get(value, 'modulePath') === 'string' &&
-    typeof Reflect.get(value, 'className') === 'string'
-  );
-}
+const sessionOptionNames: ReadonlySet<string> = new Set(['query', reconnectOptionName]);
 
 /**
  * Narrows a module's export to a WebSocket class.
@@ -56,7 +46,7 @@ function isWebSocketClass(value: unknown): value is SdkWebSocketClass {
 
 /**
  * Maps a session's request options to the SDK's names, with `reconnect: continue` replaced by its
- * handler.
+ * handler. Only `query` and `reconnect` reach the class (task 65 concern 6).
  *
  * @param requestOptions - the options by neutral name.
  * @param pairs - the name map's request option pairs.
@@ -74,6 +64,12 @@ function mapSessionOptions(
   if (mapped.unknownNames.length > 0) {
     return mapped.unknownNames.map((name) => `unknown request option '${name}'`);
   }
+  const ignored = Object.keys(requestOptions).filter((name) => !sessionOptionNames.has(name));
+  if (ignored.length > 0) {
+    return ignored.map(
+      (name) => `request option '${name}' does not apply to a webSocketSession call`,
+    );
+  }
   // Found whenever `reconnect` was given, because the mapping above knew its name.
   const reconnectTarget = pairs.find((pair) => pair.neutral === reconnectOptionName)?.target;
   return reconnect === undefined || reconnectTarget === undefined
@@ -82,33 +78,30 @@ function mapSessionOptions(
 }
 
 /**
- * Resolves a `webSocketSession` call against the name map.
+ * Resolves a `webSocketSession` call against its name-map entry.
  *
  * @param client - the built client.
- * @param nameMap - the SDK's name map.
+ * @param method - the call's name-map entry, which must be a `webSocket` entry with its class.
  * @param call - the call.
- * @param environment - how the class's module is imported.
+ * @param context - the request option names, and how the class's module is imported.
  * @returns the session ready to run, or the faults that stop it running.
  */
 export function prepareWebSocketSession(
   client: object,
-  nameMap: IConformanceNameMap,
+  method: IConformanceMethodName,
   call: IScenarioCall,
-  environment: IRunEnvironment,
+  context: ICallContext,
 ): IPreparedWebSocketSession | string[] {
-  const method = nameMap.methods.find((candidate) => candidate.neutral === call.target);
-  if (method === undefined) {
-    return [`unknown target '${call.target}'`];
-  }
-  const entry: unknown = Reflect.get(method, 'webSocketEntry');
-  if (!isWebSocketEntry(entry)) {
+  const entry = method.webSocketEntry;
+  if (method.callShape !== ConformanceCallShape.webSocket || entry === null) {
     return [`target '${call.target}' has no WebSocket entry in the name map`];
   }
-  const options = mapSessionOptions(call.requestOptions ?? {}, nameMap.requestOptions);
+  const options = mapSessionOptions(call.requestOptions ?? {}, context.requestOptionNames);
   if (Array.isArray(options)) {
     return options;
   }
-  return { target: call.target, client, entry, options, steps: call.session ?? [], environment };
+  const steps = call.session ?? [];
+  return { target: call.target, client, entry, options, steps, environment: context };
 }
 
 /**

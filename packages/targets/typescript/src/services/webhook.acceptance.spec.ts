@@ -8,7 +8,12 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
+import {
+  ConformanceCallShape,
+  type IConformanceMethodName,
+  type IOutputFile,
+  UnwritableShapeKind,
+} from '@stainlex/writer-kit';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
@@ -24,7 +29,8 @@ const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
   openapiModule,
   configModule,
 );
-const { typeScriptWriter } = createTypescriptModule(modelNamingService);
+const { typeScriptWriter, typeScriptConformanceDriver } =
+  createTypescriptModule(modelNamingService);
 
 /**
  * `@stainlex/conformance`'s built-fixtures directory, gitignored. An SDK written below it resolves
@@ -342,6 +348,29 @@ describe('the TypeScript webhook-unwrap methods (F17, MB-12, OD-12)', () => {
     expect(rightKeyClient.webhooks.unwrap(vector.payload, { headers })).toEqual({
       test: 2432232314,
     });
+  });
+
+  it('the name map has a webhookUnwrap entry per method: body, then {headers, secret} when verified (task 66)', async () => {
+    const nameMap = typeScriptConformanceDriver.buildNameMap(await buildModel());
+    const webhookEntry = (
+      neutral: string,
+      memberName: string,
+      isVerified: boolean,
+    ): IConformanceMethodName => ({
+      neutral,
+      memberPath: ['webhooks', memberName],
+      positionalArguments: ['body'],
+      hasParamsArgument: isVerified,
+      callShape: ConformanceCallShape.webhookUnwrap,
+      hasRequestOptionsArgument: false,
+      webSocketEntry: null,
+    });
+
+    expect(nameMap.methods.filter(({ neutral }) => neutral.startsWith('webhooks.'))).toEqual([
+      webhookEntry('webhooks.unwrap', 'unwrap', true),
+      webhookEntry('webhooks.unwrap_raw', 'unwrapRaw', true),
+      webhookEntry('webhooks.unsafe_unwrap', 'unsafeUnwrap', false),
+    ]);
   });
 
   it('unsafe_unwrap has one parameter', async () => {

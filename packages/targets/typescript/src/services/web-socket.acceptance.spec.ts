@@ -8,7 +8,7 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
+import { ConformanceCallShape, type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
@@ -23,7 +23,8 @@ const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
   openapiModule,
   configModule,
 );
-const { typeScriptWriter } = createTypescriptModule(modelNamingService);
+const { typeScriptWriter, typeScriptConformanceDriver } =
+  createTypescriptModule(modelNamingService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-web-socket-'));
 
 /**
@@ -272,6 +273,35 @@ describe('the TypeScript WebSocket classes (F14, MB-8)', () => {
     } finally {
       rmSync(parentDirectory, { recursive: true, force: true });
     }
+  });
+
+  it("the name map's webSocket entry names the written ws.ts and RealtimeWS (task 66)", async () => {
+    const model = await buildModel();
+    const files = await typeScriptWriter.write(model, context);
+    const entry = typeScriptConformanceDriver
+      .buildNameMap(model)
+      .methods.find(({ neutral }) => neutral === 'realtime.connect');
+
+    expect(entry).toEqual({
+      neutral: 'realtime.connect',
+      memberPath: ['realtime', 'connect'],
+      positionalArguments: [],
+      hasParamsArgument: false,
+      callShape: ConformanceCallShape.webSocket,
+      hasRequestOptionsArgument: false,
+      webSocketEntry: { modulePath: 'resources/realtime/ws', className: 'RealtimeWS' },
+    });
+    expect(files.map(({ path }) => path)).toContain(`src/${entry?.webSocketEntry?.modulePath}.ts`);
+  });
+
+  it('a websocket method skipped for TypeScript has no name-map entry (task 66)', async () => {
+    const model = await buildModel({
+      webSocketLine: `${connectLine.slice(0, -2)}, skip: [typescript] }`,
+    });
+
+    expect(
+      typeScriptConformanceDriver.buildNameMap(model).methods.map(({ neutral }) => neutral),
+    ).not.toContain('realtime.connect');
   });
 
   it('ships the WebSocket runtime with the classes', async () => {

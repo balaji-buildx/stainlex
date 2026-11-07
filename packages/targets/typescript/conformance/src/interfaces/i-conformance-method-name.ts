@@ -1,3 +1,6 @@
+import type { ConformanceCallShape } from '../conformance-call-shape';
+import type { IConformanceWebSocketEntry } from './i-conformance-web-socket-entry';
+
 /**
  * How the driver reaches one SDK method from its neutral name, and how it lays out the arguments.
  *
@@ -13,4 +16,10 @@ export interface IConformanceMethodName {
   positionalArguments: string[];
   /** Whether the method takes a params object after its positional arguments. */
   hasParamsArgument: boolean;
+  /** How the driver calls the entry: an HTTP method, a webhook-unwrap method or a WebSocket class. */
+  callShape: ConformanceCallShape;
+  /** Whether the method takes the request options as its last argument; only `request` entries do. */
+  hasRequestOptionsArgument: boolean;
+  /** Where the WebSocket class lives, exactly for a `webSocket` entry; `null` for every other shape. */
+  webSocketEntry: IConformanceWebSocketEntry | null;
 }

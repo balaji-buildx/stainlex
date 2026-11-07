@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { runCalls } from './call-runner';
+import { ConformanceCallShape } from './conformance-call-shape';
 import { ErrorKind } from './error-kind';
 import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
 import type { IDriverInput } from './interfaces/i-driver-input';
@@ -18,6 +19,7 @@ const runDirectory = mkdtempSync(join(tmpdir(), 'stainlex-driver-run-'));
 /** The run's environment: its folder, and an importer these calls never reach. */
 const runEnvironment: IRunEnvironment = {
   runDirectory,
+  now: () => 0,
   importSdkModule: (modulePath) => Promise.reject(new Error(`no module ${modulePath}`)),
 };
 /** The byte cycle's modulus: byte `i` of the cycle is `i mod 251`, as the harness defines it. */
@@ -91,6 +93,9 @@ const accountsRetrieve = {
   memberPath: ['accounts', 'retrieve'],
   positionalArguments: ['account_id'],
   hasParamsArgument: false,
+  callShape: ConformanceCallShape.request,
+  hasRequestOptionsArgument: true,
+  webSocketEntry: null,
 };
 
 const nameMap: IConformanceNameMap = {
@@ -106,6 +111,9 @@ const nameMap: IConformanceNameMap = {
       memberPath: ['cards', 'retrieve'],
       positionalArguments: ['account_id'],
       hasParamsArgument: true,
+      callShape: ConformanceCallShape.request,
+      hasRequestOptionsArgument: true,
+      webSocketEntry: null,
     },
   ],
 };
@@ -232,7 +240,7 @@ describe('runCalls', () => {
     expect(receivedArguments).toEqual([]);
   });
 
-  it('an unknown target is a fault, and no method runs', async () => {
+  it('an unknown target is the outcome missing, not a fault, and no method runs (task 66)', async () => {
     const report = await runCalls(
       { default: Acme },
       nameMap,
@@ -240,8 +248,7 @@ describe('runCalls', () => {
       runEnvironment,
     );
 
-    expect(report.faults).toEqual(["call 0: unknown target 'accounts.nope'"]);
-    expect(report.outcomes).toEqual([{}]);
+    expect(report).toEqual({ outcomes: [{ missing: true }], faults: [] });
     expect(receivedArguments).toEqual([]);
   });
 
@@ -249,7 +256,7 @@ describe('runCalls', () => {
     const report = await runCalls(
       { default: Acme },
       nameMap,
-      inputOf([retrieveCall({ target: 'accounts.nope' }), retrieveCall()]),
+      inputOf([retrieveCall({ requestOptions: { retries: 1 } }), retrieveCall()]),
       runEnvironment,
     );
 

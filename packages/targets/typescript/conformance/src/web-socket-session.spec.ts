@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { runCalls } from './call-runner';
+import { ConformanceCallShape } from './conformance-call-shape';
 import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
 import type { IDriverInput } from './interfaces/i-driver-input';
 import type { IJsonObject, JsonValue } from './interfaces/i-json-value';
@@ -113,15 +114,20 @@ const realtimeConnect = {
   memberPath: ['realtime', 'connect'],
   positionalArguments: [],
   hasParamsArgument: false,
+  callShape: ConformanceCallShape.webSocket,
+  hasRequestOptionsArgument: false,
   webSocketEntry: { modulePath: 'resources/realtime/ws', className: 'RealtimeWS' },
 };
 
-/** A target whose entry names no WebSocket class. */
+/** A target whose entry names no WebSocket class: an HTTP method. */
 const realtimeWithoutEntry = {
   neutral: 'realtime.plain',
   memberPath: ['realtime', 'plain'],
   positionalArguments: [],
   hasParamsArgument: false,
+  callShape: ConformanceCallShape.request,
+  hasRequestOptionsArgument: true,
+  webSocketEntry: null,
 };
 
 const nameMap: IConformanceNameMap = {
@@ -129,6 +135,8 @@ const nameMap: IConformanceNameMap = {
   requestOptions: [
     { neutral: 'query', target: 'query' },
     { neutral: 'reconnect', target: 'reconnect' },
+    { neutral: 'timeout', target: 'timeout' },
+    { neutral: 'headers', target: 'headers' },
   ],
   methods: [realtimeConnect, realtimeWithoutEntry],
 };
@@ -142,6 +150,7 @@ const nameMap: IConformanceNameMap = {
 function environmentWith(module: object | null = { RealtimeWS: FakeRealtimeWS }): IRunEnvironment {
   return {
     runDirectory: '.',
+    now: () => 0,
     importSdkModule: (modulePath): Promise<object> => {
       importedPaths.push(modulePath);
       return module === null
@@ -311,15 +320,54 @@ describe('runCalls, the webSocketSession mode', () => {
       "call 0: unknown request option 'max_retries'",
     ],
     [
-      'an unknown target',
-      sessionInput([], { target: 'realtime.nowhere' }),
+      'a request option the WebSocket class does not take (timeout)',
+      sessionInput([], { requestOptions: { query: { a: '1' }, timeout: 10 } }),
       environmentWith(),
-      "call 0: unknown target 'realtime.nowhere'",
+      "call 0: request option 'timeout' does not apply to a webSocketSession call",
     ],
   ])('%s is a fault (extra)', async (_case, input, environment, fault) => {
     const report = await runCalls({ default: Acme }, nameMap, input, environment);
 
     expect(report).toEqual({ outcomes: [{}], faults: [fault] });
     expect(builtConnections).toEqual([]);
+  });
+
+  it('an unknown target is the outcome missing, not a fault (task 66)', async () => {
+    const report = await runCalls(
+      { default: Acme },
+      nameMap,
+      sessionInput([], { target: 'realtime.nowhere' }),
+      environmentWith(),
+    );
+
+    expect(report).toEqual({ outcomes: [{ missing: true }], faults: [] });
+    expect(importedPaths).toEqual([]);
+  });
+
+  it('a session passes only query and reconnect to the class (task 65 concern 6)', async () => {
+    await runCalls(
+      { default: Acme },
+      nameMap,
+      sessionInput([{ close: 1000 }], { requestOptions: { query: { a: '1' } } }),
+      environmentWith(),
+    );
+
+    expect(builtConnections[0]?.options).toEqual({ query: { a: '1' } });
+  });
+
+  it('a WebSocket target outside a webSocketSession call is a fault (task 66)', async () => {
+    const report = await runCalls(
+      { default: Acme },
+      nameMap,
+      { ...sessionInput([]), calls: [{ target: 'realtime.connect', mode: 'await' }] },
+      environmentWith(),
+    );
+
+    expect(report).toEqual({
+      outcomes: [{}],
+      faults: [
+        "call 0: target 'realtime.connect' is a WebSocket class, which only a webSocketSession call reaches",
+      ],
+    });
   });
 });

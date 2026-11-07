@@ -8,6 +8,7 @@ import {
   runPagesMode,
   runWithResponseMode,
 } from './call-modes';
+import { ConformanceCallShape } from './conformance-call-shape';
 import { toDriverError } from './error-kind';
 import { checkFileArguments } from './file-arguments';
 import type { ICallContext } from './interfaces/i-call-context';
@@ -25,6 +26,7 @@ import type { SdkMethod } from './interfaces/i-sdk-method';
 import type { ISdkModule } from './interfaces/i-sdk-module';
 import { mapOptionNames } from './option-names';
 import { prepareWebSocketSession, runWebSocketSession } from './web-socket-session';
+import { applyWebhookSigning } from './webhook-signer';
 
 /**
  * The modes this driver runs, by the text of the harness's `CallMode`, each with its runner. A mode
@@ -106,24 +108,52 @@ function buildLeadingArguments(
 }
 
 /**
- * Resolves one call against the client: its target, its method, its request options and its mode.
+ * Checks a call fits its entry's call shape: a WebSocket class only in a `webSocketSession` call, a
+ * webhook directive only on a webhook-unwrap method, and request options only where the method takes
+ * them.
+ *
+ * @param method - the call's name-map entry.
+ * @param call - the call, in any mode but `webSocketSession`.
+ * @returns the fault, none when the call fits.
+ */
+function checkCallShape(method: IConformanceMethodName, call: IScenarioCall): string[] {
+  const subject = `target '${call.target}'`;
+
+  if (method.callShape === ConformanceCallShape.webSocket) {
+    return [`${subject} is a WebSocket class, which only a webSocketSession call reaches`];
+  }
+
+  if (call.webhook !== undefined && method.callShape !== ConformanceCallShape.webhookUnwrap) {
+    return [`${subject} is not a webhook-unwrap method, so it takes no webhook directive`];
+  }
+
+  if (!method.hasRequestOptionsArgument && Object.keys(call.requestOptions ?? {}).length > 0) {
+    return [`${subject} takes no request options`];
+  }
+
+  return [];
+}
+
+/**
+ * Resolves one call against the client: its call shape, its method, its request options and its mode.
  *
  * @param client - the built client.
- * @param nameMap - the SDK's name map.
+ * @param method - the call's name-map entry.
  * @param call - the call.
- * @param context - the SDK's `toFile`, the run's folder and the module importer.
+ * @param context - the SDK's `toFile`, the request option names, the run's folder, the module
+ *   importer and the clock.
  * @returns the call ready to run, or the faults that stop it running.
  */
 function prepareCall(
   client: object,
-  nameMap: IConformanceNameMap,
+  method: IConformanceMethodName,
   call: IScenarioCall,
   context: ICallContext,
 ): IPreparedCall | string[] {
-  const method = nameMap.methods.find((candidate) => candidate.neutral === call.target);
+  const shapeFaults = checkCallShape(method, call);
 
-  if (method === undefined) {
-    return [`unknown target '${call.target}'`];
+  if (shapeFaults.length > 0) {
+    return shapeFaults;
   }
 
   const resolved = resolveMethod(client, method.memberPath);
@@ -132,7 +162,7 @@ function prepareCall(
     return [`the SDK has no method ${method.memberPath.join('.')} for target '${call.target}'`];
   }
 
-  const requestOptions = mapOptionNames(call.requestOptions ?? {}, nameMap.requestOptions);
+  const requestOptions = mapOptionNames(call.requestOptions ?? {}, context.requestOptionNames);
 
   if (requestOptions.unknownNames.length > 0) {
     return requestOptions.unknownNames.map((name) => `unknown request option '${name}'`);
@@ -149,6 +179,7 @@ function prepareCall(
     leadingArguments: buildLeadingArguments(method, call),
     hasParamsArgument: method.hasParamsArgument,
     requestOptions: requestOptions.options,
+    hasRequestOptionsArgument: method.hasRequestOptionsArgument,
     call,
     context,
   };
@@ -190,13 +221,15 @@ function runPreparedCall(prepared: IPreparedCall): Promise<IModeRun> {
 }
 
 /**
- * Prepares and runs one call: a `webSocketSession` call through its own path, which reaches a class
- * rather than a method, and every other call through its mode's runner.
+ * Prepares and runs one call: a target the name map lacks as the outcome `missing`, a
+ * `webSocketSession` call through its own path, which reaches a class rather than a method, and every
+ * other call, its webhook directive signed first, through its mode's runner.
  *
  * @param client - the built client.
  * @param nameMap - the SDK's name map.
  * @param call - the call.
- * @param context - the SDK's `toFile`, the run's folder and the module importer.
+ * @param context - the SDK's `toFile`, the request option names, the run's folder, the module
+ *   importer and the clock.
  * @returns how the call ended, or the faults that stopped it running.
  */
 async function runCall(
@@ -205,11 +238,19 @@ async function runCall(
   call: IScenarioCall,
   context: ICallContext,
 ): Promise<IModeRun | string[]> {
+  const method = nameMap.methods.find((candidate) => candidate.neutral === call.target);
+  if (method === undefined) {
+    return { outcome: { missing: true } };
+  }
   if (call.mode === 'webSocketSession') {
-    const session = prepareWebSocketSession(client, nameMap, call, context);
+    const session = prepareWebSocketSession(client, method, call, context);
     return Array.isArray(session) ? session : runWebSocketSession(session);
   }
-  const prepared = prepareCall(client, nameMap, call, context);
+  const signedCall = applyWebhookSigning(call, context.now());
+  if (typeof signedCall === 'string') {
+    return [signedCall];
+  }
+  const prepared = prepareCall(client, method, signedCall, context);
   return Array.isArray(prepared) ? prepared : runPreparedCall(prepared);
 }
 
@@ -255,12 +296,18 @@ async function runEachCall(
  * - An unknown client option is a fault: no client is built and no call runs.
  * - A constructor that throws gives every call that error as its outcome (kind `client` for a
  *   `<Client>Error`), and no call runs. This is how a scenario expects a missing required option.
- * - An unknown target, a method the SDK lacks, an unknown request option, a mode this driver does
- *   not run, a `bytes` or `stream` file argument with no `toFile` on the SDK, or what a mode needs
- *   and the SDK lacks (`withResponse`, a page, a stream, a `Response`) is a fault,
- *   and that call does not run. So is a `webSocketSession` target with no WebSocket entry, module or
- *   class, or a `reconnect` other than `continue`. Every call that did not run reports `{}`, so the outcomes stay one
- *   per call.
+ * - A target the name map does not list is the outcome `{ missing: true }`, and that call does not
+ *   run (M2b task 66).
+ * - A method the SDK lacks, an unknown request option, a mode this driver does not run, a `bytes` or
+ *   `stream` file argument with no `toFile` on the SDK, or what a mode needs and the SDK lacks
+ *   (`withResponse`, a page, a stream, a `Response`) is a fault, and that call does not run. So is a
+ *   call that does not fit its entry's call shape (a WebSocket class outside a `webSocketSession`
+ *   call, a webhook directive on another method, request options on a method that takes none), a
+ *   webhook signature kind the driver does not know, a `webSocketSession` target with no WebSocket
+ *   entry, module or class, a request option a WebSocket class does not take, or a `reconnect` other
+ *   than `continue`. Every call that did not run reports `{}`, so the outcomes stay one per call.
+ * - A webhook directive is signed at the environment's clock, and the signed body and headers are
+ *   the call's `body` and `headers` arguments.
  * - A call that throws or rejects is an outcome, never a fault.
  *
  * @param sdk - the SDK's entry module.
@@ -296,5 +343,9 @@ export function runCalls(
     return Promise.resolve({ outcomes: input.calls.map(() => outcome), faults: [] });
   }
 
-  return runEachCall(client, nameMap, input.calls, { ...environment, toFile: sdk.toFile });
+  return runEachCall(client, nameMap, input.calls, {
+    ...environment,
+    toFile: sdk.toFile,
+    requestOptionNames: nameMap.requestOptions,
+  });
 }

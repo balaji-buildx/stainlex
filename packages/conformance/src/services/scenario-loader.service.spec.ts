@@ -287,6 +287,31 @@ describe('ScenarioLoaderService', () => {
     );
   });
 
+  it.each([
+    ['webhook-on-iterate-all', 6, 50, '/calls/0/webhook is not allowed here'],
+    ['webhook-with-body', 6, 53, '/calls/0/args/body is not allowed here'],
+    [
+      'webhook-unknown-signature',
+      6,
+      122,
+      '/calls/0/webhook/signatures/0 must be equal to one of the allowed values',
+    ],
+    ['missing-with-result', 7, 53, '/expect/outcomes/0/result is not allowed here'],
+  ])('the %s case is refused at %i:%i (task 66)', async (caseName, line, column, reason) => {
+    const error = await loadRefusedCase(caseName);
+
+    expect(error.message).toBe(
+      `${loaderPath}/${caseName}/client/a.yml:${line}:${column}: ${reason}`,
+    );
+  });
+
+  it('a webhook signing directive and an expected missing target load (task 66)', async () => {
+    const [loaded] = await loadCase('webhook-valid');
+
+    expect(loaded?.scenario.calls[0]?.webhook?.signatures).toEqual(['stale', 'valid', 'wrongKey']);
+    expect(loaded?.scenario.expect.outcomes[1]).toEqual({ missing: true });
+  });
+
   it('a WebSocket route, a webSocketSession call and a messages expectation load (extra)', async () => {
     const [loaded] = await loadCase('web-socket-valid');
 

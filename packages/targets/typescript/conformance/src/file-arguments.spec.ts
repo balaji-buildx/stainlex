@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { runCalls } from './call-runner';
+import { ConformanceCallShape } from './conformance-call-shape';
 import type { IConformanceNameMap } from './interfaces/i-conformance-name-map';
 import type { IDriverInput } from './interfaces/i-driver-input';
 import type { IJsonObject } from './interfaces/i-json-value';
@@ -17,6 +18,7 @@ const runDirectory = mkdtempSync(join(tmpdir(), 'stainlex-driver-files-'));
 /** The run's environment: its folder, and an importer these calls never reach. */
 const runEnvironment: IRunEnvironment = {
   runDirectory,
+  now: () => 0,
   importSdkModule: (modulePath) => Promise.reject(new Error(`no module ${modulePath}`)),
 };
 /** The file argument's path. */
@@ -95,6 +97,9 @@ const nameMap: IConformanceNameMap = {
       memberPath: ['files', 'create'],
       positionalArguments: [],
       hasParamsArgument: true,
+      callShape: ConformanceCallShape.request,
+      hasRequestOptionsArgument: true,
+      webSocketEntry: null,
     },
   ],
 };

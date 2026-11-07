@@ -13,7 +13,11 @@ import {
   type ISdkModel,
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import type { IConformanceMethodName, IConformanceNameMap } from '@stainlex/writer-kit';
+import {
+  ConformanceCallShape,
+  type IConformanceMethodName,
+  type IConformanceNameMap,
+} from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
@@ -130,6 +134,13 @@ function requireMethodName(nameMap: IConformanceNameMap, neutral: string): IConf
   return entry;
 }
 
+/** The call-shape fields of every HTTP method's entry. */
+const requestShape = {
+  callShape: ConformanceCallShape.request,
+  hasRequestOptionsArgument: true,
+  webSocketEntry: null,
+};
+
 describe('TypeScriptConformanceDriver', () => {
   let acmeModel: ISdkModel;
 
@@ -156,13 +167,24 @@ describe('TypeScriptConformanceDriver', () => {
       memberPath: ['accounts', 'retrieve'],
       positionalArguments: ['account_id'],
       hasParamsArgument: false,
+      ...requestShape,
     });
     expect(requireMethodName(nameMap, 'accounts.create')).toEqual({
       neutral: 'accounts.create',
       memberPath: ['accounts', 'create'],
       positionalArguments: [],
       hasParamsArgument: true,
+      ...requestShape,
     });
+  });
+
+  it('name-map entries carry callShape request', () => {
+    const { methods } = typeScriptConformanceDriver.buildNameMap(acmeModel);
+
+    expect(methods.length).toBeGreaterThan(0);
+    for (const method of methods) {
+      expect(method).toMatchObject(requestShape);
+    }
   });
 
   it("messages.count_tokens maps to ['messages', 'countTokens']", () => {
@@ -205,12 +227,14 @@ describe('TypeScriptConformanceDriver', () => {
         memberPath: ['cards', 'transactions', 'list'],
         positionalArguments: ['account_id'],
         hasParamsArgument: false,
+        ...requestShape,
       },
       {
         neutral: 'list_all',
         memberPath: ['listAll'],
         positionalArguments: ['account_id'],
         hasParamsArgument: false,
+        ...requestShape,
       },
     ]);
   });

@@ -11,6 +11,9 @@ import type { IRecordedRequest } from '../interfaces/i-recorded-request.js';
 import type { IScenarioOutcome } from '../interfaces/i-scenario-outcome.js';
 import type { ValueMatcherService } from './value-matcher.service.js';
 
+/** How a failure sentence names a target the SDK does not have. */
+const missingTarget = 'a target the SDK does not have';
+
 /**
  * Compares what each call ended in, as the driver reported it, against the scenario's expected
  * outcomes: the outcome half of the request-log comparison (unconfirmed name).
@@ -24,7 +27,9 @@ import type { ValueMatcherService } from './value-matcher.service.js';
  * - an error where none was expected fails, and so does a result where an error was expected;
  * - an expected `response` compares the status, and its header matchers through the
  *   {@link ValueMatcherService}, with `sameAs` naming a recorded request;
- * - expected `runs` are compared entry by entry, recursively.
+ * - expected `runs` are compared entry by entry, recursively;
+ * - a reported `missing` (the SDK's name map lacks the target, M2b task 66) passes only against an
+ *   expected `missing`, and an expected `missing` fails a call that ran.
  */
 export class OutcomeComparisonService {
   /**
@@ -64,6 +69,9 @@ export class OutcomeComparisonService {
     reported: IDriverCallOutcome,
     recorded: readonly IRecordedRequest[],
   ): string[] {
+    if (expected.missing === true || reported.missing === true) {
+      return this.compareMissing(label, expected, reported);
+    }
     const failures = this.compareErrorOrResult(label, expected, reported);
     if (expected.response !== undefined) {
       failures.push(...this.compareResponse(label, expected.response, reported.response, recorded));
@@ -72,6 +80,56 @@ export class OutcomeComparisonService {
       failures.push(...this.compareRuns(label, expected.runs, reported.runs ?? [], recorded));
     }
     return failures;
+  }
+
+  /**
+   * Compares an outcome where either side is `missing`: it passes only when both are.
+   *
+   * @param label - the call (and run) the sentence names.
+   * @param expected - the scenario's outcome.
+   * @param reported - the driver's outcome.
+   * @returns no failure when both are `missing`, else one sentence naming what each side holds.
+   */
+  private compareMissing(
+    label: string,
+    expected: IScenarioOutcome,
+    reported: IDriverCallOutcome,
+  ): string[] {
+    if (expected.missing === true && reported.missing === true) {
+      return [];
+    }
+    if (reported.missing === true) {
+      return [`${label}: expected ${this.renderExpected(expected)}, got ${missingTarget}`];
+    }
+    return [`${label}: expected ${missingTarget}, got ${this.renderReported(reported)}`];
+  }
+
+  /**
+   * Names what an expected outcome asks for, for a sentence about a missing target.
+   *
+   * @param expected - the scenario's outcome, which is not `missing`.
+   * @returns its error kind, its result as JSON, or that the call runs.
+   */
+  private renderExpected(expected: IScenarioOutcome): string {
+    if (expected.error !== undefined) {
+      return `a ${expected.error.kind} error`;
+    }
+    return expected.result === undefined ? 'the call to run' : JSON.stringify(expected.result);
+  }
+
+  /**
+   * Names what a reported outcome holds, for a sentence that expected a missing target.
+   *
+   * @param reported - the driver's outcome, which is not `missing`.
+   * @returns its error kind and message, or its result.
+   */
+  private renderReported(reported: IDriverCallOutcome): string {
+    if (reported.error !== undefined) {
+      return `a ${reported.error.kind} error ('${reported.error.message}')`;
+    }
+    return reported.result === undefined
+      ? 'no result'
+      : `the result ${JSON.stringify(reported.result)}`;
   }
 
   /** The error, or the absence of one, and then the result. */

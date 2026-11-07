@@ -18,8 +18,10 @@ export interface IPreparedCall {
   leadingArguments: Array<JsonValue | undefined>;
   /** Whether the last leading argument is the params object, whose own members are arguments too. */
   hasParamsArgument: boolean;
-  /** The mapped request options, the method's last argument. */
+  /** The mapped request options, the method's last argument when it takes them. */
   requestOptions: IJsonObject;
+  /** Whether the request options are passed; a webhook-unwrap method takes none. */
+  hasRequestOptionsArgument: boolean;
   /** The scenario call, for its mode and the mode's numbers. */
   call: IScenarioCall;
   /** The SDK's `toFile` and the run's folder. */

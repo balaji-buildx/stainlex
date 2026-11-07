@@ -17,4 +17,6 @@ export interface IDriverCallOutcome {
   response?: IDriverResponse;
   /** One outcome per run; only for a `concurrent` call. */
   runs?: IDriverCallOutcome[];
+  /** The SDK's name map does not list the call's target, so the call did not run. */
+  missing?: true;
 }

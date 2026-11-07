@@ -34,7 +34,10 @@ const driverResponseSchema: SchemaObject = {
   },
 };
 
-/** `runs` nests an outcome in an outcome, so the shape refers to itself through `$defs`. */
+/**
+ * `runs` nests an outcome in an outcome, so the shape refers to itself through `$defs`. `missing` is
+ * `true` or absent: a driver reports a target its name map lacks that way (M2b task 66).
+ */
 const driverCallOutcomeSchema: SchemaObject = {
   type: 'object',
   additionalProperties: false,
@@ -43,6 +46,7 @@ const driverCallOutcomeSchema: SchemaObject = {
     error: driverErrorSchema,
     response: driverResponseSchema,
     runs: { type: 'array', items: { $ref: '#/$defs/outcome' } },
+    missing: { const: true },
   },
 };
 

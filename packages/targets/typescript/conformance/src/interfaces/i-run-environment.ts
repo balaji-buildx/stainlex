@@ -14,4 +14,6 @@ export interface IRunEnvironment {
    * with no SDK beside it; `webSocketSession` reaches its class through it.
    */
   importSdkModule: SdkModuleImporter;
+  /** The driver's clock, in milliseconds since the epoch; a webhook directive is signed at it. */
+  now: () => number;
 }

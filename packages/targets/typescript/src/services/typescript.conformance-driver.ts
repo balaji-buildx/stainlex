@@ -6,14 +6,17 @@ import {
   type ICasingModel,
   type IMethodModel,
   type ISdkModel,
+  type IWebhookUnwrapMethodModel,
+  type IWebSocketMethodModel,
   isPositionalArgument,
 } from '@stainlex/sdk-model';
-import type {
-  IConformanceDriver,
-  IConformanceMethodName,
-  IConformanceNameMap,
-  IOutputFile,
-  IToolCommand,
+import {
+  ConformanceCallShape,
+  type IConformanceDriver,
+  type IConformanceMethodName,
+  type IConformanceNameMap,
+  type IOutputFile,
+  type IToolCommand,
 } from '@stainlex/writer-kit';
 
 import {
@@ -21,12 +24,16 @@ import {
   builtInRequestOptionNames,
 } from '../constants/conformance-option-names.constant.js';
 import { listParamsLocations } from '../constants/params-argument.constant.js';
+import { nodeWebSocketFileName } from '../constants/resource-file-paths.constant.js';
 import {
   typescriptCompilerCommand,
   typescriptTarget,
 } from '../constants/typescript-target.constant.js';
+import { findWrittenWebSocketMethod } from '../constants/web-socket-method.constant.js';
+import { listWrittenWebhookMethods } from '../constants/webhook-method.constant.js';
 import type { IBuildPackageJson } from '../interfaces/i-build-package-json.js';
 import type { IDriverTsconfig } from '../interfaces/i-driver-tsconfig.js';
+import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { MemberExclusionService } from './member-exclusion.service.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -45,6 +52,10 @@ const templateSpecSuffix = '.spec.ts';
  * this repository only and never ships.
  */
 const mirroredTypesDirectory = 'mirrored-types/';
+
+/** The SDK source folder a WebSocket entry's module path is relative to, and the file extension it drops. */
+const sdkSourcePrefixPattern = /^src\//;
+const sourceExtensionPattern = /\.ts$/;
 
 /** The driver's tsconfig, relative to the fixture root. */
 const driverTsconfigPath = 'conformance/tsconfig.json';
@@ -119,8 +130,9 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
    * @param sdkModel - the SDK model of the fixture's SDK.
    * @returns the client options (the model's options in model order, then the built-ins; a model
    *   option wins over a built-in of the same neutral name, which is then left out), the
-   *   request options, and one entry per written method: the resources' methods depth first in
-   *   config order, then the client-level methods.
+   *   request options, and one entry per written method: the resources depth first in config
+   *   order, each with its HTTP methods (`request`), then its webhook-unwrap methods
+   *   (`webhookUnwrap`), then its WebSocket class (`webSocket`); then the client-level methods.
    */
   buildNameMap(sdkModel: ISdkModel): IConformanceNameMap {
     const model = this.memberExclusionService.omitExcludedMembers(sdkModel);
@@ -139,11 +151,7 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
       methods: [
         ...resourceLayoutService
           .listWrittenResources(model)
-          .flatMap(({ resource, names, propertyPath }) =>
-            resourceLayoutService
-              .listWrittenMethods(resource.methods)
-              .map((method) => this.toMethodName(method, names, propertyPath, casing)),
-          ),
+          .flatMap((location) => this.listResourceEntries(location, casing)),
         ...resourceLayoutService
           .listWrittenMethods(model.client.methods)
           .map((method) => this.toMethodName(method, [], [], casing)),
@@ -167,14 +175,109 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
   }
 
   /**
+   * Lists one written resource's name-map entries (M2b task 66).
+   *
+   * @param location - the resource, its names, property path, class name and file.
+   * @param casing - the SDK model's casing.
+   * @returns its HTTP methods, its webhook-unwrap methods, then its WebSocket class, each only when
+   *   TypeScript writes it.
+   */
+  private listResourceEntries(
+    location: IResourceLocation,
+    casing: ICasingModel,
+  ): IConformanceMethodName[] {
+    const { resource, names, propertyPath } = location;
+    const webSocketMethod = findWrittenWebSocketMethod(resource);
+    return [
+      ...this.resourceLayoutService
+        .listWrittenMethods(resource.methods)
+        .map((method) => this.toMethodName(method, names, propertyPath, casing)),
+      ...listWrittenWebhookMethods(resource).map((method) =>
+        this.toWebhookEntry(method, location, casing),
+      ),
+      ...(webSocketMethod === null
+        ? []
+        : [this.toWebSocketEntry(webSocketMethod, location, casing)]),
+    ];
+  }
+
+  /**
+   * Maps one written webhook-unwrap method to its name-map entry (F17; OD-33, OD-34).
+   *
+   * @param method - the method.
+   * @param location - its resource.
+   * @param casing - the SDK model's casing.
+   * @returns the entry: `body` positional, then a params object `{ headers, secret }` exactly when the
+   *   method verifies (it has a key), and never the request options.
+   */
+  private toWebhookEntry(
+    method: IWebhookUnwrapMethodModel,
+    location: IResourceLocation,
+    casing: ICasingModel,
+  ): IConformanceMethodName {
+    return {
+      neutral: [...location.names, method.name].join('.'),
+      memberPath: [
+        ...location.propertyPath,
+        this.typeScriptNamingService.toCamelCase(method.name, casing),
+      ],
+      positionalArguments: ['body'],
+      hasParamsArgument: method.key !== null,
+      callShape: ConformanceCallShape.webhookUnwrap,
+      hasRequestOptionsArgument: false,
+      webSocketEntry: null,
+    };
+  }
+
+  /**
+   * Maps one resource's written websocket method to its name-map entry (F14): the Node class the
+   * driver imports, `<Resource>WS` in `ws.ts`, never the browser one.
+   *
+   * @param method - the websocket method.
+   * @param location - its resource.
+   * @param casing - the SDK model's casing.
+   * @returns the entry, with the class's module path below `src/` and its name, as the writer writes
+   *   them (`ResourceLayoutService.toWebSocketFilePath`, `TypeScriptNamingService.toWebSocketNames`).
+   */
+  private toWebSocketEntry(
+    method: IWebSocketMethodModel,
+    location: IResourceLocation,
+    casing: ICasingModel,
+  ): IConformanceMethodName {
+    const filePath = this.resourceLayoutService.toWebSocketFilePath(
+      location,
+      nodeWebSocketFileName,
+    );
+    return {
+      neutral: [...location.names, method.name].join('.'),
+      memberPath: [
+        ...location.propertyPath,
+        this.typeScriptNamingService.toCamelCase(method.name, casing),
+      ],
+      positionalArguments: [],
+      hasParamsArgument: false,
+      callShape: ConformanceCallShape.webSocket,
+      hasRequestOptionsArgument: false,
+      webSocketEntry: {
+        modulePath: filePath
+          .replace(sdkSourcePrefixPattern, '')
+          .replace(sourceExtensionPattern, ''),
+        className: this.typeScriptNamingService.toWebSocketNames(location.className, method, casing)
+          .nodeClassName,
+      },
+    };
+  }
+
+  /**
    * Maps one written method to its name map entry.
    *
    * @param method - the method.
    * @param names - the snake_case resource names down to its resource; none for a client method.
    * @param propertyPath - the client properties that reach its resource; none for a client method.
    * @param casing - the SDK model's casing.
-   * @returns the entry: positional arguments as `ResourceMethodService` writes them, and a params
-   *   argument exactly when `listParamsLocations` finds one, the test `resolveParamsArgument` makes.
+   * @returns the entry, shape `request` with the request options last: positional arguments as
+   *   `ResourceMethodService` writes them, and a params argument exactly when `listParamsLocations`
+   *   finds one, the test `resolveParamsArgument` makes.
    */
   private toMethodName(
     method: IMethodModel,
@@ -190,6 +293,9 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
         .map(({ wireName }) => wireName),
       hasParamsArgument:
         listParamsLocations(method.parameters, method.paramsComposedModels).length > 0,
+      callShape: ConformanceCallShape.request,
+      hasRequestOptionsArgument: true,
+      webSocketEntry: null,
     };
   }
 

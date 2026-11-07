@@ -1,5 +1,6 @@
 import type { IJsonObject } from './i-json-value';
 import type { IWebSocketStep } from './i-web-socket-step';
+import type { IWebhookSigning } from './i-webhook-signing';
 
 /**
  * One call the driver makes through the SDK, as the harness passes it, with neutral names (D77).
@@ -27,4 +28,6 @@ export interface IScenarioCall {
   readBytes?: number;
   /** The client's steps of a `webSocketSession` call. */
   session?: IWebSocketStep[];
+  /** The signing directive of a call to a webhook-unwrap target. */
+  webhook?: IWebhookSigning;
 }

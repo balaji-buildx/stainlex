@@ -2,6 +2,7 @@ import type { JsonValue } from '@stainlex/config';
 
 import type { CallMode } from '../enums/call-mode.enum.js';
 import type { IWebSocketStep } from './i-web-socket-step.js';
+import type { IWebhookSigning } from './i-webhook-signing.js';
 
 /**
  * One call the driver makes through the generated client.
@@ -40,4 +41,9 @@ export interface IScenarioCall {
    * target's WebSocket connection.
    */
   session?: IWebSocketStep[];
+  /**
+   * Allowed only when `mode` is `await`: the driver signs the payload and passes it, with the signed
+   * headers, to a webhook-unwrap target as its `body` and `headers` (MB-16).
+   */
+  webhook?: IWebhookSigning;
 }

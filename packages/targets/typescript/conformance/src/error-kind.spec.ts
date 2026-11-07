@@ -1,3 +1,4 @@
+import { Webhook } from 'standardwebhooks';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -46,6 +47,23 @@ describe('toDriverError', () => {
       kind: ErrorKind.client,
       className: 'string',
       message: 'boom',
+      status: null,
+      requestID: null,
+    });
+  });
+
+  it('standardwebhooks WebhookVerificationError, as a missing header raises it, is client (task 66)', () => {
+    let caught: unknown = null;
+    try {
+      new Webhook('whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw').verify('{}', {});
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(toDriverError(caught)).toEqual({
+      kind: ErrorKind.client,
+      className: 'WebhookVerificationError',
+      message: 'Missing required headers',
       status: null,
       requestID: null,
     });

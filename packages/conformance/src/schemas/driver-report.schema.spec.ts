@@ -33,7 +33,12 @@ describe('driverReportSchema', () => {
     expect(isDriverReport(validReport)).toBe(true);
   });
 
+  it('accepts a missing target as missing: true (task 66)', () => {
+    expect(isDriverReport({ ...validReport, outcomes: [{ missing: true }] })).toBe(true);
+  });
+
   it.each([
+    ['missing: false', { ...validReport, outcomes: [{ missing: false }] }],
     ['a missing faults list', { ...validReport, faults: undefined }],
     ['an unknown top-level key', { ...validReport, logs: [] }],
     [

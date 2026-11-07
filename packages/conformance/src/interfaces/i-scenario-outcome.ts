@@ -15,4 +15,9 @@ export interface IScenarioOutcome {
   response?: IExpectedResponse;
   /** One outcome per run; exactly when the call is `concurrent`, with `concurrency` entries. */
   runs?: IScenarioOutcome[];
+  /**
+   * The SDK has no such target: its name map does not list it. Alone in its outcome; a reported
+   * `missing` fails every expectation without it.
+   */
+  missing?: true;
 }

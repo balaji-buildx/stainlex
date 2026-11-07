@@ -1,0 +1,18 @@
+fixture: basic
+description: A signed webhook call and a missing target, both valid.
+client: {}
+routes: []
+calls:
+  - target: webhooks.unwrap
+    args: { secret: whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw }
+    mode: await
+    webhook:
+      secret: whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw
+      payload: '{"type":"card.created"}'
+      timestampOffsetSeconds: -299
+      signatures: [stale, valid, wrongKey]
+      alterBodyAfterSigning: true
+      omitHeaders: [webhook-id]
+  - { target: webhooks.absent, mode: await }
+expect: { requests: [], outcomes: [{ result: { type: card.created } }, { missing: true }] }
+divergences: []
