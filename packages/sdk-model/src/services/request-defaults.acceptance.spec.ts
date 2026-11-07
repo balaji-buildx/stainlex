@@ -256,3 +256,22 @@ describe('method request defaults (F12 contract 2, M2-Q45, N8, M2a task 28)', ()
     });
   });
 });
+
+describe('the idempotency header (F12 contract 7, M2a task 29)', () => {
+  it('idempotency.header Idempotency-Key is the client idempotencyHeader, with no finding', async () => {
+    const { model, diagnostics } = await buildConfig([
+      '  idempotency: { header: Idempotency-Key }',
+    ]);
+
+    expect(model.client.idempotencyHeader).toBe('Idempotency-Key');
+    expect(summariseFindings(diagnostics)).toEqual([]);
+  });
+
+  it('a config without idempotency.header has an idempotencyHeader of null', async () => {
+    const { model: unset } = await buildConfig([]);
+    const { model: empty } = await buildConfig(['  idempotency: {}']);
+
+    expect(unset.client.idempotencyHeader).toBeNull();
+    expect(empty.client.idempotencyHeader).toBeNull();
+  });
+});

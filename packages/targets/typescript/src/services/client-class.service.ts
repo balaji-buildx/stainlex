@@ -24,11 +24,13 @@ const millisecondsPerSecond = 1000;
 /**
  * Builds the client class of `src/client.ts`, `<Client> extends Base<Client>`, which holds the
  * resources and the client's own methods, and fills the client base template's slots for the
- * constructor, the options' fields, the defaults and the statics (D71).
+ * constructor, the options' fields, the defaults, the idempotency header and the statics (D71).
  *
  * @remarks
  * Every default is baked in from the SDK model, never hard-coded here: the first environment, the
- * retry policy and the timeout (F10, F12). Construction never touches the network, and a required
+ * retry policy, the timeout and the idempotency header (F10, F12). The idempotency header is written
+ * as the initial value of the `idempotencyHeader` field; that form is UNCONFIRMED, because the
+ * reference SDK declares the field with no value (AN-M2a row 1). Construction never touches the network, and a required
  * option that resolves to nothing fails there, naming its environment variable (F10 contract 2).
  */
 export class ClientClassService implements IClientBaseSlotWriter {
@@ -70,6 +72,10 @@ export class ClientClassService implements IClientBaseSlotWriter {
       {
         slot: ClientBaseSlot.optionAssignments,
         code: optionNames.map((name) => `this.${name} = ${name};`).join('\n'),
+      },
+      {
+        slot: ClientBaseSlot.idempotencyHeader,
+        code: `protected idempotencyHeader?: string${client.idempotencyHeader === null ? '' : ` = ${JSON.stringify(client.idempotencyHeader)}`};`,
       },
       { slot: ClientBaseSlot.defaultTimeout, code: String(client.timeoutMs) },
       { slot: ClientBaseSlot.defaultMaxRetries, code: String(maxRetries) },

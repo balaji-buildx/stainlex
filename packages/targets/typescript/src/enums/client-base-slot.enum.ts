@@ -30,6 +30,11 @@ export enum ClientBaseSlot {
   baseUrl = 'baseUrl',
   /** Block: the option assignments at the end of the constructor. */
   optionAssignments = 'optionAssignments',
+  /**
+   * Block: the `idempotencyHeader` field, with the header from `idempotencyHeader` as its value
+   * when the SDK sets one (F12 contract 7; M2a task 29).
+   */
+  idempotencyHeader = 'idempotencyHeader',
   /** Value: `static DEFAULT_TIMEOUT`, from `timeoutMs`. */
   defaultTimeout = 'defaultTimeout',
   /** Value: the `maxRetries` default, from `retryPolicy.maxRetries`. */

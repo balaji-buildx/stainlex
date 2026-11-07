@@ -1,12 +1,13 @@
 import type { IClientOptionConfig } from './i-client-option-config.js';
 import type { IDefaultRetriesConfig } from './i-default-retries-config.js';
+import type { IIdempotencyConfig } from './i-idempotency-config.js';
 import type { IJsonObject } from './i-json-value.js';
 
 /**
  * The `client_settings` section of `stainless.yml`, as far as stainlex reads it.
  *
  * @remarks
- * Only the honoured keys are modelled. Its other keys (`idempotency`, `omit_stainless_headers`, …)
+ * Only the honoured keys are modelled. Its other keys (`omit_stainless_headers`, `response_headers`, …)
  * are still accepted by the schema and are reported by `UnhonouredKeyReportService` until a feature
  * reads them.
  */
@@ -29,4 +30,6 @@ export interface IClientSettingsConfig {
   readonly default_timeout?: number | string;
   /** The generated client's retry policy (F12). */
   readonly default_retries?: IDefaultRetriesConfig;
+  /** How the generated client sends idempotency keys (F12). */
+  readonly idempotency?: IIdempotencyConfig;
 }

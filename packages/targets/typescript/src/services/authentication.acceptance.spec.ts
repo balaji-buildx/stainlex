@@ -153,8 +153,8 @@ function contentOf(files: readonly IOutputFile[], path: string): string {
 }
 
 /**
- * The headers a request carries whatever its credentials: the client's own `Accept`, and what Node's
- * `fetch` adds. Every other header the stub server records is reported, so a stray credential shows.
+ * The headers a request carries whatever its credentials: the client's own `Accept`, its retry
+ * visibility headers (F12 contract 8), and what Node's `fetch` adds. Every other header the stub server records is reported, so a stray credential shows.
  */
 const nonCredentialHeaderNames: ReadonlySet<string> = new Set([
   'accept',
@@ -166,6 +166,8 @@ const nonCredentialHeaderNames: ReadonlySet<string> = new Set([
   'host',
   'sec-fetch-mode',
   'user-agent',
+  'x-stainless-retry-count',
+  'x-stainless-timeout',
 ]);
 
 /** The part of a generated client these tests call. */

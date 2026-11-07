@@ -77,6 +77,8 @@ const specYaml = [
 const configYaml = [
   'organization: { name: acme }',
   'environments: { production: https://api.acme.example }',
+  'client_settings:',
+  '  idempotency: { header: Idempotency-Key }',
   'pagination:',
   '  - name: cursor_page',
   '    type: cursor',
@@ -119,7 +121,9 @@ interface IGeneratedRequestOptions {
 
 /** The `cards` resource of the generated client. */
 interface IGeneratedCards {
+  create(body: Record<string, string>, options?: IGeneratedRequestOptions): PromiseLike<unknown>;
   export(options?: IGeneratedRequestOptions): PromiseLike<unknown>;
+  retrieve(cardID: string, options?: IGeneratedRequestOptions): PromiseLike<unknown>;
 }
 
 /** The generated client, through the methods these tests call. */
@@ -248,6 +252,32 @@ describe('method request defaults in TypeScript (F12 contract 2, M2-Q45, M2a tas
     stubServer.reset(() => ({ status: 503, body: {} }));
     await expect(client.cards.export()).rejects.toThrow();
     expect(stubServer.received).toHaveLength(1);
+  });
+
+  it('a POST sends a stainless-node-retry key in Idempotency-Key, and a GET sends none (M2a task 29)', async () => {
+    const client = new Acme({ baseURL: stubServer.baseUrl });
+    stubServer.reset(() => ({ status: 204, body: {} }));
+    await client.cards.create({ name: 'n' });
+    await client.cards.retrieve('c_1');
+
+    const [postHeaders, getHeaders] = stubServer.receivedHeaders;
+    expect(postHeaders?.['idempotency-key']).toMatch(/^stainless-node-retry-[0-9a-f-]{36}$/);
+    expect(getHeaders?.['idempotency-key']).toBeUndefined();
+  });
+
+  it("export's timeout 2000 sends X-Stainless-Timeout: 2, and retrieve sends the client's 60 (M2-Q14)", async () => {
+    const client = new Acme({ baseURL: stubServer.baseUrl });
+    stubServer.reset(() => ({ status: 204, body: {} }));
+    await client.cards.export();
+    await client.cards.retrieve('c_1');
+
+    expect(stubServer.receivedHeaders.map((headers) => headers['x-stainless-timeout'])).toEqual([
+      '2',
+      '60',
+    ]);
+    expect(stubServer.receivedHeaders.map((headers) => headers['x-stainless-retry-count'])).toEqual(
+      ['0', '0'],
+    );
   });
 
   it('the SDK compiles strictly, with its generated tests, and nothing is unwritable', () => {

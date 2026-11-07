@@ -80,6 +80,7 @@ function buildModel(
     environments: [],
     retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },
     isPerEndpointSecurity: false,
+    idempotencyHeader: null,
     timeoutMs: 60000,
     methods: [],
   };

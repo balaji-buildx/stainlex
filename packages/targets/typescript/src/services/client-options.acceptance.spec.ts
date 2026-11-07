@@ -350,6 +350,14 @@ describe('client keys and option values in TypeScript (F10 contracts 1 and 2)', 
     ['default_query', /option default_query: defaultQuery is already a member of the client class/],
     ['auth_query', /option auth_query: authQuery is already a member of the client class/],
     [
+      'idempotency_header',
+      /option idempotency_header: idempotencyHeader is already a member of the client class/,
+    ],
+    [
+      'default_idempotency_key',
+      /option default_idempotency_key: defaultIdempotencyKey is already a member of the client class/,
+    ],
+    [
       'default_headers',
       /option default_headers: defaultHeaders is already taken by the client constructor/,
     ],
@@ -396,6 +404,23 @@ describe('retry and timeout config values in TypeScript (F12 contract 1, M2a tas
     expect(client).toContain('const firstDelayMs = 1 * 1000;');
     expect(client).toContain('const ceilingMs = 20 * 1000;');
     expectCompiles(files);
+  });
+});
+
+describe('the idempotency header in TypeScript (F12 contract 7, M2a task 29)', () => {
+  it('idempotency.header Idempotency-Key fills the idempotencyHeader field', async () => {
+    const { files } = await buildSdk(['  idempotency: { header: Idempotency-Key }']);
+
+    expect(readClientFile(files)).toContain(
+      "protected idempotencyHeader?: string = 'Idempotency-Key';",
+    );
+    expectCompiles(files);
+  });
+
+  it('without idempotency.header the field is declared with no value', async () => {
+    const { files } = await buildSdk(acmeNameSetting);
+
+    expect(readClientFile(files)).toContain('protected idempotencyHeader?: string;\n');
   });
 });
 

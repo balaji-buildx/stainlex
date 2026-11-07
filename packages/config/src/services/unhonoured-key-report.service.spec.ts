@@ -137,6 +137,10 @@ describe('UnhonouredKeyReportService', () => {
     expect(reportFixture('request-defaults.yml')).toEqual([]);
   });
 
+  it('client_settings.idempotency and its header raise nothing (F12, M2a task 29)', () => {
+    expect(reportFixture('idempotency.yml')).toEqual([]);
+  });
+
   it('raises nothing for a config of honoured keys only, dotted map names included', () => {
     expect(reportFixture('honoured-only.yml')).toEqual([]);
   });

@@ -233,6 +233,7 @@ describe('ClientModelService', () => {
       defaultHeaders: [],
       environments: [{ name: 'production', baseUrl: 'https://api.acme.example' }],
       retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },
+      idempotencyHeader: null,
       timeoutMs: 60000,
       methods: [],
     });

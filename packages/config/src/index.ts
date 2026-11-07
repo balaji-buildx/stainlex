@@ -17,6 +17,7 @@ export type { IClientOptionAuthConfig } from './interfaces/i-client-option-auth-
 export type { IClientOptionConfig } from './interfaces/i-client-option-config.js';
 export type { IClientSettingsConfig } from './interfaces/i-client-settings-config.js';
 export type { IDefaultRetriesConfig } from './interfaces/i-default-retries-config.js';
+export type { IIdempotencyConfig } from './interfaces/i-idempotency-config.js';
 export type { IConfigDocument } from './interfaces/i-config-document.js';
 export type { IConfigModule } from './interfaces/i-config-module.js';
 export type { DefaultSections } from './interfaces/i-default-sections.js';

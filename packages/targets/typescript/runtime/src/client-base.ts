@@ -16,6 +16,7 @@ import type {
 import { readEnv } from './internal/utils/env';
 import { queryFormat, stringifyQuery } from './internal/utils/query';
 import { sleep } from './internal/utils/sleep';
+import { uuid4 } from './internal/utils/uuid';
 import { isAbsoluteURL, isEmptyObj, safeJSON } from './internal/utils/values';
 // @stainlex-slot clientImports
 // @stainlex-slot-end
@@ -143,6 +144,9 @@ export class BaseStainlexClient {
 
   private fetch: Fetch;
   protected _options: ClientOptions;
+  // @stainlex-slot idempotencyHeader
+  protected idempotencyHeader?: string;
+  // @stainlex-slot-end
 
   // @stainlex-slot constructorDoc
   /**
@@ -302,6 +306,14 @@ export class BaseStainlexClient {
   }
 
   /**
+   * The idempotency key of a call that gives none: `stainless-node-retry-` and a random UUID. It is
+   * made once per call, before its first attempt, and sent on every attempt.
+   */
+  protected defaultIdempotencyKey(): string {
+    return `stainless-node-retry-${uuid4()}`;
+  }
+
+  /**
    * Encodes a request's query string. Override it to encode a query another way.
    */
   protected stringifyQuery(query: object): string {
@@ -408,12 +420,13 @@ export class BaseStainlexClient {
     retriesRemaining: number | null,
   ): Promise<APIResponseProps> {
     const options = await optionsInput;
-    const retriesLeft = retriesRemaining ?? options.maxRetries ?? this.maxRetries;
+    const maxRetries = options.maxRetries ?? this.maxRetries;
+    const retriesLeft = retriesRemaining ?? maxRetries;
     // A function, not a stored flag: the caller can abort while any of the awaits below is pending.
     const isAbortedByCaller = (): boolean => options.signal?.aborted === true;
 
     await this.prepareOptions(options);
-    const attempt = await this.buildRequest(options);
+    const attempt = await this.buildRequest(options, { retryCount: maxRetries - retriesLeft });
     await this.prepareRequest(attempt.req, { url: attempt.url, options });
     if (isAbortedByCaller()) {
       throw new Errors.APIUserAbortError();
@@ -563,9 +576,13 @@ export class BaseStainlexClient {
   }
 
   /**
-   * Builds one attempt of a request: its URL, its `fetch` arguments and its time limit.
+   * Builds one attempt of a request: its URL, its `fetch` arguments and its time limit. `retryCount`
+   * is how many attempts of the call came before this one, `0` on the first.
    */
-  async buildRequest(options: FinalRequestOptions): Promise<FinalizedRequest> {
+  async buildRequest(
+    options: FinalRequestOptions,
+    { retryCount = 0 }: { retryCount?: number } = {},
+  ): Promise<FinalizedRequest> {
     const url = this.buildURL(
       options.path,
       // @stainlex-slot authQuery
@@ -580,7 +597,7 @@ export class BaseStainlexClient {
     const { bodyHeaders, body } = this.buildBody(options);
     const req: FinalizedRequestInit = {
       method: options.method,
-      headers: await this.buildHeaders(options, bodyHeaders),
+      headers: await this.buildHeaders(options, bodyHeaders, retryCount),
       ...(options.signal ? { signal: options.signal } : {}),
       ...(body === undefined ? {} : { body }),
     };
@@ -588,12 +605,33 @@ export class BaseStainlexClient {
   }
 
   /**
-   * Merges a request's headers, later winning: the client's own (`Accept`, the configured default
-   * headers and the options sent as headers), the credentials, the `defaultHeaders` option, the
-   * body's headers, then the call's own. A `null` removes a header an earlier group set.
+   * Merges a request's headers, later winning: the idempotency key, the retry visibility headers, the
+   * client's own (`Accept`, the configured default headers and the options sent as headers), the
+   * credentials, the `defaultHeaders` option, the body's headers, then the call's own. A `null`
+   * removes a header an earlier group set.
+   *
+   * A non-GET request of a client with an idempotency header sends the call's `idempotencyKey`. A
+   * call that gives none gets `defaultIdempotencyKey()` written back to its options on its first
+   * attempt, so every retry sends the same key. Every attempt sends `X-Stainless-Retry-Count`, and
+   * `X-Stainless-Timeout`, the attempt's time limit in whole seconds, when that limit is above 0.
    */
-  private async buildHeaders(options: FinalRequestOptions, bodyHeaders: HeadersLike): Promise<Headers> {
+  private async buildHeaders(
+    options: FinalRequestOptions,
+    bodyHeaders: HeadersLike,
+    retryCount: number,
+  ): Promise<Headers> {
+    const idempotencyHeaders: Record<string, string> = {};
+    if (this.idempotencyHeader !== undefined && options.method !== 'get') {
+      options.idempotencyKey ??= this.defaultIdempotencyKey();
+      idempotencyHeaders[this.idempotencyHeader] = options.idempotencyKey;
+    }
+    const timeout = options.timeout ?? this.timeout;
     const headers = buildHeaders([
+      idempotencyHeaders,
+      {
+        'X-Stainless-Retry-Count': String(retryCount),
+        ...(timeout > 0 ? { 'X-Stainless-Timeout': String(Math.trunc(timeout / 1000)) } : {}),
+      },
       {
         // @stainlex-slot defaultHeaders
         Accept: 'application/json',

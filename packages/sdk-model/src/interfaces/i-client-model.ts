@@ -41,6 +41,12 @@ export interface IClientModel {
    * every supplied credential is sent on every request.
    */
   isPerEndpointSecurity: boolean;
+  /**
+   * The header a non-GET request sends its idempotency key in, from
+   * `client_settings.idempotency.header`, or `null` when the config sets none and no key is sent
+   * (F12 contract 7).
+   */
+  idempotencyHeader: string | null;
   /** The default timeout of one attempt. */
   timeoutMs: number;
   /**

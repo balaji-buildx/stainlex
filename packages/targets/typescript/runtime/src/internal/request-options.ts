@@ -41,6 +41,13 @@ export type RequestOptions = {
   timeout?: number;
 
   /**
+   * The key sent in the client's idempotency header on a non-GET request, so the server can tell a
+   * retry from a new call. Without it, the client generates one per call and sends it on every
+   * attempt. A client with no idempotency header sends none.
+   */
+  idempotencyKey?: string;
+
+  /**
    * Cancels the call when aborted. An aborted call is never retried.
    */
   signal?: AbortSignal | undefined | null;

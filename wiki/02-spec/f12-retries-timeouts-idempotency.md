@@ -133,6 +133,29 @@ suggestion (P7).
     still written as given, because the config reference types it as a number.
   - The two timeout keys' schema descriptions now state the format (milliseconds, or an ISO 8601
     duration of days to seconds such as `PT60S`) and give `examples: [60000, 'PT60S']`.
+- **Note, 2026-11-07 (M2a task 29, contracts 7 and 8, AN-M2a rows 1, 3, 4 and 5).**
+  - `client_settings.idempotency` and its `header` are honoured. The SDK model carries
+    `IClientModel.idempotencyHeader` (`null` without `header`), and the TypeScript client base writes
+    it as the initial value of `protected idempotencyHeader?: string`. The reference SDK declares the
+    field with no value, so how an SDK with a header sets it is UNCONFIRMED.
+  - A non-GET request of a client with a header sets `options.idempotencyKey ??=
+    defaultIdempotencyKey()` (`stainless-node-retry-<uuid4>`) on its first attempt. The key is
+    written back to the call's options, so every retry sends it. A caller's `idempotencyKey`, or the
+    header given explicitly in the call's `headers`, wins.
+  - `buildRequest(options, { retryCount })` takes the attempt's retry count, so a replay (protocol
+    tasks 44–46) can resend the same count. Every attempt sends `X-Stainless-Retry-Count`, and
+    `X-Stainless-Timeout` (the attempt's limit, `options.timeout ?? client timeout`, truncated to
+    whole seconds) when that limit is above 0. The resolved limit follows M2-Q14 (D79): a method with
+    no timeout of its own sends the client's `60`.
+  - Header groups, later winning: the idempotency key, then the retry count and timeout, then the
+    client's own group (`defaultHeaders` slot), the credentials, `defaultHeaders`, the body's, and the
+    call's own. A configured default header or a caller's header of the same name therefore replaces
+    a retry visibility header.
+  - `uuid4` is `crypto.randomUUID()`, else an RFC 4122 v4 UUID from `crypto.getRandomValues`, else
+    from `Math.random`.
+  - Not handled: an empty `header` makes every non-GET request fail at send time with an invalid
+    header name. No diagnostic is pinned, so none is raised. `omit_stainless_headers` stays
+    `Config/NotYetHonoured` until task 32.
 
 **Out of scope**
 - Circuit breakers, rate-limit token buckets and hedged requests. Stainless has none of these.

@@ -543,3 +543,123 @@ describe('per-endpoint security', () => {
     expect(credentialsOf(sent)).toEqual({ authorization: 'Bearer t', 'x-api-key': 'k' });
   });
 });
+
+/** A client whose SDK sets `client_settings.idempotency.header: Idempotency-Key` (F12 contract 7). */
+class IdempotentClient extends BaseStainlexClient {
+  protected override idempotencyHeader = 'Idempotency-Key';
+}
+
+/** Builds an idempotent client on the stand-in base URL with the fetch given. */
+function buildIdempotentClient(fetch: Fetch, options: ClientOptions = {}): IdempotentClient {
+  return new IdempotentClient({
+    bearerToken: 'key',
+    baseURL: 'https://api.example.invalid',
+    fetch,
+    ...options,
+  });
+}
+
+/** The value of one header on each attempt the server received, `null` where it was absent. */
+function headerOnEachAttempt(server: ScriptedServer, name: string): Array<string | null> {
+  return server.requests.map((request) => request.headers.get(name));
+}
+
+describe('idempotency key (F12 contract 7, AN-M2a row 4)', () => {
+  it('a retried POST sends one key three times', async () => {
+    const server = scriptServer({ status: 503 }, { status: 503 });
+
+    await settle(buildIdempotentClient(server.fetch).post('/x', { body: {} }));
+
+    const keys = headerOnEachAttempt(server, 'idempotency-key');
+    expect(keys).toHaveLength(3);
+    expect(new Set(keys).size).toBe(1);
+    expect(keys[0]).not.toBeNull();
+  });
+
+  it('a GET sends none', async () => {
+    const server = scriptServer();
+
+    await settle(buildIdempotentClient(server.fetch).get('/x'));
+
+    expect(headerOnEachAttempt(server, 'idempotency-key')).toEqual([null]);
+  });
+
+  it("idempotencyKey 'k' is kept", async () => {
+    const server = scriptServer({ status: 503 });
+
+    await settle(buildIdempotentClient(server.fetch).post('/x', { idempotencyKey: 'k' }));
+
+    expect(headerOnEachAttempt(server, 'idempotency-key')).toEqual(['k', 'k']);
+  });
+
+  it('the key matches ^stainless-node-retry-[0-9a-f-]{36}$', async () => {
+    const server = scriptServer();
+
+    await settle(buildIdempotentClient(server.fetch).delete('/x'));
+
+    expect(headerOnEachAttempt(server, 'idempotency-key')[0]).toMatch(/^stainless-node-retry-[0-9a-f-]{36}$/);
+  });
+
+  it('an explicit header beats the generated key', async () => {
+    const server = scriptServer();
+
+    await settle(buildIdempotentClient(server.fetch).patch('/x', { headers: { 'Idempotency-Key': 'mine' } }));
+
+    expect(headerOnEachAttempt(server, 'idempotency-key')).toEqual(['mine']);
+  });
+
+  it('a client with no idempotency header sends no key on a POST', async () => {
+    const server = scriptServer();
+
+    await settle(buildClient(server.fetch).post('/x'));
+
+    expect(headerOnEachAttempt(server, 'idempotency-key')).toEqual([null]);
+  });
+});
+
+describe('retry visibility headers (F12 contract 8, AN-M2a row 5)', () => {
+  it('retry counts go 0, 1, 2', async () => {
+    const server = scriptServer({ status: 503 }, { status: 503 });
+
+    await settle(buildClient(server.fetch).get('/x'));
+
+    expect(headerOnEachAttempt(server, 'x-stainless-retry-count')).toEqual(['0', '1', '2']);
+  });
+
+  it('timeout 2500 sends X-Stainless-Timeout: 2', async () => {
+    const server = scriptServer();
+
+    await settle(buildClient(server.fetch).get('/x', { timeout: 2500 }));
+
+    expect(headerOnEachAttempt(server, 'x-stainless-timeout')).toEqual(['2']);
+  });
+
+  it("the client's own timeout is sent when the call sets none: 60000 sends 60", async () => {
+    const server = scriptServer();
+
+    await settle(buildClient(server.fetch).get('/x'));
+
+    expect(headerOnEachAttempt(server, 'x-stainless-timeout')).toEqual(['60']);
+  });
+
+  it('timeout 0 sends no X-Stainless-Timeout', async () => {
+    const server = scriptServer();
+
+    await settle(buildClient(server.fetch, { timeout: 0 }).get('/x'));
+
+    expect(headerOnEachAttempt(server, 'x-stainless-timeout')).toEqual([null]);
+  });
+
+  it("a caller's retry count is kept", async () => {
+    const server = scriptServer({ status: 503 });
+
+    await settle(
+      buildClient(server.fetch).get('/x', {
+        headers: { 'X-Stainless-Retry-Count': '7', 'X-Stainless-Timeout': '9' },
+      }),
+    );
+
+    expect(headerOnEachAttempt(server, 'x-stainless-retry-count')).toEqual(['7', '7']);
+    expect(headerOnEachAttempt(server, 'x-stainless-timeout')).toEqual(['9', '9']);
+  });
+});

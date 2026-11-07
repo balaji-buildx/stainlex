@@ -40,7 +40,8 @@ const defaultTimeoutKeyTokens = ['client_settings', 'default_timeout'];
  * @remarks
  * It reads only the keys it honours: `organization.name`, `client_settings.default_client_name`,
  * `client_settings.default_env_prefix`, `client_settings.default_timeout` and
- * `client_settings.default_retries` (M2a task 28), with the options and
+ * `client_settings.default_retries` (M2a task 28), `client_settings.idempotency.header` (M2a task 29),
+ * with the options and
  * `client_settings.default_headers` built by `ClientOptionModelService`, the timeout parsed by
  * `DurationService` and the environments by `EnvironmentModelService`. Everything else is a default:
  * - the class name is `default_client_name` in PascalCase, `organization.name` when it is unset;
@@ -128,6 +129,7 @@ export class ClientModelService {
       ),
       environments: this.parts.environmentModelService.buildEnvironments(context, options),
       ...this.resolveRetryPolicyAndTimeout(context),
+      idempotencyHeader: this.resolveIdempotencyHeader(context),
       methods,
     };
   }
@@ -153,6 +155,16 @@ export class ClientModelService {
           context,
         ) ?? timeoutDefaultMs,
     };
+  }
+
+  /**
+   * Resolves the header a non-GET request sends its idempotency key in (F12 contract 7).
+   *
+   * @param context - the validated config.
+   * @returns `client_settings.idempotency.header`, or `null` when the config sets none.
+   */
+  private resolveIdempotencyHeader(context: ISdkModelBuildContext): string | null {
+    return context.config.client_settings?.idempotency?.header ?? null;
   }
 
   /**
