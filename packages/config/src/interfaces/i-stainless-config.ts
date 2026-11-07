@@ -1,4 +1,5 @@
 import type { IClientSettingsConfig } from './i-client-settings-config.js';
+import type { ICodeflowConfig } from './i-codeflow-config.js';
 import type { IConstantsConfig } from './i-constants-config.js';
 import type { ICustomCasingConfig } from './i-custom-casing-config.js';
 import type { IDiagnosticsConfig } from './i-diagnostics-config.js';
@@ -37,6 +38,8 @@ export interface IStainlessConfig {
   readonly environments?: Record<string, string>;
   /** Client constructor options (F10, F11). */
   readonly client_settings?: IClientSettingsConfig;
+  /** Release automation: the keys that write repository files (F34). */
+  readonly codeflow?: ICodeflowConfig;
   /** The README's code examples (F34). */
   readonly readme?: IReadmeConfig;
   /** The SDK's resources, by snake_case name (F6). */

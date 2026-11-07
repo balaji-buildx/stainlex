@@ -3,6 +3,7 @@ import type { TypeScriptNamingService } from '@stainlex/target-typescript';
 
 import type { IArtefactsModule } from './interfaces/i-artefacts-module.js';
 import { MockSpecFileService } from './services/mock-spec-file.service.js';
+import { OrganisationFilesService } from './services/organisation-files.service.js';
 import { ReadmeExampleCallService } from './services/readme-example-call.service.js';
 import { ReadmeFileService } from './services/readme-file.service.js';
 import { StatsFileService } from './services/stats-file.service.js';
@@ -28,6 +29,7 @@ export function createArtefactsModule(
   const typeScriptPackageFilesService = new TypeScriptPackageFilesService();
   return {
     mockSpecFileService: new MockSpecFileService(specPointerService),
+    organisationFilesService: new OrganisationFilesService(),
     readmeExampleCallService,
     readmeFileService: new ReadmeFileService(
       typeScriptNamingService,

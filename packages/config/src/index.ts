@@ -52,6 +52,7 @@ export type { ISecuritySchemeAuthConfig } from './interfaces/i-security-scheme-a
 export type { IOAuthFlowConfig } from './interfaces/i-oauth-flow-config.js';
 export type { ISecuritySchemeConfig } from './interfaces/i-security-scheme-config.js';
 export type { ICasingConfig } from './interfaces/i-casing-config.js';
+export type { ICodeflowConfig } from './interfaces/i-codeflow-config.js';
 export type { IConstantsConfig } from './interfaces/i-constants-config.js';
 export type { ICustomCasingConfig } from './interfaces/i-custom-casing-config.js';
 export type { IModelConfig } from './interfaces/i-model-config.js';
