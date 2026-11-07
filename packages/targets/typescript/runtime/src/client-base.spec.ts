@@ -635,18 +635,18 @@ describe('retry visibility headers (F12 contract 8, AN-M2a row 5)', () => {
     expect(headerOnEachAttempt(server, 'x-stainless-timeout')).toEqual(['2']);
   });
 
-  it("the client's own timeout is sent when the call sets none: 60000 sends 60", async () => {
+  it("a call that sets no timeout sends no X-Stainless-Timeout, whatever the client's own (ruling OD-42)", async () => {
     const server = scriptServer();
 
-    await settle(buildClient(server.fetch).get('/x'));
+    await settle(buildClient(server.fetch, { timeout: 60000 }).get('/x'));
 
-    expect(headerOnEachAttempt(server, 'x-stainless-timeout')).toEqual(['60']);
+    expect(headerOnEachAttempt(server, 'x-stainless-timeout')).toEqual([null]);
   });
 
-  it('timeout 0 sends no X-Stainless-Timeout', async () => {
+  it('a call timeout of 0 sends no X-Stainless-Timeout', async () => {
     const server = scriptServer();
 
-    await settle(buildClient(server.fetch, { timeout: 0 }).get('/x'));
+    await settle(buildClient(server.fetch).get('/x', { timeout: 0 }));
 
     expect(headerOnEachAttempt(server, 'x-stainless-timeout')).toEqual([null]);
   });

@@ -433,8 +433,11 @@ describe('User-Agent and the platform headers in TypeScript (F18 contracts 9 and
     const { model, files } = await buildSdk(acmeNameSetting);
 
     expect(model.client.isStainlessHeadersOmitted).toBe(false);
+    expect(readClientFile(files)).toContain(
+      "import { getPlatformHeaders } from './internal/detect-platform';",
+    );
     expect(readClientFile(files)).toMatch(
-      /Accept: 'application\/json',\s+'User-Agent': this\.getUserAgent\(\),\s+'X-Stainless-Retry-Count': String\(retryCount\),\s+\.\.\.\(\(options\.timeout \?\? this\.timeout\) > 0 \?[\s\S]*?: \{\}\),\s+\.\.\.getPlatformHeaders\(\),/,
+      /Accept: 'application\/json',\s+'User-Agent': this\.getUserAgent\(\),\s+'X-Stainless-Retry-Count': String\(retryCount\),\s+\.\.\.\(\(options\.timeout \?\? 0\) > 0 \?[\s\S]*?: \{\}\),\s+\.\.\.getPlatformHeaders\(\),/,
     );
   });
 
@@ -445,7 +448,7 @@ describe('User-Agent and the platform headers in TypeScript (F18 contracts 9 and
     expect(client).toContain("'User-Agent': this.getUserAgent(),");
     expect(client).not.toContain("'X-Stainless-Retry-Count':");
     expect(client).not.toContain("'X-Stainless-Timeout':");
-    expect(client).not.toContain('...getPlatformHeaders()');
+    expect(client).not.toContain('getPlatformHeaders');
     expectCompiles(files);
   });
 

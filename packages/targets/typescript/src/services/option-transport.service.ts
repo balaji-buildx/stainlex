@@ -32,7 +32,9 @@ const userAgentEntry: readonly [string, string] = [
 /**
  * The entries `omit_stainless_headers` drops: the retry visibility headers and the platform headers,
  * in the reference SDK's order (AN-M2a rows 3, 5 and 8). They read `buildHeaders`' `retryCount` and
- * `options`, so they are written only in that group. The platform
+ * `options`, so they are written only in that group. The timeout is the call's or its method's,
+ * never the client's own (ruling OD-42). `ClientFileService` imports `getPlatformHeaders` only when
+ * these entries are written. The platform
  * spread is keyed by a name no header can have (a space is not allowed in one), so a configured
  * header never replaces it; one written after it wins instead, and one before it would not compile
  * (TS2783), because the spread's keys are required.
@@ -41,7 +43,7 @@ const stainlessHeaderEntries: ReadonlyArray<readonly [string, string]> = [
   ['x-stainless-retry-count', "'X-Stainless-Retry-Count': String(retryCount),"],
   [
     'x-stainless-timeout',
-    "...((options.timeout ?? this.timeout) > 0 ? { 'X-Stainless-Timeout': String(Math.trunc((options.timeout ?? this.timeout) / 1000)) } : {}),",
+    "...((options.timeout ?? 0) > 0 ? { 'X-Stainless-Timeout': String(Math.trunc((options.timeout ?? 0) / 1000)) } : {}),",
   ],
   ['platform headers', '...getPlatformHeaders(),'],
 ];

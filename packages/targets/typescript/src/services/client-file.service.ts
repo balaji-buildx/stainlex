@@ -144,7 +144,8 @@ export class ClientFileService implements IClientBaseSlotWriter {
 
   /**
    * Writes the client's own imports, after the template's: the resources, `toBase64` when a basic
-   * scheme encodes its credentials, and the types the client's own methods use.
+   * scheme encodes its credentials, `getPlatformHeaders` unless `omit_stainless_headers` drops the
+   * platform headers (F18 contract 10), and the types the client's own methods use.
    */
   private renderClientImports(model: ISdkModel): string {
     const isBase64Written = model.client.securitySchemes.some(
@@ -155,6 +156,13 @@ export class ClientFileService implements IClientBaseSlotWriter {
       ...(isBase64Written
         ? [this.sourceFileRendererService.buildNamedImport('./internal/utils/base64', ['toBase64'])]
         : []),
+      ...(model.client.isStainlessHeadersOmitted
+        ? []
+        : [
+            this.sourceFileRendererService.buildNamedImport('./internal/detect-platform', [
+              'getPlatformHeaders',
+            ]),
+          ]),
       ...this.resourceFileService
         .buildClientMethodImports(model)
         .filter(({ moduleSpecifier }) => !runtimeModuleSpecifierPattern.test(moduleSpecifier)),

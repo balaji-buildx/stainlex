@@ -1,7 +1,6 @@
 import * as Errors from './core/error';
 import { APIPromise } from './core/api-promise';
 import { PagePromise, type AbstractPage, type PageConstructor } from './core/pagination';
-import { getPlatformHeaders } from './internal/detect-platform';
 import { castToError, isAbortError } from './internal/errors';
 import { buildHeaders, type HeadersLike, type NullableHeaders } from './internal/headers';
 import type { APIResponseProps } from './internal/parse';
@@ -21,6 +20,7 @@ import { uuid4 } from './internal/utils/uuid';
 import { isAbsoluteURL, isEmptyObj, safeJSON } from './internal/utils/values';
 import { VERSION } from './version';
 // @stainlex-slot clientImports
+import { getPlatformHeaders } from './internal/detect-platform';
 import { ClientCredentialsTokenManager } from './internal/oauth';
 // @stainlex-slot-end
 
@@ -723,8 +723,8 @@ export class BaseStainlexClient {
    *
    * The client's own are `Accept`, `User-Agent`, the retry visibility headers, the platform headers,
    * the configured default headers and the options sent as headers. Every attempt sends
-   * `X-Stainless-Retry-Count`, and `X-Stainless-Timeout`, the attempt's time limit in whole seconds,
-   * when that limit is above 0.
+   * `X-Stainless-Retry-Count`, and `X-Stainless-Timeout`, in whole seconds, when the call or its
+   * method sets a timeout above 0. The client's own timeout is never sent (ruling OD-42).
    *
    * A non-GET request of a client with an idempotency header sends the call's `idempotencyKey`. A
    * call that gives none gets `defaultIdempotencyKey()` written back to its options on its first
@@ -747,8 +747,8 @@ export class BaseStainlexClient {
         Accept: 'application/json',
         'User-Agent': this.getUserAgent(),
         'X-Stainless-Retry-Count': String(retryCount),
-        ...((options.timeout ?? this.timeout) > 0 ?
-          { 'X-Stainless-Timeout': String(Math.trunc((options.timeout ?? this.timeout) / 1000)) }
+        ...((options.timeout ?? 0) > 0 ?
+          { 'X-Stainless-Timeout': String(Math.trunc((options.timeout ?? 0) / 1000)) }
         : {}),
         ...getPlatformHeaders(),
         // @stainlex-slot-end

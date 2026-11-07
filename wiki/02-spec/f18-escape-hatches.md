@@ -161,3 +161,11 @@ platform headers, the `User-Agent` and honours `omit_stainless_headers`.
   - A configured `User-Agent` or `X-Stainless-*` default header replaces the client's value.
 - **Acceptance 5** is split into `f18-acceptance-5-a` (fixture `client-core`) and `f18-acceptance-5-b`
   (fixture `client-quiet`, which adds `omit_stainless_headers: true`), as protocol X7 allows.
+
+**Status note, 2026-11-07 (M2a task 32 fix round 1).**
+- **`X-Stainless-Timeout`** is sent only for a call or method timeout, never the client's own (ruling
+  OD-42; see the F12 note of the same date).
+- **The `getPlatformHeaders` import** is written in the client's `clientImports` slot, and only when
+  the platform headers are sent. An SDK with `omit_stainless_headers: true` does not import it.
+- **Accepted:** with `omit_stainless_headers: true`, `buildHeaders` keeps its `retryCount` parameter,
+  which is then unused. The signature is the reference SDK's, and a replay passes the count.

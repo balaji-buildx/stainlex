@@ -265,7 +265,7 @@ describe('method request defaults in TypeScript (F12 contract 2, M2-Q45, M2a tas
     expect(getHeaders?.['idempotency-key']).toBeUndefined();
   });
 
-  it("export's timeout 2000 sends X-Stainless-Timeout: 2, and retrieve sends the client's 60 (M2-Q14)", async () => {
+  it("export's timeout 2000 sends X-Stainless-Timeout: 2, and retrieve, with no timeout of its own, sends none (ruling OD-42)", async () => {
     const client = new Acme({ baseURL: stubServer.baseUrl });
     stubServer.reset(() => ({ status: 204, body: {} }));
     await client.cards.export();
@@ -273,7 +273,7 @@ describe('method request defaults in TypeScript (F12 contract 2, M2-Q45, M2a tas
 
     expect(stubServer.receivedHeaders.map((headers) => headers['x-stainless-timeout'])).toEqual([
       '2',
-      '60',
+      undefined,
     ]);
     expect(stubServer.receivedHeaders.map((headers) => headers['x-stainless-retry-count'])).toEqual(
       ['0', '0'],
