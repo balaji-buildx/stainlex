@@ -102,6 +102,7 @@ describe('createStainlexCore', () => {
           diagnostic.message.slice(0, 22),
         ]),
     ).toEqual([['Config/NormalizerV2Unverified', 'warning', 'The V2 normalizer, whi']]);
+    expect(outcome.isFailing).toBe(false);
   });
 
   /**
