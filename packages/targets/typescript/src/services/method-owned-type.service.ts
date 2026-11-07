@@ -1,6 +1,9 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 
-import { findWrittenWebSocketMethod } from '../constants/web-socket-method.constant.js';
+import {
+  findWrittenWebSocketMethod,
+  webSocketTypeKind,
+} from '../constants/web-socket-method.constant.js';
 import {
   listWrittenWebhookMethods,
   webhookEventTypeKind,
@@ -56,7 +59,7 @@ export class MethodOwnedTypeService {
     const { clientEventTypeName, serverEventTypeName, queryTypeName } =
       this.typeScriptNamingService.toWebSocketNames(location.className, method, model.casing);
     const { configKeyPath } = method;
-    const declaredKind = 'websocket type';
+    const declaredKind = webSocketTypeKind;
     return [
       {
         name: clientEventTypeName,

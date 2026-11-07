@@ -250,6 +250,26 @@ describe('TypeScriptPackageFilesService', () => {
       return { ...model, resources: [{ ...first, webhookUnwrapMethods: methods }, ...rest] };
     }
 
+    /**
+     * Writes the package.json of an SDK whose first resource, which holds the methods, TypeScript
+     * leaves out.
+     *
+     * @param methods - the resource's webhook-unwrap methods.
+     */
+    function withExcludedResource(
+      methods: readonly IWebhookUnwrapMethodModel[],
+    ): IParsedPackageJson {
+      const sdkModel = withWebhookMethods(methods);
+      const [first, ...rest] = sdkModel.resources;
+      if (first === undefined) {
+        throw new Error('the acme fixture has no resource');
+      }
+      return parsePackageJson({
+        ...sdkModel,
+        resources: [{ ...first, excludedTargets: ['typescript'] }, ...rest],
+      });
+    }
+
     it('an SDK without a verified method has no dependencies', () => {
       const unverified = parsePackageJson(withWebhookMethods([{ ...unwrapMethod, key: null }]));
       const skipped = parsePackageJson(
@@ -258,6 +278,7 @@ describe('TypeScriptPackageFilesService', () => {
 
       expect(unverified).not.toHaveProperty('dependencies');
       expect(skipped).not.toHaveProperty('dependencies');
+      expect(withExcludedResource([unwrapMethod])).not.toHaveProperty('dependencies');
       expect(new TypeScriptPackageFilesService().build(withWebhookMethods([]))).toEqual(files);
     });
 
@@ -294,14 +315,16 @@ describe('TypeScriptPackageFilesService', () => {
           resolvePackageDirectory: (packageName) => join(toolchain, packageName),
         },
       );
-      const readCheckFile = (path: string): unknown =>
-        JSON.parse(checkFiles.find((file) => file.path === path)?.content ?? '{}');
+      const readCheckFile = (path: string): IParsedTsconfig =>
+        JSON.parse(
+          checkFiles.find((file) => file.path === path)?.content ?? '{}',
+        ) as IParsedTsconfig;
 
       expect(readCheckFile('tsconfig.json')).toMatchObject({
         compilerOptions: {
           paths: {
-            'acme/*': [join(sdkPath, 'src/*')],
-            acme: [join(sdkPath, 'src/index.ts')],
+            'acme/*': [`${join(sdkPath, 'src')}/*`],
+            acme: [`${join(sdkPath, 'src')}/index.ts`],
             standardwebhooks: [join(toolchain, 'standardwebhooks')],
           },
         },

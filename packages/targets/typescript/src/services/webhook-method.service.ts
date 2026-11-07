@@ -158,21 +158,17 @@ export class WebhookMethodService {
    * @returns the shapes, in resource and method order, each at its method's config key.
    */
   listWebhookShapes(locations: readonly IResourceLocation[], model: ISdkModel): IUnwritableShape[] {
-    const eventNames = locations.flatMap((location) =>
-      this.methodOwnedTypeService.listWebhookEventTypes(location, model).map(({ name }) => name),
-    );
-    const clashingNames = new Set(
-      this.methodOwnedTypeService
-        .listClashingTypes(locations, model)
-        .filter(({ declaredKind }) => declaredKind === webhookEventTypeKind)
-        .map(({ name }) => name),
-    );
+    const clashingTypes = this.methodOwnedTypeService
+      .listClashingTypes(locations, model)
+      .filter(({ declaredKind }) => declaredKind === webhookEventTypeKind);
     const methods = locations.flatMap(({ names, resource }) =>
       listWrittenWebhookMethods(resource).map((method) => ({ names, method })),
     );
-    return methods.flatMap(({ names, method }, index) => {
+    return methods.flatMap(({ names, method }) => {
       const subject = `webhook method ${[...names, method.name].join('.')}`;
-      const eventName = eventNames[index] ?? '';
+      const clashingNames = clashingTypes
+        .filter(({ configKeyPath }) => configKeyPath === method.configKeyPath)
+        .map(({ name }) => name);
       const option = model.client.options.find(({ name }) => name === method.key?.optionName);
       return [
         ...(option === undefined || option.type === PrimitiveKind.string
@@ -185,23 +181,29 @@ export class WebhookMethodService {
                 method.configKeyPath,
               ),
             ]),
-        ...(clashingNames.has(eventName)
-          ? [
-              toUnwritableShape(
-                UnwritableShapeKind.webhookEventTypeNameClash,
-                null,
-                `${subject}: its event type name ${eventName} is a name another type already has`,
-                method.configKeyPath,
-              ),
-            ]
-          : []),
+        ...clashingNames.map((eventName) =>
+          toUnwritableShape(
+            UnwritableShapeKind.webhookEventTypeNameClash,
+            null,
+            `${subject}: its event type name ${eventName} is a name another type already has`,
+            method.configKeyPath,
+          ),
+        ),
       ];
     });
   }
 
   /**
-   * Writes a verified method: the key from `secret` or the client option, the signature check when
-   * headers are given, then the parse.
+   * Writes a verified method. It throws when `headers` is missing or `null` (OD-34), takes the key
+   * from `secret` or else the client option, throws when there is none, verifies the signature
+   * with `standardwebhooks`, and only then parses the body.
+   *
+   * @param method - the verified webhook-unwrap method.
+   * @param option - the client option that holds its key.
+   * @param location - its resource, which names the event type and may take the name `Webhook`.
+   * @param model - the SDK model, for the casing, the client name and the written models.
+   * @returns the method's code. A `utf-8` key is passed as its UTF-8 bytes with `format: 'raw'`,
+   *   because the library reads a string raw key as UTF-16 code units cut to bytes (review I1).
    */
   private renderVerified(
     method: IWebhookUnwrapMethodModel,
@@ -216,14 +218,14 @@ export class WebhookMethodService {
       : webhookClassName;
     const webhook =
       method.key?.encoding === WebhookKeyEncoding.utf8
-        ? `new ${webhookClass}(secret, { format: 'raw' })`
+        ? `new ${webhookClass}(new TextEncoder().encode(secret), { format: 'raw' })`
         : `new ${webhookClass}(secret)`;
     return [
       `${this.typeScriptNamingService.toCamelCase(method.name, model.casing)}(`,
       'body: string,',
       'options: { headers: Record<string, string>; secret?: string | null },',
       `): ${eventTypeName} {`,
-      'if (options?.headers === undefined) {',
+      'if (options?.headers == null) {',
       `throw new Error(${JSON.stringify(this.describeMissingHeaders(method, model))});`,
       '}',
       `const { headers, secret = this._client.${optionName} } = options;`,
@@ -236,7 +238,14 @@ export class WebhookMethodService {
     ].join('\n');
   }
 
-  /** Writes an unverified method, which takes the body alone and only parses it. */
+  /**
+   * Writes an unverified method, which takes the body alone and only parses it (contract 8).
+   *
+   * @param method - the unverified webhook-unwrap method.
+   * @param location - its resource, which names the event type.
+   * @param model - the SDK model, for the casing.
+   * @returns the method's code.
+   */
   private renderUnverified(
     method: IWebhookUnwrapMethodModel,
     location: IResourceLocation,
@@ -250,7 +259,14 @@ export class WebhookMethodService {
     ].join('\n');
   }
 
-  /** Names the event union a method returns, as `MethodOwnedTypeService` declares it. */
+  /**
+   * Names the event union a method returns, as `MethodOwnedTypeService` declares it.
+   *
+   * @param method - the webhook-unwrap method.
+   * @param location - its resource, whose class name starts the type name.
+   * @param model - the SDK model, for the casing.
+   * @returns `<Resource><Method>Event`.
+   */
   private toEventTypeName(
     method: IWebhookUnwrapMethodModel,
     location: IResourceLocation,
@@ -263,7 +279,13 @@ export class WebhookMethodService {
     );
   }
 
-  /** Says, in a verified method's doc comment, how it checks the webhook. */
+  /**
+   * Says, in a verified method's doc comment, how it checks the webhook.
+   *
+   * @param option - the client option that holds the key.
+   * @param model - the SDK model, for the casing.
+   * @returns the sentences.
+   */
   private describeVerified(option: IClientOptionModel, model: ISdkModel): string {
     const optionName = this.typeScriptNamingService.toOptionName(option, model.casing);
     return [
@@ -272,18 +294,35 @@ export class WebhookMethodService {
     ].join(' ');
   }
 
-  /** Says, in an unverified method's doc comment, that it skips verification (contract 8). */
+  /**
+   * Says, in an unverified method's doc comment, that it skips verification (contract 8).
+   *
+   * @returns the sentences.
+   */
   private describeUnverified(): string {
     return "Parses the body into the event. It skips verification, so use it only where the webhook's origin is checked some other way.";
   }
 
-  /** Words the error a verified method throws when it is called without headers (OD-34). */
+  /**
+   * Words the error a verified method throws when it is called without headers (OD-34).
+   *
+   * @param method - the verified method, whose name the message gives.
+   * @param model - the SDK model, for the casing.
+   * @returns the message.
+   */
   private describeMissingHeaders(method: IWebhookUnwrapMethodModel, model: ISdkModel): string {
     const methodName = this.typeScriptNamingService.toCamelCase(method.name, model.casing);
     return `No webhook headers to verify with: pass the webhook's headers to ${methodName}, which never skips verification.`;
   }
 
-  /** Words the error a verified method throws when it has no key. */
+  /**
+   * Words the error a verified method throws when it has no key.
+   *
+   * @param option - the client option that holds the key, and its environment variable.
+   * @param model - the SDK model, for the casing and the client name.
+   * @param method - the verified method, whose name the message gives.
+   * @returns the message.
+   */
   private describeMissingKey(
     option: IClientOptionModel,
     model: ISdkModel,

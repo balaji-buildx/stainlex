@@ -153,6 +153,11 @@ these ways, and tasks 79 and 80 follow this note:
 3. **Dependency.** `standardwebhooks` `^1.0.0` is declared in `dependencies` only when a verified method is written.
    A missing header raises the library's `WebhookVerificationError` (`verify` reads the headers itself), not lithic's
    plain `Could not find <header> header` (UNCONFIRMED choice).
+4. **Headers type and `utf-8` keys** (appended 2026-11-07, task 80 fix round 1). `headers` is typed
+   `Record<string, string>`, narrower than lithic's headers-like parameter: Node's `IncomingHttpHeaders` and a fetch
+   `Headers` are not accepted, and a `Headers` object passed from JavaScript has no own keys, so it fails as missing
+   headers (UNCONFIRMED; widening it is a follow-up). A `null` `headers` is the missing-headers error. A `utf-8` key is
+   passed to the library as its UTF-8 bytes with `format: 'raw'`, so a non-ASCII key verifies.
 
 ---
 

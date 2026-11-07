@@ -281,7 +281,9 @@ unverified one takes `(body)` like `parseUnsafe`. The SDK declares `standardwebh
    declared method. They are not config methods, and one resource may hold verified methods with different keys.
 2. **Missing header.** `verify(body, headers)` reads the headers itself, so a missing header is the library's
    `WebhookVerificationError`, not lithic's own plain `Could not find <header> header` error.
-3. **`encoding: utf-8`.** The key is passed as `new Webhook(secret, { format: 'raw' })`; lithic never uses it.
+3. **`encoding: utf-8`.** The key is passed as its UTF-8 bytes, `new Webhook(new TextEncoder().encode(secret), { format: 'raw' })`,
+   because the library reads a string raw key as UTF-16 code units cut to bytes, which breaks a non-ASCII key (task 80
+   review I1). Lithic never uses `format: 'raw'`.
 4. **The event type name** is `<Resource><Method>Event` (`WebhooksUnwrapEvent`), in the websocket types' family;
    lithic's is `ParsedWebhookEvent`.
 

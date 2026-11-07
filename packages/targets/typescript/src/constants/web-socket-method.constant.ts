@@ -9,6 +9,9 @@ import {
 
 import { typescriptTarget } from './typescript-target.constant.js';
 
+/** The declared kind of a websocket method's event and query types, as findings name it (F14). */
+export const webSocketTypeKind = 'websocket type';
+
 /**
  * Finds the websocket method the TypeScript SDK writes for one resource (F14).
  *

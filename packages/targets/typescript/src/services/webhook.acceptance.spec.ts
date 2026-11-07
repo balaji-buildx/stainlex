@@ -109,7 +109,7 @@ interface IGeneratedWebhooks {
 
 /** The per-call options of a verified method (OD-12: `secret`, as lithic). */
 interface IGeneratedUnwrapOptions {
-  headers?: Record<string, string>;
+  headers?: Record<string, string> | null;
   secret?: string | null;
 }
 
@@ -310,6 +310,40 @@ describe('the TypeScript webhook-unwrap methods (F17, MB-12, OD-12)', () => {
     expect(() => client.webhooks.unwrapRaw(body)).toThrow(/headers/);
   });
 
+  it('headers: null is the missing-headers error, not a TypeError (review minor 3)', () => {
+    const client = new acme({ webhookSecret: 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw' });
+
+    expect(() => client.webhooks.unwrap('{}', { headers: null })).toThrow(
+      /No webhook headers to verify with/,
+    );
+  });
+
+  it('an explicit per-call secret null throws even when the client has a key', () => {
+    const client = new acme({ webhookSecret: 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw' });
+    const headers = toHeaders('msg_1', 1, 'v1,AAAA');
+
+    expect(() => client.webhooks.unwrap('{}', { headers, secret: null })).toThrow(
+      /ACME_WEBHOOK_SECRET/,
+    );
+  });
+
+  it('a wrong client key rejects a vector, and a verified unknown event still parses (F19)', () => {
+    const [vector] = vectorsFile.vectors;
+    if (vector === undefined) {
+      throw new Error('no vector');
+    }
+    vi.useFakeTimers();
+    vi.setSystemTime(vector.timestamp * 1000);
+    const headers = toHeaders(vector.id, vector.timestamp, vector.signature);
+    const wrongKeyClient = new acme({ webhookSecret: 'whsec_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' });
+    const rightKeyClient = new acme({ webhookSecret: vector.secret });
+
+    expect(() => wrongKeyClient.webhooks.unwrap(vector.payload, { headers })).toThrow(/signature/i);
+    expect(rightKeyClient.webhooks.unwrap(vector.payload, { headers })).toEqual({
+      test: 2432232314,
+    });
+  });
+
   it('unsafe_unwrap has one parameter', async () => {
     const resourceFile = contentOf(await writeSdk(), 'src/resources/webhooks.ts');
     const client = new acme();
@@ -343,11 +377,28 @@ describe('the TypeScript webhook-unwrap methods (F17, MB-12, OD-12)', () => {
       signWithRawKey('plain-text-key', 'msg_2', timestamp, body),
     );
 
-    expect(resourceFile).toContain("new Webhook(secret, { format: 'raw' })");
+    expect(resourceFile).toContain(
+      "new Webhook(new TextEncoder().encode(secret), { format: 'raw' })",
+    );
     expect(resourceFile).toContain('new Webhook(secret).verify(body, headers);');
     expect(client.webhooks.unwrapRaw(body, { headers })).toEqual({
       type: 'card.updated',
       id: 'c_2',
+    });
+  });
+
+  it('a utf-8 key with non-ASCII characters is used as its UTF-8 bytes (review I1)', () => {
+    const timestamp = 1_700_000_000;
+    const body = '{"type":"card.updated","id":"c_4"}';
+    const key = 'clé-ü-secret';
+    vi.useFakeTimers();
+    vi.setSystemTime(timestamp * 1000);
+    const client = new acme({ webhookRawSecret: key });
+    const headers = toHeaders('msg_4', timestamp, signWithRawKey(key, 'msg_4', timestamp, body));
+
+    expect(client.webhooks.unwrapRaw(body, { headers })).toEqual({
+      type: 'card.updated',
+      id: 'c_4',
     });
   });
 

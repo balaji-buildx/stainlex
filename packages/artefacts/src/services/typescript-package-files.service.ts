@@ -103,15 +103,16 @@ export class TypeScriptPackageFilesService {
    */
   buildCheckConfigFiles(model: ISdkModel, context: ICheckConfigContext): readonly IOutputFile[] {
     const packageName = this.requirePackageName(model);
-    const typePackageNames = Object.keys(this.buildDependencyFields(model).devDependencies).filter(
-      (name) => name.startsWith(typesScope),
+    const dependencyFields = this.buildDependencyFields(model);
+    const typePackageNames = Object.keys(dependencyFields.devDependencies).filter((name) =>
+      name.startsWith(typesScope),
     );
     const typeRoots = typePackageNames.map((name) =>
       dirname(context.resolvePackageDirectory(name)),
     );
-    const runtimeDirectories = Object.keys(
-      this.buildDependencyFields(model).dependencies ?? {},
-    ).map((name): [string, string] => [name, context.resolvePackageDirectory(name)]);
+    const runtimeDirectories = Object.entries(dependencyFields.dependencies ?? {}).map(
+      ([name]) => ({ name, directory: context.resolvePackageDirectory(name) }),
+    );
     const checkJestConfig = {
       rootDir: context.sdkPath,
       testEnvironment: sdkJestConfig.testEnvironment,
@@ -128,7 +129,7 @@ export class TypeScriptPackageFilesService {
       moduleNameMapper: {
         ...this.buildModuleNameMapper(packageName),
         ...Object.fromEntries(
-          runtimeDirectories.map(([name, directory]) => [`^${escapeName(name)}$`, directory]),
+          runtimeDirectories.map(({ name, directory }) => [`^${escapeName(name)}$`, directory]),
         ),
       },
       modulePathIgnorePatterns: sdkJestConfig.modulePathIgnorePatterns,
@@ -143,10 +144,9 @@ export class TypeScriptPackageFilesService {
           ? {}
           : {
               paths: {
-                [`${packageName}/*`]: [join(context.sdkPath, 'src', '*')],
-                [packageName]: [join(context.sdkPath, 'src', 'index.ts')],
+                ...buildPackagePaths(packageName, join(context.sdkPath, 'src')),
                 ...Object.fromEntries(
-                  runtimeDirectories.map(([name, directory]) => [name, [directory]]),
+                  runtimeDirectories.map(({ name, directory }) => [name, [directory]]),
                 ),
               },
             }),
@@ -239,7 +239,7 @@ export class TypeScriptPackageFilesService {
       include: sourceDirectories,
       compilerOptions: {
         ...sdkCompilerOptions,
-        paths: { [`${packageName}/*`]: ['./src/*'], [packageName]: ['./src/index.ts'] },
+        paths: buildPackagePaths(packageName, './src'),
       },
     });
   }
@@ -320,6 +320,22 @@ export default config;
  */
 function toJson(value: object): string {
   return `${JSON.stringify(value, null, 2)}\n`;
+}
+
+/**
+ * Maps a package's own name to its sources, as a tsconfig's `paths`: the one rule for the SDK's
+ * own tsconfig and for the check-only one, which must repeat it because `paths` replaces the
+ * extended config's.
+ *
+ * @param packageName - the npm package name.
+ * @param sourceDirectory - the SDK's `src`: `./src` in its own tsconfig, absolute in a check one.
+ * @returns `<pkg>/*` to `<src>/*`, and `<pkg>` to `<src>/index.ts`.
+ */
+function buildPackagePaths(packageName: string, sourceDirectory: string): Record<string, string[]> {
+  return {
+    [`${packageName}/*`]: [`${sourceDirectory}/*`],
+    [packageName]: [`${sourceDirectory}/index.ts`],
+  };
 }
 
 /**
