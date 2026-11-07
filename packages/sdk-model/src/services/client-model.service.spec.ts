@@ -29,6 +29,7 @@ import type { IClientModel } from '../interfaces/i-client-model.js';
 import { ClientModelService } from './client-model.service.js';
 import { ClientOptionModelService } from './client-option-model.service.js';
 import { ConfigKeyOrderService } from './config-key-order.service.js';
+import { DurationService } from './duration.service.js';
 import { EnvironmentModelService } from './environment-model.service.js';
 import { ModelNamingService } from './model-naming.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
@@ -70,6 +71,7 @@ const clientModelService = new ClientModelService({
   securityRoleCheckService: new SecurityRoleCheckService(keyPathService),
   securityRequirementService: new SecurityRequirementService(keyPathService),
   specPointerService: openapiModule.specPointerService,
+  durationService: new DurationService(keyPathService),
 });
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-client-model-'));
 

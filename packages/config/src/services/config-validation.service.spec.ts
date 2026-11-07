@@ -289,25 +289,32 @@ describe('ConfigValidationService', () => {
     ]);
   });
 
-  it('timeout: "fast" is Config/SchemaViolation at its line', () => {
+  it('timeout: "fast" validates, because the SDK model owns the duration grammar (F12, M2a task 28)', () => {
     const { config, diagnostics } = validateFixture('timeout-not-a-duration.yml');
+
+    expect(diagnostics.map(({ code }) => code)).not.toContain('Config/SchemaViolation');
+    expect(config?.client_settings?.default_timeout).toBe('fast');
+  });
+
+  it('a method timeout of a boolean is still Config/SchemaViolation', () => {
+    const { config, diagnostics } = validateData({
+      ...defaultedSections,
+      organization: { name: 'acme' },
+      resources: {
+        cards: {
+          methods: {
+            list: { endpoint: 'get /cards', default_request_options: { timeout: true } },
+          },
+        },
+      },
+    });
 
     expect(config).toBeNull();
     expect(
-      diagnostics.filter((diagnostic) => diagnostic.code === 'Config/SchemaViolation'),
-    ).toEqual([
-      expect.objectContaining({
-        severity: DiagnosticSeverity.error,
-        location: {
-          spec: null,
-          config: {
-            file: join(fixtureDirectory, 'timeout-not-a-duration.yml'),
-            line: 4,
-            column: 3,
-            keyPath: 'client_settings.default_timeout',
-          },
-        },
-      }),
+      diagnostics.map(({ code, location }) => [code, location.config?.keyPath]),
+    ).toContainEqual([
+      'Config/SchemaViolation',
+      'resources.cards.methods.list.default_request_options.timeout',
     ]);
   });
 

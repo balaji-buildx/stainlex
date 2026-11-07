@@ -370,6 +370,34 @@ describe('client keys and option values in TypeScript (F10 contracts 1 and 2)', 
   );
 });
 
+describe('retry and timeout config values in TypeScript (F12 contract 1, M2a task 28)', () => {
+  it('PT10M writes DEFAULT_TIMEOUT = 600000', async () => {
+    const { files } = await buildSdk(['  default_timeout: PT10M']);
+
+    const client = readClientFile(files);
+    expect(client).toContain('static DEFAULT_TIMEOUT = 600000;');
+    expect(client).toContain('[opts.timeout=600000]');
+    const Acme = await importClientClass(files, 'Acme');
+    expect(new Acme({}).timeout).toBe(600_000);
+    expectCompiles(files);
+  });
+
+  it('default_retries {4, 1, 20} fill the three slots', async () => {
+    const { files } = await buildSdk([
+      '  default_retries:',
+      '    max_retries: 4',
+      '    initial_delay_seconds: 1',
+      '    max_delay_seconds: 20',
+    ]);
+
+    const client = readClientFile(files);
+    expect(client).toContain('this.maxRetries = opts.maxRetries ?? 4;');
+    expect(client).toContain('const firstDelayMs = 1 * 1000;');
+    expect(client).toContain('const ceilingMs = 20 * 1000;');
+    expectCompiles(files);
+  });
+});
+
 /**
  * Runs a construction that must throw, and returns what it threw.
  *

@@ -76,6 +76,15 @@
  * value is not a string, and the key under `$client`, with `Config/NotYetHonoured`, and reports it
  * under `$shared`, which has no methods, with `Config/KeyNotApplicable`.
  *
+ * `client_settings.default_timeout`, `client_settings.default_retries` with its `max_retries`,
+ * `initial_delay_seconds` and `max_delay_seconds`, and a method's `default_request_options` with its
+ * `timeout` and `max_retries` are F12's (M2a task 28): the client's timeout and retry policy, and a
+ * method's own, which a per-request option beats and which beat the client's. The SDK model raises
+ * `Config/InvalidDuration` for a timeout that is neither a non-negative integer of milliseconds nor
+ * an ISO 8601 duration of days, hours, minutes and seconds, and refuses a method `timeout: null`, and
+ * an alias's own `default_request_options`, with `Config/NotYetHonoured` (ruling N8). A resource's
+ * `default_request_options` keys other than `headers` stay unhonoured.
+ *
  * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38; M2a
  * tasks 47 and 48, which supersede ruling R22): every value is honoured, carried in the SDK model's
  * `querySettings` and sent by the runtime's query encoder.
@@ -112,6 +121,14 @@ export const honouredKeys: readonly string[] = [
   'client_settings.opts.*.send_as_path_param',
   'client_settings.default_headers',
   'resources.*.default_request_options.headers',
+  'client_settings.default_timeout',
+  'client_settings.default_retries',
+  'client_settings.default_retries.max_retries',
+  'client_settings.default_retries.initial_delay_seconds',
+  'client_settings.default_retries.max_delay_seconds',
+  'resources.*.methods.*.default_request_options',
+  'resources.*.methods.*.default_request_options.timeout',
+  'resources.*.methods.*.default_request_options.max_retries',
   'client_settings.default_client_name',
   'client_settings.default_env_prefix',
   'query_settings',

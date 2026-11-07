@@ -1,4 +1,5 @@
 import type { CarriedExtensionService } from '../services/carried-extension.service.js';
+import type { DurationService } from '../services/duration.service.js';
 import type { EndpointShapeReportService } from '../services/endpoint-shape-report.service.js';
 import type { MethodParameterService } from '../services/method-parameter.service.js';
 import type { MethodTypeNamingService } from '../services/method-type-naming.service.js';
@@ -26,4 +27,6 @@ export interface IMethodMappingParts {
   schemaExtensionService: SchemaExtensionService;
   /** Reports the parts of a bound endpoint the SDK model drops or cannot type. */
   endpointShapeReportService: EndpointShapeReportService;
+  /** Reads each method's `default_request_options.timeout` (F12). */
+  durationService: DurationService;
 }

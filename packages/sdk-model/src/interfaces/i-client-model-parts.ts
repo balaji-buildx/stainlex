@@ -2,6 +2,7 @@ import type { KeyPathService } from '@stainlex/config';
 import type { SpecPointerService } from '@stainlex/openapi';
 
 import type { ClientOptionModelService } from '../services/client-option-model.service.js';
+import type { DurationService } from '../services/duration.service.js';
 import type { EnvironmentModelService } from '../services/environment-model.service.js';
 import type { ModelNamingService } from '../services/model-naming.service.js';
 import type { SecurityRequirementService } from '../services/security-requirement.service.js';
@@ -32,4 +33,6 @@ export interface IClientModelParts {
   securityRequirementService: SecurityRequirementService;
   /** Writes each scheme's pointer, which locates findings about it. */
   specPointerService: SpecPointerService;
+  /** Reads `client_settings.default_timeout` (F12). */
+  durationService: DurationService;
 }

@@ -2,7 +2,6 @@ import type { SchemaObject } from 'ajv';
 
 import {
   choice,
-  durationPattern,
   durationSchema,
   either,
   flag,
@@ -154,9 +153,7 @@ const methodObject: SchemaObject = group('A method written as an object.', {
     additionalProperties: { type: 'string' },
   }),
   default_request_options: group('Per-method request options.', {
-    timeout: either(['number', 'string', 'null'], 'The per-method timeout.', {
-      pattern: durationPattern,
-    }),
+    timeout: either(['number', 'string', 'null'], 'The per-method timeout.'),
     max_retries: real('The per-method retry count.'),
   }),
   docs: group('Snippet documentation of the method.', {

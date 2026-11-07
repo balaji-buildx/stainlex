@@ -7,6 +7,7 @@ import type { IMethodPaginationModel } from './i-method-pagination-model.js';
 import type { IModelTypeReference } from './i-model-type-reference.js';
 import type { IObjectConstraintsModel } from './i-object-constraints-model.js';
 import type { IParameterModel } from './i-parameter-model.js';
+import type { IRequestDefaultsModel } from './i-request-defaults-model.js';
 import type { ISecurityRequirementModel } from './i-security-requirement-model.js';
 import type { TypeReference } from './i-type-reference.js';
 import type { IUnmodelledShape } from './i-unmodelled-shape.js';
@@ -167,4 +168,9 @@ export interface IMethodModel {
    * rather than to {@link responseType}, which still describes one page's body.
    */
   pagination: IMethodPaginationModel | null;
+  /**
+   * The method's own timeout and retry count, from its `default_request_options`, or `null` when it
+   * sets neither (F12 contract 2, M2a task 28). An alias carries its target's.
+   */
+  requestDefaults: IRequestDefaultsModel | null;
 }

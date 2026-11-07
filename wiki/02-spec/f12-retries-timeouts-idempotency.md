@@ -96,6 +96,31 @@ suggestion (P7).
   contradicts. Stainlex follows the formula.
 - OpenAI's 600 s timeout is that customer's override, not the generator default (S23).
 - Reference: [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md).
+- **Note, 2026-11-07 (M2a task 28, rulings M2-Q45 and N8).** These are stainlex's own and UNCONFIRMED
+  against Stainless, unless a ruling is named:
+  - **Durations.** A non-negative integer is milliseconds. An ISO 8601 duration
+    `P[nD][T[nH][nM][n[.n]S]]` is converted, a fractional result rounded to the nearest millisecond.
+    Years, months, weeks and any other value are `Config/InvalidDuration` (Error) at the key, and the
+    default applies. The config reference says only "ms or ISO 8601".
+  - **One parser.** The config schema now checks `client_settings.default_timeout` and a method's
+    `default_request_options.timeout` only as a number or a string (and `null` for the method).
+    The SDK model's `DurationService` owns the grammar, so a bad value is reported beside every other
+    finding instead of stopping the run. An editor using the JSON schema no longer flags a bad
+    duration string on these two keys. The Terraform timeouts keep their schema pattern (F29).
+  - **Client values.** `default_timeout` fills the client's `DEFAULT_TIMEOUT`. `default_retries` fills
+    the default `maxRetries` and the two backoff delays, held in milliseconds and written in seconds.
+    A key left out keeps its default.
+  - **Method defaults (M2-Q45, D79).** A method's `timeout` and `max_retries` are written as
+    `{ …entries, timeout: 2000, maxRetries: 0, ...options }`, so a per-request option beats the
+    method, which beats the constructor, which beats the config (contract 2). A `$client` method
+    honours them too. An alias carries its target's, and its own `default_request_options` is
+    `Config/NotYetHonoured` (Error), as its other override keys are.
+  - **`timeout: null` (N8)** is `Config/NotYetHonoured` (Error) at the key. Whether it means "no
+    timeout" or "the client's timeout" is UNCONFIRMED, so the client's timeout applies.
+  - A negative or fractional `max_retries`, and a negative delay, are written as given; nothing
+    refuses them yet.
+  - Task 27's refusal of `resources.$client.default_request_options` (resource level, `headers`
+    only) stays: this task honours only the method-level key.
 
 **Out of scope**
 - Circuit breakers, rate-limit token buckets and hedged requests. Stainless has none of these.

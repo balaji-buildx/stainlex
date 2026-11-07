@@ -1,10 +1,12 @@
+import type { IMethodRequestOptionsConfig } from './i-method-request-options-config.js';
+
 /**
  * The object form of a `resources.<r>.methods.<name>` entry (F6).
  *
  * @remarks
  * Only the keys the SDK model reads are typed here: the variant, the endpoint, the alias target, the
- * per-target inclusion, deprecation and docs keys, the positional, envelope and body-name keys, and
- * `paginated` (F13).
+ * per-target inclusion, deprecation and docs keys, the positional, envelope and body-name keys,
+ * `paginated` (F13) and `default_request_options` (F12, M2a task 28).
  * Every other key of the object form is still reported as not yet honoured by the unhonoured-key
  * report.
  */
@@ -37,4 +39,6 @@ export interface IMethodConfig {
    * `false` never paginates it; unset, a `list` or `list_*` method is matched automatically (F13).
    */
   readonly paginated?: boolean | string;
+  /** The method's own timeout and retry count, which beat the client's (F12 contract 2). */
+  readonly default_request_options?: IMethodRequestOptionsConfig;
 }

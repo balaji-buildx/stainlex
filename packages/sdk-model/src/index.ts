@@ -65,6 +65,7 @@ export type { IQuerySettingsModel } from './interfaces/i-query-settings-model.js
 export type { IRequiredAlternativesModel } from './interfaces/i-required-alternatives-model.js';
 export type { IResourceModel } from './interfaces/i-resource-model.js';
 export type { IRetryPolicyModel } from './interfaces/i-retry-policy-model.js';
+export type { IRequestDefaultsModel } from './interfaces/i-request-defaults-model.js';
 export type { ISdkModel } from './interfaces/i-sdk-model.js';
 export type { ITargetPackageModel } from './interfaces/i-target-package-model.js';
 export type { ISdkModelModule } from './interfaces/i-sdk-model-module.js';

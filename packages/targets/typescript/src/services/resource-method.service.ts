@@ -55,6 +55,9 @@ import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
  * `Accept` follow and win, and the caller's `options.headers` wins over all of them (M2a task 27,
  * UNCONFIRMED).
  *
+ * A method's own `default_request_options` are written as `{ …entries, timeout: 2000, maxRetries: 0,
+ * ...options }` (ruling M2-Q45, D79), so the caller's request options win over them.
+ *
  * A path parameter a client option fills (`send_as_path_param`) is optional in the signature and the
  * params type, falling back to the option (`toPathFallbackMethod`; ruling N6, UNCONFIRMED).
  *
@@ -158,7 +161,8 @@ export class ResourceMethodService {
 
   /**
    * Lists the entries of the options the HTTP helper is called with: the request options, the
-   * spread options and, when there is a header to send, one `headers` entry that merges them under
+   * method's request defaults (`renderRequestDefaults`, M2a task 28), the spread options and, when
+   * there is a header to send, one `headers` entry that merges them under
    * the caller's own headers with `buildHeaders`, so `options.headers` overrides a header parameter.
    * The headers are the resource's default headers (`renderResourceHeaders`, M2a task 27), the
    * `Content-Type` `resolveContentTypeMediaType` names, if any (ruling M2-Q46, a `+json` body, F19),
@@ -191,10 +195,29 @@ export class ResourceMethodService {
     ];
     return [
       ...entries.options,
+      ...this.renderRequestDefaults(method),
       '...options',
       ...(headers.length === 0
         ? []
         : [`headers: buildHeaders([{ ${headers.join(', ')} }, options?.headers])`]),
+    ];
+  }
+
+  /**
+   * Writes the method's own request defaults (`default_request_options`, F12 contract 2), as
+   * `timeout: 2000` and `maxRetries: 0`, each only when the method sets it. They follow the params
+   * entries and precede `...options`, so a per-request option beats the method's value, which beats
+   * the client's (ruling M2-Q45).
+   *
+   * @param method - the method.
+   * @returns the entries as TypeScript; empty when the method has no request defaults.
+   */
+  private renderRequestDefaults(method: IMethodModel): string[] {
+    const timeoutMs = method.requestDefaults?.timeoutMs ?? null;
+    const maxRetries = method.requestDefaults?.maxRetries ?? null;
+    return [
+      ...(timeoutMs === null ? [] : [`timeout: ${timeoutMs}`]),
+      ...(maxRetries === null ? [] : [`maxRetries: ${maxRetries}`]),
     ];
   }
 

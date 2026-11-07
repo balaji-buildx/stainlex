@@ -2,6 +2,7 @@ import type { KeyPathService } from '@stainlex/config';
 import type { SpecPointerService } from '@stainlex/openapi';
 
 import type { CarriedExtensionService } from '../services/carried-extension.service.js';
+import type { DurationService } from '../services/duration.service.js';
 import type { ModelNamingService } from '../services/model-naming.service.js';
 import type { NamingOverrideExtensionService } from '../services/naming-override-extension.service.js';
 import type { NestedTypeNamingService } from '../services/nested-type-naming.service.js';
@@ -49,4 +50,6 @@ export interface ISdkModelSharedServices {
   carriedExtensionService: CarriedExtensionService;
   /** Resolves each query parameter's encoding and refuses non-default `query_settings`. */
   parameterSerialisationService: ParameterSerialisationService;
+  /** Reads the config's timeouts: the client's and each method's (F12). */
+  durationService: DurationService;
 }

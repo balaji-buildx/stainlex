@@ -16,6 +16,7 @@ export { WorkspaceFileWriteFailedException } from './exceptions/workspace-file-w
 export type { IClientOptionAuthConfig } from './interfaces/i-client-option-auth-config.js';
 export type { IClientOptionConfig } from './interfaces/i-client-option-config.js';
 export type { IClientSettingsConfig } from './interfaces/i-client-settings-config.js';
+export type { IDefaultRetriesConfig } from './interfaces/i-default-retries-config.js';
 export type { IConfigDocument } from './interfaces/i-config-document.js';
 export type { IConfigModule } from './interfaces/i-config-module.js';
 export type { DefaultSections } from './interfaces/i-default-sections.js';
@@ -34,6 +35,7 @@ export type { IKeyOwnershipEntry } from './interfaces/i-key-ownership-entry.js';
 export type { IKeyPositionIndex } from './interfaces/i-key-position-index.js';
 export type { IMatchesSchemaTargetConfig } from './interfaces/i-matches-schema-target-config.js';
 export type { IMethodConfig } from './interfaces/i-method-config.js';
+export type { IMethodRequestOptionsConfig } from './interfaces/i-method-request-options-config.js';
 export type { IPaginationSchemeConfig } from './interfaces/i-pagination-scheme-config.js';
 export type { ISecuritySchemeAuthConfig } from './interfaces/i-security-scheme-auth-config.js';
 export type { IOAuthFlowConfig } from './interfaces/i-oauth-flow-config.js';

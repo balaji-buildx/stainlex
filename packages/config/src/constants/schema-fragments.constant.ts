@@ -27,9 +27,10 @@ export const languageNames: readonly string[] = [
  * The ISO 8601 duration form of a duration value, such as `PT60S`.
  *
  * @remarks
- * Kept as its own export because property access on a `SchemaObject` is untyped.
+ * Only the Terraform keys still check it here (F29). The F12 timeouts are checked by the SDK
+ * model's `DurationService`, which raises `Config/InvalidDuration` (M2a task 28).
  */
-export const durationPattern = String.raw`^P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$`;
+const durationPattern = String.raw`^P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$`;
 
 /**
  * A duration written as milliseconds or as an ISO 8601 duration such as `PT60S`.

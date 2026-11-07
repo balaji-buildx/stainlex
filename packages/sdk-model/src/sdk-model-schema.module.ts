@@ -9,6 +9,7 @@ import type { ISchemaReaderServices } from './interfaces/i-schema-reader-service
 import type { ITypeReferenceParts } from './interfaces/i-type-reference-parts.js';
 import type { ISdkModelSharedServices } from './interfaces/i-sdk-model-shared-services.js';
 import { CarriedExtensionService } from './services/carried-extension.service.js';
+import { DurationService } from './services/duration.service.js';
 import { EnumModelService } from './services/enum-model.service.js';
 import { ModelNamingService } from './services/model-naming.service.js';
 import { NestedTypeNamingService } from './services/nested-type-naming.service.js';
@@ -95,13 +96,14 @@ export function createSchemaModelServices(
 
 /**
  * Builds the services that read what the SDK model carries from the spec and the config: the key
- * paths findings name, the security schemes and root list, and the carried extensions.
+ * paths findings name, the security schemes and root list, the carried extensions, and the timeouts
+ * (F12).
  *
  * @param specPointerService - writes and locates JSON pointers.
  * @param referenceResolverService - follows a security scheme written as a `$ref`.
  * @param schemaDiagnosticService - records findings at their spec pointer.
  * @param targetAttributeService - reads `skip`, `only` and `deprecated` values.
- * @returns the key-path, security-source and carried-extension services.
+ * @returns the key-path, security-source, carried-extension and duration services.
  */
 function createCarriedServices(
   specPointerService: SpecPointerService,
@@ -110,7 +112,7 @@ function createCarriedServices(
   targetAttributeService: TargetAttributeService,
 ): Pick<
   ISdkModelSharedServices,
-  'keyPathService' | 'securitySchemeSourceService' | 'carriedExtensionService'
+  'keyPathService' | 'securitySchemeSourceService' | 'carriedExtensionService' | 'durationService'
 > {
   const keyPathService = new KeyPathService();
   const securitySchemeSourceService = new SecuritySchemeSourceService(
@@ -128,6 +130,7 @@ function createCarriedServices(
       targetAttributeService,
       securitySchemeSourceService,
     ),
+    durationService: new DurationService(keyPathService),
   };
 }
 

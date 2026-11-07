@@ -8,6 +8,7 @@ import type { IMethodMappingParts } from '../interfaces/i-method-mapping-parts.j
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IMethodParameters } from '../interfaces/i-method-parameters.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
+import type { IRequestDefaultsModel } from '../interfaces/i-request-defaults-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { IModelTypeReference } from '../interfaces/i-model-type-reference.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
@@ -23,6 +24,7 @@ import type { IUnmodelledShape } from '../interfaces/i-unmodelled-shape.js';
  * unwritable-shape finder reports what it cannot write instead of dropping it (P1). Its params and
  * response types are named from the resource's type prefix (F7). The operation's snippets, examples,
  * request media types and naming overrides are carried for the features that act on them (F8, D31).
+ * Its `default_request_options` become its request defaults (F12, M2a task 28).
  */
 export class MethodBindingService {
   /**
@@ -44,7 +46,8 @@ export class MethodBindingService {
    *   no excluded target, documented. The caller sets them from the method's config. Its
    *   deprecation is the operation's own (`deprecated` and `x-stainless-deprecation-message`); the
    *   method's `deprecated` config wins over it. It is not paginated: which methods page is
-   *   decided once the declared models exist (F13).
+   *   decided once the declared models exist (F13). Its request defaults are its own
+   *   `default_request_options` (F12), which an alias carries from it.
    */
   bindMethod(
     source: IMethodBindingSource,
@@ -92,8 +95,32 @@ export class MethodBindingService {
       ),
       isDocumented: true,
       pagination: null,
+      requestDefaults: this.buildRequestDefaults(source, context),
       ...this.methodParts.carriedExtensionService.readOperationExtensions(endpoint, context),
     };
+  }
+
+  /**
+   * Reads a method's `default_request_options` (F12 contract 2, M2a task 28): its `timeout`, through
+   * `DurationService.resolveDurationMs`, which reports a refused value, and its `max_retries` as
+   * written.
+   *
+   * @param source - the method's config key tokens and declaration.
+   * @param context - the config positions and the collector.
+   * @returns the request defaults, or `null` when the method sets no value that applies.
+   */
+  private buildRequestDefaults(
+    source: IMethodBindingSource,
+    context: ISdkModelBuildContext,
+  ): IRequestDefaultsModel | null {
+    const options = source.declaration.default_request_options;
+    const timeoutMs = this.methodParts.durationService.resolveDurationMs(
+      [...source.methodTokens, 'default_request_options', 'timeout'],
+      options?.timeout,
+      context,
+    );
+    const maxRetries = options?.max_retries ?? null;
+    return timeoutMs === null && maxRetries === null ? null : { timeoutMs, maxRetries };
   }
 
   /**

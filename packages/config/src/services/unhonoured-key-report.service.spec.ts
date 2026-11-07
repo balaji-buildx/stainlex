@@ -133,6 +133,10 @@ describe('UnhonouredKeyReportService', () => {
     expect(reportFixture('resource-headers.yml')).toEqual([]);
   });
 
+  it("default_timeout, default_retries and a method's default_request_options raise nothing, on a resource and a sub-resource (F12, M2a task 28)", () => {
+    expect(reportFixture('request-defaults.yml')).toEqual([]);
+  });
+
   it('raises nothing for a config of honoured keys only, dotted map names included', () => {
     expect(reportFixture('honoured-only.yml')).toEqual([]);
   });

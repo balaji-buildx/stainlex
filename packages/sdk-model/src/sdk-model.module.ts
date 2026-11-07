@@ -171,6 +171,7 @@ function createResourceTreeService(
       shared.nestedTypeNamingService,
     ),
     carriedExtensionService: shared.carriedExtensionService,
+    durationService: shared.durationService,
     schemaExtensionService: shared.schemaExtensionService,
     endpointShapeReportService: new EndpointShapeReportService(
       specPointerService,
@@ -286,6 +287,7 @@ function createSpecBindingParts(
       securityRoleCheckService: new SecurityRoleCheckService(keyPathService),
       securityRequirementService: new SecurityRequirementService(keyPathService),
       specPointerService,
+      durationService: shared.durationService,
     }),
   };
 }

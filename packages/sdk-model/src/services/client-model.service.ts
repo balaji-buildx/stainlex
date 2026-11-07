@@ -1,3 +1,4 @@
+import type { IDefaultRetriesConfig } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSecurityScheme } from '@stainlex/openapi';
 
@@ -8,6 +9,7 @@ import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IClientModelParts } from '../interfaces/i-client-model-parts.js';
 import type { IClientOptionModel } from '../interfaces/i-client-option-model.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
+import type { IRetryPolicyModel } from '../interfaces/i-retry-policy-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { ISecuritySchemeModel } from '../interfaces/i-security-scheme-model.js';
 
@@ -24,21 +26,30 @@ const environmentVariableSeparatorPattern = /[^A-Za-z0-9]+/g;
 /** The key tokens of the client's own default headers (F10 contract 7). */
 const defaultHeadersKeyTokens = ['client_settings', 'default_headers'];
 
+/** The key tokens of the client's timeout of one attempt (F12 contract 1). */
+const defaultTimeoutKeyTokens = ['client_settings', 'default_timeout'];
+
+/** The milliseconds in one second, for the retry delays the config writes in seconds. */
+const millisecondsPerSecond = 1000;
+
 /**
  * Builds the client model: the client class, its options and the security schemes they supply,
  * environments, retries and timeout (F10, F11, F12).
  *
  * @remarks
- * It reads only the keys it honours: `organization.name`, `client_settings.default_client_name` and
- * `client_settings.default_env_prefix`, with the options and `client_settings.default_headers` built
- * by `ClientOptionModelService` and the
- * environments by `EnvironmentModelService`. Everything else is a default:
+ * It reads only the keys it honours: `organization.name`, `client_settings.default_client_name`,
+ * `client_settings.default_env_prefix`, `client_settings.default_timeout` and
+ * `client_settings.default_retries` (M2a task 28), with the options and
+ * `client_settings.default_headers` built by `ClientOptionModelService`, the timeout parsed by
+ * `DurationService` and the environments by `EnvironmentModelService`. Everything else is a default:
  * - the class name is `default_client_name` in PascalCase, `organization.name` when it is unset;
  * - the prefix is `default_env_prefix` in upper snake case, `organization.name` when it is unset. An
  *   option's `read_env` is never prefixed. The prefix is cased by turning each run of other
  *   characters into `_` and upper-casing, so `acmeCloud` gives `ACMECLOUD`; whether Stainless
  *   re-cases an explicit prefix or uses it as written is UNCONFIRMED (F10);
- * - the retry policy and timeout are F12's defaults.
+ * - the retry policy and timeout are F12's defaults, each replaced by the config value that is set
+ *   (a `Config/InvalidDuration` timeout keeps the default). The delays are written in seconds and
+ *   held in milliseconds, rounded to the nearest one.
  *
  * Reading any other key here would contradict the `Config/NotYetHonoured` the report raises for it.
  *
@@ -62,7 +73,7 @@ export class ClientModelService {
    * @param writtenMethods - every method of the SDK, in source order: the client's, then each
    *   resource's with its sub-resources', whose security alternatives the options are read against.
    * @param isPerEndpointSecurity - whether edition `2026-01-30`'s per-endpoint security is on.
-   * @returns the client model. The retry policy is a fresh copy, so no two models share it.
+   * @returns the client model. The retry policy is built fresh, so no two models share it.
    */
   buildClient(
     context: ISdkModelBuildContext,
@@ -115,10 +126,62 @@ export class ClientModelService {
         context,
       ),
       environments: this.parts.environmentModelService.buildEnvironments(context, options),
-      retryPolicy: { ...retryDefaults },
-      timeoutMs: timeoutDefaultMs,
+      ...this.resolveRetryPolicyAndTimeout(context),
       methods,
     };
+  }
+
+  /**
+   * Resolves the client's retry policy and timeout of one attempt (F12 contract 1).
+   *
+   * @param context - the validated config, its positions and the collector.
+   * @returns the retry policy, from `client_settings.default_retries`, and the timeout, from
+   *   `client_settings.default_timeout`: F12's default when the key is unset or its value is a
+   *   `Config/InvalidDuration`, which `DurationService` reports.
+   */
+  private resolveRetryPolicyAndTimeout(
+    context: ISdkModelBuildContext,
+  ): Pick<IClientModel, 'retryPolicy' | 'timeoutMs'> {
+    const clientSettings = context.config.client_settings;
+    return {
+      retryPolicy: this.buildRetryPolicy(clientSettings?.default_retries),
+      timeoutMs:
+        this.parts.durationService.resolveDurationMs(
+          defaultTimeoutKeyTokens,
+          clientSettings?.default_timeout,
+          context,
+        ) ?? timeoutDefaultMs,
+    };
+  }
+
+  /**
+   * Builds the retry policy from `client_settings.default_retries` (F12 contract 1).
+   *
+   * @param retries - the config's retry policy, or `undefined` when it sets none.
+   * @returns a fresh policy: each key the config sets, the delays converted from seconds to
+   *   milliseconds, and F12's default for each key it leaves out.
+   */
+  private buildRetryPolicy(retries: IDefaultRetriesConfig | undefined): IRetryPolicyModel {
+    return {
+      maxRetries: retries?.max_retries ?? retryDefaults.maxRetries,
+      initialDelayMs: this.toMilliseconds(
+        retries?.initial_delay_seconds,
+        retryDefaults.initialDelayMs,
+      ),
+      maxDelayMs: this.toMilliseconds(retries?.max_delay_seconds, retryDefaults.maxDelayMs),
+    };
+  }
+
+  /**
+   * Converts a delay the config writes in seconds to milliseconds, rounded to the nearest one, so
+   * `0.1` is `100` rather than a float that is not quite it.
+   *
+   * @param seconds - the delay, or `undefined` when the config leaves it out.
+   * @param defaultMs - the default, in milliseconds.
+   * @returns the milliseconds.
+   */
+  private toMilliseconds(seconds: number | undefined, defaultMs: number): number {
+    return seconds === undefined ? defaultMs : Math.round(seconds * millisecondsPerSecond);
   }
 
   /**
