@@ -112,6 +112,7 @@ export class MethodBindingService {
       isDocumented: true,
       pagination: null,
       requestDefaults: this.buildRequestDefaults(source, context),
+      skipTestReason: null,
       ...this.methodParts.carriedExtensionService.readOperationExtensions(endpoint, context),
     };
   }

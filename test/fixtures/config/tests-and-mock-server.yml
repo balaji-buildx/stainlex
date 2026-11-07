@@ -1,0 +1,28 @@
+organization:
+  name: acme
+  upload_spec: false
+environments:
+  production: https://api.acme.example
+settings:
+  mock_server: steady
+  disable_mock_tests: true
+  disable_tests: true
+client_settings:
+  opts:
+    api_key:
+      type: string
+      required_in_tests: true
+targets:
+  typescript:
+    package_name: acme
+resources:
+  cards:
+    methods:
+      list:
+        endpoint: get /cards
+        skip_test_reason: needs fixtures
+      create:
+        endpoint: post /cards
+        skip_test_reason:
+          typescript: needs a TypeScript fixture
+          python: needs a Python fixture

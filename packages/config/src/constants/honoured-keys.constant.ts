@@ -151,6 +151,15 @@
  * `openapi.transformations` is their deprecated spelling, with the same child keys: validation
  * copies it under `transforms` when `transforms` is unset, so the same entries are applied
  * whichever spelling the file uses, and an unknown argument is reported under either.
+ *
+ * The test keys are F35's (M2c task 121): a method's `skip_test_reason` (the string, or the
+ * per-language map's `typescript` or `node` entry) writes both its endpoint tests as skipped with
+ * that reason; `settings.disable_mock_tests`, and its deprecated spelling `settings.disable_tests`
+ * that validation copies onto it with `Config/Deprecated` (TS-7), write every endpoint test as
+ * skipped; `settings.mock_server` raises `Config/MockServerSubstituted`, because stainlex runs
+ * Prism (D11); and `organization.upload_spec` is honoured as "bundle the spec", which
+ * `scripts/mock-spec.json` does whatever its value (TS-12, P8).
+ * `client_settings.opts.*.required_in_tests` stays unhonoured until task 122 writes it.
  */
 export const honouredKeys: readonly string[] = [
   'organization.name',
@@ -247,6 +256,11 @@ export const honouredKeys: readonly string[] = [
   'settings.license.contents',
   'settings.license.extension',
   'settings.file_header',
+  'resources.*.methods.*.skip_test_reason',
+  'settings.disable_mock_tests',
+  'settings.disable_tests',
+  'settings.mock_server',
+  'organization.upload_spec',
   'streaming',
   'streaming.on_event',
   'streaming.on_event[].kind',

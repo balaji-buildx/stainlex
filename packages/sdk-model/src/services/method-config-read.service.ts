@@ -1,4 +1,9 @@
-import type { IMethodConfig, KeyPathService } from '@stainlex/config';
+import {
+  type IMethodConfig,
+  type KeyPathService,
+  nodeTargetSynonyms,
+  typescriptTarget,
+} from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 
 import { documentationKeys, variantOnlyKeys } from '../constants/variant-only-keys.constant.js';
@@ -42,14 +47,15 @@ export class MethodConfigReadService {
    * @param declaration - the method's declaration.
    * @param location - where the method is configured.
    * @param context - the build context.
-   * @returns the method's excluded targets, deprecation and whether it is documented.
+   * @returns the method's excluded targets, deprecation, whether it is documented, and why its
+   *   tests are skipped.
    */
   readAttributes(
     scope: IResourceScope,
     declaration: IMethodConfig,
     location: IDiagnosticLocation,
     context: ISdkModelBuildContext,
-  ): Pick<IMethodModel, 'excludedTargets' | 'deprecation' | 'isDocumented'> {
+  ): Pick<IMethodModel, 'excludedTargets' | 'deprecation' | 'isDocumented' | 'skipTestReason'> {
     return {
       excludedTargets: this.targetAttributeService.resolveExcludedTargets(
         declaration,
@@ -60,7 +66,29 @@ export class MethodConfigReadService {
       ),
       deprecation: this.targetAttributeService.resolveDeprecation(declaration.deprecated),
       isDocumented: declaration.document !== false,
+      skipTestReason: this.resolveSkipTestReason(declaration.skip_test_reason),
     };
+  }
+
+  /**
+   * Reads a method's `skip_test_reason` for the TypeScript SDK (F35).
+   *
+   * @param skipTestReason - the string form, a map of reasons by language, or absent.
+   * @returns the string; else the map's `typescript` entry, then the entry of a `node` synonym; else
+   *   `null`. The order between the two spellings is UNCONFIRMED, and a `default` key is not read,
+   *   because no source documents one for this key.
+   */
+  private resolveSkipTestReason(skipTestReason: IMethodConfig['skip_test_reason']): string | null {
+    if (skipTestReason === undefined || typeof skipTestReason === 'string') {
+      return skipTestReason ?? null;
+    }
+    const synonyms = Object.keys(nodeTargetSynonyms).filter(
+      (synonym) => nodeTargetSynonyms[synonym] === typescriptTarget,
+    );
+    const language = [typescriptTarget, ...synonyms].find((name) =>
+      Object.hasOwn(skipTestReason, name),
+    );
+    return language === undefined ? null : (skipTestReason[language] ?? null);
   }
 
   /**

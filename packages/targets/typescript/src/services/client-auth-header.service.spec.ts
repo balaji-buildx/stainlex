@@ -142,6 +142,7 @@ function buildModel(
     querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
     multipartSettings: { arrayFormat: ArrayFormat.brackets },
     streamingHandlers: [],
+    testSettings: { isMockTestDisabled: false },
   };
 }
 

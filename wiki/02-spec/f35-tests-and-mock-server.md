@@ -335,3 +335,25 @@ without a body that the spec marks `required` with 422 "Body parameter is requir
 referencing property's own, drops the property from the request schema, and `additionalProperties: false`
 then refuses it with 422 ("found 'id'"). The markers the SDK honours (on the property, beside its `$ref`,
 in an `allOf` entry beside it) stay. Responses are unaffected. Stainless's equivalent is UNCONFIRMED.
+
+**2026-11-07 (M2c task 121; TS-7, TS-12): the test keys are honoured.** Each wording and precedence
+below is stainlex's own, UNCONFIRMED against Stainless.
+- **`disable_tests` raises a Note, not a Warning (TS-7).** The sentence above saying stainlex "raises a
+  Warning" for `settings.disable_tests` is amended: it raises `Config/Deprecated` at its catalogued
+  severity, a Note ([F4](f04-diagnostics.md)), and is read as `settings.disable_mock_tests`.
+- **`skip_test_reason`.** The string, or the per-language map's `typescript` entry, else its `node`
+  entry, writes both of the method's endpoint tests as skipped, in the D4a form: `// skipped: <reason>`
+  above `test.skip('<title>', async () => {});`. A reason over several lines is joined onto one. A map
+  naming neither language skips nothing in TypeScript, and a `default` key is not read (no source
+  documents one). An alias reads its own `skip_test_reason`, not its target's.
+- **`disable_mock_tests`** (or `disable_tests`) writes every `tests/api-resources/**` test as skipped,
+  with the reason `mock server tests are disabled`; client-core unit tests are never skipped by it (TS-8).
+  A method's own reason wins over it.
+- **A configured skip derives no test value**, so it raises no `Test/ValueOmitted` and no `testValue`
+  finding for that method; it wins over a D4 or operation-level skip. Every skip, configured or not, is
+  written by one renderer, so one marker form is used (M2b's stream skips included).
+- **`mock_server: steady`** raises `Config/MockServerSubstituted` (Note): stainlex runs upstream Prism
+  behind `scripts/mock` (D11).
+- **`organization.upload_spec`** is honoured as "bundle the spec" whatever its value (TS-12, P8):
+  `scripts/mock-spec.json` is written either way.
+- `client_settings.opts.*.required_in_tests` still raises `Config/NotYetHonoured` until task 122 writes it.

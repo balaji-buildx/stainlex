@@ -89,6 +89,7 @@ export type { IRetryPolicyModel } from './interfaces/i-retry-policy-model.js';
 export type { IRequestDefaultsModel } from './interfaces/i-request-defaults-model.js';
 export type { ISdkModel } from './interfaces/i-sdk-model.js';
 export type { ITargetPackageModel } from './interfaces/i-target-package-model.js';
+export type { ITestSettingsModel } from './interfaces/i-test-settings-model.js';
 export type { ISdkModelModule } from './interfaces/i-sdk-model-module.js';
 export type { ISdkModelSource } from './interfaces/i-sdk-model-source.js';
 export type { ISecurityRequirementModel } from './interfaces/i-security-requirement-model.js';

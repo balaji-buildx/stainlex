@@ -37,7 +37,10 @@ import { ScalarValueService } from './scalar-value.service.js';
 import { ResourceLayoutService } from './resource-layout.service.js';
 import { TestValueListService } from './test-value-list.service.js';
 import { TestValueObjectService } from './test-value-object.service.js';
-import { testValueParts as sharedTestValueParts } from './test-value.spec-support.js';
+import {
+  testValueParts as sharedTestValueParts,
+  testValueService as sharedTestValueService,
+} from './test-value.spec-support.js';
 import { TestValueService } from './test-value.service.js';
 import { TestValueFindingService } from './test-value-finding.service.js';
 import { FieldSelectionService } from './field-selection.service.js';
@@ -175,6 +178,7 @@ function buildMethod(
     paramsObjectConstraints: null,
     pagination: null,
     requestDefaults: null,
+    skipTestReason: null,
   };
 }
 
@@ -488,5 +492,124 @@ describe('EndpointTestFileService', () => {
     expect(onlyRequired).toContain("client.thingItems.make({ node: { label: 'label' } })");
     // `parent` would hold another Node, which would hold another: it is left out, not looped on.
     expect(requiredAndOptional).toContain("client.thingItems.make({ node: { label: 'label' } })");
+  });
+});
+
+describe('EndpointTestFileService configured skips (F35, M2c task 121)', () => {
+  const service = new EndpointTestFileService({
+    typeScriptNamingService,
+    testValueFindingService: sharedTestValueParts.testValueFindingService,
+    testValueService: sharedTestValueService,
+    typePositionService: sharedTestValueParts.typePositionService,
+    endpointTestSkipService: new EndpointTestSkipService(),
+  });
+  const [firstResource] = acme.resources;
+  if (firstResource === undefined) {
+    throw new Error('the acme M0 fixture has the accounts resource');
+  }
+  const accounts: IResourceModel = firstResource;
+
+  /** Lists each skipped test of a file as its comment's reason and its title. */
+  function listSkippedTests(content: string): string[][] {
+    return [...content.matchAll(/^\/\/ skipped: (.*)\ntest\.skip\('([^']+)'/gm)].map(
+      ([, reason = '', title = '']) => [reason, title],
+    );
+  }
+
+  /** The accounts resource with `create` given the skip reason. */
+  function skipCreate(skipTestReason: string): IResourceModel {
+    return {
+      ...accounts,
+      methods: accounts.methods.map((method) =>
+        method.name === 'create' ? { ...method, skipTestReason } : method,
+      ),
+    };
+  }
+
+  it('the acme model has mock tests on and no method skipped', () => {
+    expect(acme.testSettings).toEqual({ isMockTestDisabled: false });
+    expect(accounts.methods.map(({ skipTestReason }) => skipTestReason)).toEqual([null, null]);
+  });
+
+  it('skip_test_reason: needs fixtures writes test.skip with that reason (both tests)', () => {
+    const { content } = service.buildTestFile(toScope(skipCreate('needs fixtures')), acme);
+
+    expect(listSkippedTests(content)).toEqual([
+      ['needs fixtures', 'create: only required params'],
+      ['needs fixtures', 'create: required and optional params'],
+    ]);
+    expect(content).toContain(
+      "// skipped: needs fixtures\ntest.skip('create: only required params', async () => {});",
+    );
+    expect(content).toContain("test('retrieve: only required params', async () => {");
+  });
+
+  it('writes a reason that spans lines on the one comment line', () => {
+    const { content } = service.buildTestFile(
+      toScope(skipCreate('needs\n  fixtures\r\nfirst')),
+      acme,
+    );
+
+    expect(listSkippedTests(content).map(([reason]) => reason)).toEqual([
+      'needs fixtures first',
+      'needs fixtures first',
+    ]);
+  });
+
+  it('disable_mock_tests skips every endpoint test', () => {
+    const model: ISdkModel = { ...acme, testSettings: { isMockTestDisabled: true } };
+    const { content } = service.buildTestFile(toScope(accounts, model), model);
+
+    expect(content).not.toMatch(/\btest\('/);
+    expect(listSkippedTests(content)).toEqual([
+      ['mock server tests are disabled', 'retrieve: only required params'],
+      ['mock server tests are disabled', 'retrieve: required and optional params'],
+      ['mock server tests are disabled', 'create: only required params'],
+      ['mock server tests are disabled', 'create: required and optional params'],
+    ]);
+  });
+
+  it("a method's skip_test_reason wins over disable_mock_tests", () => {
+    const model: ISdkModel = { ...acme, testSettings: { isMockTestDisabled: true } };
+    const { content } = service.buildTestFile(toScope(skipCreate('needs fixtures'), model), model);
+
+    expect(listSkippedTests(content).map(([reason]) => reason)).toEqual([
+      'mock server tests are disabled',
+      'mock server tests are disabled',
+      'needs fixtures',
+      'needs fixtures',
+    ]);
+  });
+
+  it('a configured skip wins over an operation no mock answers, and raises no Test/ValueOmitted', () => {
+    const failing = { ...buildMethod('fail', [], HttpMethod.get), responseStatuses: ['404'] };
+    const { model, resource } = buildThingsModel([
+      failing,
+      { ...failing, name: 'fail_skipped', skipTestReason: 'needs fixtures' },
+    ]);
+    const { content } = service.buildTestFile(toScope(resource, model), model);
+
+    expect(listSkippedTests(content).map(([reason]) => reason)).toEqual([
+      'the operation is declared with no success response, so no mock answers it',
+      'the operation is declared with no success response, so no mock answers it',
+      'needs fixtures',
+      'needs fixtures',
+    ]);
+    expect(service.inspectTests('thing_items', failing, model).warnings).not.toEqual([]);
+    expect(
+      service.inspectTests('thing_items', { ...failing, skipTestReason: 'needs fixtures' }, model),
+    ).toEqual({ shapes: [], warnings: [] });
+  });
+
+  it('inspects no test of an SDK whose mock tests are disabled', () => {
+    const failing = { ...buildMethod('fail', [], HttpMethod.get), responseStatuses: ['404'] };
+    const { model } = buildThingsModel([failing]);
+
+    expect(
+      service.inspectTests('thing_items', failing, {
+        ...model,
+        testSettings: { isMockTestDisabled: true },
+      }),
+    ).toEqual({ shapes: [], warnings: [] });
   });
 });

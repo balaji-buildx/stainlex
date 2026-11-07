@@ -73,6 +73,7 @@ function buildMethod(
     paramsObjectConstraints: null,
     pagination: null,
     requestDefaults: null,
+    skipTestReason: null,
     requestEncoding: null,
     responseKind: ResponseKind.none,
     streaming: null,

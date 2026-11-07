@@ -34,6 +34,7 @@ import { ResourceMappingService } from './services/resource-mapping.service.js';
 import { ResourceTreeReportService } from './services/resource-tree-report.service.js';
 import { ResourceTreeService } from './services/resource-tree.service.js';
 import { SecurityRequirementService } from './services/security-requirement.service.js';
+import { TestSettingsService } from './services/test-settings.service.js';
 import { SecurityRoleCheckService } from './services/security-role-check.service.js';
 import { SecuritySchemeAuthService } from './services/security-scheme-auth.service.js';
 import { SdkModelBuilderService } from './services/sdk-model-builder.service.js';
@@ -114,6 +115,7 @@ export function createSdkModelModule(
     webSocketMethodService: mapping.webSocketMethodService,
     webhookUnwrapMethodService: mapping.webhookUnwrapMethodService,
     streamingHandlerService: shared.streamingHandlerService,
+    testSettingsService: new TestSettingsService(keyPathService),
   });
   return { sdkModelBuilderService, modelNamingService };
 }

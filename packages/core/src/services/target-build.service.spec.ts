@@ -382,4 +382,36 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
       expect(read(path), path).not.toContain('Copyright Acme.');
     }
   });
+
+  it('the F35 test keys reach the written SDK: a skipped method, the spec bundled whatever upload_spec says, and the mock substitution noted (M2c task 121)', async () => {
+    const request = {
+      ...prepareFixture('stainless.yml', (text) =>
+        replaceOnce(
+          replaceOnce(
+            text,
+            'contact: dev@acme.example }',
+            'contact: dev@acme.example, upload_spec: false }',
+          ),
+          'create: post /accounts',
+          'create: { endpoint: post /accounts, skip_test_reason: needs fixtures }',
+        ).concat('\nsettings:\n  mock_server: steady\n'),
+      ),
+      isTestStepSkipped: true,
+    };
+    fakeChecks([TargetCheckStep.lint]);
+
+    const outcome = await core.build(request);
+
+    const codes = outcome.diagnostics.map(({ code }) => code);
+    expect(codes).not.toContain('Config/NotYetHonoured');
+    expect(codes).toContain('Config/MockServerSubstituted');
+    expect(outcome.writtenTargets.map(({ target }) => target)).toEqual(['typescript']);
+    const output = outputPathOf(request);
+    expect(existsSync(join(output, 'scripts/mock-spec.json'))).toBe(true);
+    const tests = readFileSync(join(output, 'tests/api-resources/accounts.test.ts'), 'utf8');
+    expect(tests).toContain("test('retrieve: only required params'");
+    expect(tests).toMatch(
+      /\/\/ skipped: needs fixtures\n\s*test\.skip\('create: only required params', async \(\) => \{\}\);/,
+    );
+  });
 });

@@ -10,6 +10,7 @@ import type { IReadmeModel } from './i-readme-model.js';
 import type { IResourceModel } from './i-resource-model.js';
 import type { IStreamingHandlerModel } from './i-streaming-handler-model.js';
 import type { ITargetPackageModel } from './i-target-package-model.js';
+import type { ITestSettingsModel } from './i-test-settings-model.js';
 
 /**
  * The language-neutral description of one SDK: the only input a target writer reads.
@@ -74,4 +75,6 @@ export interface ISdkModel {
    * fallthrough `yield` when the list is empty or absent (F14, M2-Q41).
    */
   streamingHandlers: readonly IStreamingHandlerModel[];
+  /** The SDK-wide settings of the generated tests, such as whether mock tests are skipped (F35). */
+  testSettings: ITestSettingsModel;
 }

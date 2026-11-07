@@ -207,6 +207,16 @@ describe('UnhonouredKeyReportService', () => {
     expect(nodeFindings.length).toBeGreaterThan(0);
   });
 
+  it('the F35 test keys raise nothing, the per-language skip_test_reason included, but required_in_tests still raises Config/NotYetHonoured (M2c tasks 121, 122)', () => {
+    expect(summarise(reportFixture('tests-and-mock-server.yml'))).toEqual([
+      [
+        'Config/NotYetHonoured',
+        DiagnosticSeverity.error,
+        'client_settings.opts.api_key.required_in_tests',
+      ],
+    ]);
+  });
+
   it('raises nothing for a config of honoured keys only, dotted map names included', () => {
     expect(reportFixture('honoured-only.yml')).toEqual([]);
   });

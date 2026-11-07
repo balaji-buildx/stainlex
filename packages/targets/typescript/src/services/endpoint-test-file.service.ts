@@ -12,7 +12,6 @@ import {
 import {
   type IOutputFile,
   type ITargetInspection,
-  type ITargetWarning,
   type IUnwritableShape,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
@@ -22,13 +21,11 @@ import {
   isStreamRead,
   resolveSplitParamsBase,
 } from '../constants/streaming-method.constant.js';
-import { testValueOmittedCode } from '../constants/test-value-omitted-code.constant.js';
 import { isFileSent } from '../constants/upload-writing.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IEndpointTestFileParts } from '../interfaces/i-endpoint-test-file-parts.js';
 import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
-import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { ITestValueOutcome } from '../interfaces/i-test-value-outcome.js';
 
@@ -117,16 +114,26 @@ export class EndpointTestFileService {
    * @returns the shapes the render recorded, in parameter order, possibly repeated; and the
    *   `Test/ValueOmitted` Warnings (T11, D4), one per optional entry or parameter left out of the
    *   test with optional params and one per value that skips a test, possibly repeated across the
-   *   two tests; `UnwritableShapeFinderService.inspect` keeps each once.
+   *   two tests; `UnwritableShapeFinderService.inspect` keeps each once. Nothing for a method whose
+   *   tests the config skips, because no value of theirs is derived (F35).
    */
   inspectTests(ownerPath: string, method: IMethodModel, model: ISdkModel): ITargetInspection {
     const shapes: IUnwritableShape[] = [];
+    if (this.parts.endpointTestSkipService.resolveConfiguredReason(method, model) !== null) {
+      return { shapes, warnings: [] };
+    }
+    const { endpointTestSkipService } = this.parts;
     const warnings = this.buildFindingArguments(ownerPath, method, model, shapes).flatMap(
       ({ leftOut, blocking }) => [
         ...leftOut.map(({ wireName, cause }) =>
-          this.toWarning(cause, `${wireName} is left out of the test with optional params`),
+          endpointTestSkipService.toOmissionWarning(
+            cause,
+            `${wireName} is left out of the test with optional params`,
+          ),
         ),
-        ...blocking.map((cause) => this.toWarning(cause, 'the test is skipped')),
+        ...blocking.map((cause) =>
+          endpointTestSkipService.toOmissionWarning(cause, 'the test is skipped'),
+        ),
       ],
     );
     return { shapes, warnings };
@@ -156,16 +163,6 @@ export class EndpointTestFileService {
     );
   }
 
-  /** Describes a value with no valid derivation, and what was done about it, as a warning. */
-  private toWarning(cause: ITestOmittedValue, consequence: string): ITargetWarning {
-    const { name, reason, subject, specPointer } = cause;
-    return {
-      code: testValueOmittedCode,
-      specPointer,
-      description: `${subject ?? name}: ${consequence}, because ${name} is ${reason}`,
-    };
-  }
-
   /**
    * Writes the client every test shares: required options with placeholder values, pointed at the
    * mock server unless `TEST_API_BASE_URL` names another.
@@ -187,9 +184,11 @@ export class EndpointTestFileService {
 
   /**
    * Writes one test: it calls the method and, when the method has a JSON response, checks that one
-   * came back. A test that a value with no valid derivation blocks is written as skipped, with the
-   * reason in a comment above it and no body (T11, D4; the form is UNCONFIRMED against Stainless's
-   * `skip_test_reason` output).
+   * came back. A test the config skips (`skip_test_reason`, `disable_mock_tests`) is written as
+   * skipped with that reason and no body, before any value is derived (F35, M2c task 121). A test
+   * that a value with no valid derivation blocks is written as skipped, with the reason in a comment
+   * above it and no body (T11, D4; the form is UNCONFIRMED against Stainless's `skip_test_reason`
+   * output).
    */
   private buildTest(
     receiver: string,
@@ -201,12 +200,19 @@ export class EndpointTestFileService {
       method.name,
       baseContext.model.casing,
     );
-    const context: ITestValueContext = {
+    const title = `${methodName}: ${variant.title}`;
+    const { endpointTestSkipService } = this.parts;
+    const configuredReason = endpointTestSkipService.resolveConfiguredReason(
+      method,
+      baseContext.model,
+    );
+    if (configuredReason !== null) {
+      return endpointTestSkipService.writeSkippedTest(title, configuredReason, null);
+    }
+    const { result, blocking } = this.buildArguments(method, {
       ...baseContext,
       includesOptional: variant.includesOptional,
-    };
-    const title = `${methodName}: ${variant.title}`;
-    const { result, blocking } = this.buildArguments(method, context);
+    });
     const call = `${receiver}.${methodName}(${result.join(', ')})`;
     const isAlwaysPresent =
       method.responseType !== null &&
@@ -218,7 +224,6 @@ export class EndpointTestFileService {
     if (cause === undefined) {
       return [`test('${title}', async () => {`, ...body, '});'].join('\n');
     }
-    const { endpointTestSkipService } = this.parts;
     const isCallKept = blocking.length === 1 && isStreamRead(method);
     return endpointTestSkipService.writeSkippedTest(
       title,

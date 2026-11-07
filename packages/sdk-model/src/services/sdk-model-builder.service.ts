@@ -163,7 +163,8 @@ export class SdkModelBuilderService {
 
   /**
    * Reads what the files beside an SDK's source need (F34, G47-I3): each target's package name,
-   * the docs link, the README settings and the README examples, resolved to their methods.
+   * the docs link, the README settings and the README examples, resolved to their methods; and the
+   * generated tests' settings (F35).
    */
   private buildArtefactFields(
     resources: readonly IResourceModel[],
@@ -172,7 +173,7 @@ export class SdkModelBuilderService {
     source: ISdkModelSource,
   ): Pick<
     ISdkModel,
-    'targetPackages' | 'organizationName' | 'docsUrl' | 'readmeExamples' | 'readme'
+    'targetPackages' | 'organizationName' | 'docsUrl' | 'readmeExamples' | 'readme' | 'testSettings'
   > {
     return {
       targetPackages: this.listTargetPackages(context),
@@ -185,6 +186,7 @@ export class SdkModelBuilderService {
         context,
         source.extensionScanTargets.generatedTargets,
       ),
+      testSettings: this.parts.testSettingsService.buildTestSettings(context),
     };
   }
 

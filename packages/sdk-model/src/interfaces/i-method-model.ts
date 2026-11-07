@@ -196,4 +196,16 @@ export interface IMethodModel {
    * sets neither (F12 contract 2, M2a task 28). An alias carries its target's.
    */
   requestDefaults: IRequestDefaultsModel | null;
+  /**
+   * Why the method's generated tests are skipped, from its own `skip_test_reason`: the string form,
+   * or the per-language map's `typescript` entry, else its `node` entry (F35). `null` when it sets
+   * none, or a map naming neither. An alias reads its own, not its target's.
+   *
+   * @remarks
+   * Resolved for TypeScript, the one target that writes tests in phase 1; a second target needs a
+   * per-target shape like `IDeprecationModel`. Which of `typescript` and `node` wins when a map
+   * names both, and whether a map takes a `default`, are UNCONFIRMED: no source gives either, so a
+   * `default` key is not read.
+   */
+  skipTestReason: string | null;
 }

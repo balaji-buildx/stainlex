@@ -10,8 +10,8 @@ import type { IWebhookKeyOptionConfig } from './i-webhook-key-option-config.js';
  * per-target inclusion, deprecation and docs keys, the positional, envelope and body-name keys,
  * `paginated` (F13), `default_request_options` (F12, M2a task 28), a `websocket` method's path,
  * event and query schemas, `description` and `summary` (F14), the `streaming` block (F14, MB-2,
- * task 71), and a webhook-unwrap method's keys (F17), which are typed so the keys each variant
- * cannot apply are reported.
+ * task 71), a webhook-unwrap method's keys (F17), which are typed so the keys each variant
+ * cannot apply are reported, and `skip_test_reason` (F35, M2c task 121).
  * Every other key of the object form is still reported as not yet honoured by the unhonoured-key
  * report.
  */
@@ -72,4 +72,6 @@ export interface IMethodConfig {
   readonly streaming?: IMethodStreamingConfig;
   /** The method's own timeout and retry count, which beat the client's (F12 contract 2). */
   readonly default_request_options?: IMethodRequestOptionsConfig;
+  /** Why the method's generated tests are skipped: everywhere, or a map of reasons by language (F35). */
+  readonly skip_test_reason?: string | Readonly<Record<string, string>>;
 }
