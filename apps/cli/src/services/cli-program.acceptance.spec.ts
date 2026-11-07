@@ -12,11 +12,13 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createStainlexCore } from '@stainlex/core';
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { Ajv } from 'ajv';
 import { afterAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
+import type { IJsonReport } from '../interfaces/i-json-report.js';
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
@@ -327,8 +329,9 @@ describe('stainlex CLI acceptance', () => {
     );
 
     const run = await runCli(directory, ['build', '--format', 'json']);
+    const outcome = JSON.parse(run.stdout) as IJsonReport;
 
-    expect(JSON.parse(run.stdout)).toMatchObject({
+    expect(outcome).toMatchObject({
       diagnostics: expect.arrayContaining([
         expect.objectContaining({
           code: 'Config/NotYetHonoured',
@@ -340,6 +343,13 @@ describe('stainlex CLI acceptance', () => {
         }) as unknown,
       ]) as unknown,
     });
+    // A target with no writer is a Warning only (F2's tiers); an Error would fail the build.
+    expect(
+      outcome.diagnostics.filter(
+        ({ severity }) =>
+          severity === DiagnosticSeverity.error || severity === DiagnosticSeverity.fatal,
+      ),
+    ).toEqual([]);
     expect(existsSync(join(directory, 'out/typescript/package.json'))).toBe(true);
     expect(existsSync(join(directory, 'out/kotlin'))).toBe(false);
   });
