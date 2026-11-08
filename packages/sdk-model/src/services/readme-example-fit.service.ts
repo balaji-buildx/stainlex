@@ -1,8 +1,9 @@
-import type {
-  IReadmeExampleRequestsConfig,
-  IReadmeExampleSlotConfig,
-  KeyPathService,
-  ReadmeExampleSlotName,
+import {
+  documentStart,
+  type IReadmeExampleRequestsConfig,
+  type IReadmeExampleSlotConfig,
+  type KeyPathService,
+  type ReadmeExampleSlotName,
 } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
@@ -18,9 +19,6 @@ import type { TypeReference } from '../interfaces/i-type-reference.js';
 
 /** The config keys that lead to the README example slots (F34). */
 const exampleSlotTokens = ['readme', 'example_requests'];
-
-/** Where a finding goes when neither the key nor any ancestor of it is in the file. */
-const documentStart = { line: 1, column: 1 };
 
 /**
  * Whether a type is itself a file (F15), not an object or list that holds one.

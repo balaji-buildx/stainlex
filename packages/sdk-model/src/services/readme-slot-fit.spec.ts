@@ -304,6 +304,21 @@ describe('README slot fit: the streaming slot (F34, OD-61)', () => {
     expect(diagnostics.map(({ code }) => code)).not.toContain('Config/KeyNotApplicable');
   });
 
+  it('a streaming slot naming a method TypeScript skips, when no other method streams for TypeScript, is Config/KeyNotApplicable', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      messagesSpec,
+      messagesConfig({
+        slots: [defaultSlot, 'streaming: { endpoint: post /messages, params: { model: claude } }'],
+        isStreamingSkipped: true,
+      }),
+    );
+
+    expect(findingsOf(diagnostics, 'Config/KeyNotApplicable')).toMatchObject([
+      { location: { spec: null, config: { keyPath: 'readme.example_requests.streaming' } } },
+    ]);
+    expect(findingsOf(diagnostics, 'ReadmeExample/MethodNotStreaming')).toEqual([]);
+  });
+
   it('a streaming slot on an SDK with no streaming method is Config/KeyNotApplicable at the slot', async () => {
     const { diagnostics } = await buildInlineSdkModel(
       messagesSpec,

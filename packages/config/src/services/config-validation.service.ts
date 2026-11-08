@@ -9,6 +9,7 @@ import type { Ajv, ErrorObject, ValidateFunction } from 'ajv';
 import { targetsSection } from '../constants/config-sections.constant.js';
 import { defaultSections } from '../constants/default-sections.constant.js';
 import { deprecatedKeys } from '../constants/deprecated-keys.constant.js';
+import { documentStart } from '../constants/document-start.constant.js';
 import { typescriptTarget } from '../constants/node-target-synonyms.constant.js';
 import {
   emptyValueMessage,
@@ -20,9 +21,6 @@ import type { ITargetsConfig } from '../interfaces/i-targets-config.js';
 import { stainlessConfigSchema } from '../schemas/stainless-config.schema.js';
 import type { ConfigDiagnosticService } from './config-diagnostic.service.js';
 import type { KeyPathService } from './key-path.service.js';
-
-/** Where a finding goes when neither the key nor any ancestor of it is in the file. */
-const documentStart = { line: 1, column: 1 };
 
 /** The key that published the spec to Stainless's hosted storage (F35, key mapping, config). */
 const uploadSpecKeyPath = 'organization.upload_spec';
