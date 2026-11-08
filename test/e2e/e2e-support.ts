@@ -51,7 +51,8 @@ export const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url));
 const cliPath = join(repositoryRoot, 'apps/cli/dist/main.js');
 const scratchRoot = join(repositoryRoot, 'test/e2e/.tmp');
 const nodeRequire = createRequire(import.meta.url);
-const childProcessService = new ChildProcessService(new EnvService(), childProcessKillGraceMs * 5);
+const envService = new EnvService();
+const childProcessService = new ChildProcessService(envService, childProcessKillGraceMs * 5);
 
 /** How long one child process may run before its tree is killed and the test fails. */
 const childTimeoutMs = 240_000;
@@ -96,8 +97,8 @@ export interface IJestFileResult {
 export interface IJestAssertionResult {
   /** The test's title. */
   title: string;
-  /** How it ended: `passed`, `failed`, `pending` for a skipped test. */
-  status: string;
+  /** How it ended: `pending` is a skipped test. */
+  status: 'passed' | 'failed' | 'pending' | 'todo' | 'skipped' | 'disabled' | 'focused';
 }
 
 /** What a run of a generated SDK's own Jest suite against Prism, or of its `scripts/test`, reported. */
@@ -439,4 +440,15 @@ export async function runGeneratedSdkTestScript(
   } finally {
     await handle?.stop();
   }
+}
+
+/**
+ * Says whether `TEST_API_BASE_URL` is set in the environment the suite runs in. Every child process
+ * inherits it and none can unset it, so a run of a generated SDK's `scripts/test` against its own
+ * mock must not start with it set.
+ *
+ * @returns `true` when it is set, to anything, the empty string included.
+ */
+export function isTestBaseUrlSet(): boolean {
+  return 'TEST_API_BASE_URL' in envService.resolveChildEnvironment({});
 }

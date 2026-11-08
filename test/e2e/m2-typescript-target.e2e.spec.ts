@@ -27,6 +27,8 @@ import {
   copyFixture,
   type ICliRun,
   type IGeneratedTestRun,
+  type IJestAssertionResult,
+  isTestBaseUrlSet,
   linkSdkDependencies,
   listFiles,
   repositoryRoot,
@@ -412,12 +414,34 @@ describe('M2c task 127: the 30-endpoint fixture, tested through scripts/test of 
   const endpointTestCount = 60;
   /** The two tests of the one method that carries `skip_test_reason`. */
   const configuredSkipCount = 2;
+  const endpointTestDirectory = '/tests/api-resources/';
   let unlinkDependencies: ReadonlyArray<() => void> = [];
   let enabledOutputPath = '';
   let disabledOutputPath = '';
   let enabledRun: IGeneratedTestRun;
   let disabledRun: IGeneratedTestRun;
   let externalMockRun: IGeneratedTestRun;
+
+  /**
+   * Splits a run's tests into the endpoint tests, which call the mock, and the others: the SDK's
+   * client-core unit tests.
+   *
+   * @param testRun - a run of `scripts/test`.
+   * @returns each group's tests, with their status.
+   */
+  function splitAssertions(testRun: IGeneratedTestRun): {
+    endpoint: readonly IJestAssertionResult[];
+    unit: readonly IJestAssertionResult[];
+  } {
+    const files = testRun.report?.testResults ?? [];
+    const toAssertions = (isEndpoint: boolean): readonly IJestAssertionResult[] =>
+      files
+        .filter(
+          ({ name }) => name.replaceAll('\\', '/').includes(endpointTestDirectory) === isEndpoint,
+        )
+        .flatMap(({ assertionResults }) => assertionResults);
+    return { endpoint: toAssertions(true), unit: toAssertions(false) };
+  }
 
   /**
    * Builds a copy of the fixture without running its tests, and links its dependencies.
@@ -438,6 +462,10 @@ describe('M2c task 127: the 30-endpoint fixture, tested through scripts/test of 
   }
 
   beforeAll(async () => {
+    // An ambient value would decide what acceptances 1 and 3 test, and a child process cannot unset it.
+    expect(isTestBaseUrlSet(), 'TEST_API_BASE_URL is set; unset it to run F35 acceptance').toBe(
+      false,
+    );
     rmSync(scenarioDirectory, { recursive: true, force: true });
     mkdirSync(scenarioDirectory, { recursive: true });
     // One SDK and one Jest run at a time, to keep the machine's load down.
@@ -472,15 +500,16 @@ describe('M2c task 127: the 30-endpoint fixture, tested through scripts/test of 
     rmSync(scenarioDirectory, { recursive: true, force: true });
   });
 
-  it('f35-acceptance-1: scripts/test runs the 60 endpoint tests of the 30-endpoint fixture offline, and they pass', () => {
+  it('f35-acceptance-1: scripts/test runs the 60 endpoint tests of the 30-endpoint fixture against the local mock, and they pass', () => {
     expect(enabledRun.run.exitCode, enabledRun.run.output).toBe(0);
-    expect(enabledRun.report).toMatchObject({
-      success: true,
-      numTotalTests: endpointTestCount,
-      numPassedTests: endpointTestCount - configuredSkipCount,
-      numPendingTests: configuredSkipCount,
-      numFailedTests: 0,
-    });
+    const { endpoint } = splitAssertions(enabledRun);
+
+    expect(enabledRun.report).toMatchObject({ success: true, numFailedTests: 0 });
+    expect(endpoint).toHaveLength(endpointTestCount);
+    expect(endpoint.filter(({ status }) => status === 'passed')).toHaveLength(
+      endpointTestCount - configuredSkipCount,
+    );
+    expect(endpoint.filter(({ status }) => status === 'pending')).toHaveLength(configuredSkipCount);
     expect(enabledRun.run.output).toContain('Mock server is running with your OpenAPI spec');
     expect(existsSync(join(enabledOutputPath, '.prism.pid'))).toBe(false);
   });
@@ -490,9 +519,8 @@ describe('M2c task 127: the 30-endpoint fixture, tested through scripts/test of 
       join(enabledOutputPath, 'tests/api-resources/invoices.test.ts'),
       'utf8',
     );
-    const skippedTitles = (enabledRun.report?.testResults ?? [])
-      .flatMap(({ assertionResults }) => assertionResults)
-      .filter(({ status }) => status === 'pending')
+    const skippedTitles = splitAssertions(enabledRun)
+      .endpoint.filter(({ status }) => status === 'pending')
       .map(({ title }) => title);
 
     expect(generated).toContain(
@@ -508,17 +536,14 @@ describe('M2c task 127: the 30-endpoint fixture, tested through scripts/test of 
   });
 
   it('f35-acceptance-3: disable_mock_tests skips every endpoint test, and no other test is skipped or fails', () => {
-    const testResults = disabledRun.report?.testResults ?? [];
-    const unitAssertions = testResults
-      .filter(({ name }) => !name.replaceAll('\\', '/').includes('/tests/api-resources/'))
-      .flatMap(({ assertionResults }) => assertionResults);
+    const { endpoint, unit: unitAssertions } = splitAssertions(disabledRun);
 
     expect(disabledRun.run.exitCode, disabledRun.run.output).toBe(0);
-    expect(disabledRun.report).toMatchObject({
-      numPendingTests: endpointTestCount,
-      numFailedTests: 0,
-      numPassedTests: unitAssertions.length,
-    });
+    // Fails closed: client-core unit tests (task 125) must exist and have run.
+    expect(unitAssertions.length).toBeGreaterThan(0);
+    expect(endpoint).toHaveLength(endpointTestCount);
+    expect(endpoint.every(({ status }) => status === 'pending')).toBe(true);
+    expect(disabledRun.report).toMatchObject({ numFailedTests: 0 });
     expect(unitAssertions.every(({ status }) => status === 'passed')).toBe(true);
   });
 
@@ -527,9 +552,9 @@ describe('M2c task 127: the 30-endpoint fixture, tested through scripts/test of 
     expect(externalMockRun.run.output).toMatch(/Running tests against http:\/\/127\.0\.0\.1:\d+/);
     expect(externalMockRun.run.output).not.toContain('Starting mock server');
     expect(existsSync(join(enabledOutputPath, '.prism.log'))).toBe(false);
-    expect(externalMockRun.report).toMatchObject({
-      numPassedTests: endpointTestCount - configuredSkipCount,
-    });
+    expect(
+      splitAssertions(externalMockRun).endpoint.filter(({ status }) => status === 'passed'),
+    ).toHaveLength(endpointTestCount - configuredSkipCount);
   });
 
   it(
