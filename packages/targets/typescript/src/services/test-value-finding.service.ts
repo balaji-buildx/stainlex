@@ -9,6 +9,7 @@ import type { IScalarComposition } from '../interfaces/i-scalar-composition.js';
 import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
+import { describeRenamedMultipartPart } from '../constants/mock-unserved-operation.constant.js';
 import { isStreamRead } from '../constants/streaming-method.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
@@ -107,7 +108,7 @@ export class TestValueFindingService {
 
   /**
    * Finds why no test of an operation can pass against a mock, whatever values it sends, as a value
-   * with no valid derivation that skips both its tests and is named `the operation`
+   * with no valid derivation that skips its tests and is named `the operation`
    * (`describeOperationSkip`).
    *
    * @param method - the method under test.
@@ -116,7 +117,8 @@ export class TestValueFindingService {
    * @returns the value, or `null` when the operation's tests can run.
    */
   findOperationSkip(method: IMethodModel, context: ITestValueContext): ITestOmittedValue | null {
-    const reason = this.describeOperationSkip(method);
+    const reason =
+      this.describeOperationSkip(method) ?? describeRenamedMultipartPart(method, context.model);
     return reason === null ? null : this.toOmittedValue('the operation', reason, context);
   }
 
@@ -181,7 +183,9 @@ export class TestValueFindingService {
    * its tests are skipped (T17, F11, ruling I1). One that also accepts credentials keeps its tests.
    * An operation whose success response is read as a stream, an event stream or JSON Lines (F14), is
    * one the mock has no serializer for (Prism answers 500, "Cannot find serializer"), so its tests
-   * are skipped too (M2b task 73). Whether Stainless skips any of them is UNCONFIRMED.
+   * are skipped too (M2b task 73). `findOperationSkip` also skips a multipart body whose required
+   * part the runtime renames (`describeRenamedMultipartPart`, task 138). Whether Stainless skips any
+   * of them is UNCONFIRMED.
    *
    * @returns the reason, or `null` when the operation's tests can run.
    */

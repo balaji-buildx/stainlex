@@ -89,6 +89,24 @@ paths:
         required: true
         content: { application/octet-stream: { schema: { type: string, format: binary } } }
       responses: { '204': { description: ok } }
+  /workers/{name}:
+    put:
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [metadata], properties: { metadata: { type: object, properties: { main_module: { type: string } } }, script: { type: string, format: binary } } }
+      responses: { '204': { description: ok } }
+  /convert:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [files], properties: { files: { type: array, items: { type: string, format: binary } } } }
+      responses: { '204': { description: ok } }
   /scripts/content:
     get:
       responses:
@@ -155,6 +173,8 @@ const uploadsMethods = [
   '      download: get /files/{file_id}/content',
   '      read_script: get /scripts/content',
   '      put_object: put /objects/{key}',
+  '      put_worker: put /workers/{name}',
+  '      convert: post /convert',
   '      put_raw: put /files/raw',
   '      read_note: get /notes',
   '      write_note: put /notes',
@@ -359,6 +379,19 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     expect(test).toContain("'x-storage-class': 'x-storage-class'");
     expect(test).not.toContain("'Content-Type': 'Content-Type'");
     expect(test).not.toContain("'Content-Length': 0");
+  });
+
+  it('skips the tests the mock cannot answer, and keeps those it can (task 138)', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const test = squash(contentOf(files, 'tests/api-resources/files.test.ts'));
+
+    // A required multipart object or array is renamed by its bracketed parts (metadata[main_module], files[]).
+    expect(test).toContain("test.skip('putWorker: only required params'");
+    expect(test).toContain("test.skip('convert: required and optional params'");
+    // The shapes the mock answers keep their tests.
+    expect(test).toContain("test('upload: only required params'");
+    expect(test).toContain("test('download: only required params'");
+    expect(test).toContain("test('submitForm: only required params'");
   });
 
   it('an octet-stream body is body: Uploadable with its Content-Type', async () => {
