@@ -1,7 +1,8 @@
 // Unit tests of the client core's retries and timeouts. Every request goes to an injected `fetch` that
-// answers in order, and `Math.random` is stubbed, so the backoff before a retry is its floor (the
-// jitter's whole quarter taken off) and no test waits longer than that. A server-directed delay of 0
-// skips the backoff altogether.
+// answers in order. A server-directed delay of 0 skips the backoff altogether; any other retry waits
+// its jittered backoff, at most 1.5 s in one test. `Math.random` is not stubbed: a constant value
+// drives source-map's quick-sort to its worst case, and an error stack mapped through a large SDK's
+// source map then overflows the call stack.
 
 // @stainlex-slot testClientImport
 import StainlexClient from '../src/client';
@@ -81,14 +82,6 @@ const readHeader = (attempt: RequestInit | undefined, name: string): string | nu
 /** The `X-Stainless-Retry-Count` of each attempt. */
 const readRetryCounts = (attempts: RequestInit[]): Array<string | null> =>
   attempts.map((attempt) => readHeader(attempt, 'x-stainless-retry-count'));
-
-beforeEach(() => {
-  jest.spyOn(Math, 'random').mockReturnValue(1);
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
-});
 
 describe('retries', () => {
   test('a 503 then 200 is retried once with X-Stainless-Retry-Count 1', async () => {

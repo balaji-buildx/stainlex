@@ -191,6 +191,15 @@ describe('ClientCoreTestFileService', () => {
     expect(retriesTest?.content).toContain('APIConnectionTimeoutError');
   });
 
+  it('retries.test.ts leaves Math.random unstubbed, so an error stack mapped through a large source map does not overflow (task 138)', async () => {
+    const files = await service.buildTestFiles(model);
+    const retriesTest = files.find(({ path }) => path === 'tests/retries.test.ts');
+
+    // A constant Math.random drives source-map's quick-sort to its worst case: on Cloudflare's 1 MB
+    // client.ts, every test that throws failed with "Maximum call stack size exceeded".
+    expect(retriesTest?.content).not.toContain("spyOn(Math, 'random')");
+  });
+
   it('a filled template holds no @stainlex-slot marker', async () => {
     const files = await service.buildTestFiles(model);
 
