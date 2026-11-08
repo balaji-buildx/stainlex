@@ -257,6 +257,7 @@ describe('TypeScriptWriter', () => {
       'src/core/uploads.ts',
       'src/error.ts',
       'src/index.ts',
+      'src/internal/builtin-types.ts',
       'src/internal/decoders/jsonl.ts',
       'src/internal/decoders/line.ts',
       'src/internal/detect-platform.ts',
