@@ -1194,7 +1194,6 @@ code, except at Fatal severity.
 | `Method/FormUrlEncodedBody` | Note | A form-urlencoded body is encoded with the query rules | [F15](f15-file-uploads.md) |
 | `TypeScript/NpmPackageManager` | Note | `package_manager: npm` is used | [F21](f21-typescript.md) |
 | `ReadmeExample/TypeCheckFailed` | Error | A generated README example fails to type-check | [F34](f34-readme-and-repo-scaffolding.md) |
-| `Readme/MissingPaginationExample` | Warning | Pagination is configured but `readme.example_requests.pagination` is missing | [F34](f34-readme-and-repo-scaffolding.md) |
 | `ReadmeExample/EndpointNotConfigured` | Error | A README example's `endpoint` is not `"<verb> <path>"` of a configured method, or calls one a generated target leaves out (naming that target), so the README has no example call (rulings M70, M71) | [F34](f34-readme-and-repo-scaffolding.md) |
 | `Unsupported/NotYetWritten` | Error | A generated target's writer cannot write a shape of the SDK model yet; it names the `target` and the feature and milestone that write it, and that target is not built (ruling M70) | [F20](f20-target-contract.md) |
 | `Unsupported/ConstantNotEmitted` | Note | A target does not emit a `constants.package` value; reserved, as no shipped target lacks them in M1a (ruling M70) | [F7](f07-models-and-naming.md) |
@@ -1246,8 +1245,9 @@ edit; the machine-applicable patch is unbuilt (Must do, Beyond Stainless). `Read
   [D28](../06-decisions/decision-log-phase-1.md)), owned by [F1](f01-openapi-ingestion.md). `Security/SchemeNotFound` (Error,
   [F11](f11-authentication.md)) is raised from M0 for a `client_settings.opts.*.auth.security_scheme`
   naming no scheme in the spec (G44).
-- **Deviation.** M0 does not type-check the README example, so it never raises
-  `ReadmeExample/TypeCheckFailed`. Since M1a (G47-I3) the SDK model resolves the example, so `lint`
+- **Deviation (closed in M2c task 133b, 2026-11-08).** M0 did not type-check the README example, so
+  it never raised `ReadmeExample/TypeCheckFailed`; the build now type-checks each README block and
+  raises it per failing block ([F34](f34-readme-and-repo-scaffolding.md)). Since M1a (G47-I3) the SDK model resolves the example, so `lint`
   and `build` both report one that does not fit: `ReadmeExample/EndpointNotConfigured` (Error),
   `ReadmeExample/UnknownProperty` and `ReadmeExample/MissingParam` (Notes). The M0 exception
   `invalidReadmeExample` is gone.
@@ -6565,14 +6565,38 @@ the CI workflows, and `.stats.yml`. Every file is generated deterministically an
     `screencast`, the client variable, attribution, and the `default`, `headline`, `errors`, `retries`,
     `timeouts`, `pagination`, `raw_response`, `default_headers`, `nested_params` and `http_agent` slots (a slot's
     `assign_to` and `response_property` only where its section assigns or logs the result), and
-    `errors.example_properties`. The README's browser-support wording and its attribution line are stainlex's own, **UNCONFIRMED** against Stainless (D38). A `pagination` slot on an SDK with no paginated method is `Config/KeyNotApplicable`, and one naming a method that is not paginated is `ReadmeExample/MethodNotPaginated` (task 132 fix round 1). A request example drops a read-only field of a model used on both sides, reporting `ReadmeExample/UnknownProperty` (a caller does not send it; Task 110 makes the request type omit it). `streaming`, `file_uploads` and `example_types` keep raising
-    `Config/NotYetHonoured` until task 133. **UNCONFIRMED:** whether `readme_title` holds "Acme" or the full
+    `errors.example_properties`. The README's browser-support wording and its attribution line are stainlex's own, **UNCONFIRMED** against Stainless (D38). A `pagination` slot on an SDK with no paginated method is `Config/KeyNotApplicable`, and one naming a method that is not paginated is `ReadmeExample/MethodNotPaginated` (task 132 fix round 1). A request example drops a read-only field of a model used on both sides, reporting `ReadmeExample/UnknownProperty` (a caller does not send it; Task 110 makes the request type omit it). Task 133a (2026-11-08) renders `streaming` and `file_uploads`. The streaming section iterates the
+    slot's call with `for await`, and passes `stream: true` to a dual-mode method, read from its
+    streaming model (OD-61 point 7). The file-uploads section writes the file into the parameter
+    `file_param` names, read from disk at `file_path` (default `my/file.txt` [S]) and made from bytes
+    by `toFile`. A `file_uploads` slot with no `file_param` is `ReadmeExample/MissingParam`
+    at the slot, a `file_path` beside it included (OD-70). A `file_param` that is no parameter of the
+    method is `ReadmeExample/UnknownProperty`, and one whose type is not itself a file is
+    `ReadmeExample/InvalidParameter`: only a top-level file parameter is supported, not a file nested
+    in an object or list. All three are Notes, and the README writes no file. A spread body's variant
+    fields count as parameters. A `streaming` slot is checked as `pagination` is: `Config/KeyNotApplicable` on an SDK with
+    no streaming method, `ReadmeExample/MethodNotStreaming` when it names a method that does not
+    stream. A streaming method counts only when a generated target writes it as a stream: one whose
+    `skip` lists `node` does not, for the section, the slot check and the Warning below (OD-70).
+    An SDK with paginated or streaming methods whose config leaves the slot key out gets
+    `Readme/MissingPaginationSnippet` or `Readme/MissingStreamingSnippet` (Warning; only when the key
+    is absent, OD-61 point 5). The stainlex-only `Readme/MissingPaginationExample` is retired.
+    `streaming.assign_to` is not read and stays `Config/NotYetHonoured`, and so does `example_types`
+    until task 133a2. **UNCONFIRMED:** whether `readme_title` holds "Acme" or the full
     "Acme API Library" (carried as written), and the default `file_path` (`my/file.txt`, a schema-capture
     value; the model carries `null` and the writer chooses). `readme.example_types.*.type` is
     shape-derived: the config reference gives the value form `{type: model, ...}` (lines 72-76) but no
     row for the key.
   - Every example is type-checked against the generated SDK during the build; a failing example is a
     diagnostic, never a broken README ([P6](../01-principles/principles.md)).
+    *Built 2026-11-08 (M2c task 133b, OD-61).* After a passing lint step, each TypeScript block of
+    the shipped README becomes a unit `readme/<n>.ts` in the check-only directory (never in the SDK),
+    behind a preamble: the package import when the block has none, and `declare const client` when
+    the block does not create the client. One tsc run over every unit, under a check-only
+    `tsconfig.readme.json` that extends the check tsconfig and sets `module: es2022` for top-level
+    `await`. Each failing block is one `ReadmeExample/TypeCheckFailed` (Error) naming the block, its
+    heading and the `README.md` line of each error. Like `TestCommandError`, the build reports
+    failing; unlike it, the SDK and its README are still written.
 - **`api.md`.** Grouped by resource and sub-resource. Each group lists its types, then its methods; each
   method line shows the HTTP verb and path and links to its source file
   ([openai-python api.md](https://raw.githubusercontent.com/openai/openai-python/main/api.md)).

@@ -53,7 +53,30 @@ const messagesSpec = [
   '            schema:',
   '              type: object',
   '              required: [file, purpose]',
-  '              properties: { file: { type: string, format: binary }, purpose: { type: string } }',
+  '              properties:',
+  '                file: { type: string, format: binary }',
+  '                purpose: { type: string }',
+  '                meta: { type: object, properties: { doc: { type: string, format: binary } } }',
+  "      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Message' } } } } }",
+  '  /complete:',
+  '    post:',
+  '      requestBody:',
+  '        content:',
+  '          application/json:',
+  '            schema: { type: object, properties: { prompt: { type: string }, stream: { type: boolean } } }',
+  "      responses: { '200': { description: ok, content: { text/event-stream: { schema: { type: string } } } } }",
+  '  /accounts/{account_id}/apps:',
+  '    post:',
+  '      parameters:',
+  '        - { name: account_id, in: path, required: true, schema: { type: string } }',
+  '      requestBody:',
+  '        required: true',
+  '        content:',
+  '          application/json:',
+  '            schema:',
+  '              anyOf:',
+  '                - { title: Hosted App, type: object, required: [domain], properties: { domain: { type: string } } }',
+  '                - { title: Bookmark App, type: object, required: [url], properties: { url: { type: string } } }',
   "      responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Message' } } } } }",
   '',
 ].join('\n');
@@ -82,6 +105,10 @@ interface IMessagesConfigOptions {
   slots: readonly string[] | null;
   /** Whether `create` streams. */
   isStreaming?: boolean;
+  /** Whether `create`'s streaming `skip` leaves TypeScript (`node`) out. */
+  isStreamingSkipped?: boolean;
+  /** Whether `complete`, a second streaming method TypeScript writes, is configured. */
+  hasWrittenCompletion?: boolean;
   /** Whether the cursor-id scheme is configured, which makes `list` paginated. */
   isPaginated?: boolean;
 }
@@ -90,8 +117,13 @@ interface IMessagesConfigOptions {
 function messagesConfig({
   slots,
   isStreaming = true,
+  isStreamingSkipped = false,
+  hasWrittenCompletion = false,
   isPaginated = false,
 }: IMessagesConfigOptions): string {
+  const streamingBlock = isStreamingSkipped
+    ? '{ param_discriminator: stream, skip: [node] }'
+    : '{ param_discriminator: stream }';
   return [
     'organization: { name: acme }',
     'environments: { production: https://api.acme.example }',
@@ -101,13 +133,19 @@ function messagesConfig({
     '    models: { message: Message }',
     '    methods:',
     isStreaming
-      ? '      create: { endpoint: post /messages, streaming: { param_discriminator: stream } }'
+      ? `      create: { endpoint: post /messages, streaming: ${streamingBlock} }`
       : '      create: post /messages',
     '      retrieve: get /messages/{message_id}',
+    ...(hasWrittenCompletion
+      ? ['      complete: { endpoint: post /complete, streaming: { param_discriminator: stream } }']
+      : []),
     '      list: get /messages',
     '  files:',
     '    methods:',
     '      upload: post /files',
+    '  apps:',
+    '    methods:',
+    "      create: { endpoint: 'post /accounts/{account_id}/apps', positional_params: [] }",
     ...(slots === null
       ? []
       : ['readme:', '  example_requests:', ...slots.map((slot) => `    ${slot}`)]),
@@ -166,6 +204,31 @@ describe('README slot fit: the missing pagination and streaming snippets (F34, O
     expect(diagnostics.map(({ code }) => code)).toEqual(
       expect.arrayContaining(['Readme/MissingPaginationSnippet', 'Readme/MissingStreamingSnippet']),
     );
+  });
+
+  it('points a snippet warning with no readme block at the start of the config, naming the missing key', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      messagesSpec,
+      messagesConfig({ slots: null, isStreaming: false, isPaginated: true }),
+    );
+
+    expect(findingsOf(diagnostics, 'Readme/MissingPaginationSnippet')).toMatchObject([
+      {
+        location: {
+          spec: null,
+          config: { line: 1, column: 1, keyPath: 'readme.example_requests.pagination' },
+        },
+      },
+    ]);
+  });
+
+  it('counts only streaming methods a generated target writes: one TypeScript skips raises no MissingStreamingSnippet', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      messagesSpec,
+      messagesConfig({ slots: [defaultSlot], isStreamingSkipped: true }),
+    );
+
+    expect(findingsOf(diagnostics, 'Readme/MissingStreamingSnippet')).toEqual([]);
   });
 
   it('fires only when the slot key is absent: a set slot that does not resolve raises neither', async () => {
@@ -227,6 +290,20 @@ describe('README slot fit: the streaming slot (F34, OD-61)', () => {
     expect(findingsOf(diagnostics, 'Config/KeyNotApplicable')).toEqual([]);
   });
 
+  it('a streaming slot naming a method TypeScript does not stream (skip: [node]) is ReadmeExample/MethodNotStreaming', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      messagesSpec,
+      messagesConfig({
+        slots: [defaultSlot, 'streaming: { endpoint: post /messages, params: { model: claude } }'],
+        isStreamingSkipped: true,
+        hasWrittenCompletion: true,
+      }),
+    );
+
+    expect(diagnostics.map(({ code }) => code)).toContain('ReadmeExample/MethodNotStreaming');
+    expect(diagnostics.map(({ code }) => code)).not.toContain('Config/KeyNotApplicable');
+  });
+
   it('a streaming slot on an SDK with no streaming method is Config/KeyNotApplicable at the slot', async () => {
     const { diagnostics } = await buildInlineSdkModel(
       messagesSpec,
@@ -250,6 +327,62 @@ describe('README slot fit: the streaming slot (F34, OD-61)', () => {
 });
 
 describe('README slot fit: the file_uploads slot (F34)', () => {
+  it('a file_uploads slot with no file_param is one ReadmeExample/MissingParam at the slot, file_path included (OD-70)', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      messagesSpec,
+      messagesConfig({
+        slots: [
+          defaultSlot,
+          'file_uploads: { endpoint: post /files, params: { purpose: x }, file_path: docs/a.pdf }',
+        ],
+      }),
+    );
+
+    expect(findingsOf(diagnostics, 'ReadmeExample/MissingParam')).toMatchObject([
+      {
+        severity: DiagnosticSeverity.note,
+        location: { spec: null, config: { keyPath: 'readme.example_requests.file_uploads' } },
+      },
+    ]);
+    expect(findingsOf(diagnostics, 'ReadmeExample/MissingParam')[0]?.message).toContain(
+      'docs/a.pdf',
+    );
+    expect(model.readmeExamples.find(({ name }) => name === 'file_uploads')?.fileParam).toBeNull();
+  });
+
+  it('a file_param naming an object that holds a file says only a top-level file parameter is supported', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      messagesSpec,
+      messagesConfig({
+        slots: [
+          defaultSlot,
+          'file_uploads: { endpoint: post /files, params: { purpose: x }, file_param: meta }',
+        ],
+      }),
+    );
+
+    expect(findingsOf(diagnostics, 'ReadmeExample/InvalidParameter')[0]?.message).toContain(
+      'top-level',
+    );
+  });
+
+  it('a file_param naming a field of a spread body is a parameter, so InvalidParameter, never UnknownProperty', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      messagesSpec,
+      messagesConfig({
+        slots: [
+          defaultSlot,
+          "file_uploads: { endpoint: 'post /accounts/{account_id}/apps', params: { account_id: a1, domain: d }, file_param: domain }",
+        ],
+      }),
+    );
+
+    expect(
+      findingsOf(diagnostics, 'ReadmeExample/UnknownProperty').map(({ message }) => message),
+    ).toEqual([]);
+    expect(findingsOf(diagnostics, 'ReadmeExample/InvalidParameter')).toHaveLength(1);
+  });
+
   it('file_param names the file the README supplies, so the file is not a missing param', async () => {
     const { model, diagnostics } = await buildInlineSdkModel(
       messagesSpec,

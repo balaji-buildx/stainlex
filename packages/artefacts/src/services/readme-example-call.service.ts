@@ -12,6 +12,7 @@ import {
 import type { TypeScriptNamingService } from '@stainlex/target-typescript';
 
 import type { IReadmeExampleCall } from '../interfaces/i-readme-example-call.js';
+import type { ReadmeSuppliedValues } from '../interfaces/i-readme-supplied-values.js';
 
 /**
  * Renders a README example as a call against the generated TypeScript SDK, the way the SDK's own
@@ -45,7 +46,7 @@ export class ReadmeExampleCallService {
   build(
     model: ISdkModel,
     example: IReadmeExampleModel,
-    suppliedValues: Readonly<Record<string, string>> = {},
+    suppliedValues: ReadmeSuppliedValues = {},
   ): IReadmeExampleCall {
     const method = this.requireMethod(model, example);
     const positionalArguments = method.parameters
@@ -106,7 +107,7 @@ export class ReadmeExampleCallService {
   private buildFields(
     method: IMethodModel,
     example: IReadmeExampleModel,
-    suppliedValues: Readonly<Record<string, string>>,
+    suppliedValues: ReadmeSuppliedValues,
   ): string | null {
     const named = method.parameters
       .filter((parameter) => isParamsField(parameter) && !isSpreadBody(method, parameter))
@@ -134,7 +135,7 @@ export class ReadmeExampleCallService {
   private renderValue(
     example: IReadmeExampleModel,
     wireName: string,
-    suppliedValues: Readonly<Record<string, string>>,
+    suppliedValues: ReadmeSuppliedValues,
   ): string | null {
     const supplied = suppliedValues[wireName];
     const value = example.params[wireName];

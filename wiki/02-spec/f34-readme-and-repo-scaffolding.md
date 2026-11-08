@@ -57,11 +57,16 @@ the CI workflows, and `.stats.yml`. Every file is generated deterministically an
     slot's call with `for await`, and passes `stream: true` to a dual-mode method, read from its
     streaming model (OD-61 point 7). The file-uploads section writes the file into the parameter
     `file_param` names, read from disk at `file_path` (default `my/file.txt` [S]) and made from bytes
-    by `toFile`. A `file_param` that is no parameter of the method is `ReadmeExample/UnknownProperty`,
-    and one that is not a file is `ReadmeExample/InvalidParameter` (Notes), and the README writes no
-    file. A `streaming` slot is checked as `pagination` is: `Config/KeyNotApplicable` on an SDK with
+    by `toFile`. A `file_uploads` slot with no `file_param` is `ReadmeExample/MissingParam`
+    at the slot, a `file_path` beside it included (OD-70). A `file_param` that is no parameter of the
+    method is `ReadmeExample/UnknownProperty`, and one whose type is not itself a file is
+    `ReadmeExample/InvalidParameter`: only a top-level file parameter is supported, not a file nested
+    in an object or list. All three are Notes, and the README writes no file. A spread body's variant
+    fields count as parameters. A `streaming` slot is checked as `pagination` is: `Config/KeyNotApplicable` on an SDK with
     no streaming method, `ReadmeExample/MethodNotStreaming` when it names a method that does not
-    stream. An SDK with paginated or streaming methods whose config leaves the slot key out gets
+    stream. A streaming method counts only when a generated target writes it as a stream: one whose
+    `skip` lists `node` does not, for the section, the slot check and the Warning below (OD-70).
+    An SDK with paginated or streaming methods whose config leaves the slot key out gets
     `Readme/MissingPaginationSnippet` or `Readme/MissingStreamingSnippet` (Warning; only when the key
     is absent, OD-61 point 5). The stainlex-only `Readme/MissingPaginationExample` is retired.
     `streaming.assign_to` is not read and stays `Config/NotYetHonoured`, and so does `example_types`

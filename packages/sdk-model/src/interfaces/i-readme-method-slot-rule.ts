@@ -25,12 +25,19 @@ export interface IReadmeMethodSlotRule {
    *
    * @param methods - the client's own methods.
    * @param resources - the resource tree.
+   * @param generatedTargets - the targets generated: a streaming method counts only when one of
+   *   them writes it as a stream.
    */
-  hasMethod(methods: readonly IMethodModel[], resources: readonly IResourceModel[]): boolean;
+  hasMethod(
+    methods: readonly IMethodModel[],
+    resources: readonly IResourceModel[],
+    generatedTargets: readonly string[],
+  ): boolean;
   /**
    * Whether one method is of the kind.
    *
    * @param method - the method the slot calls.
+   * @param generatedTargets - the targets generated.
    */
-  isMethodOfKind(method: IMethodModel): boolean;
+  isMethodOfKind(method: IMethodModel, generatedTargets: readonly string[]): boolean;
 }

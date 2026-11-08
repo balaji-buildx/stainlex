@@ -4,6 +4,7 @@ import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IMethodStreamingModel } from '../interfaces/i-method-streaming-model.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
+import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { IUnionTypeReference } from '../interfaces/i-union-type-reference.js';
 import { isParameterRequiredInSignature, isParamsField } from './parameter-presence.constant.js';
@@ -162,15 +163,25 @@ const isSpreadableUnion = (
  * @param method - the method.
  * @returns the names; none when the body does not spread.
  */
-export const listSpreadBodyFieldNames = (method: IMethodModel): string[] => {
+export const listSpreadBodyFieldNames = (method: IMethodModel): string[] => [
+  ...new Set(listSpreadBodyFields(method).map(({ wireName }) => wireName)),
+];
+
+/**
+ * Lists the fields a spread body's variants hold (`IMethodModel.isBodySpread`), every variant's own,
+ * in variant order: a field two variants share is listed for each, with its type there.
+ *
+ * @param method - the method.
+ * @returns the fields; none when the body does not spread.
+ */
+export const listSpreadBodyFields = (method: IMethodModel): IPropertyModel[] => {
   const wholeBody = findWholeBodyField(method.parameters, method.bodyParameterName);
   if (!method.isBodySpread || wholeBody?.type.kind !== TypeReferenceKind.union) {
     return [];
   }
-  const names = wholeBody.type.variants.flatMap(({ type }) =>
-    type.kind === TypeReferenceKind.object ? type.properties.map(({ wireName }) => wireName) : [],
+  return wholeBody.type.variants.flatMap(({ type }) =>
+    type.kind === TypeReferenceKind.object ? [...type.properties] : [],
   );
-  return [...new Set(names)];
 };
 
 /**

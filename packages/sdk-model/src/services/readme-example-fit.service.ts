@@ -7,15 +7,28 @@ import type {
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import { readmeMethodSlotRules } from '../constants/readme-method-slot-rules.constant.js';
+import { isSpreadBody, listSpreadBodyFields } from '../constants/whole-body-placement.constant.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IReadmeExampleScope } from '../interfaces/i-readme-example-scope.js';
 import type { IReadmeExampleTarget } from '../interfaces/i-readme-example-target.js';
+import type { TypeReference } from '../interfaces/i-type-reference.js';
 
 /** The config keys that lead to the README example slots (F34). */
 const exampleSlotTokens = ['readme', 'example_requests'];
+
+/** Where a finding goes when neither the key nor any ancestor of it is in the file. */
+const documentStart = { line: 1, column: 1 };
+
+/**
+ * Whether a type is itself a file (F15), not an object or list that holds one.
+ *
+ * @param type - a parameter's type.
+ */
+const isFileType = (type: TypeReference): boolean =>
+  type.kind === TypeReferenceKind.primitive && type.primitive === PrimitiveKind.file;
 
 /** The slot whose `file_param` names the parameter the README writes a file into. */
 const fileUploadsSlot: ReadmeExampleSlotName = 'file_uploads';
@@ -35,6 +48,7 @@ const fileUploadsSlot: ReadmeExampleSlotName = 'file_uploads';
  * - The README writes some values itself: the `file_uploads` file, into the parameter
  *   `file_param` names, and a dual-mode streaming method's discriminator (`stream: true`). Those
  *   count as given, so the example is not left out as missing them.
+ * - A streaming method counts only when a generated target writes it as a stream (OD-70).
  */
 export class ReadmeExampleFitService {
   /**
@@ -47,30 +61,40 @@ export class ReadmeExampleFitService {
    *
    * @param requests - `readme.example_requests`, or `undefined` when the config has none.
    * @param scope - the methods of the SDK and where it reports.
+   * @remarks
+   * A finding sits at `readme.example_requests`, else at `readme`, else, for a config with neither,
+   * at the start of the config file, naming the missing key.
    */
   reportMissingSnippets(
     requests: IReadmeExampleRequestsConfig | undefined,
     scope: IReadmeExampleScope,
   ): void {
     const { configDocument, collector } = scope.context;
-    const location =
-      this.keyPathService.locateConfigKey(configDocument, exampleSlotTokens).config === null
-        ? this.keyPathService.locateConfigKey(configDocument, ['readme'])
-        : this.keyPathService.locateConfigKey(configDocument, exampleSlotTokens);
-    for (const rule of readmeMethodSlotRules) {
-      if (requests?.[rule.slot] !== undefined) {
-        continue;
-      }
-      if (rule.hasMethod(scope.clientMethods, scope.resources)) {
-        collector.add({
-          code: rule.missingSnippetCode,
-          severity: DiagnosticSeverity.warning,
-          message: `The SDK has ${rule.methodKind} methods, but readme.example_requests.${rule.slot} is not set, so the README shows no ${rule.slot} call.`,
-          location,
-          target: null,
-          fix: `Set readme.example_requests.${rule.slot} to an endpoint of a ${rule.methodKind} method.`,
-        });
-      }
+    const missingRules = readmeMethodSlotRules.filter(
+      (rule) =>
+        requests?.[rule.slot] === undefined &&
+        rule.hasMethod(scope.clientMethods, scope.resources, scope.generatedTargets),
+    );
+    if (missingRules.length === 0) {
+      return;
+    }
+    const { positions } = configDocument;
+    const examplesLocation =
+      positions.positionOf(this.keyPathService.format(exampleSlotTokens)) ??
+      positions.positionOf('readme');
+    for (const rule of missingRules) {
+      const keyPath = this.keyPathService.format([...exampleSlotTokens, rule.slot]);
+      collector.add({
+        code: rule.missingSnippetCode,
+        severity: DiagnosticSeverity.warning,
+        message: `The SDK has ${rule.methodKind} methods, but ${keyPath} is not set, so the README shows no ${rule.slot} call.`,
+        location: {
+          spec: null,
+          config: examplesLocation ?? { file: configDocument.path, ...documentStart, keyPath },
+        },
+        target: null,
+        fix: `Set ${keyPath} to an endpoint of a ${rule.methodKind} method.`,
+      });
     }
   }
 
@@ -79,7 +103,7 @@ export class ReadmeExampleFitService {
    *
    * @param slot - the slot's name; any other slot is not checked.
    * @param target - the method the slot calls.
-   * @param scope - the methods of the SDK and where it reports.
+   * @param scope - the methods of the SDK, the generated targets and where it reports.
    */
   reportSlotFit(
     slot: ReadmeExampleSlotName,
@@ -90,14 +114,15 @@ export class ReadmeExampleFitService {
     if (rule === undefined) {
       return;
     }
-    if (!rule.hasMethod(scope.clientMethods, scope.resources)) {
+    const { generatedTargets } = scope;
+    if (!rule.hasMethod(scope.clientMethods, scope.resources, generatedTargets)) {
       this.report(scope.context, 'Config/KeyNotApplicable', [slot], {
         severity: DiagnosticSeverity.error,
         message: `The README example slot ${slot} is set, but no method of the SDK is ${rule.methodKind}, so the README has no ${slot} section to show it in.`,
         fix: rule.keyNotApplicableFix,
         target: null,
       });
-    } else if (!rule.isMethodOfKind(target.method)) {
+    } else if (!rule.isMethodOfKind(target.method, generatedTargets)) {
       this.report(scope.context, rule.wrongMethodCode, [slot, 'endpoint'], {
         severity: DiagnosticSeverity.warning,
         message: `The README ${slot} example calls ${target.method.name}, which is not ${rule.methodKind}, so the README shows no call for it.`,
@@ -114,9 +139,11 @@ export class ReadmeExampleFitService {
    * @param request - the slot's keys over `default`'s.
    * @param method - the method the slot calls.
    * @param context - where it reports.
-   * @returns the parameter's wire name; `null` when the slot sets none, or names no parameter of
-   *   the method (`ReadmeExample/UnknownProperty`, Note) or one that is not a file
-   *   (`ReadmeExample/InvalidParameter`, Note), so the README writes no file.
+   * @returns the parameter's wire name; `null` when the README writes no file, which is reported:
+   *   no `file_param` (`ReadmeExample/MissingParam`, OD-70, a `file_path` beside it included), one
+   *   naming no parameter of the method (`ReadmeExample/UnknownProperty`), or one naming a
+   *   parameter that is not itself a file (`ReadmeExample/InvalidParameter`). All three are Notes.
+   * @remarks A spread body's variant fields are parameters too (Task 111).
    */
   resolveFileParam(
     slot: ReadmeExampleSlotName,
@@ -124,27 +151,37 @@ export class ReadmeExampleFitService {
     method: IMethodModel,
     context: IModelDeclarationContext,
   ): string | null {
-    const fileParam = request.file_param;
-    if (slot !== fileUploadsSlot || fileParam === undefined) {
+    if (slot !== fileUploadsSlot) {
       return null;
     }
-    const parameter = method.parameters.find(({ wireName }) => wireName === fileParam);
-    const isFile =
-      parameter?.type.kind === TypeReferenceKind.primitive &&
-      parameter.type.primitive === PrimitiveKind.file;
-    if (isFile) {
+    const fileParam = request.file_param;
+    if (fileParam === undefined) {
+      const filePath =
+        request.file_path === undefined
+          ? ''
+          : `, so file_path ${request.file_path} has no parameter to go in`;
+      this.report(context, 'ReadmeExample/MissingParam', [slot, 'file_param'], {
+        severity: DiagnosticSeverity.note,
+        message: `The README file_uploads example sets no file_param${filePath}, and the README writes no file.`,
+        fix: `Set file_param to the parameter of ${method.name} that takes the file.`,
+        target: null,
+      });
+      return null;
+    }
+    const types = this.listParameterTypes(method, fileParam);
+    if (types.some(isFileType)) {
       return fileParam;
     }
     this.report(
       context,
-      parameter === undefined ? 'ReadmeExample/UnknownProperty' : 'ReadmeExample/InvalidParameter',
+      types.length === 0 ? 'ReadmeExample/UnknownProperty' : 'ReadmeExample/InvalidParameter',
       [slot, 'file_param'],
       {
         severity: DiagnosticSeverity.note,
         message:
-          parameter === undefined
+          types.length === 0
             ? `The README file_uploads example's file_param ${fileParam} is not a parameter of ${method.name}, so the README writes no file.`
-            : `The README file_uploads example's file_param ${fileParam} is not a file parameter of ${method.name}, so the README writes no file.`,
+            : `The README file_uploads example's file_param ${fileParam} is not a file parameter of ${method.name}: only a top-level parameter whose type is a file is supported, so the README writes no file.`,
         fix: `Name the parameter of ${method.name} that takes the file.`,
         target: null,
       },
@@ -158,15 +195,43 @@ export class ReadmeExampleFitService {
    * @param slot - the slot's name.
    * @param method - the method the slot calls.
    * @param fileParam - the resolved `file_param`, or `null`.
-   * @returns the `file_uploads` file parameter, and a `streaming` slot's dual-mode discriminator.
+   * @returns a `streaming` slot's dual-mode discriminator, and the `file_uploads` file parameter.
+   *   When the slot resolved no `file_param`, which is already reported, every file parameter of the
+   *   method counts as written, so the same gap is not reported again as a missing file
+   *   (OD-70).
    */
   listSuppliedParams(
     slot: ReadmeExampleSlotName,
     method: IMethodModel,
     fileParam: string | null,
   ): readonly string[] {
-    const discriminator = slot === 'streaming' ? method.streaming?.paramDiscriminator : null;
-    return [fileParam, discriminator ?? null].filter((name): name is string => name !== null);
+    if (slot === 'streaming') {
+      const discriminator = method.streaming?.paramDiscriminator ?? null;
+      return discriminator === null ? [] : [discriminator];
+    }
+    if (slot !== fileUploadsSlot) {
+      return [];
+    }
+    return fileParam === null
+      ? method.parameters.filter(({ type }) => isFileType(type)).map(({ wireName }) => wireName)
+      : [fileParam];
+  }
+
+  /**
+   * Finds the types a parameter name has on a method: a parameter's, else each spread body
+   * variant's field of that name (Task 111).
+   *
+   * @returns the types; none when the method takes no such parameter.
+   */
+  private listParameterTypes(method: IMethodModel, wireName: string): readonly TypeReference[] {
+    const parameter = method.parameters.find(
+      (candidate) => candidate.wireName === wireName && !isSpreadBody(method, candidate),
+    );
+    return parameter === undefined
+      ? listSpreadBodyFields(method)
+          .filter((field) => field.wireName === wireName)
+          .map(({ type }) => type)
+      : [parameter.type];
   }
 
   /**

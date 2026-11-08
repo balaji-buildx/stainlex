@@ -1,5 +1,5 @@
 import { hasStreamingMethod } from '@stainlex/sdk-model';
-import { findWrittenStreaming } from '@stainlex/target-typescript';
+import { findWrittenStreaming, typescriptTarget } from '@stainlex/target-typescript';
 
 import {
   defaultReadmeUploadPath,
@@ -33,13 +33,14 @@ export class ReadmeStreamingUploadSectionService {
    * Writes the streaming section: the `streaming` slot's call, iterated with `for await`.
    *
    * @param context - the section context.
-   * @returns the section, or `null` when no method of the SDK streams. Without a `streaming` slot,
+   * @returns the section, or `null` when no method of the SDK streams in TypeScript (a `skip` that
+   *   lists `node` leaves one out, OD-70). Without a `streaming` slot,
    *   or with one naming a method TypeScript does not stream (which the SDK model reports), the
    *   section has prose and no call.
    */
   buildStreaming(context: IReadmeSectionContext): string | null {
     const { model } = context;
-    if (!hasStreamingMethod(model.client.methods, model.resources)) {
+    if (!hasStreamingMethod(model.client.methods, model.resources, [typescriptTarget])) {
       return null;
     }
     const lines = [

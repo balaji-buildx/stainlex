@@ -1,12 +1,13 @@
 import type { IReadmeMethodSlotRule } from '../interfaces/i-readme-method-slot-rule.js';
 import { hasPaginatedMethod } from './paginated-method.constant.js';
-import { hasStreamingMethod } from './streaming-method.constant.js';
+import { hasStreamingMethod, isStreamingWritten } from './streaming-method.constant.js';
 
 /**
  * The README example slots that must call a method of one kind: `pagination` a paginated method
  * and `streaming` a streaming one, as the config reference says of each (F34; OD-61 point 5,
  * OD-63 point 1). The codes are Stainless's (`Readme/Missing*Snippet`,
- * `ReadmeExample/MethodNot*`).
+ * `ReadmeExample/MethodNot*`). A streaming method counts only when a generated target writes it as a
+ * stream, so one whose `skip` leaves TypeScript out does not (OD-70).
  */
 export const readmeMethodSlotRules: readonly IReadmeMethodSlotRule[] = [
   {
@@ -27,6 +28,6 @@ export const readmeMethodSlotRules: readonly IReadmeMethodSlotRule[] = [
     keyNotApplicableFix: 'Configure streaming on a method, or remove the streaming slot.',
     wrongMethodFix: 'Name an endpoint of a streaming method.',
     hasMethod: hasStreamingMethod,
-    isMethodOfKind: ({ streaming }) => streaming !== null,
+    isMethodOfKind: isStreamingWritten,
   },
 ];

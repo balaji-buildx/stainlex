@@ -64,9 +64,12 @@ const messagesSpec = [
  * Writes the messages config.
  *
  * @param slots - the `readme.example_requests` slots besides `default`, one flow map per line.
- * @param isStreaming - whether `create` streams.
+ * @param streamingBlock - `create`'s `streaming` block, or `null` when it does not stream.
  */
-function messagesConfig(slots: readonly string[], isStreaming = true): string {
+function messagesConfig(
+  slots: readonly string[],
+  streamingBlock: string | null = '{ param_discriminator: stream }',
+): string {
   return [
     'organization: { name: acme }',
     'environments: { production: https://api.acme.example }',
@@ -74,9 +77,9 @@ function messagesConfig(slots: readonly string[], isStreaming = true): string {
     '  messages:',
     '    models: { message: Message }',
     '    methods:',
-    isStreaming
-      ? '      create: { endpoint: post /messages, streaming: { param_discriminator: stream } }'
-      : '      create: post /messages',
+    streamingBlock === null
+      ? '      create: post /messages'
+      : `      create: { endpoint: post /messages, streaming: ${streamingBlock} }`,
     '      retrieve: get /messages/{message_id}',
     '  files:',
     '    methods:',
@@ -152,8 +155,14 @@ describe('ReadmeStreamingUploadSectionService: streaming (F34, OD-61 point 7)', 
     expect(section).not.toContain('```');
   });
 
+  it('an SDK whose only streaming method TypeScript skips (skip: [node]) has no streaming section (OD-70)', async () => {
+    expect(
+      await renderReadme(messagesConfig([], '{ param_discriminator: stream, skip: [node] }')),
+    ).not.toContain('## Streaming responses');
+  });
+
   it('an SDK with no streaming method has no streaming section', async () => {
-    expect(await renderReadme(messagesConfig([], false))).not.toContain('## Streaming responses');
+    expect(await renderReadme(messagesConfig([], null))).not.toContain('## Streaming responses');
   });
 });
 
@@ -183,13 +192,24 @@ describe('ReadmeStreamingUploadSectionService: file uploads (F34)', () => {
     expect(section).toContain("file: fs.createReadStream('docs/report.pdf')");
   });
 
-  it('writes no file uploads section without a file_uploads slot, or with a file_param that is not a file', async () => {
+  it('writes no file uploads section without a file_uploads slot', async () => {
     expect(await renderReadme(messagesConfig([]))).not.toContain('## File uploads');
+  });
+
+  it('writes no file uploads section for a file_param that is not a file', async () => {
     expect(
       await renderReadme(
         messagesConfig([
           'file_uploads: { endpoint: post /files, params: { purpose: x, file: y }, file_param: purpose }',
         ]),
+      ),
+    ).not.toContain('## File uploads');
+  });
+
+  it('writes no file uploads section for a slot with no file_param (OD-70)', async () => {
+    expect(
+      await renderReadme(
+        messagesConfig(['file_uploads: { endpoint: post /files, params: { purpose: x } }']),
       ),
     ).not.toContain('## File uploads');
   });
