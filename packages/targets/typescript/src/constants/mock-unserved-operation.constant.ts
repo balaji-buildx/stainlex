@@ -84,14 +84,14 @@ export const describeEmptyRequiredForm = (
 /**
  * Says why no test of an operation gets a success response from the mock, worded to follow `is`:
  * its success body is of a media type Prism serves only as JSON, XML or text, and its schema is not
- * a string (`IMethodModel.isResponseSchemaString`), so Prism has no string to send and answers 500.
+ * a string (`IMethodModel.isResponseSchemaMaybeString`), so Prism has no string to send and answers 500.
  *
  * @param method - the method.
  * @returns the reason, or `null` when the mock can serve the body.
  */
 export const describeUnservedResponse = (method: IMethodModel): string | null => {
   const { responseMediaType } = method;
-  if (responseMediaType === null || method.isResponseSchemaString) {
+  if (responseMediaType === null || method.isResponseSchemaMaybeString) {
     return null;
   }
   const essence = toMediaTypeEssence(responseMediaType);

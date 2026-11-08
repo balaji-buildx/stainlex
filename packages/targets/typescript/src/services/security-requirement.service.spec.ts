@@ -80,7 +80,7 @@ function buildMethod(
     requestEncoding: null,
     responseKind: ResponseKind.none,
     isRequestBodyRequired: false,
-    isResponseSchemaString: false,
+    isResponseSchemaMaybeString: false,
     streaming: null,
   };
 }

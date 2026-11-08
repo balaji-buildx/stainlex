@@ -5,7 +5,7 @@ import { buildInlineSdkModel } from './sdk-model-build.spec-support.js';
 
 /**
  * A spec whose operations cover each branch of `IMethodModel.isRequestBodyRequired` and
- * `isResponseSchemaString` (M2c task 138): a required and an optional request body, and success
+ * `isResponseSchemaMaybeString` (M2c task 138): a required and an optional request body, and success
  * bodies with a string schema, a `type` list holding `string`, a `$ref`, an `allOf`, a `oneOf`, an
  * object schema, a schema of no type and no schema at all.
  */
@@ -87,16 +87,16 @@ describe('the request and response body flags of a bound method (M2c task 138)',
   });
 
   it.each(['string', 'typelist', 'ref', 'allof', 'oneof'])(
-    'isResponseSchemaString is true for a %s schema, which may be a string',
+    'isResponseSchemaMaybeString is true for a %s schema, which may be a string',
     async (name) => {
-      expect((await findMethod(name)).isResponseSchemaString).toBe(true);
+      expect((await findMethod(name)).isResponseSchemaMaybeString).toBe(true);
     },
   );
 
   it.each(['object', 'untyped', 'none'])(
-    'isResponseSchemaString is false for a %s schema, which is no string',
+    'isResponseSchemaMaybeString is false for a %s schema, which is no string',
     async (name) => {
-      expect((await findMethod(name)).isResponseSchemaString).toBe(false);
+      expect((await findMethod(name)).isResponseSchemaMaybeString).toBe(false);
     },
   );
 });

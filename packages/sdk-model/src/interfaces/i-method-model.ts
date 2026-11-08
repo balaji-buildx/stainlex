@@ -146,7 +146,7 @@ export interface IMethodModel {
    * follow and so reads as may-be. `false` when the response has no body schema, or an inline schema
    * of another type or of none (M2c task 138: a mock serves such a body only as JSON, XML or text).
    */
-  isResponseSchemaString: boolean;
+  isResponseSchemaMaybeString: boolean;
   /**
    * How the method streams, from its `streaming` block, or from a JSON Lines success response
    * without one (MB-1); `null` when it does not stream (F14).

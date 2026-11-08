@@ -181,14 +181,14 @@ export class MethodBindingService {
   /**
    * Reads how the method's request body travels and what its success response is, from their media
    * types and its `streaming` block (F14, F15); whether the request body is required, and whether the
-   * success response's schema may be a string (`IMethodModel.isResponseSchemaString`, task 138).
+   * success response's schema may be a string (`IMethodModel.isResponseSchemaMaybeString`, task 138).
    */
   private readEncodings(
     source: IMethodBindingSource,
     endpoint: IEndpoint,
   ): Pick<
     IMethodModel,
-    'requestEncoding' | 'responseKind' | 'isRequestBodyRequired' | 'isResponseSchemaString'
+    'requestEncoding' | 'responseKind' | 'isRequestBodyRequired' | 'isResponseSchemaMaybeString'
   > {
     return {
       requestEncoding: toRequestEncoding(endpoint.requestBody?.mediaType ?? null),
@@ -197,13 +197,15 @@ export class MethodBindingService {
         source.declaration.streaming !== undefined,
       ),
       isRequestBodyRequired: endpoint.requestBody?.isRequired === true,
-      isResponseSchemaString: this.isSchemaMaybeString(endpoint.successResponse?.schema ?? null),
+      isResponseSchemaMaybeString: this.isSchemaMaybeString(
+        endpoint.successResponse?.schema ?? null,
+      ),
     };
   }
 
   /**
-   * Whether a schema may be a string, read as `IMethodModel.isResponseSchemaString` says: it states
-   * `type: string`, or is a `$ref` or a composition, which is not followed.
+   * Whether a schema may be a string, read as `IMethodModel.isResponseSchemaMaybeString` says: it
+   * states `type: string`, or is a `$ref` or a composition, which is not followed.
    *
    * @param schema - the success response's schema, or `null` when it has none.
    */
