@@ -78,6 +78,17 @@ paths:
         required: true
         content: { application/octet-stream: { schema: { type: string, format: binary } } }
       responses: { '204': { description: ok } }
+  /objects/{key}:
+    put:
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+        - { name: Content-Type, in: header, schema: { type: string } }
+        - { name: Content-Length, in: header, schema: { type: integer } }
+        - { name: x-storage-class, in: header, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/octet-stream: { schema: { type: string, format: binary } } }
+      responses: { '204': { description: ok } }
   /scripts/content:
     get:
       responses:
@@ -143,6 +154,7 @@ const uploadsMethods = [
   '      upload: post /files',
   '      download: get /files/{file_id}/content',
   '      read_script: get /scripts/content',
+  '      put_object: put /objects/{key}',
   '      put_raw: put /files/raw',
   '      read_note: get /notes',
   '      write_note: put /notes',
@@ -338,6 +350,15 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
 
     expect(resource).toContain("headers: buildHeaders([{ Accept: '*/*' }, options?.headers])");
     expect(resource).not.toContain("Accept: 'string'");
+  });
+
+  it('a Content-Type or Content-Length header parameter is left out of the tests, so the body the runtime sends is framed as it is (task 138)', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const test = squash(contentOf(files, 'tests/api-resources/files.test.ts'));
+
+    expect(test).toContain("'x-storage-class': 'x-storage-class'");
+    expect(test).not.toContain("'Content-Type': 'Content-Type'");
+    expect(test).not.toContain("'Content-Length': 0");
   });
 
   it('an octet-stream body is body: Uploadable with its Content-Type', async () => {

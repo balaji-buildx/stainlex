@@ -31,6 +31,14 @@ import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js'
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { ITestValueOutcome } from '../interfaces/i-test-value-outcome.js';
 
+/**
+ * The header parameters that frame the request body, in lower case. Their value must agree with the
+ * body the runtime sends, which no derived value does: a `Content-Length` of `0` beside a body hangs
+ * the request, and a `Content-Type` of `'Content-Type'` makes Prism answer 500 ("invalid media type").
+ * So they have no valid derivation (D4), and an optional one is left out of the test (task 138).
+ */
+const bodyFramingHeaders: readonly string[] = ['content-type', 'content-length'];
+
 /** The two tests every method gets, in order: the second sends every parameter, the first does not. */
 const testVariants = [
   { title: 'only required params', includesOptional: false },
@@ -349,7 +357,8 @@ export class EndpointTestFileService {
    * Writes a parameter's value, named after the parameter's SDK name. Any parameter but a body field
    * reaches the mock as text, which it coerces before validating (`isCoerced`, D3 I2). A query
    * parameter's value that lists objects, which the runtime cannot encode, has no valid derivation
-   * (`TestValueService.renderQueryValue`, T15).
+   * (`TestValueService.renderQueryValue`, T15), and neither has a header framing the body
+   * (`bodyFramingHeaders`).
    */
   private renderParameterValue(
     parameter: IParameterModel,
@@ -371,6 +380,18 @@ export class EndpointTestFileService {
               specPointer: parameter.specPointer,
             },
           };
+    if (
+      parameter.location === ParameterLocation.header &&
+      bodyFramingHeaders.includes(parameter.wireName.toLowerCase())
+    ) {
+      const reason = 'a header framing the request body, which must agree with the body sent';
+      const cause = this.parts.testValueFindingService.toOmittedValue(
+        parameter.wireName,
+        reason,
+        parameterContext,
+      );
+      return { result: null, leftOut: [], blocking: [cause] };
+    }
     const { type, name, example } = parameter;
     return parameter.location === ParameterLocation.query
       ? this.parts.testValueService.renderQueryValue(type, name, parameterContext, example)
