@@ -101,6 +101,14 @@ export interface IJestAssertionResult {
   status: 'passed' | 'failed' | 'pending' | 'todo' | 'skipped' | 'disabled' | 'focused';
 }
 
+/** A run's tests in two groups: those that call the mock server, and the rest. */
+export interface ISplitAssertions {
+  /** The endpoint tests: every test in a file under `tests/api-resources/`. */
+  endpoint: readonly IJestAssertionResult[];
+  /** The other tests: the SDK's client-core unit tests (M2c tasks 125, 126). */
+  unit: readonly IJestAssertionResult[];
+}
+
 /** What a run of a generated SDK's own Jest suite against Prism, or of its `scripts/test`, reported. */
 export interface IGeneratedTestRun {
   /** How Jest ended and what it printed. */
@@ -342,6 +350,28 @@ async function findFreePort(): Promise<number> {
     throw new Error('no TCP address was assigned');
   }
   return address.port;
+}
+
+/** The folder of a generated SDK's endpoint tests, as a forward-slash path fragment. */
+const endpointTestDirectory = '/tests/api-resources/';
+
+/**
+ * Splits a run's tests into the endpoint tests, which call the mock, and the others: the SDK's
+ * client-core unit tests. A suite pins its endpoint-test count this way, so a client-core test
+ * added to the SDK changes no suite's expectation.
+ *
+ * @param testRun - a run of the SDK's Jest suite or of its `scripts/test`.
+ * @returns each group's tests, with their status; both empty when Jest wrote no result.
+ */
+export function splitAssertions(testRun: IGeneratedTestRun): ISplitAssertions {
+  const files = testRun.report?.testResults ?? [];
+  const toAssertions = (isEndpoint: boolean): readonly IJestAssertionResult[] =>
+    files
+      .filter(
+        ({ name }) => name.replaceAll('\\', '/').includes(endpointTestDirectory) === isEndpoint,
+      )
+      .flatMap(({ assertionResults }) => assertionResults);
+  return { endpoint: toAssertions(true), unit: toAssertions(false) };
 }
 
 /**

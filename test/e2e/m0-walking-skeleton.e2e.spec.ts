@@ -25,6 +25,7 @@ import {
   runCli,
   runGeneratedTests,
   runTool,
+  splitAssertions,
   testTimeoutMs,
 } from './e2e-support.js';
 
@@ -184,18 +185,17 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
   );
 
   it(
-    '3. with Prism on the bundled spec, Jest runs out/typescript/tests with TEST_API_BASE_URL and all 4 tests pass',
+    '3. with Prism on the bundled spec, Jest runs out/typescript/tests with TEST_API_BASE_URL, its 4 endpoint tests among them, and every test passes',
     async () => {
       const resultPath = join(mainDirectory, 'jest-result.json');
-      const { run, report } = await runGeneratedTests(outputPath, resultPath);
-      expect(run.timedOut).toBe(false);
-      expect(run.exitCode).toBe(0);
-      expect(report).toMatchObject({
-        success: true,
-        numTotalTests: 4,
-        numPassedTests: 4,
-        numFailedTests: 0,
-      });
+      const testRun = await runGeneratedTests(outputPath, resultPath);
+      expect(testRun.run.timedOut).toBe(false);
+      expect(testRun.run.exitCode).toBe(0);
+      expect(testRun.report).toMatchObject({ success: true, numFailedTests: 0 });
+      // The client-core unit tests (M2c tasks 125, 126) run too; the endpoint tests are pinned alone.
+      expect(splitAssertions(testRun).endpoint.map(({ status }) => status)).toEqual(
+        Array<string>(4).fill('passed'),
+      );
     },
     testTimeoutMs,
   );

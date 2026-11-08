@@ -27,7 +27,6 @@ import {
   copyFixture,
   type ICliRun,
   type IGeneratedTestRun,
-  type IJestAssertionResult,
   isTestBaseUrlSet,
   linkSdkDependencies,
   listFiles,
@@ -37,6 +36,7 @@ import {
   runGeneratedSdkTestScript,
   runJson,
   runTool,
+  splitAssertions,
   testTimeoutMs,
   withoutCheckCommandFindings,
 } from './e2e-support.js';
@@ -431,34 +431,12 @@ describe('M2c task 127: the 30-endpoint fixture, tested through scripts/test of 
   const endpointTestCount = 60;
   /** The two tests of the one method that carries `skip_test_reason`. */
   const configuredSkipCount = 2;
-  const endpointTestDirectory = '/tests/api-resources/';
   let unlinkDependencies: ReadonlyArray<() => void> = [];
   let enabledOutputPath = '';
   let disabledOutputPath = '';
   let enabledRun: IGeneratedTestRun;
   let disabledRun: IGeneratedTestRun;
   let externalMockRun: IGeneratedTestRun;
-
-  /**
-   * Splits a run's tests into the endpoint tests, which call the mock, and the others: the SDK's
-   * client-core unit tests.
-   *
-   * @param testRun - a run of `scripts/test`.
-   * @returns each group's tests, with their status.
-   */
-  function splitAssertions(testRun: IGeneratedTestRun): {
-    endpoint: readonly IJestAssertionResult[];
-    unit: readonly IJestAssertionResult[];
-  } {
-    const files = testRun.report?.testResults ?? [];
-    const toAssertions = (isEndpoint: boolean): readonly IJestAssertionResult[] =>
-      files
-        .filter(
-          ({ name }) => name.replaceAll('\\', '/').includes(endpointTestDirectory) === isEndpoint,
-        )
-        .flatMap(({ assertionResults }) => assertionResults);
-    return { endpoint: toAssertions(true), unit: toAssertions(false) };
-  }
 
   /**
    * Builds a copy of the fixture without running its tests, and links its dependencies.
