@@ -5313,6 +5313,43 @@ are gaps until M3. The full table is on [F20](f20-target-contract.md).
   (fixture `browser-dangerous-allow`, name UNCONFIRMED), through the harness extension `client.browserLike`;
   and `browser-guard.acceptance.spec.ts`. The Anthropic parity config states `dangerous_allow`.
 
+**Status note, 2026-11-07 (M2c task 120, acceptance 1; D72, TS-13).** The runtime matrix was rerun on task 105's
+dual ESM/CommonJS build, through `stainlex conformance --target typescript --runtime <executable>`, one runtime
+at a time. The suite now holds 119 scenarios (117 at M2b task 87; M2c added two). Nothing was installed or fetched.
+`f21-acceptance-1` in `test/e2e/m2-typescript-target.e2e.spec.ts` records one entry per runtime, a gap when it is
+absent, and asserts only that Node 24 (the runtime stainlex runs on) fails nothing (D64).
+
+| Runtime | Passed | Failed | Cause |
+|---|---|---|---|
+| Node 24.16.0 (default) | 119 | 0 | none |
+| Node 22.23.4 (nvm) | 119 | 0 | none |
+| Bun | not run | not run | gap: not on `PATH`; M2b's 1.2.19 install is gone from this machine |
+| Deno | not run | not run | gap: not on `PATH` |
+| Node 18 | not run | not run | gap, as before |
+
+No scenario regressed against the CommonJS-only build: Node 22 held 117/117 and now holds 119/119. The Bun
+`uploads/f15-acceptance-5` stall (32 MiB download, owner M3) cannot be re-measured here, so it stays open. Bun,
+Deno and Node 18 are held for M3's Linux CI (D72). No core change was made: the driver's compile step
+was not extended to offer the ESM build, because no runtime that needs it (Deno) was present.
+
+Flake note, same date: an earlier run of the same matrix, taken while other lanes loaded the machine, failed
+3 scenarios on Node 24 (`f18-acceptance-1`, `f18-acceptance-4`, `harness-smoke-1`) and 1 on Node 22
+(`f19-acceptance-1-b`). All four pass when rerun alone and the full matrix then passed 119/119 on both, so the
+cause is load, not the dual build. The failure text was not captured on that run; the record now keeps it.
+
+**Fix round 1, 2026-11-07 (M2c task 120).** The matrix code moved to `test/e2e/e2e-runtime-matrix.ts`. The rules:
+- A timeout, an exit other than `0` or `1`, or output that is not a conformance result, on Node 22, Bun or Deno,
+  is recorded as that runtime's `error` and never thrown, so it cannot fail the Node 24 gate (D64). Each full
+  run has a 600 s ceiling (it was 240 s).
+- The gate is Node of the running major alone, and it asserts an empty `failures` list, so the failure text shows
+  in the message. A Node scenario that fails the first pass is rerun once on its own through `--scenario`. If it
+  then passes, it is recorded as `flaky` with the first failure's text and does not fail the gate. If it fails
+  again, the gate fails.
+- Each run writes `matrix.json` to its own `mkdtemp` directory, `test/e2e/.tmp/m2-typescript-target/f21-acceptance-1-<random>/`,
+  and the test prints the path. The directory is kept (git-ignored scratch) because the record is the run's evidence.
+- Node 22 is found only through nvm-windows (`NVM_HOME` or `%LOCALAPPDATA%` + a backslash + `nvm`), so on Linux it
+  is a recorded gap until M3 gives it a lookup.
+
 <!-- source: 02-spec/f22-python.md -->
 
 ## F22 — Python target
@@ -6524,8 +6561,12 @@ the CI workflows, and `.stats.yml`. Every file is generated deterministically an
     settings (`readme_title`, `screencast`, the client variable, attribution, `example_types`) are in
     `ISdkModel.readme`, for the TypeScript target only (`targets.typescript.readme_title` and
     `screencast`). The example's own `name` holds the slot; there is no separate `slot` field. These keys
-    are carried, not yet honoured: they keep raising `Config/NotYetHonoured` until the README writer
-    renders each (tasks 132 and 133). **UNCONFIRMED:** whether `readme_title` holds "Acme" or the full
+    are carried, and each is honoured as the README writer renders it: task 132 (2026-11-07) renders `readme_title`,
+    `screencast`, the client variable, attribution, and the `default`, `headline`, `errors`, `retries`,
+    `timeouts`, `pagination`, `raw_response`, `default_headers`, `nested_params` and `http_agent` slots (a slot's
+    `assign_to` and `response_property` only where its section assigns or logs the result), and
+    `errors.example_properties`. The README's browser-support wording and its attribution line are stainlex's own, **UNCONFIRMED** against Stainless (D38). A `pagination` slot on an SDK with no paginated method is `Config/KeyNotApplicable`, and one naming a method that is not paginated is `ReadmeExample/MethodNotPaginated` (task 132 fix round 1). A request example drops a read-only field of a model used on both sides, reporting `ReadmeExample/UnknownProperty` (a caller does not send it; Task 110 makes the request type omit it). `streaming`, `file_uploads` and `example_types` keep raising
+    `Config/NotYetHonoured` until task 133. **UNCONFIRMED:** whether `readme_title` holds "Acme" or the full
     "Acme API Library" (carried as written), and the default `file_path` (`my/file.txt`, a schema-capture
     value; the model carries `null` and the writer chooses). `readme.example_types.*.type` is
     shape-derived: the config reference gives the value form `{type: model, ...}` (lines 72-76) but no
