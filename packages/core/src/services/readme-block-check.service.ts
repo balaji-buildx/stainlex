@@ -15,6 +15,7 @@ import {
 } from '@stainlex/diagnostics';
 import { typescriptCompilerCommand } from '@stainlex/target-typescript';
 
+import { readmeTypeCheckFailedCode } from '../constants/target-check-codes.constant.js';
 import { ReadmeBlockCheckOutputException } from '../exceptions/readme-block-check-output.exception.js';
 import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
 import type { IReadmeBlockCheckRequest } from '../interfaces/i-readme-block-check-request.js';
@@ -191,7 +192,7 @@ export class ReadmeBlockCheckService {
     const heading = block.heading === null ? '' : ` (${block.heading})`;
     const more = hiddenCount > 0 ? `, and ${hiddenCount} more.` : '';
     return {
-      code: 'ReadmeExample/TypeCheckFailed',
+      code: readmeTypeCheckFailedCode,
       severity: DiagnosticSeverity.error,
       message: `README block ${block.index}${heading} does not type-check: ${shown.join('; ')}${more}`,
       location: { spec: null, config: null },

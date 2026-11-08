@@ -204,6 +204,16 @@ describe('ReadmeBlockCheckService (F34, Gate TS-6, OD-61)', () => {
     await expect(check()).rejects.toThrow(ReadmeBlockCheckOutputException);
   });
 
+  it('throws on a timed-out run, and on one that could not start, rather than dropping a finding', async () => {
+    fakeTsc({ ...tscOutcome(0, ''), exitCode: null, timedOut: true });
+    await expect(check()).rejects.toThrow(/timed out after 1000 ms/);
+
+    vi.restoreAllMocks();
+    fakeTsc({ ...tscOutcome(0, ''), exitCode: null, spawnError: 'spawn EACCES' });
+    await expect(check()).rejects.toThrow(ReadmeBlockCheckOutputException);
+    await expect(check()).rejects.toThrow(/spawn EACCES/);
+  });
+
   it('runs nothing for a README with no TypeScript block', async () => {
     fakeTsc(tscOutcome(0, ''));
 

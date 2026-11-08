@@ -22,7 +22,8 @@ const moduleMarker = 'export {};';
  *   second rendering of it.
  * - README blocks are snippets: most use `client` without creating it, and only the usage block
  *   imports the package. Each unit therefore starts with a preamble written in one place: the
- *   package's default import when the block has no `import` line, and
+ *   package's default import when the block does not import the client's class itself (a block
+ *   that imports only a helper still gets it), and
  *   `declare const <client>: <Class>;` when the block does not create the client itself.
  */
 export class ReadmeBlockUnitService {
@@ -77,10 +78,10 @@ export class ReadmeBlockUnitService {
     const { className } = model.client;
     const variable = model.readme.clientVariableName;
     return this.extractBlocks(readme).map((block) => {
-      const hasImport = block.lines.some((line) => line.startsWith('import '));
+      const importsClass = block.lines.some((line) => line.startsWith(`import ${className} `));
       const createsClient = block.lines.some((line) => line.startsWith(`const ${variable} =`));
       const preamble = [
-        ...(hasImport ? [] : [`import ${className} from '${packageName}';`]),
+        ...(importsClass ? [] : [`import ${className} from '${packageName}';`]),
         ...(createsClient ? [] : [`declare const ${variable}: ${className};`]),
       ];
       return {

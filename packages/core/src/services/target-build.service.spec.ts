@@ -251,6 +251,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
   });
   let stepsRun: TargetCheckStep[] = [];
   let mockServerStart: MockInstance<IMockServer['start']>;
+  let readmeBlockCheck: MockInstance<ReadmeBlockCheckService['check']>;
 
   /**
    * Replaces the check runner, the README block check and the mock server with fakes that start
@@ -265,7 +266,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
       stepsRun.push(step);
       return Promise.resolve(passingSteps.includes(step));
     });
-    vi.spyOn(ReadmeBlockCheckService.prototype, 'check').mockResolvedValue();
+    readmeBlockCheck = vi.spyOn(ReadmeBlockCheckService.prototype, 'check').mockResolvedValue();
     mockServerStart = vi
       .spyOn(PrismMockServer.prototype, 'start')
       .mockResolvedValue({ baseUrl: 'http://127.0.0.1:1', stop: () => Promise.resolve() });
@@ -319,6 +320,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
 
     expect(stepsRun).toEqual([TargetCheckStep.lint]);
     expect(mockServerStart).not.toHaveBeenCalled();
+    expect(readmeBlockCheck).not.toHaveBeenCalled();
     expect(outcome.diagnostics.map(({ code }) => code)).not.toContain('Build/TestsSkipped');
     expect(outcome).toMatchObject({ writtenTargets: [], failedTargets: ['typescript'] });
     expect(existsSync(outputPathOf(request))).toBe(false);
@@ -621,7 +623,9 @@ describe('TargetBuildService: README blocks type-check against the built SDK (F3
 
   it('type-checks every block of every section: the usage block logging response.nope is the only failure', () => {
     expect(typeCheckFailures().map(({ message }) => message)).toEqual([
-      expect.stringMatching(/^README block 1 \(Usage\) does not type-check: /),
+      expect.stringMatching(
+        /^README block 1 \(Usage\) does not type-check: README\.md:\d+:\d+ TS2339 Property 'nope' does not exist on type '[^']+'\.$/,
+      ),
     ]);
   });
 
@@ -650,5 +654,9 @@ describe('TargetBuildService: README blocks type-check against the built SDK (F3
     expect(typeCheckFailures()[0]?.message).toContain("Property 'nope' does not exist");
     expect(outcome).toMatchObject({ error: null, failedTargets: [], isFailing: true });
     expect(outcome.writtenTargets.map(({ target }) => target)).toEqual(['typescript']);
+    expect(existsSync(join(directory, 'out/typescript/README.md'))).toBe(true);
+    // The units live only in the check-only directory: the shipped SDK has none (OD-61).
+    expect(existsSync(join(directory, 'out/typescript/readme'))).toBe(false);
+    expect(existsSync(join(directory, 'out/typescript/tsconfig.readme.json'))).toBe(false);
   });
 });

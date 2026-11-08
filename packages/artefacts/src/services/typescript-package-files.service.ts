@@ -34,6 +34,7 @@ import {
   webSocketPeerRange,
 } from '../constants/sdk-web-socket-dependencies.constant.js';
 import { sdkWebhookDependencies } from '../constants/sdk-webhook-dependencies.constant.js';
+import { tsconfigFileName } from '../constants/tsconfig-file-name.constant.js';
 import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
 import type { ICheckConfigContext } from '../interfaces/i-check-config-context.js';
 import type { ISdkExportConditions } from '../interfaces/i-sdk-package-exports.js';
@@ -45,9 +46,6 @@ const sourceDirectories = ['src', 'tests', 'examples'];
 
 /** Characters that mean something in a regular expression, which a package name may contain (`.`). */
 const regularExpressionSpecials = /[.*+?^$()|[\]\\{}]/g;
-
-/** The SDK's own tsconfig, and the name of the check-only one that extends it. */
-const tsconfigFileName = 'tsconfig.json';
 
 /** The check-only Jest config, a name Jest finds on its own in the directory it runs in. */
 const checkJestConfigFileName = 'jest.config.json';

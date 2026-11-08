@@ -80,6 +80,22 @@ describe('ReadmeBlockUnitService (F34, Gate TS-6, OD-61)', () => {
     expect(retries?.block.heading).toBe('Retries');
   });
 
+  it('still imports the client class into a block that imports only a helper from the package', () => {
+    const helperOnly = ['## Uploads', '```ts', "import { toFile } from 'acme';", '```', ''].join(
+      '\n',
+    );
+
+    expect(readmeBlockUnitService.buildUnits(model, helperOnly)[0]?.file.content).toBe(
+      [
+        "import Acme from 'acme';",
+        'declare const client: Acme;',
+        "import { toFile } from 'acme';",
+        'export {};',
+        '',
+      ].join('\n'),
+    );
+  });
+
   it("covers every TypeScript block of the acme SDK's own README", () => {
     const { content } = readmeFileService.build(model);
     const fenceCount = content.split('\n').filter((line) => line === '```ts').length;

@@ -19,6 +19,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { sdkDevDependencies } from '../constants/sdk-dev-dependencies.constant.js';
 import { sdkJestConfig, sdkJestPresetExpansion } from '../constants/sdk-jest-config.constant.js';
+import { readmeCheckTsconfig } from '../constants/readme-check.constant.js';
 import { sdkWebSocketDependencies } from '../constants/sdk-web-socket-dependencies.constant.js';
 import { sdkWebhookDependencies } from '../constants/sdk-webhook-dependencies.constant.js';
 import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
@@ -519,6 +520,7 @@ describe('TypeScriptPackageFilesService', () => {
         compilerOptions: { module: 'es2022' },
         include: ['readme/*.ts'],
       });
+      expect(checkFiles.map(({ path }) => `./${path}`)).toContain(readmeCheckTsconfig.extends);
     });
 
     it("extends the SDK's tsconfig and adds only where its @types devDependencies live", () => {

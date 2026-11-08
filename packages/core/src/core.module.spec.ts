@@ -266,6 +266,16 @@ ${text}`,
     ]);
   });
 
+  it('lint never reports an ignore of ReadmeExample/TypeCheckFailed as unused: only build type-checks the README (Gate TS-6)', async () => {
+    const request = withIgnored('    ReadmeExample/TypeCheckFailed: true\n');
+
+    const outcome = await core.lint(request);
+
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'Endpoint/NotConfigured',
+    ]);
+  });
+
   it('reports no stale ignore when the config is invalid', async () => {
     const request = prepareFixture(
       'stainless.yml',

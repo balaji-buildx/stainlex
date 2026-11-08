@@ -157,6 +157,8 @@ export class TargetBuildService {
    *   (`blockedTargets`), and the deliberate failure that stopped the stage, if any: a
    *   `MissingOutputPathException` (nothing written), an `OutputWriteFailedException`, a
    *   `MockServerStartException` or a `CheckCommandUnavailableException` (a missing toolchain).
+   * @throws ReadmeBlockCheckOutputException when the README block check's compiler run fails
+   *   without naming a README unit (a crash, a timeout, a stop): an internal fault, exit `3`.
    */
   async buildTargets(
     inputs: ITargetBuildInputs,

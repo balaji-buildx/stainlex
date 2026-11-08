@@ -1,3 +1,5 @@
+import { tsconfigFileName } from './tsconfig-file-name.constant.js';
+
 /** Where the README is written in the SDK, and the file name its block check reports lines in. */
 export const readmeFilePath = 'README.md';
 
@@ -21,7 +23,7 @@ export const readmeCheckTsconfigFileName = 'tsconfig.readme.json';
  * relative to this file, which sits in the check-only directory.
  */
 export const readmeCheckTsconfig = {
-  extends: './tsconfig.json',
+  extends: `./${tsconfigFileName}`,
   compilerOptions: { module: 'es2022' },
   include: [`${readmeUnitDirectory}/*.ts`],
 };

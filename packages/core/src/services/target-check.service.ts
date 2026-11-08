@@ -126,9 +126,12 @@ export class TargetCheckService {
     if (!lintPassed) {
       return false;
     }
-    if (request.readmeContent !== null) {
+    // Only a target with check-only configs has `tsconfig.readme.json` and a directory outside the
+    // SDK for the units, so a README of any other target is never checked (OD-61).
+    const { readmeContent } = request;
+    if (readmeContent !== null && target === this.parts.typeScriptWriter.target) {
       await this.parts.readmeBlockCheckService.check(
-        { target, model: request.model, readmeContent: request.readmeContent, workingDirectory },
+        { target, model: request.model, readmeContent, workingDirectory },
         collector,
       );
     }
