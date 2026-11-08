@@ -8,6 +8,7 @@ import {
   type ISdkModel,
   type IWebhookUnwrapMethodModel,
   type IWebSocketMethodModel,
+  PackageManager,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
@@ -184,6 +185,28 @@ describe('TypeScriptPackageFilesService', () => {
       'tsconfig.dist-src.json',
       'tsconfig.json',
     ]);
+  });
+
+  it('a pnpm SDK declines the build scripts its dev dependencies do not need in pnpm-workspace.yaml, where pnpm 11 reads them (OD-73, P8)', () => {
+    const pnpmFiles = createPackageFilesService().build(
+      { ...model, client: { ...model.client, packageManager: PackageManager.pnpm } },
+      sourcePaths,
+    );
+    const workspace = pnpmFiles.find(({ path }) => path === 'pnpm-workspace.yaml')?.content ?? '';
+
+    expect(workspace).toContain("\nallowBuilds:\n  '@scarf/scarf': false\n");
+    expect(workspace).not.toContain('packages:');
+    expect(workspace).not.toMatch(/: true$/m);
+  });
+
+  it('a yarn or npm SDK writes no pnpm-workspace.yaml', () => {
+    for (const packageManager of [PackageManager.yarn, PackageManager.npm]) {
+      const otherFiles = createPackageFilesService().build(
+        { ...model, client: { ...model.client, packageManager } },
+        sourcePaths,
+      );
+      expect(otherFiles.map(({ path }) => path)).not.toContain('pnpm-workspace.yaml');
+    }
   });
 
   it('package.json name is acme, version 0.1.0-alpha.1, and has no dependencies entries', () => {

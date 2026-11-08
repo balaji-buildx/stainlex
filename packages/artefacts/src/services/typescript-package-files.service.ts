@@ -1,6 +1,6 @@
 import { dirname, join } from 'node:path';
 
-import type { ISdkModel } from '@stainlex/sdk-model';
+import { type ISdkModel, PackageManager } from '@stainlex/sdk-model';
 import {
   hasWrittenVerifiedWebhookMethod,
   type FileHeaderService,
@@ -26,6 +26,7 @@ import { sdkDevDependencies } from '../constants/sdk-dev-dependencies.constant.j
 import { sdkJestConfig, sdkJestPresetExpansion } from '../constants/sdk-jest-config.constant.js';
 import { sdkMockScript } from '../constants/sdk-mock-script.constant.js';
 import { initialSdkVersion } from '../constants/sdk-package.constant.js';
+import { sdkPnpmWorkspace } from '../constants/sdk-pnpm-workspace.constant.js';
 import { sdkPostprocessScript } from '../constants/sdk-postprocess-script.constant.js';
 import { sdkTestScript } from '../constants/sdk-test-script.constant.js';
 import {
@@ -123,6 +124,9 @@ export class TypeScriptPackageFilesService {
           this.exportsMapService.build(sourcePaths),
         ),
       },
+      ...(packageManager === PackageManager.pnpm
+        ? [{ path: 'pnpm-workspace.yaml', content: sdkPnpmWorkspace }]
+        : []),
       { path: 'scripts/bootstrap', content: buildBootstrapScript(packageManager) },
       { path: 'scripts/build', content: sdkBuildScript },
       { path: 'scripts/build-all', content: sdkBuildAllScript },
