@@ -459,8 +459,18 @@ export async function cloneSdkRepository(
 ): Promise<IChildProcessOutcome> {
   const originPath = `${clonePath}-origin`;
   cpSync(outputPath, originPath, { recursive: true });
+  // Isolated, so a `GIT_DIR` inherited from a git hook (the pre-push `pnpm check`) cannot point these
+  // commands at stainlex's own repository instead of the copy.
   const git = (args: readonly string[], cwd: string): Promise<IChildProcessOutcome> =>
-    runTool('git', ['-c', 'core.autocrlf=false', ...args], cwd);
+    childProcessService.run({
+      command: 'git',
+      args: ['-c', 'core.autocrlf=false', ...args],
+      cwd,
+      environment: {},
+      timeoutMs: childTimeoutMs,
+      outputLimitChars: toolOutputLimitChars,
+      isEnvironmentIsolated: true,
+    });
   await git(['init', '--quiet'], originPath);
   await git(['add', '--all'], originPath);
   await git(
