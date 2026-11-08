@@ -9,7 +9,7 @@ import {
   isSpreadBody,
   listSpreadBodyFieldNames,
 } from '@stainlex/sdk-model';
-import type { TypeScriptNamingService } from '@stainlex/target-typescript';
+import type { LiteralTypeService, TypeScriptNamingService } from '@stainlex/target-typescript';
 
 import type { IReadmeExampleCall } from '../interfaces/i-readme-example-call.js';
 import type { ReadmeSuppliedValues } from '../interfaces/i-readme-supplied-values.js';
@@ -27,8 +27,12 @@ import type { ReadmeSuppliedValues } from '../interfaces/i-readme-supplied-value
 export class ReadmeExampleCallService {
   /**
    * @param typeScriptNamingService - cases resource, method and argument names the way the writer does.
+   * @param literalTypeService - writes every string value, escaped as the writer's own literals are.
    */
-  constructor(private readonly typeScriptNamingService: TypeScriptNamingService) {}
+  constructor(
+    private readonly typeScriptNamingService: TypeScriptNamingService,
+    private readonly literalTypeService: LiteralTypeService,
+  ) {}
 
   /**
    * Builds the call for one README example.
@@ -153,12 +157,7 @@ export class ReadmeExampleCallService {
    */
   toLiteral(value: JsonValue): string {
     if (typeof value === 'string') {
-      const escaped = value
-        .replace(/\\/g, '\\\\')
-        .replace(/'/g, "\\'")
-        .replace(/\n/g, '\\n')
-        .replace(/\r/g, '\\r');
-      return `'${escaped}'`;
+      return this.literalTypeService.renderLiteral(value);
     }
     if (Array.isArray(value)) {
       return `[${value.map((item: JsonValue) => this.toLiteral(item)).join(', ')}]`;

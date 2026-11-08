@@ -13,6 +13,7 @@ export {
 export type { IResourceLocation } from './interfaces/i-resource-location.js';
 export type { ITypescriptModule } from './interfaces/i-typescript-module.js';
 export { FileHeaderService } from './services/file-header.service.js';
+export { LiteralTypeService } from './services/literal-type.service.js';
 export { streamedResponseKinds } from './services/method-type-declaration.service.js';
 export { PrettierFormatter } from './services/prettier.formatter.js';
 export { ResourceLayoutService } from './services/resource-layout.service.js';

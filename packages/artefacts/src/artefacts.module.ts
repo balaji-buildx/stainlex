@@ -1,6 +1,7 @@
 import type { SpecPointerService } from '@stainlex/openapi';
 import {
   FileHeaderService,
+  LiteralTypeService,
   ResourceLayoutService,
   type TypeScriptNamingService,
 } from '@stainlex/target-typescript';
@@ -39,7 +40,10 @@ export function createArtefactsModule(
   typeScriptNamingService: TypeScriptNamingService,
   specPointerService: SpecPointerService,
 ): IArtefactsModule {
-  const readmeExampleCallService = new ReadmeExampleCallService(typeScriptNamingService);
+  const readmeExampleCallService = new ReadmeExampleCallService(
+    typeScriptNamingService,
+    new LiteralTypeService(),
+  );
   const readmeSnippetService = new ReadmeSnippetService(typeScriptNamingService);
   const typeScriptPackageFilesService = new TypeScriptPackageFilesService(
     new FileHeaderService(),

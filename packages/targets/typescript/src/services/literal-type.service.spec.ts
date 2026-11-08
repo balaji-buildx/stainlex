@@ -1,3 +1,5 @@
+import { runInNewContext } from 'node:vm';
+
 import {
   ModelNamingService,
   PrimitiveKind,
@@ -105,6 +107,15 @@ describe('LiteralTypeService', () => {
     expect(service.renderEnum(buildEnum(PrimitiveKind.string, ["it's", 'a\\b']))).toBe(
       "'it\\'s' | 'a\\\\b'",
     );
+  });
+
+  it('escapes newlines, carriage returns, tabs, control characters and U+2028/U+2029 so the literal round-trips', () => {
+    const value = "a\nb\rc\td\\e'f\u2028g\u2029h\u0000i$" + '{x}';
+
+    const literal = service.renderLiteral(value);
+
+    expect(literal).not.toMatch(/[\n\r\t\u2028\u2029]/);
+    expect(runInNewContext(literal)).toBe(value);
   });
 
   it('writes a constant as its one literal', () => {
