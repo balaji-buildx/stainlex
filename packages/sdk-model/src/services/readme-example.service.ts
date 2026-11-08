@@ -7,6 +7,7 @@ import {
 } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
+import { hasPaginatedMethod } from '../constants/paginated-method.constant.js';
 import {
   isParameterFilledBySdk,
   isParameterRequiredInSignature,
@@ -20,9 +21,11 @@ import {
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IReadmeExampleModel } from '../interfaces/i-readme-example-model.js';
+import type { IReadmeExampleSource } from '../interfaces/i-readme-example-source.js';
 import type { IReadmeExampleScope } from '../interfaces/i-readme-example-scope.js';
 import type { IReadmeExampleTarget } from '../interfaces/i-readme-example-target.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
+import type { ReadmeReadOnlyService } from './readme-read-only.service.js';
 
 /** An example request's endpoint: a verb, whitespace, then the path template. */
 const endpointPattern = /^(\S+)\s+(\S+)$/;
@@ -55,21 +58,23 @@ const exampleSlotTokens = ['readme', 'example_requests'];
 export class ReadmeExampleService {
   /**
    * @param keyPathService - writes the key paths that locate the findings.
+   * @param readmeReadOnlyService - takes the read-only fields out of an example's params.
    */
-  constructor(private readonly keyPathService: KeyPathService) {}
+  constructor(
+    private readonly keyPathService: KeyPathService,
+    private readonly readmeReadOnlyService: ReadmeReadOnlyService,
+  ) {}
 
   /**
    * Resolves every README example slot the config sets.
    *
-   * @param resources - the SDK model's resources.
-   * @param clientMethods - the client's own methods.
+   * @param source - the methods the examples may call and the models their parameters use.
    * @param context - the config and the collector.
    * @param generatedTargets - the targets generated, each of which must write the method.
    * @returns the examples that fit, `default` first and then the schema's slot order.
    */
   resolveReadmeExamples(
-    resources: readonly IResourceModel[],
-    clientMethods: readonly IMethodModel[],
+    source: IReadmeExampleSource,
     context: IModelDeclarationContext,
     generatedTargets: readonly string[],
   ): IReadmeExampleModel[] {
@@ -77,7 +82,7 @@ export class ReadmeExampleService {
     if (requests === undefined) {
       return [];
     }
-    const scope: IReadmeExampleScope = { resources, clientMethods, context, generatedTargets };
+    const scope: IReadmeExampleScope = { ...source, context, generatedTargets };
     return readmeExampleSlotNames.flatMap((slot) => {
       const slotConfig = requests[slot];
       const example =
@@ -110,10 +115,76 @@ export class ReadmeExampleService {
     if (this.reportLeftOutTargets(slot, endpoint, target, scope)) {
       return null;
     }
-    const params = this.keepKnownParams(slot, request, target.method, scope.context);
+    this.reportPaginationFit(slot, target, scope);
+    const params = this.dropReadOnlyFields(
+      slot,
+      this.keepKnownParams(slot, request, target.method, scope.context),
+      target,
+      scope,
+    );
     return this.hasEveryNeededParam(slot, params, target.method, scope.context)
       ? this.toExampleModel(slot, request, target, params)
       : null;
+  }
+
+  /**
+   * Reports a `pagination` slot the README cannot show as a list call: `Config/KeyNotApplicable`
+   * (Error) when no method of the SDK is paginated, so the slot has nothing to apply to, and
+   * `ReadmeExample/MethodNotPaginated` (Warning) when the SDK has paginated methods but this
+   * slot's endpoint is not one. The example is kept either way, so the other keys it sets still
+   * count; the README shows no call for it.
+   */
+  private reportPaginationFit(
+    slot: ReadmeExampleSlotName,
+    target: IReadmeExampleTarget,
+    scope: IReadmeExampleScope,
+  ): void {
+    if (slot !== 'pagination') {
+      return;
+    }
+    if (!hasPaginatedMethod(scope.clientMethods, scope.resources)) {
+      this.report(scope.context, 'Config/KeyNotApplicable', [slot], {
+        severity: DiagnosticSeverity.error,
+        message:
+          'The README example slot pagination is set, but no method of the SDK is paginated, so the README has no pagination section to show it in.',
+        fix: 'Configure pagination for a list method, or remove the pagination slot.',
+        target: null,
+      });
+    } else if (target.method.pagination === null) {
+      this.report(scope.context, 'ReadmeExample/MethodNotPaginated', [slot, 'endpoint'], {
+        severity: DiagnosticSeverity.warning,
+        message: `The README pagination example calls ${target.method.name}, which is not paginated, so the README shows no call for it.`,
+        fix: 'Name an endpoint of a paginated list method.',
+        target: null,
+      });
+    }
+  }
+
+  /**
+   * Takes the read-only fields of a model used on both sides of the wire out of the example's
+   * params, reporting each as `ReadmeExample/UnknownProperty` (Note), because the request type
+   * (`XParam`) has no such field and the call would not compile.
+   */
+  private dropReadOnlyFields(
+    slot: ReadmeExampleSlotName,
+    params: IJsonObject,
+    target: IReadmeExampleTarget,
+    scope: IReadmeExampleScope,
+  ): IJsonObject {
+    const outcome = this.readmeReadOnlyService.stripReadOnlyFields(
+      target.method,
+      params,
+      scope.models,
+    );
+    for (const { path, modelName } of outcome.dropped) {
+      this.report(scope.context, 'ReadmeExample/UnknownProperty', [slot, 'params', ...path], {
+        severity: DiagnosticSeverity.note,
+        message: `The README example passes ${path.join('.')}, which ${modelName} marks read-only and its request type leaves out, so it is left out of the call.`,
+        fix: `Remove ${path.join('.')} from the example's params.`,
+        target: null,
+      });
+    }
+    return outcome.params;
   }
 
   /** Builds the example a slot resolves to: the method it calls, the kept params and the slot's own keys. */

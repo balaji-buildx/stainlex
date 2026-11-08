@@ -29,6 +29,7 @@ import { ModelDefinitionService } from './services/model-definition.service.js';
 import { ModelRecommendationService } from './services/model-recommendation.service.js';
 import { ModelWireUseService } from './services/model-wire-use.service.js';
 import { ExtensionValueService } from './services/extension-value.service.js';
+import { ReadmeReadOnlyService } from './services/readme-read-only.service.js';
 import { ReadmeExampleService } from './services/readme-example.service.js';
 import { ReadmeModelService } from './services/readme-model.service.js';
 import { ResourceMappingService } from './services/resource-mapping.service.js';
@@ -107,7 +108,7 @@ export function createSdkModelModule(
     ),
     ...createSpecBindingParts(configModule, shared, clientOptionModelService),
     inputHashService: openapiModule.inputHashService,
-    readmeExampleService: new ReadmeExampleService(keyPathService),
+    readmeExampleService: new ReadmeExampleService(keyPathService, new ReadmeReadOnlyService()),
     readmeModelService: new ReadmeModelService(),
     editionService: configModule.editionService,
     normalizerService: shared.normalizerService,

@@ -210,7 +210,7 @@ describe('ReadmeSectionService', () => {
         retrieveAccount('http_agent'),
       ]),
     );
-    const rawResponse = sectionOf(content, '### Accessing raw Response data');
+    const rawResponse = sectionOf(content, '### Raw responses');
 
     expect(rawResponse).toContain("client.accounts.retrieve('acc_1').asResponse()");
     expect(rawResponse).toContain('.withResponse()');
@@ -234,8 +234,8 @@ describe('ReadmeSectionService', () => {
 
     expect(sectionOf(content, '### Logging')).toContain('ACME_LOG');
     expect(sectionOf(content, '### Logging')).toContain("logLevel: 'debug'");
-    expect(sectionOf(content, '### Making custom or undocumented requests')).toContain(
-      "await client.post('/some/path'",
+    expect(sectionOf(content, '### Calling an endpoint that has no method')).toContain(
+      "await client.post('/example/path'",
     );
   });
 
@@ -255,7 +255,10 @@ describe('ReadmeSectionService', () => {
     expect(withBrowser(BrowserState.allow)).toContain('browser');
   });
 
-  it('writes the versioning section', () => {
-    expect(render(withReadme([createDefault]))).toContain('## Versioning');
+  it('writes the versioning section from what the package does, with no release policy', () => {
+    const content = render(withReadme([createDefault]));
+
+    expect(sectionOf(content, '## Versioning')).toContain('User-Agent');
+    expect(content).not.toMatch(/semver|minor version/i);
   });
 });

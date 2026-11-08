@@ -109,7 +109,7 @@ export class SdkModelBuilderService {
       configHash: this.parts.inputHashService.md5Hex(configDocument.rawBytes),
       multipartSettings: this.readMultipartSettings(context),
       streamingHandlers: this.parts.streamingHandlerService.buildHandlers(context),
-      ...this.buildArtefactFields(paged.resources, paged.client.methods, context, source),
+      ...this.buildArtefactFields(paged, context, source),
     };
   }
 
@@ -168,8 +168,7 @@ export class SdkModelBuilderService {
    * generated tests' settings (F35).
    */
   private buildArtefactFields(
-    resources: readonly IResourceModel[],
-    clientMethods: readonly IMethodModel[],
+    paged: Pick<ISdkModel, 'models' | 'client' | 'resources'>,
     context: IModelDeclarationContext,
     source: ISdkModelSource,
   ): Pick<
@@ -182,8 +181,7 @@ export class SdkModelBuilderService {
       docsUrl: context.config.organization.docs ?? null,
       readme: this.parts.readmeModelService.buildReadmeModel(context.config),
       readmeExamples: this.parts.readmeExampleService.resolveReadmeExamples(
-        resources,
-        clientMethods,
+        { resources: paged.resources, clientMethods: paged.client.methods, models: paged.models },
         context,
         source.extensionScanTargets.generatedTargets,
       ),

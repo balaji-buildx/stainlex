@@ -1,4 +1,4 @@
-import type { IMethodModel, IResourceModel } from '@stainlex/sdk-model';
+import { hasPaginatedMethod } from '@stainlex/sdk-model';
 
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
 import type { ReadmeExampleCallService } from './readme-example-call.service.js';
@@ -54,12 +54,11 @@ export class ReadmeSectionService {
     const { model } = context;
     const { className } = model.client;
     const { title, screencastUrl } = model.readme;
-    const heading =
-      title === null
-        ? `${className} TypeScript ${titleSuffix}`
-        : title.endsWith(titleSuffix)
-          ? title
-          : `${title} ${titleSuffix}`;
+    let heading = `${className} TypeScript ${titleSuffix}`;
+    if (title !== null) {
+      const isWholeHeading = title.endsWith(titleSuffix);
+      heading = isWholeHeading ? title : `${title} ${titleSuffix}`;
+    }
     const lines = [
       `# ${heading}`,
       `This library provides convenient access to the ${className} REST API from server-side TypeScript or JavaScript.`,
@@ -227,7 +226,7 @@ export class ReadmeSectionService {
    *   not necessarily a list call; without one the section has prose and no call.
    */
   buildPagination(context: IReadmeSectionContext): string | null {
-    if (!this.hasPaginatedMethod(context.model.client.methods, context.model.resources)) {
+    if (!hasPaginatedMethod(context.model.client.methods, context.model.resources)) {
       return null;
     }
     const lines = [
@@ -263,17 +262,17 @@ export class ReadmeSectionService {
   }
 
   /**
-   * Writes the versioning policy, which is the same for every generated SDK.
+   * Writes where the package's version is found and how the client reports it.
+   *
+   * @remarks
+   * Only what the generated package does is stated: the `version` of `package.json`, and the
+   * `User-Agent` header, which carries it. No release policy is claimed, because stainlex has no
+   * source for one on a customer's behalf.
    */
   buildVersioning(): string {
     return [
       '## Versioning',
-      'This package generally follows [SemVer](https://semver.org/spec/v2.0.0.html) conventions, though some backwards-incompatible changes may be released as minor versions:',
-      [
-        '1. Changes that only affect static types, without breaking runtime behaviour.',
-        '2. Changes to library internals that are technically public but not intended or documented for external use.',
-        '3. Changes that are not expected to affect the vast majority of users in practice.',
-      ].join('\n'),
+      'The version of this package is the `version` in its `package.json`. The client sends it in the `User-Agent` header of every request, so the API can tell which release made a call.',
     ].join('\n\n');
   }
 
@@ -293,7 +292,8 @@ export class ReadmeSectionService {
    *
    * @param context - the section context.
    * @returns the line, or `null` when `readme.include_stainless_attribution` is `false`. It names
-   *   stainlex, which generated the SDK, and never Stainless (key mapping, F34).
+   *   stainlex, which generated the SDK, and never Stainless (key mapping, F34). The wording is
+   *   stainlex's own and UNCONFIRMED against any Stainless text (D38).
    */
   buildAttribution(context: IReadmeSectionContext): string | null {
     return context.model.readme.includeAttribution
@@ -308,21 +308,5 @@ export class ReadmeSectionService {
    */
   private buildPropertyAccess(property: string): string {
     return identifierPattern.test(property) ? `.${property}` : `['${property}']`;
-  }
-
-  /**
-   * Whether any method of the SDK returns a page, at any depth of the resource tree.
-   *
-   * @param clientMethods - the client's own methods.
-   * @param resources - the resources to search.
-   */
-  private hasPaginatedMethod(
-    clientMethods: readonly IMethodModel[],
-    resources: readonly IResourceModel[],
-  ): boolean {
-    return (
-      clientMethods.some(({ pagination }) => pagination !== null) ||
-      resources.some((resource) => this.hasPaginatedMethod(resource.methods, resource.subresources))
-    );
   }
 }

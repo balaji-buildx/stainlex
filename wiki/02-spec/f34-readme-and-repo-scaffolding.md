@@ -53,7 +53,7 @@ the CI workflows, and `.stats.yml`. Every file is generated deterministically an
     `screencast`, the client variable, attribution, and the `default`, `headline`, `errors`, `retries`,
     `timeouts`, `pagination`, `raw_response`, `default_headers`, `nested_params` and `http_agent` slots (a slot's
     `assign_to` and `response_property` only where its section assigns or logs the result), and
-    `errors.example_properties`; `streaming`, `file_uploads` and `example_types` keep raising
+    `errors.example_properties`; The README's browser-support wording and its attribution line are stainlex's own, **UNCONFIRMED** against Stainless (D38). A `pagination` slot on an SDK with no paginated method is `Config/KeyNotApplicable`, and one naming a method that is not paginated is `ReadmeExample/MethodNotPaginated` (task 132 fix round 1). A request example drops a read-only field of a model used on both sides, reporting `ReadmeExample/UnknownProperty` (Task 109's `XParam` has no such field). `streaming`, `file_uploads` and `example_types` keep raising
     `Config/NotYetHonoured` until task 133. **UNCONFIRMED:** whether `readme_title` holds "Acme" or the full
     "Acme API Library" (carried as written), and the default `file_path` (`my/file.txt`, a schema-capture
     value; the model carries `null` and the writer chooses). `readme.example_types.*.type` is

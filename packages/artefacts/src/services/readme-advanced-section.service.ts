@@ -29,20 +29,19 @@ export class ReadmeAdvancedSectionService {
    */
   buildRawResponses(context: IReadmeSectionContext): string {
     const lines = [
-      '### Accessing raw Response data',
-      'Every method returns a promise that also offers the raw `Response`: `.asResponse()` returns it as soon as the headers arrive, without reading the body, and `.withResponse()` returns it together with the parsed data.',
+      '### Raw responses',
+      'A method returns a promise with two more ways to reach the HTTP response. `.asResponse()` resolves when the headers arrive and leaves the body unread; `.withResponse()` waits for the body and resolves to the parsed data and the response together.',
     ];
     const slotCall = this.readmeSnippetService.findSlotCall(context, 'raw_response');
     if (slotCall !== null) {
       const call = this.readmeSnippetService.renderCall(slotCall.call);
       lines.push(
         this.readmeSnippetService.fence([
-          `const response = await ${call}.asResponse();`,
-          "console.log(response.headers.get('X-My-Header'));",
-          'console.log(response.statusText); // access the underlying Response object',
+          `const raw = await ${call}.asResponse();`,
+          "console.log(raw.status, raw.headers.get('content-type'));",
           '',
-          `const { data, response: raw } = await ${call}.withResponse();`,
-          "console.log(raw.headers.get('X-My-Header'));",
+          `const { data, response } = await ${call}.withResponse();`,
+          'console.log(response.status);',
           'console.log(data);',
         ]),
       );
@@ -116,7 +115,7 @@ export class ReadmeAdvancedSectionService {
       `The client logs at \`warn\` by default. Set the \`logLevel\` option, or the \`${model.client.environmentVariablePrefix}_LOG\` environment variable, to \`debug\`, \`info\`, \`warn\`, \`error\` or \`off\`. Credentials are written as \`***\`.`,
       this.readmeSnippetService.fence([
         this.readmeSnippetService.buildClientConstruction(model, [
-          "logLevel: 'debug', // Show all log messages",
+          "logLevel: 'debug', // log every request and response",
         ]),
       ]),
       'Pass a `logger` with `debug`, `info`, `warn` and `error` methods to write the lines somewhere other than `console`.',
@@ -131,12 +130,12 @@ export class ReadmeAdvancedSectionService {
   buildUndocumentedRequests(context: IReadmeSectionContext): string {
     const variable = context.model.readme.clientVariableName;
     return [
-      '### Making custom or undocumented requests',
-      'To call an endpoint that has no method, use `.get`, `.post`, `.patch`, `.put` or `.delete` on the client. Authentication, retries and timeouts apply as they do to any method.',
+      '### Calling an endpoint that has no method',
+      'For an endpoint the SDK does not wrap, call `.get`, `.post`, `.patch`, `.put` or `.delete` on the client with the path. The request is authenticated, retried and timed out like any method call.',
       this.readmeSnippetService.fence([
-        `await ${variable}.post('/some/path', {`,
-        "  body: { some_prop: 'foo' },",
-        "  query: { some_query_arg: 'bar' },",
+        `await ${variable}.post('/example/path', {`,
+        '  body: { example: true },',
+        "  query: { debug: '1' },",
         '});',
       ]),
     ].join('\n\n');
@@ -147,7 +146,8 @@ export class ReadmeAdvancedSectionService {
    *
    * @param context - the section context.
    * @remarks
-   * `disallow` and `dangerous_allow` say that construction throws, the second with the opt-in;
+   * The wording is stainlex's own and UNCONFIRMED against Stainless (D38). `disallow` and
+   * `dangerous_allow` say that construction throws, the second with the opt-in;
    * `allow` says the client can run there and warns that what it sends is visible to the page.
    */
   buildBrowserSupport(context: IReadmeSectionContext): string {

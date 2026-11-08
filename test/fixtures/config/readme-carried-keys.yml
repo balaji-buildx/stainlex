@@ -13,6 +13,8 @@ readme:
       assign_to: health
     streaming:
       endpoint: get /health
+    file_uploads:
+      endpoint: get /health
   example_types:
     object:
       model: health
