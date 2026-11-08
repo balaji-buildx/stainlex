@@ -245,7 +245,7 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
-  it('writes exactly: src/client.ts, the runtime files with core/pagination.ts but neither client-base.ts nor client.d.ts, the root re-export modules, src/index.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts, tests/buildHeaders.test.ts, tests/index.test.ts', () => {
+  it('writes exactly: src/client.ts, the runtime files with core/pagination.ts but neither client-base.ts nor client.d.ts, the root re-export modules, src/index.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts, tests/buildHeaders.test.ts, tests/index.test.ts, tests/retries.test.ts, tests/stringifyQuery.test.ts', () => {
     expect(files.map((file) => file.path).sort()).toEqual([
       'src/api-promise.ts',
       'src/client.ts',
@@ -286,6 +286,8 @@ describe('TypeScriptWriter', () => {
       'tests/api-resources/accounts.test.ts',
       'tests/buildHeaders.test.ts',
       'tests/index.test.ts',
+      'tests/retries.test.ts',
+      'tests/stringifyQuery.test.ts',
     ]);
   });
 

@@ -1,5 +1,5 @@
 // Unit tests of the client core: construction, options and environment variables, the base URL,
-// request headers and query, `withOptions`, and the errors a response maps to. Every request goes to
+// request headers and query, `withOptions`, the errors a response maps to, and logging. Every request goes to
 // an injected `fetch`, so nothing here needs a mock server or the network.
 
 // @stainlex-slot testClientImport
@@ -69,6 +69,7 @@ const optionCases: IOptionCase[] = [
     readOption: (client) => client.apiKey,
   },
 ];
+const logVariableName = 'STAINLEX_LOG';
 // @stainlex-slot-end
 
 const testBaseURL = 'http://localhost:5000/';
@@ -468,5 +469,116 @@ describe('errors', () => {
     });
 
     await expect(client.get('/foo', { signal: controller.signal })).rejects.toThrow(APIUserAbortError);
+  });
+});
+
+/** A logger whose methods are mocks. */
+interface IMockLogger {
+  debug: jest.Mock;
+  info: jest.Mock;
+  warn: jest.Mock;
+  error: jest.Mock;
+}
+
+describe('logging', () => {
+  const env = process.env;
+
+  /** A logger whose four methods record their calls. */
+  const newLogger = (): IMockLogger => ({
+    debug: jest.fn(),
+    info: jest.fn(),
+    warn: jest.fn(),
+    error: jest.fn(),
+  });
+
+  /** A client that logs to `logger` and answers every request with an empty JSON object. */
+  const newLoggingClient = (logger: IMockLogger, options: Options = {}): StainlexClient =>
+    newClient({ logger, fetch: () => Promise.resolve(jsonResponse({})), ...options });
+
+  beforeEach(() => {
+    process.env = { ...env };
+    delete process.env[logVariableName];
+  });
+
+  afterEach(() => {
+    process.env = env;
+  });
+
+  test('the default log level is warn', () => {
+    expect(newClient().logLevel).toBe('warn');
+  });
+
+  test('a request is logged at debug when the log level is debug', async () => {
+    const logger = newLogger();
+
+    await newLoggingClient(logger, { logLevel: 'debug' }).get('/foo');
+
+    expect(logger.debug).toHaveBeenCalledWith(expect.stringContaining('sending request'), expect.anything());
+  });
+
+  test('a request is not logged at debug when the log level is info', async () => {
+    const logger = newLogger();
+
+    await newLoggingClient(logger, { logLevel: 'info' }).get('/foo');
+
+    expect(logger.debug).not.toHaveBeenCalled();
+  });
+
+  test('nothing is logged when the log level is off', async () => {
+    const logger = newLogger();
+
+    await newLoggingClient(logger, { logLevel: 'off' }).get('/foo');
+
+    for (const method of Object.values(logger)) {
+      expect(method).not.toHaveBeenCalled();
+    }
+  });
+
+  test('the log variable sets the log level', () => {
+    process.env[logVariableName] = 'debug';
+
+    expect(newClient().logLevel).toBe('debug');
+  });
+
+  test('the log option overrides the log variable', async () => {
+    const logger = newLogger();
+    process.env[logVariableName] = 'debug';
+
+    await newLoggingClient(logger, { logLevel: 'off' }).get('/foo');
+
+    expect(logger.debug).not.toHaveBeenCalled();
+  });
+
+  test('a log variable that is not a level is warned about and the default level is kept', () => {
+    const logger = newLogger();
+    process.env[logVariableName] = 'not a log level';
+
+    const client = newClient({ logger });
+
+    expect(client.logLevel).toBe('warn');
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining(`process.env['${logVariableName}']`));
+  });
+
+  test('a log variable that is not a level draws no warning when the log option is given', () => {
+    const logger = newLogger();
+    process.env[logVariableName] = 'not a log level';
+
+    const client = newClient({ logger, logLevel: 'debug' });
+
+    expect(client.logLevel).toBe('debug');
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  test('a logged request redacts the auth header', async () => {
+    const logger = newLogger();
+
+    await newLoggingClient(logger, { logLevel: 'debug' }).get('/foo', {
+      headers: { Authorization: 'Bearer top-secret-token', 'X-Visible': 'shown' },
+    });
+
+    const logged = JSON.stringify(logger.debug.mock.calls);
+    expect(logged).not.toContain('top-secret-token');
+    expect(logged).toContain('***');
+    expect(logged).toContain('shown');
   });
 });

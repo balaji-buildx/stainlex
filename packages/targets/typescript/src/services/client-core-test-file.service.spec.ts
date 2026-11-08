@@ -7,8 +7,11 @@ import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openap
 import {
   createSdkModelModule,
   ModelNamingService,
+  PaginationKind,
+  ParameterLocation,
   PrimitiveKind,
   type IClientOptionModel,
+  type IPaginationSchemeModel,
   type ISdkModel,
 } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
@@ -82,6 +85,17 @@ function withClient(
   return { ...model, client: { ...model.client, options, environments } };
 }
 
+/** A pagination scheme: the SDK is paginated when the model holds any. */
+const singlePageScheme: IPaginationSchemeModel = {
+  name: 'single_page',
+  kind: PaginationKind.fakePage,
+  description: null,
+  paramLocation: ParameterLocation.query,
+  continuesOnEmptyItems: false,
+  requestProperties: [],
+  responseProperties: [],
+};
+
 describe('ClientCoreTestFileService', () => {
   const runtimeFilesService = new RuntimeFilesService();
   const service = new ClientCoreTestFileService(
@@ -102,13 +116,79 @@ describe('ClientCoreTestFileService', () => {
     apiKeyOption = firstOption;
   });
 
-  it('writes tests/index.test.ts and tests/buildHeaders.test.ts, in path order', async () => {
+  it('writes the client-core tests of an unpaginated SDK with no idempotency header, in path order', async () => {
     const files = await service.buildTestFiles(model);
 
     expect(files.map(({ path }) => path)).toEqual([
       'tests/buildHeaders.test.ts',
       'tests/index.test.ts',
+      'tests/retries.test.ts',
+      'tests/stringifyQuery.test.ts',
     ]);
+  });
+
+  it('an unpaginated SDK has no pagination unit test', async () => {
+    const files = await service.buildTestFiles(model);
+
+    expect(files.map(({ path }) => path)).not.toContain('tests/responses.test.ts');
+  });
+
+  it('a paginated SDK has the pagination helper test, with the client imported by its package', async () => {
+    const files = await service.buildTestFiles({
+      ...model,
+      paginationSchemes: [singlePageScheme],
+    });
+    const responsesTest = files.find(({ path }) => path === 'tests/responses.test.ts');
+
+    expect(responsesTest?.content).toContain("import Acme from 'acme';");
+    expect(responsesTest?.content).toContain('AbstractPage');
+  });
+
+  it('an SDK with no idempotency header has no idempotency unit test', async () => {
+    const files = await service.buildTestFiles(model);
+
+    expect(files.map(({ path }) => path)).not.toContain('tests/idempotency.test.ts');
+  });
+
+  it('an SDK with an idempotency header has the idempotency test, naming that header', async () => {
+    const files = await service.buildTestFiles({
+      ...model,
+      client: { ...model.client, idempotencyHeader: 'Idempotency-Key' },
+    });
+    const idempotencyTest = files.find(({ path }) => path === 'tests/idempotency.test.ts');
+
+    expect(idempotencyTest?.content).toContain('const idempotencyHeader = "Idempotency-Key";');
+    expect(idempotencyTest?.content).toContain("import Acme from 'acme';");
+  });
+
+  it('writes the log variable into the environment variables fill of index.test.ts', async () => {
+    const content = await buildIndexTest(model);
+
+    expect(content).toContain('const logVariableName = "ACME_LOG";');
+  });
+
+  it('sets the required options in every test that builds a client', async () => {
+    const files = await service.buildTestFiles({ ...model, paginationSchemes: [singlePageScheme] });
+
+    for (const path of [
+      'tests/index.test.ts',
+      'tests/retries.test.ts',
+      'tests/responses.test.ts',
+    ]) {
+      expect(files.find((file) => file.path === path)?.content, path).toContain(
+        "apiKey: 'My API Key',",
+      );
+    }
+  });
+
+  it('retries.test.ts pins the first retry to X-Stainless-Retry-Count 1 and a timeout to its error', async () => {
+    const files = await service.buildTestFiles(model);
+    const retriesTest = files.find(({ path }) => path === 'tests/retries.test.ts');
+
+    expect(retriesTest?.content).toContain(
+      'a 503 then 200 is retried once with X-Stainless-Retry-Count 1',
+    );
+    expect(retriesTest?.content).toContain('APIConnectionTimeoutError');
   });
 
   it('a filled template holds no @stainlex-slot marker', async () => {

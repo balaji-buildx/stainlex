@@ -362,7 +362,16 @@ describe('M2c task 120: a runtime that fails is recorded, never thrown (D64)', (
   });
 });
 
-describe('M2c task 125: the client-core unit tests pass with no mock server running (Gate TS-8)', () => {
+/** The client-core unit tests the acme M1 SDK ships: it has pages, and no idempotency header. */
+const clientCoreTestFiles = [
+  'tests/buildHeaders.test.ts',
+  'tests/index.test.ts',
+  'tests/responses.test.ts',
+  'tests/retries.test.ts',
+  'tests/stringifyQuery.test.ts',
+];
+
+describe('M2c tasks 125 and 126: the client-core unit tests pass with no mock server running (Gate TS-8)', () => {
   const scenarioDirectory = join(scratchRoot, 'gate-ts-8-client-core');
   /** The SDK's `node_modules`: a link to stainlex's installation, which holds its devDependencies. */
   let nodeModulesLink = '';
@@ -380,7 +389,7 @@ describe('M2c task 125: the client-core unit tests pass with no mock server runn
     // `TEST_API_BASE_URL` names an address nothing listens on: a client-core test that read it would fail.
     jestRun = await runBin(
       'jest/bin/jest',
-      ['--ci', '--maxWorkers=2', 'tests/index.test.ts', 'tests/buildHeaders.test.ts'],
+      ['--ci', '--maxWorkers=2', ...clientCoreTestFiles],
       outputPath,
       { TEST_API_BASE_URL: 'http://127.0.0.1:9' },
     );
@@ -394,9 +403,14 @@ describe('M2c task 125: the client-core unit tests pass with no mock server runn
     rmSync(scenarioDirectory, { recursive: true, force: true });
   });
 
-  it('the acme SDK has tests/index.test.ts and tests/buildHeaders.test.ts', () => {
-    expect(existsSync(join(outputPath, 'tests/index.test.ts'))).toBe(true);
-    expect(existsSync(join(outputPath, 'tests/buildHeaders.test.ts'))).toBe(true);
+  it('the acme SDK has the client-core tests', () => {
+    for (const path of clientCoreTestFiles) {
+      expect(existsSync(join(outputPath, path)), path).toBe(true);
+    }
+  });
+
+  it('an SDK with no idempotency header has no idempotency unit test', () => {
+    expect(existsSync(join(outputPath, 'tests/idempotency.test.ts'))).toBe(false);
   });
 
   it('it passes with no mock running', () => {

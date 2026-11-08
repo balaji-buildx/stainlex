@@ -66,17 +66,19 @@ export class ClientCoreTestFileService {
   async buildTestFiles(model: ISdkModel): Promise<IOutputFile[]> {
     const fills = this.listSlotFills(model);
     return Promise.all(
-      clientCoreTestTemplates.map(async ({ path, slots }) => {
-        const template = await readFile(join(testTemplateDirectory, path), 'utf8');
-        return {
-          path: `${sdkTestDirectory}${path}`,
-          content: this.clientBaseTemplateService.fillTemplate(
-            this.runtimeFilesService.renamePlaceholders(template, model.client.className),
-            slots,
-            fills.filter(({ slot }) => slots.includes(slot)),
-          ),
-        };
-      }),
+      clientCoreTestTemplates
+        .filter(({ isWrittenFor }) => isWrittenFor === undefined || isWrittenFor(model))
+        .map(async ({ path, slots }) => {
+          const template = await readFile(join(testTemplateDirectory, path), 'utf8');
+          return {
+            path: `${sdkTestDirectory}${path}`,
+            content: this.clientBaseTemplateService.fillTemplate(
+              this.runtimeFilesService.renamePlaceholders(template, model.client.className),
+              slots,
+              fills.filter(({ slot }) => slots.includes(slot)),
+            ),
+          };
+        }),
     );
   }
 
@@ -117,6 +119,10 @@ export class ClientCoreTestFileService {
         slot: ClientCoreTestSlot.testEnvironmentVariables,
         code: this.renderEnvironmentVariables(model),
       },
+      {
+        slot: ClientCoreTestSlot.testIdempotencyHeader,
+        code: `const idempotencyHeader = ${JSON.stringify(client.idempotencyHeader)};`,
+      },
     ];
   }
 
@@ -133,6 +139,7 @@ export class ClientCoreTestFileService {
       `const baseUrlCase: IBaseUrlCase = { variableName: ${JSON.stringify(`${client.environmentVariablePrefix}_BASE_URL`)}, isRequired: ${String(client.environments.length === 0)} };`,
       this.renderCases('environmentCases', 'IEnvironmentCase', this.listEnvironmentCases(client)),
       this.renderCases('optionCases', 'IOptionCase', this.listOptionCases(model)),
+      `const logVariableName = ${JSON.stringify(`${client.environmentVariablePrefix}_LOG`)};`,
     ].join('\n');
   }
 
