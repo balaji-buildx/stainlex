@@ -73,6 +73,13 @@ export class TestValueMatchService {
    * refuses an example that is valid but can accept one that matches no variant when exactly one
    * unjudgeable variant stands in for it.
    *
+   * The example is written into the test as it is, so it must also match without coercion: a
+   * coerced parameter's mock accepts `true` or `1689520412000` for a `string` and `'true'` for a
+   * `boolean`, but the TypeScript type the literal is written against does not (M2c task 138). A
+   * value derived from the type is written in the type's own kind, so only an example is judged
+   * twice. Whether Stainless writes such an example converted, or leaves it out, is UNCONFIRMED;
+   * stainlex derives the value instead.
+   *
    * @param example - the spec example, `IParameterModel.example` or `IPropertyModel.example`.
    * @param type - the type of the parameter or property it documents.
    * @param matchScope - where the value is written, and whether the mock coerces it; its
@@ -89,7 +96,10 @@ export class TestValueMatchService {
       return null;
     }
     const value = this.toExampleValue(example);
-    return this.matches(value, type, { ...matchScope, isOneOfExclusive: true }) ? value : null;
+    const isMockValid = this.matches(value, type, { ...matchScope, isOneOfExclusive: true });
+    const isLiteralValid =
+      !matchScope.isCoerced || this.matches(value, type, { ...matchScope, isCoerced: false });
+    return isMockValid && isLiteralValid ? value : null;
   }
 
   /**

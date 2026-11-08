@@ -407,5 +407,18 @@ describe('TestValueMatchService (T8b)', () => {
       expect(service.toValidExample('ab', union, scope)).toBeNull();
       expect(service.toValidExample('ac', union, scope)).toEqual(scalar('ac'));
     });
+
+    it('refuses a coerced parameter example whose own JSON kind is not its type, which the mock alone would accept (task 138)', () => {
+      const coerced: ITestValueMatchScope = { ...scope, isCoerced: true };
+
+      expect(
+        service.toValidExample(1689520412000, primitive(PrimitiveKind.string), coerced),
+      ).toBeNull();
+      expect(service.toValidExample(true, primitive(PrimitiveKind.string), coerced)).toBeNull();
+      expect(service.toValidExample('true', primitive(PrimitiveKind.boolean), coerced)).toBeNull();
+      expect(service.toValidExample('2', primitive(PrimitiveKind.string), coerced)).toEqual(
+        scalar('2'),
+      );
+    });
   });
 });
