@@ -331,6 +331,14 @@ describe('BaseStainlexClient requests', () => {
     expect(server.requests[0]?.url).toBe('https://api.example.invalid/items?cursor=c1&limit=10');
   });
 
+  it('a per-request path replaces the method path, as the reference SDK spreads the call options last', async () => {
+    const server = scriptServer();
+
+    await settle(buildClient(server.fetch).get('/items', { path: '/_stainless_unknown_path' }));
+
+    expect(server.requests[0]?.url).toBe('https://api.example.invalid/_stainless_unknown_path');
+  });
+
   it('raises APIUserAbortError when the caller aborts while the body is read', async () => {
     const caller = new AbortController();
     const respondWithEndlessBody: Fetch = (_url, init) =>

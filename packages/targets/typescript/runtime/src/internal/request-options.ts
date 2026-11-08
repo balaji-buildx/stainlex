@@ -13,6 +13,13 @@ export type FinalRequestOptions = RequestOptions & { method: HTTPMethod; path: s
 
 export type RequestOptions = {
   /**
+   * The URL path for the request, in place of the one the method sends to.
+   *
+   * @example "/v1/foo"
+   */
+  path?: string;
+
+  /**
    * Values appended to the URL's query string. An array becomes one comma-separated value.
    */
   query?: object | undefined | null;

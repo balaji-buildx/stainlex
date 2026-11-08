@@ -38,6 +38,16 @@ describe('RuntimeFilesService', () => {
     expect(paths).toEqual([...paths].sort());
   });
 
+  it('ships internal/builtin-types.ts, where the reference SDK keeps Fetch, RequestInfo, RequestInit and Response', async () => {
+    const files = await runtimeFilesService.readRuntimeFiles('Acme', false, []);
+    const builtinTypes = files.find(({ path }) => path === 'src/internal/builtin-types.ts');
+
+    expect(builtinTypes?.content).toContain('export type Fetch =');
+    expect(builtinTypes?.content).toContain('_RequestInfo as RequestInfo');
+    expect(builtinTypes?.content).toContain('_RequestInit as RequestInit');
+    expect(builtinTypes?.content).toContain('_Response as Response');
+  });
+
   it('ships no WebSocket runtime file to an SDK without a websocket method', async () => {
     const paths = (await runtimeFilesService.readRuntimeFiles('Acme', false, [])).map(
       ({ path }) => path,
