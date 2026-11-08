@@ -1,6 +1,7 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
+import { readmeFilePath } from '../constants/readme-check.constant.js';
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
 import type { ReadmeAdvancedSectionService } from './readme-advanced-section.service.js';
 import type { ReadmeExampleCallService } from './readme-example-call.service.js';
@@ -58,7 +59,7 @@ export class ReadmeFileService {
     const sections = this.buildSections(context).filter(
       (section): section is string => section !== null,
     );
-    return { path: 'README.md', content: `${sections.join('\n\n')}\n` };
+    return { path: readmeFilePath, content: `${sections.join('\n\n')}\n` };
   }
 
   /**

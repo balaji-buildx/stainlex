@@ -12,6 +12,7 @@ import { LicenseFileService } from './services/license-file.service.js';
 import { MigrationFileService } from './services/migration-file.service.js';
 import { MockSpecFileService } from './services/mock-spec-file.service.js';
 import { OrganisationFilesService } from './services/organisation-files.service.js';
+import { ReadmeBlockUnitService } from './services/readme-block-unit.service.js';
 import { ReadmeAdvancedSectionService } from './services/readme-advanced-section.service.js';
 import { ReadmeExampleCallService } from './services/readme-example-call.service.js';
 import { ReadmeFileService } from './services/readme-file.service.js';
@@ -56,6 +57,7 @@ export function createArtefactsModule(
     migrationFileService: new MigrationFileService(typeScriptPackageFilesService),
     mockSpecFileService: new MockSpecFileService(specPointerService),
     organisationFilesService: new OrganisationFilesService(),
+    readmeBlockUnitService: new ReadmeBlockUnitService(typeScriptPackageFilesService),
     readmeExampleCallService,
     readmeFileService: new ReadmeFileService(
       readmeExampleCallService,

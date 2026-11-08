@@ -29,6 +29,7 @@ import type { ILintWithInputs } from './interfaces/i-lint-with-inputs.js';
 import type { IPackageManifest } from './interfaces/i-package-manifest.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { ITargetBuildParts } from './interfaces/i-target-build-parts.js';
+import type { ITargetCheckWiring } from './interfaces/i-target-check-wiring.js';
 import { BuildInputService } from './services/build-input.service.js';
 import { BuildOutcomeService } from './services/build-outcome.service.js';
 import { BuildSourceService } from './services/build-source.service.js';
@@ -40,7 +41,9 @@ import { ConformanceRunnerService } from './services/conformance-runner.service.
 import { EnvService } from './services/env.service.js';
 import { LintWatchService } from './services/lint-watch.service.js';
 import { NodeFileWatcher } from './services/node.file-watcher.js';
+import { ReadmeBlockCheckService } from './services/readme-block-check.service.js';
 import { TargetBuildService } from './services/target-build.service.js';
+import { TargetCheckService } from './services/target-check.service.js';
 import { WorkspaceRelativePathService } from './services/workspace-relative-path.service.js';
 import { WorkspaceService } from './services/workspace.service.js';
 
@@ -88,13 +91,12 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     {
       writers,
       typeScriptWriter: typescriptModule.typeScriptWriter,
-      mockServer: createMockServerModule(childProcessService).mockServer,
       generatorVersion: version,
       specPointerService: openapiModule.specPointerService,
     },
     typescriptModule.typeScriptNamingService,
     writerKitModule,
-    checkCommandRunnerService,
+    { checkCommandRunnerService, childProcessService },
   );
   const workspaceRelativePathService = new WorkspaceRelativePathService();
   const buildService = createBuildService(
@@ -126,29 +128,46 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
 }
 
 /**
- * Wires the target builds: the writers, the artefacts, the output writer and the check runner.
+ * Wires the target builds: the writers, the artefacts, the output writer and the target checks.
  *
- * @param targetParts - the writers, the mock server, the version and the spec pointer service.
+ * @param targetParts - the writers, the version and the spec pointer service.
  * @param typeScriptNamingService - the writer's naming service, which the README cases names with.
  * @param writerKitModule - the output file writer.
- * @param checkCommandRunnerService - runs every check command through the one child-process
- *   service, so `stop` can kill it.
+ * @param checkWiring - the check runner and the child-process service: every check command, the
+ *   README block check's compiler and the mock server run through the one child-process service,
+ *   so `stop` can kill them.
  * @returns the target build service.
  */
 function createTargetBuildService(
   targetParts: Pick<
     ITargetBuildParts,
-    'writers' | 'typeScriptWriter' | 'mockServer' | 'generatorVersion' | 'specPointerService'
+    'writers' | 'typeScriptWriter' | 'generatorVersion' | 'specPointerService'
   >,
   typeScriptNamingService: TypeScriptNamingService,
   writerKitModule: IWriterKitModule,
-  checkCommandRunnerService: CheckCommandRunnerService,
+  checkWiring: ITargetCheckWiring,
 ): TargetBuildService {
+  const artefactsModule = createArtefactsModule(
+    typeScriptNamingService,
+    targetParts.specPointerService,
+  );
+  const { checkCommandRunnerService, childProcessService } = checkWiring;
   return new TargetBuildService({
     ...targetParts,
-    artefactsModule: createArtefactsModule(typeScriptNamingService, targetParts.specPointerService),
+    artefactsModule,
     outputFileWriterService: writerKitModule.outputFileWriterService,
-    checkCommandRunnerService,
+    targetCheckService: new TargetCheckService({
+      typeScriptWriter: targetParts.typeScriptWriter,
+      typeScriptPackageFilesService: artefactsModule.typeScriptPackageFilesService,
+      checkCommandRunnerService,
+      readmeBlockCheckService: new ReadmeBlockCheckService(
+        artefactsModule.readmeBlockUnitService,
+        childProcessService,
+        checkCommandRunnerService,
+        checkCommandTimeoutMs,
+      ),
+      mockServer: createMockServerModule(childProcessService).mockServer,
+    }),
   });
 }
 

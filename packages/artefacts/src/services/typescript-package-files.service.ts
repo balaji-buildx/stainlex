@@ -10,6 +10,10 @@ import {
 } from '@stainlex/target-typescript';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
+import {
+  readmeCheckTsconfig,
+  readmeCheckTsconfigFileName,
+} from '../constants/readme-check.constant.js';
 import { sdkBuildAllScript, sdkBuildScript } from '../constants/sdk-build-script.constant.js';
 import {
   buildBootstrapScript,
@@ -182,9 +186,10 @@ export class TypeScriptPackageFilesService {
    *
    * @param model - the SDK model, which names the package.
    * @param context - the SDK directory, the directory these configs go in, and the toolchain.
-   * @returns `jest.config.json` and `tsconfig.json`, with paths relative to
-   *   `context.configDirectory`. The checks run in that directory, where `tsc -p tsconfig.json` and
-   *   `jest` each find their config.
+   * @returns `jest.config.json`, `tsconfig.json` and `tsconfig.readme.json`, with paths relative
+   *   to `context.configDirectory`. The checks run in that directory, where `tsc -p tsconfig.json`
+   *   and `jest` each find their config, and the README block check runs
+   *   `tsc -p tsconfig.readme.json`.
    * @throws MissingPackageNameException when `targets.typescript.package_name` is absent.
    * @remarks
    * - The tsconfig extends the SDK's own, so it checks exactly the SDK's files with its options,
@@ -252,6 +257,7 @@ export class TypeScriptPackageFilesService {
     return [
       { path: checkJestConfigFileName, content: toJson(checkJestConfig) },
       { path: tsconfigFileName, content: toJson(checkTsconfig) },
+      { path: readmeCheckTsconfigFileName, content: toJson(readmeCheckTsconfig) },
     ];
   }
 

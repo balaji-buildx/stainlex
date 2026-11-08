@@ -214,8 +214,9 @@ edit; the machine-applicable patch is unbuilt (Must do, Beyond Stainless). `Read
   [D28](../06-decisions/decision-log-phase-1.md)), owned by [F1](f01-openapi-ingestion.md). `Security/SchemeNotFound` (Error,
   [F11](f11-authentication.md)) is raised from M0 for a `client_settings.opts.*.auth.security_scheme`
   naming no scheme in the spec (G44).
-- **Deviation.** M0 does not type-check the README example, so it never raises
-  `ReadmeExample/TypeCheckFailed`. Since M1a (G47-I3) the SDK model resolves the example, so `lint`
+- **Deviation (closed in M2c task 133b, 2026-11-08).** M0 did not type-check the README example, so
+  it never raised `ReadmeExample/TypeCheckFailed`; the build now type-checks each README block and
+  raises it per failing block ([F34](f34-readme-and-repo-scaffolding.md)). Since M1a (G47-I3) the SDK model resolves the example, so `lint`
   and `build` both report one that does not fit: `ReadmeExample/EndpointNotConfigured` (Error),
   `ReadmeExample/UnknownProperty` and `ReadmeExample/MissingParam` (Notes). The M0 exception
   `invalidReadmeExample` is gone.

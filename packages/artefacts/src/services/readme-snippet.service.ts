@@ -2,16 +2,11 @@ import type { ReadmeExampleSlotName } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import type { TypeScriptNamingService } from '@stainlex/target-typescript';
 
+import { closingFence, typeScriptFence } from '../constants/readme-fence.constant.js';
 import type { IReadmeOptionExampleText } from '../interfaces/i-readme-option-example-text.js';
 import type { IReadmeExampleCall } from '../interfaces/i-readme-example-call.js';
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
 import type { IReadmeSlotCall } from '../interfaces/i-readme-slot-call.js';
-
-/** The fence that opens a TypeScript code block in the README. */
-const typeScriptFence = '```ts';
-
-/** The fence that closes any code block. */
-const closingFence = '```';
 
 /** The slot every other slot inherits from. */
 const defaultSlot: ReadmeExampleSlotName = 'default';

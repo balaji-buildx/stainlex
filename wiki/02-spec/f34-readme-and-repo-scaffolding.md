@@ -61,6 +61,14 @@ the CI workflows, and `.stats.yml`. Every file is generated deterministically an
     row for the key.
   - Every example is type-checked against the generated SDK during the build; a failing example is a
     diagnostic, never a broken README ([P6](../01-principles/principles.md)).
+    *Built 2026-11-08 (M2c task 133b, OD-61).* After a passing lint step, each TypeScript block of
+    the shipped README becomes a unit `readme/<n>.ts` in the check-only directory (never in the SDK),
+    behind a preamble: the package import when the block has none, and `declare const client` when
+    the block does not create the client. One tsc run over every unit, under a check-only
+    `tsconfig.readme.json` that extends the check tsconfig and sets `module: es2022` for top-level
+    `await`. Each failing block is one `ReadmeExample/TypeCheckFailed` (Error) naming the block, its
+    heading and the `README.md` line of each error. Like `TestCommandError`, the build reports
+    failing; unlike it, the SDK and its README are still written.
 - **`api.md`.** Grouped by resource and sub-resource. Each group lists its types, then its methods; each
   method line shows the HTTP verb and path and links to its source file
   ([openai-python api.md](https://raw.githubusercontent.com/openai/openai-python/main/api.md)).

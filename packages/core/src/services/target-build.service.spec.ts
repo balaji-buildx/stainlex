@@ -11,11 +11,23 @@ import {
   OutputWriteFailedException,
   TargetCheckStep,
 } from '@stainlex/writer-kit';
-import { afterAll, afterEach, describe, expect, it, type MockInstance, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  vi,
+} from 'vitest';
 
 import { createStainlexCore } from '../core.module.js';
+import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
+import { createAcmeBuildRequest } from './acme-model.spec-support.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
+import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 import { replaceOnce } from '../../../../test/support/replace-once.mjs';
 
 const fixtureDirectory = fileURLToPath(
@@ -241,8 +253,9 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
   let mockServerStart: MockInstance<IMockServer['start']>;
 
   /**
-   * Replaces the check runner and the mock server with fakes that start nothing, and records the
-   * steps run in `stepsRun` and the mock server's starts in `mockServerStart`.
+   * Replaces the check runner, the README block check and the mock server with fakes that start
+   * nothing, and records the steps run in `stepsRun` and the mock server's starts in
+   * `mockServerStart`.
    *
    * @param passingSteps - the steps the fake check runner reports as passed.
    */
@@ -252,6 +265,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
       stepsRun.push(step);
       return Promise.resolve(passingSteps.includes(step));
     });
+    vi.spyOn(ReadmeBlockCheckService.prototype, 'check').mockResolvedValue();
     mockServerStart = vi
       .spyOn(PrismMockServer.prototype, 'start')
       .mockResolvedValue({ baseUrl: 'http://127.0.0.1:1', stop: () => Promise.resolve() });
@@ -430,5 +444,211 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
     expect(tests).toMatch(
       /\/\/ skipped: needs fixtures\n\s*test\.skip\('create: only required params', async \(\) => \{\}\);/,
     );
+  });
+});
+
+/**
+ * Gate TS-6 (OD-61, OD-63): every TypeScript block of the README is type-checked against the built
+ * SDK, one unit per block in the check directory, by one real tsc. One build turns on every section
+ * Task 132 added; lint and test are faked so only the README tsc starts. The `headline` slot's
+ * `response_property` names a property the response does not have, which nothing before the check
+ * catches: the usage block logs `response.nope`.
+ */
+describe('TargetBuildService: README blocks type-check against the built SDK (F34, Gate TS-6)', () => {
+  const core = createStainlexCore({
+    clock: { now: () => new Date(0) },
+    random: { nextFloat: () => 0.5 },
+  });
+  const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-readme-blocks-'));
+  const directory = join(temporaryRoot, 'cards');
+  let outcome: IBuildOutcome;
+  let readme = '';
+
+  /** A cards API: a cursor-id list, and a retrieve and replace of a model used on both sides. */
+  const cardsSpec = [
+    'openapi: 3.0.3',
+    'info: { title: Cards, version: 1.0.0 }',
+    'paths:',
+    '  /cards:',
+    '    get:',
+    '      parameters:',
+    '        - { name: starting_after, in: query, schema: { type: string } }',
+    '      responses:',
+    '        "200":',
+    '          description: A page of cards.',
+    '          content:',
+    '            application/json:',
+    '              schema:',
+    '                type: object',
+    '                required: [data, has_more]',
+    '                properties:',
+    "                  data: { type: array, items: { $ref: '#/components/schemas/Card' } }",
+    '                  has_more: { type: boolean }',
+    '  /cards/{card_id}:',
+    '    get:',
+    '      parameters:',
+    '        - { name: card_id, in: path, required: true, schema: { type: string } }',
+    '      responses:',
+    '        "200":',
+    '          description: A card.',
+    '          content:',
+    '            application/json:',
+    "              schema: { $ref: '#/components/schemas/Card' }",
+    '    put:',
+    '      parameters:',
+    '        - { name: card_id, in: path, required: true, schema: { type: string } }',
+    '      requestBody:',
+    '        content:',
+    '          application/json:',
+    '            schema:',
+    '              type: object',
+    '              required: [card]',
+    "              properties: { card: { $ref: '#/components/schemas/Card' } }",
+    '      responses:',
+    '        "200":',
+    '          description: A card.',
+    '          content:',
+    '            application/json:',
+    "              schema: { $ref: '#/components/schemas/Card' }",
+    'components:',
+    '  schemas:',
+    '    Card:',
+    '      type: object',
+    '      required: [id, label]',
+    '      properties:',
+    '        id: { type: string, readOnly: true }',
+    '        label: { type: string }',
+    '',
+  ].join('\n');
+
+  /**
+   * Every README slot Task 132 renders, the browser opt-in, a cursor-id pagination scheme, and a
+   * `headline` whose `response_property` the card does not have.
+   */
+  const cardsConfig = [
+    'organization: { name: acme, docs: https://docs.acme.example, contact: dev@acme.example }',
+    'environments: { production: https://api.acme.example }',
+    'client_settings:',
+    '  opts:',
+    '    api_key: { type: string, read_env: ACME_API_KEY }',
+    'pagination:',
+    '  - name: cursor_id_page',
+    '    type: cursor_id',
+    '    request:',
+    '      starting_after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_id_param } }',
+    '    response:',
+    '      data:',
+    '        type: array',
+    '        x-stainless-pagination-property: { purpose: items }',
+    '        items:',
+    '          type: object',
+    '          properties:',
+    '            id: { type: string, x-stainless-pagination-property: { purpose: cursor_item_id } }',
+    '      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }',
+    'resources:',
+    '  cards:',
+    '    models: { card: Card }',
+    '    methods:',
+    '      list: get /cards',
+    '      retrieve: get /cards/{card_id}',
+    '      replace: put /cards/{card_id}',
+    'readme:',
+    '  example_requests:',
+    "    headline: { endpoint: 'get /cards/{card_id}', params: { card_id: c1 }, response_property: nope }",
+    "    default: { endpoint: 'put /cards/{card_id}', params: { card_id: c1, card: { id: c1, label: Gold } } }",
+    "    errors: { endpoint: 'get /cards/{card_id}', params: { card_id: c1 } }",
+    "    raw_response: { endpoint: 'get /cards/{card_id}', params: { card_id: c1 } }",
+    "    default_headers: { endpoint: 'get /cards/{card_id}', params: { card_id: c1 } }",
+    "    http_agent: { endpoint: 'get /cards/{card_id}', params: { card_id: c1 } }",
+    "    nested_params: { endpoint: 'put /cards/{card_id}', params: { card_id: c1, card: { label: Gold } } }",
+    '    pagination: { endpoint: get /cards, assign_to: card }',
+    'targets:',
+    '  typescript:',
+    '    package_name: acme',
+    '    options:',
+    '      browser: { state: dangerous_allow }',
+    '',
+  ].join('\n');
+
+  /** The README's TypeScript blocks, without their fences. */
+  function readmeBlocks(): string[] {
+    return readme
+      .split('```ts\n')
+      .slice(1)
+      .map((block) => block.split('```')[0] ?? '');
+  }
+
+  /** The `ReadmeExample/TypeCheckFailed` findings of the build. */
+  function typeCheckFailures(): IBuildOutcome['diagnostics'] {
+    return outcome.diagnostics.filter(({ code }) => code === 'ReadmeExample/TypeCheckFailed');
+  }
+
+  beforeAll(async () => {
+    cpSync(fixtureDirectory, directory, { recursive: true });
+    writeFileSync(join(directory, 'openapi.yml'), cardsSpec);
+    writeFileSync(join(directory, 'stainless.yml'), cardsConfig);
+    vi.spyOn(CheckCommandRunnerService.prototype, 'run').mockResolvedValue(true);
+    outcome = await core.build({ ...createAcmeBuildRequest(directory), isTestStepSkipped: true });
+    vi.restoreAllMocks();
+    readme = readFileSync(join(directory, 'out/typescript/README.md'), 'utf8');
+  }, 180_000);
+
+  afterAll(() => {
+    rmSync(temporaryRoot, { recursive: true, force: true });
+  });
+
+  it('renders every section Task 132 added, each with its block (OD-63)', () => {
+    for (const heading of [
+      '## Usage',
+      '### Nested params',
+      '## Handling errors',
+      '### Retries',
+      '### Timeouts',
+      '## Pagination',
+      '### Raw responses',
+      '### Logging',
+      '### Calling an endpoint that has no method',
+      '### Configuring the HTTP client',
+      '### Default headers',
+      '### Browser support',
+    ]) {
+      expect(readme, heading).toContain(heading);
+    }
+    expect(readme).toContain('dangerouslyAllowBrowser: true');
+    // One block per section, two for pagination.
+    expect(readmeBlocks()).toHaveLength(13);
+  });
+
+  it('type-checks every block of every section: the usage block logging response.nope is the only failure', () => {
+    expect(typeCheckFailures().map(({ message }) => message)).toEqual([
+      expect.stringMatching(/^README block 1 \(Usage\) does not type-check: /),
+    ]);
+  });
+
+  it('the both-sided model readOnly request example compiles against the XParam types (OD-63, pinned)', () => {
+    const call = "client.cards.replace('c1', { card: { label: 'Gold' } }";
+    const blocks = readmeBlocks();
+    const retries = blocks.find((block) => block.includes('maxRetries: 0'));
+    const timeouts = blocks.find((block) => block.includes('timeout: 20 * 1000'));
+
+    expect(retries).toContain(`${call}, { maxRetries: 5 })`);
+    expect(timeouts).toContain(`${call}, { timeout: 5 * 1000 })`);
+    expect(typeCheckFailures().map(({ message }) => message)).not.toContainEqual(
+      expect.stringMatching(/\((Retries|Timeouts)\)/),
+    );
+  });
+
+  it('a block calling an unknown property raises ReadmeExample/TypeCheckFailed and the README still builds', () => {
+    const readmeLine = readme.split('\n').indexOf('  console.log(response.nope);') + 1;
+
+    expect(typeCheckFailures()[0]).toMatchObject({
+      severity: 'error',
+      target: 'typescript',
+      location: { spec: null, config: null },
+    });
+    expect(typeCheckFailures()[0]?.message).toContain(`README.md:${readmeLine}:`);
+    expect(typeCheckFailures()[0]?.message).toContain("Property 'nope' does not exist");
+    expect(outcome).toMatchObject({ error: null, failedTargets: [], isFailing: true });
+    expect(outcome.writtenTargets.map(({ target }) => target)).toEqual(['typescript']);
   });
 });

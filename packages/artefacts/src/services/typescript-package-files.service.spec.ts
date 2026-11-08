@@ -505,8 +505,20 @@ describe('TypeScriptPackageFilesService', () => {
       return JSON.parse(content);
     }
 
-    it('writes jest.config.json and tsconfig.json, names Jest and tsc find on their own', () => {
-      expect(checkFiles.map((file) => file.path)).toEqual(['jest.config.json', 'tsconfig.json']);
+    it('writes jest.config.json and tsconfig.json, names Jest and tsc find on their own, and the README check tsconfig', () => {
+      expect(checkFiles.map((file) => file.path)).toEqual([
+        'jest.config.json',
+        'tsconfig.json',
+        'tsconfig.readme.json',
+      ]);
+    });
+
+    it('checks the README units under the check tsconfig, as ES modules so top-level await compiles (Gate TS-6, OD-61)', () => {
+      expect(parseCheckFile('tsconfig.readme.json')).toEqual({
+        extends: './tsconfig.json',
+        compilerOptions: { module: 'es2022' },
+        include: ['readme/*.ts'],
+      });
     });
 
     it("extends the SDK's tsconfig and adds only where its @types devDependencies live", () => {

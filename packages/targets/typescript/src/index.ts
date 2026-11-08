@@ -1,6 +1,9 @@
 export { topLevelFilePath } from './constants/resource-file-paths.constant.js';
 export { findWrittenStreaming } from './constants/streaming-method.constant.js';
-export { typescriptTarget } from './constants/typescript-target.constant.js';
+export {
+  typescriptCompilerCommand,
+  typescriptTarget,
+} from './constants/typescript-target.constant.js';
 export { typeScriptCommentMarker } from './constants/typescript-comment-marker.constant.js';
 export { hasWrittenWebSocketMethod } from './constants/web-socket-method.constant.js';
 export {
