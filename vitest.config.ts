@@ -26,7 +26,10 @@ const processSpecs = [
  * later group (`sequence.groupOrder`) and one file at a time in a single fork, so a Prism start or a
  * Jest run is never starved of CPU by the parallel unit files and its time limits hold (ledger issue
  * P-flake). `e2e` runs the CLI against fixtures from `test/e2e`, and is kept apart because
- * it is slower and needs a built CLI. `parity` compares a real Stainless-generated SDK with the one
+ * it is slower and needs a built CLI. It too runs one file at a time in a single fork: the M2a
+ * conformance suite and the M2c runtime matrix both run the conformance scenarios, and every run
+ * rebuilds the checkout's one `packages/conformance/.fixtures/` (D78), so two files at once delete
+ * each other's compiled drivers mid-run. `parity` compares a real Stainless-generated SDK with the one
  * stainlex generates (D26). It needs a spec fetched once by `pnpm parity:fetch`, so it is not part of
  * `pnpm check`.
  */
@@ -77,6 +80,9 @@ export default defineConfig({
           include: ['test/e2e/**/*.spec.ts'],
           // The suite's scratch copies (fixtures and the SDKs built from them) are never specs.
           exclude: [...configDefaults.exclude, 'test/e2e/.tmp/**'],
+          // One file at a time: the suites that run conformance share its built fixtures.
+          pool: 'forks',
+          poolOptions: { forks: { singleFork: true } },
         },
       },
       {
