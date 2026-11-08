@@ -473,7 +473,7 @@ describe('the resource tree in TypeScript (F6)', () => {
           expect.objectContaining({
             kind: UnwritableShapeKind.clientMemberCollision,
             owner: 'F21 (phase 2)',
-            description: `model ${name}: ${name} is already a member of the client namespace`,
+            description: `model ${name}: ${name} collides with a runtime export of the SDK`,
           }),
         ]),
       );

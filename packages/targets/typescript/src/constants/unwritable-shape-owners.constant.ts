@@ -54,6 +54,7 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.pathTransportTypeMismatch]: 'F10 (phase 2)',
   [UnwritableShapeKind.nestingDepth]: 'F21 (phase 2)',
   [UnwritableShapeKind.unsatisfiableComposition]: 'F35 (phase 2)',
+  [UnwritableShapeKind.emptyUnion]: 'F21 (phase 2)',
   [UnwritableShapeKind.testValue]: 'F35 (phase 2)',
   [UnwritableShapeKind.webSocketPathParameter]: 'F14 (M3)',
   [UnwritableShapeKind.webSocketEventShape]: 'F14 (M3)',

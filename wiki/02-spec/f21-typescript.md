@@ -373,3 +373,14 @@ each keeps its refusal (P1) and waits for F21 in phase 2. Each is UNCONFIRMED (D
 - A union that loses every variant to the `typescript` target is no longer refused: its holder (a property, a
   body field or a union variant) is omitted from the written model like an excluded member
   (`MemberExclusionService`). The kind `emptyUnion` is deleted. No observed instance exists.
+
+**2026-11-08 (M2c task 116 fix round 1, OD-72): empty unions are omitted where a holder can be omitted, refused where not.**
+This corrects the 2026-11-08 task 116 note above, which said the kind `emptyUnion` was deleted.
+- A property, body field, parameter or union variant whose union loses every variant to `typescript`, or a list of
+  such unions, is omitted from the written model, as an excluded member is.
+- Where nothing can be omitted (a response type, `additionalProperties`, an unmerged part, or a declared model that is
+  a union), the shape is refused as `Unsupported/NotYetWritten` of kind `emptyUnion`, owner F21 (phase 2), and is
+  never written as an empty or stray `|` type (P1). No source shows what Stainless writes there (UNCONFIRMED, D38).
+- A model or top-level resource named `Errors`, `JSONLDecoder`, `Stream` or `VERSION` is refused as
+  `clientMemberCollision` with the text "collides with a runtime export of the SDK". It is refused wherever it is
+  declared, whether or not that layout imports the name: conservative, UNCONFIRMED.

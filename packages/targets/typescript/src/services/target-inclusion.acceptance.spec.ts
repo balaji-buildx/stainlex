@@ -5,9 +5,17 @@ import { join } from 'node:path';
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue, type IDiagnostic } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
-import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
+import {
+  createSdkModelModule,
+  type IMethodModel,
+  type IModelDefinition,
+  type ISdkModel,
+  type IUnionTypeReference,
+  PrimitiveKind,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import type { IOutputFile } from '@stainlex/writer-kit';
+import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
@@ -48,6 +56,99 @@ interface ISpecInclusions {
   /** The `list` method entry of the config; its shorthand by default. */
   listMethod?: string;
 }
+
+/** A union whose only variant TypeScript excludes: once the exclusion is applied it keeps none. */
+const emptiedUnion: IUnionTypeReference = {
+  kind: TypeReferenceKind.union,
+  variants: [
+    {
+      name: 'Gone',
+      type: {
+        kind: TypeReferenceKind.primitive,
+        primitive: PrimitiveKind.string,
+        format: null,
+        constraints: null,
+        isNullable: false,
+        isRecursionCut: false,
+      },
+      discriminatorValue: null,
+      deprecation: null,
+      reference: null,
+      excludedTargets: ['typescript'],
+      namingOverrides: [],
+    },
+  ],
+  discriminatorProperty: null,
+  isExclusive: false,
+  isNullable: false,
+  namingOverrides: [],
+};
+
+/**
+ * Rewrites the widgets resource's methods and the `Widget` model of a built SDK model.
+ *
+ * @param model - the SDK model.
+ * @param rewriteWidget - rewrites the `Widget` model.
+ * @param rewriteMethod - rewrites each method of the widgets resource.
+ * @returns the rewritten SDK model.
+ */
+function rewriteWidgets(
+  model: ISdkModel,
+  rewriteWidget: (widget: IModelDefinition) => IModelDefinition,
+  rewriteMethod: (method: IMethodModel) => IMethodModel = (method) => method,
+): ISdkModel {
+  return {
+    ...model,
+    models: model.models.map((definition) =>
+      definition.name === 'Widget' ? rewriteWidget(definition) : definition,
+    ),
+    resources: model.resources.map((resource) => ({
+      ...resource,
+      methods: resource.methods.map(rewriteMethod),
+    })),
+  };
+}
+
+/** A position holding an emptied union that nothing can be omitted from, and how to put it there. */
+interface IEmptiedPosition {
+  /** Rewrites the `Widget` model. */
+  rewriteWidget: (widget: IModelDefinition) => IModelDefinition;
+  /** Rewrites each method of the widgets resource. */
+  rewriteMethod: (method: IMethodModel) => IMethodModel;
+}
+
+/** The positions an emptied union is refused in, as `[title, position]` rows for `it.each`. */
+const emptiedPositions: ReadonlyArray<[string, IEmptiedPosition]> = [
+  [
+    'a response type',
+    {
+      rewriteWidget: (widget) => widget,
+      rewriteMethod: (method) =>
+        method.name === 'list' ? { ...method, responseType: emptiedUnion } : method,
+    },
+  ],
+  [
+    'additionalProperties',
+    {
+      rewriteWidget: (widget) => ({ ...widget, additionalProperties: emptiedUnion }),
+      rewriteMethod: (method) => method,
+    },
+  ],
+  [
+    'an unmerged part',
+    {
+      rewriteWidget: (widget) => ({ ...widget, unmergedTypes: [emptiedUnion] }),
+      rewriteMethod: (method) => method,
+    },
+  ],
+  [
+    'a declared model that is a union',
+    {
+      rewriteWidget: (widget) => ({ ...widget, nonObjectType: emptiedUnion }),
+      rewriteMethod: (method) => method,
+    },
+  ],
+];
 
 /** One SDK model build, before anything is written. */
 interface IModelBuild {
@@ -395,6 +496,84 @@ describe('one target-inclusion rule on every placement (D47, F6, F7)', () => {
     expect(contentOf(files, widgetsPath)).not.toContain('shape');
     expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
   });
+
+  it('omits a property that is a list of emptied unions, and a body parameter that is an emptied union', async () => {
+    const { model } = await buildWidgetModel();
+    const omitted = rewriteWidgets(
+      model,
+      (widget) => ({
+        ...widget,
+        properties: widget.properties.map((property) =>
+          property.wireName === 'internal_code'
+            ? {
+                ...property,
+                type: {
+                  kind: TypeReferenceKind.array,
+                  items: emptiedUnion,
+                  minItems: null,
+                  maxItems: null,
+                  isNullable: false,
+                  namingOverrides: [],
+                },
+              }
+            : property,
+        ),
+      }),
+      (method) => ({
+        ...method,
+        parameters: method.parameters.map((parameter) =>
+          parameter.wireName === 'secret' ? { ...parameter, type: emptiedUnion } : parameter,
+        ),
+      }),
+    );
+    const files = await typeScriptWriter.write(omitted, context);
+
+    expect(typeScriptWriter.findUnwritableShapes(omitted)).toEqual([]);
+    expect(contentOf(files, widgetsPath)).not.toContain('internal_code');
+    expect(contentOf(files, widgetsPath)).not.toContain('secret');
+    expect(contentOf(files, widgetsPath)).toContain('name: string;');
+  });
+
+  it('drops a union variant that is itself an emptied union, keeping the others', async () => {
+    const { model } = await buildWidgetModel();
+    const dropped = rewriteWidgets(model, (widget) => ({
+      ...widget,
+      properties: widget.properties.map((property) =>
+        property.type.kind === TypeReferenceKind.union
+          ? {
+              ...property,
+              type: {
+                ...property.type,
+                variants: property.type.variants.map((variant, index) =>
+                  index === 0 ? { ...variant, type: emptiedUnion } : variant,
+                ),
+              },
+            }
+          : property,
+      ),
+    }));
+    const files = await typeScriptWriter.write(dropped, context);
+
+    expect(typeScriptWriter.findUnwritableShapes(dropped)).toEqual([]);
+    expect(contentOf(files, widgetsPath)).toContain('shape?: Widget.UnionVariant1;');
+    expect(contentOf(files, widgetsPath)).not.toContain('radius');
+  });
+
+  it.each(emptiedPositions)(
+    'refuses an emptied union as %s, where nothing can be omitted, and never writes it (OD-72)',
+    async (_position, { rewriteWidget, rewriteMethod }) => {
+      const { model } = await buildWidgetModel();
+      const rewritten = rewriteWidgets(model, rewriteWidget, rewriteMethod);
+      const shapes = typeScriptWriter.findUnwritableShapes(rewritten);
+
+      expect(shapes.map(({ kind, owner }) => ({ kind, owner }))).toEqual(
+        expect.arrayContaining([{ kind: UnwritableShapeKind.emptyUnion, owner: 'F21 (phase 2)' }]),
+      );
+      await expect(typeScriptWriter.write(rewritten, context)).rejects.toThrow(
+        'every variant is excluded from typescript',
+      );
+    },
+  );
 
   it('a schema whose x-stainless-model-only names typescript excludes every other target on its own', async () => {
     const { model, diagnostics } = await buildWidgetModel({

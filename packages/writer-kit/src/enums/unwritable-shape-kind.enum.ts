@@ -131,6 +131,12 @@ export enum UnwritableShapeKind {
    */
   unsatisfiableComposition = 'unsatisfiableComposition',
   /**
+   * A union whose every variant the config or the spec excludes from the target, where nothing can
+   * be omitted with it: a response type, `additionalProperties`, an unmerged part or a declared
+   * model that is a union. A property, parameter or union variant holding one is omitted instead.
+   */
+  emptyUnion = 'emptyUnion',
+  /**
    * A value no test can send (F35, D41): a scalar whose `pattern` or lengths no value is derived
    * for, a list whose bounds or items allow none, or a required property with no finite value.
    */

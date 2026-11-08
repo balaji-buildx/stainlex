@@ -318,7 +318,10 @@ export class SchemaExtensionService {
     );
   }
 
-  /** Reads the description of the schema a `$ref` chain ends at, unless the chain starts at a declared model. */
+  /**
+   * Reads the description of the schema a `$ref` chain ends at, unless the chain starts at a declared
+   * model. Split out of `readParameterDescription` to keep its complexity within the cap.
+   */
   private readUndeclaredDescription(
     resolved: IOpenApiSchema | null,
     isDeclaredModel: boolean,

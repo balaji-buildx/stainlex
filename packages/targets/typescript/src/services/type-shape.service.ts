@@ -146,6 +146,15 @@ export class TypeShapeService implements ITypeShapeLister {
     subject: string,
     specPointer: string | null,
   ): IUnwritableShape[] {
+    if (reference.kind === TypeReferenceKind.union && reference.variants.length === 0) {
+      return [
+        toUnwritableShape(
+          UnwritableShapeKind.emptyUnion,
+          specPointer,
+          `${subject}: a union whose every variant is excluded from typescript`,
+        ),
+      ];
+    }
     if (reference.kind === TypeReferenceKind.union) {
       return reference.variants.flatMap((variant) =>
         this.listTypeShapes(variant.type, subject, specPointer),

@@ -23,6 +23,25 @@ const collisionText = 'is already a member of the client class';
 /** The end of the description of a model or resource named like a fixed member of the namespace. */
 const namespaceCollisionText = 'is already a member of the client namespace';
 
+/**
+ * The end of the description of a model or resource named like a runtime export the client file
+ * imports. Refused wherever it is declared, whether or not that file imports it, which is
+ * conservative (UNCONFIRMED: no source shows which layouts collide).
+ */
+const runtimeExportCollisionText = 'collides with a runtime export of the SDK';
+
+/** The runtime exports the client file imports, which a model or resource may not be named. */
+const runtimeExportNames: readonly string[] = [
+  errorsNamespaceName,
+  jsonLinesDecoderTypeName,
+  streamTypeName,
+  versionConstantName,
+];
+
+/** Ends the description of a model or resource named like a fixed namespace member. */
+const toNamespaceCollisionText = (name: string): string =>
+  runtimeExportNames.includes(name) ? runtimeExportCollisionText : namespaceCollisionText;
+
 /** The end of the description of an option named like one the constructor already takes. */
 const constructorCollisionText = 'is already taken by the client constructor';
 
@@ -69,17 +88,15 @@ export class ClientMemberShapeService {
   /**
    * Lists each top-level resource class, and each model the root index re-exports (a top-level
    * resource's or a models-only file's), named like a fixed member of the client's namespace
-   * (`ClientNamespaceService`): `RequestOptions`, a binding the client file imports (`Errors`, `JSONLDecoder`, `Stream`, `VERSION`), a page class, or its `…Params` or `…Response`
-   * type, which the namespace would declare twice (M2c task 118 fix round 1, ruling OD-56). A method
-   * type named like one is not listed (recorded in the task 118 report).
+   * (`ClientNamespaceService`): `RequestOptions`, a page class, or its `Params` or `Response` type,
+   * which the namespace would declare twice (OD-56), or a runtime export the client file imports
+   * (`Errors`, `JSONLDecoder`, `Stream`, `VERSION`, task 116). A method type named like one is not
+   * listed (recorded in the task 118 report).
    */
   private listNamespaceShapes(model: ISdkModel): IUnwritableShape[] {
     const fixedNames = [
       'RequestOptions',
-      errorsNamespaceName,
-      jsonLinesDecoderTypeName,
-      streamTypeName,
-      versionConstantName,
+      ...runtimeExportNames,
       ...model.paginationSchemes.flatMap(({ name }) => {
         const className = this.typeScriptNamingService.toPascalCase(name, model.casing);
         return [className, `${className}Params`, `${className}Response`];
@@ -94,7 +111,7 @@ export class ClientMemberShapeService {
         toUnwritableShape(
           UnwritableShapeKind.clientMemberCollision,
           null,
-          `resource ${names.join('.')}: ${className} ${namespaceCollisionText}`,
+          `resource ${names.join('.')}: ${className} ${toNamespaceCollisionText(className)}`,
           `resources.${names.join('.')}`,
         ),
       );
@@ -108,7 +125,7 @@ export class ClientMemberShapeService {
         toUnwritableShape(
           UnwritableShapeKind.clientMemberCollision,
           specPointer,
-          `model ${name}: ${name} ${namespaceCollisionText}`,
+          `model ${name}: ${name} ${toNamespaceCollisionText(name)}`,
         ),
       );
     return [...resourceShapes, ...modelShapes];

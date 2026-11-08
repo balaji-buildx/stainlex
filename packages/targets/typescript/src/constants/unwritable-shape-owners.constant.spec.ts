@@ -47,8 +47,10 @@ describe('toUnwritableShape owners (ruling R29)', () => {
     expect(toUnwritableShape(kind, null, 'subject').owner).toBe(owner);
   });
 
-  it('UnwritableShapeKind has no emptyUnion: its holder is omitted from the written model (task 116)', () => {
-    expect(Object.values(UnwritableShapeKind)).not.toContain('emptyUnion');
+  it('refuses an empty union where nothing can be omitted, owner F21 (OD-72)', () => {
+    expect(toUnwritableShape(UnwritableShapeKind.emptyUnion, null, 'subject').owner).toBe(
+      'F21 (phase 2)',
+    );
   });
 
   it('refuses a claimed Param name for phase 2, owner F7 (TS-2, OD-58.2)', () => {
