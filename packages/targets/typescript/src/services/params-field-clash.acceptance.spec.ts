@@ -180,7 +180,7 @@ describe('a query and a body field of one name (TS-3, F21)', () => {
 
     expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
     expect(users).toContain(
-      'export interface UserRevokeParams { /** * Query param: */ query_devices?: boolean; /** * Body param: */ body_devices?: boolean;',
+      'export interface UserRevokeParams { /** * Query param */ query_devices?: boolean; /** * Body param */ body_devices?: boolean;',
     );
     expect(users).toContain(
       'const { query_devices: queryDevices, body_devices: bodyDevices, ...body } = params ?? {};',

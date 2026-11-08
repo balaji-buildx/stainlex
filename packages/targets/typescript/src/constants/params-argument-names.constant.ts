@@ -25,13 +25,13 @@ export const mixedParamsArgument = 'params';
 /**
  * What a params field's doc comment starts with, by where the field travels, when the params
  * object mixes locations (reference SDK, AN, `typescript-output-observed.md`). The prefix is
- * followed by the field's description (M2c task 114); a field with none keeps the prefix alone, with
- * its colon, whereas Cloudflare writes it bare (`Path param`, UNCONFIRMED, D38: the bare form is
- * not adopted).
+ * followed by `: ` and the field's description (M2c task 114); a field with none keeps the bare
+ * prefix, with no colon. The reference SDK writes both: `MitigationListParams.account_id` reads
+ * `Path param: Cloudflare Account ID`, and `LogoMatchDownloadParams.account_id` reads `Path param`.
  */
 export const paramDocPrefixByLocation: ReadonlyMap<ParameterLocation, string> = new Map([
-  [ParameterLocation.path, 'Path param:'],
-  [ParameterLocation.query, 'Query param:'],
-  [ParameterLocation.body, 'Body param:'],
-  [ParameterLocation.header, 'Header param:'],
+  [ParameterLocation.path, 'Path param'],
+  [ParameterLocation.query, 'Query param'],
+  [ParameterLocation.body, 'Body param'],
+  [ParameterLocation.header, 'Header param'],
 ]);

@@ -204,7 +204,7 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
     expect(accounts).toContain(
       "'/lookups', { query: { limit }, body, ...options, __security: {} }",
     );
-    expect(accounts).toContain('/**\n   * Query param:\n   */\n  limit?: number;');
+    expect(accounts).toContain('/**\n   * Query param\n   */\n  limit?: number;');
     expect(compileStrictly(files, temporaryDirectory, 'compositions')).toEqual({
       status: 0,
       output: '',

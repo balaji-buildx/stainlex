@@ -90,6 +90,7 @@ const specYaml = [
   '      parameters:',
   '        - { name: since, in: query, schema: { type: string, description: Only newer entries } }',
   '        - { name: until, in: query, description: Only older entries, schema: { type: string } }',
+  '        - { name: scope, in: query, schema: { $ref: "#/components/schemas/Scope" } }',
   "      responses: { '204': { description: ok } }",
   '  /drafts:',
   '    post:',
@@ -141,6 +142,7 @@ const specYaml = [
   'components:',
   '  schemas:',
   '    Tag: { type: string }',
+  '    Scope: { type: string, description: Where it applies }',
   '    Card:',
   '      type: object',
   '      properties:',
@@ -310,7 +312,7 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
     expect(cards).toContain('{ query, ...options }');
   });
 
-  it('carries Path param:, Query param: and Body param: prefixes when the fields mix locations', async () => {
+  it('carries Path param, Query param and Body param prefixes when the fields mix locations', async () => {
     const files = await typeScriptWriter.write(await buildModel(), context);
     const cards = contentOf(files, 'src/resources/customers/cards.ts');
     const topLevelCards = contentOf(files, 'src/resources/cards.ts');
@@ -319,10 +321,10 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
       'const { customer_id: customerID, dry_run: dryRun, ...body } = params;',
     );
     expect(cards).toContain('{ query: { dry_run: dryRun }, body, ...options }');
-    expect(cards).toContain('/**\n   * Path param:\n   */\n  customer_id: string;');
-    expect(cards).toContain('/**\n   * Query param:\n   */\n  dry_run?: boolean;');
-    expect(cards).toContain('/**\n   * Body param:\n   */\n  amount: number;');
-    expect(topLevelCards).toContain('/**\n   * Query param:\n   */\n  page?: number;');
+    expect(cards).toContain('/**\n   * Path param\n   */\n  customer_id: string;');
+    expect(cards).toContain('/**\n   * Query param\n   */\n  dry_run?: boolean;');
+    expect(cards).toContain('/**\n   * Body param\n   */\n  amount: number;');
+    expect(topLevelCards).toContain('/**\n   * Query param\n   */\n  page?: number;');
   });
 
   it('a mixed params field reads Path param: Unique identifier', async () => {
@@ -334,19 +336,20 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
     );
   });
 
-  it('with no description it reads Path param:', async () => {
+  it('with no description it reads Path param', async () => {
     const files = await typeScriptWriter.write(await buildModel(), context);
     const cards = contentOf(files, 'src/resources/customers/cards.ts');
 
-    expect(cards).toContain('/**\n   * Path param:\n   */\n  customer_id: string;');
+    expect(cards).toContain('/**\n   * Path param\n   */\n  customer_id: string;');
   });
 
-  it('a query-only params field carries its description alone', async () => {
+  it('a query-only params field carries its description alone, through a $ref too', async () => {
     const files = await typeScriptWriter.write(await buildModel(), context);
     const cards = contentOf(files, 'src/resources/cards.ts');
 
     expect(cards).toContain('/**\n   * Only newer entries\n   */\n  since?: string;');
     expect(cards).toContain('/**\n   * Only older entries\n   */\n  until?: string;');
+    expect(cards).toContain('/**\n   * Where it applies\n   */\n  scope?: string;');
   });
 
   it('sends ?page=2 and the body fields only on the wire', async () => {
@@ -448,11 +451,11 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
     );
   });
 
-  it('the header field doc starts with Header param: beside a query field, and a nullable header is non-nullable', async () => {
+  it('the header field doc starts with Header param beside a query field, and a nullable header is non-nullable', async () => {
     const files = await typeScriptWriter.write(await buildModel(), context);
     const cards = contentOf(files, 'src/resources/cards.ts');
 
-    expect(cards).toContain("/**\n   * Header param:\n   */\n  'anthropic-beta'?: Array<string>;");
+    expect(cards).toContain("/**\n   * Header param\n   */\n  'anthropic-beta'?: Array<string>;");
     expect(cards).toContain("'x-trace-id'?: string;");
     expect(cards).not.toContain("'x-trace-id'?: string | null");
   });

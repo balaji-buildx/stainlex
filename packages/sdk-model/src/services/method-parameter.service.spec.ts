@@ -308,6 +308,17 @@ const parameterSpecYaml = [
   '          application/json:',
   '            schema: { type: array, items: { type: string } }',
   "      responses: { '204': { description: ok } }",
+  '  /accounts/described:',
+  '    get:',
+  '      parameters:',
+  '        - { name: own, in: query, description: From the parameter, schema: { type: string, description: From the schema } }',
+  '        - { name: inline, in: query, schema: { type: string, description: From the schema } }',
+  '        - { name: linked, in: query, schema: { $ref: "#/components/schemas/Tagged" } }',
+  '        - { name: bare, in: query, schema: { type: string } }',
+  "      responses: { '204': { description: ok } }",
+  'components:',
+  '  schemas:',
+  '    Tagged: { type: string, description: From the referenced schema }',
 ].join('\n');
 
 /**
@@ -438,6 +449,18 @@ describe('MethodParameterService, from the config', () => {
       ({ wireName }) => wireName === 'expand',
     );
     expect([expand?.isRequired, expand?.isSoftRequired]).toEqual([false, true]);
+  });
+
+  it('a parameter description is its own, else the schema node, else the schema its $ref chain ends at, else null (M2c task 114)', async () => {
+    const build = await buildWithMethods([], ['      described: get /accounts/described']);
+
+    const parameters = build.model.resources[0]?.methods[0]?.parameters ?? [];
+    expect(parameters.map(({ wireName, description }) => [wireName, description])).toEqual([
+      ['own', 'From the parameter'],
+      ['inline', 'From the schema'],
+      ['linked', 'From the referenced schema'],
+      ['bare', null],
+    ]);
   });
 
   it('a body that is not an object is one parameter named by body_param_name', async () => {

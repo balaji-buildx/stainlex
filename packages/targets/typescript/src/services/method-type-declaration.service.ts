@@ -252,19 +252,31 @@ export class MethodTypeDeclarationService {
 
   /**
    * Writes a params field's doc comment: its description alone in a params object of one location;
-   * in a mixed one, the description led by `<Location> param:`, or that prefix alone with no
-   * description (Cloudflare writes `Path param: <description>`).
+   * in a mixed one, `<Location> param: <description>`, or the bare `<Location> param` with no
+   * description, as the reference SDK writes it (`MitigationListParams.account_id`,
+   * `LogoMatchDownloadParams.account_id`).
    *
    * @param parameter - the params field.
    * @param isMixed - whether the params object mixes locations.
    * @returns the doc comment text, or `null` for an undescribed field of a one-location params object.
    */
   private toParamDoc(parameter: IParameterModel, isMixed: boolean): string | null {
-    const prefix = isMixed ? paramDocPrefixByLocation.get(parameter.location) : undefined;
+    return isMixed
+      ? this.prefixParamDoc(parameter.location, parameter.description)
+      : parameter.description;
+  }
+
+  /**
+   * Leads a doc comment with where the field travels: `<Location> param: <description>`, or the bare
+   * `<Location> param` when there is no description. A location with no prefix gets the description
+   * alone.
+   */
+  private prefixParamDoc(location: ParameterLocation, description: string | null): string | null {
+    const prefix = paramDocPrefixByLocation.get(location);
     if (prefix === undefined) {
-      return parameter.description;
+      return description;
     }
-    return parameter.description === null ? prefix : `${prefix} ${parameter.description}`;
+    return description === null ? prefix : `${prefix}: ${description}`;
   }
 
   /**
@@ -343,10 +355,9 @@ export class MethodTypeDeclarationService {
     others: readonly IParameterModel[],
   ): IUnionTypeReference {
     const otherProperties = this.toParamsProperties(others, true);
-    const prefix = paramDocPrefixByLocation.get(ParameterLocation.body) ?? '';
     const toBodyField = (property: IPropertyModel): IPropertyModel => ({
       ...property,
-      description: property.description === null ? prefix : `${prefix} ${property.description}`,
+      description: this.prefixParamDoc(ParameterLocation.body, property.description),
     });
     return {
       ...union,

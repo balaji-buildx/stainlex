@@ -173,7 +173,8 @@ export class PropertyExtensionService {
 
   /**
    * Reads the fields a path, query, header or cookie parameter carries for F19 and F13: its
-   * example (the Parameter Object's, else its schema's, M2c task 123), its schema's `default`, whether `x-stainless-useDefault` sends it, and its schema's pagination
+   * example (the Parameter Object's, else its schema's, M2c task 123), its description (M2c task 114),
+   * its schema's `default`, whether `x-stainless-useDefault` sends it, and its schema's pagination
    * purpose, each from the schema itself or else from the schema its `$ref` chain ends at; and its
    * schema's deprecation and excluded targets, as a property's (M2a task 9, pending row 25).
    *
@@ -195,6 +196,7 @@ export class PropertyExtensionService {
   ): Pick<
     IParameterModel,
     | 'defaultValue'
+    | 'description'
     | 'example'
     | 'isDefaultSent'
     | 'paginationPurpose'
@@ -214,16 +216,28 @@ export class PropertyExtensionService {
   }
 
   /**
-   * Reads the values a parameter documents: its schema's `default`, and its example, the Parameter
-   * Object's own, else its schema's, else the schema its `$ref` chain ends at.
+   * Reads a parameter's description: the Parameter Object's own, else its schema's, else the schema
+   * its `$ref` chain ends at (M2c task 114, OD-57).
+   */
+  private readParameterDescription(
+    parameter: IOpenApiParameter,
+    resolved: IOpenApiSchema | null,
+  ): string | null {
+    return parameter.description ?? parameter.schema?.description ?? resolved?.description ?? null;
+  }
+
+  /**
+   * Reads the values a parameter documents: its schema's `default`, and its example and description,
+   * the Parameter Object's own, else its schema's, else the schema its `$ref` chain ends at (OD-57).
    */
   private readParameterValues(
     parameter: IOpenApiParameter,
     resolved: IOpenApiSchema | null,
-  ): Pick<IParameterModel, 'defaultValue' | 'example'> {
+  ): Pick<IParameterModel, 'defaultValue' | 'description' | 'example'> {
     const { schema } = parameter;
     return {
       defaultValue: schema?.default ?? resolved?.default ?? null,
+      description: this.readParameterDescription(parameter, resolved),
       example:
         parameter.example ?? this.readExample(schema) ?? this.readExample(resolved ?? undefined),
     };
