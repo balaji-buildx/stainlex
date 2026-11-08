@@ -28,9 +28,9 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  * its spec authors it, so a params model's own fields name the models its schema names, whatever
  * their params models are. UNCONFIRMED (D38): whether a params model's fields map their models too.
  *
- * The one thing it keeps is a memo of the scopes it built, keyed by the SDK model's models array, so
- * each scope is built once per SDK model however many methods and files ask for it. The scope is a
- * pure function of the models, so the memo never changes an output.
+ * The one thing it keeps is a memo of the scopes and Param forms it built, keyed by the SDK model's
+ * models array, so each is built once per SDK model however many methods and files ask for it. Each
+ * is a pure function of the models, so the memo never changes an output.
  *
  * A property whose type is a `$ref` carries the referenced model's description (the SDK model's
  * rule), so a swapped reference is documented with the original model's description. UNCONFIRMED
@@ -48,6 +48,11 @@ export class TypePositionService {
   private readonly builtScopes = new WeakMap<
     readonly IModelDefinition[],
     Map<TypePosition, ITypeScope>
+  >();
+
+  private readonly builtParamVariants = new WeakMap<
+    readonly IModelDefinition[],
+    Map<IModelDefinition, IModelDefinition | null>
   >();
 
   /**
@@ -190,10 +195,19 @@ export class TypePositionService {
     definition: IModelDefinition,
     models: readonly IModelDefinition[],
   ): IModelDefinition | null {
-    return this.buildParamVariant(
+    const paramVariants =
+      this.builtParamVariants.get(models) ?? new Map<IModelDefinition, IModelDefinition | null>();
+    this.builtParamVariants.set(models, paramVariants);
+    const memo = paramVariants.get(definition);
+    if (memo !== undefined) {
+      return memo;
+    }
+    const built = this.buildParamVariant(
       definition,
       this.buildScope(TypePosition.response, models).definitions,
     );
+    paramVariants.set(definition, built);
+    return built;
   }
 
   /**

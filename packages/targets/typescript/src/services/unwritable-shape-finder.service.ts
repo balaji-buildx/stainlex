@@ -69,6 +69,7 @@ export class UnwritableShapeFinderService {
       ...this.parts.webhookMethodService.listWebhookShapes(locations, model),
       ...methods.flatMap(({ shapes }) => shapes),
       ...writtenModels.flatMap((definition) => this.listModelShapes(definition, responseScope)),
+      ...writtenModels.flatMap((definition) => this.listParamFormHidingShapes(definition, model)),
       ...this.parts.namingOverrideShapeService.listClashShapes(model, writtenModels),
       ...this.parts.resourceTypeDeclarationService.listParamVariantClashShapes(locations, model),
       ...this.parts.resourceTypeDeclarationService.listExcludedModelShapes(
@@ -293,6 +294,30 @@ export class UnwritableShapeFinderService {
         ? this.listModelBodyShapes(definition, subject, specPointer, scope)
         : []),
     ];
+  }
+
+  /**
+   * Lists each nested type of a both-sided model's Param form named like a model a nested type of
+   * that namespace uses (`hiddenModel`; TS-2, OD-64, 110 review I1): inside `XParam`'s namespace,
+   * which names Param forms (`GroupRuleParam`), the name would resolve to the nested type. Only this
+   * kind is kept, because the nested types' members are X's, whose other shapes X's own check lists.
+   */
+  private listParamFormHidingShapes(
+    definition: IModelDefinition,
+    model: ISdkModel,
+  ): IUnwritableShape[] {
+    const { typePositionService, typeDeclarationService, typeShapeService } = this.parts;
+    const paramVariant = typePositionService.toParamVariant(definition, model.models);
+    if (paramVariant === null) {
+      return [];
+    }
+    return typeShapeService
+      .listNestedShapes(
+        paramVariant.name,
+        typeDeclarationService.toModelHolders(paramVariant),
+        typePositionService.buildScope(TypePosition.requestModel, model.models),
+      )
+      .filter(({ kind }) => kind === UnwritableShapeKind.hiddenModel);
   }
 
   /**

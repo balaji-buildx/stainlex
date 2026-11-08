@@ -375,10 +375,10 @@ changes:
   hash, and nothing from a truncated listing (review finding 2).
 - **0 from the compile case:** it was a planned expected failure and is still one.
 
-**Dated note, 2026-11-08 (M2c task 110, the compile-case re-measure).** Rerun on branch `m2c-lane-i-110` (Task
-109's tip `5f1e2046` on `08e048be`, plus the cherry-picked compile-harness fix `85ab4334`) after `pnpm build`: the
-compile case still reports **27 errors in 8 files**, 23 TS2353, 1 TS2307, 1 TS7006 and 2 TS1361, the same files as
-the table above. Task 110 (the `XParam` index re-exports, `XParam`'s own nested namespace and the alias Param form,
-OD-64) moves none of them, as OD-45 item 4 expected: the compiled tests never name a `Param` type. Task 135 had not
-merged into this branch, so the 26 errors it owns are still counted; the count changes when it lands. Parity tally
-on the same run: 49 passed, 3 skipped.
+**Dated note, 2026-11-08 (M2c task 110, the compile-case re-measure after Task 135).** Rerun on branch
+`m2c-lane-i-110`, rebased on `m2c-typescript` `a05cd3b4` (which holds Task 135 and the compile-harness fix
+`66c80926`), after `pnpm build`: the compile case reports **0 errors**, 9 files compiled and no refusal. It passes,
+as a must-pass case at M2c. Task 110 (the `XParam` index re-exports, `XParam`'s own nested namespace and the alias
+Param form, OD-64) moved none of the 27 errors measured above, as OD-45 item 4 expected, because the compiled tests
+never name a `Param` type. Task 135 cleared them. The first re-measure, before the rebase, still read 27 errors in 8
+files. Parity tally on the rebased run: 49 passed, 3 skipped.

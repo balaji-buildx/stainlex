@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
-import { createSdkModelModule } from '@stainlex/sdk-model';
+import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import type { IOutputFile } from '@stainlex/writer-kit';
+import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
@@ -194,13 +194,13 @@ afterAll(() => {
   rmSync(temporaryDirectory, { recursive: true, force: true });
 });
 
-/** Builds the spec's SDK model through the real pipeline, and writes the SDK, which must have no unwritable shape. */
-async function writeSdk(): Promise<readonly IOutputFile[]> {
+/** Builds a spec's SDK model through the real pipeline: the param variants spec and config by default. */
+async function buildModel(specText = specYaml, configText = configLines): Promise<ISdkModel> {
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
   const specPath = join(directory, 'openapi.yml');
   const configPath = join(directory, 'stainless.yml');
-  writeFileSync(specPath, specYaml);
-  writeFileSync(configPath, configLines);
+  writeFileSync(specPath, specText);
+  writeFileSync(configPath, configText);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(configPath, collector);
   const config = configModule.configValidationService.validate(configDocument, collector);
@@ -217,7 +217,7 @@ async function writeSdk(): Promise<readonly IOutputFile[]> {
   if (config === null || spec === null) {
     throw new Error('the param variants spec did not load');
   }
-  const model = sdkModelBuilderService.build(
+  return sdkModelBuilderService.build(
     {
       spec,
       configDocument,
@@ -228,8 +228,29 @@ async function writeSdk(): Promise<readonly IOutputFile[]> {
     },
     collector,
   );
+}
+
+/** Builds a spec's SDK model and writes the SDK, which must have no unwritable shape. */
+async function writeSdk(
+  specText = specYaml,
+  configText = configLines,
+): Promise<readonly IOutputFile[]> {
+  const model = await buildModel(specText, configText);
   expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
   return typeScriptWriter.write(model, context);
+}
+
+/**
+ * Adds lines to the param variants spec or config, each block after the line that ends with its
+ * anchor.
+ */
+function insertAfter(text: string, anchor: string, lines: readonly string[]): string {
+  const at = text.indexOf(anchor);
+  if (at === -1) {
+    throw new Error(`${anchor} is not in the text`);
+  }
+  const end = at + anchor.length;
+  return `${text.slice(0, end)}\n${lines.join('\n')}${text.slice(end)}`;
 }
 
 /** Finds one output file's content by path. */
@@ -565,6 +586,54 @@ describe('a declared model used in requests and responses (TS-2; M2-Q40 changed 
         packageName,
       ),
     ).toEqual({ status: 0, output: '' });
+  });
+
+  it("refuses a nested type of XParam's namespace named like a Param form a nested type uses, which would hide it (P1, 110 review I1)", async () => {
+    const withGroup = insertAfter(specYaml, '            etag: { type: string, readOnly: true }', [
+      "            group: { $ref: '#/components/schemas/GroupRule' }",
+    ]);
+    const spec = insertAfter(withGroup, "        tag: { $ref: '#/components/schemas/Tag' }", [
+      '        group_rule_param: { type: object, properties: { note: { type: string } } }',
+    ]);
+
+    expect(typeScriptWriter.findUnwritableShapes(await buildModel(spec))).toEqual([
+      expect.objectContaining({
+        kind: UnwritableShapeKind.hiddenModel,
+        description:
+          'nested type EveryoneRuleParam.GroupRuleParam: inside namespace EveryoneRuleParam it would hide the model GroupRuleParam, which a nested type uses; rename the property or the model',
+      }),
+    ]);
+  });
+
+  it('X imports the model of a writeOnly field it leaves out, unused and harmless, and the SDK compiles (110 review, concern 4)', async () => {
+    const withOwnerField = insertAfter(
+      specYaml,
+      "        tag: { $ref: '#/components/schemas/Tag' }",
+      ["        owner: { $ref: '#/components/schemas/Owner', writeOnly: true }"],
+    );
+    const spec = insertAfter(withOwnerField, '  schemas:', [
+      '    Owner:',
+      '      type: object',
+      '      required: [name]',
+      '      properties:',
+      '        name: { type: string }',
+    ]);
+    const config = insertAfter(configLines, '      retrieve: get /badges', [
+      '  owners:',
+      '    models: { owner: Owner }',
+    ]);
+    const files = await writeSdk(spec, config);
+    const policies = contentOf(files, 'src/resources/policies.ts');
+
+    expect(policies).toContain("import type { Owner, OwnerParam } from './owners';");
+    expect(declarationOf(policies, 'export interface EveryoneRule {')).not.toContain('owner');
+    expect(declarationOf(policies, 'export interface EveryoneRuleParam {')).toContain(
+      '  owner?: OwnerParam;',
+    );
+    expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
   });
 
   it('a request-only model holding a both-sided model names its Param form, imports it, and its generated test compiles (OD-58)', async () => {
