@@ -109,7 +109,11 @@ open names its owner outside M2 here:
 | F14 WebSocket kinds | F14 (M3) | OD-62 |
 | F13 spec-schema pagination keys | F13 (M3) | OD-7 |
 | F10-F19 and F20 close: F20 acceptance 3 and 4 evidence check; runtime matrix gaps (Bun, Deno, Node 18); the Bun `f15-acceptance-5` stall | M3 (F20, F21) | OD-74; D72; F20 and F21 status notes |
-| F18 `.asResponse()` and `_thenUnwrap`; F19 `+json` request body media type; F11 non-Latin-1 basic credential and `disable_base64`; F6 response-kind heuristic; F13 T43-a and `continue_on_empty_items`; F7 `param_model` helpers and `force_params_generation`; `lint --watch --format jsonl`; `Unsupported/ConstantNotEmitted`; F7 row 16; F11 row 21; F6/F7 row 25; the composition-root duplicates | **unassigned**: no owner outside M2 is recorded anywhere, so the controller names one | task 139 |
+| F18 `.asResponse()` and `_thenUnwrap`; F19 `+json` request body media type; F11 non-Latin-1 basic credential and `disable_base64`; F11 row 21; F6 response-kind heuristic; F6/F7 row 25; F13 T43-a and `continue_on_empty_items`; F7 `param_model` helpers and `force_params_generation`; F7 row 16 | Each feature's own phase 2 (F18, F19, F11, F6, F13, F7) | OD-76 (replaces "unassigned", 2026-11-08) |
+| `lint --watch --format jsonl` | F42 (phase 2) | OD-76 |
+| `Unsupported/ConstantNotEmitted` | F8 (phase 2) | OD-76 |
+| The composition-root duplicates | M3, close-the-phase cleanup | OD-76 |
+| The OD-71 known gaps | F21 (phase 2) | OD-76 |
 
 - [x] F19 (moved from M1b): `readOnly`/`writeOnly` are left out of inline request and response types
   (ruling F-d), but not inside a declared model used in a request, nor consistently inside a
@@ -310,7 +314,7 @@ Moved here from §0 at the M1b final review (row 58). Each names its owner.
 - [ ] M2c carry-overs (added 2026-11-08 by task 139, from the controller carry-over and OD-59, OD-68, OD-71, OD-73, OD-74). Owner M3 unless stated:
   - `f34-acceptance-5` depends on a pre-seeded local pnpm store, on this machine partly seeded by the OD-73 incident fetch. M3 CI must seed the store from the lockfile, and the test should fail with a clear precondition hint when it is missing (task 134 review).
   - Prism needs Node 24.18.0 or later (OD-73); this machine has 24.16.0. An M3 environment item.
-  - OD-71 known gaps: a 3.1 sibling `description` beside a `$ref` to a declared model is dropped, and only the first `$ref` hop is checked. Both are UNCONFIRMED follow-ups with no fixture. Owner: F21, unassigned phase.
+  - OD-71 known gaps: a 3.1 sibling `description` beside a `$ref` to a declared model is dropped, and only the first `$ref` hop is checked. Both are UNCONFIRMED follow-ups with no fixture. Owner: F21 (phase 2) (OD-76).
   - OD-59 follow-up: a header sent through an auth scheme (`x-api-key`) joins the client-managed rule once the derived parity config carries an auth block. M3 parity work.
   - `docs.response_property` validation before build (Task 133b `response_property`; OD-74). Owner F34 (M3).
   - `readme.example_types` (the planned 133a2 dotted-path resolver) and `readme.streaming.assign_to` stay `Config/NotYetHonoured`. Owner F34 (M3; OD-74).
