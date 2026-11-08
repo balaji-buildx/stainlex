@@ -30,6 +30,7 @@ import type { IRequestEntryContext } from '../interfaces/i-request-entry-context
 import type { IRequestFills } from '../interfaces/i-request-fills.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { OptionTransportService } from './option-transport.service.js';
+import type { ParameterBindingService } from './parameter-binding.service.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -83,11 +84,13 @@ export class RequestEntryService {
    *   of a filled constant.
    * @param optionTransportService - writes the options sent as body properties and the path
    *   parameters they fill.
+   * @param parameterBindingService - names the locals and writes the bindings that declare them.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly typeDeclarationService: TypeDeclarationService,
     private readonly optionTransportService: OptionTransportService,
+    private readonly parameterBindingService: ParameterBindingService,
   ) {}
 
   /**
@@ -123,7 +126,8 @@ export class RequestEntryService {
         ...this.renderLocalEntries(placedAt(ParameterLocation.body), casing),
       ],
       bodyDefaults: this.optionTransportService.listBodyDefaults(context),
-      wholeBodyLocal: wholeBody === undefined ? null : this.toLocal(wholeBody, casing),
+      wholeBodyLocal:
+        wholeBody === undefined ? null : this.parameterBindingService.toLocal(wholeBody, casing),
       isFormBody: method.requestEncoding === RequestEncoding.formUrlEncoded,
       isParamsNullable: !context.isParamsRequired,
     };
@@ -186,7 +190,7 @@ export class RequestEntryService {
       if (isParameterFilledBySdk(parameter)) {
         return `${key}: ${this.renderFillValue(parameter, requestScope)}`;
       }
-      const value = `${this.toLocal(parameter, casing)}?.toString()`;
+      const value = `${this.parameterBindingService.toLocal(parameter, casing)}?.toString()`;
       return `...(${value} != null ? { ${key}: ${value} } : undefined)`;
     });
   }
@@ -221,7 +225,8 @@ export class RequestEntryService {
    * are `listBoundFields`, the rule the local-name refusal reads: with a body the query fields are
    * bound and go in `query`, and the rest is the `body`, unless a params field holds the body sent
    * whole (CF-M2c 1): its local is the `body`; without one the renamed query fields are
-   * bound and the rest is the `query`.
+   * bound and the rest is the `query`. A renamed body field, `body_devices` beside a query
+   * `devices` (TS-3), is bound too and sent as `devices: bodyDevices` in the `body`.
    */
   private renderMixedEntries(
     method: IMethodModel,
@@ -231,9 +236,13 @@ export class RequestEntryService {
   ): [string[], string[]] {
     const { casing, isParamsRequired } = context;
     const boundFields = listBoundFields(method);
-    const pathBindings = this.renderPathBindings(boundFields, context);
-    const queryBindings = this.renderBindings(boundFields, ParameterLocation.query, casing);
-    const headerBindings = this.renderBindings(boundFields, ParameterLocation.header, casing);
+    const bind = (location: ParameterLocation): string[] =>
+      this.parameterBindingService.renderBindings(boundFields, location, casing);
+    const leadingBindings = [
+      ...this.parameterBindingService.renderPathBindings(boundFields, context),
+      ...bind(ParameterLocation.query),
+      ...bind(ParameterLocation.header),
+    ];
     const queryFields = fields.filter(({ location }) => location === ParameterLocation.query);
     const boundQueryFields = queryFields.filter((field) => boundFields.includes(field));
     const hasBody = listParamsLocations(method.parameters, method.paramsComposedModels).includes(
@@ -244,23 +253,13 @@ export class RequestEntryService {
       `const { ${names.join(', ')} } = ${source};`,
     ];
     if (hasBody) {
-      return [
-        destructure([
-          ...pathBindings,
-          ...queryBindings,
-          ...headerBindings,
-          ...(fills.wholeBodyLocal === null
-            ? ['...body']
-            : this.renderBindings(boundFields, ParameterLocation.body, casing)),
-        ]),
-        [
-          ...renderPlaceEntry(queryArgument, null, [
-            ...this.renderLocalEntries(boundQueryFields, casing),
-            ...fills.query,
-          ]),
-          ...this.renderBodyEntry(fills.wholeBodyLocal ?? bodyArgument, fills, false),
-        ],
-      ];
+      const [bodyBindings, options] = this.renderBodyEntries(
+        boundFields,
+        boundQueryFields,
+        fills,
+        casing,
+      );
+      return [destructure([...leadingBindings, ...bodyBindings]), options];
     }
     const hasQuery = queryFields.length > 0;
     const queryDefaults = this.renderDefaults(
@@ -268,11 +267,7 @@ export class RequestEntryService {
       ({ name }) => this.renderMember(queryArgument, name, false),
     );
     return [
-      destructure(
-        hasQuery
-          ? [...pathBindings, ...queryBindings, ...headerBindings, '...query']
-          : [...pathBindings, ...headerBindings],
-      ),
+      destructure(hasQuery ? [...leadingBindings, '...query'] : leadingBindings),
       [
         ...renderPlaceEntry(queryArgument, hasQuery ? queryArgument : null, [
           ...fills.query,
@@ -285,20 +280,48 @@ export class RequestEntryService {
   }
 
   /**
-   * Writes the destructuring bindings of the path fields, each defaulting to the option that fills
-   * it, if any: `account_id: accountID = this._client.accountID ?? undefined`.
+   * Writes the body bindings and the options of a `params` argument that has a body: the bound
+   * query fields go in `query`, a renamed body field is bound and added to the `body` under its wire
+   * name, and the rest is the `body` (`...body`), unless a params field holds the body sent whole.
+   *
+   * @param boundFields - `listBoundFields`.
+   * @param boundQueryFields - the bound query fields.
+   * @param fills - the entries the SDK adds, and the local of a body sent whole.
+   * @param casing - the SDK model's casing.
+   * @returns the bindings that follow the path, query and header ones, then the options.
    */
-  private renderPathBindings(
-    fields: readonly IParameterModel[],
-    context: IRequestEntryContext,
-  ): string[] {
-    return fields
-      .filter(({ location }) => location === ParameterLocation.path)
-      .map((field) => {
-        const [binding = ''] = this.renderBindings([field], ParameterLocation.path, context.casing);
-        const fallback = this.optionTransportService.renderPathFallback(field, context);
-        return fallback === null ? binding : `${binding} = ${fallback}`;
-      });
+  private renderBodyEntries(
+    boundFields: readonly IParameterModel[],
+    boundQueryFields: readonly IParameterModel[],
+    fills: IRequestFills,
+    casing: ICasingModel,
+  ): [string[], string[]] {
+    const isBodySentWhole = fills.wholeBodyLocal !== null;
+    const boundBodyFields = boundFields.filter(
+      ({ location }) => location === ParameterLocation.body,
+    );
+    const renamedBody = isBodySentWhole ? [] : this.renderLocalEntries(boundBodyFields, casing);
+    return [
+      [
+        ...this.parameterBindingService.renderBindings(
+          boundBodyFields,
+          ParameterLocation.body,
+          casing,
+        ),
+        ...(isBodySentWhole ? [] : ['...body']),
+      ],
+      [
+        ...renderPlaceEntry(queryArgument, null, [
+          ...this.renderLocalEntries(boundQueryFields, casing),
+          ...fills.query,
+        ]),
+        ...this.renderBodyEntry(
+          fills.wholeBodyLocal ?? bodyArgument,
+          { ...fills, body: [...fills.body, ...renamedBody] },
+          false,
+        ),
+      ],
+    ];
   }
 
   /**
@@ -361,7 +384,7 @@ export class RequestEntryService {
     if (isParameterFilledBySdk(parameter)) {
       return this.renderFillValue(parameter, requestScope);
     }
-    const local = this.toLocal(parameter, casing);
+    const local = this.parameterBindingService.toLocal(parameter, casing);
     const isUntyped =
       parameter.type.kind === TypeReferenceKind.primitive &&
       parameter.type.primitive === PrimitiveKind.unknown;
@@ -417,7 +440,7 @@ export class RequestEntryService {
   private renderLocalEntries(fields: readonly IParameterModel[], casing: ICasingModel): string[] {
     return fields.map((parameter) => {
       const key = this.typeScriptNamingService.toPropertyKey(parameter.wireName);
-      const local = this.toLocal(parameter, casing);
+      const local = this.parameterBindingService.toLocal(parameter, casing);
       if (isJsonContentQuery(parameter)) {
         const isDefaulted = parameter.isDefaultSent && parameter.defaultValue !== null;
         return isDefaulted
@@ -427,28 +450,5 @@ export class RequestEntryService {
       const [sentDefault] = this.renderDefaults([parameter], () => local);
       return sentDefault ?? (key === local ? key : `${key}: ${local}`);
     });
-  }
-
-  /**
-   * Writes the destructuring bindings of the fields that travel in one place: the params field's
-   * key, renamed to the camelCased local when the two differ (`account_id: accountID`).
-   */
-  private renderBindings(
-    fields: readonly IParameterModel[],
-    location: ParameterLocation,
-    casing: ICasingModel,
-  ): string[] {
-    return fields
-      .filter((parameter) => parameter.location === location)
-      .map((parameter) => {
-        const key = this.typeScriptNamingService.toPropertyKey(parameter.name);
-        const local = this.toLocal(parameter, casing);
-        return key === local ? key : `${key}: ${local}`;
-      });
-  }
-
-  /** Names the local that holds a parameter: its SDK name, camelCased. */
-  private toLocal(parameter: IParameterModel, casing: ICasingModel): string {
-    return this.typeScriptNamingService.toCamelCase(parameter.name, casing);
   }
 }

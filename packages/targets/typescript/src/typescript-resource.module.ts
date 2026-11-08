@@ -6,6 +6,7 @@ import { LiteralTypeService } from './services/literal-type.service.js';
 import { MethodImportService } from './services/method-import.service.js';
 import { MethodOwnedTypeService } from './services/method-owned-type.service.js';
 import { OptionTransportService } from './services/option-transport.service.js';
+import { ParameterBindingService } from './services/parameter-binding.service.js';
 import { RequestEntryService } from './services/request-entry.service.js';
 import { ResourceFileService } from './services/resource-file.service.js';
 import { ResourceLayoutService } from './services/resource-layout.service.js';
@@ -117,6 +118,7 @@ function createMethodWriters(
       typeScriptNamingService,
       typeDeclarationService,
       optionTransportService,
+      new ParameterBindingService(typeScriptNamingService, optionTransportService),
     ),
     literalTypeService: new LiteralTypeService(),
     securityRequirementService,

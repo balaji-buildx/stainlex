@@ -9,6 +9,7 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import { nameClashingParamsFields } from '../constants/params-field-clash.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 
 /**
@@ -24,6 +25,8 @@ import { typescriptTarget } from '../constants/typescript-target.constant.js';
  *   keeps the member for them (D31).
  * - The copy is a pure function of the model, kept in one memo keyed by the SDK model, so
  *   `findUnwritableShapes` and `write` omit once.
+ * - A query parameter and a body field of one name are keyed apart, `query_<name>` and `body_<name>`,
+ *   once the excluded members are gone (TS-3, F21), so every reader sees the names the writer writes.
  * - A union whose every variant is excluded keeps no variant, and `UnwritableShapeFinderService`
  *   refuses it (`UnwritableShapeKind.emptyUnion`): no source shows what Stainless writes then, so
  *   nothing is written for it (UNCONFIRMED).
@@ -75,13 +78,20 @@ export class MemberExclusionService {
     };
   }
 
-  /** Omits the excluded body fields of a method, and the excluded members its types hold. */
+  /**
+   * Omits the excluded body fields of a method, and the excluded members its types hold, then names
+   * a query and a body field of one name apart (`nameClashingParamsFields`, TS-3): the clash is
+   * judged on the fields that stay.
+   */
   private omitFromMethod(method: IMethodModel): IMethodModel {
     return {
       ...method,
-      parameters: method.parameters
-        .filter(({ excludedTargets }) => this.isWritten(excludedTargets))
-        .map((parameter) => ({ ...parameter, type: this.omitFromType(parameter.type) })),
+      parameters: nameClashingParamsFields(
+        method.parameters
+          .filter(({ excludedTargets }) => this.isWritten(excludedTargets))
+          .map((parameter) => ({ ...parameter, type: this.omitFromType(parameter.type) })),
+        method.bodyParameterName,
+      ),
       responseType: this.omitFromNullable(method.responseType),
     };
   }
