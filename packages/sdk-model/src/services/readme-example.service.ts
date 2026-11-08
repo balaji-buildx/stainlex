@@ -162,8 +162,8 @@ export class ReadmeExampleService {
 
   /**
    * Takes the read-only fields of a model used on both sides of the wire out of the example's
-   * params, reporting each as `ReadmeExample/UnknownProperty` (Note), because the request type
-   * (`XParam`) has no such field and the call would not compile.
+   * params, reporting each as `ReadmeExample/UnknownProperty` (Note), because a read-only field
+   * is not something a caller sends (the shared request type only makes it optional until Task 110).
    */
   private dropReadOnlyFields(
     slot: ReadmeExampleSlotName,
@@ -179,7 +179,7 @@ export class ReadmeExampleService {
     for (const { path, modelName } of outcome.dropped) {
       this.report(scope.context, 'ReadmeExample/UnknownProperty', [slot, 'params', ...path], {
         severity: DiagnosticSeverity.note,
-        message: `The README example passes ${path.join('.')}, which ${modelName} marks read-only and its request type leaves out, so it is left out of the call.`,
+        message: `The README example passes ${path.join('.')}, which ${modelName} marks read-only, so it is left out of the call: a caller does not send it.`,
         fix: `Remove ${path.join('.')} from the example's params.`,
         target: null,
       });

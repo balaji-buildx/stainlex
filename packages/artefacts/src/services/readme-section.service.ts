@@ -272,7 +272,7 @@ export class ReadmeSectionService {
   buildVersioning(): string {
     return [
       '## Versioning',
-      'The version of this package is the `version` in its `package.json`. The client sends it in the `User-Agent` header of every request, so the API can tell which release made a call.',
+      'The version of this package is the `version` in its `package.json`. The client sends it in the `User-Agent` header of every request.',
     ].join('\n\n');
   }
 

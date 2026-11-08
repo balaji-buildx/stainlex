@@ -49,6 +49,21 @@ const cardsSpec = [
   '          content:',
   '            application/json:',
   "              schema: { $ref: '#/components/schemas/Card' }",
+  '  /wallets:',
+  '    post:',
+  '      requestBody:',
+  '        content:',
+  '          application/json:',
+  '            schema:',
+  '              type: object',
+  '              required: [wallet]',
+  "              properties: { wallet: { $ref: '#/components/schemas/Wallet' } }",
+  '      responses:',
+  '        "200":',
+  '          description: A wallet.',
+  '          content:',
+  '            application/json:',
+  "              schema: { $ref: '#/components/schemas/Wallet' }",
   'components:',
   '  schemas:',
   '    Card:',
@@ -57,6 +72,12 @@ const cardsSpec = [
   '      properties:',
   '        id: { type: string, readOnly: true }',
   '        label: { type: string }',
+  '    Wallet:',
+  '      type: object',
+  '      required: [id, card]',
+  '      properties:',
+  '        id: { type: string, readOnly: true }',
+  "        card: { $ref: '#/components/schemas/Card' }",
   '',
 ].join('\n');
 
@@ -91,11 +112,12 @@ function cardsConfig(slots: readonly string[], pagination: readonly string[] = [
     ...pagination,
     'resources:',
     '  cards:',
-    '    models: { card: Card }',
+    '    models: { card: Card, wallet: Wallet }',
     '    methods:',
     '      list_cards: get /cards',
     '      retrieve: get /cards/{card_id}',
     '      replace: put /cards/{card_id}',
+    '      create_wallet: post /wallets',
     'readme:',
     '  example_requests:',
     ...slots.map((slot) => `    ${slot}`),
@@ -174,5 +196,21 @@ describe('README example fit: read-only fields (F34, TS-2)', () => {
     expect(diagnostics.find(({ code }) => code === 'ReadmeExample/UnknownProperty')).toMatchObject({
       severity: DiagnosticSeverity.note,
     });
+  });
+
+  it('drops read-only fields at every depth of a nested model used on both sides', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig([
+        'default: { endpoint: post /wallets, params: { wallet: { id: w1, card: { id: c1, label: Gold } } } }',
+      ]),
+    );
+
+    expect(model.readmeExamples[0]?.params).toEqual({ wallet: { card: { label: 'Gold' } } });
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'ReadmeExample/UnknownProperty')
+        .map(({ message }) => message.split(',')[0]),
+    ).toEqual(['The README example passes wallet.id', 'The README example passes wallet.card.id']);
   });
 });
