@@ -323,7 +323,8 @@ const parameterSpecYaml = [
   '        - { name: legacy, in: query, deprecated: true, schema: { type: string } }',
   '        - { name: old, in: query, deprecated: true, x-stainless-deprecation-message: Use new, schema: { type: string } }',
   '        - { name: current, in: query, schema: { type: string } }',
-  '        - { name: stray, in: query, x-stainless-deprecation-message: Use new, schema: { type: string } }',
+  '        - { name: stray, in: query, x-stainless-deprecation-message: Use new, schema: { type: string, deprecated: true } }',
+  '        - { name: both, in: query, deprecated: true, x-stainless-deprecation-message: Use the parameter, schema: { type: string, deprecated: true, x-stainless-deprecation-message: Use the schema } }',
   "      responses: { '204': { description: ok } }",
   'components:',
   '  schemas:',
@@ -484,7 +485,7 @@ describe('MethodParameterService, from the config', () => {
 
     expect(deprecations.get('legacy')).toEqual({ defaultMessage: '', byTarget: [] });
     expect(deprecations.get('current')).toBeNull();
-    expect(deprecations.get('stray')).toBeNull();
+    expect(deprecations.get('stray')).toEqual({ defaultMessage: '', byTarget: [] });
     expect(deprecations.get('code')).toBeNull();
   });
 
@@ -496,6 +497,16 @@ describe('MethodParameterService, from the config', () => {
     );
 
     expect(old?.deprecation).toEqual({ defaultMessage: 'Use new', byTarget: [] });
+  });
+
+  it('a deprecated parameter beside a deprecated schema uses the parameter own message', async () => {
+    const build = await buildWithMethods([], ['      retired: get /accounts/retired']);
+
+    const both = build.model.resources[0]?.methods[0]?.parameters.find(
+      ({ wireName }) => wireName === 'both',
+    );
+
+    expect(both?.deprecation).toEqual({ defaultMessage: 'Use the parameter', byTarget: [] });
   });
 
   it('a deprecation message with no deprecated flag on a parameter is reported and ignored', async () => {
