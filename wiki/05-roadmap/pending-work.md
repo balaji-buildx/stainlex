@@ -114,6 +114,7 @@ open names its owner outside M2 here:
 | `Unsupported/ConstantNotEmitted` | F8 (phase 2) | OD-76 |
 | The composition-root duplicates | M3, close-the-phase cleanup | OD-76 |
 | The OD-71 known gaps | F21 (phase 2) | OD-76 |
+| F15 `nonJsonRequestBody`: NDJSON and JSONL request bodies (5 Cloudflare methods at the M2c benchmark re-run; added 2026-11-08) | F15 (M3) | M2-Q22; M1b benchmark page |
 
 - [x] F19 (moved from M1b): `readOnly`/`writeOnly` are left out of inline request and response types
   (ruling F-d), but not inside a declared model used in a request, nor consistently inside a
