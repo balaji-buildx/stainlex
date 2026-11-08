@@ -382,3 +382,15 @@ as a must-pass case at M2c. Task 110 (the `XParam` index re-exports, `XParam`'s 
 Param form, OD-64) moved none of the 27 errors measured above, as OD-45 item 4 expected, because the compiled tests
 never name a `Param` type. Task 135 cleared them. The first re-measure, before the rebase, still read 27 errors in 8
 files. Parity tally on the rebased run: 49 passed, 3 skipped.
+
+**Dated note, 2026-11-08 (M2c task 137, the M2 proof; D64, TS-14).** `currentMilestone` is now `M2`. On `m2c-lane-a-137`
+(from `79ff1c5e`), after `pnpm build`, `npx vitest run --project parity --maxWorkers=2`: 52 tests, **48 passed, 1 failed,
+3 skipped**; `adaptations` is empty and the three `needsRealConfig` cases are skipped. From task 87's 39 / 3 (§14):
+- **+10 passed:** task 101's tests (3 `compile-runner`, 2 `parity-workspace`, 5 `pinned-source`), as above.
+- **0:** `compile.real-api-resources-tests` was an expected failure (counted passed) and now passes, 9 files, 0 errors.
+- **-1 passed, +1 failed: `wire.models.list.page-result`,** an `m2` expected failure, is now must-pass and fails on
+  `result`: the generated `models.list()` returns the plain body, the reference a `Page` (with `body`, `options`,
+  `response`). The derived `stainless.yml` still has no `pagination` block (§13, §14). **Owner: the parity gate's M2
+  widening** ([pending work](../../05-roadmap/pending-work.md)). Deriving that block is not wiring, so the M2 gate's
+  parity half is **not met** until it lands. The full proof record is in the
+  [M2 design appendix](m2-design-appendix-v1.md), "M2 proof".

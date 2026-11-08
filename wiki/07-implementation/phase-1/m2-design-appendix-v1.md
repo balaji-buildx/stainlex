@@ -280,3 +280,35 @@ Each overlap is counted once ([M2 design](m2-design-v1.md) §4.1), and subtracte
   the build. **M2b builds the runner in task 84** (`--runtime`, `IDriverRunRequest.executable`, MB-15), and M2c
   **consumes** it in task 120 without rebuilding it (M2b plan assumption 4, settled by controller R2; M2c plan CP1).
   The sizing rows are not changed here: the M effort moves with the build, to M2b.
+
+## M2 proof (dated append, 2026-11-08, M2c task 137)
+
+The [M2 design](m2-design-v1.md) §9 gate, run on branch `m2c-lane-a-137` from the `m2c-typescript` tip `79ff1c5e`
+(D64, TS-14). It is recorded here because the design page is at its 400-line budget.
+
+1. **Conformance: met.** `stainlex conformance --target typescript --format json` ran through the built CLI
+   (`node apps/cli/dist/main.js`) on Node 24.16.0 and exited 0. The report (`IConformanceJsonReport`, schema
+   version 1, unchanged) has 119 results, 119 passed, `uncoveredRows: []` and `isFailing: false`, so every F20
+   contract row is covered (F20 acceptance 1). Scenarios by row:
+   - authentication 11, client 11, errors 6, escapeHatches 8, harness 1;
+   - idempotency 2, pagination 14, retries 8, serialisation 13;
+   - streaming 20, timeouts 1, uploads 13, webhooks 11.
+
+   The full JSON is kept beside the task report, in
+   `.superpowers/sdd/m2c-typescript-plan-tasks-4-v1/task-137-conformance.json`. The runtime matrix is task 120's:
+   Node 24 and Node 22 passed 119/119. Bun and Deno are not installed, and Node 18 is held for M3's Linux CI. All
+   three are recorded as gaps (D72, TS-13).
+2. **The compile case and every other M2 parity case: not met.** At `currentMilestone = M2` the compile case
+   passes (9 files, 0 errors) and `adaptations` is empty. `wire.models.list.page-result` fails: the derived parity
+   config has no `pagination` block. Owner: the parity gate's M2 widening. The tally is 48 passed, 1 failed and 3
+   skipped. The delta from M2b's 39 / 3 is in the [parity gate plan](parity-gate-plan-v1.md), §15's note of this
+   date.
+3. **E2E and check: met.** `npx vitest run --project e2e --maxWorkers=2` ran 6 files and 175 tests, and all
+   passed. The new test `every M2c acceptance passes` finds each of these as an e2e test title or a conformance
+   scenario:
+   - `f21-acceptance-1, -2, -5, -6`;
+   - `f34-acceptance-1..6`;
+   - `f35-acceptance-1..5`.
+
+   `f21-acceptance-6` is the scenario `client/f21-acceptance-6`, which the M2a conformance suite runs.
+   `pnpm harness`, `lint`, `typecheck` and `build` exit 0.

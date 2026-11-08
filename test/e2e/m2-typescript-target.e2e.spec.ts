@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -22,6 +23,7 @@ import {
   runConformanceCli,
   runConformanceOnRuntime,
 } from './e2e-runtime-matrix.js';
+import { scenariosDirectory } from '../../packages/conformance/src/index.js';
 import { replaceOnce } from '../support/replace-once.mjs';
 import {
   copyFixture,
@@ -587,4 +589,58 @@ describe('M2c task 127: the 30-endpoint fixture, tested through scripts/test of 
     },
     testTimeoutMs,
   );
+});
+
+/**
+ * Every M2c acceptance id, as the Task 137 brief lists them (design §9, D64): F21's criteria 1, 2, 5
+ * and 6, F34's 1 to 6 and F35's 1 to 5.
+ */
+const m2cAcceptanceIds: readonly string[] = [
+  'f21-acceptance-1',
+  'f21-acceptance-2',
+  'f21-acceptance-5',
+  'f21-acceptance-6',
+  ...[1, 2, 3, 4, 5, 6].map((criterion) => `f34-acceptance-${String(criterion)}`),
+  ...[1, 2, 3, 4, 5].map((criterion) => `f35-acceptance-${String(criterion)}`),
+];
+
+/** The e2e files that declare M2c acceptance tests (Task 134's moved to their own file, an 800-line cap). */
+const m2cAcceptanceFiles: readonly string[] = [
+  'test/e2e/m2-typescript-target.e2e.spec.ts',
+  'test/e2e/m2-readme-scaffolding.e2e.spec.ts',
+];
+
+/**
+ * A test title that starts with an acceptance id. Only an `it(` title counts, so the list above and a
+ * scratch directory named after an id never match.
+ */
+const acceptanceTitlePattern = /\bit\(\s*'(f\d+-acceptance-\d+)(?![\d-])/g;
+
+/**
+ * Lists every acceptance id the e2e project proves: each `it` title of the M2c files, and each
+ * conformance scenario id, which `m2a-conformance.e2e.spec.ts` runs as its own test (F21 acceptance 6
+ * is the scenario `client/f21-acceptance-6`, M2c task 117).
+ *
+ * @returns the ids found.
+ */
+function listProvedAcceptanceIds(): Set<string> {
+  const titleIds = m2cAcceptanceFiles.flatMap((path) =>
+    [...readFileSync(join(repositoryRoot, path), 'utf8').matchAll(acceptanceTitlePattern)].map(
+      (match) => match[1] ?? '',
+    ),
+  );
+  const scenarioIds = readdirSync(scenariosDirectory, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap((row) => readdirSync(join(scenariosDirectory, row.name)))
+    .filter((fileName) => fileName.endsWith('.yml'))
+    .map((fileName) => fileName.slice(0, -'.yml'.length));
+  return new Set([...titleIds, ...scenarioIds]);
+}
+
+describe('M2c task 137: the M2 proof (design §9, D64)', () => {
+  it('every M2c acceptance passes', () => {
+    // The e2e run is green only when each test found here passed, so a missing id is the one gap.
+    const provedIds = listProvedAcceptanceIds();
+    expect(m2cAcceptanceIds.filter((id) => !provedIds.has(id))).toEqual([]);
+  });
 });
