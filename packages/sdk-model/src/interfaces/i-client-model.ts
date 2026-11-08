@@ -24,9 +24,11 @@ export interface IClientModel {
    */
   securitySchemes: readonly ISecuritySchemeModel[];
   /**
-   * The options of the first security alternative every scheme of which an option supplies,
-   * nullable or not: the root list's alternatives first, then each written operation's in source
-   * order, skipping `{}`. Empty when there is none. Generated tests read it from F35 (M2c).
+   * The options the generated test client sets so every written operation's security is met
+   * (`SecurityRequirementService.selectTestCredentialOptions`): for the root list and then each
+   * written operation's alternatives in source order, the first alternative every scheme of which an
+   * option supplies, nullable or not, is added unless an alternative is already met; `{}` needs
+   * none. Empty when there is none. Generated tests read it from F35 (M2c tasks 122 and 138).
    */
   testCredentialOptionNames: readonly string[];
   /**

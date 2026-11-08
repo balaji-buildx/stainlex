@@ -346,7 +346,7 @@ describe('SecurityRequirementService', () => {
           transport: null,
         },
       ],
-      [[{ schemeName: 'OAuth', scopes: [] }], [{ schemeName: 'ApiKeyAuth', scopes: [] }]],
+      [[[{ schemeName: 'OAuth', scopes: [] }], [{ schemeName: 'ApiKeyAuth', scopes: [] }]]],
     );
 
     expect(names).toEqual(['api_key']);
@@ -374,6 +374,30 @@ describe('SecurityRequirementService', () => {
       'client_settings.opts.token',
     ]);
     expect(model.client.testCredentialOptionNames).toEqual(['token']);
+  });
+
+  it('the test credentials satisfy every written operation: a second operation needing another scheme adds its options (task 138)', async () => {
+    const { model } = await buildOperationSecurity('[{ ApiKeyAuth: [] }]', '[{ BearerAuth: [] }]');
+
+    expect(model.client.testCredentialOptionNames).toEqual(['api_key', 'token']);
+  });
+
+  it('the test credentials satisfy an operation needing both schemes together (task 138)', async () => {
+    const { model } = await buildOperationSecurity(
+      '[{ ApiKeyAuth: [] }, { BearerAuth: [] }]',
+      '[{ ApiKeyAuth: [], BearerAuth: [] }]',
+    );
+
+    expect(model.client.testCredentialOptionNames).toEqual(['api_key', 'token']);
+  });
+
+  it('an operation another operation already satisfies adds nothing (task 138)', async () => {
+    const { model } = await buildOperationSecurity(
+      '[{ ApiKeyAuth: [] }]',
+      '[{ BearerAuth: [] }, { ApiKeyAuth: [] }]',
+    );
+
+    expect(model.client.testCredentialOptionNames).toEqual(['api_key']);
   });
 
   it('an operation security [] raises nothing: it contributes no alternative (UNCONFIRMED)', async () => {

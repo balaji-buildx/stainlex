@@ -370,6 +370,7 @@ below is stainlex's own, UNCONFIRMED against Stainless.
   `IClientModel.testCredentialOptionNames`, so a client whose credential options are all `nullable` now
   sends one satisfiable alternative in its tests. Each is set to its placeholder (`'My Api Key'`). That
   Stainless fills one alternative in its own tests, and the rule for choosing it, stay UNCONFIRMED (D38).
+- **2026-11-08 (task 138, amends the above):** the test client now sets, per root list and written operation in order, the first suppliable alternative's options unless one is already met (`{}` needs none), so every operation passes Prism's security check (one alternative left 1,680 Cloudflare operations at 401). Stainless's Cloudflare tests set only `apiKey` and `apiEmail` (`cloudflare-typescript@6dbe1fc4`): a deliberate deviation, UNCONFIRMED (D38).
 - **2026-11-07 (M2c task 123, M2-Q43, D3):** a test value takes a valid spec example first.
   `IParameterModel.example` and `IPropertyModel.example` are the Parameter Object's `example`, else the
   schema's `example`, else the first of a 3.1 schema's `examples` (a parameter also reads the schema its

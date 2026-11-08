@@ -138,17 +138,17 @@ export class ClientModelService {
       options.flatMap(({ securitySchemeName }) => securitySchemeName ?? []),
       context,
     );
-    const alternatives = [
-      ...(this.parts.securitySchemeSourceService.resolveRootSecurity(context) ?? []),
-      ...writtenMethods.flatMap((method) => method.securityAlternatives),
+    const alternativeLists = [
+      this.parts.securitySchemeSourceService.resolveRootSecurity(context) ?? [],
+      ...writtenMethods.map((method) => method.securityAlternatives),
     ];
     this.parts.securityRequirementService.reportUnnecessarilyRequired(
       options,
-      alternatives,
+      alternativeLists.flat(),
       context,
     );
     const testCredentialOptionNames =
-      this.parts.securityRequirementService.selectTestCredentialOptions(options, alternatives);
+      this.parts.securityRequirementService.selectTestCredentialOptions(options, alternativeLists);
     return {
       ...this.resolveClientNames(context),
       options: this.parts.securityRequirementService.stampTestClientOptions(
