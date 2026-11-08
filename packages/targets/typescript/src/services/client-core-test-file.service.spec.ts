@@ -130,7 +130,7 @@ describe('ClientCoreTestFileService', () => {
   it('an unpaginated SDK has no pagination unit test', async () => {
     const files = await service.buildTestFiles(model);
 
-    expect(files.map(({ path }) => path)).not.toContain('tests/responses.test.ts');
+    expect(files.map(({ path }) => path)).not.toContain('tests/pagination.test.ts');
   });
 
   it('a paginated SDK has the pagination helper test, with the client imported by its package', async () => {
@@ -138,10 +138,10 @@ describe('ClientCoreTestFileService', () => {
       ...model,
       paginationSchemes: [singlePageScheme],
     });
-    const responsesTest = files.find(({ path }) => path === 'tests/responses.test.ts');
+    const paginationTest = files.find(({ path }) => path === 'tests/pagination.test.ts');
 
-    expect(responsesTest?.content).toContain("import Acme from 'acme';");
-    expect(responsesTest?.content).toContain('AbstractPage');
+    expect(paginationTest?.content).toContain("import Acme from 'acme';");
+    expect(paginationTest?.content).toContain('AbstractPage');
   });
 
   it('an SDK with no idempotency header has no idempotency unit test', async () => {
@@ -173,7 +173,7 @@ describe('ClientCoreTestFileService', () => {
     for (const path of [
       'tests/index.test.ts',
       'tests/retries.test.ts',
-      'tests/responses.test.ts',
+      'tests/pagination.test.ts',
     ]) {
       expect(files.find((file) => file.path === path)?.content, path).toContain(
         "apiKey: 'My API Key',",

@@ -366,7 +366,7 @@ describe('M2c task 120: a runtime that fails is recorded, never thrown (D64)', (
 const clientCoreTestFiles = [
   'tests/buildHeaders.test.ts',
   'tests/index.test.ts',
-  'tests/responses.test.ts',
+  'tests/pagination.test.ts',
   'tests/retries.test.ts',
   'tests/stringifyQuery.test.ts',
 ];
@@ -416,6 +416,9 @@ describe('M2c tasks 125 and 126: the client-core unit tests pass with no mock se
   it('it passes with no mock running', () => {
     expect(jestRun.exitCode, jestRun.output).toBe(0);
     expect(jestRun.output).toMatch(/Tests:\s+\d+ passed, \d+ total/);
+    expect(jestRun.output).toContain(
+      `Test Suites: ${clientCoreTestFiles.length} passed, ${clientCoreTestFiles.length} total`,
+    );
   });
 });
 

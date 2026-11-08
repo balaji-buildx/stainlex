@@ -1,6 +1,7 @@
 // Unit tests of the pagination helper, `AbstractPage` and `PagePromise`, for an SDK that has pages. The
 // tests use a page class of their own, a cursor page over a `data` array, so they do not depend on which
-// page classes this SDK's config declares. Every request goes to an injected `fetch`.
+// page classes this SDK's config declares (the generated page classes are covered by the pagination
+// acceptance specs). Every request goes to an injected `fetch`.
 
 // @stainlex-slot testClientImport
 import StainlexClient from '../src/client';

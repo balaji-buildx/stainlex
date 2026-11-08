@@ -2,9 +2,14 @@ import { ClientCoreTestSlot } from '../enums/client-core-test-slot.enum.js';
 import type { IClientCoreTestTemplate } from '../interfaces/i-client-core-test-template.js';
 
 /**
- * The client-core test templates every SDK ships under `tests/`, named as the reference SDK names its
- * own (`index.test.ts`, `buildHeaders.test.ts`, `stringifyQuery.test.ts`, `responses.test.ts`), in path order so the output never depends on the
- * file system (P3). A template gains its file here, with the slots it marks.
+ * The client-core test templates every SDK ships under `tests/`, in path order so the output never
+ * depends on the file system (P3). A template gains its file here, with the slots it marks.
+ *
+ * `index.test.ts`, `buildHeaders.test.ts` and `stringifyQuery.test.ts` are named as the reference SDK
+ * names its own. `retries.test.ts`, `idempotency.test.ts` and `pagination.test.ts` have no reference
+ * counterpart (the reference keeps retries and idempotency in `index.test.ts`, and its
+ * `responses.test.ts` tests request IDs, so that name stays free): their names are UNCONFIRMED and
+ * await the user's confirmation.
  */
 export const clientCoreTestTemplates: readonly IClientCoreTestTemplate[] = [
   { path: 'buildHeaders.test.ts', slots: [] },
@@ -26,7 +31,7 @@ export const clientCoreTestTemplates: readonly IClientCoreTestTemplate[] = [
     ],
   },
   {
-    path: 'responses.test.ts',
+    path: 'pagination.test.ts',
     slots: [ClientCoreTestSlot.testClientImport, ClientCoreTestSlot.testClientOptions],
     isWrittenFor: (model) => model.paginationSchemes.length > 0,
   },
