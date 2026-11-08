@@ -5,22 +5,11 @@ import { fileURLToPath } from 'node:url';
 
 import type { IOutputFile } from '@stainlex/writer-kit';
 
-/** The repository root, whose TypeScript compiler and Node types the strict compile uses. */
-const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
-
 /**
- * Declares the three test-runner globals a generated test uses, `test.skip` among them (D4), so the
- * tests type-check without a test runner's types.
+ * The repository root, whose TypeScript compiler, Node types and Jest types the strict compile uses:
+ * the generated tests type-check against `@types/jest`, as a customer's tests do.
  */
-const testGlobals = [
-  'declare function describe(name: string, body: () => void): void;',
-  'declare const test: {',
-  '  (name: string, body: () => Promise<void> | void): void;',
-  '  skip(name: string, body: () => Promise<void> | void): void;',
-  '};',
-  'declare function expect(value: unknown): { toBeDefined(): void };',
-  '',
-].join('\n');
+const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 
 /** The compiler options the strict compile sets on top of the runtime's own. */
 interface ITsconfigCompilerOptions {
@@ -128,10 +117,6 @@ function compileUnderFlags(
     const target = join(directory, file.path);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, file.content);
-  }
-  if (testedPackageName !== null) {
-    mkdirSync(join(directory, 'tests'), { recursive: true });
-    writeFileSync(join(directory, 'tests/globals.d.ts'), testGlobals);
   }
   writeFileSync(
     join(directory, 'tsconfig.json'),
