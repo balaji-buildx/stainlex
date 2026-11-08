@@ -117,14 +117,29 @@ export interface IGeneratedTestRun {
   report: IJestSummary | null;
 }
 
-/** How `runGeneratedSdkTestScript` reaches the mock server. */
+/** How `runGeneratedSdkTestScript` reaches the mock server, and what else the script's run sets. */
 export interface IGeneratedScriptOptions {
   /**
    * Whether a mock server this helper starts serves the tests, with `TEST_API_BASE_URL` pointing at
    * it, so `scripts/test` starts none; otherwise `scripts/test` starts its own.
    */
   isMockServedElsewhere: boolean;
+  /**
+   * Variables set on top of the inherited environment, such as `offlineInstallEnvironment` for an
+   * SDK installed from the local store. None by default.
+   */
+  environment?: Readonly<Record<string, string>>;
 }
+
+/**
+ * Keeps a package manager to what its local store already holds, with no network (M2-Q33): npm's
+ * `npm_config_offline` and pnpm 11's own `pnpm_config_offline`, because pnpm 11 no longer reads the
+ * `npm_config_` spelling.
+ */
+export const offlineInstallEnvironment: Readonly<Record<string, string>> = {
+  npm_config_offline: 'true',
+  pnpm_config_offline: 'true',
+};
 
 /**
  * How many Jest workers a generated SDK's `scripts/test` may use here: the e2e suites run on a
@@ -428,6 +443,55 @@ export function linkSdkDependencies(outputPath: string): () => void {
 }
 
 /**
+ * Clones a generated SDK as a fresh repository, the way a user gets it (F34 acceptance 5, M2-Q33):
+ * a copy of the output is committed to a repository of its own beside the clone, then cloned, so the
+ * build's output itself is left as written. Line endings are kept as written, so the bash scripts
+ * keep their LF endings on Windows.
+ *
+ * @param outputPath - the generated SDK.
+ * @param clonePath - where the clone goes; it must not exist yet. It must sit outside stainlex's
+ *   repository, or the package manager installs into stainlex's own workspace instead.
+ * @returns how the clone ended.
+ */
+export async function cloneSdkRepository(
+  outputPath: string,
+  clonePath: string,
+): Promise<IChildProcessOutcome> {
+  const originPath = `${clonePath}-origin`;
+  cpSync(outputPath, originPath, { recursive: true });
+  const git = (args: readonly string[], cwd: string): Promise<IChildProcessOutcome> =>
+    runTool('git', ['-c', 'core.autocrlf=false', ...args], cwd);
+  await git(['init', '--quiet'], originPath);
+  await git(['add', '--all'], originPath);
+  await git(
+    [
+      '-c',
+      'user.name=stainlex e2e',
+      '-c',
+      'user.email=e2e@stainlex.invalid',
+      'commit',
+      '--quiet',
+      '-m',
+      'Generated SDK',
+    ],
+    originPath,
+  );
+  return git(['clone', '--quiet', originPath, clonePath], originPath);
+}
+
+/**
+ * Installs a cloned SDK's dependencies with its own `scripts/bootstrap`, from the local package
+ * store only (M2-Q33): unlike `linkSdkDependencies`, the SDK's own devDependencies are installed into
+ * its own `node_modules`, as a user's bootstrap does.
+ *
+ * @param sdkPath - the cloned SDK.
+ * @returns how the script ended and what it printed.
+ */
+export function installSdkDependenciesOffline(sdkPath: string): Promise<IChildProcessOutcome> {
+  return runTool('bash', ['scripts/bootstrap'], sdkPath, offlineInstallEnvironment);
+}
+
+/**
  * Runs a generated SDK's own `scripts/test`, as a user does, with Jest's `--json` result written
  * to a file and its workers capped.
  *
@@ -461,7 +525,10 @@ export async function runGeneratedSdkTestScript(
         `--maxWorkers=${String(sdkScriptJestWorkers)}`,
       ],
       outputPath,
-      handle === null ? {} : { TEST_API_BASE_URL: handle.baseUrl },
+      {
+        ...options.environment,
+        ...(handle === null ? {} : { TEST_API_BASE_URL: handle.baseUrl }),
+      },
     );
     const report = existsSync(resultPath)
       ? (JSON.parse(readFileSync(resultPath, 'utf8')) as IJestSummary)
