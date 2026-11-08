@@ -395,3 +395,5 @@ passed, 0 failed, 3 skipped**; `adaptations` is empty and the three `needsRealCo
   next / previous cursor params, `last_id` / `first_id` as the cursor fields, `data` as items and `has_more` as
   `has_next_page`; `models.list` is `paginated: page`. No other case moved. Detail in `derivation-log.md`; the full
   proof record is in the [M2 design appendix](m2-design-appendix-v1.md), "M2 proof".
+
+**Dated note, 2026-11-08 (M2c close, task 139).** The cases promoted in M2c are two. `compile.real-api-resources-tests` went from an expected failure to must-pass at 0 errors (task 135, `08961cd2`), and `wire.models.list.page-result` passed once OD-75 derived the `pagination` block (`14287f47`). The tally stays task 137's 49 / 0 / 3, and CP4's planned 44 / 3 (+5) is superseded by the +10 above (OD-44). Task 138's benchmark records itself on the [M1b benchmark page](m1b-benchmark-v1.md), not here.
