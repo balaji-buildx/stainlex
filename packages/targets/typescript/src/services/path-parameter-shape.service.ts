@@ -1,5 +1,6 @@
 import {
   type IMethodModel,
+  isHeaderSentByMethod,
   ParameterLocation,
   PrimitiveKind,
   type TypeReference,
@@ -53,7 +54,8 @@ export class PathParameterShapeService {
    * Lists the header parameters `toString()` cannot send: one with no type (`unknown` has no
    * `toString()` to call, so the method would not compile) and one that holds an object, which it
    * would send as `[object Object]`: an object, a list of objects, a union with such a variant, or
-   * a model that is one (P1, F19). A list of scalars is comma-joined.
+   * a model that is one (P1, F19). A list of scalars is comma-joined. A header the client sends on
+   * every request is not the method's to send, so it is not listed (OD-59).
    */
   listHeaderTypeShapes(
     method: IMethodModel,
@@ -61,7 +63,7 @@ export class PathParameterShapeService {
     scope: ITypeScope,
   ): IUnwritableShape[] {
     return method.parameters
-      .filter(({ location }) => location === ParameterLocation.header)
+      .filter(isHeaderSentByMethod)
       .flatMap(({ wireName, type, specPointer }) => {
         const unsendable = this.describeUnsendableHeaderType(type, scope);
         return unsendable === null

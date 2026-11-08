@@ -1,4 +1,7 @@
+import type { IStainlessConfig } from '@stainlex/config';
+
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
+import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 
 /**
@@ -29,25 +32,74 @@ export const isParameterFilledBySdk = (
   isParameterRequiredInSignature(parameter);
 
 /**
- * Whether a parameter is a field of the method's params object: not positional, and not a constant
- * the SDK fills in (F6, F19). The one rule the signature, the params type, the generated tests, the
- * README example and the method binding share.
+ * Whether a parameter is a field of the method's params object: not positional, not a constant the
+ * SDK fills in (F6, F19), and not a header the client sends on every request (OD-59). The one rule
+ * the signature, the params type, the generated tests, the README example and the method binding
+ * share.
  *
  * @param parameter - the parameter.
  * @returns whether the caller passes it inside the params object.
  */
 export const isParamsField = (
-  parameter: Pick<IParameterModel, 'type' | 'isRequired' | 'isSoftRequired' | 'isPositional'>,
-): boolean => !parameter.isPositional && !isParameterFilledBySdk(parameter);
+  parameter: Pick<
+    IParameterModel,
+    'type' | 'isRequired' | 'isSoftRequired' | 'isPositional' | 'isClientManaged'
+  >,
+): boolean =>
+  !parameter.isPositional && !isParameterFilledBySdk(parameter) && !parameter.isClientManaged;
 
 /**
- * Whether a parameter is a positional argument of the method: positional, and not a constant the
- * SDK fills in (F6, F19). The companion of `isParamsField`; a parameter is one, the other, or
- * filled by the SDK.
+ * Whether a parameter is a positional argument of the method: positional, not a constant the SDK
+ * fills in (F6, F19), and not a header the client sends (OD-59). The companion of `isParamsField`;
+ * a parameter is one, the other, filled by the SDK, or sent by the client.
  *
  * @param parameter - the parameter.
  * @returns whether the caller passes it as its own argument.
  */
 export const isPositionalArgument = (
-  parameter: Pick<IParameterModel, 'type' | 'isRequired' | 'isSoftRequired' | 'isPositional'>,
-): boolean => parameter.isPositional && !isParameterFilledBySdk(parameter);
+  parameter: Pick<
+    IParameterModel,
+    'type' | 'isRequired' | 'isSoftRequired' | 'isPositional' | 'isClientManaged'
+  >,
+): boolean =>
+  parameter.isPositional && !isParameterFilledBySdk(parameter) && !parameter.isClientManaged;
+
+/**
+ * Whether the method itself sends a header parameter: a value the caller passes, or a constant the
+ * SDK fills in, which wins over the client's own header of that name. A header the client sends on
+ * every request (OD-59) is left to the client.
+ *
+ * @param parameter - the parameter.
+ * @returns `true` for a header parameter the method's request carries.
+ */
+export const isHeaderSentByMethod = (
+  parameter: Pick<
+    IParameterModel,
+    'location' | 'type' | 'isRequired' | 'isSoftRequired' | 'isClientManaged'
+  >,
+): boolean =>
+  parameter.location === ParameterLocation.header &&
+  (isParameterFilledBySdk(parameter) || !parameter.isClientManaged);
+
+/**
+ * Whether the client sends a parameter itself on every request, so the method leaves it out: a
+ * header parameter whose name, in any case, is a `client_settings.default_headers` key or a client
+ * option's `send_in_header` (OD-59). It sets `IParameterModel.isClientManaged`.
+ *
+ * @param location - where the parameter travels; only a header can be sent by the client.
+ * @param wireName - the parameter's wire name.
+ * @param config - the validated config.
+ * @returns whether the client sends a header of that name.
+ */
+export const isParameterSentByClient = (
+  location: ParameterLocation,
+  wireName: string,
+  config: IStainlessConfig,
+): boolean =>
+  location === ParameterLocation.header &&
+  [
+    ...Object.keys(config.client_settings?.default_headers ?? {}),
+    ...Object.values(config.client_settings?.opts ?? {}).flatMap(
+      ({ send_in_header: header }) => header ?? [],
+    ),
+  ].some((clientHeader) => clientHeader.toLowerCase() === wireName.toLowerCase());

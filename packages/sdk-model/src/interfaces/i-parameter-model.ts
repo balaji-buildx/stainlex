@@ -51,6 +51,15 @@ export interface IParameterModel {
    */
   isSoftRequired: boolean;
   /**
+   * Whether it is a header the client sends on every request: a header parameter whose name, in any
+   * case, is a `client_settings.default_headers` key or a client option's `send_in_header` (OD-59).
+   * Such a header is left out of the signature and the params object, and the method does not send
+   * it, unless it is a constant the SDK fills in. Anthropic's SDK has no params field for the
+   * `anthropic-version` header its spec declares on every operation; the rule that produces that is
+   * UNCONFIRMED against Stainless (D38). `false` for a body field.
+   */
+  isClientManaged: boolean;
+  /**
    * The example a test value takes first when it is valid for the type (M2c task 123): a path,
    * query, header or cookie parameter's Parameter Object `example`, else its schema's `example`, else
    * the first of its 3.1 `examples` (the schema's own, else the one its `$ref` chain ends at); a body

@@ -34,6 +34,7 @@ const accountId: IParameterModel = {
   isRequired: true,
   isPositional: false,
   isSoftRequired: false,
+  isClientManaged: false,
   defaultValue: null,
   isDefaultSent: false,
   paginationPurpose: null,

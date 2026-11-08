@@ -141,6 +141,7 @@ describe('SdkModelBuilderService', () => {
         example: null,
         deprecation: null,
         isSoftRequired: false,
+        isClientManaged: false,
       },
     ]);
   });

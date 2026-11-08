@@ -2,6 +2,7 @@ import {
   type ICasingModel,
   type IMethodModel,
   type IParameterModel,
+  isHeaderSentByMethod,
   isParameterFilledBySdk,
   isParamsField,
   isPositionalArgument,
@@ -173,22 +174,21 @@ export class RequestEntryService {
   }
 
   /**
-   * Writes the entries of the headers object, one per header parameter in SDK model order: a
-   * constant the SDK fills in as `'wire-name': 'value'`, any other as the spread of its local
-   * through `toString()`, which sends nothing for an absent value.
+   * Writes the entries of the headers object, one per header parameter the method sends
+   * (`isHeaderSentByMethod`) in SDK model order: a constant the SDK fills in as
+   * `'wire-name': 'value'`, any other as the spread of its local through `toString()`, which sends
+   * nothing for an absent value. A header the client sends on every request has no entry (OD-59).
    */
   private renderHeaderEntries(method: IMethodModel, context: IRequestEntryContext): string[] {
     const { casing, requestScope } = context;
-    return method.parameters
-      .filter(({ location }) => location === ParameterLocation.header)
-      .map((parameter) => {
-        const key = this.typeScriptNamingService.toPropertyKey(parameter.wireName);
-        if (isParameterFilledBySdk(parameter)) {
-          return `${key}: ${this.renderFillValue(parameter, requestScope)}`;
-        }
-        const value = `${this.toLocal(parameter, casing)}?.toString()`;
-        return `...(${value} != null ? { ${key}: ${value} } : undefined)`;
-      });
+    return method.parameters.filter(isHeaderSentByMethod).map((parameter) => {
+      const key = this.typeScriptNamingService.toPropertyKey(parameter.wireName);
+      if (isParameterFilledBySdk(parameter)) {
+        return `${key}: ${this.renderFillValue(parameter, requestScope)}`;
+      }
+      const value = `${this.toLocal(parameter, casing)}?.toString()`;
+      return `...(${value} != null ? { ${key}: ${value} } : undefined)`;
+    });
   }
 
   /**

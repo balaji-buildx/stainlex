@@ -14,6 +14,7 @@ export {
   toMediaTypeEssence,
 } from './constants/openapi.constant.js';
 export {
+  isHeaderSentByMethod,
   isParameterFilledBySdk,
   isParameterRequiredInSignature,
   isParamsField,

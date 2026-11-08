@@ -559,6 +559,73 @@ describe('MethodParameterService, header and path presence (F19)', () => {
   });
 });
 
+/** Three header parameters: two the client sends on every request, one the caller passes. */
+const clientHeaderPathItem: IOpenApiPathItem = {
+  get: {
+    parameters: [
+      { name: 'account_id', in: 'path', required: true, schema: { type: 'string' } },
+      { name: 'card_id', in: 'path', required: true, schema: { type: 'string' } },
+      { name: 'anthropic-version', in: 'header', schema: { type: 'string' } },
+      { name: 'x-tenant', in: 'header', schema: { type: 'string' } },
+      { name: 'anthropic-beta', in: 'header', schema: { type: 'string' } },
+      { name: 'anthropic-version', in: 'query', schema: { type: 'string' } },
+    ],
+  },
+};
+
+describe('MethodParameterService, headers the client sends (OD-59)', () => {
+  it('marks a header named by a default_headers key or an option send_in_header client-managed, in any case, and nothing else', async () => {
+    const loaded = await loadContext();
+    const clientSettings = loaded.config.client_settings;
+    const context: ISdkModelBuildContext = {
+      ...loaded,
+      config: {
+        ...loaded.config,
+        client_settings: {
+          ...clientSettings,
+          default_headers: { 'Anthropic-Version': '2023-06-01' },
+          opts: { ...clientSettings?.opts, tenant: { type: 'string', send_in_header: 'X-Tenant' } },
+        },
+      },
+    };
+    const endpoint = toEndpoint(
+      context,
+      '/accounts/{account_id}/cards/{card_id}',
+      clientHeaderPathItem,
+    );
+
+    const { parameters } = methodParameterService.buildParameters(defaultSource, endpoint, context);
+
+    expect(
+      parameters.map(({ location, wireName, isClientManaged }) => [
+        location,
+        wireName,
+        isClientManaged,
+      ]),
+    ).toEqual([
+      [ParameterLocation.path, 'card_id', false],
+      [ParameterLocation.path, 'account_id', false],
+      [ParameterLocation.header, 'anthropic-version', true],
+      [ParameterLocation.header, 'x-tenant', true],
+      [ParameterLocation.header, 'anthropic-beta', false],
+      [ParameterLocation.query, 'anthropic-version', false],
+    ]);
+  });
+
+  it('marks no header client-managed when the client sends none', async () => {
+    const context = await loadContext();
+    const endpoint = toEndpoint(
+      context,
+      '/accounts/{account_id}/cards/{card_id}',
+      clientHeaderPathItem,
+    );
+
+    const { parameters } = methodParameterService.buildParameters(defaultSource, endpoint, context);
+
+    expect(parameters.filter(({ isClientManaged }) => isClientManaged)).toEqual([]);
+  });
+});
+
 describe('MethodParameterService, bracket-named query parameters (F19 contract 3)', () => {
   /** The pointer of the `n`th parameter of `get /items`. */
   const parameterPointer = (index: number): string => `/paths/~1items/get/parameters/${index}`;

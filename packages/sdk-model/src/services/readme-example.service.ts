@@ -327,7 +327,10 @@ export class ReadmeExampleService {
     const known = new Set([
       ...method.parameters
         .filter(
-          (parameter) => !isParameterFilledBySdk(parameter) && !isSpreadBody(method, parameter),
+          (parameter) =>
+            !isParameterFilledBySdk(parameter) &&
+            !parameter.isClientManaged &&
+            !isSpreadBody(method, parameter),
         )
         .map(({ wireName }) => wireName),
       ...listSpreadBodyFieldNames(method),

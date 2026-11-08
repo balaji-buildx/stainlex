@@ -1,8 +1,8 @@
 import {
   type IHeaderEntryModel,
   type IMethodModel,
+  isHeaderSentByMethod,
   type ISdkModel,
-  ParameterLocation,
   RequestEncoding,
 } from '@stainlex/sdk-model';
 
@@ -52,7 +52,7 @@ export class MethodImportService {
         (method) =>
           resolveAcceptMediaType(method) !== null ||
           resolveContentTypeMediaType(method) !== null ||
-          method.parameters.some(({ location }) => location === ParameterLocation.header),
+          method.parameters.some(isHeaderSentByMethod),
       )
       ? [this.importFrom(fromPath, 'src/internal/headers.ts', ['buildHeaders'])]
       : [];

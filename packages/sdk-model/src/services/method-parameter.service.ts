@@ -4,6 +4,7 @@ import type { IOpenApiParameter, IOpenApiSchema } from '@stainlex/openapi';
 
 import { toRequestEncoding } from '../constants/media-type-encoding.constant.js';
 import { parameterLocationByIn } from '../constants/openapi.constant.js';
+import { isParameterSentByClient } from '../constants/parameter-presence.constant.js';
 import { placeWholeBody } from '../constants/whole-body-placement.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
@@ -320,6 +321,7 @@ export class MethodParameterService {
         isRequired: location === ParameterLocation.path || parameter.required === true,
         isPositional: false,
         isSoftRequired: parameter['x-stainless-soft-required'] === true,
+        isClientManaged: isParameterSentByClient(location, parameter.name, context.config),
         ...extensions,
         defaultValue: this.checkSentDefault(
           type,

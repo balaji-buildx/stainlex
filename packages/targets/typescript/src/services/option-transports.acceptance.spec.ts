@@ -48,7 +48,8 @@ afterAll(async () => {
 });
 
 /**
- * An API with a bearer token, a listing, a create whose body requires a `tenant` of its own, an
+ * An API with a bearer token, a listing that declares two headers the client sends itself
+ * (`acme-version`, an option's `send_in_header`, and `x-source`, a default header), a create whose body requires a `tenant` of its own, an
  * archive whose body is a `reason` constant the SDK fills in, two reads under
  * `/accounts/{account_id}` (one where the account is the positional argument, and one where it is a
  * field of the params object), and a summary the client itself reads (`$client`). A card's limits
@@ -65,6 +66,9 @@ const specYaml = [
   'paths:',
   '  /cards:',
   '    get:',
+  '      parameters:',
+  '        - { name: acme-version, in: header, schema: { type: string } }',
+  '        - { name: x-source, in: header, schema: { type: string } }',
   "      responses: { '204': { description: ok } }",
   '    post:',
   '      requestBody:',
@@ -445,6 +449,15 @@ describe('option transports in TypeScript (F10 contract 6, ruling N6, UNCONFIRME
 
     await createClient().cards.list({ headers: { 'Acme-Version': null } });
     expect(readHeader('acme-version')).toBeUndefined();
+  });
+
+  it('a header parameter named by a send_in_header or a default_headers key is left to the client (OD-59)', async () => {
+    const cards = built.files.find(({ path }) => path === 'src/resources/cards/cards.ts');
+
+    expect(cards?.content).toContain('list(options?: RequestOptions)');
+    expect(cards?.content).not.toMatch(/acme-?version|x-?source/i);
+    await createClient().cards.list();
+    expect([readHeader('acme-version'), readHeader('x-source')]).toEqual(['v3', 'config']);
   });
 
   it('send_as_query_param sends the option first, then the defaultQuery option, then the call', async () => {
