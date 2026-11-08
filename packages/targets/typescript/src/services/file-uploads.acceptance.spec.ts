@@ -78,6 +78,10 @@ paths:
         required: true
         content: { application/octet-stream: { schema: { type: string, format: binary } } }
       responses: { '204': { description: ok } }
+  /scripts/content:
+    get:
+      responses:
+        '200': { description: ok, content: { string: { schema: { type: string } } } }
   /notes:
     get:
       responses:
@@ -138,6 +142,7 @@ paths:
 const uploadsMethods = [
   '      upload: post /files',
   '      download: get /files/{file_id}/content',
+  '      read_script: get /scripts/content',
   '      put_raw: put /files/raw',
   '      read_note: get /notes',
   '      write_note: put /notes',
@@ -325,6 +330,14 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     expect(resource).toContain(
       "{ ...options, headers: buildHeaders([{ Accept: 'application/pdf' }, options?.headers]), __binaryResponse: true }",
     );
+  });
+
+  it('a response media type that is not type/subtype sends Accept */*, which Prism answers, never the key itself (task 138)', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const resource = squash(contentOf(files, 'src/resources/files.ts'));
+
+    expect(resource).toContain("headers: buildHeaders([{ Accept: '*/*' }, options?.headers])");
+    expect(resource).not.toContain("Accept: 'string'");
   });
 
   it('an octet-stream body is body: Uploadable with its Content-Type', async () => {
