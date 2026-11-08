@@ -413,6 +413,19 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     expect(test).toContain("test('upload: only required params'");
     expect(test).toContain("test('download: only required params'");
     expect(test).toContain("test('submitForm: only required params'");
+    // A binary download whose schema is a string has a body the mock can send.
+    expect(test).toContain("test('readScript: only required params'");
+  });
+
+  it('keeps the tests of a required file array under multipart array_format repeat, which keeps the part name (task 138 fix 3 review)', async () => {
+    const files = await typeScriptWriter.write(
+      await buildModel(['multipart_settings: { array_format: repeat }']),
+      context,
+    );
+    const test = squash(contentOf(files, 'tests/api-resources/files.test.ts'));
+
+    expect(test).toContain("test('convert: only required params'");
+    expect(test).toContain("test.skip('putWorker: only required params'");
   });
 
   it('an octet-stream body is body: Uploadable with its Content-Type', async () => {
