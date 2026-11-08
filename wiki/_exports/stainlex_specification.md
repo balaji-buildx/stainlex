@@ -1590,7 +1590,7 @@ of any media type (erratum 40-R2, evidence CF); every other verb keeps `unknown`
 TypeScript (`test/e2e/m1b-real-apis.e2e.spec.ts`). What holds F6 at `in-progress`, with its owner:
 - `custom: true` handled as `keep_files`: [F37](f37-custom-code-preservation.md), phase 2. The
   TypeScript writer refuses a custom resource until then (`customResource`, owner F37 (phase 2));
-- a parameter's own OpenAPI `deprecated` is not read: F6, M2 ([pending work](../05-roadmap/pending-work.md) §2);
+- a parameter's own OpenAPI `deprecated` was not read: read since M2c task 115 (2026-11-08, below);
 - the response-kind check for a followed `$ref` is a heuristic (task 41): F6, M2 ([pending work](../05-roadmap/pending-work.md) §2).
 
 **2026-11-06 (D5, T14): a request body on a GET or HEAD.** A `requestBody` on a `GET` or `HEAD` operation
@@ -1609,6 +1609,15 @@ excluded parameter out of the params type and tags a deprecated one. A path para
 of TypeScript or tagged, positional or not: the model carries neither its typescript skip nor its
 deprecation, and both stay `Config/NotYetHonoured` (fix round 1). A request body's own schema's
 skip is united into each body field, or into the whole-body parameter (F-5, UNCONFIRMED).
+
+**2026-11-08 (M2c task 115, status note): a parameter's own `deprecated`.** A query, header or cookie
+parameter's Parameter Object `deprecated: true` is now read into `IParameterModel.deprecation`, with the
+message from its `x-stainless-deprecation-message` (empty when it has none), ahead of its schema's
+deprecation, which still applies when the Parameter Object has none and follows an undeclared `$ref` as
+before. A message with no `deprecated: true` is `Schema/DeprecationMessageWithoutDeprecation` and ignored.
+A path parameter's stays unread (the rule above). The TypeScript writer has no separate rule for it: it
+tags the params field `@deprecated <message>` exactly as it does for a schema's deprecation. Stainless's
+own form for a deprecated parameter is UNCONFIRMED (D38), so no per-target or positional form is added.
 
 ---
 
@@ -1945,6 +1954,15 @@ as a string, never as an object. Each ignored keyword raises the stainlex-only W
 `Schema/KeywordIgnoredForType` ([F4](f04-diagnostics.md)), naming the keyword and the type. The benchmark
 has one such schema (load-balancer pools `PATCH`). Other keyword and type pairs are not checked: no evidence
 for them. The rule is stainlex's own, UNCONFIRMED against Stainless.
+
+**2026-11-08 (M2c task 116, status note): `namingOverride` is re-owned to F7 (phase 2); `emptyUnion` is deleted.**
+- A `typescript` entry of `x-stainless-naming` on a schema TypeScript writes inline, a non-`type_name` category on
+  a declared model, or a `type_name` that clashes with another written name stays refused as `namingOverride`.
+  No source shows its effect (erratum 33-R1), so the owner is F7 (phase 2), not M2. UNCONFIRMED (D38).
+- This supersedes the list above that names `emptyUnion` as refused. A union whose every variant TypeScript omits
+  is not refused: its holder is omitted from the written model as an excluded member is, and the kind is gone. No
+  observed instance exists.
+- `paramVariantTypeNameClash` (F7, phase 2, OD-58.2) is unchanged.
 
 <!-- source: 02-spec/f08-openapi-extensions.md -->
 
@@ -5349,6 +5367,42 @@ cause is load, not the dual build. The failure text was not captured on that run
   and the test prints the path. The directory is kept (git-ignored scratch) because the record is the run's evidence.
 - Node 22 is found only through nvm-windows (`NVM_HOME` or `%LOCALAPPDATA%` + a backslash + `nvm`), so on Linux it
   is a recorded gap until M3 gives it a lookup.
+
+**2026-11-08 (M2c task 116, status note): the "F21 (M2)" kinds are re-owned to phase 2.** M2 closes with these
+shapes still refused as `Unsupported/NotYetWritten`; no source shows what Stainless writes for any of them, so
+each keeps its refusal (P1) and waits for F21 in phase 2. Each is UNCONFIRMED (D38). Where a line above says
+"owner F21 (M2)", read "F21 (phase 2)":
+- `httpMethod`: a verb the client has no helper for.
+- `unsafeLocalName`: a params field or argument with a reserved or reused local name (the `body` collision is
+  separate and is written).
+- `duplicateParamsField`: two params fields of one name that no rename separates (a query and a body field of
+  one name are keyed apart already, TS-3).
+- `intersection`: `allOf` parts that declare one property with different types.
+- `indexSignatureConflict`: an index signature no widening satisfies. Cloudflare's 9 findings over 6
+  cloudforce-one tag-category methods all reach `cloudforce-one-events_FieldDefinition.element`, an object with
+  `additionalProperties: true` beside an `allOf` of its own recursive `$ref`. The pinned read (6dbe1fc4) holds no
+  cloudforce-one resource, so no reference form exists to copy (OD-60).
+- `aliasCycle`, `hiddenModel`, `excludedModelUsed`, `filePathCollision`, `clientMemberCollision`, `nestingDepth`:
+  the layout and naming shapes TS-4 lists.
+- `fileInDeclaredModel` goes to F15 (phase 2): typing the file as `Uploadable` inside a declared model was not
+  attempted, and no source shows how Stainless writes a declared model that holds an upload.
+- Name collisions: `Errors`, `JSONLDecoder` and `Stream` join the reserved type names, so a nested type never
+  takes one, and a model or top-level resource named `Errors`, `JSONLDecoder`, `Stream` or `VERSION` is refused as
+  `clientMemberCollision`, because the client file imports each of those names.
+- A union that loses every variant to the `typescript` target is no longer refused: its holder (a property, a
+  body field or a union variant) is omitted from the written model like an excluded member
+  (`MemberExclusionService`). The kind `emptyUnion` is deleted. No observed instance exists.
+
+**2026-11-08 (M2c task 116 fix round 1, OD-72): empty unions are omitted where a holder can be omitted, refused where not.**
+This corrects the 2026-11-08 task 116 note above, which said the kind `emptyUnion` was deleted.
+- A property, body field, parameter or union variant whose union loses every variant to `typescript`, or a list of
+  such unions, is omitted from the written model, as an excluded member is.
+- Where nothing can be omitted (a response type, `additionalProperties`, an unmerged part, or a declared model that is
+  a union), the shape is refused as `Unsupported/NotYetWritten` of kind `emptyUnion`, owner F21 (phase 2), and is
+  never written as an empty or stray `|` type (P1). No source shows what Stainless writes there (UNCONFIRMED, D38).
+- A model or top-level resource named `Errors`, `JSONLDecoder`, `Stream` or `VERSION` is refused as
+  `clientMemberCollision` with the text "collides with a runtime export of the SDK". It is refused wherever it is
+  declared, whether or not that layout imports the name: conservative, UNCONFIRMED.
 
 <!-- source: 02-spec/f22-python.md -->
 
