@@ -18,12 +18,13 @@ import {
 const servedMediaTypePattern = /^(?:application\/(?:[^/]+\+)?(?:json|xml)|text\/[^/]+)$/;
 
 /**
- * Says why a multipart request no test can send as the mock reads it, worded to follow `is`: a
- * required body field that is an object, or an array outside `array_format: repeat`, is sent as
- * bracketed parts (`metadata[main_module]`, `files[]`; F15 contract 1, the Anthropic SDK's
- * encoding), and an empty object as none. Prism reads part names as written, so it never finds the
- * required name and answers 422. Whether Stainless honours an `encoding.contentType` of
- * `application/json` for such a part is UNCONFIRMED; the runtime does not (F15).
+ * Says why a multipart request no test can send as the spec declares it, worded to follow `is`: a
+ * required body field that is an object, or an array outside `array_format: repeat`, is sent by the
+ * runtime as bracketed parts (`metadata[main_module]`, `files[]`; F15 contract 1, the Anthropic
+ * SDK's encoding), and an empty object as none. The runtime ignores the part's
+ * `encoding.contentType` (an `application/json` part is never sent whole), so a server reading the
+ * part by its name, as Prism does with 422, never finds it. This is a runtime gap, tracked in
+ * pending work (F15, phase 2); whether Stainless JSON-encodes such a part is UNCONFIRMED.
  *
  * @param method - the method.
  * @param model - the SDK model, for `multipartSettings.arrayFormat`.
@@ -50,7 +51,7 @@ export const describeRenamedMultipartPart = (
   );
   return renamed === undefined
     ? null
-    : `a multipart body whose required part ${renamed.wireName} is sent as bracketed parts, which the mock does not read as ${renamed.wireName}`;
+    : `a multipart body whose required part ${renamed.wireName} the runtime sends as bracketed parts, ignoring its encoding.contentType, so it never arrives as ${renamed.wireName} (whether Stainless JSON-encodes such a part is UNCONFIRMED)`;
 };
 
 /**

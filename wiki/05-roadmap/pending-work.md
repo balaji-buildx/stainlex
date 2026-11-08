@@ -333,6 +333,12 @@ Moved here from §0 at the M1b final review (row 58). Each names its owner.
   - the output-folder rule is relaxed (D37);
   - G53, the output-path edge cases.
 - [ ] F9, F38–F41 and F46 (migration).
+- [ ] **F15 (added 2026-11-08, M2c task 138 fix 3 review):** the TypeScript runtime ignores a
+  multipart part's `encoding.contentType`. A required object part the spec encodes as
+  `application/json` (Cloudflare Workers `metadata`) is sent as bracketed parts (`metadata[x]`), so a
+  server reading one JSON `metadata` part rejects it; the endpoint tests of such an operation are
+  generated skipped until then (`describeRenamedMultipartPart`). Whether Stainless JSON-encodes such a
+  part is UNCONFIRMED.
 
 ## 5. Phase 3 — Studio (v1.0 part 3)
 
