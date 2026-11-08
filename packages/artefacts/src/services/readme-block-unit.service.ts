@@ -78,7 +78,11 @@ export class ReadmeBlockUnitService {
     const { className } = model.client;
     const variable = model.readme.clientVariableName;
     return this.extractBlocks(readme).map((block) => {
-      const importsClass = block.lines.some((line) => line.startsWith(`import ${className} `));
+      // `import Acme from` alone, or `import Acme, { toFile } from` beside named imports.
+      const importsClass = block.lines.some(
+        (line) =>
+          line.startsWith(`import ${className} `) || line.startsWith(`import ${className},`),
+      );
       const createsClient = block.lines.some((line) => line.startsWith(`const ${variable} =`));
       const preamble = [
         ...(importsClass ? [] : [`import ${className} from '${packageName}';`]),

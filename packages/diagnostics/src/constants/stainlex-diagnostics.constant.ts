@@ -66,7 +66,6 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Method/FormUrlEncodedBody', allowedSeverities: [DiagnosticSeverity.note], owner: 'F15' },
   { code: 'TypeScript/NpmPackageManager', allowedSeverities: [DiagnosticSeverity.note], owner: 'F21' },
   { code: 'ReadmeExample/TypeCheckFailed', allowedSeverities: [DiagnosticSeverity.error], owner: 'F34' },
-  { code: 'Readme/MissingPaginationExample', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F34' },
   { code: 'ReadmeExample/EndpointNotConfigured', allowedSeverities: [DiagnosticSeverity.error], owner: 'F34' },
   { code: 'Unsupported/NotYetWritten', allowedSeverities: [DiagnosticSeverity.error], owner: 'F20' },
   { code: 'Unsupported/ConstantNotEmitted', allowedSeverities: [DiagnosticSeverity.note], owner: 'F7' },

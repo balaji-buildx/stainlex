@@ -146,9 +146,11 @@
  * and each example slot the writer shows with the keys it reads. Every rendered slot's `type`,
  * `endpoint` and `params`; `assign_to` and `response_property` on `default` and `headline` (the usage
  * example assigns and logs the result), `assign_to` on `errors` and `pagination` (the caught error's
- * result and each item); and `errors.example_properties`. A slot key the writer does not read, such
- * as `retries.assign_to`, stays `Config/NotYetHonoured` (P1), as does every `streaming`,
- * `file_uploads` and `example_types` key until task 133 renders it.
+ * result and each item); and `errors.example_properties`. Task 133a adds the `streaming` slot's and
+ * the `file_uploads` slot's `type`, `endpoint` and `params`, and `file_uploads.file_param` and
+ * `file_path`. A slot key the writer does not read, such as `retries.assign_to` or
+ * `streaming.assign_to`, stays `Config/NotYetHonoured` (P1), as does every `example_types` key until
+ * task 133a2 renders it.
  *
  * The `openapi.transforms` keys are the F5 transform entries, applied by `SpecTransformService`.
  * `openapi.transformations` is their deprecated spelling, with the same child keys: validation
@@ -364,6 +366,14 @@ export const honouredKeys: readonly string[] = [
   'readme.example_requests.http_agent.type',
   'readme.example_requests.http_agent.endpoint',
   'readme.example_requests.http_agent.params',
+  'readme.example_requests.streaming.type',
+  'readme.example_requests.streaming.endpoint',
+  'readme.example_requests.streaming.params',
+  'readme.example_requests.file_uploads.type',
+  'readme.example_requests.file_uploads.endpoint',
+  'readme.example_requests.file_uploads.params',
+  'readme.example_requests.file_uploads.file_param',
+  'readme.example_requests.file_uploads.file_path',
   'targets.typescript.readme_title',
   'targets.typescript.screencast',
   'readme.include_stainless_attribution',

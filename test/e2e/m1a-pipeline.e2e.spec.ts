@@ -93,13 +93,14 @@ describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
     ).toEqual([]);
   });
 
-  it('the main config builds too: no finding above a note, and the build writes the SDK', () => {
+  it('the main config builds too: no finding above a note but the missing pagination snippet, and the build writes the SDK', () => {
     const { outcome, result } = mainBuild;
     const failures = result.diagnostics.filter(
       ({ severity }) => severity !== DiagnosticSeverity.note,
     );
 
-    expect(failures).toEqual([]);
+    // The fixture paginates accounts.list but sets no pagination slot (task 133a, OD-61).
+    expect(failures.map(({ code }) => code)).toEqual(['Readme/MissingPaginationSnippet']);
     expect(outcome.exitCode).toBe(0);
     expect(mainLint.outcome.exitCode).toBe(0);
     expect(result).toMatchObject({
@@ -113,9 +114,11 @@ describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
         code,
         jsonPointer: location.spec?.jsonPointer,
       })),
-    ).toEqual(
-      unboundPointers.map((jsonPointer) => ({ code: 'Endpoint/NotConfigured', jsonPointer })),
-    );
+    ).toEqual([
+      // The fixture paginates accounts.list but sets no pagination slot (task 133a, OD-61).
+      { code: 'Readme/MissingPaginationSnippet', jsonPointer: undefined },
+      ...unboundPointers.map((jsonPointer) => ({ code: 'Endpoint/NotConfigured', jsonPointer })),
+    ]);
     expect(existsSync(join(mainDirectory, outputRelativePath))).toBe(true);
   });
 
@@ -146,8 +149,10 @@ describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
         },
       ]);
       expect(
-        result.diagnostics.filter(({ code }) => code !== 'Endpoint/NotConfigured'),
-      ).toHaveLength(1);
+        result.diagnostics
+          .filter(({ code }) => code !== 'Endpoint/NotConfigured')
+          .map(({ code }) => code),
+      ).toEqual(['Readme/MissingPaginationSnippet', 'Migration/HostedServiceKey']);
       expect(result.writtenTargets).toMatchObject([
         { target: 'typescript', outputPath: 'sdks/acme-typescript' },
       ]);

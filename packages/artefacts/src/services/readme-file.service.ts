@@ -3,9 +3,8 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { readmeFilePath } from '../constants/readme-check.constant.js';
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
-import type { ReadmeAdvancedSectionService } from './readme-advanced-section.service.js';
+import type { IReadmeSectionServices } from '../interfaces/i-readme-section-services.js';
 import type { ReadmeExampleCallService } from './readme-example-call.service.js';
-import type { ReadmeSectionService } from './readme-section.service.js';
 import type { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
 
 /** The heading of the group of sections about using the client beyond its methods. */
@@ -24,14 +23,13 @@ const advancedUsageHeading = '## Advanced usage';
 export class ReadmeFileService {
   /**
    * @param readmeExampleCallService - renders the model's README examples as calls.
-   * @param readmeSectionService - writes the core sections of the README.
-   * @param readmeAdvancedSectionService - writes its advanced-usage sections.
+   * @param readmeSectionServices - write the core, streaming and file-upload, and advanced-usage
+   *   sections.
    * @param typeScriptPackageFilesService - reads the package name the README installs.
    */
   constructor(
     private readonly readmeExampleCallService: ReadmeExampleCallService,
-    private readonly readmeSectionService: ReadmeSectionService,
-    private readonly readmeAdvancedSectionService: ReadmeAdvancedSectionService,
+    private readonly readmeSectionServices: IReadmeSectionServices,
     private readonly typeScriptPackageFilesService: TypeScriptPackageFilesService,
   ) {}
 
@@ -68,13 +66,14 @@ export class ReadmeFileService {
    * @param context - the section context.
    */
   private buildSections(context: IReadmeSectionContext): Array<string | null> {
-    const sections = this.readmeSectionService;
-    const advanced = this.readmeAdvancedSectionService;
+    const { core: sections, streamingUpload, advanced } = this.readmeSectionServices;
     return [
       sections.buildIntroduction(context),
       sections.buildInstallation(context),
       sections.buildUsage(context),
+      streamingUpload.buildStreaming(context),
       advanced.buildNestedParams(context),
+      streamingUpload.buildFileUploads(context),
       sections.buildErrors(context),
       sections.buildRetries(context),
       sections.buildTimeouts(context),

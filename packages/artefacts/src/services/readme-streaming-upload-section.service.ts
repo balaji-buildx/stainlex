@@ -1,0 +1,109 @@
+import { hasStreamingMethod } from '@stainlex/sdk-model';
+import { findWrittenStreaming } from '@stainlex/target-typescript';
+
+import {
+  defaultReadmeUploadPath,
+  readmeInMemoryUploadCode,
+} from '../constants/readme-file-upload.constant.js';
+import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
+import type { ReadmeExampleCallService } from './readme-example-call.service.js';
+import type { ReadmeSnippetService } from './readme-snippet.service.js';
+
+/**
+ * Writes the README's streaming-responses and file-uploads sections, from the `streaming` and
+ * `file_uploads` slots (F34; OD-61 point 7).
+ *
+ * @remarks
+ * - Each writes a value the example's `params` cannot hold, as source text through
+ *   `ReadmeExampleCallService`: a dual-mode method's discriminator as `stream: true`, read from the
+ *   method's streaming model, and the file, read from `file_param` and `file_path`.
+ * - The wording is stainlex's own (OD-63 point 2), UNCONFIRMED against Stainless's README (D38).
+ */
+export class ReadmeStreamingUploadSectionService {
+  /**
+   * @param readmeSnippetService - builds the fences, the client construction and the calls.
+   * @param readmeExampleCallService - renders a slot's call with the values a section writes.
+   */
+  constructor(
+    private readonly readmeSnippetService: ReadmeSnippetService,
+    private readonly readmeExampleCallService: ReadmeExampleCallService,
+  ) {}
+
+  /**
+   * Writes the streaming section: the `streaming` slot's call, iterated with `for await`.
+   *
+   * @param context - the section context.
+   * @returns the section, or `null` when no method of the SDK streams. Without a `streaming` slot,
+   *   or with one naming a method TypeScript does not stream (which the SDK model reports), the
+   *   section has prose and no call.
+   */
+  buildStreaming(context: IReadmeSectionContext): string | null {
+    const { model } = context;
+    if (!hasStreamingMethod(model.client.methods, model.resources)) {
+      return null;
+    }
+    const lines = [
+      '## Streaming responses',
+      'A streaming method resolves to a stream of the events the server sends, which `for await … of` reads one at a time. A method that streams only when asked takes `stream: true`.',
+    ];
+    const slotCall = this.readmeSnippetService.findOwnSlotCall(context, 'streaming');
+    const streaming = slotCall === null ? null : findWrittenStreaming(slotCall.call.method);
+    if (slotCall !== null && streaming !== null) {
+      const { paramDiscriminator } = streaming;
+      const call = this.readmeExampleCallService.build(
+        model,
+        slotCall.example,
+        paramDiscriminator === null ? {} : { [paramDiscriminator]: 'true' },
+      );
+      lines.push(
+        this.readmeSnippetService.fence([
+          `const stream = await ${this.readmeSnippetService.renderCall(call)};`,
+          'for await (const event of stream) {',
+          '  console.log(event);',
+          '}',
+        ]),
+      );
+    }
+    return lines.join('\n\n');
+  }
+
+  /**
+   * Writes the file-uploads section: the `file_uploads` slot's call, sending a file read from disk
+   * at `file_path`, then one made from bytes by `toFile`.
+   *
+   * @param context - the section context.
+   * @returns the section, or `null` when the config sets no `file_uploads` slot, or its
+   *   `file_param` names no file parameter (which the SDK model reports).
+   */
+  buildFileUploads(context: IReadmeSectionContext): string | null {
+    const slotCall = this.readmeSnippetService.findOwnSlotCall(context, 'file_uploads');
+    const fileParam = slotCall?.example.fileParam ?? null;
+    if (slotCall === null || fileParam === null) {
+      return null;
+    }
+    const { model, packageName } = context;
+    const path = this.readmeExampleCallService.toLiteral(
+      slotCall.example.filePath ?? defaultReadmeUploadPath,
+    );
+    const renderUpload = (fileCode: string): string =>
+      this.readmeSnippetService.renderCall(
+        this.readmeExampleCallService.build(model, slotCall.example, { [fileParam]: fileCode }),
+      );
+    return [
+      '## File uploads',
+      "A parameter that takes a file accepts a stream from Node's `fs.createReadStream`, a `File` or `Blob`, a `fetch` `Response`, or what the package's `toFile` helper makes from bytes.",
+      this.readmeSnippetService.fence([
+        "import fs from 'fs';",
+        `import ${model.client.className}, { toFile } from '${packageName}';`,
+        '',
+        this.readmeSnippetService.buildClientConstruction(model, []),
+        '',
+        "// A file on disk, read with Node's fs:",
+        `await ${renderUpload(`fs.createReadStream(${path})`)};`,
+        '',
+        '// Bytes in memory, made a file by toFile:',
+        `await ${renderUpload(readmeInMemoryUploadCode)};`,
+      ]),
+    ].join('\n\n');
+  }
+}

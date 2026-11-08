@@ -452,7 +452,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
 /**
  * Gate TS-6 (OD-61, OD-63): every TypeScript block of the README is type-checked against the built
  * SDK, one unit per block in the check directory, by one real tsc. One build turns on every section
- * Task 132 added; lint and test are faked so only the README tsc starts. The `headline` slot's
+ * Tasks 132 and 133a added; lint and test are faked so only the README tsc starts. The `headline` slot's
  * `response_property` names a property the response does not have, which nothing before the check
  * catches: the usage block logs `response.nope`.
  */
@@ -466,7 +466,10 @@ describe('TargetBuildService: README blocks type-check against the built SDK (F3
   let outcome: IBuildOutcome;
   let readme = '';
 
-  /** A cards API: a cursor-id list, and a retrieve and replace of a model used on both sides. */
+  /**
+   * A cards API: a cursor-id list, a retrieve and replace of a model used on both sides, a dual-mode
+   * streaming message create and a multipart file upload.
+   */
   const cardsSpec = [
     'openapi: 3.0.3',
     'info: { title: Cards, version: 1.0.0 }',
@@ -512,6 +515,33 @@ describe('TargetBuildService: README blocks type-check against the built SDK (F3
     '          content:',
     '            application/json:',
     "              schema: { $ref: '#/components/schemas/Card' }",
+    '  /messages:',
+    '    post:',
+    '      requestBody:',
+    '        content:',
+    '          application/json:',
+    '            schema: { type: object, required: [model], properties: { model: { type: string }, stream: { type: boolean } } }',
+    '      responses:',
+    '        "200":',
+    '          description: A message, or its events.',
+    '          content:',
+    "            application/json: { schema: { $ref: '#/components/schemas/Card' } }",
+    '            text/event-stream: { schema: { type: string } }',
+    '  /files:',
+    '    post:',
+    '      requestBody:',
+    '        required: true',
+    '        content:',
+    '          multipart/form-data:',
+    '            schema:',
+    '              type: object',
+    '              required: [file, purpose]',
+    '              properties: { file: { type: string, format: binary }, purpose: { type: string } }',
+    '      responses:',
+    '        "200":',
+    '          description: The uploaded file.',
+    '          content:',
+    "            application/json: { schema: { $ref: '#/components/schemas/Card' } }",
     'components:',
     '  schemas:',
     '    Card:',
@@ -554,6 +584,12 @@ describe('TargetBuildService: README blocks type-check against the built SDK (F3
     '      list: get /cards',
     '      retrieve: get /cards/{card_id}',
     '      replace: put /cards/{card_id}',
+    '  messages:',
+    '    methods:',
+    '      create: { endpoint: post /messages, streaming: { param_discriminator: stream } }',
+    '  files:',
+    '    methods:',
+    '      upload: post /files',
     'readme:',
     '  example_requests:',
     "    headline: { endpoint: 'get /cards/{card_id}', params: { card_id: c1 }, response_property: nope }",
@@ -564,6 +600,8 @@ describe('TargetBuildService: README blocks type-check against the built SDK (F3
     "    http_agent: { endpoint: 'get /cards/{card_id}', params: { card_id: c1 } }",
     "    nested_params: { endpoint: 'put /cards/{card_id}', params: { card_id: c1, card: { label: Gold } } }",
     '    pagination: { endpoint: get /cards, assign_to: card }',
+    '    streaming: { endpoint: post /messages, params: { model: claude } }',
+    '    file_uploads: { endpoint: post /files, params: { purpose: fine-tune }, file_param: file }',
     'targets:',
     '  typescript:',
     '    package_name: acme',
@@ -599,7 +637,7 @@ describe('TargetBuildService: README blocks type-check against the built SDK (F3
     rmSync(temporaryRoot, { recursive: true, force: true });
   });
 
-  it('renders every section Task 132 added, each with its block (OD-63)', () => {
+  it('renders every section Tasks 132 and 133a added, each with its block (OD-63)', () => {
     for (const heading of [
       '## Usage',
       '### Nested params',
@@ -613,12 +651,16 @@ describe('TargetBuildService: README blocks type-check against the built SDK (F3
       '### Configuring the HTTP client',
       '### Default headers',
       '### Browser support',
+      '## Streaming responses',
+      '## File uploads',
     ]) {
       expect(readme, heading).toContain(heading);
     }
     expect(readme).toContain('dangerouslyAllowBrowser: true');
     // One block per section, two for pagination.
-    expect(readmeBlocks()).toHaveLength(13);
+    expect(readmeBlocks()).toHaveLength(15);
+    expect(readme).toContain("client.messages.create({ model: 'claude', stream: true })");
+    expect(readme).toContain("file: fs.createReadStream('my/file.txt'), purpose: 'fine-tune'");
   });
 
   it('type-checks every block of every section: the usage block logging response.nope is the only failure', () => {

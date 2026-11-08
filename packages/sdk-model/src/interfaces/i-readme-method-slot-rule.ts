@@ -1,0 +1,36 @@
+import type { ReadmeExampleSlotName } from '@stainlex/config';
+
+import type { IMethodModel } from './i-method-model.js';
+import type { IResourceModel } from './i-resource-model.js';
+
+/**
+ * A README example slot that must call a method of one kind, a paginated or a streaming one, and
+ * the findings it raises when it cannot (F34, OD-61, OD-63).
+ */
+export interface IReadmeMethodSlotRule {
+  /** The slot, for example `pagination`. */
+  slot: ReadmeExampleSlotName;
+  /** The kind of method, as an adjective: `paginated` or `streaming`. */
+  methodKind: string;
+  /** The code raised when the slot names a method of another kind (Warning). */
+  wrongMethodCode: string;
+  /** The code raised when the SDK has such methods but the slot key is absent (Warning). */
+  missingSnippetCode: string;
+  /** The fix of a slot set on an SDK with no method of the kind. */
+  keyNotApplicableFix: string;
+  /** The fix of a slot naming a method of another kind. */
+  wrongMethodFix: string;
+  /**
+   * Whether the SDK has a method of the kind.
+   *
+   * @param methods - the client's own methods.
+   * @param resources - the resource tree.
+   */
+  hasMethod(methods: readonly IMethodModel[], resources: readonly IResourceModel[]): boolean;
+  /**
+   * Whether one method is of the kind.
+   *
+   * @param method - the method the slot calls.
+   */
+  isMethodOfKind(method: IMethodModel): boolean;
+}

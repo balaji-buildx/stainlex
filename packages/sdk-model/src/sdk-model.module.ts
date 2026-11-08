@@ -1,4 +1,4 @@
-import type { IConfigModule } from '@stainlex/config';
+import type { IConfigModule, KeyPathService } from '@stainlex/config';
 import type { IOpenapiModule } from '@stainlex/openapi';
 
 import { honouredExtensions } from './constants/honoured-extensions.constant.js';
@@ -30,6 +30,7 @@ import { ModelRecommendationService } from './services/model-recommendation.serv
 import { ModelWireUseService } from './services/model-wire-use.service.js';
 import { ExtensionValueService } from './services/extension-value.service.js';
 import { ReadmeReadOnlyService } from './services/readme-read-only.service.js';
+import { ReadmeExampleFitService } from './services/readme-example-fit.service.js';
 import { ReadmeExampleService } from './services/readme-example.service.js';
 import { ReadmeModelService } from './services/readme-model.service.js';
 import { ResourceMappingService } from './services/resource-mapping.service.js';
@@ -108,7 +109,7 @@ export function createSdkModelModule(
     ),
     ...createSpecBindingParts(configModule, shared, clientOptionModelService),
     inputHashService: openapiModule.inputHashService,
-    readmeExampleService: new ReadmeExampleService(keyPathService, new ReadmeReadOnlyService()),
+    readmeExampleService: createReadmeExampleService(keyPathService),
     readmeModelService: new ReadmeModelService(),
     editionService: configModule.editionService,
     normalizerService: shared.normalizerService,
@@ -307,4 +308,17 @@ function createSpecBindingParts(
       durationService: shared.durationService,
     }),
   };
+}
+
+/**
+ * Wires the README example resolver with its read-only drop and its slot-fit checks (F34).
+ *
+ * @param keyPathService - locates every README example finding at its config key.
+ * @returns the README example service.
+ */
+function createReadmeExampleService(keyPathService: KeyPathService): ReadmeExampleService {
+  return new ReadmeExampleService(
+    new ReadmeReadOnlyService(),
+    new ReadmeExampleFitService(keyPathService),
+  );
 }

@@ -53,8 +53,19 @@ the CI workflows, and `.stats.yml`. Every file is generated deterministically an
     `screencast`, the client variable, attribution, and the `default`, `headline`, `errors`, `retries`,
     `timeouts`, `pagination`, `raw_response`, `default_headers`, `nested_params` and `http_agent` slots (a slot's
     `assign_to` and `response_property` only where its section assigns or logs the result), and
-    `errors.example_properties`. The README's browser-support wording and its attribution line are stainlex's own, **UNCONFIRMED** against Stainless (D38). A `pagination` slot on an SDK with no paginated method is `Config/KeyNotApplicable`, and one naming a method that is not paginated is `ReadmeExample/MethodNotPaginated` (task 132 fix round 1). A request example drops a read-only field of a model used on both sides, reporting `ReadmeExample/UnknownProperty` (a caller does not send it; Task 110 makes the request type omit it). `streaming`, `file_uploads` and `example_types` keep raising
-    `Config/NotYetHonoured` until task 133. **UNCONFIRMED:** whether `readme_title` holds "Acme" or the full
+    `errors.example_properties`. The README's browser-support wording and its attribution line are stainlex's own, **UNCONFIRMED** against Stainless (D38). A `pagination` slot on an SDK with no paginated method is `Config/KeyNotApplicable`, and one naming a method that is not paginated is `ReadmeExample/MethodNotPaginated` (task 132 fix round 1). A request example drops a read-only field of a model used on both sides, reporting `ReadmeExample/UnknownProperty` (a caller does not send it; Task 110 makes the request type omit it). Task 133a (2026-11-08) renders `streaming` and `file_uploads`. The streaming section iterates the
+    slot's call with `for await`, and passes `stream: true` to a dual-mode method, read from its
+    streaming model (OD-61 point 7). The file-uploads section writes the file into the parameter
+    `file_param` names, read from disk at `file_path` (default `my/file.txt` [S]) and made from bytes
+    by `toFile`. A `file_param` that is no parameter of the method is `ReadmeExample/UnknownProperty`,
+    and one that is not a file is `ReadmeExample/InvalidParameter` (Notes), and the README writes no
+    file. A `streaming` slot is checked as `pagination` is: `Config/KeyNotApplicable` on an SDK with
+    no streaming method, `ReadmeExample/MethodNotStreaming` when it names a method that does not
+    stream. An SDK with paginated or streaming methods whose config leaves the slot key out gets
+    `Readme/MissingPaginationSnippet` or `Readme/MissingStreamingSnippet` (Warning; only when the key
+    is absent, OD-61 point 5). The stainlex-only `Readme/MissingPaginationExample` is retired.
+    `streaming.assign_to` is not read and stays `Config/NotYetHonoured`, and so does `example_types`
+    until task 133a2. **UNCONFIRMED:** whether `readme_title` holds "Acme" or the full
     "Acme API Library" (carried as written), and the default `file_path` (`my/file.txt`, a schema-capture
     value; the model carries `null` and the writer chooses). `readme.example_types.*.type` is
     shape-derived: the config reference gives the value form `{type: model, ...}` (lines 72-76) but no

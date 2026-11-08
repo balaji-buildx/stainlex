@@ -371,8 +371,8 @@ describe('every README example slot (F34, M2-Q31)', () => {
     });
   });
 
-  it('file_uploads carries its file_param and file_path', async () => {
-    const { model } = await buildInlineSdkModel(
+  it('file_uploads carries its file_path, and drops a file_param that is not a file parameter (task 133a)', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
       accountsSpec,
       slotsConfig([
         'default: { endpoint: post /accounts, params: { name: Jane } }',
@@ -381,9 +381,10 @@ describe('every README example slot (F34, M2-Q31)', () => {
     );
 
     expect(model.readmeExamples.find(({ name }) => name === 'file_uploads')).toMatchObject({
-      fileParam: 'name',
+      fileParam: null,
       filePath: 'docs/report.pdf',
     });
+    expect(diagnostics.map(({ code }) => code)).toContain('ReadmeExample/InvalidParameter');
   });
 
   it('a slot with no endpoint of its own and no default is ReadmeExample/EndpointNotConfigured, at the slot', async () => {

@@ -1,13 +1,11 @@
 import {
   type IJsonObject,
   type IReadmeExampleSlotConfig,
-  type KeyPathService,
   type ReadmeExampleSlotName,
   readmeExampleSlotNames,
 } from '@stainlex/config';
-import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
 
-import { hasPaginatedMethod } from '../constants/paginated-method.constant.js';
 import {
   isParameterFilledBySdk,
   isParameterRequiredInSignature,
@@ -25,13 +23,11 @@ import type { IReadmeExampleSource } from '../interfaces/i-readme-example-source
 import type { IReadmeExampleScope } from '../interfaces/i-readme-example-scope.js';
 import type { IReadmeExampleTarget } from '../interfaces/i-readme-example-target.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
+import type { ReadmeExampleFitService } from './readme-example-fit.service.js';
 import type { ReadmeReadOnlyService } from './readme-read-only.service.js';
 
 /** An example request's endpoint: a verb, whitespace, then the path template. */
 const endpointPattern = /^(\S+)\s+(\S+)$/;
-
-/** The config keys that lead to the README example slots (F34). */
-const exampleSlotTokens = ['readme', 'example_requests'];
 
 /**
  * Resolves the config's README example requests, every slot, to the SDK methods they call, so
@@ -54,15 +50,19 @@ const exampleSlotTokens = ['readme', 'example_requests'];
  * - A method a generated target leaves out (`skip`, `only`) is not configured for that target:
  *   `ReadmeExample/EndpointNotConfigured` (Error) naming the target, and the example is left out.
  * - A finding about a key the example does not write (`params`) is located at the example itself.
+ * - Whether a slot fits what the README does with it (a `pagination` or `streaming` slot's method,
+ *   the `file_uploads` file, a slot key the README needs) is `ReadmeExampleFitService`'s, which
+ *   reports every finding.
  */
 export class ReadmeExampleService {
   /**
-   * @param keyPathService - writes the key paths that locate the findings.
    * @param readmeReadOnlyService - takes the read-only fields out of an example's params.
+   * @param readmeExampleFitService - checks each slot fits its README section, and reports every
+   *   finding at its config key.
    */
   constructor(
-    private readonly keyPathService: KeyPathService,
     private readonly readmeReadOnlyService: ReadmeReadOnlyService,
+    private readonly readmeExampleFitService: ReadmeExampleFitService,
   ) {}
 
   /**
@@ -79,10 +79,11 @@ export class ReadmeExampleService {
     generatedTargets: readonly string[],
   ): IReadmeExampleModel[] {
     const requests = context.config.readme?.example_requests;
+    const scope: IReadmeExampleScope = { ...source, context, generatedTargets };
+    this.readmeExampleFitService.reportMissingSnippets(requests, scope);
     if (requests === undefined) {
       return [];
     }
-    const scope: IReadmeExampleScope = { ...source, context, generatedTargets };
     return readmeExampleSlotNames.flatMap((slot) => {
       const slotConfig = requests[slot];
       const example =
@@ -115,49 +116,25 @@ export class ReadmeExampleService {
     if (this.reportLeftOutTargets(slot, endpoint, target, scope)) {
       return null;
     }
-    this.reportPaginationFit(slot, target, scope);
+    const fit = this.readmeExampleFitService;
+    fit.reportSlotFit(slot, target, scope);
+    const fileParam = fit.resolveFileParam(slot, request, target.method, scope.context);
     const params = this.dropReadOnlyFields(
       slot,
       this.keepKnownParams(slot, request, target.method, scope.context),
       target,
       scope,
     );
-    return this.hasEveryNeededParam(slot, params, target.method, scope.context)
-      ? this.toExampleModel(slot, request, target, params)
+    // A value the README writes itself counts as given; it is never rendered from here. The
+    // resolved file_param replaces the written one, which may name no file parameter.
+    const suppliedNames = fit.listSuppliedParams(slot, target.method, fileParam);
+    const givenParams: IJsonObject = {
+      ...params,
+      ...Object.fromEntries(suppliedNames.map((name): [string, null] => [name, null])),
+    };
+    return this.hasEveryNeededParam(slot, givenParams, target.method, scope.context)
+      ? { ...this.toExampleModel(slot, request, target, params), fileParam }
       : null;
-  }
-
-  /**
-   * Reports a `pagination` slot the README cannot show as a list call: `Config/KeyNotApplicable`
-   * (Error) when no method of the SDK is paginated, so the slot has nothing to apply to, and
-   * `ReadmeExample/MethodNotPaginated` (Warning) when the SDK has paginated methods but this
-   * slot's endpoint is not one. The example is kept either way, so the other keys it sets still
-   * count; the README shows no call for it.
-   */
-  private reportPaginationFit(
-    slot: ReadmeExampleSlotName,
-    target: IReadmeExampleTarget,
-    scope: IReadmeExampleScope,
-  ): void {
-    if (slot !== 'pagination') {
-      return;
-    }
-    if (!hasPaginatedMethod(scope.clientMethods, scope.resources)) {
-      this.report(scope.context, 'Config/KeyNotApplicable', [slot], {
-        severity: DiagnosticSeverity.error,
-        message:
-          'The README example slot pagination is set, but no method of the SDK is paginated, so the README has no pagination section to show it in.',
-        fix: 'Configure pagination for a list method, or remove the pagination slot.',
-        target: null,
-      });
-    } else if (target.method.pagination === null) {
-      this.report(scope.context, 'ReadmeExample/MethodNotPaginated', [slot, 'endpoint'], {
-        severity: DiagnosticSeverity.warning,
-        message: `The README pagination example calls ${target.method.name}, which is not paginated, so the README shows no call for it.`,
-        fix: 'Name an endpoint of a paginated list method.',
-        target: null,
-      });
-    }
   }
 
   /**
@@ -177,12 +154,17 @@ export class ReadmeExampleService {
       scope.models,
     );
     for (const { path, modelName } of outcome.dropped) {
-      this.report(scope.context, 'ReadmeExample/UnknownProperty', [slot, 'params', ...path], {
-        severity: DiagnosticSeverity.note,
-        message: `The README example passes ${path.join('.')}, which ${modelName} marks read-only, so it is left out of the call: a caller does not send it.`,
-        fix: `Remove ${path.join('.')} from the example's params.`,
-        target: null,
-      });
+      this.readmeExampleFitService.report(
+        scope.context,
+        'ReadmeExample/UnknownProperty',
+        [slot, 'params', ...path],
+        {
+          severity: DiagnosticSeverity.note,
+          message: `The README example passes ${path.join('.')}, which ${modelName} marks read-only, so it is left out of the call: a caller does not send it.`,
+          fix: `Remove ${path.join('.')} from the example's params.`,
+          target: null,
+        },
+      );
     }
     return outcome.params;
   }
@@ -230,15 +212,20 @@ export class ReadmeExampleService {
     endpoint: string | undefined,
     context: IModelDeclarationContext,
   ): void {
-    this.report(context, 'ReadmeExample/EndpointNotConfigured', [slot, 'endpoint'], {
-      severity: DiagnosticSeverity.error,
-      message:
-        endpoint === undefined
-          ? `The README example '${slot}' has no endpoint and inherits none from default, so the README has no example call.`
-          : `The README example endpoint '${endpoint}' is not a configured method, so the README has no example call.`,
-      fix: "Write it as '<verb> <path>' exactly as a method under resources binds it.",
-      target: null,
-    });
+    this.readmeExampleFitService.report(
+      context,
+      'ReadmeExample/EndpointNotConfigured',
+      [slot, 'endpoint'],
+      {
+        severity: DiagnosticSeverity.error,
+        message:
+          endpoint === undefined
+            ? `The README example '${slot}' has no endpoint and inherits none from default, so the README has no example call.`
+            : `The README example endpoint '${endpoint}' is not a configured method, so the README has no example call.`,
+        fix: "Write it as '<verb> <path>' exactly as a method under resources binds it.",
+        target: null,
+      },
+    );
   }
 
   /**
@@ -303,12 +290,17 @@ export class ReadmeExampleService {
       target.method.excludedTargets.includes(generated),
     );
     for (const generated of leftOut) {
-      this.report(scope.context, 'ReadmeExample/EndpointNotConfigured', [slot, 'endpoint'], {
-        severity: DiagnosticSeverity.error,
-        message: `The README example endpoint '${endpoint}' calls ${callee}, which ${generated} leaves out (skip or only), so its README has no example call.`,
-        fix: `Name an endpoint ${generated} writes, or stop leaving ${callee} out of ${generated}.`,
-        target: generated,
-      });
+      this.readmeExampleFitService.report(
+        scope.context,
+        'ReadmeExample/EndpointNotConfigured',
+        [slot, 'endpoint'],
+        {
+          severity: DiagnosticSeverity.error,
+          message: `The README example endpoint '${endpoint}' calls ${callee}, which ${generated} leaves out (skip or only), so its README has no example call.`,
+          fix: `Name an endpoint ${generated} writes, or stop leaving ${callee} out of ${generated}.`,
+          target: generated,
+        },
+      );
     }
     return leftOut.length > 0;
   }
@@ -343,14 +335,19 @@ export class ReadmeExampleService {
       const reason = isFilled
         ? `which the SDK fills in itself (x-stainless-const) and the caller does not pass`
         : `which is not a parameter of ${method.name}`;
-      this.report(context, 'ReadmeExample/UnknownProperty', [slot, 'params', name], {
-        severity: DiagnosticSeverity.note,
-        message: `The README example passes ${name}, ${reason}, so it is left out of the call.`,
-        fix: isFilled
-          ? `Remove ${name}; the SDK sends it.`
-          : `Remove ${name}, or name a parameter of ${method.name}.`,
-        target: null,
-      });
+      this.readmeExampleFitService.report(
+        context,
+        'ReadmeExample/UnknownProperty',
+        [slot, 'params', name],
+        {
+          severity: DiagnosticSeverity.note,
+          message: `The README example passes ${name}, ${reason}, so it is left out of the call.`,
+          fix: isFilled
+            ? `Remove ${name}; the SDK sends it.`
+            : `Remove ${name}, or name a parameter of ${method.name}.`,
+          target: null,
+        },
+      );
     }
     return Object.fromEntries(entries.filter(([name]) => known.has(name)));
   }
@@ -375,7 +372,7 @@ export class ReadmeExampleService {
         params[parameter.wireName] === undefined,
     );
     for (const { wireName } of missing) {
-      this.report(context, 'ReadmeExample/MissingParam', [slot, 'params'], {
+      this.readmeExampleFitService.report(context, 'ReadmeExample/MissingParam', [slot, 'params'], {
         severity: DiagnosticSeverity.note,
         message: `The README example gives no ${wireName}, which ${method.name} requires, so the README has no example call.`,
         fix: `Add ${wireName} to the example's params.`,
@@ -383,34 +380,5 @@ export class ReadmeExampleService {
       });
     }
     return missing.length === 0;
-  }
-
-  /**
-   * Raises one finding at a key under a slot, or at the slot itself when the config does not write
-   * that key (an inherited one, or an absent one).
-   *
-   * @param keyNames - the slot's name, then the key names below it.
-   */
-  private report(
-    context: IModelDeclarationContext,
-    code: string,
-    keyNames: readonly string[],
-    finding: Pick<IDiagnostic, 'severity' | 'message' | 'fix' | 'target'>,
-  ): void {
-    const [slot = ''] = keyNames;
-    const slotTokens = [...exampleSlotTokens, slot];
-    const { configDocument } = context;
-    const keyLocation = this.keyPathService.locateConfigKey(configDocument, [
-      ...exampleSlotTokens,
-      ...keyNames,
-    ]);
-    context.collector.add({
-      ...finding,
-      code,
-      location:
-        keyLocation.config === null
-          ? this.keyPathService.locateConfigKey(configDocument, slotTokens)
-          : keyLocation,
-    });
   }
 }

@@ -153,15 +153,18 @@ describe('UnhonouredKeyReportService', () => {
     ]);
   });
 
-  it('only the README keys no writer renders yet raise Config/NotYetHonoured: a slot key it does not read, streaming, file_uploads and example_types (F34, task 132)', () => {
+  it('only the README keys no writer renders yet raise Config/NotYetHonoured: a slot key it does not read and example_types (F34, tasks 132 and 133a)', () => {
     expect(summarise(reportFixture('readme-carried-keys.yml'))).toEqual([
       [
         'Config/NotYetHonoured',
         DiagnosticSeverity.error,
         'readme.example_requests.retries.assign_to',
       ],
-      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'readme.example_requests.streaming'],
-      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'readme.example_requests.file_uploads'],
+      [
+        'Config/NotYetHonoured',
+        DiagnosticSeverity.error,
+        'readme.example_requests.streaming.assign_to',
+      ],
       ['Config/NotYetHonoured', DiagnosticSeverity.error, 'readme.example_types'],
     ]);
   });

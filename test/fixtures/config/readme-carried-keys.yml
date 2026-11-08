@@ -13,8 +13,12 @@ readme:
       assign_to: health
     streaming:
       endpoint: get /health
+      params: { verbose: true }
+      assign_to: health
     file_uploads:
       endpoint: get /health
+      file_param: report
+      file_path: docs/report.pdf
   example_types:
     object:
       model: health

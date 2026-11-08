@@ -34,23 +34,30 @@ export class ReadmeExampleCallService {
    *
    * @param model - the SDK model, which holds the method the example calls.
    * @param example - the example, resolved to its method.
+   * @param suppliedValues - values the section writes itself, as source text keyed by wire name,
+   *   which win over the example's `params`: a dual-mode stream's `stream: true`, or the
+   *   `file_uploads` file. None by default.
    * @returns the callee, its arguments and the method, for example `client.accounts.create` and
    *   `["{ name: 'Jane' }"]`. The client is named `model.readme.clientVariableName`.
    * @throws Error when the example names no method of the model, or gives a positional parameter
    *   no value, which the SDK model never lets through: a broken invariant, not a user error.
    */
-  build(model: ISdkModel, example: IReadmeExampleModel): IReadmeExampleCall {
+  build(
+    model: ISdkModel,
+    example: IReadmeExampleModel,
+    suppliedValues: Readonly<Record<string, string>> = {},
+  ): IReadmeExampleCall {
     const method = this.requireMethod(model, example);
     const positionalArguments = method.parameters
       .filter(isPositionalArgument)
       .map(({ wireName }) => {
-        const value = example.params[wireName];
-        if (value === undefined) {
+        const value = this.renderValue(example, wireName, suppliedValues);
+        if (value === null) {
           throw new Error(`README example ${example.name} gives no ${wireName}`);
         }
-        return this.toLiteral(value);
+        return value;
       });
-    const fields = this.buildFields(method, example);
+    const fields = this.buildFields(method, example, suppliedValues);
     const callee = [
       model.readme.clientVariableName,
       ...[...example.resourcePath, method.name].map((name) =>
@@ -96,16 +103,20 @@ export class ReadmeExampleCallService {
    *   field, so a per-request options argument still lands in the right position; or `null` when the
    *   method has no params object.
    */
-  private buildFields(method: IMethodModel, example: IReadmeExampleModel): string | null {
+  private buildFields(
+    method: IMethodModel,
+    example: IReadmeExampleModel,
+    suppliedValues: Readonly<Record<string, string>>,
+  ): string | null {
     const named = method.parameters
       .filter((parameter) => isParamsField(parameter) && !isSpreadBody(method, parameter))
       .map(({ wireName, name }): [string, string] => [wireName, name]);
     const spread = listSpreadBodyFieldNames(method).map((name): [string, string] => [name, name]);
     const fields = [...named, ...spread].flatMap(([wireName, name]) => {
-      const value = example.params[wireName];
-      return value === undefined
+      const value = this.renderValue(example, wireName, suppliedValues);
+      return value === null
         ? []
-        : [`${this.typeScriptNamingService.toPropertyKey(name)}: ${this.toLiteral(value)}`];
+        : [`${this.typeScriptNamingService.toPropertyKey(name)}: ${value}`];
     });
     if (fields.length > 0) {
       return `{ ${fields.join(', ')} }`;
@@ -113,6 +124,24 @@ export class ReadmeExampleCallService {
     const hasParamsObject =
       method.paramsComposedModels.length > 0 || method.parameters.some(isParamsField);
     return hasParamsObject ? '{}' : null;
+  }
+
+  /**
+   * Renders one parameter's value: the section's own when it supplies one, else the example's.
+   *
+   * @returns the source text, or `null` when neither gives the parameter a value.
+   */
+  private renderValue(
+    example: IReadmeExampleModel,
+    wireName: string,
+    suppliedValues: Readonly<Record<string, string>>,
+  ): string | null {
+    const supplied = suppliedValues[wireName];
+    const value = example.params[wireName];
+    if (supplied !== undefined) {
+      return supplied;
+    }
+    return value === undefined ? null : this.toLiteral(value);
   }
 
   /**

@@ -18,6 +18,7 @@ import { ReadmeExampleCallService } from './services/readme-example-call.service
 import { ReadmeFileService } from './services/readme-file.service.js';
 import { ReadmeSectionService } from './services/readme-section.service.js';
 import { ReadmeSnippetService } from './services/readme-snippet.service.js';
+import { ReadmeStreamingUploadSectionService } from './services/readme-streaming-upload-section.service.js';
 import { StatsFileService } from './services/stats-file.service.js';
 import { TypeScriptExportsMapService } from './services/typescript-exports-map.service.js';
 import { TypeScriptPackageFilesService } from './services/typescript-package-files.service.js';
@@ -61,8 +62,14 @@ export function createArtefactsModule(
     readmeExampleCallService,
     readmeFileService: new ReadmeFileService(
       readmeExampleCallService,
-      new ReadmeSectionService(readmeSnippetService, readmeExampleCallService),
-      new ReadmeAdvancedSectionService(readmeSnippetService),
+      {
+        core: new ReadmeSectionService(readmeSnippetService, readmeExampleCallService),
+        streamingUpload: new ReadmeStreamingUploadSectionService(
+          readmeSnippetService,
+          readmeExampleCallService,
+        ),
+        advanced: new ReadmeAdvancedSectionService(readmeSnippetService),
+      },
       typeScriptPackageFilesService,
     ),
     statsFileService: new StatsFileService(),
