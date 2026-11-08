@@ -1,0 +1,21 @@
+fixture: uploads
+description: 'F15: an octet-stream body built with toFile from bytes is sent as those bytes, with the spec media type.'
+client: {}
+routes:
+  - method: PUT
+    path: /files/file_1/raw
+    responses: [{ action: respond, status: 200, body: { id: file_1 } }]
+calls:
+  - target: files.put_raw
+    args: { file_id: file_1, body: { $file: { name: raw.bin, size: 4096, source: bytes } } }
+    mode: await
+expect:
+  requests:
+    - method: PUT
+      path: /files/file_1/raw
+      rawQuery: ''
+      headers: { content-type: { equals: application/octet-stream } }
+      body: { bytes: { byteCycleSize: 4096 } }
+  outcomes: [{ result: { id: file_1 } }]
+  origins: [https://api.conformance.invalid]
+divergences: []

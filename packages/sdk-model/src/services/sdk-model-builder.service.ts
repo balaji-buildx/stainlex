@@ -5,12 +5,14 @@ import {
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 
+import { ArrayFormat } from '../enums/array-format.enum.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IModelDefinition } from '../interfaces/i-model-definition.js';
+import type { IMultipartSettingsModel } from '../interfaces/i-multipart-settings-model.js';
 import type { IPackageConstantModel } from '../interfaces/i-package-constant-model.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { IResourceTree } from '../interfaces/i-resource-tree.js';
@@ -51,18 +53,13 @@ export class SdkModelBuilderService {
    *   method, because there is nothing to generate; every other finding is collected first.
    */
   build(source: ISdkModelSource, collector: DiagnosticCollector): ISdkModel {
-    const { spec, configDocument, config } = source;
-    const keyOrder = this.parts.configKeyOrderService.index(configDocument.positions);
-    const endpoints = this.parts.endpointAccountingService.listEndpoints(spec, collector);
-    const declarationContext: IModelDeclarationContext = {
+    const { spec, configDocument, extensionScanTargets } = source;
+    const endpoints = this.parts.endpointAccountingService.listEndpoints(
       spec,
       collector,
-      reportedSchemaFindings: new Set<string>(),
-      config,
-      configDocument,
-      keyOrder,
-      casing: this.parts.modelNamingService.buildCasing(config, keyOrder),
-    };
+      extensionScanTargets.generatedTargets,
+    );
+    const declarationContext = this.createDeclarationContext(source, collector);
     const declaredModels =
       this.parts.modelDeclarationService.resolveDeclaredModels(declarationContext);
     const context = {
@@ -78,15 +75,19 @@ export class SdkModelBuilderService {
     this.parts.extensionScanService.scan(
       spec,
       {
-        ...source.extensionScanTargets,
+        ...extensionScanTargets,
         writtenEndpoints: endpoints.filter(({ key }) => boundEndpointKeys.has(key)),
         writtenModelReferences: declaredModels.flatMap(({ reference }) =>
           reference === null ? [] : [reference],
         ),
+        writtenWebhookOperations: this.parts.webhookUnwrapMethodService.listEventSpecPointers(
+          tree.resources,
+        ),
+        reportedSchemaFindings: declarationContext.reportedSchemaFindings,
       },
       collector,
     );
-    const client = this.buildClientModel(source, context, tree.clientMethods);
+    const client = this.buildClientModel(source, context, tree);
     const declaredDefinitions = this.parts.modelDefinitionService.buildModelDefinitions(
       declaredModels,
       context,
@@ -94,23 +95,49 @@ export class SdkModelBuilderService {
     const configuredEndpointCount = this.countConfiguredEndpoints(
       endpoints,
       boundEndpointKeys,
+      tree,
       context,
     );
     const paged = this.buildPagedModels(tree, client, declaredDefinitions, context);
     return {
       ...paged,
       casing: context.casing,
+      querySettings: context.querySettings,
       packageConstants: this.buildPackageConstants(context),
       configuredEndpointCount,
       specHash: this.parts.inputHashService.hashSpecSources(spec.sourceFiles),
       configHash: this.parts.inputHashService.md5Hex(configDocument.rawBytes),
-      ...this.buildArtefactFields(paged.resources, paged.client.methods, context, source),
+      multipartSettings: this.readMultipartSettings(context),
+      streamingHandlers: this.parts.streamingHandlerService.buildHandlers(context),
+      ...this.buildArtefactFields(paged, context, source),
     };
   }
 
   /**
-   * Defines the `$shared` models after the others, then reads the pagination schemes and pages the
-   * methods by them (F13): paging waits for every model, because a page's fields may sit on one.
+   * Builds the context that declaring the models needs: the spec and the config, the config's key order
+   * and the SDK's casing (F7), with no schema finding raised yet.
+   */
+  private createDeclarationContext(
+    source: ISdkModelSource,
+    collector: DiagnosticCollector,
+  ): IModelDeclarationContext {
+    const { spec, configDocument, config } = source;
+    const keyOrder = this.parts.configKeyOrderService.index(configDocument.positions);
+    return {
+      spec,
+      collector,
+      reportedSchemaFindings: new Set<string>(),
+      config,
+      configDocument,
+      keyOrder,
+      casing: this.parts.modelNamingService.buildCasing(config, keyOrder),
+    };
+  }
+
+  /**
+   * Defines the `$shared` models after the others and records each model's wire use (TS-2), then
+   * reads the pagination schemes and pages the methods by them (F13): paging waits for every
+   * model, because a page's fields may sit on one.
    *
    * @returns every model, the client and the resources with each method's page set, and the
    *   schemes.
@@ -121,10 +148,10 @@ export class SdkModelBuilderService {
     declaredDefinitions: readonly IModelDefinition[],
     context: ISdkModelBuildContext,
   ): Pick<ISdkModel, 'models' | 'client' | 'resources' | 'paginationSchemes'> {
-    const models = [
+    const models = this.parts.modelWireUseService.recordWireUse(tree, [
       ...declaredDefinitions,
       ...this.parts.modelDefinitionService.buildSharedModelDefinitions(context),
-    ];
+    ]);
     const paginationSchemes = this.parts.paginationSchemeService.buildSchemes(context);
     const { resources, clientMethods } = this.parts.paginationService.paginateTree(
       tree,
@@ -137,23 +164,28 @@ export class SdkModelBuilderService {
 
   /**
    * Reads what the files beside an SDK's source need (F34, G47-I3): each target's package name,
-   * the docs link and the README examples, resolved to their methods.
+   * the docs link, the README settings and the README examples, resolved to their methods; and the
+   * generated tests' settings (F35).
    */
   private buildArtefactFields(
-    resources: readonly IResourceModel[],
-    clientMethods: readonly IMethodModel[],
+    paged: Pick<ISdkModel, 'models' | 'client' | 'resources'>,
     context: IModelDeclarationContext,
     source: ISdkModelSource,
-  ): Pick<ISdkModel, 'targetPackages' | 'docsUrl' | 'readmeExamples'> {
+  ): Pick<
+    ISdkModel,
+    'targetPackages' | 'organizationName' | 'docsUrl' | 'readmeExamples' | 'readme' | 'testSettings'
+  > {
     return {
       targetPackages: this.listTargetPackages(context),
+      organizationName: context.config.organization.name,
       docsUrl: context.config.organization.docs ?? null,
+      readme: this.parts.readmeModelService.buildReadmeModel(context.config),
       readmeExamples: this.parts.readmeExampleService.resolveReadmeExamples(
-        resources,
-        clientMethods,
+        { resources: paged.resources, clientMethods: paged.client.methods, models: paged.models },
         context,
         source.extensionScanTargets.generatedTargets,
       ),
+      testSettings: this.parts.testSettingsService.buildTestSettings(context),
     };
   }
 
@@ -214,6 +246,7 @@ export class SdkModelBuilderService {
       ),
       ownModelPointer: null,
       direction: null,
+      isMultipartBody: false,
       isVariantTitleFirst: this.parts.editionService.isSwitchOn(
         EditionSwitch.unionVariantNameFromTitle,
         source.editions,
@@ -224,10 +257,31 @@ export class SdkModelBuilderService {
         ? { namesByReference: new Map(), models: [], declaredModelNames, claimedTypeNames }
         : null,
       endpointsByKey: new Map(endpoints.map((endpoint) => [endpoint.key, endpoint])),
+      modelNamesByLink: new Map(
+        declaredModels.flatMap(({ name, resourcePath, configName, aliasTarget }) =>
+          aliasTarget === null
+            ? [[this.parts.modelNamingService.formatModelLink(resourcePath, configName), name]]
+            : [],
+        ),
+      ),
       declaredModelNames,
       claimedTypeNames,
+      leftOutEndpointKeys: new Set<string>(),
       reservedTypeNames: source.reservedTypeNames,
       generatedTargets: source.extensionScanTargets.generatedTargets,
+      querySettings: this.parts.parameterSerialisationService.resolveQuerySettings(source.config),
+    };
+  }
+
+  /**
+   * Reads `multipart_settings` (F15 contracts 3 and 4, M2-Q21, M2-Q44): its `array_format`, else
+   * `brackets`, TypeScript's documented default.
+   */
+  private readMultipartSettings(context: IModelDeclarationContext): IMultipartSettingsModel {
+    const configured = context.config.multipart_settings?.array_format;
+    return {
+      arrayFormat:
+        Object.values(ArrayFormat).find((format) => format === configured) ?? ArrayFormat.brackets,
     };
   }
 
@@ -243,25 +297,34 @@ export class SdkModelBuilderService {
    * Reports every `unspecified_endpoints` entry and every other endpoint no method is bound to, and
    * stops the run when no endpoint is bound (§9 of
    * the M1 design: `NoHTTPMethodFound` means no endpoints are configured, and the SDK model raises
-   * it).
+   * it). A websocket or webhook-unwrap method that was built counts as a bound endpoint (OD-17,
+   * UNCONFIRMED); one left out does not, so an SDK with nothing to generate still stops. The
+   * endpoint of an `http` method left out after a finding at its spec (`leftOutEndpointKeys`) is
+   * neither counted nor reported as not configured.
    *
-   * @returns how many endpoints are bound.
+   * @returns how many HTTP endpoints are bound.
    * @throws PipelineStoppedException carrying the `NoHTTPMethodFound` Fatal.
    */
   private countConfiguredEndpoints(
     endpoints: readonly IEndpoint[],
     boundEndpointKeys: ReadonlySet<string>,
+    tree: IResourceTree,
     context: ISdkModelBuildContext,
   ): number {
     const { endpointAccountingService } = this.parts;
     const excludedKeys = endpointAccountingService.reportUnspecified(context, boundEndpointKeys);
     const configuredEndpointCount = endpointAccountingService.reportNotConfigured(
       context.spec,
-      endpoints.filter(({ key }) => !excludedKeys.has(key)),
+      endpoints.filter(
+        ({ key }) => !excludedKeys.has(key) && !context.leftOutEndpointKeys.has(key),
+      ),
       boundEndpointKeys,
       context.collector,
     );
-    if (configuredEndpointCount > 0) {
+    const hasUnboundMethod =
+      this.parts.webSocketMethodService.hasWebSocketMethod(tree.resources) ||
+      this.parts.webhookUnwrapMethodService.hasWebhookUnwrapMethod(tree.resources);
+    if (configuredEndpointCount > 0 || hasUnboundMethod) {
       return configuredEndpointCount;
     }
     const diagnostic = {
@@ -277,26 +340,44 @@ export class SdkModelBuilderService {
   }
 
   /**
-   * Builds the client model, with whether the config's edition turns per-endpoint security on
-   * (F11 target contract 5), and refuses the client-wide `query_settings` that are not the
-   * defaults (F19).
+   * Builds the client model, with the edition switches it reads: per-endpoint security (F11 target
+   * contract 5) and the default package manager (F21); and warns when the WebSocket dependencies
+   * are required with no websocket method (F14, MB-6).
    */
   private buildClientModel(
     source: ISdkModelSource,
     context: ISdkModelBuildContext,
-    clientMethods: readonly IMethodModel[],
+    tree: IResourceTree,
   ): IClientModel {
-    this.parts.parameterSerialisationService.reportRefusedQuerySettings(context);
-    return this.parts.clientModelService.buildClient(
+    const isSwitchOn = (editionSwitch: EditionSwitch): boolean =>
+      this.parts.editionService.isSwitchOn(editionSwitch, source.editions, source.config, null);
+    const client = this.parts.clientModelService.buildClient(
       context,
-      clientMethods,
-      this.parts.editionService.isSwitchOn(
-        EditionSwitch.perEndpointSecurity,
-        source.editions,
-        source.config,
-        null,
-      ),
+      tree.clientMethods,
+      this.listWrittenMethods(tree.resources, tree.clientMethods),
+      {
+        isPerEndpointSecurity: isSwitchOn(EditionSwitch.perEndpointSecurity),
+        isPnpmDefault: isSwitchOn(EditionSwitch.typescriptPnpm),
+      },
     );
+    this.parts.webSocketMethodService.reportUnusedDependencies(client, tree.resources, context);
+    return client;
+  }
+
+  /**
+   * Lists every method of the tree in source order: the given methods, then each resource's own and
+   * its sub-resources'.
+   */
+  private listWrittenMethods(
+    resources: readonly IResourceModel[],
+    methods: readonly IMethodModel[],
+  ): IMethodModel[] {
+    return [
+      ...methods,
+      ...resources.flatMap((resource) =>
+        this.listWrittenMethods(resource.subresources, resource.methods),
+      ),
+    ];
   }
 
   /**

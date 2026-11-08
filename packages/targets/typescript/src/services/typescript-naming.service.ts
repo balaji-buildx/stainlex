@@ -1,4 +1,18 @@
-import type { ICasingModel, IClientOptionModel, ModelNamingService } from '@stainlex/sdk-model';
+import type {
+  ICasingModel,
+  IClientOptionModel,
+  IWebhookUnwrapMethodModel,
+  IWebSocketMethodModel,
+  ModelNamingService,
+} from '@stainlex/sdk-model';
+
+import type { IWebSocketNames } from '../interfaces/i-web-socket-names.js';
+
+/** The suffix of every security scheme's credential helper on the client base (ruling OD-5). */
+const authHelperSuffix = 'Auth';
+
+/** The suffix of a declared model's request form, as CF writes it (`EveryoneRuleParam`; TS-2). */
+const paramVariantSuffix = 'Param';
 
 /** Splits a config or wire name into words: snake_case, kebab-case, dots or spaces. */
 const wordSeparatorPattern = /[^A-Za-z0-9]+/;
@@ -45,6 +59,35 @@ export class TypeScriptNamingService {
   }
 
   /**
+   * Names a security scheme's credential helper on the client base, after the reference SDK's
+   * `apiKeyAuth` and `bearerAuth` (ruling OD-5): the scheme name camelCased, with `Auth` appended
+   * unless it already ends in `Auth`. That keeps `api_key`'s helper off the option `apiKey`; an option
+   * or another scheme that still takes a helper's name is refused by `ClientMemberShapeService`.
+   *
+   * @param schemeName - the security scheme's name, for example `api_key` or `BearerAuth`.
+   * @param casing - the SDK model's casing.
+   * @returns the helper's name: `apiKeyAuth` for `api_key`, `bearerAuth` for `BearerAuth`.
+   */
+  toAuthHelperName(schemeName: string, casing: ICasingModel): string {
+    const name = this.toCamelCase(schemeName, casing);
+    return name.endsWith(authHelperSuffix) ? name : `${name}${authHelperSuffix}`;
+  }
+
+  /**
+   * Names a security scheme's key in a method's `__security` and in the client's `#selectHelpers`
+   * table (protocol X2, M2-Q16): the scheme name camelCased, with no `Auth` appended, since the key
+   * routes a request to its credentials and is not a member (ruling OD-5). Both writers name the
+   * key here, so the key a method writes is always one the client looks up.
+   *
+   * @param schemeName - the security scheme's name, for example `api_key` or `BearerAuth`.
+   * @param casing - the SDK model's casing.
+   * @returns the key as an object-literal key, quoted only when it must be: `apiKey` for `api_key`.
+   */
+  toSecurityRequirementKey(schemeName: string, casing: ICasingModel): string {
+    return this.toPropertyKey(this.toCamelCase(schemeName, casing));
+  }
+
+  /**
    * Cases a name for a class.
    *
    * @param name - a snake_case name, for example `account_holders`.
@@ -53,6 +96,74 @@ export class TypeScriptNamingService {
    */
   toPascalCase(name: string, casing: ICasingModel): string {
     return this.modelNamingService.toPascalCase(name, casing);
+  }
+
+  /**
+   * Names the alias of a paginated method's page, declared beside its models (F13).
+   *
+   * @param itemModelName - the PascalCase name of the item's declared model, for example `ModelInfo`.
+   * @param casing - the SDK model's casing.
+   * @returns the alias name: `ModelInfosPage`.
+   */
+  toPageAliasName(itemModelName: string, casing: ICasingModel): string {
+    return this.modelNamingService.resolvePageAliasName(itemModelName, casing);
+  }
+
+  /**
+   * Names the request form of a declared model used on both sides of the wire (TS-2, M2-Q40 as
+   * changed by OD-6): the model's name and `Param`, as the published Cloudflare SDK pairs them
+   * (`EveryoneRule` and `EveryoneRuleParam`, CF `zero-trust/access/applications/policies.ts`).
+   *
+   * @param modelName - the declared model's PascalCase name, for example `EveryoneRule`.
+   * @returns the Param name: `EveryoneRuleParam`.
+   */
+  toParamVariantName(modelName: string): string {
+    return `${modelName}${paramVariantSuffix}`;
+  }
+
+  /**
+   * Names one resource's WebSocket classes and the event and query types they use (F14).
+   *
+   * @param resourceClassName - the resource's class name, for example `Realtime`.
+   * @param method - its websocket method, which names the query type and says whether it has one.
+   * @param casing - the SDK model's casing.
+   * @returns the names: `RealtimeWS` and `RealtimeWebSocket` as MB-8 pins them; `RealtimeClientEvent`,
+   *   `RealtimeServerEvent` and `RealtimeConnectParams`, which no Stainless output was found to
+   *   show (UNCONFIRMED, D38).
+   */
+  toWebSocketNames(
+    resourceClassName: string,
+    method: IWebSocketMethodModel,
+    casing: ICasingModel,
+  ): IWebSocketNames {
+    return {
+      nodeClassName: `${resourceClassName}WS`,
+      browserClassName: `${resourceClassName}WebSocket`,
+      clientEventTypeName: `${resourceClassName}ClientEvent`,
+      serverEventTypeName: `${resourceClassName}ServerEvent`,
+      queryTypeName:
+        method.query === null
+          ? null
+          : `${resourceClassName}${this.toPascalCase(method.name, casing)}Params`,
+    };
+  }
+
+  /**
+   * Names the event union a webhook-unwrap method returns (F17).
+   *
+   * @param resourceClassName - the resource's class name, for example `Webhooks`.
+   * @param method - the webhook-unwrap method, whose name the type carries.
+   * @param casing - the SDK model's casing.
+   * @returns `<Resource><Method>Event`, for example `WebhooksUnwrapEvent`. The reference SDKs name
+   *   theirs differently (lithic's `ParsedWebhookEvent`), and no rule for it was found, so this is
+   *   a stainlex choice in the websocket types' family (UNCONFIRMED, D38).
+   */
+  toWebhookEventTypeName(
+    resourceClassName: string,
+    method: IWebhookUnwrapMethodModel,
+    casing: ICasingModel,
+  ): string {
+    return `${resourceClassName}${this.toPascalCase(method.name, casing)}Event`;
   }
 
   /**

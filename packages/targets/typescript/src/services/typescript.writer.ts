@@ -15,8 +15,14 @@ import {
 import { resolveJestWorkerCount } from '../constants/jest-worker-count.constant.js';
 import { topLevelTestFilePath } from '../constants/resource-file-paths.constant.js';
 import { reservedTypeNames } from '../constants/reserved-type-names.constant.js';
-import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import {
+  typescriptCompilerCommand,
+  typescriptTarget,
+} from '../constants/typescript-target.constant.js';
+import { hasWrittenWebSocketMethod } from '../constants/web-socket-method.constant.js';
+import type { IClientNamespaceSource } from '../interfaces/i-client-namespace-source.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
+import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
 import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-parts.js';
 
 /**
@@ -24,9 +30,11 @@ import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-p
  * model alone (F21).
  *
  * @remarks
- * Only the client, the entry point, the resource files and the page classes are generated in
- * `src/`; everything else there is a runtime file copied from `runtime/src/`. Each resource also gets an endpoint test file
- * under `tests/api-resources/` (F35). Every file is stamped with the generator version and
+ * Only the client, the entry point, the resource files, the WebSocket classes (F14), the page
+ * classes and the root modules that only re-export (M2c task 118) are generated in `src/`; everything else there is a runtime file copied from `runtime/src/`. The client file starts
+ * with the client base template, `runtime/src/client-base.ts`, filled from the SDK model (D71). Each resource also gets an endpoint test file
+ * under `tests/api-resources/` (F35), and `tests/` holds the client-core unit tests built from
+ * `runtime/tests/` (Gate TS-8, M2c task 125). Every file is stamped with the generator version and
  * formatted by Prettier, so the output is the same bytes on every platform and run (P3).
  *
  * The check commands are package bin specifiers, resolved from stainlex's own installation and run
@@ -48,7 +56,7 @@ export class TypeScriptWriter implements ITargetWriter {
   readonly checkCommands: readonly ITargetCheckCommand[] = [
     {
       step: TargetCheckStep.lint,
-      command: 'typescript/bin/tsc',
+      command: typescriptCompilerCommand,
       args: ['--noEmit', '-p', 'tsconfig.json'],
     },
     {
@@ -114,32 +122,109 @@ export class TypeScriptWriter implements ITargetWriter {
       clientFileService,
       resourceFileService,
       resourceIndexFileService,
+      runtimeFilesService,
       sourceFileRendererService,
     } = this.parts;
     const locations = this.parts.resourceLayoutService.listWrittenResources(model);
     const topLevelFile = resourceFileService.buildTopLevelFile(model);
     const pagesFile = this.parts.paginationFileService.buildPagesFile(model);
+    const [clientBaseTemplate, runtimeFiles] = await Promise.all([
+      runtimeFilesService.readClientBaseTemplate(),
+      this.buildRuntimeFiles(model),
+    ]);
+    const resourceIndexFile = resourceIndexFileService.buildResourceIndexFile(locations, model);
+    const clientFile = this.buildClientFile(model, clientBaseTemplate, {
+      resourceIndexFile,
+      pagesFile,
+    });
     const generatedFiles = [
-      clientFileService.buildClientFile(model),
       clientFileService.buildIndexFile(model),
       ...locations.map((location) =>
         resourceFileService.buildResourceFile(location, locations, model),
       ),
       ...resourceIndexFileService.buildSubresourceIndexFiles(locations, model),
+      ...this.buildWebSocketFiles(locations, model),
       ...resourceFileService.buildModelOnlyFiles(model),
       ...(topLevelFile === null ? [] : [topLevelFile]),
       ...(pagesFile === null ? [] : [pagesFile]),
-      resourceIndexFileService.buildResourceIndexFile(locations, model),
+      resourceIndexFile,
     ].map((sourceFile) => sourceFileRendererService.render(sourceFile));
-    const runtimeFiles = await this.parts.runtimeFilesService.readRuntimeFiles(
-      model.client.className,
-      model.paginationSchemes.length > 0,
+    const clientCoreTestFiles = await this.parts.clientCoreTestFileService.buildTestFiles(model);
+    const header = this.parts.fileHeaderService.buildSourceFileHeader(
+      model.client.fileHeader,
+      context.generatorVersion,
     );
-    const header = `// File generated from our OpenAPI spec by stainlex ${context.generatorVersion}.\n\n`;
     return Promise.all(
-      [...generatedFiles, ...runtimeFiles, ...this.buildTestFiles(locations, model)].map((file) =>
+      [
+        clientFile,
+        ...generatedFiles,
+        ...resourceIndexFileService.buildRootModuleFiles(model),
+        ...runtimeFiles,
+        ...clientCoreTestFiles,
+        ...this.buildTestFiles(locations, model),
+      ].map((file) =>
         this.parts.formatter.format({ path: file.path, content: `${header}${file.content}` }),
       ),
+    );
+  }
+
+  /**
+   * Builds `src/client.ts`: the filled client base, the client class, then the resource statics and
+   * the namespace merged with the class (M2c task 118).
+   *
+   * @param model - the SDK model, as the writer writes it.
+   * @param clientBaseTemplate - the client base template, as read.
+   * @param namespaceSource - the written resource index and pages files the namespace names.
+   * @returns the client file, unformatted.
+   */
+  private buildClientFile(
+    model: ISdkModel,
+    clientBaseTemplate: string,
+    namespaceSource: IClientNamespaceSource,
+  ): IOutputFile {
+    return this.parts.clientFileService.buildClientFile(
+      model,
+      this.parts.clientBaseTemplateService.buildClientBase(model, clientBaseTemplate),
+      this.parts.clientNamespaceService.renderClientNamespace(model, namespaceSource),
+    );
+  }
+
+  /**
+   * Reads the runtime files the SDK ships and fills their templates from the model: the query
+   * format (F19), the streaming handlers (F14) and the multipart array format (F15).
+   *
+   * @param model - the SDK model, as the writer writes it.
+   * @returns the runtime files, filled; the WebSocket runtime only for an SDK with a written
+   *   websocket method.
+   */
+  private async buildRuntimeFiles(model: ISdkModel): Promise<readonly IOutputFile[]> {
+    const runtimeTemplates = await this.parts.runtimeFilesService.readRuntimeFiles(
+      model.client.className,
+      hasWrittenWebSocketMethod(model),
+      model.client.securitySchemes,
+    );
+    return this.parts.multipartFormatFillService.fillUploadsTemplate(
+      model,
+      this.parts.streamingHandlerFillService.fillStreamingTemplate(
+        model,
+        this.parts.clientBaseTemplateService.fillQueryFormat(model.querySettings, runtimeTemplates),
+      ),
+    );
+  }
+
+  /**
+   * Builds every written resource's WebSocket class files (F14).
+   *
+   * @param locations - every written resource.
+   * @param model - the SDK model, as the writer writes it.
+   * @returns the files, in resource order; none for an SDK without a written websocket method.
+   */
+  private buildWebSocketFiles(
+    locations: readonly IResourceLocation[],
+    model: ISdkModel,
+  ): ITypeScriptSourceFile[] {
+    return locations.flatMap((location) =>
+      this.parts.webSocketFileService.buildWebSocketFiles(location, model),
     );
   }
 

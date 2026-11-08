@@ -1,8 +1,10 @@
 import type { IOpenApiSchema, SpecPointerService } from '@stainlex/openapi';
 
+import { toRequestEncoding } from '../constants/media-type-encoding.constant.js';
 import { isObjectSchema } from '../constants/schema-shape.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
+import { RequestEncoding } from '../enums/request-encoding.enum.js';
 import { SchemaDirection } from '../enums/schema-direction.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
@@ -13,12 +15,33 @@ import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { PropertyExtensionService } from './property-extension.service.js';
+import type { SchemaExtensionService } from './schema-extension.service.js';
 import type { TypeReferenceService } from './type-reference.service.js';
 
 /** The type of the extra keys of a free-form body: any JSON value. */
 const unknownValueType: TypeReference = {
   kind: TypeReferenceKind.primitive,
   primitive: PrimitiveKind.unknown,
+  format: null,
+  constraints: null,
+  isNullable: false,
+  isRecursionCut: false,
+};
+
+/** The type of a binary request body's one parameter: a file (MB-3). */
+const fileValueType: TypeReference = {
+  kind: TypeReferenceKind.primitive,
+  primitive: PrimitiveKind.file,
+  format: null,
+  constraints: null,
+  isNullable: false,
+  isRecursionCut: false,
+};
+
+/** The type of a `text/*` request body's one parameter: a string (MB-3). */
+const stringValueType: TypeReference = {
+  kind: TypeReferenceKind.primitive,
+  primitive: PrimitiveKind.string,
   format: null,
   constraints: null,
   isNullable: false,
@@ -42,8 +65,15 @@ export const fallbackBodyParameterName = 'body';
  *   free-form, so it is typed as a map of `unknown`; an `x-stainless-empty-object` body, or one
  *   closed by
  *   `additionalProperties: false`, is an empty object (`isEmptyObject`), which the method binding
- *   names (ruling T40-a, T40-b). How Stainless writes a whole body is UNCONFIRMED (D38, ruling
- *   M48: none was observed).
+ *   names (ruling T40-a, T40-b). `MethodParameterService` then moves a JSON one beside a path or
+ *   header params field into the params object (`placeWholeBody`, CF-M2c 1); its other positional
+ *   forms are UNCONFIRMED (D38).
+ * - A JSON body with no schema (`content: application/json: {}`) is one positional parameter typed
+ *   `unknown`, sent whole (ruling M2-Q46, D79).
+ * - A `multipart/form-data` or `application/x-www-form-urlencoded` body is read as a JSON body is;
+ *   in a multipart body a binary string is a file (F15). A binary body is one required positional
+ *   parameter typed as a file, a `text/*` body one typed `string` (MB-3), and a JSON Lines body has
+ *   no parameter: the writer refuses it (M2-Q22).
  * - A JSON object body that composes declared models through `allOf` yields its own properties as
  *   parameters and the models as `composedModels`, which the params type inherits (F7). One with
  *   properties or composed models beside `additionalProperties` yields no body parameter: no params
@@ -56,11 +86,15 @@ export class BodyParameterService {
    * @param typeReferenceService - types the body and each of its properties.
    * @param propertyExtensionService - reports a body property's uncarried Terraform extensions.
    * @param specPointerService - writes the body schema's pointer.
+   * @param schemaExtensionService - unites the request body's own skip into each field, or into
+   *   the whole-body parameter (M2a task 9, F-5, UNCONFIRMED: Cloudflare's one instance is a
+   *   `terraform` skip, which changes no TypeScript).
    */
   constructor(
     private readonly typeReferenceService: TypeReferenceService,
     private readonly propertyExtensionService: PropertyExtensionService,
     private readonly specPointerService: SpecPointerService,
+    private readonly schemaExtensionService: SchemaExtensionService,
   ) {}
 
   /**
@@ -77,25 +111,52 @@ export class BodyParameterService {
     context: ISchemaContext,
     configuredName: string | undefined,
   ): IMethodParameters {
-    const requestContext = { ...context, direction: SchemaDirection.request };
     const { requestBody } = endpoint;
-    const bodySchema = requestBody?.jsonSchema ?? null;
-    if (requestBody === null || bodySchema === null) {
-      return {
-        parameters: [],
-        bodyParameterName: null,
-        composedModels: [],
-        objectConstraints: null,
-      };
+    const encoding = toRequestEncoding(requestBody?.mediaType ?? null);
+    if (requestBody === null || encoding === null || encoding === RequestEncoding.ndjson) {
+      return this.buildNoBody();
+    }
+    if (encoding === RequestEncoding.binary) {
+      return this.buildPositionalBody(requestBody, configuredName, fileValueType, true);
+    }
+    if (encoding === RequestEncoding.text) {
+      return this.buildPositionalBody(
+        requestBody,
+        configuredName,
+        stringValueType,
+        requestBody.isRequired,
+      );
+    }
+    return this.buildFieldBody(requestBody, encoding, context, configuredName);
+  }
+
+  /**
+   * Builds the parameters of a body read like a JSON object body: JSON, multipart (where a binary
+   * string is a file) or form-urlencoded (F15). One with no schema is one `unknown` parameter.
+   */
+  private buildFieldBody(
+    requestBody: IEndpointBody,
+    encoding: RequestEncoding,
+    context: ISchemaContext,
+    configuredName: string | undefined,
+  ): IMethodParameters {
+    const requestContext = {
+      ...context,
+      direction: SchemaDirection.request,
+      isMultipartBody: encoding === RequestEncoding.multipart,
+    };
+    const bodySchema = requestBody.schema;
+    if (bodySchema === null) {
+      return this.buildPositionalBody(
+        requestBody,
+        configuredName,
+        unknownValueType,
+        requestBody.isRequired,
+      );
     }
     const schema = this.typeReferenceService.resolveSchema(bodySchema, context);
     if (schema === null) {
-      return {
-        parameters: [],
-        bodyParameterName: null,
-        composedModels: [],
-        objectConstraints: null,
-      };
+      return this.buildNoBody();
     }
     const fields = isObjectSchema(schema)
       ? this.buildBodyFields(requestBody, schema, bodySchema, requestContext)
@@ -116,10 +177,11 @@ export class BodyParameterService {
     const bodyParameterName = configuredName ?? fallbackBodyParameterName;
     const schemaLocation = requestBody.schemaLocation;
     const type = this.typeReferenceService.buildTypeReference(bodySchema, context, schemaLocation);
+    const specPointer = this.specPointerService.format(schemaLocation);
     const parameter: IParameterModel = {
       wireName: bodyParameterName,
       name: bodyParameterName,
-      specPointer: this.specPointerService.format(schemaLocation),
+      specPointer,
       location: ParameterLocation.body,
       type: this.completePropertylessObject(
         type,
@@ -129,6 +191,66 @@ export class BodyParameterService {
       isRequired: requestBody.isRequired,
       isPositional: true,
       isSoftRequired: false,
+      isClientManaged: false,
+      description: null,
+      example: null,
+      defaultValue: null,
+      isDefaultSent: false,
+      paginationPurpose: null,
+      deprecation: null,
+      excludedTargets: this.schemaExtensionService.resolveExcludedTargets(
+        bodySchema,
+        specPointer,
+        context,
+      ),
+    };
+    return {
+      parameters: [parameter],
+      bodyParameterName,
+      composedModels: [],
+      objectConstraints: null,
+    };
+  }
+
+  /** Builds the parameters of a method that sends no body, or one with no parameter to write. */
+  private buildNoBody(): IMethodParameters {
+    return {
+      parameters: [],
+      bodyParameterName: null,
+      composedModels: [],
+      objectConstraints: null,
+    };
+  }
+
+  /**
+   * Builds the one positional parameter that holds a body sent whole, named by `body_param_name`
+   * or the fallback: a JSON or form body with no schema, typed `unknown` (ruling M2-Q46, D79), a
+   * binary body, typed as a file, and a `text/*` body, typed `string` (MB-3).
+   *
+   * @param type - the parameter's type.
+   * @param isRequired - whether it is required: a binary body always is
+   *   (`Method/OptionalBinaryRequestBody`, F15); any other as the request body says.
+   */
+  private buildPositionalBody(
+    requestBody: IEndpointBody,
+    configuredName: string | undefined,
+    type: TypeReference,
+    isRequired: boolean,
+  ): IMethodParameters {
+    const bodyParameterName = configuredName ?? fallbackBodyParameterName;
+    const parameter: IParameterModel = {
+      wireName: bodyParameterName,
+      name: bodyParameterName,
+      specPointer: requestBody.specPointer,
+      location: ParameterLocation.body,
+      type,
+      contentMediaType: null,
+      isRequired,
+      isPositional: true,
+      isSoftRequired: false,
+      isClientManaged: false,
+      description: null,
+      example: null,
       defaultValue: null,
       isDefaultSent: false,
       paginationPurpose: null,
@@ -204,11 +326,10 @@ export class BodyParameterService {
         objectConstraints: null,
       };
     }
-    this.propertyExtensionService.reportUncarriedTerraform(
-      body.properties,
-      this.specPointerService.format(requestBody.schemaLocation),
-      context,
-    );
+    const bodyPointer = this.specPointerService.format(requestBody.schemaLocation);
+    this.propertyExtensionService.reportUncarriedTerraform(body.properties, bodyPointer, context);
+    // A body field typed by a declared model carries no field doc: the model's description documents
+    // its own type, not each field that uses it (OD-71).
     const parameters = body.properties.map((property) => ({
       wireName: property.wireName,
       name: property.wireName,
@@ -219,11 +340,19 @@ export class BodyParameterService {
       isRequired: property.isRequired,
       isPositional: false,
       isSoftRequired: false,
+      isClientManaged: false,
+      description: property.type.kind === TypeReferenceKind.model ? null : property.description,
+      example: property.example,
       defaultValue: null,
       isDefaultSent: false,
       paginationPurpose: property.paginationPurpose,
       deprecation: property.deprecation,
-      excludedTargets: property.excludedTargets,
+      excludedTargets: this.schemaExtensionService.resolveExcludedTargets(
+        written,
+        bodyPointer,
+        context,
+        property.excludedTargets,
+      ),
     }));
     return {
       parameters,

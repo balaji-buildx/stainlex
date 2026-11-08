@@ -1,0 +1,7 @@
+fixture: basic
+description: The chunks-empty case.
+client: {}
+routes: [{ method: GET, path: /a, responses: [{ action: chunks, status: 200, chunks: [] }] }]
+calls: []
+expect: { requests: [], outcomes: [] }
+divergences: []

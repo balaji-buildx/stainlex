@@ -1,0 +1,43 @@
+openapi: 3.0.3
+info:
+  title: Conformance Streaming Default API
+  version: 1.0.0
+paths:
+  /events/tail:
+    get:
+      operationId: tailEvents
+      responses:
+        '200':
+          description: A stream of events.
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/Event'
+  /batches/{batch_id}/export:
+    get:
+      operationId: exportBatch
+      parameters:
+        - name: batch_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: One record per line.
+          content:
+            application/x-jsonl:
+              schema:
+                $ref: '#/components/schemas/BatchRecord'
+components:
+  schemas:
+    Event:
+      type: object
+      properties:
+        n:
+          type: integer
+    BatchRecord:
+      type: object
+      properties:
+        id:
+          type: integer

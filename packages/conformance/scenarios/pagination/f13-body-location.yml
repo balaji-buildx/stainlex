@@ -1,0 +1,19 @@
+fixture: pagination
+description: "F13 contract 2, param_location body: the next cursor is written into the JSON body beside the caller's fields, and never into the query."
+client: {}
+routes:
+  - method: POST
+    path: /charges/search
+    responses:
+      - { action: respond, status: 200, body: { data: [{ id: ch_1 }], next_cursor: c2 } }
+      - { action: respond, status: 200, body: { data: [{ id: ch_2 }], next_cursor: null } }
+calls: [{ target: charges.search, args: { status: paid }, mode: iterateAll }]
+expect:
+  requests:
+    - { method: POST, path: /charges/search, rawQuery: '', body: { json: { status: paid } } }
+    - method: POST
+      path: /charges/search
+      rawQuery: ''
+      body: { json: { status: paid, cursor: c2 } }
+  outcomes: [{ result: [{ id: ch_1 }, { id: ch_2 }] }]
+divergences: []

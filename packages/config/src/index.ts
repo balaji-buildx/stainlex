@@ -1,9 +1,17 @@
 export { createConfigModule } from './config.module.js';
 export { defaultSections } from './constants/default-sections.constant.js';
 export { deprecatedKeys } from './constants/deprecated-keys.constant.js';
+export { documentStart } from './constants/document-start.constant.js';
 export { editionRegistry, topLevelEditionScope } from './constants/edition-registry.constant.js';
 export { keyOwnership } from './constants/key-ownership.constant.js';
 export { honouredKeys } from './constants/honoured-keys.constant.js';
+export {
+  readmeExampleSlotNames,
+  readmeExampleTypeForms,
+  type ReadmeExampleSlotName,
+  type ReadmeExampleTypeForm,
+} from './constants/readme-example-slots.constant.js';
+export { nodeTargetSynonyms, typescriptTarget } from './constants/node-target-synonyms.constant.js';
 export { languageNames } from './constants/schema-fragments.constant.js';
 export { undocumentedEffectKeys } from './constants/undocumented-effect-keys.constant.js';
 export { EditionSwitch } from './enums/edition-switch.enum.js';
@@ -16,6 +24,8 @@ export { WorkspaceFileWriteFailedException } from './exceptions/workspace-file-w
 export type { IClientOptionAuthConfig } from './interfaces/i-client-option-auth-config.js';
 export type { IClientOptionConfig } from './interfaces/i-client-option-config.js';
 export type { IClientSettingsConfig } from './interfaces/i-client-settings-config.js';
+export type { IDefaultRetriesConfig } from './interfaces/i-default-retries-config.js';
+export type { IIdempotencyConfig } from './interfaces/i-idempotency-config.js';
 export type { IConfigDocument } from './interfaces/i-config-document.js';
 export type { IConfigModule } from './interfaces/i-config-module.js';
 export type { DefaultSections } from './interfaces/i-default-sections.js';
@@ -34,10 +44,16 @@ export type { IKeyOwnershipEntry } from './interfaces/i-key-ownership-entry.js';
 export type { IKeyPositionIndex } from './interfaces/i-key-position-index.js';
 export type { IMatchesSchemaTargetConfig } from './interfaces/i-matches-schema-target-config.js';
 export type { IMethodConfig } from './interfaces/i-method-config.js';
+export type { IMethodRequestOptionsConfig } from './interfaces/i-method-request-options-config.js';
+export type { IMethodStreamingConfig } from './interfaces/i-method-streaming-config.js';
+export type { IStreamingConfig } from './interfaces/i-streaming-config.js';
+export type { IStreamingHandlerConfig } from './interfaces/i-streaming-handler-config.js';
 export type { IPaginationSchemeConfig } from './interfaces/i-pagination-scheme-config.js';
 export type { ISecuritySchemeAuthConfig } from './interfaces/i-security-scheme-auth-config.js';
+export type { IOAuthFlowConfig } from './interfaces/i-oauth-flow-config.js';
 export type { ISecuritySchemeConfig } from './interfaces/i-security-scheme-config.js';
 export type { ICasingConfig } from './interfaces/i-casing-config.js';
+export type { ICodeflowConfig } from './interfaces/i-codeflow-config.js';
 export type { IConstantsConfig } from './interfaces/i-constants-config.js';
 export type { ICustomCasingConfig } from './interfaces/i-custom-casing-config.js';
 export type { IModelConfig } from './interfaces/i-model-config.js';
@@ -48,21 +64,29 @@ export type { IReadmeConfig } from './interfaces/i-readme-config.js';
 export type {
   IReadmeExampleParamObject,
   IReadmeExampleRequestConfig,
+  IReadmeExampleSlotConfig,
   ReadmeExampleParamValue,
 } from './interfaces/i-readme-example-request-config.js';
+export type { IReadmeExampleTypeConfig } from './interfaces/i-readme-example-type-config.js';
 export type { IReadmeExampleRequestsConfig } from './interfaces/i-readme-example-requests-config.js';
 export type { IResolvedEditions } from './interfaces/i-resolved-editions.js';
 export type { IResourceConfig } from './interfaces/i-resource-config.js';
+export type { IResourceRequestOptionsConfig } from './interfaces/i-resource-request-options-config.js';
 export type { IQuerySettingsConfig } from './interfaces/i-query-settings-config.js';
+export type { IMultipartSettingsConfig } from './interfaces/i-multipart-settings-config.js';
+export type { ICustomLicenseConfig } from './interfaces/i-custom-license-config.js';
 export type { ISettingsConfig } from './interfaces/i-settings-config.js';
 export type { IStainlessConfig } from './interfaces/i-stainless-config.js';
 export type { ITransformArgsConfig } from './interfaces/i-transform-args-config.js';
 export type { ITransformConfig } from './interfaces/i-transform-config.js';
 export type { ITargetEdition } from './interfaces/i-target-edition.js';
 export type { ITargetOutputPath } from './interfaces/i-target-output-path.js';
+export type { ISkippableTargetConfig } from './interfaces/i-skippable-target-config.js';
 export type { ITargetsConfig } from './interfaces/i-targets-config.js';
 export type { ITypeScriptTargetConfig } from './interfaces/i-typescript-target-config.js';
 export type { ITypeScriptOptions } from './interfaces/i-typescript-options.js';
+export type { IBrowserConfig } from './interfaces/i-browser-config.js';
+export type { INodeMigrationConfig } from './interfaces/i-node-migration-config.js';
 export type { IDiscoveryRequest } from './interfaces/i-discovery-request.js';
 export type { IWorkspace } from './interfaces/i-workspace.js';
 export type { IWorkspaceInitRequest } from './interfaces/i-workspace-init-request.js';

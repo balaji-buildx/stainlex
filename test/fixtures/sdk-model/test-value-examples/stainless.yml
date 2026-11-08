@@ -1,0 +1,15 @@
+# Generated test values take a valid spec example first (F35, M2c task 123).
+organization: { name: examples }
+environments: { production: https://api.examples.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: EXAMPLES_API_KEY }
+resources:
+  buckets:
+    models: { bucket: Bucket }
+    methods:
+      retrieve: get /buckets/{bucket_name}
+      list: get /buckets
+      create: post /buckets
+targets:
+  typescript: { package_name: examples }

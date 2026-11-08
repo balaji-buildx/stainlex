@@ -1,0 +1,17 @@
+fixture: uploads
+description: 'F15 acceptance 3: with multipart_settings unset, TypeScript sends a list as brackets parts, tags[] (the Ruby half is not M2).'
+client: {}
+routes:
+  - method: POST
+    path: /files
+    responses: [{ action: respond, status: 200, body: { id: file_1 } }]
+calls: [{ target: files.upload, args: { tags: [a, b] }, mode: await }]
+expect:
+  requests:
+    - method: POST
+      path: /files
+      rawQuery: ''
+      body: { multipart: [{ name: 'tags[]', text: a }, { name: 'tags[]', text: b }] }
+  outcomes: [{ result: { id: file_1 } }]
+  origins: [https://api.conformance.invalid]
+divergences: []

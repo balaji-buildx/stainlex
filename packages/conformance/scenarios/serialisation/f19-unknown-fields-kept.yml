@@ -1,0 +1,22 @@
+fixture: serialisation
+description: 'F19 contract 10: a response field the schema does not declare is kept.'
+client: {}
+routes:
+  - method: GET
+    path: /items/i1
+    responses:
+      [
+        {
+          action: respond,
+          status: 200,
+          body: { id: i1, name: n1, status: active, undeclared: kept },
+        },
+      ]
+calls:
+  - { target: items.retrieve, args: { item_id: i1 }, mode: await }
+expect:
+  requests:
+    - { method: GET, path: /items/i1, rawQuery: '' }
+  outcomes: [{ result: { id: i1, name: n1, status: active, undeclared: kept } }]
+  origins: [https://api.conformance.invalid]
+divergences: []

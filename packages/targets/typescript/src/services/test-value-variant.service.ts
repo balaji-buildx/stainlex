@@ -203,7 +203,14 @@ export class TestValueVariantService {
 
   /** Builds the scope a value is matched in: where it is written, and whether the mock coerces it. */
   private toMatchScope(scope: ITestValueScope): ITestValueMatchScope {
-    return { typeScope: scope.typeScope, enteredModels: [], isCoerced: scope.isCoerced };
+    return {
+      typeScope: scope.typeScope,
+      enteredModels: [],
+      isCoerced: scope.isCoerced,
+      isOneOfExclusive: false,
+      isExcessPropertyRefused: false,
+      isFormatExact: false,
+    };
   }
 
   /**

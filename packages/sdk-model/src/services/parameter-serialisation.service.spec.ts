@@ -278,46 +278,137 @@ describe('a query parameter serialised with content (F19)', () => {
   });
 });
 
-describe('query_settings (F19, ruling R22)', () => {
-  /** Lists each `Config/NotYetHonoured` finding about `query_settings` as severity, key path and message. */
-  function listQuerySettingFindings(
-    build: IInlineBuild,
-  ): Array<[string, string | undefined, string]> {
-    return build.diagnostics
-      .filter(
-        ({ code, location }) =>
-          code === 'Config/NotYetHonoured' &&
-          location.config?.keyPath.startsWith('query_settings') === true,
-      )
-      .map(({ severity, location, message }) => [severity, location.config?.keyPath, message]);
-  }
+describe('query_settings (F19 contracts 1 and 2)', () => {
+  /** The config lines that set both query formats. */
+  const repeatAndDots = ['query_settings:', '  array_format: repeat', '  nested_format: dots'];
 
-  it('honours array_format comma and nested_format brackets, the defaults', async () => {
-    const build = await buildItems(
-      [arrayParameter],
-      ['query_settings:', '  array_format: comma', '  nested_format: brackets'],
-    );
+  it('query_settings {array_format: repeat, nested_format: dots} gives querySettings {repeat, dots}', async () => {
+    const build = await buildItems([arrayParameter], repeatAndDots);
 
-    expect(listQuerySettingFindings(build)).toEqual([]);
+    expect(build.model.querySettings).toEqual({ arrayFormat: 'repeat', nestedFormat: 'dots' });
   });
 
-  it('refuses array_format repeat and nested_format dots, naming each key and the default sent', async () => {
+  it('no query_settings gives {comma, brackets}', async () => {
+    const build = await buildItems([arrayParameter]);
+
+    expect(build.model.querySettings).toEqual({ arrayFormat: 'comma', nestedFormat: 'brackets' });
+  });
+
+  it('style form, explode true under repeat raises nothing; under comma raises Parameter/StyleNotHonoured', async () => {
+    const exploded =
+      '{ name: ids, in: query, style: form, explode: true, schema: { type: array, items: { type: string } } }';
+    const underRepeat = await buildItems([exploded], ['query_settings: { array_format: repeat }']);
+    const underComma = await buildItems([exploded], ['query_settings: { array_format: comma }']);
+
+    expect(listStyleFindings(underRepeat)).toEqual([]);
+    expect(listStyleFindings(underComma).map(([severity, pointer]) => [severity, pointer])).toEqual(
+      [['warning', `${firstParameterPointer}/explode`]],
+    );
+  });
+
+  it('style form, explode false under repeat raises Parameter/StyleNotHonoured naming the repeated pairs', async () => {
+    const build = await buildItems(
+      [
+        '{ name: ids, in: query, style: form, explode: false, schema: { type: array, items: { type: string } } }',
+      ],
+      ['query_settings: { array_format: repeat }'],
+    );
+
+    expect(listStyleFindings(build)).toEqual([
+      [
+        'warning',
+        `${firstParameterPointer}/explode`,
+        "The query parameter 'ids' is written style: form, explode: false, which is not honoured: the array is sent as one pair per item (ids=a&ids=b).",
+      ],
+    ]);
+  });
+
+  it('an explicit array style under indices or brackets raises Parameter/StyleNotHonoured at style, naming what is sent', async () => {
+    const formWritten =
+      '{ name: ids, in: query, style: form, explode: false, schema: { type: array, items: { type: string } } }';
+    const underIndices = await buildItems(
+      [formWritten],
+      ['query_settings: { array_format: indices }'],
+    );
+    const underBrackets = await buildItems(
+      [formWritten],
+      ['query_settings: { array_format: brackets }'],
+    );
+
+    expect(listStyleFindings(underIndices)).toEqual([
+      [
+        'warning',
+        `${firstParameterPointer}/style`,
+        "The query parameter 'ids' is written style: form, explode: false, which is not honoured: the array is sent with an index in each key (ids[0]=a&ids[1]=b).",
+      ],
+    ]);
+    expect(listStyleFindings(underBrackets).map(([, , message]) => message)).toEqual([
+      "The query parameter 'ids' is written style: form, explode: false, which is not honoured: the array is sent with [] after each key (ids[]=a&ids[]=b).",
+    ]);
+  });
+
+  it('deepObject under dots raises Parameter/StyleNotHonoured at style; no style raises nothing', async () => {
+    const deepObject = await buildItems(
+      [
+        '{ name: x, in: query, style: deepObject, explode: true, schema: { type: object, additionalProperties: { type: string } } }',
+      ],
+      ['query_settings: { nested_format: dots }'],
+    );
+    const unstyled = await buildItems(
+      ['{ name: x, in: query, schema: { type: object, additionalProperties: { type: string } } }'],
+      ['query_settings: { nested_format: dots }'],
+    );
+
+    expect(listStyleFindings(deepObject)).toEqual([
+      [
+        'warning',
+        `${firstParameterPointer}/style`,
+        "The query parameter 'x' is written style: deepObject, explode: true, which is not honoured: the object is sent as one dotted key per member (x.key=value).",
+      ],
+    ]);
+    expect(listStyleFindings(unstyled)).toEqual([]);
+  });
+
+  it('an explode with no style under dots raises Parameter/StyleNotHonoured at explode', async () => {
+    const build = await buildItems(
+      [
+        '{ name: x, in: query, explode: true, schema: { type: object, additionalProperties: { type: string } } }',
+      ],
+      ['query_settings: { nested_format: dots }'],
+    );
+
+    expect(listStyleFindings(build).map(([, pointer]) => pointer)).toEqual([
+      `${firstParameterPointer}/explode`,
+    ]);
+  });
+});
+
+describe('query_settings is honoured (F19, ruling R22 superseded)', () => {
+  it('query_settings {array_format: repeat, nested_format: dots} gives querySettings {repeat, dots} and no Config/NotYetHonoured', async () => {
     const build = await buildItems(
       [arrayParameter],
       ['query_settings:', '  array_format: repeat', '  nested_format: dots'],
     );
 
-    expect(listQuerySettingFindings(build)).toEqual([
-      [
-        'error',
-        'query_settings.array_format',
-        'query_settings.array_format: repeat is not honoured yet, so the SDK sends the default, comma.',
-      ],
-      [
-        'error',
-        'query_settings.nested_format',
-        'query_settings.nested_format: dots is not honoured yet, so the SDK sends the default, brackets.',
-      ],
-    ]);
+    expect(build.model.querySettings).toEqual({ arrayFormat: 'repeat', nestedFormat: 'dots' });
+    expect(build.diagnostics.filter(({ code }) => code === 'Config/NotYetHonoured')).toEqual([]);
+  });
+
+  it('every array_format and nested_format value raises no Config/NotYetHonoured', async () => {
+    for (const [arrayFormat, nestedFormat] of [
+      ['comma', 'brackets'],
+      ['indices', 'dots'],
+      ['brackets', 'brackets'],
+    ]) {
+      const build = await buildItems(
+        [arrayParameter],
+        [`query_settings: { array_format: ${arrayFormat}, nested_format: ${nestedFormat} }`],
+      );
+
+      expect(
+        build.diagnostics.filter(({ code }) => code === 'Config/NotYetHonoured'),
+        `${arrayFormat ?? ''} ${nestedFormat ?? ''}`,
+      ).toEqual([]);
+    }
   });
 });

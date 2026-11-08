@@ -1,0 +1,10 @@
+fixture: basic
+description: A divergence for ruby under one ruby edition.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect: { requests: [], outcomes: [{ result: null }] }
+divergences:
+  - target: ruby
+    editions: [ruby.2025-10-08]
+    expect: { requests: [], outcomes: [{ error: { kind: client } }] }

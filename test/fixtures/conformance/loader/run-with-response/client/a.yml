@@ -1,0 +1,12 @@
+fixture: basic
+description: A run of a concurrent call that expects a response.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: concurrent, concurrency: 2 }]
+expect:
+  requests: []
+  outcomes:
+    - runs:
+        - { result: null }
+        - { result: null, response: { status: 200 } }
+divergences: []

@@ -96,6 +96,12 @@ OAuth 2.0 was a paid feature [C]:
 | `client_settings.python.default_http_limits.max_keepalive_connections` | integer | no | httpx default | Python keep-alive connection limit. | [F22](../02-spec/f22-python.md) |
 | `client_settings.python.default_http_limits.keepalive_expiry` | number (s) | no | httpx default | Python idle keep-alive expiry. | [F22](../02-spec/f22-python.md) |
 
+**Note, 2026-11-07 (M2a task 30), beside `client_settings.idempotency.header`.** The observed form of the key is
+`stainless-node-retry-<uuid4>`, not the docs' `stainless-retry-<uuid>`: Anthropic's TypeScript SDK 0.85.0 writes
+it ([SDK runtime features](sdk-runtime-features.md), evidence row 4), and the conformance scenario
+`f12-acceptance-5` asserts `^stainless-node-retry-` against stainlex's TypeScript SDK. The row's text stays as
+recorded.
+
 #### Client option — `client_settings.opts.*`
 
 | Key | Type | Req | Default | Meaning | Owner |
@@ -173,6 +179,38 @@ Handlers are tried in order and the first match wins. A `kind: fallthrough` hand
 | `streaming.on_event[].event_type` | string, string[] or null | yes (event kind) | — | SSE event type(s) to match. `null` matches events with no `event:` line. | [F14](../02-spec/f14-streaming-and-websockets.md) |
 | `streaming.on_event[].data_starts_with` | string | yes (data kind) | — | Matches when the data starts with this text, for example `[DONE]`. | [F14](../02-spec/f14-streaming-and-websockets.md) |
 | `streaming.on_event[].error_property` | string | no | — | A property whose presence marks the chunk as an error. | [F14](../02-spec/f14-streaming-and-websockets.md) |
+
+### Research of 2026-11-02 (Task 25)
+
+These findings come from the live config reference and the client page. They were retrieved 2026-11-02;
+the raw notes are in [raw evidence 09](../99-method/raw/09-m1b-research.md).
+
+- **Precedence.** The config's `security` overrides the spec's `security`, and `security_schemes`
+  overrides the spec's `components.securitySchemes`. That includes `x-stainless-auth` on a scheme.
+- **Several credentials.** When more than one credential is provided, each one is sent on every request,
+  subject to per-endpoint security.
+  - Edition `2026-01-30` makes per-endpoint security the default. The opt-out is
+    `settings.per_endpoint_security: false`.
+  - Anthropic's TypeScript client merges its auth headers in a fixed order: the API key, then the
+    bearer token. The rule that fixes the order is UNCONFIRMED.
+- **`apiKey` in the query.** `in: query` is a documented value. No TypeScript SDK using it was found,
+  so its generated form is UNCONFIRMED.
+- **Page classes.** A TypeScript page class is named for its scheme's `name` in PascalCase. Knock's
+  `entries_cursor` scheme gives the class `EntriesCursor`. See
+  [TypeScript output observed](typescript-output-observed.md).
+- **`style` and `explode`.** No source mentions them. Query encoding is described only through
+  `query_settings`. The bracket diagnostics key on a parameter name that ends in `[]`. Whether Stainless
+  reads `style` or `explode` at all is UNCONFIRMED.
+- **`settings.suggest_all_potential_models`** (also on [README, OpenAPI and settings](config-reference-readme-openapi-settings.md)). With this flag set, `Model/Recommended`
+  is raised for any schema that qualifies as a model candidate. Without it, only schemas used more than once
+  are proposed.
+- **The default initialisms.** `custom_casings` starts from a default set of initialisms:
+  - 3ds, ach, acl, ai, api, ats, cpu, crm, db, dns, e2e, eeoc;
+  - gb, gpu, hd, hris, html, http, https, id, ip, iso, jsonl, kb;
+  - kyb, kyc, lfs, mb, mp3, mp4, nft, saml, sdk, sku, sms, ss, ssh, sso, url.
+
+  `pdf` is **not** in the set. An entry with `initialism: false` removes a word from it. A plain-string
+  `custom_casings` value is not documented.
 
 <!-- source: 03-stainless-reference/config-reference-readme-openapi-settings.md -->
 
@@ -460,6 +498,46 @@ resource [WS].
   [diagnostics catalogue](diagnostics-catalogue.md).
 - **Unconfirmed keys.** A method-level `cli.error_format` is mentioned in the description of
   `targets.cli.default_error_format` but is not defined. It is UNCONFIRMED.
+
+### Research of 2026-11-02 (Task 25)
+
+These findings come from the live [R] and from public generated SDKs. They were retrieved 2026-11-02;
+the raw notes are in [raw evidence 09](../99-method/raw/09-m1b-research.md), and the TypeScript shapes in
+[TypeScript output observed](typescript-output-observed.md).
+
+- **What makes a model, and the role of `deduplicate`.** Declaring a model covers only references that are
+  referentially equal to its schema, which in practice means `$ref`s to it. An equal copy that is not a
+  `$ref` becomes the model only when it is listed in `deduplicate`. Without a model, the extensions page
+  says a schema is inlined wherever it is used.
+- **`standalone_api` in TypeScript.**
+  - Isaacus sets `standalone_api: true` on `classifications.universal`. Its TypeScript SDK still writes
+    `UniversalCreateParams`: the resource's own name stays, and the ancestor is dropped, as TypeScript
+    does by default.
+  - [R]'s sentence says the flag drops every prefix. Its Go example seems to show the opposite (true
+    gives `ExternalCustomerListParams`). This is not resolved.
+  - **UNCONFIRMED:** any effect of the flag on TypeScript names.
+- **`use_namespace_in_type_names`.** When the key is absent, TypeScript does not prefix ancestors' names.
+  Go always does.
+- **`openapi_uri` queries.** JMESPath and JSONPath-plus are both valid, and a query must match exactly
+  one schema. How a JMESPath value is told apart from a JSONPath-plus value is UNCONFIRMED.
+- **`force_params_generation` and `param_model`.** What these keys mean is confirmed. Their TypeScript
+  output was not found in any public SDK, so it is UNCONFIRMED.
+  - Paired `X` and `XParam` types are common in TypeScript SDKs, but the key that produces them is
+    unknown.
+- **Links to a model declared under a sub-resource.** The cited forms are `<resource>.<model>` and
+  `$resource.$model`. Spelling a link to a sub-resource model as `<resource>.<subresource>.<model>`,
+  in an alias's `to`, a `param_model` or an `x-stainless-model` path, is UNCONFIRMED (stainlex
+  accepts it, M1b task 31).
+- **`custom: true`.** The resource's generated code is replaced by hand-written code supplied through the
+  `customer_code` key.
+- **`skip` and `only`.** One rule is documented: when both are set, `skip` is respected, and
+  `Unsupported/SkipAndOnly` [W] is raised. The diagnostic names no scope. Resources, methods and models
+  describe `skip` and `only` with the same wording, and no source gives a different rule for any of them.
+- **`paginated` and plain `list`.** The pagination guide names only the `list_` prefix as matched
+  automatically. [R] says an omitted `paginated` is decided by matching the configured pages.
+  - Real configs set `paginated: false` on methods named plain `list`, for example
+    `lightsparkdev-grid-api` and `OneBusAway-sdk-config`. That is evidence that plain `list` is matched
+    too.
 
 <!-- source: 03-stainless-reference/config-reference-targets.md -->
 
@@ -1370,6 +1448,20 @@ The MCP server has no editions of its own: it follows the TypeScript target's ed
   Nothing else documents it.
 - **`settings.normalizer`.** Whether it accepts values other than `v1` (for example `v2` on an older edition).
 - **Later editions.** Whether Stainless shipped any further editions after the 2026-05-18 wind-down.
+- **The four v2 fixes no source pins (researched 2026-11-02).** The `2026-05-06` entry lists the fixes:
+  - changed meaning;
+  - inconsistent simplification;
+  - dropped intersection members;
+  - orphaned diagnostic locations.
+
+  It gives no before-and-after output for any of them. The public adoption diffs found were turbopuffer's
+  "normalizer v2 while keeping Query inlined" commits. Each one bundles a config change with the switch,
+  so none of them isolates one of the four. These differences, and the kind of v1 union merging, remain
+  UNCONFIRMED. See [raw evidence 09](../99-method/raw/09-m1b-research.md) and
+  [open questions](../06-decisions/open-questions.md) Q11.
+- **Union variant naming (confirmed 2026-11-02).** The `2026-02-23` example falls back to the placeholder
+  `UnionVariant0`, so the numbering is 0-based. Its TypeScript example re-cases the title `CustomerPOBox`
+  as `Address.CustomerPoBox`.
 
 <!-- source: 03-stainless-reference/openapi-extensions.md -->
 
@@ -1505,7 +1597,27 @@ Source: [X].
 - **`x-stainless-snippets` languages.** The example on [X] uses `node`. Whether other target names are
   accepted as keys is UNCONFIRMED.
 - **Precedence.** When both are present, the precedence between `x-stainless-naming` and `custom_casings`
-  is UNCONFIRMED.
+  is UNCONFIRMED. It is still unconfirmed after the 2026-11-02 research, which found no source that states it.
+- **`x-stainless-naming` placement (researched 2026-11-02).** The documented placements are:
+  - schemas, with category `type_name` ([X], and the Java and Python diagnostics);
+  - property schemas, with category `property_name` (the `Schema/PropertyNameCollision` diagnostic);
+  - property schemas through a `merge` transform, with category `method_argument`.
+
+  Anthropic's spec also places it on inline `anyOf` variants and on array `items`, with categories
+  `model_name` and `variant_constructor`, but never with a `typescript` or `node` key. **No source places
+  it on an operation**, so that placement is UNCONFIRMED. See
+  [raw 09 §4](../99-method/raw/09-m1b-research.md#4-q14-x-stainless-naming-placement-and-precedence).
+- **TypeScript output (researched 2026-11-02).**
+  - `x-stainless-empty-object` gives a named empty interface in both request and response types.
+  - `x-stainless-typescript-use-array-suffix` names the array item as its singular plus `Item`
+    (`Request.RequestItem`).
+  - `x-stainless-param` on a header parameter's schema renames that argument (`betas`).
+
+  See [TypeScript output observed](typescript-output-observed.md).
+- **`x-stainless-auth` precedence.** The config's `security_schemes` overrides the spec's
+  `components.securitySchemes` [R], so the config wins when both set it. The client page's example writes
+  the spec key as `security_schemes`. That reads as a slip, because the same page uses `securitySchemes`
+  elsewhere [C].
 - **Count.** 28 extensions are documented in all:
   - 26 on [X];
   - `x-stainless-auth`, from [R] and [C];
@@ -2190,6 +2302,12 @@ guarantees.
 | Idempotency key | `stainless-retry-<uuid>` on every non-GET request, in the configured header | [C] | F12 |
 | Query encoding | Nested objects as brackets, arrays as comma-separated | [R] | [F19](../02-spec/f19-serialisation-and-presence.md) |
 
+**Note, 2026-11-07 (M2a task 30), beside the idempotency row.** The observed form of the key is
+`stainless-node-retry-<uuid4>`, not the docs' `stainless-retry-<uuid>`: Anthropic's TypeScript SDK 0.85.0 writes
+it ([evidence row 4](typescript-output-observed.md#m2a-runtime-evidence-2026-11-06); `client.ts:507`), and the
+conformance scenario `f12-acceptance-5` asserts `^stainless-node-retry-` against stainlex's TypeScript SDK. The
+docs' text in the row stays as recorded.
+
 ### Authentication
 
 - **Where it comes from.** The spec's `security` and `securitySchemes`, which can be overridden in config.
@@ -2386,6 +2504,424 @@ mechanism but never phones home ([P8](../01-principles/principles.md)). Owner: F
 - Strict validation in Python.
 - Per-language default timeouts for PHP and C#.
 - The purpose of `client_settings.response_headers`.
+
+**Status note, 2026-11-06 (M2a step 0).**
+- The open item "TypeScript `defaultHeaders` and `defaultQuery` options" is **resolved**: Anthropic's TypeScript
+  SDK 0.85.0 has both as public client options
+  ([evidence rows 3 and 10](typescript-output-observed.md#m2a-runtime-evidence-2026-11-06)).
+- The idempotency row above records the docs' `stainless-retry-<uuid>`. The code form observed in the TypeScript
+  SDK is `stainless-node-retry-<uuid4>`, sent on non-GET requests only (evidence row 4; `client.ts:507`). The
+  docs' text stays as recorded.
+
+<!-- source: 03-stainless-reference/typescript-output-observed-2.md -->
+
+## TypeScript output observed (continued)
+
+This page continues [TypeScript output observed](typescript-output-observed.md), which reached its page
+budget. Its conventions apply: behaviour is paraphrased, nothing beyond identifiers is copied, and plans cite
+a row as "AN-M2c row *n*". AN is `@anthropic-ai/sdk` 0.85.0.
+
+### The root exports (2026-11-07, M2c task 118)
+
+Read in the installed AN package's `src/` (lane-d `node_modules`), with no network.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| AN-M2c 11 | **Observed: the client namespace.** After `class Anthropic`, one assignment per top-level resource, in the class's property order, sets the resource class as a static of the client (`Anthropic.Messages = Messages`). Then `export declare namespace Anthropic` holds, in order: `RequestOptions` as an alias of the request-options module's type; `ApiKeySetter`; for each page class an `export import` of the class from the pagination namespace, followed by its params and response types; one `export { … }` block per resource, listing its class and every type its file exports, from names `client.ts` imports one by one from each resource file; and last the shared types, each as `export type X = API.X`. Each resource block follows that resource's own `declare namespace` order, which is not always the `resources/index.ts` order (Models: the page alias `ModelInfosPage` comes before the params there, after them in the index). Stainlex lists the index's order (task 118 pin), writes every entry as an alias through `API` or `Pagination` (AN's form for shared types and page classes) so no resource name can clash with a binding of the client file: a class as `export import`, and every type-only name as `export type`, generic ones keeping their parameters (ruling OD-56), so the namespace also compiles under `isolatedModules`; and also lists the `$client` methods' types the index re-exports, a placement AN has no example of (UNCONFIRMED). Stainlex declares no `ApiKeySetter` type, so it names none | AN `src/client.ts:1072-1082` (class, assignments), `:1084-1321` (namespace: `RequestOptions` `:1085`, `ApiKeySetter` `:1087`, pages `:1089-1096`, shared `:1309-1320`); `src/resources/models.ts:256-269`; `src/resources/index.ts:194-206` |
+| AN-M2c 12 | **Observed: `Logger` and `LogLevel`.** `client.ts` re-exports both types from the log utilities, so `<pkg>/client` offers them. AN's `index.ts` re-exports only `BaseAnthropic`, `Anthropic`, `type ClientOptions`, `HUMAN_PROMPT` and `AI_PROMPT` from `./client`, so the root does **not** offer them. Stainlex matches: its client file re-exports both, and its `index.ts` does not (ruling OD-56, which withdrew M2c task 118 amendment 4) | AN `src/client.ts:8`, `src/index.ts:7` |
+| AN-M2c 13 | **Observed: the root modules that only re-export.** `api-promise.ts`, `error.ts`, `pagination.ts`, `resource.ts`, `streaming.ts` and `uploads.ts` are each a deprecated `export *` of the same-named `core/` module, the deprecation pointing at `./core/<name>`. `resources.ts` is an `export *` of `./resources/index`, with no deprecation. `version.ts` declares `VERSION`. Stainlex writes all seven re-export modules (the `@deprecated` tag as a block comment rather than AN's one-line form), and `pagination.ts` as the page classes when the SDK has a pagination scheme (ruling T43-b). With `client`, `index` and `version` already written, all ten AN root modules (AN-M2c 6) now resolve | AN `src/api-promise.ts`, `error.ts`, `pagination.ts`, `resource.ts`, `resources.ts`, `streaming.ts`, `uploads.ts`, `version.ts` |
+
+### Related
+
+- [TypeScript output observed](typescript-output-observed.md): AN-M2c rows 1 to 10 and every earlier row.
+- [TypeScript target](targets/typescript.md): the target's keys and editions.
+
+<!-- source: 03-stainless-reference/typescript-output-observed.md -->
+
+## TypeScript output observed in public Stainless SDKs
+
+Stainlex is an open-source SDK generator with the full functionality of Stainless that reads an unchanged
+`stainless.yml`. The Stainless docs describe what a key means, but they rarely show the TypeScript it
+produces. This page records the TypeScript shapes seen in public Stainless-generated SDKs, so the
+TypeScript target ([F21](../02-spec/f21-typescript.md)) can match them. Everything here is paraphrased:
+it describes the generated code and does not copy it.
+
+Raw notes and dead ends are in [raw evidence 09](../99-method/raw/09-m1b-research.md).
+
+### Sources
+
+| Tag | SDK, ref | Licence | Spec compared against |
+|---|---|---|---|
+| AN | `@anthropic-ai/sdk` 0.85.0, tag `sdk-v0.85.0` | MIT | the exact spec the parity case uses |
+| O7 | `openai-node` tag `v7.0.0` (2026-07-27) | Apache-2.0 | `openai/openai-openapi` at b9fc3bcf, a nearby public commit |
+| CF | `cloudflare-typescript` at 6dbe1fc4 (2026-10-03) | Apache-2.0 | `cloudflare/api-schemas` at 37e7a4ae, a nearby public commit |
+| KN | `knock-node` at 10719a5a (2026-10-20) | Apache-2.0 | the public `knocklabs/docs` `stainless.yml` |
+| IS | `isaacus-typescript` at aece630c (2026-08-25) | Apache-2.0 | the public `isaacus-dev/openapi` `stainless.yaml` |
+
+Every file read carries Stainless's generated-by header.
+
+**Nearby specs.** O7 and CF were generated from specs that are not public, so they were compared with the
+nearest public commit. A shape observed that way is good evidence, but a name taken from a `title` in
+such a spec is not.
+
+**openai-node after `v7.0.0`.** Later releases of openai-node are generated by another tool, called
+"Castiron", so none of them is used here.
+
+Retrieved 2026-11-02.
+
+---
+
+### Types
+
+| Input | TypeScript observed | Source |
+|---|---|---|
+| String `enum` (`StopReason`) | A union of string literals, with no widening | AN |
+| `anyOf` of `{type: string}` and `const`s (`Model`) | The literals, then `\| (string & {})` last, although the string came first in the spec | AN |
+| A string widened beside literals in another schema | `(string & {})` written **first** (`size?: (string & {}) \| '1024x1024' \| …`). The spec order behind it was not found, so the ordering rule is UNCONFIRMED | O7 |
+| Discriminated `oneOf` of `$ref`s to models (`ContentBlock`) | A union of the model names | AN |
+| Inline object variants in a union | Each variant is declared as a namespace member of its parent and referenced as `<Parent>.<Variant>` (`Custom.Text \| Custom.Grammar`) | O7 |
+| An array property whose items are inline objects | The item is named for the singular of the property (`classifications` gives `Classification`, `chunks` gives `Classification.Chunk`) | IS |
+| An inline array response of inline objects | `type X = Array<X.XItem>`, where `XItem` is a namespace member (`ScanBulkCreateResponse.ScanBulkCreateResponseItem`) | CF |
+| `x-stainless-typescript-use-array-suffix` on an array's inline item | The singular plus `Item` (`requests` gives `Request.RequestItem`, beside the sibling `Request.Request`). The spec side comes from a third-party copy of Cloudflare's spec | CF |
+| A map of values (`additionalProperties: {$ref: JsonValue}`) | Inline `{ [key: string]: unknown }` | AN |
+| An object with properties and `additionalProperties: true` (`InputSchema`) | The properties, then `[k: string]: unknown` | AN |
+| An object with properties and `additionalProperties: {type: object}` | The properties, then `[k: string]: unknown` | CF |
+| An object with no properties and `additionalProperties: true`, nullable | `unknown \| null` | AN |
+| An object with `x-stainless-empty-object: true` and no properties | A named empty interface (`export interface Everyone {}`), in the response model and in its `…Param` form alike | CF |
+| `allOf` of a model `$ref` and an inline object | `interface X extends Model { … }` | O7, and the requirements page |
+| `allOf` with no model entry | Flattened into one object (requirements page). No `&` intersection was observed | — |
+| A deprecated property of a request body (`temperature`, `top_k`, `top_p` of the message params) | The doc comment is a `@deprecated` tag followed by the spec's `x-stainless-deprecation-message`, and the observed comments carry no description beside it. Whether a description is dropped when a property is deprecated is UNCONFIRMED. A deprecated model or method is not seen in the files read, so the tag's form there follows the property's and is UNCONFIRMED | AN |
+| A deprecated `anyOf` variant (`Model`, whose `claude-3-haiku-20240307` is `deprecated: true` with a message) | The literal is written like its siblings, with no tag and no comment | AN |
+| A model used in requests and responses | Two types, `X` and `XParam` (`TextBlock` and `TextBlockParam`, `EveryoneRule` and `EveryoneRuleParam`). Which key or rule produces the pair is UNCONFIRMED | AN, CF |
+
+### Methods
+
+| Input | TypeScript observed | Source |
+|---|---|---|
+| Two path parameters | The last one is positional, and the other is read from `params` (`retrieve(version, { skill_id, betas })`) | AN, CF |
+| Query parameter beside a JSON body | `const { include, ...body } = params`, sent as `query: { include }, body` | O7 |
+| A params field in a params type that mixes locations | The field's doc comment starts with `Path param:`, `Query param:`, `Body param:` or `Header param:`, then the spec's description (`Path param: Unique identifier for the skill.`). All 67 occurrences seen carry a description, so a field with no description is not observed. Read in the published package's declarations, `resources/beta/skills/versions.d.ts` (line 226 for the path field) and its siblings under `resources/` | AN |
+| Header parameter, call form (observed 2026-11-06, AN `resources/models.ts:18-53`) | The header is destructured from the params with the query fields, and sent in the request options as `headers`, built by merging a one-key object per header with the caller's own headers, the caller's last so it wins: a value is stringified with `toString()`, an absent one sends nothing, and the key is the wire name as the spec writes it. An array value is therefore comma-joined. A header parameter and an `Accept` share one object, the parameters first (AN `beta/files.ts:87-91`). A required header's form is not observed (UNCONFIRMED: stainlex writes the same form) | AN |
+| Header parameter renamed by `x-stainless-param` | The argument takes the new name (`betas` for `anthropic-beta`), and it is spread back into the header | AN |
+| A DELETE with a JSON success response that has no schema | `APIPromise<void>`, sending the header `Accept: */*`; `api.md` shows `-> void`. The evidence is two DELETEs checked against a nearby spec; other verbs are UNCONFIRMED | CF |
+| `standalone_api: true` on a subresource | The params type keeps the resource's own name (`UniversalCreateParams`) | IS |
+| Query string | Anthropic writes a stringifier for primitives only. O7 calls `qs.stringify` with `arrayFormat: 'brackets'` | AN, O7 |
+
+### Client
+
+| Feature | TypeScript observed | Source |
+|---|---|---|
+| Page classes | One class per pagination scheme, named for the scheme's `name` in PascalCase (`entries_cursor` gives `EntriesCursor`, `ms_teams_pagination` gives `MsTeamsPagination`) | KN |
+| Auth headers | One helper per credential, merged in a fixed order (`apiKeyAuth`, then `bearerAuth`). The rule behind the order is UNCONFIRMED | AN |
+| Per-endpoint security | Each request carries a `__security` marker naming the schemes it accepts | O7 |
+| `custom_casings` | `pascal: v1` names the resource class `v1`. Initialisms are upper-cased (`ILGS`, `QA`, and `IDNumber` from `id_number`) | IS |
+
+### Not observed (UNCONFIRMED)
+
+- The output of `param_model` or `force_params_generation`.
+- A typed index signature that a property's type does not satisfy.
+- An `apiKey` sent in the query.
+- A response whose only status is `default`.
+- A whole non-object request body, or `x-stainless-param: false`.
+- Whether `custom_casings.snake` changes file names. File names seen are kebab-case or single words.
+- How the names of inline union variants are derived from their titles.
+
+### M2a runtime evidence (2026-11-06)
+
+Read from `@anthropic-ai/sdk` 0.85.0 `src/` (the installed package) for the M2a runtime work. The four files cited
+(`client.ts`, `core/error.ts`, `core/api-promise.ts`, `internal/detect-platform.ts`) were also compared with the
+`sdk-v0.85.0` tag on GitHub and are identical to it. Every path is under `src/`. Line numbers are the true ones in
+0.85.0; where a plan quoted a different range it is noted. Behaviour is paraphrased; none of the code is copied. The
+plans cite a row as "AN-M2a row *n*".
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| 1 | The client is two classes. `BaseAnthropic` holds all behaviour; `Anthropic extends BaseAnthropic` holds only the resource properties (`completions`, `messages`, `models`, `beta`). Modifiers: **public** `withOptions`, `buildURL`, the verb helpers (`get`, `post`, `patch`, `put`, `delete`), `request`, `getAPIList`, `requestAPIList`, `fetchWithTimeout`, `buildRequest`; **protected** `defaultQuery`, `validateHeaders`, `authHeaders` (with `apiKeyAuth` and `bearerAuth`, Anthropic's own credential helpers), `stringifyQuery`, `defaultIdempotencyKey`, `makeStatusError`, `prepareOptions`, `prepareRequest`, and the fields `idempotencyHeader` and `_options`; **private** `getUserAgent`, `makeRequest`, `shouldRetry`, `retryRequest`, `calculateDefaultRetryTimeoutMillis`, `buildHeaders`, and the field `fetch` | `client.ts:352` (base), `:1072` (subclass), `:1073-1076` (resources); members at `:425`, `:449`, `:453`, `:477`, `:498`, `:502`, `:506`, `:510`, `:519`, `:558`, `:566`, `:571-587`, `:603`, `:610`, `:771`, `:784`, `:795`, `:837`, `:860`, `:899`, `:928`, `:955`; fields `:363-366` |
+| 2 | `withOptions(options)` builds a new instance of the runtime class (`this.constructor`) from the current `_options`, overlaid with the already-resolved `baseURL`, `maxRetries`, `timeout`, `logger`, `logLevel`, `fetch`, `fetchOptions`, `apiKey` and `authToken`, then the caller's partial options on top. It returns that new client | `client.ts:425-439` |
+| 3 | Header merge order in `buildHeaders`, later wins: (1) the idempotency header, if any; (2) one group holding `Accept: application/json`, `User-Agent`, `X-Stainless-Retry-Count`, `X-Stainless-Timeout` (only if a timeout is set), the platform headers, then Anthropic's own two (`anthropic-dangerous-direct-browser-access`, only when `dangerouslyAllowBrowser` is set, and a fixed `anthropic-version`); (3) `authHeaders(options)`; (4) the client's `defaultHeaders`; (5) the body headers; (6) the per-request `options.headers`. `validateHeaders` runs on the merged result. The two Anthropic-only headers must not be copied into a template | `client.ts:955-991` (merge `:972-990`, validate `:991`) |
+| 4 | The idempotency key is `stainless-node-retry-` plus a uuid4, from the protected `defaultIdempotencyKey`. It is generated only when the client has an `idempotencyHeader` and the method is not `get`, and only if the call gave no `idempotencyKey`; the key is written back to the options so retries reuse it | `client.ts:506-508` (key), `:966-970` (use) |
+| 5 | `X-Stainless-Retry-Count` is the retry count as a string, on every request. `X-Stainless-Timeout` is the timeout truncated to whole seconds (milliseconds divided by 1000, then truncated), sent only when `options.timeout` is truthy | `client.ts:977-978` |
+| 6 | `APIError` stores `requestID` as the value of the `request-id` response header (or `null`/`undefined` with no headers) | `core/error.ts:20` (field), `:35` (assignment) |
+| 7 | `APIPromise._thenUnwrap(transform)` returns a new `APIPromise` over the same response promise whose parse step applies `transform` and then attaches the request ID to the result. `asResponse()` resolves the raw `Response` without parsing. `withResponse()` resolves `{ data, response, request_id }`, with `request_id` read from the `request-id` header | `core/api-promise.ts:38-42` (`_thenUnwrap`), `:55-57` (`asResponse`), `:71-74` (`withResponse`); a plan quoted 38-73, which stops one line short of the end of `withResponse` |
+| 8 | Six platform headers, in this order: `X-Stainless-Lang` (`js`), `X-Stainless-Package-Version`, `X-Stainless-OS`, `X-Stainless-Arch`, `X-Stainless-Runtime` (`node`, `deno`, `edge`, `browser:<name>` or `unknown`), `X-Stainless-Runtime-Version`. They are computed once and cached. (A plan quoted `:53-55`, which is only the first three keys of the type) | `internal/detect-platform.ts:52-58` (type), `:60-115` (per-runtime values), `:194-195` (`getPlatformHeaders`) |
+| 9 | The default log level is `warn`. It is set before options are parsed so that a warning about a bad level can itself be logged | `client.ts:404-407` |
+| 10 | `ClientOptions` holds, in order: `apiKey`, `authToken` (Anthropic's credentials), `baseURL`, `timeout`, `fetchOptions`, `fetch`, `maxRetries`, `defaultHeaders`, `defaultQuery`, `dangerouslyAllowBrowser`, `logLevel`, `logger`. `defaultHeaders` and `defaultQuery` are therefore both public options, which settles the TypeScript half of the open item in [SDK runtime features](sdk-runtime-features.md). The constructor throws `AnthropicError` when `dangerouslyAllowBrowser` is not true and the environment is browser-like | `client.ts:264-343` (options; `defaultHeaders` `:315`, `defaultQuery` `:323`, `dangerouslyAllowBrowser` `:329`), `:395-399` (guard) |
+
+Related facts the design cites: the `User-Agent` is the class's own name plus `/JS` and the package version
+(`client.ts:502-504`, a plan said `:502-503`); `defaultQuery` merges as path query, then default query, then call
+query (`client.ts:530-533`).
+
+#### Append, 2026-11-06 (M2a task 22): the request loop
+
+Read from the same `@anthropic-ai/sdk` 0.85.0 `src/` for the client base template. The rows paraphrase what was
+read. The runtime reproduces the reference's member shape (names, modifiers and signatures, which the plan pins);
+its method bodies are written in stainlex's own idiom (corrected 2026-11-07, task 22 review I1: the first version
+of the runtime followed several AN bodies too closely, and was rewritten). Where stainlex keeps its own behaviour
+instead, the row says so.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| 11 | `request()` returns a new `APIPromise` over the client and the promise of `makeRequest`; the verb helpers go through a private `methodRequest` that resolves the options and adds the method and path. `prepareOptions` and `prepareRequest` are protected and do nothing unless a subclass overrides them | `client.ts:571-608` (helpers, `methodRequest` `:591`, `request` `:603-608`), `:558` and `:566` (hooks) |
+| 12 | `fetchWithTimeout` aborts its attempt's own `AbortController` when the timer fires or when the caller's signal aborts. The caller's listener is added once and never removed, so an abort after the headers arrive also cancels the body read; the timer is cleared once `fetch` settles. The abort callback comes from a separate `_makeAbort`, so it holds only the controller. Stainlex differs after a failed attempt: it removes the caller's listener there, as M1 did, since nothing more is read; AN leaves one per retry until the caller's signal is collected (task 22 review, M9) | `client.ts:795-835` (listener `:809`) |
+| 13 | A connection failure with retries left is retried; with none left it is `APIConnectionTimeoutError` when it was an abort or reads as a timeout, else `APIConnectionError` with the failure as its cause. A caller's abort is `APIUserAbortError` and is never retried. Stainlex tells a timeout by its own controller having aborted, or an abort error, and does not apply AN's message-text test | `client.ts:653-696` (`isAbortError` `:663`, retry `:665`) |
+| 14 | Before a retry the failed response's body is cancelled. `retryRequest` reads `retry-after-ms`, then `retry-after` as seconds or an HTTP date, and otherwise uses the backoff. AN honours any such delay, and falls through to `retry-after` when `retry-after-ms` is `0`; stainlex keeps F12 contract 4 instead: the delay is honoured only between 0 and 60 seconds, `0` included (N11) | `client.ts:712` (cancel), `:860-897` (`retry-after-ms` `:869`, `retry-after` `:878`, date `:884`) |
+| 15 | The backoff is `min(initialRetryDelay · 2ⁿ, maxRetryDelay)` seconds for the n-th retry from 0, times a jitter of `1 − 0.25 · Math.random()`, in milliseconds. The two bounds are local constants in seconds (0.5 and 8.0 in AN), which are the template's value slots | `client.ts:899-912` (bounds `:900-901`, jitter `:909`) |
+| 16 | `buildBody` passes a `URLSearchParams` body through unencoded, among other raw kinds; a plain object is JSON-encoded. Stainlex passes `URLSearchParams` through and JSON-encodes everything else in M2a; the other raw kinds are F15 | `client.ts:1002-1045` (`URLSearchParams` `:1023`) |
+| 17 | `defaultParseResponse` gives `null` for a 204, nothing for a JSON response whose `content-length` is `0`, the parsed value with its request ID for JSON, and the text otherwise. Stainlex keeps `undefined` for a 204 and for an empty JSON body, as M1 did | `internal/parse.ts:18-75` (204 `:38`, length `:51`) |
+| 18 | `addRequestID` defines `_request_id` on a parsed object as a non-enumerable property read from the request-ID header, and leaves arrays and non-objects alone. `APIPromise` parses once, on the first `then`, `catch` or `finally` | `internal/parse.ts:81-90` (`enumerable: false` `:88`); `core/api-promise.ts:76-82` |
+| 19 | `static Anthropic = this` and the error-class statics sit in `BaseAnthropic`, so `Anthropic.Anthropic` is `BaseAnthropic`, whose instances have no resources. `index.ts` exports `BaseAnthropic` beside `Anthropic`. Stainlex writes both the same way: `Acme.Acme === BaseAcme`, and `src/index.ts` exports `BaseAcme`. The base `APIPromise` is settled to `null` at construction | `client.ts:1047-1064` (statics in the base), `:352` (base); `index.ts:7`; `core/api-promise.ts:29-34` |
+| 20 | `buildURL` overlays the call query on the path's own query through `Object.fromEntries(url.searchParams)`, so a repeated path key keeps only its last value once any call query is given (`?tag=a&tag=b` becomes `tag=b`), and the path query is re-serialized whenever the call query is non-empty, even when every member is `undefined`. Stainlex does the same; before task 22 a path's repeated keys survived a call query | `client.ts:519-541` (merge `:530-533`) |
+
+#### Append, 2026-11-07 (M2a task 24): option docs and fallbacks
+
+Read from the same `@anthropic-ai/sdk` 0.85.0 `src/`. Paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| 21 | An option's doc comment in `ClientOptions` is its prose first, then a blank line, then one line naming the environment variable it defaults to, `Defaults to process.env['<NAME>'].` (`baseURL`). An option with no prose has only that line (`authToken`). Stainlex writes an option's `description` as the prose. The constructor's binding falls back with `??` after `readEnv('<NAME>')` (`apiKey`, `authToken` fall back to `null`), and its `@param` line shows the same chain, `=process.env['<NAME>'] ?? null`. Stainlex puts an option's `default` where AN has `null` (F10 contract 1); AN has no option with a default, so the literal form is stainlex's own | `client.ts:266-276` (docs), `:370-373` (`@param`), `:382-386` (bindings) |
+
+#### Append, 2026-11-07 (M2a task 25): the options a copy starts from
+
+Read from the same `@anthropic-ai/sdk` 0.85.0 `src/`. Paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| 22 | The constructor builds one options object from the caller's other options, the resolved credentials and the resolved base URL (falling back to the default URL), and stores it as the protected `_options` at the end of construction. `withOptions` (row 2) spreads `_options` first, so a copy keeps every option the caller gave. AN carries the resolved `baseURL` unconditionally, since it has no environments. Stainlex stores the caller's other options with the resolved `baseURL` binding, and carries `baseURL` only when it was given rather than taken from an environment, and the override names no environment; otherwise it passes `null` (F10 contract 8) | `client.ts:388-393` (options), `:416` (`_options`), `:425-439` (`withOptions`) |
+
+#### Append, 2026-11-07 (M2a task 26): the default query
+
+Read from the same `@anthropic-ai/sdk` 0.85.0 `src/`. Paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| 23 | The protected `defaultQuery()` only returns the `defaultQuery` option, and `buildURL` reads it on every call. The query is rebuilt from the path's query, then the default query, then the call's, whenever the default query or the path query is non-empty. The option's doc says a request removes a default parameter by setting it to `undefined`, and removes a default header by setting it to `null`. Stainlex fills `defaultQuery()` with the options sent as query parameters, before the option (ruling N6). It rebuilds the query only when the default query or the call's query is non-empty, so a path's own query is kept as written otherwise (row 20) | `client.ts:310-323` (option docs), `:449-451` (`defaultQuery`), `:530-533` (merge) |
+
+### Skip and deprecation on referenced components (2026-11-06, M2a task 9)
+
+Read from `cloudflare/cloudflare-typescript` at `6dbe1fc4` (release v7.3.0) against the pinned Cloudflare
+spec, matched by schema name (the two were not proven to be the same spec revision). Behaviour is
+paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| CF-T9-1 | A property that `$ref`s an integer component with `x-stainless-skip: true` (`access_app_count-2`) is absent: `CustomPage` and `CustomPageWithoutHTML` have no `app_count` | `src/resources/zero-trust/access/custom-pages.ts` |
+| CF-T9-2 | An `allOf` of a `string` entry with `x-stainless-skip: true` and a `$ref` to a timestamp removes the whole property: no `created_at`, `updated_at` or `last_seen_at` on `ServiceToken`; `expires_at`, a plain `$ref` to the timestamp, is kept | `src/resources/zero-trust/access/service-tokens.ts:284-318` |
+| CF-T9-3 | A property that `$ref`s a deprecated component carries `@deprecated` with the component's message (`advertised`, `advertised_modified_at`, `on_demand_enabled`, `on_demand_locked`) | `src/resources/addressing/prefixes/prefixes.ts:210-280` |
+| CF-T9-4 | A property whose schema is a lone `allOf` entry `$ref`ing a deprecated component carries its message (`is_pending_reconnect`) | `src/resources/zero-trust/tunnels/cloudflared/connections.ts:138-142` |
+| CF-T9-5 | A union member naming a deprecated declared model carries no tag; the model's interface does (`Mirage`, `ResponseBuffering`) | `src/resources/page-rules/page-rules.ts:176,182`; `src/resources/zones/settings.ts:762-767, 1073-1077` |
+| CF-T9-6 | A `["terraform"]` skip on a property's component, a union variant's component or a request-body schema changes nothing in TypeScript (`targets`, the `actions` variants, the secrets-store create body) | `src/resources/page-rules/page-rules.ts:154-218`; `src/resources/secrets-store/stores/secrets.ts:50-61, 442-472` |
+
+Not observed: a use's own deprecation beside a deprecated component, a `typescript`-naming or `true` skip
+on a union variant or a request-body schema, and an `only` list on either side (all UNCONFIRMED).
+
+### The page alias (2026-11-06, M2a task 54)
+
+| # | Observed | Source |
+|---|---|---|
+| AN-T54-1 | Each resource with a list method declares an alias for its page, `export type <Items>Page = <Scheme><<Item>>`, after its classes, and the list method returns `PagePromise<<Items>Page, <Item>>`. The plural is that of the item model's last word: `ModelInfo` gives `ModelInfosPage`, `MessageBatch` gives `MessageBatchesPage`, and `FileMetadata` stays `FileMetadataPage`. The alias is re-exported in the resource's namespace | `resources/models.ts:42,55` (`ModelInfosPage`); `messages/batches.ts:172` (`MessageBatchesPage`); `beta/files.ts:153` (`FileMetadataPage`) |
+
+The consonant-and-`y` plural (`Policy` gives `PoliciesPage`) and a clash rule are UNCONFIRMED.
+
+### M2b reads (2026-11-07)
+
+Read for the M2b capabilities work (uploads, streaming, WebSockets, webhooks). Four sources:
+- **AN**: `@anthropic-ai/sdk` 0.85.0, the installed package (`package.json` says `0.85.0`). Every AN path is under
+  `src/`. Line numbers are the true ones in that package; a plan's different range is noted where it occurs.
+- **LI**: `lithic-com/lithic-node` at tag `v0.143.0`, fetched 2026-11-07, read only.
+- **SW**: the `standardwebhooks` npm package, tarball `dist/index.js` (the package ships no `src/`). Version 1.0.0 is
+  the one `lithic-node`'s `yarn.lock` resolves; 1.1.1 is what `^1.0.0` resolves to today. The two were diffed.
+- **OA**: `openai/openai-node` at tag `v7.0.0`, fetched 2026-11-07, read only. It is the only public SDK found that
+  ships a WebSocket method in generated code.
+
+Behaviour is paraphrased; no code is copied. Plans cite a row as "AN-M2b row *n*", "LI-M2b row *n*" or
+"WS-M2b row *n*". A behaviour the reads do not show is marked UNCONFIRMED.
+
+#### AN-M2b: uploads, streaming and binary responses
+
+| Row | Observed behaviour | Location (AN, `src/`) |
+|---|---|---|
+| AN-M2b 1 | `Uploadable` is the union of `File`, a fetch `Response`, a Node read stream (an async iterable of bytes with a `path`) and a Bun file. `checkFileSupport` throws a plain `Error` when there is no global `File`, adding a Node-before-20 hint. `makeFile` is the one place a `File` is built, and its fallback name is `unknown_file`; it sets **no** media type of its own. `getName` tries `name`, `url`, `filename` and `path` in that order, and optionally keeps only the last path segment. `maybeMultipartFormRequestOptions` switches a request to a form only when the body holds an uploadable value (a `Response`, an async iterable or a named `Blob`, searched through arrays and objects); `multipartFormRequestOptions` always builds the form, with filename stripping on by default. `createForm` first checks that the supplied `fetch` can send the global `FormData` (a `TypeError` if not, cached per `fetch`), then adds every top-level entry **concurrently** (`Promise.all`), so the order of buffered parts follows when each finishes buffering, not the key order (an inference from the code; UNCONFIRMED by a test) | `internal/uploads.ts:37` (`Uploadable`), `:14-26`, `:43-50` (fallback `:49`), `:52-63`, `:72-79`, `:83-89`, `:99-121`, `:123-138`, `:149-158` |
+| AN-M2b 2 | `addFormValue` skips `undefined`. It throws a `TypeError` on `null`, whose message tells the caller to pass the string `'null'`. A string, number or boolean becomes a text part through `String()`. A `Response` is buffered with `blob()` into a `File`, taking its type from the response `Content-Type`. An async iterable is buffered into a `File` through a `Response` over `ReadableStreamFrom`, so the whole body is held in memory. A named `Blob` becomes a `File` with its own type. An array adds each entry under `key[]`. A plain object adds each property under `key[name]`, recursively. Any other value is a `TypeError`. A `TODO` says the nested format is not yet configurable, so `key[]` and `key[name]` are fixed in AN: `multipart_settings.array_format` (M2-Q21) is a stainlex ruling, not something AN shows | `internal/uploads.ts:160-204` (null `:167-171`; `TODO` `:173`; `Response` `:176-183`; async iterable `:184-188`; array `:191-192`; object `:193-198`; error `:199-202`) |
+| AN-M2b 3 | `toFile(value, name?, options?)` returns a `File`. `ToFileInput` is a file-like, a response-like, any blob part except a string, or an async iterable of blob parts; blob-like, file-like and response-like are duck-typed checks (`size`, `type`, `text`, `slice`, `arrayBuffer`; plus `name` and `lastModified`; or `url` and `blob`). The name defaults to `getName` with path stripping, or the last segment of a response URL's path. A `File` with no name and no options is returned as it came. The type is taken from the first part that carries one when `options.type` is unset. An unreadable value throws a plain `Error` naming its type, constructor and own property names. `core/uploads.ts` re-exports `Uploadable`, `toFile` and `ToFileInput` | `internal/to-file.ts:83-125`, `:68-72`, `:25-32`, `:47-52`, `:62-66`, `:127-159`; `core/uploads.ts:1-2` |
+| AN-M2b 4 | Three stream shims: `ReadableStreamFrom` turns an iterable or async iterable into a `ReadableStream` (pull-based, `cancel` calls the iterator's `return`); `ReadableStreamToAsyncIterable` returns a stream that is already async-iterable, else wraps a reader whose `return` cancels it; `CancelReadableStream` cancels a body nobody will read (the client calls it on a retried response). `makeReadableStream` and `getDefaultFetch` give a helpful error when the global is missing | `internal/shims.ts:38-56`, `:64-89`, `:95-107`, `:13-36`; use in `client.ts:712` |
+| AN-M2b 5 | `Stream<Item>` is built from `(iterator, controller)` plus an optional third `client` argument, and is async-iterable. `fromSSEResponse(response, controller, client?)` throws an `AnthropicError` ("cannot iterate over a consumed stream, use `.tee()`") on a second iteration. Its handler list is **hard-coded** to this API: the `completion` event and the six message and content-block events are `JSON.parse`d and yielded (a parse failure is logged, then rethrown); `ping` is skipped; `error` throws an `APIError` built from the parsed data; **every other event name is dropped silently**, including an event with no `event:` line. That is the rendered form of this SDK's `on_event` list, and the one observed instance of "no handler matches, skip" (a stainlex default, M2-Q41, still UNCONFIRMED for Stainless's generic rule). An abort error ends iteration without throwing. `break` runs the `finally` block, which aborts the controller unless the stream finished. `fromReadableStream` is the JSONL twin: it skips empty lines and has the same abort-in-`finally`. `tee` splits one iterator into two queues sharing the controller. `toReadableStream` writes each value as `JSON` plus `\n`. `_iterSSEMessages` aborts and throws when the response has no body (with a React Native message). Its SSE decoder keeps only `event` and `data`: **`id` and `retry` are read and dropped**, comment lines are ignored, one leading space of a value is removed, a trailing `\r` is trimmed, `data` lines join with `\n`, and a blank line dispatches only if an event name or data has been seen. F14 contract 1 lists `id` and `retry`; AN parses them as nothing | `core/streaming.ts:23-34` (`Stream`), `:36-101` (SSE; consumed `:45-47`; names `:52`, `:62-69`, `:79`, `:83-87`; abort `:92`; `finally` `:94-97`), `:107-152`, `:162-184`, `:191-215`, `:218-250`, `:256-284`, `:286-339` (`id`/`retry` not handled `:331-335`) |
+| AN-M2b 6 | `LineDecoder` is a port of the httpx decoder: it buffers bytes and yields a line at `\n`, `\r` or `\r\n` even when a pair is split across chunks, and `flush` adds a final `\n`. `findDoubleNewlineIndex` returns the index just after the first `\n\n`, `\r\r` or `\r\n\r\n`. `JSONLDecoder` yields `JSON.parse(line)` for **every** line, with **no empty-line skip** (a blank line is a `SyntaxError`) and **no abort in `finally`**, unlike `Stream.fromReadableStream`. `JSONLDecoder.fromResponse(response, controller)` aborts and throws on a response with no body, else wraps the body with `ReadableStreamToAsyncIterable` | `internal/decoders/line.ts:11-75`, `:106-135`; `internal/decoders/jsonl.ts:5-47` (`decoder` `:15-26`, `fromResponse` `:32-46`) |
+| AN-M2b 7 | `defaultParseResponse` decides the body in this order. With `options.stream`, it returns `Stream.fromSSEResponse(response, controller)` (or `__streamClass.fromSSEResponse`), without the client argument. A `204` gives `null`. `__binaryResponse` gives the raw `Response`. The media type (before `;`) is JSON when it **contains** `application/json` or ends with `+json` (a substring test, so `application/jsonl` would match it too); a `content-length` of `0` gives `undefined`; otherwise `response.json()` plus the request ID. Everything else is `response.text()` | `internal/parse.ts:18-74` (stream `:24-35`; `204` `:37-40`; binary `:42-44`; JSON `:46-58`; text `:60-61`) |
+| AN-M2b 8 | `RequestOptions` carries `stream`, `__binaryResponse` and `__streamClass` (typed as the `Stream` class). The client base sends several body types untouched: typed-array views, `ArrayBuffer`, `DataView`, a string when a `Content-Type` is set, `Blob`, `FormData`, `URLSearchParams` and `ReadableStream`. A non-stream async iterable is wrapped by `ReadableStreamFrom` and streamed; such bodies (and a `ReadableStream`) set `duplex: 'half'`. A form-urlencoded body is serialised with `stringifyQuery`, and anything else uses the JSON encoder. So the base accepts a raw binary request body even though **no AN resource sends one** (the only `Accept: application/binary` and `multipartFormRequestOptions` sites are the files and batches resources). A retry rebuilds the body from the same options; a buffered `FormData` replays, whereas whether a one-shot non-multipart iterable body can be re-sent is UNCONFIRMED | `internal/request-options.ts:48`, `:79-80`, `:86-93`; `client.ts:1002-1041` (`buildBody`; iterable `:1029-1034`; form-urlencoded `:1035-1040`), `:813-819`, `:945-946`, `:860` (`retryRequest`) |
+| AN-M2b 9 | `beta.files.download` sends `Accept: application/binary` and `__binaryResponse: true`; `beta.files.upload` builds the form with `multipartFormRequestOptions` over the params minus the beta list, adding the stainless helper header from the `file` value. `messages.batches.results` (JSONL) sends the same `Accept` header and sets **both `stream: true` and `__binaryResponse: true`**, then `_thenUnwrap`s the (lazily built, unread) SSE stream into `JSONLDecoder.fromResponse(props.response, props.controller)`. `_thenUnwrap` passes the parsed value and the response props to the transform. The beta batches `results` repeats the pattern | `resources/beta/files.ts:79-95` (`Accept` `:90`, binary `:94`), `:137`, `:143`; `resources/messages/batches.ts:160-168` (`Accept` `:162`, `stream` `:163`, binary `:164`, unwrap `:166`); `resources/beta/messages/batches.ts:224`; `core/api-promise.ts:38-42` |
+| AN-M2b 10 | `messages.create` has three overloads: a non-streaming body returns `APIPromise<Message>`; a streaming body returns `APIPromise<Stream<RawMessageStreamEvent>>`; the base body returns the union. The call passes `stream: body.stream ?? false` as the request option. `MessageCreateParams` is the union of `…NonStreaming` (`stream?: false`) and `…Streaming` (`stream: true`), both extending `MessageCreateParamsBase` (`stream?: boolean`). The non-streaming call also computes a timeout from `max_tokens` when the client has none; whether that is generated or hand-written is UNCONFIRMED | `resources/messages/messages.ts:58-70` (overloads), `:84-88` (timeout), `:102`, `:2662`, `:2664`, `:2806`, `:2941-2948`, `:2950-2957` |
+
+#### LI-M2b: the webhook method (Gate M2-Q25)
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| LI-M2b 1 | The `Webhooks` resource has **four synchronous methods**, so the generated form differs from MB-12 and F17's TypeScript line. (a) `unwrap(payload, headers, secret = client.webhookSecret)` verifies, then returns the parsed body typed as a bare `Object`. (b) `parse(body, { headers, secret? })` verifies and returns the typed event union `ParsedWebhookEvent`; `headers` is a `Record<string, string>`; when `headers` is `undefined` it **skips verification** and only parses; an explicit `secret: null` throws a plain `Error`. (c) `parseUnsafe(body)` parses with no verification. (d) `verifySignature(body, headers, secret = client.webhookSecret)` returns nothing. The body is a string only. The per-call key option is named `secret`; whether that name is derived from `webhook_key_opt` is UNCONFIRMED. A missing key throws a **plain `Error`** whose message names the client option and the `LITHIC_WEBHOOK_SECRET` variable. A missing header throws a **plain `Error`** (`Could not find <header> header`) from `getRequiredHeader` **before** the library runs. A bad signature or timestamp raises the library's `WebhookVerificationError`. Which of `unwrap` and `parse` is the config-declared `webhook_unwrap` method is UNCONFIRMED (customer-chosen names, F17) | `src/resources/webhooks.ts:27-88` (`unwrap` `:31-38`, `parse` `:43-53`, `parseUnsafe` `:59-61`, `verifySignature` `:68-87`; key error `:74-78`; `Webhook` built with no options `:79`); `src/internal/headers.ts:99-105` |
+| LI-M2b 2 | The key option is the client option `webhookSecret` (type `string \| null`), read from `LITHIC_WEBHOOK_SECRET` and defaulting to `null`; `webhooks` is a plain resource on the client. `package.json` depends on `standardwebhooks` `^1.0.0` (a runtime dependency); `yarn.lock` resolves it to 1.0.0 | `src/client.ts:409-411`, `:496`, `:514`, `:527`, `:580`; `package.json:30`; `yarn.lock:3042-3045` |
+| LI-M2b 3 | `standardwebhooks` 1.0.0 (`dist/index.js`, S29's behaviour). **Construction:** an empty secret throws a plain `Error`; with `{ format: 'raw' }` the key is the bytes of the string (its character codes, not UTF-8) or the given `Uint8Array`; otherwise the secret must be a string, a leading `whsec_` is removed and the rest is base64-decoded. **`verify(payload, headers)`:** header names are lower-cased; a missing `webhook-id`, `webhook-signature` or `webhook-timestamp` raises `WebhookVerificationError` ("Missing required headers"); the timestamp is parsed as integer seconds (not a number: "Invalid Signature Headers"); more than **300 s** in the past is "too old", more than 300 s ahead is "too new" (so exactly 300 s passes, 301 s fails), judged against `Date.now()`; the signed text is `<id>.<unix seconds>.<payload>`, HMAC-SHA256 with the key, base64, prefixed `v1,`; the header is split on spaces, each entry on `,`, non-`v1` entries are skipped, and the **first `v1` entry that matches** (constant-time compare) accepts; none matching raises `WebhookVerificationError` ("No matching signature found"); success returns the parsed JSON. A `Buffer` payload is converted to a string; other non-strings throw a plain `Error`. `WebhookVerificationError` extends an internal `Error` subclass. **1.1.1 vs 1.0.0:** the verification rules are the same; 1.1.1 moves the empty-key check to after decoding, adds a `verify` option to skip JSON parsing and returns `undefined` for an empty payload. Lithic does not use `{ format: 'raw' }`, so how Stainless renders `encoding: utf-8` is UNCONFIRMED | `standardwebhooks@1.0.0` `dist/index.js:7` (tolerance), `:16-22` (error class), `:25-46`, `:47-73`, `:74-88`, `:89-102`, `:105` (prefix); 1.1.1 differences at `:25-45`, `:47-80` |
+
+#### WS-M2b: the WebSocket surface (M2-Q24, D38 archive research)
+
+Basis for treating a file as Stainless output: its first line is the "File generated from our OpenAPI spec by
+Stainless" header. `ws-base.ts`, `ws.ts` and `internal-base.ts` under `src/resources/beta/responses/` carry it.
+`src/internal/ws*.ts` (the queue, the close-code table and the socket adapters) have no header in either SDK, so
+they are read as the shared runtime those files import, not as proof of what a generator emits. `src/realtime/*`
+(`OpenAIRealtimeWS`, `OpenAIRealtimeWebSocket`) has no header and sits outside `resources/`; it is treated as custom
+code and kept out of the naming evidence.
+
+| Row | Observed behaviour | Location (OA, `src/`) |
+|---|---|---|
+| WS-M2b 1 | The Stainless WebSockets guide (S7, already in raw 05) says: reconnect only when the user supplies a reconnecting handler; retry count, initial delay and maximum delay are configurable; automatic reconnect on 1001, 1005, 1006, 1011, 1012, 1013, 1015; sends during reconnect are queued in memory with a 1 MB default; a browser class only for unauthenticated, query or `Sec-WebSocket-Protocol` auth. **It records no default for the three reconnect options.** Not re-fetched | [raw 05](../99-method/raw/05-spec-runtime-research.md) (S7, summary at "WebSocket method") |
+| WS-M2b 2 | **Classes and entry points.** One Node class per resource: `ResponsesWS`, in `resources/beta/responses/ws.ts`, extends the generic `ResponsesWSBase<TSocket>` (`ws-base.ts`) and is built as `new ResponsesWS(client, options?)`, which connects at once. It imports the `ws` package as a namespace and throws a plain `Error` naming the package when it cannot be loaded. Its options extend `ws`'s client options with the base options (`reconnect`, `maxQueueSize`). Only the option **types** are re-exported from the resource's `index.ts`; the class is not reachable from the root. Errors are a `WebSocketError` subclass of the SDK error root. **No browser class is observed** for the responses socket (no `websocket.ts` under `resources/beta/responses/` at the tag); a browser adapter exists only as an internal file. That fits F14 contract 4, since this API uses header auth, so it is not a contradiction | `resources/beta/responses/ws.ts:1-38` (`:10`, `:12`, `:15-26`), `ws-base.ts:63-98`, `internal-base.ts:24-35`, `index.ts:168-169`; `internal/ws-adapter-browser.ts` |
+| WS-M2b 3 | **Surface.** `send(event)` and `sendRaw(data)` queue while connecting or reconnecting, report a closed socket through an error event, and otherwise write at once; `close({ code, reason }?)` defaults to code 1000 and marks the close intentional; `on` comes from an event emitter; `stream()` and `[Symbol.asyncIterator]` yield tagged items (message, raw, error, close, reconnecting, reconnected). The iterator is built on `.on` listeners and **no guard against using both was found** (every `throw` in `ws-base.ts` is the "failed to initialize socket" error), so F14 contract 2's "never both" is not observed here and stays a stainlex rule from S7 (UNCONFIRMED in generated code) | `ws-base.ts:108-127`, `:129-148`, `:151-162`, `:193-340` (listeners `:271-278`), `:109`, `:131`, `:153`, `:195` |
+| WS-M2b 4 | **Reconnect.** Reconnect needs a non-null `reconnect` option, `maxRetries` other than 0, an `onReconnecting` function **and** a recoverable close code. The handler gets `{ attempt (1-based), maxAttempts, delay, closeCode, parameters }` and may return `{ parameters }` (a new query) or `{ abort: true }`, or nothing. **Only the query parameters can be overridden; a header override is not observed**, which narrows F14 contract 3's "query and headers". **Defaults, observed in this generated file: `maxRetries` 5, `initialDelay` 500 ms, `maxDelay` 8000 ms.** Delay is `min(initialDelay x 2^(attempt-1), maxDelay)` times a jitter drawn uniformly from 0.75 to 1.0 (`0.75 + random x 0.25`), rounded. AN's own retry jitter is `1 - random x 0.25` (`client.ts:909`): the same band, the endpoints written the other way round. Stainless's docs state none of these defaults (WS-M2b 1) | `resources/beta/responses/ws-base.ts:20-44` (options, doc defaults), `:402-409` (gate), `:420-422` (defaults), `:441-444` (backoff, jitter), `:454-470` (handler); `internal/ws.ts:3-34`; AN `client.ts:908-911` |
+| WS-M2b 5 | **Close codes.** Recoverable: 1001, 1005, 1006, 1011, 1012, 1013, 1015. Not recoverable: 1000, 1002, 1003, 1007, 1008, 1009, 1010 and every other code. Identical to F14 contract 3 | `internal/ws.ts:160-193` |
+| WS-M2b 6 | **Send queue.** `SendQueue` holds serialised messages up to a byte limit, **default 1,048,576 bytes** (option `maxQueueSize`, documented as 1 MB). A message is refused only when it would exceed the limit **and** the queue is not empty, so one oversized message is accepted into an empty queue. **Overflow does not throw:** the message is discarded and the socket reports an error event carrying a `WebSocketError`; with **no `error` listener** the error becomes an unhandled promise rejection instead. The queue is flushed when the socket opens. This replaces MB-8's "overflow throws `<Client>Error`" | `internal/ws.ts:85-123` (limit `:90`, rule `:101`, `:116`); `resources/beta/responses/ws-base.ts:54-60`, `:111-117`, `:384-386`; `internal-base.ts:74-98` (no-listener branch `:83-91`) |
+| WS-M2b 7 | **Dependencies.** `ws` is an optional peer dependency (`^8.18.0`, marked optional in `peerDependenciesMeta`) and a dev dependency (`^8.18.0`); `@types/ws` is a dev dependency (`^8.5.13`). The npm registry's current releases on 2026-11-07 are `ws` 8.22.1 and `@types/ws` 8.18.2 (dist-tag `latest`), so both ranges still resolve. Stainless's `require_websocket_dependencies` effect is in the [config reference](config-reference-readme-openapi-settings.md) (MB-6) | `package.json:43`, `:67`, `:90-94`, `:97-109` (OA tag `v7.0.0`) |
+| WS-M2b 8 | **Connection details task 76 follows (read 2026-11-07, paraphrased).** (1) The handshake URL is the client's `buildURL` for the endpoint path and query, with `http:` (or `ws:`) mapped to `ws:` and anything else to `wss:`; the Node class sends header auth it builds itself. (2) A permanent close drains the send queue and hands the never-sent messages to the `close` event (and the iterator's close item) alongside the code and reason. (3) When a flush of the queue throws, the message it failed on and every later one go back to the front of the queue and the error is reported. (4) A close from a socket that has already been replaced is ignored, so a late close cannot start a second reconnect loop. (5) Socket errors are not reported while a reconnect is in progress; a reconnect that runs out of attempts reports one error naming the attempt count and last close code, then closes with that code. (6) An `onReconnecting` handler that throws is reported as an error and closes the connection for good with the triggering code; `{ abort: true }` closes with that code too. (7) An error with no `error` listener carries a hint to add one and becomes an unhandled rejection. (8) Binary or non-JSON frames go to a `raw` event and `sendRaw` writes unserialised data; a server event whose type is `error` is routed to the `error` event. **Stainlex does not carry (8) over yet**: a binary or non-JSON frame is an `error` event, and there is no `sendRaw`, `raw`, `off` or `once` (task 76). **Stainlex choice, UNCONFIRMED:** the connection opens asynchronously from the client's public `buildRequest`, so the handshake carries the client's request headers (credentials and `Accept`; this runtime has no default headers yet) and, once that slot lands, its query auth, and a failure before any socket exists closes with 1006. **Appended 2026-11-07 (task 76 fix round 1):** (9) at the top of each attempt OA re-checks the close code the last attempt failed with; a code outside the seven reconnect codes stops the loop, reports an error naming the code, and closes for good with that code. Stainlex follows this. (10) A `reconnecting` listener that throws is reported as an error and the reconnect goes on; a connection closed from inside the handler or a listener announces no further attempt. Stainlex follows both. Seven short error and close strings are kept verbatim from OA as functional phrases: `send queue is full, message discarded`, `cannot send on a closed WebSocket`, `could not send data`, `could not close the connection`, `could not send queued data`, `reconnect aborted by handler`, `reconnect failed after N attempts` | `internal-base.ts:103-108` (URL), `:74-98` (no-listener hint); `ws-base.ts:345-399` (socket wiring; raw frames `:350-364`, server `error` events `:369-370`, error suppression `:380`, stale close `:391`), `:454-468` (handler throws or aborts), `:545-553` (retries exhausted), `:595-607` (permanent close, `drain`); `internal/ws.ts:124-158` (flush re-queue, drain); `ws-base.ts:424-439` (code re-check per attempt), `:474-483` (listener throw, re-check after it) |
+
+**Effect on MB-8 (2026-11-07).** Observed, so no longer UNCONFIRMED for TypeScript: the close-code list, the 1 MB
+queue, `maxRetries` 5, `initialDelay` 0.5 s, `maxDelay` 8 s, and the 0.75 to 1.0 jitter band (so "F12's jitter" is
+the same band). **Changed:** (1) queue overflow discards the message and emits an `error` event (unhandled when
+unheard), it does not throw; (2) the reconnect handler is `onReconnecting` inside a `reconnect` options object, and it
+may override the query parameters or abort, not headers; (3) a single message larger than the limit enters an empty
+queue. **Unchanged, UNCONFIRMED in generated code:** the Node and browser class names and files beyond `ws.ts`
+(`ResponsesWS` fits `<Resource>WS`), and "never both". Tasks 75 to 78 follow this note.
+
+**Appended 2026-11-07 (task 77 fix round 1): where the generated classes differ from WS-M2b 2.** All three are
+stainlex choices, UNCONFIRMED against Stainless:
+1. **Loading `ws`.** OA throws a plain `Error` naming the `ws` package when it cannot be loaded. Stainlex's `ws.ts`
+   imports `ws` statically (`import * as WS from 'ws'`), so a missing package gives Node's own `MODULE_NOT_FOUND`.
+2. **Options.** OA's options extend `ws`'s own client options (agent, headers and so on). Stainlex's classes take
+   the runtime's `WebSocketConnectionOptions<Query>` alone: the query, `reconnect` and `maxQueueSize`.
+3. **Re-exports.** OA's resource index re-exports only the classes' option types. Stainlex re-exports the event union
+   and query types (`<Resource>ClientEvent`, `<Resource>ServerEvent`, `<Resource><Method>Params`) and no option type.
+   These are type-only exports, so the root import still never loads `ws`.
+
+#### M2b writer pins (2026-11-07, M2b task 69)
+
+| Row | What is pinned | Source |
+|---|---|---|
+| AN-M2b 11 | The root index re-exports `type Uploadable` and `toFile` from `core/uploads` | AN `src/index.ts:5`, read in the installed package |
+| AN-M2b 12 | A generated test sends a file as `await toFile(Buffer.from('# my file contents'), 'README.md')` | M2b plan, task 69, which names it as AN's test form. AN's `tests/` is not in the installed package and was not fetched (no network in task 69), so the row is UNCONFIRMED until read at tag `sdk-v0.85.0` |
+
+**Appended 2026-11-07 (M2b task 80): how the generated webhook methods use LI-M2b.** Each config `webhook_unwrap`
+method writes one method. A verified one takes `(body, { headers, secret })` like lithic's `parse`, with `secret`
+defaulting to the key's client option (F17 M2b amendment, items 1 and 4). Unlike lithic, `headers` is required and a
+call without it throws, so verification is never skipped (OD-34; the F17 task 80 note). A missing key throws a plain `Error` naming the option and its environment variable (item 3). An
+unverified one takes `(body)` like `parseUnsafe`. The SDK declares `standardwebhooks` in `dependencies` at lithic's
+`^1.0.0` (LI-M2b 2), only when it writes a verified method. These are stainlex choices, UNCONFIRMED against Stainless:
+1. **No sibling members (OD-33).** Lithic's positional `unwrap` (untyped) and `verifySignature` are not written beside the
+   declared method. They are not config methods, and one resource may hold verified methods with different keys.
+2. **Missing header.** `verify(body, headers)` reads the headers itself, so a missing header is the library's
+   `WebhookVerificationError`, not lithic's own plain `Could not find <header> header` error.
+3. **`encoding: utf-8`.** The key is passed as its UTF-8 bytes, `new Webhook(new TextEncoder().encode(secret), { format: 'raw' })`,
+   because the library reads a string raw key as UTF-16 code units cut to bytes, which breaks a non-ASCII key (task 80
+   review I1). Lithic never uses `format: 'raw'`.
+4. **The event type name** is `<Resource><Method>Event` (`WebhooksUnwrapEvent`), in the websocket types' family;
+   lithic's is `ParsedWebhookEvent`.
+
+#### Append, 2026-11-07 (M2a protocol task 44): form bodies
+
+Read from the same `@anthropic-ai/sdk` 0.85.0 `src/`. Paraphrased.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| 24 | The private `buildBody` sends a `FormData` body and a `URLSearchParams` body as they are, with no body headers of their own, so `fetch` sets the multipart or form content type. A plain object body whose call headers give `content-type: application/x-www-form-urlencoded` is encoded with the client's `stringifyQuery` and sent with that content type; any other object is JSON. Stainlex's runtime passes `URLSearchParams` through (row 16), which the OAuth2 token request uses; the `FormData` and form-object branches are F15 | `client.ts:1002-1045` (`FormData` `:1021`, `URLSearchParams` `:1023`, form object `:1034-1041`) |
+### M2c evidence (2026-11-07)
+
+Read for the M2c TypeScript target (M2c task 100, D75), with no network. Two sources were available:
+- **AN**: `@anthropic-ai/sdk` 0.85.0, the installed package (`package.json` says `0.85.0`). The npm package ships
+  `src/` and the built files. It does **not** ship `tests/`, `scripts/`, `tsc-multi.json`, `tsconfig.build.json`,
+  `tsconfig.dist-src.json`, `tsconfig.deno.json` or a workflow (its `.github/` holds only `logo.svg`), and its
+  `package.json` has no `devDependencies`.
+- **CS**: the `cloudflare/api-schemas` spec at `37e7a4ae`, cached by `pnpm benchmark:fetch` and checked against
+  the SHA-256 pinned in `test/benchmark/benchmark-reference.json`. It is the nearby spec, not CF's own.
+  **No `cloudflare-typescript` source is in the workspace**, so CF's TypeScript forms are not observed here.
+
+Behaviour is paraphrased; no code is copied. Plans cite a row as "AN-M2c row *n*" or "CF-M2c row *n*". Where only
+the task 100 brief states a fact, the Location cell names the brief as the claimant, and the row is UNCONFIRMED
+until the named read is made, as with AN-M2b 12. Read at tag `sdk-v0.85.0` means task 101's pinned fetch; read at CF
+means `cloudflare-typescript@6dbe1fc4`.
+
+#### AN-M2c: tests, build and request forms
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| AN-M2c 1 | **UNCONFIRMED.** The brief says `tests/` holds the client-core files `index.test.ts`, `buildHeaders.test.ts`, `stringifyQuery.test.ts`, `responses.test.ts`, `base64.test.ts`, `path.test.ts`, `form.test.ts`, `uploads.test.ts`, `streaming.test.ts` and `internal/decoders/line.test.ts`, beside `api-resources/` and `lib/`. Confirmed by listing `tests/` at tag `sdk-v0.85.0` | task 100 brief; not in the installed package |
+| AN-M2c 2 | **UNCONFIRMED.** The brief says `index.test.ts` covers construction, reading the environment, default headers and default query, `withOptions`, retries through an injected `fetch`, and timeouts. Confirmed by reading that file at the tag | task 100 brief |
+| AN-M2c 3 | **UNCONFIRMED.** The brief says each `api-resources` test checks a call through `asResponse` and `withResponse`, and passes the request option `{ path: '/_stainless_unknown_path' }` expecting `NotFoundError`. AN-M2b 12 (the `toFile` form) is still open for the same reason | task 100 brief |
+| AN-M2c 4 | **Partly observed.** The brief says `tests/lib/mock-fetch.ts` imports `<pkg>/internal/builtin-types` (UNCONFIRMED). Observed: the package ships `internal/builtin-types` as `.js`, `.mjs`, `.d.ts` and `.d.mts`, and `src/internal/builtin-types.ts` carries the generated-by header and declares the `Fetch` type. **But the `exports` map has no `./internal/*` key** (AN-M2c 6), so that subpath does not resolve through the published package under `exports`-aware resolution; in the repo it presumably resolves through tsconfig paths (`tsn` registers `tsconfig-paths`), which is UNCONFIRMED | `internal/builtin-types.*`; `src/internal/builtin-types.ts:1-3`; `package.json:52-231` |
+| AN-M2c 5 | **Partly observed.** The published `package.json` `scripts` are: `test` runs `./scripts/test`, `build` runs `./scripts/build-all` (not `./scripts/build`), `format` and `fix` run `./scripts/format`, `lint` runs `./scripts/lint`, and `tsn` is `ts-node` with `tsconfig-paths`. `packageManager` is `yarn@1.22.22`. The `scripts/` contents (`bootstrap`, `build`, `mock`, `utils/*`), `tsc-multi.json` (a `.js` CommonJS and a `.mjs` ESNext target), the three tsconfigs, `.github/workflows/ci.yml`, and `tsc-multi` being fetched from a Stainless GitHub release (TS-5's reason) are the brief's, UNCONFIRMED; confirmed by reading them at the tag. Raw 06 records that `tsc-multi.json` and `tsconfig.deno.json` exist in the TypeScript layout (from lithic-node and the docs, not AN) | `package.json:11`, `:19-26`; [raw 06](../99-method/raw/06-spec-targets-workflow-research.md) §2 |
+| AN-M2c 6 | **Observed: the `exports` map, 52 keys.** `.` holds a nested `require` condition (`types` `./index.d.ts`, `default` `./index.js`) and then top-level `types` `./index.d.mts` and `default` `./index.mjs`; **there is no `import` key on `.`**, unlike the brief. Each top-level module (`api-promise`, `client`, `error`, `index`, `pagination`, `resource`, `resources`, `streaming`, `uploads`, `version`) has three keys: the bare name with `import` (`.mjs`) and `require` (`.js`), and `<name>.js` and `<name>.mjs` each with `default`. Each directory (`.github`, `_vendor`, `core`, `helpers`, `lib`, `resources`, `tools`) has three wildcard keys: `./<dir>/*` with `import` and `require`, and `./<dir>/*.js` and `./<dir>/*.mjs` with `default`. `internal` and `src` get none. Count: 1 + 10 x 3 + 7 x 3 = 52. `.github` is exported because it is a published directory | `package.json:52-231` |
+| AN-M2c 7 | **Observed: the dual output on disk.** `type` is `commonjs`, `main` `./index.js`, `types` `./index.d.ts`. Every module ships as `.js`, `.mjs`, `.d.ts` and `.d.mts`, each with a source map. `src/` is published with its own `tsconfig.json` (target ES2015, lib DOM, DOM.Iterable and ES2018, `moduleResolution` node), whose comment says it exists so editors following declaration maps into `src` show no errors. How the two outputs are built is not observable from the package | `package.json:6-8`; package root; `src/tsconfig.json` |
+| AN-M2c 8 | **Observed: `TextBlock` and `TextBlockParam`.** The response form requires `citations` (an array of `TextCitation` or `null`), `text` and `type`. The request form keeps `text` and `type` required, makes `citations` optional and types it with `TextCitationParam`, and adds the request-only `cache_control` (optional, nullable). `TextCitationParam` is a union of the `…Param` citation types. AN's pairs come from separate spec components, so they show the form, not the rule (TS-2) | `src/resources/messages/messages.ts:1378-1404`, `:1406`, `:1413` |
+| AN-M2c 9 | **Observed: `ToolUseBlock` and `ToolUseBlockParam`.** The response form requires `id`, `caller`, `input`, `name` and `type`. The request form keeps `id`, `input`, `name` and `type`, adds optional nullable `cache_control`, and makes `caller` optional. `caller` refers to the **same** caller types on both sides (`DirectCaller`, `ServerToolCaller`, `ServerToolCaller20260120`), so a request form names a `…Param` type only where one exists (row 8), not everywhere | `src/resources/messages/messages.ts:2067-2100`, `:751`, `:1297` |
+| AN-M2c 10 | **Observed: params-field description prefixes.** A field of a mixed-location params type starts its doc with its location and a colon: `Path param:`, `Query param:`, `Body param:` or `Header param:`, then the field's description. Every such field in AN has a description, so the bare prefix for a field without one (CF-M2c 7) is not observed in AN | `src/resources/beta/skills/versions.ts:329`, `src/resources/beta/skills/skills.ts:335`, `src/resources/beta/files.ts:212`, `:240` |
+
+#### CF-M2c: whole bodies, duplicate fields and `Param` forms
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| CF-M2c 1 | **Spec observed, TypeScript UNCONFIRMED.** `PUT /accounts/{account_id}/devices/policy/{policy_id}/exclude` takes a whole `array` body beside the required path parameters `policy_id` and `account_id`. The brief says CF writes a params field `body`, destructures it with the path field and sends it as the body; confirmed by reading `src/resources/zero-trust/devices/policies/custom/excludes.ts` at CF | CS `paths` entry, operation `devices-set-split-tunnel-exclude-list-for-a-device-settings-policy`; task 100 brief |
+| CF-M2c 2 | **Spec differs from the brief.** `POST /accounts/{account_id}/access/apps` takes `access_app_request`, which is an **`anyOf` of 14 variants** in the nearby spec, not a `oneOf`. The brief's form (a union of `<Params>.<Variant>` interfaces, each repeating the path fields) is UNCONFIRMED; confirmed by reading `…/access/applications/applications.ts` at CF. So this is a candidate `anyOf` whole body beside params | CS operation `access-applications-add-an-application`; task 100 brief |
+| CF-M2c 3 | **Spec observed: a `oneOf` whole body.** `POST /accounts/{account_id}/abuse-reports/{report_id}/mitigations/appeal` takes a `oneOf` body beside two path parameters. Recon B names this method as one of the 66 `body`-local collisions. CF's TypeScript form is UNCONFIRMED | CS operation `RequestReview`; `.superpowers/sdd/m2-recon-b.md` B16 |
+| CF-M2c 4 | **Spec candidates for `allOf` and `object`, TypeScript UNCONFIRMED.** `PUT /accounts/{account_id}` takes `iam_components-schemas-account`, an `allOf` of one object reference, beside `account_id`. `PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}/environment_variables` takes `builds_EnvironmentVariablesRequest`, an `object` with only `additionalProperties`, beside two path parameters. Whether either is in the 66 is UNCONFIRMED, as is the 66's split (23 array, 19 `oneOf`, 14 `anyOf`, 7 `allOf`, 3 `object`), which only the brief states. A raw count over the spec is not comparable, because it does not flatten `allOf` around property objects | CS operations `accounts-update-account`, `upsertEnvironmentVariables`; task 100 brief |
+| CF-M2c 5 | **Spec observed: duplicate names.** `POST /accounts/{account_id}/access/organizations/revoke_user` has a query parameter `devices` and a body property `devices` (body requires `email`). A second instance: `POST /accounts/{account_id}/brand-protection/queries` repeats `scan` and `tag` in query and body. The brief's TypeScript names (`query_devices`, `body_devices`), the query sent as `{ devices: query_devices }` and the body spread unrenamed are UNCONFIRMED; confirmed by reading `…/zero-trust/organizations/organizations.ts` at CF | CS operations `zero-trust-organization-revoke-all-access-tokens-for-a-user`, `postAccountsAccountIdBrandProtectionQueries`; task 100 brief |
+| CF-M2c 6 | **Partly observed: `XParam` from one schema.** Raw 09 records CF writing `EveryoneRule` and `EveryoneRuleParam` from one schema (and AN's separate-component pair). The brief's further names `ApplicationTypeParam`, `SplitTunnelExcludeParam` and `AllowedIdPsParam` are UNCONFIRMED until read at CF | [raw 09](../99-method/raw/09-m1b-research.md) §10; task 100 brief |
+| CF-M2c 7 | **UNCONFIRMED.** The brief says a params field with no description gets the bare prefix `Path param` or `Body param`, with no colon (`excludes.ts:76-84`). AN shows only the described form (AN-M2c 10) | task 100 brief |
+| CF-M2c 8 | **Spec observed, form UNCONFIRMED: `tag_category`.** The spec has four `dlp/data_tag_categories` paths and two `dlp/data_tag_category_templates` paths; the two template reads return an `allOf` of a common response envelope and an object holding `result`, and the category update body reaches `dlp_DataTagCategoryTagUpdate`, an `allOf` of a reference and an object adding `id` (a shape, not shown to be the cause). Which schema raises `indexSignatureConflict` for the 6 pruned methods, and how CF writes it, are UNCONFIRMED (no CF source), so task 113 takes its re-own path | CS `paths` under `/accounts/{account_id}/dlp/`; `.superpowers/sdd/m2-recon-b.md` row 10 |
+| CF-M2c 9 | **Searched, not found: a TypeScript `x-stainless-naming` category.** The spec holds two `x-stainless-naming` values, one with a `go` `property_name` and one with a `python` `name`; neither has a `typescript` or `node` key. Raw 09 §4 found none in the docs' examples either. So a category other than `type_name` stays UNCONFIRMED for TypeScript (TS-10 re-owns it to F7 phase 2) | CS `stream_webhook_response_single`, `tunnel_originRequest`; [raw 09](../99-method/raw/09-m1b-research.md) §4 |
+| CF-M2c 10 | **Searched, not found: a union whose every variant is skipped for TypeScript.** The spec's 69 `x-stainless-skip` values are `["terraform"]` (62) and `true` (7); no `oneOf` or `anyOf` has all its variants skipped. `emptyUnion` (TS-10) rests on no observed instance | CS, whole document |
+
+**Searched, not found: lithic-node v0.143.0's `CONTRIBUTING.md` and `SECURITY.md` section headings (task 131).**
+Raw 02 and raw 06 list both files in the repo root but record no headings, and no copy of the repo is in the
+workspace. UNCONFIRMED; confirmed by reading both files at tag `v0.143.0`.
+
+### M2c evidence from the pinned fetch (2026-11-07, task 101)
+
+Read for M2c task 101 under OD-45. The sanctioned `pnpm parity:fetch` ran once, on 2026-11-07. It listed each commit's tree
+through `api.github.com` and read content only from `raw.githubusercontent.com` at the full commit SHA. It checked every file
+against the listing's git blob hash and pinned its SHA-256 in `test/parity/anthropic-0.85.0/reference.json` (`tests`) and
+`test/parity/cloudflare-typescript/reference.json`. The files sit in the git-ignored `test/parity/.cache/`, are never
+committed and were only read. Two sources:
+- **AN at tag `sdk-v0.85.0`** (commit `43686025cc44432f41a957a7738484a9c492d5e1`): 68 files. They are everything under `tests/`
+  and `scripts/`, the four root `tsconfig*.json`, `tsc-multi.json` and `.github/workflows/ci.yml`.
+- **CF at `6dbe1fc45b41f102e5edcd3630d6fd3e803552ce`**: 89 files under `src/resources/` and `tests/api-resources/`. They cover
+  the device-policy, access-application and organization resources under `zero-trust/`, plus `abuse-reports/`,
+  `accounts/accounts`, `brand-protection/` and the `zero-trust/dlp` tag-category files. The listing (3,810 entries, not
+  truncated) has **no builds-trigger environment-variables resource** at this commit, so CF-M2c 4's `object` body has no CF form.
+
+Paraphrased; nothing beyond identifiers is copied. Cited by file and symbol or test name, never by line number.
+
+#### AN-M2c rows 1 to 5, observed at the tag
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| AN-M2c 1 | **Observed.** `tests/` holds every client-core file the brief names, `internal/decoders/line.test.ts` included. It also holds `api-resources/` and `lib/`, and three directories the brief does not name: `helpers/`, `resources/` and `utils/`. `api-resources/` holds **12 files**: 10 resource tests (`completions`, `models`, `messages/messages`, `messages/batches`, `beta/files`, `beta/models`, `beta/messages/messages`, `beta/messages/batches`, `beta/skills/skills`, `beta/skills/versions`) and the two hand-written-helper tests `MessageStream.test.ts` and `BetaMessageStream.test.ts`. So TS-1's two exclusions really are under `api-resources/`, beside the generated tests | AN `tests/` listing |
+| AN-M2c 2 | **Observed.** `index.test.ts` has 44 tests in four groups. `instantiate client` covers default headers (used, kept on `undefined`, removed with `null`), logging levels and the log-level environment variable, default query, custom and global `fetch`, a custom signal, method normalisation, the base URL (trailing slash, option, environment variable, blank variable, request option), `maxRetries`, `withOptions`, and arguments from the environment. `request building` covers custom headers. `default encoder` covers JSON and stream bodies. `retries` covers timeouts, the retry-count header (sent, omitted, overwritten), `retry-after` and `retry-after-ms`, and the error type of an HTTP error | AN `tests/index.test.ts`, its `describe` and `test` names |
+| AN-M2c 3 | **Observed.** Each generated test in `api-resources/` builds a client with a placeholder API key and the base URL from `TEST_API_BASE_URL`, falling back to `http://127.0.0.1:4010`. It checks a call through `asResponse()`, the awaited value and `withResponse()`. A second test per method, named `<method>: request options and params are passed correctly`, passes every parameter with the request option `{ path: '/_stainless_unknown_path' }` and expects `Anthropic.NotFoundError`. `models.test.ts` repeats the `retrieve` variant twice. **AN-M2b 12 differs from the M2b plan:** `beta/files.test.ts` builds the file with `toFile`, imported from the package root, from a Buffer of the text "Example data" named `README.md` | AN `tests/api-resources/models.test.ts`, `beta/files.test.ts` |
+| AN-M2c 4 | **Observed.** `tests/lib/mock-fetch.ts` imports node's `stream` and type-imports `Fetch`, `RequestInfo`, `RequestInit` and `Response` from `@anthropic-ai/sdk/internal/builtin-types`. It is imported by `messages/batches.test.ts`, `beta/messages/batches.test.ts` and the two stream tests. That subpath **resolves through the root `tsconfig.json` `paths`**: `@anthropic-ai/sdk/*` maps to `./src/*` and `@anthropic-ai/sdk` to `./src/index.ts`. It does not go through the `exports` map. `tsconfig.json` includes `src`, `tests` and `examples` and uses `module` `commonjs`, `moduleResolution` `node`, target `es2020`, `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `noPropertyAccessFromIndexSignature` and `noEmit` | AN `tests/lib/mock-fetch.ts`, `tsconfig.json` |
+| AN-M2c 5 | **Observed.** `scripts/` holds `bootstrap`, `build`, `build-all`, `detect-breaking-changes`, `fast-format`, `format`, `lint`, `mock`, `publish-packages.ts`, `test` and `utils/` (`attw-report.cjs`, `check-is-in-git-install.sh`, `check-version.cjs`, `fix-index-exports.cjs`, `git-swap.sh`, `make-dist-package-json.cjs`, `postprocess-files.cjs`, `upload-artifact.sh`). `build-all` runs `build` and then builds each `packages/*`. `build` copies `src` into `dist/src`, writes `dist/package.json` and runs `tsc-multi`. It then patches the CommonJS index, copies `tsconfig.dist-src.json` in as `dist/src/tsconfig.json`, post-processes the files, and checks that both the CommonJS and the ESM output load. `tsc-multi.json` has two targets, `.js` CommonJS and `.mjs` ESNext, each sharing its helpers in `internal/tslib`, over `tsconfig.build.json`. `tsconfig.build.json` extends the root config over `dist/src` with `paths` into `dist/src`. `tsconfig.deno.json` checks `dist-deno`. `scripts/lint` runs eslint, builds, runs `tsc`, attw and publint. **`scripts/mock` and `scripts/test` run the Steady mock server (`@stdy/cli` 0.20.2, health probed on port 4010), not Prism.** `ci.yml` has three jobs, `lint`, `build` and `test`, on Node 20; each bootstraps and runs `build-all`. **Still UNCONFIRMED:** where `tsc-multi` comes from (TS-5's "a Stainless GitHub release"). The repo's `package.json` was outside the pinned scope, and the published one has no `devDependencies` | AN `scripts/*`, `tsc-multi.json`, `tsconfig.*.json`, `.github/workflows/ci.yml` |
+
+#### CF-M2c rows 1 to 8, observed at CF
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| CF-M2c 1 | **Observed.** `ExcludeUpdateParams` holds `account_id` and then `body`, an array of `PoliciesAPI.SplitTunnelExcludeParam`. `update` destructures `account_id` and `body`, and sends `body` as the request body of a paginated `put` (`getAPIList` over `SinglePage`). The same form is in `default/excludes.ts` | CF `zero-trust/devices/policies/custom/excludes.ts`: `BaseExcludes.update`, `ExcludeUpdateParams` |
+| CF-M2c 2 | **Observed: a union of per-variant params interfaces.** `ApplicationCreateParams` is a union of **13** `ApplicationCreateParams.<Variant>` interfaces, declared in an `export declare namespace`. The nearby spec has 14 variants, so it is newer than the spec CF was built from. Each variant lists its required fields, then the optional path fields `account_id` and `zone_id`, then its optional fields, all with location prefixes. `create` destructures `account_id` and `zone_id` and sends the rest as the body. It also enforces that exactly one of the two path fields is given, and throws `CloudflareError` otherwise | CF `zero-trust/access/applications/applications.ts`: `ApplicationCreateParams`, `BaseApplications.create` |
+| CF-M2c 3 | **Observed: not a union at CF.** `MitigationReviewParams` is one interface: `account_id`, then the optional body fields `appeals`, `data` and `type`. Its nested object types sit in an `export namespace` (not `declare`). `review` destructures `account_id`, spreads the rest as the body, and posts it as a paginated call. CF was built from an older spec than CS, so whether CS's `oneOf` body would be written this way is UNCONFIRMED | CF `abuse-reports/mitigations.ts`: `BaseMitigations.review`, `MitigationReviewParams` |
+| CF-M2c 4 | **Observed for `allOf`; no CF form for `object`.** `AccountUpdateParams` flattens the single-reference `allOf` body into fields: `account_id` (path), then the required body fields `id`, `name` and `type`, then the optional ones. `update` destructures `account_id` and sends the rest as the body. CF has no builds-trigger environment-variables resource (see above), so the additional-properties-only `object` body has no observed form. The 66 split stays UNCONFIRMED | CF `accounts/accounts.ts`: `AccountUpdateParams`, `BaseAccounts.update` |
+| CF-M2c 5 | **Observed, with the wire defect.** `OrganizationRevokeUsersParams` has `query_devices` (`Query param:`) and `body_devices` (`Body param:`). `revokeUsers` destructures `account_id`, `zone_id` and `query_devices`, sends the query `{ devices: query_devices }`, and spreads the rest, `body_devices` included, **unrenamed** as the body. So CF sends `body_devices` on the wire, which TS-3 records as a defect not to copy. The test `revokeUsers: required and optional params` passes both fields, but CF marks it `test.skip` ("investigate broken test"). Brand protection's `QueryCreateParams` (`BaseQueries.create`) repeats the form with `query_scan`/`body_scan` and `query_tag`/`body_tag`, its query naming `scan` and `tag` | CF `zero-trust/organizations/organizations.ts`: `BaseOrganizations.revokeUsers`; `brand-protection/queries.ts`; `tests/api-resources/zero-trust/organizations/organizations.test.ts` |
+| CF-M2c 6 | **Observed.** `ApplicationType`/`ApplicationTypeParam` (identical string-literal unions) and `AllowedIdPs`/`AllowedIdPsParam` (both `string`) are pairs in `applications.ts`. `SplitTunnelExclude`/`SplitTunnelExcludeParam` is a pair of unions over two namespace variants in `policies.ts`. Each pair is written from one schema | CF `zero-trust/access/applications/applications.ts`, `zero-trust/devices/policies/policies.ts` |
+| CF-M2c 7 | **Observed.** A params field with no description gets a bare prefix with no colon: `ExcludeUpdateParams.account_id` reads `Path param`, and `body` reads `Body param`. A single-location params type gets no prefix (`ExcludeGetParams.account_id` has no doc) | CF `zero-trust/devices/policies/custom/excludes.ts` |
+| CF-M2c 8 | **Observed, cause still UNCONFIRMED.** `data-tag-categories/` holds the category resource (`create`, `update`, `list`, `delete`, `get`) and nested `data-tags`. The update body's tag item, the CS `allOf` of a reference and an object adding `id`, is written as one plain interface, `DataTagCategoryUpdateParams.Tag`: optional nullable `id`, then the referenced fields. It has no index signature. CF has no category-template resource at this commit. Whether the 6 pruned methods' `indexSignatureConflict` comes from this shape stays UNCONFIRMED, because CF was built from an older spec | CF `zero-trust/dlp/data-tag-categories/data-tag-categories.ts`: `DataTagCategoryUpdateParams` |
+
+### Related
+
+- [OpenAPI extensions](openapi-extensions.md), [resources and models](config-reference-resources.md) and
+  [client and runtime](config-reference-client-and-runtime.md): what each key means.
+- [TypeScript target](targets/typescript.md): the target's keys and editions.
+- [Open questions](../06-decisions/open-questions.md), Q11 to Q29: what is still unknown.
 
 
 
@@ -4341,4 +4877,13 @@ Publishing mechanics shared by all targets: [repo and release](../repo-and-relea
 
 - **UNCONFIRMED:** whether `package_manager: npm` was valid; the TypeScript compiler floor (4.9 observed
   only); exact `defaultHeaders` / `defaultQuery` client options (raw 02 gap).
+- **Observed output.** The TypeScript shapes seen in public Stainless SDKs are on their own page,
+  [TypeScript output observed](../typescript-output-observed.md). It covers enum widening, nested names,
+  index signatures, empty objects, `allOf`, mixed-location requests, schemaless responses, page classes and
+  auth headers, as researched on 2026-11-02.
+
+**Status note, 2026-11-06 (M2a step 0).** The open item "exact `defaultHeaders` / `defaultQuery` client options"
+is **resolved**: Anthropic's TypeScript SDK 0.85.0 has both as public client options
+([evidence row 10](../typescript-output-observed.md#m2a-runtime-evidence-2026-11-06)). The other items above
+stay open.
 

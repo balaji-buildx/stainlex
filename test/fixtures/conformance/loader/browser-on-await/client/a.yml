@@ -1,0 +1,8 @@
+fixture: basic
+description: A browser flag on an await call.
+client: {}
+routes: []
+calls:
+  - { target: accounts.list, mode: await, browser: true }
+expect: { requests: [], outcomes: [{}] }
+divergences: []

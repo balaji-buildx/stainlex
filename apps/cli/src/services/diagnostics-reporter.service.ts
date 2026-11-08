@@ -1,5 +1,13 @@
 import type { IJsonObject } from '@stainlex/config';
-import type { IBuildOutcome, ISpecOutcome, IWorkspaceStatus, IWrittenTarget } from '@stainlex/core';
+import {
+  auditedContractRows,
+  type IBuildOutcome,
+  type IConformanceReport,
+  type IScenarioResult,
+  type ISpecOutcome,
+  type IWorkspaceStatus,
+  type IWrittenTarget,
+} from '@stainlex/core';
 import {
   DomainException,
   type DiagnosticJsonService,
@@ -14,6 +22,7 @@ import { stringify } from 'yaml';
 import { cliResultSchemaVersion } from '../constants/cli-result-schema-version.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
+import type { IConformanceJsonReport } from '../interfaces/i-conformance-json-report.js';
 import type { IJsonReport } from '../interfaces/i-json-report.js';
 import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-report.js';
 
@@ -28,6 +37,9 @@ import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-re
  *   deliberate failure that ended the run on stderr.
  * - `spec --transformed` prints the document on stdout, YAML under `pretty` and JSON under `json`,
  *   and its diagnostics on stderr: each one under `pretty`, F4's JSON array under `json`.
+ * - `conformance` prints one `PASS` or `FAIL <row>/<id>` line per scenario, each failure indented
+ *   below it, one `UNCOVERED <row>` line per uncovered row and a summary under `pretty`, and
+ *   {@link IConformanceJsonReport} under `json`, all on stdout.
  * - `schema` prints a JSON schema on stdout.
  * - `workspace init` and `workspace status` print the workspace on stdout: a line per field under
  *   `pretty`, {@link IWorkspaceStatusReport} under `json`.
@@ -95,6 +107,40 @@ export class DiagnosticsReporterService {
       const lines = outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic));
       this.writeErr(`${lines.join('\n')}\n`);
     }
+  }
+
+  /**
+   * Prints a finished `stainlex conformance` run on stdout (MB-14).
+   *
+   * @param report - its results and its uncovered rows.
+   * @param format - `--format`.
+   * @param exitCode - the exit code the run ends with; the JSON result's `isFailing` is whether it
+   *   is `1`.
+   * @remarks
+   * The pretty summary is `N passed, M failed; rows covered k/12`, where `k` counts the audited
+   * rows with a passing result in this run. The `UNCOVERED <row>` lines, which name the rows an
+   * unfiltered run fails on, are not pinned by the plan (unconfirmed form).
+   */
+  reportConformance(report: IConformanceReport, format: OutputFormat, exitCode: ExitCode): void {
+    if (format === OutputFormat.json) {
+      const jsonReport: IConformanceJsonReport = {
+        schemaVersion: cliResultSchemaVersion,
+        target: report.target,
+        runtime: report.runtime,
+        results: report.results,
+        uncoveredRows: report.uncoveredRows,
+        isFailing: exitCode === ExitCode.failed,
+      };
+      this.writeJson(jsonReport);
+      return;
+    }
+    const lines = [
+      ...(report.runtime === null ? [] : [`runtime ${report.runtime}`]),
+      ...report.results.flatMap((result) => this.renderScenarioResult(result)),
+      ...report.uncoveredRows.map((row) => `UNCOVERED ${row}`),
+      this.renderConformanceSummary(report.results),
+    ];
+    this.writeOut(`${lines.join('\n')}\n`);
   }
 
   /**
@@ -202,7 +248,8 @@ export class DiagnosticsReporterService {
    * Writes one JSON document on stdout: two-space indented, ending in a line feed.
    */
   private writeJson(
-    document: IJsonReport | IWorkspaceStatusReport | SchemaObject | IJsonObject,
+    document:
+      IJsonReport | IConformanceJsonReport | IWorkspaceStatusReport | SchemaObject | IJsonObject,
   ): void {
     this.writeOut(`${JSON.stringify(document, null, 2)}\n`);
   }
@@ -264,6 +311,29 @@ export class DiagnosticsReporterService {
    */
   private renderWrittenTarget(writtenTarget: IWrittenTarget): string {
     return `Wrote ${writtenTarget.target} to ${writtenTarget.outputPath} (${writtenTarget.fileCount} files); lint and tests passed.`;
+  }
+
+  /**
+   * One scenario's `PASS` or `FAIL <row>/<id>` line, then each failure indented below it.
+   */
+  private renderScenarioResult(result: IScenarioResult): string[] {
+    const verdict = result.isPassed ? 'PASS' : 'FAIL';
+    return [
+      `${verdict} ${result.row}/${result.id}`,
+      ...result.failures.map((failure) => `  ${failure.replaceAll('\n', '\n  ')}`),
+    ];
+  }
+
+  /**
+   * `N passed, M failed; rows covered k/12`, where `k` counts the audited rows with a passing
+   * result.
+   */
+  private renderConformanceSummary(results: readonly IScenarioResult[]): string {
+    const passedResults = results.filter(({ isPassed }) => isPassed);
+    const coveredRows = new Set(passedResults.map(({ row }) => row));
+    const coveredCount = auditedContractRows.filter((row) => coveredRows.has(row)).length;
+    const failedCount = results.length - passedResults.length;
+    return `${passedResults.length} passed, ${failedCount} failed; rows covered ${coveredCount}/${auditedContractRows.length}`;
   }
 
   /**

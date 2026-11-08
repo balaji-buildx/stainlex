@@ -1,0 +1,26 @@
+fixture: uploads
+description: 'F15 acceptance 1: a 1 MiB file uploaded from a path is one part named after the property, with its file name and media type.'
+client: {}
+routes:
+  - method: POST
+    path: /files
+    responses: [{ action: respond, status: 200, body: { id: file_1 } }]
+calls:
+  - target: files.upload
+    args:
+      file: { $file: { name: report.pdf, type: application/pdf, size: 1048576, source: path } }
+    mode: await
+expect:
+  requests:
+    - method: POST
+      path: /files
+      rawQuery: ''
+      body:
+        multipart:
+          - name: file
+            filename: { equals: report.pdf }
+            contentType: { equals: application/pdf }
+            bytes: { byteCycleSize: 1048576 }
+  outcomes: [{ result: { id: file_1 } }]
+  origins: [https://api.conformance.invalid]
+divergences: []

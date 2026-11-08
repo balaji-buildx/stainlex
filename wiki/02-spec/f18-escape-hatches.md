@@ -1,7 +1,7 @@
 ---
 id: F18
 title: "Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers"
-status: specified
+status: in-progress
 area: runtime
 phase: 1
 depends_on: [F10, F12, F16]
@@ -134,3 +134,95 @@ and specified on each target page.
 **Depends on:** [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md),
 [F16](f16-errors.md)
 **Applies:** [P2, P4, P7, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Status note, 2026-11-06 (M2a step 0).** TypeScript `defaultHeaders` and `defaultQuery` are confirmed:
+Anthropic's TypeScript SDK 0.85.0 declares both as public client options and merges them into every request
+([evidence rows 3 and 10](../03-stainless-reference/typescript-output-observed.md#m2a-runtime-evidence-2026-11-06)).
+The open item for them in [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md) and the
+[TypeScript target](../03-stainless-reference/targets/typescript.md) (a "raw 02 gap") is resolved, and the list in
+"Stainless behaviour honoured" above stands as written.
+
+**Status note, 2026-11-07 (M2a task 32, contracts 9 and 10, AN-M2a rows 3 and 8).** TypeScript sends the
+platform headers, the `User-Agent` and honours `omit_stainless_headers`.
+- **Platform headers.** The runtime's `internal/detect-platform.ts` reads them once, on the first request,
+  from typed `globalThis` reads: Deno, an edge runtime, Node, then a browser's user agent.
+  - `X-Stainless-Lang` is `js` and `X-Stainless-Package-Version` is `VERSION`.
+  - The OS, arch and runtime values are contract 9's vocabularies. A Deno `windows` is `Other:windows`,
+    as in the reference SDK.
+  - The values are read at run time in the shipped SDK, so the generator stays deterministic (P3).
+- **`User-Agent`.** It is `` `${this.constructor.name}/JS ${VERSION}` ``. `VERSION` is `0.1.0-alpha.1`
+  in `src/version.ts` until F37 or F38 supplies a release version (ruling N3).
+- **`omit_stainless_headers: true`** drops the six platform headers, `X-Stainless-Retry-Count` and
+  `X-Stainless-Timeout`. The `User-Agent` stays. The default is `false`.
+- **Not handled (UNCONFIRMED).**
+  - A configured default header that names an `X-Stainless-*` header is still sent with
+    `omit_stainless_headers: true`. Contract 10 says "every", but how Stainless treats a user's own
+    header is not known, so none is dropped.
+  - A configured `User-Agent` or `X-Stainless-*` default header replaces the client's value.
+- **Acceptance 5** is split into `f18-acceptance-5-a` (fixture `client-core`) and `f18-acceptance-5-b`
+  (fixture `client-quiet`, which adds `omit_stainless_headers: true`), as protocol X7 allows.
+
+**Status note, 2026-11-07 (M2a task 32 fix round 1).**
+- **`X-Stainless-Timeout`** is sent only for a call or method timeout, never the client's own (ruling
+  OD-42; see the F12 note of the same date).
+- **The `getPlatformHeaders` import** is written in the client's `clientImports` slot, and only when
+  the platform headers are sent. An SDK with `omit_stainless_headers: true` does not import it.
+- **Accepted:** with `omit_stainless_headers: true`, `buildHeaders` keeps its `retryCount` parameter,
+  which is then unused. The signature is the reference SDK's, and a replay passes the count.
+
+**Status note, 2026-11-07 (M2a task 33, contracts 3 to 7, acceptance 2 and 3).**
+- **`fetchOptions`.** TypeScript has the `fetchOptions` client option and instance field, and a per-request
+  `fetchOptions`. Both are typed `MergedRequestInit`, the reference SDK's name: a `RequestInit` without
+  `body`, `headers`, `method` or `signal`. `buildRequest` lays the client's, then the call's, over the built
+  request, as the reference SDK does, so `prepareRequest` sees them. `withOptions` carries them.
+  - **UNCONFIRMED, deferred:** the reference SDK widens the type with each runtime's own `RequestInit`
+    (undici, Bun, node-fetch). Stainlex uses the global `RequestInit` alone.
+- **A custom `fetch`** is called with no `this` (since task 22; now tested).
+- **Undocumented calls** are the client's `get`, `post`, `put`, `patch` and `delete` helpers, which go
+  through `request()`. The conformance driver calls one for a target of that name with the args
+  `{path, body, query}` when the name map has no such method.
+- **Undocumented params.** A param the method does not declare reaches the body through the params rest
+  spread on a method with a body, and the query on a GET that declares a query. `options.body` and
+  `options.query` replace them. This already shipped; task 33 adds the tests.
+- **Acceptance 2 and 3** are `f18-acceptance-2` and `-3`, on the `client-core` fixture.
+
+**Status note, 2026-11-07 (M2a task 34, contract 8, acceptance 4).** TypeScript logs requests, with the
+credentials redacted.
+- **Options.** `logLevel` (`off`, `error`, `warn`, `info`, `debug`; default `warn`) beats `<PREFIX>_LOG`.
+  A bad value is warned about and ignored. `logger` defaults to `console`. `withOptions` carries both.
+  The prefix comes from the template's `logEnvName` value slot.
+- **Lines.** The runtime's `internal/utils/log.ts` writes the reference SDK's lines: `sending request` at
+  debug, then the response or connection failure at info and debug, with the retry decision and timing.
+  A retry names the call's first attempt as `retryOf`. The calls live in log helpers, so `makeRequest`
+  keeps its complexity (21).
+- **Redaction.** The values of `authorization`, `cookie` and `set-cookie` are always `***`. So are the
+  SDK's API-key header and query names, in headers and in the URL. The client's `#redactedLogNames`
+  holds those names (N5). It is a private field, not a static, because the template's member ordering
+  puts statics first. Per OD-32, the scheme names are the whole list. The options a line prints drop
+  their `headers`, so the OAuth2 token request's `Basic` pair never shows (OD-37).
+- **Deviation.** Unlike the reference SDK, no `response parsed` line with the body is written. A body
+  can carry a credential, such as an OAuth2 `access_token`. `APIResponseProps` still has
+  `requestLogID`, `retryOfRequestLogID` and `startTime`.
+- **`client_settings.response_headers`** stays `Config/NotYetHonoured` (M2-Q42).
+- **Acceptance 4** is `f18-acceptance-4` on `basic`. `f18-log-query-api-key` (`auth`) and
+  `f18-log-oauth-token-request` (`auth-oauth`) cover the query key and the token request. A basic pair
+  is covered by a generated-SDK test, because no conformance fixture has basic auth. The harness adds
+  `client.captureLogs`, `expect.logs` with `present` and `absent`, the report's `logs`, and the
+  neutral option `log_level`.
+- **`fetchOptions` from JavaScript (task 33 review minor 1).** Leaving out `headers`, `body`, `method` and
+  `signal` from `MergedRequestInit` holds at compile time only. A JavaScript caller's `headers` or `body`
+  replaces the built value, as in the reference SDK.
+- **Constructor names.** An option named `log_env_name`, `default_log_level`, `parse_log_level` or
+  `console` would shadow a name the constructor reads. It is refused as `clientMemberCollision`.
+
+**Status note, 2026-11-07 (M2a task 34 fix round 1).**
+- **Own wording.** `log.ts` is re-expressed in stainlex's own structure.
+  - `writeLog` checks the level on each line. Nothing is cached.
+  - The levels are an ordered list, and attempt IDs are a counter, `log_<n>`.
+  - The bad-level warning and the info and debug lines use stainlex's own wording, such as
+    `[log_3, retry of log_1] GET <url>: 503 after 12ms, retrying (1 left)`.
+  - Two names come from the reference SDK. One is the five level names (AN-M2a row 9). The other is
+    `sending request`, which the brief's acceptance-4 scenario pins.
+- **More redaction.** A redacted name in the call's own `query`, or in an object or form `body`, is
+  `***`. So is a redacted query value inside an error message or a failed response's text.
+- **`readEnv`** joins the constructor names an option may not take.

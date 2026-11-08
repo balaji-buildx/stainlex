@@ -404,3 +404,243 @@ describe('SchemaExtensionService: x-stainless-naming on schemas (F7, F8; erratum
     ]);
   });
 });
+
+/** A `blocks.create` body whose properties reach components by `$ref` (M2a task 9). */
+const referencedBodySpec = `openapi: 3.0.3
+info: { title: Referenced, version: 1.0.0 }
+paths:
+  /blocks:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              x-stainless-skip: [ruby]
+              properties:
+                region:
+                  allOf: [{ $ref: '#/components/schemas/GoRegion' }]
+                  x-stainless-skip: [python]
+                flag: { $ref: '#/components/schemas/Flag' }
+                start: { $ref: '#/components/schemas/StartEvent' }
+      responses: { '200': { description: OK. } }
+components:
+  schemas:
+    GoRegion: { type: string, x-stainless-model-only: [go] }
+    Flag: { type: boolean, deprecated: true, x-stainless-deprecation-message: Gone. }
+    StartEvent:
+      type: object
+      deprecated: true
+      x-stainless-deprecation-message: Model.
+      properties: { type: { type: string } }
+`;
+
+describe('SchemaExtensionService.readUseExtensions (M2a task 9; F7, F8)', () => {
+  it("unites the use's and the component's excluded targets, each resolved alone, with no Unsupported/SkipAndOnly", async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(referencedBodySpec, blocksConfig);
+    const region = findCreate(model).parameters.find(({ wireName }) => wireName === 'region');
+
+    expect(region?.excludedTargets).toEqual(
+      expect.arrayContaining(['typescript', 'python', 'ruby']),
+    );
+    expect(region?.excludedTargets).not.toContain('go');
+    expect(diagnostics.map(({ code }) => code)).not.toContain('Unsupported/SkipAndOnly');
+  });
+
+  it('applies an undeclared component deprecation to the property, and stops at a declared model', async () => {
+    const { model } = await buildInlineSdkModel(referencedBodySpec, blocksConfig);
+    const { parameters } = findCreate(model);
+
+    expect(parameters.find(({ wireName }) => wireName === 'flag')?.deprecation).toEqual({
+      defaultMessage: 'Gone.',
+      byTarget: [],
+    });
+    expect(parameters.find(({ wireName }) => wireName === 'flag')?.excludedTargets).toEqual([
+      'ruby',
+    ]);
+    expect(parameters.find(({ wireName }) => wireName === 'start')?.deprecation).toBeNull();
+  });
+
+  it("leaves a path parameter's deprecation out of the model, as its typescript skip (fix round 1, I3)", async () => {
+    const spec = `openapi: 3.0.3
+info: { title: Paths, version: 1.0.0 }
+paths:
+  /accounts/{account_id}/blocks/{block_id}:
+    post:
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema: { type: string, deprecated: true, x-stainless-deprecation-message: Gone. }
+        - { name: block_id, in: path, required: true, schema: { type: string } }
+      responses: { '200': { description: OK. } }
+`;
+    const config = blocksConfig.replace(
+      'post /blocks',
+      'post /accounts/{account_id}/blocks/{block_id}',
+    );
+    const { model } = await buildInlineSdkModel(spec, config);
+    const accountId = findCreate(model).parameters.find(
+      ({ wireName }) => wireName === 'account_id',
+    );
+
+    expect(accountId?.isPositional).toBe(false);
+    expect(accountId?.deprecation).toBeNull();
+  });
+
+  it('applies a component used by a property and a response root at the property, while the scan keeps its Error there (fix round 1, minor 5)', async () => {
+    const spec = `openapi: 3.0.3
+info: { title: Flags, version: 1.0.0 }
+paths:
+  /blocks:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { flag: { $ref: '#/components/schemas/Flag' } } }
+      responses:
+        '200':
+          description: OK.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Flag' } } }
+components:
+  schemas:
+    Flag: { type: boolean, deprecated: true, x-stainless-deprecation-message: Gone. }
+`;
+    const { model, diagnostics } = await buildInlineSdkModel(spec, blocksConfig);
+
+    expect(
+      findCreate(model).parameters.find(({ wireName }) => wireName === 'flag')?.deprecation,
+    ).toEqual({ defaultMessage: 'Gone.', byTarget: [] });
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'Config/NotYetHonoured')
+        .map(({ location }) => location.spec?.jsonPointer),
+    ).toEqual(['/components/schemas/Flag/x-stainless-deprecation-message']);
+  });
+
+  it("reports a union component's skip and deprecation that normalizer V1 merges away (fix round 1, C1b)", async () => {
+    const spec = `openapi: 3.0.3
+info: { title: Merge, version: 1.0.0 }
+paths:
+  /blocks:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                value:
+                  anyOf:
+                    - { $ref: '#/components/schemas/Text' }
+                    - { $ref: '#/components/schemas/Scalar' }
+      responses: { '200': { description: OK. } }
+components:
+  schemas:
+    Text: { type: object, properties: { text: { type: string } } }
+    Scalar:
+      oneOf: [{ type: integer }, { type: boolean }]
+      x-stainless-skip: true
+      deprecated: true
+      x-stainless-deprecation-message: Gone.
+`;
+    const { diagnostics } = await buildInlineSdkModel(spec, `edition: 2026-02-23\n${blocksConfig}`);
+
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'Config/NotYetHonoured')
+        .map(({ severity, location }) => [severity, location.spec?.jsonPointer]),
+    ).toEqual([
+      ['error', '/components/schemas/Scalar/x-stainless-skip'],
+      ['error', '/components/schemas/Scalar/x-stainless-deprecation-message'],
+    ]);
+  });
+
+  it('reports only what the V1 merge drops, once per key, beside a response-root Error (fix round 3, N2, N3)', async () => {
+    const spec = `openapi: 3.0.3
+info: { title: Merge, version: 1.0.0 }
+paths:
+  /blocks:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                value:
+                  anyOf:
+                    - { $ref: '#/components/schemas/Text' }
+                    - { $ref: '#/components/schemas/Shared' }
+                    - { $ref: '#/components/schemas/Quiet' }
+                    - { $ref: '#/components/schemas/NoFlag' }
+      responses:
+        '200':
+          description: OK.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Shared' } } }
+components:
+  schemas:
+    Text: { type: object, properties: { text: { type: string } } }
+    Shared:
+      oneOf: [{ type: integer }, { type: boolean }]
+      x-stainless-skip: [go]
+    Quiet:
+      oneOf: [{ type: number }, { type: 'null' }, { type: string }]
+      x-stainless-skip: false
+      deprecated: true
+    NoFlag:
+      oneOf: [{ type: array, items: { type: string } }, { type: object }]
+      x-stainless-skip: [go]
+      x-stainless-deprecation-message: No flag.
+`;
+    const { diagnostics } = await buildInlineSdkModel(spec, `edition: 2026-02-23\n${blocksConfig}`);
+
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'Config/NotYetHonoured')
+        .map(({ location }) => location.spec?.jsonPointer),
+    ).toEqual([
+      '/components/schemas/Shared/x-stainless-skip',
+      '/components/schemas/NoFlag/x-stainless-skip',
+    ]);
+  });
+
+  it('reports no Error for an empty skip list the V1 merge drops (fix round 4)', async () => {
+    const spec = `openapi: 3.0.3
+info: { title: Merge, version: 1.0.0 }
+paths:
+  /blocks:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                value:
+                  anyOf:
+                    - { $ref: '#/components/schemas/Text' }
+                    - { $ref: '#/components/schemas/Empty' }
+      responses: { '200': { description: OK. } }
+components:
+  schemas:
+    Text: { type: object, properties: { text: { type: string } } }
+    Empty:
+      oneOf: [{ type: integer }, { type: boolean }]
+      x-stainless-skip: []
+      deprecated: true
+      x-stainless-deprecation-message: Gone.
+`;
+    const { diagnostics } = await buildInlineSdkModel(
+      spec,
+      `edition: 2026-02-23
+${blocksConfig}`,
+    );
+
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'Config/NotYetHonoured')
+        .map(({ location }) => location.spec?.jsonPointer),
+    ).toEqual(['/components/schemas/Empty/x-stainless-deprecation-message']);
+  });
+});

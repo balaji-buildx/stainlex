@@ -8,7 +8,7 @@ const localReferencePrefix = '#';
 
 /**
  * Finds the parts of a spec that a generated target writes: everything under a configured method
- * operation or a declared model, and everything those `$ref`.
+ * operation, a declared model or an unwrapped webhook operation, and everything those `$ref`.
  *
  * @remarks
  * Judged from the raw bundled document by pointer, without the SDK model, so an extension on a
@@ -27,7 +27,8 @@ export class SpecReachabilityService {
    * @param document - the bundled spec, which `$ref`s are followed in.
    * @param context - the endpoints and models a generated target writes.
    * @returns the pointer of each written root: the bound operations, the parameters of their path
-   *   items, the declared models, and every local `$ref` target found beneath them, transitively. A
+   *   items, the declared models, the unwrapped webhook operations (F17), and every local `$ref`
+   *   target found beneath them, transitively. A
    *   node is written when its pointer or an ancestor's is in the set.
    */
   listWrittenRoots(document: IJsonObject, context: IExtensionScanContext): ReadonlySet<string> {
@@ -39,6 +40,7 @@ export class SpecReachabilityService {
           this.specPointerService.format(['paths', path, 'parameters']),
         ]),
         ...context.writtenModelReferences.map((reference) => this.toPointer(reference)),
+        ...context.writtenWebhookOperations,
       ],
       new Set(),
     );

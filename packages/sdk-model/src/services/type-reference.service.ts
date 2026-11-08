@@ -1,14 +1,18 @@
-import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
+import type { IOpenApiDiscriminator, IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
 import {
   hasOwnFields,
   isLoneAllOf,
+  isFileSchema,
   isObjectSchema,
   isPureUnion,
   isShareableSchema,
+  openApi31Prefix,
 } from '../constants/schema-shape.constant.js';
+import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IArrayTypeReference } from '../interfaces/i-array-type-reference.js';
+import type { ILocatedSchemaNode } from '../interfaces/i-located-schema-node.js';
 import type { IModelTypeReference } from '../interfaces/i-model-type-reference.js';
 import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
@@ -17,6 +21,7 @@ import type { ISchemaWalk } from '../interfaces/i-schema-walk.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { ITypeReferenceParts } from '../interfaces/i-type-reference-parts.js';
+import type { IUnionTypeReference } from '../interfaces/i-union-type-reference.js';
 
 /**
  * Turns spec schemas into SDK-model type references (F7): the one place a schema walk recurses.
@@ -45,7 +50,8 @@ import type { ITypeReferenceParts } from '../interfaces/i-type-reference-parts.j
  *   `Schema/NormalizerV1Difference` (D34, D42). The root of a method's or model's type and an
  *   `allOf` entry are never shared: one keeps its inferred name, the other is merged.
  * - Scalars are typed by `PrimitiveModelService`, with `format` and their value constraints;
- *   arrays carry `minItems` and `maxItems`.
+ *   arrays carry `minItems` and `maxItems`. In a multipart request body a binary string is a file
+ *   (F15).
  */
 export class TypeReferenceService implements ISchemaTypeBuilder {
   /**
@@ -67,7 +73,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     context: ISchemaContext,
     location: readonly string[],
   ): TypeReference {
-    const walk = this.startWalk(location);
+    const walk = this.parts.schemaReferenceWalkService.startWalk(location);
     if (node !== undefined && typeof node !== 'boolean' && node.$ref !== undefined) {
       const type = this.buildFromReference(node, context, walk, false);
       return this.parts.schemaExtensionService.applySchemaExtensions(
@@ -100,12 +106,32 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     location: readonly string[],
     written: IOpenApiSchema,
   ): IObjectTypeReference {
-    const walk = this.startWalk(location);
+    const walk = this.parts.schemaReferenceWalkService.startWalk(location);
     const pointer = this.findUncarriedPointer(written, walk.jsonPointer, context);
     if (pointer !== null) {
-      this.parts.schemaExtensionService.reportUncarriedNamingOverrides(schema, pointer, context);
+      this.parts.namingOverrideExtensionService.reportUncarriedNamingOverrides(
+        schema,
+        pointer,
+        context,
+      );
     }
     return this.parts.objectModelService.buildObject(schema, context, walk, this);
+  }
+
+  /**
+   * Builds one exclusive union of schemas that sit apart in the spec, each typed where it sits.
+   *
+   * @param entries - the schemas, in variant order, with their locations.
+   * @param discriminator - the discriminator the union is read with, or `undefined` for none.
+   * @param context - the spec, the collector, the declared models and the variant-naming order.
+   * @returns the union, kept a union even with one variant (`UnionModelService.buildLocatedUnion`).
+   */
+  buildLocatedUnion(
+    entries: readonly ILocatedSchemaNode[],
+    discriminator: IOpenApiDiscriminator | undefined,
+    context: ISchemaContext,
+  ): IUnionTypeReference {
+    return this.parts.unionModelService.buildLocatedUnion(entries, discriminator, context, this);
   }
 
   /**
@@ -139,61 +165,27 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
   }
 
   /**
-   * Follows a schema's `$ref` chain to the schema at its end.
+   * Follows a schema's `$ref` chain to the schema at its end, reporting a dangling hop or a loop.
    *
-   * @param schema - a schema that may be a bare reference, possibly to another bare reference.
-   * @param context - the spec and the collector, which receives each dangling reference and each
-   *   loop: `Schema/DirectlyReferencesSelf` for a schema that is its own `$ref`,
-   *   `Schema/RecursiveMustBeModel` for a longer one.
-   * @returns the first schema in the chain that is not a reference, or `null` when a hop dangles or
-   *   the chain loops back on itself.
-   * @remarks
-   * Declared models are not a stopping point here: this reads a schema's own content (a request
-   * body's properties, a model's definition), not the type a use of it should name.
+   * @param schema - a schema that may be a bare reference.
+   * @param context - the spec and the collector.
+   * @returns the first schema in the chain that is not a reference, or `null`.
+   * @see SchemaReferenceWalkService.resolveSchema
    */
   resolveSchema(schema: IOpenApiSchema, context: ISpecContext): IOpenApiSchema | null {
-    return this.followReferences(schema, context, true);
+    return this.parts.schemaReferenceWalkService.resolveSchema(schema, context);
   }
 
   /**
-   * Follows a schema's `$ref` chain as `resolveSchema` does, without reporting anything: for a
-   * second read of a schema whose type build reports a dangling or looping reference.
+   * Follows a schema's `$ref` chain without reporting anything.
    *
    * @param schema - a schema that may be a bare reference.
    * @param context - the spec.
    * @returns the first schema in the chain that is not a reference, or `null`.
+   * @see SchemaReferenceWalkService.findSchema
    */
   findSchema(schema: IOpenApiSchema, context: ISpecContext): IOpenApiSchema | null {
-    return this.followReferences(schema, context, false);
-  }
-
-  /**
-   * Follows a `$ref` chain to the first schema that is not a reference.
-   *
-   * @param isReported - whether a dangling hop and a loop are reported.
-   */
-  private followReferences(
-    schema: IOpenApiSchema,
-    context: ISpecContext,
-    isReported: boolean,
-  ): IOpenApiSchema | null {
-    const followedReferences: string[] = [];
-    let current: IOpenApiSchema | null = schema;
-    while (current?.$ref !== undefined) {
-      const reference: string = current.$ref;
-      if (followedReferences.includes(reference)) {
-        if (isReported) {
-          const isDirect = reference === followedReferences.at(-1);
-          this.parts.schemaDiagnosticService.reportLoop(context, reference, isDirect);
-        }
-        return null;
-      }
-      current = isReported
-        ? this.parts.referenceResolverService.resolve(context.spec, reference, context.collector)
-        : this.parts.referenceResolverService.lookUp(context.spec, reference);
-      followedReferences.push(reference);
-    }
-    return current;
+    return this.parts.schemaReferenceWalkService.findSchema(schema, context);
   }
 
   /** {@inheritDoc ISchemaTypeBuilder.buildType} */
@@ -224,37 +216,17 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     context: ISchemaContext,
     walk: ISchemaWalk,
   ): IOpenApiSchema | null {
-    if (walk.expandingReferences.includes(reference)) {
-      this.parts.schemaDiagnosticService.reportLoop(context, reference, false);
-      return null;
-    }
-    const target = this.parts.referenceResolverService.resolve(
-      context.spec,
-      reference,
-      context.collector,
-    );
-    if (target?.$ref === reference) {
-      this.parts.schemaDiagnosticService.reportLoop(context, reference, true);
-      return null;
-    }
-    return target;
+    return this.parts.schemaReferenceWalkService.followUndeclared(reference, context, walk);
   }
 
   /** {@inheritDoc ISchemaTypeBuilder.enterReference} */
   enterReference(reference: string, walk: ISchemaWalk): ISchemaWalk {
-    return {
-      jsonPointer: this.parts.schemaDiagnosticService.toSchemaPointer(reference),
-      expandingReferences: [...walk.expandingReferences, reference],
-    };
+    return this.parts.schemaReferenceWalkService.enterReference(reference, walk);
   }
 
   /** {@inheritDoc ISchemaTypeBuilder.enterChild} */
   enterChild(walk: ISchemaWalk, ...keys: readonly string[]): ISchemaWalk {
-    const jsonPointer = keys.reduce(
-      (pointer, key) => this.parts.specPointerService.childOf(pointer, key),
-      walk.jsonPointer,
-    );
-    return { ...walk, jsonPointer };
+    return this.parts.schemaReferenceWalkService.enterChild(walk, ...keys);
   }
 
   /**
@@ -264,6 +236,9 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
    * @param node - the schema holding the `$ref`, with any `nullable` beside it.
    * @param canShare - whether this use may name a shared type: not at the root of a method's or
    *   model's type, which keeps its own inferred name, and not as an `allOf` entry, which is merged.
+   *   Inside a multipart body a `$ref` that holds a file at any depth is not shared either: there a
+   *   binary string is a file (F15), so the same schema is another type than at a JSON use
+   *   (stainlex's ruling, UNCONFIRMED). A `$ref` holding no file is shared there as anywhere else.
    */
   private buildFromReference(
     node: IOpenApiSchema,
@@ -274,13 +249,19 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
     const reference = node.$ref ?? '';
     const isNullable = node.nullable === true;
     const isEmptyObject = node['x-stainless-empty-object'] === true;
-    const modelName = this.findNamedType(reference, context, canShare);
+    const isShared =
+      canShare &&
+      !(
+        context.isMultipartBody &&
+        this.parts.uploadSchemaWalkService.holdsFile(node, walk.jsonPointer, context)
+      );
+    const modelName = this.findNamedType(reference, context, isShared);
     if (modelName !== null) {
       return { kind: TypeReferenceKind.model, name: modelName, isNullable, isEmptyObject };
     }
     const target = this.followUndeclared(reference, context, walk);
     const sharedName =
-      canShare && target !== null ? this.shareReference(reference, target, context, walk) : null;
+      isShared && target !== null ? this.shareReference(reference, target, context, walk) : null;
     if (sharedName !== null) {
       return { kind: TypeReferenceKind.model, name: sharedName, isNullable, isEmptyObject };
     }
@@ -397,7 +378,8 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
 
   /**
    * Types a schema that is neither a value list, a union nor a lone `allOf`: an array, an object or
-   * a scalar.
+   * a scalar. In a multipart body a binary string is a file (`isFileSchema`, F15), keeping its
+   * `format` and constraints.
    */
   private buildStructuredType(
     schema: IOpenApiSchema,
@@ -418,7 +400,11 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       }
       return this.parts.objectModelService.buildObject(schema, context, walk, this);
     }
-    return this.parts.primitiveModelService.buildPrimitive(schema, context, walk);
+    const primitive = this.parts.primitiveModelService.buildPrimitive(schema, context, walk);
+    const isOpenApi31 = context.spec.document.openapi.startsWith(openApi31Prefix);
+    return context.isMultipartBody && isFileSchema(schema, isOpenApi31)
+      ? { ...primitive, primitive: PrimitiveKind.file }
+      : primitive;
   }
 
   private buildArray(
@@ -434,9 +420,5 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       isNullable: schema.nullable === true,
       namingOverrides: [],
     };
-  }
-
-  private startWalk(location: readonly string[]): ISchemaWalk {
-    return { jsonPointer: this.parts.specPointerService.format(location), expandingReferences: [] };
   }
 }

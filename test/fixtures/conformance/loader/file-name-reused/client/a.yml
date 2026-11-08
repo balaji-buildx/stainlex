@@ -1,0 +1,9 @@
+fixture: basic
+description: The file-name-reused case.
+client: {}
+routes: []
+calls:
+  - { target: files.create, args: { file: { $file: { name: a.bin, size: 1, source: path } } }, mode: await }
+  - { target: files.create, args: { file: { $file: { name: a.bin, size: 2, source: path } } }, mode: await }
+expect: { requests: [], outcomes: [{}, {}] }
+divergences: []

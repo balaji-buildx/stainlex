@@ -1,9 +1,9 @@
-import type { StainlexClient } from '../client';
+import type { BaseStainlexClient } from '../client';
 
 export abstract class APIResource {
-  protected _client: StainlexClient;
+  protected _client: BaseStainlexClient;
 
-  constructor(client: StainlexClient) {
+  constructor(client: BaseStainlexClient) {
     this._client = client;
   }
 }

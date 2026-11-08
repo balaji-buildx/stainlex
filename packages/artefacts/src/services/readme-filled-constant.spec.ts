@@ -18,9 +18,15 @@ import { compileStrictly } from '../../../targets/typescript/src/services/typesc
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-const { typeScriptWriter } = createTypescriptModule();
-const { readmeFileService } = createArtefactsModule();
+const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+  openapiModule,
+  configModule,
+);
+const { typeScriptWriter, typeScriptNamingService } = createTypescriptModule(modelNamingService);
+const { readmeFileService } = createArtefactsModule(
+  typeScriptNamingService,
+  openapiModule.specPointerService,
+);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-readme-filled-'));
 
 afterAll(() => {

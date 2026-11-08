@@ -1,0 +1,17 @@
+fixture: browser-dangerous-allow
+description: 'F21 browser guard: under dangerous_allow, a client built in a browser-like runtime with dangerously_allow_browser true sends its request, with the browser headers.'
+client: { options: { api_key: k_arg, dangerously_allow_browser: true }, browserLike: true }
+routes:
+  - method: GET
+    path: /cards/c1
+    responses: [{ action: respond, status: 200, body: { id: c1 } }]
+calls: [{ target: cards.retrieve, args: { card_id: c1 }, mode: await }]
+expect:
+  requests:
+    - method: GET
+      path: /cards/c1
+      rawQuery: ''
+      headers: { x-acme-browser: { equals: '1' } }
+  outcomes: [{ result: { id: c1 } }]
+  origins: [https://production.conformance.invalid]
+divergences: []

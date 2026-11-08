@@ -21,8 +21,11 @@ const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-const { typeScriptWriter } = createTypescriptModule();
+const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+  openapiModule,
+  configModule,
+);
+const { typeScriptWriter } = createTypescriptModule(modelNamingService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-params-models-'));
 
 /** One build of the params-models fixture: what the writer cannot write, and what it wrote. */
@@ -204,7 +207,7 @@ describe('param_model: a params model in every request position (F7, F21)', () =
       'create(\n    card: CardParam,\n    body: CardCreateParams | null | undefined = {},\n    options?: RequestOptions,\n  ): APIPromise<Card> {',
     );
     expect(cards).toContain(
-      "return this._client.post('/cards', { body: { ...body, card }, ...options });",
+      "return this._client.post('/cards', { body: { ...body, card }, ...options, __security: {} });",
     );
     expect(readWritten(files, 'tests/api-resources/cards.test.ts')).toContain(
       "client.cards.create({ token: 'token' })",
@@ -220,7 +223,7 @@ describe('param_model: a params model in every request position (F7, F21)', () =
         kind: UnwritableShapeKind.excludedModelUsed,
         specPointer: '/components/schemas/CardParam',
         configKeyPath: null,
-        owner: 'F21 (M2)',
+        owner: 'F21 (phase 2)',
         description:
           'model CardParam: it is excluded from typescript (skip, only or an x-stainless skip) but a written type uses it',
       },

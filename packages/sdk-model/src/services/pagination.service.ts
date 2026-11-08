@@ -10,6 +10,7 @@ import type { IPaginationScope } from '../interfaces/i-pagination-scope.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { IResourceTree } from '../interfaces/i-resource-tree.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
+import type { PageAliasService } from './page-alias.service.js';
 import type { PaginationMatchService } from './pagination-match.service.js';
 
 /** The method name matched automatically, and the prefix of the others (F13, research row 15). */
@@ -35,16 +36,20 @@ const clientResourceTokens: readonly string[] = ['resources', '$client'];
  *   raises `Pagination/NotConfigured` (Note) once per build, and one with `paginated` set raises
  *   `Method/PaginatedWithoutMatchingScheme`. When the Note fires is UNCONFIRMED (D38): its
  *   catalogue entry says only that no pagination is configured.
+ * - A method whose item is a declared model also gets a page alias, decided by
+ *   `PageAliasService`.
  * - `paginated` comes from the method's config entry, else from its operation's
  *   `x-stainless-method`. An alias takes its target's page.
  */
 export class PaginationService {
   /**
    * @param paginationMatchService - tells whether a scheme fits a method.
+   * @param pageAliasService - decides each paginated method's page alias.
    * @param keyPathService - writes the config key paths findings are located at.
    */
   constructor(
     private readonly paginationMatchService: PaginationMatchService,
+    private readonly pageAliasService: PageAliasService,
     private readonly keyPathService: KeyPathService,
   ) {}
 
@@ -63,7 +68,13 @@ export class PaginationService {
     models: readonly IModelDefinition[],
     context: ISdkModelBuildContext,
   ): IResourceTree {
-    const scope: IPaginationScope = { schemes, models, context, isNotConfiguredReported: false };
+    const scope: IPaginationScope = {
+      schemes,
+      models,
+      context,
+      isNotConfiguredReported: false,
+      pageAliasSchemes: new Map(),
+    };
     return {
       resources: tree.resources.map((resource) =>
         this.paginateResource(resource, ['resources', resource.name], scope),
@@ -131,9 +142,13 @@ export class PaginationService {
     if (this.reportUnwrapped(method, declaration, scope)) {
       return null;
     }
-    return typeof paginated === 'string'
-      ? this.decidePinned(method, paginated, declaration, scope)
-      : this.decideMatched(method, declaration, scope);
+    const choice =
+      typeof paginated === 'string'
+        ? this.decidePinned(method, paginated, declaration, scope)
+        : this.decideMatched(method, declaration, scope);
+    return choice === null
+      ? null
+      : this.pageAliasService.buildPagination(choice, resourceTokens, declaration, scope);
   }
 
   /**
@@ -183,7 +198,7 @@ export class PaginationService {
     method: IMethodModel,
     declaration: IPaginationDeclaration,
     scope: IPaginationScope,
-  ): IMethodPaginationModel | null {
+  ): Pick<IMethodPaginationModel, 'schemeName' | 'itemType'> | null {
     const fitting = scope.schemes.flatMap((scheme) => {
       const itemType = this.paginationMatchService.matchItemType(method, scheme, scope.models);
       return itemType === null ? [] : [{ schemeName: scheme.name, itemType }];
@@ -214,7 +229,7 @@ export class PaginationService {
     schemeName: string,
     declaration: IPaginationDeclaration,
     scope: IPaginationScope,
-  ): IMethodPaginationModel | null {
+  ): Pick<IMethodPaginationModel, 'schemeName' | 'itemType'> | null {
     const scheme = scope.schemes.find(({ name }) => name === schemeName);
     const itemType =
       scheme === undefined

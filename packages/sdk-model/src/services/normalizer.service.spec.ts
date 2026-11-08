@@ -15,6 +15,7 @@ import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import { ModelNamingService } from './model-naming.service.js';
+import { NamingOverrideExtensionService } from './naming-override-extension.service.js';
 import { NormalizerService } from './normalizer.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SchemaExtensionService } from './schema-extension.service.js';
@@ -31,21 +32,25 @@ const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
 const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
 const modelNamingService = new ModelNamingService();
+const namingOverrideExtensionService = new NamingOverrideExtensionService(schemaDiagnosticService);
 const schemaExtensionService = new SchemaExtensionService(
   schemaDiagnosticService,
   new TargetAttributeService(),
+  namingOverrideExtensionService,
+  openapiModule.referenceResolverService,
 );
 const normalizerService = new NormalizerService({
   editionService: configModule.editionService,
   specPointerService: openapiModule.specPointerService,
   referenceResolverService: openapiModule.referenceResolverService,
   schemaDiagnosticService,
-  schemaExtensionService,
+  namingOverrideExtensionService,
   modelNamingService,
   unionModelService: new UnionModelService(
     modelNamingService,
     schemaDiagnosticService,
     schemaExtensionService,
+    namingOverrideExtensionService,
   ),
 });
 const organization = { name: 'normalizer' };

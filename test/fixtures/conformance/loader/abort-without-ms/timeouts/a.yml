@@ -1,0 +1,7 @@
+fixture: basic
+description: An abortAfterMs call without abortAfterMs.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: abortAfterMs }]
+expect: { requests: [], outcomes: [{ error: { kind: abort } }] }
+divergences: []

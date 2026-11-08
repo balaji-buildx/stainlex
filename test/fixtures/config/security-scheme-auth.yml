@@ -1,4 +1,4 @@
-# F8 (M1a task 20): a security scheme's x-stainless-auth is honoured; the rest of the entry is not.
+# F8 (M1a task 20): a security scheme's x-stainless-auth is honoured; the entry's own keys are honoured too (F11, M2a task 40).
 organization: { name: acme }
 security_schemes:
   BearerAuth:

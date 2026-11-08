@@ -23,6 +23,19 @@ export interface ISecuritySchemeModel {
   /** For an `apiKey` scheme, where the key is sent; otherwise `null`. */
   apiKeyLocation: ParameterLocation | null;
   /**
+   * For an OAuth2 scheme with a `clientCredentials` flow, that flow's `tokenUrl` as written (a
+   * relative URL is resolved against the base URL at run time, UNCONFIRMED); otherwise `null`. An
+   * OAuth2 scheme without it is sent its `value` option as a bearer token.
+   */
+  tokenUrl: string | null;
+  /**
+   * The scopes the root security list asks of this scheme: those of its first alternative that
+   * names the scheme, in the order written (choosing the first is UNCONFIRMED). Empty when no root
+   * alternative names it. An OAuth2 client-credentials token is requested with them when per-endpoint
+   * security is off (F11 contract 6, protocol task 45).
+   */
+  rootScopes: readonly string[];
+  /**
    * The `Authorization` prefix that replaces `Bearer` or `Basic`, from `x-stainless-auth`'s
    * `scheme_keyword` (the config's, else the spec's), or `null` for the default.
    */

@@ -15,3 +15,6 @@ tools/serve-wiki.js
 test/fixtures
 .superpowers
 .claude
+
+# The conformance fixtures' SDKs, built by the pipeline on every conformance run (D78).
+packages/conformance/.fixtures

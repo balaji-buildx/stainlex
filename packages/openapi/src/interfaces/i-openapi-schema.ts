@@ -44,6 +44,11 @@ export interface IOpenApiSchema {
    */
   type?: string | string[];
   format?: string;
+  /**
+   * The OpenAPI 3.1 media type of a string's content, such as `image/png`: in a multipart request
+   * body, stainlex reads such a string as a file (F15).
+   */
+  contentMediaType?: string;
   /** `true` for a 3.0 `nullable: true` and for a normalised 3.1 `[T, "null"]` (F19). */
   nullable?: boolean;
   description?: string;
@@ -128,6 +133,10 @@ export interface IOpenApiSchema {
    * the schema.
    */
   default?: JsonValue;
+  /** An example value of the schema (OpenAPI 3.0 and 3.1). Plain JSON, not checked against the schema. */
+  example?: JsonValue;
+  /** The OpenAPI 3.1 list of example values; a test value takes the first (M2c task 123). */
+  examples?: JsonValue;
   /**
    * The schema generation uses in place of this one (F8). Applied when the document is normalised,
    * so the SDK model reads the replacement and the mock spec, written from the bundled document,

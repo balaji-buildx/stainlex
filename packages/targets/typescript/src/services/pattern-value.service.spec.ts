@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { PatternFailure } from '../enums/pattern-failure.enum.js';
 import { PatternCharacterService } from './pattern-character.service.js';
 import { PatternValueService } from './pattern-value.service.js';
 
@@ -92,5 +93,19 @@ describe('PatternValueService', () => {
     for (const pattern of patterns) {
       expect(new RegExp(pattern, 'u').test(service.generate(pattern, null, null) ?? '')).toBe(true);
     }
+  });
+
+  it('raises a quantifier inside an optional group so the minimum length is reached', () => {
+    expect(service.generate(String.raw`^[a-z0-9]([a-z0-9\-]*[a-z0-9])?$`, 3, 63)).toBe('aaa');
+    expect(service.generate('^x(?:y+)?$', 3, null)).toBe('xyy');
+    expect(service.generate('^(?:ab)?$', null, null)).toBe('ab');
+  });
+
+  it('names why no value is derived', () => {
+    expect(service.explainFailure('^(?=a)a$', null, null)).toBe(PatternFailure.unwritableConstruct);
+    expect(service.explainFailure('^[a-z]{3}$', 5, null)).toBe(PatternFailure.unreachedLength);
+    expect(service.explainFailure('^[a-z]{3}$', null, 2)).toBe(PatternFailure.unreachedLength);
+    expect(service.generate('^a\\bb$', null, null)).toBeNull();
+    expect(service.explainFailure('^a\\bb$', null, null)).toBe(PatternFailure.valueRejected);
   });
 });

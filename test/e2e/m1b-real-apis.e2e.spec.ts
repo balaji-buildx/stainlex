@@ -13,6 +13,7 @@ import {
   resolveSuiteScratchRoot,
   runGeneratedTests,
   runJson,
+  splitAssertions,
   testTimeoutMs,
   withoutCheckCommandFindings,
 } from './e2e-support.js';
@@ -95,7 +96,7 @@ describe('M1b: the acme M1 stainless.yml builds and its SDK works', () => {
       );
       expect(
         readFileSync(join(outputPath, 'src/resources/accounts/accounts.ts'), 'utf8'),
-      ).toContain('PagePromise<SinglePage<Account>, Account>');
+      ).toContain('PagePromise<AccountsPage, Account>');
       // Parameters from several places (task 37): the path field, the query and the body are split.
       expect(readFileSync(join(outputPath, 'src/resources/accounts/cards.ts'), 'utf8')).toContain(
         'const { account_id: accountID } = params;',
@@ -109,17 +110,13 @@ describe('M1b: the acme M1 stainless.yml builds and its SDK works', () => {
         status: 0,
         output: '',
       });
-      const { run, report } = await runGeneratedTests(
-        outputPath,
-        join(directory, 'jest-result.json'),
+      const testRun = await runGeneratedTests(outputPath, join(directory, 'jest-result.json'));
+      expect(testRun.run.exitCode).toBe(0);
+      expect(testRun.report).toMatchObject({ success: true, numFailedTests: 0 });
+      // The client-core unit tests (M2c tasks 125, 126) run too; the endpoint tests are pinned alone.
+      expect(splitAssertions(testRun).endpoint.map(({ status }) => status)).toEqual(
+        Array<string>(18).fill('passed'),
       );
-      expect(run.exitCode).toBe(0);
-      expect(report).toMatchObject({
-        success: true,
-        numTotalTests: 18,
-        numPassedTests: 18,
-        numFailedTests: 0,
-      });
     },
     testTimeoutMs,
   );

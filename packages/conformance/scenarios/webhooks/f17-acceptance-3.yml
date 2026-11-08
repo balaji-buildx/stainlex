@@ -1,0 +1,25 @@
+fixture: webhooks
+description: 'F17 acceptance 3: a timestamp 301 s old raises the verification error, and one 299 s old passes.'
+client: { options: { webhook_secret: whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw } }
+routes: []
+calls:
+  - target: webhooks.unwrap
+    webhook:
+      secret: whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw
+      payload: '{"type":"card.created","id":"card_3"}'
+      timestampOffsetSeconds: -301
+      signatures: [valid]
+    mode: await
+  - target: webhooks.unwrap
+    webhook:
+      secret: whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw
+      payload: '{"type":"card.created","id":"card_3"}'
+      timestampOffsetSeconds: -299
+      signatures: [valid]
+    mode: await
+expect:
+  requests: []
+  outcomes:
+    - { error: { kind: client, errorClass: webhook_verification } }
+    - { result: { type: card.created, id: card_3 } }
+divergences: []

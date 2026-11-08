@@ -110,7 +110,7 @@ code, except at Fatal severity.
 | Code | Severity | Raised when | Specified on |
 |---|---|---|---|
 | `Config/NotYetHonoured` | Warning if it enables a target not yet shipped (target skipped); Error if it changes a generated target's output; Note otherwise | A documented key's owning feature has not shipped | [F2](f02-config-file.md), [key mapping](../04-migration/key-mapping.md) |
-| `Config/KeyNotApplicable` | Error | A config key is written where it can never apply, so it is ignored: `to` on an `http` method, `endpoint` on an alias method, or a resource key `$client` or `$shared` cannot hold ([D49](../06-decisions/decision-log-phase-1.md), ruling M45) | [F6](f06-resources-and-methods.md) |
+| `Config/KeyNotApplicable` | Error; **Warning** for a client option's `send_as_body_param` that some methods cannot apply (dated note below) | A config key is written where it can never apply, so it is ignored: `to` on an `http` method, `endpoint` on an alias method, or a resource key `$client` or `$shared` cannot hold ([D49](../06-decisions/decision-log-phase-1.md), ruling M45) | [F6](f06-resources-and-methods.md) |
 | `Config/DiscoveryStep` | Note | `--verbose` is on and a discovery step found the config file; it names the step and the workspace-relative path | [F2](f02-config-file.md) |
 | `Config/UndocumentedKey` | Warning; **Error** for an unknown target name ([D18](../06-decisions/decision-log.md)) | A config key or `x-stainless-*` extension appears in no documented Stainless source | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
 | `Config/WorkspaceFileShadowed` | Warning | `.stainlex/workspace.json` and `.stainless/workspace.json` sit in the same directory, so the `.stainlex` one wins | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
@@ -162,7 +162,6 @@ code, except at Fatal severity.
 | `Method/FormUrlEncodedBody` | Note | A form-urlencoded body is encoded with the query rules | [F15](f15-file-uploads.md) |
 | `TypeScript/NpmPackageManager` | Note | `package_manager: npm` is used | [F21](f21-typescript.md) |
 | `ReadmeExample/TypeCheckFailed` | Error | A generated README example fails to type-check | [F34](f34-readme-and-repo-scaffolding.md) |
-| `Readme/MissingPaginationExample` | Warning | Pagination is configured but `readme.example_requests.pagination` is missing | [F34](f34-readme-and-repo-scaffolding.md) |
 | `ReadmeExample/EndpointNotConfigured` | Error | A README example's `endpoint` is not `"<verb> <path>"` of a configured method, or calls one a generated target leaves out (naming that target), so the README has no example call (rulings M70, M71) | [F34](f34-readme-and-repo-scaffolding.md) |
 | `Unsupported/NotYetWritten` | Error | A generated target's writer cannot write a shape of the SDK model yet; it names the `target` and the feature and milestone that write it, and that target is not built (ruling M70) | [F20](f20-target-contract.md) |
 | `Unsupported/ConstantNotEmitted` | Note | A target does not emit a `constants.package` value; reserved, as no shipped target lacks them in M1a (ruling M70) | [F7](f07-models-and-naming.md) |
@@ -190,6 +189,13 @@ code, except at Fatal severity.
 4. `--format json` output for the same inputs is byte-identical across two runs.
 5. An attempt to ignore `OpenAPISpecFatalError` is itself an Error.
 
+**Note, 2026-11-07 (M2a × M2b integration fix-ups, ruling N6).** `Config/KeyNotApplicable` may also be
+raised as a **Warning**, at a client option's `send_as_body_param`, when some written method sends its
+body whole as binary or text: that body is not an object, so the option is never sent there (P1). The
+key still applies to every other method, so the run is not failed, which an Error would do. The code is
+D49's; the Warning severity is stainlex's own choice and awaits the user's confirmation
+([F10](f10-client-and-environments.md) note of the same date).
+
 **M1a status** (2026-11-02, `in-progress`). Every acceptance criterion passes as a test named
 `f4-acceptance-N`: config plan task 5 built the ignore rules (the three `location` forms, stale-ignore
 Notes, refusing to ignore a Fatal), and task 1 the catalogue generated from this page. F4 stays
@@ -207,8 +213,9 @@ edit; the machine-applicable patch is unbuilt (Must do, Beyond Stainless). `Read
   [D28](../06-decisions/decision-log-phase-1.md)), owned by [F1](f01-openapi-ingestion.md). `Security/SchemeNotFound` (Error,
   [F11](f11-authentication.md)) is raised from M0 for a `client_settings.opts.*.auth.security_scheme`
   naming no scheme in the spec (G44).
-- **Deviation.** M0 does not type-check the README example, so it never raises
-  `ReadmeExample/TypeCheckFailed`. Since M1a (G47-I3) the SDK model resolves the example, so `lint`
+- **Deviation (closed in M2c task 133b, 2026-11-08).** M0 did not type-check the README example, so
+  it never raised `ReadmeExample/TypeCheckFailed`; the build now type-checks each README block and
+  raises it per failing block ([F34](f34-readme-and-repo-scaffolding.md)). Since M1a (G47-I3) the SDK model resolves the example, so `lint`
   and `build` both report one that does not fit: `ReadmeExample/EndpointNotConfigured` (Error),
   `ReadmeExample/UnknownProperty` and `ReadmeExample/MissingParam` (Notes). The M0 exception
   `invalidReadmeExample` is gone.

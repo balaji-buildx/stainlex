@@ -1,0 +1,8 @@
+fixture: basic
+description: A webhook directive on an iterateAll call.
+client: {}
+routes: []
+calls:
+  - { target: webhooks.unwrap, mode: iterateAll, webhook: { secret: k, payload: '{}', timestampOffsetSeconds: 0, signatures: [valid] } }
+expect: { requests: [], outcomes: [{}] }
+divergences: []

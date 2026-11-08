@@ -1,0 +1,7 @@
+fixture: basic
+description: The delay-headers-without-delay-ms case.
+client: {}
+routes: [{ method: GET, path: /a, responses: [{ action: delayHeaders, status: 200 }] }]
+calls: []
+expect: { requests: [], outcomes: [] }
+divergences: []

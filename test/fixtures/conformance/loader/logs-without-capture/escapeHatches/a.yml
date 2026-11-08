@@ -1,0 +1,11 @@
+fixture: basic
+description: Logs expected from a client that does not capture them.
+client: {}
+routes: []
+calls:
+  - { target: accounts.retrieve, mode: await }
+expect:
+  requests: []
+  outcomes: [{ result: null }]
+  logs: { absent: [secret_k] }
+divergences: []

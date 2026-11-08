@@ -40,8 +40,9 @@ export interface IParameterModel {
    * Whether it is a positional argument rather than a field of the params object. By default only
    * the last parameter of the path template is; `positional_params` replaces that list, and
    * `settings.positional_params: false` empties it (F6). The one parameter that holds a whole body
-   * (`IMethodModel.bodyParameterName`) is always positional, after the listed ones: it has no params
-   * object to be a field of (UNCONFIRMED, D38, ruling M48: no whole body was observed).
+   * (`IMethodModel.bodyParameterName`) is positional, after the listed ones, unless it is a JSON body
+   * beside a path or header params field: then it is the last params field, as Cloudflare's SDK
+   * writes it (`placeWholeBody`, CF-M2c 1). Its other positional forms are UNCONFIRMED (D38).
    */
   isPositional: boolean;
   /**
@@ -49,6 +50,32 @@ export interface IParameterModel {
    * `x-stainless-soft-required` (F6). Independent of {@link isRequired}, which is the wire's rule.
    */
   isSoftRequired: boolean;
+  /**
+   * Whether it is a header the client sends on every request: a header parameter whose name, in any
+   * case, is a `client_settings.default_headers` key or a client option's `send_in_header` (OD-59).
+   * Such a header is left out of the signature and the params object, and the method does not send
+   * it, unless it is a constant the SDK fills in. Anthropic's SDK has no params field for the
+   * `anthropic-version` header its spec declares on every operation; the rule that produces that is
+   * UNCONFIRMED against Stainless (D38). `false` for a body field.
+   */
+  isClientManaged: boolean;
+  /**
+   * What the spec says it is, for a params field's doc comment (M2c task 114, F21): a path, query,
+   * header or cookie parameter's Parameter Object `description`, else its schema's; a body field's is
+   * its property's ({@link IPropertyModel.description}). `null` when there is none, and for a body
+   * sent whole.
+   */
+  description: string | null;
+  /**
+   * The example a test value takes first when it is valid for the type (M2c task 123): a path,
+   * query, header or cookie parameter's Parameter Object `example`, else its schema's `example`, else
+   * the first of its 3.1 `examples` (the schema's own, else the one its `$ref` chain ends at); a body
+   * field's is its property's. `null` when there is none, and for a body sent whole; a literal `null`
+   * example reads as none, which is harmless: `null` is valid only for a nullable type, where the
+   * derived value is too. A Parameter
+   * Object's `examples` map is not read yet. It never reaches a mock spec or a generated type.
+   */
+  example: JsonValue | null;
   /**
    * A path, query, header or cookie parameter's schema `default`, or `null` when it has none. A
    * body parameter's is `null`: `x-stainless-useDefault` takes top-level parameters only.
@@ -65,13 +92,17 @@ export interface IParameterModel {
    */
   paginationPurpose: string | null;
   /**
-   * A body field's deprecation, as {@link IPropertyModel.deprecation}. `null` for every other
-   * parameter: a parameter's own `deprecated` is not read yet.
+   * Its deprecation, as {@link IPropertyModel.deprecation}: a body field's, or a query, header or
+   * cookie parameter's: the Parameter Object's own `deprecated` with its
+   * `x-stainless-deprecation-message` (M2c task 115), else its schema's (M2a task 9). `null` for a body
+   * sent whole and for a path parameter, whose deprecation the extension scan reports as not honoured.
    */
   deprecation: IDeprecationModel | null;
   /**
-   * A body field's excluded targets, as {@link IPropertyModel.excludedTargets}. Empty for every other
-   * parameter: a parameter's own `x-stainless-skip` is not read.
+   * Its excluded targets, as {@link IPropertyModel.excludedTargets}: a body field's or a parameter
+   * schema's, united with what the request body's own schema excludes for a body field or a body
+   * sent whole (M2a task 9, F-5, UNCONFIRMED). A path parameter is never excluded from
+   * `typescript`: the extension scan reports that skip as not honoured.
    */
   excludedTargets: readonly string[];
 }

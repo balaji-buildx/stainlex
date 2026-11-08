@@ -7,8 +7,8 @@ import type { OpenApiSecurityRequirement } from './i-openapi-security-requiremen
  * An OpenAPI 3.0 or 3.1 document, as far as stainlex reads it.
  *
  * @remarks
- * A typed subset: `openapi`, `info`, `paths`, `components.schemas`, `components.securitySchemes`
- * and `security`. Keys outside it (`servers`, `tags`, `webhooks`, `x-*`) stay in the runtime
+ * A typed subset: `openapi`, `info`, `paths`, the 3.1 `webhooks`, `components.schemas`,
+ * `components.securitySchemes` and `security`. Keys outside it (`servers`, `tags`, `x-*`) stay in the runtime
  * object but are not typed, and are added here when the feature that reads them ships. Paths keep
  * the order the user wrote them in.
  */
@@ -21,6 +21,12 @@ export interface IOpenApiDocument {
    * extensions, not paths, and are dropped on read.
    */
   paths?: Record<string, IOpenApiPathItem>;
+  /**
+   * The 3.1 top-level webhooks, by name, in the order the user wrote them: the operations a
+   * `webhook_unwrap` method's events come from (F17). Read like `paths`, but an `x-` name is a
+   * webhook. Always absent for a 3.0 document, which has no such field.
+   */
+  webhooks?: Record<string, IOpenApiPathItem>;
   components?: IOpenApiComponents;
   /** Document-wide security requirements. */
   security?: OpenApiSecurityRequirement[];

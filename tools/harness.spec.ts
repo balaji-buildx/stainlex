@@ -1,3 +1,4 @@
+import { existsSync, readdirSync } from 'node:fs';
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -6,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { replaceOnce } from '../test/support/replace-once.mjs';
+import type { IPackageManifest } from './interfaces/package-manifest.interface.ts';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
 const fixturesRoot = join(repositoryRoot, 'test', 'fixtures', 'harness');
@@ -102,6 +104,9 @@ describe('check-file-placement', () => {
     'prettier.formatter.ts',
     'node.file-system.ts',
     'node.remote-document-fetcher.ts',
+    'node.scripted-server.ts',
+    'typescript.conformance-driver.ts',
+    'child-process.driver-runner.ts',
     'acme-fixture.spec-support.ts',
   ])('accepts %s in services/ and flags it anywhere else', async (fileName) => {
     const placed = await createRepositoryWith(
@@ -123,6 +128,23 @@ describe('check-file-placement', () => {
       'apps/cli/src/services/demo.service.ts',
       'export {};\n',
     );
+
+    expect(runChecker('check-file-placement.mjs', root).status).toBe(0);
+  });
+
+  it('the placement checker ignores .ts files under packages/conformance/{scenarios,fixtures,.fixtures}/', async () => {
+    const root = await createRepositoryWith(
+      'packages/conformance/scenarios/harness/i-helper.ts',
+      'export {};\n',
+    );
+    for (const path of [
+      'packages/conformance/fixtures/basic/src/demo.service.ts',
+      'packages/conformance/.fixtures/basic/sdk/src/i-client.ts',
+    ]) {
+      const file = join(root, ...path.split('/'));
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, 'export {};\n');
+    }
 
     expect(runChecker('check-file-placement.mjs', root).status).toBe(0);
   });
@@ -219,6 +241,61 @@ describe('check-file-placement', () => {
     );
   });
 
+  it('lets a runtime test import the runtime source beside it, and flags one reaching outside runtime/', async () => {
+    const allowed = await createRepositoryWith(
+      'packages/targets/typescript/runtime/tests/index.test.ts',
+      "import StainlexClient from '../src/client';\n",
+    );
+    const refused = await createRepositoryWith(
+      'packages/targets/typescript/runtime/tests/index.test.ts',
+      "import { writeSdk } from '../../src/services/typescript.writer';\n",
+    );
+
+    expect(runChecker('check-file-placement.mjs', allowed).status).toBe(0);
+    const run = runChecker('check-file-placement.mjs', refused);
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "index.test.ts: a runtime file may not import outside its own runtime/ tree, not '../../src/services/typescript.writer'",
+    );
+  });
+
+  it('the placement checker refuses @stainlex/sdk-model in conformance/src/', async () => {
+    const root = await createRepositoryWith(
+      'packages/targets/typescript/conformance/src/call-runner.ts',
+      "import type { ISdkModel } from '@stainlex/sdk-model';\n",
+    );
+
+    const run = runChecker('check-file-placement.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "packages/targets/typescript/conformance/src/call-runner.ts: a conformance file may not import generator code, not '@stainlex/sdk-model'",
+    );
+  });
+
+  it('flags a conformance file reaching outside conformance/ by a relative import', async () => {
+    const root = await createRepositoryWith(
+      'packages/targets/typescript/conformance/src/driver.ts',
+      "import { APIError } from '../../runtime/src/core/error';\n",
+    );
+
+    const run = runChecker('check-file-placement.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "driver.ts: a conformance file may not import outside its own conformance/ tree, not '../../runtime/src/core/error'",
+    );
+  });
+
+  it('exempts a conformance spec, as under src/', async () => {
+    const root = await createRepositoryWith(
+      'packages/targets/typescript/conformance/src/error-kind.spec.ts',
+      "import { APIError } from '../../runtime/src/core/error';\n",
+    );
+
+    expect(runChecker('check-file-placement.mjs', root).status).toBe(0);
+  });
+
   it('flags a target reaching outside its own package by a relative import', async () => {
     const root = await createRepositoryWith(
       'packages/targets/typescript/src/services/typescript.writer.ts',
@@ -247,6 +324,15 @@ describe('check-no-hosted-stainless', () => {
     const root = await createRepositoryWith(
       'packages/demo/src/headers.constant.ts',
       "export const header = 'X-Stainless-Lang';\n",
+    );
+
+    expect(runChecker('check-no-hosted-stainless.mjs', root).status).toBe(0);
+  });
+
+  it('skips the SDKs built into packages/conformance/.fixtures/', async () => {
+    const root = await createRepositoryWith(
+      'packages/conformance/.fixtures/basic/sdk/src/client.ts',
+      "export const registry = 'https://pkg.stainless.com/acme';\n",
     );
 
     expect(runChecker('check-no-hosted-stainless.mjs', root).status).toBe(0);
@@ -400,5 +486,53 @@ describe('generate-diagnostic-catalogue', () => {
 
     expect(run.status).not.toBe(0);
     expect(run.stderr).toContain('Endpoint/IsIgnored');
+  });
+});
+
+describe('fixture third-party dependencies (D78)', () => {
+  const fixtureDependencies = ['ws', 'standardwebhooks'];
+
+  /**
+   * Lists every workspace package that declares a dependency of any kind.
+   *
+   * @param dependency npm package name to look for
+   * @returns the sorted package names that declare it
+   */
+  async function listDeclaringPackages(dependency: string): Promise<string[]> {
+    const manifestPaths = [
+      join(repositoryRoot, 'package.json'),
+      ...['packages', 'packages/targets', 'apps'].flatMap((group) =>
+        readdirSync(join(repositoryRoot, ...group.split('/')), { withFileTypes: true })
+          .filter((entry) => entry.isDirectory())
+          .map((entry) => join(repositoryRoot, ...group.split('/'), entry.name, 'package.json')),
+      ),
+    ].filter((manifestPath) => existsSync(manifestPath));
+    const declaring: string[] = [];
+    for (const manifestPath of manifestPaths) {
+      const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as IPackageManifest;
+      const declared = [
+        manifest.dependencies,
+        manifest.devDependencies,
+        manifest.peerDependencies,
+        manifest.optionalDependencies,
+      ].some((group) => group !== undefined && dependency in group);
+      if (declared) declaring.push(manifest.name);
+    }
+    return declaring.sort();
+  }
+
+  /**
+   * The workspace packages allowed to declare each fixture dependency: the conformance fixtures
+   * (D78), and also the root, whose check toolchain type-checks and tests a generated SDK: for `ws`
+   * a WebSocket SDK (OD-28), for `standardwebhooks` a webhook SDK (M2b task 80, under the same
+   * OD-28 rule; OD-34).
+   */
+  const allowedDeclarers: ReadonlyMap<string, readonly string[]> = new Map([
+    ['ws', ['@stainlex/conformance', 'stainlex']],
+    ['standardwebhooks', ['@stainlex/conformance', 'stainlex']],
+  ]);
+
+  it.each(fixtureDependencies)('declares %s only where D78 and OD-28 allow', async (dependency) => {
+    expect(await listDeclaringPackages(dependency)).toEqual(allowedDeclarers.get(dependency));
   });
 });

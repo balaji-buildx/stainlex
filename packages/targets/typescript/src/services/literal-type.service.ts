@@ -13,6 +13,35 @@ import type { ITypeScope } from '../interfaces/i-type-scope.js';
 /** The open string a union of string literals ends with, so an editor still offers the literals. */
 const openStringType = '(string & {})';
 
+/** The characters a single-quoted TypeScript string cannot hold raw, each with the escape that writes it. */
+const stringLiteralEscapes: ReadonlyMap<string, string> = new Map([
+  ['\\', '\\\\'],
+  ["'", "\\'"],
+  ['\n', '\\n'],
+  ['\r', '\\r'],
+  ['\t', '\\t'],
+  [' ', '\\u2028'],
+  [' ', '\\u2029'],
+]);
+
+/**
+ * Writes one character of a string literal: its named escape, a hexadecimal escape for any other
+ * control character, or the character itself.
+ *
+ * @param character - one UTF-16 code unit of the string.
+ * @returns the text to write in its place.
+ */
+function escapeStringCharacter(character: string): string {
+  const escape = stringLiteralEscapes.get(character);
+  if (escape !== undefined) {
+    return escape;
+  }
+  const codeUnit = character.charCodeAt(0);
+  return codeUnit < 0x20 || codeUnit === 0x7f
+    ? `\\x${codeUnit.toString(16).padStart(2, '0')}`
+    : character;
+}
+
 /**
  * Writes the literal types of the SDK model's enums and constants as TypeScript (F21, F19).
  *
@@ -26,14 +55,22 @@ const openStringType = '(string & {})';
  */
 export class LiteralTypeService {
   /**
-   * Writes a constant's value as a TypeScript literal: a string single-quoted, as the formatter
-   * would write it.
+   * Writes a value as a TypeScript literal: a string single-quoted, as the formatter would write it.
+   * This is the one renderer for every string the generator writes into source: constants, enum
+   * members, test values and README examples.
    *
-   * @param value - the constant's or the enum member's value.
+   * @remarks
+   * A string is escaped so it round-trips whatever it holds: backslashes, single quotes, newlines,
+   * carriage returns, tabs, other control characters and U+2028/U+2029, which end a line in older
+   * parsers. A `${` is inert in a single-quoted string, so it needs no escape.
+   *
+   * @param value - the constant's, the enum member's, the test value's or the example's value.
    * @returns the literal, for example `'model'`, `3` or `true`.
    */
   renderLiteral(value: string | number | boolean): string {
-    return typeof value === 'string' ? `'${value.replace(/[\\']/g, '\\$&')}'` : String(value);
+    return typeof value === 'string'
+      ? `'${Array.from(value, escapeStringCharacter).join('')}'`
+      : String(value);
   }
 
   /**

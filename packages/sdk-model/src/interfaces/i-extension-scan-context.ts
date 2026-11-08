@@ -14,4 +14,14 @@ export interface IExtensionScanContext extends IExtensionScanTargets {
   writtenEndpoints: readonly IEndpoint[];
   /** The `$ref` of every declared model, such as `#/components/schemas/Account`. */
   writtenModelReferences: readonly string[];
+  /**
+   * The webhook operations a webhook-unwrap method unwraps (F17), as JSON pointers such as
+   * `/webhooks/cardCreated/post`: their bodies are written as the methods' event unions.
+   */
+  writtenWebhookOperations: readonly string[];
+  /**
+   * The findings this build has raised, as `"<code> <pointer>"`, shared with the SDK model's schema
+   * findings, so one key reported by both is raised once (fix round 3, N2). A lookup only.
+   */
+  reportedSchemaFindings: Set<string>;
 }

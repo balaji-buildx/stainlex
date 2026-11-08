@@ -47,8 +47,10 @@ const carriedNone = {
   paginationPurpose: null,
   deprecation: null,
   excludedTargets: [],
+  example: null,
   terraform: null,
   isReadOnly: false,
+  isWriteOnly: false,
 };
 
 /**
@@ -86,6 +88,7 @@ async function loadContext(
     sharedTypes: null,
     ownModelPointer: null,
     direction: null,
+    isMultipartBody: false,
     casing: defaultCasing,
     reservedTypeNames: [],
     generatedTargets: ['typescript'],

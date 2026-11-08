@@ -16,5 +16,14 @@ export const resourceIndexFilePath = 'src/resources/index.ts';
  */
 export const paginationFilePath = 'src/pagination.ts';
 
-/** The runtime file of the page machinery, which ships only in an SDK with a pagination scheme. */
-export const paginationRuntimeFilePath = 'core/pagination.ts';
+/**
+ * The file of a resource's Node WebSocket class, `<Resource>WS`, in the resource's directory
+ * (`src/resources/<resource>/ws.ts`, MB-8; OA `resources/beta/responses/ws.ts`, WS-M2b 2).
+ */
+export const nodeWebSocketFileName = 'ws.ts';
+
+/**
+ * The file of a resource's browser WebSocket class, `<Resource>WebSocket`, beside the Node one
+ * (`src/resources/<resource>/websocket.ts`, MB-8).
+ */
+export const browserWebSocketFileName = 'websocket.ts';

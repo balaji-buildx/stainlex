@@ -1,0 +1,16 @@
+fixture: webhooks
+description: 'F17 contract 3: with no client key and no per-call secret, the verified method throws a client error naming the environment variable.'
+client: {}
+routes: []
+calls:
+  - target: webhooks.unwrap
+    webhook:
+      secret: whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw
+      payload: '{"type":"card.created","id":"card_9"}'
+      timestampOffsetSeconds: 0
+      signatures: [valid]
+    mode: await
+expect:
+  requests: []
+  outcomes: [{ error: { kind: client, message: { pattern: CONFORMANCE_WEBHOOK_SECRET } } }]
+divergences: []

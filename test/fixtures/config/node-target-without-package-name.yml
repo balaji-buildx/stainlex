@@ -1,0 +1,9 @@
+organization:
+  name: acme
+environments: {}
+resources: {}
+readme: {}
+targets:
+  node:
+    publish:
+      npm: true

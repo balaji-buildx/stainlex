@@ -1,8 +1,15 @@
+import type { IBrowserConfig } from './i-browser-config.js';
+import type { INodeMigrationConfig } from './i-node-migration-config.js';
+
 /**
- * The `targets.typescript.options` section of `stainless.yml`, as far as the edition opt-outs read
- * it.
+ * The `targets.typescript.options` section of `stainless.yml`, as far as the edition opt-outs and
+ * the browser guard read it.
  */
 export interface ITypeScriptOptions {
   /** The package manager the generated SDK uses. `typescript.2025-10-10` makes `pnpm` the default. */
   readonly package_manager?: 'pnpm' | 'yarn' | 'npm';
+  /** The browser guard and the headers sent from a browser (F21, M2c task 117). */
+  readonly browser?: IBrowserConfig;
+  /** The versions the `node` to `typescript` migration guide names (F21, M2c task 106). */
+  readonly node_migration?: INodeMigrationConfig;
 }

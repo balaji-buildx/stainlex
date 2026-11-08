@@ -1,0 +1,18 @@
+fixture: uploads
+description: 'F15: a form-urlencoded body encodes a space as %20, because the reference SDK sends the query string itself.'
+client: {}
+routes:
+  - method: POST
+    path: /forms
+    responses: [{ action: respond, status: 200, body: { id: file_1 } }]
+calls: [{ target: forms.submit, args: { purpose: a b }, mode: await }]
+expect:
+  requests:
+    - method: POST
+      path: /forms
+      rawQuery: ''
+      headers: { content-type: { equals: application/x-www-form-urlencoded } }
+      body: { text: 'purpose=a%20b' }
+  outcomes: [{ result: { id: file_1 } }]
+  origins: [https://api.conformance.invalid]
+divergences: []

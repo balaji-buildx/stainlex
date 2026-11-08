@@ -153,24 +153,35 @@ array-format vocabulary ([key mapping](../04-migration/key-mapping-config.md)).
 Task 39 adds presence:
 - `x-stainless-empty-object` is a named empty interface, `<Parent>.<Property>` (`EveryoneRule.Everyone {}`), in request and response types alike (erratum 39-R1, ruling R18). Evidence CF ([typescript-output-observed](../03-stainless-reference/typescript-output-observed.md)): good evidence for the shape, compared against a nearby public spec, `cloudflare/api-schemas` at 37e7a4ae, though not for a name taken from a `title`; it is not `Record<string, never>`. On a parameter or property that `$ref`s a declared model, the reference keeps the model's name and sets `isEmptyObject` (M58); it is written as the model. An empty object with no nested name (a name that cannot start a type, an array response's item) is written inline as `{}`, which TypeScript accepts for any non-nullish value (UNCONFIRMED, D38).
 - `x-stainless-useDefault` on a top-level query parameter sends its `default` when the caller omits the value, written as `key: <value> === undefined ? <default> : <value>`. Only `undefined` is omitted: an explicit `null` is sent as `null`, as the runtime encodes it (the written form is UNCONFIRMED, D38). The SDK model checks the default against the parameter's type (scalar kind, enum member, constant, array items, object keys); one that does not fit is `OAS/InvalidDefault` (Note, a Stainless code) at the `default`, and is ignored. A declared model, and an object that composes models, are not resolved, so any default fits them (UNCONFIRMED).
-- A required or soft-required `x-stainless-const` parameter is filled in by the SDK and left out of the signature and of the generated tests. Any other required constant, a 3.1 `const` or an unmarked one-member enum, is a required literal-typed field the caller passes, as the reference SDK's `type: 'base64'`. A filled constant in a header or a cookie is refused with the other header and cookie parameters.
+- A required or soft-required `x-stainless-const` parameter is filled in by the SDK and left out of the signature and of the generated tests. Any other required constant, a 3.1 `const` or an unmarked one-member enum, is a required literal-typed field the caller passes, as the reference SDK's `type: 'base64'`. A filled constant in a header is sent as its literal through `buildHeaders` (task 49, 2026-11-06); one in a cookie is refused (F19, phase 2).
 
 Task 40 adds whole bodies and non-path positionals:
 - A JSON body whose fields cannot be named one by one (an array, a union, a scalar, a map, an object with a part no object can merge, or an object with no property) is one positional argument, named by `body_param_name` or `body`, typed by its schema and sent whole: `createBatch(items: Array<Item>)`, sent as `{ body: items, ...options }`. A bare `{type: object}` is free-form, typed `Record<string, unknown>`. An `x-stainless-empty-object` body, or one closed by `additionalProperties: false`, is its named empty interface (`ping(body?: ItemPingParams)` with `export interface ItemPingParams {}`, after erratum 39-R1; it stays inline `{}` beside a params object). Beside params fields the whole body is the argument before them: `dryBatch(body?: Array<string>, query?)` sends `{ query, body, ...options }` (rulings T40-a, T40-b, T40-c). No whole body was observed in a published SDK, so every form is UNCONFIRMED (D38, ruling M48 stands).
-- A query or body parameter that `positional_params` names is an argument after the path ones, sent beside the params argument's fields: `list(cursor?, query)` sends `query: { ...query, cursor }` (UNCONFIRMED, D38). An optional positional argument followed by a required one is `T | undefined`.
+- A query or body parameter that `positional_params` names is an argument after the path ones, sent beside the params argument's fields: `list(cursor?, query)` sends `query: { ...query, cursor }` (UNCONFIRMED, D38). A header that `positional_params` names is a local sent through `buildHeaders` the same way (UNCONFIRMED, D38; task 49). An optional positional argument followed by a required one is `T | undefined`.
 - A JSON body that is still refused (`jsonBodyWithoutFields`, owner F19 (M2)): one with no schema (no type to send, the request-side sibling of [Q12](../06-decisions/open-questions.md)), and one with properties or composed models beside `additionalProperties`, which needs an index signature on the params type (ruling R34).
 - Every positional argument, the whole body included, is a local the method declares, so a reserved or taken name is refused (`unsafeLocalName`), as are two params fields of one name (`duplicateParamsField`: a field renamed by `x-stainless-param` to another field's name).
 
-Not built: `repeat`, `indices` and `dots`, the refused bodies above, and header and cookie parameters (owner F10, F19 (M2)).
+Not built: `repeat`, `indices` and `dots`, the refused bodies above, and cookie parameters (owner F19 (phase 2)).
+
+**M2c status** (2026-11-07, task 111, M2-Q30). A JSON body sent whole beside a path or header params field is no longer a positional argument. It is the last field of the params object, named by `body_param_name` or `body`, as Cloudflare's SDK writes it (CF-M2c 1, [typescript-output-observed](../03-stainless-reference/typescript-output-observed.md), read at `cloudflare-typescript@6dbe1fc4`). The method destructures it into its own local and sends it as the body: `const { account_id: accountID, body } = params` sends `{ body, ...options }`. The SDK model makes the move (`placeWholeBody`), so the signature, the params type, the generated tests, the README example and the conformance driver all read the same rule. The schema-less body beside a path field (M2-Q46) moves too: that ruling settled its type and its wire, not its argument position (accepted as OD-55).
+
+An `anyOf` body whose variants are all plain inline objects, beside path or header fields only, is spread instead. The SDK model decides it (`IMethodModel.isBodySpread`), so the README example passes a variant's fields, not `body`. The params type is `export type <Params> = <Params>.<Variant> | …`, and `export declare namespace <Params>` holds one interface per variant: its required fields, then the other params fields, then its optional fields, each prefixed `Body param:` or `Path param:`. The method sends the `...body` rest, and the test passes the first variant's fields beside the path fields (CF-M2c 2).
+
+Each of these stays in today's form, all UNCONFIRMED:
+- a body beside query fields only (ruling T40-c);
+- a binary, text, multipart or form body;
+- a body `positional_params` names;
+- a union that cannot spread, which is the one field `body: A | B`. That covers a dual-mode method, a nullable or optional body, a variant that is not a plain object, a variant field named like a params field, and a query field beside the body;
+- a `oneOf` body, which also stays the one field: no spread `oneOf` was observed, since CF-M2c 3 was written flat from an older spec (fix round 1, OD-55).
 
 **M1b status** (2026-11-04, task 48). The acme M1 fixture's mixed-location, query and body methods
 build and pass their generated tests against Prism (`test/e2e/m1b-real-apis.e2e.spec.ts`). Left for M2, owner F19 unless named
 ([pending work](../05-roadmap/pending-work.md) §2): the `query_settings` formats `repeat`, `indices` and `dots`; query and path parameters
 serialised with `content` (`contentSerialisedParameter`, refused); the
-`jsonBodyWithoutFields` bodies; header and cookie parameters (owner F10, F19 (M2));
+`jsonBodyWithoutFields` bodies; cookie parameters (owner F19 (phase 2));
 `readOnly`/`writeOnly` inside a declared model used in a request and inside a normalizer-V2 shared
 type; and sent defaults on declared-model and composed types, which are not checked against the
-model.
+model. (Built 2026-11-06, M2a task 51: see the dated note at the end of this page.)
 
 **M1b path parameter typing** (2026-11-04, task 47 fix rounds, UNCONFIRMED, D38). No Stainless source says how a path parameter that is nullable, has no type, or is a list or an object is typed and written, so stainlex chose, and each choice is its own:
 - A path parameter's `nullable` is dropped, in the signature and the params type: a path parameter is always in the path and `null` cannot be encoded in a URL.
@@ -183,8 +194,7 @@ one, not query parameters (ruling P10). They are fixed, with the UNCONFIRMED cho
 note above records, and a list, object, list or object model, or union with such a variant as a path
 parameter is refused as `pathParameterType`, owner F19 (M2) (ruling P10-a; merged as 01d2fd6). Add to
 what the Task 48 note leaves: `pathParameterType` (M2). A `content`-serialised path parameter is still
-neither reported nor refused; a header parameter is refused whatever its serialisation (owner F10,
-F19 (M2)) ([pending work](../05-roadmap/pending-work.md) §2).
+neither reported nor refused. Since task 49 (2026-11-06) a header parameter is written; a `content` header is refused as `contentSerialisedParameter`, and an untyped, object, list-of-objects or object-variant header as `headerParameterType` (owner F19 (M2)) ([pending work](../05-roadmap/pending-work.md) §2).
 
 ---
 
@@ -210,3 +220,48 @@ mock spec (`scripts/mock-spec.json`) drops from each `required` list the names i
 `properties` mark `readOnly` by the same reading (`isRequestReadOnly`, one predicate for both),
 following OpenAPI 3.0's reading that such a requirement holds for responses only; Stainless's
 equivalent is UNCONFIRMED. Example values are copied as written.
+
+**2026-11-06 (M2a task 51, M2-Q40, D79): one optional type for `readOnly` and `writeOnly` in shared types; `useDefault` checked on models.**
+A declared model and a normalizer-V2 shared type are typed for both sides of the wire, so a property marked `readOnly` or `writeOnly` is written optional (`id?: string`, `password?: string`) in them, as one type; `IPropertyModel.isWriteOnly` joins `isReadOnly` to carry the mark. This is P2-visible: **a response field the schema requires becomes optional in the shared type** (a model with `required: [id]` and a `readOnly` `id` writes `id?: string`, so a caller reading a response must narrow it). A split into a request type and a response type is the alternative; it is revisited with D76 in M2c (M2-Q29, D2-a). Inline request types still drop `readOnly` properties, an inline response type still drops `writeOnly` ones and keeps the rest as the schema requires, and a generated test leaves an optional `readOnly` property out of a request, as before. A `x-stainless-useDefault` default is now checked against a declared model's own schema, typed as `ModelDefinitionService` types it, and against a composed object's properties merged with those of the models it composes; a default that does not fit raises `OAS/InvalidDefault` (Note) and is ignored, as for an inline type. A model that cannot be resolved, or a composition with a part no object can merge, still accepts any default. That Stainless checks defaults this way is UNCONFIRMED (D38).
+
+**2026-11-07 (M2a tasks 47 and 48, M2-Q38, D80): every `query_settings` format is sent; contract 3 amended for `null`.**
+- **Contract 3 amendment (D80, PR-1).** A `null` query value is sent as `key=`, following Anthropic 0.85.0's `stringifyQuery` and the M1 runtime; an omitted (`undefined`) value is still not sent. The contract text above ("a query value that is null or omitted is not sent") is read with this amendment.
+- **Honoured (supersedes ruling R22).** Every `array_format` (`comma`, `repeat`, `indices`, `brackets`) and `nested_format` (`brackets`, `dots`) is honoured; none raises `Config/NotYetHonoured`. The SDK model carries them as `querySettings` (`IQuerySettingsModel`, defaults `comma` and `brackets`, CR:114-115).
+- **The style check reads the format.** `comma` agrees with `style: form, explode: false`, `repeat` with `form, explode: true`, nested `brackets` with `deepObject, explode: true`. `indices`, array `brackets` and `dots` have no OpenAPI style, so any written `style` or `explode` on such a value raises `Parameter/StyleNotHonoured`, naming what is sent.
+- **Bracket-named parameters.** A query parameter named `ids[]` is the SDK field `ids` under every format. Under the `brackets` array format its wire name loses the `[]` too, because the runtime adds it back (`Parameter/NameHasBrackets`, Note), and an array query parameter without `[]` beside one with it is `Parameter/MissingBrackets` (Error). Under any other format the wire name stays `ids[]` (`Parameter/BracketsFormatNotSet`, Warning). When Stainless raises each code is UNCONFIRMED (S9 names the codes only, D38).
+- **The runtime encoder** (`internal/utils/query.ts`, M2-Q38: the runtime's own, no vendored `qs`; that departure from O7's `internal/qs/` is UNCONFIRMED surface) takes `{ arrayFormat, nestedFormat }`. Each pair is `encodeURIComponent(key)=encodeURIComponent(value)` joined by `&` in key order, as Anthropic's is, so a space is now `%20` where the M1 runtime's `URLSearchParams` wrote `+`, and `!'()~` are no longer escaped. `repeat` pairs are never collapsed (Review Focus 3). An object inside an array is encoded only under `indices` (`items[0][name]=x`); every other format throws the client's error. The format reaches the runtime through the query template's own slot set, `QueryFormatSlot` (`queryArrayFormat`, `queryNestedFormat`; ruling 21-a), filled from `querySettings`; a default config fills exactly the stand-ins, so its generated `client.ts` changes only in the `stringifyQuery` call and its import. Stainlex's own choices, UNCONFIRMED (D38):
+  - a `null` array item is empty under `comma` and `key=` under the other formats;
+  - an `undefined` array item is an empty slot under `comma` and dropped under the other formats;
+  - an empty array is `key=` under `comma` (the M1 behaviour) and sends nothing otherwise, which differs from `qs`, which sends nothing under every format;
+  - `indices` with `dots` writes `items[0].name`;
+  - a nested array is flattened under `repeat` and written `k[][]=b` under `brackets`.
+- **Review Focus 4, reworded.** For a default config the requests are semantically identical (the decoded pairs are equal), not byte-identical: a space is `%20` where it was `+`, and `!'()~` are now sent literally.
+- **Fix round 1 (ruling OD-18).** Under the `brackets` array format, a `[]` name loses the brackets from its wire name only when its value is always an array. That is read from the resolved schema, so a `$ref` to an array component counts. A union counts only when every non-null variant is an array. Any other bracket-named parameter keeps its wire name exactly as the spec writes it, still with the `Parameter/NameHasBrackets` Note, so a string `ids[]` sends `ids[]=x`. `Parameter/MissingBrackets` uses the same reading. `positional_params` names a parameter as the spec writes it (`ids[]`) under every format. A bare `ids` beside an array `ids[]` under `brackets` gives two fields named `ids`, which the TypeScript writer refuses as `duplicateParamsField` (UNCONFIRMED corner).
+
+**2026-11-07 (M2a task 52, M2-Q18, D79): acceptance 5's strict half does not apply to TypeScript.**
+Acceptance 5 reads "in strict mode it raises the response-validation error". TypeScript has no runtime
+validation (per-language surface above; F20 policy rule 5 and appendix D), so no strict mode exists to test
+there. Only the lenient half is tested: a response missing a required field is the result as sent, with no
+error (`f19-acceptance-5`). The strict half stays in the contract for the languages that validate; it is
+tested when the first of them lands.
+
+**2026-11-07 (M2a task 52): M2a status.** The conformance suite's `serialisation` row has thirteen scenarios
+over two fixtures (`serialisation`, default formats; `serialisation-repeat-dots`, `repeat` and `dots`), and
+all pass against the TypeScript target:
+- **Acceptance 1 to 5.** `1-a` and `1-b` pin the exact raw query (`ids=a%2Cb&filter%5Bstatus%5D=open`, then
+  `ids=a&ids=b&filter.status=open`). `2-a` and `2-b` pin an omitted and a `null` `nickname` in the body.
+  `3-a` and `3-b` pin an unsent default and a sent `x-stainless-useDefault` default (`limit=10`). `4` returns
+  an enum value outside the spec as sent. `5` is the lenient half only (above).
+- **Beyond the acceptance list.** A boolean and an ISO 8601 date in a query; a `null` query value sent as
+  `cursor=` beside an omitted `limit` that is not sent (PR-1, D80); a header parameter, overridden by a
+  request-option header; an `x-stainless-const` field filled with no argument; an undeclared response
+  field kept.
+- **Formats.** `comma`, `repeat`, `indices` and `brackets` arrays and `brackets` and `dots` nesting are
+  honoured (tasks 47 and 48); `indices` and `brackets` are proved by the runtime's own tests, not a fixture.
+- **Header parameters** are written and sent (task 49). **Rulings.** M2-Q40 (task 51): a `readOnly` or
+  `writeOnly` property of a shared declared model is one type, written optional. M2-Q46 (task 50): a schema-less
+  JSON body becomes `unknown`, and a `content: application/json` query parameter is sent JSON-stringified.
+- **Still refused or open.** A header or path parameter serialised with `content` is still refused
+  (`contentSerialisedParameter`); only a query one is sent, JSON-stringified. Cookie parameters (phase 2), ruling R34's bodies (`jsonBodyWithoutFields` with
+  properties beside `additionalProperties`; phase 2), and `pathParameterType` (a list or object path
+  parameter, M2). Which of these Stainless supports is UNCONFIRMED (D38).

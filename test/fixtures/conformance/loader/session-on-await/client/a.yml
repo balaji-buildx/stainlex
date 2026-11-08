@@ -1,0 +1,8 @@
+fixture: basic
+description: A session on an await call.
+client: {}
+routes: []
+calls:
+  - { target: accounts.list, mode: await, session: [{ close: 1000 }] }
+expect: { requests: [], outcomes: [{}] }
+divergences: []

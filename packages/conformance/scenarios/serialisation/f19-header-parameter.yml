@@ -1,0 +1,26 @@
+fixture: serialisation
+description: 'F19 contract 5: a header parameter is sent, and a request-option header overrides it.'
+client: {}
+routes:
+  - method: GET
+    path: /items/trace
+    responses:
+      - { action: respond, status: 200, body: { id: i1, name: n1, status: active } }
+      - { action: respond, status: 200, body: { id: i1, name: n1, status: active } }
+calls:
+  - { target: items.trace, args: { x-trace-id: t1 }, mode: await }
+  - target: items.trace
+    args: { x-trace-id: t1 }
+    requestOptions: { headers: { x-trace-id: t2 } }
+    mode: await
+expect:
+  requests:
+    - { method: GET, path: /items/trace, rawQuery: '', headers: { x-trace-id: { equals: t1 } } }
+    - { method: GET, path: /items/trace, rawQuery: '', headers: { x-trace-id: { equals: t2 } } }
+  outcomes:
+    [
+      { result: { id: i1, name: n1, status: active } },
+      { result: { id: i1, name: n1, status: active } },
+    ]
+  origins: [https://api.conformance.invalid]
+divergences: []

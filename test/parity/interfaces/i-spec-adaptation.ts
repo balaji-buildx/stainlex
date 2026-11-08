@@ -6,7 +6,7 @@ import type { IAdaptationTarget } from './i-adaptation-target.js';
  * whose feature makes it unnecessary (parity gate plan §4).
  */
 export interface ISpecAdaptation {
-  /** Its name, for example `stripHeaderParameters`. */
+  /** Its name, a camelCase verb phrase that says what it changes. */
   name: string;
   /** The milestone that removes it. It is applied while the current milestone is earlier. */
   removedAt: Milestone;

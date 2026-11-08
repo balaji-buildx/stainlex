@@ -21,8 +21,11 @@ const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-const { typeScriptWriter } = createTypescriptModule();
+const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+  openapiModule,
+  configModule,
+);
+const { typeScriptWriter } = createTypescriptModule(modelNamingService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-unions-'));
 
 /** One build of a union fixture: what the writer cannot write, and what it wrote. */
@@ -177,7 +180,8 @@ describe('unions, written (F21, F7)', () => {
 
     expect(unwritableKinds).toEqual([]);
     expect(cards).toContain('export type PrimaryCard = Card | null;');
-    expect(cards).toContain('export type OnlyCard = Card;');
+    // OnlyCard is used in requests only, so its schema names Card's Param form (OD-58).
+    expect(cards).toContain('export type OnlyCard = CardParam;');
     expect(compileStrictly(files, temporaryDirectory, 'aliases')).toEqual({
       status: 0,
       output: '',
@@ -196,8 +200,8 @@ describe('unions, written (F21, F7)', () => {
         .findUnwritableShapes(model)
         .map(({ kind, specPointer, owner }) => ({ kind, specPointer, owner })),
     ).toEqual([
-      { kind: 'aliasCycle', specPointer: '/components/schemas/FrontCard', owner: 'F21 (M2)' },
-      { kind: 'aliasCycle', specPointer: '/components/schemas/BackCard', owner: 'F21 (M2)' },
+      { kind: 'aliasCycle', specPointer: '/components/schemas/FrontCard', owner: 'F21 (phase 2)' },
+      { kind: 'aliasCycle', specPointer: '/components/schemas/BackCard', owner: 'F21 (phase 2)' },
     ]);
   });
 });

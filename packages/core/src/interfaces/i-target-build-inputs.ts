@@ -1,4 +1,4 @@
-import type { ITargetOutputPath } from '@stainlex/config';
+import type { IStainlessConfig, ITargetOutputPath } from '@stainlex/config';
 import type { ISpecDocument } from '@stainlex/openapi';
 import type { ISdkModel } from '@stainlex/sdk-model';
 
@@ -11,6 +11,8 @@ export interface ITargetBuildInputs {
    * artefacts (package name, docs link, README example; G47-I3).
    */
   model: ISdkModel;
+  /** The validated config, which the organisation files (`SECURITY.md`, `CODEOWNERS`) read (F34). */
+  config: IStainlessConfig;
   /** The loaded spec, whose raw bytes become the SDK's bundled mock spec. */
   spec: ISpecDocument;
   /** The targets the config lists without `skip: true`. */

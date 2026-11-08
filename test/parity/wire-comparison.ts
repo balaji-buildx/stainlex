@@ -30,6 +30,12 @@ const apiHeaders: readonly string[] = ['anthropic-version', 'anthropic-beta'];
 /** What stands in for a presence-only header's value. */
 const presentMarker = '<present>';
 
+/**
+ * The version at the end of a `user-agent` such as `Anthropic/JS 0.85.0`: the text after `/JS `,
+ * which is compared by presence only, as `x-stainless-package-version` is (ruling N4).
+ */
+const userAgentVersionPattern = /(?<=\/JS )\S+$/;
+
 /** Compares one aspect of what the two SDKs did; throws an assertion error when they differ. */
 type AspectComparison = (real: ISdkRunOutcome, generated: ISdkRunOutcome) => void;
 
@@ -66,6 +72,20 @@ function pickStainlessHeaders(
         presenceOnlyHeaders.includes(name) ? presentMarker : value,
       ])
       .sort(([left], [right]) => left.localeCompare(right)),
+  );
+}
+
+/**
+ * Picks the `user-agent` of every request, with its version masked.
+ *
+ * @param requests - the recorded requests.
+ * @returns per request, the user agent with the version after `/JS ` replaced by the presence
+ *   marker, or `null` when none was sent.
+ */
+function pickUserAgents(requests: readonly IRecordedRequest[]): Array<string | null> {
+  return requests.map(
+    (recorded) =>
+      recorded.headers['user-agent']?.replace(userAgentVersionPattern, presentMarker) ?? null,
   );
 }
 
@@ -119,9 +139,7 @@ const aspectComparisons: Readonly<Record<WireAspect, AspectComparison>> = {
   },
   [WireAspect.userAgent]: (real, generated) => {
     expectRealRequests(real);
-    expect(pickHeaders(generated.requests, ['user-agent']), 'user-agent').toEqual(
-      pickHeaders(real.requests, ['user-agent']),
-    );
+    expect(pickUserAgents(generated.requests), 'user-agent').toEqual(pickUserAgents(real.requests));
   },
   [WireAspect.authHeaders]: (real, generated) => {
     expectRealRequests(real);

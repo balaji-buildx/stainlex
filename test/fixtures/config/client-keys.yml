@@ -1,0 +1,16 @@
+organization:
+  name: acme
+environments:
+  production: https://api.acme.example
+client_settings:
+  default_client_name: acme_cloud
+  default_env_prefix: acme_cloud
+  opts:
+    api_version:
+      type: string
+      description: The API version every request is sent with.
+      example: v4
+      default: v3
+targets:
+  typescript:
+    package_name: acme

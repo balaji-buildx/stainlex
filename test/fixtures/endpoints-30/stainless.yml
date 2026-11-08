@@ -1,0 +1,71 @@
+# stainless.yml: 30 operations over six resources (F35). widgets.list is paginated and
+# invoices.delete carries skip_test_reason; no operation streams, so every other operation has two tests.
+organization: { name: endpoints, docs: https://docs.endpoints.example, contact: dev@endpoints.example }
+environments: { production: https://api.endpoints.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ENDPOINTS_API_KEY, auth: { security_scheme: BearerAuth } }
+pagination:
+  - name: single_page
+    type: fake_page
+    response:
+      items:
+        type: array
+        x-stainless-pagination-property: { purpose: items, is_top_level_array: true }
+resources:
+  widgets:
+    models: { widget: '#/components/schemas/Widget' }
+    methods:
+      create: post /widgets
+      retrieve: get /widgets/{widget_id}
+      update: post /widgets/{widget_id}
+      list: 
+        type: http
+        endpoint: get /widgets
+        paginated: true
+      delete: delete /widgets/{widget_id}
+  gadgets:
+    models: { gadget: '#/components/schemas/Gadget' }
+    methods:
+      create: post /gadgets
+      retrieve: get /gadgets/{gadget_id}
+      update: post /gadgets/{gadget_id}
+      list: get /gadgets
+      delete: delete /gadgets/{gadget_id}
+  orders:
+    models: { order: '#/components/schemas/Order' }
+    methods:
+      create: post /orders
+      retrieve: get /orders/{order_id}
+      update: post /orders/{order_id}
+      list: get /orders
+      delete: delete /orders/{order_id}
+  customers:
+    models: { customer: '#/components/schemas/Customer' }
+    methods:
+      create: post /customers
+      retrieve: get /customers/{customer_id}
+      update: post /customers/{customer_id}
+      list: get /customers
+      delete: delete /customers/{customer_id}
+  invoices:
+    models: { invoice: '#/components/schemas/Invoice' }
+    methods:
+      create: post /invoices
+      retrieve: get /invoices/{invoice_id}
+      update: post /invoices/{invoice_id}
+      list: get /invoices
+      delete:
+        type: http
+        endpoint: delete /invoices/{invoice_id}
+        skip_test_reason: invoices are never deleted against a mock
+  shipments:
+    models: { shipment: '#/components/schemas/Shipment' }
+    methods:
+      create: post /shipments
+      retrieve: get /shipments/{shipment_id}
+      update: post /shipments/{shipment_id}
+      list: get /shipments
+      delete: delete /shipments/{shipment_id}
+targets:
+  typescript: { package_name: endpoints }

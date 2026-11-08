@@ -126,8 +126,8 @@ that lands with [F21](f21-typescript.md) (config plan ruling F2), so F3 stays `i
 - **`settings.normalizer`** accepts only the documented `v1`. Any other value is a
   `Config/SchemaViolation` until a real customer config shows otherwise (R23).
 - **A switch no feature honours yet** raises `Config/NotYetHonoured` while it is on, naming its owner:
-  per-endpoint security [F11](f11-authentication.md) and pnpm [F21](f21-typescript.md) (G11, G43, G49).
-  F7 honours union variant names (M1a task 15) and the V2 normalizer (M1a task 17). While V2 is on, one
+  pnpm [F21](f21-typescript.md) (G11, G43, G49). F11 honours per-endpoint security (M2a protocol tasks
+  42 and 43, 2026-11-07). F7 honours union variant names (M1a task 15) and the V2 normalizer (M1a task 17). While V2 is on, one
   `Config/NormalizerV2Unverified` Warning at the edition key says undocumented differences may remain;
   it replaces G49's Error for that switch (D34). Acceptance 2 passes: `edition: 2026-05-06` with
   `settings.normalizer: v1` writes the same files as `2026-02-23`, apart from `.stats.yml`'s

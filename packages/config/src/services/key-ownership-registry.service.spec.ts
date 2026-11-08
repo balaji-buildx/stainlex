@@ -88,6 +88,26 @@ describe('KeyOwnershipRegistryService', () => {
     expect(unowned).toEqual([]);
   });
 
+  it('honours the browser keys under typescript, and the state under the deprecated node target, for which 103 reads the typescript twin (F21, M2c task 117)', () => {
+    expect(honouredKeys).toEqual(
+      expect.arrayContaining([
+        'targets.typescript.options.browser',
+        'targets.typescript.options.browser.state',
+        'targets.typescript.options.browser.message',
+        'targets.typescript.options.browser.headers',
+        'targets.node.options.browser.state',
+      ]),
+    );
+  });
+
+  it('documents every typescript key under its node synonym, and suggests in the spelling written (OD-53)', () => {
+    expect(registry.ownerOf('targets.node.options.enable_treeshaking')?.feature).toBe('F21');
+    expect(registry.hasDocumentedDescendants('targets.node.options.browser')).toBe(true);
+    expect(registry.nearestDocumentedKey('targets.node.options.package_managr')).toBe(
+      'targets.node.options.package_manager',
+    );
+  });
+
   it('suggests the nearest of the given names, within three edits, ties to the earlier name', () => {
     const names = ['x-stainless-model', 'x-stainless-model-skip', 'x-stainless-method'];
 

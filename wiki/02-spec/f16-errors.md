@@ -61,6 +61,17 @@ config key: Stainless had no knobs for the hierarchy.
 
    Connection, timeout and abort errors carry no status, headers or body. Connection errors keep the
    underlying cause.
+   - **Note, 2026-11-07 (M2a task 31, M2-Q15, D79).** The TypeScript `APIError` now has
+     `readonly requestID: string | null | undefined`, read in its constructor from the response
+     headers through the one runtime constant `requestIDHeader` (`runtime/src/internal/headers.ts`),
+     which `withResponse()` and `_request_id` also use. It is `null` when the response sent no such
+     header, and `undefined` when no response arrived (connection, timeout and abort errors).
+     - **The header is `x-request-id`, UNCONFIRMED.** The READMEs cited above name `x-request-id`; the
+       runtime reference, Anthropic 0.85.0, reads its own API's `request-id` (`core/error.ts:20`,
+       `:35`); lithic-node v0.143.0 reads none. So the AN parity case
+       `wire.models.retrieve.request-id` stays `needsRealConfig`.
+     - Only `requestID` is added. AN's fifth constructor argument, `type`, is Anthropic's own and is
+       not written. Every class name and message is unchanged (P2).
 3. **Message.**
    - The message is the body's `message` field (stringified if it is not a string). If there is no such
      field, the whole body is serialised. If there is no body, the fallback message is used.
@@ -137,6 +148,21 @@ config key: Stainless had no knobs for the hierarchy.
    timeout subclass.
 4. Aborting an in-flight TypeScript request raises `APIUserAbortError`, and the request is not retried.
 
+- **Note, 2026-11-07 (M2a task 31, Gate M2-Q15).** The four acceptance items are the conformance
+  scenarios `f16-acceptance-1` to `-4` in `packages/conformance/scenarios/errors/`, on the `client-core`
+  fixture. Two more cover contracts 3 and 4: `f16-message-forms` (`404 {"code":1}`, the whole body
+  `404 {"detail":"x"}`, `404 status code (no body)` and `404 oops`) and `f16-last-attempt` (503, 503,
+  404 raises `not_found`).
+  - **The class is checked through a neutral key.** The harness's `IExpectedError` gained
+    `errorClass?: string`, and each driver reports `errorClass` for a status error: `bad_request`,
+    `authentication`, `permission_denied`, `not_found`, `conflict`, `unprocessable_entity`,
+    `rate_limit`, `internal_server`, or `api` for the base status error. The TypeScript driver maps
+    its class names to these keys, so acceptance 1 compares the status-to-class mapping (the
+    cross-target contract) while the class names stay shape (F20 policy rule 5). Connection, timeout,
+    abort and client errors report no key.
+  - Acceptance 1 runs with `max_retries: 0`; acceptance 3's timeout half uses the request options
+    `timeout: 200` and `max_retries: 0`; acceptance 4 aborts after 100 ms against a hung server.
+
 **M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`.
 - **Built** for TypeScript: `<Client>Error` > `APIError` > the status classes, with
@@ -145,6 +171,9 @@ config key: Stainless had no knobs for the hierarchy.
   errors carry no request ID, so requirement 2's `x-request-id` field and that part of acceptance 2
   fail until then. Adding the field is non-breaking; M2 decides it with the rest of F16, after checking
   other Stainless SDKs.
+  - **Note, 2026-11-07 (M2a task 31, D61).** The runtime reference is now Anthropic 0.85.0, not
+    lithic-node v0.143.0. The request ID is added in M2a (contract 2's note, M2-Q15), so requirement 2
+    and acceptance 2 hold for TypeScript.
 
 ---
 

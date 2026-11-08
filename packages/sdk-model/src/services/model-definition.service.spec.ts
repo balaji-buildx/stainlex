@@ -9,6 +9,7 @@ import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openap
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { ModelWireUse } from '../enums/model-wire-use.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
@@ -20,6 +21,7 @@ import { ModelExtensionService } from './model-extension.service.js';
 import { ModelDefinitionService } from './model-definition.service.js';
 import { ModelNamingService } from './model-naming.service.js';
 import { ModelReferenceService } from './model-reference.service.js';
+import { NamingOverrideExtensionService } from './naming-override-extension.service.js';
 import { NestedTypeNamingService } from './nested-type-naming.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SchemaExtensionService } from './schema-extension.service.js';
@@ -39,9 +41,12 @@ const configKeyOrderService = new ConfigKeyOrderService(new KeyPathService());
 const typeReferenceService = createTypeReferenceService(openapiModule);
 const schemaDiagnosticService = new SchemaDiagnosticService(openapiModule.specPointerService);
 const modelNamingService = new ModelNamingService();
+const namingOverrideExtensionService = new NamingOverrideExtensionService(schemaDiagnosticService);
 const schemaExtensionService = new SchemaExtensionService(
   schemaDiagnosticService,
   new TargetAttributeService(),
+  namingOverrideExtensionService,
+  openapiModule.referenceResolverService,
 );
 const modelAttributeService = new ModelAttributeService(
   new TargetAttributeService(),
@@ -71,7 +76,7 @@ const modelDefinitionService = new ModelDefinitionService({
   specPointerService: openapiModule.specPointerService,
   typeReferenceService,
   nestedTypeNamingService: new NestedTypeNamingService(new ModelNamingService()),
-  schemaExtensionService,
+  namingOverrideExtensionService,
   modelNamingService,
 });
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-model-definition-'));
@@ -140,6 +145,7 @@ async function resolveModels(
     sharedTypes: null,
     ownModelPointer: null,
     direction: null,
+    isMultipartBody: false,
   });
   return { declaredModels, definitions, diagnostics: collector.list() };
 }
@@ -393,6 +399,7 @@ describe('ModelDefinitionService', () => {
         isParamsForced: false,
         keepsGoParamsName: false,
         namingOverrides: [],
+        wireUse: ModelWireUse.response,
         properties: [
           {
             wireName: 'id',
@@ -409,9 +416,11 @@ describe('ModelDefinitionService', () => {
             description: null,
             paginationPurpose: null,
             excludedTargets: [],
+            example: null,
             deprecation: null,
             terraform: null,
             isReadOnly: false,
+            isWriteOnly: false,
           },
         ],
       },

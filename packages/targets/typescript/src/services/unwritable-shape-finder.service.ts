@@ -4,8 +4,6 @@ import {
   type ISdkModel,
   isParamsField,
   isPositionalArgument,
-  type TypeReference,
-  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import {
   type ITargetInspection,
@@ -13,9 +11,10 @@ import {
   UnwritableShapeKind,
 } from '@stainlex/writer-kit';
 
+import { keepFirst } from '../constants/keep-first.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
-import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
+import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { IUnwritableShapeFinderParts } from '../interfaces/i-unwritable-shape-finder-parts.js';
 
@@ -27,7 +26,9 @@ import type { IUnwritableShapeFinderParts } from '../interfaces/i-unwritable-sha
  * @remarks
  * Walks exactly what `TypeScriptWriter.write` writes: the package, the client, the resource layout,
  * every written method with its parameter and response types, every written model, the models
- * those types use, and the README examples. Each check lives beside the code that writes the
+ * those types use, and the README examples; and each written resource's websocket method, its path
+ * and its event and query types (F14), and its webhook-unwrap methods' key options and event
+ * unions (F17). Each check lives beside the code that writes the
  * shape (`list…Shapes` on the client, layout, method and type writers), so writing and refusing
  * read one rule.
  */
@@ -62,34 +63,32 @@ export class UnwritableShapeFinderService {
       ({ excludedTargets }) => !excludedTargets.includes(typescriptTarget),
     );
     const shapes = [
-      ...this.listPackageShapes(model),
       ...clientShapeService.listClientShapes(model),
       ...resourceLayoutService.listLayoutShapes(locations, model),
+      ...this.listWebSocketShapes(locations, model),
+      ...this.parts.webhookMethodService.listWebhookShapes(locations, model),
       ...methods.flatMap(({ shapes }) => shapes),
       ...writtenModels.flatMap((definition) => this.listModelShapes(definition, responseScope)),
+      ...writtenModels.flatMap((definition) => this.listParamFormHidingShapes(definition, model)),
       ...this.parts.namingOverrideShapeService.listClashShapes(model, writtenModels),
-      ...this.parts.resourceTypeDeclarationService.listExcludedModelShapes(locations, model),
+      ...this.parts.resourceTypeDeclarationService.listParamVariantClashShapes(locations, model),
+      ...this.parts.resourceTypeDeclarationService.listExcludedModelShapes(
+        locations,
+        model,
+        locations.flatMap((location) =>
+          this.parts.methodOwnedTypeService.listMethodOwnedModelNames(location, model),
+        ),
+      ),
     ];
     return {
-      shapes: this.keepFirst(shapes, ({ kind, specPointer, description }) =>
+      shapes: keepFirst(shapes, ({ kind, specPointer, description }) =>
         [kind, specPointer ?? '', description].join(' '),
       ),
-      warnings: this.keepFirst(
+      warnings: keepFirst(
         methods.flatMap(({ warnings }) => warnings),
         ({ specPointer, description }) => `${specPointer ?? ''} ${description}`,
       ),
     };
-  }
-
-  /** Keeps the first of the items that share a key, in order (P3). */
-  private keepFirst<TItem>(items: readonly TItem[], toKey: (item: TItem) => string): TItem[] {
-    const seen = new Set<string>();
-    return items.filter((item) => {
-      const key = toKey(item);
-      const isNew = !seen.has(key);
-      seen.add(key);
-      return isNew;
-    });
   }
 
   /**
@@ -115,24 +114,45 @@ export class UnwritableShapeFinderService {
     ];
   }
 
-  /** Lists a missing package name, which the generated tests import (G47-I3). */
-  private listPackageShapes(model: ISdkModel): IUnwritableShape[] {
-    const hasPackage = model.targetPackages.some(({ target }) => target === typescriptTarget);
-    return hasPackage
-      ? []
-      : [
-          toUnwritableShape(
-            UnwritableShapeKind.noPackageName,
-            null,
-            'the package: targets.typescript.package_name is not set',
+  /**
+   * Lists what the written resources' websocket methods cannot be written with (F14): their own
+   * shapes (`WebSocketFileService.listWebSocketShapes`), then what each event union and query,
+   * declared as a response type is, cannot hold, located at the method's config key.
+   */
+  private listWebSocketShapes(
+    locations: readonly IResourceLocation[],
+    model: ISdkModel,
+  ): IUnwritableShape[] {
+    const { methodOwnedTypeService, typePositionService, typeShapeService } = this.parts;
+    return [
+      ...this.parts.webSocketFileService.listWebSocketShapes(locations, model),
+      ...locations.flatMap((location) =>
+        methodOwnedTypeService
+          .listMethodOwnedTypes(location, model)
+          .flatMap(({ name, type, position, declaredKind, configKeyPath }) =>
+            typeShapeService.listDeclaredTypeShapes(
+              {
+                name,
+                type,
+                subject: `${declaredKind} ${name}`,
+                declaredKind,
+                specPointer: null,
+                configKeyPath,
+              },
+              typePositionService.buildScope(position, model.models),
+            ),
           ),
-        ];
+      ),
+    ];
   }
 
   /**
    * Lists what one written method cannot be written with: its own shapes, then its parameters'
    * types and its params type's nested types, then its response type's, then its tests'; and the
-   * Warnings its tests raise.
+   * Warnings its tests raise. A method refused for its request body (`nonJsonRequestBody`) is
+   * listed with its own and response shapes alone: its parameters may hold a file (F15), which is
+   * neither typed nor given a test value yet, so they are not inspected. The skip follows the
+   * refusal, so it ends wherever the refusal is lifted.
    */
   private inspectMethod(
     ownerPath: string,
@@ -140,14 +160,30 @@ export class UnwritableShapeFinderService {
     model: ISdkModel,
     responseScope: ITypeScope,
   ): ITargetInspection {
-    const { methodShapeService, typeShapeService, typeDeclarationService, typePositionService } =
-      this.parts;
+    const {
+      methodShapeService,
+      typeShapeService,
+      methodTypeDeclarationService,
+      typePositionService,
+    } = this.parts;
     const requestScope = typePositionService.changePosition(responseScope, TypePosition.request);
     const subject = `method ${ownerPath}.${method.name}`;
+    const methodShapes = methodShapeService.listMethodShapes(
+      ownerPath,
+      method,
+      model,
+      responseScope,
+    );
+    if (methodShapes.some(({ kind }) => kind === UnwritableShapeKind.nonJsonRequestBody)) {
+      return {
+        shapes: [...methodShapes, ...this.listResponseShapes(method, subject, responseScope)],
+        warnings: [],
+      };
+    }
     const fields = method.parameters.filter(isParamsField);
     const tests = this.parts.endpointTestFileService.inspectTests(ownerPath, method, model);
     const shapes = [
-      ...methodShapeService.listMethodShapes(ownerPath, method, model.casing, responseScope),
+      ...methodShapes,
       ...typeShapeService.listNestingShapes(
         subject,
         method.parameters.map(({ type }) => type),
@@ -160,7 +196,7 @@ export class UnwritableShapeFinderService {
         ? []
         : typeShapeService.listNestedShapes(
             method.paramsTypeName,
-            typeDeclarationService.toParamsProperties(fields),
+            methodTypeDeclarationService.toParamsProperties(fields),
             requestScope,
           )),
       ...this.listResponseShapes(method, subject, responseScope),
@@ -181,12 +217,12 @@ export class UnwritableShapeFinderService {
     subject: string,
     requestScope: ITypeScope,
   ): IUnwritableShape[] {
-    const { typeDeclarationService, typeShapeService, typePositionService } = this.parts;
+    const { methodTypeDeclarationService, typeShapeService, typePositionService } = this.parts;
     const responseScope = typePositionService.changePosition(requestScope, TypePosition.response);
     const { specPointer, responseType, paramsTypeName, paramsComposedModels } = method;
     const fields = method.parameters.filter(isParamsField);
     const paramsSource = {
-      properties: typeDeclarationService.toParamsProperties(fields),
+      properties: methodTypeDeclarationService.toParamsProperties(fields),
       additionalProperties: null,
       isClosed: false,
       composedModels: paramsComposedModels,
@@ -226,50 +262,20 @@ export class UnwritableShapeFinderService {
     subject: string,
     responseScope: ITypeScope,
   ): IUnwritableShape[] {
-    const { typeDeclarationService, typeShapeService } = this.parts;
     const { responseType, responseTypeName, specPointer } = method;
-    if (responseType === null) {
-      return [];
-    }
-    const nestedShapes = [
-      ...typeShapeService.listNestingShapes(
-        `the response of ${subject}`,
-        this.listResponseMemberTypes(responseType),
-        specPointer,
-      ),
-      ...(responseTypeName === null
-        ? []
-        : typeShapeService.listNestedShapes(
-            responseTypeName,
-            typeDeclarationService.toResponseHolders(responseType, specPointer),
-            responseScope,
-          )),
-    ];
-    if (responseTypeName === null || !typeDeclarationService.isInterfaceResponse(responseType)) {
-      return [
-        ...typeShapeService.listTypeShapes(responseType, `the response of ${subject}`, specPointer),
-        ...nestedShapes,
-      ];
-    }
-    const declared = `response type ${responseTypeName}`;
-    return [
-      ...typeShapeService.listMemberTypeShapes(declared, responseType, specPointer),
-      ...nestedShapes,
-    ];
-  }
-
-  /**
-   * Lists the types a response is made of, as its nesting is measured: an object's property types
-   * and its extra-properties type (a map is written in place, its values nested inside it), or the
-   * one type any other response is.
-   */
-  private listResponseMemberTypes(responseType: TypeReference): TypeReference[] {
-    if (responseType.kind !== TypeReferenceKind.object) {
-      return [responseType];
-    }
-    const { additionalProperties, properties } = responseType;
-    const propertyTypes = properties.map(({ type }) => type);
-    return additionalProperties === null ? propertyTypes : [...propertyTypes, additionalProperties];
+    return responseType === null
+      ? []
+      : this.parts.typeShapeService.listDeclaredTypeShapes(
+          {
+            name: responseTypeName,
+            type: responseType,
+            subject: `the response of ${subject}`,
+            declaredKind: 'response type',
+            specPointer,
+            configKeyPath: null,
+          },
+          responseScope,
+        );
   }
 
   /**
@@ -288,6 +294,30 @@ export class UnwritableShapeFinderService {
         ? this.listModelBodyShapes(definition, subject, specPointer, scope)
         : []),
     ];
+  }
+
+  /**
+   * Lists each nested type of a both-sided model's Param form named like a model a nested type of
+   * that namespace uses (`hiddenModel`; TS-2, OD-64, 110 review I1): inside `XParam`'s namespace,
+   * which names Param forms (`GroupRuleParam`), the name would resolve to the nested type. Only this
+   * kind is kept, because the nested types' members are X's, whose other shapes X's own check lists.
+   */
+  private listParamFormHidingShapes(
+    definition: IModelDefinition,
+    model: ISdkModel,
+  ): IUnwritableShape[] {
+    const { typePositionService, typeDeclarationService, typeShapeService } = this.parts;
+    const paramVariant = typePositionService.toParamVariant(definition, model.models);
+    if (paramVariant === null) {
+      return [];
+    }
+    return typeShapeService
+      .listNestedShapes(
+        paramVariant.name,
+        typeDeclarationService.toModelHolders(paramVariant),
+        typePositionService.buildScope(TypePosition.requestModel, model.models),
+      )
+      .filter(({ kind }) => kind === UnwritableShapeKind.hiddenModel);
   }
 
   /**

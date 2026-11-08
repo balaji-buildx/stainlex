@@ -1,0 +1,10 @@
+fixture: basic
+description: A sameAs on a response header past the one expected request.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: withResponse }]
+expect:
+  requests: [{ method: GET, path: /accounts/acc_1 }]
+  outcomes:
+    - response: { status: 200, headers: { request-id: { sameAs: 1 } } }
+divergences: []

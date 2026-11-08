@@ -1,0 +1,23 @@
+fixture: pagination
+description: 'F13 acceptance 3: a cursor_url scheme read from the Link header requests the rel="next" URL, not rel="prev", and stops when the header is absent.'
+client: {}
+routes:
+  - method: GET
+    path: /transfers
+    responses:
+      - action: respond
+        status: 200
+        headers:
+          Link: '<https://production.conformance.invalid/transfers?page=0>; rel="prev", <https://production.conformance.invalid/transfers?page=2>; rel="next"'
+        body: { data: [{ id: tr_1 }, { id: tr_2 }] }
+      - action: respond
+        status: 200
+        body: { data: [{ id: tr_3 }, { id: tr_4 }] }
+calls: [{ target: transfers.list, args: { limit: 2 }, mode: iterateAll }]
+expect:
+  requests:
+    - { method: GET, path: /transfers, rawQuery: limit=2 }
+    - { method: GET, path: /transfers, rawQuery: page=2 }
+  outcomes: [{ result: [{ id: tr_1 }, { id: tr_2 }, { id: tr_3 }, { id: tr_4 }] }]
+  origins: [https://production.conformance.invalid]
+divergences: []

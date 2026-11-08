@@ -155,7 +155,7 @@ describe('MethodTypeNamingService', () => {
 
     expect(model.resources[0]?.methods[0]?.paramsTypeName).toBe('AccountCreateParams');
     expect(notHonoured.map(({ message }) => message)).toEqual([
-      'x-stainless-param is not honoured yet (F8 (M2)); it would change the typescript output, which must match Stainless.',
+      'x-stainless-param is not honoured yet (F8 (phase 2)); it would change the typescript output, which must match Stainless.',
     ]);
   });
 

@@ -1,0 +1,8 @@
+fixture: basic
+description: A missing outcome that also expects a result.
+client: {}
+routes: []
+calls:
+  - { target: accounts.absent, mode: await }
+expect: { requests: [], outcomes: [{ missing: true, result: 1 }] }
+divergences: []

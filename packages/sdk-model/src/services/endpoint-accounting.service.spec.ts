@@ -15,8 +15,11 @@ import { describe, expect, it } from 'vitest';
 import { HttpMethod } from '../enums/http-method.enum.js';
 import { EndpointAccountingService } from './endpoint-accounting.service.js';
 import { EndpointShapeService } from './endpoint-shape.service.js';
+import { MediaTypeChoiceService } from './media-type-choice.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { buildInlineSdkModel } from './sdk-model-build.spec-support.js';
+import { TargetAttributeService } from './target-attribute.service.js';
+import { createUploadSchemaWalkService } from './type-reference.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
@@ -32,6 +35,12 @@ const endpointAccountingService = new EndpointAccountingService(
     openapiModule.specPointerService,
     openapiModule.referenceResolverService,
     new SchemaDiagnosticService(openapiModule.specPointerService),
+    new MediaTypeChoiceService(
+      new TargetAttributeService(),
+      new SchemaDiagnosticService(openapiModule.specPointerService),
+      openapiModule.specPointerService,
+      createUploadSchemaWalkService(openapiModule),
+    ),
   ),
 );
 const accountingDirectory = fileURLToPath(
@@ -82,6 +91,7 @@ describe('EndpointAccountingService', () => {
     const endpoints = endpointAccountingService.listEndpoints(
       await loadSpec(),
       new DiagnosticCollector(diagnosticCatalogue),
+      ['typescript'],
     );
 
     expect(endpoints.map((endpoint) => [endpoint.httpMethod, endpoint.path])).toEqual([
@@ -94,7 +104,7 @@ describe('EndpointAccountingService', () => {
   it('reports each unbound endpoint as Endpoint/NotConfigured and counts the bound ones', async () => {
     const spec = await loadSpec();
     const collector = new DiagnosticCollector(diagnosticCatalogue);
-    const endpoints = endpointAccountingService.listEndpoints(spec, collector);
+    const endpoints = endpointAccountingService.listEndpoints(spec, collector, ['typescript']);
 
     const configuredEndpointCount = endpointAccountingService.reportNotConfigured(
       spec,

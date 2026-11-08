@@ -41,6 +41,11 @@ export interface ISchemaContext extends ISpecContext {
    * declared model, which serves both and keeps every property.
    */
   direction: SchemaDirection | null;
+  /**
+   * Whether the schema is a `multipart/form-data` request body's, where a string with
+   * `format: binary` or `contentMediaType` is a file (F15); `false` everywhere else.
+   */
+  isMultipartBody: boolean;
   /** The SDK's casing, which every type name the walk infers is cased with (F7). */
   casing: ICasingModel;
   /**

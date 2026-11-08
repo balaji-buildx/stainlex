@@ -14,4 +14,25 @@ export interface ITestValueMatchScope {
    * and coerces to each type before validating (D3 I2).
    */
   isCoerced: boolean;
+  /**
+   * Whether a `oneOf` is matched only by a value that matches exactly one of its variants, as the
+   * mock requires; `false` reads it as an `anyOf`, as the candidates of a derived value are judged,
+   * so a value is never refused for a nested `oneOf` it only might break (T8b). A spec example is
+   * judged with `true` (M2c task 123).
+   */
+  isOneOfExclusive: boolean;
+  /**
+   * Whether an object may hold only the keys its TypeScript type writes, as the excess-property
+   * check of an object literal requires: no property the position leaves out (a `readOnly` one in a
+   * request, `TypePositionService.isPropertyWritten`) and no key an object of its own properties
+   * alone declares without typed extra properties. The mock accepts both, so only a spec example,
+   * written as it is, is judged with `true` (M2c task 138); a derived value never holds such a key.
+   */
+  isExcessPropertyRefused: boolean;
+  /**
+   * Whether a string's format is judged by its exact rule (`exactFormatPatterns`), as the mock
+   * checks it, rather than by its loose shape, which only ever refuses a value the mock refuses. Only
+   * a spec example, which must be one the mock accepts, is judged with `true` (M2c task 138).
+   */
+  isFormatExact: boolean;
 }

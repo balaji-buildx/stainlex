@@ -6,6 +6,7 @@ import { DiagnosticSeverity, type DiagnosticCollector } from '@stainlex/diagnost
 import { TargetCheckStep, type TargetWriterRegistryService } from '@stainlex/writer-kit';
 
 import { CheckCommandUnavailableException } from '../exceptions/check-command-unavailable.exception.js';
+import { MissingTargetWriterException } from '../exceptions/missing-target-writer.exception.js';
 import type { ICheckCommandOutcome } from '../interfaces/i-check-command-outcome.js';
 import type { ICheckCommandRequest } from '../interfaces/i-check-command-request.js';
 import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
@@ -75,14 +76,16 @@ export class CheckCommandRunnerService {
    * @param collector - receives a `LinterCommandError` or `TestCommandError` when the step fails.
    * @returns `true` when the step passed or the target declares no command for it, `false` when it
    *   failed.
-   * @throws CheckCommandUnavailableException when no writer is registered for the target or the
-   *   command's package is not installed with stainlex.
+   * @throws MissingTargetWriterException when no writer is registered for the target, an internal
+   *   fault (exit `3`).
+   * @throws CheckCommandUnavailableException when the command's package is not installed with
+   *   stainlex (exit `1`, ruling F-1).
    */
   async run(request: ICheckCommandRequest, collector: DiagnosticCollector): Promise<boolean> {
     const { target, step } = request;
     const writer = this.targetWriterRegistryService.find(target);
     if (writer === null) {
-      throw new CheckCommandUnavailableException(target, 'no target writer is registered for it');
+      throw new MissingTargetWriterException(target);
     }
     const checkCommand = writer.checkCommands.find((candidate) => candidate.step === step);
     if (checkCommand === undefined) {
@@ -96,6 +99,7 @@ export class CheckCommandRunnerService {
         environment: { ...plainOutputEnvironment, ...request.environment },
         timeoutMs: this.timeoutMs,
         outputLimitChars: outputEndChars,
+        isEnvironmentIsolated: false,
       }),
     );
     if (outcome.succeeded) {

@@ -1,0 +1,309 @@
+import {
+  auditedContractRows,
+  ConformanceDriverMissingException,
+  ConformanceRuntimeInvalidException,
+  ContractRow,
+  type IConformanceReport,
+  type IConformanceRequest,
+  type IScenarioResult,
+  type IStainlexCore,
+  ScenarioInvalidException,
+  ScenarioPatternUnmatchedException,
+} from '@stainlex/core';
+import { Ajv } from 'ajv';
+import { describe, expect, it } from 'vitest';
+
+import { laterPhaseCommands } from '../constants/later-phase-commands.constant.js';
+import { ExitCode } from '../enums/exit-code.enum.js';
+import { CliProgramService } from './cli-program.service.js';
+import {
+  CapturingReporter,
+  FakeHostProcess,
+  uncalledWorkspaceWatchAndConformanceMethods,
+} from './cli-program.spec-support.js';
+import { ExitCodeService } from './exit-code.service.js';
+
+/** One `stainlex conformance` run: its exit code, what it printed and what the pipeline was asked. */
+interface IConformanceCliRun {
+  exitCode: ExitCode;
+  stdout: string;
+  stderr: string;
+  requests: IConformanceRequest[];
+}
+
+/** Fails a spec loudly when a command other than `conformance` and `schema` reaches the pipeline. */
+function failUncalled(): never {
+  throw new Error('This spec expects only conformance and schema to run.');
+}
+
+/**
+ * A passing result in a row.
+ *
+ * @param row - the contract row.
+ * @param id - the scenario id.
+ */
+function createPassedResult(row: ContractRow, id: string): IScenarioResult {
+  return { id, fixture: 'basic', row, isPassed: true, failures: [] };
+}
+
+/** A run that passed every scenario of every audited row. */
+const passingReport: IConformanceReport = {
+  target: 'typescript',
+  runtime: null,
+  results: auditedContractRows.map((row) => createPassedResult(row, `${row}-1`)),
+  uncoveredRows: [],
+  isFailing: false,
+};
+
+/** A run with one passing and one failing scenario. */
+const failingReport: IConformanceReport = {
+  target: 'typescript',
+  runtime: null,
+  results: [
+    createPassedResult(ContractRow.retries, 'backoff'),
+    {
+      id: 'not-found',
+      fixture: 'basic',
+      row: ContractRow.errors,
+      isPassed: false,
+      failures: ['the status was 500, expected 404', 'no error class was thrown'],
+    },
+  ],
+  uncoveredRows: [],
+  isFailing: true,
+};
+
+/** An unfiltered run where every scenario passed but no scenario covers `webhooks`. */
+const uncoveredReport: IConformanceReport = {
+  target: 'typescript',
+  runtime: null,
+  results: auditedContractRows
+    .filter((row) => row !== ContractRow.webhooks)
+    .map((row) => createPassedResult(row, `${row}-1`)),
+  uncoveredRows: [ContractRow.webhooks],
+  isFailing: true,
+};
+
+/**
+ * Runs one command line against a fake pipeline whose `runConformance` answers with `answer`.
+ *
+ * @param args - the arguments after `stainlex`.
+ * @param answer - what `runConformance` returns, or the error it rejects with.
+ */
+async function runCli(
+  args: readonly string[],
+  answer: IConformanceReport | Error = passingReport,
+): Promise<IConformanceCliRun> {
+  const requests: IConformanceRequest[] = [];
+  const stainlexCore: IStainlexCore = {
+    version: '9.9.9',
+    build: failUncalled,
+    lint: failUncalled,
+    transformSpec: failUncalled,
+    configSchema: {},
+    stop: () => Promise.resolve(),
+    kill: () => undefined,
+    ...uncalledWorkspaceWatchAndConformanceMethods,
+    runConformance: (request) => {
+      requests.push(request);
+      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+    },
+  };
+  const reporter = new CapturingReporter();
+  const exitCode = await new CliProgramService(
+    () => stainlexCore,
+    reporter,
+    new ExitCodeService(),
+    new FakeHostProcess(),
+  ).run(['node', 'stainlex', ...args], '/work');
+  return { exitCode, stdout: reporter.stdout, stderr: reporter.stderr, requests };
+}
+
+describe('stainlex conformance', () => {
+  it('conformance is no longer a later-phase command', async () => {
+    const { exitCode, stdout, requests } = await runCli(['conformance', '--target', 'typescript']);
+
+    expect(laterPhaseCommands.map(({ name }) => name)).not.toContain('conformance');
+    expect(exitCode).toBe(ExitCode.success);
+    expect(requests).toEqual([{ target: 'typescript', scenarioPatterns: null, runtime: null }]);
+    expect(stdout).toBe(
+      [
+        ...auditedContractRows.map((row) => `PASS ${row}/${row}-1`),
+        '12 passed, 0 failed; rows covered 12/12',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  // The filtering itself is the core runner spec's `--scenario retries/* runs only that row`.
+  it('--scenario is repeatable and reaches the pipeline in order', async () => {
+    const report: IConformanceReport = {
+      target: 'typescript',
+      runtime: null,
+      results: [createPassedResult(ContractRow.retries, 'backoff')],
+      uncoveredRows: [],
+      isFailing: false,
+    };
+
+    const { exitCode, stdout, requests } = await runCli(
+      ['conformance', '--scenario', 'retries/*', '--target', 'typescript', '--scenario', 'slow'],
+      report,
+    );
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(requests).toEqual([
+      { target: 'typescript', scenarioPatterns: ['retries/*', 'slow'], runtime: null },
+    ]);
+    expect(stdout).toBe('PASS retries/backoff\n1 passed, 0 failed; rows covered 1/12\n');
+  });
+
+  it('a pattern matching nothing exits 2', async () => {
+    const { exitCode, stdout, stderr } = await runCli(
+      ['conformance', '--target', 'typescript', '--scenario', 'nope'],
+      new ScenarioPatternUnmatchedException(['nope']),
+    );
+
+    expect(exitCode).toBe(ExitCode.usage);
+    expect(stdout).toBe('');
+    expect(stderr).toContain("error: No conformance scenario matches 'nope'.");
+  });
+
+  it.each([
+    ['an unknown target', new ConformanceDriverMissingException('cobol', ['typescript'])],
+    [
+      'an invalid scenario',
+      new ScenarioInvalidException(
+        { file: 'packages/conformance/scenarios/retries/broken.yml', line: 3, column: 1 },
+        'the fixture is missing',
+      ),
+    ],
+  ])('%s exits 2 with the reason on stderr', async (_name, error) => {
+    const { exitCode, stdout, stderr } = await runCli(
+      ['conformance', '--target', 'typescript'],
+      error,
+    );
+
+    expect(exitCode).toBe(ExitCode.usage);
+    expect(stdout).toBe('');
+    expect(stderr).toBe(`error: ${error.message}\n`);
+  });
+
+  it('--help states the MB-14 pattern rule and what no --scenario means', async () => {
+    const { exitCode, stdout } = await runCli(['conformance', '--help']);
+    // Commander wraps help at the terminal width, so the words are compared without the wrapping.
+    const helpText = stdout.replaceAll(/\s+/g, ' ');
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(helpText).toContain('* matches any run of characters except /');
+    expect(helpText).toContain('(default: every scenario, with the row audit)');
+    expect(helpText).not.toContain('(default: [])');
+  });
+
+  it('--runtime reaches the pipeline, and the report names the runtime', async () => {
+    const report: IConformanceReport = { ...passingReport, runtime: 'bun 1.2.19' };
+
+    const pretty = await runCli(
+      ['conformance', '--target', 'typescript', '--runtime', '/tools/bun.exe'],
+      report,
+    );
+    const json = await runCli(
+      ['conformance', '--target', 'typescript', '--runtime', '/tools/bun.exe', '--format', 'json'],
+      report,
+    );
+
+    expect(pretty.requests).toEqual([
+      { target: 'typescript', scenarioPatterns: null, runtime: '/tools/bun.exe' },
+    ]);
+    expect(pretty.stdout.split('\n')[0]).toBe('runtime bun 1.2.19');
+    expect(JSON.parse(json.stdout)).toMatchObject({ runtime: 'bun 1.2.19' });
+  });
+
+  it('--runtime with a missing file exits 2', async () => {
+    const { exitCode, stdout, stderr } = await runCli(
+      ['conformance', '--target', 'typescript', '--runtime', '/tools/missing.exe'],
+      new ConformanceRuntimeInvalidException('/tools/missing.exe', 'no such file'),
+    );
+
+    expect(exitCode).toBe(ExitCode.usage);
+    expect(stdout).toBe('');
+    expect(stderr).toContain("error: The conformance runtime '/tools/missing.exe'");
+  });
+
+  it('--target is required', async () => {
+    const { exitCode, requests } = await runCli(['conformance']);
+
+    expect(exitCode).toBe(ExitCode.usage);
+    expect(requests).toEqual([]);
+  });
+
+  it('a failed scenario exits 1', async () => {
+    const { exitCode, stdout } = await runCli(
+      ['conformance', '--target', 'typescript'],
+      failingReport,
+    );
+
+    expect(exitCode).toBe(ExitCode.failed);
+    expect(stdout).toBe(
+      [
+        'PASS retries/backoff',
+        'FAIL errors/not-found',
+        '  the status was 500, expected 404',
+        '  no error class was thrown',
+        '1 passed, 1 failed; rows covered 1/12',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('an unfiltered run with no webhooks scenario reports uncoveredRows [webhooks] and exits 1', async () => {
+    const pretty = await runCli(['conformance', '--target', 'typescript'], uncoveredReport);
+    const json = await runCli(
+      ['conformance', '--target', 'typescript', '--format', 'json'],
+      uncoveredReport,
+    );
+
+    expect(pretty.exitCode).toBe(ExitCode.failed);
+    expect(pretty.stdout).toContain(
+      'UNCOVERED webhooks\n11 passed, 0 failed; rows covered 11/12\n',
+    );
+    expect(json.exitCode).toBe(ExitCode.failed);
+    expect(JSON.parse(json.stdout)).toMatchObject({
+      uncoveredRows: ['webhooks'],
+      isFailing: true,
+    });
+  });
+
+  it.each([
+    ['a passing run', passingReport],
+    ['a failed scenario', failingReport],
+    ['an uncovered row', uncoveredReport],
+  ])('--format json validates against schema --result: %s', async (_name, report) => {
+    const schema = await runCli(['schema', '--result']);
+    const conformance = await runCli(
+      ['conformance', '--target', 'typescript', '--format', 'json'],
+      report,
+    );
+
+    const validate = new Ajv({ allErrors: true }).compile(JSON.parse(schema.stdout) as object);
+    const document: unknown = JSON.parse(conformance.stdout);
+    const isValid = validate(document);
+
+    expect(validate.errors ?? []).toEqual([]);
+    expect(isValid).toBe(true);
+    expect(Object.keys(document as object)).toEqual([
+      'schemaVersion',
+      'target',
+      'runtime',
+      'results',
+      'uncoveredRows',
+      'isFailing',
+    ]);
+    expect(document).toMatchObject({
+      schemaVersion: 1,
+      target: 'typescript',
+      runtime: null,
+      results: report.results,
+      isFailing: report.isFailing,
+    });
+  });
+});

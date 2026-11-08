@@ -21,8 +21,11 @@ const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-const { typeScriptWriter } = createTypescriptModule();
+const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+  openapiModule,
+  configModule,
+);
+const { typeScriptWriter } = createTypescriptModule(modelNamingService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-index-signatures-'));
 
 /** One build of the index-signatures fixture: what the writer cannot write, and what it wrote. */
@@ -258,7 +261,7 @@ describe('objects with properties beside additionalProperties (F7, D41)', () => 
       kind: UnwritableShapeKind.indexSignatureConflict,
       specPointer,
       configKeyPath: null,
-      owner: 'F21 (M2)',
+      owner: 'F21 (phase 2)',
       description,
     });
 

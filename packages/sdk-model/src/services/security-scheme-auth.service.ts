@@ -7,17 +7,11 @@ import {
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { SpecPointerService } from '@stainlex/openapi';
 
-import {
-  configRoleByCredentialRole,
-  credentialRolesBySchemeKind,
-  exactlyOnceSchemeKinds,
-} from '../constants/credential-roles.constant.js';
-import type { CredentialRole } from '../enums/credential-role.enum.js';
 import { SecuritySchemeKind } from '../enums/security-scheme-kind.enum.js';
-import type { IClientOptionModel } from '../interfaces/i-client-option-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { ISecuritySchemeModel } from '../interfaces/i-security-scheme-model.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
+import type { SecuritySchemeSourceService } from './security-scheme-source.service.js';
 
 /** The `x-stainless-auth` keys and the JSON kind each value must be (F11). */
 const authKeyKinds: ReadonlyArray<[keyof ISecuritySchemeAuthConfig, string]> = [
@@ -40,11 +34,13 @@ export class SecuritySchemeAuthService {
    * @param specPointerService - writes and locates the extensions' pointers.
    * @param keyPathService - writes the config key paths a finding names.
    * @param schemaDiagnosticService - raises the findings located in the spec, once per pointer.
+   * @param securitySchemeSourceService - says which schemes are valid and why a name is unusable.
    */
   constructor(
     private readonly specPointerService: SpecPointerService,
     private readonly keyPathService: KeyPathService,
     private readonly schemaDiagnosticService: SchemaDiagnosticService,
+    private readonly securitySchemeSourceService: SecuritySchemeSourceService,
   ) {}
 
   /**
@@ -84,7 +80,7 @@ export class SecuritySchemeAuthService {
   /**
    * Reports each config `security_schemes.<name>.x-stainless-auth` that applies to no scheme the
    * client describes, which would otherwise change nothing silently (P1):
-   * `Security/SchemeNotFound` (Error) for a scheme the spec does not define, and
+   * `Security/SchemeNotFound` (Error) for a scheme no valid scheme of the spec or the config carries, and
    * `Config/NotYetHonoured` (Note: no generated output depends on it) for one no client option
    * supplies.
    *
@@ -95,43 +91,14 @@ export class SecuritySchemeAuthService {
     describedNames: readonly string[],
     context: IModelDeclarationContext,
   ): void {
-    const specSchemes = context.spec.document.components?.securitySchemes ?? {};
+    const schemes = this.securitySchemeSourceService.resolveSchemes(context);
     const configSchemes = context.config.security_schemes ?? {};
     for (const name of context.keyOrder.listChildNames(['security_schemes'])) {
       const hasAuth = configSchemes[name]?.['x-stainless-auth'] !== undefined;
       if (!hasAuth || describedNames.includes(name)) {
         continue;
       }
-      this.reportUnappliedAuth(name, Object.hasOwn(specSchemes, name), context);
-    }
-  }
-
-  /**
-   * Reports `Security/InvalidSchemeRole` (Error) for each option whose `auth.role` its scheme does
-   * not take and, for basic and OAuth2 schemes, for each role that not exactly one option supplies
-   * (F11, P1). A digest scheme takes no role: no target writes it.
-   *
-   * @param options - the client options, in source order.
-   * @param schemes - the schemes the options supply, each once.
-   * @param context - the config, its positions and the collector.
-   */
-  reportInvalidRoles(
-    options: readonly IClientOptionModel[],
-    schemes: readonly ISecuritySchemeModel[],
-    context: IModelDeclarationContext,
-  ): void {
-    for (const scheme of schemes) {
-      const roles = credentialRolesBySchemeKind[scheme.kind];
-      if (roles === undefined) {
-        continue;
-      }
-      const suppliers = options.filter(
-        ({ securitySchemeName }) => securitySchemeName === scheme.name,
-      );
-      const hasRoleNotTaken = this.reportRolesNotTaken(scheme, roles, suppliers, context);
-      if (!hasRoleNotTaken && exactlyOnceSchemeKinds.includes(scheme.kind)) {
-        this.reportRolesNotOnceSupplied(scheme, roles, suppliers, context);
-      }
+      this.reportUnappliedAuth(name, schemes.has(name), context);
     }
   }
 
@@ -162,80 +129,6 @@ export class SecuritySchemeAuthService {
     }
   }
 
-  /**
-   * Reports each option of a scheme whose role the scheme's kind does not take.
-   *
-   * @returns whether any option was reported.
-   */
-  private reportRolesNotTaken(
-    scheme: ISecuritySchemeModel,
-    roles: readonly CredentialRole[],
-    suppliers: readonly IClientOptionModel[],
-    context: IModelDeclarationContext,
-  ): boolean {
-    const roleNames = roles.map((role) => configRoleByCredentialRole[role]).join(' and ');
-    let hasRoleNotTaken = false;
-    for (const option of suppliers) {
-      const { credentialRole } = option;
-      if (credentialRole !== null && !roles.includes(credentialRole)) {
-        hasRoleNotTaken = true;
-        this.reportRole(
-          option,
-          `${scheme.name} is a ${scheme.kind} scheme, which takes the roles ${roleNames}; ${option.name} supplies ${configRoleByCredentialRole[credentialRole]}.`,
-          context,
-        );
-      }
-    }
-    return hasRoleNotTaken;
-  }
-
-  /**
-   * Reports each role a scheme needs that not exactly one option supplies, at the second option
-   * that supplies it, or at the scheme's first option when none does.
-   */
-  private reportRolesNotOnceSupplied(
-    scheme: ISecuritySchemeModel,
-    roles: readonly CredentialRole[],
-    suppliers: readonly IClientOptionModel[],
-    context: IModelDeclarationContext,
-  ): void {
-    for (const role of roles) {
-      const supplying = suppliers.filter(({ credentialRole }) => credentialRole === role);
-      const target = supplying[1] ?? suppliers[0];
-      if (supplying.length !== 1 && target !== undefined) {
-        this.reportRole(
-          target,
-          `${scheme.name} needs exactly one option with the role ${configRoleByCredentialRole[role]}; ${supplying.length} supply it.`,
-          context,
-        );
-      }
-    }
-  }
-
-  /** Raises one `Security/InvalidSchemeRole` at the option's `auth.role`, else its `auth.security_scheme`. */
-  private reportRole(
-    option: IClientOptionModel,
-    message: string,
-    context: IModelDeclarationContext,
-  ): void {
-    const hasRole = context.config.client_settings?.opts?.[option.name]?.auth?.role !== undefined;
-    const keyPath = this.keyPathService.format([
-      'client_settings',
-      'opts',
-      option.name,
-      'auth',
-      hasRole ? 'role' : 'security_scheme',
-    ]);
-    context.collector.add({
-      code: 'Security/InvalidSchemeRole',
-      severity: DiagnosticSeverity.error,
-      message: `${keyPath}: ${message}`,
-      location: { spec: null, config: context.configDocument.positions.positionOf(keyPath) },
-      target: null,
-      fix: 'Give each option of the scheme one of its roles with auth.role, each role once.',
-    });
-  }
-
   /** Reports one config `x-stainless-auth` that applies to no scheme the client describes. */
   private reportUnappliedAuth(
     name: string,
@@ -243,15 +136,26 @@ export class SecuritySchemeAuthService {
     context: IModelDeclarationContext,
   ): void {
     const keyPath = this.keyPathService.format(['security_schemes', name, 'x-stainless-auth']);
+    const location = { spec: null, config: context.configDocument.positions.positionOf(keyPath) };
+    if (isInSpec) {
+      context.collector.add({
+        code: 'Config/NotYetHonoured',
+        severity: DiagnosticSeverity.note,
+        message: `${keyPath} is not honoured: no client option supplies ${name}, so no generated output depends on it.`,
+        location,
+        target: null,
+        fix: null,
+      });
+      return;
+    }
+    const { reason, fix } = this.securitySchemeSourceService.describeMissingScheme(name, context);
     context.collector.add({
-      code: isInSpec ? 'Config/NotYetHonoured' : 'Security/SchemeNotFound',
-      severity: isInSpec ? DiagnosticSeverity.note : DiagnosticSeverity.error,
-      message: isInSpec
-        ? `${keyPath} is not honoured: no client option supplies ${name}, so no generated output depends on it.`
-        : `${keyPath} names the security scheme ${name}, which the spec's components.securitySchemes does not define.`,
-      location: { spec: null, config: context.configDocument.positions.positionOf(keyPath) },
+      code: 'Security/SchemeNotFound',
+      severity: DiagnosticSeverity.error,
+      message: `${keyPath} names the security scheme ${name}, ${reason}.`,
+      location,
       target: null,
-      fix: null,
+      fix,
     });
   }
 

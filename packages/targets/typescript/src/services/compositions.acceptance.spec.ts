@@ -21,8 +21,11 @@ const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-const { typeScriptWriter } = createTypescriptModule();
+const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+  openapiModule,
+  configModule,
+);
+const { typeScriptWriter } = createTypescriptModule(modelNamingService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-compositions-'));
 
 /** One build of the compositions fixture: what the writer cannot write, and what it wrote. */
@@ -133,18 +136,20 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
     );
   });
 
-  it('a body composing Base extends Base in its params and sends Base fields in the test', async () => {
+  it('a body composing Base, which Account also composes, extends BaseParam in its params (TS-2) and sends Base fields in the test', async () => {
     const { files } = await buildCompositionFixture('stainless.yml');
     const accounts = readWritten(files, 'src/resources/accounts.ts');
     const test = readWritten(files, 'tests/api-resources/accounts.test.ts');
 
     expect(accounts).toContain(
-      'export interface AccountCreateParams extends Base {\n  nickname?: string;\n}',
+      'export interface AccountCreateParams extends BaseParam {\n  nickname?: string;\n}',
     );
     expect(accounts).toContain(
       'create(body: AccountCreateParams, options?: RequestOptions): APIPromise<Account> {',
     );
-    expect(accounts).toContain("return this._client.post('/accounts', { body, ...options });");
+    expect(accounts).toContain(
+      "return this._client.post('/accounts', { body, ...options, __security: {} });",
+    );
     expect(test).toContain("client.accounts.create({ name: 'name' })");
     expect(test).toContain("client.accounts.create({ name: 'name', nickname: 'nickname' })");
   });
@@ -196,8 +201,10 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
 
     expect(unwritableShapes).toEqual([]);
     expect(accounts).toContain('const { limit, ...body } = params ?? {};');
-    expect(accounts).toContain("'/lookups', { query: { limit }, body, ...options }");
-    expect(accounts).toContain('/**\n   * Query param:\n   */\n  limit?: number;');
+    expect(accounts).toContain(
+      "'/lookups', { query: { limit }, body, ...options, __security: {} }",
+    );
+    expect(accounts).toContain('/**\n   * Query param\n   */\n  limit?: number;');
     expect(compileStrictly(files, temporaryDirectory, 'compositions')).toEqual({
       status: 0,
       output: '',
@@ -215,7 +222,7 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
 
-  it('a conflicting property stays refused, owner F21 (M2)', async () => {
+  it('a conflicting property stays refused, owner F21 (phase 2)', async () => {
     const { unwritableShapes } = await buildCompositionFixture('conflict.stainless.yml');
 
     expect(unwritableShapes).toEqual([
@@ -223,7 +230,7 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
         kind: UnwritableShapeKind.intersection,
         specPointer: '/components/schemas/ConflictedAccount',
         configKeyPath: null,
-        owner: 'F21 (M2)',
+        owner: 'F21 (phase 2)',
         description:
           'model ConflictedAccount: property name is declared with different types by Base (string), its own properties (number)',
       },
@@ -246,7 +253,7 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
     });
   });
 
-  it('refuses, in what a test sends, an allOf of scalars that no one value satisfies (P5)', async () => {
+  it('refuses, in what a test sends, an allOf of scalars that no one value satisfies, but not one composed with an object, array or union part (P5, task 124)', async () => {
     const { unwritableShapes, files } = await buildCompositionFixture(
       'stainless.yml',
       'refused-scalar-compositions',
@@ -255,19 +262,15 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
       kind: UnwritableShapeKind.unsatisfiableComposition,
       specPointer,
       configKeyPath: null,
-      owner: 'F35 (M2)',
+      owner: 'F35 (phase 2)',
       description: `${subject}: ${reason}, so no test value satisfies every part`,
     });
     const model = (name: string, reason: string): IUnwritableShape =>
       refused(`model ${name}`, `/components/schemas/${name}`, reason);
-    const mixed = 'a scalar is composed with an object, array, union or model part';
 
     expect(unwritableShapes).toEqual([
-      model('StringAndList', mixed),
-      model('StringAndUnion', mixed),
       model('StringAndCount', 'its scalar parts are of different types'),
       model('DisjointKinds', 'its enums and constants share no value'),
-      model('StringAndObject', mixed),
       refused(
         'parameter inline_count of method rules.list',
         '/paths/~1rules/get/parameters/5',

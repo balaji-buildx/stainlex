@@ -20,8 +20,11 @@ const fixtureRoot = fileURLToPath(
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-const { typeScriptWriter } = createTypescriptModule();
+const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+  openapiModule,
+  configModule,
+);
+const { typeScriptWriter } = createTypescriptModule(modelNamingService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-test-values-'));
 
 /** One build of a test-values fixture: what the writer cannot write, and what it wrote. */
@@ -127,16 +130,16 @@ describe('test values that respect the spec (F35, D41)', () => {
       kind: UnwritableShapeKind.testValue,
       specPointer,
       configKeyPath: null,
-      owner: 'F35 (M2)',
+      owner: 'F35 (phase 2)',
       description: `${description}, so no test value satisfies the spec`,
     });
     const patternReason =
-      'a string whose pattern ^(a)\\1$ holds a lookaround, a back-reference, a Unicode property, or lengths the generator cannot reach';
+      'a string whose pattern ^(a)\\1$ holds a lookaround, a back-reference, a Unicode property or a class the generator writes no value for';
 
     expect(unwritableShapes).toEqual([
       refused(
         '/paths/~1items/get/parameters/0',
-        'parameter lookahead of method items.list: lookahead is a string whose pattern ^(?=.*\\d)[a-z0-9]+$ holds a lookaround, a back-reference, a Unicode property, or lengths the generator cannot reach',
+        'parameter lookahead of method items.list: lookahead is a string whose pattern ^(?=.*\\d)[a-z0-9]+$ holds a lookaround, a back-reference, a Unicode property or a class the generator writes no value for',
       ),
       refused(
         '/paths/~1items/get/parameters/1',
@@ -150,7 +153,7 @@ describe('test values that respect the spec (F35, D41)', () => {
         kind: UnwritableShapeKind.unsatisfiableComposition,
         specPointer: '/paths/~1items/get/parameters/3',
         configKeyPath: null,
-        owner: 'F35 (M2)',
+        owner: 'F35 (phase 2)',
         description:
           "parameter disjoint_lists of method items.list: its list parts' items conflict: its enums and constants share no value, so no test value satisfies every part",
       },
@@ -158,7 +161,7 @@ describe('test values that respect the spec (F35, D41)', () => {
         kind: UnwritableShapeKind.unsatisfiableComposition,
         specPointer: '/paths/~1items/get/parameters/4',
         configKeyPath: null,
-        owner: 'F35 (M2)',
+        owner: 'F35 (phase 2)',
         description:
           'parameter list_with_fields of method items.list: a list is composed with own properties, so no test value satisfies every part',
       },
@@ -166,7 +169,7 @@ describe('test values that respect the spec (F35, D41)', () => {
         kind: UnwritableShapeKind.unsatisfiableComposition,
         specPointer: '/paths/~1items/get/parameters/5',
         configKeyPath: null,
-        owner: 'F35 (M2)',
+        owner: 'F35 (phase 2)',
         description:
           'parameter crossed_unions of method items.list: its parts are not all objects, lists or scalars, so no test value satisfies every part',
       },
@@ -239,5 +242,44 @@ describe('a declared model that is a lone allOf of another model with a required
     const { unwritableShapes } = await buildFixture('alias-required-cycle');
 
     expect(unwritableShapes.map(({ kind }) => kind)).toContain(UnwritableShapeKind.aliasCycle);
+  });
+});
+
+describe('test values taken from valid spec examples first (F35, M2c task 123, Gate M2-Q43)', () => {
+  it('uses a path parameter’s example, a 3.1 examples[0], an object property’s example, and drops an example outside maxLength', async () => {
+    const { unwritableShapes, files } = await buildFixture('test-value-examples');
+    const test = files.find((file) => file.path === 'tests/api-resources/buckets.test.ts')?.content;
+
+    expect(unwritableShapes).toEqual([]);
+    expect(test).toContain("client.buckets.retrieve('my-data-bucket')");
+    expect(test).toContain("region: 'eu-west-1'");
+    expect(test).toContain("label: 'label'");
+    expect(test).not.toContain('far-too-long-label');
+    expect(test).toContain("settings: { owner: 'data-team' }");
+  });
+
+  it('does not use an example that matches two variants of a oneOf', async () => {
+    const { files } = await buildFixture('test-value-examples');
+    const test = files.find((file) => file.path === 'tests/api-resources/buckets.test.ts')?.content;
+
+    expect(test).not.toContain("size: 'ab'");
+  });
+
+  it('never writes an example into the SDK’s types', async () => {
+    const { files } = await buildFixture('test-value-examples');
+    const resource = files.find((file) => file.path === 'src/resources/buckets.ts')?.content;
+
+    expect(resource).not.toContain('my-data-bucket');
+    expect(resource).not.toContain('data-team');
+  });
+});
+
+describe('test values taken from examples through a $ref (M2c task 123, OD-57)', () => {
+  it('uses the example of a $ref property’s component, and of a declared model’s property', async () => {
+    const { files } = await buildFixture('test-value-examples');
+    const test = files.find((file) => file.path === 'tests/api-resources/buckets.test.ts')?.content;
+
+    expect(test).toContain("target: 'ref-bucket'");
+    expect(test).toContain("bucket: { name: 'my-data-bucket' }");
   });
 });

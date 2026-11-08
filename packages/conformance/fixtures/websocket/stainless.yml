@@ -1,0 +1,16 @@
+organization: { name: conformance }
+environments:
+  production: https://api.conformance.invalid
+client_settings:
+  opts:
+    api_key: { type: string, auth: { security_scheme: ApiKeyAuth } }
+resources:
+  realtime:
+    methods:
+      connect:
+        type: websocket
+        path: /realtime
+        client_event_schema_uri: '#/components/schemas/ClientEvent'
+        server_event_schema_uri: '#/components/schemas/ServerEvent'
+targets:
+  typescript: { package_name: conformance-websocket }

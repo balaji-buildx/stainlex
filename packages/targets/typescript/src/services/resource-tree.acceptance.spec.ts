@@ -11,7 +11,13 @@ import {
   type IDiagnostic,
 } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
-import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
+import {
+  createSdkModelModule,
+  type ISdkModel,
+  type IWebhookUnwrapMethodModel,
+  PrimitiveKind,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -27,8 +33,11 @@ const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-const { typeScriptWriter } = createTypescriptModule();
+const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+  openapiModule,
+  configModule,
+);
+const { typeScriptWriter } = createTypescriptModule(modelNamingService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-resource-tree-'));
 
 /** One build of the resource-tree fixture: its SDK model and every finding. */
@@ -164,10 +173,11 @@ describe('the resource tree in TypeScript (F6)', () => {
     );
   });
 
-  it("tests import from 'acme'", async () => {
+  it("endpoint tests import from 'acme'", async () => {
     const files = await typeScriptWriter.write((await buildModel()).model, context);
 
-    const testFiles = files.filter(({ path }) => path.startsWith('tests/'));
+    // The client-core runtime tests (task 125) import from `../src/internal`, as AN's do.
+    const testFiles = files.filter(({ path }) => path.startsWith('tests/api-resources/'));
     expect(testFiles.length).toBeGreaterThan(0);
     for (const file of testFiles) {
       expect(file.content, file.path).toContain("import Acme from 'acme';");
@@ -302,6 +312,26 @@ describe('the resource tree in TypeScript (F6)', () => {
     ).toMatch(/fooBar is already a member/);
   });
 
+  it('lists a top-level resource named like a member of the client base, such as fetch', async () => {
+    const config = readFixtureConfig().replace(
+      'targets:',
+      ['  fetch:', '    methods:', '      list: get /accounts/internal', 'targets:'].join('\n'),
+    );
+    const { model } = await buildModel(config);
+
+    const shape = requireShape(
+      typeScriptWriter.findUnwritableShapes(model),
+      UnwritableShapeKind.clientMemberCollision,
+    );
+    expect(shape).toEqual({
+      kind: UnwritableShapeKind.clientMemberCollision,
+      specPointer: null,
+      configKeyPath: 'resources.fetch',
+      owner: 'F21 (phase 2)',
+      description: 'resource fetch: fetch is already a member of the client class',
+    });
+  });
+
   it('lists a custom resource until F37, rather than writing it', async () => {
     const config = readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8').replace(
       '    description: Accounts hold money.',
@@ -318,5 +348,169 @@ describe('the resource tree in TypeScript (F6)', () => {
         description: 'resource accounts: custom: true hands it to custom code',
       }),
     ]);
+  });
+
+  it('Acme.Accounts is the Accounts class: assigned after the class and exported from its namespace', async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+    const client = contentOf(files, 'src/client.ts');
+
+    expect(client).toMatch(
+      /\n}\n\nAcme\.Accounts = API\.Accounts;\n\nexport declare namespace Acme \{/,
+    );
+    expect(client).toContain('  export import Accounts = API.Accounts;');
+    expect(client).not.toContain('Acme.Cards =');
+  });
+
+  it("Acme.Account is a type usable as Acme.Account: the namespace lists exactly the index's exports, in order", async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+    const indexNames = [
+      ...contentOf(files, 'src/resources/index.ts').matchAll(/export \{([^}]*)\} from/g),
+    ].flatMap(([, bindings]) =>
+      (bindings ?? '')
+        .split(',')
+        .map((binding) => binding.trim().replace(/^type /, ''))
+        .filter((name) => name !== ''),
+    );
+    const namespaceBody = /export declare namespace Acme \{\n([\s\S]*?)\n\}/.exec(
+      contentOf(files, 'src/client.ts'),
+    )?.[1];
+    const namespaceNames = [
+      ...(namespaceBody ?? '').matchAll(/export (?:import|type) (\w+) = (\w+)\.\1;/g),
+    ].map(([, name, holder]) => `${holder ?? ''}.${name ?? ''}`);
+
+    expect(namespaceBody).toContain('export type Account = API.Account;');
+    expect(namespaceNames).toEqual([
+      'Opts.RequestOptions',
+      ...indexNames.map((name) => `API.${name}`),
+    ]);
+    expect(indexNames).toEqual(expect.arrayContaining(['Accounts', 'Account', 'HealthResponse']));
+  });
+
+  it('src/index.ts exports BaseAcme beside type ClientOptions; Logger and LogLevel come from src/client.ts alone, as in AN (OD-56)', async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+
+    expect(contentOf(files, 'src/index.ts')).toContain(
+      "export { Acme, BaseAcme, type ClientOptions } from './client';",
+    );
+    expect(contentOf(files, 'src/index.ts')).not.toContain('Logger');
+    expect(contentOf(files, 'src/client.ts')).toContain(
+      "export type { Logger, LogLevel } from './internal/utils/log';",
+    );
+  });
+
+  it('a compile check: const x: Acme.Account = … compiles beside Acme.Accounts, Acme.RequestOptions and Logger', async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+    const consumer: IOutputFile = {
+      path: 'src/namespace-consumer.ts',
+      content: [
+        "import { Acme } from './index';",
+        "import type { Logger, LogLevel } from './client';",
+        '',
+        "const x: Acme.Account = { id: 'acc_1' };",
+        'const accounts: Acme.Accounts = new Acme.Accounts(new Acme());',
+        'const options: Acme.RequestOptions = { timeout: 1 };',
+        "const level: LogLevel = 'warn';",
+        'const logger: Logger | null = null;',
+        'export const used = [x, accounts, options, level, logger, Acme.Accounts];',
+        '',
+      ].join('\n'),
+    };
+
+    expect(compileStrictly([...files, consumer], temporaryDirectory)).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
+  it("writes AN's root modules as re-exports, so <pkg>/error, /uploads, /resources, /streaming, /resource, /api-promise and /pagination resolve", async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+
+    for (const name of ['api-promise', 'error', 'pagination', 'resource', 'streaming', 'uploads']) {
+      expect(contentOf(files, `src/${name}.ts`)).toContain(
+        `/**\n * @deprecated Import from ./core/${name} instead\n */\nexport * from './core/${name}';\n`,
+      );
+    }
+    expect(contentOf(files, 'src/resources.ts')).toMatch(
+      /\n\nexport \* from '\.\/resources\/index';\n$/,
+    );
+  });
+
+  it('lists a model the root index re-exports named like a fixed member of the client namespace, such as RequestOptions (OD-56)', async () => {
+    const { model } = await buildModel();
+    const renamed: ISdkModel = {
+      ...model,
+      models: model.models.map((definition) =>
+        definition.name === 'Account' ? { ...definition, name: 'RequestOptions' } : definition,
+      ),
+    };
+
+    expect(typeScriptWriter.findUnwritableShapes(renamed)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: UnwritableShapeKind.clientMemberCollision,
+          owner: 'F21 (phase 2)',
+          description:
+            'model RequestOptions: RequestOptions is already a member of the client namespace',
+        }),
+      ]),
+    );
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+  });
+
+  it.each(['Errors', 'JSONLDecoder', 'Stream', 'VERSION'])(
+    'lists a model named %s, a binding the client file imports, as clientMemberCollision (task 116)',
+    async (name) => {
+      const { model } = await buildModel();
+      const renamed: ISdkModel = {
+        ...model,
+        models: model.models.map((definition) =>
+          definition.name === 'Account' ? { ...definition, name } : definition,
+        ),
+      };
+
+      expect(typeScriptWriter.findUnwritableShapes(renamed)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            kind: UnwritableShapeKind.clientMemberCollision,
+            owner: 'F21 (phase 2)',
+            description: `model ${name}: ${name} collides with a runtime export of the SDK`,
+          }),
+        ]),
+      );
+    },
+  );
+
+  it('no longer refuses a webhook-unwrap method, now F17 writes it (task 80)', async () => {
+    const { model } = await buildModel();
+    const webhookMethod: IWebhookUnwrapMethodModel = {
+      name: 'unwrap',
+      event: {
+        kind: TypeReferenceKind.primitive,
+        primitive: PrimitiveKind.unknown,
+        format: null,
+        constraints: null,
+        isNullable: false,
+        isRecursionCut: false,
+      },
+      discriminator: null,
+      key: null,
+      description: null,
+      summary: null,
+      deprecation: null,
+      excludedTargets: [],
+      configKeyPath: 'resources.accounts.methods.unwrap',
+      eventSpecPointers: [],
+    };
+    const withWebhooks = (excludedTargets: readonly string[]): ISdkModel => ({
+      ...model,
+      resources: model.resources.map((resource) =>
+        resource.name === 'accounts'
+          ? { ...resource, webhookUnwrapMethods: [{ ...webhookMethod, excludedTargets }] }
+          : resource,
+      ),
+    });
+
+    expect(typeScriptWriter.findUnwritableShapes(withWebhooks([]))).toEqual([]);
+    expect(typeScriptWriter.findUnwritableShapes(withWebhooks(['typescript']))).toEqual([]);
   });
 });

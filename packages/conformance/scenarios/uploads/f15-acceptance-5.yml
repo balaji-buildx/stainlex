@@ -1,0 +1,25 @@
+fixture: uploads
+description: 'F15 acceptance 5 (MB-17): a 32 MiB PDF download is written to disk as it arrives; its first 1 MiB is on disk while the server holds the rest back, so a buffering client would hang.'
+client: {}
+routes:
+  - method: GET
+    path: /files/file_1/content
+    responses:
+      - action: binary
+        status: 200
+        headers: { content-type: application/pdf }
+        binary: { size: 33554432, chunkSize: 65536, hangAfterBytes: 1048576 }
+calls:
+  - { target: files.download, args: { file_id: file_1 }, mode: downloadToFile, readBytes: 1048576 }
+expect:
+  requests:
+    - method: GET
+      path: /files/file_1/content
+      rawQuery: ''
+      headers: { accept: { equals: application/pdf } }
+  outcomes:
+    - result:
+        bytesWritten: 1048576
+        sha256: 631b84027d6b9e52b539c4e8373622d23032dfadc64d60af87339c9037e4f769
+  origins: [https://api.conformance.invalid]
+divergences: []

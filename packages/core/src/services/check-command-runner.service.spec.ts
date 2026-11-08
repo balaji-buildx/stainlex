@@ -6,7 +6,9 @@ import {
   DiagnosticCollector,
   DiagnosticSeverity,
   diagnosticCatalogue,
+  DomainException,
 } from '@stainlex/diagnostics';
+import { ModelNamingService } from '@stainlex/sdk-model';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
   type ITargetWriter,
@@ -16,6 +18,7 @@ import {
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { CheckCommandUnavailableException } from '../exceptions/check-command-unavailable.exception.js';
+import { MissingTargetWriterException } from '../exceptions/missing-target-writer.exception.js';
 import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
@@ -30,7 +33,7 @@ const commandTimeoutMs = 45_000;
 const childProcessService = new ChildProcessService(new EnvService(), 1_000);
 
 describe('CheckCommandRunnerService', () => {
-  const { typeScriptWriter } = createTypescriptModule();
+  const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
   const runner = new CheckCommandRunnerService(
     new TargetWriterRegistryService([typeScriptWriter]),
     childProcessService,
@@ -387,18 +390,20 @@ describe('CheckCommandRunnerService', () => {
     },
   );
 
-  it('is an internal fault, not a finding, when no writer is registered for the target', async () => {
-    await expect(
-      runner.run(
-        {
-          target: 'python',
-          step: TargetCheckStep.lint,
-          workingDirectory: outputPath,
-          environment: {},
-        },
-        collector,
-      ),
-    ).rejects.toBeInstanceOf(CheckCommandUnavailableException);
+  it('is an internal fault, not a DomainException, when no writer is registered for the target', async () => {
+    const outcome = runner.run(
+      {
+        target: 'python',
+        step: TargetCheckStep.lint,
+        workingDirectory: outputPath,
+        environment: {},
+      },
+      collector,
+    );
+
+    await expect(outcome).rejects.toBeInstanceOf(MissingTargetWriterException);
+    await expect(outcome).rejects.not.toBeInstanceOf(DomainException);
+    await expect(outcome).rejects.toThrow(/python target: no target writer is registered/);
   });
 
   it('returns true when the target declares no command for the step', async () => {
@@ -431,30 +436,35 @@ describe('CheckCommandRunnerService', () => {
     expect(collector.list()).toEqual([]);
   });
 
-  it('is an internal fault when the declared command is not installed in stainlex', async () => {
-    const strangeWriter: ITargetWriter = {
+  it('a missing tsc is CheckCommandUnavailable with exit code 1', async () => {
+    const missingTscWriter: ITargetWriter = {
       ...typeScriptWriter,
-      target: 'strange',
-      checkCommands: [{ step: TargetCheckStep.lint, command: 'no-such-package/bin/run', args: [] }],
+      target: 'missing-tsc',
+      checkCommands: [
+        { step: TargetCheckStep.lint, command: 'no-such-typescript/bin/tsc', args: [] },
+      ],
       write: typeScriptWriter.write.bind(typeScriptWriter),
       inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
     };
-    const strangeRunner = new CheckCommandRunnerService(
-      new TargetWriterRegistryService([strangeWriter]),
+    const missingTscRunner = new CheckCommandRunnerService(
+      new TargetWriterRegistryService([missingTscWriter]),
       childProcessService,
       commandTimeoutMs,
     );
 
-    await expect(
-      strangeRunner.run(
-        {
-          target: 'strange',
-          step: TargetCheckStep.lint,
-          workingDirectory: outputPath,
-          environment: {},
-        },
-        collector,
-      ),
-    ).rejects.toBeInstanceOf(CheckCommandUnavailableException);
+    const outcome = missingTscRunner.run(
+      {
+        target: 'missing-tsc',
+        step: TargetCheckStep.lint,
+        workingDirectory: outputPath,
+        environment: {},
+      },
+      collector,
+    );
+
+    await expect(outcome).rejects.toBeInstanceOf(CheckCommandUnavailableException);
+    await expect(outcome).rejects.toBeInstanceOf(DomainException);
+    await expect(outcome).rejects.toMatchObject({ code: 'checkCommandUnavailable', exitCode: 1 });
+    await expect(outcome).rejects.toThrow(/no-such-typescript\/bin\/tsc is not installed/);
   });
 });

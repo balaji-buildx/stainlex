@@ -9,7 +9,7 @@
   "scripts": {
     "build": "tsc -b tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --root ../.. --project unit apps/cli/"
+    "test": "vitest run --root ../.. --project unit --project unit-process apps/cli/"
   },
   "dependencies": {
     "@stainlex/config": "workspace:*",

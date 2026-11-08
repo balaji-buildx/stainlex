@@ -5,8 +5,6 @@ import type { ISpecDocument } from '@stainlex/openapi';
 import { extensionCatalogue } from '../constants/extension-catalogue.constant.js';
 import { findSuccessStatus } from '../constants/openapi.constant.js';
 import { specDataKeys, specNodeChildren } from '../constants/spec-node-children.constant.js';
-import { ExtensionPlacement } from '../enums/extension-placement.enum.js';
-import { HonouredExtensionScope } from '../enums/honoured-extension-scope.enum.js';
 import { SpecNodeKind } from '../enums/spec-node-kind.enum.js';
 import type { IExtensionDefinition } from '../interfaces/i-extension-definition.js';
 import type { IExtensionFinding } from '../interfaces/i-extension-finding.js';
@@ -21,22 +19,6 @@ import { overrideSchemaName } from './extension-value.service.js';
 /** Every Stainless extension starts with this; one that is not catalogued is probably a typo. */
 const stainlessExtensionPrefix = 'x-stainless-';
 
-/** A component schema's pointer: `/components/schemas/<name>`, and nothing beneath it. */
-const componentSchemaPointerPattern = /^\/components\/schemas\/[^/]+$/;
-
-/** The nodes, beside a declared model's schema, that `x-stainless-skip` and its siblings exclude (D47). */
-const targetInclusionSiteKinds: readonly SpecNodeKind[] = [
-  SpecNodeKind.property,
-  SpecNodeKind.unionVariant,
-];
-
-/** The nodes, beside a declared model's schema, whose deprecation the SDK model reads (F6, F8). */
-const deprecationSiteKinds: readonly SpecNodeKind[] = [
-  SpecNodeKind.operation,
-  SpecNodeKind.property,
-  SpecNodeKind.unionVariant,
-];
-
 /**
  * Reads every `x-stainless-*` extension of a spec and checks it against F8's catalogue: where it
  * sits, what shape its value has, and whether stainlex acts on it yet (P1).
@@ -48,6 +30,9 @@ const deprecationSiteKinds: readonly SpecNodeKind[] = [
  * Each object is classified from where it sits (`specNodeChildren`), never by resolving a `$ref`.
  * The one exception is a component schema that a request body's media type points at, which holds
  * the `requestBodySchema` placement too, because that is how specs usually share a request body.
+ * The walk also records every node that uses a component schema by `$ref` (M2a task 9): a
+ * component's skip and deprecation are honoured only where every use is one the SDK model reads them
+ * for (`ExtensionScopeService`).
  *
  * Findings, per catalogued key:
  * 1. an `x-stainless-*` key nothing catalogues: `Config/UndocumentedKey`;
@@ -101,6 +86,11 @@ export class ExtensionScanService {
       parameterSchemaReferences: new Set(),
       successResponsePointers: new Set(),
       overriddenPointers: new Set(),
+      parameterContentSchemaPointers: new Set(),
+      useReferences: new Map(),
+      allOfOwnerKinds: new Map(),
+      pathParameterSchemaPointers: new Set(),
+      collapsedVariantPointers: new Set(),
     };
     this.collectSites(spec.bundledDocument, SpecNodeKind.root, [], walk);
     const writtenRoots = this.parts.specReachabilityService.listWrittenRoots(
@@ -113,7 +103,9 @@ export class ExtensionScanService {
         site.nodePointer,
       );
       const finding = this.judgeSite(site, walk, context, isWritten);
-      if (finding !== null) {
+      const key = `${finding?.code ?? ''} ${site.keyPointer}`;
+      if (finding !== null && !context.reportedSchemaFindings.has(key)) {
+        context.reportedSchemaFindings.add(key);
         collector.add({
           ...finding,
           location: this.parts.specPointerService.locateNode(spec.positions, site.keyPointer),
@@ -177,13 +169,15 @@ export class ExtensionScanService {
   }
 
   /**
-   * Records the `$ref` a request body's or a parameter's schema is written as, and an operation's
-   * success response.
+   * Records the `$ref` a request body's or a parameter's schema is written as, an operation's
+   * success response, every use of a component schema, the kind of a schema holding an `allOf`,
+   * and a path parameter's own schema.
    */
   private recordReferences(owner: IExtensionNode, walk: IExtensionWalk): void {
     if (owner.kind === SpecNodeKind.operation) {
       this.recordSuccessResponse(owner, walk);
     }
+    this.parts.componentUseService.recordUses(owner, walk);
     const reference = owner.node.$ref;
     if (typeof reference !== 'string') {
       return;
@@ -315,63 +309,9 @@ export class ExtensionScanService {
     context: IExtensionScanContext,
   ): boolean {
     const honoured = this.honouredExtensions.find(({ name }) => name === site.name);
-    return honoured !== undefined && this.isWithinScope(honoured.scope, site, walk, context);
-  }
-
-  /** Whether an extension sits where its honoured scope says it takes effect. */
-  private isWithinScope(
-    scope: HonouredExtensionScope,
-    site: IExtensionSite,
-    walk: IExtensionWalk,
-    context: IExtensionScanContext,
-  ): boolean {
-    const schemaPointer = this.parts.extensionValueService.toReplacedPointer(site.nodePointer);
-    const isDeclaredModelSchema = context.writtenModelReferences.includes(`#${schemaPointer}`);
-    const checkByScope: Readonly<Record<HonouredExtensionScope, () => boolean>> = {
-      [HonouredExtensionScope.anywhere]: () => true,
-      [HonouredExtensionScope.componentSchema]: () =>
-        componentSchemaPointerPattern.test(schemaPointer),
-      [HonouredExtensionScope.declaredModelSchema]: () => isDeclaredModelSchema,
-      [HonouredExtensionScope.deprecationPlacement]: () =>
-        this.isDeprecationSite(site, isDeclaredModelSchema),
-      [HonouredExtensionScope.targetInclusionPlacement]: () =>
-        isDeclaredModelSchema || targetInclusionSiteKinds.includes(site.kind),
-      [HonouredExtensionScope.paramName]: () => this.isParamName(site, walk),
-      [HonouredExtensionScope.bodyMediaType]: () =>
-        site.kind === SpecNodeKind.requestBodyMediaType || this.isSuccessMediaType(site, walk),
-      [HonouredExtensionScope.undeclaredSchema]: () => !isDeclaredModelSchema,
-    };
-    return checkByScope[scope]();
-  }
-
-  /** Whether a node reads a deprecation: a declared model's schema, an operation, a property or a variant. */
-  private isDeprecationSite(site: IExtensionSite, isDeclaredModelSchema: boolean): boolean {
-    return isDeclaredModelSchema || deprecationSiteKinds.includes(site.kind);
-  }
-
-  /**
-   * Whether an extension is a string the SDK model reads as a name: on a request body's schema, its
-   * params type's (a body sent whole with no params type reports it, `MethodBindingService`); on a
-   * parameter or its own schema, the parameter's.
-   */
-  private isParamName(site: IExtensionSite, walk: IExtensionWalk): boolean {
-    const placements = this.parts.extensionValueService.listNodePlacements(site, walk);
-    const isNamePlacement = [
-      ExtensionPlacement.requestBodySchema,
-      ExtensionPlacement.parameter,
-      ExtensionPlacement.parameterSchema,
-    ].some((placement) => placements.includes(placement));
-    return typeof site.node[site.name] === 'string' && isNamePlacement;
-  }
-
-  /** Whether an extension sits on a media type of an operation's success response. */
-  private isSuccessMediaType(site: IExtensionSite, walk: IExtensionWalk): boolean {
-    const segments = this.parts.specPointerService.parse(site.nodePointer) ?? [];
-    const responsePointer = this.parts.specPointerService.format(segments.slice(0, -2));
     return (
-      site.kind === SpecNodeKind.mediaType &&
-      segments.at(-2) === 'content' &&
-      walk.successResponsePointers.has(responsePointer)
+      honoured !== undefined &&
+      this.parts.extensionScopeService.isWithinScope(honoured.scope, site, walk, context)
     );
   }
 

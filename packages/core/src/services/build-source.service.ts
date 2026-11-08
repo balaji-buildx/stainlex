@@ -1,6 +1,7 @@
 import {
   type IConfigDocument,
   type IResolvedEditions,
+  type ISkippableTargetConfig,
   type IStainlessConfig,
   type IWorkspace,
   SpecFileNotFoundException,
@@ -12,7 +13,6 @@ import {
 } from '@stainlex/diagnostics';
 import type { ISpecDocument, ITransformContext } from '@stainlex/openapi';
 import type { ISdkModelSource } from '@stainlex/sdk-model';
-import { typescriptTarget } from '@stainlex/target-typescript';
 
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IBuildRun } from '../interfaces/i-build-run.js';
@@ -258,16 +258,20 @@ export class BuildSourceService {
    * The targets listed under `targets` without `skip: true` (D21), shipped or not.
    *
    * @remarks
-   * - `skip` is typed, and so honoured, only on `targets.typescript` in M0: the config interfaces
-   *   model exactly the keys that are honoured. Any other target's `skip` is reported by the
-   *   unhonoured-key report instead, and that target has no writer to skip anyway.
+   * - `skip` is honoured on every target name, so a skipped target is not built and raises no
+   *   target finding; its keys are still schema-checked.
    * - Key order is the YAML source order, which the parser preserves, so it is the same on every
    *   run. It decides only the wording of a finding, never what is written; targets are written in
    *   registry order.
    */
   private listEnabledTargets(config: IStainlessConfig): readonly string[] {
-    const skippedTargets = config.targets?.typescript?.skip === true ? [typescriptTarget] : [];
-    return Object.keys(config.targets ?? {}).filter((target) => !skippedTargets.includes(target));
+    // `Object.entries` types an interface's values as `any`; every value is a skippable block.
+    const targetBlocks = Object.entries(config.targets ?? {}) as Array<
+      [string, ISkippableTargetConfig | undefined]
+    >;
+    return targetBlocks
+      .filter(([, targetConfig]) => targetConfig?.skip !== true)
+      .map(([target]) => target);
   }
 
   /**

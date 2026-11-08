@@ -115,10 +115,103 @@ describe('UnhonouredKeyReportService', () => {
     expect(diagnostic?.message).toContain('phase 4');
   });
 
+  it('targets.python.skip true raises no target Warning', () => {
+    expect(reportFixture('python-skipped.yml', ['typescript'])).toEqual([]);
+  });
+
+  it('a skipped target without a writer still has its unknown keys reported, and nothing else', () => {
+    expect(summarise(reportFixture('python-skipped-unknown-key.yml', ['typescript']))).toEqual([
+      ['Config/UndocumentedKey', DiagnosticSeverity.warning, 'targets.python.optoins'],
+    ]);
+  });
+
+  it('terraform without go raises TargetDependencyMissing at targets.terraform', () => {
+    const missing = reportFixture('terraform-without-go.yml', ['typescript', 'terraform']).filter(
+      (diagnostic) => diagnostic.code === 'Config/TargetDependencyMissing',
+    );
+
+    expect(summarise(missing)).toEqual([
+      ['Config/TargetDependencyMissing', DiagnosticSeverity.error, 'targets.terraform'],
+    ]);
+    expect(missing[0]?.message).toContain('go');
+    expect(missing[0]?.target).toBe('terraform');
+  });
+
+  it('terraform with go skipped raises it too', () => {
+    const missing = reportFixture('terraform-go-skipped.yml', ['typescript', 'terraform']).filter(
+      (diagnostic) => diagnostic.code === 'Config/TargetDependencyMissing',
+    );
+
+    expect(summarise(missing)).toEqual([
+      ['Config/TargetDependencyMissing', DiagnosticSeverity.error, 'targets.terraform'],
+    ]);
+  });
+
   it('client_settings.response_headers raises Config/NotYetHonoured warning', () => {
     expect(summarise(reportFixture('response-headers.yml'))).toEqual([
       ['Config/NotYetHonoured', DiagnosticSeverity.warning, 'client_settings.response_headers'],
     ]);
+  });
+
+  it('only the README keys no writer renders yet raise Config/NotYetHonoured: a slot key it does not read and example_types (F34, tasks 132 and 133a)', () => {
+    expect(summarise(reportFixture('readme-carried-keys.yml'))).toEqual([
+      [
+        'Config/NotYetHonoured',
+        DiagnosticSeverity.error,
+        'readme.example_requests.retries.assign_to',
+      ],
+      [
+        'Config/NotYetHonoured',
+        DiagnosticSeverity.error,
+        'readme.example_requests.streaming.assign_to',
+      ],
+      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'readme.example_types'],
+    ]);
+  });
+
+  it('the five keys raise no Config/NotYetHonoured: default_client_name, default_env_prefix and an option description, example and default (F10)', () => {
+    expect(reportFixture('client-keys.yml')).toEqual([]);
+  });
+
+  it('default_headers, its header names and the four send_* option keys raise nothing (F10, M2a task 26)', () => {
+    expect(reportFixture('client-transports.yml')).toEqual([]);
+  });
+
+  it('resources.*.default_request_options.headers and its header names raise nothing, on a resource and a sub-resource (F10, M2a task 27)', () => {
+    expect(reportFixture('resource-headers.yml')).toEqual([]);
+  });
+
+  it("default_timeout, default_retries and a method's default_request_options raise nothing, on a resource and a sub-resource (F12, M2a task 28)", () => {
+    expect(reportFixture('request-defaults.yml')).toEqual([]);
+  });
+
+  it('client_settings.idempotency and its header raise nothing (F12, M2a task 29)', () => {
+    expect(reportFixture('idempotency.yml')).toEqual([]);
+  });
+
+  it('client_settings.omit_stainless_headers raises nothing (F18, M2a task 32)', () => {
+    expect(reportFixture('omit-stainless-headers.yml')).toEqual([]);
+  });
+
+  it('targets.typescript.options.browser with its state, message and header names raises nothing (F21, M2c task 117)', () => {
+    expect(reportFixture('browser-guard.yml')).toEqual([]);
+  });
+
+  it('targets.node.options.browser with its state, message and header names raises nothing, as its typescript twin (F21, M2c tasks 103 and 117, OD-53)', () => {
+    expect(reportFixture('browser-guard-node.yml', ['node'])).toEqual([]);
+  });
+
+  it('every key under targets.node gets exactly the finding its targets.typescript twin gets, an undocumented one included (OD-53)', () => {
+    const nodeFindings = summarise(reportFixture('node-twin-keys.yml', ['node'])).map((finding) =>
+      finding.map((part) => part?.replace('targets.node', 'targets.typescript')),
+    );
+
+    expect(nodeFindings).toEqual(summarise(reportFixture('typescript-twin-keys.yml')));
+    expect(nodeFindings.length).toBeGreaterThan(0);
+  });
+
+  it('the F35 test keys raise nothing, the per-language skip_test_reason and required_in_tests included (M2c tasks 121, 122)', () => {
+    expect(summarise(reportFixture('tests-and-mock-server.yml'))).toEqual([]);
   });
 
   it('raises nothing for a config of honoured keys only, dotted map names included', () => {
@@ -140,35 +233,23 @@ describe('UnhonouredKeyReportService', () => {
     expect(summarise(reportFixture('streaming-synthesize.yml'))).toEqual([
       [
         'Config/NotYetHonoured',
-        DiagnosticSeverity.error,
-        'resources.chat.methods.stream.streaming',
-      ],
-      [
-        'Config/NotYetHonoured',
         DiagnosticSeverity.warning,
         'resources.chat.methods.stream.streaming.synthesize_event_and_data_properties',
       ],
     ]);
   });
 
-  it('streaming, at the top level and on a method, raises Config/NotYetHonoured errors naming F14', () => {
+  it('honours the streaming handlers and a method streaming block (F14), but not method_name (MB-7)', () => {
     const diagnostics = reportFixture('streaming.yml');
 
     expect(summarise(diagnostics)).toEqual([
-      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'streaming'],
       [
         'Config/NotYetHonoured',
         DiagnosticSeverity.error,
-        'resources.messages.methods.create.streaming',
+        'resources.messages.methods.create.streaming.method_name',
       ],
     ]);
-    const streamingFindings = diagnostics.filter(
-      (diagnostic) => diagnostic.location.config?.keyPath.endsWith('streaming') === true,
-    );
-    expect(streamingFindings.map((diagnostic) => diagnostic.message)).toEqual([
-      expect.stringContaining('F14'),
-      expect.stringContaining('F14'),
-    ]);
+    expect(diagnostics[0]?.message).toContain('F14');
   });
 
   it('raises nothing for the transform keys F5 honours, and still reports what it does not read', () => {
@@ -188,10 +269,8 @@ describe('UnhonouredKeyReportService', () => {
     ]);
   });
 
-  it('honours security_schemes.*.x-stainless-auth (F8) and still reports the rest of the scheme entry', () => {
-    expect(summarise(reportFixture('security-scheme-auth.yml'))).toEqual([
-      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'security_schemes.KeyAuth.type'],
-    ]);
+  it('honours security_schemes.*.x-stainless-auth (F8) and the rest of the scheme entry (F11)', () => {
+    expect(summarise(reportFixture('security-scheme-auth.yml'))).toEqual([]);
   });
 
   it('reports nothing for an empty document', () => {
@@ -217,5 +296,22 @@ describe('UnhonouredKeyReportService', () => {
       expect(tier(['typescript'])).toBe('error');
       expect(tier([])).toBe('note');
     });
+  });
+});
+
+describe('UnhonouredKeyReportService targets.node (F21, M2c task 103)', () => {
+  it('reads a targets.node key as its targets.typescript twin: publish.npm keeps F39 and the edition and package_name raise nothing', () => {
+    const diagnostics = reportFixture('node-target.yml');
+
+    expect(summarise(diagnostics)).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'targets.node.publish.npm'],
+    ]);
+    expect(diagnostics[0]?.message).toContain('(F39, phase 2)');
+  });
+
+  it('reads targets.node as typescript when the caller lists it under its own name', () => {
+    expect(summarise(reportFixture('node-target.yml', ['node']))).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'targets.node.publish.npm'],
+    ]);
   });
 });

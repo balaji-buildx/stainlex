@@ -10,4 +10,6 @@ export interface IMessageCreateBody {
   max_tokens?: number;
   /** The conversation. */
   messages: IMessageParam[];
+  /** Whether to stream the answer as server-sent events; `messages.create` only (F14). */
+  stream?: boolean;
 }

@@ -1,0 +1,23 @@
+fixture: websocket
+description: 'F14 WebSockets: a client event is sent as JSON on a handshake whose query carries the API key, and a server event is read back.'
+client: { options: { api_key: test-key } }
+routes:
+  - method: GET
+    path: /realtime
+    responses:
+      - action: webSocket
+        webSocket: [{ receive: 1 }, { send: { type: ack } }]
+calls:
+  - target: realtime.connect
+    mode: webSocketSession
+    session: [{ send: { type: m1 } }, { receive: 1 }, { close: 1000 }]
+expect:
+  requests:
+    - method: GET
+      path: /realtime
+      rawQuery: api_key=test-key
+      webSocketMessages: [{ type: m1 }]
+  outcomes:
+    - result: { received: [{ type: ack }], closeCode: 1000, reconnects: 0 }
+  origins: [wss://api.conformance.invalid]
+divergences: []

@@ -1,0 +1,12 @@
+fixture: basic
+description: A header matcher with two keys.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect:
+  requests:
+    - method: GET
+      path: /accounts/acc_1
+      headers: { authorization: { present: true, equals: Bearer k } }
+  outcomes: [{}]
+divergences: []

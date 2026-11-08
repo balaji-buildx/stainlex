@@ -1,9 +1,12 @@
 import type { CarriedExtensionService } from '../services/carried-extension.service.js';
+import type { DurationService } from '../services/duration.service.js';
 import type { EndpointShapeReportService } from '../services/endpoint-shape-report.service.js';
+import type { MediaTypeChoiceService } from '../services/media-type-choice.service.js';
 import type { MethodParameterService } from '../services/method-parameter.service.js';
 import type { MethodTypeNamingService } from '../services/method-type-naming.service.js';
 import type { ResponseEnvelopeService } from '../services/response-envelope.service.js';
 import type { SchemaExtensionService } from '../services/schema-extension.service.js';
+import type { StreamingModelService } from '../services/streaming-model.service.js';
 
 /**
  * The services that build each method's parts: its parameters, its response type, and its params
@@ -26,4 +29,13 @@ export interface IMethodMappingParts {
   schemaExtensionService: SchemaExtensionService;
   /** Reports the parts of a bound endpoint the SDK model drops or cannot type. */
   endpointShapeReportService: EndpointShapeReportService;
+  /**
+   * Reads each method's request encoding and response kind, raises the F15 findings about its
+   * bodies, and tells a method whose upload cannot be built.
+   */
+  mediaTypeChoiceService: MediaTypeChoiceService;
+  /** Checks each streaming method's params and models how it streams (F14). */
+  streamingModelService: StreamingModelService;
+  /** Reads each method's `default_request_options.timeout` (F12). */
+  durationService: DurationService;
 }

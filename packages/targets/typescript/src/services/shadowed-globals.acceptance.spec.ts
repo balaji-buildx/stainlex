@@ -21,8 +21,11 @@ const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-const { typeScriptWriter } = createTypescriptModule();
+const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+  openapiModule,
+  configModule,
+);
+const { typeScriptWriter } = createTypescriptModule(modelNamingService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-shadowed-globals-'));
 
 /** One build of the shadowing fixture: the written files and every finding. */
@@ -92,7 +95,13 @@ function contentOf(files: readonly IOutputFile[], path: string): string {
 
 describe('declared models named like a reserved global (D46, ruling R11)', () => {
   it('reports the names its output writes unqualified in members', () => {
-    expect(typeScriptWriter.reservedTypeNames).toEqual(['Array', 'Record']);
+    expect(typeScriptWriter.reservedTypeNames).toEqual([
+      'Array',
+      'Errors',
+      'JSONLDecoder',
+      'Record',
+      'Stream',
+    ]);
   });
 
   it('keeps a declared Record and Array model named as declared, with no collision', async () => {
@@ -115,9 +124,9 @@ describe('declared models named like a reserved global (D46, ruling R11)', () =>
     const { files } = await buildFixture();
     const notes = contentOf(files, 'src/resources/notes.ts');
 
-    expect(notes).toContain("import type { Record } from './records';");
+    expect(notes).toContain("import type { Record, RecordParam } from './records';");
     expect(notes).toContain('labels?: globalThis.Record<string, string>;');
-    expect(notes).toContain('record?: Record;');
+    expect(notes).toContain('record?: RecordParam;');
     expect(notes).toContain('tags?: globalThis.Array<string>;');
     expect(notes).not.toMatch(/[^.]Record<string/);
     expect(notes).not.toMatch(/[^.]Array<string/);

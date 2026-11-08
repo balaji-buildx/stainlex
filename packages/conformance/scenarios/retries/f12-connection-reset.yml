@@ -1,0 +1,16 @@
+fixture: client-core
+description: 'F12 contract 3: a connection failure is retried, so a reset socket then a 200 succeeds after 2 attempts.'
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards/c1
+    responses:
+      - { action: resetSocket }
+      - { action: respond, status: 200, body: { id: c1 } }
+calls: [{ target: cards.retrieve, args: { card_id: c1 }, mode: await }]
+expect:
+  requests:
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+  outcomes: [{ result: { id: c1 } }]
+divergences: []

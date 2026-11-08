@@ -13,6 +13,9 @@
 // verbatim into customers' SDKs and follow the shape of Stainless's published SDKs, so generator
 // placement rules would break users (conventions §0). The one rule that does bind them is the
 // reverse of the target rule: a runtime file ships alone, so it may not import generator code.
+// `packages/targets/*/conformance` (the target's conformance driver template, M2a) follows the same
+// runtime rule, because the driver is compiled beside a generated SDK where `@stainlex/*` does not
+// exist; its specs are exempt, as under `src/`.
 //
 // Usage: node tools/check-file-placement.mjs [--root <dir>]   (default: the repository)
 // Output: one `<relative path>: <rule>` line per violation on stdout; exit 1 if there are any.
@@ -39,7 +42,10 @@ const projectRoot = resolveProjectRoot();
  * new row, as `system.clock.ts`, `crypto.random.ts`, `prettier.formatter.ts` and
  * `node.file-system.ts` (the `IClock`, `IRandom`, `IFormatter` and `IFileSystem` adapters) are,
  * `node.remote-document-fetcher.ts` (the `IRemoteDocumentFetcher` adapter, M1a) and
- * `node.file-watcher.ts` (the `IFileWatcher` adapter behind `lint --watch`, M1a).
+ * `node.file-watcher.ts` (the `IFileWatcher` adapter behind `lint --watch`, M1a) and
+ * `node.scripted-server.ts` (the `IScriptedServer` adapter of the conformance harness, M2a) and
+ * `typescript.conformance-driver.ts` (a target's `IConformanceDriver`, M2a) and
+ * `child-process.driver-runner.ts` (core's `IDriverRunner` adapter, M2a).
  * `*.spec-support.ts` holds fixtures shared by specs, and sits in `services/` beside the specs that
  * load it.
  */
@@ -54,6 +60,9 @@ const folderBySuffix = [
   { suffix: '.file-system.ts', folder: 'services' },
   { suffix: '.remote-document-fetcher.ts', folder: 'services' },
   { suffix: '.file-watcher.ts', folder: 'services' },
+  { suffix: '.scripted-server.ts', folder: 'services' },
+  { suffix: '.conformance-driver.ts', folder: 'services' },
+  { suffix: '.driver-runner.ts', folder: 'services' },
   { suffix: '.spec-support.ts', folder: 'services' },
   { suffix: '.port.ts', folder: 'ports' },
   { suffix: '.enum.ts', folder: 'enums' },
@@ -89,8 +98,11 @@ const generatorPackageScope = '@stainlex/';
 /** A package's source: `packages/<pkg>/src`, `packages/targets/<target>/src` or `apps/<app>/src`. */
 const sourcePathPattern = /^(?:packages\/targets\/[^/]+|packages\/[^/]+|apps\/[^/]+)\/src\/(.+)$/;
 const targetSourcePathPattern = /^(packages\/targets\/[^/]+)\/src\//;
-const runtimePathPattern = /^(packages\/targets\/[^/]+\/runtime)\//;
-const skippedDirectories = new Set(['node_modules', 'dist']);
+// Group 1 is the tree's own path, group 2 its name (`runtime` or `conformance`).
+const shippedTreePathPattern = /^(packages\/targets\/[^/]+\/(runtime|conformance))\//;
+// `.fixtures` holds the conformance SDKs built from `packages/conformance/fixtures/` (D78): generated
+// output, not generator source.
+const skippedDirectories = new Set(['node_modules', 'dist', '.fixtures']);
 
 /**
  * Returns the placement violation for a file, if any.
@@ -186,27 +198,29 @@ async function findViolations(absolutePath, path, sourceMatch) {
 }
 
 /**
- * Returns every violation in one SDK runtime file.
+ * Returns every violation in one SDK runtime or conformance driver file.
  *
- * A runtime file is copied into a customer's SDK, where `@stainlex/*` does not exist and the rest of
- * this repository is not present. One import of generator code would break every SDK the target
- * writes, and only at the customer's build.
+ * A runtime file is copied into a customer's SDK, and a conformance driver file is compiled beside a
+ * generated SDK. In both places `@stainlex/*` does not exist and the rest of this repository is not
+ * present. One import of generator code would break every SDK the target writes, and only at the
+ * customer's build or the conformance run.
  *
  * @param {string} absolutePath the file to check
  * @param {string} path its repo-relative path
- * @param {string} runtimePath repo-relative path of the runtime tree it sits in
+ * @param {RegExpExecArray} treeMatch the match of `shippedTreePathPattern`: the tree's path and name
  * @returns {Promise<string[]>} `<path>: <rule>` lines
  */
-async function findRuntimeViolations(absolutePath, path, runtimePath) {
+async function findShippedTreeViolations(absolutePath, path, treeMatch) {
+  const [, treePath, treeName] = treeMatch;
   const source = await readFile(absolutePath, 'utf8');
   const found = [];
 
   for (const specifier of findImportSpecifiers(source)) {
     if (specifier.startsWith('@stainlex/')) {
-      found.push(`${path}: a runtime file may not import generator code, not '${specifier}'`);
-    } else if (isRelativeImportOutside(specifier, path, runtimePath)) {
+      found.push(`${path}: a ${treeName} file may not import generator code, not '${specifier}'`);
+    } else if (isRelativeImportOutside(specifier, path, treePath)) {
       found.push(
-        `${path}: a runtime file may not import outside its own runtime/ tree, not '${specifier}'`,
+        `${path}: a ${treeName} file may not import outside its own ${treeName}/ tree, not '${specifier}'`,
       );
     }
   }
@@ -224,10 +238,15 @@ for (const directory of ['packages', 'apps']) {
       continue;
     }
 
-    const runtimeMatch = runtimePathPattern.exec(path);
+    const treeMatch = shippedTreePathPattern.exec(path);
+    // A conformance spec runs in the workspace, never beside an SDK, so it may import the runtime
+    // classes it tests against. Runtime specs stay checked, as they always were.
+    const isConformanceSpec = treeMatch?.[2] === 'conformance' && path.endsWith('.spec.ts');
 
-    if (runtimeMatch !== null) {
-      violations.push(...(await findRuntimeViolations(absolutePath, path, runtimeMatch[1])));
+    if (treeMatch !== null) {
+      if (!isConformanceSpec) {
+        violations.push(...(await findShippedTreeViolations(absolutePath, path, treeMatch)));
+      }
       continue;
     }
 

@@ -75,16 +75,14 @@ describe('the reserved type names core passes to the SDK model', () => {
     };
   }
 
-  it('gives lint and build the TypeScript writer reserved names, Array and Record', async () => {
+  it('gives lint and build the TypeScript writer reserved names', async () => {
     captureReservedNames();
 
     await expect(core.lint(prepareFixture('lint'))).rejects.toBe(sourceSeen);
     await expect(core.build(prepareFixture('build'))).rejects.toBe(sourceSeen);
 
-    expect(seenNames).toEqual([
-      ['Array', 'Record'],
-      ['Array', 'Record'],
-    ]);
+    const writerNames = ['Array', 'Errors', 'JSONLDecoder', 'Record', 'Stream'];
+    expect(seenNames).toEqual([writerNames, writerNames]);
   });
 });
 
@@ -128,6 +126,7 @@ describe('BuildSourceService reserved type names', () => {
       pathScope: new WorkspaceRelativePathService().createStartScope(directory),
       inputPaths: [],
       areInputPathsComplete: false,
+      model: null,
     };
     const sources = await buildSourceService.loadSources(
       {

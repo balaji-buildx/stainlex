@@ -1,13 +1,13 @@
 organization: { name: acme }
 streaming:
   on_event:
-    - { event_type: message_stop, handle: done }
+    - { event_type: [message_stop, ping], handle: done }
     - { kind: fallthrough, handle: yield }
 resources:
   messages:
     methods:
       create:
         endpoint: post /v1/messages
-        streaming: { param_discriminator: stream }
+        streaming: { param_discriminator: stream, method_name: create_streaming, skip: [python, go] }
 targets:
   typescript: { package_name: acme }

@@ -1,3 +1,4 @@
+import { openapi31Version } from '../constants/spec-version.constant.js';
 import type { IOpenApiComponents } from '../interfaces/i-openapi-components.js';
 import type { IOpenApiDocument } from '../interfaces/i-openapi-document.js';
 import type { IOpenApiMediaType } from '../interfaces/i-openapi-media-type.js';
@@ -51,8 +52,10 @@ export class OpenApiNormaliserService {
 
   /**
    * Normalises every schema the typed subset reaches: component schemas, and the schemas of
-   * parameters, request bodies and responses, both inline and under `components.parameters`,
-   * `requestBodies` and `responses`.
+   * parameters, request bodies and responses (of `paths` and of the 3.1 `webhooks` alike), both
+   * inline and under `components.parameters`, `requestBodies` and `responses`. A 3.0 document's
+   * `webhooks`, not an OpenAPI 3.0 field and never checked, is left out; a 3.1 one keeps its `x-`
+   * names, which are webhook names there, not extensions.
    *
    * @param document - a validated document.
    * @returns a new document with `[T, "null"]` replaced by `T` and `nullable: true`, and without
@@ -60,9 +63,15 @@ export class OpenApiNormaliserService {
    *   `[integer, number]`, is left as the array it is.
    */
   normalise(document: IOpenApiDocument): IOpenApiDocument {
-    const normalised: IOpenApiDocument = { ...document };
+    const { webhooks, ...rest } = document;
+    const normalised: IOpenApiDocument = { ...rest };
     if (document.paths !== undefined) {
       normalised.paths = this.mapRecord(this.withoutExtensions(document.paths), (pathItem) =>
+        this.normalisePathItem(pathItem),
+      );
+    }
+    if (webhooks !== undefined && openapi31Version.test(document.openapi)) {
+      normalised.webhooks = this.mapRecord(webhooks, (pathItem) =>
         this.normalisePathItem(pathItem),
       );
     }

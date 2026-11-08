@@ -1,3 +1,5 @@
+import { isolatedEnvironmentKeys } from '../constants/isolated-environment-keys.constant.js';
+
 /**
  * The only reader of the process environment in stainlex (conventions §3).
  *
@@ -19,5 +21,26 @@ export class EnvService {
    */
   resolveChildEnvironment(variables: Readonly<Record<string, string>>): NodeJS.ProcessEnv {
     return { ...process.env, ...variables };
+  }
+
+  /**
+   * Builds the environment for an isolated child process, such as a conformance driver (D70 layer
+   * 4).
+   *
+   * @param variables - the child's own variables, which win over a kept one of the same name.
+   * @returns only {@link isolatedEnvironmentKeys} from stainlex's own environment, under the
+   *   spelling it has there (Windows writes `Path`), plus `variables`.
+   * @remarks
+   * The keys are matched case-insensitively, because Windows treats `Path` and `PATH` as one
+   * variable; a kept key that `variables` sets under any spelling is dropped, so the child gets one. Nothing else of stainlex's environment reaches the child, so a proxy or a
+   * `NODE_OPTIONS` hook set for stainlex cannot change what a scenario observes.
+   */
+  resolveIsolatedEnvironment(variables: Readonly<Record<string, string>>): NodeJS.ProcessEnv {
+    const requestKeys = Object.keys(variables).map((key) => key.toUpperCase());
+    const keptEntries = Object.entries(process.env).filter(([key]) => {
+      const upperCaseKey = key.toUpperCase();
+      return isolatedEnvironmentKeys.includes(upperCaseKey) && !requestKeys.includes(upperCaseKey);
+    });
+    return { ...Object.fromEntries(keptEntries), ...variables };
   }
 }

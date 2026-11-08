@@ -27,9 +27,36 @@
  * every `resources.*` pattern also matches a sub-resource), a resource's `description`, `custom`,
  * `skip`, `only` and `deprecated`, and a method's object form: `type`, `endpoint`, `to` (an alias),
  * `skip`, `only`, `deprecated` and `document`. The SDK model itself refuses what it reads but cannot
- * build yet: a `websocket` or `webhook_unwrap` method. `models` under a sub-resource are read like a
- * top-level resource's (F7, M1b task 31).
- * `resources.*.document` stays unhonoured.
+ * build yet: a `websocket` or `webhook_unwrap` method under `$client`. `models` under a
+ * sub-resource are read like a top-level resource's (F7, M1b task 31).
+ *
+ * The `websocket` method keys are F14's (M2b task 75): `path`, the three schema URIs,
+ * `description` and `summary` (MB-13), and `settings.require_websocket_dependencies` (MB-6). Each
+ * variant reports the keys it cannot apply: an `http` or `alias` method's `path` and schema URIs are
+ * `Config/KeyNotApplicable` and its `description` and `summary` `Config/NotYetHonoured`; a
+ * `websocket` method's `endpoint`, `to` and HTTP keys are `Config/KeyNotApplicable` and its
+ * `deprecated` and `document` `Config/NotYetHonoured`. `event_name_separator` stays unhonoured: it
+ * has no TypeScript meaning (MB-7).
+ *
+ * `targets.node` and `targets.node.package_name` are F21's (M2c task 103): the deprecated `node`
+ * target is read as `typescript` (`Migration/DeprecatedTarget`), so its `package_name` names the
+ * TypeScript package. Its other keys keep their owners' findings, judged as their `targets.typescript`
+ * twins'; `targets.node.options.browser.state` joins with the browser guard (task 117).
+ *
+ * `settings.license` (both forms, with `name`, `contents` and `extension`) and `settings.file_header`
+ * are F34's (M2c task 130): the licence file and the comment at the top of every generated source file.
+ *
+ * The streaming keys are F14's (M2b task 71, M2-Q41): the top-level `streaming.on_event` handlers,
+ * read into the SDK model's `streamingHandlers` and checked there, and a method's `streaming` block,
+ * read into its `streaming`. Its `method_name` stays unhonoured, because it names a separate method
+ * only in Go and Ruby and has no TypeScript output (MB-7), and its
+ * `synthesize_event_and_data_properties` keeps the D22 Warning.
+ *
+ * A `webhook_unwrap` method's keys are F17's (M2b task 79): `event_types`, `webhook_key_opt` in
+ * both forms, `discriminator`, and `description` and `summary` (MB-13), reported on the other
+ * variants as the websocket keys are; a `webhook_unwrap` method's `endpoint`, `to` and HTTP keys
+ * are `Config/KeyNotApplicable` and its `document` `Config/NotYetHonoured`.
+ * `resources.*.document` is F34's (M2c task 129): `false` leaves the resource out of `api.md`.
  *
  * The parameter, envelope and accounting keys are F6's (M1a task 19): a method's
  * `positional_params`, `unwrap_response` and `body_param_name` (each `Config/NotYetHonoured` on an
@@ -39,14 +66,74 @@
  *
  * `security_schemes.*.x-stainless-auth` is F8's (M1a task 20): its `scheme_keyword` and
  * `disable_base64` are read into the SDK model's security schemes, winning over the spec's
- * `x-stainless-auth`. The rest of a `security_schemes` entry stays unhonoured (F11).
+ * `x-stainless-auth`.
+ *
+ * `security` and the rest of `security_schemes.*` are F11's (M2a task 40): an entry that sets `type`
+ * replaces the spec scheme whole, and `security` replaces the spec's root list. `authorizationUrl`
+ * and the authorization-code and implicit flows generate nothing (F11 must-do), and `refreshUrl`
+ * is unused because a client-credentials grant issues no refresh token (RFC 6749 section 4.4.3).
  *
  * `client_settings.opts.*.auth.role` and `client_settings.opts.*.nullable` are F11's and F10's (M1b task 42):
  * the part of the credentials an option supplies, and whether it may be left out.
  *
- * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38, ruling
- * R22): the default values, `comma` and `brackets`, are honoured; the SDK model refuses every other
- * value with `Config/NotYetHonoured`, because a key listed here is not reported by its path.
+ * `client_settings.default_client_name`, `client_settings.default_env_prefix` and an option's
+ * `description`, `example` and `default` are F10's (M2a task 24): the class name and the
+ * environment-variable prefix, each falling back to `organization.name`; the option's doc comment;
+ * a test and snippet value, read into the SDK model only until F34 and F35 write it; and the value
+ * the option resolves to after its argument and its environment variable. The SDK model refuses an
+ * `example` or `default` that is not a value of the option's `type` with `Config/NotYetHonoured`
+ * (stainlex's own refusal; whether Stainless converts or rejects such a value is UNCONFIRMED).
+ *
+ * An option's `server_variable` is F10's (M2a task 25): the `{var}` it fills in the chosen
+ * environment URL at construction, percent-encoded. The SDK model raises `Environment/InvalidURL`
+ * for an environment URL with a `{var}` no option fills (ruling N7, D82) and for one that does not
+ * parse once each `{var}` is replaced, and `Environment/ProtocolRelativeURL` for one starting `//`.
+ *
+ * An option's `send_in_header`, `send_as_query_param`, `send_as_body_param` and
+ * `send_as_path_param`, and `client_settings.default_headers` with every header name under it, are
+ * F10's (M2a task 26): the option's value is sent on every request as that header, query
+ * parameter, body property or path parameter, and the default headers on every request. How a
+ * target writes each transport is UNCONFIRMED (ruling N6, D82). The SDK model refuses a second
+ * transport key on one option, and a default header whose value is not a string, with
+ * `Config/NotYetHonoured`.
+ *
+ * A resource's `default_request_options.headers`, with every header name under it, is F10's (M2a
+ * task 27): the headers are sent on every request of that resource and of its sub-resources, the
+ * nearest resource's value winning for one name (UNCONFIRMED). The SDK model refuses a header whose
+ * value is not a string, and the key under `$client`, with `Config/NotYetHonoured`, and reports it
+ * under `$shared`, which has no methods, with `Config/KeyNotApplicable`.
+ *
+ * `client_settings.default_timeout`, `client_settings.default_retries` with its `max_retries`,
+ * `initial_delay_seconds` and `max_delay_seconds`, and a method's `default_request_options` with its
+ * `timeout` and `max_retries` are F12's (M2a task 28): the client's timeout and retry policy, and a
+ * method's own, which a per-request option beats and which beat the client's. The SDK model raises
+ * `Config/InvalidDuration` for a timeout that is neither a non-negative integer of milliseconds nor
+ * an ISO 8601 duration of days, hours, minutes and seconds, and refuses a method `timeout: null`, and
+ * an alias's own `default_request_options`, with `Config/NotYetHonoured` (ruling N8). A resource's
+ * `default_request_options` keys other than `headers` stay unhonoured.
+ *
+ * `client_settings.idempotency` and its `header` are F12's (M2a task 29): every non-GET request
+ * sends its idempotency key, `stainless-node-retry-<uuid4>` unless the caller gives one, in that
+ * header, the same key on every attempt. Without `header`, no key is sent.
+ *
+ * `client_settings.omit_stainless_headers` is F18's (M2a task 32): when `true`, no request sends the
+ * platform headers, `X-Stainless-Retry-Count` or `X-Stainless-Timeout`; the `User-Agent` is still
+ * sent. It is `false` when unset.
+ *
+ * `targets.typescript.options.browser` with its `state`, `message` and `headers` (every header name
+ * under it), and `targets.node.options.browser.state`, are F21's (M2c task 117): the client's browser
+ * guard and the headers it sends only from a browser-like runtime. `disallow` is the default (M2-Q26).
+ * The node key is read through its `targets.typescript` twin once the node target is renamed (task
+ * 103); the SDK model reads only `targets.typescript`. A browser header whose value is not a string
+ * is `Config/NotYetHonoured`, as a default header's is.
+ *
+ * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38; M2a
+ * tasks 47 and 48, which supersede ruling R22): every value is honoured, carried in the SDK model's
+ * `querySettings` and sent by the runtime's query encoder.
+ *
+ * `multipart_settings` and `multipart_settings.array_format` are F19's keys, applied by F15 (M2b task
+ * 67, M2-Q21, M2-Q44): every value is read into the SDK model's multipart settings, and unset means
+ * `brackets`, TypeScript's default.
  *
  * The `pagination` keys and a method's `paginated` are F13's (M1b task 43): each scheme, single or in
  * a list, is read into the SDK model's page schemes, and its `request` and `response` fragments
@@ -54,15 +141,46 @@
  * (`pagination.name`) match the `pagination[]` patterns, because `KeyPathService` reads them as the
  * list's first item.
  *
+ * The README keys the writer renders are F34's (M2c task 132), carried in the SDK model since task 128:
+ * `readme_title`, `screencast`, `include_stainless_attribution`, `client_settings.default_client_example_name`,
+ * and each example slot the writer shows with the keys it reads. Every rendered slot's `type`,
+ * `endpoint` and `params`; `assign_to` and `response_property` on `default` and `headline` (the usage
+ * example assigns and logs the result), `assign_to` on `errors` and `pagination` (the caught error's
+ * result and each item); and `errors.example_properties`. Task 133a adds the `streaming` slot's and
+ * the `file_uploads` slot's `type`, `endpoint` and `params`, and `file_uploads.file_param` and
+ * `file_path`. A slot key the writer does not read, such as `retries.assign_to` or
+ * `streaming.assign_to`, stays `Config/NotYetHonoured` (P1), as does every `example_types` key until
+ * task 133a2 renders it.
+ *
  * The `openapi.transforms` keys are the F5 transform entries, applied by `SpecTransformService`.
  * `openapi.transformations` is their deprecated spelling, with the same child keys: validation
  * copies it under `transforms` when `transforms` is unset, so the same entries are applied
  * whichever spelling the file uses, and an unknown argument is reported under either.
+ *
+ * The test keys are F35's (M2c task 121): a method's `skip_test_reason` (the string, or the
+ * per-language map's `typescript` or `node` entry) writes both its endpoint tests as skipped with
+ * that reason, on an `http` or `alias` method (a `websocket` or `webhook_unwrap` one reports it
+ * `Config/KeyNotApplicable`, OD-52); `settings.disable_mock_tests`, and its deprecated spelling
+ * `settings.disable_tests` that validation copies onto it with `Config/Deprecated` (TS-7), write
+ * every endpoint test as skipped; `settings.mock_server` raises `Config/MockServerSubstituted`,
+ * because stainlex runs Prism (D11); and `organization.upload_spec` is honoured as "bundle the
+ * spec", which `scripts/mock-spec.json` does whatever its value (TS-12, P8), with
+ * `Migration/HostedServiceKey` (OD-52). UNCONFIRMED against Stainless: `typescript` winning over
+ * `node` in the map, a method's reason winning over `disable_mock_tests`, and the skip comment's
+ * wording.
+ * `client_settings.opts.*.required_in_tests` is honoured from M2c task 122: the generated test client
+ * sets the option. Which options the test client sets beyond it (the credential options of one
+ * satisfiable security alternative, `IClientModel.testCredentialOptionNames`) and the rule for
+ * choosing that alternative are stainlex's own, UNCONFIRMED against Stainless (D38).
  */
 export const honouredKeys: readonly string[] = [
   'organization.name',
   'organization.docs',
   'organization.contact',
+  'organization.security_contact',
+  'organization.security_policy_url',
+  'organization.security_policy_terms',
+  'codeflow.code_owners',
   'environments',
   'environments.*',
   'client_settings.opts.*.type',
@@ -70,9 +188,35 @@ export const honouredKeys: readonly string[] = [
   'client_settings.opts.*.auth.security_scheme',
   'client_settings.opts.*.auth.role',
   'client_settings.opts.*.nullable',
+  'client_settings.opts.*.required_in_tests',
+  'client_settings.opts.*.description',
+  'client_settings.opts.*.example',
+  'client_settings.opts.*.default',
+  'client_settings.opts.*.server_variable',
+  'client_settings.opts.*.send_in_header',
+  'client_settings.opts.*.send_as_query_param',
+  'client_settings.opts.*.send_as_body_param',
+  'client_settings.opts.*.send_as_path_param',
+  'client_settings.default_headers',
+  'resources.*.default_request_options.headers',
+  'client_settings.default_timeout',
+  'client_settings.default_retries',
+  'client_settings.default_retries.max_retries',
+  'client_settings.default_retries.initial_delay_seconds',
+  'client_settings.default_retries.max_delay_seconds',
+  'resources.*.methods.*.default_request_options',
+  'resources.*.methods.*.default_request_options.timeout',
+  'resources.*.methods.*.default_request_options.max_retries',
+  'client_settings.idempotency',
+  'client_settings.idempotency.header',
+  'client_settings.omit_stainless_headers',
+  'client_settings.default_client_name',
+  'client_settings.default_env_prefix',
   'query_settings',
   'query_settings.array_format',
   'query_settings.nested_format',
+  'multipart_settings',
+  'multipart_settings.array_format',
   'resources.*.models',
   'resources.*.models.*',
   'resources.*.models.*.type',
@@ -113,6 +257,41 @@ export const honouredKeys: readonly string[] = [
   'resources.*.methods.*.unwrap_response',
   'resources.*.methods.*.body_param_name',
   'resources.*.methods.*.paginated',
+  'resources.*.methods.*.path',
+  'resources.*.methods.*.client_event_schema_uri',
+  'resources.*.methods.*.server_event_schema_uri',
+  'resources.*.methods.*.query_params_schema_uri',
+  'resources.*.methods.*.description',
+  'resources.*.methods.*.summary',
+  'settings.require_websocket_dependencies',
+  'settings.license',
+  'settings.license.name',
+  'settings.license.contents',
+  'settings.license.extension',
+  'settings.file_header',
+  'resources.*.methods.*.skip_test_reason',
+  'settings.disable_mock_tests',
+  'settings.disable_tests',
+  'settings.mock_server',
+  'organization.upload_spec',
+  'streaming',
+  'streaming.on_event',
+  'streaming.on_event[].kind',
+  'streaming.on_event[].handle',
+  'streaming.on_event[].event_type',
+  'streaming.on_event[].data_starts_with',
+  'streaming.on_event[].error_property',
+  'resources.*.methods.*.streaming',
+  'resources.*.methods.*.streaming.type',
+  'resources.*.methods.*.streaming.param_discriminator',
+  'resources.*.methods.*.streaming.params_type_name',
+  'resources.*.methods.*.streaming.stream_event_model',
+  'resources.*.methods.*.streaming.skip',
+  'resources.*.methods.*.event_types',
+  'resources.*.methods.*.webhook_key_opt',
+  'resources.*.methods.*.webhook_key_opt.name',
+  'resources.*.methods.*.webhook_key_opt.encoding',
+  'resources.*.methods.*.discriminator',
   'pagination',
   'pagination[].name',
   'pagination[].type',
@@ -126,26 +305,98 @@ export const honouredKeys: readonly string[] = [
   'settings.unwrap_multiproperty_response_fields',
   'unspecified_endpoints',
   'unspecified_endpoints[]',
+  'security',
+  'security[]',
+  'security_schemes.*',
+  'security_schemes.*.type',
+  'security_schemes.*.description',
+  'security_schemes.*.scheme',
+  'security_schemes.*.bearerFormat',
+  'security_schemes.*.in',
+  'security_schemes.*.name',
+  'security_schemes.*.flows',
+  'security_schemes.*.flows.*.authorizationUrl',
+  'security_schemes.*.flows.*.tokenUrl',
+  'security_schemes.*.flows.*.refreshUrl',
+  'security_schemes.*.flows.*.scopes',
   'security_schemes.*.x-stainless-auth.scheme_keyword',
   'security_schemes.*.x-stainless-auth.disable_base64',
   'resources.$client',
   'resources.*.subresources',
   'resources.*.description',
   'resources.*.custom',
+  'resources.*.document',
   'resources.*.skip',
   'resources.*.only',
   'resources.*.deprecated',
   'readme.example_requests.default.type',
   'readme.example_requests.default.endpoint',
   'readme.example_requests.default.params',
+  'readme.example_requests.default.assign_to',
+  'readme.example_requests.default.response_property',
+  'readme.example_requests.headline.type',
+  'readme.example_requests.headline.endpoint',
+  'readme.example_requests.headline.params',
+  'readme.example_requests.headline.assign_to',
+  'readme.example_requests.headline.response_property',
+  'readme.example_requests.errors.type',
+  'readme.example_requests.errors.endpoint',
+  'readme.example_requests.errors.params',
+  'readme.example_requests.errors.assign_to',
+  'readme.example_requests.errors.example_properties',
+  'readme.example_requests.pagination.type',
+  'readme.example_requests.pagination.endpoint',
+  'readme.example_requests.pagination.params',
+  'readme.example_requests.pagination.assign_to',
+  'readme.example_requests.retries.type',
+  'readme.example_requests.retries.endpoint',
+  'readme.example_requests.retries.params',
+  'readme.example_requests.timeouts.type',
+  'readme.example_requests.timeouts.endpoint',
+  'readme.example_requests.timeouts.params',
+  'readme.example_requests.raw_response.type',
+  'readme.example_requests.raw_response.endpoint',
+  'readme.example_requests.raw_response.params',
+  'readme.example_requests.default_headers.type',
+  'readme.example_requests.default_headers.endpoint',
+  'readme.example_requests.default_headers.params',
+  'readme.example_requests.nested_params.type',
+  'readme.example_requests.nested_params.endpoint',
+  'readme.example_requests.nested_params.params',
+  'readme.example_requests.http_agent.type',
+  'readme.example_requests.http_agent.endpoint',
+  'readme.example_requests.http_agent.params',
+  'readme.example_requests.streaming.type',
+  'readme.example_requests.streaming.endpoint',
+  'readme.example_requests.streaming.params',
+  'readme.example_requests.file_uploads.type',
+  'readme.example_requests.file_uploads.endpoint',
+  'readme.example_requests.file_uploads.params',
+  'readme.example_requests.file_uploads.file_param',
+  'readme.example_requests.file_uploads.file_path',
+  'targets.typescript.readme_title',
+  'targets.typescript.screencast',
+  'readme.include_stainless_attribution',
+  'client_settings.default_client_example_name',
   'targets.typescript.package_name',
+  'targets.node',
+  'targets.node.package_name',
   'edition',
   'targets.*.edition',
+  'targets.*.skip',
   'settings.per_endpoint_security',
   'settings.normalizer',
   'prefer_title_over_refnames',
   'settings.prefer_title_over_refnames',
   'targets.typescript.options.package_manager',
+  'targets.typescript.options.browser',
+  'targets.typescript.options.browser.state',
+  'targets.typescript.options.browser.message',
+  'targets.typescript.options.browser.headers',
+  'targets.typescript.options.node_migration',
+  'targets.typescript.options.node_migration.previous_version',
+  'targets.typescript.options.node_migration.migrated_version',
+  'targets.node.options.browser.state',
   'diagnostics',
   'diagnostics.ignored',
   'diagnostics.ignored.*',

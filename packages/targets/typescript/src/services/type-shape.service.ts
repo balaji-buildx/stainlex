@@ -4,6 +4,7 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
 import { typeNestingLimit } from '../constants/type-nesting-limit.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
+import type { IDeclaredType } from '../interfaces/i-declared-type.js';
 import type { INestedTypeHolder } from '../interfaces/i-nested-type-holder.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ITypeShapeLister } from '../interfaces/i-type-shape-lister.js';
@@ -254,5 +255,71 @@ export class TypeShapeService implements ITypeShapeLister {
       return aliasOf;
     }
     return nonObjectType?.kind === TypeReferenceKind.model ? nonObjectType.name : null;
+  }
+
+  /**
+   * Lists what a type declared as a response type is (a method's response, a websocket event union
+   * or query) cannot be written with: an interface of its
+   * properties under its name when it is a plain object, else written in place, and the nested
+   * types of an object either way, as `ResourceTypeDeclarationService` declares them.
+   *
+   * @param declared - the type, its name, how the findings name it and the config key that locates
+   *   them.
+   * @param scope - where the type is written.
+   * @returns the shapes: what the type holds, then its nested types and how deep they nest; a
+   *   finding with no config key of its own carries the declared type's.
+   */
+  listDeclaredTypeShapes(declared: IDeclaredType, scope: ITypeScope): IUnwritableShape[] {
+    const { configKeyPath } = declared;
+    return this.listDeclaredTypeBodyShapes(declared, scope).map((shape) =>
+      configKeyPath === null || shape.configKeyPath !== null ? shape : { ...shape, configKeyPath },
+    );
+  }
+
+  /**
+   * Lists what a declared type's body cannot hold, as `listDeclaredTypeShapes` describes, before the
+   * findings are located at its config key.
+   *
+   * @param declared - the type, its name and how the findings name it.
+   * @param scope - where the type is written.
+   * @returns the shapes.
+   */
+  private listDeclaredTypeBodyShapes(
+    declared: IDeclaredType,
+    scope: ITypeScope,
+  ): IUnwritableShape[] {
+    const { typeDeclarationService } = this;
+    const { name, type, subject, specPointer } = declared;
+    const nestedShapes = [
+      ...this.listNestingShapes(subject, this.listResponseMemberTypes(type), specPointer),
+      ...(name === null
+        ? []
+        : this.listNestedShapes(
+            name,
+            typeDeclarationService.toResponseHolders(type, specPointer),
+            scope,
+          )),
+    ];
+    if (name === null || !typeDeclarationService.isInterfaceResponse(type)) {
+      return [...this.listTypeShapes(type, subject, specPointer), ...nestedShapes];
+    }
+    return [
+      ...this.listMemberTypeShapes(`${declared.declaredKind} ${name}`, type, specPointer),
+      ...nestedShapes,
+    ];
+  }
+
+  /**
+   * Lists the types a response is made of, as its nesting is measured: an object's property types
+   * and its extra-properties type (a map is written in place, its values nested inside it), or the
+   * one type any other response is.
+   */
+  private listResponseMemberTypes(responseType: TypeReference): TypeReference[] {
+    if (responseType.kind !== TypeReferenceKind.object) {
+      return [responseType];
+    }
+    const { additionalProperties, properties } = responseType;
+    const propertyTypes = properties.map(({ type }) => type);
+    return additionalProperties === null ? propertyTypes : [...propertyTypes, additionalProperties];
   }
 }

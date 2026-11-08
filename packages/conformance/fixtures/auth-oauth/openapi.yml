@@ -1,0 +1,47 @@
+openapi: 3.0.3
+info:
+  title: Conformance Auth OAuth API
+  version: 1.0.0
+paths:
+  /records/{record_id}:
+    get:
+      operationId: getRecord
+      security:
+        - OAuth: [read]
+      parameters:
+        - name: record_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+components:
+  schemas:
+    Record:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+  securitySchemes:
+    KeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+    OAuth:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://auth.conformance.invalid/oauth/token
+          scopes:
+            read: Read records.
+security:
+  - OAuth: [read]
+  - KeyAuth: []

@@ -5,6 +5,7 @@ import type { BodyParameterService } from '../services/body-parameter.service.js
 import type { DefaultValueService } from '../services/default-value.service.js';
 import type { ParameterSerialisationService } from '../services/parameter-serialisation.service.js';
 import type { PropertyExtensionService } from '../services/property-extension.service.js';
+import type { SchemaDiagnosticService } from '../services/schema-diagnostic.service.js';
 import type { TypeReferenceService } from '../services/type-reference.service.js';
 
 /**
@@ -29,4 +30,6 @@ export interface IMethodParameterParts {
   bodyParameterService: BodyParameterService;
   /** Resolves each query parameter's encoding and reports a `style` that is not honoured. */
   parameterSerialisationService: ParameterSerialisationService;
+  /** Raises the Notes about a path or header parameter once per build. */
+  schemaDiagnosticService: SchemaDiagnosticService;
 }

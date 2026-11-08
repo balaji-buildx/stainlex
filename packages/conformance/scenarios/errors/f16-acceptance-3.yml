@@ -1,0 +1,25 @@
+fixture: client-core
+description: 'F16 acceptance 3: a refused connection raises the connection error after 3 attempts on the client defaults, and a hung server with timeout 200 and max_retries 0 raises the timeout subclass.'
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards/c1
+    responses:
+      - { action: refuse }
+      - { action: refuse }
+      - { action: refuse }
+      - { action: hang }
+calls:
+  - { target: cards.retrieve, args: { card_id: c1 }, mode: await }
+  - target: cards.retrieve
+    args: { card_id: c1 }
+    requestOptions: { timeout: 200, max_retries: 0 }
+    mode: await
+expect:
+  requests:
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+  outcomes: [{ error: { kind: connection } }, { error: { kind: timeout } }]
+divergences: []

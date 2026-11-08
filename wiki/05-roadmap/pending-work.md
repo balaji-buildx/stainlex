@@ -1,6 +1,6 @@
 ---
 title: Pending work by phase
-status: living list, updated 2026-11-05 (M1b names page decisions)
+status: living list, updated 2026-11-08 (M2c close, task 139)
 ---
 
 # Pending work by phase
@@ -36,6 +36,21 @@ stopped by the memory watchdog while other applications held the memory). `m1b-p
 `f237376`; later commits are local. Still open from §0: the benchmark acceptance run, pushing, and deleting
 `.superpowers/sdd/`.
 
+**Dated note, 2026-11-06 (later).** M1b is closed and merged:
+- the benchmark acceptance run passed at `8a64ded` ([benchmark](../07-implementation/phase-1/m1b-benchmark-v1.md));
+- PRs #1 (M1a) and #2 (M1b) are merged into `main` at `e73270d`.
+
+**Dated note, 2026-11-06 (M2a step 0).** Three rows are removed as closed: the benchmark's final numbers (done at
+`8a64ded`), "decide whether to push or merge `m1-pipeline`" (stale, merged in PRs #1 and #2), and "watch the line
+caps", superseded by the M2a line-cap splits (foundation tasks 2-4) and the measured table in the
+[M2a foundation plan](../07-implementation/phase-1/m2a-foundation-plan-v1.md). "Enum output beyond M0's primitive" is
+stale after M1b and is struck from the F10-F19 row in §2.
+
+M2 is planned in the approved [M2 design](../07-implementation/phase-1/m2-design-v1.md)
+([D60–D78](../06-decisions/decision-log-phase-1-m2.md)), as three milestones, M2a, M2b and M2c. **M2a starts
+now on `m2a-runtime`, branched off `main`.** The §2 items move into the design's milestones. They are
+ticked off here as they land.
+
 ### Waiting on the user
 - [x] Review the [`ISdkModel` review](../07-implementation/phase-1/sdk-model-review-v1.md) and its open
   questions.
@@ -47,10 +62,6 @@ stopped by the memory watchdog while other applications held the memory). `m1b-p
   - M59/M63: the scope of the relative-path rewrite.
   - M66: `workspace status` prints its findings.
   - M75/M76: the shipped fallbacks.
-- [ ] The go-ahead for the memory-heavy runs, both M1b sign-off conditions (final review I4): the
-  final benchmark numbers (to be restarted, 2026-11-05; the controller runs it), and the Atoa check
-  (D45) at the fix-wave HEAD.
-- [ ] Decide whether to push or merge `m1-pipeline`. It is local only.
 - [ ] The M1b names page is now confirmed (2026-11-05): decide whether to delete `.superpowers/sdd/`.
 
 ### Engineering
@@ -63,7 +74,9 @@ stopped by the memory watchdog while other applications held the memory). `m1b-p
   still realpath'd, so it reaches the network. Follow links one hop at a time with a lexical check per hop
   (M1a fix wave, residual concern 1). Not reachable by a spec edit alone.
 - [ ] `child-process.service.spec.ts` failed once under full-suite load during M1b Task 30 and passed alone and on rerun. Capture the cause if it recurs.
-- [ ] Regenerate `wiki/_exports/`. It has not been regenerated since before M1a.
+- [x] Regenerate `wiki/_exports/`. It had not been regenerated since before M1a. **Done 2026-11-08 (M2c task 139):**
+  regenerated with `python tools/generate-exports.py` in the task 139 commit, after the M2c regenerations at `d38bf9b2`,
+  `260bab75`, `f5d554d5` and `79ff1c5e`. Never hand-edited.
 
 ---
 
@@ -74,48 +87,75 @@ records where each one went. Its whole-branch final review ran on 2026-11-04 and
 followed (§0 lists what waits on the user). What M1b left for
 later is in §2 and on each feature page's **M1b status** note.
 
-- [ ] The large-spec benchmark's final numbers, which the controller fills in on the
-  [benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md) from a serial run. The fixes the
-  run waited on are merged: the array and composition test values (rulings P9 and P9-a, F35), the path
-  parameter typing and the lint diagnostic's head of the tsc output (P10 and P10-a, F19), both in
-  01d2fd6; and the refusal of a client that supplies no required credential, with undefined scheme
-  names (P12, F11), in 91cc376.
-
 ---
 
 ## 2. Phase 1 · M2 — runtime contract and the TypeScript target
 
-- [ ] F19 (moved from M1b): `readOnly`/`writeOnly` are left out of inline request and response types
+**Dated note, 2026-11-08 (M2c close, task 139).** The rows CP6 names are ticked below with their commits. M2 is built
+(D60, D64; proof in the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15). The 30 refusal
+kinds that named an `(M2)` owner are re-owned: 14 by task 116 and 16 by OD-62 (task 139a). No `(M2)` owner text remains
+in `packages/*/src` outside a spec that asserts it (TS-4, OD-60, OD-62, OD-72; `74d65d63`, `08e048be`). Each row still
+open names its owner outside M2 here:
+
+| Open row (above) | Owner | Source |
+|---|---|---|
+| F19 list or object path parameter (`pathParameterType`); `contentSerialisedParameter`; `headerParameterType` | F19 (phase 2) | OD-62 |
+| F8/F15 `x-stainless-param: false`, `excludedMediaType`, `fileInDeclaredModel` | F15 (phase 2); F8 (phase 2) for the `x-stainless-param` text | M2b task 86; TS-4; OD-62 |
+| `paginatedMultipartBody` | F15 (M3) | OD-62 |
+| F11 `missingCredentialOption`, `misplacedAuthKey`, `authBoundTransport`, `duplicateAuthHeader`; F10 option kinds | F11, F10 (phase 2) | OD-62 |
+| F21 kinds (`httpMethod`, `unsafeLocalName`, `intersection`, `aliasCycle`, `hiddenModel`, `excludedModelUsed`, `filePathCollision`, `clientMemberCollision`, `nestingDepth`, `duplicateParamsField`, `indexSignatureConflict`, non-omittable `emptyUnion`) | F21 (phase 2) | TS-4; OD-60; OD-72 |
+| F7 `namingOverride`; `paramVariantTypeNameClash` | F7 (phase 2) | TS-10; OD-58.2 |
+| F35 `testValue`, `unsatisfiableComposition` | F35 (phase 2) | OD-62; task 124 |
+| F14 WebSocket kinds | F14 (M3) | OD-62 |
+| F13 spec-schema pagination keys | F13 (M3) | OD-7 |
+| F10-F19 and F20 close: F20 acceptance 3 and 4 evidence check; runtime matrix gaps (Bun, Deno, Node 18); the Bun `f15-acceptance-5` stall | M3 (F20, F21) | OD-74; D72; F20 and F21 status notes |
+| F18 `.asResponse()` and `_thenUnwrap`; F19 `+json` request body media type; F11 non-Latin-1 basic credential and `disable_base64`; F11 row 21; F6 response-kind heuristic; F6/F7 row 25; F13 T43-a and `continue_on_empty_items`; F7 `param_model` helpers and `force_params_generation`; F7 row 16 | Each feature's own phase 2 (F18, F19, F11, F6, F13, F7) | OD-76 (replaces "unassigned", 2026-11-08) |
+| `lint --watch --format jsonl` | F42 (phase 2) | OD-76 |
+| `Unsupported/ConstantNotEmitted` | F8 (phase 2) | OD-76 |
+| The composition-root duplicates | M3, close-the-phase cleanup | OD-76 |
+| The OD-71 known gaps | F21 (phase 2) | OD-76 |
+| F15 `nonJsonRequestBody`: NDJSON and JSONL request bodies (5 Cloudflare methods at the M2c benchmark re-run; added 2026-11-08) | F15 (M3) | M2-Q22; M1b benchmark page |
+
+- [x] F19 (moved from M1b): `readOnly`/`writeOnly` are left out of inline request and response types
   (ruling F-d), but not inside a declared model used in a request, nor consistently inside a
   normalizer-V2 shared type used on both sides of the wire (M1a fix wave, I4); and sent defaults
   (`x-stainless-useDefault`) on declared-model and composed types are not checked against the model,
-  so an enum model's default is sent unchecked.
+  so an enum model's default is sent unchecked. **Done 2026-11-07 (M2a task 51, M2-Q40; F19 dated note).**
 - [ ] F19 (M2, ruling P10-a): a path parameter that is a list, an object, a list or object model, or a
   union with such a variant, refused as `pathParameterType`.
 - [ ] F19 (M2, D5 concern 3, 2026-11-06): a `+json` request body such as `application/scim+json` is sent
   with `Content-Type: application/json`, not its own media type (Prism accepts it).
-- [ ] F21: no resource type reaches the root `src/index.ts` (ruling T31-c, Task 31); the reference
-  SDK's root exports are F21's public surface.
+- [x] F21: no resource type reaches the root `src/index.ts` (ruling T31-c, Task 31); the reference
+  SDK's root exports are F21's public surface. **Done 2026-11-07 (M2c task 118, `f044608a`, `d2efdc42`):** every top-level
+  resource is a static of the client and every type `src/resources/index.ts` exports is in the
+  client's namespace (`Acme.Account`), and the six root re-export modules AN publishes are written
+  (AN-M2c 11 and 13). Executable parity coverage of the root and namespace exports is assigned to
+  `surface.check-2-diff` (M3, ruling OD-56); no parity case covers them yet.
 - [ ] F11 (task 42): a non-Latin-1 basic credential under `disable_base64` has no generate-time
   diagnostic (the UNCONFIRMED label stays on F11, not in the shipped runtime comment); and
   `disable_base64` on a bearer or API-key scheme is refused without a cited source (labelled
   UNCONFIRMED in code and on F11 since the M1b final fix wave).
-- [ ] F13: the `<pkg>/pagination` consumer test resolves the package through tsconfig `paths`, because
+- [x] F13: the `<pkg>/pagination` consumer test resolves the package through tsconfig `paths`, because
   the writer emits no `package.json` for that fixture (Task 43).
-- [ ] F21 (moved from M1b): the SDK model carries no parameter descriptions, so a params field's doc
+  **Done 2026-11-08 (M2c task 105, `22715240`, `7b4e89d7`, `85029b48`):** the writer emits `package.json` with an exports map built from the written paths.
+- [x] F21 (moved from M1b): the SDK model carries no parameter descriptions, so a params field's doc
   comment is its `Path param:`, `Query param:` or `Body param:` prefix alone, where the reference SDK
   writes the description after it; and a rename rule for params fields whose local name is reserved
   or taken (refused as `unsafeLocalName`).
-- [ ] F11 (moved from M1b; task 42 built bearer, basic and header API-key auth): OAuth2, an API key
-  outside a header, and per-endpoint security, refused as `unsupportedSecurityScheme` or
-  `multipleSecuritySchemes`; F11 acceptance 2–5.
+  **Dated note, 2026-11-08 (M2c tasks 114 and 116), ticked in part:** parameter descriptions are carried (task 114, `171209d7`, `25222189`, `566231a4`; OD-67, OD-71). The rename rule is not built: `unsafeLocalName` stays refused and is re-owned to `F21 (phase 2)` (task 116, `74d65d63`; TS-4). Owner of the rename rule: F21 (phase 2).
+- [x] F11 (moved from M1b; task 42 built bearer, basic and header API-key auth): OAuth2 client
+  credentials, refused as `oauth2ClientCredentials`; F11 acceptance 1–5. Per-endpoint security and an
+  API key in the query are written since M2a protocol tasks 42 and 43, and `multipleSecuritySchemes` is
+  gone. **Done 2026-11-07 (M2a protocol tasks 44–46):** the refusal is retired, and the `f11-*`
+  conformance scenarios pass (F11 dated note).
+- [ ] F11 (owner phase 2): an API key in a cookie is refused as `unsupportedSecurityScheme`.
 - [ ] F11 (M2, ruling P12-b): a config that binds no option to a scheme some configured operation requires
   (its own `security`, else the root list, unless `{}` is an alternative) is refused as
   `missingCredentialOption`, because the client would send no credential. A bound digest option does not
   count (decision M10, 2026-11-05). Stainless may build it as a credential-less SDK
   (UNCONFIRMED, D38). Reading the `security` lists in full (choosing an option set per operation,
   `ClientOpt/UnnecessarilyRequired`) stays here.
-- [ ] F11, F20 (M2, ruling P12-c): generated test clients set only required options, so a client whose
+- [x] F11, F20 (M2, ruling P12-c; done in M2c task 122, `f8fe0ebe`, `c923cca8`, 2026-11-07: tests set `testCredentialOptionNames` and `required_in_tests` options, and E2E case 4b now fails for a `multipleOf` its test value breaks): generated test clients set only required options, so a client whose
   credential options are all `nullable: true` sends nothing in its tests and every authenticated operation
   fails against the mock. Either fill one satisfiable alternative's options in the tests, as Stainless
   appears to (UNCONFIRMED), or refuse an all-nullable credential set.
@@ -123,9 +163,10 @@ later is in §2 and on each feature page's **M1b status** note.
   (it binds a nullable key so that lint passes and the tests send no credential): when this is fixed it needs
   a new trigger, such as a spec constraint Prism rejects (for example a `pattern` the placeholder test
   value cannot meet, once checked to lint clean).
-- [ ] F6 (moved from M1b): a parameter's own OpenAPI `deprecated`, on a Parameter Object or its schema,
+- [x] F6 (moved from M1b): a parameter's own OpenAPI `deprecated`, on a Parameter Object or its schema,
   is not read (`IParameterModel.deprecation` is `null` for path, query and header parameters). The
   TypeScript form is F21's; how Stainless marks a deprecated query or header parameter is UNCONFIRMED.
+  **Done 2026-11-08 (M2c task 115, `bf67998c`, `dc6a68c3`; OD-69):** the Parameter Object's own `deprecated` fills `IParameterModel.deprecation` and the params type tags it `@deprecated`. The TypeScript form stays UNCONFIRMED.
 - [ ] F6: the response-kind check for a followed `$ref` is a heuristic, so a schema holding only
   `description` with `enum`, `format`, `additionalProperties` or `not` passes as a response (Task 41
   re-review).
@@ -135,36 +176,46 @@ later is in §2 and on each feature page's **M1b status** note.
   alias; and `continue_on_empty_items` on an `offset` or `page_number` scheme with no stop field,
   refused with `Config/NotYetHonoured` (Error) at the key since the M1b final fix wave (I1): honouring
   it needs a stop rule Stainless documents.
+  **Dated note, 2026-11-07 (M2a tasks 53–55):** the `<Items>Page` alias is done (task 54), and the F13
+  `pagination` conformance row passes (task 55, F13 dated note). The spec-schema keys moved to an M3 row
+  (OD-7). T43-a (M2-Q39) and the `continue_on_empty_items` stop-field refusal stay open here, owner F13.
 - [ ] F7 (moved from M1b): the TypeScript naming overrides other than a declared model's `type_name`
   (`namingOverride`); a union all of whose variants TypeScript omits (`emptyUnion`); `param_model`'s
   conversion helpers ([Q29](../06-decisions/open-questions.md)); and a params form for
   `force_params_generation`, which is read but writes nothing (36-R1).
-- [ ] F35: a scalar composition that only a request body composes is not recorded by the test-value
-  render (P5 fix, round 3).
-- [ ] F19: `query_settings` formats other than `comma` and `brackets` (`repeat`, `indices`, `dots`), refused with
-  `Config/NotYetHonoured` since M1b task 38; and a query parameter serialised with `content` instead of `style`,
-  refused as `contentSerialisedParameter` (a path parameter too, since the M1b final fix wave). Since M1b task 40: a JSON body with no schema, or with properties or
-  composed models beside `additionalProperties` (ruling R34), refused as `jsonBodyWithoutFields`; and the
-  whole-body and positional forms themselves, which are UNCONFIRMED (ruling M48).
+  **Dated note, 2026-11-08 (M2c task 116, `74d65d63`, `d1de62e6`; TS-4, TS-10, OD-60, OD-72), ticked in part:** `namingOverride` is re-owned to `F7 (phase 2)`. `emptyUnion` is no longer a blanket refusal: a holder that can be omitted is omitted, and an empty union in a position that cannot be omitted is refused, owner `F21 (phase 2)`. Still open and unassigned: `param_model`'s conversion helpers ([Q29](../06-decisions/open-questions.md)) and a params form for `force_params_generation`.
+- [x] F35: a scalar composition that only a request body composes is not recorded by the test-value
+  render (P5 fix, round 3). **Done 2026-11-08 (M2c task 124, `44c949c5`, `e2bafb4a`):** an unsatisfiable composition is a value with no derivation. The remaining `testValue` refusal is owned by `F35 (phase 2)` (OD-62).
+- [x] F19 (formats): the `query_settings` formats `repeat`, `indices` and `dots` were refused with
+  `Config/NotYetHonoured` since M1b task 38. **Done 2026-11-07 (M2a tasks 47 and 48, 52):** every format is honoured,
+  the runtime's encoder sends each one (F19 dated note), and the `f19-*` conformance scenarios pass. A `content`-serialised
+  query parameter is sent JSON-stringified since M2a task 50 (M2-Q46).
+- [ ] F19 (still open): a header or path parameter serialised with `content` is still refused as
+  `contentSerialisedParameter`; a JSON body with properties or composed models beside `additionalProperties`
+  (ruling R34) is refused as `jsonBodyWithoutFields`, owner phase 2; cookie parameters, owner phase 2; and a list or
+  object path parameter is refused as `pathParameterType`, owner M2. The whole-body and positional forms of M1b
+  task 40 stay UNCONFIRMED (ruling M48).
 - [ ] F8/F15 (M2): `x-stainless-param: false`, `Config/NotYetHonoured`; a request or success response media
   type `x-stainless-only` keeps from TypeScript, refused as `excludedMediaType` or `excludedResponseMediaType`.
+  **Dated note, 2026-11-07 (M2b task 86):** not ticked. Both refusals still stand, now owned by `F15 (phase 2)`
+  in the TypeScript writer's owner table.
 - [ ] F10–F19 runtime contract, F20 conformance suite, and F21 complete. That includes the `targets.node`
-  alias (R17) and enum output beyond M0's primitive.
+  alias (R17). **Dated note, 2026-11-06:** "enum output beyond M0's primitive" is stale and ticked off; M1b
+  wrote enum output.
+  **Dated note, 2026-11-07 (M2b task 86):** not ticked. M2b built F14, F15, F17 and the F20 command and matrix runner,
+  but F20's acceptance 1, 2 and 5 and F21's close are open. Each item is on the
+  [M2b close page](pending-work-m2b-close.md).
 - [ ] F18: the real `APIPromise` with `.asResponse()`/`.withResponse()`, and `_thenUnwrap` given the
   published body (task 19).
-- [ ] F34: an `api.md`/snippet writer that honours `IMethodModel.isDocumented` (M42).
-- [ ] F35 completed. Make generated test values type-derived from examples, enums and formats.
-- [ ] G47-I6, process control.
+  **Dated note, 2026-11-07 (M2a close, task 56):** `.withResponse()` is proven against the reference SDK by
+  parity case `wire.models.retrieve.raw-response` (client task 23). `.asResponse()` and `_thenUnwrap` have no
+  recorded proof in this task, so the row stays open. Owner: F18, M2b with F14's streaming responses.
+- [x] F34: an `api.md`/snippet writer that honours `IMethodModel.isDocumented` (M42). **Done 2026-11-08 (M2c task 129, `ca0cfa9f`, `0ab95756`):** `api.md` is written, and a `document: false` resource hides its sub-resources.
+- [x] F35 completed. Make generated test values type-derived from examples, enums and formats. **Done 2026-11-08 (M2c tasks 123, 124 and 127; `2a1e3785`, `681513e2`, `44c949c5`, `d0775222`, `1b2ff643`):** examples come first, through the `$ref` chain (OD-57), and `f35-acceptance-1` to `-5` pass. Whether the three Prism `422` tests of the compile case (OD-51.5) are cleared is measured by the Task 138 benchmark ([M1b benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md)).
+- [x] G47-I6, process control. **Done 2026-11-06 (M2a foundation task 6):** Prism is launched through
+  `IProcessLauncher`, which is bound to `ChildProcessService`, so `stop` and `kill` tree-kill it.
 - [ ] `lint --watch --format jsonl`. Today `--watch --format json` is a usage error.
 - [ ] `Unsupported/ConstantNotEmitted` is reserved. Raise it once a target lacks `constants.package`.
-- [ ] Watch the line caps (counted lines exclude blanks and comments; M1b final review M13, measured
-  2026-11-04, then the fix wave). Within 5 of the 300-line cap: `sdk-model.module.ts` (296),
-  `client-class.service.ts` (295), `type-reference.service.ts` (298 after the fix wave),
-  `test-value.service.ts` (about 299 after the fix wave), `extension-scan.service.ts` (291) and
-  `method-shape.service.ts` (288). Within 5 of the 60-line function cap: `createStainlexCore` (59),
-  `SdkModelBuilderService.build` (57), `createOpenapiModule`, `createSharedServices` and
-  `createTypescriptModule` (56). The next counted line added to any of these splits it first (ruling
-  R33).
 - [ ] F7 (M1b final review, row 16): a union normalizer V1 merges in one place may carry its overrides
   at a direct use elsewhere, so the merge's report says nothing carries them; for a `go`-only entry
   that is a harmless false Note (Task 33 re-review).
@@ -172,11 +223,25 @@ later is in §2 and on each feature page's **M1b status** note.
   `scheme_keyword` and `disable_base64`; name the key that is misplaced (Task 42).
 - [ ] F6/F7 (row 25): a parameter's own `x-stainless-skip` is reported `Config/NotYetHonoured` rather
   than honoured; reported, not silent (Task 35).
-- [ ] F21 (row 44): the client methods `open`, `ping` and `close` are checked by text assertions only;
-  add type-level or wire tests in a test-hardening pass (Task 40).
+  **Correction, 2026-11-06** (M2a foundation plan, Cross-plan assumption 1): none of the 60 lint Errors sits on a
+  parameter. They are 37 skips on component-schema roots (36 `["terraform"]`, 1 `true`), 3 skips `true` on
+  `allOf` entries, 1 skip `["terraform"]` on a request-body schema, and 19 deprecation messages on
+  component-schema roots (56 component-root sites, 54 schemas). A parameter's own schema is still honoured by
+  Task 9; the 11 `OAS/ExtensionMisplaced` Warnings are the parameter and operation placements.
+- [x] F21 (row 44): the client methods `open`, `ping` and `close` are checked by text assertions only;
+  add type-level or wire tests in a test-hardening pass (Task 40). **Done 2026-11-08 (M2c task 119, `e8ddcd59`):** they are type-checked.
 - [ ] Composition root (M1b final review M17, predates M1b): `TransformTargetService` is built twice in
   `openapi.module.ts`, and `typescript.module.ts` and `artefacts.module.ts` each build a
   `ModelNamingService` apart from `sdk-model.module.ts`'s. Share one instance each.
+
+- [x] F18, F21 (added 2026-11-07 by M2a task 57, from the client task 34 review, concern 3): the generated
+  `index.ts` does not re-export `Logger` and `LogLevel`, as the reference SDK's `client.ts` does. The fix is
+  `type Logger` and `type LogLevel` beside `type ClientOptions` in `ClientFileService.buildIndexFile`, plus a
+  parity row. Owner: the M2c F21 surface-parity pass. **Closed 2026-11-07 (M2c task 118 fix round 1,
+  ruling OD-56):** the premise was wrong. AN re-exports `Logger` and `LogLevel` from `client.ts` only; its
+  `index.ts` does not (reference row AN-M2c 12). The generated client file re-exports both, as AN's does,
+  and `index.ts` does not. No parity case was added: executable coverage of the root exports is assigned
+  to `surface.check-2-diff` (M3).
 
 ### Deferred minors carried from M1a, by owner
 
@@ -216,6 +281,47 @@ Moved here from §0 at the M1b final review (row 58). Each names its owner.
 - [ ] CI green on both operating systems. Make the phase gate pass, with each built feature at `status: built`.
 - [ ] F4's machine-applicable `fix` patch. It is the only thing holding F4 at `in-progress` (M74).
 - [ ] Mark F3, F6, F7, F8 and F42 `built` once their remaining criteria pass. Each page says what is left.
+- [ ] F13 (OD-7, added 2026-11-07 by M2a task 55): honour `x-stainless-pagination-property` keys other
+  than `purpose` (`from_header`, `is_top_level_array`, `required`) on a spec schema. They raise
+  `Config/NotYetHonoured` (Note) until then; the design needs a per-method schema overlay and a rule for an
+  ambiguous wire-name match.
+- [x] Parity gate, M2 widening (added 2026-11-07 by M2a task 55 review): parity case `page-result` stays an
+  expected failure because the derived parity `stainless.yml` has no `pagination` block, so the generated
+  `models.list` returns the plain body where the reference SDK returns a `Page`. Once a scheme is derived,
+  two more differences are expected to surface: the reference fills an absent `has_more` with `false`
+  where the generated page keeps `null`, and the page's `options` object may not match key for key. Owner:
+  the parity gate's M2 widening, not F13.
+  - **Done, 2026-11-08 (M2c task 137, OD-75).** The parity `stainless.yml` now derives a `cursor` scheme `page`
+    from the reference SDK's `Page` (`src/core/pagination.ts`), and `models.list` is `paginated: page`.
+    `page-result` passes at `M2`, `options` included. Prism's example sets `has_more`, so the absent-`has_more`
+    difference is not exercised. The parity tally is 49 passed and 3 skipped
+    ([parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15).
+- [ ] F6, F21 (added 2026-11-07 by M2a task 56, from M1b Task 40 review minor 4): a renamed path field is
+  untested in `request-entry.service.ts`'s
+  `renderPath` value map. A positional path rename in the existing fixture would cover it. Not re-checked
+  since the M1b review. Owner: the M3 test-hardening pass, with the F21 `open`, `ping` and `close` row.
+- [ ] Parity gate (added 2026-11-07 by M2a task 56, OD-9): the M2a plan pages said the final tally was
+  42 / 3. The run shows 43 passed and 3 skipped, and the pages now carry a dated note
+  ([parity gate plan §13](../07-implementation/phase-1/parity-gate-plan-v1.md#13-amendments-during-m2a-2026-11-07)).
+  The tally for the M2a to M2b integration is M2b task 86's (§14). Owner: M2b.
+- [ ] F18 (added 2026-11-07 by M2a task 57, from the client task 34 re-review): log redaction is shallow.
+  A redacted name nested inside a body object is not walked, and a query value in message text is caught only
+  after a literal `?` or `&` (an encoded name is missed). Accepted as low risk. Owner: F18, the M3
+  test-hardening pass.
+- [ ] F20 (added 2026-11-07 by M2a task 57, from M2b task 85 concern 2): an enabled target with no writer
+  (for example `python`) raises `Config/NotYetHonoured` for its block and skips it, so a typo inside it
+  (`targets.python.optoins`) is not reported (P1). Owner: M3, under F20.
+
+- [ ] M2c carry-overs (added 2026-11-08 by task 139, from the controller carry-over and OD-59, OD-68, OD-71, OD-73, OD-74). Owner M3 unless stated:
+  - `f34-acceptance-5` depends on a pre-seeded local pnpm store, on this machine partly seeded by the OD-73 incident fetch. M3 CI must seed the store from the lockfile, and the test should fail with a clear precondition hint when it is missing (task 134 review).
+  - Prism needs Node 24.18.0 or later (OD-73); this machine has 24.16.0. An M3 environment item.
+  - OD-71 known gaps: a 3.1 sibling `description` beside a `$ref` to a declared model is dropped, and only the first `$ref` hop is checked. Both are UNCONFIRMED follow-ups with no fixture. Owner: F21 (phase 2) (OD-76).
+  - OD-59 follow-up: a header sent through an auth scheme (`x-api-key`) joins the client-managed rule once the derived parity config carries an auth block. M3 parity work.
+  - `docs.response_property` validation before build (Task 133b `response_property`; OD-74). Owner F34 (M3).
+  - `readme.example_types` (the planned 133a2 dotted-path resolver) and `readme.streaming.assign_to` stay `Config/NotYetHonoured`. Owner F34 (M3; OD-74).
+  - OD-68 option (b): a unique fixture build directory per conformance run, which would let e2e files run in parallel again (serial e2e costs 18 to 20 minutes). Changes D78's layout, so M3.
+  - F20 acceptance 3 and 4: the task 87 report records no evidence for them. An evidence check (F20 page, M2b close part 2).
+  - Page budgets: [F21](../02-spec/f21-typescript.md) (393 lines) and [F35](../02-spec/f35-tests-and-mock-server.md) (397) are near the 400-line cap. Split each before the next M3 note.
 
 ---
 
@@ -228,6 +334,19 @@ Moved here from §0 at the M1b final review (row 58). Each names its owner.
   - the output-folder rule is relaxed (D37);
   - G53, the output-path edge cases.
 - [ ] F9, F38–F41 and F46 (migration).
+- [ ] **F15 (added 2026-11-08, M2c task 138 fix 3 review):** the TypeScript runtime ignores a
+  multipart part's `encoding.contentType`. A required object part the spec encodes as
+  `application/json` (Cloudflare Workers `metadata`) is sent as bracketed parts (`metadata[x]`), so a
+  server reading one JSON `metadata` part rejects it; the endpoint tests of such an operation are
+  generated skipped until then (`describeRenamedMultipartPart`). Whether Stainless JSON-encodes such a
+  part is UNCONFIRMED.
+- [ ] **F19 (added 2026-11-08, M2c task 138 fix 3 review):** a query parameter's own `style` and
+  `explode` are not honoured when the spec leaves them at the defaults: under `array_format: comma`
+  the SDK sends `{name}=a,b` although the default `style: form, explode: true` means one pair per
+  item, so a server reading the default takes one item `a,b`. `Parameter/StyleNotHonoured` is raised
+  only for a written `style`/`explode`. Tests avoid it by deriving a list instead of taking a
+  multi-item example, and leave out (or skip on) a list whose `minItems` asks for two or more.
+  Whether Stainless honours either is UNCONFIRMED.
 
 ## 5. Phase 3 — Studio (v1.0 part 3)
 
@@ -259,3 +378,4 @@ Moved here from §0 at the M1b final review (row 58). Each names its owner.
 - [Build order](build-order.md) — what each phase contains.
 - [Phase 1 plan](../07-implementation/phase-1-plan-v1.md) — milestones M0–M3.
 - [Open questions](../06-decisions/open-questions.md) — Q11–Q15.
+- [M2b close: pending work](pending-work-m2b-close.md) — the items carried out of M2b, dated 2026-11-07.

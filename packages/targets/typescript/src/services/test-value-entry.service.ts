@@ -75,7 +75,12 @@ export class TestValueEntryService {
    */
   private derivePropertyValue(property: IPropertyModel, scope: ITestValueScope): TestValue | null {
     const shapeCount = scope.findings?.shapes.length ?? 0;
-    const value = scope.renderer.deriveValue(property.type, property.wireName, scope);
+    const value = scope.renderer.deriveValue(
+      property.type,
+      property.wireName,
+      scope,
+      property.example,
+    );
     return this.testValueFindingService.toPropertyValue(property, value, shapeCount, scope);
   }
 }

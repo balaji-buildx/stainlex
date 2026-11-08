@@ -1,5 +1,7 @@
 import type { IJsonObject } from '@stainlex/config';
-import type { ISdkModel } from '@stainlex/sdk-model';
+import { SpecPointerService } from '@stainlex/openapi';
+import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
+import { createTypescriptModule } from '@stainlex/target-typescript';
 import { describe, expect, it } from 'vitest';
 
 import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
@@ -10,7 +12,11 @@ const acmeFixture = await loadAcmeFixture();
 
 describe('ReadmeFileService', () => {
   const { model } = acmeFixture;
-  const { readmeFileService } = createArtefactsModule();
+  const { typeScriptNamingService } = createTypescriptModule(new ModelNamingService());
+  const { readmeFileService } = createArtefactsModule(
+    typeScriptNamingService,
+    new SpecPointerService(),
+  );
   const readme = readmeFileService.build(model);
 
   it('is README.md titled "Acme TypeScript API Library", with the docs link and install command', () => {
@@ -44,8 +50,8 @@ describe('ReadmeFileService', () => {
     expect(readme.content).toContain('Requests time out after 60 seconds by default');
   });
 
-  it('documents only what the M0 runtime has', () => {
-    for (const heading of ['Pagination', 'Streaming', 'Webhooks', 'Logging', 'raw Response']) {
+  it('documents only what the SDK has: no streaming, webhooks or pagination for the M0 runtime', () => {
+    for (const heading of ['Pagination', 'Streaming', 'Webhooks']) {
       expect(readme.content).not.toContain(heading);
     }
   });
@@ -71,7 +77,19 @@ describe('ReadmeFileService', () => {
   function withExample(methodName: string, params: IJsonObject): ISdkModel {
     return {
       ...model,
-      readmeExamples: [{ name: 'default', resourcePath: ['accounts'], methodName, params }],
+      readmeExamples: [
+        {
+          name: 'default',
+          resourcePath: ['accounts'],
+          methodName,
+          params,
+          responseProperty: null,
+          assignTo: null,
+          fileParam: null,
+          filePath: null,
+          exampleProperties: null,
+        },
+      ],
     };
   }
 

@@ -1,0 +1,7 @@
+fixture: basic
+description: A call that waits a negative time.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await, waitMs: -1 }]
+expect: { requests: [], outcomes: [{}] }
+divergences: []

@@ -1,0 +1,28 @@
+organization:
+  name: acme
+environments:
+  production: https://api.acme.example
+client_settings:
+  default_timeout: PT10M
+  default_retries:
+    max_retries: 4
+    initial_delay_seconds: 1
+    max_delay_seconds: 20
+resources:
+  cards:
+    methods:
+      export:
+        endpoint: post /cards/export
+        default_request_options:
+          timeout: 2000
+          max_retries: 0
+    subresources:
+      limits:
+        methods:
+          retrieve:
+            endpoint: get /cards/{card_id}/limits
+            default_request_options:
+              timeout: PT2S
+targets:
+  typescript:
+    package_name: acme

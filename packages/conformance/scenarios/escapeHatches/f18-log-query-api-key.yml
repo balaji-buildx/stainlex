@@ -1,0 +1,16 @@
+fixture: auth
+description: 'F18 contract 8 (Review Focus 5): with debug logging, a query API key is logged as api_key=*** in the URL, and its value is in no line.'
+client: { options: { query_key: secret_q, log_level: debug }, captureLogs: true }
+routes:
+  - method: GET
+    path: /records/search
+    responses: [{ action: respond, status: 200, body: [{ id: r1 }] }]
+calls: [{ target: records.search, mode: await }]
+expect:
+  requests:
+    - method: GET
+      path: /records/search
+      query: { api_key: { equals: secret_q } }
+  outcomes: [{ result: [{ id: r1 }] }]
+  logs: { present: [sending request, api_key=***], absent: [secret_q] }
+divergences: []

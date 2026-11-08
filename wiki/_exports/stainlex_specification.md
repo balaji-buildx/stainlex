@@ -464,10 +464,62 @@ page.
 **Phase** is defined in [build order](../05-roadmap/build-order.md); phases 1–3 together are v1.0.
 
 **Status** doubles as the build tracker. Every page's front-matter carries `status: specified | in-progress | built`.
-The 14 `in-progress` features are the ones the M0 walking skeleton built in part
-([phase 1 plan §3](../07-implementation/phase-1-plan-v1.md)); that plan's scope table says how much of
-each. F2, F3, F4, F16, F21, F35 and F42 also end with an **M0 status** note on what M0 built and where
-it departs from the page; F37's note gives the M0 limit that stands in for it.
+A feature is `built` when every acceptance criterion and every Must-do the page owns pass; items the page
+assigns to another feature or milestone do not hold it back (ruling M74, M1a model plan ledger).
+The `in-progress` features are the ones the M0 walking skeleton built in part
+([phase 1 plan §3](../07-implementation/phase-1-plan-v1.md)), whose scope table says how much of
+each, F8, which M1a started, and F19, which M1b task 37 started. M1a built F1, F2 and F5 (`built`). F2, F3, F4, F6, F7 and F8 end with
+an **M1a status** note on what M1a built and what is left, and F42's status note covers M1a too.
+F2, F3, F4, F16, F21, F35 and F42 also end with an **M0 status** note on what M0 built and where it
+departs from the page; F37's note gives the M0 limit that stands in for it.
+At the M1b close (2026-11-04), F6, F7, F8, F11, F13, F19, F21 and F35 end with an **M1b status** note on
+what M1b built and what holds the page at `in-progress`, with its owner. No status changed: under
+ruling M74 each of them still owns an item for M2 or a later phase.
+At the M2c close (2026-11-08), F21, F34 and F35 also end with an **M2c status** note.
+
+At the M2a close (2026-11-07), F10, F11, F12, F13, F16, F18 and F19 end with an M2a status note (F10, F12, F16 and
+F18 carry several, one per task). F18 moves from `specified` to `in-progress`: M2a built its raw responses,
+platform headers, `fetchOptions` and undocumented requests. None of the seven is `built`: under ruling M74 each
+still owns an open item, which its own status note names, and F18's logging (client task 34) is not on this branch.
+**Dated note, 2026-11-07 (M2a task 57).** Client task 34 is now merged, so F18's logging is on the branch:
+its status notes on the [F18 page](f18-escape-hatches.md) (task 34 and its fix round 1) record it, and
+`f18-acceptance-4`, `f18-log-query-api-key` and `f18-log-oauth-token-request` pass. F18 stays `in-progress`.
+
+**M2b close, part 1 (2026-11-07).** F14 (SSE, JSON Lines and WebSockets), F15, F17 and F20 end with a dated **M2b close**
+status note: what tasks 67 to 84 built and merged on the M2b branch, and what is still owed with its owner. No status
+changed. F14, F15 and F17 have passing acceptance scenarios, but F20's acceptance 1, 2 and 5 are unmet (tasks 85 and 87),
+and the rows flip only after task 87's proof run, in part 2 of task 86. The open items are collected in
+[M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
+
+**M2b close, part 2 (2026-11-07, task 87 proof run).** Statuses flipped from the proof run's evidence (`e66d194`:
+conformance 117 passed, 0 failed, rows covered 12/12; parity 39 passed, 3 skipped). Under ruling M74:
+- **F17 is `built`.** Acceptance 1 to 5 pass, and nothing the page owns is open.
+- **F14 is `in-progress`.** Acceptance 1 to 5 pass, but F14 still owns `streamingMethodShape` and `stream_event_model` (M3),
+  and the WebSocket upgrade with an OAuth2 401 does not replay the token (M3, F14 and F11).
+- **F15 is `in-progress`.** Acceptance 1 to 5 pass, but F15 still owns NDJSON request bodies (M3) and
+  `excludedMediaType` and `excludedResponseMediaType` (phase 2). `uploads/f15-acceptance-5` stalls on Bun
+  (owner M3, D72).
+- **F20 is `in-progress`.** Acceptance 1, 2, 5 and 6 pass. The task 87 report records no evidence for acceptance 3
+  and 4, and an enabled writerless target whose inner typos go unreported is owed to M3 (F20). M2b's benchmark is
+  deferred to the combined M2c run (OD-48).
+
+**M2c close, part 1 (2026-11-08).** F21, F34 and F35 end with a dated **M2c status** note: what the M2c tasks built on the
+`m2c-typescript` branch, each acceptance with its test or scenario id, what is UNCONFIRMED, the kinds re-owned past M2
+(OD-60, OD-62), and what stays open with its owner. No status changed under ruling M74:
+- **F21 stays `in-progress`.** It still owns acceptance 3 and 4 (M3) and the Bun, Deno and Node 18 runtime gaps (D72).
+- **F34 stays `in-progress`.** Acceptance 1 to 6 pass (task 134, OD-73), but `readme.example_types` is still
+  `Config/NotYetHonoured` (OD-61.6), as are `streaming.assign_to` and `docs.response_property`.
+- **F35 stays `in-progress`.** Acceptance 1 to 5 pass (task 127), but `unsatisfiableComposition` and `testValue` are
+  owned by F35 (phase 2).
+- **F20 stays `in-progress`.** Checked: its page carries no M2c evidence for acceptance 3 and 4, so nothing changed.
+- The F6 note (task 115) and the F7 note (task 116) were checked and are present.
+
+The proof run and the benchmark are recorded in the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md)
+§15 and the [M1b benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md). The open items are collected in
+[pending work](../05-roadmap/pending-work.md).
+
+The owners are in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md). F42's M2b note
+(`f42-stainlex-cli.md`, task 83) was verified present.
 
 **The spec doubles as the parity checklist.** Each page's `stainless_keys` front-matter names the
 Stainless config it is responsible for. The [key mapping](../04-migration/key-mapping.md) points every
@@ -479,26 +531,26 @@ documented key at exactly one owning feature.
 
 | # | Feature | Area | Phase | Status |
 |---|---|---|---|---|
-| **F1** | [OpenAPI ingestion](f01-openapi-ingestion.md) | core | 1 | in-progress |
-| **F2** | [Config file and JSON schema](f02-config-file.md) | core | 1 | in-progress |
+| **F1** | [OpenAPI ingestion](f01-openapi-ingestion.md) | core | 1 | built |
+| **F2** | [Config file and JSON schema](f02-config-file.md) | core | 1 | built |
 | **F3** | [Editions and generator pinning](f03-editions.md) | core | 1 | in-progress |
 | **F4** | [Diagnostics](f04-diagnostics.md) | core | 1 | in-progress |
-| **F5** | [OpenAPI transforms](f05-openapi-transforms.md) | core | 1 | specified |
+| **F5** | [OpenAPI transforms](f05-openapi-transforms.md) | core | 1 | built |
 | **F6** | [Resources and methods](f06-resources-and-methods.md) | core | 1 | in-progress |
 | **F7** | [Models, naming and normalisation](f07-models-and-naming.md) | core | 1 | in-progress |
-| **F8** | [`x-stainless-*` OpenAPI extensions](f08-openapi-extensions.md) | core | 1 | specified |
+| **F8** | [`x-stainless-*` OpenAPI extensions](f08-openapi-extensions.md) | core | 1 | in-progress |
 | **F9** | [Config bootstrap (`stainlex init`)](f09-config-bootstrap.md) | core | 2 | specified |
 | **F10** | [Client options and environments](f10-client-and-environments.md) | runtime | 1 | in-progress |
 | **F11** | [Authentication](f11-authentication.md) | runtime | 1 | in-progress |
 | **F12** | [Retries, timeouts and idempotency](f12-retries-timeouts-idempotency.md) | runtime | 1 | in-progress |
-| **F13** | [Pagination](f13-pagination.md) | runtime | 1 | specified |
-| **F14** | [Streaming (SSE / JSONL) and WebSockets](f14-streaming-and-websockets.md) | runtime | 1 | specified |
-| **F15** | [File uploads, multipart and binary responses](f15-file-uploads.md) | runtime | 1 | specified |
+| **F13** | [Pagination](f13-pagination.md) | runtime | 1 | in-progress |
+| **F14** | [Streaming (SSE / JSONL) and WebSockets](f14-streaming-and-websockets.md) | runtime | 1 | in-progress |
+| **F15** | [File uploads, multipart and binary responses](f15-file-uploads.md) | runtime | 1 | in-progress |
 | **F16** | [Error hierarchy](f16-errors.md) | runtime | 1 | in-progress |
-| **F17** | [Webhook verification and unwrap](f17-webhooks.md) | runtime | 1 | specified |
-| **F18** | [Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers](f18-escape-hatches.md) | runtime | 1 | specified |
-| **F19** | [Serialisation and field presence (query, multipart, nullable vs omitted)](f19-serialisation-and-presence.md) | runtime | 1 | specified |
-| **F20** | [Target contract and conformance suite](f20-target-contract.md) | target | 1 | specified |
+| **F17** | [Webhook verification and unwrap](f17-webhooks.md) | runtime | 1 | built |
+| **F18** | [Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers](f18-escape-hatches.md) | runtime | 1 | in-progress |
+| **F19** | [Serialisation and field presence (query, multipart, nullable vs omitted)](f19-serialisation-and-presence.md) | runtime | 1 | in-progress |
+| **F20** | [Target contract and conformance suite](f20-target-contract.md) | target | 1 | in-progress |
 | **F21** | [TypeScript target](f21-typescript.md) | target | 1 | in-progress |
 | **F22** | [Python target](f22-python.md) | target | 2 | specified |
 | **F23** | [Go target](f23-go.md) | target | 2 | specified |
@@ -595,6 +647,7 @@ workspace file ([F2](f02-config-file.md)).
   - Convert it to OpenAPI 3.0 before any other stage runs, and emit a Note that names the upgrade.
   - The upgrade is deterministic: the same Swagger input always gives the same 3.0 output (P3).
   - Swagger 1.x and any other format is a Fatal error.
+  - Status: Swagger 2 shared bodies are hoisted to `components.requestBodies`; the SDK model refuses them until model plan task 23.
 - **Combine multiple spec files** that the user names (two or more root documents) into one document,
   before transforms run.
   - Paths are merged.
@@ -606,8 +659,19 @@ workspace file ([F2](f02-config-file.md)).
 - **Resolve `$ref`s.**
   - Internal refs (`#/components/...`) and relative file refs (`./schemas/card.yaml#/Card`) resolve from
     the local disk, relative to the referring file.
+  - A spec is untrusted input: it arrives in pull requests. A local file ref is therefore followed only
+    inside the repository that holds the root spec (its nearest ancestor with a `.git`), or inside the
+    root spec's own directory when no repository holds it
+    ([D51](../06-decisions/decision-log-phase-1.md)). Containment is judged on the real path, so an
+    absolute path, a `../` past the boundary and a symbolic link leading out are all refused. Each
+    raises `Schema/ExternalReference` (Error) at the `$ref`, and the file is never read. A `../shared`
+    ref inside the repository keeps working.
   - Remote `http(s)` refs are never fetched implicitly (P8). They raise `Schema/ExternalReference`
-    (Error) unless the user passes an explicit CLI opt-in, which [F42](f42-stainlex-cli.md) defines.
+    (Error) at the `$ref` unless the user passes `--allow-remote-refs`, which
+    [F42](f42-stainlex-cli.md) defines (D35). With it, the document is fetched over HTTPS only, once
+    per run, and a fetch or parse failure is the same Error naming the URL and the reason. A
+    relative ref inside a remote document resolves against that document's URL, never the local
+    disk, and the remote document's bytes count in the spec hash.
   - Cycles are kept as graph edges, not expanded. [F7](f07-models-and-naming.md) then decides whether a
     recursive schema must be a model.
 - **Keep a source location on every node:** file, line, column and JSON pointer. That location must
@@ -618,19 +682,19 @@ workspace file ([F2](f02-config-file.md)).
 - **Fail fast on unusable input** with Stainless's codes: an unparsable document is
   `OpenAPISpecFatalError` (Fatal), structurally invalid OpenAPI is `OAS/NotValid` (Error; a missing `info.version` alone is a Warning,
   [D28](../06-decisions/decision-log-phase-1.md), because Stainless built such specs), a dangling ref
-  is `OAS/ReferenceNotFound` (Error), and a spec with no operations is `NoHTTPMethodFound` (Fatal).
+  is `OAS/ReferenceNotFound` (Error), and `NoHTTPMethodFound` (Fatal) means no endpoints are configured. The SDK model raises it
+  (model plan task 18), and a spec with no operations is not by itself Fatal here.
 - **Report constructs Stainless does not support** instead of guessing:
-  - `additionalProperties: {}` (use `true`)
-  - `propertyNames`
+  - `additionalProperties: {}` raises `Unsupported/EmptyAdditionalProperties` (Warning; write `true` instead).
+  - `propertyNames` raises `Unsupported/PropertyNames` (Warning).
 
-  The Stainless codes for these two are UNCONFIRMED. Stainlex reports them as Warnings under the `Schema`
-  category until the [diagnostics catalogue](../03-stainless-reference/diagnostics-catalogue.md) names
-  them.
+  Both are stainlex-only codes ([D25](../06-decisions/decision-log-phase-1.md)), listed in the
+  [diagnostics catalogue](f04-diagnostics.md). Each warning points at the node in the file it was written in.
 - **Hash the input.** Compute the spec hash that [F34](f34-readme-and-repo-scaffolding.md) writes to
   `.stats.yml` as `openapi_spec_hash`.
   - The hash is taken over the raw input bytes, before any transforms.
-  - Stainless's exact hash algorithm is UNCONFIRMED. The observed values are 32 hex characters, which
-    suggests MD5. Stainlex need not reproduce it byte-for-byte: parity is measured on the public surface
+  - The hash is MD5 over the raw input bytes, in 32 hex characters ([D24](../06-decisions/decision-log-phase-1.md)).
+    Stainlex need not reproduce Stainless's value byte-for-byte: parity is measured on the public surface
     ([D15](../06-decisions/decision-log.md)).
 
 **Stainless behaviour honoured**
@@ -672,6 +736,15 @@ workspace file ([F2](f02-config-file.md)).
 5. Ingesting the same inputs twice gives the same document hash and the same node order.
 
 ---
+
+**Status** (`built`). Every acceptance criterion has a passing test named `f1-acceptance-N`, except
+that criterion 4 is covered at the loader (the fetcher is called zero times). Its CLI half, that
+the CLI itself makes no request without the flag, landed with `--allow-remote-refs` in model plan
+task 21: `cli-program.acceptance.spec.ts` checks that a remote `$ref` is refused without the flag and
+fetched with it. The spec is read as far as the typed subset: unsupported-construct
+warnings cover schemas in `paths` and `components` (schemas, parameters, request bodies, responses) and
+run after normalisation today, moving after the transforms with F5. Schemas under `webhooks` are not in the
+typed subset yet, so they are not checked until F17 reads them.
 
 **Depends on:** none · **Feeds:** [F5](f05-openapi-transforms.md), [F6](f06-resources-and-methods.md),
 [F7](f07-models-and-naming.md), [F17](f17-webhooks.md)
@@ -751,7 +824,7 @@ belongs to [F13](f13-pagination.md). The full key → feature table is the
     [D16](../06-decisions/decision-log.md)).
 - **Hash the config** for `.stats.yml` `config_hash` ([F34](f34-readme-and-repo-scaffolding.md)).
   - The hash is computed over the file bytes as read.
-  - Stainless's algorithm is UNCONFIRMED.
+  - It is MD5 over those raw bytes, in 32 hex characters ([D24](../06-decisions/decision-log-phase-1.md)).
 - **Load deterministically (P3).**
   - Map order is source order.
   - Environment variables are never interpolated into the config.
@@ -795,6 +868,16 @@ belongs to [F13](f13-pagination.md). The full key → feature table is the
    `client_settings`.
 4. VS Code with only the YAML extension shows schema completion for `client_settings.opts.*.read_env`.
 
+**M1a status** (2026-11-02, `built`). Every acceptance criterion has a passing test named
+`f2-acceptance-N`: 1 on 17 real public configs and the every-key synthetic config (config plan
+task 4), 2 at workspace discovery, 3 at the unhonoured-key report, and 4 on the bundled schema, since
+the completion itself is the editor's ([M1 design §12](../07-implementation/phase-1/m1-design-v1.md)).
+The config plan built the rest of the page: the typed schema (R3), located diagnostics (R13) and the
+discovery Warnings and Notes (R14). Two items on this page belong to other features: mapping the
+Stainless `$schema` URL to the bundled schema is the language server's ([F44](f44-language-server.md),
+phase 3), and the `targets.node` alias lands with [F21](f21-typescript.md) in M2 (R17). The M0 note
+below is kept as history.
+
 **M0 status** (2026-10-29, `in-progress`). Rulings R*n* are in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`, G*n* in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`.
@@ -802,27 +885,36 @@ belongs to [F13](f13-pagination.md). The full key → feature table is the
   `targets.<name>.output_path`, schema validation of the keys M0 honours, `Config/UndocumentedKey`, the
   key-ownership registry and `Config/NotYetHonoured`. The schema checks only the keys M0 models; whether
   any other key is documented is decided by the registry, never by the schema (R3).
-- **Typed exceptions, not diagnostics.** An unparsable config (`configSyntaxError`, exit `1`), an
-  invalid or unreadable workspace file (`workspaceFileInvalid`, exit `1`) and a missing or unreadable
-  config, such as a directory (`configFileNotFound`, exit `2`), stop the run without a coded
-  diagnostic. M1 turns the first two into diagnostics with locations, for the language server and the
-  Studio (R13).
+- **Located diagnostics, one exception.** An unparsable config, and an unparsable, invalid or
+  unreadable workspace file, are a `UserGeneratedFatalError` at the parser's line and column (the start
+  of the file when the parser names none), and the run exits `1` (R13, built in M1a). A workspace file
+  is read as strict JSON, so a trailing comma is a Fatal even though YAML would accept it. A missing or
+  unreadable config, such as a directory, stays the `configFileNotFound` exception (exit `2`).
 - **Discovery refuses an overlapping output path.** A `targets.<name>.output_path` that is or contains
   the workspace file's directory, the config, a spec, the current or home directory, or a filesystem
   root is `outputPathOverlap` (exit `2`), so `lint` raises it too (G48). See the M0 contract on
   [F42](f42-stainlex-cli.md).
-- **Deferred to M1** (R14): the Warning when `.stainlex/workspace.json` wins over `.stainless/`, the
-  Note for `project`, and the verbose discovery Notes.
+- **Built in M1a** (R14): `Config/WorkspaceFileShadowed` when `.stainlex/workspace.json` and
+  `.stainless/workspace.json` share a directory (the nearer directory wins, so no Warning across
+  directories), `Migration/HostedServiceKey` for `project`, `Config/UndocumentedKey` for a
+  `generator_version` outside `.stainlex/workspace.json`, and the `Config/DiscoveryStep` Notes under
+  `--verbose`. The `targets.node` alias to `typescript` lands with [F21](f21-typescript.md) in M2,
+  and the hash is settled by D24.
 - **The Error tier** applies when the key would change a target that is both enabled and shipped,
   following "a target stainlex *is* generating" above, not merely any enabled target (R16).
 - **`targets.node`** is treated as an unshipped target in M0: a Warning, and the target is skipped.
   Its alias to `typescript`, with `Migration/DeprecatedTarget`, lands with
-  [F21](f21-typescript.md) in M1 (R17).
+  [F21](f21-typescript.md) in M2 (R17).
 
 ---
 
 **Depends on:** none · **Used by:** every feature that reads config
 **Applies:** [P1, P3, P6, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Status note, 2026-11-07 (M2c task 103).** The M0 treatment of `targets.node` above has been replaced:
+`targets.node` is no longer an unshipped target that is skipped with a Warning. It is now read as
+`targets.typescript` with `Migration/DeprecatedTarget`, as the [F21](f21-typescript.md) status note of
+the same date describes.
 
 <!-- source: 02-spec/f03-editions.md -->
 
@@ -924,21 +1016,32 @@ reproducible (P3).
 3. `edition: 2026-13-01` fails with `Config/UnknownEdition` listing the five valid dates.
 4. A workspace pinned to version X, built with version Y, stops before writing any file.
 
+**M1a status** (2026-11-02, `in-progress`). Acceptance 2, 3 and 4 pass as tests named
+`f3-acceptance-N`, and so does the SDK-model half of acceptance 1 (per-endpoint security on,
+`typescript.2025-10-08`). Its output half, yarn written as the package manager, is TypeScript output
+that lands with [F21](f21-typescript.md) (config plan ruling F2), so F3 stays `in-progress` until then.
+
 **M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
-- **Built:** the edition registry with every edition in the table above, resolution by the oldest and
-  no-cascade rules, the opt-outs, and `Config/UnknownEdition`. Generator pinning and the
-  resolved-editions report land in M1.
+- **Built:** the edition registry with every edition in the table above (R22), resolution by the oldest
+  and no-cascade rules, the opt-outs, and `Config/UnknownEdition`. **M1a (built):** generator pinning
+  (`Config/GeneratorVersionMismatch` stops `build` before the SDK model, writing nothing, as a null
+  config does, G45) and the `--verbose` resolved-editions Note (`Config/EditionsResolved`). Acceptance 2
+  is proven in the model plan, task 17.
 - **`package_manager: npm`** also opts out of the pnpm switch: an explicit package manager overrides
   the edition default, though only `yarn` is documented (R21).
-- **The Warning for an unverified target edition** (`Config/UnverifiedEdition`) is deferred to M1; no
-  target with unverified editions ships in M0 (R22).
+- **The Warning for an unverified edition** (`Config/UnverifiedEdition`) is built: the three later Go
+  editions are known but their changes are UNCONFIRMED (D38), so using one warns at its key (R22).
 - **`settings.normalizer`** accepts only the documented `v1`. Any other value is a
   `Config/SchemaViolation` until a real customer config shows otherwise (R23).
-- **No M0 feature honours a switch yet**, so every switch that is on raises `Config/NotYetHonoured`
-  naming its owner: per-endpoint security [F11](f11-authentication.md), union variant names and the V2
-  normalizer [F7](f07-models-and-naming.md), pnpm [F21](f21-typescript.md) (G11, G43, G49).
+- **A switch no feature honours yet** raises `Config/NotYetHonoured` while it is on, naming its owner:
+  pnpm [F21](f21-typescript.md) (G11, G43, G49). F11 honours per-endpoint security (M2a protocol tasks
+  42 and 43, 2026-11-07). F7 honours union variant names (M1a task 15) and the V2 normalizer (M1a task 17). While V2 is on, one
+  `Config/NormalizerV2Unverified` Warning at the edition key says undocumented differences may remain;
+  it replaces G49's Error for that switch (D34). Acceptance 2 passes: `edition: 2026-05-06` with
+  `settings.normalizer: v1` writes the same files as `2026-02-23`, apart from `.stats.yml`'s
+  `config_hash`, which is the MD5 of a different config file.
   - It is an **Error** when the switch's target is being generated, following F2's tiers (G49), and a
     **Note** when it is not, because no generated output changes (G51).
   - The finding sits on the opt-out key when the config writes it, and otherwise on the edition key.
@@ -992,6 +1095,9 @@ server ([F44](f44-language-server.md)) all show the same diagnostics, produced b
   - A list form silences specific instances. Each entry is `{location, reason}` or `{target, reason}`.
   - Stainlex requires a `reason` on list entries and warns when one is missing. Whether Stainless required
     it is UNCONFIRMED.
+  - A plain-string entry is Stainless's documented shorthand and cannot carry a reason, so only an object
+    entry without `reason` is warned about (D38: whether Stainless requires a reason is UNCONFIRMED).
+  - An entry naming both `location` and `target` suppresses only a diagnostic matching both.
   - Fatal diagnostics cannot be suppressed.
   - A suppression that matches nothing is a Note, so stale ignores are surfaced.
   - The `location` format inside `ignored` is UNCONFIRMED: Stainless messages mention `oas_path` and
@@ -1052,7 +1158,10 @@ code, except at Fatal severity.
 | Code | Severity | Raised when | Specified on |
 |---|---|---|---|
 | `Config/NotYetHonoured` | Warning if it enables a target not yet shipped (target skipped); Error if it changes a generated target's output; Note otherwise | A documented key's owning feature has not shipped | [F2](f02-config-file.md), [key mapping](../04-migration/key-mapping.md) |
+| `Config/KeyNotApplicable` | Error; **Warning** for a client option's `send_as_body_param` that some methods cannot apply (dated note below) | A config key is written where it can never apply, so it is ignored: `to` on an `http` method, `endpoint` on an alias method, or a resource key `$client` or `$shared` cannot hold ([D49](../06-decisions/decision-log-phase-1.md), ruling M45) | [F6](f06-resources-and-methods.md) |
+| `Config/DiscoveryStep` | Note | `--verbose` is on and a discovery step found the config file; it names the step and the workspace-relative path | [F2](f02-config-file.md) |
 | `Config/UndocumentedKey` | Warning; **Error** for an unknown target name ([D18](../06-decisions/decision-log.md)) | A config key or `x-stainless-*` extension appears in no documented Stainless source | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
+| `Config/WorkspaceFileShadowed` | Warning | `.stainlex/workspace.json` and `.stainless/workspace.json` sit in the same directory, so the `.stainlex` one wins | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
 | `Migration/AmbiguousConfigFile` | Fatal | More than one candidate config file is found | [F2](f02-config-file.md), [compatibility mode](../04-migration/compatibility-mode.md) |
 | `Migration/AmbiguousPlacement` | Note | A key with an ambiguous documented placement is read at one of its candidate locations | [key mapping](../04-migration/key-mapping.md) |
 | `Migration/DeprecatedTarget` | Warning; Fatal if `targets.typescript` is also present | `targets.node` is present | [F21](f21-typescript.md), [compatibility mode](../04-migration/compatibility-mode.md) |
@@ -1073,25 +1182,42 @@ code, except at Fatal severity.
 | `OAS/ConflictingComponent` | Error | Two combined root specs define one component name with different content | [F1](f01-openapi-ingestion.md) |
 | `OAS/DuplicateKey` | Error | A mapping key appears twice in the spec | [F1](f01-openapi-ingestion.md) |
 | `OAS/ExtensionMisplaced` | Warning | An `x-stainless-*` extension sits outside its documented placement | [F8](f08-openapi-extensions.md) |
+| `OAS/ExtensionShapeInvalid` | Warning | A catalogued extension's value has the wrong JSON kind and its owner has no code of its own for it; the extension is ignored | [F8](f08-openapi-extensions.md) |
+| `OAS/ExtensionOverriddenByConfig` | Note | The config and an `x-stainless-*` extension configure the same thing and no documented code covers it (for example `x-stainless-auth` in `security_schemes` and in `components.securitySchemes`); the config wins | [F8](f08-openapi-extensions.md) |
 | `Unsupported/EmptyAdditionalProperties` | Warning | A schema uses `additionalProperties: {}` | [F1](f01-openapi-ingestion.md) |
 | `Unsupported/PropertyNames` | Warning | A schema uses `propertyNames` | [F1](f01-openapi-ingestion.md) |
+| `Unsupported/NotKeyword` | Warning | A schema uses a `not` other than `{required: [...]}` or an `anyOf` of such sets, the forms generated test values honour (T6, 2026-11-05; `anyOf` form added 2026-11-06) | [F35](f35-tests-and-mock-server.md) |
+| `Schema/SiblingKeywordNotApplied` | Warning | A keyword beside a lone `allOf` entry is one the entry's type cannot take: a `pattern` or `format` beside an entry with a different one, or a scalar keyword beside a declared model or shared type (T2, 2026-11-05) | [F7](f07-models-and-naming.md) |
+| `Schema/KeywordIgnoredForType` | Warning | A schema keyword cannot apply to the schema's declared `type`, so it is ignored and the schema follows `type`; the message names the keyword and the type. Raised for `properties` or `additionalProperties` beside `type: string` (T18, 2026-11-06). Stainlex-only: Stainless's handling is UNCONFIRMED | [F7](f07-models-and-naming.md) |
+| `Schema/NormalizerV1Difference` | Warning | Normalizer V1 is on and one of its documented bugs changes the output at this schema; V2 would not ([D42](../06-decisions/decision-log-phase-1.md)) | [F7](f07-models-and-naming.md) |
 | `Config/SchemaViolation` | Error | A config value fails the bundled JSON schema | [F2](f02-config-file.md) |
 | `Config/DuplicateKey` | Error | A mapping key appears twice in the config | [F2](f02-config-file.md) |
 | `Config/DefaultApplied` | Note | A missing `environments`, `resources` or `readme` is filled with its documented default ([D21](../06-decisions/decision-log-phase-1.md)) | [F2](f02-config-file.md) |
 | `Config/IgnoreWithoutReason` | Warning | A list-form `diagnostics.ignored` entry has no `reason` | [F4](f04-diagnostics.md) |
 | `Config/UnusedIgnore` | Note | A `diagnostics.ignored` entry matches nothing | [F4](f04-diagnostics.md) |
 | `Config/FatalNotSuppressible` | Error | A `diagnostics.ignored` entry names a Fatal code | [F4](f04-diagnostics.md) |
-| `Config/UnverifiedEdition` | Warning | A target edition stainlex has no verified behaviour for is used | [F3](f03-editions.md) |
+| `Config/UnverifiedEdition` | Warning | An edition whose changes stainlex has no verified source for is used (UNCONFIRMED, D38) | [F3](f03-editions.md) |
 | `Config/GeneratorVersionMismatch` | Error | The running generator differs from the pinned `generator_version` | [F3](f03-editions.md) |
+| `Config/EditionsResolved` | Note | `--verbose` is on; it lists the edition of each scope and the switches that are on | [F3](f03-editions.md) |
+| `Config/NormalizerV2Unverified` | Warning | The V2 normalizer is on: stainlex implements every documented V1/V2 difference, but undocumented ones may remain ([D34](../06-decisions/decision-log-phase-1.md)) | [F7](f07-models-and-naming.md) |
 | `Config/TargetDependencyMissing` | Error | `terraform` or `cli` is enabled without `go`, or `sql` without `python` | [F20](f20-target-contract.md) |
 | `Config/InvalidDuration` | Error | A timeout is neither milliseconds nor ISO 8601 | [F12](f12-retries-timeouts-idempotency.md) |
 | `Config/MockServerSubstituted` | Note | `settings.mock_server: steady` runs upstream Prism instead ([D11](../06-decisions/decision-log.md)) | [F35](f35-tests-and-mock-server.md) |
 | `Transform/MissingCommand` | Error | An `openapi.transforms` entry has no `command` | [F5](f05-openapi-transforms.md) |
 | `Streaming/NoYieldHandler` | Warning | A `streaming.on_event` list has no `yield` handler | [F14](f14-streaming-and-websockets.md) |
+| `Resource/SharedHasMethod` | Error | A method is declared under `$shared`, which holds models only; it is not generated (ruling M39) | [F6](f06-resources-and-methods.md) |
+| `Method/AliasTargetInvalid` | Error | An alias method's `to` is missing, or names a method that is not an `http` method of the same resource | [F6](f06-resources-and-methods.md) |
 | `Method/FormUrlEncodedBody` | Note | A form-urlencoded body is encoded with the query rules | [F15](f15-file-uploads.md) |
 | `TypeScript/NpmPackageManager` | Note | `package_manager: npm` is used | [F21](f21-typescript.md) |
 | `ReadmeExample/TypeCheckFailed` | Error | A generated README example fails to type-check | [F34](f34-readme-and-repo-scaffolding.md) |
-| `Readme/MissingPaginationExample` | Warning | Pagination is configured but `readme.example_requests.pagination` is missing | [F34](f34-readme-and-repo-scaffolding.md) |
+| `ReadmeExample/EndpointNotConfigured` | Error | A README example's `endpoint` is not `"<verb> <path>"` of a configured method, or calls one a generated target leaves out (naming that target), so the README has no example call (rulings M70, M71) | [F34](f34-readme-and-repo-scaffolding.md) |
+| `Unsupported/NotYetWritten` | Error | A generated target's writer cannot write a shape of the SDK model yet; it names the `target` and the feature and milestone that write it, and that target is not built (ruling M70) | [F20](f20-target-contract.md) |
+| `Unsupported/ConstantNotEmitted` | Note | A target does not emit a `constants.package` value; reserved, as no shipped target lacks them in M1a (ruling M70) | [F7](f07-models-and-naming.md) |
+| `Method/RequestBodyWithoutContent` | Error | An operation's `requestBody` has no `content`, or an empty one, so the method has no body (ruling M70) | [F6](f06-resources-and-methods.md) |
+| `Response/OnlyDefaultResponse` | Error | An operation declares only a `default` response, so it has no success response to type (UNCONFIRMED, D38; ruling M70) | [F6](f06-resources-and-methods.md) |
+| `Parameter/StyleNotHonoured` | Warning | A parameter's `style`, `explode` or `allowReserved` differs from what the SDK sends, so the SDK sends its own encoding; it is located at the key and says what is sent instead. Stainlex-only: whether Stainless reads `style` is UNCONFIRMED ([Q22](../06-decisions/open-questions.md), M1b task 38) | [F19](f19-serialisation-and-presence.md) |
+| `Build/TestsSkipped` | Note | `stainlex build --skip-tests` skipped a target's test step, so its SDK's tests were not run; one per target built, naming the target. The lint step (the type-check) still ran. Stainlex-only: Stainless has no such flag (2026-11-05) | [F42](f42-stainlex-cli.md) |
+| `Test/ValueOmitted` | Warning | A generated endpoint test has a value with no valid derivation, so the nearest optional property or parameter holding it is left out of the test with optional params, or, when every holder is required, the test is generated as skipped with the reason; one per left-out entry or skipped test, naming it. Stainlex-only: the rule is UNCONFIRMED against Stainless (ruling T11, 2026-11-05) | [F35](f35-tests-and-mock-server.md) |
 
 **Out of scope**
 - The meaning of each individual code. Each code is specified by the feature that raises it.
@@ -1111,20 +1237,36 @@ code, except at Fatal severity.
 4. `--format json` output for the same inputs is byte-identical across two runs.
 5. An attempt to ignore `OpenAPISpecFatalError` is itself an Error.
 
+**Note, 2026-11-07 (M2a × M2b integration fix-ups, ruling N6).** `Config/KeyNotApplicable` may also be
+raised as a **Warning**, at a client option's `send_as_body_param`, when some written method sends its
+body whole as binary or text: that body is not an object, so the option is never sent there (P1). The
+key still applies to every other method, so the run is not failed, which an Error would do. The code is
+D49's; the Warning severity is stainlex's own choice and awaits the user's confirmation
+([F10](f10-client-and-environments.md) note of the same date).
+
+**M1a status** (2026-11-02, `in-progress`). Every acceptance criterion passes as a test named
+`f4-acceptance-N`: config plan task 5 built the ignore rules (the three `location` forms, stale-ignore
+Notes, refusing to ignore a Fatal), and task 1 the catalogue generated from this page. F4 stays
+`in-progress` for one gap in a Must-do it owns (ruling M74): today a `fix` is only a suggested
+edit; the machine-applicable patch is unbuilt (Must do, Beyond Stainless). `ReadmeExample/TypeCheckFailed` is
+[F34](f34-readme-and-repo-scaffolding.md)'s, below.
+
 **M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
 - **Built:** `IDiagnostic`, the collector and its ordering, the JSON form, `--fail-on`, and a catalogue
-  of the codes M0 raises. Ignore rules and `fail_on` in config land in M1.
+  of the codes M0 raises. Ignore rules landed in M1a (above). `fail_on` is CLI-only and never a config key ([D39](../06-decisions/decision-log-phase-1.md)).
 - **Added to the M0 catalogue:** `OAS/DuplicateKey` (R24) and Stainless's `OAS/NotValid` (R25), both
   Error (`OAS/NotValid` is a Warning for a missing `info.version` alone,
   [D28](../06-decisions/decision-log-phase-1.md)), owned by [F1](f01-openapi-ingestion.md). `Security/SchemeNotFound` (Error,
   [F11](f11-authentication.md)) is raised from M0 for a `client_settings.opts.*.auth.security_scheme`
   naming no scheme in the spec (G44).
-- **Deviation.** M0 does not type-check the README example, so it never raises
-  `ReadmeExample/TypeCheckFailed`. An example it cannot render as a call stops the build with the typed
-  exception `invalidReadmeExample` (exit `1`) instead. Moving that detection into diagnostics is an M1
-  task (G47).
+- **Deviation (closed in M2c task 133b, 2026-11-08).** M0 did not type-check the README example, so
+  it never raised `ReadmeExample/TypeCheckFailed`; the build now type-checks each README block and
+  raises it per failing block ([F34](f34-readme-and-repo-scaffolding.md)). Since M1a (G47-I3) the SDK model resolves the example, so `lint`
+  and `build` both report one that does not fit: `ReadmeExample/EndpointNotConfigured` (Error),
+  `ReadmeExample/UnknownProperty` and `ReadmeExample/MissingParam` (Notes). The M0 exception
+  `invalidReadmeExample` is gone.
 
 ---
 
@@ -1216,7 +1358,8 @@ every later stage sees only the transformed spec.
 - S9: https://www.stainless.com/docs/reference/diagnostics/, retrieved 2026-10-28.
 - S3: https://www.stainless.com/docs/reference/config/, retrieved 2026-10-28.
 
-**Acceptance**
+**Acceptance** (5 is met by 32 fixtures in `test/fixtures/transforms/s12/`, rebuilt in stainlex's own names from the 2026-05-10 captures of the
+reference and the guide; `31-remove-useless-after-upstream-fix` is built from F5's table, as no capture shows `Transform/Useless`)
 1. `{command: remove, reason: hide internal, args: {target: "$.components.schemas.Account.properties.internal"}}`
    removes the property from every generated SDK type.
 2. `update` with `template: true` and `value: "Acme {{value}}"` rewrites every matched `description`.
@@ -1226,6 +1369,59 @@ every later stage sees only the transformed spec.
    Error.
 5. Every worked example on the Stainless transforms reference (S12), rebuilt as a fixture, produces the
    result the reference describes.
+
+**Open item (from M1a task 4):** real configs use transform commands the reference does not list: `extractToRefs`
+(scaleapi/scale-agentex `stainless/stainless.yml`), `mergeObject` and `guessDiscriminantUnions` (Stainless's
+docs-platform `sample-configs/stainless-v0/stainless.yml`). The config schema accepts any command name, so F5 decides
+whether each is honoured or reported (UNCONFIRMED, D38).
+
+**Resolved for now (M1a spec plan, Task 12, ruling S1, researched 2026-10-31):** none of the three commands is
+documented anywhere stainlex can cite, so each is reported, not honoured.
+- Searched every archive.org capture from 2026-01 to 2026-05-18:
+  - the transforms reference: 20260414085526, 20260414092616 (both digest `7OVNRXYWLZY4ZJM2AVIYQ3EL2PBHNPXZ`) and
+    20260510150431 (`T372TCARKLFVU26KQIKH2S4X246SEEEY`). The two digests differ only in the page's chat widget; the
+    reference text is identical;
+  - the transforms guide: 20260312225846, 20260414083557 and 20260510143433.
+  - None of the five distinct captures mentions `extractToRefs`, `mergeObject` or `guessDiscriminantUnions`. All of
+    them list exactly the six commands in the table above.
+- The source repositories only use the commands; they never define them:
+  - scaleapi/scale-agentex writes `extractToRefs` with an undocumented argument shape, `args.ref.{target, name}`;
+  - stainless/docs-platform's v0 sample writes `mergeObject` with `args.target` and `args.object`, and
+    `guessDiscriminantUnions` with no `args`. That sample uses the deprecated `openapi.transformations` spelling.
+  - A GitHub code search finds only copies of those two files.
+- So each of the three raises `Config/NotYetHonoured` (Error) at the entry's `command` key, naming F5, and the entry is
+  skipped; the later entries still run. If Stainless documents one of them, it is implemented with a test then.
+
+**Implementation choices the reference does not settle (UNCONFIRMED, D38):**
+- `append` with a list `value` onto an array pushes each item. The reference says "Item(s) to push".
+- A `copy` or `move` destination that does not exist is created under every node its parent expression selects,
+  provided its last segment names one key and is not a pattern such as `*`, `..` or a filter.
+- Every item of an `update`, `append` or `merge` target list must match, or the entry fails with "no node matched".
+  `remove` instead removes whatever matches, and is `Transform/Useless` when nothing does.
+- An expression that JSONPath-Plus cannot parse, or a filter its `safe` evaluator refuses, fails the entry as "no node
+  matched", with the evaluator's reason in the message.
+- `template: true` on a target that is not a string fails as "the target is not an object", with a message that names
+  the string requirement. The reference gives this case no failure of its own.
+- A `from` that matches nothing fails as "no node matched", and one that matches several fails as "not a single
+  match".
+- `remove` with `keys` on a match that is not an object fails as "the target is not an object", as `merge` and
+  `append` do. The reference says such a node is removed whole, but deleting a whole node because a key list did not
+  apply would lose data without a word, against P1.
+- A `move` whose `to` lies inside its own `from` fails as "not a single match", with a message saying the move would
+  remove what it moved. Run as a copy and then a removal, it would silently delete the node.
+- A `move` whose `to` contains its own `from` (an ancestor) fails as "not a single match", with a message saying the
+  copy would overwrite what it moves from. Run as a copy and then a removal, it would delete from the copied content.
+- A target that puts a wildcard inside a path key, such as `$.paths./beta/*.get.summary`, selects nothing: JSONPath-Plus
+  reads `/beta/*` as one literal key (checked against the library). The transforms reference writes one example this
+  way, so stainlex fails it as "no node matched" (fixture `32-update-wildcard-inside-a-path-key-matches-nothing`), and
+  the rebuilt wildcard example uses `$.paths.*.get.summary`. If Stainless expands such keys, this is a dialect gap to close.
+- A node a transform wrote has no spec position, because no spec file holds it. Its findings name the transform entry
+  as their config location, and the nearest node that came from the spec as their spec location. A node a transform
+  copied or moved keeps the lines it was copied from.
+- When `openapi.transforms` and `openapi.transformations` are both set, the old list is not applied, and its
+  `Config/Deprecated` note says it is ignored.
+- An entry without `command` whose arguments fit only `update` (`target`, `value` and `template`) is told to use `update`.
+  This follows the same exactly-one-fit rule as `remove`.
 
 ---
 
@@ -1254,18 +1450,30 @@ Method *types* other than `http` are specified by their own features:
   - `description`, the resource's docstring
 - **Reserved resources:**
   - `$client` holds methods that sit directly on the client, such as `client.health()`.
-  - `$shared` holds only models. A method under `$shared` is an Error.
+  - `$shared` holds only models. A method under `$shared` is `Resource/SharedHasMethod` (Error).
+  - A resource key a reserved resource can never apply (`$client`: `subresources`, `description`,
+    `custom`, `deprecated`, `standalone_api`, `use_namespace_in_type_names`; `$shared`:
+    `subresources`, `description`, `custom`, `skip`, `only`, `deprecated`) is ignored with the
+    stainlex-only `Config/KeyNotApplicable` (Error, [D49](../06-decisions/decision-log-phase-1.md)).
+    Which keys Stainless ignores there is UNCONFIRMED (D38).
 - **Method declaration.**
   - A method is either the shorthand string `"<verb> <path>"` or an object.
   - `type` defaults to `http`. The other types are `websocket`, `webhook_unwrap` and `alias`.
-  - An `http` method needs `endpoint`: a lowercase verb, a space, then a path beginning `/`.
+  - An `http` method needs `endpoint`: a lowercase verb, a space, then a path beginning `/`. Its `to`
+    can never apply and is `Config/KeyNotApplicable` (Error, D49).
   - Method names must be unique within their resource. Clashes are `Method/NameNotValid` (Error).
   - Target writers may map conventional names idiomatically. Stainless's Go output, for example, renders
     `create`/`retrieve` as `New`/`Get`. That mapping belongs to the target page, not to the SDK model.
 - **Alias methods.**
   - `type: alias` with `to` points at another `http` method in the same resource.
   - The alias exists so that a renamed method keeps its old name working.
-  - An alias pointing at a non-HTTP method, or at a method in another resource, is an Error.
+  - An alias pointing at a non-HTTP method, or at a method in another resource, is
+    `Method/AliasTargetInvalid` (Error).
+  - An alias's own `endpoint` can never apply, because an alias binds through `to`, so it is
+    `Config/KeyNotApplicable` (Error, D49). Its `positional_params`, `unwrap_response` and
+    `body_param_name` are not honoured on an alias yet (`Config/NotYetHonoured`, Error), so the alias
+    calls its target with the target's own. Whether Stainless lets an alias override them is
+    UNCONFIRMED (D38).
 - **Endpoint accounting.** Every spec operation ends in exactly one of three states:
   - **Configured.** It is bound to one method, either in config or through `x-stainless-method`
     ([F8](f08-openapi-extensions.md)).
@@ -1305,16 +1513,36 @@ Method *types* other than `http` are specified by their own features:
     methods.
   - Language values are `node`, `typescript`, `python`, `go`, `java`, `kotlin`, `ruby`, `terraform`,
     `cli`, `php`, `csharp`, `sql`, `http` and `openapi`.
-  - If both are set, `skip` wins and `Unsupported/SkipAndOnly` (Warning) is raised.
+  - If both are set, `skip` wins and `Unsupported/SkipAndOnly` (Warning) is raised. The documented rule
+    names no scope, so stainlex applies this one rule to every placement: resources, methods, models, and
+    the properties and union variants a schema's `x-stainless-skip`, `x-stainless-model-skip` and
+    `x-stainless-model-only` exclude ([F7](f07-models-and-naming.md); D47, M1b task 35). A resource's
+    exclusions pass down to its methods and sub-resources.
 - **Deprecation and docs.**
   - `deprecated` is a message string, or a per-language map with a `default`. Each target writer marks the
-    method or resource deprecated in its idiom.
+    method or resource deprecated in its idiom. A method is also deprecated by its operation's
+    `deprecated: true`, with `x-stainless-deprecation-message`; the config wins (M1b task 34, F8).
+    The `@deprecated` form TypeScript writes on a method is UNCONFIRMED: only a property's is observed
+    ([TypeScript output observed](../03-stainless-reference/typescript-output-observed.md)).
   - `document: false` suppresses the method's snippet docs.
 - **`custom: true` on a resource** hands that resource to custom code. The generator emits no
   implementation for it. Stainless's exact semantics are UNCONFIRMED, so stainlex treats the resource's
   files as `keep_files` ([F37](f37-custom-code-preservation.md)) until the semantics are verified.
 - **No endpoint limit.** Stainless's free tier capped a project at 25 endpoints. Stainlex has no cap
   (P10, [D6](../06-decisions/decision-log.md)).
+- **No silent drops in a bound endpoint** ([P1](../01-principles/principles.md), M1 design §3C and §7 item P12). A
+  parameter, request body or response written as a local `$ref` is read as the node it points at,
+  wherever in the spec that is: a component, a node under `paths`, or one the loader resolved from
+  another file. A `$ref` that points at nothing is `OAS/ReferenceNotFound`, and a loop is
+  `Schema/DirectlyReferencesSelf` or `Schema/RecursiveMustBeModel`; the part is left out after the
+  finding, so nothing reaches a writer unresolved. A parameter with no `in`, or one other than `path`, `query`, `header` or `cookie`, is
+  `Parameter/InvalidLocation`; one with no `name` is `Parameter/MissingName`. Both are Warnings, and
+  the parameter is ignored. One written with `content` takes its media type's schema. One with no
+  schema, its own or under `content`, is `Parameter/MissingSchema` (Warning) and typed `string`. A `requestBody` with no `content`, or an empty one, is `Method/RequestBodyWithoutContent`
+  (Error). An operation whose only response is `default` is `Response/OnlyDefaultResponse` (Error,
+  UNCONFIRMED, D38). A JSON success response with no schema is typed `unknown`, with
+  `Schema/TypeMissing` (Warning). A body is JSON when its media type's essence is `application/json`
+  or ends in `+json`, ignoring case and parameters.
 
 **Stainless behaviour honoured**
 - Every key above, with its type and default, comes from S3.
@@ -1354,6 +1582,59 @@ Method *types* other than `http` are specified by their own features:
 5. With `settings.unwrap_response_fields: [data]`, `GET /accounts/{id}` returning `{data: Account}`
    returns an `Account`.
 
+**M1a status** (2026-11-01, `in-progress`, ruling M46). M1a tasks 18 and 19 built the resource tree,
+aliases, per-language inclusion, positional parameters, envelope unwrapping, body parameter naming,
+soft-required parameters and endpoint accounting, with all five acceptance criteria. Task 20 built
+`x-stainless-method` binding with [F8](f08-openapi-extensions.md): an annotated operation is bound
+after its resource's configured methods and counts as configured. Still to build:
+- `custom: true` handled as `keep_files`, with [F37](f37-custom-code-preservation.md).
+
+**M1b status** (2026-11-04, tasks 37 and 40). The TypeScript signature of a method with several path
+parameters is built: only the last path parameter is positional (as before) and the others are
+fields of the params object, as the reference SDK writes `versions.retrieve(version, params)`.
+Task 40 builds `positional_params` on a query or body parameter, which becomes an argument sent in
+the query or the body, and the body parameter: a body sent whole is always one positional argument,
+named by `body_param_name` or `body`, after the listed ones (UNCONFIRMED, D38, ruling M48; see
+[F19](f19-serialisation-and-presence.md)). A parameter renamed by `x-stainless-param` keeps its new
+name as its argument or params field ([F8](f08-openapi-extensions.md), erratum 40-R1). A `DELETE`
+whose JSON success response has no schema returns nothing (`APIPromise<void>`) and sends an `Accept`
+of any media type (erratum 40-R2, evidence CF); every other verb keeps `unknown` with
+`Schema/TypeMissing` (UNCONFIRMED).
+
+**M1b status** (2026-11-04, task 48, `in-progress`, ruling M74). All five acceptance criteria pass as
+`f6-acceptance-N` tests, and every method the acme M1 fixture's `stainless.yml` binds is written in
+TypeScript (`test/e2e/m1b-real-apis.e2e.spec.ts`). What holds F6 at `in-progress`, with its owner:
+- `custom: true` handled as `keep_files`: [F37](f37-custom-code-preservation.md), phase 2. The
+  TypeScript writer refuses a custom resource until then (`customResource`, owner F37 (phase 2));
+- a parameter's own OpenAPI `deprecated` was not read: read since M2c task 115 (2026-11-08, below);
+- the response-kind check for a followed `$ref` is a heuristic (task 41): F6, M2 ([pending work](../05-roadmap/pending-work.md) §2).
+
+**2026-11-06 (D5, T14): a request body on a GET or HEAD.** A `requestBody` on a `GET` or `HEAD` operation
+is ignored: the method is kept, and the body is neither in its signature, nor sent, nor tested
+(`fetch` refuses to send one). It raises the Warning `Method/RequestBodyNotSupported` at the operation.
+That is Stainless's own catalogued code for a GET with a request body, so no stainlex-only code is
+added (user ruling, 2026-11-06), and a migrating user's `diagnostics.ignored` entry for it keeps
+working. The mock spec drops the same
+bodies ([F35](f35-tests-and-mock-server.md)). Whether Stainless also drops the body, and how it treats a
+`HEAD`, is UNCONFIRMED.
+
+**2026-11-06 (M2a task 9; D73, D82): a parameter's schema and a request body's schema.** A path,
+query, header or cookie parameter now carries its own schema's `x-stainless-skip` (and model skip and
+only) and its deprecation, and those of the undeclared component it `$ref`s; TypeScript leaves an
+excluded parameter out of the params type and tags a deprecated one. A path parameter is never left out
+of TypeScript or tagged, positional or not: the model carries neither its typescript skip nor its
+deprecation, and both stay `Config/NotYetHonoured` (fix round 1). A request body's own schema's
+skip is united into each body field, or into the whole-body parameter (F-5, UNCONFIRMED).
+
+**2026-11-08 (M2c task 115, status note): a parameter's own `deprecated`.** A query, header or cookie
+parameter's Parameter Object `deprecated: true` is now read into `IParameterModel.deprecation`, with the
+message from its `x-stainless-deprecation-message` (empty when it has none), ahead of its schema's
+deprecation, which still applies when the Parameter Object has none and follows an undeclared `$ref` as
+before. A message with no `deprecated: true` is `Schema/DeprecationMessageWithoutDeprecation` and ignored.
+A path parameter's stays unread (the rule above). The TypeScript writer has no separate rule for it: it
+tags the params field `@deprecated <message>` exactly as it does for a schema's deprecation. Stainless's
+own form for a deprecated parameter is UNCONFIRMED (D38), so no per-target or positional form is added.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F2](f02-config-file.md), [F4](f04-diagnostics.md),
@@ -1377,26 +1658,66 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
 - **Declared models.** `resources.<r>.models.<name>` binds a name to one schema. Every method that uses
   the schema then shares that one type, instead of each getting its own inline copy.
   - The value is a schema string: `"#/components/schemas/Card"`, the bare `Card`, or a JSONPath/JMESPath
-    query that matches exactly one schema.
+    query that matches exactly one schema. Stainlex does not honour a JMESPath query yet: a value that
+    names no component schema and holds `.`, `[` or `|` is `Config/NotYetHonoured` (Error). How
+    Stainless tells a JMESPath value from a bare name is UNCONFIRMED (erratum 33-R3).
   - Alternatively, the value is a model object with `openapi_uri` (required), `deduplicate`,
     `force_generation` (default false), `force_params_generation`, `param_model`, `skip`, `only` and
     `deprecated`.
+  - `skip` and `only` resolve as a resource's and a method's do (F6, D47): `skip` wins over `only`, and
+    `Unsupported/SkipAndOnly` (Warning) is raised where both are set. The model's schema carries them too,
+    as `x-stainless-skip`, `x-stainless-model-skip` and `x-stainless-model-only`; the config's and the
+    schema's together give one inclusion, so a model whose config sets `only` and whose schema sets a
+    skip is excluded by the skip alone. How Stainless combines a config key with a schema extension is
+    UNCONFIRMED: stainlex adds the skips and intersects the `only` lists, then applies the one rule.
+    The warning is raised at each place that sets both keys (the config entry, the schema), or at the
+    config entry when each sets one. The same three extensions on a property or a union variant
+    exclude it from the listed targets. TypeScript omits an excluded property, body field or variant
+    from its types, params types and test values, and keeps one that only other targets skip (for
+    example Anthropic's `anyOf` variants skipped for `go` and `cli`). A union all of whose variants
+    TypeScript omits is refused as an unwritable shape (owner F7, M2); what Stainless writes then is
+    UNCONFIRMED.
+  - `deprecated` is a message or a per-language map; the map's `default` is the message of every
+    language it does not list, and a map with no `default` deprecates only the languages it lists
+    (UNCONFIRMED, D38). The config wins over the schema's `deprecated: true` and its
+    `x-stainless-deprecation-message`. The same schema keys deprecate a property and a union
+    variant. TypeScript writes `@deprecated <message>` on a deprecated property and a union variant
+    writes nothing, both observed in Anthropic's SDK ([TypeScript output observed](../03-stainless-reference/typescript-output-observed.md)).
+    The `@deprecated` form on a model is UNCONFIRMED: no model is observed deprecated, so stainlex
+    follows the property's form, with the `typescript` entry's message, else the default. Writing the
+    description before the tag on a model property is UNCONFIRMED too (M1b task 34).
   - `$shared` models are for types used across resources ([F6](f06-resources-and-methods.md)).
-  - Declaring a model fixes its name, so moving a schema between `$ref` and inline in the spec never
-    renames it.
+  - A declared model covers only the `$ref`s to its schema. An inline copy of the schema is an inline
+    type with its inferred name, unless the model's `deduplicate` lists it (erratum 33-R3(1), ruling
+    R8; Stainless's config reference).
 - **Alias models.** `type: alias, to: <resource>.<model>` re-exports a model under a second name, and
   the target may be in another resource. Targets that cannot express an alias raise their own code, such
   as `Java/UnsupportedAliasModel` (Error).
 - **Deduplication.**
   - `deduplicate` lists schemas that render as this model even when they are not `$ref`-identical.
+    Stainlex reads an entry as a reference (`#/components/schemas/LegacyAccount`, or the JSON pointer
+    of an inline copy) or as a bare schema name; both forms are UNCONFIRMED (ruling R9). The schema it
+    names renders as the model at every `$ref` to it and where it is written inline; a copy it does
+    not list keeps its own type. An entry is looked up without following a `$ref`. A JSONPath or
+    JMESPath entry, a schema entry whose node is itself a `$ref` (its fix names the target when the
+    target is a schema) and an alias's entry are `Config/NotYetHonoured` (Error); an entry that names
+    nothing, or a node that is not at a schema's place even when it is a `$ref`, is `Model/NotFound`
+    (Error); none of them is read (M1b task 36, ruling T36-a). An entry's fragment is
+    percent-decoded once (M1b final fix wave). Two models that cover one schema, by their own
+    reference or a `deduplicate` entry, are `Model/DuplicateDefinition`, and the first holds the
+    schema's uses.
   - `force_generation` emits a model no endpoint uses.
-  - `force_params_generation` does the same for the params form.
+  - `force_params_generation` does the same for the params form. It is read into the SDK model
+    (`isParamsForced`); no target writes a params form of a model yet, so TypeScript output does not
+    change (research follow-up 36-R1, M1b task 36).
   - `param_model: <resource>.<model>` links a response model to its params counterpart and generates
     conversion helpers.
 - **Recommendations, not silent sharing.**
   - A structurally repeated schema that is not declared raises `Model/Recommended` (Note).
-  - `settings.suggest_all_potential_models: true` widens the set of candidates reported. The exact
-    widening is UNCONFIRMED.
+  - `settings.suggest_all_potential_models: true` widens the set of candidates reported: every
+    schema that could be a model, not only repeated ones, still as a Note (erratum 36-R2). Stainlex
+    recommends each undeclared component schema that at least one method uses, where the default needs
+    three; which schemas Stainless counts as candidates is UNCONFIRMED (M1b task 36).
   - Name conflicts are diagnosed:
     - `Model/DuplicateName` (Error)
     - `Model/GeneratedNameClash` (Error)
@@ -1408,7 +1729,10 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
     - nested types under their parent
   - The exact Stainless derivation is UNCONFIRMED. It is observed in generated `api.md` files, e.g.
     `CompletionCreateParams`.
-  - `standalone_api: true` drops resource and ancestor prefixes from a resource's type names.
+  - `standalone_api: true` drops the ancestors' names from a resource's type names and keeps its own,
+    even under `use_namespace_in_type_names: true`, as Isaacus's `UniversalCreateParams` shows
+    (erratum 33-R3(3), ruling R16; UNCONFIRMED, since the config reference's Go example seems to
+    disagree).
   - `use_namespace_in_type_names` controls ancestor prefixes on params and unnamed response types.
   - When no name can be inferred, a placeholder is used and `Schema/CannotInferName` (Warning) is
     raised.
@@ -1418,8 +1742,18 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
     `Schema/DiscriminatedUnionVariantMissingProperty` (Warning).
   - `allOf` flattens into one object unless an entry is a `$ref` model, in which case that model is used
     for composition.
-  - Variant names come from `x-stainless-variantName`, then (from edition `2026-02-23`) the schema
-    `title`, then the ref name.
+  - Variant names come from the declared model's name, then `x-stainless-variantName`, then (from
+    edition `2026-02-23`) the schema `title`, then the components name, then `UnionVariant<n>` from 0
+    (the order is confirmed by the editions reference; the spelling of a derived name is UNCONFIRMED).
+    A title is PascalCased word by word, so `CustomerPOBox` is `CustomerPoBox`.
+  - A union variant that is an inline object is declared as a member of its parent's namespace, named
+    for the variant: `Parent.Card | Parent.Bank`, as openai-node's `Custom.Text | Custom.Grammar`. It
+    is not written in place (preflight ruling R13, erratum 27-R2). A variant that is a `$ref` is
+    written as its model or inline type. A union of string literals and the string primitive writes
+    the literals first and `(string & {})` last.
+  - Under normalizer V1 a variant that `$ref`s a union contributes that union's variants to the
+    enclosing union, and `Schema/NormalizerV1Difference` names V2, which keeps the reference. The
+    difference kind is `inconsistentSimplification`, pinned and UNCONFIRMED (M75).
   - Top-level `prefer_title_over_refnames: false` restores ref-name-first. The same key under
     `settings` is honoured too, with `Migration/AmbiguousPlacement` (Note), because the Stainless docs
     never stated its section; the top-level value wins if both are set.
@@ -1455,6 +1789,50 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
 - **Determinism (P3).** The name of a type depends only on the spec, the config and the edition. It
   never depends on traversal order or hash order.
 
+**Builder's rulings (M1a task 16, D38).** Each is UNCONFIRMED until a Stainless source settles it.
+- ~~Moving a schema between `$ref` and inline never renames it.~~ Superseded by erratum 33-R3(1): a
+  model covers only `$ref`s to its schema (M14 superseded; `deduplicate` lists copies, M1b task 36).
+- Without `use_namespace_in_type_names: true`, only a resource's own name prefixes its inferred types, as in
+  Anthropic's `BatchCreateParams` for `messages.batches`.
+- A `Name/Collision` fallback appends the next free number from 2 (`AccountCreateParams2`).
+- The `Schema/CannotInferName` placeholder is `Unnamed<Role>` (`UnnamedParams`, `UnnamedResponse`).
+- A nested type is named for the property that holds it, under its parent (`AccountCreateParams.Address` in
+  TypeScript); an array property's item is named for the property's singular (`scopes` gives `Scope`, as
+  OpenAI's `ChatCompletion.Choice`). A map stays inline. An array response's inline item is
+  `<Response>Item`, a member of the response type (Cloudflare's
+  `ScanBulkCreateResponse.ScanBulkCreateResponseItem`; erratum 33-R3(2), superseding M30 in part), and
+  an inline object in a union is a member named for its variant (erratum 27-R2).
+- A nested name a sibling or an ancestor already has gets the same numbered fallback, with `Name/Collision`
+  (`scope` and `scopes` give `Scope` and `Scope2`; an `address` inside model `Address` gives `Address2`).
+  So does a nested name equal to a global type the writer names in members (TypeScript's `Array`, `Record`).
+
+**Builder's rulings (M1a task 17, D34, D38, D42).** The normalizers. Each is UNCONFIRMED until a Stainless
+source settles it.
+- Six V1/V2 differences are listed (the editions reference's six fixes, retrieved 2026-11-01). Two are
+  pinned. The other four have no source showing what output they change, so V1 and V2 behave alike for
+  them: changed meaning, inconsistent simplification, dropped intersection members and orphaned
+  diagnostic locations.
+- **Duplicated inlined types.** V1 writes a `$ref`'d component schema that is not a model as its own inline
+  type at each use, and raises `Schema/NormalizerV1Difference` there. V2 writes one shared type named
+  after the schema (PascalCased), declared under `$shared`, and uses it at every use. A single use counts
+  too, because the reference says V2 "always" uses shared references.
+  - Only an object schema with properties is shared. The root of a method's params or response type is
+    never shared, so it keeps its inferred name, and neither is an `allOf` entry, which is merged.
+    Union variants stay inline.
+  - A clash gets the numbered fallback, with `Name/Collision`.
+- **Generic metadata wins.** V1 documents a property written `anyOf: [{$ref}, {type: null}]` with the
+  referenced schema's description, and raises `Schema/NormalizerV1Difference` when the property's own
+  description differs. V2 keeps the property's own. Under both normalizers, a property written
+  `{$ref, description}` keeps its own description, and a reference with no description takes the
+  referenced one.
+  - Source: the Anthropic 0.85.0 SDK, which is V1 output. `ModelInfo.capabilities`, `Message.container`
+    and `Message.stop_details` show the referenced schema's description, and `ModelCapabilities.batch`
+    shows its own.
+- While V2 is on, `Config/NormalizerV2Unverified` (Warning, D34) is raised once, at the edition key.
+- A plain-string `custom_casings` entry is the term's PascalCase and Capital Words spelling.
+- Every declared model is still written whether or not an endpoint uses it, so `force_generation` changes
+  no TypeScript output yet.
+
 **Stainless behaviour honoured**
 - The model, alias, casing and constants keys come from S3.
 - The model guidance (one per resource, consider a model at 3+ uses) comes from S15.
@@ -1479,17 +1857,128 @@ every type name it had ([output parity](../04-migration/output-parity.md)).
 **Acceptance**
 1. Declaring `accounts.models.account: Account` makes `retrieve`, `create` and `list` all return the
    same `Account` type in every target.
-2. Inlining `Account` in the spec, with no config change, produces byte-identical output.
+2. A declared model covers only `$ref`s to its schema: inlining `Account` in the spec, with no config
+   change, gives each inline copy its inferred name (`AccountRetrieveResponse`, and
+   `AccountListResponse.AccountListResponseItem` for the list's item). Listing a copy in the model's
+   `deduplicate` renders it as `Account` again (M1b task 36). This replaces
+   "byte-identical output", which rested on ruling M14 (erratum 33-R3(1)).
 3. `custom_casings: {acme: {pascal: ACME}}` renders `AcmeClient` as `ACMEClient`.
 4. A union whose variants carry `title: Card` and `title: Bank` gets variants named `Card` and `Bank`
    under edition `2026-02-23`, and the ref names under `prefer_title_over_refnames: false`.
 5. For three published Stainless SDKs on edition `2025-10-08`, stainlex's v1 normalizer reproduces every
-   exported type name listed in their `api.md`.
+   exported type name listed in their `api.md`. In M1 this is checked two ways
+   ([M1 design §9](../07-implementation/phase-1/m1-design-v1.md)):
+   - on the synthetic fixture `test/fixtures/acme/m1/`, whose exported type names equal the committed
+     list `exported-type-names.json`, each row naming the F7 rule it comes from;
+   - on Anthropic's `api.md`, as the parity case `surface.api-md-type-names` (M1b).
+
+**M1a status** (2026-11-02, `in-progress`). M1a tasks 15–17 built the type references (primitives,
+objects, arrays, unions, enums and constants), declared, shared, alias and `x-stainless-model` models,
+inferred and nested names, `custom_casings`, title versus ref naming, and normalizers V1 and V2.
+Acceptance 1, 3 and 4 pass as tests named `f7-acceptance-N`, and so does acceptance 5's synthetic
+half. Both halves of acceptance 2 pass as `f7-acceptance-2` tests: the inferred names since M1b task
+33, and `deduplicate` listing the three inline copies since M1b task 36. The
+synthetic fixture builds with its `stainless.buildable.yml`; its `stainless.yml` also binds shapes
+TypeScript writes only from M1b, for the M1a end-to-end test. Still to build:
+- acceptance 5's parity half, Anthropic's `api.md` names (`surface.api-md-type-names`, M1b);
+- in TypeScript, unions and enums ([F21](f21-typescript.md)) and properties beside
+  `additionalProperties` (D41), M1b; until then the writer refuses each with
+  `Unsupported/NotYetWritten`. M1b task 33 honours a declared model's `x-stainless-naming`
+  `typescript` `type_name`, which renames the model at every use; any other TypeScript override is
+  refused until M2. The `type_name` is PascalCased with the SDK's casing, as every type name is,
+  so `custom_casings` and the initialisms win (`api` is `API`; UNCONFIRMED, M76 and Q14, "config
+  wins"). Within one word only the first letter is re-cased (`iOSDevice` is `IOSDevice`);
+- models declared under a subresource are read (M1b task 31, superseding rulings M41 and M43), at any
+  depth, named by their config key with no ancestor prefix. Only `<resource>.<model>` is cited for an
+  alias `to`, a `param_model` and an `x-stainless-model` path: `$resource.$model` for `to` and
+  `param_model` in the [config reference for resources](../03-stainless-reference/config-reference-resources.md),
+  and a dotted `resource.model` for `x-stainless-model` in the
+  [extensions reference](../03-stainless-reference/openapi-extensions.md), each citing its Stainless
+  page with its retrieval date. The nested spelling `<resource>.<subresource>.<model>` that stainlex
+  accepts for all three appears in neither, so it is UNCONFIRMED (D38, ruling T31-a/b);
+- the four V1/V2 differences that no source pins yet (task 17's rulings above).
+
+**M1b status** (2026-11-04, task 48, `in-progress`, ruling M74). All five acceptance criteria pass, acceptance 5 the two
+ways M1 checks it (phase 1 plan errata): its parity half passes as the parity case `surface.api-md-type-names` (task 45), and the
+synthetic fixture now builds from its own `stainless.yml`: task 48 removed `stainless.buildable.yml`
+(ruling R28). M1b wrote in TypeScript what the M1a note left: enums and unions (tasks 26 and 27),
+properties beside `additionalProperties` (task 30), models under sub-resources (task 31), a declared
+model's `type_name` (task 33), deprecation and target inclusion (tasks 34 and 35), and `deduplicate`
+(task 36). A declared model whose schema collapses to another declared model (a lone `allOf` part, or
+an `anyOf` of the model and `null`) is written as a type alias of it, `export type OnlyCard = Card`
+(task 48; UNCONFIRMED, D38, [Q33](../06-decisions/open-questions.md)). What holds F7 at `in-progress`, each owned by F7 for M2
+([pending work](../05-roadmap/pending-work.md) §2):
+- the TypeScript naming overrides other than a declared model's `type_name` (`namingOverride`);
+- a union all of whose variants TypeScript omits (`emptyUnion`);
+- `param_model`'s conversion helpers: TypeScript swaps in the params model at request positions
+  (task 29) but writes no helper, and no TypeScript form is observed
+  ([Q29](../06-decisions/open-questions.md));
+- a params form for `force_params_generation`, which is read and writes nothing (36-R1).
+
+The four V1/V2 differences no source pins stay as task 17 ruled (Q11, M75).
+
+**M1b close, review** (2026-11-04, task 48 fix round 1). The alias form for a lone `allOf` part is a
+choice for the user ([Q33](../06-decisions/open-questions.md)): an `allOf` with a model entry is
+observed as `interface X extends Model`, so `interface OnlyCard extends Card {}` is the other
+candidate. An `anyOf` of a model and `null` stays `Card | null`. Two declared models whose aliases lead
+back to each other are refused as `aliasCycle`, owner F21 (M2).
+
+**2026-11-06 (M2a task 9; D73, D82): referenced skips and deprecations.** A property or union variant
+that `$ref`s a component schema that is no declared model, directly or as its lone `allOf` entry, takes
+the component's `x-stainless-skip` (and model skip and only) and its deprecation, as
+[F8](f08-openapi-extensions.md) records; a declared model still carries its own, so a union member that
+names one writes no tag (Cloudflare's `SettingsAPI.Mirage`). An `allOf` entry with
+`x-stainless-skip: true` excludes the property or variant using that composition from every target
+(ruling 9-a): Cloudflare's `ServiceToken` has no `created_at`, `updated_at` or `last_seen_at`, while
+`expires_at`, a direct `$ref` to the same timestamp, is kept.
 
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F3](f03-editions.md), [F5](f05-openapi-transforms.md)
 **Applies:** [P2, P3, P6, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-05 (D2, T2 and fix rounds 1 and 2): keywords beside a lone `allOf`.** The scalar keywords
+beside a lone `allOf` entry apply to the entry's type, the strictest of each bound winning
+(`mergeStrictestConstraints`, the one copy of that rule). A `pattern` or `format` beside an entry that
+has a different one, and a scalar keyword beside a declared model or shared type, are not applied and
+raise the stainlex-only Warning `Schema/SiblingKeywordNotApplied` ([F4](f04-diagnostics.md), owner F7).
+A `required` beside a lone `allOf` of a declared model leaves a declared model that is that `allOf`
+the alias of D56 (`type X = Model`, `type X = Model | null` when nullable, `aliasCycle` as before); only
+its generated test values fill the required names. All are stainlex's own readings, UNCONFIRMED
+against Stainless.
+
+**2026-11-05 (D3, T8a and D2-e): union exclusivity and required-only alternatives.** A union carries
+`isExclusive`: `true` for a `oneOf`, `false` for an `anyOf`. A union normalizer V1 merges a `$ref`'d
+union into is exclusive when either union is, the stricter reading, so a value that satisfies it
+satisfies the spec as written. A `oneOf` or `anyOf` whose every entry is an untyped `{required: [...]}`
+(no `type`), beside an object's fields or as an `allOf` entry, adds no union part: the object keeps
+its properties and its type has no `& (unknown | unknown)`; the sets are carried as
+`objectConstraints.requiredAlternatives` (T5). An entry with `type: object` is still typed as an object
+variant and merged, so no written type changes. Both are stainlex's own readings, UNCONFIRMED against
+Stainless. The types change no written output; before D2-e such an object blocked the target as an
+`unsatisfiableComposition`.
+
+**2026-11-05 (D3 fix round 1, I3): closed objects.** An object type and a model definition carry
+`isClosed`: `true` when `additionalProperties: false` is on its own schema or on an `allOf` entry merged
+into it. Such an entry closes the object to its own names, so at least to the names `properties`
+lists, which is the reading a test value is judged by. No written type changes. Stainlex's own reading,
+UNCONFIRMED against Stainless; the name `isClosed` is provisional.
+
+**2026-11-06 (D5, T18; user ruling 2026-11-06): fields beside `type: string`.** A schema with `type: string`
+that also lists `properties` or `additionalProperties` follows its `type`: it is typed, sent and tested
+as a string, never as an object. Each ignored keyword raises the stainlex-only Warning
+`Schema/KeywordIgnoredForType` ([F4](f04-diagnostics.md)), naming the keyword and the type. The benchmark
+has one such schema (load-balancer pools `PATCH`). Other keyword and type pairs are not checked: no evidence
+for them. The rule is stainlex's own, UNCONFIRMED against Stainless.
+
+**2026-11-08 (M2c task 116, status note): `namingOverride` is re-owned to F7 (phase 2); `emptyUnion` is deleted.**
+- A `typescript` entry of `x-stainless-naming` on a schema TypeScript writes inline, a non-`type_name` category on
+  a declared model, or a `type_name` that clashes with another written name stays refused as `namingOverride`.
+  No source shows its effect (erratum 33-R1), so the owner is F7 (phase 2), not M2. UNCONFIRMED (D38).
+- This supersedes the list above that names `emptyUnion` as refused. A union whose every variant TypeScript omits
+  is not refused: its holder is omitted from the written model as an excluded member is, and the kind is gone. No
+  observed instance exists.
+- `paramVariantTypeNameClash` (F7, phase 2, OD-58.2) is unchanged.
 
 <!-- source: 02-spec/f08-openapi-extensions.md -->
 
@@ -1535,10 +2024,10 @@ extension; it matches the [key mapping](../04-migration/key-mapping-extensions.m
 | `x-stainless-model-skip` | Schema | bool or language list | No named model; the type is still generated inline | F7 |
 | `x-stainless-model-only` | Schema | language list | Generates the named model only in the listed languages | F7 |
 | `x-stainless-override-schema` | Schema | Schema Object | Replaces the schema for generation only | F8 |
-| `x-stainless-param` | Request-body schema, Parameter | bool or string | `false`: no named params type; string: names it | F7 |
+| `x-stainless-param` | Request-body schema, Parameter, a parameter's schema (erratum 40-R1) | `false` or a name string | `false`: no named params type; string: names it, or renames the parameter | F7 |
 | `x-stainless-empty-object` | Schema, Parameter | bool | An empty object, not an unknown type | [F19](f19-serialisation-and-presence.md) |
 | `x-stainless-any` | Schema | `true` | Accepts any JSON; silences the bare-`{}` note | F7 |
-| `x-stainless-naming` | Schema / operation (placement UNCONFIRMED) | language → category (e.g. `type_name`) → name | Per-language name override | F7 |
+| `x-stainless-naming` | Schema (any, inline variants and array `items` included; erratum 33-R1) | language → category (e.g. `type_name`) → name | Per-language name override | F7 |
 | `x-stainless-variantName` | `oneOf`/`anyOf` variant | string | Names a variant without making it a model | F7 |
 | `x-stainless-renameMap` | Enum schema | new name → original value | Renames enum members, including non-identifier values | F7 |
 | `x-stainless-const` | Single-value enum | bool | The value never widens; the SDK sets it automatically | F7 |
@@ -1547,7 +2036,7 @@ extension; it matches the [key mapping](../04-migration/key-mapping-extensions.m
 | `x-stainless-pagination-property` | Property in a pagination scheme | `{purpose, from_header?, is_top_level_array?, required?}` | Assigns a pagination purpose | [F13](f13-pagination.md) |
 | `x-stainless-useDefault` | Parameter (top-level) | bool | Sends the schema `default` when the caller omits the value | F19 |
 | `x-stainless-soft-required` | Parameter | bool | Required in the signature, not enforced on the wire | F6 |
-| `x-stainless-typescript-use-array-suffix` | Schema | `true` | Legacy: appends `Item` to a type used in an array | [F21](f21-typescript.md) |
+| `x-stainless-typescript-use-array-suffix` | Schema | `true` | Legacy: appends `Item` to a type used in an array (an inline item; on a declared model not honoured, erratum 33-R2) | [F21](f21-typescript.md) |
 | `x-stainless-go-rename-response-model` | Schema | `true` | Keeps a model's earlier Go name once it appears in responses; advised by `Go/AddedParamsSuffix` (S9) | [F23](f23-go.md) |
 | `x-stainless-only` | Media Type Object | language list | Restricts that content type to the listed languages | F8 |
 | `x-stainless-snippets` | Operation | language → snippet | Hand-written snippets override the generated docs examples | [F36](f36-code-samples.md) |
@@ -1563,6 +2052,16 @@ extension; it matches the [key mapping](../04-migration/key-mapping-extensions.m
   - `x-stainless-auth` is documented only inside the config's `security_schemes` (S3).
   - Whether it is also read from `components.securitySchemes` is UNCONFIRMED. Stainlex reads it in both
     places, with config winning.
+- **Two placements are widened beyond S1's table, from real usage (UNCONFIRMED, D38).** The Anthropic
+  OpenAPI spec the parity gate uses (`test/parity/anthropic-0.85.0`, SDK 0.85.0) carries both:
+  - `x-stainless-nominal` on `{const, description}` union variants: a `const` schema holds the enum
+    and single-value-enum placements.
+  - `x-stainless-pagination-property` on request query-parameter schemas: a parameter's schema holds
+    the pagination-property placement. Any property also does, because the pagination scheme is in
+    the config.
+- **`Config/NotYetHonoured` for an extension follows F2's tiers by reach.** An extension on a node no
+  generated target writes (nothing under a configured method's operation or a declared model, `$ref`s
+  followed) is a Note. Only a reachable one takes the output-effect tier.
 
 **Stainless behaviour honoured**
 - The catalogue, placements and shapes come from S1. `x-enum-descriptions` comes from S11, and
@@ -1588,6 +2087,143 @@ extension; it matches the [key mapping](../04-migration/key-mapping-extensions.m
    `Method/XStainlessAlreadyConfigured`, and the config binding is used.
 3. `x-stainless-modle` (a typo) raises a Warning suggesting `x-stainless-model`.
 4. `x-stainless-skip: [go]` on a schema removes it from the Go SDK only.
+
+**M1a status** (2026-11-01, `in-progress`). M1a task 14 built the catalogue, placement and shape
+checks and acceptance 3; task 20 built acceptance 2 and the SDK-model half of acceptance 1, whose
+output half waits on each owner (below). Every catalogued extension is now read into
+an SDK-model field, the config winning where both set one (`OAS/ExtensionOverriddenByConfig` for
+`x-stainless-auth`, `Model/DuplicateDefinition` for a model, `Method/XStainlessAlreadyConfigured`
+for a method). The Go, Terraform, snippet and example fields are carried only ([D31](../06-decisions/decision-log-phase-1.md)).
+A field that would change TypeScript output before its owner lands is refused by the TypeScript
+writer: the auth keyword (F11), an empty object and a sent default (F19), and a request or success
+response media type `x-stainless-only` keeps from TypeScript (owner F15 (M2): choosing another media
+type needs a non-JSON encoder). The array suffix is read on any schema that is not a
+declared model's: an inline array item is named its property's singular plus `Item`
+(`Request.RequestItem`, erratum 33-R2, ruling R15). On a declared model, whose name the config
+gives, its effect is UNCONFIRMED, so it is `Config/NotYetHonoured`. `x-stainless-naming` is read on
+any schema and carried by the type, union variant or model built from it (M1b task 33). Each
+schema's overrides have one carrier: the type built from it, else the union variant it is, else
+none, and then they are `Config/NotYetHonoured`; this single-carrier rule is UNCONFIRMED (D38), since
+only where an override may stand is researched (Q14). A
+`typescript` `type_name` on a declared model renames it in TypeScript; every other TypeScript
+override is refused, owner F7 (M2). An override nothing can carry, such as one on a string
+property, is `Config/NotYetHonoured`: an Error for an entry of a generated target (`typescript`
+today), else a Note. On an
+operation it is `OAS/ExtensionMisplaced`, because no source places it there (erratum 33-R1,
+ruling R14). A `type_name` is PascalCased with the SDK's casing, so
+`custom_casings` and the initialisms win (UNCONFIRMED, M76).
+`x-stainless-deprecation-message` is read on an operation, a declared model's schema, a property, a
+union variant (M1b task 34, ruling R24) and a parameter's own schema other than a path parameter's
+(M2a task 9); on an array item, a path parameter's schema, or a union entry the union collapses to, it
+is `Config/NotYetHonoured`. A parameter written with `content` reads its first media type's schema as
+its own (fix round 3). At each placement a message beside no `deprecated: true` is
+`Schema/DeprecationMessageWithoutDeprecation` (Warning) and ignored. On an operation the method's
+`deprecated` config wins over the spec; an alias keeps only its own config's deprecation, because how
+Stainless treats an alias of a deprecated operation is UNCONFIRMED. The placement is honoured on every
+operation and property node, including an operation no method binds and a property nothing reaches;
+those are never read, so a message without `deprecated: true` there raises no warning, and no output
+depends on them.
+F13 (M1b task 43) reads `x-stainless-pagination-property` in a pagination scheme's `request` and
+`response`: `purpose`, `from_header`, `is_top_level_array` and `required`. Decided under D38
+(UNCONFIRMED):
+- `x-stainless-method` must name a resource the config has (else `Method/XStainlessInvalid`, as for
+  a model); its object form may not set `endpoint`, `to` or a `type` other than `http`;
+- a config `x-stainless-auth` replaces the spec's as a whole block, not key by key;
+- `x-stainless-snippets`, an example's `request` and `x-stainless-naming` accept the config's
+  language names as keys;
+- `x-stainless-terraform-always-send` beside `required` or `optional` is
+  `Terraform/XStainlessAlwaysSendInvalid`; beside no configurability it is kept;
+- `x-stainless-empty-object` makes a schema without a `type` an object; on a schema of another
+  type (a 3.1 type list naming `object` is an object) it is `OAS/ExtensionShapeInvalid`; on a
+  parameter whose schema `$ref`s a declared model the parameter keeps the model, and the reference
+  sets `isEmptyObject` (M58, F19, M1b task 39), carried data no writer reads yet: the TypeScript writer
+  writes the model by name. It writes a named empty interface, `<Parent>.<Property>`, for an inline
+  empty object (erratum 39-R1);
+- `x-stainless-useDefault` is honoured on a top-level query parameter (F19, M1b task 39): the default
+  is checked against the parameter's type, and one that does not fit is `OAS/InvalidDefault` (Note)
+  and ignored; `x-stainless-const` on a required or soft-required parameter is filled in by the SDK
+  (F19, M1b task 39);
+- a valid `x-stainless-override-schema` is scanned as the schema it replaces, so its own
+  extensions are checked and honoured as if they stood on its owner; an extension beside it, or
+  anywhere beneath the schema it replaces, is `OAS/ExtensionMisplaced` (generation never reads
+  it), and an override that is not a schema object is `OAS/ExtensionShapeInvalid` and ignored;
+- a `x-stainless-pagination-property` purpose must be one of the documented purposes; on a spec
+  schema its other keys are `Config/NotYetHonoured` (Note), because stainlex reads them only in a
+  pagination scheme; a component schema a parameter's schema `$ref`s holds the placement, as the
+  parameter's own schema does;
+- the Terraform extensions of an inline request-body property, which a body parameter cannot
+  carry, are `Config/NotYetHonoured` (ruling M52);
+- an `x-stainless-naming` category must be a snake_case name.
+
+M1b task 40 reads `x-stainless-only` on the media types of an operation's success response (its first
+`2xx` or `2XX` status, inline or through `components.responses`) into `IMethodModel.responseMediaTypes`;
+on another response it stays `Config/NotYetHonoured`. A string `x-stainless-param` on a parameter, or
+on a parameter's own schema, renames the parameter: Anthropic's spec writes `x-stainless-param: betas`
+inside the `x-stainless-override-schema` of its `anthropic-beta` header's schema, and the published SDK
+names the argument `betas` (erratum 40-R1, evidence AN). So the placement "a parameter's schema" is
+added beside the Parameter Object. The Parameter Object's name wins over its schema's (UNCONFIRMED,
+D38). The rename holds in the SDK model for every location; the TypeScript writer names the params field
+or argument by it and sends the value under the wire name. Header parameters stay refused. A string on
+the schema of a request body sent whole, when no other parameter makes a params object, names nothing,
+so the SDK model reports it `Config/NotYetHonoured` (Error, owner F8 (M2)), as `x-stainless-param: false`
+is everywhere.
+
+Still to build:
+- acceptance 4, which needs the Go target ([F23](f23-go.md));
+- the behaviour each carried field triggers, on its owner's page (F11, F13, F19, F21, F23, F29, F36,
+  F45), and the TypeScript naming overrides other than a model's `type_name` (F7, M2);
+- the Go rename on a schema that is not a declared model, and the array suffix on a declared model;
+- the model extensions on a schema that is not a declared model, and `x-stainless-param` as `false`
+  (owner F8 (M2));
+- the `x-stainless-pagination-property` keys other than `purpose` on a spec schema, and
+  request-body Terraform attributes (F13, F29).
+
+**M1b status** (2026-11-04, task 48, `in-progress`, ruling M74). Acceptance 2 and 3 pass. Acceptance 4
+passes at the SDK-model level (`f8-acceptance-4`), the standard D31 sets for a criterion that needs
+Go and the one F6 acceptance 4 is held to; it is re-checked on Go output with F23.
+Acceptance 1's SDK-model half passes too. Its output half now holds in TypeScript for the extensions whose owners
+M1b built: the auth keyword (F11, task 42), the pagination property in a scheme (F13, task 43), the
+empty object, sent default and filled constant (F19, task 39), the array suffix on an inline item and
+`x-stainless-naming` `type_name` (F21 and F7, task 33), and the deprecation message (task 34). What
+holds F8 at `in-progress`, with its owner:
+- acceptance 1's output half for the carried-only extensions, proven at the SDK-model level (D31)
+  and re-checked on each target's output: Go ([F23](f23-go.md)), Terraform
+  ([F29](f29-terraform.md)), snippets ([F36](f36-code-samples.md)) and examples
+  ([F45](f45-docs-site.md));
+- `x-stainless-param: false`, and a string `x-stainless-param` that names nothing: F8 (M2);
+- the TypeScript naming overrides other than a declared model's `type_name`: F7 (M2);
+- the M1a note's other items: the Go rename on a schema that is not a declared model, the array
+  suffix on a declared model, the model extensions on a schema that is not a declared model, the
+  `x-stainless-pagination-property` keys other than `purpose` on a spec schema (F13), and request-body
+  Terraform attributes (F29).
+
+**2026-11-06 (M2a task 9; D73, D82): skip and deprecation on referenced components.** The
+Cloudflare benchmark's 60 `Config/NotYetHonoured` Errors for `x-stainless-skip` and
+`x-stainless-deprecation-message` sat on component schemas reached by `$ref`, on `allOf` entries and on
+one request body. Both extensions, and `x-stainless-model-skip` and `x-stainless-model-only` beside the
+skip, are now read there:
+- on a component schema that is no declared model, when every use is a property, a union variant or
+  a query, header or cookie parameter's schema that `$ref`s it directly or as its lone `allOf` entry.
+  The use takes the component's skip, united with its own, and its deprecation when it has none (F-3,
+  confirmed for a skip and a deprecation on a property, on Cloudflare's SDK v7.3.0; "own wins", the
+  set union and `only` handling are UNCONFIRMED). A component also used anywhere else (a response root,
+  an array item, a request body, a path parameter, or the sole non-null entry of a union, which
+  collapses to it) stays `Config/NotYetHonoured`; its property, variant and parameter uses still take
+  it. A skip or deprecation written inline on such a collapsed entry is `Config/NotYetHonoured` too,
+  because no variant is built from it (fix round 2). Under normalizer V1, a union component that a variant `$ref`s is merged into the enclosing union,
+  so its skip and deprecation are reported `Config/NotYetHonoured` where they are written (fix round
+  1). The `$ref` is followed one hop;
+- on a parameter's own schema; a path parameter's skip that leaves typescript out, and its deprecation,
+  stay not honoured, because no source says how a URL segment is left out, and whether TypeScript
+  tags one depends on whether the config makes it positional. The model carries neither;
+- as `x-stainless-skip: true` on an `allOf` entry of a schema that is no declared model, which skips
+  the whole schema it composes, so the property using it is absent (ruling 9-a, overturning F-4, D82). The list form there stays not
+  honoured;
+- on a request body's own schema, united into each body field or the whole-body parameter (F-5,
+  UNCONFIRMED: Cloudflare's one instance is a `terraform` skip, which changes no TypeScript).
+
+The Cloudflare lint now raises none of the 60; the 14 `OAS/ExtensionMisplaced` Warnings naming the two
+extensions (on operations and Parameter Objects) are unchanged.
 
 ---
 
@@ -1750,6 +2386,8 @@ Every other runtime feature reads its settings from the client this feature buil
      `WithHeaderDel`) removes the header entirely.
    - Merge precedence: client defaults, then resource defaults, then auth ([F11](f11-authentication.md)),
      then platform headers ([F18](f18-escape-hatches.md)), then per-request.
+   - **Amended 2026-11-07 (D67, M2a task 26):** the order is Anthropic's. See the task 26 note under
+     "Stainless behaviour honoured".
 8. **Copy with options.**
    - The client offers a copy with overridden options, so the original is never mutated.
    - Setting an environment on the copy clears an inherited base URL.
@@ -1779,6 +2417,139 @@ Every other runtime feature reads its settings from the client this feature buil
 - **UNCONFIRMED:** `client_settings.response_headers` is a string map with no documented purpose (S3).
   Stainlex parses it and raises a Warning that it is not yet honoured (P1) until its meaning is
   established.
+- **Note, 2026-11-07 (M2a task 24, ruling OD-14).** These three are stainlex's own and UNCONFIRMED
+  against Stainless:
+  - A `number`, `integer` or `boolean` option with `read_env` is refused for TypeScript as the
+    unwritable shape `nonStringEnvironmentOption` (owner F10, M2). An environment variable is a
+    string, and no source says how Stainless converts it.
+  - An option `default` or `example` that is not a value of the option's `type` is refused with
+    `Config/NotYetHonoured` (Error) at that key. Examples are an object, `v3` on an `integer`, or
+    `.nan` on a `number`. The config reference types both keys as any value.
+  - An explicit `default_env_prefix` is cased like the organization name: each run of
+    non-alphanumeric characters becomes `_`, then the result is upper-cased. Whether Stainless
+    re-cases an explicit prefix or uses it as written is not known.
+- **Note, 2026-11-07 (M2a task 25, rulings M2-Q13, N7 and OD-21).** These are stainlex's own and
+  UNCONFIRMED against Stainless:
+  - A config with no `environments` builds. The SDK has no `environment` option, and `baseURL` or
+    `<PREFIX>_BASE_URL` is required: construction throws `<Client>Error` without either. The spec's
+    `servers[0]` is not used (D79).
+  - An environment URL with a `{var}` that no option's `server_variable` fills is
+    `Environment/InvalidURL` (Error), because the template can never be filled (D82). A URL is also
+    checked by replacing each `{var}` with `x` and parsing it. A URL starting `//` is only
+    `Environment/ProtocolRelativeURL` (Note) in the SDK model, and the environment is kept there.
+  - The TypeScript writer refuses a protocol-relative environment as the unwritable shape
+    `protocolRelativeEnvironment` (owner F10, M2), at `environments.<name>` (ruling OD-21). No
+    request URL can be built from `//host` without a base, and no source says which base or scheme
+    Stainless uses, so the URL is never rewritten.
+  - Open items, both silent today: an option whose `server_variable` names a `{var}` that no
+    environment URL contains (or that is set when there are no environments), and two options that
+    name the same `{var}`, where the first fills it. A typo on either side still leaves a `{var}`
+    unfilled, which is the Error above.
+  - A server variable is filled only when no base URL is given, and only when the chosen
+    environment's URL contains it.
+  - `withOptions` (TypeScript) carries the base URL to the copy only when it was given by argument
+    or `<PREFIX>_BASE_URL`, and the override names no environment. Otherwise it passes
+    `baseURL: null`, so the copy resolves its own environment URL, with its own server variables,
+    and does not read `<PREFIX>_BASE_URL` again (contract 8). AN 0.85.0 carries `baseURL`
+    unconditionally, because Anthropic has no environments
+    ([AN-M2a row 22](../03-stainless-reference/typescript-output-observed.md)).
+  - A `baseURL` that the `withOptions` override gives wins over the environment the original was
+    built with: the copy does not inherit that environment, so it does not throw Ambiguous URL
+    (ruling OD-21). An override of `baseURL: null` keeps the inherited environment.
+- **Note, 2026-11-07 (M2a task 26, rulings D67 and N6).** Contract 7's merge order is amended to the
+  reference SDK's (D67; [AN-M2a row 3](../03-stainless-reference/typescript-output-observed.md)). Later
+  wins:
+  1. the idempotency header (F12, task 29);
+  2. the client's own group: `Accept`, the platform headers (F18, task 32), then
+     `client_settings.default_headers` in config order, then each `send_in_header` option (a later
+     one of the same name replaces an earlier one; see fix round 1 below);
+  3. the credentials (F11);
+  4. the caller's `defaultHeaders` option;
+  5. the body's headers;
+  6. the per-request headers.
+
+  These are stainlex's own and UNCONFIRMED against Stainless:
+  - Resource `default_request_options.headers` go after the client defaults (D67; written by task 27).
+  - The four option transports (ruling N6, D82). TypeScript writes them as follows:
+    - a header option is an entry of the client's own group;
+    - a query option is a member of `defaultQuery()`, before the `defaultQuery` option, which the
+      call's query overrides (a call's `undefined` removes it);
+    - a body option is the first property of every JSON-object body, so the call's own value wins. A
+      body sent whole is not joined, because it need not be an object;
+    - a path option makes the path parameter optional in the signature and the params type. The call's
+      value wins, and with neither the method throws `<Client>Error` before anything is sent.
+  - An option that resolves to `null` sends nothing, in every place.
+  - A second `send_*` key on one option is `Config/NotYetHonoured` (Error) at that key. The first, in
+    source order, is the transport.
+  - A `default_headers` value that is not a string is `Config/NotYetHonoured` (Error) at its key, and
+    is not sent. The reference describes the key as a string map. This includes a `null` value
+    (`X-A:` or `X-A: null`), which Stainless might read as a removal.
+- **Note, 2026-11-07 (M2a task 26, fix round 1).** These are stainlex's own and UNCONFIRMED against
+  Stainless. They correct the note above where it differs:
+  - Within the client's own group, a header named again (matched case-insensitively) replaces the
+    earlier entry, so one key is never written twice. A `default_headers` entry can replace `Accept`,
+    and a `send_in_header` option can replace a `default_headers` entry of the same name. An option
+    that resolves to `null` then sends nothing under that name, not the config's value.
+  - A second option that sends a value under the same name at the same location (a header name
+    compared case-insensitively) is `Config/NotYetHonoured` (Error) at its `send_*` key, and sends
+    nothing.
+  - A body option is written as a spread of its own, `{ ...{ tenant: … }, ...body }`, so the call's
+    value and a constant the SDK fills in both replace it. The body property stays as the spec types
+    it: whether Stainless makes a required body property optional when an option fills it, as it does
+    for a path parameter here, is unknown, and it is not built.
+  - A path option whose `type` cannot be assigned to the path parameter's type (an `integer` option
+    for a `string` parameter, or any option for an enum) is refused for TypeScript as the unwritable
+    shape `pathTransportTypeMismatch` (owner F10, M2), at its `send_as_path_param`.
+  - A `send_as_path_param` that names no path parameter of any method is `Config/NotYetHonoured`
+    (Warning) at that key, because it would never be sent.
+- **Note, 2026-11-07 (M2a task 27, resource default headers; ruling OD-29).** Stainlex's own forms,
+  UNCONFIRMED against Stainless:
+  - A resource's `default_request_options.headers` are sent on its methods and on every
+    sub-resource's. A sub-resource that names a header again (matched case-insensitively) replaces the
+    ancestor's value, so the nearest resource wins. Two spellings of one header on one resource are
+    one header, the later winning, as in the client group (OD-24). The SDK model holds the resolved
+    set per resource (`IResourceModel.defaultHeaders`).
+  - TypeScript writes them first in the method's own headers object,
+    `headers: buildHeaders([{ 'X-Cards': "1", … }, options?.headers])`. The method's `Content-Type`,
+    `Accept` and header constants follow, and a resource header of the same name is left out, so the
+    method's own value wins and no key is written twice. A header parameter the caller sets follows as
+    a spread, so it wins when given.
+  - Because that object is the method's group, it reaches the request in the per-request slot of the
+    D67 order. The resource's headers therefore beat the client's own group (`Accept` and
+    `default_headers`), the credentials (auth), the `defaultHeaders` client option and the body
+    headers. So a resource `Authorization` replaces the F11 credential, and a resource `Content-Type`
+    replaces a plain-JSON body's `application/json`. Only the caller's per-request `options.headers`
+    beat them, and a per-request `null` removes one. Contract 7's original order put resource defaults
+    before auth; which one Stainless writes is unknown. OD-29 keeps the pinned form until Stainless
+    evidence says otherwise, and records the alternatives (resource headers before auth, or refusing a
+    resource header that names `Authorization` or a security-scheme header).
+  - A header value that is not a string is `Config/NotYetHonoured` (Error) at its key and is not sent,
+    as for `default_headers`.
+  - Under `$client`, `default_request_options` is `Config/NotYetHonoured` (Error), because whether its
+    headers reach the client's own methods is unknown. Under `$shared`, which has no methods, it is
+    `Config/KeyNotApplicable` (Error).
+  - The conformance fixture `client-core` and the `client` scenarios `f10-acceptance-1-a` to
+    `f10-acceptance-5`, `f10-server-variable` and `f10-resource-headers` prove acceptance 1–5, contract 4's
+    server variable and the resource headers against the TypeScript target.
+- **Note, 2026-11-07 (M2a task 30, carried from task 27).** A header name under
+  `client_settings.default_headers` or a resource's `default_request_options.headers` must be one HTTP
+  header name, an RFC 9110 §5.6.2 token (`` ^[!#$%&'*+.^_`|~0-9A-Za-z-]+$ ``), the same declaration
+  that checks `client_settings.idempotency.header` (F12). A name no request could send, such as
+  `X Trace`, is `Config/SchemaViolation` (Error) at that name, so the config is refused at load
+  instead of writing an SDK that fails at send time. It is one finding: Ajv's `propertyNames` summary
+  at the map is dropped (task 30 fix round 1). The refusal is stainlex's own; whether Stainless refuses such a name is UNCONFIRMED.
+- **Note, 2026-11-07 (M2a × M2b integration fix-ups, ruling N6).** Stainlex's own forms, UNCONFIRMED
+  against Stainless:
+  - A body option joins every object body, not only a JSON one: a form-urlencoded body (before
+    `stringifyQuery`) and a multipart body (inside `multipartFormRequestOptions`) also start with it,
+    under the call's own value. The wire forms are in the [F15](f15-file-uploads.md) note of the same
+    date.
+  - A body sent whole as binary or text is no object, so ruling N6 covers it too: the option is not
+    sent on it. That is no longer silent (P1): when any written method has such a body, each
+    `send_as_body_param` raises `Config/KeyNotApplicable` (**Warning**) at that key, naming those
+    endpoints (`put /raw, put /notes`). It is a Warning, not the code's usual Error, because the key
+    still applies to every object body; the severity is stainlex's own and awaits confirmation
+    ([F4](f04-diagnostics.md) note of the same date). A JSON body sent whole keeps N6's silent rule.
 - Reference: [config reference](../03-stainless-reference/config-reference.md),
   [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md).
 
@@ -1893,7 +2664,8 @@ scheme.
    ([F18](f18-escape-hatches.md)).
 
 **Per-language surface**
-- **TypeScript:** `new Acme({ apiKey })`, or `{ clientId, clientSecret }` for OAuth2.
+- **TypeScript:** `new Acme({ apiKey })`, or `{ clientID, clientSecret }` for OAuth2: `client_id`
+  cased by the F7 initialism rule (ruling OD-41).
 - **Python:** `Acme(api_key=...)`, or `client_id=` / `client_secret=` for OAuth2.
 - **Go:** `option.WithAPIKey(...)`, or one `option.With<Opt>` per credential.
 - Digest auth: Stainless skipped it on unsupported targets with `Security/DigestAuthNotSupported`
@@ -1939,6 +2711,170 @@ scheme.
    After a mock clock passes `expires_in`, the next request fetches a new token.
 5. A token endpoint returning 503 twice and then 200 succeeds, after two retries spaced by the F12
    backoff.
+
+**M1b status** (2026-11-04, tasks 42 and 48, `in-progress`). M1b task 42 built TypeScript
+authentication for a bearer scheme, a basic scheme and an API key in a header. It reads
+`scheme_keyword` and `disable_base64` from `x-stainless-auth` (the config's wins) and
+`client_settings.opts.*.auth.role` and `nullable`. Acceptance 1 passes as `f11-acceptance-1`. Several
+schemes without per-endpoint security send every supplied credential, in option order. Two supplied
+schemes that write the same header name are refused as `multipleSecuritySchemes` (ruling T42-b). A
+digest scheme raises `Security/DigestAuthNotSupported` (Warning) and is skipped for TypeScript
+(ruling T42-a). Left, owner F11 (M2): OAuth2, an API key outside a header and per-endpoint security,
+each refused as `securityScheme` or `multipleSecuritySchemes`, and acceptance 2–5 ([pending work](../05-roadmap/pending-work.md) §2).
+Ruling P12-b: a config in which no option supplies every scheme of any one alternative of some written
+operation's effective security (its own `security`, else the root list; `{}` or an empty list needs none)
+is refused as `securityScheme`, because the client would send no credential (UNCONFIRMED, D38: Stainless
+may build such a config as a credential-less SDK). A scheme name the spec does
+not define stays in its alternative and raises `Security/SchemeNotFound` at that list (ruling P12-d).
+
+**Ruling 2026-11-05** (M1b names page, [D57](../06-decisions/decision-log-phase-1.md)). The kind
+`securityScheme`, which the M1b entries on this page name, is split into three, each owned by F11 (M2):
+`unsupportedSecurityScheme` (a scheme whose credentials the TypeScript writer cannot send: only bearer,
+basic and header API keys are written), `misplacedAuthKey` (an `x-stainless-auth` key on a scheme it does
+not apply to) and `missingCredentialOption` (ruling P12-b: operations need credentials no client option
+supplies). M10: a digest scheme does not count as supplied for TypeScript, because digest is not written
+for it (`Security/DigestAuthNotSupported`, ruling T42-a). A client option bound to a digest scheme sends
+nothing, so an operation only digest authenticates is refused as `missingCredentialOption`, and the message
+says why the digest option does not count; an operation that offers digest or another alternative passes
+once the other alternative is supplied. An operation that alternatively needs no authentication is
+unaffected. Refusing is the P1-safe reading, and stays UNCONFIRMED (D38): no Stainless source says what it
+builds for a digest-only operation.
+
+**Note 2026-11-05** (second split, [D57](../06-decisions/decision-log-phase-1.md)). The earlier text on this page that refuses two supplied schemes writing the same header name as `multipleSecuritySchemes` (ruling T42-b) is now `duplicateAuthHeader`; `multipleSecuritySchemes` stays for several schemes under per-endpoint security. Wherever this page says `securityScheme`, read `unsupportedSecurityScheme`, `misplacedAuthKey` or `missingCredentialOption` (D57), the three kinds the ruling above splits it into. The text above is left as first written.
+
+**M1b close, after the benchmark fixes** (2026-11-04, task 48 fix round 1). Ruling P12, recorded
+above, is merged (91cc376): a config whose options supply no alternative of a written operation's
+security is refused as `securityScheme`, and an undefined scheme name raises `Security/SchemeNotFound`.
+Parked for M2, owner F11 and F20: generated test clients set only required options, so a client whose
+credential options are all `nullable` sends nothing in its tests (ruling P12-c). The M0 end-to-end case
+4b relies on that gap and needs a new trigger once it is fixed (ruling P12-e). Also for M2: the shipped
+SDK's comment on a non-Latin-1 basic credential under `disable_base64` lacks its UNCONFIRMED label and
+has no generate-time diagnostic, and `disable_base64` on a bearer or API-key scheme is refused without
+a cited source (task 42; [pending work](../05-roadmap/pending-work.md) §2).
+
+**M1b final fix wave** (2026-11-04). The P12-b refusal shape is located at `client_settings.opts`,
+and its message's three-operation example cut and its once-per-scheme list are tested. Refusing
+`disable_base64` beside a bearer token or an API key is labelled UNCONFIRMED (D38) in code as well as
+here. The non-Latin-1 note under `disable_base64` keeps its UNCONFIRMED label on this page only: a
+label must not ship into a customer's SDK runtime file.
+
+**Note 2026-11-06** (D4b, T17, ruling 2026-11-05, narrowed by user ruling I1 the same day). This
+applies to an operation whose only security alternative is `{}` (`security: [{}]`, no
+authentication). The runtime is unchanged: it still sends the configured credentials, as the rules
+above say. Only the operation's generated endpoint tests are written as skipped, with the reason and
+the stainlex-only Warning `Test/ValueOmitted` ([F35](f35-tests-and-mock-server.md)). An operation with
+`{}` beside a real alternative (optional authentication) keeps its tests, because the mock accepts
+the credential alternative. Stainless's behaviour here is UNCONFIRMED.
+
+**Note 2026-11-07** (M2a protocol tasks 42 and 43, ruling M2-Q16). Per-endpoint security is honoured
+for TypeScript, so edition `2026-01-30` and later no longer raise `Config/NotYetHonoured` for it.
+Under it, each method writes `__security` after `...options`: one alternative as an object, several
+as an array, and `{}` when the operation has no effective security. The client sends the first
+alternative whose options are all set. If none is set, it throws `<Client>Error` before sending. The
+selection order and the error wording are UNCONFIRMED. An older edition, or
+`per_endpoint_security: false`, writes no `__security`, and its output does not change.
+`multipleSecuritySchemes` is removed. An API key in the query is now written under every edition
+by the client's `authQuery` member, which the reference SDK has no counterpart of (UNCONFIRMED). An
+OAuth2 scheme without a client-credentials token URL sends its token as a bearer token, as this
+page's OAuth2 section says. `unsupportedSecurityScheme` now covers only an API key in a cookie,
+owner F11 (phase 2). OAuth2 client credentials are refused as their own kind,
+`oauth2ClientCredentials`, owner F11 (M2), until task 45 writes them.
+
+A new kind, `authBoundTransport` (owner F11 (M2)), refuses a client option bound to a scheme whose
+`send_*` transport sends it anywhere the scheme does not. A bound option is sent by its scheme
+alone, and its transport is not written, so per-endpoint security can leave it out of a request.
+A transport that repeats the scheme's own placement, meaning the same header or the same query
+parameter, is accepted and sent once. This applies under every edition. It answers task 26 review
+concern 7 and is UNCONFIRMED. The call is logged as decision OD-32 (M2 overnight decision log). Its
+option (b), sending the transport beside the scheme under a non-per-endpoint edition, is the
+additive reversal.
+
+**Note 2026-11-07** (M2a protocol task 44, contract 6, rulings M2-Q35 and M2-Q36). The TypeScript
+runtime has an OAuth2 client-credentials token manager, `internal/oauth.ts`. It is not shipped in
+any SDK yet: task 45 writes the scheme and ships the file with it.
+- The token request is a form `POST` of `grant_type=client_credentials`, plus `scope` (the sorted
+  scopes, joined by spaces) when there are any. It authenticates with HTTP Basic over the
+  form-encoded id and secret, and sends `__security: {}`, so it carries none of the client's other
+  credentials. It follows the client's retry policy.
+- One token is cached per sorted, de-duplicated scope set, and concurrent callers share one request.
+  A failed request is forgotten. A token is replaced 30 seconds before its `expires_in` deadline; with
+  no `expires_in`, it is kept until a 401.
+- A response without a string `access_token` throws `<Client>Error`; `token_type` is not checked
+  (UNCONFIRMED).
+- A 401 to a call that sent a token discards that token, if it is still cached, and sends the call
+  again at once with a fresh one, keeping its idempotency key and `X-Stainless-Retry-Count`. A call
+  is replayed once, so a second 401 is `AuthenticationError`. Whether a failure of the replay is
+  retried under the call's remaining retries, as it is, is UNCONFIRMED.
+- The writer now writes `#selectHelpers` for a client with an OAuth2 client-credentials scheme under
+  every edition, so the token request's `{}` is honoured. That case stays refused until task 45.
+- The token request goes through the client's own request pipeline (UNCONFIRMED). So the token host
+  also receives the client's `defaultQuery`, its `defaultHeaders`, the options it sends as headers or
+  query parameters, the `X-Stainless-*` headers and, for an SDK with an idempotency header, an
+  `Idempotency-Key`. RFC 6749 §3.2 has the server ignore parameters it does not recognise. Tasks 45
+  and 46 re-check this against the fixture.
+- `expires_in` is read only as a JSON number (RFC 6749 §5.1). A string value, such as `"3599"`, is
+  treated as no expiry: the token is kept until a 401 replaces it (UNCONFIRMED).
+- An `expires_in` of 30 or less (zero and negative values included) is already stale when it
+  arrives, so every request fetches a new token. That is one token request per API request, though
+  concurrent callers still share one. This follows the pinned formula and is UNCONFIRMED.
+- The 401 replay is written only for a client with an OAuth2 client-credentials scheme, in the
+  `authFields`, `authReplay` and `authMembers` slots. No other SDK carries it.
+
+**Note 2026-11-07** (M2a protocol task 45, contract 6). The TypeScript writer writes OAuth2 client
+credentials. The `oauth2ClientCredentials` refusal is removed, so `unsupportedSecurityScheme`
+(an API key in a cookie, phase 2) is the only scheme refusal left besides `misplacedAuthKey`,
+`authBoundTransport` and `duplicateAuthHeader`.
+- `internal/oauth.ts`, the 401 replay, the token manager field and the `ClientCredentialsTokenManager`
+  import are written only when a scheme has a client-credentials `tokenUrl`. An older-edition SDK
+  without one does not move (Review Focus 4).
+- The scheme's helper sends `Authorization: Bearer <token>` (or its `scheme_keyword`), and nothing
+  while an optional client id or secret is unset. A required one is not checked for `null`.
+- **Scopes.** Under per-endpoint security they come from the alternative `#selectHelpers` picks.
+  `#selectHelpers` now returns each picked helper with what its alternative asks of the scheme, so an
+  earlier alternative it skipped never supplies them. A request without `__security` under
+  per-endpoint security uses the root list's scopes (UNCONFIRMED). Without per-endpoint security the
+  helper writes the root list's scopes as a constant. The SDK model carries them as
+  `ISecuritySchemeModel.rootScopes`: the scopes of the first root alternative that names the scheme
+  (choosing the first is UNCONFIRMED).
+- **Option names** are the config's own, cased by the F7 rule. `id` is a default initialism, so
+  `client_id` is written `clientID`, as `account_id` is `accountID`. Ruling OD-41 confirms
+  `clientID`; the casing stays UNCONFIRMED against a Stainless-generated OAuth2 SDK.
+- An authorizationCode-only scheme is still sent its `value` option as a bearer token.
+- Rulings OD-37 (the token request goes through the client pipeline, the replay keeps its retries,
+  a string `expires_in` means no expiry), OD-5 and OD-32 are unchanged.
+
+**Note 2026-11-07** (M2a status, protocol task 46, rulings M2-Q35, OD-37, OD-41 and OD-43). Acceptance
+1–5 run as conformance scenarios in `packages/conformance/scenarios/authentication/`, with six more
+`f11-*` scenarios beside them, and all of them pass on the TypeScript target. The OAuth2
+pending-work row is ticked. An API key in a cookie stays refused (phase 2).
+- **Fixtures.** There are three: `auth-legacy` (edition `2025-10-08`), `auth` (ApiKeyAuth, BearerAuth
+  and QueryKey) and `auth-oauth` (OAuth plus KeyAuth, so `duplicateAuthHeader` keeps refusing OAuth
+  beside a bearer scheme; lifting it under per-endpoint security is M3 work, OD-43). The token route
+  is the scenario's own `POST /oauth/token`, served for `https://auth.conformance.invalid`. Each
+  OAuth scenario lists the origins it expects, which proves the token request went to the `tokenUrl`
+  host.
+- **Acceptance 4 ruling (M2-Q35).** The expiry runs on real time, not a mock clock. The token answers
+  `expires_in: 31`, which against the 30 s skew is fresh for 1 s. A later call made with `waitMs:
+  1500` (a new scenario call field) therefore fetches a second token. Removing the wait leaves one
+  token POST, so the scenario fails, which shows the wait is what ages the token.
+- **Pinned by the scenarios.** All ten concurrent calls share a single token POST. Its body is
+  exactly `grant_type=client_credentials&scope=read`, and its `Authorization` is
+  `Basic Y2lkOmNzZWNyZXQ=`. Retries of the token POST send `x-stainless-retry-count` 0, 1 and 2,
+  with gaps in the F12 bands. The token POST also carries an `Idempotency-Key`, which its retries
+  reuse; that comes from OD-37 and is UNCONFIRMED.
+- **UNCONFIRMED, as scenarios.**
+  - `f11-optional-auth-with-key`: the first satisfiable alternative is `{}`, so a key that is set is
+    not sent.
+  - `f11-token-rejected-replayed`: the replay keeps `x-stainless-retry-count` `0` (OD-37).
+  - `f11-token-rejected-twice`: a second 401 ends the call as `status` 401.
+- The vitest test that was named `f11-acceptance-1` is now `a scheme keyword replaces Bearer` (D66).
+
+**Dated note, 2026-11-07 (M2a task 57, from the task 46 review, M2).** Three more pinned token-POST
+details are UNCONFIRMED against a Stainless source:
+- the token POST carries no `x-api-key` (`f11-acceptance-2-b`; OD-37's no-leak reasoning);
+- its body is the form `grant_type=client_credentials&scope=read` (`f11-acceptance-4`, `-5`);
+- its `Authorization` is the `Basic` client pair (`f11-acceptance-4`, `-5`).
+The body and header follow RFC 6749 §2.3.1 and §4.4.2, not a cited Stainless SDK.
 
 ---
 
@@ -2035,6 +2971,67 @@ suggestion (P7).
   contradicts. Stainlex follows the formula.
 - OpenAI's 600 s timeout is that customer's override, not the generator default (S23).
 - Reference: [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md).
+- **Note, 2026-11-07 (M2a task 28, rulings M2-Q45 and N8).** These are stainlex's own and UNCONFIRMED
+  against Stainless, unless a ruling is named:
+  - **Durations.** A non-negative integer is milliseconds. An ISO 8601 duration
+    `P[nD][T[nH][nM][n[.n]S]]` is converted, a fractional result rounded to the nearest millisecond.
+    Years, months, weeks and any other value are `Config/InvalidDuration` (Error) at the key, and the
+    default applies. The config reference says only "ms or ISO 8601".
+  - **One parser.** The config schema now checks `client_settings.default_timeout` and a method's
+    `default_request_options.timeout` only as a number or a string (and `null` for the method).
+    The SDK model's `DurationService` owns the grammar, so a bad value is reported beside every other
+    finding instead of stopping the run. An editor using the JSON schema no longer flags a bad
+    duration string on these two keys. The Terraform timeouts keep their schema pattern (F29).
+  - **Client values.** `default_timeout` fills the client's `DEFAULT_TIMEOUT`. `default_retries` fills
+    the default `maxRetries` and the two backoff delays, held in milliseconds and written in seconds.
+    A key left out keeps its default.
+  - **Method defaults (M2-Q45, D79).** A method's `timeout` and `max_retries` are written as
+    `{ …entries, timeout: 2000, maxRetries: 0, ...options }`, so a per-request option beats the
+    method, which beats the constructor, which beats the config (contract 2). A `$client` method
+    honours them too. An alias carries its target's, and its own `default_request_options` is
+    `Config/NotYetHonoured` (Error), as its other override keys are.
+  - **`timeout: null` (N8)** is `Config/NotYetHonoured` (Error) at the key. Whether it means "no
+    timeout" or "the client's timeout" is UNCONFIRMED, so the client's timeout applies.
+  - A negative or fractional `max_retries`, and a negative delay, are written as given; nothing
+    refuses them yet (amended by fix round 1, below).
+  - Task 27's refusal of `resources.$client.default_request_options` (resource level, `headers`
+    only) stays: this task honours only the method-level key.
+- **Note, 2026-11-07 (M2a task 28, fix round 1).** This amends the note above where it differs:
+  - Two refusals are stainlex's own and UNCONFIRMED: a quoted millisecond value such as `'60000'`, and
+    a lowercase duration such as `pt60s`. Both are `Config/InvalidDuration` (Error). If Stainless
+    accepts either, stainlex fails a file Stainless builds.
+  - **Known limit.** A timeout above 2,147,483,647 ms (2³¹−1, about 24.8 days, for example `P30D`) is
+    accepted, but Node's `setTimeout` clamps it to 1 ms, so every attempt of the TypeScript client
+    times out at once. It is not refused; the controller logs it as a decision.
+  - A negative `max_retries` (client or method), `initial_delay_seconds` or `max_delay_seconds` is now
+    `Config/SchemaViolation` (Error) at its key (`minimum: 0`). A fractional method `max_retries` is
+    still written as given, because the config reference types it as a number.
+  - The two timeout keys' schema descriptions now state the format (milliseconds, or an ISO 8601
+    duration of days to seconds such as `PT60S`) and give `examples: [60000, 'PT60S']`.
+- **Note, 2026-11-07 (M2a task 29, contracts 7 and 8, AN-M2a rows 1, 3, 4 and 5).**
+  - `client_settings.idempotency` and its `header` are honoured. The SDK model carries
+    `IClientModel.idempotencyHeader` (`null` without `header`), and the TypeScript client base writes
+    it as the initial value of `protected idempotencyHeader?: string`. The reference SDK declares the
+    field with no value, so how an SDK with a header sets it is UNCONFIRMED.
+  - A non-GET request of a client with a header sets `options.idempotencyKey ??=
+    defaultIdempotencyKey()` (`stainless-node-retry-<uuid4>`) on its first attempt. The key is
+    written back to the call's options, so every retry sends it. A caller's `idempotencyKey`, or the
+    header given explicitly in the call's `headers`, wins.
+  - `buildRequest(options, { retryCount })` takes the attempt's retry count, so a replay (protocol
+    tasks 44–46) can resend the same count. Every attempt sends `X-Stainless-Retry-Count`, and
+    `X-Stainless-Timeout` (the attempt's limit, `options.timeout ?? client timeout`, truncated to
+    whole seconds) when that limit is above 0. The resolved limit follows M2-Q14 (D79): a method with
+    no timeout of its own sends the client's `60`.
+  - Header groups, later winning: the idempotency key, then the retry count and timeout, then the
+    client's own group (`defaultHeaders` slot), the credentials, `defaultHeaders`, the body's, and the
+    call's own. A configured default header or a caller's header of the same name therefore replaces
+    a retry visibility header.
+  - `uuid4` is `crypto.randomUUID()`, else an RFC 4122 v4 UUID from `crypto.getRandomValues`, else
+    from `Math.random`.
+  - `header` must be one HTTP header name (an RFC 9110 §5.6.2 token, `` ^[!#$%&'*+.^_`|~0-9A-Za-z-]+$ ``),
+    so a value no request could send, such as `''` or `Idempotency Key`, is `Config/SchemaViolation`
+    (Error) at the key (task 29 fix round 1). The key's schema description states the format.
+  - `omit_stainless_headers` stays `Config/NotYetHonoured` until task 32.
 
 **Out of scope**
 - Circuit breakers, rate-limit token buckets and hedged requests. Stainless has none of these.
@@ -2060,10 +3057,47 @@ suggestion (P7).
 6. A method with `default_request_options: {timeout: 2000}` times out at 2 s, while a sibling method
    uses 60 s.
 
+- **Note, 2026-11-07 (M2a task 30, D68 and M2-Q14).** This amends acceptance 1 and 6 as they are
+  observed:
+  - **Acceptance 1 (D68).** The scenario asserts each delay **within its band**, not an exact delay at
+    `U=0`: a `backoff` gap of base 500 then 1000 ms must fall in `[0.75·base − 25, base + 250]` ms,
+    measured from the scripted server's arrival stamps. Exact-jitter checks stay in the runtime unit
+    tests.
+  - **Acceptance 6 (M2-Q14, D79).** It is observed as `cards.export`
+    (`default_request_options.timeout: 2000`) ending in a `timeout` error against a 3 s header delay
+    and sending `X-Stainless-Timeout: 2`, while the sibling `cards.retrieve` survives the same delay
+    and sends `60`. Both run with `max_retries: 0`, so one attempt each.
+  - The conformance fixture `client-core` gains `idempotency.header: Idempotency-Key` and
+    `cards.export` (`GET /cards/export`). The scenarios `f12-acceptance-1` to `-4`,
+    `f12-zero-retries`, `f12-connection-reset` and `f12-retry-count` (row `retries`),
+    `f12-acceptance-5` and `f12-caller-key` (row `idempotency`) and `f12-acceptance-6` (row
+    `timeouts`) prove acceptance 1–6 and contracts 1, 3, 7 and 8 against the TypeScript target.
+  - Acceptance 3's two halves are two calls, so the `retry-after: 120` half is the call's first retry
+    and its backoff base is 500 ms. Acceptance 4's `400` with `x-should-retry: true` is followed by a
+    `200`, so the second call succeeds after 2 attempts.
+
 ---
 
 **Depends on:** [F10](f10-client-and-environments.md)
 **Applies:** [P2, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Status note, 2026-11-07 (M2a task 32).** Two lines of the task 29 note above have changed.
+- `omit_stainless_headers` is now honoured ([F18](f18-escape-hatches.md) contract 10): `true` drops
+  `X-Stainless-Retry-Count` and `X-Stainless-Timeout` together with the platform headers.
+- The retry count and timeout are no longer a group of their own. They sit in the client's own group,
+  after `Accept` and `User-Agent` and before the platform headers, as in the reference SDK (AN-M2a row
+  3). A configured default header or a caller's header of the same name still replaces them.
+
+**Status note, 2026-11-07 (M2a task 32 fix round 1, ruling OD-42).** `X-Stainless-Timeout` is sent only
+when the call or its method sets a timeout: a per-request `timeout`, or a method's
+`default_request_options.timeout`. The client's own timeout is never sent, so a call that sets none
+sends no header. This replaces the task 29 note's resolved limit (`options.timeout ?? client timeout`,
+read from D79 / M2-Q14).
+- The evidence is a recorded wire request of the reference SDK (AN 0.85.0): a call that set no timeout
+  carried no `X-Stainless-Timeout`. Its `buildHeaders` reads the call's own options (`client.ts:939`),
+  not the copy that `client.ts:937` fills with the client's timeout.
+- M2-Q14 still holds for the time limit itself: the sibling method waits the client's 60 s. Only the
+  header changed. `f12-acceptance-6` now expects no header on that call.
 
 <!-- source: 02-spec/f13-pagination.md -->
 
@@ -2104,7 +3138,9 @@ the user can iterate item by item across every page, or step through by hand.
 - **Match methods to schemes.**
   - A method named `list_*` is paginated automatically when exactly one scheme matches its request
     parameters and response fields by name and type.
-  - Whether a method named plain `list` is matched too is UNCONFIRMED. Stainlex matches it.
+  - A method named plain `list` is matched too. The pagination guide names only `list_`, but the
+    config reference matches every method, and real configs opt plain `list` out with
+    `paginated: false` (raw 09 §15).
   - `paginated: true` opts any other method in. `paginated: <name>` pins one scheme.
   - Matching outcomes:
     - several schemes match: `Method/MatchedMultiplePages` (Warning)
@@ -2195,6 +3231,83 @@ the user can iterate item by item across every page, or step through by hand.
 5. A method `list_cards` with no `paginated` key, whose response matches the only scheme, is paginated
    in every target.
 
+**M1b status** (2026-11-03, `in-progress`). M1b task 43 built F13 for TypeScript:
+- The config's `pagination` (one scheme or a list) is read into the SDK model's schemes, each
+  fragment's `x-stainless-pagination-property` through the one reader F8 uses. All five checks
+  above raise their codes at the config key. A scheme without `items` or without the field its kind
+  pages by is `Config/NotYetHonoured`, because stainlex does not infer an untagged field's purpose
+  (UNCONFIRMED).
+- Methods are matched as above. Fields are compared by type family, and a fragment with no `type`
+  fits any field (UNCONFIRMED). A method whose response is unwrapped from an envelope (by
+  `unwrap_response` or `settings.unwrap_response_fields`) is not paged: when a scheme would page it
+  but for the unwrap, that is `Config/NotYetHonoured` (Error) at the method (ruling T43-a). Only the
+  next-page parameters and the items array are compared then, since the envelope's other fields are
+  not in the SDK model (UNCONFIRMED). `Pagination/NotConfigured` is raised once, when a method would
+  be matched but no `pagination` exists, or it is an empty list (UNCONFIRMED: the catalogue does not
+  say when it fires).
+- TypeScript ships `AbstractPage` and `PagePromise` in the runtime's `core/pagination.ts`, in the
+  reference SDK's shape (raw 09 [AN]), only in an SDK with a scheme. The page classes are generated
+  into `src/pagination.ts`, which also re-exports `./core/pagination`, so `<pkg>/pagination` offers
+  everything the reference's does (ruling T43-b). **Known cost of R25:** the runtime owns
+  `core/pagination.ts`, so `<pkg>/core/pagination` lacks the per-scheme classes the reference keeps
+  there. A paginated method returns `PagePromise<Page<Item>, Item>` through the client's
+  `getAPIList` or `requestAPIList`.
+- `has_next_page: false` is checked when the next request is formed, so `getNextPage()` raises on
+  the last page as contract 4 requires. A `Link` header is read for its `rel="next"` target
+  (UNCONFIRMED). The single scheme of the one-scheme form is named `page` when it sets no name
+  (UNCONFIRMED). `required` only drops the `?` from the field's declaration (UNCONFIRMED).
+- An `offset` page that is empty under `continue_on_empty_items` advances by the requested page size
+  (its `max_per_page` parameter); with none known, paging stops (UNCONFIRMED, ruling T43-c). This
+  applies only to a scheme with a stop field: without one, `continue_on_empty_items` is refused (I1).
+- A `cursor_url` next URL is requested as given, absolute URLs included, so the client's
+  authentication headers go to whatever host the field or `Link` header names. The reference SDK's
+  absolute-URL handling does the same.
+
+Still to build: Python and Go; the per-item `<Items>Page` type alias the reference declares beside
+each list method; `max_per_page` in docs.
+
+**M1b status** (2026-11-04, task 48). Acceptance 1–5 pass in TypeScript as `f13-acceptance-N`
+(task 43). Acceptance 5 says "in every target", so Python and Go hold it open
+([F22](f22-python.md), [F23](f23-go.md), phase 2). Left for M2, owner F13 ([pending work](../05-roadmap/pending-work.md) §2): the per-item
+`<Items>Page` alias and `max_per_page` in docs; a method a scheme would page but whose response is
+unwrapped (ruling T43-a); the `x-stainless-pagination-property` keys other than `purpose` on a spec
+schema; and `continue_on_empty_items` on an `offset` or `page_number` scheme with no stop field
+(`has_next_page`, or the total or page count), which is refused with `Config/NotYetHonoured` (Error)
+at the key since the M1b final fix wave (I1): the scheme still pages, and an empty page stops it, so
+the SDK never requests forever.
+
+**M2a status** (2026-11-07, protocol tasks 53–55). This supersedes the "Still to build" line above for the
+alias and `max_per_page`, which are built; Python and Go stay open.
+- **`Pagination/MissingProperty`** (Error) is raised at `pagination[<i>].response` or `.request` when no
+  property carries `items`, or a purpose the kind needs to form its next request. It replaces
+  `Config/NotYetHonoured` in exactly that case (task 53; trigger UNCONFIRMED, S9 says "ambiguous property").
+- **Spec-schema keys.** `x-stainless-pagination-property` keys other than `purpose` on a spec schema stay
+  `Config/NotYetHonoured` (Note), so nothing is silent (P1). Honouring them moves to M3 (OD-7): schemes are
+  built once while the overlay needs a per-method schema, and a spec-wide match by wire name is ambiguous.
+- **The `<Items>Page` alias** (task 54). Each list method's resource file declares
+  `export type <Items>Page = <Scheme><<Item>>`, exported from the resource namespace and the resources index;
+  a client method's alias goes in `top-level.ts`. The claim is per resource file: the first scheme for an
+  item takes the alias, and a later scheme for the same item in that file gets none and a `Name/Collision`
+  Warning (OD-11, UNCONFIRMED). A declared model of the alias's name is `Model/GeneratedNameClash` (Error),
+  and an inline item type gets no alias. A `max_per_page` field's doc starts "The most items one page can
+  hold."
+- **Kept refused, with owners.** T43-a (a method a scheme would page whose response is unwrapped) stays
+  `Config/NotYetHonoured` (Error), owner F13 (M2-Q39). `continue_on_empty_items` on an `offset` or
+  `page_number` scheme with no stop field stays refused (I1), owner F13: honouring it needs a documented stop
+  rule.
+- **Conformance** (task 55). The `pagination` row holds 14 scenarios over the fixtures `pagination` (one
+  scheme per item, so no OD-11 Warning) and `pagination-single`: `f13-acceptance-1`, `-2`, `-3`, `-4-a`,
+  `-4-b`, `-5`, and `f13-offset`, `-page-number`, `-fake-page`, `-body-location`, `-backward`,
+  `-page-error-retried`, `-auto-equals-manual` and `-cursor-url-query-authoritative`. Each passed on its
+  first run and was proved to bite by a reverted mutation. Contract 4 (`getNextPage()` past the last page
+  throws) needs a call shape the `pages` mode lacks, so the TypeScript writer test proves it. The writer's
+  `f13-acceptance-N` tests are renamed descriptively (D66).
+- **`wire.models.list.page-result`** stays an expected parity failure, and is not promoted. Read
+  statically (task 55 ran no parity): the derived parity `stainless.yml` has no `pagination` block, so the
+  generated `models.list` returns the plain body, while the reference returns a `Page` whose JSON also
+  carries `options`, `response` and `body`. The gap is the parity config's M2 widening (derivation log, M2
+  row), owner the parity gate, not F13.
+
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md),
@@ -2275,6 +3388,10 @@ rule) decides what each SSE event means.
    - `client_event_schema_uri` and `server_event_schema_uri` must both be discriminated unions:
      - not a union: `WebSocket/EventSchemaIsNotAUnion` (Error)
      - a union with no discriminator: `WebSocket/EventSchemaIsNotADiscriminatedUnion` (Error)
+     - an event without the discriminator property: `WebSocket/EventMissingDiscriminator` (Warning), and
+       the event is skipped
+     - an event whose discriminator is not an enum: `WebSocket/EventDiscriminatorNotAnEnum` (Warning),
+       and the event is skipped
    - `query_params_schema_uri` types the handshake query.
    - A resource may have at most one WebSocket method. A second is `WebSocket/MultipleMethodsOnResource`
      (Error).
@@ -2283,18 +3400,24 @@ rule) decides what each SSE event means.
 3. **Reconnection.**
    - Reconnection happens only when the user supplies a reconnecting handler. That handler may abort, or
      override the query and headers.
-   - Reconnect options: maximum retries, initial delay, maximum delay. Their default values are
-     UNCONFIRMED.
+   - Reconnect options: maximum retries, initial delay, maximum delay. The Stainless docs state no
+     defaults. Stainlex uses 5, 0.5 s and 8 s (MB-8), which one Stainless-generated TypeScript SDK
+     shows (`WS-M2b 4`); they stay UNCONFIRMED for Stainless in general.
+   - The handler may return new query parameters or abort. Overriding headers is not observed
+     (`WS-M2b 4`).
    - Automatic reconnect on close codes 1001, 1005, 1006, 1011, 1012, 1013 and 1015.
    - Sends made while reconnecting are queued in memory, up to 1 MB by default, and flushed after
-     reconnecting.
+     reconnecting. A send that would overflow the queue is discarded and reported as an `error` event
+     (`WS-M2b 6`); it does not throw.
 4. **Browser classes** (TypeScript) are generated only for unauthenticated, query-parameter or
    `Sec-WebSocket-Protocol` auth.
 5. **Dependencies.**
    - Node needs `ws`, declared as an optional peer dependency only by SDKs that have a websocket
      method ([D23](../06-decisions/decision-log-phase-1.md)). Python needs `websockets`, through an extra whose name `targets.python.options.websockets_extra_name`
      controls ([F22](f22-python.md)).
-   - `settings.require_websocket_dependencies` is a documented boolean whose exact effect is UNCONFIRMED.
+   - `settings.require_websocket_dependencies` is a documented boolean that lists the WebSocket
+     dependencies as required rather than optional ([config reference](../03-stainless-reference/config-reference-readme-openapi-settings.md)).
+     In TypeScript, stainlex reads that as writing `ws` as a non-optional peer dependency (MB-6).
    - Requiring the dependencies with no WebSocket endpoint raises
      `WebSocket/DependenciesRequiredButNoEndpoints` (Warning).
 
@@ -2336,6 +3459,192 @@ rule) decides what each SSE event means.
    returns an iterator.
 5. A WebSocket server closing with code 1006 triggers a reconnect only when a reconnect handler is
    given. A message sent during the reconnect is delivered after it.
+
+**M2b amendment** (2026-11-07, task 60; D63, M2-Q24, M2-Q41, MB-1, MB-6, MB-8). Changed in place above: the two
+discriminator Warnings (both are in the [diagnostics catalogue](../03-stainless-reference/diagnostics-catalogue.md)
+and were missing from this page), the reconnect and queue lines, and `require_websocket_dependencies`.
+- **Acceptance 5 is M2b scope for TypeScript** (D63). Task 78 builds it.
+- **Reconnect defaults** (contract 3): see the line above. `WS-M2b 4` to `6` replace three parts of MB-8: the
+  overflow rule, the handler's overrides, and the single oversized message (accepted into an empty queue).
+  Tasks 75 to 78 follow the note on [TypeScript output observed](../03-stainless-reference/typescript-output-observed.md#m2b-reads-2026-11-07).
+- **SSE fields** (contract 1): the Anthropic SDK reads only `event` and `data` and drops `id` and `retry`
+  (`AN-M2b 5`). Stainlex parses all four per the WHATWG format; the yielded events carry neither.
+- **JSONL without a `streaming` block** (contract 6; MB-1): the Anthropic SDK's results method sets
+  `stream: true` **and** `__binaryResponse: true` and sends `Accept: application/binary` (`AN-M2b 9`), then
+  builds the decoder from the response. MB-1 names only the binary flag; tasks 71 and 73 follow the observed
+  form. Its `JSONLDecoder` does not skip blank lines and does not abort on early exit, unlike its other
+  line-stream reader (`AN-M2b 6`); whether stainlex's JSONL reader skips blank lines is a task 72 decision.
+- **No handler matches** (contract 4): the Anthropic SDK's own handler list drops unlisted events (`AN-M2b 5`).
+  That is one observed instance, not Stainless's generic rule, so the contract's UNCONFIRMED label stands.
+- **Not observed:** a generated browser WebSocket class, and any guard against using handlers and iteration
+  together (contract 2). Both stay as written, from S7.
+
+
+**M2b SDK-model rulings** (2026-11-07, task 71; M2-Q41, MB-1, MB-7, OD-30).
+
+Sourced from the [config reference](../03-stainless-reference/config-reference-resources.md) rows
+`…streaming.param_discriminator` and, in the [client and runtime reference](../03-stainless-reference/config-reference-client-and-runtime.md),
+`on_event[].handle`, `event_type` ("yes (event kind)") and `data_starts_with` ("yes (data kind)"): the config schema
+requires each, so a block without one fails validation. A `streaming` block on an `alias` method is
+`Config/NotYetHonoured`, and on a `websocket` or `webhook_unwrap` method `Config/KeyNotApplicable` (D49).
+
+Overlapping handlers follow the [diagnostics catalogue](../03-stainless-reference/diagnostics-catalogue.md) (OD-30):
+the handlers involved are ignored. Every fallthrough handler is dropped when there are two or more, and every `event`
+handler matching an event type another one matches is dropped **whole**, not only for that type (the granularity is
+stainlex's reading of the catalogue's "all are ignored", UNCONFIRMED). `Streaming/NoYieldHandler` is checked on the list
+left. A handler keeps only the key it matches on.
+
+Stainlex's readings where the sources are silent, each UNCONFIRMED against Stainless:
+- `Streaming/CannotInferParamsName` follows this page's text, not the catalogue's "no params type name can be inferred":
+  it is raised for every dual-mode method (`param_discriminator` set) without `params_type_name`, even though a name is
+  inferred, and never for an always-streaming method, which has no split params types. Without `params_type_name` the
+  base name is the method's params type name; `params_type_name` is kept as written, not re-cased.
+- `Streaming/UnsupportedParamsStructure` applies to any method with a `streaming` block whose request body is a bare
+  `oneOf`/`anyOf`; the method is left out and its endpoint is not reported as not configured.
+- Without `stream_event_model`, the event type is the schema of the success response's first streamed media type in
+  spec order (`text/event-stream` or a JSON Lines type), not the media type chosen for the non-streaming response;
+  failing that, the chosen one's. `type` is inferred from that same media type.
+- A handler with neither `kind`, `event_type` nor `data_starts_with` is a fallthrough handler.
+- `stream_event_model` must name a model of the method's own resource, as the config reference says (enforced since
+  task 73); a link to any other resource, a parent's or child's included, is `Model/NotFound` (UNCONFIRMED for parent
+  and child resources: the catalogue has no code of its own).
+
+
+**TypeScript writer status** (2026-11-07, M2b task 73; AN-M2b 9–10, MB-1, M2-Q41).
+
+- **Dual mode:** `<Base>Base` (every field, the discriminator `boolean`), `<Base>NonStreaming` (`?: false`),
+  `<Base>Streaming` (`: true`) and the union `<Base>`; three overloads returning `APIPromise<R>`,
+  `APIPromise<Stream<E>>` and `APIPromise<Stream<E> | R>`; the call passes `stream: body.stream ?? false`. The params
+  argument is always required, because the streaming params require the discriminator (UNCONFIRMED for params with
+  no required field). The nested types stay in the params type name's namespace.
+- **Always streaming:** `APIPromise<Stream<E>>` with `stream: true`. **JSON Lines without a block** (MB-1):
+  `APIPromise<JSONLDecoder<E>>` through `_thenUnwrap`, with `stream: true` and `__binaryResponse: true`.
+  **JSON Lines with a block:** `APIPromise<Stream<E>>` through `Stream.fromReadableStream(props.response.body, …)`, so
+  the line handlers apply (stainlex's route, UNCONFIRMED; the runtime's `fromReadableStream` takes a `null` body and
+  aborts and throws, as `JSONLDecoder.fromResponse` does).
+- **Handlers:** each `on_event` handler is an `if` in declared order; an `event_type` list is an `||` chain and `null`
+  is `sse.event === null`; a fallthrough handler is written bare, and nothing after it. The JSON Lines loop takes only
+  `data_starts_with` and fallthrough handlers.
+- **Names** (UNCONFIRMED, suggest-and-confirm): an inline event schema is `<Resource><Method>StreamEvent`; the split
+  base and its three names are claimed together, a clash moving all four to `<base><n>`.
+- **`skip: [node]`** writes the event stream or JSON Lines response as an unread binary `Response`, as MB-2 does for
+  an unconfigured event stream (UNCONFIRMED).
+- **`stream_event_model`** must name a model of the method's own resource, as the config reference says; any other
+  link, a parent's or child's included, is `Model/NotFound` (the catalogue has no code of its own; UNCONFIRMED).
+- **Refused** (`streamingMethodShape`, owner `F14 (M3)`, UNCONFIRMED): a dual-mode JSON Lines stream, a dual-mode
+  method whose non-streaming response is not JSON or is unwrapped from an envelope, a `param_discriminator` that is
+  no params field, and a paginated stream. The temporary `streamingMethod` refusal and `nonJsonResponse` are retired.
+- **Generated tests:** an operation whose success response is read as a stream (event stream or JSON Lines) gets
+  its endpoint tests written as skipped, with the reason, because the mock (Prism) has no serializer for those media
+  types and answers 500 (UNCONFIRMED: whether Stainless skips them).
+- **Fix round 1 (2026-11-07, task 73 review):** the discriminator is optional in `<Base>Base` even when the spec
+  requires it, as the reference types it (UNCONFIRMED for a spec-required one); a skipped stream test keeps its call,
+  so the SDK's compile still checks it; a dual-mode test sends the discriminator `false`, the non-streaming overload
+  (UNCONFIRMED); `streamingMethodShape` also refuses a configured JSON Lines stream whose line loop reaches no `yield`
+  and a `param_discriminator` that is not a boolean (UNCONFIRMED).
+
+**Conformance status** (2026-11-07, M2b task 74; Gate M2-Q41, MB-1, OD-22, OD-30, OD-39).
+
+Three fixtures in `packages/conformance/fixtures/`, hosts `api.conformance.invalid`: `streaming` (acceptance 1's
+handler list, a dual-mode `messages.create`, and a JSON Lines `batches.results` with a block), `streaming-handlers`
+(`done`, `error`, `break`, `continue` and `yield` on distinct triggers, no fallthrough) and `streaming-default` (no
+`on_event`, an always-streaming `events.tail`, and a JSON Lines `batches.export` with no block). Fourteen scenarios in
+the `streaming` row pass against the TypeScript target:
+- **Acceptance 1 to 4.** An `event: error` matched by the `error` handler raises a status-less API error (see below). Three events then `[DONE]` give exactly three items. A `break` closes the connection at
+  once (`closedByClient`, one item) and a `done` reads to the end (`finished`, one item), each with events still to come
+  100 ms apart. A dual-mode call with `stream: false` returns the whole object, and with `stream: true` its events.
+- **Contracts 1 and 3 to 8.** `continue` skips, an unmatched event is skipped, no `on_event` yields every event, a
+  truthy `error_property` raises an API error, multi-line `data`, comments, `id` and `retry` parse per WHATWG, the
+  caller's own `break` releases the connection, a 400 is a status error with no item, a 503 before the stream is
+  retried, and JSON Lines with and without a block yield one item per line (with a block, a line split across chunks
+  is joined and a blank line is skipped, OD-22).
+- **Config form** (OD-39). The configuration reference types `on_event[].event_type` as a string, a list of strings
+  or `null`, so a list holding `null` fails validation. `streaming-handlers` therefore writes `event_type: [message,
+  null]` as two adjacent `yield` handlers, `message` and `null`, which match the same events in the same order.
+- **Acceptance 2 met** (2026-11-07, after the M2a merge, OD-38 and OD-39(a)). The scenario is committed as pinned: an
+  `event: error` with `{message: overloaded}` gives error kind `client`, `errorClass api` and the message `overloaded`.
+  The TypeScript driver now gives a `client` error its neutral class key too, so a status-less `APIError` is `api`;
+  a `connection`, `timeout` or `abort` error still has none.
+
+**WebSockets conformance status** (2026-11-07, M2b task 78; D63, M2-Q24, MB-8, OD-12).
+
+- **Fixture `websocket`:** resource `realtime`, method `connect` (`type: websocket`, `path: /realtime`), client
+  events `{type: m1}` and server events `{type: hello}` / `{type: ack}`, discriminated by `type`. The SDK gets
+  `RealtimeWS` in `realtime/ws.ts`, which the harness drives through the `ws` guard.
+- **Auth deviation (superseded 2026-11-07, see "Query key" below):** the plan pins an API key in the query, but a query API key is still refused for TypeScript
+  on this branch (protocol tasks 42–43 are not merged into M2b yet). The fixture uses a header API key
+  (`X-Api-Key`) instead, so the upgrade's credentials are asserted, and no browser `RealtimeWebSocket` is
+  written for it. The browser class is left unproved end to end until the query key lands.
+- **Scenarios** (`scenarios/streaming/`), all passing:
+  - `f14-acceptance-5`: acceptance 5. Without a handler, a `terminate` (1006) ends the call with one handshake
+    and no reconnect. With `reconnect: continue`, the client reconnects once, and an `m1` sent during the
+    reconnect delay reaches the second connection only (`webSocketMessages` `[]` then `[{type: m1}]`).
+  - `f14-websocket-exchange`: a client event goes out as JSON on a handshake carrying the credentials (`X-Api-Key`
+    then; the query key since the switch below), and a server event comes back.
+  - `f14-websocket-no-reconnect-1000`: a server close 1000 never reconnects, even with a handler.
+- **Not covered:** a server `type: 'error'` event is still routed only to `event` and the iterator (task 76,
+  finding 5). The fixture's server union has no `error` member, so the OD-12 routing is not added here.
+- **Fix round 1 (2026-11-07, task 78 review):**
+  - **Synchronised send:** `f14-acceptance-5` no longer waits a fixed 50 ms before sending `m1`, a wait that
+    could lose the race with close detection under load. It uses a new client session step,
+    `waitForReconnecting: true`. The step waits for a `reconnecting` item that has not been waited for yet,
+    and it is a fault after 10 s.
+  - **Tracker, done 2026-11-07 (see "Query key" below):** switch the `websocket`
+    fixture from the header key to `in: query`. When it switches, three things change:
+    - each upgrade's `rawQuery` will carry the key;
+    - the `x-api-key` header assertions go;
+    - `RealtimeWebSocket` (browser) gets written. Add a scenario or compile check for it then.
+  - **Tracker, open (harness):** an error raised after the session's iterator has ended kills the driver
+    (an unheard `WebSocketError`). It must be fixed before any scenario expects a WebSocket error outcome.
+- **Query key** (2026-11-07, after the M2a merge brought protocol tasks 42–43):
+  - **Fixture `websocket` now pins the plan's query key**: `ApiKeyAuth` is `apiKey` `in: query`, named `api_key`. Every
+    handshake's `rawQuery` is `api_key=test-key`, including the reconnect handshake in `f14-acceptance-5` call 2.
+    `f14-acceptance-5`, `f14-websocket-exchange` and `f14-websocket-no-reconnect-1000` run on it.
+  - **The browser class is written and proved end to end.** The name map's WebSocket entry gains
+    `browserWebSocketEntry` (`resources/realtime/websocket`, `RealtimeWebSocket`), filled by the same
+    `isBrowserWebSocketWritten` rule the writer uses, and `null` when no browser class is written. A
+    `webSocketSession` call with `browser: true` opens it. A target with no browser class is a fault, never the
+    Node class. Two scenarios pass on Node's global `WebSocket`, behind the harness guard:
+    `f14-websocket-browser-exchange` and `f14-websocket-browser-reconnect` (1006, one reconnect, the key on both
+    handshakes, `m1` on the second connection only).
+  - **Header-key coverage kept**: fixture `websocket-header-key` (`X-Api-Key`) with `f14-websocket-header-key`
+    proves that header credentials reach the Node socket's handshake.
+**WebSocket handshake credentials** (2026-11-07, M2a × M2b integration fix-ups; review finding 8). After the M2a merge
+the handshake is built by the client's `buildRequest`, so it carries the auth query, the default query and the
+default headers. It sent no `__security`, so under per-endpoint security ([F11](f11-authentication.md), edition
+`2026-01-30`) it sent every credential the client had. It now selects credentials as an HTTP request does:
+- A websocket method has no OpenAPI operation, so its security alternatives are the root `security` list (the
+  config's, else the spec's), held as `IWebSocketMethodModel.securityAlternatives`; empty when none is set.
+- Under per-endpoint security the TypeScript classes pass them as the internal `__security` connection option,
+  `super(client, '/realtime', 'type', { ...options, __security: { bearerAuth: true } })`, written after the spread
+  so a caller cannot replace it. The runtime hands it to `buildRequest`, so `#selectHelpers` picks the first
+  alternative whose options are all set, and a handshake with none set is refused before any socket opens.
+- Without per-endpoint security nothing is passed, and every credential is sent, as for an HTTP method.
+- Under per-endpoint security with no root `security` list, the alternatives are empty and the classes pass
+  `__security: {}`, as an HTTP operation with no effective security does, so the handshake sends no credential.
+  Unlike an operation, a websocket method cannot declare security of its own, so a spec that lists security only
+  per operation gets an unauthenticated socket. This is open for the user to decide: keep it, pass no `__security`
+  when the root list is empty, or refuse that shape.
+
+Stainless's own handshake credentials are UNCONFIRMED; this is stainlex's reading. The refusal fallback (refusing a
+websocket method on a per-endpoint-security client with several schemes) was not needed.
+
+**Status note, 2026-11-07 (M2b close, part 1 of task 86).** Built and merged on the M2b branch at `ecb537d`: the
+SSE and JSON Lines model, runtime and TypeScript writer (tasks 71 to 73), the WebSocket model, reconnecting runtime and
+writer (tasks 75 to 77), and the conformance scenarios for both (task 74, fourteen; task 78, six including the browser class).
+Acceptance 1 to 5 each have a passing scenario; acceptance 2 was met after the M2a merge (OD-38, OD-39). Still owed:
+- `streamingMethodShape` refusals (a dual-mode JSON Lines stream, a non-boolean discriminator, a paginated stream, and
+  the others listed above): owner F14 (M3).
+- `stream_event_model`: the parity events are typed `Message`, not `RawMessageStreamEvent`; deferred to M3.
+- An error raised after a WebSocket session's iterator has ended kills the conformance driver (an unheard
+  `WebSocketError`). Owner task 85, before the first scenario that expects a WebSocket error outcome.
+- No scenario covers a server `type: 'error'` event (the fixture's union has no `error` member), the `skip: [node]`
+  route, or a JSON Lines block with a `[DONE]` line. No scheduled owner; recorded in
+  [pending work](../05-roadmap/pending-work-m2b-close.md).
+- The runtime-matrix rerun over these scenarios is owed to task 87. The index status stays `specified` until task 87's
+  proof run; part 2 of task 86 flips it.
+
+**Status note, 2026-11-07 (M2b close, part 2 of task 86).** The index status moves from `specified` to `in-progress`: acceptance 1 to 5 pass in the task 87 proof run (conformance 117 passed, 0 failed, 12/12 rows), and the runtime-matrix rerun is done (see [F20](f20-target-contract.md)). The Bun websocket close-reason failure was fixed in `e66d194`. Still owed to F14 (M3): `streamingMethodShape` refusals and `stream_event_model`. A WebSocket upgrade rejected with 401 under OAuth2 does not replay the token (M3, F14 and F11).
 
 ---
 
@@ -2380,15 +3689,18 @@ content types.
 1. **Multipart encoding** follows RFC 7578.
    - Each file part carries a `filename` and a `Content-Type`.
    - Scalar fields are sent as text parts.
-   - Nested objects are sent as JSON-encoded text parts. Stainless's nested encoding is UNCONFIRMED and
-     pinned by the conformance fixture.
+   - Nested values are sent as bracketed text parts, recursively: an object property as `key[name]`, an
+     array entry as `key[]`, as the Anthropic SDK does (M2-Q19; `AN-M2b 2`). The fixed `key[]` form is the
+     default for an unset `array_format` (contract 3).
    - The boundary is random per request, and no test asserts on it.
 2. **Filename and type resolution.**
    - Use the explicit name and type the user gave.
    - Otherwise, derive them from the file path or file object.
-   - Otherwise, fall back to filename `upload` and type `application/octet-stream`. The fallback values
-     are a stainlex choice, and Stainless's are UNCONFIRMED.
-3. **Arrays in multipart** are encoded according to `multipart_settings.array_format`:
+   - Otherwise, fall back to the filename `unknown_file`, as the Anthropic SDK does (M2-Q19;
+     `AN-M2b 1`). The SDK sets no media type of its own for that case, so the part's type is whatever the
+     runtime's form encoder gives an untyped file (UNCONFIRMED).
+3. **Arrays in multipart** are encoded according to `multipart_settings.array_format`, which TypeScript
+   honours when it is set (M2-Q21; the Anthropic SDK fixes `brackets` and has no setting, `AN-M2b 2`):
    - `comma`: one part `tags=a,b`
    - `repeat`: one part per element, `tags`
    - `indices`: `tags[0]`, `tags[1]`
@@ -2403,13 +3715,20 @@ content types.
 | Go (v1 generator) | `indices`, dot-separated |
 | Java, Kotlin, C#, Go (v2 generator) | inherits `query_settings.array_format` ([F19](f19-serialisation-and-presence.md)) |
 
-   When it *is* set, every target encodes identically.
+   When it *is* set, every target encodes identically. A `null` value in a form is an error, not an
+   empty part (the Anthropic SDK throws a `TypeError`, `AN-M2b 2`).
 5. **Retries.**
-   - An upload built from bytes or a file path can be replayed, so it is retried under
-     [F12](f12-retries-timeouts-idempotency.md).
-   - An upload built from a one-shot stream is not retried. The first failure is raised.
-6. **Memory.** Binary responses are not buffered unless the user asks for the bytes. Writing to a file
-   streams the body.
+   - A multipart upload is buffered into the form before the first attempt, so an upload built from
+     bytes, a file path or a stream (an async iterable or a `Response`) can all be replayed. Every
+     multipart upload is retried under [F12](f12-retries-timeouts-idempotency.md) (M2-Q20;
+     `AN-M2b 2`).
+   - This holds for multipart only. A raw non-multipart body given as a one-shot stream is sent as a
+     stream, and whether it can be re-sent is UNCONFIRMED (`AN-M2b 8`).
+6. **Memory.** Binary **responses** are not buffered unless the user asks for the bytes. Writing to a file
+   streams the body. Multipart **request** uploads are buffered (contract 5), so "not buffered unless
+   asked" is a rule for responses only.
+   - NDJSON and JSONL request bodies are refused with `nonJsonRequestBody` until M3 (M2-Q22). Text and
+     binary request bodies are written.
 
 **Per-language surface**
 - **TypeScript:**
@@ -2451,8 +3770,157 @@ content types.
 3. With the setting unset, TypeScript sends `tags[]` and Ruby sends `tags`. The difference is
    documented and expected.
 4. An upload from bytes that receives 503 then 200 is retried and succeeds. The same upload from a
-   one-shot stream raises the 503.
+   one-shot stream also succeeds, because the upload was buffered into the form (M2-Q20).
 5. A `GET` returning `application/pdf` is written to disk without the whole body being held in memory.
+
+**M2b amendment** (2026-11-07, task 60; the decisions are M2-Q19 to Q22 and Q44). Contracts 1, 2, 3, 5 and 6
+and acceptance 4 are changed in place as above, from the reads recorded in
+[TypeScript output observed](../03-stainless-reference/typescript-output-observed.md#m2b-reads-2026-11-07)
+(`AN-M2b 1`, `2`, `8`). What the reads settle and what they do not:
+- Contract 1 (nested `key[name]` and `key[]`) and contract 2 (`unknown_file`) now match the Anthropic SDK.
+  Stainless's own choice for those two is still UNCONFIRMED beyond that SDK's output.
+- `multipart_settings.array_format` is a stainlex ruling for TypeScript (M2-Q21, modelled by M2-Q44); the
+  Anthropic SDK has no such setting.
+- The fallback media type is not observed in the SDK (it sets none).
+- The order of buffered multipart parts follows buffering time in the Anthropic SDK (`AN-M2b 1`);
+  conformance scenarios must not assert part order across buffered values (UNCONFIRMED).
+
+**SDK-model rulings** (2026-11-07, M2b task 67 and its fix round 1). These are stainlex's own readings.
+No source settles them, so each is UNCONFIRMED:
+- **Expand, don't share, inside a multipart body.** A `$ref` to an undeclared object met inside a
+  multipart body is expanded there, not shared under normalizer V2. A binary string is a file only in a
+  multipart body, so the same schema is a different type at a JSON use. The rule covers every such
+  `$ref`, whether or not it holds a file; narrowing it to file-bearing schemas is left for later.
+- **A declared model holding a file** that a multipart body reaches is refused, not typed. The body can
+  reach it through a property `$ref`, an `allOf` entry or a `deduplicate` match. The model is typed once
+  for every use, so its file would otherwise be a `string`. The refusal is
+  `UnmodelledShapeKind.fileInDeclaredModel`, owner F15 (M2).
+- **Wildcard media types** (`*/*`, `application/*`) are binary, for request bodies and responses alike.
+- **`contentMediaType` makes a file only in an OpenAPI 3.1 spec**, the version that defines it.
+- **A multipart body with no schema** is `Method/InvalidBinaryUpload` (Error), and the method is left
+  out. A schema-less JSON body is different: it becomes one `unknown` parameter (M2-Q46).
+
+**Contract 2 amendment** (2026-11-07, M2b task 68). This narrows contract 2's last sentence; that text
+stays as written above. The TypeScript runtime types a file that nothing types as
+`application/octet-stream`. That covers a file whose value, explicit options and source (a `Blob` type,
+a `Response` `Content-Type`, the first typed chunk of a stream) carry no media type. Its name still
+falls back to `unknown_file`. The runtime sets the type in `makeFile` (`internal/uploads.ts`), so the
+part's type no longer depends on the runtime's form encoder. This is the task 68 pin (M2-Q19). The
+Anthropic SDK sets no media type of its own here (`AN-M2b 1`), so what Stainless itself sends is
+UNCONFIRMED. A binary request body with an untyped file is unaffected on the wire, because the method's
+`Content-Type` header wins over the file's own type (MB-3).
+
+**Contract 5 amendment** (2026-11-07, M2b task 68 fix round 1). This narrows contract 5's second
+bullet; that text stays as written above. In the TypeScript runtime, a raw non-multipart body that can
+be read only once is no longer sent as a stream. That covers a `Response` or anything response-shaped,
+a blob-shaped value that is not a real `Blob`, and an async iterable such as a Node read stream. Each
+is read into a `File` with `toFile` once, before the first attempt, and every retry sends the same
+bytes (MB-3). Only a `ReadableStream` body is still sent as a stream, half duplex, and it is never
+buffered. Whether such a body can be re-sent is UNCONFIRMED, and stainlex does not re-send it: a
+retried attempt finds the stream already read, `fetch` rejects it, and once the retries are spent the
+call fails with a connection error rather than the status that caused the retry. The Anthropic SDK
+behaves the same way (`AN-M2b 8`).
+- **FormData support is not checked.** The Anthropic SDK checks that the client's `fetch` can send the
+  global `FormData` before it builds a form (`AN-M2b 1`). The stainlex runtime does not, so a custom
+  `fetch` that cannot (node-fetch v2, for example) sends a form it cannot encode. This is out of scope
+  for M2b; whether Stainless needs the check is UNCONFIRMED.
+
+**Writer status** (2026-11-07, M2b task 69). The TypeScript writer now writes F15's bodies and responses.
+These are the task 69 pins (AN-M2b rows 1 and 9; MB-3):
+- **Multipart:** the call is `multipartFormRequestOptions({ body, ...options }, this._client)`, with any
+  `headers` inside the wrapped options. A file field is `Uploadable`. No `Content-Type` is set, because the
+  `FormData` body carries its own boundary.
+- **Form-urlencoded:** the body is sent as `new URLSearchParams(stringifyQuery(body, queryFormat))`, with
+  `Content-Type: application/x-www-form-urlencoded`. It uses the SDK's query format; Stainless's own
+  encoding of a form is UNCONFIRMED. AN instead converts such a body inside its client base (`AN-M2b 8`).
+- **Binary and text bodies:** one positional `body: Uploadable` or `body: string`, with the spec's media
+  type as `Content-Type`.
+- **Binary response:** `APIPromise<Response>`, sending the spec's media type as `Accept` and
+  `__binaryResponse: true`. A text response is `APIPromise<string>` with the same `Accept`.
+- **Root export:** `src/index.ts` exports `toFile` and `type Uploadable` (AN `src/index.ts:5`).
+- **Tests:** a generated test uploads `await toFile(Buffer.from('# my file contents'), 'README.md')`.
+  The M2b plan pins this as AN's test form; it was not re-read at the tag (UNCONFIRMED).
+
+The refusals left are these:
+- `nonJsonRequestBody`, only for NDJSON (owner `F15 (M3)`, M2-Q22).
+- `nonJsonResponse`, only for SSE and JSON Lines. The plan names owner `F14 (M2b)`; ruling R29 allows no
+  `M2b` owner, so it is `F14 (M2)`, and task 73 lifts it.
+- `excludedMediaType` and `excludedResponseMediaType`, only for MB-5's conflict (owner `F15 (phase 2)`).
+- `fileInDeclaredModel` (owner `F15 (M2)`). Typing the model's file `Uploadable` would leak into its JSON
+  uses.
+
+The SDK-model ruling "expand, don't share" is narrowed. Inside a multipart body, only a `$ref` that
+holds a file at any depth is expanded. Any other `$ref` is shared as at its JSON uses (still
+UNCONFIRMED). The upload walk now also walks the keywords written beside a `$ref`.
+
+**Writer status, after task 71** (2026-11-07, M2b task 69 rebase). Two additions:
+- **A paginated multipart method is refused,** as `paginatedMultipartBody` (owner `F15 (M2)`). Its page
+  is requested through `requestAPIList` with plain options, which `multipartFormRequestOptions` cannot
+  wrap, so the body would go out as JSON (P1). A paginated binary, text or form-urlencoded body is
+  written, because its plain options already carry it.
+- **Streaming and binary responses (MB-2).** A `text/event-stream` response with no `streaming` block
+  is still a binary response, written as `APIPromise<Response>`. One with a block is a streaming
+  method; task 71 refuses it as `streamingMethod`, and `nonJsonResponse` refuses it too, until task 73.
+
+**2026-11-07 (M2b task 70): conformance status.** The `uploads` row has thirteen scenarios over two
+fixtures: `uploads`, with `multipart_settings` unset, and `uploads-repeat`, with `array_format: repeat`.
+All of them pass against the TypeScript target:
+- **Acceptance 1 to 5.**
+  - `1` uploads a 1 MiB `report.pdf` from a path. Its part has that file name, `application/pdf` and
+    the file's bytes. A read stream carries no media type, and the reference SDK derives none from a file
+    name (`AN-M2b 1`), so the conformance driver opens a path argument that declares a `type` as
+    `toFile(fs.createReadStream(path), name, { type })` (ruling OD-35). A path argument with no `type` is
+    still passed as the bare stream.
+  - `2` sends `tags: [a, b]` as two `tags` parts under `repeat`.
+  - `3` sends two `tags[]` parts with the setting unset. The Ruby half is not M2.
+  - `4` uploads once from bytes and once from a one-shot stream, each answered 503 then 200. The four
+    requests carry equal parts in pairs, and both calls succeed (M2-Q20). These are `toFile` uploads,
+    so `4` also proves that the SDK index exports `toFile` where the driver finds it.
+  - `5` writes the first 1 MiB of a 32 MiB PDF download to disk while the server holds the rest back
+    (MB-17).
+- **Beyond the acceptance list.**
+  - An object in a form is sent as `meta[k]`.
+  - A `null` in a form is refused by the client, and no request is sent.
+  - An octet-stream body built with `toFile` is sent as its bytes. A `text/plain` body is sent as its
+    string, and a `text/plain` response comes back as a string.
+  - A whole download is written to disk and its hash matches.
+  - Two form-urlencoded cases follow.
+- **Form-urlencoded bodies now match the reference SDK on the wire.** The body is the
+  `stringifyQuery(body, queryFormat)` string itself, sent as it is under its `Content-Type`. Before, it
+  was re-serialised through `URLSearchParams`. So a space is now `%20`, not `+`, and `~` is sent
+  literally (`AN-M2b 8`). With the default query format (`array_format: comma`), `{ purpose: a, tags:
+  [x] }` is `purpose=a&tags=x` (ruling OD-36). The plan's `purpose=a&tags[]=x` assumed `brackets`, and
+  the brackets would be sent as `%5B%5D` in any case.
+- **Still open.** A client subclass that overrides `stringifyQuery` changes the query string but not a
+  form body, because the generated call uses the runtime's `stringifyQuery` directly. The reference SDK
+  routes a form through the overridable method. This is left for task 86.
+
+**2026-11-07 (M2a × M2b integration fix-ups): body options in form and multipart bodies.** An option
+sent as a body property ([F10](f10-client-and-environments.md) contract 6, `send_as_body_param`) now
+also joins a form-urlencoded or multipart body, as the first property, under the call's own value:
+`stringifyQuery({ ...{ tenant: this._client.tenant ?? undefined }, ...body }, queryFormat)` for a form,
+and `multipartFormRequestOptions({ body: { ...{ tenant: … }, ...body }, ...options }, this._client)`
+for multipart. An unset option sends nothing, because both encoders skip `undefined`. With
+`tenant: t`, a form call `{ name: n }` sends `tenant=t&name=n`, and a call that gives its own `tenant`
+sends that value instead (`option-transports.acceptance.spec.ts`). Whether Stainless joins body options
+to a form or multipart body is UNCONFIRMED. A binary or text body never takes them; see the F10 note of
+the same date.
+**Status note, 2026-11-07 (M2b close, part 1 of task 86).** Built and merged on the M2b branch at `ecb537d`: the SDK
+model's multipart and binary shapes (task 67), the uploads runtime and `toFile` (task 68), the writer for uploads,
+downloads and text bodies (task 69, two parity refusal cases retired) and the thirteen `uploads` scenarios (task 70),
+which cover acceptance 1 to 5. Still owed:
+- A client subclass's `stringifyQuery` override is ignored by the generated form-urlencoded call. No task owns it;
+  recorded in [pending work](../05-roadmap/pending-work-m2b-close.md) (task 86).
+- A form-urlencoded body together with `send_as_body_param` has no writer test: owner task 85.
+- `fileInDeclaredModel` stays a documented refusal through M2: owner M2c task 116. Its walk covers only the
+  property-`$ref` route; `allOf`, `deduplicate` and siblings of a `$ref` node have no owner.
+- `nonJsonRequestBody` for NDJSON request bodies: owner F15 (M3).
+- `excludedMediaType` and `excludedResponseMediaType` stay refused: owner F15 (phase 2).
+- The runtime-matrix rerun is owed to task 87. The index status stays `specified` until then.
+
+**Status note, 2026-11-07 (M2b close, part 2 of task 86).** The index status moves from `specified` to `in-progress`: acceptance 1 to 5 pass in the task 87 proof run. Still owed: NDJSON request bodies (F15, M3), `excludedMediaType` and `excludedResponseMediaType` (F15, phase 2), and the Bun stall of `uploads/f15-acceptance-5`, the 32 MiB download (owner M3, D72; cause not found). It passes on Node 24 and Node 22.
+
+**2026-11-08 (M2c task 138): multipart parts the mock cannot read.** Prism 5.16.0 reads multipart part names as written, so a required body field the runtime sends as bracketed parts (an object as `key[name]`, an array as `key[]` or `key[0]` outside `array_format: repeat`; an empty object sends none) is never found, and Prism answers 422. Both endpoint tests of such an operation are generated skipped (`describeRenamedMultipartPart`). Cloudflare (benchmark config): `workerScript.workerScriptPutContent`, `workersForPlatforms.namespaceWorkerPutScriptContent`, `workerEnvironment.workerEnvironmentPutScriptContent`, `workerVersions.workerVersionsUploadVersion` (`metadata`, an object the spec encodes as `application/json`) and `workersAI.workersAIPostToMarkdown` (`files`). The runtime ignores a part's `encoding.contentType`, a gap tracked in [pending work](../05-roadmap/pending-work.md) §4; whether Stainless JSON-encodes such a part is UNCONFIRMED.
 
 ---
 
@@ -2515,6 +3983,17 @@ config key: Stainless had no knobs for the hierarchy.
 
    Connection, timeout and abort errors carry no status, headers or body. Connection errors keep the
    underlying cause.
+   - **Note, 2026-11-07 (M2a task 31, M2-Q15, D79).** The TypeScript `APIError` now has
+     `readonly requestID: string | null | undefined`, read in its constructor from the response
+     headers through the one runtime constant `requestIDHeader` (`runtime/src/internal/headers.ts`),
+     which `withResponse()` and `_request_id` also use. It is `null` when the response sent no such
+     header, and `undefined` when no response arrived (connection, timeout and abort errors).
+     - **The header is `x-request-id`, UNCONFIRMED.** The READMEs cited above name `x-request-id`; the
+       runtime reference, Anthropic 0.85.0, reads its own API's `request-id` (`core/error.ts:20`,
+       `:35`); lithic-node v0.143.0 reads none. So the AN parity case
+       `wire.models.retrieve.request-id` stays `needsRealConfig`.
+     - Only `requestID` is added. AN's fifth constructor argument, `type`, is Anthropic's own and is
+       not written. Every class name and message is unchanged (P2).
 3. **Message.**
    - The message is the body's `message` field (stringified if it is not a string). If there is no such
      field, the whole body is serialised. If there is no body, the fallback message is used.
@@ -2591,6 +4070,21 @@ config key: Stainless had no knobs for the hierarchy.
    timeout subclass.
 4. Aborting an in-flight TypeScript request raises `APIUserAbortError`, and the request is not retried.
 
+- **Note, 2026-11-07 (M2a task 31, Gate M2-Q15).** The four acceptance items are the conformance
+  scenarios `f16-acceptance-1` to `-4` in `packages/conformance/scenarios/errors/`, on the `client-core`
+  fixture. Two more cover contracts 3 and 4: `f16-message-forms` (`404 {"code":1}`, the whole body
+  `404 {"detail":"x"}`, `404 status code (no body)` and `404 oops`) and `f16-last-attempt` (503, 503,
+  404 raises `not_found`).
+  - **The class is checked through a neutral key.** The harness's `IExpectedError` gained
+    `errorClass?: string`, and each driver reports `errorClass` for a status error: `bad_request`,
+    `authentication`, `permission_denied`, `not_found`, `conflict`, `unprocessable_entity`,
+    `rate_limit`, `internal_server`, or `api` for the base status error. The TypeScript driver maps
+    its class names to these keys, so acceptance 1 compares the status-to-class mapping (the
+    cross-target contract) while the class names stay shape (F20 policy rule 5). Connection, timeout,
+    abort and client errors report no key.
+  - Acceptance 1 runs with `max_retries: 0`; acceptance 3's timeout half uses the request options
+    `timeout: 200` and `max_retries: 0`; acceptance 4 aborts after 100 ms against a hung server.
+
 **M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`.
 - **Built** for TypeScript: `<Client>Error` > `APIError` > the status classes, with
@@ -2599,6 +4093,9 @@ config key: Stainless had no knobs for the hierarchy.
   errors carry no request ID, so requirement 2's `x-request-id` field and that part of acceptance 2
   fail until then. Adding the field is non-breaking; M2 decides it with the rest of F16, after checking
   other Stainless SDKs.
+  - **Note, 2026-11-07 (M2a task 31, D61).** The runtime reference is now Anthropic 0.85.0, not
+    lithic-node v0.143.0. The request ID is added in M2a (contract 2's note, M2-Q15), so requirement 2
+    and acceptance 2 hold for TypeScript.
 
 ---
 
@@ -2676,7 +4173,11 @@ signature checks.
 
 **Per-language surface**
 - **TypeScript:** `client.webhooks.unwrap(body, { headers, key? })`, built on the `standardwebhooks`
-  package. lithic-node delegates to that library (S27).
+  package. lithic-node delegates to that library (S27). **M2b note (2026-11-07):** lithic-node v0.143.0
+  (`LI-M2b 1`) differs, and the generated form wins (P2): the verified method is
+  `parse(body, { headers, secret? })`, synchronous, returning the event union; there is also
+  `parseUnsafe(body)`, `verifySignature(body, headers, secret?)` and a positional
+  `unwrap(payload, headers, secret?)`. See the amendment below.
 - **Python:**
   - `client.webhooks.unwrap(body, headers=...)`, plus the unverified variant.
   - The `standardwebhooks` dependency sits behind an extra (`<pkg>[webhooks]`), named by
@@ -2713,6 +4214,88 @@ signature checks.
 3. A timestamp 301 s old raises the verification error. One 299 s old passes.
 4. A body altered by a single byte raises the verification error.
 5. With `webhook_key_opt: null`, only the unverified method is generated, and it parses without headers.
+
+**M2b amendment** (2026-11-07, task 60; M2-Q25, MB-12). lithic-node v0.143.0 and `standardwebhooks` 1.0.0 were read
+([TypeScript output observed](../03-stainless-reference/typescript-output-observed.md#m2b-reads-2026-11-07),
+`LI-M2b 1` to `3`). The library's behaviour (`whsec_` strip, base64 key, 300 s tolerance, first matching `v1`
+entry) matches contracts 3 to 5. The generated TypeScript form differs from the line above and from MB-12 in
+these ways, and tasks 79 and 80 follow this note:
+1. **Surface.** The verified method takes `(body, { headers, secret? })`, with the per-call key named `secret`
+   (whether the name comes from `webhook_key_opt` is UNCONFIRMED). The unverified variant is `parseUnsafe(body)`.
+   Lithic also generates `verifySignature` (returns nothing) and a positional `unwrap(payload, headers, secret?)`
+   returning an untyped object; which method is the declared `webhook_unwrap` is UNCONFIRMED. All are synchronous
+   and take a string body.
+2. **Skipped verification.** The verified `parse` skips verification when `headers` is `undefined`, as lithic does.
+3. **Errors (changes contract 2 and contract 3 for TypeScript).** A missing key and a missing header each throw a
+   plain `Error` from the generated code: the key error names the client option and the environment variable;
+   the header error is `Could not find <header> header`. Neither is a `WebhookVerificationError` and neither is
+   rooted at the client's error class. A bad signature or timestamp raises the library's
+   `WebhookVerificationError`, which `LI-M2b 3` shows extends `Error` only.
+4. **Key resolution.** Per-call `secret`, else the client option (`webhookSecret`, `string | null`, default `null`),
+   which reads its environment variable. An explicit `null` throws.
+5. **`encoding: utf-8`.** Lithic builds `Webhook` with no options, so it never uses the library's `{ format: 'raw' }`.
+   How Stainless renders `utf-8` is UNCONFIRMED.
+6. **Versions.** Lithic depends on `^1.0.0` and its lockfile resolves 1.0.0; 1.1.1 has the same verification rules
+   (`LI-M2b 3`).
+
+**M2b note** (2026-11-07, task 80; rulings OD-33 and OD-34). How the TypeScript writer applies the amendment above:
+1. **One method per config method (OD-33).** Each `webhook_unwrap` method writes exactly one method under its
+   configured name. A verified one takes lithic's `parse` shape, `(body, { headers, secret })`; an unverified one
+   takes lithic's `parseUnsafe` shape, `(body)`. Lithic's extra positional `unwrap` and `verifySignature` are not
+   written beside it.
+2. **A verified method never skips verification (OD-34).** This deliberately diverges from amendment item 2:
+   `headers` is required in the method's type, and a call without it throws a plain `Error` before the body is
+   parsed. Lithic's `parse` only parses in that case. The unverified method stays `(body)`.
+3. **Dependency.** `standardwebhooks` `^1.0.0` is declared in `dependencies` only when a verified method is written.
+   A missing header raises the library's `WebhookVerificationError` (`verify` reads the headers itself), not lithic's
+   plain `Could not find <header> header` (UNCONFIRMED choice).
+4. **Headers type and `utf-8` keys** (appended 2026-11-07, task 80 fix round 1). `headers` is typed
+   `Record<string, string>`, narrower than lithic's headers-like parameter: Node's `IncomingHttpHeaders` and a fetch
+   `Headers` are not accepted, and a `Headers` object passed from JavaScript has no own keys, so it fails as missing
+   headers (UNCONFIRMED; widening it is a follow-up). A `null` `headers` is the missing-headers error. A `utf-8` key is
+   passed to the library as its UTF-8 bytes with `format: 'raw'`, so a non-ASCII key verifies.
+
+**2026-11-07 (M2b task 81): conformance status.** The `webhooks` fixture (`packages/conformance/fixtures/webhooks/`, an
+OpenAPI 3.1 spec with the webhooks `card.created` and `card.updated`, discriminator `type`, and no HTTP paths) gives
+the `webhooks` resource three methods: `unwrap` (`webhook_key_opt: webhook_secret`, base64), `unwrap_raw`
+(`webhook_raw_secret`, `encoding: utf-8`) and `unsafe_unwrap` (`null`). Eleven scenarios under
+`packages/conformance/scenarios/webhooks/` pass against the TypeScript target. Each sends no request; the driver signs
+the payload at run time (task 66's `webhook` directive).
+
+| Id | Proves |
+|---|---|
+| `f17-acceptance-1` | A `whsec_` key and one valid signature give the `card.created` event (key from the client option) |
+| `f17-acceptance-2` | `[stale, valid]` is accepted (key from the per-call `secret`, OD-12) |
+| `f17-acceptance-3` | A timestamp 301 s old is the verification error; one 299 s old gives the event |
+| `f17-acceptance-4` | A body altered after signing is the verification error |
+| `f17-acceptance-5` | `unsafe_unwrap(body)`, with no headers, gives the event |
+| `f17-missing-header` | A missing `webhook-id` header is the verification error (OD-34) |
+| `f17-utf8-key` | A non-ASCII key without the prefix verifies as its UTF-8 bytes on `unwrap_raw` |
+| `f17-unknown-event` | An undeclared `type` (`card.deleted`) still parses, as the union is open (F19) |
+| `f17-no-key` | No key anywhere is a `client` error whose message names `CONFORMANCE_WEBHOOK_SECRET` |
+| `f17-no-headers` | A verified call with a body and no headers at all throws before parsing (OD-34, appended after review) |
+| `f17-wrong-key` | A signature made under a different key is the verification error (appended after review) |
+
+- **The verification error's neutral key.** The TypeScript driver now reports `standardwebhooks`'
+  `WebhookVerificationError` as kind `client` with `errorClass: webhook_verification`, from the same key table
+  as the status keys of M2a client task 31 (task 74 keys client errors too). A missing key, a plain `Error`, has no
+  key.
+- **Acceptance 5's other half**, "only the unverified method is generated", is task 80's writer test (`unsafe_unwrap
+  has one parameter`): one config method writes one method (OD-33), so a scenario cannot add to it.
+- **Still UNCONFIRMED:** the harness signs a `whsec_` key as base64 and any other key as UTF-8 bytes (task 66), so
+  the scenarios write base64 keys with their prefix.
+
+**Status note, 2026-11-07 (M2b close, part 1 of task 86).** Built and merged on the M2b branch at `ecb537d`: the webhook
+unwrap model (task 79), the TypeScript writer with `standardwebhooks` as a conditional dependency (task 80, OD-33,
+OD-34) and the eleven `webhooks` scenarios (task 81, with the `webhook_verification` key from the driver's one key
+table), which cover acceptance 1 to 5. Still owed:
+- The `headers` type is `Record<string, string>`; widening it has no owner, and the Standard Webhooks test vector
+  vendored from memory is unfetched (UNCONFIRMED, no owner). Both are recorded in
+  [pending work](../05-roadmap/pending-work-m2b-close.md).
+- A `concurrent` call with an expected `missing` cannot load; scenarios use `await` only (parked).
+- The runtime-matrix rerun is owed to task 87. The index status stays `specified` until then.
+
+**Status note, 2026-11-07 (M2b close, part 2 of task 86).** The index status moves from `specified` to `built`: acceptance 1 to 5 pass in the task 87 proof run, and under ruling M74 the open items listed above are not Must-dos of this page.
 
 ---
 
@@ -2848,6 +4431,98 @@ and specified on each target page.
 **Depends on:** [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md),
 [F16](f16-errors.md)
 **Applies:** [P2, P4, P7, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Status note, 2026-11-06 (M2a step 0).** TypeScript `defaultHeaders` and `defaultQuery` are confirmed:
+Anthropic's TypeScript SDK 0.85.0 declares both as public client options and merges them into every request
+([evidence rows 3 and 10](../03-stainless-reference/typescript-output-observed.md#m2a-runtime-evidence-2026-11-06)).
+The open item for them in [SDK runtime features](../03-stainless-reference/sdk-runtime-features.md) and the
+[TypeScript target](../03-stainless-reference/targets/typescript.md) (a "raw 02 gap") is resolved, and the list in
+"Stainless behaviour honoured" above stands as written.
+
+**Status note, 2026-11-07 (M2a task 32, contracts 9 and 10, AN-M2a rows 3 and 8).** TypeScript sends the
+platform headers, the `User-Agent` and honours `omit_stainless_headers`.
+- **Platform headers.** The runtime's `internal/detect-platform.ts` reads them once, on the first request,
+  from typed `globalThis` reads: Deno, an edge runtime, Node, then a browser's user agent.
+  - `X-Stainless-Lang` is `js` and `X-Stainless-Package-Version` is `VERSION`.
+  - The OS, arch and runtime values are contract 9's vocabularies. A Deno `windows` is `Other:windows`,
+    as in the reference SDK.
+  - The values are read at run time in the shipped SDK, so the generator stays deterministic (P3).
+- **`User-Agent`.** It is `` `${this.constructor.name}/JS ${VERSION}` ``. `VERSION` is `0.1.0-alpha.1`
+  in `src/version.ts` until F37 or F38 supplies a release version (ruling N3).
+- **`omit_stainless_headers: true`** drops the six platform headers, `X-Stainless-Retry-Count` and
+  `X-Stainless-Timeout`. The `User-Agent` stays. The default is `false`.
+- **Not handled (UNCONFIRMED).**
+  - A configured default header that names an `X-Stainless-*` header is still sent with
+    `omit_stainless_headers: true`. Contract 10 says "every", but how Stainless treats a user's own
+    header is not known, so none is dropped.
+  - A configured `User-Agent` or `X-Stainless-*` default header replaces the client's value.
+- **Acceptance 5** is split into `f18-acceptance-5-a` (fixture `client-core`) and `f18-acceptance-5-b`
+  (fixture `client-quiet`, which adds `omit_stainless_headers: true`), as protocol X7 allows.
+
+**Status note, 2026-11-07 (M2a task 32 fix round 1).**
+- **`X-Stainless-Timeout`** is sent only for a call or method timeout, never the client's own (ruling
+  OD-42; see the F12 note of the same date).
+- **The `getPlatformHeaders` import** is written in the client's `clientImports` slot, and only when
+  the platform headers are sent. An SDK with `omit_stainless_headers: true` does not import it.
+- **Accepted:** with `omit_stainless_headers: true`, `buildHeaders` keeps its `retryCount` parameter,
+  which is then unused. The signature is the reference SDK's, and a replay passes the count.
+
+**Status note, 2026-11-07 (M2a task 33, contracts 3 to 7, acceptance 2 and 3).**
+- **`fetchOptions`.** TypeScript has the `fetchOptions` client option and instance field, and a per-request
+  `fetchOptions`. Both are typed `MergedRequestInit`, the reference SDK's name: a `RequestInit` without
+  `body`, `headers`, `method` or `signal`. `buildRequest` lays the client's, then the call's, over the built
+  request, as the reference SDK does, so `prepareRequest` sees them. `withOptions` carries them.
+  - **UNCONFIRMED, deferred:** the reference SDK widens the type with each runtime's own `RequestInit`
+    (undici, Bun, node-fetch). Stainlex uses the global `RequestInit` alone.
+- **A custom `fetch`** is called with no `this` (since task 22; now tested).
+- **Undocumented calls** are the client's `get`, `post`, `put`, `patch` and `delete` helpers, which go
+  through `request()`. The conformance driver calls one for a target of that name with the args
+  `{path, body, query}` when the name map has no such method.
+- **Undocumented params.** A param the method does not declare reaches the body through the params rest
+  spread on a method with a body, and the query on a GET that declares a query. `options.body` and
+  `options.query` replace them. This already shipped; task 33 adds the tests.
+- **Acceptance 2 and 3** are `f18-acceptance-2` and `-3`, on the `client-core` fixture.
+
+**Status note, 2026-11-07 (M2a task 34, contract 8, acceptance 4).** TypeScript logs requests, with the
+credentials redacted.
+- **Options.** `logLevel` (`off`, `error`, `warn`, `info`, `debug`; default `warn`) beats `<PREFIX>_LOG`.
+  A bad value is warned about and ignored. `logger` defaults to `console`. `withOptions` carries both.
+  The prefix comes from the template's `logEnvName` value slot.
+- **Lines.** The runtime's `internal/utils/log.ts` writes the reference SDK's lines: `sending request` at
+  debug, then the response or connection failure at info and debug, with the retry decision and timing.
+  A retry names the call's first attempt as `retryOf`. The calls live in log helpers, so `makeRequest`
+  keeps its complexity (21).
+- **Redaction.** The values of `authorization`, `cookie` and `set-cookie` are always `***`. So are the
+  SDK's API-key header and query names, in headers and in the URL. The client's `#redactedLogNames`
+  holds those names (N5). It is a private field, not a static, because the template's member ordering
+  puts statics first. Per OD-32, the scheme names are the whole list. The options a line prints drop
+  their `headers`, so the OAuth2 token request's `Basic` pair never shows (OD-37).
+- **Deviation.** Unlike the reference SDK, no `response parsed` line with the body is written. A body
+  can carry a credential, such as an OAuth2 `access_token`. `APIResponseProps` still has
+  `requestLogID`, `retryOfRequestLogID` and `startTime`.
+- **`client_settings.response_headers`** stays `Config/NotYetHonoured` (M2-Q42).
+- **Acceptance 4** is `f18-acceptance-4` on `basic`. `f18-log-query-api-key` (`auth`) and
+  `f18-log-oauth-token-request` (`auth-oauth`) cover the query key and the token request. A basic pair
+  is covered by a generated-SDK test, because no conformance fixture has basic auth. The harness adds
+  `client.captureLogs`, `expect.logs` with `present` and `absent`, the report's `logs`, and the
+  neutral option `log_level`.
+- **`fetchOptions` from JavaScript (task 33 review minor 1).** Leaving out `headers`, `body`, `method` and
+  `signal` from `MergedRequestInit` holds at compile time only. A JavaScript caller's `headers` or `body`
+  replaces the built value, as in the reference SDK.
+- **Constructor names.** An option named `log_env_name`, `default_log_level`, `parse_log_level` or
+  `console` would shadow a name the constructor reads. It is refused as `clientMemberCollision`.
+
+**Status note, 2026-11-07 (M2a task 34 fix round 1).**
+- **Own wording.** `log.ts` is re-expressed in stainlex's own structure.
+  - `writeLog` checks the level on each line. Nothing is cached.
+  - The levels are an ordered list, and attempt IDs are a counter, `log_<n>`.
+  - The bad-level warning and the info and debug lines use stainlex's own wording, such as
+    `[log_3, retry of log_1] GET <url>: 503 after 12ms, retrying (1 left)`.
+  - Two names come from the reference SDK. One is the five level names (AN-M2a row 9). The other is
+    `sending request`, which the brief's acceptance-4 scenario pins.
+- **More redaction.** A redacted name in the call's own `query`, or in an object or form `body`, is
+  `***`. So is a redacted query value inside an error message or a failed response's text.
+- **`readEnv`** joins the constructor names an option may not take.
 
 <!-- source: 02-spec/f19-serialisation-and-presence.md -->
 
@@ -2991,11 +4666,123 @@ array-format vocabulary ([key mapping](../04-migration/key-mapping-config.md)).
 5. A response missing a required field parses leniently by default. In strict mode it raises the
    response-validation error.
 
+**M1b status** (2026-11-04, tasks 38 to 40, `in-progress`). Built in TypeScript: a query beside a body, and a path, query and body together, in one method; each field says where it travels when the params object mixes locations (task 37). A query object is sent as `metadata[key]=value`, depth first in key order, and an array as `ids=a,b` (task 38); a `style`, `explode` or `allowReserved` that says something else raises `Parameter/StyleNotHonoured` (stainlex-only, Warning, [F4](f04-diagnostics.md)). Whether Stainless reads `style` at all is UNCONFIRMED ([Q22](../06-decisions/open-questions.md)). Two readings are stainlex's own, UNCONFIRMED (D38): a `deepObject` with no `explode` counts as exploded (OpenAPI defines it only with `explode: true`), and `style: form` with no `explode` on an array is reported, because its OpenAPI default, `explode: true`, is not comma. A union is read by the shapes of its variants. A query parameter serialised with `content` instead of `style` is refused (`contentSerialisedParameter`, owner F19 (M2)); since the M1b final fix wave (I5) a path parameter serialised with `content` is refused the same way, rather than sent through `encodeURIComponent`. `query_settings.array_format: comma` and `nested_format: brackets`, the defaults, are honoured (ruling R22); every other value is `Config/NotYetHonoured`.
+
+Task 39 adds presence:
+- `x-stainless-empty-object` is a named empty interface, `<Parent>.<Property>` (`EveryoneRule.Everyone {}`), in request and response types alike (erratum 39-R1, ruling R18). Evidence CF ([typescript-output-observed](../03-stainless-reference/typescript-output-observed.md)): good evidence for the shape, compared against a nearby public spec, `cloudflare/api-schemas` at 37e7a4ae, though not for a name taken from a `title`; it is not `Record<string, never>`. On a parameter or property that `$ref`s a declared model, the reference keeps the model's name and sets `isEmptyObject` (M58); it is written as the model. An empty object with no nested name (a name that cannot start a type, an array response's item) is written inline as `{}`, which TypeScript accepts for any non-nullish value (UNCONFIRMED, D38).
+- `x-stainless-useDefault` on a top-level query parameter sends its `default` when the caller omits the value, written as `key: <value> === undefined ? <default> : <value>`. Only `undefined` is omitted: an explicit `null` is sent as `null`, as the runtime encodes it (the written form is UNCONFIRMED, D38). The SDK model checks the default against the parameter's type (scalar kind, enum member, constant, array items, object keys); one that does not fit is `OAS/InvalidDefault` (Note, a Stainless code) at the `default`, and is ignored. A declared model, and an object that composes models, are not resolved, so any default fits them (UNCONFIRMED).
+- A required or soft-required `x-stainless-const` parameter is filled in by the SDK and left out of the signature and of the generated tests. Any other required constant, a 3.1 `const` or an unmarked one-member enum, is a required literal-typed field the caller passes, as the reference SDK's `type: 'base64'`. A filled constant in a header is sent as its literal through `buildHeaders` (task 49, 2026-11-06); one in a cookie is refused (F19, phase 2).
+
+Task 40 adds whole bodies and non-path positionals:
+- A JSON body whose fields cannot be named one by one (an array, a union, a scalar, a map, an object with a part no object can merge, or an object with no property) is one positional argument, named by `body_param_name` or `body`, typed by its schema and sent whole: `createBatch(items: Array<Item>)`, sent as `{ body: items, ...options }`. A bare `{type: object}` is free-form, typed `Record<string, unknown>`. An `x-stainless-empty-object` body, or one closed by `additionalProperties: false`, is its named empty interface (`ping(body?: ItemPingParams)` with `export interface ItemPingParams {}`, after erratum 39-R1; it stays inline `{}` beside a params object). Beside params fields the whole body is the argument before them: `dryBatch(body?: Array<string>, query?)` sends `{ query, body, ...options }` (rulings T40-a, T40-b, T40-c). No whole body was observed in a published SDK, so every form is UNCONFIRMED (D38, ruling M48 stands).
+- A query or body parameter that `positional_params` names is an argument after the path ones, sent beside the params argument's fields: `list(cursor?, query)` sends `query: { ...query, cursor }` (UNCONFIRMED, D38). A header that `positional_params` names is a local sent through `buildHeaders` the same way (UNCONFIRMED, D38; task 49). An optional positional argument followed by a required one is `T | undefined`.
+- A JSON body that is still refused (`jsonBodyWithoutFields`, owner F19 (M2)): one with no schema (no type to send, the request-side sibling of [Q12](../06-decisions/open-questions.md)), and one with properties or composed models beside `additionalProperties`, which needs an index signature on the params type (ruling R34).
+- Every positional argument, the whole body included, is a local the method declares, so a reserved or taken name is refused (`unsafeLocalName`), as are two params fields of one name (`duplicateParamsField`: a field renamed by `x-stainless-param` to another field's name).
+
+Not built: `repeat`, `indices` and `dots`, the refused bodies above, and cookie parameters (owner F19 (phase 2)).
+
+**M2c status** (2026-11-07, task 111, M2-Q30). A JSON body sent whole beside a path or header params field is no longer a positional argument. It is the last field of the params object, named by `body_param_name` or `body`, as Cloudflare's SDK writes it (CF-M2c 1, [typescript-output-observed](../03-stainless-reference/typescript-output-observed.md), read at `cloudflare-typescript@6dbe1fc4`). The method destructures it into its own local and sends it as the body: `const { account_id: accountID, body } = params` sends `{ body, ...options }`. The SDK model makes the move (`placeWholeBody`), so the signature, the params type, the generated tests, the README example and the conformance driver all read the same rule. The schema-less body beside a path field (M2-Q46) moves too: that ruling settled its type and its wire, not its argument position (accepted as OD-55).
+
+An `anyOf` body whose variants are all plain inline objects, beside path or header fields only, is spread instead. The SDK model decides it (`IMethodModel.isBodySpread`), so the README example passes a variant's fields, not `body`. The params type is `export type <Params> = <Params>.<Variant> | …`, and `export declare namespace <Params>` holds one interface per variant: its required fields, then the other params fields, then its optional fields, each prefixed `Body param:` or `Path param:`. The method sends the `...body` rest, and the test passes the first variant's fields beside the path fields (CF-M2c 2).
+
+Each of these stays in today's form, all UNCONFIRMED:
+- a body beside query fields only (ruling T40-c);
+- a binary, text, multipart or form body;
+- a body `positional_params` names;
+- a union that cannot spread, which is the one field `body: A | B`. That covers a dual-mode method, a nullable or optional body, a variant that is not a plain object, a variant field named like a params field, and a query field beside the body;
+- a `oneOf` body, which also stays the one field: no spread `oneOf` was observed, since CF-M2c 3 was written flat from an older spec (fix round 1, OD-55).
+
+**M1b status** (2026-11-04, task 48). The acme M1 fixture's mixed-location, query and body methods
+build and pass their generated tests against Prism (`test/e2e/m1b-real-apis.e2e.spec.ts`). Left for M2, owner F19 unless named
+([pending work](../05-roadmap/pending-work.md) §2): the `query_settings` formats `repeat`, `indices` and `dots`; query and path parameters
+serialised with `content` (`contentSerialisedParameter`, refused); the
+`jsonBodyWithoutFields` bodies; cookie parameters (owner F19 (phase 2));
+`readOnly`/`writeOnly` inside a declared model used in a request and inside a normalizer-V2 shared
+type; and sent defaults on declared-model and composed types, which are not checked against the
+model. (Built 2026-11-06, M2a task 51: see the dated note at the end of this page.)
+
+**M1b path parameter typing** (2026-11-04, task 47 fix rounds, UNCONFIRMED, D38). No Stainless source says how a path parameter that is nullable, has no type, or is a list or an object is typed and written, so stainlex chose, and each choice is its own:
+- A path parameter's `nullable` is dropped, in the signature and the params type: a path parameter is always in the path and `null` cannot be encoded in a URL.
+- A path parameter whose schema has no type stays `unknown` in the signature and is encoded as its text, `encodeURIComponent(String(value))`.
+- A path parameter that is a list or an object is refused (`pathParameterType`, owner F19 (M2)), because a URL segment is one scalar and no source gives a serialisation. Proposed name for the kind, to confirm: `pathParameterType`.
+
+**M1b close, after the benchmark fixes** (2026-11-04, task 48 fix round 1). The benchmark build's
+generated `src/` did not compile: the five errors were path parameters, a nullable enum and an untyped
+one, not query parameters (ruling P10). They are fixed, with the UNCONFIRMED choices the path-typing
+note above records, and a list, object, list or object model, or union with such a variant as a path
+parameter is refused as `pathParameterType`, owner F19 (M2) (ruling P10-a; merged as 01d2fd6). Add to
+what the Task 48 note leaves: `pathParameterType` (M2). A `content`-serialised path parameter is still
+neither reported nor refused. Since task 49 (2026-11-06) a header parameter is written; a `content` header is refused as `contentSerialisedParameter`, and an untyped, object, list-of-objects or object-variant header as `headerParameterType` (owner F19 (M2)) ([pending work](../05-roadmap/pending-work.md) §2).
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F7](f07-models-and-naming.md), [F8](f08-openapi-extensions.md),
 [F16](f16-errors.md)
 **Applies:** [P2, P3, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-05 (D2, T3; fix round 1, ruling 2026-11-05): `readOnly` beside a `$ref` leaves request types.**
+Rule 7 above was applied only when `readOnly: true` sat on the property's own schema. It is now also
+read on the property's `allOf` entries, which write it beside the `$ref` (`allOf: [{$ref: Id},
+{readOnly: true}]`, or `allOf: [{$ref: Id, readOnly: true}]`), so a request body's params type and its nested inline types leave such a property out.
+Before, the benchmark's rulesets params types had `id: string & string` and `version: string & string`
+as required fields from that form. A `readOnly` reached only through a `$ref`'s target is **not** read
+(user ruling 2026-11-05): a reused component such as `tunnel_tunnel_id` marked `readOnly` for its
+responses keeps `tunnel_id` in `POST …/teamnet/routes` and the 30 other benchmark operations that need
+such an id. This is a public-surface (P2) change to request types: the fields marked beside their
+`$ref` leave the params types. The reading is stainlex's own, UNCONFIRMED against Stainless. A
+declared model and a normalizer-V2 shared type still keep the property, typed for both sides, and mark
+it `IPropertyModel.isReadOnly`; a generated test leaves an optional one out of what it sends, and keeps
+one the model's type requires, because the test would not compile without it (left for later: such a
+value can still be refused by a mock that closes the object with `additionalProperties: false`). The
+mock spec (`scripts/mock-spec.json`) drops from each `required` list the names its sibling
+`properties` mark `readOnly` by the same reading (`isRequestReadOnly`, one predicate for both),
+following OpenAPI 3.0's reading that such a requirement holds for responses only; Stainless's
+equivalent is UNCONFIRMED. Example values are copied as written.
+
+**2026-11-06 (M2a task 51, M2-Q40, D79): one optional type for `readOnly` and `writeOnly` in shared types; `useDefault` checked on models.**
+A declared model and a normalizer-V2 shared type are typed for both sides of the wire, so a property marked `readOnly` or `writeOnly` is written optional (`id?: string`, `password?: string`) in them, as one type; `IPropertyModel.isWriteOnly` joins `isReadOnly` to carry the mark. This is P2-visible: **a response field the schema requires becomes optional in the shared type** (a model with `required: [id]` and a `readOnly` `id` writes `id?: string`, so a caller reading a response must narrow it). A split into a request type and a response type is the alternative; it is revisited with D76 in M2c (M2-Q29, D2-a). Inline request types still drop `readOnly` properties, an inline response type still drops `writeOnly` ones and keeps the rest as the schema requires, and a generated test leaves an optional `readOnly` property out of a request, as before. A `x-stainless-useDefault` default is now checked against a declared model's own schema, typed as `ModelDefinitionService` types it, and against a composed object's properties merged with those of the models it composes; a default that does not fit raises `OAS/InvalidDefault` (Note) and is ignored, as for an inline type. A model that cannot be resolved, or a composition with a part no object can merge, still accepts any default. That Stainless checks defaults this way is UNCONFIRMED (D38).
+
+**2026-11-07 (M2a tasks 47 and 48, M2-Q38, D80): every `query_settings` format is sent; contract 3 amended for `null`.**
+- **Contract 3 amendment (D80, PR-1).** A `null` query value is sent as `key=`, following Anthropic 0.85.0's `stringifyQuery` and the M1 runtime; an omitted (`undefined`) value is still not sent. The contract text above ("a query value that is null or omitted is not sent") is read with this amendment.
+- **Honoured (supersedes ruling R22).** Every `array_format` (`comma`, `repeat`, `indices`, `brackets`) and `nested_format` (`brackets`, `dots`) is honoured; none raises `Config/NotYetHonoured`. The SDK model carries them as `querySettings` (`IQuerySettingsModel`, defaults `comma` and `brackets`, CR:114-115).
+- **The style check reads the format.** `comma` agrees with `style: form, explode: false`, `repeat` with `form, explode: true`, nested `brackets` with `deepObject, explode: true`. `indices`, array `brackets` and `dots` have no OpenAPI style, so any written `style` or `explode` on such a value raises `Parameter/StyleNotHonoured`, naming what is sent.
+- **Bracket-named parameters.** A query parameter named `ids[]` is the SDK field `ids` under every format. Under the `brackets` array format its wire name loses the `[]` too, because the runtime adds it back (`Parameter/NameHasBrackets`, Note), and an array query parameter without `[]` beside one with it is `Parameter/MissingBrackets` (Error). Under any other format the wire name stays `ids[]` (`Parameter/BracketsFormatNotSet`, Warning). When Stainless raises each code is UNCONFIRMED (S9 names the codes only, D38).
+- **The runtime encoder** (`internal/utils/query.ts`, M2-Q38: the runtime's own, no vendored `qs`; that departure from O7's `internal/qs/` is UNCONFIRMED surface) takes `{ arrayFormat, nestedFormat }`. Each pair is `encodeURIComponent(key)=encodeURIComponent(value)` joined by `&` in key order, as Anthropic's is, so a space is now `%20` where the M1 runtime's `URLSearchParams` wrote `+`, and `!'()~` are no longer escaped. `repeat` pairs are never collapsed (Review Focus 3). An object inside an array is encoded only under `indices` (`items[0][name]=x`); every other format throws the client's error. The format reaches the runtime through the query template's own slot set, `QueryFormatSlot` (`queryArrayFormat`, `queryNestedFormat`; ruling 21-a), filled from `querySettings`; a default config fills exactly the stand-ins, so its generated `client.ts` changes only in the `stringifyQuery` call and its import. Stainlex's own choices, UNCONFIRMED (D38):
+  - a `null` array item is empty under `comma` and `key=` under the other formats;
+  - an `undefined` array item is an empty slot under `comma` and dropped under the other formats;
+  - an empty array is `key=` under `comma` (the M1 behaviour) and sends nothing otherwise, which differs from `qs`, which sends nothing under every format;
+  - `indices` with `dots` writes `items[0].name`;
+  - a nested array is flattened under `repeat` and written `k[][]=b` under `brackets`.
+- **Review Focus 4, reworded.** For a default config the requests are semantically identical (the decoded pairs are equal), not byte-identical: a space is `%20` where it was `+`, and `!'()~` are now sent literally.
+- **Fix round 1 (ruling OD-18).** Under the `brackets` array format, a `[]` name loses the brackets from its wire name only when its value is always an array. That is read from the resolved schema, so a `$ref` to an array component counts. A union counts only when every non-null variant is an array. Any other bracket-named parameter keeps its wire name exactly as the spec writes it, still with the `Parameter/NameHasBrackets` Note, so a string `ids[]` sends `ids[]=x`. `Parameter/MissingBrackets` uses the same reading. `positional_params` names a parameter as the spec writes it (`ids[]`) under every format. A bare `ids` beside an array `ids[]` under `brackets` gives two fields named `ids`, which the TypeScript writer refuses as `duplicateParamsField` (UNCONFIRMED corner).
+
+**2026-11-07 (M2a task 52, M2-Q18, D79): acceptance 5's strict half does not apply to TypeScript.**
+Acceptance 5 reads "in strict mode it raises the response-validation error". TypeScript has no runtime
+validation (per-language surface above; F20 policy rule 5 and appendix D), so no strict mode exists to test
+there. Only the lenient half is tested: a response missing a required field is the result as sent, with no
+error (`f19-acceptance-5`). The strict half stays in the contract for the languages that validate; it is
+tested when the first of them lands.
+
+**2026-11-07 (M2a task 52): M2a status.** The conformance suite's `serialisation` row has thirteen scenarios
+over two fixtures (`serialisation`, default formats; `serialisation-repeat-dots`, `repeat` and `dots`), and
+all pass against the TypeScript target:
+- **Acceptance 1 to 5.** `1-a` and `1-b` pin the exact raw query (`ids=a%2Cb&filter%5Bstatus%5D=open`, then
+  `ids=a&ids=b&filter.status=open`). `2-a` and `2-b` pin an omitted and a `null` `nickname` in the body.
+  `3-a` and `3-b` pin an unsent default and a sent `x-stainless-useDefault` default (`limit=10`). `4` returns
+  an enum value outside the spec as sent. `5` is the lenient half only (above).
+- **Beyond the acceptance list.** A boolean and an ISO 8601 date in a query; a `null` query value sent as
+  `cursor=` beside an omitted `limit` that is not sent (PR-1, D80); a header parameter, overridden by a
+  request-option header; an `x-stainless-const` field filled with no argument; an undeclared response
+  field kept.
+- **Formats.** `comma`, `repeat`, `indices` and `brackets` arrays and `brackets` and `dots` nesting are
+  honoured (tasks 47 and 48); `indices` and `brackets` are proved by the runtime's own tests, not a fixture.
+- **Header parameters** are written and sent (task 49). **Rulings.** M2-Q40 (task 51): a `readOnly` or
+  `writeOnly` property of a shared declared model is one type, written optional. M2-Q46 (task 50): a schema-less
+  JSON body becomes `unknown`, and a `content: application/json` query parameter is sent JSON-stringified.
+- **Still refused or open.** A header or path parameter serialised with `content` is still refused
+  (`contentSerialisedParameter`); only a query one is sent, JSON-stringified. Cookie parameters (phase 2), ruling R34's bodies (`jsonBodyWithoutFields` with
+  properties beside `additionalProperties`; phase 2), and `pathParameterType` (a list or object path
+  parameter, M2). Which of these Stainless supports is UNCONFIRMED (D38).
 
 <!-- source: 02-spec/f20-target-contract.md -->
 
@@ -3023,6 +4810,12 @@ keeps the behaviour its users already rely on ([P2](../01-principles/principles.
     still builds. It never silently produces no output
     ([key mapping — targets](../04-migration/key-mapping-targets.md)).
   - `targets.<name>.skip: true` keeps the target's config valid but emits nothing for it.
+  - A generated target's writer lists every shape of the SDK model it cannot write yet. Each one is
+    `Unsupported/NotYetWritten` (**Error**), raised right after the SDK model is built, so `lint` and
+    `build` report the same findings. Each names the target and the feature and milestone that write
+    the shape, and is located at its spec node. That target is not written and is reported as failed;
+    every other target still builds. A model field is either written or listed, never silently
+    dropped ([P1](../01-principles/principles.md), M1 design §3C).
   - Target dependencies are checked up front: `terraform` and `cli` need `go`, and `sql` needs `python`.
     A missing dependency is an Error.
 - **The contract is behaviour, not shape.** Two layers are kept apart.
@@ -3147,6 +4940,20 @@ keeps the behaviour its users already rely on ([P2](../01-principles/principles.
 6. A config with `targets: {typescript: {...}, kotlin: {...}}` before F25 ships builds the TypeScript
    SDK and reports `Config/NotYetHonoured` (Warning) naming F25 and phase 4. No Kotlin output is written.
 
+**Status note, 2026-11-07 (M2b close, part 1 of task 86).** Built and merged on the M2b branch at `ecb537d`: `targets.*.skip` honoured
+on every target with `Config/TargetDependencyMissing` (task 82, acceptance 6 met by `f20-acceptance-6`), the
+`stainlex conformance` command with the row audit (task 83, MB-14) and the `--runtime` matrix runner (task 84). The
+scan of 2026-11-07 finds scenarios under ten of the twelve rows; `authentication` and `pagination` arrive with M2a
+protocol tasks 46 and 55 at the second M2a merge, so acceptance 1 is not yet met. Still owed:
+- Acceptance 2 (`503, 503, 200` retry scenario) and acceptance 5 (the audit assertions, with `IConformanceDirectories`):
+  task 85.
+- An undocumented key inside a skipped target with no writer (`targets.python.optoins`) raises nothing, which breaks
+  P1: owner task 85, with a red-first test (OD-40).
+- `f20-acceptance-6` should also assert the Kotlin warning's key path `targets.kotlin` and no Error: task 85.
+- The runtime matrix above covered 2 of 12 rows; rerun it on Node 22.23.4 and Bun 1.2.19, and record the Node 18 and
+  Deno gaps: task 87.
+- The index status stays `specified` until task 87's proof run; part 2 of task 86 flips it.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F4](f04-diagnostics.md), [F10](f10-client-and-environments.md),
@@ -3154,6 +4961,87 @@ keeps the behaviour its users already rely on ([P2](../01-principles/principles.
 [F14](f14-streaming-and-websockets.md), [F15](f15-file-uploads.md), [F16](f16-errors.md),
 [F17](f17-webhooks.md), [F18](f18-escape-hatches.md), [F19](f19-serialisation-and-presence.md)
 **Applies:** [P2, P4, P7, P8, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Status note, 2026-11-07 (M2a harness task 19).** The minimal conformance harness is built: the scenario
+format and loader, the scripted localhost server, the TypeScript driver, core's `runConformance`, the `basic`
+fixture and the smoke scenario `harness/harness-smoke-1`, run by `test/e2e/m2a-conformance.e2e.spec.ts`
+([M2a harness plan](../07-implementation/phase-1/m2a-harness-plan-v1.md)). The acceptance criteria above are
+not yet met; they are checked in M2b, when the feature plans' scenarios cover every contract row.
+
+**Status note, 2026-11-07 (M2b task 84, MB-15, D72).** `stainlex conformance --target typescript --runtime
+<executable>` runs the conformance driver on another JS runtime; the report names it as `<name> <--version
+output>` (the form is UNCONFIRMED). The runner never gates: it records, and a runtime failure is a note here.
+Matrix, all 15 scenarios that exist today, run unfiltered:
+
+| Runtime | Passed | Failed | Cause of each failure |
+|---|---|---|---|
+| Node 22.23.4 | 15/15 | 0 | none |
+| Bun 1.2.19 | 15/15 | 0 | none |
+| Node 18 | not run | not run | gap until M3 (D72): not installed |
+| Deno | not run | not run | gap until M3 (D72): not installed |
+
+Both runs exit `1` and print `UNCOVERED` for ten rows (`client`, `authentication`, `retries`, `timeouts`,
+`idempotency`, `pagination`, `streaming`, `uploads`, `errors`, `webhooks`): their scenarios are authored by the
+M2b feature tasks, so the row audit is expected red until then. That is not a runtime failure. The driver
+compile still uses stainlex's own Node; only the driver run moves to the given executable.
+
+**Status note, 2026-11-07 (M2b task 85).** Acceptance 2, 5 and 6 pass; acceptance 1 is asserted.
+- **Acceptance 2** is the scenario `retries/f20-acceptance-2` (`client-core`). It is a `POST`, because the fixture
+  sends no idempotency key on a `GET`. It checks three requests, one idempotency key, retry counts `0`, `1`, `2`,
+  and backoff gaps of 0.5 s and 1 s.
+- **Acceptance 5** is `conformance-runner.acceptance.spec.ts`. `createStainlexCore` takes an optional
+  `conformanceDirectories` (`IConformanceDirectories`), defaulting to the package's own folders. The spec runs
+  one new scenario, on `basic` in `await` mode, from a temporary scenarios directory with the driver unchanged.
+- **Acceptance 6** also asserts that no Error or Fatal is raised beside the Kotlin warning.
+- **Acceptance 1.** The e2e entry runs unfiltered and asserts that every contract row has a passing scenario.
+  It also checks that every documented item has its own (ten statuses, five handler actions, four query
+  formats, two multipart formats, eight pagination kinds). Both stay red until the second M2a merge brings the
+  `authentication` and `pagination` rows (protocol tasks 46 and 55).
+- The skipped-target undocumented key (OD-40 item 1) was already fixed by `8638c2f`. Its test was re-proved to
+  bite.
+
+**Status note, 2026-11-07 (M2b task 87, the proof run).** Run on branch `m2b-lane-c-87`, from `095fd58` and both
+M2a merges (`283983c`, `40831a7`), on Node 24.16.0. The final figures are at `e66d194`, which adds the Bun fix below.
+- `pnpm harness && pnpm lint && pnpm typecheck && pnpm build`: exit 0. These, the unit run and e2e are the parts of
+  `pnpm check`, run one at a time.
+- Unit and unit-process (`--maxWorkers=2`): 234 files, 3,106 tests passed (3,105 at `095fd58`, plus the Bun test).
+- e2e: 4 files, 144 tests passed. `m2a-conformance` has 122 of them, Task 85's coverage assertions included.
+- Parity, unfiltered, so `build.adapted` is included: **39 passed, 3 skipped**. That is M2a's 43/3 less the four
+  refusals retired by tasks 69 and 73, and the second M2a merge did not change it. Passed: 19 M0 (with
+  `build.adapted`), 6 M1, 3 M2a, 4 M2b, four expected failures (2 M2, 2 M3, `wire.models.list.page-result` among
+  them), 2 workspace and 1 adaptations. Skipped: `request-id`, `auth-headers` and `api-headers`, which need the real
+  config.
+- `python tools/verify-wiki.py`: PASS.
+- **Acceptance 1 is met.** `stainlex conformance --target typescript` exits 0 with 117 passed, 0 failed and rows
+  covered 12/12. `retries/f20-acceptance-2` and `streaming/f14-acceptance-5` pass.
+- The runtime matrix replaces the 15-scenario table above. It never gates.
+
+| Runtime | Passed | Failed | Cause of each failure |
+|---|---|---|---|
+| Node 24.16.0 (default) | 117/117 | 0 | none |
+| Node 22.23.4 | 117/117 | 0 | none, before and after the fix |
+| Bun 1.2.19, first run | 112/117 | 5 | see the two causes below |
+| Bun 1.2.19, at `e66d194` | 116/117 | 1 | `uploads/f15-acceptance-5`, as below |
+| Node 18, Deno | not run | not run | gap until M3 (D72): not installed |
+
+- Four websocket scenarios failed on Bun: `f14-acceptance-5`, `f14-websocket-exchange`, `f14-websocket-header-key`
+  and `f14-websocket-no-reconnect-1000`. Bun's built-in `ws` passes the close reason as a string, which a probe
+  confirmed, and `decoder.decode` threw. Fixed in the runtime's `internal/ws/node-socket.ts` by `e66d194`, red
+  test first. All 20 streaming scenarios then pass on Bun and on Node 24.
+- `uploads/f15-acceptance-5`, the 32 MiB download, times out after 60 s on Bun, and also when run alone. Only the
+  first 64 KiB chunk reaches `download.bin`. A bare Bun `fetch` with `pipeline` against a server that holds back
+  after 1 MiB writes the whole 1 MiB, with or without `content-length`, so the stall is somewhere in the SDK and
+  driver path. Its cause is not found, and the fix is not small. Owner: the M3 runtime-matrix work (D72).
+- The `internal/oauth.ts` exclusion is on the `tokenUrl` condition (`isClientCredentialsScheme`), as amendment 6
+  asks.
+
+**Status note, 2026-11-07 (M2b close, part 2 of task 86).** The index status moves from `specified` to
+`in-progress`. Acceptance 1, 2, 5 and 6 pass in the task 87 proof run; the task 87 report records no evidence for
+acceptance 3 and 4, so they are not claimed here. Still owed: an enabled target with no writer whose inner
+undocumented keys go unreported (owner M3, F20; the skipped-target case of OD-40 is fixed), and the Bun
+`uploads/f15-acceptance-5` stall above (owner M3, D72). **Benchmark:** M2b's benchmark (Task 88) is deferred to the
+combined M2c run (OD-48), so the "at most 100 refused methods" bound is checked once, on the M2c-era tip. Owners are
+in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
 
 <!-- source: 02-spec/f21-typescript.md -->
 
@@ -3209,7 +5097,9 @@ implementation of the [target contract](f20-target-contract.md).
   `migrated_version` generate `MIGRATION.md` describing the move.
 - **Legacy naming.** The `x-stainless-typescript-use-array-suffix` extension, owned by
   [F8](f08-openapi-extensions.md), must be honoured exactly here, because SDKs that used it already
-  export those names.
+  export those names. M1b task 33 names an inline array item that carries it as its property's
+  singular plus `Item` (Cloudflare's `Request.RequestItem`; erratum 33-R2). On a declared model it
+  is `Config/NotYetHonoured`, because no source shows what it does to a name the config gives.
 - **MCP server.** `options.mcp_server` adds `packages/mcp-server`; it is specified by
   [F31](f31-mcp-server.md).
 
@@ -3292,6 +5182,56 @@ implementation of the [target contract](f20-target-contract.md).
   `// File generated from our OpenAPI spec by stainlex <version>.`, has no cited source and awaits the
   user's confirmation of its wording.
 
+**M1b status** (2026-11-03, task 37, parameters from several locations). A params argument is named
+`body` or `query` when every field travels there, as before, and `params` when its fields travel in
+more than one place or any of them builds the path. A `params` argument is destructured in the
+method (`const { customer_id: customerID, dry_run: dryRun, ...body } = params;`): path fields build
+the path, query fields go in `query: { … }` and the rest is the `body`; with no body the rest is the
+`query`; a params argument none of whose fields is required is read as `params ?? {}`. The
+destructured key is the wire name and its local is the camelCased name the path template uses.
+Each field's doc comment starts with `Path param:`, `Query param:` or `Body param:` when the object
+mixes locations, followed by the description in the reference SDK
+([observed](../03-stainless-reference/typescript-output-observed.md), AN). The SDK model carries no
+parameter description yet, so the comment is the prefix alone: that bare form is not observed,
+UNCONFIRMED (D38). A params field that would be a reserved word or a name the method already uses
+(`params`, `options`, `body`, `query`, a positional parameter, another field's local) as its
+destructured local is refused (`Unsupported/NotYetWritten`, owner F21 (M2)), not renamed: how Stainless
+renames it is UNCONFIRMED (D38). A cookie parameter is still refused
+(`Unsupported/NotYetWritten`, owner F19 (phase 2)). A header parameter is written (task 49).
+
+**M1b status** (2026-11-03, task 43, pagination). Departures from the reference SDK's public
+surface (`@anthropic-ai/sdk@0.85.0`), each forced by stainlex's own runtime:
+- `<pkg>/core/pagination` holds `AbstractPage`, `PagePromise` and `PageRequestOptions` but not the
+  per-scheme page classes, which the reference keeps there. The runtime owns that file (ruling R25),
+  so the classes are generated into `src/pagination.ts`, which re-exports `./core/pagination`:
+  `<pkg>/pagination` matches the reference's (ruling T43-b).
+- `core/pagination.ts` also exports `PageConstructor`, the constructor type of a page class, which
+  the reference spells `new (...args: any[]) => PageClass` inline.
+- `APIResponseProps`, `sendRequest` and `defaultParseResponse(props)` live in
+  `internal/request-options.ts`, where the reference keeps `defaultParseResponse(client, props)` in
+  `internal/parse.ts`; stainlex has no `parse.ts` yet.
+- A generated page constructor takes `body: unknown` and casts it; `PagePromise` sets
+  `Symbol.species` to `Promise`, because the runtime's `APIPromise` is executor-based; `has_next_page`
+  is checked in `nextPageRequestOptions()`, so `getNextPage()` raises on the last page (F13 contract 4).
+
+**M1b status** (2026-11-04, task 48). M1b wrote in TypeScript the shapes its plans name (tasks 26–44), bar those its rulings moved to M2:
+enums, unions, compositions, params models, index signatures, sub-resource models, naming overrides,
+the array suffix, deprecation, target inclusion, parameters from several places, query styles,
+presence extensions, whole bodies, authentication, pagination and spec-respecting test values. The
+acme M1 fixture's `stainless.yml` builds with no Error, compiles under the SDK's flags and as a
+plain-`strict` consumer (ruling R35), and its generated tests pass against Prism (`test/e2e/m1b-real-apis.e2e.spec.ts`). The
+Anthropic 0.85.0 parity cases pass (40 passed, 2 skipped; task 45). No unwritable-shape kind is owned
+by M1b any more, checked for every kind by `unwritable-shape-owners.constant.spec.ts` (ruling R29).
+Task 48 wrote the last one, a declared model whose schema is another model, as a type alias
+(UNCONFIRMED, D38, [Q33](../06-decisions/open-questions.md)), and removed the `nonObjectModel` kind. Left for M2: none of acceptance 1–6
+is claimed yet; the shapes refused with owner F21 (M2) (`httpMethod`, `unsafeLocalName`,
+`intersection`, `hiddenModel`, `excludedModelUsed`, `filePathCollision`, `clientMemberCollision`,
+`nestingDepth`); and parameter descriptions after the `Path param:` prefix ([pending work](../05-roadmap/pending-work.md) §2).
+
+**M1b close, review** (2026-11-04, task 48 fix round 1). A type alias cycle between declared models
+(`type A = B; type B = A | null`, TS2456) is refused as `aliasCycle`, owner F21 (M2), name to confirm.
+The lone-`allOf` alias form waits on the user's choice ([Q33](../06-decisions/open-questions.md)).
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),
@@ -3300,6 +5240,194 @@ implementation of the [target contract](f20-target-contract.md).
 [F17](f17-webhooks.md), [F18](f18-escape-hatches.md), [F19](f19-serialisation-and-presence.md),
 [F20](f20-target-contract.md)
 **Applies:** [P1, P2, P4, P7, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Ruling 2026-11-05** (M1b names page, [D57](../06-decisions/decision-log-phase-1.md)). The kind
+`unsafeLocalName` is split: it keeps a reserved or already used local name, and the new
+`duplicateParamsField` takes two params fields of one name. Both are owned by F21 (M2), so the list of
+F21 (M2) shapes above gains `duplicateParamsField`. In the second split the same day, `intersection`
+keeps `allOf` parts that declare one property with different types, and the new
+`indexSignatureConflict` takes a property or signature that does not fit a composed model's index
+signature, and extra properties beside a part no object can merge. It is owned by F21 (M2), so the
+list also gains `indexSignatureConflict`.
+
+**2026-11-05 (D2, T2 and T3): request types.** Two changes to the TypeScript public surface (P2), both
+from the SDK model:
+- A params type, and the inline types nested in a request body, leave out a property marked `readOnly`
+  in an inline `allOf` entry beside its `$ref`, as [F19](f19-serialisation-and-presence.md) rule 7 says;
+  before, such a field was a required member (`id: string & string`). A `readOnly` reached only through
+  a `$ref`'s target does not remove the field (ruling 2026-11-05, fix round 1). See the F19 note of the
+  same date.
+- A property a `required` names is now required (`?` dropped) when the `required` sits beside a lone
+  `allOf` entry, beside a `oneOf` or `anyOf` (on every object variant, or the one entry it collapses
+  to), or in a `$ref`'d `allOf` entry while another entry declares the property. A `required` name no
+  entry declares adds no property (ruling 2026-11-05). Both readings are stainlex's own, UNCONFIRMED
+  against Stainless. When the entry or a variant is a declared model or a shared type (normalizer V2),
+  its type is unchanged: a use is written `Model`, and a declared model that is such an `allOf` stays
+  D56's alias `type X = Model` (`| null` when nullable). Only the test value requires the names of it
+  (fix rounds 1 and 2, I4 and N1).
+
+**2026-11-06 (D5, T12 and T13): `Accept` and empty JSON bodies.** Both rules are stainlex's own,
+UNCONFIRMED against Stainless.
+- **`Accept` (T12).** A method whose success media type is not `application/json` in essence, such as
+  `application/scim+json`, sends that media type, as the spec writes it, in `Accept`. It is merged under
+  the caller's headers with `buildHeaders`, as the 40-R2 `Accept: '*/*'` is, on plain and paginated
+  calls alike. Before, it sent the runtime default `application/json`, which a mock serving only
+  `application/scim+json` refused with 406 (benchmark: "Unable to find content for application/json").
+  The 40-R2 case still sends `*/*`. The `Content-Type` of such a body is still `application/json`,
+  which Prism accepts.
+- **Empty JSON body (T13).** The runtime's `parseResponse` resolves a JSON response to `undefined` when
+  its `content-length` is `0` or its body is empty, instead of failing in `response.json()`. The exact
+  code of Stainless's published runtime is UNCONFIRMED.
+
+**Status note, 2026-11-06 (M2a step 0, D61).** The runtime reference is now **`@anthropic-ai/sdk` 0.85.0**,
+not lithic-node v0.143.0, at three places on this page: the package layout ("matching lithic-node at v0.143.0"),
+acceptance 3 (the structural checklist against lithic-node v0.143.0 and anthropic-sdk-typescript) and the M0
+status line ("written fresh to lithic-node v0.143.0's public surface"). The layout and the checklist are read
+against Anthropic 0.85.0; the M0 status line records what M0 did and stays as written. Evidence:
+[TypeScript output observed](../03-stainless-reference/typescript-output-observed.md#m2a-runtime-evidence-2026-11-06).
+
+**Status note, 2026-11-07 (M2b task 84, MB-15, D72).** The TypeScript runtime and driver were run on Node
+22.23.4 and Bun 1.2.19 through `stainlex conformance --runtime`: **15/15 scenarios passed on each**, with no
+failure and so no runtime fix needed. Node 18 and Deno are gaps until M3 (D72). The runtime-by-scenario record
+is on [F20](f20-target-contract.md); the matrix covers only the scenarios that exist now (`escapeHatches`,
+`harness`, `serialisation`), and it widens as the M2b feature tasks add the other rows.
+
+**Status note, 2026-11-07 (M2c task 103, acceptance 5).** `targets.node` is read as `targets.typescript`.
+Config validation renames the block after the schema passes and raises `Migration/DeprecatedTarget`
+(Warning) at `targets.node`. When `targets.typescript` is also set, the same code is raised as a Fatal at
+`targets.node`, nothing is renamed, and the run stops before the SDK model. `targets.node` and
+`targets.node.package_name` are honoured. The block's other keys keep their owners' findings, judged as
+their `targets.typescript` twins': `publish.npm` stays F39's and `options.mcp_server` stays F31's. The
+unhonoured-key report reads the `node` name as `typescript` through `nodeTargetSynonyms`, which moved from
+sdk-model into config. `targets.node.options.browser.state` moves to task 117 with the browser guard
+(controller amendment 2).
+
+The block's `edition` is not carried over. `node.2025-10-08` is not a `typescript` edition, so the target
+resolves to the oldest `typescript` edition. Whether Stainless's `node` target built anything different is
+UNCONFIRMED ([compatibility mode §5](../04-migration/compatibility-mode.md)). `test/e2e/m2-typescript-target.e2e.spec.ts`
+builds the acme M1 fixture under each name. Every file is byte-identical except one line: the `.stats.yml`
+`config_hash`, which hashes the config file's own bytes (D24).
+
+**Status note, 2026-11-07 (M2c task 104, M2-Q34).** A missing `package_name` is now a config error, not a
+shape the target cannot write. The schema requires `targets.node.package_name` unless the target is
+skipped, as it already did for `targets.typescript`. The finding is `Config/SchemaViolation` (Error) with
+key path `targets.node.package_name`, located at the `targets.node` line. The `noPackageName` unwritable-shape
+kind and its F34 owner entry are deleted. Writers are picked only from the config's enabled targets, so no
+config without `targets.typescript` or `targets.node` writes TypeScript (conformance builds from its own
+`stainless.yml` too). Two guards stay as internal faults: the artefacts' `MissingPackageNameException`
+and the endpoint test file's `UnwritableSdkModelException`, because no user input reaches either one.
+
+**Status note, 2026-11-07 (M2c task 103, fix).** A `targets.node.edition` is still not carried over, but
+it is no longer dropped silently (P1). The `Migration/DeprecatedTarget` Warning names the value, for
+example "…read as targets.typescript, without its edition node.2025-10-08", and the fix asks the user
+to delete it. The edition mapping itself stays UNCONFIRMED.
+**Status note, 2026-11-07 (M2b task 87, MB-15, D72).** The matrix was rerun with all 117 scenarios and all 12
+rows covered. Node 22.23.4 passed 117/117. Bun 1.2.19 passed 112/117 at first: Bun's built-in `ws` passes a
+close reason as a string, so four websocket scenarios failed. `e66d194` fixed that in `internal/ws/node-socket.ts`
+and Bun then passed 116/117. The one left, `uploads/f15-acceptance-5`, is a 32 MiB streamed download that stalls
+after its first 64 KiB on Bun. Its cause is not found; owner: the M3 runtime-matrix work (D72). Node 18 and Deno
+are gaps until M3. The full table is on [F20](f20-target-contract.md).
+
+**Status note, 2026-11-07 (M2c task 117, acceptance 6; M2-Q26, TS-9).** The browser guard is built.
+- `targets.typescript.options.browser.state`, `.message` and `.headers` are honoured, and so is
+  `targets.node.options.browser.state`, through its `targets.typescript` twin once the node target is renamed
+  (task 103). The SDK model holds them as `IClientModel.browser`. Unset is `disallow` (M2-Q26).
+- `disallow` writes a private `#assertBrowserAllowed()` that the constructor calls; in a browser-like
+  environment it throws `<Client>Error` with `message`, or stainlex's own text naming the risk (UNCONFIRMED:
+  Stainless's default text is not known, and the reference SDK's is not copied). `dangerous_allow` adds the
+  `dangerouslyAllowBrowser` option, and the check passes when it is `true`; the option is read from `opts`, so a
+  `withOptions` copy keeps it. `allow` writes no check, no option and no import.
+- Browser-like means a `window` holding a `document`, and a `navigator`, read on every call by the runtime's
+  `isRunningInBrowser` (`internal/detect-platform.ts`). Node 21+'s `navigator` alone, and Deno 1's `window`
+  without a `document`, are not browser-like.
+- `headers` are sent only from a browser-like environment, as one spread after the platform headers in the
+  client's own group, whatever `omit_stainless_headers` says. A default header or header option of the same
+  name, written after it, wins (OD-24; UNCONFIRMED). A value that is not a string is `Config/NotYetHonoured`.
+- Where `dangerouslyAllowBrowser` sits in `ClientOptions` is UNCONFIRMED: it follows the per-SDK options and
+  `baseURL`, while the reference SDK declares it after `defaultQuery`.
+- Proof: scenarios `client/f21-acceptance-6` (fixture `browser`) and `client/f21-browser-dangerous-allow`
+  (fixture `browser-dangerous-allow`, name UNCONFIRMED), through the harness extension `client.browserLike`;
+  and `browser-guard.acceptance.spec.ts`. The Anthropic parity config states `dangerous_allow`.
+
+**Status note, 2026-11-07 (M2c task 120, acceptance 1; D72, TS-13).** The runtime matrix was rerun on task 105's
+dual ESM/CommonJS build, through `stainlex conformance --target typescript --runtime <executable>`, one runtime
+at a time. The suite now holds 119 scenarios (117 at M2b task 87; M2c added two). Nothing was installed or fetched.
+`f21-acceptance-1` in `test/e2e/m2-typescript-target.e2e.spec.ts` records one entry per runtime, a gap when it is
+absent, and asserts only that Node 24 (the runtime stainlex runs on) fails nothing (D64).
+
+| Runtime | Passed | Failed | Cause |
+|---|---|---|---|
+| Node 24.16.0 (default) | 119 | 0 | none |
+| Node 22.23.4 (nvm) | 119 | 0 | none |
+| Bun | not run | not run | gap: not on `PATH`; M2b's 1.2.19 install is gone from this machine |
+| Deno | not run | not run | gap: not on `PATH` |
+| Node 18 | not run | not run | gap, as before |
+
+No scenario regressed against the CommonJS-only build: Node 22 held 117/117 and now holds 119/119. The Bun
+`uploads/f15-acceptance-5` stall (32 MiB download, owner M3) cannot be re-measured here, so it stays open. Bun,
+Deno and Node 18 are held for M3's Linux CI (D72). No core change was made: the driver's compile step
+was not extended to offer the ESM build, because no runtime that needs it (Deno) was present.
+
+Flake note, same date: an earlier run of the same matrix, taken while other lanes loaded the machine, failed
+3 scenarios on Node 24 (`f18-acceptance-1`, `f18-acceptance-4`, `harness-smoke-1`) and 1 on Node 22
+(`f19-acceptance-1-b`). All four pass when rerun alone and the full matrix then passed 119/119 on both, so the
+cause is load, not the dual build. The failure text was not captured on that run; the record now keeps it.
+
+**Fix round 1, 2026-11-07 (M2c task 120).** The matrix code moved to `test/e2e/e2e-runtime-matrix.ts`. The rules:
+- A timeout, an exit other than `0` or `1`, or output that is not a conformance result, on Node 22, Bun or Deno,
+  is recorded as that runtime's `error` and never thrown, so it cannot fail the Node 24 gate (D64). Each full
+  run has a 600 s ceiling (it was 240 s).
+- The gate is Node of the running major alone, and it asserts an empty `failures` list, so the failure text shows
+  in the message. A Node scenario that fails the first pass is rerun once on its own through `--scenario`. If it
+  then passes, it is recorded as `flaky` with the first failure's text and does not fail the gate. If it fails
+  again, the gate fails.
+- Each run writes `matrix.json` to its own `mkdtemp` directory, `test/e2e/.tmp/m2-typescript-target/f21-acceptance-1-<random>/`,
+  and the test prints the path. The directory is kept (git-ignored scratch) because the record is the run's evidence.
+- Node 22 is found only through nvm-windows (`NVM_HOME` or `%LOCALAPPDATA%` + a backslash + `nvm`), so on Linux it
+  is a recorded gap until M3 gives it a lookup.
+
+**2026-11-08 (M2c task 116, status note): the "F21 (M2)" kinds are re-owned to phase 2.** M2 closes with these
+shapes still refused as `Unsupported/NotYetWritten`; no source shows what Stainless writes for any of them, so
+each keeps its refusal (P1) and waits for F21 in phase 2. Each is UNCONFIRMED (D38). Where a line above says
+"owner F21 (M2)", read "F21 (phase 2)":
+- `httpMethod`: a verb the client has no helper for.
+- `unsafeLocalName`: a params field or argument with a reserved or reused local name (the `body` collision is
+  separate and is written).
+- `duplicateParamsField`: two params fields of one name that no rename separates (a query and a body field of
+  one name are keyed apart already, TS-3).
+- `intersection`: `allOf` parts that declare one property with different types.
+- `indexSignatureConflict`: an index signature no widening satisfies. Cloudflare's 9 findings over 6
+  cloudforce-one tag-category methods all reach `cloudforce-one-events_FieldDefinition.element`, an object with
+  `additionalProperties: true` beside an `allOf` of its own recursive `$ref`. The pinned read (6dbe1fc4) holds no
+  cloudforce-one resource, so no reference form exists to copy (OD-60).
+- `aliasCycle`, `hiddenModel`, `excludedModelUsed`, `filePathCollision`, `clientMemberCollision`, `nestingDepth`:
+  the layout and naming shapes TS-4 lists.
+- `fileInDeclaredModel` goes to F15 (phase 2): typing the file as `Uploadable` inside a declared model was not
+  attempted, and no source shows how Stainless writes a declared model that holds an upload.
+- Name collisions: `Errors`, `JSONLDecoder` and `Stream` join the reserved type names, so a nested type never
+  takes one, and a model or top-level resource named `Errors`, `JSONLDecoder`, `Stream` or `VERSION` is refused as
+  `clientMemberCollision`, because the client file imports each of those names.
+- A union that loses every variant to the `typescript` target is no longer refused: its holder (a property, a
+  body field or a union variant) is omitted from the written model like an excluded member
+  (`MemberExclusionService`). The kind `emptyUnion` is deleted. No observed instance exists.
+
+**2026-11-08 (M2c task 116 fix round 1, OD-72): empty unions are omitted where a holder can be omitted, refused where not.**
+This corrects the 2026-11-08 task 116 note above, which said the kind `emptyUnion` was deleted.
+- A property, body field, parameter or union variant whose union loses every variant to `typescript`, or a list of
+  such unions, is omitted from the written model, as an excluded member is.
+- Where nothing can be omitted (a response type, `additionalProperties`, an unmerged part, or a declared model that is
+  a union), the shape is refused as `Unsupported/NotYetWritten` of kind `emptyUnion`, owner F21 (phase 2), and is
+  never written as an empty or stray `|` type (P1). No source shows what Stainless writes there (UNCONFIRMED, D38).
+- A model or top-level resource named `Errors`, `JSONLDecoder`, `Stream` or `VERSION` is refused as
+  `clientMemberCollision` with the text "collides with a runtime export of the SDK". It is refused wherever it is
+  declared, whether or not that layout imports the name: conservative, UNCONFIRMED.
+
+**M2c status (2026-11-08).** Branch `m2c-typescript`; the notes above for tasks 103, 104, 116, 117 and 120 are not repeated. Hashes are lane commits (the ledger `m2c-typescript-plan-v1/progress.md` gives merges; `task-NNN-report` is under `.superpowers/sdd/m2c-typescript-plan-tasks-*-v1/`).
+- **Built.** Evidence rows and the Anthropic compile case (tasks 100, 101; OD-45, `1f7140c5`, `2d15160d`); packaging, `packageManager` and `MIGRATION.md` (105 to 107; `ec61fa5b`, `4c53dbfa`, `3314a183`, `b316d254`); `ModelWireUse` (108; OD-54, `07de5248`); `<Name>Param` variants (109; OD-58, `f16cc8fd`, merged `a6e930d9`), their index re-exports, nested namespaces and alias form (110; OD-64, `67992ff6`, merged `179b7ae2`); whole-body params (111; OD-55); `query_<name>` and `body_<name>` keys (112; OD-66, `de5f0724`, CF refusals 26 to 23); parameter descriptions as `<Location> param: <description>`, bare `<Location> param` without one (114; OD-67, OD-71, `25222189`); root exports and the client namespace, `Logger` and `LogLevel` from `client.ts` only (118, 119; OD-56, `ebe63e5b`).
+- **Compile case at zero errors (task 135; OD-59).** 27 errors to 0 over 9 files, now must-pass (parity 49 passed, 3 skipped); `path` request option, `internal/builtin-types`, and a header the client always sends is left out of params (`c910a330`). Excluded: `MessageStream`, `BetaMessageStream` (TS-1), `completions` (OD-51.1).
+- **Acceptance.** 1 partly met (Bun, Deno, Node 18 are M3 gaps, D72); 2 met (`f21-acceptance-2`); 3 and 4 not in M2c (M3, task-140-brief); 5 met (`m2-typescript-target`); 6 met (`client/f21-acceptance-6`). Proof run and benchmark: [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15 and [M1b benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md).
+- **UNCONFIRMED** (stainlex's own readings): the `node` target and edition mapping (103); the browser guard's message and placement (117); `tsc-multi`, `dist-deno`, `fix-index-exports` (105); `$client` types in the client namespace (118); task 111's forms; task 108's walk rules; task 112's wire form, where Cloudflare sends the prefixed body field and stainlex sends the plain name (OD-66); OD-59's client-managed header; the Cloudflare `tag_category` cause (OD-60).
+- **Re-owned.** OD-60 (113) and task 116's kinds are above; OD-62 (139a, `08e048be`) names no F21 kind. **Open:** acceptance 3 and 4, `enable_treeshaking`, the deprecated-parameter form (OD-69), NDJSON bodies (task-140-brief); Bun, Deno, Node 18 and the Bun `uploads/f15-acceptance-5` stall (D72); a header sent by an auth scheme (`x-api-key`) stays a params field until the parity config has an auth block (OD-59 follow-up, M3); names awaiting the user: `ModelWireUseService`, `wireUse`, `toParamVariant`, `isPropertyWritten`, `resolveFieldScope`, `findModel`, `paramVariantTypeNameClash` (OD-58), `ParamsFieldNamingService`, `TestValueListService`; `client-file.service.ts` is at 297 of 300 lines (task-118-report).
 
 <!-- source: 02-spec/f22-python.md -->
 
@@ -4502,16 +6630,60 @@ the CI workflows, and `.stats.yml`. Every file is generated deterministically an
     `client`).
   - `readme.include_stainless_attribution` controls the attribution line. Stainless required a paid plan
     to turn it off; that is free in stainlex ([P10](../01-principles/principles.md)). Its default is
-    **UNCONFIRMED**. A migrated config keeps whatever the SDK's README already shows; stainlex never adds
+    `true`, as the config reference cites (M2-Q31, amended 2026-11-07, M2c task 128; it was
+    **UNCONFIRMED**). A migrated config keeps whatever the SDK's README already shows; stainlex never adds
     a Stainless or stainlex attribution line to a migrated SDK unless the config asks for one.
+  - *Amended 2026-11-07 (M2c task 128).* The SDK model reads every slot above into
+    `ISdkModel.readmeExamples`, `default` first. A slot is its own keys over `default`'s, key by key, and
+    `params` is replaced whole rather than merged (**UNCONFIRMED**: the config reference says only that a
+    slot inherits `default`). A slot left with no endpoint is `ReadmeExample/EndpointNotConfigured`. The
+    settings (`readme_title`, `screencast`, the client variable, attribution, `example_types`) are in
+    `ISdkModel.readme`, for the TypeScript target only (`targets.typescript.readme_title` and
+    `screencast`). The example's own `name` holds the slot; there is no separate `slot` field. These keys
+    are carried, and each is honoured as the README writer renders it: task 132 (2026-11-07) renders `readme_title`,
+    `screencast`, the client variable, attribution, and the `default`, `headline`, `errors`, `retries`,
+    `timeouts`, `pagination`, `raw_response`, `default_headers`, `nested_params` and `http_agent` slots (a slot's
+    `assign_to` and `response_property` only where its section assigns or logs the result), and
+    `errors.example_properties`. The README's browser-support wording and its attribution line are stainlex's own, **UNCONFIRMED** against Stainless (D38). A `pagination` slot on an SDK with no paginated method is `Config/KeyNotApplicable`, and one naming a method that is not paginated is `ReadmeExample/MethodNotPaginated` (task 132 fix round 1). A request example drops a read-only field of a model used on both sides, reporting `ReadmeExample/UnknownProperty` (a caller does not send it; Task 110 makes the request type omit it). Task 133a (2026-11-08) renders `streaming` and `file_uploads`. The streaming section iterates the
+    slot's call with `for await`, and passes `stream: true` to a dual-mode method, read from its
+    streaming model (OD-61 point 7). The file-uploads section writes the file into the parameter
+    `file_param` names, read from disk at `file_path` (default `my/file.txt` [S]) and made from bytes
+    by `toFile`. A `file_uploads` slot with no `file_param` is `ReadmeExample/MissingParam`
+    at the slot, a `file_path` beside it included (OD-70). A `file_param` that is no parameter of the
+    method is `ReadmeExample/UnknownProperty`, and one whose type is not itself a file is
+    `ReadmeExample/InvalidParameter`: only a top-level file parameter is supported, not a file nested
+    in an object or list. All three are Notes, and the README writes no file. A spread body's variant
+    fields count as parameters. A `streaming` slot is checked as `pagination` is: `Config/KeyNotApplicable` on an SDK with
+    no streaming method, `ReadmeExample/MethodNotStreaming` when it names a method that does not
+    stream. A streaming method counts only when a generated target writes it as a stream: one whose
+    `skip` lists `node` does not, for the section, the slot check and the Warning below (OD-70).
+    An SDK with paginated or streaming methods whose config leaves the slot key out gets
+    `Readme/MissingPaginationSnippet` or `Readme/MissingStreamingSnippet` (Warning; only when the key
+    is absent, OD-61 point 5). The stainlex-only `Readme/MissingPaginationExample` is retired.
+    `streaming.assign_to` is not read and stays `Config/NotYetHonoured`, and so does `example_types`
+    until task 133a2. **UNCONFIRMED:** whether `readme_title` holds "Acme" or the full
+    "Acme API Library" (carried as written), and the default `file_path` (`my/file.txt`, a schema-capture
+    value; the model carries `null` and the writer chooses). `readme.example_types.*.type` is
+    shape-derived: the config reference gives the value form `{type: model, ...}` (lines 72-76) but no
+    row for the key.
   - Every example is type-checked against the generated SDK during the build; a failing example is a
     diagnostic, never a broken README ([P6](../01-principles/principles.md)).
+    *Built 2026-11-08 (M2c task 133b, OD-61).* After a passing lint step, each TypeScript block of
+    the shipped README becomes a unit `readme/<n>.ts` in the check-only directory (never in the SDK),
+    behind a preamble: the package import when the block has none, and `declare const client` when
+    the block does not create the client. One tsc run over every unit, under a check-only
+    `tsconfig.readme.json` that extends the check tsconfig and sets `module: es2022` for top-level
+    `await`. Each failing block is one `ReadmeExample/TypeCheckFailed` (Error) naming the block, its
+    heading and the `README.md` line of each error. Like `TestCommandError`, the build reports
+    failing; unlike it, the SDK and its README are still written.
 - **`api.md`.** Grouped by resource and sub-resource. Each group lists its types, then its methods; each
   method line shows the HTTP verb and path and links to its source file
   ([openai-python api.md](https://raw.githubusercontent.com/openai/openai-python/main/api.md)).
   `resources.*.methods.*.docs.response_property` documents a method as returning one property of its
   response. The `document: false` flags on resources and methods (owned by
-  [F6](f06-resources-and-methods.md)) remove entries.
+  [F6](f06-resources-and-methods.md)) remove entries. A method's `document: false` is already carried
+  on the SDK model as `IMethodModel.isDocumented` (M1a task 18), and the snippet and `api.md` writer must
+  honour it.
 - **Organisation documents.** `CONTRIBUTING.md`; `SECURITY.md` from `organization.security_contact`
   (defaults to `organization.contact`), `security_policy_url` and `security_policy_terms`; documentation
   links from `organization.docs`.
@@ -4583,6 +6755,90 @@ the CI workflows, and `.stats.yml`. Every file is generated deterministically an
 **Depends on:** [F6](f06-resources-and-methods.md), [F10](f10-client-and-environments.md),
 [F20](f20-target-contract.md), [F21](f21-typescript.md)
 **Applies:** [P3, P6, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**M2c status (2026-11-08).** Branch `m2c-typescript`. F34 stays `in-progress`. The README model, the README sections,
+the per-block compile check, `api.md`, the licence, the organisation files, `MIGRATION.md`, the developer scripts and CI
+are built, and acceptance scenarios 1 to 6 exist and pass. `readme.example_types` is not rendered yet, so the page still
+owns an open item (ruling M74). Hashes are lane commits, with the merge hash where the ledger
+(`m2c-typescript-plan-v1/progress.md`) gives one; a bare task report is `task-NNN-report.md` under
+`.superpowers/sdd/m2c-typescript-plan-tasks-*-v1/`.
+
+**Built, by task**
+- **README model and attribution default (task 128).** The config reads every `example_requests` slot, `example_types`,
+  `include_stainless_attribution` (default true), `default_client_example_name`, `readme_title` and `screencast`, and the
+  SDK model carries them as `ISdkModel.readme` (`5dc85802`, fix `9c956b48`; task-128-report).
+- **`api.md` (task 129).** Written by `ApiMdFileService`; `resources.*.document` is honoured (`494803c6`, fix `4b091602`;
+  m2c `0ab95756`; task-129-report). A dual-mode method shows its non-stream type, and `document: false` hides the
+  resource's sub-resources (ledger, task 129 review).
+- **`LICENSE` and `settings.file_header` (task 130).** `LICENSE` follows `settings.license`; the header is stamped on every
+  source file the writer produces, and on `jest.config.ts` and `scripts/*` (`21075383`, fix `0ef1a312`; task-130-report).
+  Per OD-50 an MIT file names `organization.name` with no year, and no placeholder ever ships.
+- **`CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS` (task 131).** `OrganisationFilesService`, wired into the target build by
+  the fix round (`23b736d3`, `9e703dc5`; m2c `68b22b61`; task-131-report). Task 132 made it render install and script
+  commands from `IClientModel.packageManager` (task-132-report).
+- **`MIGRATION.md` (task 106), `scripts/bootstrap`, `scripts/format`, `scripts/lint` and `.github/workflows/ci.yml`
+  (task 107).** CI has jobs `lint`, `build` and `test`, and names none of `stainless-sdks`, `pkg.stainless.com` or
+  `STAINLESS_API_KEY` (`b316d254`; `3314a183`, `4b3606e5`; task-106-report, task-107-report).
+- **README sections I (task 132; OD-63, OD-65).** `readme-file.service.ts` assembles the README, with the sections in three
+  services: usage, errors, retries, timeouts, pagination, versioning, requirements and attribution; raw responses, default
+  headers, nested params, `http_agent`, logging, undocumented requests and browser support; and the shared snippet
+  builder. The README writes a slot's own keys over `default`, and keys that cannot render stay `Config/NotYetHonoured`
+  (P1). Commit `b8ec24e2`, fix rounds to `3d539dd9`, merged `7c8d7d33`, `a135c8ce`, `c5d97393` (task-132-report; ledger).
+  The review's three problems (pagination keys, the compile deferral, copied prose) were ruled in OD-63, and
+  `ReadmeReadOnlyService` stays a service of its own (OD-65).
+- **Per-block README check (task 133b; OD-61).** Every TypeScript block of the shipped README is type-checked in one tsc
+  run, and each failing block is one `ReadmeExample/TypeCheckFailed` (details in the inline note above). Commit
+  `e7c03734`, rebased `92f8a1a1`, review round `386d4981` (task-133b-report; task-134-report).
+- **README sections II (task 133a; OD-61, OD-70).** The streaming and file-upload sections, `file_param` resolution
+  (`ReadmeExample/UnknownProperty`, `InvalidParameter`, `MissingParam`), and the slot rules for `pagination` and
+  `streaming` (`Config/KeyNotApplicable`, `MethodNotPaginated`, `MethodNotStreaming`, `Readme/MissingPaginationSnippet`,
+  `Readme/MissingStreamingSnippet`). Commit `825d10e4`, rebased `3d4651fb`, `a6ff6a77`, with the minors `79e79ed1`
+  (task-133a-report; task-134-report). The fixture shipped by task 134 renders 15 blocks.
+- **Acceptance scenarios and the offline clone (task 134; OD-73).** The `readme` fixture and
+  `test/e2e/m2-readme-scaffolding.e2e.spec.ts`, commit `a5ff4e76` (task-134-report). Acceptance 5 first failed because
+  pnpm 11 stops on the build script of `@scarf/scarf` (pulled in by Prism); the generated SDK now ships a
+  `pnpm-workspace.yaml` whose `allowBuilds` declines it, because pnpm 11 no longer reads the `pnpm` field of
+  `package.json` (`73e397ca`; OD-73, amended). Merged with the README lane.
+
+**Acceptance status at this note**
+| # | Acceptance | Evidence | State |
+|---|---|---|---|
+| 1 | Every README block compiles | e2e `f34-acceptance-1`: 15 blocks, no `TypeCheckFailed`; a broken variant raises exactly one | Met (task-134-report) |
+| 2 | Missing pagination snippet is a diagnostic | `f34-acceptance-2`: `Readme/MissingPaginationSnippet` Warning at `readme.example_requests` | Met (task-134-report; OD-61.5) |
+| 3 | MIT text and the file header only on source files | `f34-acceptance-3`; unit and core specs in task 130 | Met (task-134-report) |
+| 4 | Two builds are byte-identical, `.stats.yml` included | `f34-acceptance-4`: equal `.stats.yml` bytes and equal `hashTree` | Met (task-134-report) |
+| 5 | `scripts/bootstrap && lint && test` on a fresh clone | `f34-acceptance-5`, offline per M2-Q33, after OD-73 | Met locally, with a precondition below |
+| 6 | No hosted-Stainless string in any output | `f34-acceptance-6`: `check-no-hosted-stainless.mjs` on the main, broken and clone outputs | Met (task-134-report) |
+
+The offline clone in acceptance 5 depends on a pnpm store that already holds the packages, and part of what this machine's
+store holds came from an unplanned fetch during task 134's experiments (ledger, task 134 review). A CI run must seed the
+store, and the test should say so in a precondition hint (carried to task 139 and M3). The M2c proof run is recorded in
+the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15, not here.
+
+**UNCONFIRMED** (all stainlex's own wording or reading)
+- Slot inheritance and the attribution default (task-128-report). Whether `readme_title` holds "Acme" or "Acme API Library".
+- The README's section order, prose, browser-support wording and the default `my/file.txt` (OD-63, OD-70; task-132-report,
+  task-133a-report).
+- The `api.md` layout choices: where `$client` methods and models-only groups sit, WebSocket methods unlisted, the
+  streamed return form (task-129-report).
+- That Stainless fills an MIT licence this way (OD-50); that `file_header` is comment content and not user-written comment
+  markers; the leading dot added to a custom licence extension (task-130-report).
+- The headings and prose of `CONTRIBUTING.md`, `SECURITY.md` and `MIGRATION.md`, and writing no `SECURITY.md` when no
+  contact is configured (task-131-report, task-106-report). CI triggers and action versions (task-107-report).
+- Declining `@scarf/scarf`'s build script is stainlex's own choice for the generated SDK (OD-73); no Stainless source.
+
+**Re-owned past M2.** OD-60 and OD-62 name no F34 kind. Task 104 deleted the `noPackageName` kind and its F34 owner entry
+(F21 note above). Not in M2c: `enable_treeshaking` (M2-Q28) (task-140-brief).
+
+**Open, with owners**
+- `readme.example_types` and its dotted-path resolver (OD-61, the part called 133a2) still raise `Config/NotYetHonoured`
+  (OD-61.6). The ledger has no 133a2 entry, so it is not built; no owner is recorded.
+- `streaming.assign_to` stays `Config/NotYetHonoured` (task-133a-report).
+- `docs.response_property` stays `Config/NotYetHonoured`: task 129 needs an `IMethodModel` field and a ruling on a missing
+  property (task-129-report). No owner is recorded in the report or the ledger.
+- `ci.yml` and the new scripts carry no executable bit, so CI runs them through `bash` (task-107-report).
+- `@stoplight/prism-cli` declares `node >=24.18.0`, which makes a Yarn 1 install fail on an older Node; the default Yarn
+  edition cannot bootstrap there, and no owner is recorded (task-134-report, gap 2).
 
 <!-- source: 02-spec/f35-tests-and-mock-server.md -->
 
@@ -4670,11 +6926,63 @@ reaches the `generated` branch unnoticed.
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`.
 - **Built:** two tests per method, the Prism adapter, `scripts/test` and `scripts/mock` with the bundled
   `scripts/mock-spec.json` (G28), and `LinterCommandError` and `TestCommandError` naming the target.
-- **Known limit:** test values come from types only, so they ignore enums, unions and numeric bounds. A real
-  spec with `minimum: 1` on a parameter fails the build's own test step (`limit: 0` gets a 422 from Prism).
-  The [parity gate](../07-implementation/phase-1/parity-gate-plan-v1.md) works around it with a named
-  adaptation until M2.
-  Test values come from types only; examples, enums and formats land in M2.
+- **Test values respect the spec (M1b, D41).** Test values come from the SDK model, from a valid spec
+  example first (M2c task 123, below), but the model carries each scalar's format, bounds, lengths and `pattern`, and each list's
+  `minItems`/`maxItems`, so a value satisfies them. These are stainlex's own values; test literals are not
+  public surface (D15). The parity gate's `dropBoundsExcludingZero` adaptation is gone.
+  - **Numbers:** `0` when in bounds, else the nearest bound that holds: an inclusive bound itself, an
+    exclusive bound plus 1 for an integer, the midpoint for a number (the bound plus 1 with one bound).
+  - **Strings:** the parameter name, padded with `x` to `minLength` and cut to `maxLength`. A `format` of
+    `uri`, `email`, `uuid`, `date` or `date-time` gives `https://example.com`, `user@example.com`,
+    `00000000-0000-4000-8000-000000000000`, `2024-01-01` or `2024-01-01T00:00:00Z`; a format of `hostname`,
+    `ipv4`, `ipv6` or `byte` is covered below; any other format falls back to the name. A `pattern` wins
+    over a format, with two rules that are stainlex's own, UNCONFIRMED against Stainless (T9):
+    - When the format is one stainlex fills and the pattern accepts its value, the value is the format's, so
+      a sibling `format` is never broken. When the format has no value of ours (or none the pattern accepts),
+      the pattern's match is used.
+    - When the schema has no such format and the pattern accepts the name within the lengths, the value is the
+      name. Otherwise the generator takes the first alternative, the first member of each class (a negated
+      class gives the first printable ASCII outside it) and each quantifier's minimum, then raises the first
+      unbounded quantifier until `minLength` holds (when the pattern has none, the bounded quantifiers toward
+      their maximum, in order), and keeps the value only if the pattern itself accepts it.
+    - A match that would be empty is raised once instead, so a path parameter is not empty. It stays `''`
+      when that raise gives nothing longer that the pattern accepts, when `maxLength` is `0`, or when the
+      pattern's first alternative is empty (`^(|[a-z]+)$`), because the walk never leaves the first
+      alternative.
+  - **Unions:** the first variant that can be filled without a `testValue` refusal (T10, stainlex's own
+    rule, UNCONFIRMED against Stainless). A variant that records any `testValue` refusal is skipped for the
+    next variant, not only one that needs a model already being filled: a required list of such a model, a
+    pattern no value can match, or lengths that cross. For a recursive group the next variant may be the leaf
+    the recursion ends in. When no variant is clean, the first with a value is written and records the
+    refusal. A recursive schema that is not a declared model is typed `unknown` by the SDK model
+    (`Schema/RecursiveMustBeModel`), and its slot still takes the property name. The ruling (D1-a) is that
+    such a slot becomes a no-derivable-value case, handled like the other T11 cases in batch D4; users are
+    not asked to declare the model.
+  - **Lists:** `max(minItems, 1)` copies of the item's value, cut to `maxItems`; `maxItems: 0` gives `[]`.
+  - **Compositions of scalars:** the primitive parts take the strictest bounds and lengths of them all, and
+    their format (an integer part makes the value an integer).
+  - **Compositions of lists** (an `allOf` of arrays, written `A[] & B[]`): one list whose items are the
+    compositions of the parts' scalar items, with the largest `minItems` and the smallest `maxItems` of the
+    parts. Items that share no value, or that are not all scalars, are refused as `unsatisfiableComposition`.
+  - **Refused, never guessed**, as `Unsupported/NotYetWritten` findings of kind `testValue` (owner F35, M2),
+    located at the schema's parameter or model, so `lint` and `build` report them alike: a `pattern` with a
+    lookaround, a back-reference or a Unicode property, or lengths the generator cannot reach; crossed
+    bounds, lengths or item counts (`minItems` above `maxItems`); a format whose value is outside the
+    lengths; and a list that needs items whose item has no finite value (a required recursive list). A
+    composition of scalars with two formats or two patterns is refused as `unsatisfiableComposition` (also F35, phase 2).
+  - **2026-11-05 (D1, T9):** the pattern refusals above no longer apply when the property's name matches the
+    pattern, because the name is tried first (the `u`-flag `RegExp` accepts a lookaround, so a name can match
+    one the generator cannot walk). They still apply when the name does not match.
+  - **Not modelled:** `multipleOf` and `uniqueItems`. A spec using either can make the
+    mock reject a generated test, so `build` fails with `TestCommandError`, never silently. A format outside the five above and the four below falls back to the name, and a
+    `uri` or `email` with lengths its value is outside is refused although a longer or shorter one exists.
+    The values are stainlex's own, UNCONFIRMED against Stainless: `hostname` is `example.com`, `ipv4` is
+    `192.0.2.1` (TEST-NET-1, RFC 5737), `ipv6` is `2001:db8::1` (RFC 3849), and `byte` is `A` repeated to whole
+    groups of four, at least one group and at least `minLength` long, so it is valid base64. A `byte` whose
+    `maxLength` is below its length is refused. Prism validates `byte`, `hostname`, `ipv4`, `ipv6` and `uri` on
+    path, query and body (confirmed against the benchmark spec, 2026-11-05); whether it validates `time` is
+    still UNCONFIRMED. A union of formatted strings (`anyOf` of `ipv4` and `ipv6`) takes its first variant. An
+    enum or constant part of a composition ignores a sibling primitive's bounds and pattern.
 - **The build's own test step** runs Prism on an OS-assigned free port, so it never collides with a
   mock already running. The generated SDK's own scripts keep `127.0.0.1:4010` (G36).
 - **`scripts/mock` passes `--multiprocess=false`** to Prism, a deliberate divergence from Stainless's
@@ -4684,11 +6992,245 @@ reaches the `generated` branch unnoticed.
   `stainlex build` refuses to replace. In M0, build into a directory you do not work in; see the M0
   contract on [F42](f42-stainlex-cli.md).
 
+**M1b status** (2026-11-04, task 48). Test values respect the spec (task 44, above), and the acme M1
+SDK's 18 generated tests pass against Prism (`test/e2e/m1b-real-apis.e2e.spec.ts`). No `f35-acceptance-N` test exists yet. Left,
+owner F35: the shapes refused as `unsatisfiableComposition` (phase 2) and `testValue` (M2); test values from examples
+(M2); a required property that refers back to a model being filled, which is left out of the test
+value with no finding (M2); a scalar composition that only a request body composes (M2).
+Since M2c task 124 the last two and a scalar composed with an object, array, union or model part are handled: see the note below.
+
+**M1b composition refusals** (2026-11-04, task 47 fix rounds, UNCONFIRMED, D38). The test-value rule for an `allOf` is stainlex's own, since no Stainless source gives one. Besides scalars, a composition of lists only is one list (merged items, largest `minItems`, smallest `maxItems`); and a composition no object literal can satisfy is refused, never written as `{}`: a list beside own properties, two unions of non-objects, a list beside a union, lists whose items share no value or are not all scalars. All are recorded as `scalarComposition` (owner F35 (M2) then; `unsatisfiableComposition`, F35 (phase 2), since task 124), a name that now covers more than scalars and is to be renamed once the user picks one.
+
+**M1b close, after the benchmark fixes** (2026-11-04, task 48 fix round 1). The array and composition
+test values the pruned benchmark build wrote as `{}` are fixed (rulings P9 and P9-a, merged as
+01d2fd6), as the composition note above records: a composition of lists is one list, and one no value
+satisfies is refused as `scalarComposition`. The benchmark's TypeScript lint step passes since. Still
+left for M2, owner F35: the kinds above, test values from examples, the required self-reference and
+the body-only scalar composition ([pending work](../05-roadmap/pending-work.md) §2); and, with F11 and F20, a client whose credential options
+are all `nullable` sent nothing in its generated tests (ruling P12-c, [pending work](../05-roadmap/pending-work.md) §2); fixed in M2c task 122.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md),
 [F20](f20-target-contract.md), [F21](f21-typescript.md), [F34](f34-readme-and-repo-scaffolding.md)
 **Applies:** [P3, P6, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Ruling 2026-11-05** (M1b names page, [D57](../06-decisions/decision-log-phase-1.md)). The kind the
+2026-11-04 entries above call `scalarComposition` is renamed `unsatisfiableComposition`, since it covers
+lists and non-object parts too (owner F35 (M2), unchanged).
+
+**2026-11-05 (D2, T2 to T7): object keywords in test values.** Each rule is stainlex's own, UNCONFIRMED
+against Stainless (D41), and a fixed function of the schema in spec order (P3):
+- **Keywords beside compositions (T2).** A lone `allOf` entry keeps the scalar keywords beside it, the
+  strictest of each bound winning (`{allOf: [{maxLength: 32}], minLength: 32}` is 32 characters), by the
+  one strictest-wins rule `mergeStrictestConstraints` that an `allOf` of scalars also uses. A `pattern`
+  or `format` beside an entry with a different one, and a scalar keyword beside a declared model, are
+  not applied and raise `Schema/SiblingKeywordNotApplied` (stainlex-only Warning, F7). A `required`
+  beside a lone `allOf`, a `oneOf` or an `anyOf`, or in any `allOf` entry, makes the property required,
+  of a declared model or shared type too (through the test value only). A `required` name no entry
+  declares adds no property: the object's value is refused as `testValue` (an Error until T11), and a
+  union takes its next variant instead, as for any `testValue` refusal. Whether a union variant
+  declares a name is decided from that variant's own entry, so a variant that lacks it is skipped
+  (fix round 1, I3).
+- **`readOnly` (T3).** A request value leaves out an optional property marked `readOnly` on itself or
+  beside its `$ref`, never through it; see the F19 note of the same date for the type and the mock-spec
+  change.
+- **`minProperties` / `maxProperties` (T4).** Below the minimum, unfilled properties are added in spec
+  order, skipping a `readOnly` one and one that would complete a forbidden set; above the maximum,
+  optional ones are left out from the last. Too few properties, or more required ones than the maximum,
+  is refused as `testValue`. The rule also applies to a request body whose fields are params fields.
+  Only an object's own properties are counted, not its composed models' entries.
+- **Alternative required sets (T5).** A `oneOf` or `anyOf` whose entries only list `required` names
+  (model field `requiredAlternatives`) fills the first set whose properties exist and, for a `oneOf`,
+  that does not complete another set; each other set of a `oneOf` becomes a forbidden set.
+- **`not` (T6).** Only `not: {required: [...]}` is modelled (beside at most `type: object`, `properties`,
+  `description` and `title`): when the value would hold every listed property, the last optional one in
+  spec order is left out; a set of required properties alone is refused. The reading is conservative:
+  the `not`'s `properties` may forbid less than all the names being present. A `not` whose body is an
+  `anyOf` of such forbidden sets is modelled too (2026-11-06, ruling R2): `not (A or B)` is `not A and
+  not B`, so each alternative becomes its own forbidden set and the value leaves those properties out
+  (a `not` of a `oneOf` allows both together, a different meaning, and is not modelled). Any other `not` raises
+  `Unsupported/NotKeyword`, a stainlex-only Warning owned by F35 ([F4](f04-diagnostics.md)), and is not
+  applied, so a generated test may still match it.
+- **Own property wins (T7).** A union of objects an object composes beside its own fields is merged into
+  the value as one variant: the first whose entries record no `testValue` refusal, else the first. Its
+  properties come first; an own property of the same name replaces the variant's entry, takes a value
+  that satisfies both (two scalars are composed as an `allOf`; a variant enum or constant narrows the
+  own type), and is written even when it is optional. The variant's keywords (its `not` above all) apply
+  to the whole value, and a discriminated union sets the variant's discriminator value. The value is one
+  object literal, no longer a spread of the variant (`{ ...{ url: 'url' } }`). A composed declared
+  model's entry is likewise replaced by an own property of the same key even when that property is
+  optional.
+
+**2026-11-05 (D3, T8a, T8b, D2-e, m6): structured test values and exclusive unions.** Each rule is
+stainlex's own, UNCONFIRMED against Stainless (D41), and a fixed function of the schema in spec order
+(P3):
+- **Structured values (T8a).** A test value is derived as structured JSON (scalar, list, object with
+  ordered entries keyed by wire name) and written as TypeScript last. The written text is unchanged,
+  except that a part no object can merge whose value is an object is merged in by key rather than
+  spread.
+- **One derivation per variant (m6).** Each variant of a union is derived once, against a scratch
+  findings collector, and the chosen variant's findings are replayed rather than derived again, so
+  nested unions whose variants all refuse cost one derivation per variant and level, not 2^depth.
+- **`oneOf` (T8b).** A `oneOf`'s value must match exactly one variant, as the mock validates it. Of its
+  variants in spec order, the value is the first candidate that may match its own variant (and the
+  object it is merged into) and certainly matches no other. The candidates of a variant are its value
+  as derived (so a value already exclusive is unchanged), then: an object's required entries only;
+  those plus one optional enum or constant property; for a map, one entry `key`; for a string, padded
+  with `x` to one past another variant's `maxLength`; for a string, one character appended that may fall
+  outside another variant's pattern (a space first, never `/`, `?`, `#` or `%`). The check is
+  structural and ignores `discriminator`, as Prism does. It only calls a value refused when it certainly
+  is: an unknown format, a pattern that does not compile, a model not found and a nested `oneOf` (read
+  as an `anyOf`) all accept; `additionalProperties: false` reads as open, because the SDK model does not
+  carry it; a `readOnly` property is not required, as in the mock spec (T3). An `anyOf` is unchanged.
+- **No exclusive value (U1).** When no candidate matches one variant alone, the value is the one an
+  `anyOf` would take, marked ambiguous (the variants it matches, and where it is) and never refused;
+  D4 turns the mark into `Test/ValueOmitted`, leaving the property out or skipping the test. Whether
+  Steady refuses such a value is UNCONFIRMED; Prism does.
+- **Untyped alternatives (D2-e).** An object whose `oneOf` or `anyOf` lists untyped `{required: [x]}`
+  entries is filled as its properties with the first set (see the F7 note of the same date); it no
+  longer blocks the target.
+- **Fix round 1 (D3 review).** A `oneOf` value merged into an object from a part (a union of declared
+  models beside the fields) keeps its entries when it is ambiguous, and the object carries its mark,
+  as does an object a declared model composes (I1, m4). A path, query, header or cookie parameter is
+  judged as the text the mock receives: Prism 5.16.0 validates parameters with ajv's `coerceTypes`
+  and bodies without it, so `0` for `oneOf[integer, string]` matches both and the string variant's
+  value is taken instead (I2); Steady's coercion is UNCONFIRMED. A closed object
+  (`additionalProperties: false`, F7 `isClosed`) refuses a property it does not declare, so a value
+  a closed variant refuses can be exclusive (I3). The character appended to leave another variant's
+  pattern is now a dot first and a space last (a header loses a trailing space), and lengths are
+  counted by code point.
+
+**2026-11-06 (D4a, T11, D2-c): values with no valid derivation.** Each rule is stainlex's own,
+UNCONFIRMED against Stainless (ruling T11, 2026-11-05).
+- **Omit or skip.** A test value that nothing valid satisfies is left out with its nearest optional
+  property or params field, in the test with optional params. When every holder up to the parameter is
+  required (a path parameter, a required field, the body as a whole), the test is generated as skipped:
+  a `// skipped: <reason>` comment above `test.skip('<title>', async () => {});`, with no body. Whether
+  this matches what Stainless writes for `skip_test_reason` is UNCONFIRMED.
+- **Warning.** Each left-out entry and each skipped test raises the stainlex-only Warning
+  `Test/ValueOmitted` (F4), once per subject, at the value's spec node. It never blocks the target: a
+  target writer reports it from `ITargetWriter.inspect`, the same pass that lists its unwritable
+  shapes; a target blocked by a shape reports none.
+- **What has no derivation.** A `oneOf` value no candidate makes match one variant alone (U1, the D3
+  mark), and, by ruling D2-c, an object whose `required` names a property it does not declare, whose
+  `minProperties` it cannot reach, or whose required properties outnumber `maxProperties`. Inside a
+  union, such a variant is skipped for the next one, as a refused variant is (T2); when every
+  variant is such, the union takes the first variant's value, which is then left out or skips the
+  test. Every other `testValue` refusal still blocks the target.
+- **Limits.** A list holds no optional entry, so a value in a list blocks its holder, unless the list
+  may be empty: then it is sent as `[]`. A field the object's keywords need (a chosen required
+  alternative, or one that reaches `minProperties`) counts as required, so it blocks its object
+  rather than being left out of it. A `oneOf` value is judged exclusive as it is sent, after what has
+  no derivation is taken out. (D4a review, 2026-11-06.)
+
+**2026-11-06 (D4b; rulings D1-a, D4-a, D4-b; T15, T16, T17): more values with no valid derivation.**
+Each rule is stainlex's own, UNCONFIRMED against Stainless. All use the D4a omit/skip mechanism and
+the Warning `Test/ValueOmitted`; no new code was added.
+- **Recursion cut (D1-a).** A recursive schema that is not a model is cut to `unknown` where it
+  recurs (`Schema/RecursiveMustBeModel`, F7). The SDK model now marks that `unknown`
+  (`isRecursionCut`), and its test value has no valid derivation. In a union, the variant holding it is
+  skipped for the next one, so the live-tail filters get a leaf filter and no warning. A schema that is
+  its own `$ref` (`Schema/DirectlyReferencesSelf`) and a dangling `$ref` are not marked. The generated
+  types do not change. The cut is marked wherever the cycle closes: through a property or `items`, on
+  a union variant, or on an `allOf` `$ref`, each keeping a `nullable` beside the `$ref` (review I2,
+  fix round 1).
+- **Never silent (D4-a).** An optional property whose type has no finite value (a declared model that
+  contains itself, cut at its second appearance) was left out with no warning. It now raises the
+  warning. A recursive model with an optional property of its own type therefore warns once,
+  however many operations send it: warnings are kept once across a target's methods (review M1).
+- **No more whole-target refusals (D4-b).** A set of required alternatives that no property gives
+  (T5), required properties that a `not` forbids together (T6), `minItems` above `maxItems`, a list
+  that needs items whose item has no finite value, and a required property with no finite value now
+  have no valid derivation instead of blocking the target. A pattern or lengths that no value is
+  derived for still block it: that is a limit of the generator, not proof that no value exists.
+- **Query lists of objects (T15).** The runtime refuses an object inside an array in a query string,
+  and that refusal stays. A query parameter whose value lists objects, at any depth, has no valid
+  derivation. An optional one is left out; a required one skips the test.
+- **Operations no mock answers with success (T16).** An operation that declares responses, none of
+  them a `2xx`, `2XX` or `default`, has both its tests generated as skipped: only error responses, or
+  a `101` WebSocket upgrade. The SDK model carries the declared statuses (`responseStatuses`).
+- **No authentication (T17, F11; user ruling I1, 2026-11-06).** An operation whose only security
+  alternative is `{}` (`security: [{}]`) has both its tests generated as skipped: the test client
+  sends the configured credentials, which the mock refuses. An operation that also accepts
+  credentials (`[{}, {bearer: []}]`) keeps its tests. The runtime is unchanged in both cases.
+- **Skips name the operation.** An operation-level skip reads
+  `// skipped: the operation is <reason>`. It warns once, at the operation's pointer.
+
+**2026-11-06 (D5, T14): the mock spec has no GET or HEAD bodies.** `scripts/mock-spec.json` drops the
+`requestBody` of every `GET` and `HEAD` operation, which the SDK never sends
+([F6](f06-resources-and-methods.md), `Method/RequestBodyNotSupported`). Prism 5 answers a request
+without a body that the spec marks `required` with 422 "Body parameter is required" (checked
+2026-11-06). The endpoint tests of such a method pass no body. Stainless's equivalent is UNCONFIRMED.
+
+**2026-11-06 (D6, ruling 6): the mock spec has no `readOnly` on a component schema.**
+`scripts/mock-spec.json` drops `readOnly` from the top level of every `components.schemas` entry. A
+`readOnly` reached only through a `$ref` target is ignored for requests (T3), but Prism reads it as the
+referencing property's own, drops the property from the request schema, and `additionalProperties: false`
+then refuses it with 422 ("found 'id'"). The markers the SDK honours (on the property, beside its `$ref`,
+in an `allOf` entry beside it) stay. Responses are unaffected. Stainless's equivalent is UNCONFIRMED.
+
+**2026-11-07 (M2c task 121; TS-7, TS-12): the test keys are honoured.** Each wording and precedence
+below is stainlex's own, UNCONFIRMED against Stainless.
+- **`disable_tests` raises a Note, not a Warning (TS-7).** The sentence above saying stainlex "raises a
+  Warning" for `settings.disable_tests` is amended: it raises `Config/Deprecated` at its catalogued
+  severity, a Note ([F4](f04-diagnostics.md)), and is read as `settings.disable_mock_tests`.
+- **`skip_test_reason`.** The string, or the per-language map's `typescript` entry, else its `node`
+  entry, writes both of the method's endpoint tests as skipped, in the D4a form: `// skipped: <reason>`
+  above `test.skip('<title>', async () => {});`. A reason over several lines is joined onto one. A map
+  naming neither language skips nothing in TypeScript, and a `default` key is not read (no source
+  documents one). An alias reads its own `skip_test_reason`, not its target's.
+- **`disable_mock_tests`** (or `disable_tests`) writes every `tests/api-resources/**` test as skipped,
+  with the reason `mock server tests are disabled`; client-core unit tests are never skipped by it (TS-8).
+  A method's own reason wins over it.
+- **A configured skip derives no test value**, so it raises no `Test/ValueOmitted` and no `testValue`
+  finding for that method; it wins over a D4 or operation-level skip. Every skip, configured or not, is
+  written by one renderer, so one marker form is used (M2b's stream skips included). Removing the key
+  brings the method's `testValue` findings and `Test/ValueOmitted` Warnings back, since its values are
+  derived again.
+- **Only `http` and `alias` methods take `skip_test_reason`** (OD-52). On a `websocket` or
+  `webhook_unwrap` method it raises `Config/KeyNotApplicable` (D49), because stainlex writes no endpoint
+  test for one. Whether Stainless tests such methods is UNCONFIRMED; if it does, the code becomes
+  `Config/NotYetHonoured`.
+- **`mock_server: steady`** raises `Config/MockServerSubstituted` (Note): stainlex runs upstream Prism
+  behind `scripts/mock` (D11).
+- **`organization.upload_spec`** is honoured as "bundle the spec" whatever its value (TS-12, P8):
+  `scripts/mock-spec.json` is written either way. Because the key was tied to Stainless's hosted spec
+  storage, it also raises `Migration/HostedServiceKey` (Note) stating that local meaning (OD-52). The
+  substituted `mock_server` does not: it names a local mock command, not a hosted service.
+- **2026-11-07 (M2c task 122, M2-Q17, D79, P12-c):** `client_settings.opts.*.required_in_tests` is honoured
+  (`IClientOptionModel.isRequiredInTests`, `false` when unset). The generated test client sets every
+  required option, every `required_in_tests` option and every option named by
+  `IClientModel.testCredentialOptionNames`, so a client whose credential options are all `nullable` now
+  sends one satisfiable alternative in its tests. Each is set to its placeholder (`'My Api Key'`). That
+  Stainless fills one alternative in its own tests, and the rule for choosing it, stay UNCONFIRMED (D38).
+- **2026-11-08 (task 138): more operation skips (Prism 5.16.0).** A success body of a media type Prism serves only as JSON, XML or `text/*`, whose schema is not a string (`isResponseSchemaMaybeString`), gets 500 "Cannot find serializer" (`prism-http-server` `serialize.js`); and a required form body with no required field is sent empty, which Prism refuses (422 "Body parameter is required"), so only that test is skipped. A `Content-Type` or `Content-Length` header parameter is left out (D4). F15 has the multipart skip.
+- **2026-11-08 (task 138, amends the above):** the test client now sets, per root list and written operation in order, the first suppliable alternative's options unless one is already met (`{}` needs none), so every operation passes Prism's security check (one alternative left about 540 Cloudflare tests at 401 before Prism crashed; task-138-fix3-report). Stainless's Cloudflare tests set only `apiKey` and `apiEmail` (`cloudflare-typescript@6dbe1fc4`): a deliberate deviation, UNCONFIRMED (D38).
+- **2026-11-07 (M2c task 123, M2-Q43, D3):** a test value takes a valid spec example first.
+  `IParameterModel.example` and `IPropertyModel.example` are the Parameter Object's `example`, else the
+  schema's `example`, else the first of a 3.1 schema's `examples` (a parameter also reads the schema its
+  `$ref` chain ends at; a property reads its own schema, else the schema its bare `$ref` chain ends at, OD-57:
+  for a property naming a declared model that is the model's own example, a whole-model value the match check still
+  guards). A literal `null` example reads as none. The example is the value when the
+  exclusive-match check accepts it for the type (bounds, lengths, format, pattern, enum), a `oneOf` accepting
+  it only when exactly one variant matches; else the value is derived from the type as before. A `oneOf`
+  nested inside an example's object is judged the same way, as strictly as the match check can judge (a variant it cannot
+  judge counts as a match). A Parameter Object's `examples` map is not read yet (follow-up). The match check does not
+  model `multipleOf`, `uniqueItems` or a format missing from `formatShapePatterns`, so an example that breaks one of
+  them is still taken; whether Prism rejects it is UNCONFIRMED. Examples never reach the mock spec or a generated type. That Stainless takes examples into its tests
+  at all, and this precedence, stay UNCONFIRMED (D38).
+
+**2026-11-07, M2c task 124 (UNCONFIRMED, D38; each rule is stainlex's own, as D4a's).** A scalar composed with an
+object, array, union or model part has no valid derivation: it is a value left out of the test with its nearest
+optional holder, or it skips the test, with the stainlex-only Warning `Test/ValueOmitted` (D4a's mechanism), and
+no longer blocks the target as `unsatisfiableComposition`. That frees the Cloudflare `saved_queries` and `shared`
+methods. `unsatisfiableComposition` keeps what still blocks (scalars of different types or formats, enums with no
+common value, list compositions, parts that are not all objects, lists or scalars), owner F35 (phase 2). A required
+property that refers back to a model being filled is left out with the same warning (it is not silent), and a scalar
+composition that only a request body composes is written the same way as any other (its warning names `body`).
+
+**M2c status (2026-11-08).** Branch `m2c-typescript`; the notes above for tasks 121 to 124 are not repeated. Hashes are lane commits; `task-NNN-report` is under `.superpowers/sdd/m2c-typescript-plan-tasks-*-v1/`. **Built:** `TestValueListService` split (102; UNCONFIRMED name); client-core tests I, `index` and `buildHeaders` (125; TS-8, `42a2529d`, 54 of 54); II, `retries`, `stringifyQuery`, `idempotency`, `pagination` and `logging` (126; `ed49274f`, 109 tests over 5 suites, `responses.test.ts` renamed `pagination.test.ts`); strict-compile and e2e harness fixes (`85ab4334`, OD-68). **Acceptance** `f35-acceptance-1` to `-5` pass (127; `d4f23ada`, 60 tests with 58 passed and 2 pending; acceptance 3 is fail-closed on 54 unit tests; `test/fixtures/endpoints-30`); proof run and the 3 Prism-422 tests of the compile case (OD-51.5, unmeasured in task-122-report): [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15 and [M1b benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md).
+**UNCONFIRMED:** the client-core test contents are paraphrased from the Anthropic reference tests (task-126-report); the earlier rulings above stand. **Re-owned:** `unsatisfiableComposition` and `testValue` to F35 (phase 2; task-124-report, OD-62); OD-60 names none. **Open:** whether a shared required-option predicate landed (task 126 left a one-line `length > 0` inline; nothing else is recorded); names `EndpointTestSkipService`, `testSettings`, `resolveScalarRefusal`.
 
 <!-- source: 02-spec/f36-code-samples.md -->
 
@@ -5304,7 +7846,11 @@ stainlex generates for an API ([F30](f30-cli-target.md)).
   writes nothing outside the configured output paths and the repo it is integrating
   ([P3](../01-principles/principles.md)).
 - **Offline.** No command makes a network request except git operations the user asked for, and the
-  registry calls inside the user's own publish workflows.
+  registry calls inside the user's own publish workflows. The one exception in stainlex itself is
+  `--allow-remote-refs` ([D35](../06-decisions/decision-log-phase-1.md)): with it, a remote `$ref`
+  document is fetched over HTTPS only (every redirect hop re-checked), at most 10 MiB, within 30 s
+  and 5 redirects, once per run; without it, nothing is fetched and a remote `$ref` is
+  `Schema/ExternalReference` ([F1](f01-openapi-ingestion.md)).
 
 **Stainless behaviour honoured** — every `stl` command has a local equivalent or is not applicable
 ([quickstart CLI](https://www.stainless.com/docs/quickstart-cli/),
@@ -5344,39 +7890,117 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 4. `stainlex build` run twice produces byte-identical output trees.
 5. `stainlex lint --format json` output validates against the published result schema.
 
-**M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
+**Status** (M0 2026-10-29, M1a 2026-11-01, `in-progress`). Rulings G*n* are in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
-- **Built:** `build` and `lint`. Every other command in the table prints "lands in phase N" and exits
-  `2`. Flags: one `--spec`, `--config`, `--format pretty|json`, `--fail-on`, `--debug`, `--version`.
-  `jsonl` and `yaml` are refused as invalid usage; several `--spec`s and `--allow-remote-refs` land in
-  M1.
+- **Built:** `build` and `lint`; in M1a also `schema [--result]`, `spec --transformed`,
+  `workspace init|status` and `lint --watch` (below). Every other command in the table prints "lands in phase N" and exits `2`. Flags: `--spec`
+  (repeatable), `--allow-remote-refs`, `--config`, `--format pretty|json`, `--fail-on`, `--verbose`,
+  `--debug`, `--version`. `--verbose` turns each discovery step and the resolved editions into Notes.
+  `jsonl` and `yaml` are refused as invalid usage.
+- **`workspace init [--spec <p>] [--config <p>] [--output-path <target>=<dir>]…`** writes
+  `.stainless/workspace.json` in the current directory, every path relative to that file and
+  POSIX-separated (G31), keys in S14's order, two-space JSON with a final LF. The spec and config
+  default to F2's fallback files; with no fallback spec there is no `openapi_spec`, and with no
+  config it refuses `configFileNotFound`. A named `--spec` or `--config` that does not exist is
+  `specFileNotFound` or `configFileNotFound` (M68). Without `--output-path` there is no `targets`
+  (D36). It never overwrites: any of the three workspace file names already in the directory is
+  `workspaceFileExists` (exit `2`), checked first, the file left byte for byte as it was. The write
+  is atomic where the file system has hard links: a temporary file beside it, hard-linked to its
+  name, so a file that appears meanwhile is refused too. Without hard links (FAT, exFAT, some
+  network or bind mounts) it is an exclusive direct write: never an overwrite, but not atomic.
+  Nothing is left behind on failure. A refusal by the operating system (no permission, a read-only
+  file system) is `workspaceFileWriteFailed` (exit `2`). More
+  than one `--spec` is `tooManyWorkspaceSpecs` (exit `2`), since `openapi_spec` names one spec.
+  Output paths pass the `outputPathOverlap` guard before anything is written. A malformed or
+  repeated `--output-path` is invalid usage.
+- **`workspace status`** prints the workspace discovery finds: workspace file, config, specs,
+  targets and `generator_version`, every path relative to the workspace root, and discovery's
+  findings about it (`Config/WorkspaceFileShadowed`, `Migration/HostedServiceKey`, a misplaced
+  `generator_version`), on stderr under `pretty` (M66). No config is loaded, so
+  `diagnostics.ignored` does not apply, and the findings do not change the exit code. Under
+  `--format json` it is a document of its own, not the run result: `workspaceFile`, `config`,
+  `specs`, `targets` (`{ target, outputPath }`), `generatorVersion`, `diagnostics` (F4's shape),
+  schema `apps/cli/src/schemas/workspace-status.schema.ts`, unversioned and unpublished for now.
+  `workspace init` prints the same for the file it wrote, with no diagnostics.
+- **`lint --watch`** lints, then lints again 200 ms after the last change (trailing). Before the
+  first run it watches the named and fallback config and spec files and every workspace file
+  discovery looks for (names, never a whole directory); after
+  each run, the workspace file, the config and every local spec file the run read or tried to read,
+  a missing or broken `$ref` target included. A run that stopped before reading every input keeps
+  the files watched before. Each run is a whole `lint`, with no stage cache and remote refs fetched
+  again. Every run is printed; a failing run, a thrown fault or a watch that fails is printed and
+  watching goes on, except that a first watch that cannot be opened at all ends the command (exit
+  `3`). SIGINT ends it with exit `130`. `--watch --format json` is invalid usage until `jsonl`
+  lands.
+- **`build --skip-tests`** (2026-11-05, M1b; a status note, since the command table above is the
+  spec's original text, which does not list the flag). Skips each target's test step after
+  generation: Jest and the mock server are not started. The lint step, the `tsc` type-check, still
+  runs, and a failed type-check still fails the build. Each target built raises one
+  `Build/TestsSkipped` Note naming it ([F4](f04-diagnostics.md), stainlex-only). Default off; only
+  `build` has the flag, and `lint` and the other commands are unaffected. Stainless has no such
+  flag.
 - **Signals.** SIGINT exits `130` and SIGTERM `143`, the POSIX `128 + n` convention, after every child
   process stainlex started has been stopped (G39). Exit codes `0`–`3` describe a normal run.
-- **Acceptance 1** needs a workspace file naming `output_path` in M0. Without one, `build` stops with
-  `missingOutputPath` (exit `2`); M0 invents no default output path, which is an M1 decision (G35).
-- **Acceptance 2:** the Note for the workspace `project` key is deferred to M1 with the rest of F2's
-  discovery Notes (R14).
+- **Acceptance 1** cannot pass in phase 1: it needs a default output path, and none is invented.
+  Without a workspace file naming `output_path`, `build` stops with `missingOutputPath` (exit `2`)
+  and an actionable message (G35, [D36](../06-decisions/decision-log-phase-1.md)). So F42 stays
+  `in-progress`, with the commands still to land in later phases.
+- **Acceptances 2–5 pass** as tests named `f42-acceptance-N`. 2 and 4 are in the M1a end-to-end test
+  (`test/e2e/m1a-pipeline.e2e.spec.ts`): a workspace file with `project: acme` gives one
+  `Migration/HostedServiceKey` Note and writes to its `output_path`, and two builds of the same
+  inputs write byte-identical trees.
 - **`--fail-on` and `build`.** A build that stops before the SDK model (an invalid config or spec,
   nothing written) fails whatever `--fail-on` says. `lint` follows `--fail-on` alone (G45).
-- **`--format json`** prints one JSON document on stdout, keys in this order. Its schema is not yet
-  versioned or published (acceptance 5, M1). Whether the run failed is read from the exit code; the
-  document carries no flag for it.
+- **`--format json`** prints one JSON document on stdout, two-space indented with a final LF, keys in
+  this order. It is the **result schema v1**: `stainlex schema --result` prints it as a JSON schema
+  (`apps/cli/src/schemas/cli-result.schema.ts`), and every result validates against it
+  (acceptance 5). The version is `cliResultSchemaVersion`, bumped only on a breaking change: a key
+  removed, renamed or retyped, or a value an earlier consumer could not accept. Two runs on the same
+  inputs print the same bytes ([F4](f04-diagnostics.md) acceptance 4).
 
 | Key | Holds |
 |---|---|
+| `schemaVersion` | `1`, the result schema's version |
+| `isFailing` | `true` exactly when the run's own exit code is `1`: a diagnostic at or above `--fail-on`, a Fatal, or a failed step. A deliberate failure that exits `2` (for example `missingOutputPath`) is `false`, with the failure in `error`. A signal that interrupts the run after the result is printed exits `130` or `143` and does not change the printed value |
 | `diagnostics` | [F4](f04-diagnostics.md)'s diagnostic objects: `code`, `severity`, `message`, `location`, `target`, `fix`. `location` is `{ spec, config }`, each `null` or `{ file, line, column }` plus `jsonPointer` (spec) or `keyPath` (config) |
 | `writtenTargets` | one `{ target, outputPath, fileCount }` per target written |
-| `failedTargets` | the names of targets not written because a lint or test step failed |
+| `failedTargets` | the names of targets not written: each has a shape it cannot write yet (`Unsupported/NotYetWritten`, [F4](f04-diagnostics.md)) or a failed lint or test step |
 | `error` | `{ code, message, exitCode }` for the deliberate failure that ended the run, or `null` |
 
-- **Codes `error` can hold:** `configFileNotFound` (`2`), `configSyntaxError` (`1`),
-  `workspaceFileInvalid` (`1`), `specFileNotFound` (`2`), `multipleSpecsNotYetSupported` (`2`),
+- **Paths are relative to the workspace root** (the workspace file's project directory, or the
+  current directory when there is none), POSIX-separated: every location `file`, every
+  `outputPath`, and the paths in a diagnostic's `message` and `fix` and in the message of the
+  deliberate failure in `error`. In text, only paths the run knows are rewritten: the diagnostic's own
+  location files, the paths the failure reports, and the workspace file, config, specs and output
+  paths, each with whatever lies below it, in POSIX or native Windows spelling. The root standing
+  alone is written `./`. A match never starts inside a word, path, URL or JSON pointer, so an
+  endpoint or pointer that contains the root is left alone. An unknown file below the root, or a
+  directory outside it that nothing reports, stays absolute. Text that is literally the absolute
+  root, standing alone, is rewritten whatever it means: with a short root such as `/app` or `/api`,
+  an endpoint `get /api` or a quoted endpoint key `"/app"` becomes `./`. A filesystem root (`/`,
+  `C:/`) is never rewritten standing alone. A remote document's URL stays
+  a URL. Before discovery has found the root (a workspace file that cannot be read, a missing config
+  or an overlapping output path, for example) paths are relative to the current directory.
+- **`stainlex schema`** prints the bundled `stainless.yml` JSON schema ([F2](f02-config-file.md)), and
+  **`stainlex schema --result`** the result schema v1, both as two-space JSON with a final LF.
+- **`stainlex spec --transformed`** runs discovery, the config stages and the spec load, then prints the
+  spec after `openapi.transforms` ([F5](f05-openapi-transforms.md)), before validation and
+  normalisation, in source key order: YAML under `--format pretty` (no anchors, no folded lines),
+  JSON under `--format json`. Diagnostics go to stderr, as lines under `pretty` and as F4's JSON array
+  under `json`. The exit follows `--fail-on`; an invalid config or spec, a pinned-version mismatch or
+  a Fatal prints no document and exits `1` whatever `--fail-on` says. `spec` without `--transformed`
+  is invalid usage (exit `2`). A deliberate failure (no config, no spec) is printed on stderr and
+  exits with its own code.
+- **Codes `error` can hold:** `configFileNotFound` (`2`), `specFileNotFound` (`2`),
   `missingOutputPath` (`2`), `outputPathOverlap` (`2`), `outputPathNotOwned` (`2`),
-  `missingPackageName` (`1`), `invalidReadmeExample` (`1`), `unwritableSdkModel` (`1`),
-  `outputWriteFailed` (`1`), `mockServerStart` (`1`). An unreadable config or workspace file is
-  `configFileNotFound` or `workspaceFileInvalid`; an unreadable spec is the Fatal
-  `OpenAPISpecFatalError`. A Fatal is a diagnostic, not an `error`. Invalid usage,
+  `missingPackageName` (`1`), `unwritableSdkModel` (`1`, an internal guard since M1a: an unwritable
+  shape is the diagnostic `Unsupported/NotYetWritten`),
+  `outputWriteFailed` (`1`), `mockServerStart` (`1`), `checkCommandUnavailable` (`1`, since M2a: a
+  toolchain such as `tsc` or Jest missing from stainlex's installation, ruling F-1). An unreadable config is
+  `configFileNotFound`; an unreadable or unparsable workspace file or config is the Fatal
+  `UserGeneratedFatalError`, and an unreadable spec is the Fatal `OpenAPISpecFatalError`. A Fatal is a
+  diagnostic, not an `error`. Invalid usage,
   `commandNotYetAvailable` and internal faults print no JSON document, only a message on stderr.
 - **M0 contract: build into a directory you do not work in.** `stainlex build` replaces everything at
   a target's `output_path`, so it refuses (`outputPathNotOwned`, exit `2`) an `output_path` holding
@@ -5386,6 +8010,27 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
   file's directory, the config, a spec, the current or home directory, or a filesystem root. Adopting
   an existing SDK repository is [F37](f37-custom-code-preservation.md). This contract may be relaxed,
   for example by tolerating a known list of tool output; that decision is pending.
+
+**Status note, 2026-11-07 (M2b task 83, MB-14).** The **Built** list above gains `conformance`, which no
+longer answers "lands in phase N".
+- **`stainlex conformance --target <t> [--scenario <pattern>]...`** runs the [F20](f20-target-contract.md)
+  scenarios against a target's conformance driver. `--scenario` is repeatable; each pattern is matched
+  against `<row>/<id>` and `<id>`, and `*` matches any run of characters except `/`.
+- **Row audit.** A run with no `--scenario` audits every contract row except `harness`: each with no
+  passing scenario is listed in `uncoveredRows` and fails the run.
+- **Exit codes.** `0` everything passed; `1` a failed scenario or an uncovered row; `2` an unknown target
+  (`conformanceDriverMissing`), an invalid scenario (`scenarioInvalid`) or a pattern matching nothing
+  (`scenarioPatternUnmatched`); `3` internal. As for the other commands, a failure that exits `2` prints
+  no JSON document, only a message on stderr.
+- **Output.** `pretty` prints one `PASS` or `FAIL <row>/<id>` line per scenario, each failure indented
+  below it, one `UNCOVERED <row>` line per uncovered row, then `N passed, M failed; rows covered k/12`.
+  `--format json` prints `{ schemaVersion, target, runtime, results, uncoveredRows, isFailing }`;
+  `runtime` is `null` until `--runtime` lands (M2b task 84, UNCONFIRMED shape).
+- **`stainlex schema --result`** now prints `resultSchema` (`apps/cli/src/schemas/result.schema.ts`): an
+  `anyOf` of the build and lint result schema (`cli-result.schema.ts`) and the conformance result schema
+  (`conformance-result.schema.ts`), each without its own `$schema` and `title`. Every build and lint
+  result that validated before still validates, so the result schema stays at version `1`. The form is
+  UNCONFIRMED: the plan says only that the conformance schema is registered for `schema --result`.
 
 ---
 
@@ -6299,10 +8944,12 @@ build ([P6](../01-principles/principles.md)). Unknown keys *inside* a known targ
 
 ## Open questions
 
-There are no open questions about **stainlex**, the open-source SDK generator with the full
+This page tracks the open questions about **stainlex**, the open-source SDK generator with the full
 functionality of Stainless and native `stainless.yml` migration. All ten questions raised while writing
 the specification were answered by the user on 2026-10-28. Each answer is recorded as a decision, D9–D18,
-in [the decision log](decision-log.md).
+in [the decision log](decision-log.md). The questions M1 opened were answered on 2026-10-31 as D29–D42.
+Nineteen questions about Stainless's own behaviour, Q11–Q29, were researched on 2026-11-02 and closed below,
+each with its outcome.
 
 This page is kept so the trail stays legible. Every question was flagged rather than assumed, and each
 one carried a recommendation before it was answered.
@@ -6334,8 +8981,93 @@ one carried a recommendation before it was answered.
   ([F43](../02-spec/f43-studio.md)).
 - **The public launch checklist.** It gains a trademark search before anything is published (D10).
 
-New questions go on this page as `Q11` onwards, each with a recommendation, and move to the decision log
+New questions go on this page as `Q32` onwards, each with a recommendation, and move to the decision log
 once they are answered.
+
+---
+
+### How the M1 questions were resolved
+
+The [M1 design](../07-implementation/phase-1/m1-design-v1.md) (§9) found these items open in the wiki
+or in the M0 rulings. The user answered them on 2026-10-31
+([decision log, phase 1](decision-log-phase-1.md)).
+
+| Was open in | Question | Resolved as |
+|---|---|---|
+| M1 scope | Does M1 make a real API build, and which later owners does that pull in? | **D29, D30, D41**: the Atoa SDK builds with all 41 operations; the TypeScript owners its criteria need come forward from M2 |
+| D19, F23, F29, F45 | How are criteria needing Go, Terraform, docs or code samples proven before those targets ship? | **D31**: at the SDK-model level, re-checked on output later |
+| F2 acceptance 1 | Where does a real customer `stainless.yml` come from? | **D32**: public GitHub repositories, licence permitting, plus a synthetic every-key config |
+| F5 (S12) | Where do the worked transform examples come from? | **D33**: archive.org captures, paraphrased into fixtures |
+| F3, G49 | Is normalizer `v2` refused or built? | **D34**: built, with a Warning that undocumented differences may remain |
+| F1, F42, R26 | May any command fetch a remote `$ref`? | **D35**: only with `--allow-remote-refs`, HTTPS only, verified and cached per run |
+| F42, G35 | Is there a default output path? | **D36**: no; a target without `output_path` is refused (exit `2`) |
+| F37, G41 | Does the output-folder rule relax in M1? | **D37**: no, it stays strict until F37 |
+| Every page | What happens where Stainless behaviour is UNCONFIRMED? | **D38**: research archive.org, else take the closest documented behaviour, label it UNCONFIRMED and record a ruling |
+| F4, phase 1 plan §4 | Is `fail_on` a config key? | **D39**: no, a CLI flag only |
+| M1 process | How is M1 executed? | **D40**: approved plans, then reviewed tasks committed on a local branch |
+| F7 | Must `v1` reproduce Stainless's bugs? | **D42**: yes, with a Warning wherever a `v1` bug changes the output |
+
+---
+
+### Researched: Stainless behaviour under D38 (Q11–Q29)
+
+M1a needed answers to these questions before any source gave them. Under
+[D38](decision-log-phase-1.md), each one shipped the closest documented behaviour as a fallback. The
+fallback was labelled UNCONFIRMED and recorded as a ruling, with its cost if wrong. Rulings M*n* are in
+`.superpowers/sdd/m1a-model-plan-v1/progress.md`.
+
+[M1b proof plan Task 25](../07-implementation/phase-1/m1b-proof-plan-v1.md) researched all of them on
+2026-11-02. Q11–Q15 were the open questions. Q16–Q29 are its rows 6–19, recorded here so that each one
+is closed the same way.
+
+- **Evidence.** The raw notes and every dead end are in
+  [raw evidence 09](../99-method/raw/09-m1b-research.md). The TypeScript shapes are in
+  [TypeScript output observed](../03-stainless-reference/typescript-output-observed.md).
+- **Outcomes.** Each question has one of three outcomes:
+  - **confirmed:** a primary source (the docs, or an SDK compared against the exact spec or config) pins
+    both what the behaviour means and its TypeScript form;
+  - **partly:** what it means is documented, but its TypeScript form was not seen, or was seen only
+    against a nearby spec;
+  - **unconfirmed:** the fallback is kept.
+- **Follow-ups.** Each follow-up named here runs in the owning M1b task. The plans' errata list them.
+
+| Q | Question | Outcome | Rulings | Follow-up |
+|---|---|---|---|---|
+| Q11 | The four normalizer differences no source pins; the kind of v1 union merging | **Unconfirmed: fallback kept** (v1 = v2 for all four). The editions entry names the fixes without output. Turbopuffer's adoption diffs bundle a config change, so they cannot isolate a kind | M75 stands | none (27-R3 inactive) |
+| Q12 | A `default`-only response; a schemaless JSON response | **Partly.** A **DELETE** whose JSON success response has no schema is written `APIPromise<void>` with `Accept: */*`. The evidence is two Cloudflare DELETEs, checked against a nearby spec. For every other verb a schemaless response is UNCONFIRMED, so it stays `unknown` with `Schema/TypeMissing`. Default-only is unconfirmed, so `Response/OnlyDefaultResponse` stays | the task 23 schemaless fallback is superseded for DELETE only and stands for every other verb (UNCONFIRMED); the default-only fallback stands | **40-R2** (schemaless DELETE only) |
+| Q13 | Inferred names, `standalone_api`, `use_namespace_in_type_names`, JMESPath values | **Partly.** Confirmed: when the key is absent TypeScript drops ancestor prefixes (M15); an array item is named for its property's singular; numbering is 0-based (`UnionVariant0`, M7); variant titles are PascalCased (`CustomerPoBox`, M8). Superseded: a model covers only `$ref`s to its schema, and structural copies need `deduplicate` (M14); an array response's inline item is `<Response>Item` (M30, in part); `standalone_api` keeps the resource's own name in TypeScript (Isaacus `UniversalCreateParams`), so the fallback that drops it is wrong. JMESPath is a valid value, but stainlex reads it as a bare name. M16, M17 and M32 are not documented | M7, M8, M15 confirmed; M14 superseded; M30 superseded in part; M10 (no source gives the discriminator-value order), M16, M17, M32, M33 stand; M18 stands, but no source documents a plain-string `custom_casings` value (only initialism, casing or singular/plural objects), so it honours an undocumented shape | **33-R3** |
+| Q14 | Where `x-stainless-naming` may stand, and its precedence | **Partly.** Documented on schemas and property schemas, and used by Anthropic on inline variants and array items. No source places it on an operation. Precedence against `custom_casings` is unconfirmed, so "config wins" stays | M76 partly superseded (operation placement) | **33-R1** (narrow the scope; precedence unchanged) |
+| Q15 | `custom: true`, `suggest_all_potential_models`, `Endpoint/NotSpecified`, `x-stainless-auth` | **Partly.** `custom: true` uses `customer_code` content in place of the generated resource; recorded for [F37](../02-spec/f37-custom-code-preservation.md). `settings.suggest_all_potential_models` suggests every potential model. `NotSpecified` (Error) and `IsIgnored` (Note) share one trigger, and what decides between them is unconfirmed. `x-stainless-auth` belongs on `components.securitySchemes`, and the config's `security_schemes` overrides it, so config wins | M56 (config wins) confirmed; M46 stands | **36-R2**; 40-R3 and 42-R1 (spec reading) inactive |
+| Q16 | One `skip`/`only` rule (review §2.4) | **Confirmed as documented:** when both are set, `skip` wins, and `Unsupported/SkipAndOnly` [W] is raised. The docs state no scope. D47 applies the rule everywhere | D47 confirmed as documented; its scope is D47's own | none (35-R1 inactive) |
+| Q17 | Does `custom_casings.snake` reach file names (review §2.7)? | **Unconfirmed: fallback kept.** Isaacus's `snake: v1` matches the likely default, so it cannot tell | — | none (31-R1 inactive). Recommendation: check a corpus config whose `snake` on a multi-word term differs from the default |
+| Q18 | Enum and union TypeScript rendering; the `(string & {})` trigger; inline object variants | **Partly.** A plain `enum` gives literals with no widening. A string beside `const`s gives the literals plus `(string & {})`, written last in Anthropic's `Model` although the string came first in the spec. Inline object variants are declared as `<Parent>.<Variant>` namespace members (openai-node `Custom.Text`). Variant names derived from titles are unconfirmed | the M30 "objects in unions stay inline" part is superseded | **27-R2**; 27-R1 inactive (match Anthropic's last-position widening in the T27 expectations) |
+| Q19 | An index signature beside properties | **Partly.** `additionalProperties: true` beside properties gives `[k: string]: unknown`. The one typed case seen (`{type: object}`) reads as `unknown` anyway, so a typed index that a property breaks was not tested | the T30 widening fallback stands | none (30-R1 inactive) |
+| Q20 | The array suffix (M55); `force_params_generation` in TypeScript | **Partly.** The suffix names an array's item as its singular plus `Item` (Cloudflare `Request.RequestItem`; the spec side is a third-party copy). `force_params_generation` forces an unused param class, but its TypeScript form was not seen | M55 superseded | **33-R2**; 36-R1 inactive |
+| Q21 | Mixed-location params; query + body; whole bodies; `x-stainless-param: false` | **Partly.** Confirmed: `const { include, ...body } = params`, sent as `query: { include }, body`; with two path parameters, the last is positional. Superseded: `x-stainless-param` on a parameter (through its schema) renames the argument (Anthropic `betas`). Whole non-object bodies and `false` were not seen | M24 superseded; M48 stands | **40-R1** (the parameter placement); 37-R1 inactive |
+| Q22 | Does Stainless read `style`/`explode`? | **Unconfirmed: fallback kept.** No source mentions them. Query encoding is described only by `query_settings`, and the bracket diagnostics key on a `[]` in the parameter name | — | none (38-R1 inactive) |
+| Q23 | The TypeScript type of `x-stainless-empty-object` | **Partly** (Cloudflare, compared against a nearby spec, extension checked). A named empty interface (`export interface Everyone {}`) in both the response type and the `…Param` type, not `Record<string, never>` | the T39 fallback is superseded | **39-R1** |
+| Q24 | Auth: an `apiKey` in the query; the header order of several schemes | **Partly.** `in: query` is documented, but no TypeScript output was found. Anthropic merges the API-key header first, then the bearer token; the rule behind the order is unconfirmed. Inputs for T42: per-endpoint security is the default from edition 2026-01-30, and openai-node passes a `__security` marker on each request | the T42 fallbacks stand | none (42-R1 inactive) |
+| Q25 | Page classes; is plain `list` auto-paginated? | **Partly.** A page class is the PascalCased scheme `name` (the Knock config against knock-node). The pagination guide names only `list_`, but the config reference matches every method, and real configs opt plain `list` out with `paginated: false`, so `list` is matched | the T43 fallback stands | none (43-R1 inactive) |
+| Q26 | Does the default initialism set upper-case `PDF`? | **Confirmed: no.** The documented default set has no `pdf` | D53 applies as planned | T45 derives `custom_casings` |
+| Q27 | The benchmark spec's licence | **Confirmed.** `cloudflare/api-schemas` is BSD-3-Clause, so it is usable with its copyright notice kept | — | T47 uses Cloudflare's spec |
+| Q28 | `allOf` composition in TypeScript: `extends` or `&` | **Partly.** A model entry is composed with `extends` (the requirements page; openai-node `ResponseFunctionToolCallItem extends ResponseFunctionToolCall`). With no model entry, the parts are flattened into one object. No `&` was observed | the T28 fallback stands | none (28-R1 inactive) |
+| Q29 | `param_model` in TypeScript | **Partly.** Documented as generating conversion utilities from the response model to its param model. No TypeScript use was found, and the Anthropic SDK has no such helper | the T29 fallback stands | none (29-R1 inactive) |
+| Q30 | Plural initialisms in union variant titles | **Open.** The editions reference shows one example, the title `CustomerPOBox` written `CustomerPoBox`, so a capital run before a lower-case letter splits. No source shows a title with a plural initialism (`URLs`, `APIs`, `iOS`, `Card3DS`) | stainlex writes `UrLs`, `ApIs`, `IOs`, `Card3Ds` (`ModelNamingService.resolveTitleName`, pinned by a test; UNCONFIRMED, D38) | a variant member named differently from Stainless; fixable with `x-stainless-variantName` |
+| Q31 | Do a params model's own fields map their models to params models? | **Open.** No source shows how Stainless writes the fields of a `param_model` target. A model-typed field of a params model (`CardParam.holder`) may name the model its schema names, or that model's own params model | stainlex writes a declared model as its spec authors it, in every position, so `CardParam.holder` is `Person` even when `Person` has a params model; only a reference a request position names is swapped (`TypePositionService`; UNCONFIRMED, D38; pinned by a test) | a request field typed by a params model's own field that Stainless writes differently; fixable by swapping inside params models |
+| Q32 | How does Stainless write an index signature that a property or a composed base's index breaks? | **Open.** `additionalProperties: true` beside properties gives `[k: string]: unknown` (Q19, confirmed). No source shows a typed index that a property, an inherited property or a composed model's own index does not fit | stainlex widens the signature to `T` plus each uncovered property type of the object and of the models it composes, plus `null` for a nullable member and `undefined` for an optional one, so the declarations compile for a plain-`strict` consumer too; a property or extras no widening fits under a composed model's index (an optional child property under a base index without `undefined`, an integer beside string extras) is listed as `indexSignatureConflict`, owner F21 (M2), and so is extras beside a `oneOf` part (`IndexSignatureService`; UNCONFIRMED, D38; pinned by tests). N1 for M2: member types compare as written, so an enum literal against a `string` index is over-refused | an index signature Stainless writes narrower, wider or differently; fixable by changing the widening or the refusal |
+| Q33 | How does Stainless write a declared model whose schema is another declared model? | **Resolved 2026-11-05 ([D56](decision-log-phase-1.md)): the user keeps `type OnlyCard = Card`; no Stainless source confirms it, so it stays UNCONFIRMED.** Earlier text: the user was to choose the lone-`allOf` form. A lone `allOf` part or an `anyOf` of a declared model and `null` collapses to that model. No source shows Stainless's output for such a model. For an alias: the published Anthropic SDK writes a config alias model as a type alias (`export type MessageStreamEvent = RawMessageStreamEvent`), and only an alias can carry `\| null`. Against it, for the lone `allOf`: an `allOf` with a model entry is observed as `interface X extends Model { … }` ([TypeScript output observed](../03-stainless-reference/typescript-output-observed.md), the `allOf` row; Q28), which makes `interface OnlyCard extends Card {}` at least as well supported | stainlex writes `export type OnlyCard = Card` and `export type PrimaryCard = Card \| null` (`TypeDeclarationService.isTypeAliasType`; UNCONFIRMED, D38; pinned by a test). Until M1b task 48 it was refused as `nonObjectModel`. `anyOf [Card, null]` stays `Card \| null` whatever is chosen. Two models whose aliases lead back to each other are refused as `aliasCycle` | a model Stainless writes as an interface that `extends` the model, or inlines; fixable in `TypeDeclarationService` |
+
+**Recording the supersessions.** The superseded rulings, M14, M24, M30 in part, M55 and M76 in part,
+plus the task 23 and T39 fallbacks, are recorded here. The controller records them in the progress ledger,
+which this research did not edit.
+
+**At the M1b close (2026-11-04, task 48).** M1b closed no further question. The follow-ups Q11–Q29
+named ran in their owning tasks: 27-R2 (task 27), 33-R1, 33-R2 and 33-R3 (task 33), 36-R2 (task 36),
+39-R1 (task 39), 40-R1 and 40-R2 (task 40). Q30–Q32 stay open: no M1b task found a source for them.
+Task 48 added Q33.
+
+**Q33 resolved (2026-11-05).** The user kept `type OnlyCard = Card` for the lone-`allOf` form
+([D56](decision-log-phase-1.md)). Q30–Q32 stay open.
 
 
 

@@ -1,0 +1,25 @@
+fixture: client-core
+description: 'F12 acceptance 3: a 429 with retry-after-ms 1500 waits 1.5 s, and a 429 with retry-after 120 (over 60 s) is ignored for the 0.5 s backoff.'
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards/c1
+    responses:
+      - { action: respond, status: 429, headers: { retry-after-ms: '1500' } }
+      - { action: respond, status: 200, body: { id: c1 } }
+      - { action: respond, status: 429, headers: { retry-after: '120' } }
+      - { action: respond, status: 200, body: { id: c1 } }
+calls:
+  - { target: cards.retrieve, args: { card_id: c1 }, mode: await }
+  - { target: cards.retrieve, args: { card_id: c1 }, mode: await }
+expect:
+  requests:
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+  gaps:
+    - { from: 0, to: 1, kind: directed, baseMs: 1500 }
+    - { from: 2, to: 3, kind: backoff, baseMs: 500 }
+  outcomes: [{ result: { id: c1 } }, { result: { id: c1 } }]
+divergences: []

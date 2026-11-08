@@ -1,0 +1,7 @@
+fixture: basic
+description: A file name that is not a valid id.
+client: {}
+routes: []
+calls: []
+expect: { requests: [], outcomes: [] }
+divergences: []

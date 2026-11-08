@@ -183,6 +183,38 @@ schema; and `continue_on_empty_items` on an `offset` or `page_number` scheme wit
 at the key since the M1b final fix wave (I1): the scheme still pages, and an empty page stops it, so
 the SDK never requests forever.
 
+**M2a status** (2026-11-07, protocol tasks 53–55). This supersedes the "Still to build" line above for the
+alias and `max_per_page`, which are built; Python and Go stay open.
+- **`Pagination/MissingProperty`** (Error) is raised at `pagination[<i>].response` or `.request` when no
+  property carries `items`, or a purpose the kind needs to form its next request. It replaces
+  `Config/NotYetHonoured` in exactly that case (task 53; trigger UNCONFIRMED, S9 says "ambiguous property").
+- **Spec-schema keys.** `x-stainless-pagination-property` keys other than `purpose` on a spec schema stay
+  `Config/NotYetHonoured` (Note), so nothing is silent (P1). Honouring them moves to M3 (OD-7): schemes are
+  built once while the overlay needs a per-method schema, and a spec-wide match by wire name is ambiguous.
+- **The `<Items>Page` alias** (task 54). Each list method's resource file declares
+  `export type <Items>Page = <Scheme><<Item>>`, exported from the resource namespace and the resources index;
+  a client method's alias goes in `top-level.ts`. The claim is per resource file: the first scheme for an
+  item takes the alias, and a later scheme for the same item in that file gets none and a `Name/Collision`
+  Warning (OD-11, UNCONFIRMED). A declared model of the alias's name is `Model/GeneratedNameClash` (Error),
+  and an inline item type gets no alias. A `max_per_page` field's doc starts "The most items one page can
+  hold."
+- **Kept refused, with owners.** T43-a (a method a scheme would page whose response is unwrapped) stays
+  `Config/NotYetHonoured` (Error), owner F13 (M2-Q39). `continue_on_empty_items` on an `offset` or
+  `page_number` scheme with no stop field stays refused (I1), owner F13: honouring it needs a documented stop
+  rule.
+- **Conformance** (task 55). The `pagination` row holds 14 scenarios over the fixtures `pagination` (one
+  scheme per item, so no OD-11 Warning) and `pagination-single`: `f13-acceptance-1`, `-2`, `-3`, `-4-a`,
+  `-4-b`, `-5`, and `f13-offset`, `-page-number`, `-fake-page`, `-body-location`, `-backward`,
+  `-page-error-retried`, `-auto-equals-manual` and `-cursor-url-query-authoritative`. Each passed on its
+  first run and was proved to bite by a reverted mutation. Contract 4 (`getNextPage()` past the last page
+  throws) needs a call shape the `pages` mode lacks, so the TypeScript writer test proves it. The writer's
+  `f13-acceptance-N` tests are renamed descriptively (D66).
+- **`wire.models.list.page-result`** stays an expected parity failure, and is not promoted. Read
+  statically (task 55 ran no parity): the derived parity `stainless.yml` has no `pagination` block, so the
+  generated `models.list` returns the plain body, while the reference returns a `Page` whose JSON also
+  carries `options`, `response` and `body`. The gap is the parity config's M2 widening (derivation log, M2
+  row), owner the parity gate, not F13.
+
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md),

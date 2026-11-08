@@ -1,0 +1,109 @@
+import { type IJsonObject, isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
+
+import { isParamsField } from '../constants/parameter-presence.constant.js';
+import { isSpreadBody } from '../constants/whole-body-placement.constant.js';
+import { ModelWireUse } from '../enums/model-wire-use.enum.js';
+import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
+import type { IMethodModel } from '../interfaces/i-method-model.js';
+import type { IModelDefinition } from '../interfaces/i-model-definition.js';
+import type { IReadOnlyExampleField } from '../interfaces/i-read-only-example-field.js';
+import type { IReadOnlyStripOutcome } from '../interfaces/i-read-only-strip-outcome.js';
+import type { IReadOnlyStripWalk } from '../interfaces/i-read-only-strip-walk.js';
+import type { TypeReference } from '../interfaces/i-type-reference.js';
+
+/**
+ * Takes the read-only fields out of a README example's params, so the example calls the method
+ * with only what its request type takes (F34, TS-2).
+ *
+ * @remarks
+ * A model used on both sides of the wire (`ModelWireUse.both`) is written as `X` for what the API
+ * returns and `XParam` for what a caller sends, and `XParam` has no read-only field, so an example
+ * that sets one would not compile. A model used on one side keeps its one type, read-only fields
+ * included, so its example is left as written. The walk follows params fields typed as a model, or
+ * an array of one, through their properties to any depth; a union, an inline object and a body
+ * spread into its variants are left as written.
+ */
+export class ReadmeReadOnlyService {
+  /**
+   * Removes the read-only fields from the params of an example of a method.
+   *
+   * @param method - the method the example calls.
+   * @param params - the example's params, by wire name.
+   * @param models - every declared model.
+   * @returns the params without the read-only fields, and the fields removed.
+   */
+  stripReadOnlyFields(
+    method: IMethodModel,
+    params: IJsonObject,
+    models: readonly IModelDefinition[],
+  ): IReadOnlyStripOutcome {
+    const dropped: IReadOnlyExampleField[] = [];
+    const entries = Object.entries(params).map(([wireName, value]): [string, JsonValue] => {
+      const parameter = method.parameters.find((candidate) => candidate.wireName === wireName);
+      return parameter !== undefined && isParamsField(parameter) && !isSpreadBody(method, parameter)
+        ? [wireName, this.stripValue(value, parameter.type, { models, path: [wireName] }, dropped)]
+        : [wireName, value];
+    });
+    const kept: IJsonObject = Object.fromEntries(entries);
+    return { params: kept, dropped };
+  }
+
+  /**
+   * Strips one value against its type.
+   *
+   * @param value - the example's value.
+   * @param type - the type the request gives it.
+   * @param walk - the models and the path of the value from the params field.
+   * @param dropped - collects each field taken out.
+   */
+  private stripValue(
+    value: JsonValue,
+    type: TypeReference,
+    walk: IReadOnlyStripWalk,
+    dropped: IReadOnlyExampleField[],
+  ): JsonValue {
+    if (type.kind === TypeReferenceKind.array && isJsonArray(value)) {
+      return value.map((item) => this.stripValue(item, type.items, walk, dropped));
+    }
+    const model =
+      type.kind === TypeReferenceKind.model
+        ? walk.models.find(({ name }) => name === type.name)
+        : undefined;
+    return model !== undefined && isJsonObject(value)
+      ? this.stripModelFields(value, model, walk, dropped)
+      : value;
+  }
+
+  /**
+   * Strips the fields of an object typed as a model: a read-only field of a model used on both sides
+   * is taken out, and every other field is stripped against its own type.
+   *
+   * @param value - the example's object.
+   * @param model - the model that types it.
+   * @param walk - the models and the path of the object from the params field.
+   * @param dropped - collects each field taken out.
+   */
+  private stripModelFields(
+    value: IJsonObject,
+    model: IModelDefinition,
+    walk: IReadOnlyStripWalk,
+    dropped: IReadOnlyExampleField[],
+  ): IJsonObject {
+    const entries: Array<[string, JsonValue]> = [];
+    for (const [wireName, field] of Object.entries(value)) {
+      const property = model.properties.find((candidate) => candidate.wireName === wireName);
+      const path = [...walk.path, wireName];
+      if (property?.isReadOnly === true && model.wireUse === ModelWireUse.both) {
+        dropped.push({ path, modelName: model.name });
+      } else {
+        entries.push([
+          wireName,
+          property === undefined
+            ? field
+            : this.stripValue(field, property.type, { ...walk, path }, dropped),
+        ]);
+      }
+    }
+    return Object.fromEntries(entries);
+  }
+}

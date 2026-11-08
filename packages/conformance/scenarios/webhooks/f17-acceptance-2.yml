@@ -1,0 +1,17 @@
+fixture: webhooks
+description: 'F17 acceptance 2: a signature header holding a stale signature then a valid one is accepted; the key is the per-call secret.'
+client: {}
+routes: []
+calls:
+  - target: webhooks.unwrap
+    args: { secret: whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw }
+    webhook:
+      secret: whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw
+      payload: '{"type":"card.created","id":"card_2"}'
+      timestampOffsetSeconds: 0
+      signatures: [stale, valid]
+    mode: await
+expect:
+  requests: []
+  outcomes: [{ result: { type: card.created, id: card_2 } }]
+divergences: []

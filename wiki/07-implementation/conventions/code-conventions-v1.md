@@ -236,3 +236,89 @@ not covered by this ruling. Compute the value once in the caller and pass it in.
 - [Naming conventions](naming-conventions-v1.md): what to call things, once you know where they go
 - [Phase 1 plan](../phase-1-plan-v1.md): §5, the engineering-standards table these conventions implement
 - [Architecture v2](../architecture-v2.md): the packages and their ports
+
+## Amendment, 2026-11-06 (M2a step 0, D61, D71)
+
+This amends §0 above; the text above stays as written.
+- The runtime reference is `@anthropic-ai/sdk` 0.85.0 (D61), not lithic-node v0.143.0.
+- "Copied into customers' SDKs, with only two placeholder class names renamed" now reads: **copied with three
+  placeholder names renamed** (`StainlexClient`, `StainlexError`, and `BaseStainlexClient` to `Base<Client>`),
+  **and one templated file**. The templated file is `client-base.ts`, whose named value slots the writer fills
+  from the SDK model and writes into the generated `src/client.ts`; it is never shipped as its own file.
+- The runtime ESLint block also covers `client-base.ts`.
+- The §1 rows for the new adapter suffixes, and their placement checks, are added by the M2a harness plan;
+  the sentence on several `*.module.ts` files a package is added by foundation task 3, below.
+
+## Amendment, 2026-11-06 (M2a foundation task 3, R33)
+
+This amends the §1 `*.module.ts` row; the text above stays as written. A package whose wiring passes the file
+cap splits it across several `*.module.ts` files at `src/`, each exporting one `create…` function. Only the
+entry module (`create…Module`) is exported from `index.ts`. The placement checker already accepts any
+`*.module.ts` at a package root, so it does not change. `sdk-model` is the first split:
+`sdk-model-schema.module.ts` exports `createSchemaModelServices`.
+
+## Amendment, 2026-11-06 (M2a foundation task 6, ledger issue P-flake)
+
+This amends §6 and §8; the text above stays as written. **A spec that starts a real process through
+`ChildProcessService` (`run` or `launch`), Prism included, and then waits on it against a clock (a start-up
+limit, a command time limit, a kill grace, a "within N seconds" assertion) is listed in `processSpecs` in
+`vitest.config.ts`.** That list is the `unit-process` Vitest project, and `unit` excludes it. `pnpm test` (so
+`pnpm check`) and every package's `test` script run both projects. `unit-process` runs after every `unit`
+file has finished (`sequence.groupOrder: 1`), one file at a time in a single fork.
+
+- **Why:** under the parallel `unit` run, the tsc-compiling acceptance specs take every core. A Prism start
+  or a Jest run then outlasted its limit, and `prism.mock-server.spec.ts` and
+  `check-command-runner.service.spec.ts` timed out in 2 of 3 full runs while passing alone. Raising the
+  limits would only hide that.
+- **Not listed:** a spec that runs a process to completion only for its output, under no limit of its own
+  beyond the project `testTimeout` (30 s). Examples are `spawnSync` of tsc in a target acceptance spec and a
+  `tools/` script. Those specs stay parallel, because they are the CPU load, not its victims, and listing them
+  would serialise several minutes of compiling (about 700 s of test time across the target acceptance specs).
+  Their exposure is the 30 s `testTimeout` alone. If one of them ever times out in a full run, the remedy is
+  to cap `unit`'s worker count (`poolOptions.forks.maxForks`), not to list it here or raise the timeout.
+  **Amended 2026-11-06 (M2 overnight decision OD-3):** the `unit` `testTimeout` is 90 s. The cap-the-workers
+  remedy assumes the suite's own workers are the load; with several M2 worktrees building and testing on one
+  machine the load is external, a 20 s tsc compile measured 36 s, and capping `unit` would not help. A hung test is
+  still caught, 60 s later.
+- **Ctrl-C under a test runner (POSIX).** A process started through `ChildProcessService` leads its own
+  process group, so a terminal's Ctrl-C does not reach it. The CLI ends it: its first SIGINT or SIGTERM
+  calls `stop` (`stopAll`), and a repeat calls `kill` (`killAllNow`) (`CliProgramService.runStoppingOnSignals`,
+  covered by `cli-program.service.spec.ts`). A test harness has no such handler, so an interrupted
+  `unit-process`, e2e or parity run on Linux or macOS can leave Prism or a check command running. Kill it by
+  hand. Windows is unaffected.
+- **The mock-server package spawns nothing** (G47-I6). Its spec uses a fake `IProcessLauncher`. Real Prism
+  is exercised in `@stainlex/core`, which binds the launcher (`prism-launch.acceptance.spec.ts`).
+
+## Amendment, 2026-11-07 (M2a harness task 19)
+
+This amends §1; the text above stays as written. The rows below are already in
+`tools/check-file-placement.mjs` (harness tasks 11, 16 and 18); this page now states them.
+
+| Filename | Folder | Holds |
+|---|---|---|
+| `*.scripted-server.ts` | `services/` | an `IScriptedServer` adapter, e.g. `node.scripted-server.ts` in `@stainlex/conformance`: the localhost server a conformance scenario scripts |
+| `*.conformance-driver.ts` | `services/` | a target's `IConformanceDriver` (the writer-kit port), e.g. `typescript.conformance-driver.ts` |
+| `*.driver-runner.ts` | `services/` | an `IDriverRunner` adapter, e.g. `child-process.driver-runner.ts` |
+
+- **`IDriverRunner` is bound in core.** The port lives in `@stainlex/conformance`
+  (`ports/driver-runner.port.ts`); `createStainlexCore` binds it to `ChildProcessDriverRunner`, which runs the
+  driver through core's single `ChildProcessService`, so `stop` and `kill` reach it.
+- **`packages/targets/*/conformance/` is a template, under the runtime rule.** It holds a target's
+  conformance driver, compiled beside a generated SDK where no `@stainlex/*` package exists. Like
+  `runtime/`, it is exempt from the placement table, and a non-spec file there may import no `@stainlex/*`
+  package and nothing outside its own `conformance/` tree. Its specs are exempt, as under `src/`.
+- **Data, not source, sits outside placement.** `packages/conformance/scenarios/<row>/<id>.yml` (the
+  scenarios), `packages/conformance/fixtures/<name>/` (the fixtures: `openapi.yml`, `stainless.yml` and
+  `.stainless/workspace.json`) and `packages/conformance/.fixtures/` (the SDKs and drivers built from them on
+  every run, git-ignored, D78) are not under `src/`, so the placement table does not apply to them; the
+  checker also skips any `.fixtures` directory. Their layout is the scenario loader's rule, on the
+  [harness plan](../phase-1/m2a-harness-plan-v1.md#adding-a-scenario).
+## Amendment, 2026-11-07 (M2b step 0, task 60)
+
+This amends §0 (**SDK runtime files**); the text above stays as written, as does the
+[2026-11-06 amendment in architecture v2](../architecture-v2.md#amendment-2026-11-06-m2a-step-0-d61-d71).
+- The runtime files that are **templated** rather than copied byte for byte are, after M2b: `client-base.ts` and
+  `internal/utils/query.ts` (M2a), and `internal/uploads.ts` and `core/streaming.ts` (M2b). See the
+  [architecture v2 amendment of the same date](../architecture-v2.md#amendment-2026-11-07-m2b-step-0-task-60).
+- A templated runtime file follows §0's runtime ESLint block like any other runtime file: correctness rules on,
+  naming and size rules off, excluded from the placement checker.

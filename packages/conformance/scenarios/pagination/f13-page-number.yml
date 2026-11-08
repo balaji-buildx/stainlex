@@ -1,0 +1,18 @@
+fixture: pagination
+description: 'F13 contract 2, page_number: the next page is the requested page plus one, and the stated page count, not an empty page, ends the list.'
+client: {}
+routes:
+  - method: GET
+    path: /invoices
+    responses:
+      - { action: respond, status: 200, body: { data: [{ id: inv_1 }], total_pages: 3 } }
+      - { action: respond, status: 200, body: { data: [{ id: inv_2 }], total_pages: 3 } }
+      - { action: respond, status: 200, body: { data: [{ id: inv_3 }], total_pages: 3 } }
+calls: [{ target: invoices.list, args: { page: 1 }, mode: iterateAll }]
+expect:
+  requests:
+    - { method: GET, path: /invoices, rawQuery: page=1 }
+    - { method: GET, path: /invoices, rawQuery: page=2 }
+    - { method: GET, path: /invoices, rawQuery: page=3 }
+  outcomes: [{ result: [{ id: inv_1 }, { id: inv_2 }, { id: inv_3 }] }]
+divergences: []

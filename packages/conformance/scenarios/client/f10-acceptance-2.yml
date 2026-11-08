@@ -1,0 +1,9 @@
+fixture: client-core
+description: 'F10 acceptance 2: with neither an api_key argument nor ACME_API_KEY, construction fails, naming the variable, and nothing is sent.'
+client: {}
+routes: []
+calls: [{ target: cards.retrieve, args: { card_id: c1 }, mode: await }]
+expect:
+  requests: []
+  outcomes: [{ error: { kind: client, message: { pattern: ACME_API_KEY } } }]
+divergences: []

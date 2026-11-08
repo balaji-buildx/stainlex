@@ -1,16 +1,11 @@
-import type { IQuerySettingsConfig } from '@stainlex/config';
-
-import { QueryValueShape } from '../enums/query-value-shape.enum.js';
+import { ArrayFormat } from '../enums/array-format.enum.js';
+import { NestedFormat } from '../enums/nested-format.enum.js';
 import type { IQueryStyleSent } from '../interfaces/i-query-style-sent.js';
 
-/**
- * What the SDK sends for each shape of query value: an array comma separated, an object as bracketed
- * keys (Stainless's defaults, `query_settings.array_format: comma` and `nested_format: brackets`),
- * anything else as a plain pair (F19).
- */
-export const queryStyleSentByShape: ReadonlyMap<QueryValueShape, IQueryStyleSent> = new Map([
+/** What the SDK sends for an array, by `query_settings.array_format` (F19 contract 1). */
+export const arrayStyleSentByFormat: ReadonlyMap<ArrayFormat, IQueryStyleSent> = new Map([
   [
-    QueryValueShape.array,
+    ArrayFormat.comma,
     {
       style: 'form',
       explode: false,
@@ -19,7 +14,38 @@ export const queryStyleSentByShape: ReadonlyMap<QueryValueShape, IQueryStyleSent
     },
   ],
   [
-    QueryValueShape.object,
+    ArrayFormat.repeat,
+    {
+      style: 'form',
+      explode: true,
+      description: 'the array is sent as one pair per item ({name}=a&{name}=b)',
+      fix: 'Use style: form with explode: true, or leave style and explode out.',
+    },
+  ],
+  [
+    ArrayFormat.indices,
+    {
+      style: null,
+      explode: null,
+      description: 'the array is sent with an index in each key ({name}[0]=a&{name}[1]=b)',
+      fix: 'Leave style and explode out: no OpenAPI style describes array_format: indices.',
+    },
+  ],
+  [
+    ArrayFormat.brackets,
+    {
+      style: null,
+      explode: null,
+      description: 'the array is sent with [] after each key ({name}[]=a&{name}[]=b)',
+      fix: 'Leave style and explode out: no OpenAPI style describes array_format: brackets.',
+    },
+  ],
+]);
+
+/** What the SDK sends for an object, by `query_settings.nested_format` (F19 contract 2). */
+export const objectStyleSentByFormat: ReadonlyMap<NestedFormat, IQueryStyleSent> = new Map([
+  [
+    NestedFormat.brackets,
     {
       style: 'deepObject',
       explode: true,
@@ -28,15 +54,23 @@ export const queryStyleSentByShape: ReadonlyMap<QueryValueShape, IQueryStyleSent
     },
   ],
   [
-    QueryValueShape.scalar,
+    NestedFormat.dots,
     {
-      style: 'form',
+      style: null,
       explode: null,
-      description: 'the value is sent as a plain {name}=value pair',
-      fix: 'Leave style and explode out.',
+      description: 'the object is sent as one dotted key per member ({name}.key=value)',
+      fix: 'Leave style and explode out: no OpenAPI style describes nested_format: dots.',
     },
   ],
 ]);
+
+/** What the SDK sends for a value that is neither an array nor an object, whatever the format. */
+export const scalarStyleSent: IQueryStyleSent = {
+  style: 'form',
+  explode: null,
+  description: 'the value is sent as a plain {name}=value pair',
+  fix: 'Leave style and explode out.',
+};
 
 /**
  * The styles read as exploded when a parameter writes no `explode`: `form`, whose OpenAPI default is
@@ -56,13 +90,4 @@ export const defaultStyleByLocation: ReadonlyMap<string, string> = new Map([
   ['cookie', 'form'],
   ['path', 'simple'],
   ['header', 'simple'],
-]);
-
-/**
- * The `query_settings` values that are Stainless's defaults, which the SDK sends, by key. Any other
- * value is refused until M2 (F19, ruling R22).
- */
-export const defaultQuerySettings: ReadonlyMap<keyof IQuerySettingsConfig, string> = new Map([
-  ['array_format', 'comma'],
-  ['nested_format', 'brackets'],
 ]);

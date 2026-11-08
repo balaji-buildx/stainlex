@@ -1,0 +1,7 @@
+fixture: basic
+description: The binary-hang-at-size case.
+client: {}
+routes: [{ method: GET, path: /a, responses: [{ action: binary, status: 200, binary: { size: 4096, chunkSize: 1024, hangAfterBytes: 4096 } }] }]
+calls: []
+expect: { requests: [], outcomes: [] }
+divergences: []

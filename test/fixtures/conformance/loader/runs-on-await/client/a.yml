@@ -1,0 +1,7 @@
+fixture: basic
+description: The runs-on-await case.
+client: {}
+routes: []
+calls: [{ target: accounts.list, mode: await }]
+expect: { requests: [], outcomes: [{ runs: [{}] }] }
+divergences: []

@@ -1,0 +1,29 @@
+fixture: streaming
+description: 'F14 acceptance 1: with a [DONE] done handler and a fallthrough yield, three JSON events followed by [DONE] yield exactly three items.'
+client: {}
+routes:
+  - method: POST
+    path: /messages
+    responses:
+      - action: chunks
+        status: 200
+        headers: { content-type: text/event-stream }
+        chunks:
+          - "data: {\"n\":1}\n\n"
+          - "data: {\"n\":2}\n\n"
+          - "data: {\"n\":3}\n\n"
+          - "data: [DONE]\n\n"
+calls:
+  - target: messages.create
+    args: { model: m1, stream: true }
+    mode: consumeStream
+expect:
+  requests:
+    - method: POST
+      path: /messages
+      rawQuery: ''
+      body: { json: { model: m1, stream: true } }
+      responseEnd: finished
+  outcomes: [{ result: [{ n: 1 }, { n: 2 }, { n: 3 }] }]
+  origins: [https://api.conformance.invalid]
+divergences: []

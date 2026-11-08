@@ -16,6 +16,7 @@ export type {
   OpenApiSchemaNode,
 } from './interfaces/i-openapi-schema.js';
 export type { OpenApiSecurityRequirement } from './interfaces/i-openapi-security-requirement.js';
+export type { IOpenApiOAuthFlow } from './interfaces/i-openapi-oauth-flow.js';
 export type { IOpenApiSecurityScheme } from './interfaces/i-openapi-security-scheme.js';
 export type { IBundledSpec } from './interfaces/i-bundled-spec.js';
 export type { IConfigOrigin } from './interfaces/i-config-origin.js';
@@ -26,7 +27,7 @@ export type { ISpecDocument } from './interfaces/i-spec-document.js';
 export type { ISpecLoadRequest } from './interfaces/i-spec-load-request.js';
 export type { ISpecSourceFile } from './interfaces/i-spec-source-file.js';
 export { listForbiddenPropertySets } from './constants/forbidden-property-set.constant.js';
-export { isRequestReadOnly } from './constants/read-only-marker.constant.js';
+export { isRequestReadOnly, isResponseWriteOnly } from './constants/read-only-marker.constant.js';
 export { createOpenapiModule } from './openapi.module.js';
 export { InputHashService } from './services/input-hash.service.js';
 export { NodeRemoteDocumentFetcher } from './services/node.remote-document-fetcher.js';

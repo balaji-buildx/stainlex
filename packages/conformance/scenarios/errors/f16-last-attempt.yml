@@ -1,0 +1,18 @@
+fixture: client-core
+description: "F16 contract 4: an error is raised only after the retries run out, and it is the last attempt's, so 503, 503, 404 raises not_found."
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards/c1
+    responses:
+      - { action: respond, status: 503 }
+      - { action: respond, status: 503 }
+      - { action: respond, status: 404 }
+calls: [{ target: cards.retrieve, args: { card_id: c1 }, mode: await }]
+expect:
+  requests:
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+  outcomes: [{ error: { kind: status, status: 404, errorClass: not_found } }]
+divergences: []

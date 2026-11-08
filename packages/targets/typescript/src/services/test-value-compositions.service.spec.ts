@@ -29,6 +29,7 @@ import { ScalarValueService } from './scalar-value.service.js';
 import { TestValueFindingService } from './test-value-finding.service.js';
 import { FieldSelectionService } from './field-selection.service.js';
 import { ObjectVariantService } from './object-variant.service.js';
+import { TestValueListService } from './test-value-list.service.js';
 import { TestValueObjectService } from './test-value-object.service.js';
 import { testValueParts } from './test-value.spec-support.js';
 import { TestValueService } from './test-value.service.js';
@@ -38,7 +39,9 @@ import { TypeScriptNamingService } from './typescript-naming.service.js';
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/sdk-model/test-values/', import.meta.url),
 );
-const typePositionService = new TypePositionService();
+const typePositionService = new TypePositionService(
+  new TypeScriptNamingService(new ModelNamingService()),
+);
 const composedTypeService = new ComposedTypeService(
   typePositionService,
   new IndexSignatureService(),
@@ -57,9 +60,14 @@ const parts: ITestValueParts = {
   objectVariantService: new ObjectVariantService(),
   testValueEntryService: testValueParts.testValueEntryService,
   testValueVariantService: testValueParts.testValueVariantService,
+  testValueMatchService: testValueParts.testValueMatchService,
   testValueOmissionService: testValueParts.testValueOmissionService,
 };
-const service = new TestValueService(parts, new TestValueObjectService(parts));
+const service = new TestValueService(
+  parts,
+  new TestValueObjectService(parts),
+  new TestValueListService(parts),
+);
 
 /** Builds the SDK model of the test-values fixture, for a context that finds no shape. */
 async function buildContext(): Promise<ITestValueContext> {

@@ -1,0 +1,116 @@
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+client_settings:
+  idempotency:
+    header: Idempotency-Key
+# One scheme per item, so every list gets its own <Items>Page alias and none is a Name/Collision (OD-11).
+pagination:
+  - name: cursor_id_page
+    type: cursor_id
+    request:
+      starting_after:
+        { type: string, x-stainless-pagination-property: { purpose: next_cursor_id_param } }
+      ending_before:
+        { type: string, x-stainless-pagination-property: { purpose: previous_cursor_id_param } }
+    response:
+      data:
+        type: array
+        x-stainless-pagination-property: { purpose: items }
+        items:
+          type: object
+          properties:
+            id: { type: string, x-stainless-pagination-property: { purpose: cursor_item_id } }
+      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }
+  - name: cursor_page
+    type: cursor
+    request:
+      after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
+      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }
+  - name: link_page
+    type: cursor_url
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      next:
+        {
+          type: string,
+          x-stainless-pagination-property: { purpose: cursor_url_field, from_header: Link },
+        }
+  - name: offset_page
+    type: offset
+    request:
+      offset: { type: integer, x-stainless-pagination-property: { purpose: offset_count_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      total:
+        { type: integer, x-stainless-pagination-property: { purpose: offset_total_count_field } }
+  - name: numbered_page
+    type: page_number
+    request:
+      page: { type: integer, x-stainless-pagination-property: { purpose: page_number_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      total_pages:
+        { type: integer, x-stainless-pagination-property: { purpose: total_page_count_field } }
+  - name: single_page
+    type: fake_page
+    response:
+      items:
+        {
+          type: array,
+          x-stainless-pagination-property: { purpose: items, is_top_level_array: true },
+        }
+  - name: search_page
+    type: cursor
+    param_location: body
+    request:
+      cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
+  - name: continuing_page
+    type: cursor
+    continue_on_empty_items: true
+    request:
+      after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
+resources:
+  cards:
+    models: { card: Card }
+    methods:
+      list: { endpoint: get /cards, paginated: cursor_id_page }
+  accounts:
+    models: { account: Account }
+    methods:
+      list: { endpoint: get /accounts, paginated: cursor_page }
+  transfers:
+    models: { transfer: Transfer }
+    methods:
+      list: { endpoint: get /transfers, paginated: link_page }
+  payouts:
+    models: { payout: Payout }
+    methods:
+      list: { endpoint: get /payouts, paginated: offset_page }
+  invoices:
+    models: { invoice: Invoice }
+    methods:
+      list: { endpoint: get /invoices, paginated: numbered_page }
+  events:
+    models: { event: Event }
+    methods:
+      list: { endpoint: get /events, paginated: single_page }
+  charges:
+    models: { charge: Charge }
+    methods:
+      search: { endpoint: post /charges/search, paginated: search_page }
+  refunds:
+    models: { refund: Refund }
+    methods:
+      list: { endpoint: get /refunds, paginated: continuing_page }
+targets:
+  typescript: { package_name: conformance-pagination }

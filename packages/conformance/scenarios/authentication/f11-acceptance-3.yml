@@ -1,0 +1,16 @@
+fixture: auth
+description: 'F11 acceptance 3: with no credentials, an operation whose security is [{}, {ApiKeyAuth: []}] sends no auth header and succeeds.'
+client: {}
+routes:
+  - method: GET
+    path: /records
+    responses: [{ action: respond, status: 200, body: [{ id: r1 }] }]
+calls: [{ target: records.list, mode: await }]
+expect:
+  requests:
+    - method: GET
+      path: /records
+      rawQuery: ''
+      headers: { x-api-key: { absent: true }, authorization: { absent: true } }
+  outcomes: [{ result: [{ id: r1 }] }]
+divergences: []

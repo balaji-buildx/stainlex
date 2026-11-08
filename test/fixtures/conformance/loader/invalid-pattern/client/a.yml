@@ -1,0 +1,7 @@
+fixture: basic
+description: The invalid-pattern case.
+client: {}
+routes: []
+calls: []
+expect: { requests: [{ method: GET, path: /a, headers: { x-id: { pattern: '(' } } }], outcomes: [] }
+divergences: []

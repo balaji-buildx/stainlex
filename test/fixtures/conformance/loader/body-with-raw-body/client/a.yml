@@ -1,0 +1,7 @@
+fixture: basic
+description: The body-with-raw-body case.
+client: {}
+routes: [{ method: GET, path: /a, responses: [{ action: respond, status: 200, body: {}, rawBody: x }] }]
+calls: []
+expect: { requests: [], outcomes: [] }
+divergences: []

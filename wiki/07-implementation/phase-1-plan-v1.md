@@ -327,3 +327,48 @@ corrections record where M1 ended against this plan.
   Prism, `lint` and `build` agree, and two builds are byte-identical. The Anthropic 0.85.0 parity cases
   (task 45), the Atoa check outside the repository (task 46) and the
   [benchmark](phase-1/m1b-benchmark-v1.md) (task 47, numbers provisional) stand beside it.
+
+## Errata (M2a step 0, 2026-11-06)
+
+- **§5, M2 scope and build order.** M2 is three stacked milestones, M2a, M2b and M2c, not one (D60). The build
+  order above is realised across them: M2a is the quick wins, the minimal F20 harness, the runtime restructure,
+  then F10, F12, F16, F11, F19, F13 and F18; M2b is F15, F14, F17 and the F20 completion; M2c is F21, F34 and
+  F35 ([D60](../06-decisions/decision-log-phase-1-m2.md), [M2 design](phase-1/m2-design-v1.md) §4). The runtime
+  reference is Anthropic 0.85.0 (D61).
+- **§8 verification.** M2's proof gate is D64's: `stainlex conformance --target typescript` green on Node 24
+  with the matrix gaps recorded, and the Anthropic 0.85.0 `tests/api-resources` compile case. The Cloudflare
+  benchmark is reported, not a gate. This replaces the M2 acceptance in §5 above.
+
+## Errata (M2 close, 2026-11-08, M2c task 139)
+
+M2 is built (D60, D64) on `m2c-typescript`. These corrections record where it ended against this plan. The proof is
+task 137's: `stainlex conformance --target typescript` passes 119 of 119 with no uncovered row, parity at `m2` passes
+49 with 0 failed and 3 skipped, and e2e passes 175 of 175 (`1821d247`, `14287f47`; the
+[parity gate plan](phase-1/parity-gate-plan-v1.md) §15 explains the tally). The Cloudflare benchmark is reported, not a
+gate (D64); it is recorded by task 138 on the [M1b benchmark page](phase-1/m1b-benchmark-v1.md).
+
+- **Refusal owners (TS-4, TS-10).** No kind names an `(M2)` owner any more.
+  - Task 116 (`74d65d63`) re-owned the F21 kinds with no source to `F21 (phase 2)`, adding `duplicateParamsField` and
+    `indexSignatureConflict` (the nine Cloudflare refusals, OD-60), and `namingOverride` to `F7 (phase 2)`.
+  - `fileInDeclaredModel` went to `F15 (phase 2)`.
+  - `emptyUnion` is no longer a blanket refusal: a holder that can be omitted is omitted, and an empty union where
+    nothing can be omitted is refused, owner `F21 (phase 2)` (OD-72, `d1de62e6`).
+  - Task 139a (`08e048be`, OD-62) re-owned the other 16, plus the sdk-model's `F8 (M2)` text: F10 ×3, F11 ×4, F17 ×2,
+    F19 ×2 and `testValue` (F35) to phase 2, and F14 WebSocket ×3 and `paginatedMultipartBody` (F15) to M3.
+- **TS-1, the compile case's excluded files.** The plan excluded two files, `MessageStream.test.ts` and
+  `BetaMessageStream.test.ts`, which test hand-written `src/lib` helpers (F37). The case excludes three: OD-51.1 adds
+  `completions.test.ts`, because the reference `api.md` has no Completions resource. It compiles 9 of 12 files at 0
+  errors (task 135).
+- **M2c decisions that changed this plan.**
+  - OD-45: the Anthropic pin is widened and Cloudflare is fetched as evidence.
+  - OD-51: the compile build runs with `--skip-tests`, and the parity amendment is §15.
+  - OD-53: `targets.node` documents the keys of `targets.typescript`.
+  - OD-56: `index.ts` does not re-export `Logger` and `LogLevel`, as the reference does not.
+  - OD-59: a header the client always sends is left out of params.
+  - OD-62: the 16 further refusals above.
+  - OD-67: an undescribed params field is written bare, as Cloudflare does, reversing the plan's `Path param:` prefix.
+  - OD-68: e2e files run one at a time.
+  - OD-73: a pnpm SDK declines `@scarf/scarf` in its own `pnpm-workspace.yaml`.
+  - OD-74: three README keys go to M3.
+  - OD-75: the parity config derives a `pagination` block.
+  - CP4 planned a final tally of 44 / 3 (+5); the branch shows 49 / 3 (+10), explained in §15.

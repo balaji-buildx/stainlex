@@ -1,0 +1,7 @@
+fixture: basic
+description: The second of two scenarios with one id.
+client: {}
+routes: []
+calls: []
+expect: { requests: [], outcomes: [] }
+divergences: []

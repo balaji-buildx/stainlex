@@ -58,6 +58,12 @@ guarantees.
 | Idempotency key | `stainless-retry-<uuid>` on every non-GET request, in the configured header | [C] | F12 |
 | Query encoding | Nested objects as brackets, arrays as comma-separated | [R] | [F19](../02-spec/f19-serialisation-and-presence.md) |
 
+**Note, 2026-11-07 (M2a task 30), beside the idempotency row.** The observed form of the key is
+`stainless-node-retry-<uuid4>`, not the docs' `stainless-retry-<uuid>`: Anthropic's TypeScript SDK 0.85.0 writes
+it ([evidence row 4](typescript-output-observed.md#m2a-runtime-evidence-2026-11-06); `client.ts:507`), and the
+conformance scenario `f12-acceptance-5` asserts `^stainless-node-retry-` against stainlex's TypeScript SDK. The
+docs' text in the row stays as recorded.
+
 ## Authentication
 
 - **Where it comes from.** The spec's `security` and `securitySchemes`, which can be overridden in config.
@@ -254,3 +260,11 @@ mechanism but never phones home ([P8](../01-principles/principles.md)). Owner: F
 - Strict validation in Python.
 - Per-language default timeouts for PHP and C#.
 - The purpose of `client_settings.response_headers`.
+
+**Status note, 2026-11-06 (M2a step 0).**
+- The open item "TypeScript `defaultHeaders` and `defaultQuery` options" is **resolved**: Anthropic's TypeScript
+  SDK 0.85.0 has both as public client options
+  ([evidence rows 3 and 10](typescript-output-observed.md#m2a-runtime-evidence-2026-11-06)).
+- The idempotency row above records the docs' `stainless-retry-<uuid>`. The code form observed in the TypeScript
+  SDK is `stainless-node-retry-<uuid4>`, sent on non-GET requests only (evidence row 4; `client.ts:507`). The
+  docs' text stays as recorded.

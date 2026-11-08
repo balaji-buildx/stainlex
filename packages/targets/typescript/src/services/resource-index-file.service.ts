@@ -1,7 +1,9 @@
 import { posix } from 'node:path';
 
 import type { ISdkModel } from '@stainlex/sdk-model';
+import type { IOutputFile } from '@stainlex/writer-kit';
 
+import type { IResourceIndexFileParts } from '../interfaces/i-resource-index-file-parts.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
@@ -9,30 +11,24 @@ import {
   resourceIndexFilePath,
   topLevelFilePath,
 } from '../constants/resource-file-paths.constant.js';
-import type { ResourceLayoutService } from './resource-layout.service.js';
-import type { ResourceTypeDeclarationService } from './resource-type-declaration.service.js';
-import type { SourceFileRendererService } from './source-file-renderer.service.js';
 
 /**
  * Builds the files that only re-export: `src/resources/index.ts`, and for each resource with
  * sub-resources its directory's `index.ts` and the file of its name beside that directory, in the
- * layout of a Stainless SDK (`resources/messages.ts` is `export * from './messages/index'`).
+ * layout of a Stainless SDK (`resources/messages.ts` is `export * from './messages/index'`); and the
+ * root modules that only re-export (`src/error.ts`, `src/resources.ts`, ...).
  */
 export class ResourceIndexFileService {
   /**
-   * @param resourceLayoutService - says what is written and where, and writes import specifiers.
-   * @param resourceTypeDeclarationService - names the types each resource's methods declare.
-   * @param sourceFileRendererService - describes the re-export statements.
+   * @param parts - say what is written and where, name each resource's method, websocket and
+   *   webhook types and each model's Param form, and describe the re-export statements.
    */
-  constructor(
-    private readonly resourceLayoutService: ResourceLayoutService,
-    private readonly resourceTypeDeclarationService: ResourceTypeDeclarationService,
-    private readonly sourceFileRendererService: SourceFileRendererService,
-  ) {}
+  constructor(private readonly parts: IResourceIndexFileParts) {}
 
   /**
    * Builds `src/resources/index.ts`: one re-export per top-level resource of its class and its
-   * types, then one per models-only file of its models, then the client methods' types.
+   * types, then one per models-only file of its models, then the client methods' types. A model
+   * used on both sides of the wire is re-exported with its Param form (TS-2, OD-64).
    *
    * @param locations - every written resource.
    * @param model - the SDK model.
@@ -42,7 +38,7 @@ export class ResourceIndexFileService {
     locations: readonly IResourceLocation[],
     model: ISdkModel,
   ): ITypeScriptSourceFile {
-    const { resourceLayoutService } = this;
+    const { resourceLayoutService } = this.parts;
     const resourceExports = locations
       .filter(({ names }) => names.length === 1)
       .map((location) => this.buildLocationExport(resourceIndexFilePath, location, model));
@@ -52,13 +48,12 @@ export class ResourceIndexFileService {
         this.buildReExport(
           resourceIndexFilePath,
           resourceLayoutService.toModelOnlyFilePath(resourcePath),
-          resourceLayoutService
-            .listWrittenModels(resourcePath, model)
-            .map(({ name }) => `type ${name}`),
+          this.listModelTypeNames(resourcePath, model).map((name) => `type ${name}`),
         ),
       );
-    const topLevelTypeNames = this.resourceTypeDeclarationService.listMethodTypeNames(
+    const topLevelTypeNames = this.parts.resourceTypeDeclarationService.listMethodTypeNames(
       resourceLayoutService.listWrittenMethods(model.client.methods),
+      model,
     );
     return {
       path: resourceIndexFilePath,
@@ -97,7 +92,7 @@ export class ResourceIndexFileService {
       .flatMap((location) => {
         const directory = posix.dirname(location.filePath);
         const indexPath = `${directory}/index.ts`;
-        const children = this.resourceLayoutService.listChildren(location, locations);
+        const children = this.parts.resourceLayoutService.listChildren(location, locations);
         return [
           {
             path: indexPath,
@@ -116,6 +111,49 @@ export class ResourceIndexFileService {
   }
 
   /**
+   * Builds AN's root modules that only re-export, so each `<pkg>/<name>` subpath AN publishes resolves
+   * (AN-M2c 6; M2c task 105 derives the `exports` map from the written paths): `src/<name>.ts`, a
+   * deprecated `export *` of `./core/<name>`, for `api-promise`, `error`, `resource`, `streaming` and
+   * `uploads`, and for `pagination` when the SDK has no pagination scheme (with one,
+   * `PaginationFileService` writes the page classes there); and `src/resources.ts`, an `export *` of
+   * `./resources/index` (AN-M2c 13). AN `src/api-promise.ts`, `error.ts`, `pagination.ts`,
+   * `resource.ts`, `resources.ts`, `streaming.ts` and `uploads.ts`, read in the installed package.
+   *
+   * @param model - the SDK model.
+   * @returns the files, rendered without the generated-file header.
+   */
+  buildRootModuleFiles(model: ISdkModel): IOutputFile[] {
+    const renderer = this.parts.sourceFileRendererService;
+    const coreModuleNames = [
+      'api-promise',
+      'error',
+      ...(model.paginationSchemes.length === 0 ? ['pagination'] : []),
+      'resource',
+      'streaming',
+      'uploads',
+    ];
+    const coreReExports = coreModuleNames.map((name) => {
+      const { path, content } = renderer.render({
+        path: `src/${name}.ts`,
+        imports: [this.buildReExport(`src/${name}.ts`, `src/core/${name}.ts`, [])],
+        declarations: [],
+      });
+      return {
+        path,
+        content: `${renderer.renderDocComment(`@deprecated Import from ./core/${name} instead`)}${content}`,
+      };
+    });
+    return [
+      ...coreReExports,
+      renderer.render({
+        path: 'src/resources.ts',
+        imports: [this.buildReExport('src/resources.ts', resourceIndexFilePath, [])],
+        declarations: [],
+      }),
+    ];
+  }
+
+  /**
    * Re-exports a resource's class and types from the file that declares them, or, for a resource
    * with sub-resources, from its directory's index, which holds theirs too.
    */
@@ -125,19 +163,32 @@ export class ResourceIndexFileService {
     model: ISdkModel,
   ): ITypeScriptImport {
     const { resource } = location;
-    const modelNames = this.resourceLayoutService
-      .listWrittenModels(location.names, model)
-      .map(({ name }) => name);
     const typeNames = [
-      ...modelNames,
-      ...this.resourceTypeDeclarationService.listMethodTypeNames(
-        this.resourceLayoutService.listWrittenMethods(resource.methods),
+      ...this.listModelTypeNames(location.names, model),
+      ...this.parts.resourceTypeDeclarationService.listMethodTypeNames(
+        this.parts.resourceLayoutService.listWrittenMethods(resource.methods),
+        model,
       ),
+      ...this.parts.methodOwnedTypeService
+        .listMethodOwnedTypes(location, model)
+        .map(({ name }) => name),
     ];
     return this.buildReExport(fromPath, location.filePath, [
       location.className,
       ...typeNames.map((typeName) => `type ${typeName}`),
     ]);
+  }
+
+  /**
+   * Names the types a resource's written models are declared as: each model, then its Param form
+   * when it has one.
+   */
+  private listModelTypeNames(resourcePath: readonly string[], model: ISdkModel): string[] {
+    return this.parts.resourceLayoutService
+      .listWrittenModels(resourcePath, model)
+      .flatMap((definition) =>
+        this.parts.typePositionService.listTypeNames(definition, model.models),
+      );
   }
 
   /**
@@ -149,8 +200,8 @@ export class ResourceIndexFileService {
     bindings: readonly string[],
   ): ITypeScriptImport {
     return {
-      ...this.sourceFileRendererService.buildNamedImport(
-        this.resourceLayoutService.toModuleSpecifier(fromPath, toPath),
+      ...this.parts.sourceFileRendererService.buildNamedImport(
+        this.parts.resourceLayoutService.toModuleSpecifier(fromPath, toPath),
         bindings,
       ),
       isReExport: true,

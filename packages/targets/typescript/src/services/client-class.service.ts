@@ -1,97 +1,137 @@
 import {
+  BrowserState,
+  type ClientOptionValue,
   type ICasingModel,
   type IClientModel,
   type IClientOptionModel,
   type ISdkModel,
-  type ISecuritySchemeModel,
-  CredentialRole,
-  ParameterLocation,
-  SecuritySchemeKind,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { apiErrorClassNames } from '../constants/api-error-class-names.constant.js';
-import { clientHttpHelperMethods } from '../constants/client-http-helpers.constant.js';
+import { clientBaseClassPrefix } from '../constants/runtime-placeholders.constant.js';
+import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
-import { typescriptTarget } from '../constants/typescript-target.constant.js';
-import type { ICredentialReference } from '../interfaces/i-credential-reference.js';
+import type { IBrowserGuardTexts } from '../interfaces/i-browser-guard-texts.js';
+import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
+import type { IClientBaseSlotWriter } from '../interfaces/i-client-base-slot-writer.js';
+import type { IClientClassParts } from '../interfaces/i-client-class-parts.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
-import type { ResourceLayoutService } from './resource-layout.service.js';
-import type { ResourceMethodService } from './resource-method.service.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /**
- * What the client says about basic credentials sent unencoded: the SDK writes `username:password` as
- * given, and the `Headers` constructor rejects a character outside Latin-1 when the request is
- * sent. Stainless's behaviour for such a credential is UNCONFIRMED (D38), so stainlex neither
- * encodes nor checks it, and says so here.
+ * The parts of the browser guard that only `dangerous_allow` writes: the opt-in the default message
+ * and the doc comment name, the method's parameter, and the test of it before the runtime check.
  */
-const unencodedBasicDocComment =
-  'The credentials the client sends. `disable_base64` sends the basic pair as `username:password`, unencoded: a character outside Latin-1 makes the request fail when it is sent.';
+const browserOptInTexts: IBrowserGuardTexts = {
+  message: ' If you accept that risk, construct it with `dangerouslyAllowBrowser: true`.',
+  doc: ', unless the caller opted in with `dangerouslyAllowBrowser: true`',
+  parameter: 'dangerouslyAllowBrowser: boolean | undefined',
+  condition: 'dangerouslyAllowBrowser !== true && ',
+};
 
-/** The characters a template literal reads as code: a backslash, a backtick and `${`. */
-const templateSpecialPattern = /[\\`]|\$\{/g;
+/** The same parts under `disallow`, which has no opt-in: all empty. */
+const browserNoOptInTexts: IBrowserGuardTexts = {
+  message: '',
+  doc: '',
+  parameter: '',
+  condition: '',
+};
+
+/** How many milliseconds make the second the template's retry delays are written in. */
+const millisecondsPerSecond = 1000;
 
 /**
- * Builds the client class of `src/client.ts`: its constructor, authentication, HTTP helpers and
- * resources.
+ * Builds the client class of `src/client.ts`, `<Client> extends Base<Client>`, which holds the
+ * resources and the client's own methods, and fills the client base template's slots for the
+ * constructor, the options' fields, the defaults, the idempotency header and the statics (D71).
  *
  * @remarks
  * Every default is baked in from the SDK model, never hard-coded here: the first environment, the
- * retry policy and the timeout (F10, F12). Construction never touches the network, and a required
- * option that resolves to nothing fails there, naming its environment variable (F10 contract 2).
+ * retry policy, the timeout and the idempotency header (F10, F12). The idempotency header is written
+ * as the initial value of the `idempotencyHeader` field; that form is UNCONFIRMED, because the
+ * reference SDK declares the field with no value (AN-M2a row 1). Construction never touches the
+ * network, and a required option that resolves to nothing fails there, naming its environment
+ * variable (F10 contract 2).
  */
-export class ClientClassService {
+export class ClientClassService implements IClientBaseSlotWriter {
   /**
    * @param typeScriptNamingService - cases option names.
    * @param typeDeclarationService - writes option types.
-   * @param resourceLayoutService - lists the resources and client methods the SDK writes.
-   * @param resourceMethodService - writes the client's own methods (`$client`, F6).
+   * @param parts - the layout and method writers the client class collaborates with, and the
+   *   renderer of its doc comments.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly typeDeclarationService: TypeDeclarationService,
-    private readonly resourceLayoutService: ResourceLayoutService,
-    private readonly resourceMethodService: ResourceMethodService,
+    private readonly parts: IClientClassParts,
   ) {}
 
+  /** {@inheritDoc IClientBaseSlotWriter.listSlotFills} */
+  listSlotFills(model: ISdkModel): readonly IClientBaseSlotFill[] {
+    const { client, casing } = model;
+    const { maxRetries, initialDelayMs, maxDelayMs } = client.retryPolicy;
+    const idempotencyHeaderInitializer =
+      client.idempotencyHeader === null ? '' : ` = ${JSON.stringify(client.idempotencyHeader)}`;
+    const optionNames = client.options.map((option) =>
+      this.typeScriptNamingService.toOptionName(option, casing),
+    );
+    return [
+      { slot: ClientBaseSlot.optionFields, code: this.renderOptionFields(client, casing) },
+      { slot: ClientBaseSlot.constructorDoc, code: this.renderConstructorDoc(client, casing) },
+      {
+        slot: ClientBaseSlot.constructorOptions,
+        code: [
+          `baseURL = readEnv('${client.environmentVariablePrefix}_BASE_URL'),`,
+          ...client.options.map((option) => `${this.renderOptionBinding(option, casing)},`),
+        ].join('\n'),
+      },
+      {
+        slot: ClientBaseSlot.requiredChecks,
+        code: [
+          ...client.options.flatMap((option) => this.renderRequiredCheck(client, option, casing)),
+          ...this.renderBrowserGuardCall(client),
+        ].join('\n'),
+      },
+      {
+        slot: ClientBaseSlot.optionAssignments,
+        code: optionNames.map((name) => `this.${name} = ${name};`).join('\n'),
+      },
+      {
+        slot: ClientBaseSlot.idempotencyHeader,
+        code: `protected idempotencyHeader?: string${idempotencyHeaderInitializer};`,
+      },
+      { slot: ClientBaseSlot.defaultTimeout, code: String(client.timeoutMs) },
+      { slot: ClientBaseSlot.defaultMaxRetries, code: String(maxRetries) },
+      {
+        slot: ClientBaseSlot.initialRetryDelay,
+        code: String(initialDelayMs / millisecondsPerSecond),
+      },
+      { slot: ClientBaseSlot.maxRetryDelay, code: String(maxDelayMs / millisecondsPerSecond) },
+      { slot: ClientBaseSlot.logEnvName, code: `'${client.environmentVariablePrefix}_LOG'` },
+      { slot: ClientBaseSlot.browserGuard, code: this.renderBrowserGuard(client) },
+      { slot: ClientBaseSlot.statics, code: this.renderStatics(client) },
+    ];
+  }
+
   /**
-   * Declares the client class.
+   * Declares the client class, which extends the filled client base.
    *
    * @param model - the SDK model.
-   * @param listMembers - the page-list helpers, `getAPIList` and `requestAPIList`, written after
-   *   `request()`; none when the SDK has no pagination scheme (F13).
-   * @returns the exported class declaration: its options, defaults and machinery, then one
-   *   property per written top-level resource, then the client's own written methods.
-   * @throws UnwritableSdkModelException for a security scheme with no option to read its
-   *   credential from, which `ClientShapeService.listClientShapes` lists first.
+   * @returns the exported class declaration: one property per written top-level resource, then the
+   *   client's own written methods.
    */
-  buildClientClassDeclaration(
-    model: ISdkModel,
-    listMembers: readonly ITypeScriptMember[],
-  ): ITypeScriptDeclaration {
+  buildClientClassDeclaration(model: ISdkModel): ITypeScriptDeclaration {
     const { client } = model;
     return {
       kind: TypeScriptDeclarationKind.class,
       name: client.className,
       isExported: true,
       docComment: this.buildClassDocComment(client),
-      heritage: null,
+      heritage: `${clientBaseClassPrefix}${client.className}`,
       members: [
-        ...client.options.map((option) => ({
-          docComment: null,
-          code: `${this.typeScriptNamingService.toOptionName(option, model.casing)}: ${this.renderOptionType(option)}${option.isRequired ? '' : ' | null'};`,
-        })),
-        { docComment: null, code: 'baseURL: string;\nmaxRetries: number;\ntimeout: number;' },
-        this.buildConstructorMember(client, model.casing),
-        this.buildAuthHeadersMember(client, model.casing),
-        ...clientHttpHelperMethods.map((verb) => this.buildHttpHelperMember(verb)),
-        this.buildRequestMember(client),
-        ...listMembers,
-        this.buildStaticsMember(client),
-        ...this.resourceLayoutService
+        ...this.parts.resourceLayoutService
           .listWrittenResources(model)
           .filter(({ names }) => names.length === 1)
           .map(({ className, propertyPath }) => ({
@@ -105,17 +145,6 @@ export class ClientClassService {
   }
 
   /**
-   * Writes the client's own methods, `client.health()`, which call its HTTP helpers directly.
-   */
-  private buildClientMethodMembers(model: ISdkModel): ITypeScriptMember[] {
-    return this.resourceLayoutService
-      .listWrittenMethods(model.client.methods)
-      .map((method) =>
-        this.resourceMethodService.buildMethodMember('client', method, model, 'this'),
-      );
-  }
-
-  /**
    * Writes an option's value type, without `| null`.
    *
    * @param option - a client option.
@@ -126,71 +155,141 @@ export class ClientClassService {
   }
 
   /**
-   * The constructor: resolves each option from its argument, then its environment variable, and the
-   * base URL from `baseURL`, then `<PREFIX>_BASE_URL`, then the environment, then the first one.
+   * Writes the type an option's field holds once the client is built: its value type, with
+   * `| null` for a `nullable: true` option, which the caller may set to `null` even when it has a
+   * `default`. A required option is checked at construction, or always resolves to its `default`.
+   *
+   * @param option - a client option.
+   * @returns the TypeScript type, for example `string | null`.
    */
-  private buildConstructorMember(client: IClientModel, casing: ICasingModel): ITypeScriptMember {
-    const prefix = client.environmentVariablePrefix;
-    const defaultEnvironment = client.environments[0]?.name ?? '';
-    const parameterDocs = [
-      ...client.options.map(
-        (option) =>
-          `@param {${this.renderOptionType(option)} | undefined} [opts.${this.typeScriptNamingService.toOptionName(option, casing)}${option.environmentVariable === null ? '' : `=process.env['${option.environmentVariable}'] ?? undefined`}]`,
-      ),
-      `@param {Environment} [opts.environment=${defaultEnvironment}] - The named environment to send requests to.`,
-      `@param {string} [opts.baseURL=process.env['${prefix}_BASE_URL'] ?? ${client.environments[0]?.baseUrl ?? ''}] - A base URL to use instead of the environment's.`,
-      `@param {number} [opts.timeout=${client.timeoutMs}] - The time limit on each attempt, in milliseconds.`,
-      `@param {number} [opts.maxRetries=${client.retryPolicy.maxRetries}] - How many times a transient failure is retried.`,
-    ];
-    const ambiguousURL = JSON.stringify(
-      `Ambiguous URL; The \`baseURL\` option (or ${prefix}_BASE_URL env var) and the \`environment\` option are given. If you want to use the environment you must pass baseURL: null`,
-    );
-    const code = [
-      'constructor({',
-      `baseURL = readEnv('${prefix}_BASE_URL'),`,
-      ...client.options.map((option) => `${this.renderOptionBinding(option, casing)},`),
-      '...opts',
-      '}: ClientOptions = {}) {',
-      ...client.options.flatMap((option) => this.renderRequiredCheck(client, option, casing)),
-      'if (baseURL && opts.environment) {',
-      `throw new Errors.${client.className}Error(${ambiguousURL});`,
-      '}',
-      `this.baseURL = baseURL || environments[opts.environment || ${JSON.stringify(defaultEnvironment)}];`,
-      `this.timeout = opts.timeout ?? ${client.className}.DEFAULT_TIMEOUT;`,
-      `this.maxRetries = opts.maxRetries ?? ${client.retryPolicy.maxRetries};`,
-      ...client.options.map(
-        (option) =>
-          `this.${this.typeScriptNamingService.toOptionName(option, casing)} = ${this.typeScriptNamingService.toOptionName(option, casing)};`,
-      ),
-      '}',
-    ];
-    return {
-      docComment: `${this.buildClassDocComment(client)}\n\n${parameterDocs.join('\n')}`,
-      code: code.join('\n'),
-    };
+  renderOptionFieldType(option: IClientOptionModel): string {
+    return `${this.renderOptionType(option)}${option.isRequired ? '' : ' | null'}`;
   }
 
   /**
-   * Writes an option's destructuring binding, with its environment variable as the default.
+   * Writes the client's own methods, `client.health()`, which call its HTTP helpers directly.
+   */
+  private buildClientMethodMembers(model: ISdkModel): ITypeScriptMember[] {
+    return this.parts.resourceLayoutService
+      .listWrittenMethods(model.client.methods)
+      .map((method) =>
+        this.parts.resourceMethodService.buildMethodMember(
+          { path: 'client', clientReference: 'this', defaultHeaders: [] },
+          method,
+          model,
+        ),
+      );
+  }
+
+  /**
+   * The class's own description, shared by the client class and the constructor's doc comment.
+   */
+  private buildClassDocComment(client: IClientModel): string {
+    return `The ${client.className} API client. Each resource of the API is a property of the client.`;
+  }
+
+  /**
+   * Writes the constructor's doc comment: one `@param` per option, with the environment variable it
+   * defaults to, then the options every client has, with their defaults from the SDK model. With no
+   * environments there is no `environment` option, and `baseURL` is required (ruling M2-Q13).
+   */
+  private renderConstructorDoc(client: IClientModel, casing: ICasingModel): string {
+    const baseUrlEnvironment = `process.env['${client.environmentVariablePrefix}_BASE_URL']`;
+    const [defaultEnvironment] = client.environments;
+    const parameterDocs = [
+      ...client.options.map((option) => {
+        const fallback = this.renderOptionDocDefault(option);
+        return `@param {${this.renderOptionFieldType(option)} | undefined} [opts.${this.typeScriptNamingService.toOptionName(option, casing)}${fallback}]`;
+      }),
+      ...(defaultEnvironment === undefined
+        ? [
+            `@param {string} [opts.baseURL=${baseUrlEnvironment}] - The base URL requests are sent to; required when that variable is unset.`,
+          ]
+        : [
+            `@param {Environment} [opts.environment=${defaultEnvironment.name}] - The named environment to send requests to.`,
+            `@param {string} [opts.baseURL=${baseUrlEnvironment} ?? ${defaultEnvironment.baseUrl}] - A base URL to use instead of the environment's.`,
+          ]),
+      `@param {number} [opts.timeout=${client.timeoutMs}] - The time limit on each attempt, in milliseconds.`,
+      '@param {MergedRequestInit} [opts.fetchOptions] - Extra `RequestInit` options passed to every `fetch` call.',
+      '@param {Fetch} [opts.fetch] - The `fetch` function requests are sent with.',
+      `@param {number} [opts.maxRetries=${client.retryPolicy.maxRetries}] - How many times a transient failure is retried.`,
+      '@param {HeadersLike} opts.defaultHeaders - Headers sent with every request.',
+      '@param {Record<string, string | undefined>} opts.defaultQuery - Query parameters sent with every request.',
+      ...(client.browser.state === BrowserState.dangerousAllow
+        ? [
+            '@param {boolean} [opts.dangerouslyAllowBrowser=false] - Lets the client be constructed in a browser-like environment.',
+          ]
+        : []),
+    ];
+    return this.parts.sourceFileRendererService
+      .renderDocComment(`${this.buildClassDocComment(client)}\n\n${parameterDocs.join('\n')}`)
+      .trimEnd();
+  }
+
+  /**
+   * Writes one instance field per option, `null` when an optional option is unset.
+   */
+  private renderOptionFields(client: IClientModel, casing: ICasingModel): string {
+    return client.options
+      .map(
+        (option) =>
+          `${this.typeScriptNamingService.toOptionName(option, casing)}: ${this.renderOptionFieldType(option)};`,
+      )
+      .join('\n');
+  }
+
+  /**
+   * Writes an option's destructuring binding, which resolves an option the caller leaves out from
+   * its environment variable, then its `default` (F10 target contract 1): `apiVersion =
+   * readEnv('ACME_VERSION') ?? 'v3'`. An optional option without a `default` falls back to `null`;
+   * a required one to `undefined`, which its construction check reports.
    */
   private renderOptionBinding(option: IClientOptionModel, casing: ICasingModel): string {
     const name = this.typeScriptNamingService.toOptionName(option, casing);
-    if (option.environmentVariable === null) {
-      return option.isRequired ? name : `${name} = null`;
-    }
-    const readEnv = `readEnv('${option.environmentVariable}')`;
-    return option.isRequired ? `${name} = ${readEnv}` : `${name} = ${readEnv} ?? null`;
+    const fallbacks = [
+      ...(option.environmentVariable === null ? [] : [`readEnv('${option.environmentVariable}')`]),
+      ...this.listValueFallbacks(option).map((value) => JSON.stringify(value)),
+    ];
+    return fallbacks.length === 0 ? name : `${name} = ${fallbacks.join(' ?? ')}`;
   }
 
   /**
-   * Writes the construction-time check of a required option, naming its environment variable.
+   * Lists the value an option falls back to after its environment variable: its `default`, else
+   * `null` for an optional option, else nothing.
+   */
+  private listValueFallbacks(option: IClientOptionModel): Array<ClientOptionValue | null> {
+    if (option.defaultValue !== null) {
+      return [option.defaultValue];
+    }
+    return option.isRequired ? [] : [null];
+  }
+
+  /**
+   * Writes what an option's `@param` says it defaults to, the same chain its binding resolves: its
+   * environment variable, then its `default` or the `null` of an optional option, as
+   * `=process.env['ACME_VERSION'] ?? v3`, after the reference SDK's `?? null` (AN-M2a row 21). It
+   * is nothing when the option has none of them.
+   */
+  private renderOptionDocDefault(option: IClientOptionModel): string {
+    const fallbacks = [
+      ...(option.environmentVariable === null
+        ? []
+        : [`process.env['${option.environmentVariable}']`]),
+      ...this.listValueFallbacks(option).map((value) => String(value)),
+    ];
+    return fallbacks.length === 0 ? '' : `=${fallbacks.join(' ?? ')}`;
+  }
+
+  /**
+   * Writes the construction-time check of a required option, naming its environment variable. An
+   * option with a `default` always resolves, so it gets none.
    */
   private renderRequiredCheck(
     client: IClientModel,
     option: IClientOptionModel,
     casing: ICasingModel,
   ): string[] {
-    if (!option.isRequired) {
+    if (!option.isRequired || option.defaultValue !== null) {
       return [];
     }
     const name = this.typeScriptNamingService.toOptionName(option, casing);
@@ -207,206 +306,65 @@ export class ClientClassService {
   }
 
   /**
-   * Writes `authHeaders()`: the credentials each security scheme sends (F11).
+   * Writes the constructor's call of `#assertBrowserAllowed`, after the required checks: with the
+   * caller's `dangerouslyAllowBrowser` under `dangerous_allow`, with nothing under `disallow`, and
+   * not at all under `allow`, whose client has no such method (F21 acceptance 6, M2c task 117).
+   * `opts.dangerouslyAllowBrowser` is read, never destructured, so `_options` keeps it and a
+   * `withOptions` copy built in a browser passes the check too.
    */
-  private buildAuthHeadersMember(client: IClientModel, casing: ICasingModel): ITypeScriptMember {
-    const entries = client.securitySchemes
-      .filter(({ kind }) => kind !== SecuritySchemeKind.digest)
-      .map((scheme) => this.renderAuthHeader(client, scheme, casing));
-    const hasUnencodedBasic = client.securitySchemes.some(
-      ({ kind, isBase64Disabled }) => kind === SecuritySchemeKind.basic && isBase64Disabled,
-    );
-    return {
-      docComment: hasUnencodedBasic ? unencodedBasicDocComment : null,
-      code: `protected authHeaders(): HeadersLike {\nreturn { ${entries.join(', ')} };\n}`,
-    };
-  }
-
-  /**
-   * Writes the header one security scheme sends, from the options that supply its credentials: a
-   * bearer token as `Authorization: <keyword> <value>`, basic credentials as `<keyword>
-   * base64(username:password)` (unencoded under `disable_base64`), and an API key in the header it
-   * names (F11 target contract 1 to 3). An optional credential that is `null` sends no header.
-   */
-  private renderAuthHeader(
-    client: IClientModel,
-    scheme: ISecuritySchemeModel,
-    casing: ICasingModel,
-  ): string {
-    if (scheme.kind === SecuritySchemeKind.bearer) {
-      return this.renderBearerHeader(client, scheme, casing);
+  private renderBrowserGuardCall(client: IClientModel): string[] {
+    switch (client.browser.state) {
+      case BrowserState.allow:
+        return [];
+      case BrowserState.disallow:
+        return ['this.#assertBrowserAllowed();'];
+      case BrowserState.dangerousAllow:
+        return ['this.#assertBrowserAllowed(opts.dangerouslyAllowBrowser);'];
     }
-    if (scheme.kind === SecuritySchemeKind.basic) {
-      return this.renderBasicHeader(client, scheme, casing);
-    }
-    if (
-      scheme.kind === SecuritySchemeKind.apiKey &&
-      scheme.apiKeyName !== null &&
-      scheme.apiKeyLocation === ParameterLocation.header
-    ) {
-      const key = this.resolveCredential(client, scheme, CredentialRole.value, casing);
-      return `${JSON.stringify(scheme.apiKeyName)}: ${key.reference}`;
-    }
-    throw new UnwritableSdkModelException(
-      typescriptTarget,
-      `security scheme ${scheme.name}`,
-      `${scheme.kind} credentials are not written yet`,
-    );
-  }
-
-  /** Writes `Authorization: <keyword> <token>`, the keyword being `Bearer` unless replaced. */
-  private renderBearerHeader(
-    client: IClientModel,
-    scheme: ISecuritySchemeModel,
-    casing: ICasingModel,
-  ): string {
-    const token = this.resolveCredential(client, scheme, CredentialRole.value, casing);
-    const keyword = this.escapeKeyword(scheme.authKeyword ?? 'Bearer');
-    return this.renderHeaderEntry(
-      'Authorization',
-      [token],
-      `\`${keyword} \${${token.reference}}\``,
-    );
   }
 
   /**
-   * Writes `Authorization: <keyword> base64(username:password)`, the keyword being `Basic` unless
-   * replaced, and the pair left unencoded under `disable_base64`. An unencoded pair with a
-   * character outside Latin-1 makes `Headers` throw when the request is sent; the generated
-   * `authHeaders()` documents that (UNCONFIRMED against Stainless, D38), and nothing here checks it.
-   */
-  private renderBasicHeader(
-    client: IClientModel,
-    scheme: ISecuritySchemeModel,
-    casing: ICasingModel,
-  ): string {
-    const username = this.resolveCredential(client, scheme, CredentialRole.username, casing);
-    const password = this.resolveCredential(client, scheme, CredentialRole.password, casing);
-    const keyword = this.escapeKeyword(scheme.authKeyword ?? 'Basic');
-    const pair = `\${${username.reference}}:\${${password.reference}}`;
-    const credentials = scheme.isBase64Disabled ? pair : `\${toBase64(\`${pair}\`)}`;
-    return this.renderHeaderEntry(
-      'Authorization',
-      [username, password],
-      `\`${keyword} ${credentials}\``,
-    );
-  }
-
-  /** Escapes what a template literal reads as code, in a keyword the config chose. */
-  private escapeKeyword(keyword: string): string {
-    return keyword.replace(templateSpecialPattern, '\\$&');
-  }
-
-  /**
-   * Finds the option that supplies one role of a scheme's credentials, and how the client reads it.
-   */
-  private resolveCredential(
-    client: IClientModel,
-    scheme: ISecuritySchemeModel,
-    role: CredentialRole,
-    casing: ICasingModel,
-  ): ICredentialReference {
-    const option = client.options.find(
-      (candidate) =>
-        candidate.securitySchemeName === scheme.name && candidate.credentialRole === role,
-    );
-    if (option === undefined) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        `security scheme ${scheme.name}`,
-        `no option supplies its ${role} credential`,
-      );
-    }
-    return {
-      reference: `this.${this.typeScriptNamingService.toOptionName(option, casing)}`,
-      isRequired: option.isRequired,
-    };
-  }
-
-  /**
-   * Writes one header of `authHeaders()`, which is left unset when an optional credential it is
-   * made of is `null`.
-   */
-  private renderHeaderEntry(
-    name: string,
-    credentials: readonly ICredentialReference[],
-    value: string,
-  ): string {
-    const unset = credentials
-      .filter(({ isRequired }) => !isRequired)
-      .map(({ reference }) => `${reference} === null`);
-    return unset.length === 0
-      ? `${name}: ${value}`
-      : `${name}: ${unset.join(' || ')} ? undefined : ${value}`;
-  }
-
-  /**
-   * Writes one HTTP helper, such as `get<Rsp>(path, opts)`, which resource methods call.
-   */
-  private buildHttpHelperMember(verb: string): ITypeScriptMember {
-    return {
-      docComment: null,
-      code: `${verb}<Rsp>(path: string, opts?: RequestOptions): APIPromise<Rsp> {\nreturn this.request<Rsp>({ method: '${verb}', path, ...opts });\n}`,
-    };
-  }
-
-  /**
-   * Writes `request()`, which hands a request and the client's defaults to the runtime.
-   */
-  private buildRequestMember(client: IClientModel): ITypeScriptMember {
-    return {
-      docComment: null,
-      code: [
-        'request<Rsp>(options: FinalRequestOptions): APIPromise<Rsp> {',
-        `return makeRequest<Rsp>(options, ${this.renderRequestDefaults(client)});`,
-        '}',
-      ].join('\n'),
-    };
-  }
-
-  /**
-   * Writes what the client adds to every request it sends: its base URL, authentication, retry
-   * policy and timeout.
+   * Writes the `browserGuard` slot: the private `#assertBrowserAllowed` method, which throws
+   * `<Client>Error` in a browser-like environment, under `dangerous_allow` only when the caller did
+   * not pass `dangerouslyAllowBrowser: true`. It is empty under `allow` (F21 acceptance 6, M2c task
+   * 117).
    *
-   * @param client - the client model, whose retry delays are baked in.
-   * @returns the object literal `request()` and `requestAPIList()` hand to the runtime.
+   * @remarks
+   * The error text is `browser.message` when the config sets one, else stainlex's own, which names
+   * the risk and, under `dangerous_allow`, the opt-in. Stainless's default text is UNCONFIRMED; the
+   * reference SDK's is not copied.
    */
-  renderRequestDefaults(client: IClientModel): string {
-    const { initialDelayMs, maxDelayMs } = client.retryPolicy;
+  private renderBrowserGuard(client: IClientModel): string {
+    const { state, message } = client.browser;
+    if (state === BrowserState.allow) {
+      return '';
+    }
+    const isDangerousAllow = state === BrowserState.dangerousAllow;
+    const optIn = isDangerousAllow ? browserOptInTexts : browserNoOptInTexts;
+    const defaultMessage = `The ${client.className} client refuses to run in a browser-like environment, because every user of the page could read the credentials it sends.${optIn.message}`;
+    const doc = this.parts.sourceFileRendererService.renderDocComment(
+      `Refuses construction in a browser-like environment, where every user of the page could read the\nclient's credentials${optIn.doc}.`,
+    );
     return [
-      '{',
-      'baseURL: this.baseURL,',
-      'headers: this.authHeaders(),',
-      'maxRetries: this.maxRetries,',
-      `initialRetryDelayMs: ${initialDelayMs},`,
-      `maxRetryDelayMs: ${maxDelayMs},`,
-      'timeout: this.timeout,',
+      `${doc}#assertBrowserAllowed(${optIn.parameter}): void {`,
+      `if (${optIn.condition}isRunningInBrowser()) {`,
+      `throw new Errors.${client.className}Error(${JSON.stringify(message ?? defaultMessage)});`,
+      '}',
       '}',
     ].join('\n');
   }
 
   /**
-   * Writes the static members: the class itself, the default timeout and every error class.
+   * Writes the static members: the class itself and every error class.
    */
-  private buildStaticsMember(client: IClientModel): ITypeScriptMember {
+  private renderStatics(client: IClientModel): string {
     const errorClassNames = [`${client.className}Error`, ...apiErrorClassNames];
-    return {
-      docComment: null,
-      code: [
-        `static ${client.className} = this;`,
-        `static DEFAULT_TIMEOUT = ${client.timeoutMs};`,
-        '',
-        ...errorClassNames.map(
-          (errorClassName) => `static ${errorClassName} = Errors.${errorClassName};`,
-        ),
-      ].join('\n'),
-    };
-  }
-
-  /**
-   * The class's own description, shared by the class and its constructor.
-   */
-  private buildClassDocComment(client: IClientModel): string {
-    return `The ${client.className} API client. Each resource of the API is a property of the client.`;
+    return [
+      `static ${client.className} = this;`,
+      '',
+      ...errorClassNames.map(
+        (errorClassName) => `static ${errorClassName} = Errors.${errorClassName};`,
+      ),
+    ].join('\n');
   }
 }

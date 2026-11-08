@@ -1,0 +1,29 @@
+organization:
+  name: acme
+client_settings:
+  default_client_example_name: acme
+readme:
+  include_stainless_attribution: false
+  example_requests:
+    default:
+      endpoint: get /health
+    errors:
+      assign_to: health
+    retries:
+      assign_to: health
+    streaming:
+      endpoint: get /health
+      params: { verbose: true }
+      assign_to: health
+    file_uploads:
+      endpoint: get /health
+      file_param: report
+      file_path: docs/report.pdf
+  example_types:
+    object:
+      model: health
+targets:
+  typescript:
+    package_name: acme-sdk
+    readme_title: Acme API Library
+    screencast: https://cdn.acme.example/demo.mp4

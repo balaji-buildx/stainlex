@@ -2,7 +2,10 @@ import type { JsonValue } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiParameter, IOpenApiSchema } from '@stainlex/openapi';
 
+import { toRequestEncoding } from '../constants/media-type-encoding.constant.js';
 import { parameterLocationByIn } from '../constants/openapi.constant.js';
+import { isClientManagedParameter } from '../constants/parameter-presence.constant.js';
+import { placeWholeBody } from '../constants/whole-body-placement.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
@@ -31,9 +34,10 @@ const missingParameterSchema: IOpenApiSchema = { type: 'string' };
  *   the default list. A method's own list wins over the setting (UNCONFIRMED, D38). A name matches
  *   the first parameter of that wire name in spec order (UNCONFIRMED, D38).
  * - The request body's parameters come from `BodyParameterService`. A body sent whole is one
- *   positional parameter, after the listed positional ones. One with no `body_param_name` is
- *   `Method/BodyRootParamUnnamed`, and `body_param_name` on a method without such a body is
- *   `Config/NotYetHonoured`, not ignored.
+ *   positional parameter, after the listed positional ones, unless `placeWholeBody` moves a JSON
+ *   one into the params object beside a path or header field (CF-M2c 1). One with no
+ *   `body_param_name` is `Method/BodyRootParamUnnamed`, and `body_param_name` on a method without
+ *   such a body is `Config/NotYetHonoured`, not ignored.
  * - A string `x-stainless-param` on a parameter, or on its own schema (Anthropic writes it in the
  *   schema's `x-stainless-override-schema`), is the name the SDK gives it (erratum 40-R1); the
  *   Parameter Object's wins over its schema's (UNCONFIRMED, D38). `false` there names nothing and is
@@ -52,6 +56,10 @@ const missingParameterSchema: IOpenApiSchema = { type: 'string' };
  *   method records it as unmodelled rather than dropping part of it (F7, D41). So does an
  *   `x-stainless-empty-object` body, which no writer can send as fields (F19). A body property's
  *   Terraform extensions have no parameter field to land in: `Config/NotYetHonoured` (ruling M52).
+ * - A query parameter named with a trailing `[]` loses it from its SDK name, and under the
+ *   `brackets` array format, when its value is always an array, from its wire name too
+ *   (`ParameterSerialisationService.mapToBracketFreeParameters`, F19 contract 3, ruling OD-18).
+ *   `positional_params` names it as the spec writes it, so it matches under every format.
  */
 export class MethodParameterService {
   /**
@@ -85,8 +93,18 @@ export class MethodParameterService {
       ...body.parameters,
     ];
     this.reportBodyParameterName(source, body.bodyParameterName, context);
+    const placed = placeWholeBody(
+      this.applyPositionalNames(parameters, source, endpoint, context),
+      body.bodyParameterName,
+      toRequestEncoding(endpoint.requestBody?.mediaType ?? null),
+      source.declaration.positional_params,
+    );
     return {
-      parameters: this.applyPositionalNames(parameters, source, endpoint, context),
+      parameters: this.parts.parameterSerialisationService.mapToBracketFreeParameters(
+        placed,
+        endpoint.parameters,
+        context,
+      ),
       bodyParameterName: body.bodyParameterName,
       composedModels: body.composedModels,
       objectConstraints: body.objectConstraints,
@@ -262,36 +280,31 @@ export class MethodParameterService {
    * own, else its `content` media type's, else `string` (`Parameter/MissingSchema`).
    *
    * @param entry - the parameter, its `$ref` followed, and its pointer.
-   * @param context - the schema context.
+   * @param context - the build context: the schema context and the query formats sent.
    */
   private toParameterModel(
     entry: IResolvedSpecNode<IOpenApiParameter>,
-    context: ISchemaContext,
+    context: ISdkModelBuildContext,
   ): IParameterModel[] {
     const { specPointer, node } = entry;
     const contentMediaType = this.findContentMediaType(node);
-    const schema = this.resolveParameterSchema(node, contentMediaType);
-    const parameter = { ...node, schema };
+    const parameter = { ...node, schema: this.resolveParameterSchema(node, contentMediaType) };
     const location = parameterLocationByIn.get(parameter.in ?? '');
     if (location === undefined || parameter.name === undefined) {
       return [];
     }
     const resolved = this.parts.typeReferenceService.findSchema(parameter.schema, context);
-    const { propertyExtensionService } = this.parts;
     const schemaLocation = this.locateParameterSchema(specPointer, contentMediaType);
     const schemaPointer = this.parts.specPointerService.format(schemaLocation);
-    const type = this.toNonNullablePathType(
-      this.parts.typeReferenceService.buildTypeReference(
-        propertyExtensionService.applyParameterEmptyObject(parameter, resolved, context),
-        context,
-        schemaLocation,
-      ),
-      location,
+    const builtType = this.parts.typeReferenceService.buildTypeReference(
+      this.parts.propertyExtensionService.applyParameterEmptyObject(parameter, resolved, context),
+      context,
+      schemaLocation,
     );
-    const extensions = propertyExtensionService.readParameterExtensions(
-      parameter,
-      resolved,
-      schemaPointer,
+    this.reportPresence(entry, builtType, location, context);
+    const type = this.toNonNullableType(builtType, location);
+    const extensions = this.parts.propertyExtensionService.readParameterExtensions(
+      { parameter, resolved, parameterPointer: specPointer, schemaPointer },
       context,
     );
     this.parts.parameterSerialisationService.reportStyle(entry, resolved, location, context);
@@ -306,13 +319,12 @@ export class MethodParameterService {
         isRequired: location === ParameterLocation.path || parameter.required === true,
         isPositional: false,
         isSoftRequired: parameter['x-stainless-soft-required'] === true,
-        deprecation: null,
-        excludedTargets: [],
+        isClientManaged: isClientManagedParameter(location, parameter.name, context.config),
         ...extensions,
         defaultValue: this.checkSentDefault(
           type,
           extensions,
-          this.locateDefault(schema, schemaPointer),
+          this.locateDefault(parameter.schema, schemaPointer),
           context,
         ),
       },
@@ -320,16 +332,74 @@ export class MethodParameterService {
   }
 
   /**
-   * Makes a path parameter's type non-nullable. A path parameter is always present in the path, so
-   * `nullable` has no value to add, and a `null` cannot be encoded into a URL (UNCONFIRMED: no
-   * Stainless source says how a nullable path parameter is typed).
+   * Makes a path or header parameter's type non-nullable. A path parameter is always present in the
+   * path, so `nullable` has no value to add, and a `null` cannot be encoded into a URL; a header
+   * value is a string, so a `null` has none (F19; UNCONFIRMED how Stainless types either beyond
+   * the Notes).
    *
    * @param type - the parameter's type.
    * @param location - where the parameter travels.
-   * @returns the type, with `isNullable` cleared for a path parameter.
+   * @returns the type, with `isNullable` cleared for a path or header parameter.
    */
-  private toNonNullablePathType(type: TypeReference, location: ParameterLocation): TypeReference {
-    return location === ParameterLocation.path ? { ...type, isNullable: false } : type;
+  private toNonNullableType(type: TypeReference, location: ParameterLocation): TypeReference {
+    const isAlwaysPresent =
+      location === ParameterLocation.path || location === ParameterLocation.header;
+    return isAlwaysPresent ? { ...type, isNullable: false } : type;
+  }
+
+  /**
+   * Reports what `toNonNullableType` and the path rule change: an optional path parameter
+   * (`required: false`, treated as required), a nullable path parameter and a nullable header
+   * parameter, each a Note raised once per build (F19).
+   *
+   * @param entry - the parameter, its `$ref` followed, and its pointer.
+   * @param type - the parameter's type as the spec writes it.
+   * @param location - where the parameter travels.
+   * @param context - the spec and the collector.
+   */
+  private reportPresence(
+    entry: IResolvedSpecNode<IOpenApiParameter>,
+    type: TypeReference,
+    location: ParameterLocation,
+    context: ISchemaContext,
+  ): void {
+    const { node, specPointer } = entry;
+    const name = node.name ?? '';
+    const schemaPointer = this.parts.specPointerService.format(
+      this.locateParameterSchema(specPointer, this.findContentMediaType(node)),
+    );
+    const report = (code: string, jsonPointer: string, message: string, fix: string): void =>
+      this.parts.schemaDiagnosticService.report(context, {
+        code,
+        severity: DiagnosticSeverity.note,
+        message,
+        jsonPointer,
+        fix,
+      });
+    if (location === ParameterLocation.path && node.required === false) {
+      report(
+        'Parameter/PathIsOptional',
+        `${specPointer}/required`,
+        `The path parameter '${name}' is written required: false, which is unsupported: it is treated as required.`,
+        'Write required: true.',
+      );
+    }
+    if (location === ParameterLocation.path && type.isNullable) {
+      report(
+        'Parameter/PathIsNullable',
+        schemaPointer,
+        `The path parameter '${name}' is nullable, which is unsupported: it is typed non-nullable.`,
+        'Remove nullable from the schema.',
+      );
+    }
+    if (location === ParameterLocation.header && type.isNullable) {
+      report(
+        'Parameter/HeaderIsNullable',
+        schemaPointer,
+        `The header parameter '${name}' is nullable, which is unsupported: it is typed non-nullable.`,
+        'Remove nullable from the schema.',
+      );
+    }
   }
 
   /**

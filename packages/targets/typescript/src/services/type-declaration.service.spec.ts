@@ -7,6 +7,7 @@ import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openap
 import {
   createSdkModelModule,
   ModelNamingService,
+  ModelWireUse,
   type IEnumTypeReference,
   type IModelDefinition,
   type IObjectTypeReference,
@@ -44,7 +45,7 @@ const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingServi
 const nestedTypeDeclarationService = new NestedTypeDeclarationService(
   new SourceFileRendererService(),
 );
-const typePositionService = new TypePositionService();
+const typePositionService = new TypePositionService(typeScriptNamingService);
 const typeDeclarationService = new TypeDeclarationService({
   sourceFileRendererService: new SourceFileRendererService(),
   typeScriptNamingService,
@@ -86,6 +87,8 @@ const carriedNone = {
   deprecation: null,
   terraform: null,
   isReadOnly: false,
+  isWriteOnly: false,
+  example: null,
 };
 
 /**
@@ -126,6 +129,7 @@ function buildModelOf(name: string, nonObjectType: TypeReference): IModelDefinit
     isParamsForced: false,
     keepsGoParamsName: false,
     namingOverrides: [],
+    wireUse: ModelWireUse.response,
   };
 }
 
@@ -188,7 +192,7 @@ async function buildShapesModel(configFile: string): Promise<ISdkModel> {
 }
 
 describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
-  const { typeScriptWriter } = createTypescriptModule();
+  const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
 
   it("ModelInfo writes type: 'model' and capabilities: ModelCapabilities | null", async () => {
     const model = await buildShapesModel('model-info.stainless.yml');
@@ -308,55 +312,6 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     );
     expect(models).toContain('export namespace PaymentMethod {');
     expect(models).toContain('export interface CardPayment {');
-  });
-
-  it('lists what a union variant cannot hold, rather than listing the union', () => {
-    const emptyVariant: TypeReference = {
-      kind: TypeReferenceKind.union,
-      variants: [],
-      discriminatorProperty: null,
-      isExclusive: false,
-      isNullable: false,
-      namingOverrides: [],
-    };
-    const union: TypeReference = {
-      kind: TypeReferenceKind.union,
-      variants: [
-        {
-          name: 'Plain',
-          type: text,
-          discriminatorValue: null,
-          deprecation: null,
-          reference: null,
-          excludedTargets: [],
-          namingOverrides: [],
-        },
-        {
-          name: 'Mixed',
-          type: emptyVariant,
-          discriminatorValue: null,
-          deprecation: null,
-          reference: null,
-          excludedTargets: [],
-          namingOverrides: [],
-        },
-      ],
-      discriminatorProperty: null,
-      isExclusive: false,
-      isNullable: false,
-      namingOverrides: [],
-    };
-
-    expect(
-      typeShapeService
-        .listTypeShapes(union, 'model Thing', null)
-        .map(({ kind, description }) => [kind, description]),
-    ).toEqual([
-      [
-        UnwritableShapeKind.emptyUnion,
-        'model Thing: a union whose every variant is excluded from typescript',
-      ],
-    ]);
   });
 
   it('sends a request body with properties beside a oneOf whole, as one body argument (F19)', async () => {
@@ -550,6 +505,43 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     expect(shape.specPointer).toBe('/components/schemas/Card/properties/merchant');
     expect(shape.description).toMatch(
       /nested type Card\.Merchant: inside namespace Card it would hide the model Merchant/,
+    );
+  });
+
+  it("a one-sided scope leaves out the other side's members: readOnly from a request, writeOnly from a response (OD-6)", () => {
+    const account: IObjectTypeReference = {
+      ...emptyObject,
+      properties: [
+        {
+          wireName: 'id',
+          type: text,
+          isRequired: true,
+          description: null,
+          ...carriedNone,
+          isReadOnly: true,
+        },
+        { wireName: 'name', type: text, isRequired: true, description: null, ...carriedNone },
+        {
+          wireName: 'secret',
+          type: text,
+          isRequired: true,
+          description: null,
+          ...carriedNone,
+          isWriteOnly: true,
+        },
+      ],
+    };
+    const requestScope = typePositionService.buildScope(TypePosition.request, []);
+    const sharedScope = typePositionService.buildSharedTypeScope([]);
+
+    expect(typeDeclarationService.renderType(account, requestScope)).toBe(
+      '{ name: string; secret: string; }',
+    );
+    expect(typeDeclarationService.renderType(account, noModelsScope)).toBe(
+      '{ id: string; name: string; }',
+    );
+    expect(typeDeclarationService.renderType(account, sharedScope)).toBe(
+      '{ id?: string; name: string; secret?: string; }',
     );
   });
 });

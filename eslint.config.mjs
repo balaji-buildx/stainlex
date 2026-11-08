@@ -153,6 +153,8 @@ export default tseslint.config(
       // The large-spec benchmark's scratch projects (generated SDKs) and its fetched spec.
       'test/benchmark/.tmp/**',
       'test/benchmark/.cache/**',
+      // The conformance fixtures' SDKs, built by the pipeline on every conformance run (D78).
+      'packages/conformance/.fixtures/**',
       // Prose and the wiki's Python scripts are not ESLint's.
       'wiki/**',
     ],
@@ -311,6 +313,13 @@ export default tseslint.config(
       // it, so the public declaration form is kept as published.
       '@typescript-eslint/consistent-type-definitions': 'off',
     },
+  },
+
+  // The runtime's `tests/` ship as the SDK's own unit tests, which set and read environment variables
+  // the way a user's code does (as the reference SDK's own tests do), so they read `process.env` where generator code may not.
+  {
+    files: ['packages/targets/*/runtime/tests/**/*.ts'],
+    rules: { 'no-restricted-properties': ['error', ...processStreamRestrictions] },
   },
 
   // Specs, both spellings of a test directory. A describe block is a scenario, and nesting is how a

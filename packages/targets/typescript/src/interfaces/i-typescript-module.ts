@@ -1,4 +1,6 @@
 import type { PrettierFormatter } from '../services/prettier.formatter.js';
+import type { TypeScriptConformanceDriver } from '../services/typescript.conformance-driver.js';
+import type { TypeScriptNamingService } from '../services/typescript-naming.service.js';
 import type { TypeScriptWriter } from '../services/typescript.writer.js';
 
 /**
@@ -9,4 +11,14 @@ export interface ITypescriptModule {
   typeScriptWriter: TypeScriptWriter;
   /** The formatter the writer uses, for anything else that writes files in the SDK's layout. */
   prettierFormatter: PrettierFormatter;
+  /**
+   * The naming service the writer cases names with, for the README, which must case them the same
+   * way.
+   */
+  typeScriptNamingService: TypeScriptNamingService;
+  /**
+   * The `typescript` conformance driver (F20, D69): its files, compile command and run command for
+   * one fixture SDK, with names mapped by the writer's own services.
+   */
+  typeScriptConformanceDriver: TypeScriptConformanceDriver;
 }

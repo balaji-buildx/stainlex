@@ -13,6 +13,21 @@ const isEntryList = (
   value: OpenApiSchemaNode[] | JsonValue | undefined,
 ): value is OpenApiSchemaNode[] | readonly JsonValue[] => Array.isArray(value);
 
+/** Whether a schema or one of its inline `allOf` entries has the marker `true`. */
+const isMarked = (
+  node: OpenApiSchemaNode | JsonValue | undefined,
+  marker: 'readOnly' | 'writeOnly',
+): boolean => {
+  if (!isSchemaObject(node)) {
+    return false;
+  }
+  const entries = isEntryList(node.allOf) ? node.allOf : [];
+  return (
+    node[marker] === true ||
+    entries.some((entry) => isSchemaObject(entry) && entry[marker] === true)
+  );
+};
+
 /**
  * Whether a property's schema marks it `readOnly` for a request (T3, ruling 2026-11-05): `readOnly:
  * true` written on the property's own schema (`{$ref: Id, readOnly: true}` included) or on one of its
@@ -26,11 +41,16 @@ const isEntryList = (
  * @remarks
  * The reading is stainlex's own, UNCONFIRMED against Stainless.
  */
-export const isRequestReadOnly = (node: OpenApiSchemaNode | JsonValue | undefined): boolean => {
-  if (!isSchemaObject(node)) {
-    return false;
-  }
-  const entries = isEntryList(node.allOf) ? node.allOf : [];
-  const isMarkedBeside = entries.some((entry) => isSchemaObject(entry) && entry.readOnly === true);
-  return node.readOnly === true || isMarkedBeside;
-};
+export const isRequestReadOnly = (node: OpenApiSchemaNode | JsonValue | undefined): boolean =>
+  isMarked(node, 'readOnly');
+
+/**
+ * Whether a property's schema marks it `writeOnly`, read exactly as `isRequestReadOnly` reads
+ * `readOnly`: on the property's own schema or on an inline `allOf` entry beside it, never through a
+ * `$ref`'s target (M2a task 51; the reading is stainlex's own, UNCONFIRMED against Stainless).
+ *
+ * @param node - the property's schema as written.
+ * @returns whether it is `writeOnly`.
+ */
+export const isResponseWriteOnly = (node: OpenApiSchemaNode | JsonValue | undefined): boolean =>
+  isMarked(node, 'writeOnly');

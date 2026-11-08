@@ -15,7 +15,10 @@ import { createTypescriptModule } from '../typescript.module.js';
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
+const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+  openapiModule,
+  configModule,
+);
 
 /**
  * A config of one resource, `tails`, whose `create` posts to `/tails` and `update` puts to it.
@@ -99,7 +102,7 @@ async function writeTailsTests(
   configYaml: string = buildConfigYaml(),
 ): Promise<IWrittenTailsTests> {
   const model = await buildTailsModel(specYaml, configYaml);
-  const { typeScriptWriter } = createTypescriptModule();
+  const { typeScriptWriter } = createTypescriptModule(modelNamingService);
   const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
   return {
     tests: files.find(({ path }) => path.endsWith('tails.test.ts'))?.content ?? '',
@@ -401,6 +404,42 @@ describe('an operation no mock answers with success (T16)', () => {
   });
 });
 
+describe('an operation whose response is read as a stream (F14, M2b task 73)', () => {
+  /** `post` answers JSON Lines (MB-1), which the mock has no serializer for; `put` answers 204. */
+  const specYaml = [
+    'openapi: 3.0.3',
+    'info: { title: Tail API, version: 1.0.0 }',
+    'paths:',
+    '  /tails:',
+    '    post:',
+    "      responses: { '200': { description: Lines., content: { application/x-jsonl: { schema: { type: object } } } } }",
+    '    put:',
+    "      responses: { '204': { description: Done. } }",
+  ].join('\n');
+
+  it('generates the stream tests as skipped, keeping their calls, with a reason, and keeps the others', async () => {
+    const { tests, warnings, shapes } = await writeTailsTests(specYaml);
+    const reason = 'the operation is a stream (application/x-jsonl), which the mock cannot serve';
+
+    expect(shapes).toEqual([]);
+    expect(tests).toContain(
+      [
+        `  // skipped: ${reason}`,
+        "  test.skip('create: only required params', async () => {",
+        '    await client.tails.create();',
+      ].join('\n'),
+    );
+    expect(tests).toContain("test('update: only required params', async () => {");
+    expect(warnings).toEqual([
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: '/paths/~1tails/post',
+        description: `method tails.create: the test is skipped, because ${reason}`,
+      },
+    ]);
+  });
+});
+
 describe('an operation whose only security alternative is `{}`, no authentication (T17, ruling I1)', () => {
   /** `post` needs no authentication; `put` accepts a bearer token or none. */
   const specYaml = [
@@ -697,5 +736,158 @@ describe('a not of forbidden alternatives leaves each forbidden property out of 
     expect(tests).toContain('caching: { disabled: true }');
     expect(tests).not.toContain('max_age');
     expect(tests).not.toContain('stale_while_revalidate');
+  });
+});
+
+/** The spec's `openapi`, `info` and the start of `paths`, up to `/tails:`. */
+const tailsSpecHeader = [
+  'openapi: 3.0.3',
+  'info: { title: Tail API, version: 1.0.0 }',
+  'paths:',
+  '  /tails:',
+];
+
+/** The `components` of a string composed with an object part, `StringAndObject`. */
+const stringAndObjectComponent = [
+  'components:',
+  '  schemas:',
+  '    StringAndObject:',
+  '      allOf:',
+  '        - { type: string }',
+  '        - { type: object, properties: { unit: { type: string } } }',
+];
+
+describe('a scalar composed with an object part has no valid derivation (F35, task 124)', () => {
+  /**
+   * `code` is a string composed with an object; it is optional in the `post` body and required in the
+   * `put` body.
+   */
+  const specYaml = [
+    ...tailsSpecHeader,
+    '    post:',
+    '      requestBody:',
+    '        required: true',
+    '        content:',
+    '          application/json:',
+    '            schema:',
+    '              type: object',
+    '              required: [name]',
+    '              properties:',
+    '                name: { type: string }',
+    "                code: { $ref: '#/components/schemas/StringAndObject' }",
+    "                pick: { anyOf: [{ $ref: '#/components/schemas/StringAndObject' }, { type: integer }] }",
+    "                items: { type: array, items: { $ref: '#/components/schemas/StringAndObject' } }",
+    "      responses: { '204': { description: Done. } }",
+    '    put:',
+    '      requestBody:',
+    '        required: true',
+    '        content:',
+    '          application/json:',
+    '            schema:',
+    '              type: object',
+    '              required: [code]',
+    "              properties: { code: { $ref: '#/components/schemas/StringAndObject' } }",
+    "      responses: { '204': { description: Done. } }",
+    ...stringAndObjectComponent,
+  ].join('\n');
+
+  it('a string allOf an object part omits the value with Test/ValueOmitted', async () => {
+    const { tests, warnings, shapes } = await writeTailsTests(specYaml);
+
+    expect(shapes).toEqual([]);
+    // The union takes its next variant and the list may be empty, so neither value is lost: no warning.
+    expect(tests).toContain("await client.tails.create({ name: 'name', pick: 0, items: [] });");
+    expect(tests).not.toContain('unit');
+    expect(tests).toContain("test.skip('update: only required params'");
+    const reason =
+      'code is a composition no one value satisfies (a scalar is composed with an object, array, union or model part)';
+    expect(warnings).toEqual([
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: bodyPointer('post', 'code'),
+        description: `parameter code of method tails.create: code is left out of the test with optional params, because ${reason}`,
+      },
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: bodyPointer('put', 'code'),
+        description: `parameter code of method tails.update: the test is skipped, because ${reason}`,
+      },
+    ]);
+  });
+});
+
+describe('a required property that refers back to a model being filled (F35, task 124)', () => {
+  /** `Node` is a declared model whose required `parent` is a `Node` again, optional in the body. */
+  const specYaml = [
+    ...tailsSpecHeader,
+    '    post:',
+    '      requestBody:',
+    '        required: true',
+    '        content:',
+    '          application/json:',
+    '            schema:',
+    '              type: object',
+    '              required: [name]',
+    '              properties:',
+    '                name: { type: string }',
+    "                node: { $ref: '#/components/schemas/Node' }",
+    "      responses: { '204': { description: Done. } }",
+    'components:',
+    '  schemas:',
+    '    Node:',
+    '      type: object',
+    '      required: [name, parent]',
+    "      properties: { name: { type: string }, parent: { $ref: '#/components/schemas/Node' } }",
+  ].join('\n');
+
+  it('a required self-reference warns', async () => {
+    const { tests, warnings, shapes } = await writeTailsTests(
+      specYaml,
+      buildConfigYaml('    models: { node: Node }'),
+    );
+
+    expect(shapes).toEqual([]);
+    expect(tests).toContain("await client.tails.create({ name: 'name' });");
+    expect(warnings).toEqual([
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: '/components/schemas/Node',
+        description:
+          'model Node: node is left out of the test with optional params, because parent is a value with no finite value, such as a model that contains itself',
+      },
+    ]);
+  });
+});
+
+describe('a scalar composition only a request body composes (F35, task 124)', () => {
+  /** The `post` body is itself a string composed with an object; no parameter or model holds it. */
+  const specYaml = [
+    ...tailsSpecHeader,
+    '    post:',
+    '      requestBody:',
+    '        required: true',
+    '        content:',
+    '          application/json:',
+    '            schema:',
+    '              allOf:',
+    '                - { type: string }',
+    '                - { type: object, properties: { unit: { type: string } } }',
+    "      responses: { '204': { description: Done. } }",
+  ].join('\n');
+
+  it('a body-only scalar composition is recorded', async () => {
+    const { tests, warnings, shapes } = await writeTailsTests(specYaml);
+
+    expect(shapes).toEqual([]);
+    expect(tests).toContain("test.skip('create: only required params', async () => {});");
+    expect(tests).not.toContain('unit');
+    expect(warnings).toEqual([
+      {
+        code: 'Test/ValueOmitted',
+        specPointer: '/paths/~1tails/post/requestBody/content/application~1json/schema',
+        description:
+          'parameter body of method tails.create: the test is skipped, because body is a composition no one value satisfies (a scalar is composed with an object, array, union or model part)',
+      },
+    ]);
   });
 });

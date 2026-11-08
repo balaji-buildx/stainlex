@@ -1,5 +1,13 @@
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { join, relative, sep } from 'node:path';
@@ -43,7 +51,8 @@ export const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url));
 const cliPath = join(repositoryRoot, 'apps/cli/dist/main.js');
 const scratchRoot = join(repositoryRoot, 'test/e2e/.tmp');
 const nodeRequire = createRequire(import.meta.url);
-const childProcessService = new ChildProcessService(new EnvService(), childProcessKillGraceMs * 5);
+const envService = new EnvService();
+const childProcessService = new ChildProcessService(envService, childProcessKillGraceMs * 5);
 
 /** How long one child process may run before its tree is killed and the test fails. */
 const childTimeoutMs = 240_000;
@@ -70,9 +79,37 @@ export interface IJestSummary {
   numPassedTests: number;
   /** How many failed. */
   numFailedTests: number;
+  /** How many were skipped. */
+  numPendingTests: number;
+  /** Each test file's result. */
+  testResults: readonly IJestFileResult[];
 }
 
-/** What a run of a generated SDK's own Jest suite against Prism reported. */
+/** One test file's result in Jest's `--json` output. */
+export interface IJestFileResult {
+  /** The file's absolute path. */
+  name: string;
+  /** Each test in it. */
+  assertionResults: readonly IJestAssertionResult[];
+}
+
+/** One test's result in Jest's `--json` output. */
+export interface IJestAssertionResult {
+  /** The test's title. */
+  title: string;
+  /** How it ended: `pending` is a skipped test. */
+  status: 'passed' | 'failed' | 'pending' | 'todo' | 'skipped' | 'disabled' | 'focused';
+}
+
+/** A run's tests in two groups: those that call the mock server, and the rest. */
+export interface ISplitAssertions {
+  /** The endpoint tests: every test in a file under `tests/api-resources/`. */
+  endpoint: readonly IJestAssertionResult[];
+  /** The other tests: the SDK's client-core unit tests (M2c tasks 125, 126). */
+  unit: readonly IJestAssertionResult[];
+}
+
+/** What a run of a generated SDK's own Jest suite against Prism, or of its `scripts/test`, reported. */
 export interface IGeneratedTestRun {
   /** How Jest ended and what it printed. */
   run: IChildProcessOutcome;
@@ -80,12 +117,53 @@ export interface IGeneratedTestRun {
   report: IJestSummary | null;
 }
 
+/** How `runGeneratedSdkTestScript` reaches the mock server, and what else the script's run sets. */
+export interface IGeneratedScriptOptions {
+  /**
+   * Whether a mock server this helper starts serves the tests, with `TEST_API_BASE_URL` pointing at
+   * it, so `scripts/test` starts none; otherwise `scripts/test` starts its own.
+   */
+  isMockServedElsewhere: boolean;
+  /**
+   * Variables set on top of the inherited environment, such as `offlineInstallEnvironment` for an
+   * SDK installed from the local store. None by default.
+   */
+  environment?: Readonly<Record<string, string>>;
+}
+
+/**
+ * Keeps a package manager to what its local store already holds, with no network (M2-Q33): npm's
+ * `npm_config_offline` and pnpm 11's own `pnpm_config_offline`, because pnpm 11 no longer reads the
+ * `npm_config_` spelling.
+ */
+export const offlineInstallEnvironment: Readonly<Record<string, string>> = {
+  npm_config_offline: 'true',
+  pnpm_config_offline: 'true',
+};
+
+/**
+ * How many Jest workers a generated SDK's `scripts/test` may use here: the e2e suites run on a
+ * laptop that shut down from too many Node processes.
+ */
+const sdkScriptJestWorkers = 2;
+
 /** One CLI run: how it ended and its result, validated against the published result schema. */
 export interface ICliRun {
   /** How the CLI ended and what it printed. */
   outcome: IChildProcessOutcome;
   /** Its `--format json` result. */
   result: IJsonReport;
+}
+
+/**
+ * One item a feature spec documents, such as an error status or a pagination kind, and the scenario
+ * that proves it (F20 acceptance 1, M2b task 85).
+ */
+export interface IDocumentedItemScenario {
+  /** The item, as a failure names it: `status 418`, `handler break`. */
+  item: string;
+  /** The id of the scenario that must pass for it. */
+  scenarioId: string;
 }
 
 /** The codes only `build` can raise: its target's check commands, which `lint` never runs. */
@@ -151,16 +229,22 @@ export function withoutCheckCommandFindings(result: IJsonReport): IJsonReport['d
  *
  * @param cwd - where it runs.
  * @param args - the command line after `stainlex`.
+ * @param timeoutMs - how long it may run; defaults to one child's limit.
  * @returns how it ended and what it printed.
  */
-export function runCli(cwd: string, args: readonly string[]): Promise<IChildProcessOutcome> {
+export function runCli(
+  cwd: string,
+  args: readonly string[],
+  timeoutMs: number = childTimeoutMs,
+): Promise<IChildProcessOutcome> {
   return childProcessService.run({
     command: process.execPath,
     args: [cliPath, ...args],
     cwd,
     environment: {},
-    timeoutMs: childTimeoutMs,
+    timeoutMs,
     outputLimitChars: cliOutputLimitChars,
+    isEnvironmentIsolated: false,
   });
 }
 
@@ -186,6 +270,7 @@ export function runBin(
     environment,
     timeoutMs: childTimeoutMs,
     outputLimitChars: toolOutputLimitChars,
+    isEnvironmentIsolated: false,
   });
 }
 
@@ -195,20 +280,23 @@ export function runBin(
  * @param command - the executable.
  * @param args - its arguments.
  * @param cwd - where it runs.
+ * @param environment - variables to set on top of the inherited environment.
  * @returns how it ended and what it printed.
  */
 export function runTool(
   command: string,
   args: readonly string[],
   cwd: string,
+  environment: Readonly<Record<string, string>> = {},
 ): Promise<IChildProcessOutcome> {
   return childProcessService.run({
     command,
     args,
     cwd,
-    environment: {},
+    environment,
     timeoutMs: childTimeoutMs,
     outputLimitChars: toolOutputLimitChars,
+    isEnvironmentIsolated: false,
   });
 }
 
@@ -279,6 +367,28 @@ async function findFreePort(): Promise<number> {
   return address.port;
 }
 
+/** The folder of a generated SDK's endpoint tests, as a forward-slash path fragment. */
+const endpointTestDirectory = '/tests/api-resources/';
+
+/**
+ * Splits a run's tests into the endpoint tests, which call the mock, and the others: the SDK's
+ * client-core unit tests. A suite pins its endpoint-test count this way, so a client-core test
+ * added to the SDK changes no suite's expectation.
+ *
+ * @param testRun - a run of the SDK's Jest suite or of its `scripts/test`.
+ * @returns each group's tests, with their status; both empty when Jest wrote no result.
+ */
+export function splitAssertions(testRun: IGeneratedTestRun): ISplitAssertions {
+  const files = testRun.report?.testResults ?? [];
+  const toAssertions = (isEndpoint: boolean): readonly IJestAssertionResult[] =>
+    files
+      .filter(
+        ({ name }) => name.replaceAll('\\', '/').includes(endpointTestDirectory) === isEndpoint,
+      )
+      .flatMap(({ assertionResults }) => assertionResults);
+  return { endpoint: toAssertions(true), unit: toAssertions(false) };
+}
+
 /**
  * Runs a generated SDK's own Jest suite against Prism serving its bundled spec, with
  * `TEST_API_BASE_URL` pointing at it.
@@ -292,7 +402,7 @@ export async function runGeneratedTests(
   outputPath: string,
   resultPath: string,
 ): Promise<IGeneratedTestRun> {
-  const { mockServer } = createMockServerModule();
+  const { mockServer } = createMockServerModule(childProcessService);
   const handle = await mockServer.start(
     join(outputPath, 'scripts/mock-spec.json'),
     await findFreePort(),
@@ -311,4 +421,141 @@ export async function runGeneratedTests(
   } finally {
     await handle.stop();
   }
+}
+
+/**
+ * Installs a generated SDK's dependencies with no network: a `node_modules` link to stainlex's own
+ * installation, which holds the SDK's devDependencies (Jest, ts-jest, Prism, TypeScript). This is the
+ * offline install of M2-Q33 for the e2e suites that run an SDK's own scripts.
+ *
+ * @param outputPath - the generated SDK.
+ * @returns a function that removes the link only, so removing the SDK afterwards never reaches into
+ *   stainlex's installation.
+ */
+export function linkSdkDependencies(outputPath: string): () => void {
+  const link = join(outputPath, 'node_modules');
+  symlinkSync(join(repositoryRoot, 'node_modules'), link, 'junction');
+  return () => {
+    if (existsSync(link)) {
+      unlinkSync(link);
+    }
+  };
+}
+
+/**
+ * Clones a generated SDK as a fresh repository, the way a user gets it (F34 acceptance 5, M2-Q33):
+ * a copy of the output is committed to a repository of its own beside the clone, then cloned, so the
+ * build's output itself is left as written. Line endings are kept as written, so the bash scripts
+ * keep their LF endings on Windows.
+ *
+ * @param outputPath - the generated SDK.
+ * @param clonePath - where the clone goes; it must not exist yet. It must sit outside stainlex's
+ *   repository, or the package manager installs into stainlex's own workspace instead.
+ * @returns how the clone ended.
+ */
+export async function cloneSdkRepository(
+  outputPath: string,
+  clonePath: string,
+): Promise<IChildProcessOutcome> {
+  const originPath = `${clonePath}-origin`;
+  cpSync(outputPath, originPath, { recursive: true });
+  // Isolated, so a `GIT_DIR` inherited from a git hook (the pre-push `pnpm check`) cannot point these
+  // commands at stainlex's own repository instead of the copy.
+  const git = (args: readonly string[], cwd: string): Promise<IChildProcessOutcome> =>
+    childProcessService.run({
+      command: 'git',
+      args: ['-c', 'core.autocrlf=false', ...args],
+      cwd,
+      environment: {},
+      timeoutMs: childTimeoutMs,
+      outputLimitChars: toolOutputLimitChars,
+      isEnvironmentIsolated: true,
+    });
+  await git(['init', '--quiet'], originPath);
+  await git(['add', '--all'], originPath);
+  await git(
+    [
+      '-c',
+      'user.name=stainlex e2e',
+      '-c',
+      'user.email=e2e@stainlex.invalid',
+      'commit',
+      '--quiet',
+      '-m',
+      'Generated SDK',
+    ],
+    originPath,
+  );
+  return git(['clone', '--quiet', originPath, clonePath], originPath);
+}
+
+/**
+ * Installs a cloned SDK's dependencies with its own `scripts/bootstrap`, from the local package
+ * store only (M2-Q33): unlike `linkSdkDependencies`, the SDK's own devDependencies are installed into
+ * its own `node_modules`, as a user's bootstrap does.
+ *
+ * @param sdkPath - the cloned SDK.
+ * @returns how the script ended and what it printed.
+ */
+export function installSdkDependenciesOffline(sdkPath: string): Promise<IChildProcessOutcome> {
+  return runTool('bash', ['scripts/bootstrap'], sdkPath, offlineInstallEnvironment);
+}
+
+/**
+ * Runs a generated SDK's own `scripts/test`, as a user does, with Jest's `--json` result written
+ * to a file and its workers capped.
+ *
+ * @param outputPath - the generated SDK, with its dependencies linked.
+ * @param resultPath - where Jest writes its full `--json` result.
+ * @param options - how the mock server is reached.
+ * @returns how the script ended and Jest's result, `null` when Jest wrote none.
+ * @remarks
+ * `scripts/test` passes its arguments to Jest, which is how `--maxWorkers` reaches it. Without a mock
+ * served elsewhere the run sets no `TEST_API_BASE_URL`: an empty one would defeat the generated
+ * tests' `??` fallback to the shared mock address, so the variable must not be set in the
+ * environment the suite runs in.
+ */
+export async function runGeneratedSdkTestScript(
+  outputPath: string,
+  resultPath: string,
+  options: IGeneratedScriptOptions,
+): Promise<IGeneratedTestRun> {
+  const { mockServer } = createMockServerModule(childProcessService);
+  const handle = options.isMockServedElsewhere
+    ? await mockServer.start(join(outputPath, 'scripts/mock-spec.json'), await findFreePort())
+    : null;
+  try {
+    const run = await runTool(
+      'bash',
+      [
+        'scripts/test',
+        '--ci',
+        '--json',
+        `--outputFile=${resultPath}`,
+        `--maxWorkers=${String(sdkScriptJestWorkers)}`,
+      ],
+      outputPath,
+      {
+        ...options.environment,
+        ...(handle === null ? {} : { TEST_API_BASE_URL: handle.baseUrl }),
+      },
+    );
+    const report = existsSync(resultPath)
+      ? (JSON.parse(readFileSync(resultPath, 'utf8')) as IJestSummary)
+      : null;
+    return { run, report };
+  } finally {
+    await handle?.stop();
+  }
+}
+
+/**
+ * Says whether `TEST_API_BASE_URL` is set in the environment the suite runs in. Every child process
+ * inherits it and none can unset it, so a run of a generated SDK's `scripts/test` against its own
+ * mock must not start with it set.
+ *
+ * @returns `true` when it is set, to anything, the empty string included.
+ */
+export function isTestBaseUrlSet(): boolean {
+  return 'TEST_API_BASE_URL' in envService.resolveChildEnvironment({});
 }

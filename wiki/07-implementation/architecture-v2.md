@@ -195,3 +195,71 @@ cited as R*n* are in `.superpowers/sdd/m0-foundations-plan-v1/progress.md`, and 
 
   Adopting an existing SDK repository is [F37](../02-spec/f37-custom-code-preservation.md), in phase 2.
   The M0 contract this gives users is on [F42](../02-spec/f42-stainlex-cli.md).
+
+## Amendment, 2026-11-06 (M2a step 0, D61, D71)
+
+This amends **SDK runtime files** above; the text above stays as written.
+- The runtime reference is **`@anthropic-ai/sdk` 0.85.0** (D61), not lithic-node v0.143.0. The evidence read from
+  it is on [TypeScript output observed](../03-stainless-reference/typescript-output-observed.md#m2a-runtime-evidence-2026-11-06).
+- The writer copies the runtime files byte for byte with **three** placeholder renames: `StainlexClient` becomes
+  the client class, `StainlexError` becomes `<Client>Error`, and `BaseStainlexClient` becomes `Base<Client>`.
+- **`client-base.ts` is the exception: it is templated.** It is a typed code template whose named value slots the
+  writer fills from the SDK model (D71). The result is written at the top of the generated `src/client.ts`; it is
+  never shipped as its own file, because that would be a public path the reference does not have (P2).
+- Its correctness is checked twice: in the runtime tree, where it type-checks and lints with its stand-in
+  values, and at write time, where the slot check fails on a missing, duplicated or unfilled slot or a leftover
+  marker.
+- The runtime ESLint block covers `client-base.ts`, like the other runtime files.
+
+## Amendment, 2026-11-06 (M2a foundation task 6, G47-I6)
+
+This amends **Ports** above; the text above stays as written.
+- **New port `IProcessLauncher`** in `@stainlex/mock-server`: it starts a long-running process and returns an
+  `ILaunchedProcess` (`onOutput`, `exited`, `hasExited`, `stop`), from an `ILaunchRequest` (`command`, `args`,
+  `cwd`, `environment`). Core binds it to `ChildProcessService.launch()`, and `createMockServerModule` takes it
+  as its one argument.
+- **`ChildProcessService` is the only spawn path.** `run()` runs a command to completion, and `launch()` starts
+  Prism. Both are tracked until they exit, so `stop` (`stopAll`) and `kill` (`killAllNow`) tree-kill Prism as
+  they do a check command: `taskkill /T /F` on Windows, the process group on POSIX. `ILaunchedProcess.stop()` is
+  the same tree kill. Its environment comes from `EnvService.resolveChildEnvironment`.
+- **`IMockServer.killAll()` is removed.** `kill` calls `childProcessService.killAllNow()` alone.
+- **A missing toolchain exits `1`.** `CheckCommandUnavailableException` is a `DomainException` with code
+  `checkCommandUnavailable`, the same exit as `mockServerStart` (ruling F-1).
+  A target with no registered writer is not covered: it is a wiring fault, `MissingTargetWriterException`, a
+  plain `Error` that exits `3` (controller ruling on task 6 review finding 9).
+
+| Port | Purpose | Adapters |
+|---|---|---|
+| `IProcessLauncher` | Starts and tree-kills the mock server's long-running process | `ChildProcessService` (`@stainlex/core`) |
+
+## Amendment, 2026-11-07 (M2a harness task 19)
+
+This amends **Packages** above; the text above stays as written. `conformance` is built (M2a harness plan,
+tasks 10–18), and the edges table gains its rows, from each package's `dependencies`:
+
+| Package | Depends on |
+|---|---|
+| `conformance` | `config`, `diagnostics`, `source-positions`, `writer-kit` |
+| `core` | `conformance` too, among every package below it: the composition root binds conformance's `IDriverRunner` to `ChildProcessDriverRunner` and runs `runConformance` |
+
+- `conformance → config` is for `JsonValue`, the type of a scenario's free-form values, and
+  `conformance → writer-kit` for `IToolCommand`, the command a target's driver states.
+- `targets/typescript` depends on `conformance` only as a `devDependency`, for its specs; its
+  `TypeScriptConformanceDriver` implements writer-kit's `IConformanceDriver`, so the target import rule
+  (only `sdk-model` and `writer-kit`) is unchanged.
+- The conformance fixtures' SDKs are built through the ordinary pipeline into
+  `packages/conformance/.fixtures/<name>/sdk`, and each run is driven from
+  `test/e2e/m2a-conformance.e2e.spec.ts`.
+## Amendment, 2026-11-07 (M2b step 0, task 60)
+
+This amends **SDK runtime files** (the 2026-11-06 amendment above); the text above stays as written.
+- After M2b, four runtime files are **templated** (typed code templates whose named slots the writer fills from the
+  SDK model, D71) and are not copied byte for byte:
+  - `client-base.ts` and `internal/utils/query.ts` (M2a);
+  - `internal/uploads.ts` and `core/streaming.ts` (M2b).
+- The M2b pair is templated because each holds a per-SDK value: `internal/uploads.ts` the multipart array format
+  (M2-Q21), and `core/streaming.ts` the rendered `on_event` handlers (M2-Q23). Every other runtime file is still
+  copied with the three placeholder renames.
+- `internal/uploads.ts` and `core/streaming.ts` ship at their reference paths (the Anthropic SDK 0.85.0 has both,
+  `AN-M2b 1` and `5`), so no public path is added (P2). Their slots are set by M2b tasks 68 and 72.
+- The reads behind this are on [TypeScript output observed](../03-stainless-reference/typescript-output-observed.md#m2b-reads-2026-11-07).

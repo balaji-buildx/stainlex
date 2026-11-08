@@ -1,0 +1,7 @@
+fixture: basic
+description: A close code a WebSocket cannot send.
+client: {}
+routes: [{ method: GET, path: /rt, responses: [{ action: webSocket, webSocket: [{ close: 1006 }] }] }]
+calls: []
+expect: { requests: [], outcomes: [] }
+divergences: []

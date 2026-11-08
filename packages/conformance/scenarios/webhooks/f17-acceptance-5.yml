@@ -1,0 +1,12 @@
+fixture: webhooks
+description: "F17 acceptance 5: with webhook_key_opt null, the unverified method parses a body given without headers. That only it is generated is task 80's writer test."
+client: {}
+routes: []
+calls:
+  - target: webhooks.unsafe_unwrap
+    args: { body: '{"type":"card.updated","id":"card_5"}' }
+    mode: await
+expect:
+  requests: []
+  outcomes: [{ result: { type: card.updated, id: card_5 } }]
+divergences: []

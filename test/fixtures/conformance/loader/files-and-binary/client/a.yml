@@ -1,0 +1,28 @@
+fixture: basic
+description: A file argument, a binary download and a multipart expectation, all valid.
+client: {}
+routes:
+  - method: POST
+    path: /files
+    responses: [{ action: respond, status: 200, body: {} }]
+  - method: GET
+    path: /files/f_1/content
+    responses: [{ action: binary, status: 200, binary: { size: 4096, chunkSize: 1024, hangAfterBytes: 2048 } }]
+calls:
+  - target: files.create
+    args:
+      purpose: assistants
+      file: { $file: { name: report.pdf, type: application/pdf, size: 1048576, source: stream } }
+    mode: await
+  - { target: files.content, args: { file_id: f_1 }, mode: downloadToFile, readBytes: 2048 }
+expect:
+  requests:
+    - method: POST
+      path: /files
+      body:
+        multipart:
+          - { name: purpose, text: assistants }
+          - { name: file, filename: { equals: report.pdf }, bytes: { byteCycleSize: 1048576 } }
+    - { method: GET, path: /files/f_1/content, body: { empty: true } }
+  outcomes: [{}, {}]
+divergences: []

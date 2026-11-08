@@ -1,12 +1,17 @@
 import type { HttpMethod } from '../enums/http-method.enum.js';
+import type { RequestEncoding } from '../enums/request-encoding.enum.js';
+import type { ResponseKind } from '../enums/response-kind.enum.js';
 import type { ICodeSnippetModel } from './i-code-snippet-model.js';
 import type { IDeprecationModel } from './i-deprecation-model.js';
 import type { IMediaTypeModel } from './i-media-type-model.js';
 import type { IMethodExampleModel } from './i-method-example-model.js';
 import type { IMethodPaginationModel } from './i-method-pagination-model.js';
+import type { IMethodStreamingModel } from './i-method-streaming-model.js';
 import type { IModelTypeReference } from './i-model-type-reference.js';
 import type { IObjectConstraintsModel } from './i-object-constraints-model.js';
 import type { IParameterModel } from './i-parameter-model.js';
+import type { IRequestDefaultsModel } from './i-request-defaults-model.js';
+import type { ISecurityRequirementModel } from './i-security-requirement-model.js';
 import type { TypeReference } from './i-type-reference.js';
 import type { IUnmodelledShape } from './i-unmodelled-shape.js';
 
@@ -66,14 +71,31 @@ export interface IMethodModel {
    */
   bodyParameterName: string | null;
   /**
+   * Whether the body sent whole from the params object spreads into its variants' fields
+   * (`isWholeBodySpread`, CF-M2c 2): an `anyOf` of plain objects beside path or header fields
+   * only. The params object is then one of the variants, so the README example passes a variant's
+   * fields (`listSpreadBodyFieldNames`), not the body field. `false` for every other method.
+   */
+  isBodySpread: boolean;
+  /**
    * The media type the request body is sent as, or `null` when the endpoint takes no body.
    *
    * @remarks
-   * `application/json` whenever the spec offers it, otherwise the first media type the spec lists,
-   * in code-unit order. Recorded even when the SDK model cannot describe the body, so a target
+   * Among the media types every generated target may use under `x-stainless-only` (MB-5):
+   * `application/json` whenever offered, otherwise the first JSON media type, otherwise the first
+   * of any, in code-unit order. When no media type serves every generated target, the same rule
+   * runs over all of them, and a writer the choice leaves out refuses the method
+   * (`excludedMediaType`). Recorded even when the SDK model cannot describe the body, so a target
    * writer that cannot send it refuses the method instead of writing it without its body (P1).
    */
   requestMediaType: string | null;
+  /**
+   * How the request body travels, read from {@link requestMediaType}; `null` when the endpoint takes
+   * no body (F15). A `multipart` or `formUrlEncoded` body's fields are {@link parameters}, as a JSON
+   * object body's are; a `binary` body is one positional parameter of `PrimitiveKind.file`, and a
+   * `text` body one `string` parameter (MB-3).
+   */
+  requestEncoding: RequestEncoding | null;
   /**
    * The JSON type the method resolves to, or `null` when the success response has no JSON body, and
    * for a `DELETE` whose JSON success response has no schema (erratum 40-R2).
@@ -108,6 +130,28 @@ export interface IMethodModel {
    * type `void`.
    */
   responseMediaType: string | null;
+  /**
+   * What the success response body is, read from {@link responseMediaType} and the method's
+   * `streaming` block: `none` when it has no body (F14, F15; MB-2, MB-4).
+   */
+  responseKind: ResponseKind;
+  /**
+   * Whether the request body is `required: true` in the spec; `false` when the method has none
+   * (M2c task 138: a target's tests read it to tell a required body sent empty).
+   */
+  isRequestBodyRequired: boolean;
+  /**
+   * Whether the success response's schema under {@link responseMediaType} may be a string: it states
+   * `type: string` (alone or among others), or is a `$ref` or a composition, which this flag does not
+   * follow and so reads as may-be. `false` when the response has no body schema, or an inline schema
+   * of another type or of none (M2c task 138: a mock serves such a body only as JSON, XML or text).
+   */
+  isResponseSchemaMaybeString: boolean;
+  /**
+   * How the method streams, from its `streaming` block, or from a JSON Lines success response
+   * without one (MB-1); `null` when it does not stream (F14).
+   */
+  streaming: IMethodStreamingModel | null;
   /**
    * Every part of the endpoint the SDK model cannot describe yet, in spec order: parameters, then
    * the request body, then the success response. Empty when the model describes the whole endpoint.
@@ -152,17 +196,35 @@ export interface IMethodModel {
    */
   responseStatuses: readonly string[];
   /**
-   * The alternatives of the operation's effective security, each the scheme names it requires
-   * together (an AND set): the operation's own `security`, else the document's. An empty
+   * The alternatives of the operation's effective security, each the schemes (with their scopes) it
+   * requires together (an AND set): the operation's own `security`, else the config's root
+   * `security`, else the document's. An empty
    * alternative is `{}`, no authentication. Empty when no security applies. A scheme name the spec's
    * `components.securitySchemes` does not define stays in its alternative, which no option can
    * satisfy, and raises `Security/SchemeNotFound` (F11).
    */
-  securityAlternatives: ReadonlyArray<readonly string[]>;
+  securityAlternatives: ReadonlyArray<readonly ISecurityRequirementModel[]>;
   /**
    * The page the method returns, or `null` when it is not paginated (F13). An alias carries its
    * target's. A paginated method resolves to a page of {@link IMethodPaginationModel.itemType}
    * rather than to {@link responseType}, which still describes one page's body.
    */
   pagination: IMethodPaginationModel | null;
+  /**
+   * The method's own timeout and retry count, from its `default_request_options`, or `null` when it
+   * sets neither (F12 contract 2, M2a task 28). An alias carries its target's.
+   */
+  requestDefaults: IRequestDefaultsModel | null;
+  /**
+   * Why the method's generated tests are skipped, from its own `skip_test_reason`: the string form,
+   * or the per-language map's `typescript` entry, else its `node` entry (F35). `null` when it sets
+   * none, or a map naming neither. An alias reads its own, not its target's.
+   *
+   * @remarks
+   * Resolved for TypeScript, the one target that writes tests in phase 1; a second target needs a
+   * per-target shape like `IDeprecationModel`. Which of `typescript` and `node` wins when a map
+   * names both, and whether a map takes a `default`, are UNCONFIRMED: no source gives either, so a
+   * `default` key is not read.
+   */
+  skipTestReason: string | null;
 }

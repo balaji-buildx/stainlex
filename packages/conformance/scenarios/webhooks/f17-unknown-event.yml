@@ -1,0 +1,16 @@
+fixture: webhooks
+description: 'F17 with F19: a verified payload whose type is not a declared event still parses, because the event union is open.'
+client: { options: { webhook_secret: whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw } }
+routes: []
+calls:
+  - target: webhooks.unwrap
+    webhook:
+      secret: whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw
+      payload: '{"type":"card.deleted","id":"card_8"}'
+      timestampOffsetSeconds: 0
+      signatures: [valid]
+    mode: await
+expect:
+  requests: []
+  outcomes: [{ result: { type: card.deleted, id: card_8 } }]
+divergences: []

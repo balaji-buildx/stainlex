@@ -1,0 +1,164 @@
+import {
+  type IMethodConfig,
+  type KeyPathService,
+  nodeTargetSynonyms,
+  typescriptTarget,
+} from '@stainlex/config';
+import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
+
+import { documentationKeys, variantOnlyKeys } from '../constants/variant-only-keys.constant.js';
+import type { IMethodModel } from '../interfaces/i-method-model.js';
+import type { IResourceScope } from '../interfaces/i-resource-scope.js';
+import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
+
+import type { TargetAttributeService } from './target-attribute.service.js';
+
+/**
+ * Reads what a configured method's own config says (F6): its declaration, its attributes, and the
+ * keys its variant cannot apply, which both the `http` and the `alias` mapping read the same way.
+ */
+export class MethodConfigReadService {
+  /**
+   * @param keyPathService - locates a config key, for its findings' position.
+   * @param targetAttributeService - reads each method's excluded targets and deprecation.
+   */
+  constructor(
+    private readonly keyPathService: KeyPathService,
+    private readonly targetAttributeService: TargetAttributeService,
+  ) {}
+
+  /**
+   * Reads a method's declaration, the shorthand read as an `http` object with that endpoint.
+   *
+   * @param scope - the resource that declares the method.
+   * @param methodName - the method's name.
+   * @returns the declaration, empty when the resource declares no method of that name.
+   */
+  readDeclaration(scope: IResourceScope, methodName: string): IMethodConfig {
+    const methods = scope.config?.methods ?? {};
+    const entry = Object.hasOwn(methods, methodName) ? methods[methodName] : undefined;
+    return typeof entry === 'string' ? { endpoint: entry } : (entry ?? {});
+  }
+
+  /**
+   * Reads the attributes a method's own config gives it.
+   *
+   * @param scope - the resource, whose excluded targets the method's include.
+   * @param declaration - the method's declaration.
+   * @param location - where the method is configured.
+   * @param context - the build context.
+   * @returns the method's excluded targets, deprecation, whether it is documented, and why its
+   *   tests are skipped.
+   */
+  readAttributes(
+    scope: IResourceScope,
+    declaration: IMethodConfig,
+    location: IDiagnosticLocation,
+    context: ISdkModelBuildContext,
+  ): Pick<IMethodModel, 'excludedTargets' | 'deprecation' | 'isDocumented' | 'skipTestReason'> {
+    return {
+      excludedTargets: this.targetAttributeService.resolveExcludedTargets(
+        declaration,
+        scope.excludedTargets,
+        () => {
+          this.targetAttributeService.reportSkipAndOnly(location, context.collector);
+        },
+      ),
+      deprecation: this.targetAttributeService.resolveDeprecation(declaration.deprecated),
+      isDocumented: declaration.document !== false,
+      skipTestReason: this.resolveSkipTestReason(declaration.skip_test_reason),
+    };
+  }
+
+  /**
+   * Reads a method's `skip_test_reason` for the TypeScript SDK (F35).
+   *
+   * @param skipTestReason - the string form, a map of reasons by language, or absent.
+   * @returns the string; else the map's `typescript` entry, then the entry of a `node` synonym; else
+   *   `null`. The order between the two spellings is UNCONFIRMED, and a `default` key is not read,
+   *   because no source documents one for this key.
+   */
+  private resolveSkipTestReason(skipTestReason: IMethodConfig['skip_test_reason']): string | null {
+    if (skipTestReason === undefined || typeof skipTestReason === 'string') {
+      return skipTestReason ?? null;
+    }
+    const synonyms = Object.keys(nodeTargetSynonyms).filter(
+      (synonym) => nodeTargetSynonyms[synonym] === typescriptTarget,
+    );
+    const language = [typescriptTarget, ...synonyms].find((name) =>
+      Object.hasOwn(skipTestReason, name),
+    );
+    return language === undefined ? null : (skipTestReason[language] ?? null);
+  }
+
+  /**
+   * Reports the keys of another method variant that a method sets, each once (F6, F14, F17; OD-17):
+   * a key only another variant applies can never apply (`Config/KeyNotApplicable`, D49), and on an
+   * `http` or `alias` method `description` and `summary` are not honoured yet
+   * (`Config/NotYetHonoured`, MB-13). Every variant calls it, so no key is reported twice.
+   *
+   * @param methodTokens - the method's key tokens.
+   * @param declaration - the method's declaration.
+   * @param methodType - the method's own type: `http`, `alias`, `websocket` or `webhook_unwrap`.
+   * @param context - the build context.
+   */
+  reportForeignVariantKeys(
+    methodTokens: readonly string[],
+    declaration: IMethodConfig,
+    methodType: string,
+    context: ISdkModelBuildContext,
+  ): void {
+    const foreignVariants = Object.entries(variantOnlyKeys).filter(
+      ([variant]) => variant !== methodType,
+    );
+    for (const [variant, keys] of foreignVariants) {
+      for (const key of keys) {
+        this.reportIgnoredKey(
+          [...methodTokens, key],
+          declaration[key] === undefined ? null : 'Config/KeyNotApplicable',
+          `only a ${variant} method applies it`,
+          context,
+        );
+      }
+    }
+    const isDocumented = Object.hasOwn(variantOnlyKeys, methodType);
+    for (const key of isDocumented ? [] : documentationKeys) {
+      this.reportIgnoredKey(
+        [...methodTokens, key],
+        declaration[key] === undefined ? null : 'Config/NotYetHonoured',
+        `it documents a websocket or webhook_unwrap method, and is not honoured on an ${methodType} method yet`,
+        context,
+      );
+    }
+  }
+
+  /**
+   * Reports a key a method's variant cannot apply, which is ignored rather than dropped silently.
+   *
+   * @param keyTokens - the key's tokens.
+   * @param code - `Config/KeyNotApplicable` for a key that can never apply (D49),
+   *   `Config/NotYetHonoured` for one not honoured yet, or `null` when the method does not set it,
+   *   so nothing is reported.
+   * @param reason - why it does not apply, as a clause.
+   * @param context - the build context.
+   */
+  reportIgnoredKey(
+    keyTokens: readonly string[],
+    code: string | null,
+    reason: string,
+    context: ISdkModelBuildContext,
+  ): void {
+    if (code === null) {
+      return;
+    }
+    const location = this.keyPathService.locateConfigKey(context.configDocument, keyTokens);
+    context.collector.add({
+      code,
+      severity: DiagnosticSeverity.error,
+      message: `${location.config?.keyPath ?? keyTokens.join('.')} is ignored: ${reason}.`,
+      location,
+      target: null,
+      fix: `Remove ${keyTokens.at(-1) ?? 'the key'}.`,
+    });
+  }
+}

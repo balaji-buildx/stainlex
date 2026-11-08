@@ -1,0 +1,32 @@
+fixture: streaming
+description: 'F14 acceptance 4: a dual-mode create with stream false returns the whole response, and with stream true returns a stream of its events.'
+client: {}
+routes:
+  - method: POST
+    path: /messages
+    responses:
+      - { action: respond, status: 200, body: { id: msg_1, text: hello } }
+      - action: chunks
+        status: 200
+        headers: { content-type: text/event-stream }
+        chunks:
+          - "data: {\"n\":1}\n\n"
+          - "data: {\"n\":2}\n\n"
+          - "data: [DONE]\n\n"
+calls:
+  - { target: messages.create, args: { model: m1, stream: false }, mode: await }
+  - { target: messages.create, args: { model: m1, stream: true }, mode: consumeStream }
+expect:
+  requests:
+    - method: POST
+      path: /messages
+      rawQuery: ''
+      body: { json: { model: m1, stream: false } }
+    - method: POST
+      path: /messages
+      rawQuery: ''
+      body: { json: { model: m1, stream: true } }
+      responseEnd: finished
+  outcomes: [{ result: { id: msg_1, text: hello } }, { result: [{ n: 1 }, { n: 2 }] }]
+  origins: [https://api.conformance.invalid]
+divergences: []

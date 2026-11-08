@@ -59,9 +59,12 @@ export function deriveMethods(spec: IBenchmarkSpec): IDerivedMethod[] {
 }
 
 /**
- * The spec's header credential schemes (`components.securitySchemes`), each given a non-nullable
- * client option of the same name, so the generated test client sends every credential an
- * operation's security alternatives need (the AND pair `api_email` + `api_key`, or `api_token`).
+ * The spec's header credential schemes (`components.securitySchemes`), each given a
+ * nullable client option of the same name. The generated test client sets the options every
+ * operation's security needs (`IClientModel.testCredentialOptionNames`: here the AND pair
+ * `api_email` + `api_key` and `api_token`), so nullable options clear
+ * `ClientOpt/UnnecessarilyRequired` without leaving the tests credential-less (OD-4, M2c tasks 122
+ * and 138; which credentials Stainless fills in its own tests is UNCONFIRMED, D38).
  */
 const credentialSchemeNames: readonly string[] = ['api_token', 'api_key', 'api_email'];
 
@@ -79,7 +82,7 @@ export function writeBenchmarkConfig(methods: readonly IDerivedMethod[]): string
       opts: Object.fromEntries(
         credentialSchemeNames.map((name) => [
           name,
-          { type: 'string', auth: { security_scheme: name } },
+          { type: 'string', nullable: true, auth: { security_scheme: name } },
         ]),
       ),
     },

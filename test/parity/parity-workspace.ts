@@ -12,6 +12,7 @@ import type { IBuildRun } from './interfaces/i-build-run.js';
 import type { ICliBuildReport } from './interfaces/i-cli-build-report.js';
 import type { IGeneratedSdkModule } from './interfaces/i-generated-sdk-module.js';
 import type { IParityReference } from './interfaces/i-parity-reference.js';
+import type { IPinnedFile } from './interfaces/i-pinned-file.js';
 import type { IRefuseCase } from './interfaces/i-refuse-case.js';
 import type { ISpecAdaptation } from './interfaces/i-spec-adaptation.js';
 
@@ -34,6 +35,9 @@ const childOutputLimitChars = 2_000_000;
 
 /** The project directory of the adapted build, below the reference's scratch directory. */
 const adaptedProjectName = 'build';
+
+/** The project directory of the compile case's SDK build, below the reference's scratch directory. */
+const compileProjectName = 'compile';
 
 /** The adapted spec's file name, shared by the adapted build and every refusal build. */
 const adaptedSpecFileName = 'adapted-openapi.json';
@@ -146,6 +150,16 @@ export class ParityWorkspace {
     return join(this.generatedSdkPath, 'src', 'resources');
   }
 
+  /** The compile case's SDK, built from its own config beside the adapted build. */
+  get compileSdkPath(): string {
+    return join(this.scratchDirectory, compileProjectName, 'out');
+  }
+
+  /** The files pinned from the reference SDK's repository (`reference.json` `tests`). */
+  get pinnedTestFiles(): readonly IPinnedFile[] {
+    return this.reference.tests.files;
+  }
+
   /**
    * Reads the cached spec, refusing a missing one or one whose SHA-256 is not the pinned one.
    *
@@ -166,6 +180,22 @@ export class ParityWorkspace {
     return this.readPinnedFile(this.reference.apiMdCacheFile, this.reference.apiMdSha256).toString(
       'utf8',
     );
+  }
+
+  /**
+   * Reads one cached file of the reference SDK's repository, refusing a missing one or one whose
+   * SHA-256 is not the pinned one.
+   *
+   * @param path - its repository path, as `reference.json` pins it.
+   * @returns its bytes.
+   * @throws Error naming `pnpm parity:fetch` when it is not pinned, missing or does not match.
+   */
+  readPinnedTestFile(path: string): Buffer {
+    const pinned = this.reference.tests.files.find((file) => file.path === path);
+    if (pinned === undefined) {
+      throw new Error(`${path} is not pinned in reference.json; pin it with pnpm parity:fetch.`);
+    }
+    return this.readPinnedFile(join(this.reference.tests.cacheDirectory, path), pinned.sha256);
   }
 
   /**
@@ -226,6 +256,65 @@ export class ParityWorkspace {
   }
 
   /**
+   * Builds the compile case's SDK from a config beside the reference's `stainless.yml`, with the
+   * SDK's own tests skipped (its type-check still runs).
+   *
+   * @param configFileName - the config's file name, for example `compile.stainless.yml`.
+   * @returns how the build ended.
+   */
+  buildCompileSdk(configFileName: string): Promise<IBuildRun> {
+    if (this.adaptedConfig === null) {
+      throw new Error('prepare() must run before the compile SDK is built.');
+    }
+    const configText = readFileSync(join(this.referenceDirectory, configFileName), 'utf8');
+    this.writeProject(compileProjectName, configText);
+    return this.runBuild(compileProjectName, ['--skip-tests']);
+  }
+
+  /**
+   * Runs `tsc -p tsconfig.json --pretty false --listFiles` in a directory, with stainlex's
+   * TypeScript. The file list lets the caller check where each import was read from.
+   *
+   * @param directory - the directory holding the `tsconfig.json`.
+   * @returns what `tsc` printed: the files it read and its error lines.
+   * @throws Error when `tsc` timed out, did not start, or failed without printing an error line, so a
+   *   crash is never read as zero errors.
+   */
+  async runTypeScriptCheck(directory: string): Promise<string> {
+    const check = await this.childProcessService.run({
+      command: process.execPath,
+      args: [
+        nodeRequire.resolve('typescript/bin/tsc'),
+        '-p',
+        'tsconfig.json',
+        '--pretty',
+        'false',
+        '--listFiles',
+      ],
+      cwd: directory,
+      environment: {},
+      timeoutMs: childTimeoutMs,
+      outputLimitChars: childOutputLimitChars,
+      isEnvironmentIsolated: false,
+    });
+    const hasErrorLines = /(?:^|\): )error TS\d+:/m.test(check.output);
+    if (check.timedOut || check.spawnError !== null || (check.exitCode !== 0 && !hasErrorLines)) {
+      throw new Error(`tsc did not finish its check:\n${check.output.slice(-4_000)}`);
+    }
+    return check.output;
+  }
+
+  /**
+   * Writes a file into the scratch directory, where it is kept after the run for inspection.
+   *
+   * @param fileName - its name.
+   * @param content - its text.
+   */
+  writeScratchFile(fileName: string, content: string): void {
+    writeFileSync(join(this.scratchDirectory, fileName), content);
+  }
+
+  /**
    * Compiles the generated SDK with its own `tsconfig.build.json`, using stainlex's TypeScript, and
    * loads its compiled entry point as a user's CommonJS code would.
    *
@@ -247,6 +336,7 @@ export class ParityWorkspace {
       environment: {},
       timeoutMs: childTimeoutMs,
       outputLimitChars: childOutputLimitChars,
+      isEnvironmentIsolated: false,
     });
     if (compile.exitCode !== 0) {
       throw new Error(`The generated SDK did not compile:\n${compile.output}`);
@@ -319,16 +409,21 @@ export class ParityWorkspace {
    * Runs `stainlex build --format json` in a project, through the built CLI under plain Node.
    *
    * @param projectName - the project's directory below the scratch directory.
+   * @param extraArgs - further `build` options, such as `--skip-tests`.
    * @returns how the build ended.
    */
-  private async runBuild(projectName: string): Promise<IBuildRun> {
+  private async runBuild(
+    projectName: string,
+    extraArgs: readonly string[] = [],
+  ): Promise<IBuildRun> {
     const run = await this.childProcessService.run({
       command: process.execPath,
-      args: [cliPath, 'build', '--format', 'json'],
+      args: [cliPath, 'build', '--format', 'json', ...extraArgs],
       cwd: join(this.scratchDirectory, projectName),
       environment: {},
       timeoutMs: childTimeoutMs,
       outputLimitChars: childOutputLimitChars,
+      isEnvironmentIsolated: false,
     });
     // Kept beside the project, so a failure can be read in full after the run.
     writeFileSync(join(this.scratchDirectory, projectName, 'build-report.json'), run.stdout);

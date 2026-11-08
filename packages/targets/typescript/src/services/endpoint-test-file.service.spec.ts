@@ -8,6 +8,7 @@ import {
   createSdkModelModule,
   HttpMethod,
   ModelNamingService,
+  ModelWireUse,
   type IMethodModel,
   type IModelDefinition,
   type IPrimitiveTypeReference,
@@ -16,6 +17,7 @@ import {
   type ISdkModel,
   ParameterLocation,
   PrimitiveKind,
+  ResponseKind,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -25,6 +27,7 @@ import { describe, expect, it } from 'vitest';
 import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
 import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
 import { EndpointTestFileService } from './endpoint-test-file.service.js';
+import { EndpointTestSkipService } from './endpoint-test-skip.service.js';
 import { ComposedTypeService } from './composed-type.service.js';
 import { ScalarCompositionService } from './scalar-composition.service.js';
 import { IndexSignatureService } from './index-signature.service.js';
@@ -33,8 +36,12 @@ import { PatternCharacterService } from './pattern-character.service.js';
 import { PatternValueService } from './pattern-value.service.js';
 import { ScalarValueService } from './scalar-value.service.js';
 import { ResourceLayoutService } from './resource-layout.service.js';
+import { TestValueListService } from './test-value-list.service.js';
 import { TestValueObjectService } from './test-value-object.service.js';
-import { testValueParts as sharedTestValueParts } from './test-value.spec-support.js';
+import {
+  testValueParts as sharedTestValueParts,
+  testValueService as sharedTestValueService,
+} from './test-value.spec-support.js';
 import { TestValueService } from './test-value.service.js';
 import { TestValueFindingService } from './test-value-finding.service.js';
 import { FieldSelectionService } from './field-selection.service.js';
@@ -124,6 +131,9 @@ function buildParameter(
     isRequired,
     isPositional: false,
     isSoftRequired: false,
+    isClientManaged: false,
+    description: null,
+    example: null,
     defaultValue: null,
     isDefaultSent: false,
     paginationPurpose: null,
@@ -148,12 +158,18 @@ function buildMethod(
     parameters,
     paramsTypeName: parameters.length === 0 ? null : 'ThingParams',
     bodyParameterName: null,
+    isBodySpread: false,
     requestMediaType: null,
+    requestEncoding: null,
     responseType: null,
     responseEnvelopeProperty: null,
     isResponseEnvelopePropertyRequired: false,
     responseTypeName: null,
     responseMediaType: null,
+    responseKind: ResponseKind.none,
+    isRequestBodyRequired: false,
+    isResponseSchemaMaybeString: false,
+    streaming: null,
     unmodelledShapes: [],
     aliasOf: null,
     excludedTargets: [],
@@ -168,6 +184,8 @@ function buildMethod(
     paramsComposedModels: [],
     paramsObjectConstraints: null,
     pagination: null,
+    requestDefaults: null,
+    skipTestReason: null,
   };
 }
 
@@ -183,10 +201,14 @@ function buildThingsModel(
     name: 'thing_items',
     description: null,
     methods,
+    webSocketMethod: null,
     subresources: [],
     excludedTargets: [],
     deprecation: null,
     isCustom: false,
+    isDocumented: true,
+    webhookUnwrapMethods: [],
+    defaultHeaders: [],
   };
   return { model: { ...acme, resources: [resource], models }, resource };
 }
@@ -217,7 +239,7 @@ function toScope(resource: IResourceModel, model: ISdkModel = acme): IEndpointTe
 }
 
 describe('EndpointTestFileService', () => {
-  const typePositionService = new TypePositionService();
+  const typePositionService = new TypePositionService(typeScriptNamingService);
   const composedTypeService = new ComposedTypeService(
     typePositionService,
     new IndexSignatureService(),
@@ -236,14 +258,20 @@ describe('EndpointTestFileService', () => {
     objectVariantService: new ObjectVariantService(),
     testValueEntryService: sharedTestValueParts.testValueEntryService,
     testValueVariantService: sharedTestValueParts.testValueVariantService,
+    testValueMatchService: sharedTestValueParts.testValueMatchService,
     testValueOmissionService: sharedTestValueParts.testValueOmissionService,
   };
-  const service = new EndpointTestFileService(
+  const service = new EndpointTestFileService({
     typeScriptNamingService,
-    testValueParts.testValueFindingService,
-    new TestValueService(testValueParts, new TestValueObjectService(testValueParts)),
+    testValueFindingService: testValueParts.testValueFindingService,
+    testValueService: new TestValueService(
+      testValueParts,
+      new TestValueObjectService(testValueParts),
+      new TestValueListService(testValueParts),
+    ),
     typePositionService,
-  );
+    endpointTestSkipService: new EndpointTestSkipService(),
+  });
   const [accounts] = acme.resources;
   if (accounts === undefined) {
     throw new Error('the acme M0 fixture has the accounts resource');
@@ -282,6 +310,43 @@ describe('EndpointTestFileService', () => {
     expect(accountsFile.content).toContain(
       "baseURL: process.env['TEST_API_BASE_URL'] ?? 'http://127.0.0.1:4010',",
     );
+  });
+
+  describe('test client options (P12-c, required_in_tests; M2c tasks 122 and 125)', () => {
+    const [apiKey] = acme.client.options;
+    if (apiKey === undefined) {
+      throw new Error('the acme M0 fixture has the api_key option');
+    }
+    const nullableKey = { ...apiKey, isRequired: false, isSetInTestClient: false };
+
+    /** Writes the accounts test file for a client with the given options. */
+    const buildWithClient = (options: ISdkModel['client']['options']): string => {
+      const model: ISdkModel = { ...acme, client: { ...acme.client, options } };
+      return service.buildTestFile(toScope(accounts, model), model).content;
+    };
+
+    it('sets an option the SDK model marks as set in the test client', () => {
+      expect(buildWithClient([{ ...nullableKey, isSetInTestClient: true }])).toContain(
+        "apiKey: 'My API Key',",
+      );
+    });
+
+    it('sets a non-string option to the unconstrained value of its type, not its example or default', () => {
+      const retryBudget = {
+        ...nullableKey,
+        name: 'retry_budget',
+        type: PrimitiveKind.integer,
+        isSetInTestClient: true,
+        example: 7,
+        defaultValue: 3,
+      };
+
+      expect(buildWithClient([retryBudget])).toContain('retryBudget: 0,');
+    });
+
+    it('leaves out an option the SDK model does not mark as set in the test client', () => {
+      expect(buildWithClient([nullableKey])).not.toContain('apiKey');
+    });
   });
 
   it('calls a positional path parameter with its own name as the value', () => {
@@ -347,6 +412,8 @@ describe('EndpointTestFileService', () => {
           deprecation: null,
           terraform: null,
           isReadOnly: false,
+          isWriteOnly: false,
+          example: null,
         },
         {
           wireName: 'zip',
@@ -359,6 +426,8 @@ describe('EndpointTestFileService', () => {
           deprecation: null,
           terraform: null,
           isReadOnly: false,
+          isWriteOnly: false,
+          example: null,
         },
       ],
       additionalProperties: null,
@@ -426,6 +495,7 @@ describe('EndpointTestFileService', () => {
       isParamsForced: false,
       keepsGoParamsName: false,
       namingOverrides: [],
+      wireUse: ModelWireUse.response,
       properties: [
         {
           wireName: 'label',
@@ -438,6 +508,8 @@ describe('EndpointTestFileService', () => {
           deprecation: null,
           terraform: null,
           isReadOnly: false,
+          isWriteOnly: false,
+          example: null,
         },
         {
           wireName: 'parent',
@@ -450,6 +522,8 @@ describe('EndpointTestFileService', () => {
           deprecation: null,
           terraform: null,
           isReadOnly: false,
+          isWriteOnly: false,
+          example: null,
         },
       ],
     };
@@ -468,5 +542,124 @@ describe('EndpointTestFileService', () => {
     expect(onlyRequired).toContain("client.thingItems.make({ node: { label: 'label' } })");
     // `parent` would hold another Node, which would hold another: it is left out, not looped on.
     expect(requiredAndOptional).toContain("client.thingItems.make({ node: { label: 'label' } })");
+  });
+});
+
+describe('EndpointTestFileService configured skips (F35, M2c task 121)', () => {
+  const service = new EndpointTestFileService({
+    typeScriptNamingService,
+    testValueFindingService: sharedTestValueParts.testValueFindingService,
+    testValueService: sharedTestValueService,
+    typePositionService: sharedTestValueParts.typePositionService,
+    endpointTestSkipService: new EndpointTestSkipService(),
+  });
+  const [firstResource] = acme.resources;
+  if (firstResource === undefined) {
+    throw new Error('the acme M0 fixture has the accounts resource');
+  }
+  const accounts: IResourceModel = firstResource;
+
+  /** Lists each skipped test of a file as its comment's reason and its title. */
+  function listSkippedTests(content: string): string[][] {
+    return [...content.matchAll(/^\/\/ skipped: (.*)\ntest\.skip\('([^']+)'/gm)].map(
+      ([, reason = '', title = '']) => [reason, title],
+    );
+  }
+
+  /** The accounts resource with `create` given the skip reason. */
+  function skipCreate(skipTestReason: string): IResourceModel {
+    return {
+      ...accounts,
+      methods: accounts.methods.map((method) =>
+        method.name === 'create' ? { ...method, skipTestReason } : method,
+      ),
+    };
+  }
+
+  it('the acme model has mock tests on and no method skipped', () => {
+    expect(acme.testSettings).toEqual({ isMockTestDisabled: false });
+    expect(accounts.methods.map(({ skipTestReason }) => skipTestReason)).toEqual([null, null]);
+  });
+
+  it('skip_test_reason: needs fixtures writes test.skip with that reason (both tests)', () => {
+    const { content } = service.buildTestFile(toScope(skipCreate('needs fixtures')), acme);
+
+    expect(listSkippedTests(content)).toEqual([
+      ['needs fixtures', 'create: only required params'],
+      ['needs fixtures', 'create: required and optional params'],
+    ]);
+    expect(content).toContain(
+      "// skipped: needs fixtures\ntest.skip('create: only required params', async () => {});",
+    );
+    expect(content).toContain("test('retrieve: only required params', async () => {");
+  });
+
+  it('writes a reason that spans lines on the one comment line', () => {
+    const { content } = service.buildTestFile(
+      toScope(skipCreate('needs\n  fixtures\r\nfirst')),
+      acme,
+    );
+
+    expect(listSkippedTests(content).map(([reason]) => reason)).toEqual([
+      'needs fixtures first',
+      'needs fixtures first',
+    ]);
+  });
+
+  it('disable_mock_tests skips every endpoint test', () => {
+    const model: ISdkModel = { ...acme, testSettings: { isMockTestDisabled: true } };
+    const { content } = service.buildTestFile(toScope(accounts, model), model);
+
+    expect(content).not.toMatch(/\btest\('/);
+    expect(listSkippedTests(content)).toEqual([
+      ['mock server tests are disabled', 'retrieve: only required params'],
+      ['mock server tests are disabled', 'retrieve: required and optional params'],
+      ['mock server tests are disabled', 'create: only required params'],
+      ['mock server tests are disabled', 'create: required and optional params'],
+    ]);
+  });
+
+  it("a method's skip_test_reason wins over disable_mock_tests", () => {
+    const model: ISdkModel = { ...acme, testSettings: { isMockTestDisabled: true } };
+    const { content } = service.buildTestFile(toScope(skipCreate('needs fixtures'), model), model);
+
+    expect(listSkippedTests(content).map(([reason]) => reason)).toEqual([
+      'mock server tests are disabled',
+      'mock server tests are disabled',
+      'needs fixtures',
+      'needs fixtures',
+    ]);
+  });
+
+  it('a configured skip wins over an operation no mock answers, and raises no Test/ValueOmitted', () => {
+    const failing = { ...buildMethod('fail', [], HttpMethod.get), responseStatuses: ['404'] };
+    const { model, resource } = buildThingsModel([
+      failing,
+      { ...failing, name: 'fail_skipped', skipTestReason: 'needs fixtures' },
+    ]);
+    const { content } = service.buildTestFile(toScope(resource, model), model);
+
+    expect(listSkippedTests(content).map(([reason]) => reason)).toEqual([
+      'the operation is declared with no success response, so no mock answers it',
+      'the operation is declared with no success response, so no mock answers it',
+      'needs fixtures',
+      'needs fixtures',
+    ]);
+    expect(service.inspectTests('thing_items', failing, model).warnings).not.toEqual([]);
+    expect(
+      service.inspectTests('thing_items', { ...failing, skipTestReason: 'needs fixtures' }, model),
+    ).toEqual({ shapes: [], warnings: [] });
+  });
+
+  it('inspects no test of an SDK whose mock tests are disabled', () => {
+    const failing = { ...buildMethod('fail', [], HttpMethod.get), responseStatuses: ['404'] };
+    const { model } = buildThingsModel([failing]);
+
+    expect(
+      service.inspectTests('thing_items', failing, {
+        ...model,
+        testSettings: { isMockTestDisabled: true },
+      }),
+    ).toEqual({ shapes: [], warnings: [] });
   });
 });

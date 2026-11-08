@@ -138,8 +138,11 @@ describe('SdkModelBuilderService', () => {
         isDefaultSent: false,
         paginationPurpose: null,
         excludedTargets: [],
+        example: null,
         deprecation: null,
         isSoftRequired: false,
+        isClientManaged: false,
+        description: null,
       },
     ]);
   });
@@ -206,9 +209,11 @@ describe('SdkModelBuilderService', () => {
         description: null,
         paginationPurpose: null,
         excludedTargets: [],
+        example: null,
         deprecation: null,
         terraform: null,
         isReadOnly: false,
+        isWriteOnly: false,
       },
       {
         wireName: 'name',
@@ -218,9 +223,11 @@ describe('SdkModelBuilderService', () => {
         description: null,
         paginationPurpose: null,
         excludedTargets: [],
+        example: null,
         deprecation: null,
         terraform: null,
         isReadOnly: false,
+        isWriteOnly: false,
       },
       {
         wireName: 'nickname',
@@ -230,9 +237,11 @@ describe('SdkModelBuilderService', () => {
         description: null,
         paginationPurpose: null,
         excludedTargets: [],
+        example: null,
         deprecation: null,
         terraform: null,
         isReadOnly: false,
+        isWriteOnly: false,
       },
     ]);
   });

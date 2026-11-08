@@ -93,3 +93,222 @@ not in the set is declared as `custom_casings.<term>: { initialism: true }`.
 entry, stainlex writes `Base64PdfSource` and `URLPdfSource`. Without the `json` entry and the
 `json_output_format` model, `JSONOutputFormat` is not exported. `surface.acronym-casing` fails on
 exactly these.
+
+## M2a: raw responses (client task 23)
+
+`Milestone.m2a` sits between `m1` and `m2`, and `currentMilestone` is now `m2a`. Two cases name it.
+
+| Case | Compares | Status |
+|---|---|---|
+| `wire.models.retrieve.raw-response` | Both SDKs call `.withResponse()`; the `result` aspect compares `{ status, data }` | Promoted from planned work (F18-a) |
+| `wire.models.retrieve.request-id` | `request_id` from `.withResponse()` | `needsRealConfig`: the real SDK reads `request-id`, the generated runtime reads `x-request-id` from one constant (M2-Q15, UNCONFIRMED) |
+
+## M2b: uploads and downloads (task 69, 2026-11-07)
+
+`Milestone.m2b` sits between `m2a` and `m2`, and `currentMilestone` is now `m2b` (plan assumption 6). F15's
+writer lifts the multipart and binary refusals, so the derived config gains the two methods the wire cases
+call, from the `Beta > Files` heading of `api.md`:
+
+| Heading | Methods kept | Types listed | Kept as models | Dropped (no component) |
+|---|---|---|---|---|
+| `Beta > Files` | `upload: post /v1/files`, `download: get /v1/files/{file_id}/content` | 2 | 0 | 2 |
+
+- **Endpoints.** `api.md` titles both methods with a `?beta=true` path, and the spec has an operation
+  under each path, with and without the query. The real SDK sends no `?beta=true`: its `beta/files.ts`
+  calls `/v1/files` and `/v1/files/{fileID}/content`, as a recording of both calls showed. The derived
+  config therefore binds the spec operations without the query, whose bodies, responses and
+  parameters are the same.
+- **Models.** Neither `DeletedFile` nor `FileMetadata` is kept: the spec's components are
+  `BetaFileDeleteResponse` and `BetaFileMetadataSchema`, which differ by more than the case of a run of
+  capitals, so the M1 rule drops them. `Beta > Files` is not added to the surface headings, so the M1
+  surface counts are unchanged.
+- **Other methods.** `list`, `delete` and `retrieve_metadata` wait for later milestones; no case calls them.
+
+| Case | Compares | Status |
+|---|---|---|
+| `wire.beta.files.upload.multipart` | Request (method, path, query and the multipart body as parsed parts, by field name, never the boundary), attempts, error and result | Replaces `refuse.multipart-request-body` |
+| `wire.beta.files.download.binary` | Request, attempts, error and `{ status, contentType, text }` of an injected `application/octet-stream` answer | Replaces `refuse.binary-response` |
+
+Both SDKs upload one standard `File` (`README.md`, `text/plain`), which each `Uploadable` takes, so no case
+depends on either SDK's fallback media type. The tally moves from M2a's 43 passed and 3 skipped to 41 and 3.
+
+**Header differences the cases do not compare (2026-11-07, task 70).** Two request headers differ between
+the SDKs on these two cases:
+- The generated `download` sends the spec's media type, `Accept: application/octet-stream`, where the real
+  SDK sends `Accept: application/binary`.
+- Neither generated call sends the real SDK's built-in `anthropic-beta: files-api-2025-04-14`.
+
+Neither difference weakens a case. The `request` aspect compares method, path, query and body only, and the
+API-header cases are `needsRealConfig` skips. They are named here so that a later header aspect does not
+rediscover them.
+
+## M2b: streaming and JSON Lines (task 73, 2026-11-07)
+
+F14's writer lifts the streaming and JSON Lines refusals, so the derived config gains what the two wire cases call:
+
+| Change | Derived from |
+|---|---|
+| `messages.create` becomes `{ endpoint: post /v1/messages, streaming: { param_discriminator: stream } }` | `api.md` lists `create` as `({ ...params }) -> Message`, but the real SDK's `messages.ts` has three overloads switched by the body's `stream` property, one returning `Stream<RawMessageStreamEvent>` (AN-M2b 10); the block is the plan's pinned value |
+| `messages.batches.results: get /v1/messages/batches/{message_batch_id}/results` | `api.md`'s `Messages > Batches` heading lists `results(messageBatchID) -> MessageBatchIndividualResponse`; the spec answers it with `application/x-jsonl`, so it is MB-1 and needs no block, and the real SDK returns a `JSONLDecoder` of that type (AN-M2b 9) |
+
+- **Event type.** No `stream_event_model` is set, as the plan pins the block. The spec gives `POST /v1/messages`
+  no `text/event-stream` response, so the events are typed by the chosen JSON schema, `Message`, where the real
+  SDK types them `RawMessageStreamEvent`. The spec's `MessageStreamEvent` component is the closest model, and is
+  declared as `message_stream_event`; naming it in `stream_event_model` is left for the surface work (M3). The
+  wire cases compare items as JSON, so the type does not change what they compare.
+- **No `on_event`.** The generated SDK yields every event (one fallthrough `yield`, M2-Q41); the real SDK yields
+  only its named message and content-block events. The injected stream sends only events of that kind.
+
+| Case | Compares | Status |
+|---|---|---|
+| `wire.messages.create.streaming` | Request (the body carries `stream: true`), attempts, error, and the items both streams yield from an injected `text/event-stream` answer (`message_start`, `message_stop`); Prism cannot serve one for this spec | Replaces `refuse.streaming-config` |
+| `wire.messages.batches.results.jsonl` | Request, attempts, error, and the items of an injected `application/x-jsonl` answer of two lines | Replaces `refuse.jsonl-response` |
+
+- **The real `results()` is custom code.** In 0.85.0 it retrieves the batch first and downloads its `results_url`,
+  which no generated method can know. The real call therefore uses the reference client's own `get` on the
+  results path with the options its generated JSON Lines methods send (`Accept: application/binary`,
+  `__binaryResponse: true`; AN-M2b 9), and reads the lines itself. The request compared is that download.
+- **`Accept` differs, outside the comparison** (2026-11-07, task 73 fix round 1). The request aspect compares the
+  method, path, query and body, never headers. The generated `results` sends `Accept: application/x-jsonl`, the
+  spec's media type (T12); the real SDK sends `Accept: application/binary`, as it does for task 69's binary download,
+  where the generated SDK sends `application/octet-stream`. Whether Stainless sends `application/binary` for every
+  non-JSON response is an open question (UNCONFIRMED); the writer is not aligned yet.
+- **Tally.** The planned cases already counted as passes (expected failures), so promoting them changes nothing;
+  removing the two refusals moves the run from 41 passed and 3 skipped to 39 and 3.
+
+## M2a: platform headers and `User-Agent` (client task 32, 2026-11-07)
+
+- `client_settings.default_timeout: 600000` is added. It is the SDK's own default of 10 minutes
+  (`BaseAnthropic.DEFAULT_TIMEOUT`, `client.ts:402`), not a value read from a Stainless config, so each
+  attempt of the generated client has the real one's time limit.
+- **Correction, 2026-11-07 (task 32 fix round 1, ruling OD-42).** The first version of this entry said
+  the real SDK sends `x-stainless-timeout: 600` on a call that sets no timeout. The recorded request
+  has no such header: `buildHeaders` reads the call's own options (`client.ts:939`), not the copy that
+  `client.ts:937` fills with the client's timeout. Neither SDK now sends the header for such a call, so
+  the `stainless-headers` comparison no longer depends on this default.
+
+| Case | Compares | Status |
+|---|---|---|
+| `wire.models.retrieve.stainless-headers` | Every `x-stainless-*` header; OS, arch, runtime version and package version by presence | Promoted from M2 to M2a: the generated client now sends the six platform headers beside the retry count (F18 contract 9), and no timeout header for a call that sets none (OD-42) |
+| `wire.models.retrieve.user-agent` | `<client class>/JS ` exactly, the version after it by presence (ruling N4) | Promoted from M2 to M2a: the generated client sends `Anthropic/JS 0.1.0-alpha.1`, and the version is the one part no config sets (N3) |
+
+Both promotions were first predicted by reading the code. The controller's parity run found
+`stainless-headers` failing on `x-stainless-timeout`, which led to OD-42. After fix round 1 the case was
+re-run, filtered, and passes.
+
+## M2b close: the merged tally, 39 passed and 3 skipped (task 86 part 2, 2026-11-07)
+
+The task 87 proof run (`e66d194`, parity unfiltered) shows 39 passed and 3 skipped. This is M2a's 43 and 3, less the
+four `refuse.*` cases that tasks 69 and 73 retired (43 to 41 to 39), with M2a's two promotions
+(`wire.models.retrieve.stainless-headers` and `wire.models.retrieve.user-agent`) counted as must-pass. They sat as M2
+expected failures, which already counted as passed, so the count did not move, and they now pass as real comparisons.
+Skipped: `request-id`, `auth-headers` and `api-headers` (`needsRealConfig`). `wire.models.list.page-result` is still an
+expected failure at `m2`. The case-by-case table is in
+[the parity gate plan, section 14](../../../wiki/07-implementation/phase-1/parity-gate-plan-v1.md).
+
+## Compile config (M2c task 101, 2026-11-07)
+
+`compile.stainless.yml` holds the **full** derivation, untrimmed: every `api.md` heading and all 33 methods (TS-1).
+Only the compile case builds it. `stainless.yml` stays trimmed to the current milestone. It was generated
+mechanically from the cached `api.md` (SHA-256 `76296e8d…17c93e73`) and the pinned spec by a one-off script that
+applies the rules above. That script reproduces the committed `Messages`, `Messages > Batches` and `Models` model
+lists exactly, so the rules were applied as written. The script is not committed: it was a one-time derivation.
+
+| Heading | Methods | Types listed | Kept as models | Dropped (no component) |
+|---|---|---|---|---|
+| `Shared` (`$shared`) | 0 | 12 | 10 | 2 |
+| `Messages` | 2 | 167 (164 distinct) | 47 | 117 |
+| `Messages > Batches` | 6 | 9 | 2 | 7 |
+| `Models` | 2 | 7 | 7 | 0 |
+| `Beta` | 0 | 12 | 11 | 1 |
+| `Beta > Models` | 2 | 7 | 7 | 0 |
+| `Beta > Messages` | 2 | 200 (199 distinct) | 59 | 140 |
+| `Beta > Messages > Batches` | 6 | 9 | 2 | 7 |
+| `Beta > Files` | 5 | 2 | 0 | 2 |
+| `Beta > Skills` | 4 | 4 | 0 | 4 |
+| `Beta > Skills > Versions` | 4 | 4 | 0 | 4 |
+| **Total** | **33** | | **145** | **284** |
+
+- **Dropped count.** 284 of the 429 names (distinct within each heading), not the M0 derivation's 287. The M1 case rule (D53)
+  keeps two of the 287: `JSONOutputFormat` and `BetaJSONOutputFormat`, whose components are `JsonOutputFormat` and
+  `BetaJsonOutputFormat`. The last difference of one is not traced, because the M0 count was not recorded per
+  heading. The dropped names are SDK-side names, as before.
+- **Endpoints.** Each endpoint is the code title's `verb path`, `?beta=true` included, because the real SDK sends that
+  query on every `beta` call except `files` (its `beta/models.ts`, `beta/messages/*.ts` and `beta/skills/*.ts`). The
+  spec has an operation under each `?beta=true` path. `Beta > Files` keeps the M2b rule: no query, as the real
+  `beta/files.ts` sends none.
+- **Streaming.** `messages.create` keeps M2b task 73's `streaming: { param_discriminator: stream }`. The same block is
+  put on `beta.messages.create`, because the real `beta/messages/messages.ts` has the same three `stream` overloads,
+  returning `Stream<BetaRawMessageStreamEvent>`. It is an extension of the M2b rule to the second heading, which no
+  Stainless config states.
+- **Casings (D53 over every heading).** `pdf` and `json` as before, and `mcp: { initialism: true }`, because `MCP`
+  shows a run under `Beta` (`BetaMCPToolConfig`, `BetaRequestMCPServerURLDefinition`) and is not in the default set.
+- **No `pagination` block, no `stream_event_model`.** The derivation states neither, as before.
+- **Not in `api.md`: `completions`.** The repository's `tests/api-resources/completions.test.ts` tests
+  `client.completions`, but `api.md` has no `Completions` heading. The spec does have `POST /v1/complete`. The rules
+  derive resources from `api.md` only, so the compile config has no `completions` resource. **OD-51.1 (2026-11-07):**
+  the compile case excludes `completions.test.ts` by name, beside the two stream tests, rather than widening the
+  derivation beyond `api.md`.
+
+## M2c: the browser guard (task 117, 2026-11-07)
+
+- `targets.typescript.options.browser.state: dangerous_allow` is added (ruling M2-Q26). The real client
+  throws `AnthropicError` when it is built in a browser-like environment without
+  `dangerouslyAllowBrowser: true` (`client.ts:395-399`), which is what `dangerous_allow` writes. Stainlex's
+  default is `disallow`, so without this line the generated client would refuse even the opt-in.
+- `message` and `headers` are not set. Anthropic's own `anthropic-dangerous-direct-browser-access` header,
+  sent when the option is set, is the SDK's custom code, not a Stainless config value, and is not written
+  (client plan constraints).
+- The default error text the real SDK throws is not compared and not copied; stainlex writes its own.
+- **Tally.** No case is added, removed or promoted. The run after the rebase onto `2d15160d` gave 49 passed and 3
+  skipped, the same as before. `compile.real-api-resources-tests` is still an expected failure, at `m2`.
+- `compile.stainless.yml` gets the same line (preflight scan rows 14 and 52), added after the rebase onto task
+  101. The compile case compiles Anthropic's pinned `tests/` against the generated SDK. A grep of the pinned files
+  finds no `dangerouslyAllowBrowser`, so the extra `ClientOptions` member changes nothing those tests compile.
+
+## M2c: `anthropic-version` as a default header, and the compile case promoted (task 135, 2026-11-08)
+
+- `client_settings.default_headers: { anthropic-version: '2023-06-01' }` is added to both `stainless.yml` and
+  `compile.stainless.yml` (ruling OD-59). The real client sends that header itself, hard-coded in `buildHeaders`
+  (`client.ts`), and has no params field for it on any method, although the spec declares it as an optional header
+  parameter on every operation. Under OD-59 a header parameter named by a `default_headers` key (or an option's
+  `send_in_header`) is client-managed and left out of params, so `messages.batches.cancel(id, options?)` now takes
+  no params, as the real one does. Declaring the header here is a derivation choice, not a Stainless fact: no
+  Stainless config for this SDK is published, and the rule is UNCONFIRMED against Stainless.
+- `anthropic-beta` is not declared: it stays a params field, `betas`, as in the real SDK.
+- `x-api-key`, also an optional header parameter on many operations, is left as it is: the `api_key` option has no
+  `send_in_header` here (there is no `auth` block, see Rules), so it is still an optional params field, which the
+  real SDK does not have. No case compiles or sends it.
+- **Tally.** The full parity run gives 49 passed and 3 skipped, unchanged. `compile.real-api-resources-tests` moves
+  from an expected failure at `m2` to must-pass at the new `m2c` milestone (`currentMilestone` is now `M2c`): it
+  compiles 9 files with 0 errors (27 before task 135: 22 `path` request options, 4 from the missing
+  `internal/builtin-types`, 1 from the `anthropic-version` params field on `batches.cancel`). An expected failure
+  already counted as passed, so the count does not move. Every other case keeps its status, the wire cases included,
+  with the client now sending `anthropic-version` on every request.
+
+## M2: the `pagination` block (task 137, ruling OD-75, 2026-11-08)
+
+- `stainless.yml` gains one scheme, derived from the reference SDK's `Page` class in `src/core/pagination.ts`
+  (`@anthropic-ai/sdk` 0.85.0). Every key and purpose is from the config reference, "`pagination`"
+  (`wiki/03-stainless-reference/config-reference-client-and-runtime.md`):
+  - `name: page`, after the class name `Page`. `type: cursor`, because `Page.nextPageRequestOptions()` resends
+    the request with a cursor value read from a response field, not from an item. That is the `cursor` type;
+    `cursor_id` reads the last item's ID.
+  - `after_id` (`next_cursor_param`) and `last_id` (`next_cursor_field`): forwards, `query.after_id = this.last_id`.
+  - `before_id` (`previous_cursor_param`) and `first_id` (`previous_cursor_field`): when the request set
+    `before_id`, `query.before_id = this.first_id`.
+  - `data` (`items`): `getPaginatedItems()` returns `this.data`.
+  - `has_more` (`has_next_page`): `hasNextPage()` returns false when `has_more === false`.
+  - `PageParams.limit` has no purpose a `cursor` scheme accepts, so it is left out. The method's own `limit`
+    query parameter is unchanged.
+- `models.list` is `{ endpoint: get /v1/models, paginated: page }`. The real `ModelsResource.list` returns
+  `PagePromise<ModelInfosPage, ModelInfo>`, and the generated one now does too. The trimmed config has no other
+  method that returns a `Page`. The real SDK's other `Page` methods are `messages.batches.list`, `beta.models.list`,
+  `beta.messages.batches.list` and `beta.files.list`; `beta.skills.list` and `beta.skills.versions.list` return a
+  `PageCursor`.
+- `compile.stainless.yml` is unchanged. The compile case passes without the block, and adding it there (with a
+  second, `PageCursor`, scheme) is a separate derivation.
+- The build adds one Warning, `Readme/MissingPaginationSnippet`, beside the existing `Readme/MissingStreamingSnippet`,
+  because the derivation sets no `readme.example_requests`.
+- **Tally.** With `currentMilestone` at `M2`, the full parity run gives 49 passed and 3 skipped. `page-result` moves
+  from an expected failure, which counted as passed, to a must-pass case that passes. No other case moved.

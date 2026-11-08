@@ -1,8 +1,8 @@
 import type { SpecPointerService } from '@stainlex/openapi';
 
 import type { ModelNamingService } from '../services/model-naming.service.js';
+import type { NamingOverrideExtensionService } from '../services/naming-override-extension.service.js';
 import type { NestedTypeNamingService } from '../services/nested-type-naming.service.js';
-import type { SchemaExtensionService } from '../services/schema-extension.service.js';
 import type { TypeReferenceService } from '../services/type-reference.service.js';
 
 /**
@@ -19,7 +19,7 @@ export interface IModelDefinitionParts {
   /** Names the inline objects nested in each model's properties. */
   nestedTypeNamingService: NestedTypeNamingService;
   /** Reads each model schema's naming overrides. */
-  schemaExtensionService: SchemaExtensionService;
+  namingOverrideExtensionService: NamingOverrideExtensionService;
   /** Writes the dotted link to a model. */
   modelNamingService: ModelNamingService;
 }

@@ -5,6 +5,7 @@ import type {
 } from '@stainlex/sdk-model';
 
 import { paginationFilePath } from '../constants/resource-file-paths.constant.js';
+import { clientBaseClassPrefix } from '../constants/runtime-placeholders.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
@@ -13,6 +14,12 @@ import type { PageFieldService } from './page-field.service.js';
 import type { PageNavigationService } from './page-navigation.service.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
+
+/** The purpose of the field that sets how many items one page holds. */
+const maxPerPagePurpose = 'max_per_page';
+
+/** The doc line the `max_per_page` field gets before its description (F13). */
+const maxPerPageDoc = 'The most items one page can hold.';
 
 /**
  * Writes the SDK's page classes (F13): `src/pagination.ts`, one class per pagination scheme, in the
@@ -73,7 +80,12 @@ export class PaginationFileService {
           ...renderer.buildNamedImport('./internal/request-options', ['FinalRequestOptions']),
           isTypeOnly: true,
         },
-        { ...renderer.buildNamedImport('./client', [model.client.className]), isTypeOnly: true },
+        {
+          ...renderer.buildNamedImport('./client', [
+            `${clientBaseClassPrefix}${model.client.className}`,
+          ]),
+          isTypeOnly: true,
+        },
       ],
       declarations: [
         ...this.pageFieldService.buildHelperDeclarations(model.paginationSchemes),
@@ -108,7 +120,8 @@ export class PaginationFileService {
         heritage: `AbstractPage<Item>${isTopLevelArray ? '' : ` implements ${responseName}`}`,
         members: [
           ...pageFields.map((field) => ({
-            docComment: null,
+            docComment:
+              field.paginationPurpose === maxPerPagePurpose ? this.buildFieldDoc(field) : null,
             code: `${this.typeScriptNamingService.toPropertyKey(field.wireName)}: ${this.pageFieldService.renderFieldType(field, true)};`,
           })),
           this.buildConstructor(pageFields, isTopLevelArray ? 'Array<Item>' : responseName, model),
@@ -137,7 +150,7 @@ export class PaginationFileService {
       docComment,
       heritage: null,
       members: fields.map((field) => ({
-        docComment: field.description,
+        docComment: this.buildFieldDoc(field),
         code: `${this.typeScriptNamingService.toPropertyKey(field.wireName)}${this.pageFieldService.isDeclaredRequired(field) ? '' : '?'}: ${this.pageFieldService.renderFieldType(field, isNullable)};`,
       })),
       initializer: null,
@@ -158,7 +171,7 @@ export class PaginationFileService {
     return {
       docComment: null,
       code: [
-        `constructor(client: ${model.client.className}, response: Response, body: unknown, options: FinalRequestOptions) {`,
+        `constructor(client: ${clientBaseClassPrefix}${model.client.className}, response: Response, body: unknown, options: FinalRequestOptions) {`,
         'super(client, response, body, options);',
         `const page = body as ${bodyType};`,
         '',
@@ -191,6 +204,21 @@ export class PaginationFileService {
           ]
         : []),
     ];
+  }
+
+  /**
+   * Writes a field's doc: its description, and for the `max_per_page` field the line
+   * {@link maxPerPageDoc} before it. What the purpose does at runtime is UNCONFIRMED (F13).
+   */
+  private buildFieldDoc(field: IPaginationPropertyModel): string | null {
+    if (field.paginationPurpose !== maxPerPagePurpose) {
+      return field.description;
+    }
+    return field.description === null
+      ? maxPerPageDoc
+      : `${maxPerPageDoc}
+
+${field.description}`;
   }
 
   /** Lists the fields at the top of the body or the request, not those nested or on the item. */

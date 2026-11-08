@@ -138,9 +138,11 @@ today), else a Note. On an
 operation it is `OAS/ExtensionMisplaced`, because no source places it there (erratum 33-R1,
 ruling R14). A `type_name` is PascalCased with the SDK's casing, so
 `custom_casings` and the initialisms win (UNCONFIRMED, M76).
-`x-stainless-deprecation-message` is read on an operation, a declared model's schema, a property and
-a union variant (M1b task 34, ruling R24); on an array item or a parameter's schema it is
-`Config/NotYetHonoured`. At each placement a message beside no `deprecated: true` is
+`x-stainless-deprecation-message` is read on an operation, a declared model's schema, a property, a
+union variant (M1b task 34, ruling R24) and a parameter's own schema other than a path parameter's
+(M2a task 9); on an array item, a path parameter's schema, or a union entry the union collapses to, it
+is `Config/NotYetHonoured`. A parameter written with `content` reads its first media type's schema as
+its own (fix round 3). At each placement a message beside no `deprecated: true` is
 `Schema/DeprecationMessageWithoutDeprecation` (Warning) and ignored. On an operation the method's
 `deprecated` config wins over the spec; an alias keeps only its own config's deprecation, because how
 Stainless treats an alias of a deprecated operation is UNCONFIRMED. The placement is honoured on every
@@ -220,6 +222,34 @@ holds F8 at `in-progress`, with its owner:
   suffix on a declared model, the model extensions on a schema that is not a declared model, the
   `x-stainless-pagination-property` keys other than `purpose` on a spec schema (F13), and request-body
   Terraform attributes (F29).
+
+**2026-11-06 (M2a task 9; D73, D82): skip and deprecation on referenced components.** The
+Cloudflare benchmark's 60 `Config/NotYetHonoured` Errors for `x-stainless-skip` and
+`x-stainless-deprecation-message` sat on component schemas reached by `$ref`, on `allOf` entries and on
+one request body. Both extensions, and `x-stainless-model-skip` and `x-stainless-model-only` beside the
+skip, are now read there:
+- on a component schema that is no declared model, when every use is a property, a union variant or
+  a query, header or cookie parameter's schema that `$ref`s it directly or as its lone `allOf` entry.
+  The use takes the component's skip, united with its own, and its deprecation when it has none (F-3,
+  confirmed for a skip and a deprecation on a property, on Cloudflare's SDK v7.3.0; "own wins", the
+  set union and `only` handling are UNCONFIRMED). A component also used anywhere else (a response root,
+  an array item, a request body, a path parameter, or the sole non-null entry of a union, which
+  collapses to it) stays `Config/NotYetHonoured`; its property, variant and parameter uses still take
+  it. A skip or deprecation written inline on such a collapsed entry is `Config/NotYetHonoured` too,
+  because no variant is built from it (fix round 2). Under normalizer V1, a union component that a variant `$ref`s is merged into the enclosing union,
+  so its skip and deprecation are reported `Config/NotYetHonoured` where they are written (fix round
+  1). The `$ref` is followed one hop;
+- on a parameter's own schema; a path parameter's skip that leaves typescript out, and its deprecation,
+  stay not honoured, because no source says how a URL segment is left out, and whether TypeScript
+  tags one depends on whether the config makes it positional. The model carries neither;
+- as `x-stainless-skip: true` on an `allOf` entry of a schema that is no declared model, which skips
+  the whole schema it composes, so the property using it is absent (ruling 9-a, overturning F-4, D82). The list form there stays not
+  honoured;
+- on a request body's own schema, united into each body field or the whole-body parameter (F-5,
+  UNCONFIRMED: Cloudflare's one instance is a `terraform` skip, which changes no TypeScript).
+
+The Cloudflare lint now raises none of the 60; the 14 `OAS/ExtensionMisplaced` Warnings naming the two
+extensions (on operations and Parameter Objects) are unchanged.
 
 ---
 

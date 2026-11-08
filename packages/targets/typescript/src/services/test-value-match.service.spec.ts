@@ -5,9 +5,11 @@ import {
   type IPrimitiveTypeReference,
   type IPropertyModel,
   type IValueConstraintsModel,
+  ModelNamingService,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
+  ModelWireUse,
 } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
@@ -21,8 +23,11 @@ import { PatternValueService } from './pattern-value.service.js';
 import { ScalarMatchService } from './scalar-match.service.js';
 import { TestValueMatchService } from './test-value-match.service.js';
 import { TypePositionService } from './type-position.service.js';
+import { TypeScriptNamingService } from './typescript-naming.service.js';
 
-const typePositionService = new TypePositionService();
+const typePositionService = new TypePositionService(
+  new TypeScriptNamingService(new ModelNamingService()),
+);
 const service = new TestValueMatchService(
   typePositionService,
   new ScalarMatchService(new PatternValueService(new PatternCharacterService())),
@@ -30,6 +35,9 @@ const service = new TestValueMatchService(
 const scope: ITestValueMatchScope = {
   typeScope: typePositionService.buildScope(TypePosition.request, []),
   enteredModels: [],
+  isOneOfExclusive: false,
+  isExcessPropertyRefused: false,
+  isFormatExact: false,
   isCoerced: false,
 };
 
@@ -79,6 +87,8 @@ const property = (wireName: string, isRequired: boolean, isReadOnly = false): IP
   type: primitive(PrimitiveKind.string),
   isRequired,
   isReadOnly,
+  isWriteOnly: false,
+  example: null,
   description: null,
   paginationPurpose: null,
   deprecation: null,
@@ -333,6 +343,7 @@ describe('TestValueMatchService (T8b)', () => {
       isParamsForced: false,
       keepsGoParamsName: false,
       namingOverrides: [],
+      wireUse: ModelWireUse.response,
     };
     const thingScope: ITestValueMatchScope = {
       ...scope,
@@ -348,5 +359,79 @@ describe('TestValueMatchService (T8b)', () => {
     expect(service.matches(objectValue(), reference('Thing'), thingScope)).toBe(false);
     expect(service.matches(objectValue('id'), reference('Thing'), thingScope)).toBe(true);
     expect(service.matches(objectValue(), reference('Missing'), thingScope)).toBe(true);
+  });
+
+  describe('toValidExample (M2c task 123)', () => {
+    const bucket = primitive(PrimitiveKind.string, null, { maxLength: 20 });
+    const oneOf = (...variants: TypeReference[]): TypeReference => ({
+      kind: TypeReferenceKind.union,
+      variants: variants.map((type, index) => ({
+        type,
+        name: `Variant${index}`,
+        discriminatorValue: null,
+        reference: null,
+        deprecation: null,
+        excludedTargets: [],
+        namingOverrides: [],
+      })),
+      isExclusive: true,
+      discriminatorProperty: null,
+      isNullable: false,
+      namingOverrides: [],
+    });
+
+    it('takes an example the type accepts, as a test value', () => {
+      expect(service.toValidExample('my-data-bucket', bucket, scope)).toEqual(
+        scalar('my-data-bucket'),
+      );
+    });
+
+    it('refuses an example outside the length its type allows, and an absent one', () => {
+      expect(service.toValidExample('x'.repeat(21), bucket, scope)).toBeNull();
+      expect(service.toValidExample(null, bucket, scope)).toBeNull();
+    });
+
+    it('takes an object example in key order', () => {
+      expect(
+        service.toValidExample(
+          { b: 'b', a: 'a' },
+          objectOf([property('a', true), property('b', true)]),
+          scope,
+        ),
+      ).toEqual(objectValue('b', 'a'));
+    });
+
+    it('refuses an example that matches two variants of a oneOf, and takes one that matches one', () => {
+      const startsWithA = primitive(PrimitiveKind.string, null, { pattern: '^a' });
+      const endsWithB = primitive(PrimitiveKind.string, null, { pattern: 'b$' });
+      const union = oneOf(startsWithA, endsWithB);
+
+      expect(service.toValidExample('ab', union, scope)).toBeNull();
+      expect(service.toValidExample('ac', union, scope)).toEqual(scalar('ac'));
+    });
+
+    it('refuses a coerced parameter example whose own JSON kind is not its type, which the mock alone would accept (task 138)', () => {
+      const coerced: ITestValueMatchScope = { ...scope, isCoerced: true };
+
+      expect(
+        service.toValidExample(1689520412000, primitive(PrimitiveKind.string), coerced),
+      ).toBeNull();
+      expect(service.toValidExample(true, primitive(PrimitiveKind.string), coerced)).toBeNull();
+      expect(service.toValidExample('true', primitive(PrimitiveKind.boolean), coerced)).toBeNull();
+      expect(service.toValidExample('2', primitive(PrimitiveKind.string), coerced)).toEqual(
+        scalar('2'),
+      );
+    });
+
+    it('refuses an object example holding a readOnly key in a request or a key an indexless object does not declare, as derived values are not (task 138)', () => {
+      const group = objectOf([property('id', true), property('name', false, true)]);
+      const map = objectOf([], primitive(PrimitiveKind.string));
+
+      expect(service.toValidExample({ id: 'id', name: 'name' }, group, scope)).toBeNull();
+      expect(service.toValidExample({ id: 'id', other: 'other' }, group, scope)).toBeNull();
+      expect(service.toValidExample({ id: 'id' }, group, scope)).toEqual(objectValue('id'));
+      expect(service.toValidExample({ env: 'env' }, map, scope)).toEqual(objectValue('env'));
+      expect(service.matches(objectValue('id', 'name', 'other'), group, scope)).toBe(true);
+    });
   });
 });

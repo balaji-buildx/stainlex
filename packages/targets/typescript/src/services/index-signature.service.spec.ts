@@ -1,5 +1,6 @@
 import {
   ModelNamingService,
+  ModelWireUse,
   PrimitiveKind,
   TypeReferenceKind,
   type IModelDefinition,
@@ -23,7 +24,9 @@ import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
 const indexSignatureService = new IndexSignatureService();
-const typePositionService = new TypePositionService();
+const typePositionService = new TypePositionService(
+  new TypeScriptNamingService(new ModelNamingService()),
+);
 const scope = typePositionService.buildScope(TypePosition.response, []);
 const renderer = new TypeDeclarationService({
   sourceFileRendererService: new SourceFileRendererService(),
@@ -80,6 +83,8 @@ function buildProperty(
     deprecation: null,
     terraform: null,
     isReadOnly: false,
+    isWriteOnly: false,
+    example: null,
   };
 }
 
@@ -172,6 +177,7 @@ describe('IndexSignatureService', () => {
       isParamsForced: false,
       keepsGoParamsName: false,
       namingOverrides: [],
+      wireUse: ModelWireUse.response,
     };
 
     expect(renderer.buildModelDeclaration(model, scope)).toMatchObject({

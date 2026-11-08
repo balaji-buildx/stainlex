@@ -1,0 +1,16 @@
+fixture: pagination
+description: 'F13 acceptance 4, continuing half: under continue_on_empty_items an empty first page is followed to the next cursor, so the list takes 2 requests.'
+client: {}
+routes:
+  - method: GET
+    path: /refunds
+    responses:
+      - { action: respond, status: 200, body: { data: [], next_cursor: c2 } }
+      - { action: respond, status: 200, body: { data: [{ id: rf_1 }], next_cursor: null } }
+calls: [{ target: refunds.list, mode: iterateAll }]
+expect:
+  requests:
+    - { method: GET, path: /refunds, rawQuery: '' }
+    - { method: GET, path: /refunds, query: { after: { equals: c2 } } }
+  outcomes: [{ result: [{ id: rf_1 }] }]
+divergences: []

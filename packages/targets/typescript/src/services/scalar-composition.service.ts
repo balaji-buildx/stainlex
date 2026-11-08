@@ -44,6 +44,7 @@ export class ScalarCompositionService {
       return {
         valueType: null,
         refusal: 'a scalar is composed with an object, array, union or model part',
+        hasNoDerivation: true,
       };
     }
     return this.narrowScalars(scalars);

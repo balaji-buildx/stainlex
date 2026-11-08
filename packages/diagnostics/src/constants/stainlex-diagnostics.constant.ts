@@ -14,7 +14,7 @@ import type { IDiagnosticDefinition } from '../interfaces/i-diagnostic-definitio
 // prettier-ignore
 export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Config/NotYetHonoured', allowedSeverities: [DiagnosticSeverity.note, DiagnosticSeverity.warning, DiagnosticSeverity.error], owner: 'F2' },
-  { code: 'Config/KeyNotApplicable', allowedSeverities: [DiagnosticSeverity.error], owner: 'F6' },
+  { code: 'Config/KeyNotApplicable', allowedSeverities: [DiagnosticSeverity.warning, DiagnosticSeverity.error], owner: 'F6' },
   { code: 'Config/DiscoveryStep', allowedSeverities: [DiagnosticSeverity.note], owner: 'F2' },
   { code: 'Config/UndocumentedKey', allowedSeverities: [DiagnosticSeverity.warning, DiagnosticSeverity.error], owner: 'F2' },
   { code: 'Config/WorkspaceFileShadowed', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F2' },
@@ -66,7 +66,6 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Method/FormUrlEncodedBody', allowedSeverities: [DiagnosticSeverity.note], owner: 'F15' },
   { code: 'TypeScript/NpmPackageManager', allowedSeverities: [DiagnosticSeverity.note], owner: 'F21' },
   { code: 'ReadmeExample/TypeCheckFailed', allowedSeverities: [DiagnosticSeverity.error], owner: 'F34' },
-  { code: 'Readme/MissingPaginationExample', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F34' },
   { code: 'ReadmeExample/EndpointNotConfigured', allowedSeverities: [DiagnosticSeverity.error], owner: 'F34' },
   { code: 'Unsupported/NotYetWritten', allowedSeverities: [DiagnosticSeverity.error], owner: 'F20' },
   { code: 'Unsupported/ConstantNotEmitted', allowedSeverities: [DiagnosticSeverity.note], owner: 'F7' },

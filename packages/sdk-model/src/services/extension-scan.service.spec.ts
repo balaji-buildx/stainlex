@@ -26,12 +26,17 @@ import { honouredExtensions } from '../constants/honoured-extensions.constant.js
 import { HonouredExtensionScope } from '../enums/honoured-extension-scope.enum.js';
 import type { IExtensionScanTargets } from '../interfaces/i-extension-scan-targets.js';
 import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
+import { ComponentUseService } from './component-use.service.js';
 import { EndpointAccountingService } from './endpoint-accounting.service.js';
 import { EndpointShapeService } from './endpoint-shape.service.js';
 import { ExtensionScanService } from './extension-scan.service.js';
+import { ExtensionScopeService } from './extension-scope.service.js';
 import { ExtensionValueService } from './extension-value.service.js';
+import { MediaTypeChoiceService } from './media-type-choice.service.js';
 import { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import { SpecReachabilityService } from './spec-reachability.service.js';
+import { TargetAttributeService } from './target-attribute.service.js';
+import { createUploadSchemaWalkService } from './type-reference.spec-support.js';
 
 const { yamlSourceService } = createSourcePositionsModule();
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
@@ -43,6 +48,7 @@ const unhonouredKeyReportService = new UnhonouredKeyReportService(
   honouredKeys,
   undocumentedEffectKeys,
 );
+const extensionValueService = new ExtensionValueService(openapiModule.referenceResolverService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-extension-scan-'));
 const typescriptOnly: IExtensionScanTargets = {
   enabledTargets: ['typescript'],
@@ -108,8 +114,14 @@ async function scan(
             specPointerService,
             openapiModule.referenceResolverService,
             new SchemaDiagnosticService(specPointerService),
+            new MediaTypeChoiceService(
+              new TargetAttributeService(),
+              new SchemaDiagnosticService(specPointerService),
+              specPointerService,
+              createUploadSchemaWalkService(openapiModule),
+            ),
           ),
-        ).listEndpoints(spec, collector);
+        ).listEndpoints(spec, collector, ['typescript']);
   const writtenModels =
     options.writtenModels ?? Object.keys(spec.document.components?.schemas ?? {});
   new ExtensionScanService(
@@ -118,7 +130,9 @@ async function scan(
       keyOwnershipRegistryService,
       unhonouredKeyReportService,
       specReachabilityService: new SpecReachabilityService(specPointerService),
-      extensionValueService: new ExtensionValueService(openapiModule.referenceResolverService),
+      extensionValueService,
+      extensionScopeService: new ExtensionScopeService(specPointerService, extensionValueService),
+      componentUseService: new ComponentUseService(specPointerService),
     },
     options.scopedHonoured ??
       (options.honoured ?? []).map((name) => ({ name, scope: HonouredExtensionScope.anywhere })),
@@ -128,6 +142,8 @@ async function scan(
       ...(options.targets ?? typescriptOnly),
       writtenEndpoints,
       writtenModelReferences: writtenModels.map((name) => `#/components/schemas/${name}`),
+      writtenWebhookOperations: [],
+      reportedSchemaFindings: new Set(),
     },
     collector,
   );
@@ -522,7 +538,7 @@ describe('ExtensionScanService', () => {
       '              schema:',
       '                type: object',
       '                x-stainless-model: accounts.inline',
-      '                properties: { part: { $ref: "#/components/schemas/Nested" } }',
+      '                properties: { parts: { type: array, items: { $ref: "#/components/schemas/Nested" } } }',
       'components:',
       '  schemas:',
       '    Account: { type: object, x-stainless-model: accounts.account, x-stainless-skip: [go] }',
@@ -543,7 +559,7 @@ describe('ExtensionScanService', () => {
     ]);
   });
 
-  it('honours x-stainless-deprecation-message on an operation, a declared model, a property and a union variant, and nowhere else', async () => {
+  it("honours x-stainless-deprecation-message on an operation, a declared model, a property, a union variant and a parameter's schema, and nowhere else", async () => {
     const diagnostics = await scan(
       [
         'paths:',
@@ -578,11 +594,208 @@ describe('ExtensionScanService', () => {
     expect(diagnostics.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
       [
         'Config/NotYetHonoured',
-        '/paths/~1accounts/get/parameters/0/schema/x-stainless-deprecation-message',
+        '/components/schemas/Account/properties/tags/items/x-stainless-deprecation-message',
+      ],
+    ]);
+  });
+});
+
+describe('ExtensionScanService: skip and deprecation on referenced components (M2a task 9; F-3 to F-5)', () => {
+  it('honours skip and deprecation on a component reached only by properties, union variants and lone allOf entries, and on an allOf entry with skip true (M2a task 9)', async () => {
+    const diagnostics = await scan(
+      [
+        'paths: {}',
+        'components:',
+        '  schemas:',
+        '    Account:',
+        '      type: object',
+        '      properties:',
+        '        app_count: { $ref: "#/components/schemas/AppCount" }',
+        '        pending: { allOf: [{ $ref: "#/components/schemas/Pending" }] }',
+        '        created_at: { $ref: "#/components/schemas/CreatedAt" }',
+        '        seen_at:',
+        '          allOf: [{ type: string, x-stainless-skip: true }, { type: string }]',
+        '        listed_at:',
+        '          allOf: [{ type: string, x-stainless-skip: [terraform] }, { type: string }]',
+        '        action: { anyOf: [{ $ref: "#/components/schemas/Https" }, { type: string }] }',
+        '    AppCount: { type: integer, x-stainless-skip: true }',
+        '    Pending: { type: boolean, deprecated: true, x-stainless-deprecation-message: Gone. }',
+        '    CreatedAt:',
+        '      allOf: [{ type: string, x-stainless-skip: true }, { type: string }]',
+        '    Https: { type: object, x-stainless-skip: [terraform] }',
+      ],
+      { writtenModels: ['Account'], scopedHonoured: honouredExtensions },
+    );
+
+    expect(diagnostics.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
+      [
+        'Config/NotYetHonoured',
+        '/components/schemas/Account/properties/listed_at/allOf/0/x-stainless-skip',
+      ],
+    ]);
+  });
+
+  it('the same component also used as a response root keeps Config/NotYetHonoured there (Review Focus 3)', async () => {
+    const diagnostics = await scan(
+      [
+        'paths:',
+        '  /flags:',
+        '    get:',
+        '      responses:',
+        '        "200":',
+        '          description: ok',
+        '          content: { application/json: { schema: { $ref: "#/components/schemas/Flag" } } }',
+        'components:',
+        '  schemas:',
+        '    Account:',
+        '      type: object',
+        '      properties: { flag: { $ref: "#/components/schemas/Flag" } }',
+        '    Flag: { type: boolean, deprecated: true, x-stainless-deprecation-message: Gone., x-stainless-skip: [go] }',
+      ],
+      { writtenModels: ['Account'], scopedHonoured: honouredExtensions },
+    );
+
+    expect(diagnostics.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
+      ['Config/NotYetHonoured', '/components/schemas/Flag/x-stainless-deprecation-message'],
+      ['Config/NotYetHonoured', '/components/schemas/Flag/x-stainless-skip'],
+    ]);
+  });
+
+  it("a query parameter's schema honours x-stainless-skip [typescript]; a path parameter's stays NotYetHonoured; a request-body schema's [terraform] raises nothing", async () => {
+    const diagnostics = await scan(
+      [
+        'paths:',
+        '  /accounts/{id}/{region}:',
+        '    post:',
+        '      parameters:',
+        '        - { name: id, in: path, required: true, schema: { type: string, x-stainless-skip: [typescript] } }',
+        '        - { name: legacy, in: query, schema: { type: boolean, x-stainless-skip: [typescript] } }',
+        '        - { name: region, in: path, required: true, schema: { type: string, x-stainless-skip: [terraform] } }',
+        '      requestBody:',
+        '        content:',
+        '          application/json:',
+        '            schema: { type: object, x-stainless-skip: [terraform], properties: { a: { type: string } } }',
+        '      responses: { "200": { description: ok } }',
+      ],
+      { scopedHonoured: honouredExtensions },
+    );
+
+    expect(diagnostics.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
+      [
+        'Config/NotYetHonoured',
+        '/paths/~1accounts~1{id}~1{region}/post/parameters/0/schema/x-stainless-skip',
+      ],
+    ]);
+  });
+
+  it("an allOf entry's skip true inside a declared model, and a path parameter's deprecation, stay NotYetHonoured", async () => {
+    const diagnostics = await scan(
+      [
+        'paths:',
+        '  /accounts/{id}:',
+        '    get:',
+        '      parameters:',
+        '        - name: id',
+        '          in: path',
+        '          required: true',
+        '          schema: { type: string, deprecated: true, x-stainless-deprecation-message: Gone. }',
+        '      responses: { "200": { description: ok } }',
+        'components:',
+        '  schemas:',
+        '    Account:',
+        '      type: object',
+        '      properties: { stamp: { $ref: "#/components/schemas/Stamp" } }',
+        '    Stamp:',
+        '      allOf: [{ type: object, x-stainless-skip: true }, { type: object }]',
+      ],
+      { writtenModels: ['Account', 'Stamp'], scopedHonoured: honouredExtensions },
+    );
+
+    expect(diagnostics.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
+      [
+        'Config/NotYetHonoured',
+        '/paths/~1accounts~1{id}/get/parameters/0/schema/x-stainless-deprecation-message',
+      ],
+      ['Config/NotYetHonoured', '/components/schemas/Stamp/allOf/0/x-stainless-skip'],
+    ]);
+  });
+
+  it('a component behind the sole non-null union entry, which collapses to it, keeps Config/NotYetHonoured (fix round 1, C1)', async () => {
+    const diagnostics = await scan(
+      [
+        'paths: {}',
+        'components:',
+        '  schemas:',
+        '    Account:',
+        '      type: object',
+        '      properties:',
+        '        nul: { anyOf: [{ $ref: "#/components/schemas/NSkip" }, { type: "null" }] }',
+        '        dep: { oneOf: [{ $ref: "#/components/schemas/NDep" }] }',
+        '        both: { anyOf: [{ $ref: "#/components/schemas/Kept" }, { type: string }] }',
+        '    NSkip: { type: string, x-stainless-skip: true }',
+        '    NDep: { type: string, deprecated: true, x-stainless-deprecation-message: Gone. }',
+        '    Kept: { type: integer, x-stainless-skip: [go] }',
+      ],
+      { writtenModels: ['Account'], scopedHonoured: honouredExtensions },
+    );
+
+    expect(diagnostics.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
+      ['Config/NotYetHonoured', '/components/schemas/NSkip/x-stainless-skip'],
+      ['Config/NotYetHonoured', '/components/schemas/NDep/x-stainless-deprecation-message'],
+    ]);
+  });
+
+  it("a query parameter's $ref and allOf skip are honoured; a path parameter's stay NotYetHonoured, except skip false (fix round 1, I2, I4)", async () => {
+    const diagnostics = await scan(
+      [
+        'paths:',
+        '  /accounts/{id}/{slug}:',
+        '    get:',
+        '      parameters:',
+        '        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/PathDep" } }',
+        '        - { name: slug, in: path, required: true, schema: { type: string, x-stainless-skip: false } }',
+        '        - { name: q, in: query, schema: { $ref: "#/components/schemas/QueryDep" } }',
+        '        - name: composed',
+        '          in: query',
+        '          schema: { allOf: [{ type: string, x-stainless-skip: true }, { type: string }] }',
+        '      responses: { "200": { description: ok } }',
+        'components:',
+        '  schemas:',
+        '    PathDep: { type: string, deprecated: true, x-stainless-deprecation-message: Gone. }',
+        '    QueryDep: { type: string, x-stainless-skip: [typescript] }',
+      ],
+      { writtenModels: [], scopedHonoured: honouredExtensions },
+    );
+
+    expect(diagnostics.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
+      ['Config/NotYetHonoured', '/components/schemas/PathDep/x-stainless-deprecation-message'],
+    ]);
+  });
+
+  it('an inline skip or deprecation on a union entry the union collapses to stays NotYetHonoured (fix round 2)', async () => {
+    const diagnostics = await scan(
+      [
+        'paths: {}',
+        'components:',
+        '  schemas:',
+        '    Account:',
+        '      type: object',
+        '      properties:',
+        '        nul: { anyOf: [{ type: string, x-stainless-skip: true }, { type: "null" }] }',
+        '        dep: { oneOf: [{ type: string, deprecated: true, x-stainless-deprecation-message: Gone. }] }',
+        '        two: { anyOf: [{ type: string, x-stainless-skip: [go] }, { type: integer }] }',
+      ],
+      { writtenModels: ['Account'], scopedHonoured: honouredExtensions },
+    );
+
+    expect(diagnostics.map(({ code, location }) => [code, location.spec?.jsonPointer])).toEqual([
+      [
+        'Config/NotYetHonoured',
+        '/components/schemas/Account/properties/nul/anyOf/0/x-stainless-skip',
       ],
       [
         'Config/NotYetHonoured',
-        '/components/schemas/Account/properties/tags/items/x-stainless-deprecation-message',
+        '/components/schemas/Account/properties/dep/oneOf/0/x-stainless-deprecation-message',
       ],
     ]);
   });

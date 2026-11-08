@@ -45,6 +45,7 @@ const cardsSpec = [
   'components:',
   '  schemas:',
   '    Card: { type: object, required: [id], properties: { id: { type: string } } }',
+  '    CardsPage: { type: object, properties: { id: { type: string } } }',
   '',
 ].join('\n');
 
@@ -81,18 +82,26 @@ const cursorScheme = [
  *
  * @param methods - the `cards` methods, each indented six spaces.
  * @param pagination - the `pagination` block's lines, or none.
+ * @param models - the `cards` models, as the body of a flow mapping.
+ * @param otherResources - more resources, as lines indented two spaces.
  * @returns the config.
  */
-function cardsConfig(methods: readonly string[], pagination: readonly string[]): string {
+function cardsConfig(
+  methods: readonly string[],
+  pagination: readonly string[],
+  models = 'card: Card',
+  otherResources: readonly string[] = [],
+): string {
   return [
     'organization: { name: acme }',
     'environments: { production: https://api.acme.example }',
     ...(pagination.length === 0 ? [] : ['pagination:', ...pagination]),
     'resources:',
     '  cards:',
-    '    models: { card: Card }',
+    `    models: { ${models} }`,
     '    methods:',
     ...methods.map((method) => `      ${method}`),
+    ...otherResources,
     'targets:',
     '  typescript: { package_name: acme }',
     '',
@@ -369,6 +378,7 @@ describe('PaginationService: matching methods to schemes (F13)', () => {
           isNullable: false,
           isEmptyObject: false,
         },
+        hasPageAlias: true,
       });
     }
     expect(methodOf(model, 'retrieve').pagination).toBeNull();
@@ -527,7 +537,7 @@ describe('PaginationService: fix round 1 (F13)', () => {
     );
 
     expect(findingsOf(diagnostics, paginationFindings)).toEqual([
-      ['Config/NotYetHonoured', 'error', 'pagination[0]'],
+      ['Pagination/MissingProperty', 'error', 'pagination[0].response'],
     ]);
     expect(model.paginationSchemes).toEqual([]);
   });
@@ -569,5 +579,58 @@ describe('PaginationService: fix round 2 (F13)', () => {
       responseEnvelopeProperty: 'data',
     });
     expect(model.paginationSchemes.map(({ name }) => name)).toEqual(['single_page']);
+  });
+});
+
+describe('PaginationService: the page alias (F13)', () => {
+  const twoSchemes = [...cursorIdScheme, ...cursorScheme];
+  const aliasOf = (model: ISdkModel, name: string): boolean | undefined =>
+    methodOf(model, name).pagination?.hasPageAlias;
+
+  it('two fitting schemes for one method raise one Model/GeneratedNameClash for the winner only', async () => {
+    const { diagnostics } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(['list_cards: get /cards'], twoSchemes, 'card: Card, cards_page: CardsPage'),
+    );
+
+    expect(findingsOf(diagnostics, /^Model\/GeneratedNameClash$/)).toEqual([
+      ['Model/GeneratedNameClash', 'error', 'resources.cards.methods.list_cards'],
+    ]);
+  });
+
+  it("a later scheme for the same item in one resource's file has no alias and raises Name/Collision (Warning)", async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(
+        [
+          'list_cards: get /cards',
+          'list_by_cursor: { endpoint: get /cards, paginated: cursor_page }',
+        ],
+        twoSchemes,
+      ),
+    );
+
+    expect([aliasOf(model, 'list_cards'), aliasOf(model, 'list_by_cursor')]).toEqual([true, false]);
+    expect(findingsOf(diagnostics, /^Name\/Collision$/)).toEqual([
+      ['Name/Collision', 'warning', 'resources.cards.methods.list_by_cursor'],
+    ]);
+  });
+
+  it('another resource keeps its alias for the same item under another scheme, with no finding', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      cardsSpec,
+      cardsConfig(['list_cards: get /cards'], twoSchemes, 'card: Card', [
+        '  archive:',
+        '    methods:',
+        '      list_archived: { endpoint: get /cards, paginated: cursor_page }',
+      ]),
+    );
+    const archived = model.resources.find(({ name }) => name === 'archive')?.methods[0];
+
+    expect([aliasOf(model, 'list_cards'), archived?.pagination?.hasPageAlias]).toEqual([
+      true,
+      true,
+    ]);
+    expect(findingsOf(diagnostics, /^(?:Name\/Collision|Model\/GeneratedNameClash)$/)).toEqual([]);
   });
 });

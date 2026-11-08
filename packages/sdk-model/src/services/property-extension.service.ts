@@ -1,10 +1,17 @@
-import { type IJsonObject, isJsonObject, type JsonValue } from '@stainlex/config';
+import {
+  type IJsonObject,
+  isJsonArray,
+  isJsonObject,
+  type JsonValue,
+  typescriptTarget,
+} from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiParameter, IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
 import { paginationPurposes } from '../constants/pagination-purposes.constant.js';
 import type { IExtensionChoiceRule } from '../interfaces/i-extension-choice-rule.js';
 import type { IPaginationPropertyModel } from '../interfaces/i-pagination-property-model.js';
+import type { IParameterExtensionSource } from '../interfaces/i-parameter-extension-source.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
@@ -34,8 +41,9 @@ const computedConfigurabilities: readonly string[] = ['computed', 'computed_opti
  * property's deprecation and excluded targets.
  *
  * @remarks
- * - A property's deprecation is read from the schema as written, so a `$ref` property is not
- *   deprecated by the model it names; `SchemaExtensionService` reads it.
+ * - A property's (and a parameter's) deprecation and excluded targets are read from its schema as
+ *   written and from the undeclared component it `$ref`s (`SchemaExtensionService.readUseExtensions`,
+ *   M2a task 9), so a `$ref` property is not deprecated by the declared model it names.
  * - `x-stainless-pagination-property` is read for its `purpose`; one without a documented `purpose`
  *   is `OAS/ExtensionShapeInvalid` (Warning). Its other keys act only in a `pagination` scheme's
  *   fragments, which `PaginationSchemeService` reads through {@link toPaginationProperty}; on a spec
@@ -62,28 +70,47 @@ export class PropertyExtensionService {
    *
    * @param node - the property's schema.
    * @param jsonPointer - the schema's pointer, where its findings are located.
-   * @param context - the spec and the collector.
-   * @returns its pagination purpose, deprecation, excluded targets and Terraform attribute.
+   * @param context - the schema context, whose declared models stop a `$ref`.
+   * @param referenced - the schema the property's bare `$ref` chain ends at, or `null` when it is
+   *   not a `$ref` or the chain dangles or loops; its example is read when the property's own schema
+   *   has none (OD-57). The chain does not stop at a declared model, so for a property that names one
+   *   it is the model's own example, a whole-model value, which the match check still guards.
+   * @returns its example, pagination purpose, deprecation, excluded targets and Terraform attribute.
    */
   readPropertyExtensions(
     node: OpenApiSchemaNode,
     jsonPointer: string,
-    context: ISpecContext,
-  ): Pick<IPropertyModel, 'paginationPurpose' | 'deprecation' | 'excludedTargets' | 'terraform'> {
+    context: ISchemaContext,
+    referenced: IOpenApiSchema | null,
+  ): Pick<
+    IPropertyModel,
+    'example' | 'paginationPurpose' | 'deprecation' | 'excludedTargets' | 'terraform'
+  > {
     return {
+      example: this.readExample(node) ?? this.readExample(referenced ?? undefined),
       paginationPurpose: this.readPaginationPurpose(node, jsonPointer, context),
-      deprecation: this.schemaExtensionService.readDeprecation(
-        typeof node === 'boolean' ? undefined : node,
-        jsonPointer,
-        context,
-      ),
-      excludedTargets: this.schemaExtensionService.resolveExcludedTargets(
-        node,
-        jsonPointer,
-        context,
-      ),
+      ...this.schemaExtensionService.readUseExtensions(node, jsonPointer, context),
       terraform: typeof node === 'boolean' ? null : this.readTerraform(node, jsonPointer, context),
     };
+  }
+
+  /**
+   * Reads the example a schema documents: its `example`, else the first of its OpenAPI 3.1
+   * `examples` (M2c task 123). Reads the schema it is given and never follows a `$ref` itself (a
+   * property's caller passes the schema its bare `$ref` chain ends at as a second read, OD-57), and
+   * never checks the example against the schema: a test value takes it only when it matches the
+   * type.
+   *
+   * @param node - the schema, if there is one.
+   * @returns the example, or `null` when the schema has none. A literal `null` example reads as none,
+   *   which is harmless: `null` is valid only for a nullable type, where the derived value is too.
+   */
+  readExample(node: OpenApiSchemaNode | undefined): JsonValue | null {
+    if (typeof node !== 'object') {
+      return null;
+    }
+    const [firstExample] = isJsonArray(node.examples) ? node.examples : [];
+    return node.example ?? firstExample ?? null;
   }
 
   /**
@@ -147,30 +174,94 @@ export class PropertyExtensionService {
 
   /**
    * Reads the fields a path, query, header or cookie parameter carries for F19 and F13: its
-   * schema's `default`, whether `x-stainless-useDefault` sends it, and its schema's pagination
-   * purpose, each from the schema itself or else from the schema its `$ref` chain ends at.
+   * example (the Parameter Object's, else its schema's, M2c task 123), its description (M2c task 114),
+   * its schema's `default`, whether `x-stainless-useDefault` sends it, and its schema's pagination
+   * purpose, each from the schema itself or else from the schema its `$ref` chain ends at; and its
+   * schema's deprecation and excluded targets, as a property's (M2a task 9, pending row 25).
    *
-   * @param parameter - the parameter.
-   * @param resolved - the schema its schema's `$ref` chain ends at, or `null`.
-   * @param schemaPointer - where the parameter's own schema is written.
-   * @param context - the spec and the collector.
-   * @returns the parameter's carried fields.
+   * @param source - the parameter, its schema's `$ref` chain end, and where the parameter and its schema
+   *   are written.
+   * @param context - the schema context, whose declared models stop a `$ref`.
+   * @returns the parameter's carried fields. A path parameter is never excluded from typescript:
+   *   no source says how a URL segment is left out, so the extension scan reports that skip as not
+   *   honoured (UNCONFIRMED). A path parameter's deprecation is not carried either: TypeScript
+   *   would tag one written into the params type but not a positional one, which the config decides,
+   *   so the scan reports it as not honoured (fix round 1).
    */
   readParameterExtensions(
-    parameter: IOpenApiParameter,
-    resolved: IOpenApiSchema | null,
-    schemaPointer: string,
-    context: ISpecContext,
-  ): Pick<IParameterModel, 'defaultValue' | 'isDefaultSent' | 'paginationPurpose'> {
+    source: IParameterExtensionSource,
+    context: ISchemaContext,
+  ): Pick<
+    IParameterModel,
+    | 'defaultValue'
+    | 'description'
+    | 'example'
+    | 'isDefaultSent'
+    | 'paginationPurpose'
+    | 'deprecation'
+    | 'excludedTargets'
+  > {
+    const { parameter, resolved, schemaPointer } = source;
     const { schema } = parameter;
     const isOwnPurpose = schema?.['x-stainless-pagination-property'] !== undefined;
     return {
-      defaultValue: schema?.default ?? resolved?.default ?? null,
+      ...this.readParameterUse(source, context),
+      ...this.readParameterValues(parameter, resolved, context),
       isDefaultSent: parameter['x-stainless-useDefault'] === true,
       paginationPurpose: isOwnPurpose
         ? this.readPaginationPurpose(schema, schemaPointer, context)
         : this.readReferencedPurpose(schema, resolved, context),
     };
+  }
+
+  /**
+   * Reads the values a parameter documents: its schema's `default`, and its example and description,
+   * the Parameter Object's own, else its schema's, else the schema its `$ref` chain ends at (OD-57).
+   */
+  private readParameterValues(
+    parameter: IOpenApiParameter,
+    resolved: IOpenApiSchema | null,
+    context: ISchemaContext,
+  ): Pick<IParameterModel, 'defaultValue' | 'description' | 'example'> {
+    const { schema } = parameter;
+    return {
+      defaultValue: schema?.default ?? resolved?.default ?? null,
+      description: this.schemaExtensionService.readParameterDescription(
+        parameter,
+        resolved,
+        context,
+      ),
+      example:
+        parameter.example ?? this.readExample(schema) ?? this.readExample(resolved ?? undefined),
+    };
+  }
+
+  /**
+   * Reads a parameter's deprecation and excluded targets. The deprecation is the Parameter Object's own
+   * `deprecated` (M2c task 115), else its schema's, which follows an undeclared `$ref` as a property's
+   * does; the excluded targets are its schema's. A path parameter keeps
+   * no deprecation and is never excluded from typescript (see {@link readParameterExtensions}).
+   */
+  private readParameterUse(
+    { parameter, parameterPointer, schemaPointer }: IParameterExtensionSource,
+    context: ISchemaContext,
+  ): Pick<IParameterModel, 'deprecation' | 'excludedTargets'> {
+    const use = this.schemaExtensionService.readUseExtensions(
+      parameter.schema,
+      schemaPointer,
+      context,
+    );
+    return parameter.in === 'path'
+      ? {
+          deprecation: null,
+          excludedTargets: use.excludedTargets.filter((target) => target !== typescriptTarget),
+        }
+      : {
+          ...use,
+          deprecation:
+            this.schemaExtensionService.readDeprecation(parameter, parameterPointer, context) ??
+            use.deprecation,
+        };
   }
 
   /**

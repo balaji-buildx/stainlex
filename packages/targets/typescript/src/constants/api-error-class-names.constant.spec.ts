@@ -1,18 +1,51 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
-import * as runtimeErrors from '../../runtime/src/core/error.js';
 import { apiErrorClassNames } from './api-error-class-names.constant.js';
+
+/**
+ * The runtime error file, read as text rather than imported: it imports `../internal/headers`
+ * extensionless, as SDK code does, which this package's NodeNext compiler settings refuse (the
+ * runtime is checked under its own Bundler settings).
+ */
+const runtimeErrorSource = readFileSync(
+  new URL('../../runtime/src/core/error.ts', import.meta.url),
+  'utf8',
+);
+
+/** An exported class declaration: its name, any type parameters, and the class it extends. */
+const exportedClassPattern = /^export class (\w+)(?:<[^{]*?>)?\s+extends (\w+)/gms;
+
+/**
+ * Lists the exported classes that are `APIError` or descend from it, read from the declarations.
+ *
+ * @param source - the runtime `core/error.ts`.
+ * @returns the class names, in declaration order.
+ */
+function listApiErrorClassNames(source: string): string[] {
+  const parentByClass = new Map(
+    [...source.matchAll(exportedClassPattern)].map((match) => [match[1] ?? '', match[2] ?? '']),
+  );
+  const apiErrorNames = new Set(['APIError']);
+  let isGrowing = true;
+  while (isGrowing) {
+    const sizeBefore = apiErrorNames.size;
+    for (const [className, parentName] of parentByClass) {
+      if (apiErrorNames.has(parentName)) {
+        apiErrorNames.add(className);
+      }
+    }
+    isGrowing = apiErrorNames.size > sizeBefore;
+  }
+  return [...parentByClass.keys()].filter((className) => apiErrorNames.has(className));
+}
 
 describe('apiErrorClassNames', () => {
   it('names exactly the APIError classes the runtime error file exports', () => {
-    const exportedApiErrorNames = Object.entries(runtimeErrors)
-      .filter(
-        ([, value]) =>
-          value === runtimeErrors.APIError || value.prototype instanceof runtimeErrors.APIError,
-      )
-      .map(([name]) => name);
-
-    expect([...apiErrorClassNames].sort()).toEqual(exportedApiErrorNames.sort());
+    expect([...apiErrorClassNames].sort()).toEqual(
+      listApiErrorClassNames(runtimeErrorSource).sort(),
+    );
   });
 
   it('lists each class once', () => {

@@ -1,0 +1,16 @@
+fixture: auth
+description: 'F11 contract 2: a query API key sends the query pair api_key=k and no x-api-key header.'
+client: { options: { query_key: k } }
+routes:
+  - method: GET
+    path: /records/search
+    responses: [{ action: respond, status: 200, body: [{ id: r1 }] }]
+calls: [{ target: records.search, mode: await }]
+expect:
+  requests:
+    - method: GET
+      path: /records/search
+      query: { api_key: { equals: k } }
+      headers: { x-api-key: { absent: true }, authorization: { absent: true } }
+  outcomes: [{ result: [{ id: r1 }] }]
+divergences: []

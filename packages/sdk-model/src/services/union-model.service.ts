@@ -1,9 +1,15 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import type { IOpenApiSchema, OpenApiEnumMember, OpenApiSchemaNode } from '@stainlex/openapi';
+import type {
+  IOpenApiDiscriminator,
+  IOpenApiSchema,
+  OpenApiEnumMember,
+  OpenApiSchemaNode,
+} from '@stainlex/openapi';
 
 import { isNullSchema } from '../constants/null-schema.constant.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
+import type { ILocatedSchemaNode } from '../interfaces/i-located-schema-node.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISchemaTypeBuilder } from '../interfaces/i-schema-type-builder.js';
 import type { ISchemaWalk } from '../interfaces/i-schema-walk.js';
@@ -12,6 +18,7 @@ import type { IUnionTypeReference } from '../interfaces/i-union-type-reference.j
 import type { IUnionVariantModel } from '../interfaces/i-union-variant-model.js';
 import type { IUnionVariantSource } from '../interfaces/i-union-variant-source.js';
 import type { ModelNamingService } from './model-naming.service.js';
+import type { NamingOverrideExtensionService } from './naming-override-extension.service.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import type { SchemaExtensionService } from './schema-extension.service.js';
 
@@ -28,7 +35,9 @@ const componentSchemaReferencePattern = /^#\/components\/schemas\/([^/]+)$/;
  *   one-variant union keeps rather than drops.
  * - A variant's name is its model name, else `x-stainless-variantName`, else its `title` and its
  *   ref name, title first from edition `2026-02-23` (`prefer_title_over_refnames: false` restores
- *   ref name first), else `UnionVariant<n>` with `Schema/CannotInferUnionVariantName` (S10, S11).
+ *   ref name first), else, for a located union only, its fallback name cased as a title (a webhook
+ *   event's name, F17; the order is UNCONFIRMED, D38), else `UnionVariant<n>` with
+ *   `Schema/CannotInferUnionVariantName` (S10, S11).
  * - A title or ref name is PascalCased like any type name (`card payment` → `CardPayment`); an
  *   `x-stainless-variantName` is used as written. `<n>` is the entry's index in the spec's list,
  *   from 0, so it matches the entry's JSON pointer. Both are UNCONFIRMED (D38): no source shows
@@ -43,12 +52,14 @@ export class UnionModelService {
   /**
    * @param modelNamingService - PascalCases a title or ref name.
    * @param schemaDiagnosticService - raises the union findings once per entry.
-   * @param schemaExtensionService - reads the naming overrides a variant carries itself.
+   * @param schemaExtensionService - reads a variant's deprecation and excluded targets.
+   * @param namingOverrideExtensionService - reads the naming overrides a variant carries itself.
    */
   constructor(
     private readonly modelNamingService: ModelNamingService,
     private readonly schemaDiagnosticService: SchemaDiagnosticService,
     private readonly schemaExtensionService: SchemaExtensionService,
+    private readonly namingOverrideExtensionService: NamingOverrideExtensionService,
   ) {}
 
   /**
@@ -72,7 +83,7 @@ export class UnionModelService {
     const [onlyVariant, ...otherVariants] = variants;
     if (otherVariants.length === 0 && schema.discriminator === undefined) {
       if (onlyVariant !== undefined) {
-        this.schemaExtensionService.reportCollapsedVariantNamingOverrides(
+        this.namingOverrideExtensionService.reportCollapsedVariantNamingOverrides(
           onlyVariant.type,
           onlyVariant.written,
           onlyVariant.jsonPointer,
@@ -83,6 +94,38 @@ export class UnionModelService {
       return isNullable ? { ...type, isNullable } : type;
     }
     return this.toUnion(schema, variants, isNullable, context);
+  }
+
+  /**
+   * Types schemas that sit apart in the spec as one exclusive union, named and discriminated as a
+   * `oneOf` of them would be, each typed and located where it sits.
+   *
+   * @param entries - the schemas, in variant order, with their locations.
+   * @param discriminator - the discriminator the union is read with, or `undefined` for none.
+   * @param context - the spec, the collector, the declared models and the variant-naming order.
+   * @param builder - types each entry and follows each `$ref` entry.
+   * @returns the union, kept a union even with one variant, never nullable.
+   * @remarks
+   * Used for a webhook-unwrap method's event union (F17), whose variants are the request bodies of
+   * several `webhooks` operations, so no `oneOf` list holds them.
+   */
+  buildLocatedUnion(
+    entries: readonly ILocatedSchemaNode[],
+    discriminator: IOpenApiDiscriminator | undefined,
+    context: ISchemaContext,
+    builder: ISchemaTypeBuilder,
+  ): IUnionTypeReference {
+    const rootWalk: ISchemaWalk = { jsonPointer: '', expandingReferences: [] };
+    const variants = entries.map(({ node, location, fallbackName }, index) => ({
+      ...this.buildVariantSource(node, context, builder.enterChild(rootWalk, ...location), builder),
+      index,
+      fallbackName,
+    }));
+    const schema: IOpenApiSchema = {
+      oneOf: entries.map(({ node }) => node),
+      ...(discriminator === undefined ? {} : { discriminator }),
+    };
+    return this.toUnion(schema, variants, false, context);
   }
 
   /** Counts the entries of a schema's `oneOf`, or else its `anyOf`, `null` ones included. */
@@ -120,7 +163,13 @@ export class UnionModelService {
         return [];
       }
       const entryWalk = builder.enterChild(walk, listKey, String(index));
-      return [{ ...this.buildVariantSource(entry, context, entryWalk, builder), index }];
+      return [
+        {
+          ...this.buildVariantSource(entry, context, entryWalk, builder),
+          index,
+          fallbackName: null,
+        },
+      ];
     });
   }
 
@@ -155,7 +204,7 @@ export class UnionModelService {
     context: ISchemaContext,
     walk: ISchemaWalk,
     builder: ISchemaTypeBuilder,
-  ): Omit<IUnionVariantSource, 'index'> {
+  ): Omit<IUnionVariantSource, 'index' | 'fallbackName'> {
     const { jsonPointer } = walk;
     if (typeof entry === 'boolean' || entry.$ref === undefined) {
       const target = typeof entry === 'boolean' ? null : entry;
@@ -196,6 +245,11 @@ export class UnionModelService {
         fix: `Add the ${discriminatorProperty} property to the variant.`,
       });
     }
+    const use = this.schemaExtensionService.readUseExtensions(
+      variant.written,
+      variant.jsonPointer,
+      context,
+    );
     return {
       name: this.resolveName(variant, context),
       type: variant.type,
@@ -204,17 +258,9 @@ export class UnionModelService {
           ? null
           : this.resolveDiscriminatorValue(schema, variant, discriminatorProperty),
       reference: variant.modelName === null ? (this.readReference(variant) ?? null) : null,
-      deprecation: this.schemaExtensionService.readDeprecationMessage(
-        typeof variant.written === 'boolean' ? undefined : variant.written,
-        variant.jsonPointer,
-        context,
-      ),
-      excludedTargets: this.schemaExtensionService.resolveExcludedTargets(
-        variant.written,
-        variant.jsonPointer,
-        context,
-      ),
-      namingOverrides: this.schemaExtensionService.readVariantNamingOverrides(
+      deprecation: use.deprecation?.defaultMessage ?? null,
+      excludedTargets: use.excludedTargets,
+      namingOverrides: this.namingOverrideExtensionService.readVariantNamingOverrides(
         variant.type,
         variant.written,
         variant.jsonPointer,
@@ -227,10 +273,15 @@ export class UnionModelService {
    * Names a variant by the first source that gives a name, in the edition's order.
    */
   private resolveName(variant: IUnionVariantSource, context: ISchemaContext): string {
+    const fallbackName =
+      variant.fallbackName === null
+        ? null
+        : this.modelNamingService.resolveTitleName(variant.fallbackName, context.casing);
     const name =
       variant.modelName ??
       this.readVariantName(variant) ??
-      this.resolveTitleOrReferenceName(variant, context);
+      this.resolveTitleOrReferenceName(variant, context) ??
+      fallbackName;
     if (name !== null && name !== '') {
       return name;
     }

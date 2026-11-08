@@ -3,6 +3,7 @@ import type { IConfigDocument, IStainlessConfig } from '@stainlex/config';
 import type { IConfigKeyOrder } from './i-config-key-order.js';
 import type { IEndpoint } from './i-endpoint.js';
 import type { IMethodDeclaration } from './i-method-declaration.js';
+import type { IQuerySettingsModel } from './i-query-settings-model.js';
 import type { ISchemaContext } from './i-schema-context.js';
 
 /**
@@ -22,6 +23,15 @@ export interface ISdkModelBuildContext extends ISchemaContext {
    * A lookup only, never iterated (P3).
    */
   endpointsByKey: ReadonlyMap<string, IEndpoint>;
+  /**
+   * The type names of the declared models that are not aliases, keyed by their dotted link
+   * (`<resource>.<model>`, `ModelNamingService.formatModelLink`): what a `stream_event_model`
+   * names (F14).
+   *
+   * @remarks
+   * A lookup only, never iterated (P3).
+   */
+  modelNamesByLink: ReadonlyMap<string, string>;
   /** Every declared model's type name: an inferred name among them is a clash (F7). */
   declaredModelNames: ReadonlySet<string>;
   /**
@@ -33,8 +43,21 @@ export interface ISdkModelBuildContext extends ISchemaContext {
    */
   claimedTypeNames: Set<string>;
   /**
+   * The `"<verb> <path>"` of each endpoint a configured method was left out for after a finding at
+   * its spec (`Method/InvalidBinaryUpload`, F15), so it is not also reported as not configured.
+   *
+   * @remarks
+   * Mutated by `MethodBindingService`; a lookup only, never iterated (P3).
+   */
+  leftOutEndpointKeys: Set<string>;
+  /**
    * The methods operations declare with `x-stainless-method`, in spec order, already checked
    * against the config (F8): each is mapped after its resource's configured methods.
    */
   specMethodDeclarations: readonly IMethodDeclaration[];
+  /**
+   * How the SDK encodes its query strings, resolved once per build: what a parameter's `style` and
+   * its bracketed name are checked against (F19).
+   */
+  querySettings: IQuerySettingsModel;
 }

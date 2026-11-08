@@ -25,6 +25,7 @@ import {
   runCli,
   runGeneratedTests,
   runTool,
+  splitAssertions,
   testTimeoutMs,
 } from './e2e-support.js';
 
@@ -184,18 +185,17 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
   );
 
   it(
-    '3. with Prism on the bundled spec, Jest runs out/typescript/tests with TEST_API_BASE_URL and all 4 tests pass',
+    '3. with Prism on the bundled spec, Jest runs out/typescript/tests with TEST_API_BASE_URL, its 4 endpoint tests among them, and every test passes',
     async () => {
       const resultPath = join(mainDirectory, 'jest-result.json');
-      const { run, report } = await runGeneratedTests(outputPath, resultPath);
-      expect(run.timedOut).toBe(false);
-      expect(run.exitCode).toBe(0);
-      expect(report).toMatchObject({
-        success: true,
-        numTotalTests: 4,
-        numPassedTests: 4,
-        numFailedTests: 0,
-      });
+      const testRun = await runGeneratedTests(outputPath, resultPath);
+      expect(testRun.run.timedOut).toBe(false);
+      expect(testRun.run.exitCode).toBe(0);
+      expect(testRun.report).toMatchObject({ success: true, numFailedTests: 0 });
+      // The client-core unit tests (M2c tasks 125, 126) run too; the endpoint tests are pinned alone.
+      expect(splitAssertions(testRun).endpoint.map(({ status }) => status)).toEqual(
+        Array<string>(4).fill('passed'),
+      );
     },
     testTimeoutMs,
   );
@@ -223,16 +223,28 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
   );
 
   it(
-    '4b. a build whose test step fails leaves the previous output untouched (Review Focus 4)',
+    '4b. a build whose test step fails, for a multipleOf the test value breaks, leaves the previous output untouched (Review Focus 4)',
     async () => {
       // Built and verified identical to the first build by 4a.
       const directory = join(scratchRoot, 'elsewhere/deeper/acme');
       const previousOutputPath = join(directory, outputRelativePath);
-      // A nullable API key is bound, so lint passes, but the generated tests set only required
-      // options (pending work, ruling P12-c): no credential is sent, Prism answers 401 to every
-      // test, and the test step fails.
-      editConfig(directory, (text) =>
-        text.replace('api_key: { type: string,', 'api_key: { type: string, nullable: true,'),
+      // A required body integer carries a `multipleOf` its test value breaks: the value is the
+      // `minimum`, 1, and F35 does not model `multipleOf`. Lint passes, Prism answers 422 to the
+      // create tests, and the test step fails. (The earlier trigger, a nullable API key whose test
+      // client sent no credential, ended with task 122: tests now set the credential options.)
+      const specPath = join(directory, 'openapi.yml');
+      const requiredName = '              required:\n                - name\n';
+      const nicknameProperty = '                nickname:\n                  type: string\n';
+      const seatsProperty =
+        '                seats:\n                  type: integer\n                  minimum: 1\n                  multipleOf: 2\n';
+      const spec = readFileSync(specPath, 'utf8');
+      expect(spec).toContain(requiredName);
+      expect(spec).toContain(nicknameProperty);
+      writeFileSync(
+        specPath,
+        spec
+          .replace(requiredName, `${requiredName}                - seats\n`)
+          .replace(nicknameProperty, `${nicknameProperty}${seatsProperty}`),
       );
 
       const run = await runCli(directory, ['build', '--format', 'json']);
@@ -267,14 +279,18 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
   );
 
   it(
-    '5. adding an unhonoured streaming block exits 1 with Config/NotYetHonoured at error severity naming F14',
+    '5. adding an unhonoured event_name_separator exits 1 with Config/NotYetHonoured at error severity naming F14',
     async () => {
-      // M0 used `pagination: []`; F13 honours pagination since M1b task 43, so a key still
-      // unhonoured in phase 1 stands in for it.
+      // M0 used `pagination: []`; F13 honours pagination since M1b task 43, and F14 honours the
+      // streaming handlers and a method's streaming block since M2b task 71, so a key still
+      // unhonoured in phase 1 that changes no method's shape, a method's event_name_separator
+      // (MB-7), stands in for it.
       const directory = copyFixture('streaming');
-      editConfig(
-        directory,
-        (text) => `${text}streaming:\n  on_event:\n    - { kind: fallthrough, handle: yield }\n`,
+      editConfig(directory, (text) =>
+        text.replace(
+          'retrieve: get /accounts/{account_id}',
+          "retrieve: { endpoint: 'get /accounts/{account_id}', event_name_separator: '.' }",
+        ),
       );
       const run = await runCli(directory, ['build', '--format', 'json']);
       expect(run.exitCode).toBe(1);

@@ -5,9 +5,16 @@ import {
 } from '@stainlex/sdk-model';
 
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
+import type { IScalarComposition } from '../interfaces/i-scalar-composition.js';
 import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
+import {
+  describeEmptyRequiredForm,
+  describeRenamedMultipartPart,
+  describeUnservedResponse,
+} from '../constants/mock-unserved-operation.constant.js';
+import { isStreamRead } from '../constants/streaming-method.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import { UnwritableShapeKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
@@ -21,18 +28,37 @@ import { UnwritableShapeKind, UnwritableSdkModelException } from '@stainlex/writ
  */
 export class TestValueFindingService {
   /**
-   * Records a composition no one value satisfies as an `unsatisfiableComposition` finding when the finder
-   * runs this render, and gives `{}`, which no test uses. The caller has already resolved the
-   * composition (`ComposedTypeService.resolveScalarComposition`), so its refusal is used as given
-   * rather than resolved again. A test being written throws instead: the finder refuses the shape
-   * first, so reaching it there is a bug.
+   * Gives a composition no one value satisfies. A scalar composed with an object, array, union or
+   * model part has no valid derivation (T11, D4; F35, task 124): it is a value that is left out of
+   * the test with its nearest optional holder, or skips the test, with a `Test/ValueOmitted`
+   * warning, as every other value with no valid derivation is. Any other refusal is still
+   * recorded as an `unsatisfiableComposition` finding when the finder runs this render, and gives
+   * `{}`, which no test uses. The caller has already resolved the composition
+   * (`ComposedTypeService.resolveScalarComposition`), so its refusal is used as given rather than
+   * resolved again. A test being written throws for a recorded one instead: the finder refuses the
+   * shape first, so reaching it there is a bug. Both rules are stainlex's own, UNCONFIRMED against
+   * Stainless.
    *
-   * @param refusal - why no value is proved, as the resolution wrote it.
+   * @param composition - the refused composition, as the resolution wrote it: why no value is proved,
+   *   and whether that is a value with no valid derivation.
+   * @param name - the property or parameter the value is for.
    * @param context - the render's findings, or none when a test is being written.
-   * @returns `{}`, an object with no entry.
-   * @throws UnwritableSdkModelException when no finding is being collected.
+   * @returns a value with no valid derivation, or `{}`, an object with no entry.
+   * @throws UnwritableSdkModelException when a recorded refusal has no finding being collected.
    */
-  recordScalarRefusal(refusal: string | null, context: ITestValueContext): TestValue {
+  resolveScalarRefusal(
+    composition: IScalarComposition,
+    name: string,
+    context: ITestValueContext,
+  ): TestValue {
+    const { refusal, hasNoDerivation } = composition;
+    if (hasNoDerivation === true) {
+      return this.toOmittedValue(
+        name,
+        `a composition no one value satisfies (${refusal})`,
+        context,
+      );
+    }
     const reason = refusal ?? 'no value satisfies every part';
     const { findings } = context;
     if (findings === null) {
@@ -86,8 +112,8 @@ export class TestValueFindingService {
 
   /**
    * Finds why no test of an operation can pass against a mock, whatever values it sends, as a value
-   * with no valid derivation that skips both its tests and is named `the operation`
-   * (`describeOperationSkip`).
+   * with no valid derivation that skips its tests and is named `the operation`
+   * (`describeOperationSkip`); an empty required form skips only the test with required params.
    *
    * @param method - the method under test.
    * @param context - where the findings are collected, which names the subject; none on the writer
@@ -95,7 +121,11 @@ export class TestValueFindingService {
    * @returns the value, or `null` when the operation's tests can run.
    */
   findOperationSkip(method: IMethodModel, context: ITestValueContext): ITestOmittedValue | null {
-    const reason = this.describeOperationSkip(method);
+    const reason =
+      this.describeOperationSkip(method) ??
+      describeUnservedResponse(method) ??
+      describeRenamedMultipartPart(method, context.model) ??
+      describeEmptyRequiredForm(method, context.includesOptional);
     return reason === null ? null : this.toOmittedValue('the operation', reason, context);
   }
 
@@ -158,7 +188,13 @@ export class TestValueFindingService {
    * WebSocket upgrade (T16). An operation whose only security alternative is `{}` (no
    * authentication) still sends the configured credentials at runtime, which the mock refuses; only
    * its tests are skipped (T17, F11, ruling I1). One that also accepts credentials keeps its tests.
-   * Whether Stainless skips either is UNCONFIRMED.
+   * An operation whose success response is read as a stream, an event stream or JSON Lines (F14), is
+   * one the mock has no serializer for (Prism answers 500, "Cannot find serializer"), so its tests
+   * are skipped too (M2b task 73), as is one whose success body Prism has no serializer for and no
+   * string to send (`describeUnservedResponse`, task 138). `findOperationSkip` also skips a multipart
+   * body whose required part the runtime renames (`describeRenamedMultipartPart`) and, in the test
+   * with only required params, a required form body sent empty (`describeEmptyRequiredForm`).
+   * Whether Stainless skips any of them is UNCONFIRMED.
    *
    * @returns the reason, or `null` when the operation's tests can run.
    */
@@ -168,6 +204,9 @@ export class TestValueFindingService {
       return responseStatuses.includes('101')
         ? 'a WebSocket upgrade (101), which no mock answers'
         : 'declared with no success response, so no mock answers it';
+    }
+    if (isStreamRead(method)) {
+      return `a stream (${method.responseMediaType ?? ''}), which the mock cannot serve`;
     }
     const isUnauthenticated =
       securityAlternatives.length > 0 &&

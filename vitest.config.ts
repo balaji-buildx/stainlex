@@ -1,12 +1,35 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
 /**
- * Three projects, so `pnpm test`, `pnpm test:e2e` and `pnpm test:parity` select by name and never by
+ * The specs that start a real process through `ChildProcessService` (`run` or `launch`), Prism among
+ * them, and then wait on it against a clock: a readiness limit, a command time limit, a kill grace.
+ * Specs that only `spawnSync` tsc for its output stay in `unit`: they are the CPU load, not its victims.
+ * Declared once: the `unit-process` project runs exactly these, and `unit` leaves them out. Code
+ * conventions §6 (amendment of 2026-11-06) says when a spec belongs here.
+ */
+const processSpecs = [
+  'packages/core/src/services/child-process.service.spec.ts',
+  'packages/core/src/services/check-command-runner.service.spec.ts',
+  'packages/core/src/services/child-process.driver-runner.spec.ts',
+  'packages/core/src/services/driver-compile.acceptance.spec.ts',
+  'packages/core/src/services/prism-launch.acceptance.spec.ts',
+  'packages/core/src/services/conformance-runner.acceptance.spec.ts',
+  'apps/cli/src/services/cli-program.service.spec.ts',
+];
+
+/**
+ * Four projects, so `pnpm test`, `pnpm test:e2e` and `pnpm test:parity` select by name and never by
  * path.
  *
  * `unit` covers the repository's own tooling and every package and app, because a unit spec sits
- * beside its subject. `e2e` runs the CLI against fixtures from `test/e2e`, and is kept apart because
- * it is slower and needs a built CLI. `parity` compares a real Stainless-generated SDK with the one
+ * beside its subject. `unit-process` holds {@link processSpecs}: `pnpm test` runs it with `unit`, in a
+ * later group (`sequence.groupOrder`) and one file at a time in a single fork, so a Prism start or a
+ * Jest run is never starved of CPU by the parallel unit files and its time limits hold (ledger issue
+ * P-flake). `e2e` runs the CLI against fixtures from `test/e2e`, and is kept apart because
+ * it is slower and needs a built CLI. It too runs one file at a time in a single fork: the M2a
+ * conformance suite and the M2c runtime matrix both run the conformance scenarios, and every run
+ * rebuilds the checkout's one `packages/conformance/.fixtures/` (D78), so two files at once delete
+ * each other's compiled drivers mid-run. `parity` compares a real Stainless-generated SDK with the one
  * stainlex generates (D26). It needs a spec fetched once by `pnpm parity:fetch`, so it is not part of
  * `pnpm check`.
  */
@@ -21,8 +44,12 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'unit',
-          // An acceptance spec compiles its generated SDK twice with tsc (SDK flags, then plain strict, R35), which outlasts the 5 s default.
-          testTimeout: 30_000,
+          // An acceptance spec compiles its generated SDK twice with tsc (SDK flags, then plain strict, R35),
+          // which outlasts the 5 s default. 90 s, not 30 s: with several worktrees building and testing on one
+          // machine (M2 parallel lanes), a 20 s compile measured 36 s; a hung test is still caught.
+          testTimeout: 90_000,
+          // A `beforeAll` that builds and imports a generated SDK does the same work, under the same load.
+          hookTimeout: 90_000,
           include: [
             'tools/**/*.spec.ts',
             'test/support/**/*.spec.ts',
@@ -30,6 +57,20 @@ export default defineConfig({
             'packages/**/src/**/*.spec.ts',
             'apps/**/src/**/*.spec.ts',
           ],
+          exclude: [...configDefaults.exclude, ...processSpecs],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'unit-process',
+          // The same default limit as `unit`, which these specs were written against.
+          testTimeout: 30_000,
+          include: processSpecs,
+          // After every `unit` file has finished, then one file at a time.
+          sequence: { groupOrder: 1 },
+          pool: 'forks',
+          poolOptions: { forks: { singleFork: true } },
         },
       },
       {
@@ -39,6 +80,9 @@ export default defineConfig({
           include: ['test/e2e/**/*.spec.ts'],
           // The suite's scratch copies (fixtures and the SDKs built from them) are never specs.
           exclude: [...configDefaults.exclude, 'test/e2e/.tmp/**'],
+          // One file at a time: the suites that run conformance share its built fixtures.
+          pool: 'forks',
+          poolOptions: { forks: { singleFork: true } },
         },
       },
       {

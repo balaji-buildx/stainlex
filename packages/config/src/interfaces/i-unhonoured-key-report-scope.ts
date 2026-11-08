@@ -9,6 +9,8 @@ import type { IReportedBlock } from './i-reported-block.js';
 export interface IUnhonouredKeyReportScope {
   /** The config being reported on. */
   document: IConfigDocument;
+  /** Targets the config lists without `skip: true`, shipped or not. */
+  enabledTargets: readonly string[];
   /** Targets that have a writer; any other target is skipped. */
   shippedTargets: readonly string[];
   /** Targets both enabled and shipped: the ones whose output an unhonoured key would change. */

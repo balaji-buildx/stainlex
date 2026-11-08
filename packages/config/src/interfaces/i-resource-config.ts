@@ -1,5 +1,6 @@
 import type { IMethodConfig } from './i-method-config.js';
 import type { IModelConfig } from './i-model-config.js';
+import type { IResourceRequestOptionsConfig } from './i-resource-request-options-config.js';
 
 /**
  * One `resources.<name>` entry of `stainless.yml`, as far as the SDK model reads it; also the shape
@@ -21,6 +22,8 @@ export interface IResourceConfig {
   readonly description?: string;
   /** `true` hands the resource to custom code: the generator writes no implementation for it. */
   readonly custom?: boolean;
+  /** `false` leaves the resource out of `api.md` (F34). */
+  readonly document?: boolean;
   /** `true` skips the resource in every SDK; a list skips it in those languages only. */
   readonly skip?: boolean | readonly string[];
   /** Generates the resource only in these languages. */
@@ -31,4 +34,6 @@ export interface IResourceConfig {
   readonly standalone_api?: boolean;
   /** Keeps (`true`) or drops (`false`) ancestor resource names in its inferred type names (F7). */
   readonly use_namespace_in_type_names?: boolean;
+  /** The request options of every method of the resource and its sub-resources (F10). */
+  readonly default_request_options?: IResourceRequestOptionsConfig;
 }

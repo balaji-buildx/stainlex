@@ -35,8 +35,11 @@ const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-const { typeScriptWriter } = createTypescriptModule();
+const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+  openapiModule,
+  configModule,
+);
+const { typeScriptWriter } = createTypescriptModule(modelNamingService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-models-and-naming-'));
 
 /** One build of the acme M1 fixture: its SDK model, what the writer wrote and every finding. */
@@ -316,7 +319,7 @@ describe('models and naming (F7)', () => {
 
     expect(model.models.map(({ name }) => name)).toContain('ACMEClient');
     expect(contentOf(files, 'src/resources/shared.ts')).toContain('export interface ACMEClient {');
-    expect(contentOf(files, 'src/client.ts')).toContain('export class ACME {');
+    expect(contentOf(files, 'src/client.ts')).toContain('export class ACME extends BaseACME {');
   });
 
   it("f7-acceptance-5: the synthetic fixture's exported type names equal the committed list, each name derived from an F7 rule", async () => {
@@ -423,11 +426,25 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     expect(sharedFile).toContain('geo?: PostalAddress.Geo;');
     expect(sharedFile).toMatch(/export namespace PostalAddress \{\s+export interface Geo \{/);
     expect(sharedFile).not.toMatch(/\bAddress\b/);
-    expect(cardsFile).toContain("import type { PostalAddress } from './shared';");
+    expect(cardsFile).toContain(
+      "import type { PostalAddress, PostalAddressParam } from './shared';",
+    );
+    expect(cardsFile).toContain('billing_address?: PostalAddressParam;');
     expect(cardsFile).toContain('billing_address?: PostalAddress;');
     expect(cardsFile).toContain('export type CardAddress = PostalAddress;');
     expect(cardsFile).not.toMatch(/\bAddress\b/);
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it('the resource index re-exports a $shared Param form beside its model, and an alias Param form beside its alias (OD-64)', async () => {
+    const { files } = await buildFixture();
+    const index = contentOf(files, 'src/resources/index.ts');
+
+    expect(index).toMatch(/export \{ type Address, type AddressParam \} from '\.\/shared';/);
+    expect(index).toContain('type CardAddress,\n  type CardAddressParam,');
+    expect(contentOf(files, 'src/resources/cards.ts')).toContain(
+      'export type CardAddressParam = AddressParam;',
+    );
   });
 
   it('writes nested inline objects as <Parent>.<Property> types in a namespace under their parent', async () => {
@@ -440,6 +457,23 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     );
     expect(contentOf(files, 'src/resources/api-keys.ts')).toContain(
       'scopes?: Array<APIKeyCreateResponse.Scope>;',
+    );
+  });
+
+  it('refuses a both-sided model whose Param form another declared model is named, AddressParam beside Address (TS-2, OD-58)', async () => {
+    const configPath = writeConfigVariant(
+      '',
+      'models: { address: Address }',
+      'models: { address: Address, address_param: Merchant }',
+    );
+
+    expect((await buildFixture('openapi/models.yaml', configPath)).shapes).toContainEqual(
+      expect.objectContaining({
+        kind: UnwritableShapeKind.paramVariantTypeNameClash,
+        owner: 'F7 (phase 2)',
+        description:
+          'model Address: its Param form AddressParam is a name another type already has; rename the model or the other type',
+      }),
     );
   });
 
@@ -542,7 +576,7 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     );
   });
 
-  it('the acme M1 models SDK compiles under strict tsc', async () => {
+  it('the acme m1 fixture compiles under the SDK flags and plain strict', async () => {
     const { files } = await buildFixture();
 
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });

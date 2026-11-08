@@ -75,6 +75,8 @@ const idProperty: IPropertyModel = {
   deprecation: null,
   terraform: null,
   isReadOnly: false,
+  isWriteOnly: false,
+  example: null,
 };
 
 /** One part of a composition that is only the given non-object types, or has the given members. */
@@ -88,6 +90,7 @@ const part = (
   valueTypes,
   typeScope: {
     position: TypePosition.request,
+    isSharedType: false,
     definitions: new Map(),
     shadowedGlobalNames: new Set(),
   },
@@ -262,10 +265,12 @@ describe('ScalarCompositionService', () => {
     expect(service.resolveScalarComposition([part([string, arrayOfString])])).toEqual({
       valueType: null,
       refusal: mixed,
+      hasNoDerivation: true,
     });
     expect(service.resolveScalarComposition([part([string]), part([], [idProperty])])).toEqual({
       valueType: null,
       refusal: mixed,
+      hasNoDerivation: true,
     });
   });
 

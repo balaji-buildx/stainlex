@@ -30,6 +30,7 @@ export class TestValueOmissionService {
   pruneValue(value: TestValue): ITestValueOutcome<TestValue | null> {
     switch (value.kind) {
       case TestValueKind.scalar:
+      case TestValueKind.file:
         return { result: value, leftOut: [], blocking: [] };
       case TestValueKind.omitted:
         return { result: null, leftOut: [], blocking: [value] };
@@ -88,6 +89,7 @@ export class TestValueOmissionService {
           (entry) => !entry.isOptional && this.holdsBlockingOmission(entry.value),
         );
       case TestValueKind.scalar:
+      case TestValueKind.file:
       case TestValueKind.ambiguous:
         return false;
     }

@@ -87,7 +87,7 @@ describe('createStainlexCore', () => {
     expect(existsSync(outputPathOf(request))).toBe(false);
   });
 
-  it('lint under edition 2026-05-06 reports each unhonoured switch as Config/NotYetHonoured and the V2 normalizer as Config/NormalizerV2Unverified', async () => {
+  it('lint under edition 2026-05-06 raises no Config/NotYetHonoured, every switch being honoured, and the V2 normalizer as Config/NormalizerV2Unverified', async () => {
     const request = prepareFixture('stainless.yml', (text) => `edition: 2026-05-06\n${text}`);
     const switchCodes = ['Config/NotYetHonoured', 'Config/NormalizerV2Unverified'];
 
@@ -101,11 +101,8 @@ describe('createStainlexCore', () => {
           diagnostic.severity,
           diagnostic.message.slice(0, 22),
         ]),
-    ).toEqual([
-      ['Config/NotYetHonoured', 'error', 'Per-endpoint security,'],
-      ['Config/NormalizerV2Unverified', 'warning', 'The V2 normalizer, whi'],
-    ]);
-    expect(outcome.isFailing).toBe(true);
+    ).toEqual([['Config/NormalizerV2Unverified', 'warning', 'The V2 normalizer, whi']]);
+    expect(outcome.isFailing).toBe(false);
   });
 
   /**
@@ -180,7 +177,9 @@ ${text}`,
     expect(resolved?.message).toContain('perEndpointSecurity');
   });
 
-  it('lint reports a skipped target edition switch as a Note, like the skipped key, and passes', async () => {
+  // Every edition switch is honoured since task 107 (typescriptPnpm), so a skipped target's edition
+  // raises nothing; the Note downgrade for an unhonoured switch is covered in edition.service.spec.ts.
+  it('lint raises no Config/NotYetHonoured for a skipped target edition, and passes (skip itself is honoured)', async () => {
     const request = prepareFixture('stainless.yml', (text) =>
       replaceOnce(
         text,
@@ -195,10 +194,7 @@ ${text}`,
       outcome.diagnostics
         .filter((diagnostic) => diagnostic.code === 'Config/NotYetHonoured')
         .map((diagnostic) => [diagnostic.severity, diagnostic.location.config?.keyPath]),
-    ).toEqual([
-      ['note', 'targets.typescript.skip'],
-      ['note', 'targets.typescript.edition'],
-    ]);
+    ).toEqual([]);
     expect(outcome.isFailing).toBe(false);
   });
 
@@ -262,6 +258,16 @@ ${text}`,
 
   it('lint never reports an ignore of TestCommandError as unused', async () => {
     const request = withIgnored('    TestCommandError: true\n');
+
+    const outcome = await core.lint(request);
+
+    expect(outcome.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'Endpoint/NotConfigured',
+    ]);
+  });
+
+  it('lint never reports an ignore of ReadmeExample/TypeCheckFailed as unused: only build type-checks the README (Gate TS-6)', async () => {
+    const request = withIgnored('    ReadmeExample/TypeCheckFailed: true\n');
 
     const outcome = await core.lint(request);
 

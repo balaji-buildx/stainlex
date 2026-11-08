@@ -1,15 +1,26 @@
+import type { IOpenApiSchema } from '@stainlex/openapi';
+
+import {
+  fieldRequestEncodings,
+  toRequestEncoding,
+  toResponseKind,
+} from '../constants/media-type-encoding.constant.js';
 import { isParamsField } from '../constants/parameter-presence.constant.js';
+import { isWholeBodySpread } from '../constants/whole-body-placement.constant.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
+import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
+import { RequestEncoding } from '../enums/request-encoding.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
 import type { IMethodMappingParts } from '../interfaces/i-method-mapping-parts.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
+import type { IMethodStreamingModel } from '../interfaces/i-method-streaming-model.js';
 import type { IMethodParameters } from '../interfaces/i-method-parameters.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
+import type { IRequestDefaultsModel } from '../interfaces/i-request-defaults-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
-import type { IModelTypeReference } from '../interfaces/i-model-type-reference.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { IUnmodelledShape } from '../interfaces/i-unmodelled-shape.js';
 
@@ -23,6 +34,7 @@ import type { IUnmodelledShape } from '../interfaces/i-unmodelled-shape.js';
  * unwritable-shape finder reports what it cannot write instead of dropping it (P1). Its params and
  * response types are named from the resource's type prefix (F7). The operation's snippets, examples,
  * request media types and naming overrides are carried for the features that act on them (F8, D31).
+ * Its `default_request_options` become its request defaults (F12, M2a task 28).
  */
 export class MethodBindingService {
   /**
@@ -44,35 +56,47 @@ export class MethodBindingService {
    *   no excluded target, documented. The caller sets them from the method's config. Its
    *   deprecation is the operation's own (`deprecated` and `x-stainless-deprecation-message`); the
    *   method's `deprecated` config wins over it. It is not paginated: which methods page is
-   *   decided once the declared models exist (F13).
+   *   decided once the declared models exist (F13). Its request encoding and response kind are
+   *   read from its media types and its `streaming` block (F15), and how it streams (F14). Its
+   *   request defaults are its own `default_request_options` (F12), which an alias carries from it.
+   *   `null`, after `Method/InvalidBinaryUpload` or `Streaming/UnsupportedParamsStructure`, when its
+   *   upload or its streaming params cannot be built: the method is left out.
    */
   bindMethod(
     source: IMethodBindingSource,
     endpoint: IEndpoint,
     context: ISdkModelBuildContext,
-  ): IMethodModel {
+  ): IMethodModel | null {
     const { methodParameterService, methodTypeNamingService, responseEnvelopeService } =
       this.methodParts;
     const { methodTokens } = source;
     this.methodParts.endpointShapeReportService.reportSpecShapes(endpoint, context);
+    const encodings = this.readEncodings(source, endpoint);
+    if (!this.checkBodies(source, endpoint, encodings.requestEncoding, context)) {
+      return null;
+    }
     const methodParameters = methodParameterService.buildParameters(source, endpoint, context);
-    const { parameters, bodyParameterName, composedModels } = methodParameters;
+    const { bodyParameterName, composedModels } = methodParameters;
     const { responseType, responseEnvelopeProperty, isResponseEnvelopePropertyRequired } =
       responseEnvelopeService.buildResponseType(source, endpoint, context);
     const paramsTypeName = this.claimParamsTypeName(source, endpoint, methodParameters, context);
     const responseTypeName = this.nameResponseType(responseType, source, context);
+    const parameters = this.nameParameters(source, methodParameters, paramsTypeName, context);
+    const streaming = this.buildStreaming(source, endpoint, paramsTypeName, context);
     return {
       name: methodTokens.at(-1) ?? '',
       specPointer: endpoint.specPointer,
       aliasOf: null,
       httpMethod: endpoint.httpMethod,
       path: endpoint.path,
-      parameters: this.nameParameters(source, methodParameters, paramsTypeName, context),
+      parameters,
       paramsTypeName,
       paramsComposedModels: composedModels,
       paramsObjectConstraints: methodParameters.objectConstraints,
       bodyParameterName,
+      isBodySpread: isWholeBodySpread(parameters, bodyParameterName, streaming),
       requestMediaType: endpoint.requestBody?.mediaType ?? null,
+      ...encodings,
       responseType: methodTypeNamingService.nameNestedResponse(
         responseType,
         responseTypeName,
@@ -83,7 +107,8 @@ export class MethodBindingService {
       isResponseEnvelopePropertyRequired,
       responseTypeName,
       responseMediaType: endpoint.successResponse?.mediaType ?? null,
-      unmodelledShapes: this.listUnmodelledShapes(endpoint, parameters, composedModels),
+      streaming,
+      unmodelledShapes: this.listUnmodelledShapes(endpoint, methodParameters, context),
       excludedTargets: [],
       deprecation: this.methodParts.schemaExtensionService.readDeprecation(
         endpoint.operation,
@@ -92,8 +117,159 @@ export class MethodBindingService {
       ),
       isDocumented: true,
       pagination: null,
+      requestDefaults: this.buildRequestDefaults(source, context),
+      skipTestReason: null,
       ...this.methodParts.carriedExtensionService.readOperationExtensions(endpoint, context),
     };
+  }
+
+  /**
+   * Models how a bound method streams (`StreamingModelService`, F14), then claims its names: the
+   * event type's when it is neither a declared model nor `unknown`, with its nested objects named
+   * under it as a response type's are, and a dual-mode method's split params names.
+   *
+   * @param source - the method, with its `streaming` block.
+   * @param endpoint - its endpoint.
+   * @param paramsTypeName - its params type name, already claimed.
+   * @param context - the build context, whose claimed type names these names join.
+   * @returns the streaming model, or `null` when the method does not stream.
+   */
+  private buildStreaming(
+    source: IMethodBindingSource,
+    endpoint: IEndpoint,
+    paramsTypeName: string | null,
+    context: ISdkModelBuildContext,
+  ): IMethodStreamingModel | null {
+    const { streamingModelService, methodTypeNamingService } = this.methodParts;
+    const streaming = streamingModelService.buildMethodStreaming(
+      source,
+      endpoint,
+      paramsTypeName,
+      context,
+    );
+    if (streaming === null) {
+      return null;
+    }
+    const { eventType, paramDiscriminator, paramsBaseName } = streaming;
+    const isEventNamed =
+      eventType.kind !== TypeReferenceKind.model &&
+      !(
+        eventType.kind === TypeReferenceKind.primitive &&
+        eventType.primitive === PrimitiveKind.unknown
+      );
+    const eventTypeName = isEventNamed
+      ? methodTypeNamingService.claimStreamEventTypeName(source, context)
+      : null;
+    return {
+      ...streaming,
+      paramsBaseName:
+        paramDiscriminator === null || paramsBaseName === null
+          ? paramsBaseName
+          : methodTypeNamingService.claimSplitParamsBaseName(
+              paramsBaseName,
+              paramsTypeName,
+              source,
+              context,
+            ),
+      eventType:
+        methodTypeNamingService.nameNestedResponse(eventType, eventTypeName, source, context) ??
+        eventType,
+      eventTypeName,
+    };
+  }
+
+  /**
+   * Reads how the method's request body travels and what its success response is, from their media
+   * types and its `streaming` block (F14, F15); whether the request body is required, and whether the
+   * success response's schema may be a string (`IMethodModel.isResponseSchemaMaybeString`, task 138).
+   */
+  private readEncodings(
+    source: IMethodBindingSource,
+    endpoint: IEndpoint,
+  ): Pick<
+    IMethodModel,
+    'requestEncoding' | 'responseKind' | 'isRequestBodyRequired' | 'isResponseSchemaMaybeString'
+  > {
+    return {
+      requestEncoding: toRequestEncoding(endpoint.requestBody?.mediaType ?? null),
+      responseKind: toResponseKind(
+        endpoint.successResponse?.mediaType ?? null,
+        source.declaration.streaming !== undefined,
+      ),
+      isRequestBodyRequired: endpoint.requestBody?.isRequired === true,
+      isResponseSchemaMaybeString: this.isSchemaMaybeString(
+        endpoint.successResponse?.schema ?? null,
+      ),
+    };
+  }
+
+  /**
+   * Whether a schema may be a string, read as `IMethodModel.isResponseSchemaMaybeString` says: it
+   * states `type: string`, or is a `$ref` or a composition, which is not followed.
+   *
+   * @param schema - the success response's schema, or `null` when it has none.
+   */
+  private isSchemaMaybeString(schema: IOpenApiSchema | null): boolean {
+    if (schema === null) {
+      return false;
+    }
+    const isUnfollowed = [schema.$ref, schema.allOf, schema.anyOf, schema.oneOf].some(
+      (part) => part !== undefined,
+    );
+    return isUnfollowed || [schema.type ?? []].flat().includes('string');
+  }
+
+  /**
+   * Raises the F15 findings about an endpoint's bodies, and tells whether its upload can be built
+   * (`MediaTypeChoiceService`) and, for a streaming method, whether its params can be split
+   * (`StreamingModelService`, F14). A method that cannot is left out, and its endpoint recorded in
+   * `leftOutEndpointKeys`, so it is not also reported as not configured.
+   *
+   * @returns `false` when the method is left out.
+   */
+  private checkBodies(
+    source: IMethodBindingSource,
+    endpoint: IEndpoint,
+    requestEncoding: RequestEncoding | null,
+    context: ISdkModelBuildContext,
+  ): boolean {
+    const { mediaTypeChoiceService } = this.methodParts;
+    mediaTypeChoiceService.reportBodyShapes(
+      endpoint,
+      requestEncoding === RequestEncoding.binary,
+      context,
+    );
+    if (
+      mediaTypeChoiceService.checkUpload(endpoint, context) &&
+      this.methodParts.streamingModelService.checkParams(source, endpoint, context)
+    ) {
+      return true;
+    }
+    context.leftOutEndpointKeys.add(endpoint.key);
+    return false;
+  }
+
+  /**
+   * Reads a method's `default_request_options` (F12 contract 2, M2a task 28): its `timeout`, through
+   * `DurationService.resolveDurationMs`, which reports a refused value, and its `max_retries` as
+   * written.
+   *
+   * @param source - the method's config key tokens and declaration.
+   * @param context - the config positions and the collector.
+   * @returns the request defaults, or `null` when the method sets no value that applies.
+   */
+  private buildRequestDefaults(
+    source: IMethodBindingSource,
+    context: ISdkModelBuildContext,
+  ): IRequestDefaultsModel | null {
+    const options = source.declaration.default_request_options;
+    const timeoutMs = this.methodParts.durationService.resolveDurationMs(
+      [...source.methodTokens, 'default_request_options', 'timeout'],
+      options?.timeout,
+      context,
+    );
+    const maxRetries = options?.max_retries ?? null;
+    return timeoutMs === null && maxRetries === null ? null : { timeoutMs, maxRetries };
   }
 
   /**
@@ -199,24 +375,29 @@ export class MethodBindingService {
    * Lists the parts of an endpoint the SDK model cannot describe yet.
    *
    * @param endpoint - the endpoint.
-   * @param parameters - the parameters built for it.
-   * @param composedModels - the declared models its object body composes.
-   * @returns a JSON body that yields no body parameter (no schema; properties or composed models
-   *   beside `additionalProperties`, ruling R34; an object with no property, or an empty object): a
-   *   writer must refuse it rather than drop it. A body sent whole is one parameter, so it is not
-   *   listed. Every local `$ref` is followed, so none is listed (ruling S6, F1).
+   * @param methodParameters - the parameters built for it, with the declared models its object body
+   *   composes.
+   * @param context - the spec and the declared models, which a multipart body may reach.
+   * @returns a JSON, multipart or form-urlencoded body that yields no body parameter (properties or
+   *   composed models beside `additionalProperties`, ruling R34): a writer must refuse it rather
+   *   than drop it. A body with no schema is one parameter typed `unknown` (ruling M2-Q46), and a
+   *   body sent whole is one parameter, so neither is listed. Every local `$ref` is followed, so
+   *   none is listed (ruling S6, F1). Then a multipart body that reaches a declared model holding a
+   *   file, at the use (`fileInDeclaredModel`, F15).
    */
   private listUnmodelledShapes(
     endpoint: IEndpoint,
-    parameters: readonly IParameterModel[],
-    composedModels: readonly IModelTypeReference[],
+    { parameters, composedModels }: IMethodParameters,
+    context: ISdkModelBuildContext,
   ): IUnmodelledShape[] {
     const { requestBody } = endpoint;
     const hasBodyFields =
       composedModels.length > 0 ||
       parameters.some((parameter) => parameter.location === ParameterLocation.body);
+    const encoding = toRequestEncoding(requestBody?.mediaType ?? null);
+    const isFieldBody = encoding !== null && fieldRequestEncodings.includes(encoding);
     return [
-      ...(requestBody?.isJson === true && !hasBodyFields
+      ...(requestBody !== null && isFieldBody && !hasBodyFields
         ? [
             {
               kind: UnmodelledShapeKind.jsonBodyWithoutFields,
@@ -224,6 +405,24 @@ export class MethodBindingService {
             },
           ]
         : []),
+      ...this.listDeclaredModelFiles(endpoint, context),
     ];
+  }
+
+  /**
+   * Lists the use of a declared model holding a file in a multipart body (`fileInDeclaredModel`,
+   * F15), which the model would type as a string.
+   */
+  private listDeclaredModelFiles(
+    endpoint: IEndpoint,
+    context: ISdkModelBuildContext,
+  ): IUnmodelledShape[] {
+    const specPointer = this.methodParts.mediaTypeChoiceService.findDeclaredModelFile(
+      endpoint,
+      context,
+    );
+    return specPointer === null
+      ? []
+      : [{ kind: UnmodelledShapeKind.fileInDeclaredModel, specPointer }];
   }
 }

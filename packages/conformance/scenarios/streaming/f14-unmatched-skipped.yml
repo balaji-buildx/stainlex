@@ -1,0 +1,21 @@
+fixture: streaming-handlers
+description: 'F14 contract 4: an event no handler matches is skipped, so a new event type does not break the stream.'
+client: {}
+routes:
+  - method: GET
+    path: /events
+    responses:
+      - action: chunks
+        status: 200
+        headers: { content-type: text/event-stream }
+        chunks:
+          - "event: message\ndata: {\"n\":1}\n\n"
+          - "event: unknown\ndata: {\"n\":0}\n\n"
+          - "data: {\"n\":2}\n\n"
+          - "data: [DONE]\n\n"
+calls: [{ target: events.stream, mode: consumeStream }]
+expect:
+  requests: [{ method: GET, path: /events, rawQuery: '', responseEnd: finished }]
+  outcomes: [{ result: [{ n: 1 }, { n: 2 }] }]
+  origins: [https://api.conformance.invalid]
+divergences: []

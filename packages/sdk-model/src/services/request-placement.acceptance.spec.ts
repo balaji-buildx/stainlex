@@ -106,6 +106,26 @@ paths:
   /items/report:
     get:
       responses: { '200': { $ref: '#/components/responses/Report' } }
+  /groups/{group_id}/items/{item_id}/batch:
+    put:
+      parameters:
+        - { name: group_id, in: path, required: true, schema: { type: string } }
+        - { name: item_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: array, items: { $ref: '#/components/schemas/Item' } }
+      responses: { '204': { description: ok } }
+  /groups/{group_id}/items/{item_id}/upload:
+    put:
+      parameters:
+        - { name: group_id, in: path, required: true, schema: { type: string } }
+        - { name: item_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/octet-stream: { schema: { type: string, format: binary } } }
+      responses: { '204': { description: ok } }
 `;
 
 /** The config binding every operation of the spec to an `items` method. */
@@ -127,6 +147,8 @@ resources:
       ping: post /items/ping
       close: post /items/closed
       report: get /items/report
+      replace_batch: put /groups/{group_id}/items/{item_id}/batch
+      upload: put /groups/{group_id}/items/{item_id}/upload
 `;
 
 /** The `items` method of this name. */
@@ -153,7 +175,7 @@ function findingsOf(
 }
 
 describe('request placement in the SDK model (F6, F8, F19)', () => {
-  it('names F8 (M2) as the owner of x-stainless-param: false (T40-d)', async () => {
+  it('names F8 (phase 2) as the owner of x-stainless-param: false (T40-d)', async () => {
     const { diagnostics } = await buildInlineSdkModel(itemsSpec, itemsConfig);
 
     const finding = diagnostics.find(
@@ -161,7 +183,7 @@ describe('request placement in the SDK model (F6, F8, F19)', () => {
         location.spec?.jsonPointer === '/paths/~1items/get/parameters/2/x-stainless-param',
     );
     expect(finding?.code).toBe('Config/NotYetHonoured');
-    expect(finding?.message).toMatch(/^x-stainless-param is not honoured yet \(F8 \(M2\)\); /);
+    expect(finding?.message).toMatch(/^x-stainless-param is not honoured yet \(F8 \(phase 2\)\); /);
   });
 
   it('makes a bare object body a free-form map, and an empty or closed one its named empty interface (T40-a, T40-b)', async () => {
@@ -271,15 +293,45 @@ describe('request placement in the SDK model (F6, F8, F19)', () => {
     });
   });
 
-  it('records a body with no schema, and properties beside additionalProperties, as unmodelled (F19, R34)', async () => {
+  it('makes a whole JSON body beside a path params field a params field named body, after the path field (CF-M2c 1)', async () => {
     const { model } = await buildInlineSdkModel(itemsSpec, itemsConfig);
 
-    expect(findMethod(model, 'create_bare').unmodelledShapes).toEqual([
-      {
-        kind: UnmodelledShapeKind.jsonBodyWithoutFields,
-        specPointer: '/paths/~1items~1bare/post/requestBody',
-      },
+    const method = findMethod(model, 'replace_batch');
+    expect(method.bodyParameterName).toBe('body');
+    expect(
+      method.parameters.map(({ wireName, location, isPositional }) => [
+        wireName,
+        location,
+        isPositional,
+      ]),
+    ).toEqual([
+      ['item_id', ParameterLocation.path, true],
+      ['group_id', ParameterLocation.path, false],
+      ['body', ParameterLocation.body, false],
     ]);
+  });
+
+  it('keeps a binary body beside a path params field positional: only a JSON body moves into params', async () => {
+    const { model } = await buildInlineSdkModel(itemsSpec, itemsConfig);
+
+    expect(
+      findMethod(model, 'upload').parameters.find(({ wireName }) => wireName === 'body'),
+    ).toMatchObject({ location: ParameterLocation.body, isPositional: true });
+  });
+
+  it('makes a body with no schema one whole-body parameter typed unknown, and records properties beside additionalProperties as unmodelled (F19, R34, M2-Q46)', async () => {
+    const { model } = await buildInlineSdkModel(itemsSpec, itemsConfig);
+
+    const bare = findMethod(model, 'create_bare');
+    expect(bare).toMatchObject({ bodyParameterName: 'body', unmodelledShapes: [] });
+    expect(bare.parameters).toHaveLength(1);
+    expect(bare.parameters[0]).toMatchObject({
+      wireName: 'body',
+      isPositional: true,
+      isRequired: false,
+      location: ParameterLocation.body,
+      type: { kind: TypeReferenceKind.primitive, primitive: PrimitiveKind.unknown },
+    });
     expect(findMethod(model, 'create_extras').unmodelledShapes).toEqual([
       {
         kind: UnmodelledShapeKind.jsonBodyWithoutFields,

@@ -1,0 +1,34 @@
+fixture: streaming
+description: 'F14 contract 8: breaking out of the iteration after one item releases the connection, with no background read.'
+client: {}
+routes:
+  - method: POST
+    path: /messages
+    responses:
+      - action: chunks
+        status: 200
+        headers: { content-type: text/event-stream }
+        chunkDelayMs: 100
+        chunks:
+          - "data: {\"n\":1}\n\n"
+          - "data: {\"n\":2}\n\n"
+          - "data: {\"n\":3}\n\n"
+          - "data: {\"n\":4}\n\n"
+          - "data: {\"n\":5}\n\n"
+          - "data: {\"n\":6}\n\n"
+          - "data: [DONE]\n\n"
+calls:
+  - target: messages.create
+    args: { model: m1, stream: true }
+    mode: consumeStream
+    breakAfter: 1
+expect:
+  requests:
+    - method: POST
+      path: /messages
+      rawQuery: ''
+      body: { json: { model: m1, stream: true } }
+      responseEnd: closedByClient
+  outcomes: [{ result: [{ n: 1 }] }]
+  origins: [https://api.conformance.invalid]
+divergences: []

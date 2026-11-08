@@ -1,0 +1,42 @@
+fixture: basic
+description: Every M2a action, mode and matcher, in one valid file.
+client:
+  options: { api_key: test-key, max_retries: 2 }
+  env: { CONFORMANCE_API_KEY: env-key }
+routes:
+  - method: POST
+    path: /accounts
+    responses:
+      - { action: respond, status: 503, headers: { retry-after: '1' } }
+      - { action: delayHeaders, status: 200, delayMs: 10, rawBody: '{}' }
+      - { action: hang }
+      - { action: resetSocket }
+      - { action: refuse }
+calls:
+  - { target: accounts.create, args: { name: Jane }, requestOptions: { idempotency_key: k-1 }, mode: await }
+  - { target: accounts.list, mode: iterateAll }
+  - { target: accounts.list, mode: pages }
+  - { target: accounts.retrieve, args: { account_id: acc_1 }, mode: abortAfterMs, abortAfterMs: 5 }
+  - { target: accounts.retrieve, args: { account_id: acc_1 }, mode: concurrent, concurrency: 2 }
+  - { target: accounts.retrieve, args: { account_id: acc_1 }, mode: withResponse }
+expect:
+  requestOrder: any
+  requests:
+    - method: POST
+      path: /accounts
+      query: { limit: { absent: true } }
+      headers: { idempotency-key: { present: true }, x-stainless-retry-count: { equals: '0' } }
+      body: { json: { name: Jane } }
+    - method: POST
+      path: /accounts
+      headers: { idempotency-key: { sameAs: 0 }, user-agent: { pattern: '^.+$' } }
+      body: { text: '{"name":"Jane"}' }
+  gaps: [{ from: 0, to: 1, kind: directed, baseMs: 1000 }]
+  outcomes:
+    - { error: { kind: status, status: 503, requestID: req_1 } }
+    - { result: [] }
+    - { result: [[]] }
+    - { error: { kind: abort } }
+    - { runs: [{ error: { kind: timeout } }, { error: { kind: connection } }] }
+    - { result: { id: acc_1 }, response: { status: 200, headers: { content-type: { present: true } } } }
+divergences: []

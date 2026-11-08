@@ -9,7 +9,7 @@ import type { IJsonReportError } from './i-json-report-error.js';
  * @remarks
  * Keys are written in this order on every run. The diagnostics are F4's JSON objects, field order
  * included, so a consumer of F4's diagnostic shape reads them unchanged. Its published schema is
- * `cliResultSchema`, which `stainlex schema --result` prints. Every path is relative to the
+ * `cliResultSchema`, one of the results `stainlex schema --result` prints (`resultSchema`). Every path is relative to the
  * workspace root, POSIX-separated.
  */
 export interface IJsonReport {

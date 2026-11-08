@@ -1,0 +1,23 @@
+fixture: uploads
+description: 'F15: a text/plain response is the body as a string.'
+client: {}
+routes:
+  - method: GET
+    path: /files/file_1/summary
+    responses:
+      - {
+          action: respond,
+          status: 200,
+          headers: { content-type: text/plain },
+          rawBody: a short summary,
+        }
+calls: [{ target: files.summary, args: { file_id: file_1 }, mode: await }]
+expect:
+  requests:
+    - method: GET
+      path: /files/file_1/summary
+      rawQuery: ''
+      headers: { accept: { equals: text/plain } }
+  outcomes: [{ result: a short summary }]
+  origins: [https://api.conformance.invalid]
+divergences: []

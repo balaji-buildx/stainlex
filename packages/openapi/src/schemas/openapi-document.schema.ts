@@ -1,5 +1,7 @@
 import type { SchemaObject } from 'ajv';
 
+import { openapi31Version } from '../constants/spec-version.constant.js';
+
 /** A value of any JSON kind: an extension whose shape its read site checks (`IOpenApiSchema`). */
 const anyJson: SchemaObject = {};
 
@@ -22,6 +24,7 @@ const schemaDefinition: SchemaObject = {
     $ref: { type: 'string' },
     type: { type: ['string', 'array'], items: { type: 'string' } },
     format: { type: 'string' },
+    contentMediaType: { type: 'string' },
     nullable: { type: 'boolean' },
     description: { type: 'string' },
     enum: { type: 'array' },
@@ -52,6 +55,8 @@ const schemaDefinition: SchemaObject = {
     writeOnly: { type: 'boolean' },
     deprecated: { type: 'boolean' },
     default: anyJson,
+    example: anyJson,
+    examples: anyJson,
     'x-stainless-variantName': anyJson,
     'x-stainless-renameMap': anyJson,
     'x-stainless-enum-deprecations': anyJson,
@@ -207,9 +212,11 @@ export const openApiDefinitions: SchemaObject = {
  * The JSON Schema for the typed subset of an OpenAPI 3.0 or 3.1 document (`IOpenApiDocument`).
  *
  * @remarks
- * Open on purpose: keys outside the subset (`servers`, `webhooks`, `x-*`) are allowed, because the
+ * Open on purpose: keys outside the subset (`servers`, `x-*`) are allowed, because the
  * subset grows feature by feature, and `x-` keys under `paths` and `responses` are extensions, not
- * paths or status codes. What it does check is that every key it does list has the type
+ * paths or status codes. `webhooks` is checked only in a 3.1 document, where it is a plain map of
+ * names to path items, so an `x-` name is a webhook like any other (F17); a 3.0 document has no
+ * such field, so its `webhooks` is neither checked nor read. What it does check is that every key it does list has the type
  * `IOpenApiDocument` claims, which is what lets Ajv narrow the parsed `unknown` without a cast.
  * Unlike `JSONSchemaType`, a plain schema cannot be checked against the interface by the compiler,
  * so the two must change together.
@@ -253,6 +260,15 @@ export const openApiDocumentSchema: SchemaObject = {
         type: 'object',
         additionalProperties: { type: 'array', items: { type: 'string' } },
       },
+    },
+  },
+  if: {
+    required: ['openapi'],
+    properties: { openapi: { type: 'string', pattern: openapi31Version.source } },
+  },
+  then: {
+    properties: {
+      webhooks: { type: 'object', additionalProperties: { $ref: '#/$defs/pathItem' } },
     },
   },
   $defs: openApiDefinitions,
@@ -301,6 +317,14 @@ const schemaOnlyKeys = ['type', 'properties', 'items', 'allOf', 'oneOf', 'anyOf'
  */
 export const openApiParameterObjectSchema: SchemaObject = buildKindGuard('parameter', {
   required: ['in'],
+});
+
+/**
+ * The JSON Schema for one security scheme object, used as a type guard when a `$ref` is resolved:
+ * `type` identifies a scheme, which no other component has.
+ */
+export const openApiSecuritySchemeObjectSchema: SchemaObject = buildKindGuard('securityScheme', {
+  required: ['type'],
 });
 
 /**

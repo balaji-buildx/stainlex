@@ -5,6 +5,8 @@ import {
 } from '@stainlex/diagnostics';
 
 import { targetsSection } from '../constants/config-sections.constant.js';
+import { nodeTargetSynonyms } from '../constants/node-target-synonyms.constant.js';
+import { targetDependencies } from '../constants/target-dependencies.constant.js';
 import type { IConfigDocument } from '../interfaces/i-config-document.js';
 import type { IKeyOwnershipEntry } from '../interfaces/i-key-ownership-entry.js';
 import type { INotYetHonouredOutcome } from '../interfaces/i-not-yet-honoured-outcome.js';
@@ -23,8 +25,11 @@ const unknownTargetSubject = 'a known Stainless target';
  * @remarks
  * Keys are inspected depth first in source order, and each decides whether its children are
  * inspected too:
- * 1. A name under `targets`: unknown is `Config/UndocumentedKey` at Error (D18, ruling R4); a target
- *    with no writer is one `Config/NotYetHonoured` Warning and its whole block is skipped.
+ * 1. A name under `targets`: unknown is `Config/UndocumentedKey` at Error (D18, ruling R4); an
+ *    enabled target whose dependency is not enabled is `Config/TargetDependencyMissing` at Error
+ *    (F20); a skipped target raises no target finding, and its block is still walked for unknown
+ *    keys, but an unhonoured key inside a skipped target with no writer raises nothing; a target with no writer is one
+ *    `Config/NotYetHonoured` Warning and its whole block is skipped.
  * 2. An honoured key, or a container above one (`client_settings`, `organization`), raises nothing;
  *    the walk continues where documented keys lie beneath it.
  * 3. A documented key that is not honoured raises `Config/NotYetHonoured`. F2's tiers set the
@@ -37,6 +42,11 @@ const unknownTargetSubject = 'a known Stainless target';
  *    gets its own Warning, and a sub-key owned by a different feature names that feature.
  * 4. An undocumented container of documented keys raises nothing; any other undocumented key is a
  *    `Config/UndocumentedKey` Warning naming the nearest documented key.
+ *
+ * A `node` target name is read as `typescript` (`nodeTargetSynonyms`, F21), in the key paths and in
+ * the enabled targets alike, so a `targets.node` key gets exactly the finding its
+ * `targets.typescript` twin gets: `targets.node.publish.npm` keeps F39's and
+ * `targets.node.options.mcp_server` F31's (M2c task 103).
  *
  * Shipped targets come from the caller (core's writer registry), because config sits below the
  * writer kit and must not import it.
@@ -59,7 +69,7 @@ export class UnhonouredKeyReportService {
    * Reports every unhonoured and undocumented key of one config.
    *
    * @param document - the loaded config.
-   * @param enabledTargets - the targets the config enables.
+   * @param enabledTargets - the targets the config enables; `node` is read as `typescript`.
    * @param shippedTargets - the targets with a registered writer.
    * @param collector - receives the findings.
    */
@@ -69,10 +79,12 @@ export class UnhonouredKeyReportService {
     shippedTargets: readonly string[],
     collector: DiagnosticCollector,
   ): void {
+    const targets = enabledTargets.map((target) => this.resolveTargetName(target));
     const scope: IUnhonouredKeyReportScope = {
       document,
+      enabledTargets: targets,
       shippedTargets,
-      generatedTargets: this.listGeneratedTargets(enabledTargets, shippedTargets),
+      generatedTargets: this.listGeneratedTargets(targets, shippedTargets),
       collector,
       reportedBlocks: [],
     };
@@ -114,11 +126,15 @@ export class UnhonouredKeyReportService {
     if (tokens.length === 2 && tokens[0] === targetsSection) {
       return this.inspectTargetName(keyPath, tokens, scope);
     }
-    if (this.honouredKeys.some((keyPattern) => this.keyPathService.matches(keyPattern, tokens))) {
+    // A synonym target's key is honoured when its twin is (OD-53): `node` is read as `typescript`.
+    const documentedTokens = this.keyOwnershipRegistryService.parseAsDocumented(keyPath);
+    if (this.isHonoured(tokens, documentedTokens)) {
       return this.keyOwnershipRegistryService.hasDocumentedDescendants(keyPath);
     }
     if (
-      this.honouredKeys.some((keyPattern) => this.keyPathService.isAncestorOf(keyPattern, tokens))
+      this.honouredKeys.some((keyPattern) =>
+        this.keyPathService.isAncestorOf(keyPattern, documentedTokens),
+      )
     ) {
       return true;
     }
@@ -146,11 +162,75 @@ export class UnhonouredKeyReportService {
       this.reportUndocumented(keyPath, DiagnosticSeverity.error, unknownTargetSubject, scope);
       return false;
     }
-    if (!scope.shippedTargets.includes(tokens[1] ?? '')) {
+    const targetName = this.resolveTargetName(tokens[1] ?? '');
+    const isShipped = scope.shippedTargets.includes(targetName);
+    if (!scope.enabledTargets.includes(targetName)) {
+      // `skip: true` lists the target without generating it, so there is nothing to warn about;
+      // its block is still walked, because an unknown key in it is a typo like any other (P1).
+      return true;
+    }
+    this.reportMissingDependencies(keyPath, targetName, scope);
+    if (!isShipped) {
       this.reportNotYetHonoured(keyPath, tokens, owner, scope);
       return false;
     }
     return true;
+  }
+
+  /**
+   * Raises `Config/TargetDependencyMissing` for each target an enabled target is built on that is
+   * not enabled itself, whether it is absent or skipped (F20).
+   */
+  private reportMissingDependencies(
+    keyPath: string,
+    targetName: string,
+    scope: IUnhonouredKeyReportScope,
+  ): void {
+    for (const dependency of targetDependencies.get(targetName) ?? []) {
+      if (!scope.enabledTargets.includes(dependency)) {
+        scope.collector.add(
+          this.buildDiagnostic(scope.document, keyPath, {
+            code: 'Config/TargetDependencyMissing',
+            severity: DiagnosticSeverity.error,
+            message: `${keyPath} needs the ${dependency} target, which is not enabled.`,
+            fix: `Enable targets.${dependency} (remove skip: true), or skip ${keyPath}.`,
+          }),
+        );
+      }
+    }
+  }
+
+  /**
+   * Tells whether a key lies inside a skipped target that has no writer: nothing of it is built, so
+   * its unhonoured keys raise no `Config/NotYetHonoured`, while its unknown keys are still reported.
+   */
+  private isInSkippedUnshippedTarget(
+    tokens: readonly string[],
+    scope: IUnhonouredKeyReportScope,
+  ): boolean {
+    const targetName = this.resolveTargetName(tokens[1] ?? '');
+    return (
+      tokens[0] === targetsSection &&
+      !scope.enabledTargets.includes(targetName) &&
+      !scope.shippedTargets.includes(targetName)
+    );
+  }
+
+  /**
+   * Tells whether a key is honoured as written, or as the documented key it stands for (a `node`
+   * key as its `typescript` twin, OD-53).
+   */
+  private isHonoured(tokens: readonly string[], documentedTokens: readonly string[]): boolean {
+    return this.honouredKeys.some(
+      (keyPattern) =>
+        this.keyPathService.matches(keyPattern, tokens) ||
+        this.keyPathService.matches(keyPattern, documentedTokens),
+    );
+  }
+
+  /** Reads a target name as the target it spells: `node` is `typescript` (F21). */
+  private resolveTargetName(targetName: string): string {
+    return nodeTargetSynonyms[targetName] ?? targetName;
   }
 
   private reportNotYetHonoured(
@@ -159,6 +239,9 @@ export class UnhonouredKeyReportService {
     owner: IKeyOwnershipEntry,
     scope: IUnhonouredKeyReportScope,
   ): void {
+    if (this.isInSkippedUnshippedTarget(tokens, scope)) {
+      return;
+    }
     const outcome = this.resolveTier(tokens, owner, scope);
     const isCovered = scope.reportedBlocks.some(
       (block) =>

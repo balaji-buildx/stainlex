@@ -3,6 +3,8 @@ import type { SchemaObject } from 'ajv';
 
 import type { IBuildOutcome } from './i-build-outcome.js';
 import type { IBuildRequest } from './i-build-request.js';
+import type { IConformanceReport } from './i-conformance-report.js';
+import type { IConformanceRequest } from './i-conformance-request.js';
 import type { IRelativeWorkspace } from './i-relative-workspace.js';
 import type { ISpecOutcome } from './i-spec-outcome.js';
 import type { IWorkspaceStatus } from './i-workspace-status.js';
@@ -83,6 +85,21 @@ export interface IStainlexCore {
     onFault: (error: unknown) => void,
     signal: AbortSignal,
   ): Promise<void>;
+
+  /**
+   * Runs the conformance scenarios against one target's driver, building each fixture they name
+   * through the pipeline first (F20).
+   *
+   * @param request - the target, and the `--scenario` patterns or `null` for all.
+   * @returns one result per scenario, in path order; on an unfiltered run, the contract rows with no
+   *   passing scenario; and whether any result failed or any row is uncovered.
+   * @throws ConformanceDriverMissingException when the target has no driver (exit `2`).
+   * @throws ScenarioPatternUnmatchedException when a pattern matches no scenario (exit `2`).
+   * @throws ConformanceFixtureBuildException when a fixture or its driver does not build (exit `1`).
+   * @throws ConformanceStoppedException when stainlex is stopped while a fixture is prepared.
+   * @throws ScenarioInvalidException when a scenario file breaks a rule.
+   */
+  runConformance(request: IConformanceRequest): Promise<IConformanceReport>;
 
   /**
    * Kills every child process the pipeline is running, with its whole process tree, and refuses to

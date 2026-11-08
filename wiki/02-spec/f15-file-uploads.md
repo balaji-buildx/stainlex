@@ -1,7 +1,7 @@
 ---
 id: F15
 title: File uploads, multipart and binary responses
-status: specified
+status: in-progress
 area: runtime
 phase: 1
 depends_on: [F6, F8, F12, F19]
@@ -43,15 +43,18 @@ content types.
 1. **Multipart encoding** follows RFC 7578.
    - Each file part carries a `filename` and a `Content-Type`.
    - Scalar fields are sent as text parts.
-   - Nested objects are sent as JSON-encoded text parts. Stainless's nested encoding is UNCONFIRMED and
-     pinned by the conformance fixture.
+   - Nested values are sent as bracketed text parts, recursively: an object property as `key[name]`, an
+     array entry as `key[]`, as the Anthropic SDK does (M2-Q19; `AN-M2b 2`). The fixed `key[]` form is the
+     default for an unset `array_format` (contract 3).
    - The boundary is random per request, and no test asserts on it.
 2. **Filename and type resolution.**
    - Use the explicit name and type the user gave.
    - Otherwise, derive them from the file path or file object.
-   - Otherwise, fall back to filename `upload` and type `application/octet-stream`. The fallback values
-     are a stainlex choice, and Stainless's are UNCONFIRMED.
-3. **Arrays in multipart** are encoded according to `multipart_settings.array_format`:
+   - Otherwise, fall back to the filename `unknown_file`, as the Anthropic SDK does (M2-Q19;
+     `AN-M2b 1`). The SDK sets no media type of its own for that case, so the part's type is whatever the
+     runtime's form encoder gives an untyped file (UNCONFIRMED).
+3. **Arrays in multipart** are encoded according to `multipart_settings.array_format`, which TypeScript
+   honours when it is set (M2-Q21; the Anthropic SDK fixes `brackets` and has no setting, `AN-M2b 2`):
    - `comma`: one part `tags=a,b`
    - `repeat`: one part per element, `tags`
    - `indices`: `tags[0]`, `tags[1]`
@@ -66,13 +69,20 @@ content types.
 | Go (v1 generator) | `indices`, dot-separated |
 | Java, Kotlin, C#, Go (v2 generator) | inherits `query_settings.array_format` ([F19](f19-serialisation-and-presence.md)) |
 
-   When it *is* set, every target encodes identically.
+   When it *is* set, every target encodes identically. A `null` value in a form is an error, not an
+   empty part (the Anthropic SDK throws a `TypeError`, `AN-M2b 2`).
 5. **Retries.**
-   - An upload built from bytes or a file path can be replayed, so it is retried under
-     [F12](f12-retries-timeouts-idempotency.md).
-   - An upload built from a one-shot stream is not retried. The first failure is raised.
-6. **Memory.** Binary responses are not buffered unless the user asks for the bytes. Writing to a file
-   streams the body.
+   - A multipart upload is buffered into the form before the first attempt, so an upload built from
+     bytes, a file path or a stream (an async iterable or a `Response`) can all be replayed. Every
+     multipart upload is retried under [F12](f12-retries-timeouts-idempotency.md) (M2-Q20;
+     `AN-M2b 2`).
+   - This holds for multipart only. A raw non-multipart body given as a one-shot stream is sent as a
+     stream, and whether it can be re-sent is UNCONFIRMED (`AN-M2b 8`).
+6. **Memory.** Binary **responses** are not buffered unless the user asks for the bytes. Writing to a file
+   streams the body. Multipart **request** uploads are buffered (contract 5), so "not buffered unless
+   asked" is a rule for responses only.
+   - NDJSON and JSONL request bodies are refused with `nonJsonRequestBody` until M3 (M2-Q22). Text and
+     binary request bodies are written.
 
 **Per-language surface**
 - **TypeScript:**
@@ -114,8 +124,157 @@ content types.
 3. With the setting unset, TypeScript sends `tags[]` and Ruby sends `tags`. The difference is
    documented and expected.
 4. An upload from bytes that receives 503 then 200 is retried and succeeds. The same upload from a
-   one-shot stream raises the 503.
+   one-shot stream also succeeds, because the upload was buffered into the form (M2-Q20).
 5. A `GET` returning `application/pdf` is written to disk without the whole body being held in memory.
+
+**M2b amendment** (2026-11-07, task 60; the decisions are M2-Q19 to Q22 and Q44). Contracts 1, 2, 3, 5 and 6
+and acceptance 4 are changed in place as above, from the reads recorded in
+[TypeScript output observed](../03-stainless-reference/typescript-output-observed.md#m2b-reads-2026-11-07)
+(`AN-M2b 1`, `2`, `8`). What the reads settle and what they do not:
+- Contract 1 (nested `key[name]` and `key[]`) and contract 2 (`unknown_file`) now match the Anthropic SDK.
+  Stainless's own choice for those two is still UNCONFIRMED beyond that SDK's output.
+- `multipart_settings.array_format` is a stainlex ruling for TypeScript (M2-Q21, modelled by M2-Q44); the
+  Anthropic SDK has no such setting.
+- The fallback media type is not observed in the SDK (it sets none).
+- The order of buffered multipart parts follows buffering time in the Anthropic SDK (`AN-M2b 1`);
+  conformance scenarios must not assert part order across buffered values (UNCONFIRMED).
+
+**SDK-model rulings** (2026-11-07, M2b task 67 and its fix round 1). These are stainlex's own readings.
+No source settles them, so each is UNCONFIRMED:
+- **Expand, don't share, inside a multipart body.** A `$ref` to an undeclared object met inside a
+  multipart body is expanded there, not shared under normalizer V2. A binary string is a file only in a
+  multipart body, so the same schema is a different type at a JSON use. The rule covers every such
+  `$ref`, whether or not it holds a file; narrowing it to file-bearing schemas is left for later.
+- **A declared model holding a file** that a multipart body reaches is refused, not typed. The body can
+  reach it through a property `$ref`, an `allOf` entry or a `deduplicate` match. The model is typed once
+  for every use, so its file would otherwise be a `string`. The refusal is
+  `UnmodelledShapeKind.fileInDeclaredModel`, owner F15 (M2).
+- **Wildcard media types** (`*/*`, `application/*`) are binary, for request bodies and responses alike.
+- **`contentMediaType` makes a file only in an OpenAPI 3.1 spec**, the version that defines it.
+- **A multipart body with no schema** is `Method/InvalidBinaryUpload` (Error), and the method is left
+  out. A schema-less JSON body is different: it becomes one `unknown` parameter (M2-Q46).
+
+**Contract 2 amendment** (2026-11-07, M2b task 68). This narrows contract 2's last sentence; that text
+stays as written above. The TypeScript runtime types a file that nothing types as
+`application/octet-stream`. That covers a file whose value, explicit options and source (a `Blob` type,
+a `Response` `Content-Type`, the first typed chunk of a stream) carry no media type. Its name still
+falls back to `unknown_file`. The runtime sets the type in `makeFile` (`internal/uploads.ts`), so the
+part's type no longer depends on the runtime's form encoder. This is the task 68 pin (M2-Q19). The
+Anthropic SDK sets no media type of its own here (`AN-M2b 1`), so what Stainless itself sends is
+UNCONFIRMED. A binary request body with an untyped file is unaffected on the wire, because the method's
+`Content-Type` header wins over the file's own type (MB-3).
+
+**Contract 5 amendment** (2026-11-07, M2b task 68 fix round 1). This narrows contract 5's second
+bullet; that text stays as written above. In the TypeScript runtime, a raw non-multipart body that can
+be read only once is no longer sent as a stream. That covers a `Response` or anything response-shaped,
+a blob-shaped value that is not a real `Blob`, and an async iterable such as a Node read stream. Each
+is read into a `File` with `toFile` once, before the first attempt, and every retry sends the same
+bytes (MB-3). Only a `ReadableStream` body is still sent as a stream, half duplex, and it is never
+buffered. Whether such a body can be re-sent is UNCONFIRMED, and stainlex does not re-send it: a
+retried attempt finds the stream already read, `fetch` rejects it, and once the retries are spent the
+call fails with a connection error rather than the status that caused the retry. The Anthropic SDK
+behaves the same way (`AN-M2b 8`).
+- **FormData support is not checked.** The Anthropic SDK checks that the client's `fetch` can send the
+  global `FormData` before it builds a form (`AN-M2b 1`). The stainlex runtime does not, so a custom
+  `fetch` that cannot (node-fetch v2, for example) sends a form it cannot encode. This is out of scope
+  for M2b; whether Stainless needs the check is UNCONFIRMED.
+
+**Writer status** (2026-11-07, M2b task 69). The TypeScript writer now writes F15's bodies and responses.
+These are the task 69 pins (AN-M2b rows 1 and 9; MB-3):
+- **Multipart:** the call is `multipartFormRequestOptions({ body, ...options }, this._client)`, with any
+  `headers` inside the wrapped options. A file field is `Uploadable`. No `Content-Type` is set, because the
+  `FormData` body carries its own boundary.
+- **Form-urlencoded:** the body is sent as `new URLSearchParams(stringifyQuery(body, queryFormat))`, with
+  `Content-Type: application/x-www-form-urlencoded`. It uses the SDK's query format; Stainless's own
+  encoding of a form is UNCONFIRMED. AN instead converts such a body inside its client base (`AN-M2b 8`).
+- **Binary and text bodies:** one positional `body: Uploadable` or `body: string`, with the spec's media
+  type as `Content-Type`.
+- **Binary response:** `APIPromise<Response>`, sending the spec's media type as `Accept` and
+  `__binaryResponse: true`. A text response is `APIPromise<string>` with the same `Accept`.
+- **Root export:** `src/index.ts` exports `toFile` and `type Uploadable` (AN `src/index.ts:5`).
+- **Tests:** a generated test uploads `await toFile(Buffer.from('# my file contents'), 'README.md')`.
+  The M2b plan pins this as AN's test form; it was not re-read at the tag (UNCONFIRMED).
+
+The refusals left are these:
+- `nonJsonRequestBody`, only for NDJSON (owner `F15 (M3)`, M2-Q22).
+- `nonJsonResponse`, only for SSE and JSON Lines. The plan names owner `F14 (M2b)`; ruling R29 allows no
+  `M2b` owner, so it is `F14 (M2)`, and task 73 lifts it.
+- `excludedMediaType` and `excludedResponseMediaType`, only for MB-5's conflict (owner `F15 (phase 2)`).
+- `fileInDeclaredModel` (owner `F15 (M2)`). Typing the model's file `Uploadable` would leak into its JSON
+  uses.
+
+The SDK-model ruling "expand, don't share" is narrowed. Inside a multipart body, only a `$ref` that
+holds a file at any depth is expanded. Any other `$ref` is shared as at its JSON uses (still
+UNCONFIRMED). The upload walk now also walks the keywords written beside a `$ref`.
+
+**Writer status, after task 71** (2026-11-07, M2b task 69 rebase). Two additions:
+- **A paginated multipart method is refused,** as `paginatedMultipartBody` (owner `F15 (M2)`). Its page
+  is requested through `requestAPIList` with plain options, which `multipartFormRequestOptions` cannot
+  wrap, so the body would go out as JSON (P1). A paginated binary, text or form-urlencoded body is
+  written, because its plain options already carry it.
+- **Streaming and binary responses (MB-2).** A `text/event-stream` response with no `streaming` block
+  is still a binary response, written as `APIPromise<Response>`. One with a block is a streaming
+  method; task 71 refuses it as `streamingMethod`, and `nonJsonResponse` refuses it too, until task 73.
+
+**2026-11-07 (M2b task 70): conformance status.** The `uploads` row has thirteen scenarios over two
+fixtures: `uploads`, with `multipart_settings` unset, and `uploads-repeat`, with `array_format: repeat`.
+All of them pass against the TypeScript target:
+- **Acceptance 1 to 5.**
+  - `1` uploads a 1 MiB `report.pdf` from a path. Its part has that file name, `application/pdf` and
+    the file's bytes. A read stream carries no media type, and the reference SDK derives none from a file
+    name (`AN-M2b 1`), so the conformance driver opens a path argument that declares a `type` as
+    `toFile(fs.createReadStream(path), name, { type })` (ruling OD-35). A path argument with no `type` is
+    still passed as the bare stream.
+  - `2` sends `tags: [a, b]` as two `tags` parts under `repeat`.
+  - `3` sends two `tags[]` parts with the setting unset. The Ruby half is not M2.
+  - `4` uploads once from bytes and once from a one-shot stream, each answered 503 then 200. The four
+    requests carry equal parts in pairs, and both calls succeed (M2-Q20). These are `toFile` uploads,
+    so `4` also proves that the SDK index exports `toFile` where the driver finds it.
+  - `5` writes the first 1 MiB of a 32 MiB PDF download to disk while the server holds the rest back
+    (MB-17).
+- **Beyond the acceptance list.**
+  - An object in a form is sent as `meta[k]`.
+  - A `null` in a form is refused by the client, and no request is sent.
+  - An octet-stream body built with `toFile` is sent as its bytes. A `text/plain` body is sent as its
+    string, and a `text/plain` response comes back as a string.
+  - A whole download is written to disk and its hash matches.
+  - Two form-urlencoded cases follow.
+- **Form-urlencoded bodies now match the reference SDK on the wire.** The body is the
+  `stringifyQuery(body, queryFormat)` string itself, sent as it is under its `Content-Type`. Before, it
+  was re-serialised through `URLSearchParams`. So a space is now `%20`, not `+`, and `~` is sent
+  literally (`AN-M2b 8`). With the default query format (`array_format: comma`), `{ purpose: a, tags:
+  [x] }` is `purpose=a&tags=x` (ruling OD-36). The plan's `purpose=a&tags[]=x` assumed `brackets`, and
+  the brackets would be sent as `%5B%5D` in any case.
+- **Still open.** A client subclass that overrides `stringifyQuery` changes the query string but not a
+  form body, because the generated call uses the runtime's `stringifyQuery` directly. The reference SDK
+  routes a form through the overridable method. This is left for task 86.
+
+**2026-11-07 (M2a × M2b integration fix-ups): body options in form and multipart bodies.** An option
+sent as a body property ([F10](f10-client-and-environments.md) contract 6, `send_as_body_param`) now
+also joins a form-urlencoded or multipart body, as the first property, under the call's own value:
+`stringifyQuery({ ...{ tenant: this._client.tenant ?? undefined }, ...body }, queryFormat)` for a form,
+and `multipartFormRequestOptions({ body: { ...{ tenant: … }, ...body }, ...options }, this._client)`
+for multipart. An unset option sends nothing, because both encoders skip `undefined`. With
+`tenant: t`, a form call `{ name: n }` sends `tenant=t&name=n`, and a call that gives its own `tenant`
+sends that value instead (`option-transports.acceptance.spec.ts`). Whether Stainless joins body options
+to a form or multipart body is UNCONFIRMED. A binary or text body never takes them; see the F10 note of
+the same date.
+**Status note, 2026-11-07 (M2b close, part 1 of task 86).** Built and merged on the M2b branch at `ecb537d`: the SDK
+model's multipart and binary shapes (task 67), the uploads runtime and `toFile` (task 68), the writer for uploads,
+downloads and text bodies (task 69, two parity refusal cases retired) and the thirteen `uploads` scenarios (task 70),
+which cover acceptance 1 to 5. Still owed:
+- A client subclass's `stringifyQuery` override is ignored by the generated form-urlencoded call. No task owns it;
+  recorded in [pending work](../05-roadmap/pending-work-m2b-close.md) (task 86).
+- A form-urlencoded body together with `send_as_body_param` has no writer test: owner task 85.
+- `fileInDeclaredModel` stays a documented refusal through M2: owner M2c task 116. Its walk covers only the
+  property-`$ref` route; `allOf`, `deduplicate` and siblings of a `$ref` node have no owner.
+- `nonJsonRequestBody` for NDJSON request bodies: owner F15 (M3).
+- `excludedMediaType` and `excludedResponseMediaType` stay refused: owner F15 (phase 2).
+- The runtime-matrix rerun is owed to task 87. The index status stays `specified` until then.
+
+**Status note, 2026-11-07 (M2b close, part 2 of task 86).** The index status moves from `specified` to `in-progress`: acceptance 1 to 5 pass in the task 87 proof run. Still owed: NDJSON request bodies (F15, M3), `excludedMediaType` and `excludedResponseMediaType` (F15, phase 2), and the Bun stall of `uploads/f15-acceptance-5`, the 32 MiB download (owner M3, D72; cause not found). It passes on Node 24 and Node 22.
+
+**2026-11-08 (M2c task 138): multipart parts the mock cannot read.** Prism 5.16.0 reads multipart part names as written, so a required body field the runtime sends as bracketed parts (an object as `key[name]`, an array as `key[]` or `key[0]` outside `array_format: repeat`; an empty object sends none) is never found, and Prism answers 422. Both endpoint tests of such an operation are generated skipped (`describeRenamedMultipartPart`). Cloudflare (benchmark config): `workerScript.workerScriptPutContent`, `workersForPlatforms.namespaceWorkerPutScriptContent`, `workerEnvironment.workerEnvironmentPutScriptContent`, `workerVersions.workerVersionsUploadVersion` (`metadata`, an object the spec encodes as `application/json`) and `workersAI.workersAIPostToMarkdown` (`files`). The runtime ignores a part's `encoding.contentType`, a gap tracked in [pending work](../05-roadmap/pending-work.md) §4; whether Stainless JSON-encodes such a part is UNCONFIRMED.
 
 ---
 

@@ -1,0 +1,7 @@
+fixture: basic
+description: The error-message-invalid-pattern case.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect: { requests: [], outcomes: [{ error: { kind: client, message: { pattern: '(' } } }] }
+divergences: []

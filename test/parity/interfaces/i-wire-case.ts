@@ -11,9 +11,8 @@ import type { IWireClientSetup } from './i-wire-client-setup.js';
  * A call made through both SDKs and the recording proxy, compared aspect by aspect.
  *
  * @remarks
- * The two calls are written separately because the SDKs' signatures differ where the generated SDK
- * is not yet at parity: the real `models.retrieve(id, params, options)` takes a params object for
- * its header parameters, which the M0 build does not have.
+ * The two calls are written separately because the SDKs' signatures may differ where the generated SDK
+ * is not at parity. Since F19 header parameters, `models.retrieve(id, params, options)` matches the real SDK.
  */
 export interface IWireCase extends IParityCaseBase {
   /** The discriminant. */

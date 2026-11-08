@@ -12,15 +12,18 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
 import { createStubServer, importGeneratedClient } from './stub-server.spec-support.js';
-import { compileStrictly } from './typescript-compile.spec-support.js';
+import { compileStrictly, type ICompileOutcome } from './typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-const { typeScriptWriter } = createTypescriptModule();
+const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+  openapiModule,
+  configModule,
+);
+const { typeScriptWriter } = createTypescriptModule(modelNamingService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-request-placement-'));
 
 /** The package name the generated tests import, which the strict compile maps to the SDK's entry. */
@@ -28,8 +31,9 @@ const packageName = 'acme';
 
 /**
  * A spec whose methods send an array body whole, take a query or body field positionally, rename a
- * query parameter, and delete with a schemaless JSON response; and the shapes still refused: a body
- * with no schema, a response media type TypeScript is left out of, and an array body beside a query.
+ * query parameter, send a body with no schema whole, send a `+json` body under its own media type, and
+ * delete with a schemaless JSON response; and the shapes still refused: properties beside
+ * `additionalProperties`, a response media type TypeScript is left out of, and an array body beside a query.
  */
 const specYaml = [
   'openapi: 3.0.3',
@@ -74,6 +78,28 @@ const specYaml = [
   '  /items/bare:',
   '    post:',
   '      requestBody: { content: { application/json: {} } }',
+  "      responses: { '204': { description: ok } }",
+  '  /items/extras:',
+  '    post:',
+  '      requestBody:',
+  '        content:',
+  '          application/json:',
+  '            schema: { type: object, properties: { id: { type: string } }, additionalProperties: true }',
+  "      responses: { '204': { description: ok } }",
+  '  /items/amend:',
+  '    patch:',
+  '      requestBody:',
+  '        required: true',
+  '        content:',
+  '          application/merge-patch+json:',
+  '            schema: { type: object, properties: { name: { type: string } } }',
+  "      responses: { '204': { description: ok } }",
+  '  /items/{item_id}/{sub_id}/pair:',
+  '    delete:',
+  '      parameters:',
+  '        - { name: item_id, in: path, required: true, schema: { type: string } }',
+  '        - { name: sub_id, in: path, required: true, schema: { type: string } }',
+  '      requestBody: { required: true, content: { application/json: {} } }',
   "      responses: { '204': { description: ok } }",
   '  /items/report:',
   '    get:',
@@ -214,6 +240,9 @@ const configLines = [
   '      profile: get /items/{item_id}/profile',
   '      lookup: get /items/lookup',
   '      note: patch /items/note',
+  '      create_bare: post /items/bare',
+  '      amend: patch /items/amend',
+  '      delete_pair: delete /items/{item_id}/{sub_id}/pair',
 ];
 
 const stubServer = createStubServer();
@@ -232,7 +261,10 @@ interface IGeneratedClient {
     | 'dryBatch'
     | 'profile'
     | 'lookup'
-    | 'note',
+    | 'note'
+    | 'createBare'
+    | 'amend'
+    | 'deletePair',
     GeneratedMethod
   >;
 }
@@ -335,16 +367,18 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
       'createMap(body: Record<string, string>, options?: RequestOptions): APIPromise<void> {',
     );
     expect(items).toMatch(
-      /createUnion\(\s*body: \{ note\?: string \} & \(Item \| \{ code\?: string \}\),/,
+      /createUnion\(\s*body: \{ note\?: string \} & \(ItemParam \| \{ code\?: string \}\),/,
     );
     expect(items).toMatch(
       /listNotes\(\s*since: string \| undefined,\s*query: ItemListNotesParams,/,
     );
-    expect(client).toContain("import { buildHeaders } from './internal/headers';");
+    expect(client).toContain(
+      "import { buildHeaders, type HeadersLike, type NullableHeaders } from './internal/headers';",
+    );
     expect(client).toContain('purge(key: string, options?: RequestOptions): APIPromise<void> {');
   });
 
-  it('an array body writes createBatch(items: Array<Item>) and sends the array', async () => {
+  it('an array body writes createBatch(items: Array<ItemParam>), Item being a response too (TS-2), and sends the array', async () => {
     const files = await typeScriptWriter.write(await buildModel(), context);
     const items = contentOf(files, 'src/resources/items.ts');
     const client = await startClient();
@@ -352,7 +386,7 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     await client.items.createBatch([{ id: 'i1' }, { id: 'i2' }]);
 
     expect(items).toContain(
-      'createBatch(items: Array<Item>, options?: RequestOptions): APIPromise<void> {',
+      'createBatch(items: Array<ItemParam>, options?: RequestOptions): APIPromise<void> {',
     );
     expect(items).toContain(
       "return this._client.post('/items/batch', { body: items, ...options });",
@@ -482,18 +516,78 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     expect(stubServer.received).toEqual([{ method: 'PATCH', url: '/items/note', body: 'hello' }]);
   });
 
-  it('a body with no schema is refused, owner F19 (M2)', async () => {
-    const model = await buildModel(['      create_bare: post /items/bare']);
+  it('a requestBody with content application/json and no schema writes create(body?: unknown) and sends it whole', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const items = contentOf(files, 'src/resources/items.ts');
+    const client = await startClient();
+
+    await client.items.createBare({ a: 1 });
+
+    expect(items).toContain(
+      'createBare(body?: unknown, options?: RequestOptions): APIPromise<void> {',
+    );
+    expect(items).toContain("'/items/bare', { body, ...options }");
+    expect(stubServer.received).toEqual([{ method: 'POST', url: '/items/bare', body: { a: 1 } }]);
+  });
+
+  it("a caller's own Content-Type wins over the merge-patch+json the method names", async () => {
+    const client = await startClient();
+
+    await client.items.amend({ name: 'n' }, { headers: { 'Content-Type': 'application/json' } });
+
+    expect(stubServer.receivedHeaders[0]).toMatchObject({ 'content-type': 'application/json' });
+  });
+
+  it('a schema-less body beside a path params field is the params field body, sent whole (CF-M2c 1)', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const items = contentOf(files, 'src/resources/items.ts');
+    const client = await startClient();
+
+    await client.items.deletePair('s1', { item_id: 'i1', body: { a: 1 } });
+
+    expect(items).toMatch(/deletePair\(\s*subID: string,\s*params: ItemDeletePairParams,/);
+    expect(items).toContain('const { item_id: itemID, body } = params;');
+    expect(stubServer.received).toEqual([
+      { method: 'DELETE', url: '/items/i1/s1/pair', body: { a: 1 } },
+    ]);
+  });
+
+  it('properties beside additionalProperties stays jsonBodyWithoutFields, owner F19 (phase 2)', async () => {
+    const model = await buildModel(['      create_extras: post /items/extras']);
 
     expect(
       requireShape(
         typeScriptWriter.findUnwritableShapes(model),
         UnwritableShapeKind.jsonBodyWithoutFields,
       ),
-    ).toMatchObject({ owner: 'F19 (M2)', specPointer: '/paths/~1items~1bare/post/requestBody' });
+    ).toMatchObject({
+      owner: 'F19 (phase 2)',
+      specPointer: '/paths/~1items~1extras/post/requestBody',
+      description:
+        'method items.create_extras: JSON request body with properties or composed models beside additionalProperties; no params object carries it yet',
+    });
   });
 
-  it('a success media type x-stainless-only leaves TypeScript out of is refused, owner F15 (M2)', async () => {
+  it('a merge-patch+json body sends Content-Type: application/merge-patch+json, under the caller headers', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const items = contentOf(files, 'src/resources/items.ts');
+    const client = await startClient();
+
+    await client.items.amend({ name: 'n' }, { headers: { 'X-Trace': 't1' } });
+
+    expect(items).toContain(
+      "headers: buildHeaders([{ 'Content-Type': 'application/merge-patch+json' }, options?.headers])",
+    );
+    expect(stubServer.received).toEqual([
+      { method: 'PATCH', url: '/items/amend', body: { name: 'n' } },
+    ]);
+    expect(stubServer.receivedHeaders[0]).toMatchObject({
+      'content-type': 'application/merge-patch+json',
+      'x-trace': 't1',
+    });
+  });
+
+  it('a success media type x-stainless-only leaves TypeScript out of is refused, owner F15 (phase 2)', async () => {
     const model = await buildModel(['      report: get /items/report']);
 
     expect(
@@ -502,7 +596,7 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
         UnwritableShapeKind.excludedResponseMediaType,
       ),
     ).toMatchObject({
-      owner: 'F15 (M2)',
+      owner: 'F15 (phase 2)',
       description:
         'method items.report: x-stainless-only leaves TypeScript out of the application/json response, and reading another media type is not written yet',
     });
@@ -550,20 +644,19 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     expect(items).toMatch(/`\/items\/\$\{encodeURIComponent\(id\)\}\/archive`/);
   });
 
-  it('still refuses a positional header parameter, as params sent in a header', async () => {
-    const model = await buildModel([
-      '      trace: { endpoint: get /items/trace, positional_params: [x-trace] }',
-    ]);
+  it('writes a positional header parameter as a local sent through buildHeaders', async () => {
+    const files = await typeScriptWriter.write(
+      await buildModel([
+        '      trace: { endpoint: get /items/trace, positional_params: [x-trace] }',
+      ]),
+      context,
+    );
+    const items = contentOf(files, 'src/resources/items.ts');
 
-    expect(
-      requireShape(
-        typeScriptWriter.findUnwritableShapes(model),
-        UnwritableShapeKind.paramsLocation,
-      ),
-    ).toMatchObject({
-      owner: 'F10, F19 (M2)',
-      description: 'method items.trace: params sent in header',
-    });
+    expect(items).toContain('trace(xTrace?: string, options?: RequestOptions): APIPromise<void> {');
+    expect(items.replace(/\s+/g, ' ')).toContain(
+      "headers: buildHeaders([ { ...(xTrace?.toString() != null ? { 'x-trace': xTrace?.toString() } : undefined) }, options?.headers, ])",
+    );
   });
 
   it('refuses a field renamed to another field name, which the params type would hold twice', async () => {
@@ -575,7 +668,7 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
         UnwritableShapeKind.duplicateParamsField,
       ),
     ).toMatchObject({
-      owner: 'F21 (M2)',
+      owner: 'F21 (phase 2)',
       specPointer: '/paths/~1items~1clash/get/parameters/1',
       description:
         "method items.clash: parameters q and limit would both be the params field 'limit'",
@@ -596,9 +689,80 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
         UnwritableShapeKind.unsafeLocalName,
       ),
     ).toMatchObject({
-      owner: 'F21 (M2)',
+      owner: 'F21 (phase 2)',
       description:
         "method items.create_options: parameter options would be the local 'options', which is reserved or already used in the method",
     });
+  });
+});
+
+/** The text of a consumer's `Acme` client, which every consumer file below starts from. */
+const consumerPreamble = [
+  "import { Acme } from 'acme';",
+  "import type { APIPromise } from 'acme/core/api-promise';",
+  '',
+  'type IsExact<Left, Right> = (<T>() => T extends Left ? 1 : 2) extends <T>() => T extends Right ? 1 : 2 ? true : false;',
+  "const client = new Acme({ baseURL: 'http://localhost' });",
+  '',
+];
+
+/**
+ * Compiles the SDK beside one consumer file, which holds `consumerLines` after the preamble.
+ *
+ * @param consumerLines - the consumer's statements, which call `client.items`.
+ * @returns tsc's outcome for the SDK, its generated tests and the consumer.
+ */
+async function compileWithConsumer(consumerLines: readonly string[]): Promise<ICompileOutcome> {
+  const files = await typeScriptWriter.write(await buildModel(), context);
+  const consumer: IOutputFile = {
+    path: 'tests/items-consumer.ts',
+    content: [...consumerPreamble, ...consumerLines, ''].join('\n'),
+  };
+  return compileStrictly([...files, consumer], temporaryDirectory, packageName);
+}
+
+describe('the items.open, items.ping and items.close methods type-check for a consumer (F21)', () => {
+  it('client.items.ping() compiles and is APIPromise<void>', async () => {
+    const outcome = await compileWithConsumer([
+      'const pending = client.items.ping();',
+      'const isVoidPromise: IsExact<typeof pending, APIPromise<void>> = true;',
+      'export { isVoidPromise };',
+    ]);
+
+    expect(outcome).toEqual({ status: 0, output: '' });
+  });
+
+  it('client.items.open(42) does not compile, for its body is a Record<string, unknown>', async () => {
+    const outcome = await compileWithConsumer(['client.items.open(42);']);
+
+    expect(outcome.status).not.toBe(0);
+    expect(outcome.output).toContain('tests/items-consumer.ts');
+    expect(outcome.output).toContain(
+      "TS2345: Argument of type 'number' is not assignable to parameter of type 'Record<string, unknown>'",
+    );
+  });
+
+  it('client.items.open({ … }) compiles with a free-form body', async () => {
+    const outcome = await compileWithConsumer(['client.items.open({ reason: 1, nested: {} });']);
+
+    expect(outcome).toEqual({ status: 0, output: '' });
+  });
+
+  it('client.items.close({ … }) compiles with its params, and client.items.close(null) does not', async () => {
+    const accepted = await compileWithConsumer([
+      "import type { ItemCloseParams } from 'acme/resources/items';",
+      'const params: ItemCloseParams = {};',
+      'client.items.close(params);',
+      'client.items.close({});',
+      'client.items.close();',
+    ]);
+    const refused = await compileWithConsumer(['client.items.close(null);']);
+
+    expect(accepted).toEqual({ status: 0, output: '' });
+    expect(refused.status).not.toBe(0);
+    expect(refused.output).toContain('tests/items-consumer.ts');
+    expect(refused.output).toContain(
+      "TS2345: Argument of type 'null' is not assignable to parameter of type 'ItemCloseParams | undefined'",
+    );
   });
 });

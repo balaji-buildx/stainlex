@@ -1,3 +1,4 @@
+import type { IConformanceDirectories } from '@stainlex/conformance';
 import type { IClock, IRandom } from '@stainlex/writer-kit';
 
 /**
@@ -12,4 +13,11 @@ export interface ICoreOptions {
   clock: IClock;
   /** The only source of randomness. */
   random: IRandom;
+  /**
+   * The scenarios, fixtures and built fixtures `runConformance` uses; left out, the conformance
+   * package's own (`defaultConformanceDirectories`). Only a test passes others: F20 acceptance 5 runs
+   * the shipped driver on a temporary scenarios directory to prove a new scenario needs no driver
+   * change (M2b task 85).
+   */
+  conformanceDirectories?: IConformanceDirectories;
 }

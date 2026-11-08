@@ -4,10 +4,30 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { SpecPointerService } from '@stainlex/openapi';
+import { type ICasingModel, ModelNamingService } from '@stainlex/sdk-model';
+import { TypeScriptNamingService } from '@stainlex/target-typescript';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createArtefactsModule } from './artefacts.module.js';
 import { loadAcmeFixture } from './services/acme-fixture.spec-support.js';
+
+const stubSuffix = 'Stub';
+const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
+
+/**
+ * A naming service that marks every camelCase name, so a written name shows which service cased it.
+ */
+class StubTypeScriptNamingService extends TypeScriptNamingService {
+  /**
+   * @param name - the name to case.
+   * @param casing - the casing model.
+   * @returns the camelCase name followed by the stub suffix.
+   */
+  override toCamelCase(name: string, casing: ICasingModel): string {
+    return `${super.toCamelCase(name, casing)}${stubSuffix}`;
+  }
+}
 
 const hostedStainlessChecker = fileURLToPath(
   new URL('../../../tools/check-no-hosted-stainless.mjs', import.meta.url),
@@ -22,10 +42,13 @@ describe('createArtefactsModule', () => {
 
   it('no output contains a hosted-Stainless identifier (F34 acceptance 6)', async () => {
     const { model } = await loadAcmeFixture();
-    const artefacts = createArtefactsModule();
+    const artefacts = createArtefactsModule(typeScriptNamingService, new SpecPointerService());
     const outputFiles = [
       artefacts.statsFileService.build(model),
-      ...artefacts.typeScriptPackageFilesService.build(model),
+      ...artefacts.typeScriptPackageFilesService.build(model, [
+        'src/core/error.ts',
+        'src/index.ts',
+      ]),
       artefacts.readmeFileService.build(model),
     ];
     for (const file of outputFiles) {
@@ -42,5 +65,15 @@ describe('createArtefactsModule', () => {
     );
 
     expect(checkerOutput).toContain('No hosted-Stainless identifiers');
+  });
+
+  it('writes the README with the TypeScriptNamingService it is given', async () => {
+    const { model } = await loadAcmeFixture();
+    const { readmeFileService } = createArtefactsModule(
+      new StubTypeScriptNamingService(new ModelNamingService()),
+      new SpecPointerService(),
+    );
+
+    expect(readmeFileService.build(model).content).toContain(stubSuffix);
   });
 });

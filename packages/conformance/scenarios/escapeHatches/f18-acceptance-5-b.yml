@@ -1,0 +1,24 @@
+fixture: client-quiet
+description: 'F18 acceptance 5, omitted half: with omit_stainless_headers true, a request carries none of the six platform headers, the retry count or the timeout, and still carries its User-Agent.'
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards/c1
+    responses: [{ action: respond, status: 200, body: { id: c1 } }]
+calls: [{ target: cards.retrieve, args: { card_id: c1 }, mode: await }]
+expect:
+  requests:
+    - method: GET
+      path: /cards/c1
+      headers:
+        x-stainless-lang: { absent: true }
+        x-stainless-package-version: { absent: true }
+        x-stainless-os: { absent: true }
+        x-stainless-arch: { absent: true }
+        x-stainless-runtime: { absent: true }
+        x-stainless-runtime-version: { absent: true }
+        x-stainless-retry-count: { absent: true }
+        x-stainless-timeout: { absent: true }
+        user-agent: { present: true }
+  outcomes: [{ result: { id: c1 } }]
+divergences: []

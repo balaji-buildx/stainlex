@@ -12,8 +12,13 @@ import type { PaginationSchemeService } from '../services/pagination-scheme.serv
 import type { PaginationService } from '../services/pagination.service.js';
 import type { ParameterSerialisationService } from '../services/parameter-serialisation.service.js';
 import type { ReadmeExampleService } from '../services/readme-example.service.js';
+import type { ReadmeModelService } from '../services/readme-model.service.js';
 import type { ResourceTreeService } from '../services/resource-tree.service.js';
 import type { SpecBindingService } from '../services/spec-binding.service.js';
+import type { StreamingHandlerService } from '../services/streaming-handler.service.js';
+import type { TestSettingsService } from '../services/test-settings.service.js';
+import type { WebSocketMethodService } from '../services/web-socket-method.service.js';
+import type { WebhookUnwrapMethodService } from '../services/webhook-unwrap-method.service.js';
 
 /**
  * The services the builder runs, one per part of the SDK model.
@@ -45,10 +50,23 @@ export interface ISdkModelBuilderParts extends IModelBuilderParts {
   normalizerService: NormalizerService;
   /** Resolves the README example requests to their methods (F34). */
   readmeExampleService: ReadmeExampleService;
+  /** Reads the README settings (F34). */
+  readmeModelService: ReadmeModelService;
   /** Reads the config's pagination schemes (F13). */
   paginationSchemeService: PaginationSchemeService;
   /** Decides which methods are paginated, by which scheme (F13). */
   paginationService: PaginationService;
   /** Refuses the `query_settings` values that are not Stainless's defaults (F19). */
   parameterSerialisationService: ParameterSerialisationService;
+  /** Warns when the WebSocket dependencies are required with no websocket method (F14, MB-6). */
+  webSocketMethodService: WebSocketMethodService;
+  /**
+   * Tells whether a webhook-unwrap method was built, which gives the SDK something to generate
+   * (OD-17).
+   */
+  webhookUnwrapMethodService: WebhookUnwrapMethodService;
+  /** Reads and checks the SDK-wide `streaming.on_event` handlers (F14). */
+  streamingHandlerService: StreamingHandlerService;
+  /** Reads the generated tests' settings and notes the substituted mock server (F35). */
+  testSettingsService: TestSettingsService;
 }

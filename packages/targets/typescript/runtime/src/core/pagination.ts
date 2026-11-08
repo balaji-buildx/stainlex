@@ -1,11 +1,8 @@
 import { StainlexError } from './error';
 import { APIPromise } from './api-promise';
-import {
-  defaultParseResponse,
-  type APIResponseProps,
-  type FinalRequestOptions,
-} from '../internal/request-options';
-import { type StainlexClient } from '../client';
+import { defaultParseResponse, type APIResponseProps, type WithRequestID } from '../internal/parse';
+import type { FinalRequestOptions } from '../internal/request-options';
+import type { BaseStainlexClient } from '../client';
 
 export type PageRequestOptions = Pick<FinalRequestOptions, 'query' | 'headers' | 'body' | 'path' | 'method'>;
 
@@ -14,20 +11,20 @@ export type PageRequestOptions = Pick<FinalRequestOptions, 'query' | 'headers' |
  * was requested with.
  */
 export type PageConstructor<PageClass> = new (
-  client: StainlexClient,
+  client: BaseStainlexClient,
   response: Response,
   body: unknown,
   options: FinalRequestOptions,
 ) => PageClass;
 
 export abstract class AbstractPage<Item> implements AsyncIterable<Item> {
-  #client: StainlexClient;
+  #client: BaseStainlexClient;
   protected options: FinalRequestOptions;
 
   protected response: Response;
   protected body: unknown;
 
-  constructor(client: StainlexClient, response: Response, body: unknown, options: FinalRequestOptions) {
+  constructor(client: BaseStainlexClient, response: Response, body: unknown, options: FinalRequestOptions) {
     this.#client = client;
     this.options = options;
     this.response = response;
@@ -89,22 +86,22 @@ export class PagePromise<
   extends APIPromise<PageClass>
   implements AsyncIterable<Item>
 {
-  /**
-   * `then`, `catch` and `finally` build plain promises: their executor is not a request, so they
-   * cannot build a `PagePromise`.
-   */
-  static override get [Symbol.species](): PromiseConstructor {
-    return Promise;
-  }
-
-  constructor(client: StainlexClient, request: Promise<APIResponseProps>, Page: PageConstructor<PageClass>) {
-    super((resolve, reject) => {
-      request
-        .then(
-          async (props) => new Page(client, props.response, await defaultParseResponse(props), props.options),
-        )
-        .then(resolve, reject);
-    });
+  constructor(
+    client: BaseStainlexClient,
+    request: Promise<APIResponseProps>,
+    Page: PageConstructor<PageClass>,
+  ) {
+    super(
+      client,
+      request,
+      async (pageClient, props) =>
+        new Page(
+          pageClient,
+          props.response,
+          await defaultParseResponse(pageClient, props),
+          props.options,
+        ) as WithRequestID<PageClass>,
+    );
   }
 
   /**

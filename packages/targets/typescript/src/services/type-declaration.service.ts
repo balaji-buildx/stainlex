@@ -2,17 +2,13 @@ import {
   type IModelDefinition,
   type IModelTypeReference,
   type IObjectTypeReference,
-  type IParameterModel,
   type IPropertyModel,
-  isParameterRequiredInSignature,
   PrimitiveKind,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { listParamsLocations } from '../constants/params-argument.constant.js';
-import { paramDocPrefixByLocation } from '../constants/params-argument-names.constant.js';
 import { arrayTypeName, mapTypeName } from '../constants/reserved-type-names.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 
@@ -49,9 +45,11 @@ import type { ITypeScriptMember } from '../interfaces/i-typescript-member.js';
  *   written by `ComposedTypeService`: `interface X extends A, B` for a model whose composed models
  *   are all interfaces, else `A & B & { … } & (U)`;
  *
- * A model with a `param_model` is written as its params model in a request position (F7, F21), so
- * every writing method takes the scope that says where the type is written
- * (`TypePositionService`); a declared model is written as its spec authors it, in a response scope.
+ * A model with a `param_model` is written as its params model in a request position (F7, F21), and
+ * a model used on both sides as its Param form (TS-2), so every writing method takes the scope that
+ * says where the type is written (`TypePositionService`); a declared model is written as its spec
+ * authors it, in a response scope. A type for one side of the wire leaves out the other side's
+ * fields at every depth (`TypePositionService.isPropertyWritten`; OD-6).
  *
  * An `x-stainless-empty-object` object is an interface of no properties, named like any nested type
  * (F19). The Go, Terraform and pagination fields change nothing here.
@@ -113,8 +111,14 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   /**
    * Declares an object that may compose declared models: an interface with the models as its
    * `extends`, or a type alias of the intersection when an interface cannot extend them.
+   *
+   * @param name - the declared name.
+   * @param docComment - the declaration's doc comment, or `null`.
+   * @param source - the object's properties and the models it composes.
+   * @param scope - where the object is written.
+   * @returns the declaration.
    */
-  private buildObjectDeclaration(
+  buildObjectDeclaration(
     name: string,
     docComment: string | null,
     source: IComposedTypeSource,
@@ -227,6 +231,24 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   }
 
   /**
+   * Reads a declared model as what holds the inline objects its namespace declares: its properties
+   * and unmerged parts, or its non-object type.
+   *
+   * @param definition - the declared model, or one of its forms (its Param form, TS-2).
+   * @returns the holders.
+   */
+  toModelHolders(definition: IModelDefinition): INestedTypeHolder[] {
+    const { nonObjectType, specPointer } = definition;
+    if (nonObjectType !== null) {
+      return [{ type: nonObjectType, specPointer }];
+    }
+    return [
+      ...definition.properties,
+      ...definition.unmergedTypes.map((type) => ({ type, specPointer })),
+    ];
+  }
+
+  /**
    * Whether a method whose body composes declared models has a required field among theirs, so its
    * params argument cannot be left out.
    *
@@ -239,63 +261,6 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
     scope: ITypeScope,
   ): boolean {
     return this.parts.composedTypeService.hasRequiredProperty({ composedModels }, scope);
-  }
-
-  /**
-   * Declares a method's params type as an exported interface, extending the models its body
-   * composes, or as a type alias of the intersection when an interface cannot extend them.
-   *
-   * @param name - the params type's name, for example `AccountCreateParams`.
-   * @param parameters - the parameters it holds: every non-positional one, in SDK model order. A
-   *   soft-required one is a required field (F6).
-   * @param composedModels - the models the body composes, `IMethodModel.paramsComposedModels`.
-   * @param scope - a request scope: a model with a params model is written as it. Holds every
-   *   declared model of the SDK model, which says what an interface can extend.
-   * @returns the declaration.
-   */
-  buildParamsDeclaration(
-    name: string,
-    parameters: readonly IParameterModel[],
-    composedModels: readonly IModelTypeReference[],
-    scope: ITypeScope,
-  ): ITypeScriptDeclaration {
-    const source = {
-      properties: this.toParamsProperties(
-        parameters,
-        listParamsLocations(parameters, composedModels).length > 1,
-      ),
-      additionalProperties: null,
-      isClosed: false,
-      composedModels,
-      unmergedTypes: [],
-      objectConstraints: null,
-    };
-    return this.buildObjectDeclaration(name, null, source, scope);
-  }
-
-  /**
-   * Reads a params type's fields as the properties of its interface: each keyed by the name the SDK
-   * gives it, required when the signature requires it (`isParameterRequiredInSignature`),
-   * undocumented but for its deprecation, with no Terraform data.
-   *
-   * @param parameters - the non-positional parameters, in SDK model order.
-   * @param isMixed - whether the params object mixes locations (`listParamsLocations`), so each
-   *   field's doc comment says where it travels.
-   * @returns one property per parameter, in the same order.
-   */
-  toParamsProperties(parameters: readonly IParameterModel[], isMixed = false): IPropertyModel[] {
-    return parameters.map((parameter) => ({
-      wireName: parameter.name,
-      specPointer: parameter.specPointer,
-      type: parameter.type,
-      isRequired: isParameterRequiredInSignature(parameter),
-      isReadOnly: false,
-      description: isMixed ? (paramDocPrefixByLocation.get(parameter.location) ?? null) : null,
-      paginationPurpose: parameter.paginationPurpose,
-      deprecation: parameter.deprecation,
-      excludedTargets: parameter.excludedTargets,
-      terraform: null,
-    }));
   }
 
   /**
@@ -382,7 +347,9 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   }
 
   /**
-   * Writes a scalar as its TypeScript type. JSON has one number type, so integers are `number`.
+   * Writes a scalar as its TypeScript type. JSON has one number type, so integers are `number`. A
+   * file, which only a multipart or binary request body holds (F15), is the runtime's `Uploadable`,
+   * which the file holding it imports (`ResourceFileService`).
    */
   renderPrimitive(primitive: PrimitiveKind): string {
     switch (primitive) {
@@ -395,13 +362,17 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
         return 'boolean';
       case PrimitiveKind.unknown:
         return 'unknown';
+      case PrimitiveKind.file:
+        return 'Uploadable';
     }
   }
 
   /** {@inheritDoc ITypeMemberWriter.buildPropertyMember} */
   buildPropertyMember(property: IPropertyModel, scope: ITypeScope): ITypeScriptMember {
     const key = this.parts.typeScriptNamingService.toPropertyKey(property.wireName);
-    const optionalMarker = property.isRequired ? '' : '?';
+    const isOptionalInSharedType =
+      scope.isSharedType && (property.isReadOnly || property.isWriteOnly);
+    const optionalMarker = property.isRequired && !isOptionalInSharedType ? '' : '?';
     return {
       docComment: this.parts.sourceFileRendererService.buildDocComment(
         property.description,
@@ -416,7 +387,9 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
     const { additionalProperties } = source;
     const { composedTypeService, indexSignatureService } = this.parts;
     return [
-      ...source.properties.map((property) => this.buildPropertyMember(property, scope)),
+      ...source.properties
+        .filter((property) => this.parts.typePositionService.isPropertyWritten(property, scope))
+        .map((property) => this.buildPropertyMember(property, scope)),
       ...(additionalProperties === null
         ? []
         : [

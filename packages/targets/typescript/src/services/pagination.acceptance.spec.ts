@@ -22,14 +22,17 @@ import {
   type IReceivedRequest,
   type StubHandler,
 } from './stub-server.spec-support.js';
-import { compileStrictly } from './typescript-compile.spec-support.js';
+import { compileStrictly, compileWithIsolatedModules } from './typescript-compile.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-const { typeScriptWriter } = createTypescriptModule();
+const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+  openapiModule,
+  configModule,
+);
+const { typeScriptWriter } = createTypescriptModule(modelNamingService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-pagination-'));
 
 /** A cards API whose list endpoints carry the fields every page kind needs. */
@@ -100,6 +103,21 @@ const cardsSpec = [
   '                properties:',
   "                  data: { type: array, items: { $ref: '#/components/schemas/Card' } }",
   '                  next_cursor: { type: string, nullable: true }',
+  '  /things:',
+  '    get:',
+  '      parameters:',
+  '        - { name: starting_after, in: query, schema: { type: string } }',
+  '      responses:',
+  '        "200":',
+  '          description: A page of things.',
+  '          content:',
+  '            application/json:',
+  '              schema:',
+  '                type: object',
+  '                required: [data]',
+  '                properties:',
+  '                  data: { type: array, items: { type: object, properties: { id: { type: string } } } }',
+  '                  has_more: { type: boolean }',
   '  /cards/{card_id}:',
   '    get:',
   '      parameters:',
@@ -113,6 +131,7 @@ const cardsSpec = [
   'components:',
   '  schemas:',
   '    Card: { type: object, required: [id], properties: { id: { type: string } } }',
+  '    CardsPage: { type: object, properties: { id: { type: string } } }',
   '',
 ].join('\n');
 
@@ -261,11 +280,15 @@ afterAll(async () => {
  *
  * @param pagination - the `pagination` block's lines.
  * @param methods - the `cards` methods, each indented six spaces.
+ * @param models - the `cards` resource's models, as the body of a flow mapping.
+ * @param clientMethods - methods of the client itself, each indented six spaces.
  * @returns the SDK model, its findings and the written files (none when the build has errors).
  */
 async function buildSdk(
   pagination: readonly string[],
   methods: readonly string[],
+  models = 'card: Card',
+  clientMethods: readonly string[] = [],
 ): Promise<IBuiltSdk> {
   const directory = mkdtempSync(join(temporaryDirectory, 'build-'));
   const specPath = join(directory, 'openapi.yml');
@@ -282,9 +305,11 @@ async function buildSdk(
       '  typescript: { package_name: acme }',
       'resources:',
       '  cards:',
-      '    models: { card: Card }',
+      `    models: { ${models} }`,
       '    methods:',
       ...methods.map((method) => `      ${method}`),
+      ...(clientMethods.length === 0 ? [] : ['  $client:', '    methods:']),
+      ...clientMethods.map((method) => `      ${method}`),
       '',
     ].join('\n'),
   );
@@ -401,8 +426,8 @@ function expectCompiles(files: readonly IOutputFile[]): void {
   expect(outcome.status).toBe(0);
 }
 
-describe('F13 acceptance: pagination in TypeScript', () => {
-  it('f13-acceptance-1: a cursor_id list of 25 items in pages of 10 takes 3 requests, after card_10 then card_20', async () => {
+describe('F13 TypeScript: how a list pages, and which scheme pages it', () => {
+  it('a cursor_id list of 25 items in pages of 10 takes 3 requests, after card_10 then card_20', async () => {
     const client = await startSdk(cursorIdScheme, ['list_cards: get /cards'], (request) => {
       const after = Number((queryOf(request, 'starting_after') ?? 'card_0').slice('card_'.length));
       const page = cards(after + 1, Math.min(after + 10, 25));
@@ -424,7 +449,7 @@ describe('F13 acceptance: pagination in TypeScript', () => {
     ]);
   });
 
-  it('f13-acceptance-2: a cursor page with has_more: false and 10 items stops after one request', async () => {
+  it('a cursor page with has_more: false and 10 items stops after one request', async () => {
     const client = await startSdk(cursorScheme(), ['list_cards: get /cards'], () => ({
       body: { data: cards(1, 10), has_more: false, next_cursor: 'card_10' },
     }));
@@ -435,7 +460,7 @@ describe('F13 acceptance: pagination in TypeScript', () => {
     expect(stubServer.received).toHaveLength(1);
   });
 
-  it('f13-acceptance-3: a cursor_url scheme with from_header: Link follows the header URL, and stops when it is absent', async () => {
+  it('a cursor_url scheme with from_header: Link follows the header URL, and stops when it is absent', async () => {
     const client = await startSdk(linkScheme, ['list_cards: get /cards'], (request, origin) =>
       queryOf(request, 'page') === '2'
         ? { body: { data: cards(3, 4) } }
@@ -451,7 +476,7 @@ describe('F13 acceptance: pagination in TypeScript', () => {
     expect(stubServer.received.map(({ url }) => url)).toEqual(['/cards?limit=2', '/cards?page=2']);
   });
 
-  it('f13-acceptance-4: an empty first page stops at once, and continue_on_empty_items fetches the next', async () => {
+  it('an empty first page stops at once, and continue_on_empty_items fetches the next', async () => {
     const stub: StubHandler = (request) =>
       queryOf(request, 'after') === null
         ? { body: { data: [], next_cursor: 'c2' } }
@@ -471,7 +496,7 @@ describe('F13 acceptance: pagination in TypeScript', () => {
     expect(stubServer.received.map((request) => queryOf(request, 'after'))).toEqual([null, 'c2']);
   });
 
-  it("f13-acceptance-5: list_cards and plain list, with no paginated key, return the only scheme's page; retrieve does not", async () => {
+  it("list_cards and plain list, with no paginated key, return the only scheme's page; retrieve does not", async () => {
     const { model, files } = await buildSdk(cursorIdScheme, [
       'list_cards: get /cards',
       'list: get /cards',
@@ -485,7 +510,7 @@ describe('F13 acceptance: pagination in TypeScript', () => {
       ['list', 'cursor_id_page'],
       ['retrieve', null],
     ]);
-    expect(source).toContain('): PagePromise<CursorIDPage<Card>, Card> {');
+    expect(source).toContain('): PagePromise<CardsPage, Card> {');
     expect(source).toContain("return this._client.getAPIList('/cards', CursorIDPage<Card>, {");
     expect(source).toContain(
       'retrieve(cardID: string, options?: RequestOptions): APIPromise<Card> {',
@@ -607,7 +632,7 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
     ]);
   });
 
-  it('exposes hasNextPage, getNextPage, iterPages, and pages backwards from ending_before', async () => {
+  it('exposes hasNextPage, getNextPage and iterPages, pages backwards from ending_before, and throws on getNextPage past the last page (contract 4)', async () => {
     const client = await startSdk(cursorIdScheme, ['list_cards: get /cards'], (request) => {
       const before = queryOf(request, 'ending_before');
       return before === 'card_7'
@@ -659,31 +684,57 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
     expectCompiles(files);
   });
 
-  it('a consumer imports the page classes and the page machinery from <pkg>/pagination, as from a Stainless SDK (T43-b)', async () => {
+  // A consumer importing <pkg>/pagination resolves it through the built package's `exports` map,
+  // under bundler and nodenext: artefacts' sdk-exports.acceptance.spec.ts (M2c task 105).
+  it('src/pagination.ts re-exports the page machinery beside the page classes (T43-b)', async () => {
     const { files } = await buildSdk(cursorIdScheme, ['list_cards: get /cards']);
-    const consumer: IOutputFile = {
-      path: 'tests/pagination-import.test.ts',
-      content: [
-        "import { AbstractPage, CursorIDPage, PagePromise } from 'acme/pagination';",
-        '',
-        'type CardPage = CursorIDPage<{ id: string }>;',
-        'const isCardPage = (value: unknown): value is CardPage => value instanceof CursorIDPage;',
-        '',
-        "describe('pagination import', () => {",
-        "  test('exports the page classes', () => {",
-        '    expect(isCardPage).toBeDefined();',
-        '    expect(AbstractPage).toBeDefined();',
-        '    expect(PagePromise).toBeDefined();',
-        '  });',
-        '});',
-        '',
-      ].join('\n'),
-    };
 
     expect(files.find(({ path }) => path === 'src/pagination.ts')?.content).toContain(
       "export * from './core/pagination';",
     );
-    expectCompiles([...files, consumer]);
+  });
+
+  it('the client namespace exports each page class, then its params and response types where written (AN client.ts:1089-1096)', async () => {
+    const { files } = await buildSdk(
+      [...cursorIdScheme, ...linkScheme, ...topLevelArrayScheme],
+      ['list_cards: { endpoint: get /cards, paginated: cursor_id_page }'],
+    );
+    const client = files.find(({ path }) => path === 'src/client.ts')?.content ?? '';
+
+    expect(client).toContain("import * as Pagination from './pagination';");
+    expect(client).toContain(
+      [
+        '  export import CursorIDPage = Pagination.CursorIDPage;',
+        '  export type CursorIDPageParams = Pagination.CursorIDPageParams;',
+        '  export type CursorIDPageResponse<Item> = Pagination.CursorIDPageResponse<Item>;',
+        '',
+        '  export import LinkPage = Pagination.LinkPage;',
+        '  export type LinkPageResponse<Item> = Pagination.LinkPageResponse<Item>;',
+        '',
+        '  export import SinglePage = Pagination.SinglePage;',
+        '',
+      ].join('\n'),
+    );
+    expect(client).not.toMatch(/LinkPageParams|SinglePageParams|SinglePageResponse/);
+    expect(files.find(({ path }) => path === 'src/pagination.ts')?.content).not.toContain(
+      '@deprecated',
+    );
+  });
+
+  it('the client namespace compiles under isolatedModules, and names no type with export import (OD-56)', async () => {
+    const { files } = await buildSdk(
+      [...cursorIdScheme, ...linkScheme, ...topLevelArrayScheme],
+      ['list_cards: { endpoint: get /cards, paginated: cursor_id_page }'],
+    );
+    const client = files.find(({ path }) => path === 'src/client.ts')?.content ?? '';
+    const aliasedNames = [...client.matchAll(/export import (\w+) =/g)].map(([, name]) => name);
+
+    expect(aliasedNames).toEqual(['CursorIDPage', 'LinkPage', 'SinglePage', 'Cards']);
+
+    expect(compileWithIsolatedModules(files, temporaryDirectory)).toEqual({
+      status: 0,
+      output: '',
+    });
   });
 
   it('writes no hasNextPage override for continue_on_empty_items without a stop field, and one with', async () => {
@@ -705,5 +756,73 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
     expect(await pagesOf(unstoppable)).toContain('class NumberedPage');
     expect(await pagesOf(unstoppable)).not.toContain('override hasNextPage');
     expect(await pagesOf(stoppable)).toContain('override hasNextPage');
+  });
+});
+
+describe('F13 TypeScript: the <Items>Page alias and max_per_page (Task 54)', () => {
+  it('cards.list returns PagePromise<CardsPage, Card>, the file declares export type CardsPage = CursorIDPage<Card> once for two list methods', async () => {
+    const { files } = await buildSdk(cursorIdScheme, [
+      'list_cards: get /cards',
+      'list: get /cards',
+    ]);
+    const source = cardsFileOf(files);
+
+    expect(source.match(/export type CardsPage =/g)).toHaveLength(1);
+    expect(source).toContain('): PagePromise<CardsPage, Card> {');
+    expect(source).toContain('export type CardsPage = CursorIDPage<Card>;');
+    expectCompiles(files);
+  });
+
+  it('the alias is exported from the resource namespace and the index', async () => {
+    const { files } = await buildSdk(cursorIdScheme, ['list_cards: get /cards']);
+    const index = files.find(({ path }) => path === 'src/resources/index.ts')?.content;
+
+    expect(cardsFileOf(files)).toMatch(/export \{[^}]*type CardsPage as CardsPage/);
+    expect(index).toContain('type CardsPage');
+  });
+
+  it('an inline item type writes no alias', async () => {
+    const { files } = await buildSdk(cursorIdScheme, ['list_things: get /things']);
+
+    expect(cardsFileOf(files)).not.toMatch(/export type \w+Page =/);
+  });
+
+  it('a clash with a declared model raises Model/GeneratedNameClash and writes no alias', async () => {
+    const { diagnostics, files } = await buildSdk(
+      cursorIdScheme,
+      ['list_cards: get /cards'],
+      'card: Card, cards_page: CardsPage',
+    );
+
+    expect(
+      diagnostics.filter(({ code }) => code === 'Model/GeneratedNameClash').map((d) => d.severity),
+    ).toEqual(['error']);
+    expect(files).toEqual([]);
+  });
+
+  it("a max_per_page field's doc starts with 'The most items one page can hold.'", async () => {
+    const sizedOffset = [
+      ...offsetScheme.slice(0, 4),
+      `      limit: { type: integer, ${purpose('max_per_page')} }`,
+      ...offsetScheme.slice(4),
+    ];
+    const { files } = await buildSdk(sizedOffset, ['list_by_offset: get /cards']);
+    const source = files.find(({ path }) => path === 'src/pagination.ts')?.content ?? '';
+
+    expect(source).toMatch(/\* The most items one page can hold\.\n\s*\*\/\n\s*limit\?: number;/);
+  });
+
+  it('a list method of the client declares its alias in top-level.ts, with a type-only import of the page class', async () => {
+    const { files } = await buildSdk(
+      cursorIdScheme,
+      ['retrieve: get /cards/{card_id}'],
+      'card: Card',
+      ['list_all: get /cards'],
+    );
+    const topLevel = files.find(({ path }) => path === 'src/resources/top-level.ts')?.content ?? '';
+
+    expect(topLevel).toContain('export type CardsPage = CursorIDPage<Card>;');
+    expect(topLevel).toMatch(/import type \{ CursorIDPage \} from '..\/pagination/);
+    expectCompiles(files);
   });
 });

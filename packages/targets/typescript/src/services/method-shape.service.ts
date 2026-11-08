@@ -2,12 +2,16 @@ import {
   type ICasingModel,
   type IMediaTypeModel,
   type IMethodModel,
-  type IModelDefinition,
-  isJsonMediaType,
+  type ISdkModel,
+  type IStreamingHandlerModel,
+  isHeaderSentByMethod,
   isParamsField,
   isPositionalArgument,
   ParameterLocation,
-  type TypeReference,
+  PrimitiveKind,
+  RequestEncoding,
+  ResponseKind,
+  StreamFormat,
   TypeReferenceKind,
   UnmodelledShapeKind,
 } from '@stainlex/sdk-model';
@@ -15,11 +19,22 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
 
 import { clientHttpHelperMethods } from '../constants/client-http-helpers.constant.js';
 import {
+  findSpreadBodyUnion,
+  isJsonContentQuery,
   isParamsDestructured,
+  isParamsLocationWritten,
   listBoundFields,
   listParamsLocations,
 } from '../constants/params-argument.constant.js';
-import { paramsArgumentByLocation } from '../constants/params-argument-names.constant.js';
+import {
+  bodyArgument,
+  paramsArgumentByLocation,
+} from '../constants/params-argument-names.constant.js';
+import {
+  findDiscriminatorField,
+  findWrittenStreaming,
+  isLineYielded,
+} from '../constants/streaming-method.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import {
@@ -28,12 +43,22 @@ import {
 } from '../constants/reserved-local-names.constant.js';
 import type { MethodShapeFactory } from '../interfaces/i-method-shape-factory.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
+import type { PathParameterShapeService } from './path-parameter-shape.service.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /** The refusal each kind of part the SDK model could not describe becomes. */
 const unwritableKindByUnmodelledKind: Readonly<Record<UnmodelledShapeKind, UnwritableShapeKind>> = {
   [UnmodelledShapeKind.jsonBodyWithoutFields]: UnwritableShapeKind.jsonBodyWithoutFields,
+  [UnmodelledShapeKind.fileInDeclaredModel]: UnwritableShapeKind.fileInDeclaredModel,
+};
+
+/** What each kind of part the SDK model could not describe is, for its refusal's description. */
+const descriptionByUnmodelledKind: Readonly<Record<UnmodelledShapeKind, string>> = {
+  [UnmodelledShapeKind.jsonBodyWithoutFields]:
+    'JSON request body with properties or composed models beside additionalProperties; no params object carries it yet',
+  [UnmodelledShapeKind.fileInDeclaredModel]:
+    'multipart request body reaching a declared model that holds a file, which the model types as a string (UNCONFIRMED)',
 };
 
 /**
@@ -50,30 +75,35 @@ export class MethodShapeService {
    * @param typeDeclarationService - says which parameters the signature requires and where the
    *   params fields travel.
    * @param typeScriptNamingService - cases the local name of a params field.
+   * @param pathParameterShapeService - lists the path and header parameters no single text value can
+   *   carry.
    */
   constructor(
     private readonly typeDeclarationService: TypeDeclarationService,
     private readonly typeScriptNamingService: TypeScriptNamingService,
+    private readonly pathParameterShapeService: PathParameterShapeService,
   ) {}
 
   /**
    * Lists what about one method the writer cannot write: an HTTP verb the client has no helper for,
    * a part the SDK model could not describe (P1, D26), a carried F8 field that would change its
-   * output, a body that is not JSON, params sent in a header or a cookie, a local name the method
+   * output, a body it does not send or read yet, a paginated multipart body, params sent in a cookie, a local name the method
    * cannot declare, and two params fields of one name.
    *
    * @param ownerPath - the dotted resource path, or `client` for a `$client` method.
    * @param method - the method.
-   * @param casing - the SDK model's casing, for the local names of params fields.
+   * @param model - the SDK model: its casing, for the local names of params fields, and its
+   *   streaming handlers, which a configured JSON Lines stream must be able to yield through.
    * @param scope - every declared model, which a path parameter's type is followed through.
    * @returns the shapes, in that order. Its types are listed separately, by the type writer.
    */
   listMethodShapes(
     ownerPath: string,
     method: IMethodModel,
-    casing: ICasingModel,
+    model: ISdkModel,
     scope: ITypeScope,
   ): IUnwritableShape[] {
+    const { casing } = model;
     const subject = `method ${ownerPath}.${method.name}`;
     const shape: MethodShapeFactory = (kind, reason, specPointer = method.specPointer) =>
       toUnwritableShape(kind, specPointer, `${subject}: ${reason}`);
@@ -82,17 +112,16 @@ export class MethodShapeService {
         ? []
         : [shape(UnwritableShapeKind.httpMethod, `HTTP method ${method.httpMethod}`)]),
       ...method.unmodelledShapes.map(({ kind, specPointer }) =>
-        shape(
-          unwritableKindByUnmodelledKind[kind],
-          'JSON request body with no schema, with properties or composed models beside additionalProperties, or with no property; no params object carries it yet',
-          specPointer,
-        ),
+        shape(unwritableKindByUnmodelledKind[kind], descriptionByUnmodelledKind[kind], specPointer),
       ),
       ...this.listCarriedFieldShapes(method, shape),
       ...this.listBodyShapes(method, shape),
+      ...this.listPaginatedUploadShapes(method, shape),
+      ...this.listStreamingShapes(method, model.streamingHandlers, shape),
       ...this.listParameterShapes(method, shape),
       ...this.listContentParameterShapes(method, shape),
-      ...this.listPathTypeShapes(method, shape, scope),
+      ...this.pathParameterShapeService.listHeaderTypeShapes(method, shape, scope),
+      ...this.pathParameterShapeService.listPathTypeShapes(method, shape, scope),
       ...this.listLocalNameShapes(method, casing, shape),
       ...this.listDuplicateFieldShapes(method, shape),
     ];
@@ -146,41 +175,130 @@ export class MethodShapeService {
   }
 
   /**
-   * Lists a request body or success response that is not JSON, the only body the writer sends and
-   * reads.
+   * Lists a request body the writer does not send yet: an NDJSON body (M2-Q22). JSON, multipart,
+   * form-urlencoded, binary and text bodies are written (F15, M2b task 69), and so is every
+   * response: JSON, binary and text ones (task 69), and event-stream and JSON Lines ones, as streams
+   * or, when the method's streaming skips TypeScript, as an unread binary `Response` (task 73).
    *
    * @remarks
-   * Without these, a multipart upload would be written with no body parameter and a binary, JSONL
-   * or event-stream response typed `void`: code that compiles and cannot work (P1).
+   * Without this, an NDJSON body would be written with no body parameter: code that compiles and
+   * cannot work (P1).
    */
   private listBodyShapes(method: IMethodModel, shape: MethodShapeFactory): IUnwritableShape[] {
-    const { requestMediaType, responseMediaType } = method;
+    return method.requestEncoding === RequestEncoding.ndjson
+      ? [
+          shape(
+            UnwritableShapeKind.nonJsonRequestBody,
+            `request body sent as ${method.requestMediaType ?? ''}`,
+          ),
+        ]
+      : [];
+  }
+
+  /**
+   * Lists a streaming method (F14) in a form the writer does not write: a paginated stream, whose
+   * page request cannot read events; a configured JSON Lines stream whose line loop reaches no
+   * handler that yields, which would compile and yield nothing (only `data_starts_with` and
+   * fallthrough handlers apply to a line, M2-Q41); and for a dual-mode method, a JSON Lines stream (its
+   * `stream: true` request would be read as server-sent events), a non-streaming response that is
+   * not JSON or is unwrapped from an envelope (its overloads type it as the plain JSON result), and
+   * a `param_discriminator` that is no params field (the call reads it from the params argument).
+   */
+  private listStreamingShapes(
+    method: IMethodModel,
+    handlers: readonly IStreamingHandlerModel[],
+    shape: MethodShapeFactory,
+  ): IUnwritableShape[] {
+    const streaming = findWrittenStreaming(method);
+    if (streaming === null) {
+      return [];
+    }
+    const reasons = [
+      ...(method.pagination === null ? [] : ['paginated streaming method']),
+      ...(streaming.isConfigured &&
+      streaming.format === StreamFormat.jsonl &&
+      !isLineYielded(handlers)
+        ? ['JSON Lines stream with no handler that yields a line']
+        : []),
+      ...(streaming.paramDiscriminator === null
+        ? []
+        : this.listDualModeReasons(method, streaming.format, streaming.paramDiscriminator)),
+    ];
+    return reasons.map((reason) => shape(UnwritableShapeKind.streamingMethodShape, reason));
+  }
+
+  /**
+   * Says why the writer cannot write a dual-mode streaming method, as `listStreamingShapes` lists.
+   *
+   * @param method - the method.
+   * @param format - how it streams.
+   * @param discriminator - its `param_discriminator`.
+   * @returns the reasons; none when it is written.
+   */
+  private listDualModeReasons(
+    method: IMethodModel,
+    format: StreamFormat,
+    discriminator: string,
+  ): string[] {
     return [
-      ...(requestMediaType === null || isJsonMediaType(requestMediaType)
+      ...(format === StreamFormat.jsonl ? ['dual-mode JSON Lines stream'] : []),
+      ...(method.responseKind === ResponseKind.json
         ? []
-        : [
-            shape(
-              UnwritableShapeKind.nonJsonRequestBody,
-              `request body sent as ${requestMediaType}`,
-            ),
-          ]),
-      ...(responseMediaType === null || isJsonMediaType(responseMediaType)
+        : [`dual-mode stream whose non-streaming response is not JSON (${method.responseKind})`]),
+      ...(method.responseEnvelopeProperty === null
         ? []
-        : [
-            shape(
-              UnwritableShapeKind.nonJsonResponse,
-              `success response sent as ${responseMediaType}`,
-            ),
-          ]),
+        : ['dual-mode stream whose non-streaming response is unwrapped from an envelope']),
+      ...this.listDiscriminatorReasons(method, discriminator),
     ];
   }
 
   /**
-   * Lists the query and path parameters written with `content` instead of `style`, which OpenAPI
+   * Says why a dual-mode method's discriminator cannot switch it: it is no params field, or it is
+   * not a boolean, which the split types would retype `boolean` against the spec (UNCONFIRMED).
+   *
+   * @param method - the method.
+   * @param discriminator - its `param_discriminator`.
+   * @returns the reason, or none.
+   */
+  private listDiscriminatorReasons(method: IMethodModel, discriminator: string): string[] {
+    const field = findDiscriminatorField(method, discriminator);
+    if (field === undefined) {
+      return [`param_discriminator ${discriminator} is not a params field`];
+    }
+    const isBoolean =
+      field.type.kind === TypeReferenceKind.primitive &&
+      field.type.primitive === PrimitiveKind.boolean;
+    return isBoolean ? [] : [`param_discriminator ${discriminator} is not a boolean`];
+  }
+
+  /**
+   * Lists a paginated method whose body is multipart (F15). Its page is requested through
+   * `requestAPIList` with plain options, which `multipartFormRequestOptions` cannot wrap, so the
+   * body would be sent as JSON: code that compiles and cannot work (P1). A paginated binary, text
+   * or form-urlencoded body is written, because its plain options already carry it.
+   */
+  private listPaginatedUploadShapes(
+    method: IMethodModel,
+    shape: MethodShapeFactory,
+  ): IUnwritableShape[] {
+    return method.pagination !== null && method.requestEncoding === RequestEncoding.multipart
+      ? [
+          shape(
+            UnwritableShapeKind.paginatedMultipartBody,
+            `paginated request body sent as ${method.requestMediaType ?? ''}, which the page request does not encode`,
+          ),
+        ]
+      : [];
+  }
+
+  /**
+   * Lists the query, path and header parameters written with `content` instead of `style`, which OpenAPI
    * sends as one string of that media type; the runtime writes a query object as bracketed keys
    * and a path parameter through `encodeURIComponent`, so sending one would be a silent
-   * mis-encoding (P1, F19). A header parameter is refused whatever its serialisation
-   * (`paramsLocation`).
+   * mis-encoding (P1, F19). A header parameter is sent through `toString()`, which would write an object as
+   * `[object Object]`, so it is refused the same way. A query parameter with `application/json`
+   * content is written, sent `JSON.stringify`d (ruling M2-Q46, D79), so it is not listed. Nor is a
+   * header the client sends on every request (`isHeaderSentByMethod`, OD-59): the method never sends it.
    */
   private listContentParameterShapes(
     method: IMethodModel,
@@ -188,10 +306,13 @@ export class MethodShapeService {
   ): IUnwritableShape[] {
     return method.parameters
       .filter(
-        ({ location, contentMediaType }) =>
-          (location === ParameterLocation.query || location === ParameterLocation.path) &&
-          contentMediaType !== null,
+        (parameter) =>
+          (parameter.location === ParameterLocation.query ||
+            parameter.location === ParameterLocation.path ||
+            isHeaderSentByMethod(parameter)) &&
+          parameter.contentMediaType !== null,
       )
+      .filter((parameter) => !isJsonContentQuery(parameter))
       .map(({ location, wireName, contentMediaType, specPointer }) =>
         shape(
           UnwritableShapeKind.contentSerialisedParameter,
@@ -202,94 +323,8 @@ export class MethodShapeService {
   }
 
   /**
-   * Lists the path parameters that are a list or an object: a URL segment is one scalar, and no
-   * Stainless source says how a list or an object is serialised into one, so the writer refuses it
-   * rather than invent a serialisation (F19). A path parameter the SDK fills in is a constant.
-   */
-  private listPathTypeShapes(
-    method: IMethodModel,
-    shape: MethodShapeFactory,
-    scope: ITypeScope,
-  ): IUnwritableShape[] {
-    return method.parameters
-      .filter(({ location }) => location === ParameterLocation.path)
-      .flatMap(({ wireName, type, specPointer }) => {
-        const nonScalar = this.describeNonScalarType(type, scope.definitions, new Set());
-        return nonScalar === null
-          ? []
-          : [
-              shape(
-                UnwritableShapeKind.pathParameterType,
-                `path parameter ${wireName} is ${nonScalar}, which no URL segment carries without a serialisation Stainless does not document`,
-                specPointer,
-              ),
-            ];
-      });
-  }
-
-  /**
-   * Says whether a type is a list or an object, following a reference to a declared model and its
-   * aliases to what it is.
-   *
-   * @param type - the type.
-   * @param definitions - every declared model, by name.
-   * @param visited - the models already followed, which ends an alias cycle.
-   * @returns `a list`, `an object`, or `null` for a scalar, an enum, a model that is not found and
-   *   anything else a URL segment can hold.
-   */
-  private describeNonScalarType(
-    type: TypeReference,
-    definitions: ReadonlyMap<string, IModelDefinition>,
-    visited: Set<string>,
-  ): string | null {
-    if (type.kind === TypeReferenceKind.array) {
-      return 'a list';
-    }
-    if (type.kind === TypeReferenceKind.object) {
-      return 'an object';
-    }
-    if (type.kind === TypeReferenceKind.union) {
-      return (
-        type.variants
-          .map((variant) => this.describeNonScalarType(variant.type, definitions, new Set(visited)))
-          .find((described) => described !== null) ?? null
-      );
-    }
-    return type.kind === TypeReferenceKind.model
-      ? this.describeNonScalarModel(type.name, definitions, visited)
-      : null;
-  }
-
-  /**
-   * Says whether a declared model is a list or an object, following its alias to its target.
-   *
-   * @param name - the model's name.
-   * @param definitions - every declared model, by name.
-   * @param visited - the models already followed, which ends an alias cycle.
-   * @returns `a list`, `an object`, or `null` for a scalar, an enum or a model that is not found.
-   */
-  private describeNonScalarModel(
-    name: string,
-    definitions: ReadonlyMap<string, IModelDefinition>,
-    visited: Set<string>,
-  ): string | null {
-    const definition = definitions.get(name);
-    if (definition === undefined || visited.has(name)) {
-      return null;
-    }
-    visited.add(name);
-    if (definition.aliasOf !== null) {
-      return this.describeNonScalarModel(definition.aliasOf, definitions, visited);
-    }
-    return definition.nonObjectType === null
-      ? 'an object'
-      : this.describeNonScalarType(definition.nonObjectType, definitions, visited);
-  }
-
-  /**
    * Lists the parameters the writer cannot place: params, or constants the SDK fills in, sent in a
-   * header or a cookie, which the parity adaptation keeps out until M2 (F10, F19). A positional
-   * header or cookie parameter is one of them.
+   * cookie (F19, phase 2). A positional cookie parameter is one of them.
    */
   private listParameterShapes(method: IMethodModel, shape: MethodShapeFactory): IUnwritableShape[] {
     const { parameters } = method;
@@ -300,7 +335,7 @@ export class MethodShapeService {
         .map(({ location }) => location),
     ];
     const unplacedLocations = [...new Set(sentLocations)].filter(
-      (location) => location !== ParameterLocation.path && !paramsArgumentByLocation.has(location),
+      (location) => !isParamsLocationWritten(location),
     );
     return unplacedLocations.length === 0
       ? []
@@ -348,14 +383,19 @@ export class MethodShapeService {
 
   /**
    * Lists the names a method's own code would use that this method leaves free: `params`, `body`
-   * and `query` when the params argument is neither of them and is not destructured.
+   * and `query` when the params argument is neither of them and is not destructured. A destructured
+   * `params` argument declares `body` only for a `...body` rest of body fields, so a body sent whole,
+   * positional or from its own params field (CF-M2c 1), may be named `body` beside it; a body
+   * spread into its variants (`findSpreadBodyUnion`) is that `...body` rest, so it is not.
    */
   private listFreeArgumentNames(method: IMethodModel): string[] {
     const fields = method.parameters.filter(isParamsField);
     const locations = listParamsLocations(method.parameters, method.paramsComposedModels);
     const [location] = locations;
     if (isParamsDestructured(locations, fields)) {
-      return [];
+      const isBodySentWhole =
+        method.bodyParameterName !== null && findSpreadBodyUnion(method) === null;
+      return isBodySentWhole ? [bodyArgument] : [];
     }
     const argument = location === undefined ? null : paramsArgumentByLocation.get(location);
     return methodLocalNames.filter((name) => name !== argument && name !== 'options');
@@ -364,7 +404,10 @@ export class MethodShapeService {
   /**
    * Lists the params fields that share a name with an earlier one, as a field renamed by
    * `x-stainless-param` to another field's name would: the params type would hold one key twice
-   * (F21, UNCONFIRMED how Stainless resolves it).
+   * (F21, UNCONFIRMED how Stainless resolves it). A query field and a body field of one name never
+   * reach it: the written model keys them `query_<name>` and `body_<name>`
+   * (`ParamsFieldNamingService`, TS-3), so only a duplicate TS-3 cannot name is listed, such as two
+   * fields in one location, or one in the path or a header.
    */
   private listDuplicateFieldShapes(
     method: IMethodModel,

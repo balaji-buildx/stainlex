@@ -1,0 +1,20 @@
+fixture: client-core
+description: 'F12 acceptance 4: a 500 with x-should-retry false is not retried, and a 400 with x-should-retry true is.'
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards/c1
+    responses:
+      - { action: respond, status: 500, headers: { x-should-retry: 'false' } }
+      - { action: respond, status: 400, headers: { x-should-retry: 'true' } }
+      - { action: respond, status: 200, body: { id: c1 } }
+calls:
+  - { target: cards.retrieve, args: { card_id: c1 }, mode: await }
+  - { target: cards.retrieve, args: { card_id: c1 }, mode: await }
+expect:
+  requests:
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+  outcomes: [{ error: { kind: status, status: 500 } }, { result: { id: c1 } }]
+divergences: []

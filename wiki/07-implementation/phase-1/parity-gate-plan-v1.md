@@ -220,3 +220,180 @@ The v1 text above is kept. These changes came out of building M0:
   No in-scope `api.md` name is one of these. The generated M1 surface does write union variants as
   namespace members (`export namespace ContentBlock`). The acme `exported-type-names.json` that pins all
   three rules stays Task 33's (R17).
+
+## 12. Amendment, 2026-11-06 (M2a step 0)
+
+This amends §5 and §10. `dropBoundsExcludingZero`, listed in §10 as a third adaptation removed at M2, is already
+gone: M1b Task 44 removed it (§11), and `test/parity/anthropic-0.85.0/adaptations.ts` holds no such name. §5's
+M2 goal therefore has no adaptation left to remove for bounds.
+
+## 13. Amendments during M2a (2026-11-07)
+
+This amends §5, §10 and §11. It supersedes the "42 / 3" tally that the M2a plans quote as the end-of-M2a
+count (OD-9, OD-44). M2b's amendments are §14.
+
+- **`stripHeaderParameters` is removed** (M2a protocol task 49). Header parameters are written as optional
+  params, so `adaptations.ts` names no adaptation, and `adaptations.spec.ts` asserts that list is empty. §11's
+  "stays until M2" and §5's M2 goal for it are met.
+- **`Milestone.m2a` exists and `currentMilestone` is `m2a`** (client task 23, rule X6). Four cases name it:
+
+  | Case | How it came to `m2a` |
+  |---|---|
+  | `wire.models.retrieve.raw-response` | Client task 23, promoted from planned work (F18). Both SDKs call `.withResponse()` and the `result` aspect compares `{ status, data }`. |
+  | `wire.models.retrieve.request-id` | Client task 23, new. `needsRealConfig`, so it is skipped: the real SDK reads `request-id` and the generated runtime reads `x-request-id` (M2-Q15, UNCONFIRMED). |
+  | `wire.models.retrieve.stainless-headers` | Client task 32, promoted from M2. It passes after OD-42: `X-Stainless-Timeout` is sent only for a call or method timeout, as in the recorded real request. |
+  | `wire.models.retrieve.user-agent` | Client task 32, promoted from M2. `<client class>/JS ` exactly, the version by presence (N4). |
+
+  Task 55 promotes no case. `wire.models.list.page-result` stays at `m2` as an expected failure: the derived
+  config has no `pagination` block (owner: the parity gate's M2 widening, in pending work).
+- **Final M2a tally: 43 passed, 3 skipped (OD-9, OD-44).** This is the run on the `m2a-runtime` tip `51741e2`
+  after `pnpm build`: `npx vitest run --project parity`, 3 files, 46 tests, 43 passed and 3 skipped. Case by
+  case, from the 42 passed and 2 skipped at the M1b close (§11):
+  - **+1 passed:** `adaptations.spec.ts` (task 49) is a new test beside `parity-workspace.spec.ts`, which
+    already counted.
+  - **+1 skipped:** `request-id`, as above. Of the 3 skips, two are the M2 `needsRealConfig` cases
+    `auth-headers` and `api-headers`.
+  - **No change from promotions.** An expected failure also counts as passed, so the four `m2a` cases did not
+    move the count (CP6).
+  - So the plan's "42 / 3" was stale: it omitted `adaptations.spec.ts`. The M2a plan pages carry a dated note
+    that points here.
+- **Not final for the branch.** The tally is whatever the branch shows after the M2a to M2b integration
+  (OD-38) and the OD-42 fix. M2b's retired refusal cases take it to 39 / 3 (OD-44); §14 explains that change.
+
+**Dated note, 2026-11-07 (M2a protocol task 57, the M2a close).** Rerun on branch `m2a-lane-b-57` (from the
+`m2a-runtime` tip `cc5200bb`, which adds client task 34's logging over `51741e2`) after `pnpm build`:
+`npx vitest run --project parity --maxWorkers=2`, 3 files, 46 tests, **43 passed and 3 skipped**. No change
+from the tally above: task 34 adds no parity case and moves none. `stainless-headers`, `user-agent` and
+`raw-response` pass; `request-id`, `auth-headers` and `api-headers` are the three skips; `page-result` is
+still an expected failure at `m2`, and `adaptations` is empty. The brief's pin that `page-result` passes at
+M2a is not met; its owner is in pending work. `stripHeaderParameters` no longer appears in `packages/` or
+`test/`.
+
+## 14. Amendments during M2b (2026-11-07)
+
+This amends §5, §11 and §13. It explains the M2b tally that §13 left open (OD-44).
+
+- **Final M2b tally: 39 passed, 3 skipped (OD-44).** This is the task 87 proof run at `e66d194`, parity unfiltered
+  (so `build.adapted` is included), on the M2b branch with both M2a merges (`283983c`, `40831a7`). The second
+  M2a merge did not change the figure. Before and after the Bun fix, the run is the same. Case by case, from
+  §13's 43 passed and 3 skipped at the M2a close:
+  - **-4 passed:** the refusals that tasks 69 and 73 retired. M2a still had four `refuse.*` cases, for multipart,
+    binary, streaming and JSON Lines. M2b replaced them with four wire cases and removed the refusals: 43 to 41 at
+    task 69, then to 39 at task 73. `m0RefuseCases` is now empty.
+  - **+2 promotions, no change in count:** `wire.models.retrieve.stainless-headers` and
+    `wire.models.retrieve.user-agent` moved from the M2 expected failures to the M2a must-pass group (client task
+    32). They now run and pass. An expected failure already counted as passed, so the count did not move (CP6).
+  - **Skipped (3), unchanged:** `wire.models.retrieve.request-id`, `auth-headers` and `api-headers`, which need the
+    real config.
+- **The 39 passed**, by group:
+
+  | Group | Count | Cases |
+  |---|---|---|
+  | M0 | 19 | the 18 `wire.models.*` cases and `build.adapted-passes-own-tests` |
+  | M1 | 6 | the messages and batches wire cases, `surface.api-md-type-names` and `surface.acronym-casing` |
+  | M2a | 3 | `raw-response`, `stainless-headers` and `user-agent` (`request-id` is skipped) |
+  | M2b | 4 | `wire.beta.files.upload.multipart`, `wire.beta.files.download.binary`, `wire.messages.create.streaming` and `wire.messages.batches.results.jsonl` |
+  | M2 expected failures | 2 | `wire.models.list.page-result` and `compile.real-api-resources-tests` |
+  | M3 expected failures | 2 | `wire.all-33-methods` and `surface.check-2-diff` |
+  | Workspace and adaptations | 3 | `parity-workspace.spec.ts` (2) and `adaptations.spec.ts` (1) |
+
+- **`wire.models.list.page-result` is still an expected failure at `m2`.** The derived config has no `pagination`
+  block. Owner: the parity gate's M2 widening, held by M2a Task 55 in
+  [M2b close: pending work](../../05-roadmap/pending-work-m2b-close.md) (section 5).
+- **Derivation log.** The integration report found no entry for the merged 39 / 3. A dated entry now sits at the end
+  of `test/parity/anthropic-0.85.0/derivation-log.md` (task 86 part 2).
+
+## 15. Amendments during M2c (2026-11-07)
+
+This amends §2, §5 and §11. It follows §14, the M2b amendments (OD-51.3).
+
+- **The pinned fetch is widened (M2c task 101, OD-45).** `pnpm parity:fetch` now also fetches two pinned sources.
+  It downloads only what is pinned, and keeps a cached file whose SHA-256 already matches.
+  - **Anthropic's repository at tag `sdk-v0.85.0`:** 68 files under `tests/`, `scripts/`, the root `tsconfig*.json`,
+    `tsc-multi.json` and `.github/workflows/ci.yml`. They are pinned in `anthropic-0.85.0/reference.json` `tests`.
+  - **`cloudflare-typescript` at `6dbe1fc4`:** 89 files that tasks 111 to 114 read. They are pinned in
+    `cloudflare-typescript/reference.json`.
+
+  The pins were taken once, by the one sanctioned run. That run listed each commit's tree through `api.github.com` and
+  read content from `raw.githubusercontent.com` at the full commit SHA. It checked each file against the listing's git
+  blob hash before writing its SHA-256. From now on the fetch reads only the pinned files and refuses any mismatch.
+  The observed rows are on [TypeScript output observed](../../03-stainless-reference/typescript-output-observed.md),
+  "M2c evidence from the pinned fetch". This replaces §2's "the SDK's tests are fetched only at M2" with the pinned
+  scope above.
+- **The compile case is real (TS-1).** `compile.real-api-resources-tests` leaves the planned cases and becomes an
+  `ICompileCase`, due at `M2`, still an expected failure. `CompileRunner` runs it in four steps.
+  1. It builds `compile.stainless.yml` (the full derivation, every `api.md` heading; the derivation log's "Compile
+     config") through the real CLI with `--skip-tests`.
+  2. It copies the pinned `tests/api-resources` files and `tests/lib/mock-fetch.ts` into a fresh temporary directory.
+  3. It compiles them with `tsc --noEmit` under the SDK's own tsconfig, plus `paths` for `@anthropic-ai/sdk` and
+     `@anthropic-ai/sdk/*` into the SDK's `src` and the workspace's `@types/jest` and `@types/node`.
+  4. It writes `compile-outcome.json` in the scratch directory.
+
+  The listing gives 12 files under `tests/api-resources`. 9 are compiled, and 3 are excluded by name and named in the
+  output: `MessageStream.test.ts` and `BetaMessageStream.test.ts` (hand-written `src/lib` helpers, F37), and
+  `completions.test.ts` (OD-51.1: `client.completions` has no `api.md` heading, so the derivation has no such resource).
+  - **Deviation from "beside the SDK", with the reason.** The temporary directory sits outside the repository. When a
+    `paths` target is missing, `tsc` falls back to `node_modules`, and inside the repository it found the installed
+    real SDK's `internal/builtin-types.d.ts`. The first in-repo run hid four errors that way. The runner now lists the
+    compiled files and fails if any comes from an installed copy of the package.
+  - **`--skip-tests`.** The full derivation's own generated tests fail on 3 of 66 tests against Prism: `422` on
+    `beta.messages.create`, `beta.messages.count_tokens` and `beta.messages.batches.create` with all optional
+    parameters. A failed check writes no SDK, so the compile case skips them. The SDK's type-check still runs. The
+    build case owns generated tests.
+  - **`<pkg>/internal/builtin-types` (amendment 6).** The real repository resolves it through its root
+    `tsconfig.json` `paths` (`@anthropic-ai/sdk/*` maps to `./src/*`), not through `exports` (AN-M2c 4). The compile
+    case does the same, so the import resolves exactly when the generated `src/internal/builtin-types.ts` exists.
+
+**The measurement (2026-11-07, fix round 1: branch `m2c-lane-f-101` rebased on `0b9d21e4`, after OD-51.1).** The
+build did not refuse: there are no Error or Fatal diagnostics and it exits 0. The compile reports **27 errors in 8
+files**. Grouped by owner:
+
+| Owner | Errors | TypeScript code and files | What is missing |
+|---|---|---|---|
+| **M2c task 135** | 22 | TS2353 in `models`, `messages/batches`, `beta/files`, `beta/models`, `beta/messages/batches`, `beta/skills/skills` and `beta/skills/versions` test files | The request option `path`: every `request options and params are passed correctly` test passes `{ path: '/_stainless_unknown_path' }`, and the generated `RequestOptions` has no `path` |
+| **M2c task 135** | 4 | `tests/lib/mock-fetch.ts`: TS2307 (one), and TS7006 and TS1361 ×2, which follow from it (UNCONFIRMED that they clear with it) | `src/internal/builtin-types.ts` with `Fetch`, `RequestInfo`, `RequestInit` and `Response` |
+| **new** (controller) | 1 | TS2353 in `messages/batches.test.ts`, test `cancel: request options instead of params are passed correctly` | The generated `batches.cancel` takes a `BatchCancelParams` argument holding the spec's `anthropic-version` header, where the real SDK takes request options only. This is M2a protocol task 49's header form meeting a spec header the real config presumably sets client-wide (UNCONFIRMED) |
+
+No error is owned by an M2b step. M2c tasks 108 to 110 (`XParam`) show no error here, because the tests pass literal
+values and never name a `Param` type (a grep of the compiled files finds no `Param`). Task 108 starts from this table.
+The first measurement, before OD-51.1 and on `923d9e2f`, was 29 errors in 9 files: the same 27, plus 2 TS2339 in
+`completions.test.ts`, which the exclusion removes.
+
+**Parity tally: 49 passed, 3 skipped,** from `npx vitest run --project parity --maxWorkers=2` after `pnpm build`, on
+the rebased branch, which holds M2b task 87. That is **+10 on task 87's 39 / 3** (§14), not the brief's +5. The
+changes:
+- **+3, the brief's tests in `compile-runner.spec.ts`:** `the compile case reads 12 test files, compiles 9 and
+  excludes 3 by name` (OD-51.1 changed the counts), `an outcome with 0 errors passes`, and `an outcome with errors
+  reports them by TypeScript code and file`.
+- **+2, the brief's refusals in `parity-workspace.spec.ts`:** a missing test-file copy, and a test file whose hash
+  differs. Both name `pnpm parity:fetch`.
+- **+3, not in the brief: `pinned-source.spec.ts`,** the offline tests of the pin logic.
+  - Include rules keep only the matching blobs.
+  - The git blob hash check.
+  - The two hosts and the commit-pinned URLs.
+- **+2, fix round 1, also in `pinned-source.spec.ts`:** a pin writes nothing when any listed file fails its git blob
+  hash, and nothing from a truncated listing (review finding 2).
+- **0 from the compile case:** it was a planned expected failure and is still one.
+
+**Dated note, 2026-11-08 (M2c task 110, the compile-case re-measure after Task 135).** Rerun on branch
+`m2c-lane-i-110`, rebased on `m2c-typescript` `a05cd3b4` (which holds Task 135 and the compile-harness fix
+`66c80926`), after `pnpm build`: the compile case reports **0 errors**, 9 files compiled and no refusal. It passes,
+as a must-pass case at M2c. Task 110 (the `XParam` index re-exports, `XParam`'s own nested namespace and the alias
+Param form, OD-64) moved none of the 27 errors measured above, as OD-45 item 4 expected, because the compiled tests
+never name a `Param` type. Task 135 cleared them. The first re-measure, before the rebase, still read 27 errors in 8
+files. Parity tally on the rebased run: 49 passed, 3 skipped.
+
+**Dated note, 2026-11-08 (M2c task 137, the M2 proof; D64, TS-14, OD-75).** `currentMilestone` is now `M2`. On
+`m2c-lane-a-137` (from `79ff1c5e`), after `pnpm build`, `npx vitest run --project parity --maxWorkers=2`: 52 tests, **49
+passed, 0 failed, 3 skipped**; `adaptations` is empty and the three `needsRealConfig` cases are skipped. From task 87's
+39 / 3 (§14):
+- **+10 passed:** task 101's tests (3 `compile-runner`, 2 `parity-workspace`, 5 `pinned-source`), as above.
+- **0:** `compile.real-api-resources-tests` was an expected failure (counted passed) and now passes, 9 files, 0 errors.
+- **0: `wire.models.list.page-result`,** an `m2` expected failure (counted passed), is now must-pass and passes. It first
+  failed (48 / 1 / 3): the derived `stainless.yml` had no `pagination` block (§13, §14). OD-75 derives one from the
+  reference SDK's `Page` (`src/core/pagination.ts`): a `cursor` scheme `page` with `after_id` / `before_id` as the
+  next / previous cursor params, `last_id` / `first_id` as the cursor fields, `data` as items and `has_more` as
+  `has_next_page`; `models.list` is `paginated: page`. No other case moved. Detail in `derivation-log.md`; the full
+  proof record is in the [M2 design appendix](m2-design-appendix-v1.md), "M2 proof".
+
+**Dated note, 2026-11-08 (M2c close, task 139).** The cases promoted in M2c are two. `compile.real-api-resources-tests` went from an expected failure to must-pass at 0 errors (task 135, `08961cd2`), and `wire.models.list.page-result` passed once OD-75 derived the `pagination` block (`14287f47`). The tally stays task 137's 49 / 0 / 3, and CP4's planned 44 / 3 (+5) is superseded by the +10 above (OD-44). Task 138's benchmark records itself on the [M1b benchmark page](m1b-benchmark-v1.md), not here.

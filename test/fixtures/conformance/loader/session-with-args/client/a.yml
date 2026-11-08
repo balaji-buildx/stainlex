@@ -1,0 +1,8 @@
+fixture: basic
+description: A session call with arguments.
+client: {}
+routes: []
+calls:
+  - { target: realtime.connect, args: { id: x }, mode: webSocketSession, session: [{ close: 1000 }] }
+expect: { requests: [], outcomes: [{}] }
+divergences: []

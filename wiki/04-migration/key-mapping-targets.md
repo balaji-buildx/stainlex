@@ -48,8 +48,8 @@ target. It never silently produces no output.
 |---|---|---|---|---|
 | `targets.*.edition` | honoured | [F3](../02-spec/f03-editions.md) | 1 | For example `typescript.2025-10-10`. A missing value means the oldest target edition, with no cascade from the top level. |
 | `targets.*.production_repo` | honoured | [F37](../02-spec/f37-custom-code-preservation.md) | 2 | `org/repo`, `org/repo#branch`, or `null`. The `#branch` suffix sets the release branch. |
-| `targets.*.readme_title` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | |
-| `targets.*.screencast` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | |
+| `targets.*.readme_title` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | The TypeScript README heading is `<Title> API Library`; a title already ending in `API Library` is kept as written (**UNCONFIRMED**: whether the config holds the name or the whole heading; M2c task 132). |
+| `targets.*.screencast` | honoured | [F34](../02-spec/f34-readme-and-repo-scaffolding.md) | 1 | Rendered as a `<video>` element under the TypeScript README's title (**UNCONFIRMED** against how Stainless embeds it; M2c task 132). |
 | `targets.*.skip` | honoured | [F20](../02-spec/f20-target-contract.md) | 1 | |
 | `targets.*.keep_files` | honoured | [F37](../02-spec/f37-custom-code-preservation.md) | 2 | Paths that regeneration never deletes or overwrites. |
 | `targets.*.publish.github.release_assets` | honoured | [F39](../02-spec/f39-publishing.md) | 2 | |

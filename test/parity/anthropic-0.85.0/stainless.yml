@@ -7,9 +7,25 @@ environments: { production: https://api.anthropic.com }
 client_settings:
   opts:
     api_key: { type: string, read_env: ANTHROPIC_API_KEY }
+  default_timeout: 600000
+  default_headers: { anthropic-version: '2023-06-01' }
 custom_casings:
   pdf: { initialism: true }
   json: { initialism: true }
+# The reference SDK's `Page` (src/core/pagination.ts): `after_id` / `before_id` from `last_id` / `first_id`.
+pagination:
+  - name: page
+    type: cursor
+    request:
+      after_id: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+      before_id:
+        { type: string, x-stainless-pagination-property: { purpose: previous_cursor_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }
+      first_id:
+        { type: string, x-stainless-pagination-property: { purpose: previous_cursor_field } }
+      last_id: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
 resources:
   messages:
     models:
@@ -61,7 +77,7 @@ resources:
       message_stop_event: MessageStopEvent
       content_block_delta_event: ContentBlockDeltaEvent
     methods:
-      create: post /v1/messages
+      create: { endpoint: post /v1/messages, streaming: { param_discriminator: stream } }
       count_tokens: post /v1/messages/count_tokens
     subresources:
       batches:
@@ -70,6 +86,7 @@ resources:
           message_batch_individual_response: MessageBatchIndividualResponse
         methods:
           retrieve: get /v1/messages/batches/{message_batch_id}
+          results: get /v1/messages/batches/{message_batch_id}/results
   models:
     models:
       capability_support: CapabilitySupport
@@ -81,6 +98,14 @@ resources:
       thinking_types: ThinkingTypes
     methods:
       retrieve: get /v1/models/{model_id}
-      list: get /v1/models
+      list: { endpoint: get /v1/models, paginated: page }
+  beta:
+    subresources:
+      files:
+        methods:
+          upload: post /v1/files
+          download: get /v1/files/{file_id}/content
 targets:
-  typescript: { package_name: '@anthropic-ai/sdk' }
+  typescript:
+    package_name: '@anthropic-ai/sdk'
+    options: { browser: { state: dangerous_allow } }

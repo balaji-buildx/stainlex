@@ -1,0 +1,22 @@
+organization: { name: conformance }
+environments:
+  production: https://api.conformance.invalid
+streaming:
+  on_event:
+    - { data_starts_with: '[DONE]', handle: done }
+    - { kind: fallthrough, handle: yield }
+resources:
+  messages:
+    models: { message: Message, message_event: MessageEvent }
+    methods:
+      create:
+        endpoint: post /messages
+        streaming: { param_discriminator: stream }
+  batches:
+    models: { batch_result: BatchResult }
+    methods:
+      results:
+        endpoint: get /batches/{batch_id}/results
+        streaming: { type: jsonl, param_discriminator: null }
+targets:
+  typescript: { package_name: conformance-streaming }

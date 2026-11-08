@@ -5,8 +5,8 @@ import type { IJsonReport } from '../interfaces/i-json-report.js';
 import { diagnosticSchema, nullValueSchema } from './diagnostic.schema.js';
 
 /**
- * The published schema of the `--format json` result (F42, acceptance 5), which
- * `stainlex schema --result` prints.
+ * The published schema of the `build` and `lint` `--format json` result (F42, acceptance 5), one of
+ * the results `stainlex schema --result` prints (`resultSchema`).
  *
  * @remarks
  * - Typed as `JSONSchemaType<IJsonReport>`, so the compiler refuses a schema that drifts from the

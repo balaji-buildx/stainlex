@@ -3,6 +3,7 @@ import { Ajv } from 'ajv';
 
 import type { IOpenapiModule } from './interfaces/i-openapi-module.js';
 import type { ISpecCombinerParts } from './interfaces/i-spec-combiner-parts.js';
+import type { ISpecLoaderParts } from './interfaces/i-spec-loader-parts.js';
 import type { IRemoteDocumentFetcher } from './ports/remote-document-fetcher.port.js';
 import { ComponentPlacementService } from './services/component-placement.service.js';
 import { InputHashService } from './services/input-hash.service.js';
@@ -49,6 +50,7 @@ export function createOpenapiModule(
 ): IOpenapiModule {
   const ajv = new Ajv({ allowUnionTypes: true, allErrors: true });
   const specPointerService = new SpecPointerService();
+  const transformTargetService = new TransformTargetService(specPointerService);
   const specDiagnosticService = new SpecDiagnosticService();
   const specParserService = new SpecParserService(
     yamlSourceService,
@@ -76,27 +78,49 @@ export function createOpenapiModule(
   return {
     specLoaderService: new SpecLoaderService({
       specParserService,
-      specValidationService: new SpecValidationService(
-        ajv,
-        specDiagnosticService,
-        specPointerService,
-      ),
-      specBundlerService: createSpecBundlerService(stageParts, referenceBoundaryService),
-      swagger2UpgradeService: createSwagger2UpgradeService(stageParts),
-      specCombinerService: createSpecCombinerService(stageParts),
-      specTransformService: createSpecTransformService(stageParts),
-      originMappedPositionIndexService: stageParts.originMappedPositionIndexService,
       openApiNormaliserService: new OpenApiNormaliserService(referenceResolverService),
-      specConstructReportService: new SpecConstructReportService(
-        specDiagnosticService,
-        specPointerService,
-      ),
-      specDiagnosticService,
+      ...createSpecLoaderParts(ajv, stageParts, referenceBoundaryService, transformTargetService),
     }),
     referenceResolverService,
     inputHashService: new InputHashService(),
     specPointerService,
-    transformTargetService: new TransformTargetService(specPointerService),
+    transformTargetService,
+  };
+}
+
+/**
+ * Wires the loader's validation, bundling, upgrade, combination, transform and report stages around
+ * the shared stage services.
+ *
+ * @param ajv - the schema validator the validation stage compiles with.
+ * @param stageParts - the services the loader's stages share.
+ * @param referenceBoundaryService - confines each root's local references (D51).
+ * @param transformTargetService - resolves the nodes a transform names; the module's one instance.
+ * @returns the loader's parts other than the parser and the normaliser, which the caller supplies.
+ */
+function createSpecLoaderParts(
+  ajv: Ajv,
+  stageParts: Omit<ISpecCombinerParts, 'specTopLevelMergeService'>,
+  referenceBoundaryService: ReferenceBoundaryService,
+  transformTargetService: TransformTargetService,
+): Omit<ISpecLoaderParts, 'specParserService' | 'openApiNormaliserService'> {
+  const { specPointerService, specDiagnosticService } = stageParts;
+  return {
+    specValidationService: new SpecValidationService(
+      ajv,
+      specDiagnosticService,
+      specPointerService,
+    ),
+    specBundlerService: createSpecBundlerService(stageParts, referenceBoundaryService),
+    swagger2UpgradeService: createSwagger2UpgradeService(stageParts),
+    specCombinerService: createSpecCombinerService(stageParts),
+    specTransformService: createSpecTransformService(stageParts, transformTargetService),
+    originMappedPositionIndexService: stageParts.originMappedPositionIndexService,
+    specConstructReportService: new SpecConstructReportService(
+      specDiagnosticService,
+      specPointerService,
+    ),
+    specDiagnosticService,
   };
 }
 
@@ -190,15 +214,17 @@ function createSpecCombinerService(
  *
  * @param parts - the services the loader's stages share; the transforms use the pointer service
  *   and the origin mapper, which keeps every moved node pointing at its source line.
+ * @param transformTargetService - resolves the nodes a transform names; the module's one instance.
  * @returns the transform stage.
  */
 function createSpecTransformService(
   parts: Omit<ISpecCombinerParts, 'specTopLevelMergeService'>,
+  transformTargetService: TransformTargetService,
 ): SpecTransformService {
   const { specPointerService, originMappedPositionIndexService } = parts;
   return new SpecTransformService(
     new TransformCommandService(
-      new TransformTargetService(specPointerService),
+      transformTargetService,
       new TransformEditService(specPointerService, originMappedPositionIndexService),
       specPointerService,
     ),

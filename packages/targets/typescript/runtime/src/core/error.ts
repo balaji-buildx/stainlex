@@ -1,3 +1,5 @@
+import { requestIDHeader } from '../internal/headers';
+
 /**
  * The root of every error this SDK throws.
  *
@@ -17,11 +19,17 @@ export class APIError<
   readonly headers: THeaders;
   /** The failed response's body, parsed from JSON; `undefined` when it had none or it was not JSON. */
   readonly error: TError;
+  /**
+   * The failed response's request ID, from its `x-request-id` header: `null` when the response did not
+   * send one, and `undefined` when no response arrived.
+   */
+  readonly requestID: string | null | undefined;
 
   constructor(status: TStatus, error: TError, message: string | undefined, headers: THeaders) {
     super(APIError.makeMessage(status, error, message));
     this.status = status;
     this.headers = headers;
+    this.requestID = headers?.get(requestIDHeader);
     this.error = error;
   }
 

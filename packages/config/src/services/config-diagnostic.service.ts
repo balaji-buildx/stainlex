@@ -83,6 +83,27 @@ export class ConfigDiagnosticService {
   }
 
   /**
+   * Records `organization.upload_spec`, which in Stainless published the spec to Stainless storage
+   * so CI could fetch it for the mock tests (F35, OD-52; key mapping, config).
+   *
+   * @param collector - the run's collector.
+   * @param location - the `upload_spec` key.
+   * @remarks
+   * The key is still honoured, as "bundle the spec" (TS-12, P8): the Note states that local
+   * meaning, whatever the value.
+   */
+  reportHostedSpecUpload(collector: DiagnosticCollector, location: IConfigLocation): void {
+    collector.add(
+      this.build(
+        'Migration/HostedServiceKey',
+        DiagnosticSeverity.note,
+        location,
+        'organization.upload_spec published the spec to Stainless storage for CI mock tests; stainlex uploads nothing and bundles the spec into the SDK as scripts/mock-spec.json, whatever the value.',
+      ),
+    );
+  }
+
+  /**
    * Records a `generator_version` in a workspace file stainlex does not read it from.
    *
    * @param collector - the run's collector.
@@ -151,6 +172,54 @@ export class ConfigDiagnosticService {
       fix: isReplacementSet
         ? `Move what ${keyPath} still needs into ${replacement}, then delete ${keyPath}.`
         : `Rename ${keyPath} to ${replacement}.`,
+    });
+  }
+
+  /**
+   * Records the deprecated `targets.node` target (F21, compatibility mode §5).
+   *
+   * @param collector - the run's collector.
+   * @param location - the `targets.node` key.
+   * @param isTypescriptSet - whether the file also sets `targets.typescript`.
+   * @param droppedEdition - the `targets.node.edition` that is not carried to `targets.typescript`,
+   *   or `null` when none is written or nothing is renamed. It is named in the Warning, because the
+   *   renamed target resolves to the oldest `typescript` edition instead (P1: never dropped silently).
+   * @remarks
+   * Alone, `targets.node` is a Warning: it is read as `targets.typescript`. Beside
+   * `targets.typescript` it is a Fatal, because stainlex cannot tell which block is meant, and
+   * unlike a deprecated key neither may silently win. The Fatal is only recorded here: the build
+   * stops on it before the SDK model (stage 7), after every other config finding is collected.
+   */
+  reportDeprecatedTarget(
+    collector: DiagnosticCollector,
+    location: IConfigLocation,
+    isTypescriptSet: boolean,
+    droppedEdition: string | null,
+  ): void {
+    if (isTypescriptSet) {
+      collector.add({
+        ...this.build(
+          'Migration/DeprecatedTarget',
+          DiagnosticSeverity.fatal,
+          location,
+          'targets.node and targets.typescript are both set, so stainlex cannot tell which one is meant.',
+        ),
+        fix: 'Move what targets.node still needs into targets.typescript, then delete targets.node.',
+      });
+      return;
+    }
+    const read = 'targets.node is deprecated; it is read as targets.typescript';
+    collector.add({
+      ...this.build(
+        'Migration/DeprecatedTarget',
+        DiagnosticSeverity.warning,
+        location,
+        droppedEdition === null ? `${read}.` : `${read}, without its edition ${droppedEdition}.`,
+      ),
+      fix:
+        droppedEdition === null
+          ? 'Rename targets.node to targets.typescript.'
+          : 'Rename targets.node to targets.typescript and delete its edition.',
     });
   }
 

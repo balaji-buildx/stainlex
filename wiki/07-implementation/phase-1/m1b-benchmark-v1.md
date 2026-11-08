@@ -135,3 +135,61 @@ is now the time of a build that passes its checks. The pruned config leaves out 
 the writer cannot write yet (`Unsupported/NotYetWritten`) and those reaching such a shape through a `$ref`.
 The run before this one, at `92f91ec`, failed 6 tests; the two causes (the mock honouring a `readOnly` only on a
 `$ref` target, and a `not` over `anyOf` alternatives) were fixed in D6.
+
+## M2c re-run (2026-11-08)
+
+The one combined benchmark run of OD-48, taken on the M2c tip at commit `6e9dd0f8` (branch `m2c-typescript`),
+serially, three runs per command (median), under the 6 GiB heap cap, on the same machine as above (13th Gen
+Intel Core i5-13450HX, win32 10.0.26300, Node v24.16.0). The spec, the derived config and the pruning rule are
+unchanged from the sections above. **This run closes M2a Task 58 and M2b Task 88 as well as M2c Task 138**
+(OD-48: one run stands as the exit evidence for all three).
+
+| Command | Methods | Median wall time | Max RSS | M1b run (2026-11-06, `8a64ded`) |
+|---|---|---|---|---|
+| `lint`, full config | 3,645 | 88.5 s | 2,467,952 KB (2.35 GiB) | 92.4 s, 1.89 GiB, 3,645 methods |
+| `build`, pruned config | 3,622 | 409.4 s | 4,484,440 KB (4.28 GiB) | 367.0 s, 3.75 GiB, 3,296 methods |
+
+Lint is 4 s faster and uses 0.46 GiB more. Build is 42 s (12 %) slower and uses 0.53 GiB more, while writing 326
+more methods (3,622 against 3,296) with the M2a to M2c runtime, tests and README writers. The run is serial,
+unlike the provisional first numbers.
+
+**Result.** `buildFailedTargets` is `[]`: the generated TypeScript SDK passes its type-check and its generated
+tests against Prism. The CLI prints no per-test counts; counted by running the same output's Jest suite against
+Prism at `6ec5d164` (round-1 review changes since then shift a few skips): **7,276 passed, 0 failed, 68 skipped**.
+The 68 skips are the OD-79 cases below.
+
+### The 23 methods the build leaves out
+
+3,622 of 3,645 methods are written; the harness prunes **23** (3,645 less 3,622), and the build's 23
+`Endpoint/NotConfigured` notes agree. The lint reports them as 23 `Unsupported/NotYetWritten` errors and 4
+`Security/SchemeNotFound` errors (the 4 operations below on credentials). The pruned count is **reported, not gated**
+(D64). Compared honestly with the bound of at most 9 in the Task 138 brief (design §4.4), **23 is above it**; it is
+also below the 100 of OD-48's wording. Every one is a shape the TypeScript writer refuses on purpose, with an owner
+that is not M2c; none is a surprise failure. The residue the brief expected (5 NDJSON bodies and the undefined
+`pages_upload_token`) is part of it, plus the other kinds below (controller amendment 1).
+
+| Kind (refusal) | Methods | Owner |
+|---|---|---|
+| NDJSON or JSONL request body (`nonJsonRequestBody`) | 5: `vectorize.vectorize_insert_vector`, `vectorize.vectorize_upsert_vector`, the two `vectorize_beta_deprecated` equivalents (`application/x-ndjson`), `ppu_usage_reports.pay_per_use_submit_usage_report` (`application/jsonl`) | F15, M3 (M2-Q22) |
+| Extra properties beside an `allOf` part no object can merge (`indexSignatureConflict`) | 6: the `tag_category` methods (`get_tag_category_detail`, `patch_tag_category_update`, `get_tag_category_list`, `post_tag_category_create`, `get_legacy_tag_category_detail`, `patch_legacy_tag_category_update`) | F21, phase 2 |
+| Two parameters that would both be the params field `account_id` (`duplicateParamsField`) | 2: `resource_sharing.share_excluded_recipient_create`, `share_recipient_create` | F21, phase 2 |
+| JSON body with properties or composed models beside `additionalProperties` (`jsonBodyWithoutFields`, ruling R34) | 4: the three `ai_search` chat-completion methods and `zone_snippets.update_zone_snippet` | F19, phase 2 |
+| Operation security names a scheme no client option can satisfy (`missingCredentialOption`) | 4: `worker_script.worker_assets_upload` (`assets_jwt`) and the three `pages_assets` methods (`pages_upload_token`) | F11, phase 2 |
+| A multipart list part whose items are not all scalars, so no test value fits every part (`unsatisfiableComposition`) | 2: `worker_script.worker_script_patch_settings`, `workers_for_platforms.namespace_worker_patch_script_settings` | F35, phase 2 |
+
+Each kind is an open row in [pending work](../../05-roadmap/pending-work.md): the table of refusal owners, and the F19 entry. The F15 NDJSON kind had no row, so this run added one there (2026-11-08); every kind now has an owner. No kind is owned by M2c. The 4
+`Security/SchemeNotFound` errors are the same 4 operations as the F11 row: `assets_jwt` (1) and `pages_upload_token`
+(3) are named by operations but defined neither by the spec nor by the config (ruling P12-d).
+
+### Errors already in the spec, not from M2c
+
+The lint's remaining errors come from the spec and were present before M2c: `Response/OnlyDefaultResponse` x32,
+`Schema/PropertyNameCollision` x3 and `Schema/RecursiveMustBeModel` x11 (12 at lint). They do not block the build.
+
+### What the run needed (M2c fixes)
+
+The first re-runs found regressions the fixtures could not show; each is a decision in the overnight log.
+
+- OD-77: an example becomes a test value only if it matches its TypeScript type exactly, and every string literal the generator writes goes through one escaping renderer (multi-line PEM examples).
+- OD-78: the test client sets credentials for every written operation's security, not only the first usable alternative (about 540 tests got 401 from Prism).
+- OD-79: 68 generated tests Prism cannot serve are skipped and recorded (required multipart object or array parts, schema-less or multipart responses, an empty required form body).

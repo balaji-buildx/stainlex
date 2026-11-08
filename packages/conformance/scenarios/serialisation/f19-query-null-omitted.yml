@@ -1,0 +1,15 @@
+fixture: serialisation
+description: 'F19 contract 3 as amended (D80, PR-1): a null query value is sent as key=, an omitted one is not sent.'
+client: {}
+routes:
+  - method: GET
+    path: /items
+    responses: [{ action: respond, status: 200, body: { id: i1, name: n1, status: active } }]
+calls:
+  - { target: items.list, args: { cursor: null }, mode: await }
+expect:
+  requests:
+    - { method: GET, path: /items, rawQuery: 'cursor=' }
+  outcomes: [{ result: { id: i1, name: n1, status: active } }]
+  origins: [https://api.conformance.invalid]
+divergences: []

@@ -1,0 +1,19 @@
+fixture: streaming-default
+description: 'F14 contract 6 (MB-1): a JSON Lines response with no streaming block is read line by line through the JSON Lines decoder.'
+client: {}
+routes:
+  - method: GET
+    path: /batches/batch_1/export
+    responses:
+      - action: chunks
+        status: 200
+        headers: { content-type: application/x-jsonl }
+        chunks:
+          - "{\"id\":1}\n"
+          - "{\"id\":2}\n"
+calls: [{ target: batches.export, args: { batch_id: batch_1 }, mode: consumeStream }]
+expect:
+  requests: [{ method: GET, path: /batches/batch_1/export, rawQuery: '', responseEnd: finished }]
+  outcomes: [{ result: [{ id: 1 }, { id: 2 }] }]
+  origins: [https://api.conformance.invalid]
+divergences: []

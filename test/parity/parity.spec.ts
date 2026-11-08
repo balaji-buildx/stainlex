@@ -1,12 +1,15 @@
 import { createServer } from 'node:net';
 
+import { ChildProcessService, childProcessKillGraceMs, EnvService } from '@stainlex/core';
 import { createMockServerModule, type IMockServerHandle } from '@stainlex/mock-server';
 import { afterAll, beforeAll, describe, it, type TestContext, vi } from 'vitest';
 
 import { adaptations } from './anthropic-0.85.0/adaptations.js';
 import { parityCases } from './anthropic-0.85.0/cases.js';
 import reference from './anthropic-0.85.0/reference.json' with { type: 'json' };
+import { CompileRunner } from './compile-runner.js';
 import type { Milestone } from './enums/milestone.enum.js';
+import { ParityCaseKind } from './enums/parity-case-kind.enum.js';
 import type { ParityCase } from './parity-case.js';
 import { ParityCaseRunner } from './parity-case-runner.js';
 import { currentMilestone, isReachedBy, milestoneOrder } from './parity-milestone.js';
@@ -34,6 +37,19 @@ const setupTimeoutMs = 2 * childTimeoutMs + caseMarginMs;
 
 /** One case: at most one refusal build, or a wire case whose retries back off for seconds. */
 const caseTimeoutMs = childTimeoutMs + caseMarginMs;
+
+/** The compile case runs two children: the full derivation's build, then `tsc`. */
+const compileCaseTimeoutMs = 2 * childTimeoutMs + caseMarginMs;
+
+/**
+ * The time limit of one case's test.
+ *
+ * @param parityCase - the case.
+ * @returns the compile case's longer limit, or the usual one.
+ */
+function timeoutOf(parityCase: ParityCase): number {
+  return parityCase.kind === ParityCaseKind.compile ? compileCaseTimeoutMs : caseTimeoutMs;
+}
 
 /**
  * Asks the operating system for a free localhost port.
@@ -69,7 +85,9 @@ function describeMilestone(milestone: Milestone, cases: readonly ParityCase[]): 
 
 describe(`parity: @anthropic-ai/sdk 0.85.0 at ${currentMilestone}`, () => {
   const workspace = new ParityWorkspace('anthropic-0.85.0', reference);
-  const { mockServer } = createMockServerModule();
+  const { mockServer } = createMockServerModule(
+    new ChildProcessService(new EnvService(), childProcessKillGraceMs),
+  );
   let prism: IMockServerHandle | null = null;
   let proxy: RecordingProxy | null = null;
   let caseRunner: ParityCaseRunner | null = null;
@@ -139,8 +157,11 @@ describe(`parity: @anthropic-ai/sdk 0.85.0 at ${currentMilestone}`, () => {
       generatedSdk,
     });
     caseRunner = new ParityCaseRunner(
-      wireRunner,
-      new SurfaceRunner(workspace),
+      {
+        wire: wireRunner,
+        surface: new SurfaceRunner(workspace),
+        compile: new CompileRunner(workspace),
+      },
       workspace,
       adaptedBuild,
     );
@@ -167,12 +188,16 @@ describe(`parity: @anthropic-ai/sdk 0.85.0 at ${currentMilestone}`, () => {
         if (parityCase.needsRealConfig) {
           it.skip(`${parityCase.id} (needs the real Stainless config)`, () => undefined);
         } else if (isReachedBy(milestone)) {
-          it(parityCase.id, ({ annotate }) => runDueCase(parityCase, annotate), caseTimeoutMs);
+          it(
+            parityCase.id,
+            ({ annotate }) => runDueCase(parityCase, annotate),
+            timeoutOf(parityCase),
+          );
         } else {
           it(
             `${parityCase.id} (expected failure)`,
             () => runAsExpectedFailure(parityCase),
-            caseTimeoutMs,
+            timeoutOf(parityCase),
           );
         }
       }

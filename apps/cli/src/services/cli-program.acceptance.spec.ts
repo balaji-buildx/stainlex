@@ -1,14 +1,24 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createStainlexCore } from '@stainlex/core';
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { Ajv } from 'ajv';
 import { afterAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
+import type { IJsonReport } from '../interfaces/i-json-report.js';
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
@@ -305,5 +315,42 @@ describe('stainlex CLI acceptance', () => {
         ) as unknown,
       },
     });
+  });
+
+  it('f20-acceptance-6: targets typescript and kotlin builds TypeScript, warns that kotlin is not honoured yet and writes no Kotlin output', async () => {
+    const directory = prepareFixture((text) =>
+      replaceOnce(
+        text,
+        'typescript: { package_name: acme }',
+        ['typescript: { package_name: acme }', '  kotlin: { reverse_domain: com.acme.api }'].join(
+          '\n',
+        ),
+      ),
+    );
+
+    const run = await runCli(directory, ['build', '--format', 'json']);
+    const outcome = JSON.parse(run.stdout) as IJsonReport;
+
+    expect(outcome).toMatchObject({
+      diagnostics: expect.arrayContaining([
+        expect.objectContaining({
+          code: 'Config/NotYetHonoured',
+          severity: 'warning',
+          location: expect.objectContaining({
+            config: expect.objectContaining({ keyPath: 'targets.kotlin' }) as unknown,
+          }) as unknown,
+          message: expect.stringMatching(/F25.*phase 4/) as unknown,
+        }) as unknown,
+      ]) as unknown,
+    });
+    // A target with no writer is a Warning only (F2's tiers); an Error would fail the build.
+    expect(
+      outcome.diagnostics.filter(
+        ({ severity }) =>
+          severity === DiagnosticSeverity.error || severity === DiagnosticSeverity.fatal,
+      ),
+    ).toEqual([]);
+    expect(existsSync(join(directory, 'out/typescript/package.json'))).toBe(true);
+    expect(existsSync(join(directory, 'out/kotlin'))).toBe(false);
   });
 });

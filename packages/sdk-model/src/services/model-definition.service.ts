@@ -1,5 +1,6 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 
+import { ModelWireUse } from '../enums/model-wire-use.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IModelDefinition } from '../interfaces/i-model-definition.js';
@@ -88,6 +89,8 @@ export class ModelDefinitionService {
           isForced: declaredModel.isForced,
           isParamsForced: declaredModel.isParamsForced,
           ...this.readCarriedExtensions(declaredModel, context),
+          // A placeholder until `ModelWireUseService.recordWireUse` walks the built methods.
+          wireUse: ModelWireUse.response,
         },
       ];
     });
@@ -224,7 +227,7 @@ export class ModelDefinitionService {
       namingOverrides:
         reference === null || schema === null
           ? []
-          : this.parts.schemaExtensionService.readNamingOverrides(
+          : this.parts.namingOverrideExtensionService.readNamingOverrides(
               schema,
               reference.slice('#'.length),
               context,

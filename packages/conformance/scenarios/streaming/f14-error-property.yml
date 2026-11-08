@@ -1,0 +1,20 @@
+fixture: streaming-handlers
+description: 'F14 contract 3: a yielded event whose error_property is present and truthy raises an API error in place of the item.'
+client: {}
+routes:
+  - method: GET
+    path: /events
+    responses:
+      - action: chunks
+        status: 200
+        headers: { content-type: text/event-stream }
+        chunks:
+          - "event: message\ndata: {\"n\":1}\n\n"
+          - "event: message\ndata: {\"error\":{\"message\":\"overloaded\"}}\n\n"
+          - "event: message\ndata: {\"n\":2}\n\n"
+calls: [{ target: events.stream, mode: consumeStream }]
+expect:
+  requests: [{ method: GET, path: /events, rawQuery: '' }]
+  outcomes: [{ error: { kind: client } }]
+  origins: [https://api.conformance.invalid]
+divergences: []

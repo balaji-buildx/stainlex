@@ -8,6 +8,9 @@ import {
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import { PatternFailure } from '../enums/pattern-failure.enum.js';
+import { TestValueKind } from '../enums/test-value-kind.enum.js';
+import type { ITestFileValue } from '../interfaces/i-test-file-value.js';
 import type { LiteralTypeService } from './literal-type.service.js';
 import type { PatternValueService } from './pattern-value.service.js';
 
@@ -55,7 +58,10 @@ export class ScalarValueService {
    * @param name - the property or parameter the value is for, which a string takes as its text.
    * @returns the value, or `null` when no value satisfies the schema.
    */
-  derivePrimitive(type: IPrimitiveTypeReference, name: string): string | number | boolean | null {
+  derivePrimitive(
+    type: IPrimitiveTypeReference,
+    name: string,
+  ): string | number | boolean | ITestFileValue | null {
     const { primitive } = type;
     if (primitive === PrimitiveKind.integer || primitive === PrimitiveKind.number) {
       return this.deriveNumber(
@@ -74,9 +80,12 @@ export class ScalarValueService {
    *
    * @param primitive - the primitive kind.
    * @param name - the property, parameter or option the value is for, which a string takes as its text.
-   * @returns the value.
+   * @returns the value: for a file (F15), the one file every test uploads.
    */
-  deriveUnconstrained(primitive: PrimitiveKind, name: string): string | number | boolean {
+  deriveUnconstrained(
+    primitive: PrimitiveKind,
+    name: string,
+  ): string | number | boolean | ITestFileValue {
     switch (primitive) {
       case PrimitiveKind.integer:
       case PrimitiveKind.number:
@@ -86,6 +95,8 @@ export class ScalarValueService {
       case PrimitiveKind.string:
       case PrimitiveKind.unknown:
         return name;
+      case PrimitiveKind.file:
+        return { kind: TestValueKind.file };
     }
   }
 
@@ -99,7 +110,28 @@ export class ScalarValueService {
     const pattern = type.constraints?.pattern ?? null;
     return pattern === null
       ? `a schema of type ${type.primitive}${type.format === null ? '' : ` and format ${type.format}`} whose bounds leave no value a test can send`
-      : `a string whose pattern ${pattern} holds a lookaround, a back-reference, a Unicode property, or lengths the generator cannot reach`;
+      : this.describeUnsatisfiablePattern(pattern, type.constraints ?? noValueConstraints);
+  }
+
+  /**
+   * Says which of the three causes left a pattern with no value (F-2), in stainlex's own words.
+   *
+   * @param pattern - the pattern `generate` gave `null` for.
+   * @param constraints - the bounds it was held to.
+   * @returns the reason, naming the pattern.
+   */
+  private describeUnsatisfiablePattern(
+    pattern: string,
+    { minLength, maxLength }: IValueConstraintsModel,
+  ): string {
+    switch (this.patternValueService.explainFailure(pattern, minLength, maxLength)) {
+      case PatternFailure.unwritableConstruct:
+        return `a string whose pattern ${pattern} holds a lookaround, a back-reference, a Unicode property or a class the generator writes no value for`;
+      case PatternFailure.unreachedLength:
+        return `a string whose pattern ${pattern} has no value the generator reaches between minLength ${minLength ?? 'none'} and maxLength ${maxLength ?? 'none'}`;
+      case PatternFailure.valueRejected:
+        return `a string whose pattern ${pattern} refuses the value the generator writes for it`;
+    }
   }
 
   /**

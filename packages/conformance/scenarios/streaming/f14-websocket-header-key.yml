@@ -1,0 +1,24 @@
+fixture: websocket-header-key
+description: 'F14 WebSockets: with a header API key, the Node class sends the credentials as a handshake header, and the exchange works.'
+client: { options: { api_key: test-key } }
+routes:
+  - method: GET
+    path: /realtime
+    responses:
+      - action: webSocket
+        webSocket: [{ receive: 1 }, { send: { type: ack } }]
+calls:
+  - target: realtime.connect
+    mode: webSocketSession
+    session: [{ send: { type: m1 } }, { receive: 1 }, { close: 1000 }]
+expect:
+  requests:
+    - method: GET
+      path: /realtime
+      rawQuery: ''
+      headers: { x-api-key: { equals: test-key } }
+      webSocketMessages: [{ type: m1 }]
+  outcomes:
+    - result: { received: [{ type: ack }], closeCode: 1000, reconnects: 0 }
+  origins: [wss://api.conformance.invalid]
+divergences: []

@@ -1,0 +1,7 @@
+fixture: basic
+description: The read-bytes-on-await case.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await, readBytes: 1 }]
+expect: { requests: [], outcomes: [{}] }
+divergences: []

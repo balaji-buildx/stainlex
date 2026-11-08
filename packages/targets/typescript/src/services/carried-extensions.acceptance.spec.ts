@@ -18,8 +18,11 @@ const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-const { typeScriptWriter } = createTypescriptModule();
+const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+  openapiModule,
+  configModule,
+);
+const { typeScriptWriter } = createTypescriptModule(modelNamingService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-carried-extensions-'));
 
 /** The extensions each part of the spec carries; every part is empty in the plain spec. */
@@ -295,32 +298,88 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
 
   it.each([
     [
-      'a media type kept from TypeScript',
-      { jsonMediaType: '            x-stainless-only: [python]\n' },
+      'every media type kept from TypeScript (MB-5)',
+      {
+        jsonMediaType: '            x-stainless-only: [python]\n',
+        multipartMediaType: '            x-stainless-only: [python]\n',
+      },
       UnwritableShapeKind.excludedMediaType,
-      'F15 (M2)',
+      'F15 (phase 2)',
     ],
     [
       'a TypeScript naming override on an inline schema',
       { widgetKind: '          x-stainless-naming: { typescript: { type_name: Kind } }\n' },
       UnwritableShapeKind.namingOverride,
-      'F7 (M2)',
+      'F7 (phase 2)',
     ],
     [
       "a TypeScript type_name that renames a model to another model's name",
       { widget: '      x-stainless-naming: { node: { type_name: Gadget } }\n' },
       UnwritableShapeKind.namingOverride,
-      'F7 (M2)',
+      'F7 (phase 2)',
     ],
     [
       'a TypeScript naming override of a model in another category',
       { widget: '      x-stainless-naming: { typescript: { property_name: Thing } }\n' },
       UnwritableShapeKind.namingOverride,
-      'F7 (M2)',
+      'F7 (phase 2)',
     ],
   ])('lists %s until its owner lands', async (_label, extensions: ISpecExtensions, kind, owner) => {
     const model = await buildModel(widgetSpec(extensions));
 
     expect(requireShape(typeScriptWriter.findUnwritableShapes(model), kind).owner).toBe(owner);
+  });
+
+  it('writes the multipart body MB-5 chooses when x-stainless-only keeps JSON from TypeScript (F15, M2b task 69)', async () => {
+    const model = await buildModel(
+      widgetSpec({ jsonMediaType: '            x-stainless-only: [python]\n' }),
+    );
+    const files = await typeScriptWriter.write(model, context);
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(files.find(({ path }) => path === 'src/resources/widgets.ts')?.content).toContain(
+      'multipartFormRequestOptions(',
+    );
+  });
+
+  it('writes a multipart upload with file fields as Uploadable, a nullable list of files included (F15, M2b task 69)', async () => {
+    const [beforeMultipart = '', multipart = ''] = widgetSpec({
+      jsonMediaType: '            x-stainless-only: [python]\n',
+    }).split('multipart/form-data:');
+    const fileSchema = [
+      '{ type: object, required: [file], properties: {',
+      'file: { type: string, format: binary },',
+      'files: { anyOf: [{ type: array, items: { type: string, format: binary } }, { type: "null" }] } } }',
+    ].join(' ');
+    const model = await buildModel(
+      `${beforeMultipart}multipart/form-data:${multipart.replace(
+        '{ type: object, properties: { name: { type: string } } }',
+        fileSchema,
+      )}`,
+    );
+    const files = await typeScriptWriter.write(model, context);
+    const resource = files.find(({ path }) => path === 'src/resources/widgets.ts')?.content ?? '';
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(resource).toContain('file: Uploadable;');
+    expect(resource).toContain('files?: Array<Uploadable> | null;');
+    expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
+  });
+
+  it('inspects a multipart method in full now that its body is written: the skip ended with the refusal (M2b task 69)', async () => {
+    const [beforeMultipart = '', multipart = ''] = widgetSpec({
+      jsonMediaType: '            x-stainless-only: [python]\n',
+    }).split('multipart/form-data:');
+    const model = await buildModel(
+      `${beforeMultipart}multipart/form-data:${multipart.replace(
+        '{ type: object, properties: { name: { type: string } } }',
+        '{ type: object, properties: { kind: { type: string, enum: [a, b], x-stainless-naming: { typescript: { type_name: Kind } } } } }',
+      )}`,
+    );
+
+    expect(
+      requireShape(typeScriptWriter.findUnwritableShapes(model), UnwritableShapeKind.namingOverride)
+        .owner,
+    ).toBe('F7 (phase 2)');
   });
 });

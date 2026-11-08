@@ -33,7 +33,8 @@ const paginationPropertyKey = 'x-stainless-pagination-property';
  * - a purpose given twice: `Pagination/DuplicatePurpose`;
  * - `items` that is not an array: `Pagination/UnsupportedItemsSchemaType`;
  * - `has_next_page` that is not a boolean: `Pagination/ExpectedHasNextPageToBeBoolean`;
- * - no `items`, or none of what fetches the kind's next page: `Config/NotYetHonoured`, because
+ * - no `items`, or none of what fetches the kind's next page, one finding per missing purpose, at
+ *   the `request` or `response` that should carry it: `Pagination/MissingProperty`, because
  *   stainlex does not infer an untagged field's purpose (UNCONFIRMED, D38);
  * - `continue_on_empty_items` on an `offset` or `page_number` scheme with no stop field:
  *   `Config/NotYetHonoured`, listed apart by `checkEmptyPageStop`, because the scheme still pages.
@@ -169,30 +170,47 @@ export class PaginationPurposeCheckService {
     return [];
   }
 
-  /** Lists, once at the scheme, the purposes the scheme cannot page without that no field has. */
+  /**
+   * Lists each purpose the scheme cannot page without that no field has, one finding apiece, at
+   * the fragment that should carry it: `request` for a `*_param`, `response` for the rest. A side
+   * with no fields at all is not a config key, so its purposes are located at the scheme.
+   */
   private checkRequiredPurposes(
     scheme: IPaginationSchemeModel,
     tokens: readonly string[],
     seen: readonly string[],
   ): IConfigFinding[] {
-    const missing = ['items', ...(requiredKindPaginationPurposes.get(scheme.kind) ?? [])].filter(
-      (purpose) => !seen.includes(purpose),
-    );
-    return missing.length === 0
-      ? []
-      : [
-          {
-            code: 'Config/NotYetHonoured',
-            severity: DiagnosticSeverity.error,
-            message: `The ${scheme.kind} scheme ${scheme.name} tags no field with ${missing.join(', ')}; inferring an untagged field's purpose is not honoured yet (F13), so the scheme is not built.`,
-            keyTokens: tokens,
-            fix: `Tag the fields with x-stainless-pagination-property: { purpose: ${missing[0] ?? ''} }.`,
-          },
-        ];
+    return ['items', ...(requiredKindPaginationPurposes.get(scheme.kind) ?? [])]
+      .filter((purpose) => !seen.includes(purpose))
+      .map((purpose) => {
+        const isRequest = purpose.endsWith(requestPurposeSuffix);
+        const hasSide =
+          (isRequest ? scheme.requestProperties : scheme.responseProperties).length > 0;
+        const side = isRequest ? 'request' : 'response';
+        return this.toFinding(
+          'Pagination/MissingProperty',
+          hasSide ? [...tokens, side] : tokens,
+          `The ${scheme.kind} scheme ${scheme.name} has no ${side} field tagged ${purpose}, which it needs to page; stainlex does not infer an untagged field's purpose (UNCONFIRMED, D38), so the scheme is not built.`,
+          `Tag a ${side} field with x-stainless-pagination-property: { purpose: ${purpose} }.`,
+        );
+      });
   }
 
-  /** Builds one Error finding. */
-  private toFinding(code: string, keyTokens: readonly string[], message: string): IConfigFinding {
-    return { code, severity: DiagnosticSeverity.error, message, keyTokens, fix: null };
+  /**
+   * Builds one Error finding.
+   *
+   * @param code - the finding's catalogue code.
+   * @param keyTokens - the config key it is located at.
+   * @param message - what is wrong.
+   * @param fix - how to fix it, or `null` for no advice.
+   * @returns the finding, severity Error.
+   */
+  private toFinding(
+    code: string,
+    keyTokens: readonly string[],
+    message: string,
+    fix: string | null = null,
+  ): IConfigFinding {
+    return { code, severity: DiagnosticSeverity.error, message, keyTokens, fix };
   }
 }

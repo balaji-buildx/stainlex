@@ -1,0 +1,15 @@
+fixture: serialisation
+description: 'F19 acceptance 4: a response enum value outside the spec ("frozen") is returned as sent.'
+client: {}
+routes:
+  - method: GET
+    path: /items/i1
+    responses: [{ action: respond, status: 200, body: { id: i1, name: n1, status: frozen } }]
+calls:
+  - { target: items.retrieve, args: { item_id: i1 }, mode: await }
+expect:
+  requests:
+    - { method: GET, path: /items/i1, rawQuery: '' }
+  outcomes: [{ result: { id: i1, name: n1, status: frozen } }]
+  origins: [https://api.conformance.invalid]
+divergences: []

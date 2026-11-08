@@ -5,20 +5,36 @@ import { join } from 'node:path';
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue, type IDiagnostic } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
-import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
+import {
+  createSdkModelModule,
+  type IMethodModel,
+  type IModelDefinition,
+  type ISdkModel,
+  type IUnionTypeReference,
+  PrimitiveKind,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
+import {
+  findWidgetProperty,
+  referencedExtensionsConfigPath,
+  referencedExtensionsSpecPath,
+} from './referenced-extensions.spec-support.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-const { typeScriptWriter } = createTypescriptModule();
+const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+  openapiModule,
+  configModule,
+);
+const { typeScriptWriter } = createTypescriptModule(modelNamingService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-target-inclusion-'));
 
 /** The target-inclusion extensions each part of the spec carries; every part is plain in the plain spec. */
@@ -40,6 +56,99 @@ interface ISpecInclusions {
   /** The `list` method entry of the config; its shorthand by default. */
   listMethod?: string;
 }
+
+/** A union whose only variant TypeScript excludes: once the exclusion is applied it keeps none. */
+const emptiedUnion: IUnionTypeReference = {
+  kind: TypeReferenceKind.union,
+  variants: [
+    {
+      name: 'Gone',
+      type: {
+        kind: TypeReferenceKind.primitive,
+        primitive: PrimitiveKind.string,
+        format: null,
+        constraints: null,
+        isNullable: false,
+        isRecursionCut: false,
+      },
+      discriminatorValue: null,
+      deprecation: null,
+      reference: null,
+      excludedTargets: ['typescript'],
+      namingOverrides: [],
+    },
+  ],
+  discriminatorProperty: null,
+  isExclusive: false,
+  isNullable: false,
+  namingOverrides: [],
+};
+
+/**
+ * Rewrites the widgets resource's methods and the `Widget` model of a built SDK model.
+ *
+ * @param model - the SDK model.
+ * @param rewriteWidget - rewrites the `Widget` model.
+ * @param rewriteMethod - rewrites each method of the widgets resource.
+ * @returns the rewritten SDK model.
+ */
+function rewriteWidgets(
+  model: ISdkModel,
+  rewriteWidget: (widget: IModelDefinition) => IModelDefinition,
+  rewriteMethod: (method: IMethodModel) => IMethodModel = (method) => method,
+): ISdkModel {
+  return {
+    ...model,
+    models: model.models.map((definition) =>
+      definition.name === 'Widget' ? rewriteWidget(definition) : definition,
+    ),
+    resources: model.resources.map((resource) => ({
+      ...resource,
+      methods: resource.methods.map(rewriteMethod),
+    })),
+  };
+}
+
+/** A position holding an emptied union that nothing can be omitted from, and how to put it there. */
+interface IEmptiedPosition {
+  /** Rewrites the `Widget` model. */
+  rewriteWidget: (widget: IModelDefinition) => IModelDefinition;
+  /** Rewrites each method of the widgets resource. */
+  rewriteMethod: (method: IMethodModel) => IMethodModel;
+}
+
+/** The positions an emptied union is refused in, as `[title, position]` rows for `it.each`. */
+const emptiedPositions: ReadonlyArray<[string, IEmptiedPosition]> = [
+  [
+    'a response type',
+    {
+      rewriteWidget: (widget) => widget,
+      rewriteMethod: (method) =>
+        method.name === 'list' ? { ...method, responseType: emptiedUnion } : method,
+    },
+  ],
+  [
+    'additionalProperties',
+    {
+      rewriteWidget: (widget) => ({ ...widget, additionalProperties: emptiedUnion }),
+      rewriteMethod: (method) => method,
+    },
+  ],
+  [
+    'an unmerged part',
+    {
+      rewriteWidget: (widget) => ({ ...widget, unmergedTypes: [emptiedUnion] }),
+      rewriteMethod: (method) => method,
+    },
+  ],
+  [
+    'a declared model that is a union',
+    {
+      rewriteWidget: (widget) => ({ ...widget, nonObjectType: emptiedUnion }),
+      rewriteMethod: (method) => method,
+    },
+  ],
+];
 
 /** One SDK model build, before anything is written. */
 interface IModelBuild {
@@ -164,6 +273,31 @@ async function buildWidgetModel(inclusions: ISpecInclusions = {}): Promise<IMode
       '',
     ].join('\n'),
   );
+  return buildModelFromFiles(specPath, configPath);
+}
+
+/**
+ * Builds the referenced-extensions fixture (M2a task 9) through the real pipeline and writes its
+ * TypeScript SDK.
+ *
+ * @returns the SDK model, the files written and every finding.
+ */
+async function buildReferencedExtensions(): Promise<IBuild> {
+  const built = await buildModelFromFiles(
+    referencedExtensionsSpecPath,
+    referencedExtensionsConfigPath,
+  );
+  return { ...built, files: await typeScriptWriter.write(built.model, context) };
+}
+
+/**
+ * Builds a spec and a config on disk into an SDK model through the real pipeline.
+ *
+ * @param specPath - the spec's path.
+ * @param configPath - the config's path.
+ * @returns the SDK model and every finding.
+ */
+async function buildModelFromFiles(specPath: string, configPath: string): Promise<IModelBuild> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(configPath, collector);
   const config = configModule.configValidationService.validate(configDocument, collector);
@@ -178,7 +312,7 @@ async function buildWidgetModel(inclusions: ISpecInclusions = {}): Promise<IMode
     collector,
   );
   if (config === null || spec === null) {
-    throw new Error('the widget spec did not load');
+    throw new Error(`the spec ${specPath} did not load`);
   }
   const model = sdkModelBuilderService.build(
     {
@@ -351,25 +485,95 @@ describe('one target-inclusion rule on every placement (D47, F6, F7)', () => {
     ]);
   });
 
-  it('refuses a union whose every variant is excluded from TypeScript, instead of writing an empty union', async () => {
+  it('a property whose union loses every variant to typescript is absent from the interface', async () => {
     const { model } = await buildWidgetModel({
       firstVariant: '              x-stainless-skip: [typescript]\n',
       secondVariant: '              x-stainless-skip: [node]\n',
     });
-    const shapes = typeScriptWriter.findUnwritableShapes(model);
+    const files = await typeScriptWriter.write(model, context);
 
-    expect(shapes.map(({ kind, owner, specPointer }) => ({ kind, owner, specPointer }))).toEqual([
-      {
-        kind: UnwritableShapeKind.emptyUnion,
-        owner: 'F7 (M2)',
-        specPointer: '/components/schemas/Widget/properties/shape',
-      },
-    ]);
-    expect(shapes[0]?.description).toContain('every variant is excluded from typescript');
-    await expect(typeScriptWriter.write(model, context)).rejects.toThrow(
-      'every variant is excluded from typescript',
-    );
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(contentOf(files, widgetsPath)).not.toContain('shape');
+    expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
   });
+
+  it('omits a property that is a list of emptied unions, and a body parameter that is an emptied union', async () => {
+    const { model } = await buildWidgetModel();
+    const omitted = rewriteWidgets(
+      model,
+      (widget) => ({
+        ...widget,
+        properties: widget.properties.map((property) =>
+          property.wireName === 'internal_code'
+            ? {
+                ...property,
+                type: {
+                  kind: TypeReferenceKind.array,
+                  items: emptiedUnion,
+                  minItems: null,
+                  maxItems: null,
+                  isNullable: false,
+                  namingOverrides: [],
+                },
+              }
+            : property,
+        ),
+      }),
+      (method) => ({
+        ...method,
+        parameters: method.parameters.map((parameter) =>
+          parameter.wireName === 'secret' ? { ...parameter, type: emptiedUnion } : parameter,
+        ),
+      }),
+    );
+    const files = await typeScriptWriter.write(omitted, context);
+
+    expect(typeScriptWriter.findUnwritableShapes(omitted)).toEqual([]);
+    expect(contentOf(files, widgetsPath)).not.toContain('internal_code');
+    expect(contentOf(files, widgetsPath)).not.toContain('secret');
+    expect(contentOf(files, widgetsPath)).toContain('name: string;');
+  });
+
+  it('drops a union variant that is itself an emptied union, keeping the others', async () => {
+    const { model } = await buildWidgetModel();
+    const dropped = rewriteWidgets(model, (widget) => ({
+      ...widget,
+      properties: widget.properties.map((property) =>
+        property.type.kind === TypeReferenceKind.union
+          ? {
+              ...property,
+              type: {
+                ...property.type,
+                variants: property.type.variants.map((variant, index) =>
+                  index === 0 ? { ...variant, type: emptiedUnion } : variant,
+                ),
+              },
+            }
+          : property,
+      ),
+    }));
+    const files = await typeScriptWriter.write(dropped, context);
+
+    expect(typeScriptWriter.findUnwritableShapes(dropped)).toEqual([]);
+    expect(contentOf(files, widgetsPath)).toContain('shape?: Widget.UnionVariant1;');
+    expect(contentOf(files, widgetsPath)).not.toContain('radius');
+  });
+
+  it.each(emptiedPositions)(
+    'refuses an emptied union as %s, where nothing can be omitted, and never writes it (OD-72)',
+    async (_position, { rewriteWidget, rewriteMethod }) => {
+      const { model } = await buildWidgetModel();
+      const rewritten = rewriteWidgets(model, rewriteWidget, rewriteMethod);
+      const shapes = typeScriptWriter.findUnwritableShapes(rewritten);
+
+      expect(shapes.map(({ kind, owner }) => ({ kind, owner }))).toEqual(
+        expect.arrayContaining([{ kind: UnwritableShapeKind.emptyUnion, owner: 'F21 (phase 2)' }]),
+      );
+      await expect(typeScriptWriter.write(rewritten, context)).rejects.toThrow(
+        'every variant is excluded from typescript',
+      );
+    },
+  );
 
   it('a schema whose x-stainless-model-only names typescript excludes every other target on its own', async () => {
     const { model, diagnostics } = await buildWidgetModel({
@@ -416,5 +620,59 @@ describe('one target-inclusion rule on every placement (D47, F6, F7)', () => {
     expect(diagnostics.find(({ code }) => code === 'Unsupported/SkipAndOnly')?.message).toBe(
       'resources.widgets.models.widget and its schema together set both skip and only, so only skip applies.',
     );
+  });
+});
+
+describe('skip on referenced components, allOf entries and parameter schemas (M2a task 9; F7, F8)', () => {
+  it('a property $ref to a component with x-stainless-skip [terraform] raises no NotYetHonoured and changes no TypeScript', async () => {
+    const { model, files, diagnostics } = await buildReferencedExtensions();
+    const widgets = contentOf(files, widgetsPath);
+
+    expect(findWidgetProperty(model, 'targets')?.excludedTargets).toEqual(['terraform']);
+    expect(widgets).toContain('  targets?: Array<string>;');
+    expect(widgets).toContain('  action?: Widget.AlwaysUseHttps | Widget.Mirage;');
+    expect(codesOf(diagnostics)).not.toContain('Config/NotYetHonoured');
+    expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
+  });
+
+  it("x-stainless-skip: true on a $ref'd integer component omits the property from the interface and the test value", async () => {
+    const { model, files } = await buildReferencedExtensions();
+
+    expect(findWidgetProperty(model, 'app_count')?.excludedTargets).toContain('typescript');
+    expect(contentOf(files, widgetsPath)).not.toContain('app_count');
+    expect(contentOf(files, widgetsTestPath)).not.toContain('app_count');
+    expect(contentOf(files, widgetsTestPath)).toContain(
+      "await client.widgets.create({ name: 'name' });",
+    );
+  });
+
+  it("own only [go, typescript] beside a component's only [go] excludes typescript", async () => {
+    const { model, files } = await buildReferencedExtensions();
+
+    expect(findWidgetProperty(model, 'region')?.excludedTargets).toContain('typescript');
+    expect(findWidgetProperty(model, 'region')?.excludedTargets).not.toContain('go');
+    expect(contentOf(files, widgetsPath)).not.toContain('region');
+  });
+
+  it('an allOf entry with x-stainless-skip: true leaves the property using that composition out of the written type (ruling 9-a)', async () => {
+    const { model, files } = await buildReferencedExtensions();
+    const widgets = contentOf(files, widgetsPath);
+
+    expect(findWidgetProperty(model, 'created_at')?.excludedTargets).toContain('typescript');
+    expect(findWidgetProperty(model, 'last_seen_at')?.excludedTargets).toContain('typescript');
+    expect(widgets).not.toContain('created_at');
+    expect(widgets).not.toContain('last_seen_at');
+    expect(widgets).toContain('  expires_at?: string;');
+  });
+
+  it('a query parameter whose schema has x-stainless-skip [typescript] is left out of the params type', async () => {
+    const { model, files } = await buildReferencedExtensions();
+    const retrieve = model.resources[0]?.methods.find(({ name }) => name === 'retrieve');
+
+    expect(
+      retrieve?.parameters.find(({ wireName }) => wireName === 'legacy')?.excludedTargets,
+    ).toEqual(['typescript']);
+    expect(contentOf(files, widgetsPath)).toContain('verbose?: boolean;');
+    expect(contentOf(files, widgetsPath)).not.toContain('legacy');
   });
 });

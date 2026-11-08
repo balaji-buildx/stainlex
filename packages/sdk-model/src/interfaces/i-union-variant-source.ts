@@ -21,4 +21,10 @@ export interface IUnionVariantSource {
   jsonPointer: string;
   /** The entry's position in its `oneOf` or `anyOf`, from 0. */
   index: number;
+  /**
+   * The name to fall back on before the `UnionVariant<n>` placeholder, as a title would be cased:
+   * a webhook event's `event_types` key or `webhooks` entry name (F17); `null` for a `oneOf` or
+   * `anyOf` entry.
+   */
+  fallbackName: string | null;
 }

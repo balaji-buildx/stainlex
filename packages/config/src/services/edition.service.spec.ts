@@ -13,9 +13,17 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createConfigModule } from '../config.module.js';
+import { ambiguousKeyPlacements } from '../constants/ambiguous-key-placements.constant.js';
+import {
+  editionRegistry,
+  editionSwitchDefinitions,
+} from '../constants/edition-registry.constant.js';
 import { EditionSwitch } from '../enums/edition-switch.enum.js';
 import type { IResolvedEditions } from '../interfaces/i-resolved-editions.js';
 import type { IStainlessConfig } from '../interfaces/i-stainless-config.js';
+import { EditionService } from './edition.service.js';
+import { EditionSwitchDiagnosticService } from './edition-switch-diagnostic.service.js';
+import { KeyPathService } from './key-path.service.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/config/', import.meta.url),
@@ -91,14 +99,18 @@ afterAll(() => {
   rmSync(temporaryDirectory, { recursive: true, force: true });
 });
 
-/** A config that names one target edition, on the fifth line. */
+/**
+ * A config that names one target edition, on the fifth line. The deprecated `node` target also
+ * names its `package_name`, which its schema requires (M2-Q34, M2c Task 103).
+ */
 function targetEditionText(edition: string): string {
   const [target] = edition.split('.');
+  const packageNameLine = target === 'node' ? '\n    package_name: acme' : '';
   return `organization:
   name: Acme
 targets:
   ${target}:
-    edition: ${edition}
+    edition: ${edition}${packageNameLine}
 environments: {}
 resources: {}
 readme: {}
@@ -336,12 +348,21 @@ describe('EditionService', () => {
     'cli.2025-10-08',
     'openapi.2025-10-08',
     'sql.2025-12-08',
-    'node.2025-10-08',
   ])('accepts %s as a verified edition', (edition) => {
     const { editions, diagnostics } = resolveText(`${edition}.yml`, targetEditionText(edition));
 
     expect(diagnostics).toEqual([]);
     expect(editions.byTarget).toEqual([{ target: edition.split('.')[0], edition }]);
+  });
+
+  it('reads targets.node as typescript without its node.2025-10-08 edition, with one Migration/DeprecatedTarget warning (M2c Task 103)', () => {
+    const { editions, diagnostics } = resolveText(
+      'node.2025-10-08.yml',
+      targetEditionText('node.2025-10-08'),
+    );
+
+    expect(diagnostics.map(({ code }) => code)).toEqual(['Migration/DeprecatedTarget']);
+    expect(editions.byTarget).toEqual([{ target: 'typescript', edition: 'typescript.2025-10-08' }]);
   });
 
   it('accepts python.2025-11-20 as a known edition', () => {
@@ -431,12 +452,14 @@ describe('EditionService.reportUnhonouredSwitches', () => {
    * @param name - the file name.
    * @param text - the config's text.
    * @param generatedTargets - the targets being generated; TypeScript by default.
+   * @param reportingService - the edition service that reports; the module's by default.
    * @returns the switch findings alone.
    */
   function reportSwitches(
     name: string,
     text: string,
     generatedTargets: readonly string[] = ['typescript'],
+    reportingService: EditionService = editionService,
   ): readonly IDiagnostic[] {
     const configPath = join(temporaryDirectory, name);
     writeFileSync(configPath, text);
@@ -448,35 +471,34 @@ describe('EditionService.reportUnhonouredSwitches', () => {
     }
     const editions = editionService.resolve(config, collector, document.positions);
     const findings = new DiagnosticCollector(diagnosticCatalogue);
-    editionService.reportUnhonouredSwitches(
+    reportingService.reportUnhonouredSwitches(
       { config, editions, positions: document.positions, generatedTargets },
       findings,
     );
     return findings.list();
   }
 
-  it('edition 2026-01-30 raises one Error at the edition key naming F11', () => {
-    const configPath = join(temporaryDirectory, 'per-endpoint.yml');
-
+  it('edition 2026-01-30 raises no Config/NotYetHonoured for perEndpointSecurity', () => {
     expect(
       reportSwitches('per-endpoint.yml', 'organization: { name: acme }\nedition: 2026-01-30\n'),
-    ).toEqual([
-      {
-        code: 'Config/NotYetHonoured',
-        severity: DiagnosticSeverity.error,
-        message:
-          'Per-endpoint security, which edition 2026-01-30 switches on, is not honoured yet (F11, phase 1).',
-        location: {
-          spec: null,
-          config: { file: configPath, line: 2, column: 1, keyPath: 'edition' },
-        },
-        target: null,
-        fix: 'Set settings.per_endpoint_security: false to opt out until it is honoured.',
-      },
-    ]);
+    ).toEqual([]);
   });
 
-  it('edition 2026-05-06 and typescript.2025-10-10 raise one Error per unhonoured switch, each naming its features, and the V2 normalizer’s Warning', () => {
+  it('typescript.2025-10-10 raises no Config/NotYetHonoured for typescriptPnpm: F21 reads it into the package manager (M2c task 107)', () => {
+    expect(
+      reportSwitches(
+        'pnpm.yml',
+        [
+          'organization: { name: acme }',
+          'targets:',
+          '  typescript: { package_name: acme, edition: typescript.2025-10-10 }',
+          '',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('edition 2026-05-06 raises the V2 normalizer Warning, and typescript.2025-10-10 beside it adds nothing', () => {
     const diagnostics = reportSwitches(
       'every-switch.yml',
       [
@@ -496,18 +518,6 @@ describe('EditionService.reportUnhonouredSwitches', () => {
         diagnostic.message,
       ]),
     ).toEqual([
-      [
-        DiagnosticSeverity.error,
-        'edition',
-        null,
-        'Per-endpoint security, which edition 2026-05-06 switches on, is not honoured yet (F11, phase 1).',
-      ],
-      [
-        DiagnosticSeverity.error,
-        'targets.typescript.edition',
-        'typescript',
-        'pnpm as the default package manager, which edition typescript.2025-10-10 switches on, is not honoured yet (F21, phase 1).',
-      ],
       [
         DiagnosticSeverity.warning,
         'edition',
@@ -549,21 +559,17 @@ describe('EditionService.reportUnhonouredSwitches', () => {
   it('edition 2026-02-23 raises nothing: F7 honours union variant names that prefer the title', () => {
     expect(
       reportSwitches('title-first.yml', 'organization: { name: acme }\nedition: 2026-02-23\n'),
-    ).toEqual([
-      expect.objectContaining({
-        message: expect.stringMatching(/^Per-endpoint security/) as string,
-      }),
-    ]);
+    ).toEqual([]);
   });
 
   it('puts the finding on the opt-out key when the config writes it without opting out', () => {
     const diagnostics = reportSwitches(
       'opt-out-written.yml',
-      'organization: { name: acme }\nedition: 2026-01-30\nsettings: { per_endpoint_security: true }\n',
+      'organization: { name: acme }\nedition: 2026-05-06\nsettings: { normalizer: v2 }\n',
     );
 
     expect(diagnostics.map((diagnostic) => diagnostic.location.config?.keyPath)).toEqual([
-      'settings.per_endpoint_security',
+      'settings.normalizer',
     ]);
   });
 
@@ -583,6 +589,24 @@ describe('EditionService.reportUnhonouredSwitches', () => {
     ).toEqual([]);
   });
 
+  /**
+   * An edition service over the real registry whose switch table holds one unhonoured TypeScript
+   * Error switch, `typescriptPnpm`, so the downgrade path (G51) stays tested while every real
+   * TypeScript switch is honoured (M2c task 107).
+   */
+  const unhonouredPnpmService = new EditionService(
+    editionRegistry,
+    new EditionSwitchDiagnosticService({
+      ...editionSwitchDefinitions,
+      [EditionSwitch.typescriptPnpm]: {
+        ...editionSwitchDefinitions[EditionSwitch.typescriptPnpm],
+        isHonoured: false,
+      },
+    }),
+    new KeyPathService(),
+    ambiguousKeyPlacements,
+  );
+
   it('reports a switch as a Note when its target is not being generated', () => {
     const text = [
       'organization: { name: acme }',
@@ -592,19 +616,60 @@ describe('EditionService.reportUnhonouredSwitches', () => {
     ].join('\n');
 
     expect(
-      reportSwitches('skipped-target.yml', text, []).map((diagnostic) => diagnostic.severity),
+      reportSwitches('skipped-target.yml', text, [], unhonouredPnpmService).map(
+        (diagnostic) => diagnostic.severity,
+      ),
     ).toEqual([DiagnosticSeverity.note]);
   });
 
-  it('reports a top-level switch as a Note when no target is being generated', () => {
+  it('raises nothing for a top-level edition when no target is generated, its one Error switch (perEndpointSecurity) being honoured', () => {
     expect(
       reportSwitches(
         'no-target.yml',
-        'organization: { name: acme }\nedition: 2026-01-30\n',
+        'organization: { name: acme }\nedition: 2026-05-06\n',
         [],
       ).map((diagnostic) => [diagnostic.severity, diagnostic.location.config?.keyPath]),
-    ).toEqual([[DiagnosticSeverity.note, 'edition']]);
+    ).toEqual([]);
   });
+
+  /**
+   * An edition service over the real registry whose switch table holds one unhonoured top-level
+   * Error switch, `perEndpointSecurity`, so the downgrade path (G51) stays tested while every real
+   * top-level switch is honoured (review I2).
+   */
+  const unhonouredTopLevelService = new EditionService(
+    editionRegistry,
+    new EditionSwitchDiagnosticService({
+      ...editionSwitchDefinitions,
+      [EditionSwitch.perEndpointSecurity]: {
+        ...editionSwitchDefinitions[EditionSwitch.perEndpointSecurity],
+        isHonoured: false,
+      },
+    }),
+    new KeyPathService(),
+    ambiguousKeyPlacements,
+  );
+
+  it.each([
+    ['no target is generated, as a Note', [], DiagnosticSeverity.note],
+    ['a target is generated, as an Error', ['typescript'], DiagnosticSeverity.error],
+  ])(
+    'reports an unhonoured top-level switch when %s, at the edition key',
+    (_label, generatedTargets, severity) => {
+      expect(
+        reportSwitches(
+          'unhonoured-top-level.yml',
+          ['organization: { name: acme }', 'edition: 2026-01-30', ''].join('\n'),
+          generatedTargets,
+          unhonouredTopLevelService,
+        ).map((diagnostic) => [
+          diagnostic.code,
+          diagnostic.severity,
+          diagnostic.location.config?.keyPath,
+        ]),
+      ).toEqual([['Config/NotYetHonoured', severity, 'edition']]);
+    },
+  );
 });
 
 describe('EditionService.reportResolvedEditions', () => {

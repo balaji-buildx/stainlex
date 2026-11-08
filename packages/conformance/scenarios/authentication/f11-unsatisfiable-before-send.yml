@@ -1,0 +1,9 @@
+fixture: auth
+description: 'F11 contract 5: with no credentials, a BearerAuth-only operation fails as a client error before any request is sent.'
+client: {}
+routes: []
+calls: [{ target: records.retrieve, args: { record_id: r1 }, mode: await }]
+expect:
+  requests: []
+  outcomes: [{ error: { kind: client } }]
+divergences: []

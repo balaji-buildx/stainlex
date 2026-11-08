@@ -1,10 +1,17 @@
+import type { IMethodDiscriminatorConfig } from './i-method-discriminator-config.js';
+import type { IMethodRequestOptionsConfig } from './i-method-request-options-config.js';
+import type { IMethodStreamingConfig } from './i-method-streaming-config.js';
+import type { IWebhookKeyOptionConfig } from './i-webhook-key-option-config.js';
 /**
  * The object form of a `resources.<r>.methods.<name>` entry (F6).
  *
  * @remarks
  * Only the keys the SDK model reads are typed here: the variant, the endpoint, the alias target, the
- * per-target inclusion, deprecation and docs keys, the positional, envelope and body-name keys, and
- * `paginated` (F13).
+ * per-target inclusion, deprecation and docs keys, the positional, envelope and body-name keys,
+ * `paginated` (F13), `default_request_options` (F12, M2a task 28), a `websocket` method's path,
+ * event and query schemas, `description` and `summary` (F14), the `streaming` block (F14, MB-2,
+ * task 71), a webhook-unwrap method's keys (F17), which are typed so the keys each variant
+ * cannot apply are reported, and `skip_test_reason` (F35, M2c task 121).
  * Every other key of the object form is still reported as not yet honoured by the unhonoured-key
  * report.
  */
@@ -37,4 +44,34 @@ export interface IMethodConfig {
    * `false` never paginates it; unset, a `list` or `list_*` method is matched automatically (F13).
    */
   readonly paginated?: boolean | string;
+  /**
+   * A webhook-unwrap method's event names mapped to the names of the spec's `webhooks` operations;
+   * empty or absent takes every operation (F17).
+   */
+  readonly event_types?: Readonly<Record<string, string>>;
+  /**
+   * The client option that holds a webhook-unwrap method's signing key: its name (`base64`), the
+   * object form, or `null` for the unverified form (F17).
+   */
+  readonly webhook_key_opt?: string | IWebhookKeyOptionConfig | null;
+  /** The property that tells webhook events apart: a name or an OpenAPI discriminator object. */
+  readonly discriminator?: string | IMethodDiscriminatorConfig;
+  /** The handshake path a `websocket` method connects to. */
+  readonly path?: string;
+  /** The schema of the events a `websocket` method's client sends, written as `openapi_uri` is. */
+  readonly client_event_schema_uri?: string;
+  /** The schema of the events a `websocket` method's server sends, written as `openapi_uri` is. */
+  readonly server_event_schema_uri?: string;
+  /** The schema of a `websocket` method's handshake query, written as `openapi_uri` is. */
+  readonly query_params_schema_uri?: string;
+  /** The docstring of a `websocket` or `webhook_unwrap` method. */
+  readonly description?: string;
+  /** The short summary of a `websocket` or `webhook_unwrap` method. */
+  readonly summary?: string;
+  /** The block that makes the method an SSE or JSON Lines stream (F14). */
+  readonly streaming?: IMethodStreamingConfig;
+  /** The method's own timeout and retry count, which beat the client's (F12 contract 2). */
+  readonly default_request_options?: IMethodRequestOptionsConfig;
+  /** Why the method's generated tests are skipped: everywhere, or a map of reasons by language (F35). */
+  readonly skip_test_reason?: string | Readonly<Record<string, string>>;
 }

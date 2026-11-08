@@ -70,3 +70,23 @@ export const isObjectSchema = (schema: IOpenApiSchema): boolean => {
  */
 export const isShareableSchema = (schema: IOpenApiSchema): boolean =>
   schema.properties !== undefined && isObjectSchema(schema) && schema['x-stainless-any'] !== true;
+
+/** The `format` that marks a string as raw bytes (F15). */
+export const binaryFormat = 'binary';
+
+/** The `openapi` version prefix of the specs whose `contentMediaType` marks a file (F15). */
+export const openApi31Prefix = '3.1';
+
+/**
+ * Whether a schema is a file when it sits in a `multipart/form-data` body: a `type: string` with
+ * `format: binary`, or, in an OpenAPI 3.1 spec, with `contentMediaType` (F15; the 3.1 rule is
+ * stainlex's, Stainless's handling of it is UNCONFIRMED). OpenAPI 3.0 has no `contentMediaType`, so
+ * there the keyword changes nothing.
+ *
+ * @param schema - the schema, already resolved if it was a `$ref`.
+ * @param isOpenApi31 - whether the spec is OpenAPI 3.1 (`openapi` starts `3.1`).
+ * @returns `true` for such a string; `false` for any other schema.
+ */
+export const isFileSchema = (schema: IOpenApiSchema, isOpenApi31: boolean): boolean =>
+  schema.type === 'string' &&
+  (schema.format === binaryFormat || (isOpenApi31 && schema.contentMediaType !== undefined));

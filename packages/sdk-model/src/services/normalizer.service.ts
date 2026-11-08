@@ -4,6 +4,10 @@ import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
 import { isNullSchema } from '../constants/null-schema.constant.js';
 import { normalizerDifferences } from '../constants/normalizer-differences.constant.js';
+import {
+  onlyExtensionName,
+  useExtensionNames,
+} from '../constants/target-inclusion-extensions.constant.js';
 import { NormalizerDifferenceKind } from '../enums/normalizer-difference-kind.enum.js';
 import type { IReferencedUnionVariant } from '../interfaces/i-referenced-union-variant.js';
 import type { IUnionTypeReference } from '../interfaces/i-union-type-reference.js';
@@ -168,6 +172,7 @@ export class NormalizerService {
         return [variant];
       }
       this.reportMergedNamingOverrides(variant, variantPointers[index] ?? jsonPointer, context);
+      this.reportMergedUseExtensions(variant, variantPointers[index] ?? jsonPointer, context);
       return this.mergeVariants(variant.type, type.discriminatorProperty);
     });
     const merged = type.variants.flatMap((variant) =>
@@ -193,13 +198,76 @@ export class NormalizerService {
     variantPointer: string,
     context: ISchemaContext,
   ): void {
-    const { schemaExtensionService, schemaDiagnosticService } = this.parts;
-    schemaExtensionService.reportUncarried(
+    const { namingOverrideExtensionService, schemaDiagnosticService } = this.parts;
+    namingOverrideExtensionService.reportUncarried(
       variant.type.namingOverrides,
       schemaDiagnosticService.toSchemaPointer(variant.reference),
       context,
     );
-    schemaExtensionService.reportUncarried(variant.namingOverrides, variantPointer, context);
+    namingOverrideExtensionService.reportUncarried(
+      variant.namingOverrides,
+      variantPointer,
+      context,
+    );
+  }
+
+  /**
+   * Reports the Stainless extensions a merge drops (P1, fix round 1 C1b): a variant that `$ref`s an
+   * undeclared union takes the union's skip and deprecation (`SchemaExtensionService.readUseExtensions`),
+   * but the merge replaces the variant with the union's own variants, so nothing carries them. Each
+   * extension that had an effect is `Config/NotYetHonoured` where it is written, beside the `$ref` or
+   * on the referenced union (an Error when a target is generated, else a Note): a skip or model skip
+   * that is not `false`, a model only, and a deprecation message beside `deprecated: true` (one
+   * without it is already `Schema/DeprecationMessageWithoutDeprecation`). A bare `deprecated: true`
+   * the merge drops is not reported: it is an OpenAPI keyword, not a Stainless key (fix round 3).
+   * A key the extension scan already reports is raised once (the shared finding keys).
+   */
+  private reportMergedUseExtensions(
+    variant: IReferencedUnionVariant,
+    variantPointer: string,
+    context: ISchemaContext,
+  ): void {
+    if (variant.excludedTargets.length === 0 && variant.deprecation === null) {
+      return;
+    }
+    const { referenceResolverService, schemaDiagnosticService } = this.parts;
+    for (const pointer of [
+      variantPointer,
+      schemaDiagnosticService.toSchemaPointer(variant.reference),
+    ]) {
+      const node = referenceResolverService.lookUp(context.spec, `#${pointer}`);
+      for (const name of useExtensionNames.filter((key) => this.isDroppedEffect(node, key))) {
+        schemaDiagnosticService.report(context, {
+          code: 'Config/NotYetHonoured',
+          severity:
+            context.generatedTargets.length === 0
+              ? DiagnosticSeverity.note
+              : DiagnosticSeverity.error,
+          message: `${name} here is not honoured yet (F7): normalizer V1 merges this union's variants into the union that names it, so nothing carries it.`,
+          jsonPointer: `${pointer}/${name}`,
+          fix: 'Use normalizer V2 (edition 2026-05-06 or later), which keeps the variant.',
+        });
+      }
+    }
+  }
+
+  /**
+   * Whether a skip, only or deprecation-message key of a schema had an effect a V1 merge drops: set,
+   * not `false`, a skip not an empty list (an empty `only` excludes every target), and, for a
+   * message, beside `deprecated: true`.
+   */
+  private isDroppedEffect(
+    node: IOpenApiSchema | null,
+    key: (typeof useExtensionNames)[number],
+  ): boolean {
+    if (node === null) {
+      return false;
+    }
+    const value = node[key];
+    const isMessage = key === 'x-stainless-deprecation-message';
+    const isEmptySkip = key !== onlyExtensionName && Array.isArray(value) && value.length === 0;
+    const isSet = value !== undefined && value !== false && !isEmptySkip;
+    return isSet && (!isMessage || node.deprecated === true);
   }
 
   /** The variants of a merged union, their discriminator values kept only for the same property. */

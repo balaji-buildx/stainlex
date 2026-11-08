@@ -1,0 +1,190 @@
+import { ModelWireUse } from '../enums/model-wire-use.enum.js';
+import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
+import type { IModelDefinition } from '../interfaces/i-model-definition.js';
+import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
+import type { IResourceModel } from '../interfaces/i-resource-model.js';
+import type { IResourceTree } from '../interfaces/i-resource-tree.js';
+import type { TypeReference } from '../interfaces/i-type-reference.js';
+
+/**
+ * Records which sides of the wire use each declared model (TS-2, OD-6), so a target writer can write
+ * `X` and `XParam` only for a model used on both sides, as Cloudflare's SDK does (CF-M2c 6).
+ *
+ * @remarks
+ * Split out of `ModelDefinitionService`, which builds each model from its schema alone and would
+ * pass the file cap with the walk: this pass needs every built method, which only exists after the
+ * resource tree is built.
+ *
+ * It walks the SDK model's types, never the spec, so it sees each method as the writer does. The
+ * TypeScript writer's `TypePositionService.listModelNames` walks the same types for imports, but a
+ * target cannot be imported here, and it lists names in a position rather than closing over models.
+ */
+export class ModelWireUseService {
+  /**
+   * Records which sides of the wire use each model, once every method is built: a model reached
+   * from a request type is request-used, one reached from a response type response-used.
+   *
+   * @remarks
+   * - Request types are each method's parameters (its body among them) and the models its params
+   *   compose, and a websocket method's client events and handshake query. Response types are each
+   *   method's response and stream event, a websocket method's server events and each
+   *   webhook-unwrap method's event. This is the split the TypeScript writer's `TypePosition` makes
+   *   (`MethodOwnedTypeService`, `MethodTypeDeclarationService`); a dual-mode streaming method's
+   *   params split adds no type of its own.
+   * - A model reached through an inline type, a union variant, an `allOf` or another model's fields
+   *   takes the use of every path that reaches it. A model reached from nothing is `response`,
+   *   which writes it unchanged. An alias model is never reached: it has no schema, so no type
+   *   names it (a link such as `param_model` or `stream_event_model` never resolves to an alias),
+   *   and it stays `response` whatever its target's use. A writer reads its target's use instead:
+   *   the TypeScript writer gives `type A = X` a Param form when `X` has one (OD-64). UNCONFIRMED
+   *   (D38): whether Stainless does.
+   * - A request names a model's `param_model` in its place, as the writer swaps it
+   *   (`TypePositionService.resolveModelName`): at every reference a request position names, an
+   *   inline object nested in a params field included, never inside a declared model's own fields,
+   *   which the writer declares once as their spec authors them. So a `param_model` model that a
+   *   request model's field names is request-used itself. UNCONFIRMED (D38): whether Stainless
+   *   counts the swapped model's request use.
+   * - A body the SDK model flattens into params fields names no model of its own, so the model
+   *   whose fields it copies is not request-used; only the models those fields name are. Seen once
+   *   at Cloudflare (CF-M2c 4: `AccountUpdateParams`, no `AccountParam`); UNCONFIRMED as a rule.
+   * - A schema the SDK model types in place (a websocket handshake query, an inline body) is not a
+   *   use of the declared model that shares it; only the models its fields name are.
+   * - Every method counts, whatever targets it is excluded from, because the SDK model is
+   *   target-neutral. UNCONFIRMED: whether Stainless leaves out a method a target skips.
+   * - Pagination sets only each method's page, so the tree before paging gives the same uses.
+   *
+   * @param tree - every built method: the client's and each resource's, at any depth.
+   * @param models - every model definition, the `$shared` ones included.
+   * @returns the definitions, in the same order, each with its `wireUse`.
+   */
+  recordWireUse(tree: IResourceTree, models: readonly IModelDefinition[]): IModelDefinition[] {
+    const definitions = new Map(models.map((model) => [model.name, model]));
+    const resources = this.flattenResources(tree.resources);
+    const requestNames = this.collectReachedModelNames(
+      this.listRequestTypes(tree, resources)
+        .flatMap((type) => this.listNamedModels(type))
+        .map((name) => definitions.get(name)?.paramsModelName ?? name),
+      definitions,
+    );
+    const responseNames = this.collectReachedModelNames(
+      this.listResponseTypes(tree, resources).flatMap((type) => this.listNamedModels(type)),
+      definitions,
+    );
+    return models.map((model) => ({
+      ...model,
+      wireUse: this.decideWireUse(requestNames.has(model.name), responseNames.has(model.name)),
+    }));
+  }
+
+  /** Lists a resource and its sub-resources at any depth, parent first. */
+  private flattenResources(resources: readonly IResourceModel[]): IResourceModel[] {
+    return resources.flatMap((resource) => [
+      resource,
+      ...this.flattenResources(resource.subresources),
+    ]);
+  }
+
+  /** Lists the types a caller sends: params fields, bodies, params compositions, client events. */
+  private listRequestTypes(
+    tree: IResourceTree,
+    resources: readonly IResourceModel[],
+  ): TypeReference[] {
+    const methods = [...tree.clientMethods, ...resources.flatMap(({ methods }) => methods)];
+    return [
+      ...methods.flatMap(({ parameters, paramsComposedModels }) => [
+        ...parameters.map(({ type }) => type),
+        ...paramsComposedModels,
+      ]),
+      ...resources.flatMap(({ webSocketMethod }) =>
+        webSocketMethod === null ? [] : [webSocketMethod.clientEvent, webSocketMethod.query],
+      ),
+    ].filter((type) => type !== null);
+  }
+
+  /** Lists the types the API returns: responses, stream, server and webhook events. */
+  private listResponseTypes(
+    tree: IResourceTree,
+    resources: readonly IResourceModel[],
+  ): TypeReference[] {
+    const methods = [...tree.clientMethods, ...resources.flatMap(({ methods }) => methods)];
+    return [
+      ...methods.flatMap(({ responseType, streaming }) => [
+        responseType,
+        streaming?.eventType ?? null,
+      ]),
+      ...resources.flatMap(({ webSocketMethod, webhookUnwrapMethods }) => [
+        webSocketMethod?.serverEvent ?? null,
+        ...webhookUnwrapMethods.map(({ event }) => event),
+      ]),
+    ].filter((type) => type !== null);
+  }
+
+  /**
+   * Collects the models some models reach, themselves included: through each one's fields, its
+   * composed models, its unmerged parts and its non-object type. A model met twice, or on a cycle,
+   * is walked once.
+   */
+  private collectReachedModelNames(
+    names: readonly string[],
+    definitions: ReadonlyMap<string, IModelDefinition>,
+  ): Set<string> {
+    const reached = new Set<string>();
+    const pending = [...names];
+    for (let name = pending.pop(); name !== undefined; name = pending.pop()) {
+      const definition = definitions.get(name);
+      if (definition === undefined || reached.has(name)) {
+        continue;
+      }
+      reached.add(name);
+      const ownTypes = definition.nonObjectType === null ? [] : [definition.nonObjectType];
+      pending.push(
+        ...[...ownTypes, ...this.listPartTypes(definition)].flatMap((type) =>
+          this.listNamedModels(type),
+        ),
+      );
+    }
+    return reached;
+  }
+
+  /**
+   * Lists the declared models a type names directly or through its inline parts (array items,
+   * union variants, an inline object's parts), stopping at each model it names.
+   */
+  private listNamedModels(type: TypeReference): string[] {
+    switch (type.kind) {
+      case TypeReferenceKind.model:
+        return [type.name];
+      case TypeReferenceKind.array:
+        return this.listNamedModels(type.items);
+      case TypeReferenceKind.object:
+        return this.listPartTypes(type).flatMap((part) => this.listNamedModels(part));
+      case TypeReferenceKind.union:
+        return type.variants.flatMap((variant) => this.listNamedModels(variant.type));
+      case TypeReferenceKind.primitive:
+      case TypeReferenceKind.enum:
+      case TypeReferenceKind.constant:
+        return [];
+    }
+  }
+
+  /**
+   * Lists the types an inline object's or an object model's parts name: its composed models, its
+   * unmerged parts, its fields and its extra properties.
+   */
+  private listPartTypes(parts: IObjectTypeReference | IModelDefinition): TypeReference[] {
+    return [
+      ...parts.composedModels,
+      ...parts.unmergedTypes,
+      ...parts.properties.map(({ type }) => type),
+      ...(parts.additionalProperties === null ? [] : [parts.additionalProperties]),
+    ];
+  }
+
+  /** Decides a model's wire use from whether a request and a response reach it. */
+  private decideWireUse(isRequestUsed: boolean, isResponseUsed: boolean): ModelWireUse {
+    if (isRequestUsed && isResponseUsed) {
+      return ModelWireUse.both;
+    }
+    return isRequestUsed ? ModelWireUse.request : ModelWireUse.response;
+  }
+}

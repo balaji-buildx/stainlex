@@ -1,0 +1,18 @@
+fixture: uploads
+description: 'F15: a form-urlencoded body is encoded with the default query format (array_format comma), with its media type.'
+client: {}
+routes:
+  - method: POST
+    path: /forms
+    responses: [{ action: respond, status: 200, body: { id: file_1 } }]
+calls: [{ target: forms.submit, args: { purpose: a, tags: [x] }, mode: await }]
+expect:
+  requests:
+    - method: POST
+      path: /forms
+      rawQuery: ''
+      headers: { content-type: { equals: application/x-www-form-urlencoded } }
+      body: { text: 'purpose=a&tags=x' }
+  outcomes: [{ result: { id: file_1 } }]
+  origins: [https://api.conformance.invalid]
+divergences: []

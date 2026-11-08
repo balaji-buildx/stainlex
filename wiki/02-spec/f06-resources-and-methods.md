@@ -184,7 +184,7 @@ of any media type (erratum 40-R2, evidence CF); every other verb keeps `unknown`
 TypeScript (`test/e2e/m1b-real-apis.e2e.spec.ts`). What holds F6 at `in-progress`, with its owner:
 - `custom: true` handled as `keep_files`: [F37](f37-custom-code-preservation.md), phase 2. The
   TypeScript writer refuses a custom resource until then (`customResource`, owner F37 (phase 2));
-- a parameter's own OpenAPI `deprecated` is not read: F6, M2 ([pending work](../05-roadmap/pending-work.md) §2);
+- a parameter's own OpenAPI `deprecated` was not read: read since M2c task 115 (2026-11-08, below);
 - the response-kind check for a followed `$ref` is a heuristic (task 41): F6, M2 ([pending work](../05-roadmap/pending-work.md) §2).
 
 **2026-11-06 (D5, T14): a request body on a GET or HEAD.** A `requestBody` on a `GET` or `HEAD` operation
@@ -195,6 +195,23 @@ added (user ruling, 2026-11-06), and a migrating user's `diagnostics.ignored` en
 working. The mock spec drops the same
 bodies ([F35](f35-tests-and-mock-server.md)). Whether Stainless also drops the body, and how it treats a
 `HEAD`, is UNCONFIRMED.
+
+**2026-11-06 (M2a task 9; D73, D82): a parameter's schema and a request body's schema.** A path,
+query, header or cookie parameter now carries its own schema's `x-stainless-skip` (and model skip and
+only) and its deprecation, and those of the undeclared component it `$ref`s; TypeScript leaves an
+excluded parameter out of the params type and tags a deprecated one. A path parameter is never left out
+of TypeScript or tagged, positional or not: the model carries neither its typescript skip nor its
+deprecation, and both stay `Config/NotYetHonoured` (fix round 1). A request body's own schema's
+skip is united into each body field, or into the whole-body parameter (F-5, UNCONFIRMED).
+
+**2026-11-08 (M2c task 115, status note): a parameter's own `deprecated`.** A query, header or cookie
+parameter's Parameter Object `deprecated: true` is now read into `IParameterModel.deprecation`, with the
+message from its `x-stainless-deprecation-message` (empty when it has none), ahead of its schema's
+deprecation, which still applies when the Parameter Object has none and follows an undeclared `$ref` as
+before. A message with no `deprecated: true` is `Schema/DeprecationMessageWithoutDeprecation` and ignored.
+A path parameter's stays unread (the rule above). The TypeScript writer has no separate rule for it: it
+tags the params field `@deprecated <message>` exactly as it does for a schema's deprecation. Stainless's
+own form for a deprecated parameter is UNCONFIRMED (D38), so no per-target or positional form is added.
 
 ---
 

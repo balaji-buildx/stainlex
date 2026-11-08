@@ -13,6 +13,7 @@ import { ScalarValueService } from './scalar-value.service.js';
 import { TestValueFindingService } from './test-value-finding.service.js';
 import { FieldSelectionService } from './field-selection.service.js';
 import { ObjectVariantService } from './object-variant.service.js';
+import { TestValueListService } from './test-value-list.service.js';
 import { TestValueObjectService } from './test-value-object.service.js';
 import { TestValueOmissionService } from './test-value-omission.service.js';
 import { TestValueVariantService } from './test-value-variant.service.js';
@@ -25,7 +26,9 @@ import { TypePositionService } from './type-position.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /** The type-position service the test-value services and the contexts share. */
-export const testTypePositionService = new TypePositionService();
+export const testTypePositionService = new TypePositionService(
+  new TypeScriptNamingService(new ModelNamingService()),
+);
 
 const patternValueService = new PatternValueService(new PatternCharacterService());
 const scalarValueService = new ScalarValueService(new LiteralTypeService(), patternValueService);
@@ -33,6 +36,10 @@ const scalarValueService = new ScalarValueService(new LiteralTypeService(), patt
 /** The services a test value is derived with, as `typescript.module.ts` builds them. */
 const testValueFindingService = new TestValueFindingService();
 const testValueOmissionService = new TestValueOmissionService();
+const testValueMatchService = new TestValueMatchService(
+  testTypePositionService,
+  new ScalarMatchService(patternValueService),
+);
 export const testValueParts: ITestValueParts = {
   typeScriptNamingService: new TypeScriptNamingService(new ModelNamingService()),
   scalarValueService,
@@ -47,10 +54,11 @@ export const testValueParts: ITestValueParts = {
   objectVariantService: new ObjectVariantService(),
   testValueEntryService: new TestValueEntryService(testValueFindingService),
   testValueVariantService: new TestValueVariantService(
-    new TestValueMatchService(testTypePositionService, new ScalarMatchService(patternValueService)),
+    testValueMatchService,
     new TestValueCandidateService(scalarValueService, testTypePositionService),
     testValueOmissionService,
   ),
+  testValueMatchService,
   testValueOmissionService,
 };
 
@@ -58,6 +66,7 @@ export const testValueParts: ITestValueParts = {
 export const testValueService = new TestValueService(
   testValueParts,
   new TestValueObjectService(testValueParts),
+  new TestValueListService(testValueParts),
 );
 
 /**

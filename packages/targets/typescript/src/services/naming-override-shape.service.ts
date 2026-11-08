@@ -21,7 +21,7 @@ const refusedKind = UnwritableShapeKind.namingOverride;
  * for `UnwritableShapeFinderService`.
  *
  * @remarks
- * Refused as `namingOverride`, owner F7 (M2): a `typescript` override on a schema TypeScript writes
+ * Refused as `namingOverride`, owner F7 (phase 2): a `typescript` override on a schema TypeScript writes
  * inline (a type or a union variant), one of a category other than `type_name` on a declared model,
  * and a `type_name` that renames a model to a name another written model or an inferred type
  * already has. No source shows their effect (erratum 33-R1). A model's own `type_name` is honoured

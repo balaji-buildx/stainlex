@@ -1,0 +1,18 @@
+fixture: uploads
+description: 'F15: a text/plain body is sent as the string, with the spec media type.'
+client: {}
+routes:
+  - method: PUT
+    path: /files/file_1/note
+    responses: [{ action: respond, status: 200, body: { id: file_1 } }]
+calls: [{ target: files.put_note, args: { file_id: file_1, body: a short note }, mode: await }]
+expect:
+  requests:
+    - method: PUT
+      path: /files/file_1/note
+      rawQuery: ''
+      headers: { content-type: { equals: text/plain } }
+      body: { text: a short note }
+  outcomes: [{ result: { id: file_1 } }]
+  origins: [https://api.conformance.invalid]
+divergences: []

@@ -18,8 +18,11 @@ const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-const { typeScriptWriter } = createTypescriptModule();
+const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+  openapiModule,
+  configModule,
+);
+const { typeScriptWriter } = createTypescriptModule(modelNamingService);
 
 /** The `.stats.yml` line that holds the MD5 of the config file's bytes (D24). */
 const configHashLinePattern = /^config_hash: .*$/m;
@@ -103,13 +106,13 @@ describe('the normalizer editions (F3, F7, D34, D42)', () => {
     expect(files.some(({ path }) => path === 'src/resources/shared.ts')).toBe(false);
   });
 
-  it('v2 writes the shared type once and uses it at both sites', async () => {
+  it('v2 writes the shared type once and uses it at both sites, the request site as its Param form (TS-2)', async () => {
     const files = await writeFixture('normalizer-v2.stainless.yml');
     const customers = readWritten(files, 'src/resources/customers.ts');
     const shared = readWritten(files, 'src/resources/shared.ts');
 
     expect(customers).toContain('shipping_address: Address;');
-    expect(customers).toContain('billing_address?: Address;');
+    expect(customers).toContain('billing_address?: AddressParam;');
     expect(customers).not.toContain('ShippingAddress');
     expect(shared).toContain('export interface Address {');
     expect(shared.match(/export interface Address\b/g)).toHaveLength(1);

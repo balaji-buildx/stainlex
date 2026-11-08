@@ -8,7 +8,10 @@ export interface IChildProcessRequest {
   args: readonly string[];
   /** Its working directory. */
   cwd: string;
-  /** Variables to set on top of stainlex's own environment. Empty when none. */
+  /**
+   * Variables to set on top of stainlex's own environment, or, when `isEnvironmentIsolated`, on top
+   * of only the few variables every child needs. Empty when none.
+   */
   environment: Readonly<Record<string, string>>;
   /** How long it may run before it and every process it started are killed. */
   timeoutMs: number;
@@ -18,4 +21,10 @@ export interface IChildProcessRequest {
    * writes, or states a cap large enough for it.
    */
   outputLimitChars: number;
+  /**
+   * Whether the child gets `environment` plus only `PATH`, `SYSTEMROOT`, `TEMP` and `TMP` from
+   * stainlex's own environment, instead of all of it (D70 layer 4). A conformance driver is
+   * isolated; a check command is not.
+   */
+  isEnvironmentIsolated: boolean;
 }

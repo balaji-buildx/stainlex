@@ -12,22 +12,32 @@ import {
 import {
   type IOutputFile,
   type ITargetInspection,
-  type ITargetWarning,
   type IUnwritableShape,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
-import { testValueOmittedCode } from '../constants/test-value-omitted-code.constant.js';
+import { findWrittenDiscriminator, isStreamRead } from '../constants/streaming-method.constant.js';
+import {
+  findSpreadBodyUnion,
+  findWholeBodyField,
+  renderSpreadBodyEntries,
+  toCallArguments,
+} from '../constants/params-argument.constant.js';
+import { isFileSent } from '../constants/upload-writing.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
+import type { IEndpointTestFileParts } from '../interfaces/i-endpoint-test-file-parts.js';
 import type { IEndpointTestScope } from '../interfaces/i-endpoint-test-scope.js';
-import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { ITestValueOutcome } from '../interfaces/i-test-value-outcome.js';
-import type { TestValueService } from './test-value.service.js';
-import type { TestValueFindingService } from './test-value-finding.service.js';
-import type { TypePositionService } from './type-position.service.js';
-import type { TypeScriptNamingService } from './typescript-naming.service.js';
+
+/**
+ * The header parameters that frame the request body, in lower case. Their value must agree with the
+ * body the runtime sends, which no derived value does: a `Content-Length` of `0` beside a body hangs
+ * the request, and a `Content-Type` of `'Content-Type'` makes Prism answer 500 ("invalid media type").
+ * So they have no valid derivation (D4), and an optional one is left out of the test (task 138).
+ */
+const bodyFramingHeaders: readonly string[] = ['content-type', 'content-length'];
 
 /** The two tests every method gets, in order: the second sends every parameter, the first does not. */
 const testVariants = [
@@ -49,20 +59,14 @@ const testVariants = [
  */
 export class EndpointTestFileService {
   /**
-   * @param typeScriptNamingService - cases the method, option and argument names.
-   * @param testValueFindingService - finds why no test of an operation can pass against a mock.
-   * @param testValueService - derives the value each parameter and client option is given.
-   * @param typePositionService - builds the request scope the values are derived in.
+   * @param parts - the naming, test value, type position and skip services the tests are written
+   *   with.
    */
-  constructor(
-    private readonly typeScriptNamingService: TypeScriptNamingService,
-    private readonly testValueFindingService: TestValueFindingService,
-    private readonly testValueService: TestValueService,
-    private readonly typePositionService: TypePositionService,
-  ) {}
+  constructor(private readonly parts: IEndpointTestFileParts) {}
 
   /**
-   * Builds one endpoint test file.
+   * Builds one endpoint test file. It imports the client class, and `toFile` beside it when a
+   * tested method sends a file, which its tests upload through `toFile` (F15).
    *
    * @param scope - the file's path, the methods it tests and what they are called on.
    * @param model - the SDK model, for the client's options and the models the parameters name.
@@ -75,7 +79,7 @@ export class EndpointTestFileService {
     const baseContext: ITestValueContext = {
       includesOptional: false,
       model,
-      typeScope: this.typePositionService.buildScope(TypePosition.request, model.models),
+      typeScope: this.parts.typePositionService.buildScope(TypePosition.request, model.models),
       isCoerced: false,
       modelsInProgress: [],
       findings: null,
@@ -96,7 +100,9 @@ export class EndpointTestFileService {
     return {
       path: scope.path,
       content: [
-        `import ${className} from '${packageName}';`,
+        isFileSent(scope.methods)
+          ? `import ${className}, { toFile } from '${packageName}';`
+          : `import ${className} from '${packageName}';`,
         '',
         this.buildClientConstant(model),
         '',
@@ -118,16 +124,26 @@ export class EndpointTestFileService {
    * @returns the shapes the render recorded, in parameter order, possibly repeated; and the
    *   `Test/ValueOmitted` Warnings (T11, D4), one per optional entry or parameter left out of the
    *   test with optional params and one per value that skips a test, possibly repeated across the
-   *   two tests; `UnwritableShapeFinderService.inspect` keeps each once.
+   *   two tests; `UnwritableShapeFinderService.inspect` keeps each once. Nothing for a method whose
+   *   tests the config skips, because no value of theirs is derived (F35).
    */
   inspectTests(ownerPath: string, method: IMethodModel, model: ISdkModel): ITargetInspection {
     const shapes: IUnwritableShape[] = [];
+    if (this.parts.endpointTestSkipService.resolveConfiguredReason(method, model) !== null) {
+      return { shapes, warnings: [] };
+    }
+    const { endpointTestSkipService } = this.parts;
     const warnings = this.buildFindingArguments(ownerPath, method, model, shapes).flatMap(
       ({ leftOut, blocking }) => [
         ...leftOut.map(({ wireName, cause }) =>
-          this.toWarning(cause, `${wireName} is left out of the test with optional params`),
+          endpointTestSkipService.toOmissionWarning(
+            cause,
+            `${wireName} is left out of the test with optional params`,
+          ),
         ),
-        ...blocking.map((cause) => this.toWarning(cause, 'the test is skipped')),
+        ...blocking.map((cause) =>
+          endpointTestSkipService.toOmissionWarning(cause, 'the test is skipped'),
+        ),
       ],
     );
     return { shapes, warnings };
@@ -140,7 +156,7 @@ export class EndpointTestFileService {
     model: ISdkModel,
     shapes: IUnwritableShape[],
   ): Array<ITestValueOutcome<string[]>> {
-    const typeScope = this.typePositionService.buildScope(TypePosition.request, model.models);
+    const typeScope = this.parts.typePositionService.buildScope(TypePosition.request, model.models);
     return testVariants.map(({ includesOptional }) =>
       this.buildArguments(method, {
         includesOptional,
@@ -157,26 +173,19 @@ export class EndpointTestFileService {
     );
   }
 
-  /** Describes a value with no valid derivation, and what was done about it, as a warning. */
-  private toWarning(cause: ITestOmittedValue, consequence: string): ITargetWarning {
-    const { name, reason, subject, specPointer } = cause;
-    return {
-      code: testValueOmittedCode,
-      specPointer,
-      description: `${subject ?? name}: ${consequence}, because ${name} is ${reason}`,
-    };
-  }
-
   /**
-   * Writes the client every test shares: required options with placeholder values, pointed at the
-   * mock server unless `TEST_API_BASE_URL` names another.
+   * Writes the client every test shares: the required options, the `required_in_tests` options and
+   * the credential options of the test alternative (`IClientModel.testCredentialOptionNames`, P12-c)
+   * with placeholder values, pointed at the mock server unless `TEST_API_BASE_URL` names another.
+   * Which security alternative Stainless fills in its own tests, and the rule for choosing it, are
+   * UNCONFIRMED (D38).
    */
   private buildClientConstant(model: ISdkModel): string {
     const options = model.client.options
-      .filter((option) => option.isRequired)
+      .filter(({ isSetInTestClient }) => isSetInTestClient)
       .map(
         (option) =>
-          `${this.typeScriptNamingService.toCamelCase(option.name, model.casing)}: ${this.testValueService.renderOptionValue(option, model)},`,
+          `${this.parts.typeScriptNamingService.toCamelCase(option.name, model.casing)}: ${this.parts.testValueService.renderOptionValue(option, model)},`,
       );
     return [
       `const client = new ${model.client.className}({`,
@@ -188,9 +197,11 @@ export class EndpointTestFileService {
 
   /**
    * Writes one test: it calls the method and, when the method has a JSON response, checks that one
-   * came back. A test that a value with no valid derivation blocks is written as skipped, with the
-   * reason in a comment above it and no body (T11, D4; the form is UNCONFIRMED against Stainless's
-   * `skip_test_reason` output).
+   * came back. A test the config skips (`skip_test_reason`, `disable_mock_tests`) is written as
+   * skipped with that reason and no body, before any value is derived (F35, M2c task 121). A test
+   * that a value with no valid derivation blocks is written as skipped, with the reason in a comment
+   * above it and no body (T11, D4; the form is UNCONFIRMED against Stainless's `skip_test_reason`
+   * output).
    */
   private buildTest(
     receiver: string,
@@ -198,23 +209,23 @@ export class EndpointTestFileService {
     variant: (typeof testVariants)[number],
     baseContext: ITestValueContext,
   ): string {
-    const methodName = this.typeScriptNamingService.toCamelCase(
+    const methodName = this.parts.typeScriptNamingService.toCamelCase(
       method.name,
       baseContext.model.casing,
     );
-    const context: ITestValueContext = {
+    const title = `${methodName}: ${variant.title}`;
+    const { endpointTestSkipService } = this.parts;
+    const configuredReason = endpointTestSkipService.resolveConfiguredReason(
+      method,
+      baseContext.model,
+    );
+    if (configuredReason !== null) {
+      return endpointTestSkipService.writeSkippedTest(title, configuredReason, null);
+    }
+    const { result, blocking } = this.buildArguments(method, {
       ...baseContext,
       includesOptional: variant.includesOptional,
-    };
-    const title = `${methodName}: ${variant.title}`;
-    const { result, blocking } = this.buildArguments(method, context);
-    const [cause] = blocking;
-    if (cause !== undefined) {
-      return [
-        `// skipped: ${cause.name} is ${cause.reason}`,
-        `test.skip('${title}', async () => {});`,
-      ].join('\n');
-    }
+    });
     const call = `${receiver}.${methodName}(${result.join(', ')})`;
     const isAlwaysPresent =
       method.responseType !== null &&
@@ -222,7 +233,16 @@ export class EndpointTestFileService {
     const body = isAlwaysPresent
       ? [`const response = await ${call};`, 'expect(response).toBeDefined();']
       : [`await ${call};`];
-    return [`test('${title}', async () => {`, ...body, '});'].join('\n');
+    const [cause] = blocking;
+    if (cause === undefined) {
+      return [`test('${title}', async () => {`, ...body, '});'].join('\n');
+    }
+    const isCallKept = blocking.length === 1 && isStreamRead(method);
+    return endpointTestSkipService.writeSkippedTest(
+      title,
+      endpointTestSkipService.describeBlockingValue(cause),
+      isCallKept ? body : null,
+    );
   }
 
   /**
@@ -232,22 +252,40 @@ export class EndpointTestFileService {
    * allow (`TestValueService.selectParamsFields`, T4). An optional params field whose value has no
    * valid derivation is left out; any other such value blocks the test (T11, D4). An operation no
    * test can pass against a mock blocks it alone, and no value is derived
-   * (`TestValueFindingService.findOperationSkip`).
+   * (`TestValueFindingService.findOperationSkip`), except a stream's: its call is still written in
+   * the skipped test, so the SDK's compile checks it.
    */
   private buildArguments(
     method: IMethodModel,
     context: ITestValueContext,
   ): ITestValueOutcome<string[]> {
-    const skip = this.testValueFindingService.findOperationSkip(method, context);
-    if (skip !== null) {
+    const skip = this.parts.testValueFindingService.findOperationSkip(method, context);
+    if (skip === null) {
+      return this.buildCallArguments(method, context);
+    }
+    if (!isStreamRead(method)) {
       return { result: [], leftOut: [], blocking: [skip] };
     }
+    const call = this.buildCallArguments(method, context);
+    return { ...call, blocking: [skip, ...call.blocking] };
+  }
+
+  /**
+   * Derives the call's arguments, as `buildArguments` describes. A dual-mode stream's first test
+   * passes `{}` (`toArguments`), which its non-streaming overload takes, and its discriminator is
+   * sent `false`, the non-streaming overload (UNCONFIRMED against Stainless's tests).
+   */
+  private buildCallArguments(
+    method: IMethodModel,
+    context: ITestValueContext,
+  ): ITestValueOutcome<string[]> {
+    const discriminator = findWrittenDiscriminator(method);
     const outcome: ITestValueOutcome<string[]> = { result: [], leftOut: [], blocking: [] };
     const positional = method.parameters
       .filter(isPositionalArgument)
       .flatMap((parameter) => this.renderParameter(parameter, false, context, outcome) ?? []);
     const paramsFields = method.parameters.filter(isParamsField);
-    const bodySelection = this.testValueService.selectParamsFields(
+    const bodySelection = this.parts.testValueService.selectParamsFields(
       paramsFields.filter(({ location }) => location === ParameterLocation.body),
       method.paramsObjectConstraints,
       context,
@@ -260,23 +298,30 @@ export class EndpointTestFileService {
         ? [parameter]
         : [];
     });
-    const composed = this.testValueService.renderComposedEntries(
+    const composed = this.parts.testValueService.renderComposedEntries(
       method.paramsComposedModels,
       fields.map(({ name }) => name),
       context,
     );
     outcome.leftOut.push(...composed.leftOut);
     outcome.blocking.push(...bodySelection.blocking, ...composed.blocking);
+    const spreadBody =
+      findSpreadBodyUnion(method) === null ? undefined : findWholeBodyField(method);
     const fieldEntries = fields.flatMap((parameter) => {
       const isOmittable = !isParameterRequiredInSignature(parameter);
-      const text = this.renderParameter(parameter, isOmittable, context, outcome);
-      const key = this.typeScriptNamingService.toPropertyKey(parameter.name);
-      return text === null ? [] : [`${key}: ${text}`];
+      const text =
+        parameter === discriminator
+          ? 'false'
+          : this.renderParameter(parameter, isOmittable, context, outcome);
+      if (text === null) {
+        return [];
+      }
+      const key = this.parts.typeScriptNamingService.toPropertyKey(parameter.name);
+      return parameter === spreadBody ? renderSpreadBodyEntries(text) : [`${key}: ${text}`];
     });
-    const entries = [...composed.result, ...fieldEntries];
     return {
       ...outcome,
-      result: entries.length === 0 ? positional : [...positional, `{ ${entries.join(', ')} }`],
+      result: toCallArguments(method, positional, [...composed.result, ...fieldEntries]),
     };
   }
 
@@ -312,7 +357,8 @@ export class EndpointTestFileService {
    * Writes a parameter's value, named after the parameter's SDK name. Any parameter but a body field
    * reaches the mock as text, which it coerces before validating (`isCoerced`, D3 I2). A query
    * parameter's value that lists objects, which the runtime cannot encode, has no valid derivation
-   * (`TestValueService.renderQueryValue`, T15).
+   * (`TestValueService.renderQueryValue`, T15), and neither has a header framing the body
+   * (`bodyFramingHeaders`).
    */
   private renderParameterValue(
     parameter: IParameterModel,
@@ -334,8 +380,21 @@ export class EndpointTestFileService {
               specPointer: parameter.specPointer,
             },
           };
+    if (
+      parameter.location === ParameterLocation.header &&
+      bodyFramingHeaders.includes(parameter.wireName.toLowerCase())
+    ) {
+      const reason = 'a header framing the request body, which must agree with the body sent';
+      const cause = this.parts.testValueFindingService.toOmittedValue(
+        parameter.wireName,
+        reason,
+        parameterContext,
+      );
+      return { result: null, leftOut: [], blocking: [cause] };
+    }
+    const { type, name, example } = parameter;
     return parameter.location === ParameterLocation.query
-      ? this.testValueService.renderQueryValue(parameter.type, parameter.name, parameterContext)
-      : this.testValueService.renderPrunedValue(parameter.type, parameter.name, parameterContext);
+      ? this.parts.testValueService.renderQueryValue(type, name, parameterContext, example)
+      : this.parts.testValueService.renderPrunedValue(type, name, parameterContext, example);
   }
 }

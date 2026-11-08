@@ -2,11 +2,11 @@ import type { SchemaObject } from 'ajv';
 
 import {
   choice,
-  durationPattern,
   durationSchema,
   either,
   flag,
   group,
+  headerMap,
   languageNames,
   mapOf,
   nameOrObject,
@@ -96,7 +96,12 @@ const terraformResource: SchemaObject = either(
   },
 );
 
-/** Streaming options of one method, which makes it an SSE or JSONL stream. */
+/**
+ * Streaming options of one method, which makes it an SSE or JSONL stream.
+ *
+ * @remarks
+ * `param_discriminator` is required, as the config reference marks it (F14, M2b task 71).
+ */
 const methodStreaming: SchemaObject = group(
   'Makes the method a server-sent-event or JSONL stream.',
   {
@@ -111,6 +116,7 @@ const methodStreaming: SchemaObject = group(
     synthesize_event_and_data_properties: flag('Exposes the whole SSE event as the event model.'),
     skip: { ...languageList, description: 'Languages that get no streaming for this method.' },
   },
+  ['param_discriminator'],
 );
 
 const methodTerraform: SchemaObject = group('How the endpoint maps onto a Terraform resource.', {
@@ -154,10 +160,12 @@ const methodObject: SchemaObject = group('A method written as an object.', {
     additionalProperties: { type: 'string' },
   }),
   default_request_options: group('Per-method request options.', {
-    timeout: either(['number', 'string', 'null'], 'The per-method timeout.', {
-      pattern: durationPattern,
-    }),
-    max_retries: real('The per-method retry count.'),
+    timeout: either(
+      ['number', 'string', 'null'],
+      'The per-method timeout: milliseconds, or an ISO 8601 duration of days to seconds such as PT60S.',
+      { examples: [60000, 'PT60S'] },
+    ),
+    max_retries: { ...real('The per-method retry count.'), minimum: 0 },
   }),
   docs: group('Snippet documentation of the method.', {
     response_property: either(['string', 'boolean'], 'The response property snippets refer to.'),
@@ -224,7 +232,9 @@ export const resourceSchema: SchemaObject = group('A resource: a group of models
   deprecated: deprecation('the resource'),
   document: flag('false leaves the resource out of snippet documentation.'),
   default_request_options: group('Request options for the whole resource.', {
-    headers: { type: 'object', description: 'Headers sent on every request in the resource.' },
+    headers: headerMap(
+      "Headers sent on every request in the resource, by HTTP header name of letters, digits and !#$%&'*+-.^_`|~.",
+    ),
   }),
   ...skipOrOnly,
   mcp: mcpExposure('the resource'),

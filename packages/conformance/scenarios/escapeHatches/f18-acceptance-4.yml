@@ -1,0 +1,16 @@
+fixture: basic
+description: 'F18 acceptance 4: with debug logging, a request authenticated by a bearer token is logged, and the log holds no credential value.'
+client: { options: { api_key: secret_k, log_level: debug }, captureLogs: true }
+routes:
+  - method: GET
+    path: /accounts/acc_1
+    responses: [{ action: respond, status: 200, body: { id: acc_1 } }]
+calls: [{ target: accounts.retrieve, args: { account_id: acc_1 }, mode: await }]
+expect:
+  requests:
+    - method: GET
+      path: /accounts/acc_1
+      headers: { authorization: { equals: Bearer secret_k } }
+  outcomes: [{ result: { id: acc_1 } }]
+  logs: { present: [sending request, "authorization: '***'"], absent: [secret_k] }
+divergences: []

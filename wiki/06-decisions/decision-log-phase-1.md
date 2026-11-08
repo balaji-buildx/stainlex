@@ -293,3 +293,8 @@ the [`ISdkModel` review](../07-implementation/phase-1/sdk-model-review-v1.md) ar
 "key cannot apply" code were resolved in M1b, and the user accepted the remaining recommendations (2.1 keep
 target-named fields until a third target needs an extension object; 2.7 a per-target `IDeprecationModel` for
 models once model deprecation is honoured, and confirm Stainless's `custom_casings.snake` file naming first).
+
+---
+
+**Later decisions**: D60 onward, taken while planning M2, continue in
+[decision log — phase 1, M2](decision-log-phase-1-m2.md).

@@ -1,5 +1,5 @@
 import {
-  type IArrayTypeReference,
+  ArrayFormat,
   type IClientOptionModel,
   type IModelTypeReference,
   type IObjectConstraintsModel,
@@ -17,7 +17,9 @@ import {
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import { fileTestValueCode } from '../constants/upload-writing.constant.js';
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
+import type { ITestFileValue } from '../interfaces/i-test-file-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { ITestValueOutcome } from '../interfaces/i-test-value-outcome.js';
 import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
@@ -25,13 +27,15 @@ import type { ITestValueRenderer } from '../interfaces/i-test-value-renderer.js'
 import type { ITestValueScope } from '../interfaces/i-test-value-scope.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
 
+import type { TestValueListService } from './test-value-list.service.js';
 import type { TestValueObjectService } from './test-value-object.service.js';
 
 /**
  * Derives the values the generated endpoint tests send, from the type alone (F35).
  *
  * @remarks
- * The SDK model carries types, not the spec's examples: a string is its own parameter name, a
+ * A valid spec example is the value of the parameter or property it documents (M2c task 123).
+ * Otherwise a string is its own parameter name, a
  * number is `0`, a boolean is `true`, an enum is its first member (D41), a constant is its own
  * value, an array holds one item, a union is its first variant that has a value, and a model or
  * object is filled from its properties and, for a composition, the values of the models it composes
@@ -51,10 +55,13 @@ export class TestValueService implements ITestValueRenderer {
    *   composition of scalars, choose a union's variant and record what no value satisfies.
    * @param testValueObjectService - fills objects and declared models, calling back into this
    *   service for each property through the scope.
+   * @param testValueListService - gives a list its elements, calling back into this service for
+   *   the element's value through the scope.
    */
   constructor(
     private readonly parts: ITestValueParts,
     private readonly testValueObjectService: TestValueObjectService,
+    private readonly testValueListService: TestValueListService,
   ) {}
 
   /**
@@ -78,6 +85,8 @@ export class TestValueService implements ITestValueRenderer {
    * @param type - the type to give a value.
    * @param name - the property or parameter the value is for, which a string takes as its text.
    * @param context - whether optional fields are filled, the SDK model, and the models in progress.
+   * @param example - the spec example of the parameter, taken first when valid for the type
+   *   (`deriveValue`); `null` for none.
    * @returns the value as TypeScript, or `null` when the type cannot hold a finite value or a value
    *   with no derivation blocks it; the optional entries left out; the values that block it.
    * @throws UnwritableSdkModelException for an enum with no member, which the SDK model never builds.
@@ -86,8 +95,9 @@ export class TestValueService implements ITestValueRenderer {
     type: TypeReference,
     name: string,
     context: ITestValueContext,
+    example: IParameterModel['example'] = null,
   ): ITestValueOutcome<string | null> {
-    return this.writeOutcome(this.derivePrunedValue(type, name, context));
+    return this.writeOutcome(this.derivePrunedValue(type, name, context, example));
   }
 
   /**
@@ -96,23 +106,52 @@ export class TestValueService implements ITestValueRenderer {
    * runtime's query encoding refuses it (`encodeArrayItem`), and that refusal stays. Whether
    * Stainless leaves such a parameter out of its tests is UNCONFIRMED.
    *
+   * Under `query_settings.array_format: comma` an example list of several items is not taken: the
+   * SDK sends it as `{name}=a,b`, which a mock reading the spec's default `style: form`,
+   * `explode: true` takes as the one item `a,b` (Prism 5.16.0 refuses it against an enum with 422;
+   * task 138). The value is derived from the type instead, one item, which every format sends alike.
+   * A list whose `minItems` asks for two or more has no valid derivation under `comma` (task 138 fix
+   * 3 review): no comma-joined value reaches the mock as more than one item.
+   *
    * @param type - the parameter's type.
    * @param name - the parameter's name, which a string takes as its text.
    * @param context - whether optional fields are filled, and where the findings are collected.
+   * @param example - the spec example of the parameter, as `renderPrunedValue` takes it.
    * @returns as `renderPrunedValue`, with such a value as the one that blocks it.
    */
   renderQueryValue(
     type: TypeReference,
     name: string,
     context: ITestValueContext,
+    example: IParameterModel['example'] = null,
   ): ITestValueOutcome<string | null> {
-    const outcome = this.derivePrunedValue(type, name, context);
-    if (outcome.result === null || !this.holdsObjectInList(outcome.result, false)) {
+    const isCommaJoined = context.model.querySettings.arrayFormat === ArrayFormat.comma;
+    const isJoinedExample = Array.isArray(example) && example.length > 1 && isCommaJoined;
+    const outcome = this.derivePrunedValue(type, name, context, isJoinedExample ? null : example);
+    const reason =
+      outcome.result === null ? null : this.findQueryRefusal(outcome.result, isCommaJoined);
+    if (reason === null) {
       return this.writeOutcome(outcome);
     }
-    const reason = 'a list of objects, which a query string cannot encode';
     const cause = this.parts.testValueFindingService.toOmittedValue(name, reason, context);
     return { result: null, leftOut: [], blocking: [cause] };
+  }
+
+  /**
+   * Says why a query value cannot reach the mock as derived, worded to follow `is`: a list holding an
+   * object (T15), or, sent comma-joined, a list of several items, which its `minItems` asked for.
+   *
+   * @param value - the derived value.
+   * @param isCommaJoined - whether `query_settings.array_format` is `comma`.
+   * @returns the reason, or `null` when the value can be sent.
+   */
+  private findQueryRefusal(value: TestValue, isCommaJoined: boolean): string | null {
+    if (this.holdsObjectInList(value, false)) {
+      return 'a list of objects, which a query string cannot encode';
+    }
+    return isCommaJoined && value.kind === TestValueKind.list && value.items.length > 1
+      ? 'a list of at least two items, which the SDK sends comma-joined and the mock reads as one'
+      : null;
   }
 
   /**
@@ -121,30 +160,63 @@ export class TestValueService implements ITestValueRenderer {
    * @param type - the type to give a value.
    * @param name - the property or parameter the value is for, which a string takes as its text.
    * @param context - whether optional fields are filled, the SDK model, and the models in progress.
+   * @param example - the spec example of the property or parameter, `IPropertyModel.example` or
+   *   `IParameterModel.example`: it is the value when valid for the type, else the value is derived
+   *   from the type (M2c task 123); `null` for none.
    * @returns the value, or `null` when the type cannot hold a finite value.
    * @throws UnwritableSdkModelException for an enum with no member, which the SDK model never builds.
    */
-  deriveValue(type: TypeReference, name: string, context: ITestValueContext): TestValue | null {
+  deriveValue(
+    type: TypeReference,
+    name: string,
+    context: ITestValueContext,
+    example: IParameterModel['example'] = null,
+  ): TestValue | null {
+    const exampleValue = this.parts.testValueMatchService.toValidExample(example, type, {
+      typeScope: context.typeScope,
+      enteredModels: [],
+      isCoerced: context.isCoerced,
+      isOneOfExclusive: false,
+      isExcessPropertyRefused: false,
+      isFormatExact: false,
+    });
+    return exampleValue ?? this.deriveValueFromType(type, name, context);
+  }
+
+  /**
+   * Derives a value from the type alone, by the type's kind.
+   *
+   * @throws UnwritableSdkModelException for an enum with no member, which the SDK model never builds.
+   */
+  private deriveValueFromType(
+    type: TypeReference,
+    name: string,
+    context: ITestValueContext,
+  ): TestValue | null {
     switch (type.kind) {
       case TypeReferenceKind.primitive:
         return this.derivePrimitiveValue(type, name, context);
       case TypeReferenceKind.array:
-        return this.deriveArrayValue(type, name, context);
+        return this.testValueListService.deriveArrayValue(type, name, this.toScope(context));
       case TypeReferenceKind.object:
         return this.testValueObjectService.deriveObject(type, name, this.toScope(context), null);
       case TypeReferenceKind.model:
         return this.testValueObjectService.deriveModel(type, name, this.toScope(context), null);
       case TypeReferenceKind.enum:
-        return this.toScalar(this.parts.scalarValueService.deriveEnumValue(type));
+        return this.toTestValue(this.parts.scalarValueService.deriveEnumValue(type));
       case TypeReferenceKind.constant:
-        return this.toScalar(type.value);
+        return this.toTestValue(type.value);
       case TypeReferenceKind.union:
         return this.deriveUnionValue(type, name, context);
     }
   }
 
   /**
-   * Writes a placeholder for a required client option: `'My API Key'` for a string.
+   * Writes a placeholder for a client option the test client sets (a required option, a
+   * `required_in_tests` option or a test credential option): `'My API Key'` for a string, else the
+   * unconstrained value of its type (`0`, `true`). The option's configured `example` and `default`
+   * are not read, so the value is a placeholder even where the option's transport is constrained by
+   * the spec.
    *
    * @param option - the client option.
    * @param model - the SDK model, whose casing words the label.
@@ -154,8 +226,8 @@ export class TestValueService implements ITestValueRenderer {
     const { scalarValueService, typeScriptNamingService } = this.parts;
     return option.type === PrimitiveKind.string || option.type === PrimitiveKind.unknown
       ? `'My ${typeScriptNamingService.toTitleWords(option.name, model.casing)}'`
-      : scalarValueService.renderLiteral(
-          scalarValueService.deriveUnconstrained(option.type, option.name),
+      : this.writeValue(
+          this.toTestValue(scalarValueService.deriveUnconstrained(option.type, option.name)),
         );
   }
 
@@ -179,6 +251,7 @@ export class TestValueService implements ITestValueRenderer {
       wireName: parameter.wireName,
       isRequired: isParameterRequiredInSignature(parameter),
       isReadOnly: false,
+      isWriteOnly: false,
     }));
     const selection = this.parts.fieldSelectionService.selectFields(
       testFields,
@@ -234,8 +307,9 @@ export class TestValueService implements ITestValueRenderer {
     type: TypeReference,
     name: string,
     context: ITestValueContext,
+    example: IParameterModel['example'],
   ): ITestValueOutcome<TestValue | null> {
-    const value = this.deriveValue(type, name, context);
+    const value = this.deriveValue(type, name, context, example);
     return value === null
       ? { result: null, leftOut: [], blocking: [] }
       : this.parts.testValueOmissionService.pruneValue(value);
@@ -264,13 +338,14 @@ export class TestValueService implements ITestValueRenderer {
       case TestValueKind.ambiguous:
         return this.holdsObjectInList(value.value, isInList);
       case TestValueKind.scalar:
+      case TestValueKind.file:
       case TestValueKind.omitted:
         return false;
     }
   }
 
   /**
-   * Writes a structured value as TypeScript: a scalar as its literal, a list as `[a, b]`, an object
+   * Writes a structured value as TypeScript: a scalar as its literal, a file as `fileTestValueCode`, a list as `[a, b]`, an object
    * as `{ key: value, … }` with each wire name cased as a property key, `{}` with no entry, and an
    * ambiguous value as the value it holds.
    *
@@ -280,6 +355,8 @@ export class TestValueService implements ITestValueRenderer {
     switch (value.kind) {
       case TestValueKind.scalar:
         return this.parts.scalarValueService.renderLiteral(value.value);
+      case TestValueKind.file:
+        return fileTestValueCode;
       case TestValueKind.list:
         return `[${value.items.map((item) => this.writeValue(item)).join(', ')}]`;
       case TestValueKind.object: {
@@ -298,81 +375,6 @@ export class TestValueService implements ITestValueRenderer {
           'a value with no derivation is pruned before it is written, so reaching it is a bug',
         );
     }
-  }
-
-  /**
-   * Gives a list `max(minItems, 1)` elements, cut to `maxItems`, each the element's value, and none
-   * for `maxItems` of `0`.
-   *
-   * @returns the list, or a value with no valid derivation (T11, D4; ruling D4-b) when the schema
-   *   asks for elements that no value can be given: a `minItems` above `maxItems`, or an element with
-   *   no finite value; `null` when the element already recorded its own finding.
-   */
-  private deriveArrayValue(
-    type: IArrayTypeReference,
-    name: string,
-    context: ITestValueContext,
-  ): TestValue | null {
-    const { minItems, maxItems } = type;
-    if (minItems !== null && maxItems !== null && minItems > maxItems) {
-      return this.parts.testValueFindingService.toOmittedValue(
-        name,
-        `a list of at least ${String(minItems)} items and at most ${String(maxItems)}`,
-        context,
-      );
-    }
-    const count = Math.min(Math.max(minItems ?? 0, 1), maxItems ?? Infinity);
-    return count === 0
-      ? { kind: TestValueKind.list, items: [] }
-      : this.deriveListItems(type, count, name, context);
-  }
-
-  /**
-   * Gives a list `count` copies of the element's value. An element with no finite value gives an
-   * empty list when the list may be empty, else no valid derivation. An element with no valid value (one that
-   * pruning blocks, T11) also gives an empty list when the list may be empty; otherwise the list
-   * holds it, and pruning blocks the list (D4 review I1).
-   */
-  private deriveListItems(
-    type: IArrayTypeReference,
-    count: number,
-    name: string,
-    context: ITestValueContext,
-  ): TestValue | null {
-    const shapeCount = context.findings?.shapes.length ?? 0;
-    const item = this.deriveValue(type.items, name, context);
-    if (item === null) {
-      return this.refuseValuelessItems(type, name, shapeCount, context);
-    }
-    const isItemBlocked = this.parts.testValueOmissionService.pruneValue(item).result === null;
-    return isItemBlocked && (type.minItems ?? 0) === 0
-      ? { kind: TestValueKind.list, items: [] }
-      : { kind: TestValueKind.list, items: Array<TestValue>(count).fill(item) };
-  }
-
-  /**
-   * Handles a list whose element has no finite value: an empty list when the list may be empty, else
-   * a value with no valid derivation (ruling D4-b), or `null` when the element already recorded its
-   * own finding.
-   */
-  private refuseValuelessItems(
-    type: IArrayTypeReference,
-    name: string,
-    shapeCount: number,
-    context: ITestValueContext,
-  ): TestValue | null {
-    const minItems = type.minItems ?? 0;
-    if (minItems === 0) {
-      return { kind: TestValueKind.list, items: [] };
-    }
-    const isItemRecorded = (context.findings?.shapes.length ?? 0) > shapeCount;
-    return isItemRecorded
-      ? null
-      : this.parts.testValueFindingService.toOmittedValue(
-          name,
-          `a list of at least ${String(minItems)} items whose item has no finite value`,
-          context,
-        );
   }
 
   /**
@@ -398,7 +400,7 @@ export class TestValueService implements ITestValueRenderer {
           this.parts.scalarValueService.describeUnsatisfiable(type),
           context,
         )
-      : this.toScalar(value);
+      : this.toTestValue(value);
   }
 
   /**
@@ -449,9 +451,9 @@ export class TestValueService implements ITestValueRenderer {
     return this.deriveValue(type, name, scope);
   }
 
-  /** Wraps a scalar as a structured value. */
-  private toScalar(value: string | number | boolean): TestValue {
-    return { kind: TestValueKind.scalar, value };
+  /** Wraps a scalar as a structured value; a file is one already. */
+  private toTestValue(value: string | number | boolean | ITestFileValue): TestValue {
+    return typeof value === 'object' ? value : { kind: TestValueKind.scalar, value };
   }
 
   /**

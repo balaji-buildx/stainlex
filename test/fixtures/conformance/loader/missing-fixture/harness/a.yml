@@ -1,0 +1,7 @@
+description: Names a fixture directory with no stainless.yml.
+fixture: empty
+client: {}
+routes: []
+calls: []
+expect: { requests: [], outcomes: [] }
+divergences: []

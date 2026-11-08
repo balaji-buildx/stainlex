@@ -1,0 +1,7 @@
+fixture: basic
+description: The binary-without-binary case.
+client: {}
+routes: [{ method: GET, path: /a, responses: [{ action: binary, status: 200 }] }]
+calls: []
+expect: { requests: [], outcomes: [] }
+divergences: []

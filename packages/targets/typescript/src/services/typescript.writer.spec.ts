@@ -7,12 +7,15 @@ import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import {
+  ModelNamingService,
   createSdkModelModule,
   type IMethodModel,
   type ISdkModel,
   type ISecuritySchemeModel,
   type TypeReference,
   ParameterLocation,
+  RequestEncoding,
+  ResponseKind,
   SecuritySchemeKind,
   TypeReferenceKind,
   UnmodelledShapeKind,
@@ -24,12 +27,17 @@ import {
   type IUnwritableShape,
   UnwritableShapeKind,
 } from '@stainlex/writer-kit';
+import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { resolveJestWorkerCount } from '../constants/jest-worker-count.constant.js';
 import { typeNestingLimit } from '../constants/type-nesting-limit.constant.js';
 import { replaceOnce } from '../../../../../test/support/replace-once.mjs';
+import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
+import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
 import { createTypescriptModule } from '../typescript.module.js';
+import { ClientBaseTemplateService } from './client-base-template.service.js';
+import { RuntimeFilesService } from './runtime-files.service.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/acme/m0/', import.meta.url),
@@ -144,6 +152,47 @@ function contentOf(files: readonly IOutputFile[], path: string): string {
   return file.content;
 }
 
+/** One named member of a class declaration, as the TypeScript compiler reads it. */
+interface IClassMember {
+  /** The member's name. */
+  name: string;
+  /** Its accessibility; a member with no modifier is public. */
+  access: 'public' | 'protected' | 'private';
+  /** Whether it is declared `async`. */
+  isAsync: boolean;
+}
+
+/**
+ * Lists the named members of one class in a source text, with their accessibility.
+ *
+ * @param source - the source text.
+ * @param className - the class to read.
+ * @returns the members in declaration order; the constructor, which has no name, is left out.
+ */
+function listClassMembers(source: string, className: string): IClassMember[] {
+  const sourceFile = ts.createSourceFile('client.ts', source, ts.ScriptTarget.Latest, true);
+  const declaration = sourceFile.statements.find(
+    (statement): statement is ts.ClassDeclaration =>
+      ts.isClassDeclaration(statement) && statement.name?.text === className,
+  );
+  if (declaration === undefined) {
+    throw new Error(`${className} is not declared`);
+  }
+  return declaration.members.flatMap((member): IClassMember[] => {
+    if (member.name === undefined || !ts.isIdentifier(member.name)) {
+      return [];
+    }
+    const flags = ts.getCombinedModifierFlags(member);
+    let access: IClassMember['access'] = 'public';
+    if ((flags & ts.ModifierFlags.Private) !== 0) {
+      access = 'private';
+    } else if ((flags & ts.ModifierFlags.Protected) !== 0) {
+      access = 'protected';
+    }
+    return [{ name: member.name.text, access, isAsync: (flags & ts.ModifierFlags.Async) !== 0 }];
+  });
+}
+
 /**
  * Builds a map whose values have a type.
  *
@@ -168,7 +217,7 @@ function mapOf(valueType: TypeReference): TypeReference {
 }
 
 describe('TypeScriptWriter', () => {
-  const { typeScriptWriter } = createTypescriptModule();
+  const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
   let model: ISdkModel;
   let files: readonly IOutputFile[];
 
@@ -196,30 +245,65 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
-  it('writes exactly: src/client.ts, src/core/api-promise.ts, src/core/error.ts, src/core/resource.ts, src/index.ts, src/internal/base64.ts, src/internal/env.ts, src/internal/headers.ts, src/internal/request-options.ts, src/internal/retry.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts', () => {
+  it('writes exactly: src/client.ts, the runtime files with core/pagination.ts but neither client-base.ts nor client.d.ts, the root re-export modules, src/index.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts, tests/buildHeaders.test.ts, tests/index.test.ts, tests/retries.test.ts, tests/stringifyQuery.test.ts', () => {
     expect(files.map((file) => file.path).sort()).toEqual([
+      'src/api-promise.ts',
       'src/client.ts',
       'src/core/api-promise.ts',
       'src/core/error.ts',
+      'src/core/pagination.ts',
       'src/core/resource.ts',
+      'src/core/streaming.ts',
+      'src/core/uploads.ts',
+      'src/error.ts',
       'src/index.ts',
-      'src/internal/base64.ts',
-      'src/internal/env.ts',
+      'src/internal/builtin-types.ts',
+      'src/internal/decoders/jsonl.ts',
+      'src/internal/decoders/line.ts',
+      'src/internal/detect-platform.ts',
+      'src/internal/errors.ts',
       'src/internal/headers.ts',
+      'src/internal/parse.ts',
       'src/internal/request-options.ts',
-      'src/internal/retry.ts',
+      'src/internal/shims.ts',
+      'src/internal/to-file.ts',
+      'src/internal/types.ts',
+      'src/internal/uploads.ts',
+      'src/internal/utils/base64.ts',
+      'src/internal/utils/env.ts',
+      'src/internal/utils/log.ts',
+      'src/internal/utils/query.ts',
+      'src/internal/utils/sleep.ts',
+      'src/internal/utils/uuid.ts',
+      'src/internal/utils/values.ts',
+      'src/pagination.ts',
+      'src/resource.ts',
+      'src/resources.ts',
       'src/resources/accounts.ts',
       'src/resources/index.ts',
+      'src/streaming.ts',
+      'src/uploads.ts',
+      'src/version.ts',
       'tests/api-resources/accounts.test.ts',
+      'tests/buildHeaders.test.ts',
+      'tests/index.test.ts',
+      'tests/retries.test.ts',
+      'tests/stringifyQuery.test.ts',
     ]);
   });
 
   it('client.ts declares export class Acme with baseURL default https://api.acme.example', () => {
     const client = contentOf(files, 'src/client.ts');
 
-    expect(client).toContain('export class Acme {');
+    expect(client).toContain('export class Acme extends BaseAcme {');
     expect(client).toContain("production: 'https://api.acme.example'");
     expect(client).toContain("readEnv('ACME_BASE_URL')");
+  });
+
+  it('the generated client imports readEnv from ./internal/utils/env', () => {
+    expect(contentOf(files, 'src/client.ts')).toContain(
+      "import { readEnv } from './internal/utils/env';",
+    );
   });
 
   it('client.ts reads ACME_API_KEY, names it when missing, and sends it as a bearer token', () => {
@@ -235,8 +319,8 @@ describe('TypeScriptWriter', () => {
 
     expect(client).toContain('static DEFAULT_TIMEOUT = 60000;');
     expect(client).toContain('this.maxRetries = opts.maxRetries ?? 2;');
-    expect(client).toContain('initialRetryDelayMs: 500');
-    expect(client).toContain('maxRetryDelayMs: 8000');
+    expect(client).toContain('const firstDelayMs = 0.5 * 1000;');
+    expect(client).toContain('const ceilingMs = 8 * 1000;');
   });
 
   it('accounts.ts declares retrieve(accountID: string, options?: RequestOptions)', () => {
@@ -271,7 +355,7 @@ describe('TypeScriptWriter', () => {
   it('roots the error hierarchy at AcmeError and leaves no runtime placeholder behind', () => {
     expect(contentOf(files, 'src/core/error.ts')).toContain('export class AcmeError extends Error');
     expect(contentOf(files, 'src/core/resource.ts')).toContain(
-      "import type { Acme } from '../client';",
+      "import type { BaseAcme } from '../client';",
     );
     expect(contentOf(files, 'src/index.ts')).toContain('AcmeError,');
     expect(contentOf(files, 'src/index.ts')).toContain(
@@ -292,6 +376,28 @@ describe('TypeScriptWriter', () => {
       expect(file.content.split('\n')[0], file.path).toBe(
         '// File generated from our OpenAPI spec by stainlex 0.0.0-test.',
       );
+    }
+  });
+
+  it('file_header is the first comment of src/client.ts, above the generated-file line', async () => {
+    const fileHeader = 'Copyright Acme.\nAll rights reserved.';
+    const headedFiles = await typeScriptWriter.write(
+      { ...model, client: { ...model.client, fileHeader } },
+      context,
+    );
+
+    expect(contentOf(headedFiles, 'src/client.ts').split('\n').slice(0, 5)).toEqual([
+      '// Copyright Acme.',
+      '// All rights reserved.',
+      '',
+      '// File generated from our OpenAPI spec by stainlex 0.0.0-test.',
+      '',
+    ]);
+    for (const file of headedFiles) {
+      expect(
+        file.content.startsWith('// Copyright Acme.\n// All rights reserved.\n\n'),
+        file.path,
+      ).toBe(true);
     }
   });
 
@@ -343,7 +449,7 @@ describe('TypeScriptWriter', () => {
           kind: UnwritableShapeKind.nestingDepth,
           specPointer: '/components/schemas/Account',
           configKeyPath: null,
-          owner: 'F21 (M2)',
+          owner: 'F21 (phase 2)',
           description: `model Account: types nested 301 levels deep, deeper than the ${String(typeNestingLimit)} levels it formats`,
         },
       ]);
@@ -381,78 +487,91 @@ describe('TypeScriptWriter', () => {
   });
 
   it('lists a security scheme it cannot write rather than dropping the credential', () => {
-    const oauth2Model: ISdkModel = {
+    const cookieKeyModel: ISdkModel = {
       ...model,
       client: {
         ...model.client,
         securitySchemes: model.client.securitySchemes.map((scheme) => ({
           ...scheme,
-          kind: SecuritySchemeKind.oauth2,
+          kind: SecuritySchemeKind.apiKey,
+          apiKeyName: 'session',
+          apiKeyLocation: ParameterLocation.cookie,
         })),
       },
     };
 
-    expect(findShapes(oauth2Model)).toEqual([
+    expect(findShapes(cookieKeyModel)).toEqual([
       {
         kind: UnwritableShapeKind.unsupportedSecurityScheme,
         specPointer: '/components/securitySchemes/BearerAuth',
         configKeyPath: null,
-        owner: 'F11 (M2)',
+        owner: 'F11 (phase 2)',
         description:
-          'security scheme BearerAuth: oauth2 credentials; only bearer, basic and header API-key credentials are written',
+          'security scheme BearerAuth: apiKey credentials in a cookie are not written yet',
       },
     ]);
   });
 
-  it('lists a header parameter rather than dropping it, located at its operation', () => {
-    const headerModel = withMethods((method) => ({
+  it('lists a cookie parameter rather than dropping it, located at its operation', () => {
+    const cookieModel = withMethods((method) => ({
       ...method,
       parameters: method.parameters.map((parameter) => ({
         ...parameter,
-        location: parameter.isPositional ? parameter.location : ParameterLocation.header,
+        location: parameter.isPositional ? parameter.location : ParameterLocation.cookie,
       })),
     }));
 
-    expect(findShapes(headerModel)).toEqual([
+    expect(findShapes(cookieModel)).toEqual([
       {
         kind: UnwritableShapeKind.paramsLocation,
         specPointer: '/paths/~1accounts/post',
         configKeyPath: null,
-        owner: 'F10, F19 (M2)',
-        description: 'method accounts.create: params sent in header',
+        owner: 'F19 (phase 2)',
+        description: 'method accounts.create: params sent in cookie',
       },
     ]);
   });
 
-  it('lists a request body that is not JSON rather than writing the method without it', () => {
-    const multipartModel = withMethods((method) => ({
+  it('lists an NDJSON request body rather than writing the method without it (M2-Q22)', () => {
+    const ndjsonModel = withMethods((method) => ({
       ...method,
-      requestMediaType: method.name === 'create' ? 'multipart/form-data' : null,
+      requestMediaType: method.name === 'create' ? 'application/x-ndjson' : null,
+      requestEncoding: method.name === 'create' ? RequestEncoding.ndjson : null,
     }));
 
-    expect(findShapes(multipartModel)).toEqual([
+    expect(findShapes(ndjsonModel)).toEqual([
       expect.objectContaining({
         kind: UnwritableShapeKind.nonJsonRequestBody,
-        description: 'method accounts.create: request body sent as multipart/form-data',
+        owner: 'F15 (M3)',
+        description: 'method accounts.create: request body sent as application/x-ndjson',
       }),
     ]);
   });
 
-  it('lists a success response that is not JSON rather than typing it void', () => {
-    const binaryModel = withMethods((method) => ({
+  it('lists nothing for a JSON Lines response, which is written as a stream or, unstreamed, read unread (F14, M2b task 73)', () => {
+    const jsonLinesModel = withMethods((method) => ({
       ...method,
       responseType: method.name === 'retrieve' ? null : method.responseType,
       responseMediaType:
-        method.name === 'retrieve' ? 'application/octet-stream' : method.responseMediaType,
+        method.name === 'retrieve' ? 'application/x-jsonl' : method.responseMediaType,
+      responseKind: method.name === 'retrieve' ? ResponseKind.jsonl : method.responseKind,
     }));
 
-    expect(findShapes(binaryModel)).toEqual([
-      expect.objectContaining({
-        kind: UnwritableShapeKind.nonJsonResponse,
-        specPointer: '/paths/~1accounts~1{account_id}/get',
-        description: 'method accounts.retrieve: success response sent as application/octet-stream',
-      }),
-    ]);
+    expect(findShapes(jsonLinesModel)).toEqual([]);
+  });
+
+  it('lists nothing for a multipart body or a binary response, which are written (F15, M2b task 69)', () => {
+    const uploadModel = withMethods((method) => ({
+      ...method,
+      requestMediaType: method.name === 'create' ? 'multipart/form-data' : null,
+      requestEncoding: method.name === 'create' ? RequestEncoding.multipart : null,
+      responseType: method.name === 'retrieve' ? null : method.responseType,
+      responseMediaType:
+        method.name === 'retrieve' ? 'application/octet-stream' : method.responseMediaType,
+      responseKind: method.name === 'retrieve' ? ResponseKind.binary : method.responseKind,
+    }));
+
+    expect(findShapes(uploadModel)).toEqual([]);
   });
 
   it('reads application/vnd.api+json; charset=UTF-8 as JSON, so it lists nothing', () => {
@@ -466,17 +585,18 @@ describe('TypeScriptWriter', () => {
     expect(findShapes(vendorJsonModel)).toEqual([]);
   });
 
-  it('lists a non-JSON body and a header parameter of one method, each once', () => {
-    const headerAndMultipartModel = withMethods((method) => ({
+  it('lists a non-JSON body and a cookie parameter of one method, each once', () => {
+    const cookieAndMultipartModel = withMethods((method) => ({
       ...method,
-      requestMediaType: method.name === 'create' ? 'multipart/form-data' : null,
+      requestMediaType: method.name === 'create' ? 'application/x-ndjson' : null,
+      requestEncoding: method.name === 'create' ? RequestEncoding.ndjson : null,
       parameters: method.parameters.map((parameter) => ({
         ...parameter,
-        location: parameter.isPositional ? parameter.location : ParameterLocation.header,
+        location: parameter.isPositional ? parameter.location : ParameterLocation.cookie,
       })),
     }));
 
-    expect(findShapes(headerAndMultipartModel).map(({ kind }) => kind)).toEqual([
+    expect(findShapes(cookieAndMultipartModel).map(({ kind }) => kind)).toEqual([
       UnwritableShapeKind.nonJsonRequestBody,
       UnwritableShapeKind.paramsLocation,
     ]);
@@ -500,34 +620,38 @@ describe('TypeScriptWriter', () => {
       expect.objectContaining({
         kind: UnwritableShapeKind.jsonBodyWithoutFields,
         specPointer: '/paths/~1accounts/post/requestBody',
-        owner: 'F19 (M2)',
+        owner: 'F19 (phase 2)',
       }),
     ]);
   });
 
   it('refuses to write a model with an unwritable shape: an internal guard that exits 1', async () => {
-    const oauth2Model: ISdkModel = {
+    const cookieKeyModel: ISdkModel = {
       ...model,
       client: {
         ...model.client,
         securitySchemes: model.client.securitySchemes.map((scheme) => ({
           ...scheme,
-          kind: SecuritySchemeKind.oauth2,
+          kind: SecuritySchemeKind.apiKey,
+          apiKeyName: 'session',
+          apiKeyLocation: ParameterLocation.cookie,
         })),
       },
     };
 
-    const writing = typeScriptWriter.write(oauth2Model, context);
+    const writing = typeScriptWriter.write(cookieKeyModel, context);
 
     await expect(writing).rejects.toMatchObject({
       code: 'unwritableSdkModel',
       exitCode: 1,
       target: 'typescript',
     });
-    await expect(writing).rejects.toThrow('security scheme BearerAuth: oauth2 credentials');
+    await expect(writing).rejects.toThrow(
+      'security scheme BearerAuth: apiKey credentials in a cookie',
+    );
   });
 
-  it('lists two security schemes under per-endpoint security rather than sending every credential', () => {
+  it('lists nothing for two security schemes under per-endpoint security, which each method selects from (protocol task 43)', () => {
     const [scheme] = model.client.securitySchemes;
     const [option] = model.client.options;
     if (scheme === undefined || option === undefined) {
@@ -546,34 +670,197 @@ describe('TypeScriptWriter', () => {
       },
     };
 
-    expect(findShapes(twoSchemeModel)).toEqual([
-      expect.objectContaining({
-        kind: UnwritableShapeKind.multipleSecuritySchemes,
-        owner: 'F11 (M2)',
-        description:
-          'client Acme: 2 security schemes under per-endpoint security, which sends each operation only the credentials its own security lists',
-      }),
-    ]);
+    expect(findShapes(twoSchemeModel)).toEqual([]);
   });
 
-  it('locates a client with no environment at the config key environments (m2)', () => {
-    const noEnvironmentModel: ISdkModel = {
-      ...model,
-      client: { ...model.client, environments: [] },
-    };
+  it('lists nothing for a client with no environments, which requires a base URL (M2-Q13)', () => {
+    expect(findShapes({ ...model, client: { ...model.client, environments: [] } })).toEqual([]);
+  });
+});
 
-    expect(findShapes(noEnvironmentModel)).toEqual([
-      expect.objectContaining({
-        kind: UnwritableShapeKind.noEnvironment,
-        specPointer: null,
-        configKeyPath: 'environments',
-      }),
-    ]);
+describe('TypeScriptWriter client base (D71)', () => {
+  const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
+  let model: ISdkModel;
+  let files: readonly IOutputFile[];
+
+  beforeAll(async () => {
+    model = await buildFixtureModel();
+    files = await typeScriptWriter.write(model, context);
   });
 
-  it('lists a missing package name, which the tests import', () => {
-    expect(findShapes({ ...model, targetPackages: [] })).toEqual([
-      expect.objectContaining({ kind: UnwritableShapeKind.noPackageName, specPointer: null }),
+  it('src/client.ts declares BaseAcme and Acme extends BaseAcme, in the pinned order', () => {
+    const client = contentOf(files, 'src/client.ts');
+    const landmarks = [
+      "import * as Errors from './core/error';",
+      "import * as API from './resources/index';",
+      'const environments = {',
+      'export interface ClientOptions {',
+      'export class BaseAcme {',
+      'export class Acme extends BaseAcme {',
+      'accounts: API.Accounts = new API.Accounts(this);',
+    ];
+
+    const offsets = landmarks.map((landmark) => client.indexOf(landmark));
+
+    expect(
+      offsets.every((offset) => offset >= 0),
+      offsets.join(', '),
+    ).toBe(true);
+    expect(offsets).toEqual([...offsets].sort((first, second) => first - second));
+  });
+
+  it('the constructor documents each option with its default, and maxRetries keeps its @default (OD-10)', () => {
+    const client = contentOf(files, 'src/client.ts');
+
+    expect(client).toContain(
+      "@param {string | undefined} [opts.apiKey=process.env['ACME_API_KEY']]",
+    );
+    expect(client).toContain(
+      "@param {string} [opts.baseURL=process.env['ACME_BASE_URL'] ?? https://api.acme.example]",
+    );
+    expect(client).toContain('@param {number} [opts.timeout=60000]');
+    expect(client).toContain(
+      '@param {MergedRequestInit} [opts.fetchOptions] - Extra `RequestInit` options passed to every `fetch` call.',
+    );
+    expect(client).toContain('@param {number} [opts.maxRetries=2]');
+    expect(client).toMatch(/@default 2\n\s*\*\/\n\s*maxRetries\?: number \| undefined;/);
+  });
+
+  it('src/index.ts exports BaseAcme beside Acme, as the reference exports BaseAnthropic', () => {
+    expect(contentOf(files, 'src/index.ts')).toContain(
+      "export { Acme, BaseAcme, type ClientOptions } from './client';",
+    );
+  });
+
+  it('no SDK file contains @stainlex-slot, and none ships client-base.ts or client.d.ts', () => {
+    for (const file of files) {
+      expect(file.content, file.path).not.toContain('@stainlex-slot');
+    }
+    expect(files.map(({ path }) => path)).not.toContain('src/client-base.ts');
+    expect(files.map(({ path }) => path)).not.toContain('src/client.d.ts');
+  });
+
+  it('ships src/core/streaming.ts with the fallthrough yield filled in each slot (M2-Q41)', () => {
+    const streaming = contentOf(files, 'src/core/streaming.ts');
+
+    expect(streaming).toContain('yield parseEventItem<Item>(sse.data, response.headers);');
+    expect(streaming).toContain('yield parseEventItem<Item>(line, undefined);');
+  });
+
+  it('ships src/internal/uploads.ts with the multipart array format filled as brackets (F15 contract 4)', () => {
+    expect(contentOf(files, 'src/internal/uploads.ts')).toMatch(
+      /export const multipartArrayFormat: MultipartArrayFormat =\s+'brackets';/,
+    );
+  });
+
+  it('BaseStainlexClient becomes BaseAcme in every copied file', () => {
+    for (const path of [
+      'src/core/api-promise.ts',
+      'src/core/pagination.ts',
+      'src/internal/parse.ts',
+    ]) {
+      expect(contentOf(files, path), path).toContain("import type { BaseAcme } from '../client';");
+    }
+    for (const file of files) {
+      expect(file.content, file.path).not.toContain('Stainlex');
+    }
+  });
+
+  it('an unpaginated SDK ships core/pagination.ts but does not export PagePromise', () => {
+    expect(model.paginationSchemes).toEqual([]);
+    expect(contentOf(files, 'src/core/pagination.ts')).toContain('export class PagePromise');
+    expect(contentOf(files, 'src/index.ts')).not.toContain('PagePromise');
+  });
+
+  it('a client with no OAuth2 client-credentials scheme writes none of the token replay (task 44 review I1)', () => {
+    const client = contentOf(files, 'src/client.ts');
+
+    expect(client).not.toContain('replayWithFreshToken');
+    expect(client).not.toContain('#tokenInvalidators');
+    expect(client).not.toContain('#replayedCalls');
+    expect(client).not.toContain('status === 401');
+    expect(client).not.toContain('ClientCredentialsTokenManager');
+  });
+
+  it('the members have the pinned modifiers', () => {
+    const members = listClassMembers(contentOf(files, 'src/client.ts'), 'BaseAcme');
+
+    expect(members.filter(({ access }) => access === 'public').map(({ name }) => name)).toEqual(
+      expect.arrayContaining([
+        'withOptions',
+        'buildURL',
+        'request',
+        'getAPIList',
+        'requestAPIList',
+        'fetchWithTimeout',
+        'buildRequest',
+        'get',
+        'post',
+        'patch',
+        'put',
+        'delete',
+      ]),
+    );
+    expect(
+      members
+        .filter(({ access }) => access === 'protected')
+        .map(({ name }) => name)
+        .sort(),
+    ).toEqual([
+      '_options',
+      'authHeaders',
+      'bearerAuth',
+      'defaultIdempotencyKey',
+      'defaultQuery',
+      'idempotencyHeader',
+      'makeStatusError',
+      'prepareOptions',
+      'prepareRequest',
+      'stringifyQuery',
+      'validateHeaders',
     ]);
+    expect(
+      members
+        .filter(({ access }) => access === 'private')
+        .map(({ name }) => name)
+        .sort(),
+    ).toEqual([
+      '_makeAbort',
+      'buildBody',
+      'buildHeaders',
+      'calculateDefaultRetryTimeoutMillis',
+      'fetch',
+      'getUserAgent',
+      'makeRequest',
+      'methodRequest',
+      'retryRequest',
+      'shouldRetry',
+    ]);
+    expect(members.filter(({ isAsync }) => isAsync).map(({ name }) => name)).toEqual(
+      expect.arrayContaining(['authHeaders', 'bearerAuth']),
+    );
+  });
+
+  it('buildClientBase renames the placeholders before it fills, so a fill is written verbatim', async () => {
+    const runtimeFilesService = new RuntimeFilesService();
+    const template = await runtimeFilesService.readClientBaseTemplate();
+    const clientBaseTemplateService = new ClientBaseTemplateService(
+      [
+        {
+          listSlotFills: (): IClientBaseSlotFill[] =>
+            Object.values(ClientBaseSlot).map((slot) => ({
+              slot,
+              code: slot === ClientBaseSlot.statics ? '// StainlexClient, as a user wrote it' : '',
+            })),
+        },
+      ],
+      runtimeFilesService,
+    );
+
+    const clientBase = clientBaseTemplateService.buildClientBase(model, template);
+
+    expect(clientBase).toContain('export class BaseAcme {');
+    expect(clientBase).toContain('// StainlexClient, as a user wrote it');
+    expect(clientBase).not.toContain('BaseStainlexClient');
   });
 });
