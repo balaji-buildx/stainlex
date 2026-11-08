@@ -48,6 +48,10 @@ const specYaml = [
   '        - { name: zone, in: query, required: true, schema: { type: array, items: { type: string }, example: [z-1] } }',
   "        - { name: after, in: query, required: true, schema: { type: string, format: date-time, example: '2022-01-01T00:00:Z' } }",
   '        - { name: pair, in: query, schema: { type: array, minItems: 2, items: { type: string } } }',
+  "        - { name: on, in: query, required: true, schema: { type: string, format: date, example: '2023-02-29' } }",
+  "        - { name: leap, in: query, required: true, schema: { type: string, format: date, example: '2024-02-29' } }",
+  "        - { name: due, in: query, required: true, schema: { type: string, format: date-time, example: '2022-04-31T00:00:00Z' } }",
+  "        - { name: month, in: query, required: true, schema: { type: string, format: date, example: '2023-13-01' } }",
   "        - { name: before, in: query, required: true, schema: { type: string, format: date-time, example: '2024-02-01T00:00:00Z' } }",
   "      responses: { '204': { description: ok } }",
   '    post:',
@@ -226,6 +230,16 @@ describe('a date-time example the mock refuses, which the loose shape check let 
     expect(test).not.toContain('2022-01-01T00:00:Z');
     expect(test).toContain("after: '2024-01-01T00:00:00Z'");
     expect(test).toContain("before: '2024-02-01T00:00:00Z'");
+  });
+
+  it('derives the value for a date that does not exist, and keeps a leap day (task 138 fix 3 review)', async () => {
+    const files = await writeSdk();
+    const test = readTest(files, 'tokens');
+
+    expect(test).toContain("on: '2024-01-01'");
+    expect(test).toContain("leap: '2024-02-29'");
+    expect(test).toContain("due: '2024-01-01T00:00:00Z'");
+    expect(test).toContain("month: '2024-01-01'");
   });
 });
 

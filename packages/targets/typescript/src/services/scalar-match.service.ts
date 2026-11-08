@@ -9,8 +9,10 @@ import {
 } from '@stainlex/sdk-model';
 
 import {
+  calendarDateFormats,
   exactFormatPatterns,
   formatShapePatterns,
+  hasExistingDate,
 } from '../constants/format-shape-patterns.constant.js';
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
@@ -168,15 +170,20 @@ export class ScalarMatchService {
 
   /**
    * Whether a string has its format's shape, or under `isFormatExact` its exact rule where one is
-   * known; any string has a format of no known shape.
+   * known, a date included only when it exists (`hasExistingDate`); any string has a format of no
+   * known shape.
    */
   private hasFormatShape(text: string, format: string | null, isFormatExact: boolean): boolean {
     if (format === null) {
       return true;
     }
-    const shape =
-      (isFormatExact ? exactFormatPatterns.get(format) : undefined) ??
-      formatShapePatterns.get(format);
+    const exactShape = isFormatExact ? exactFormatPatterns.get(format) : undefined;
+    if (exactShape !== undefined) {
+      return (
+        exactShape.test(text) && (!calendarDateFormats.includes(format) || hasExistingDate(text))
+      );
+    }
+    const shape = formatShapePatterns.get(format);
     return shape === undefined || shape.test(text);
   }
 

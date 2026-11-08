@@ -32,7 +32,8 @@ export const formatShapePatterns: ReadonlyMap<string, RegExp> = new Map([
  * `formatShapePatterns` is looser on purpose, so it only ever refuses a value the mock refuses; an
  * example needs the opposite, a value the mock accepts, so it is judged by these. Prism uses
  * ajv-formats' `full` mode, which also checks that the date exists; these patterns do not (a day 31
- * of a 30-day month passes here). A format not listed here falls back to its loose shape.
+ * of a 30-day month passes them), so `hasExistingDate` checks it beside them. A format not listed
+ * here falls back to its loose shape.
  */
 export const exactFormatPatterns: ReadonlyMap<string, RegExp> = new Map([
   ['date', /^\d\d\d\d-[0-1]\d-[0-3]\d$/],
@@ -43,3 +44,25 @@ export const exactFormatPatterns: ReadonlyMap<string, RegExp> = new Map([
   ['uuid', /^(?:urn:uuid:)?[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i],
   ['ipv4', /^(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)$/],
 ]);
+
+/** The formats whose value starts with a calendar date, `YYYY-MM-DD`, which must exist. */
+export const calendarDateFormats: readonly string[] = ['date', 'date-time'];
+
+/**
+ * Whether the calendar date a `date` or `date-time` value starts with exists, as ajv-formats' `full`
+ * mode checks it (`date`): a month of 1 to 12 and a day no later than the month's last, February
+ * having 29 days in a Gregorian leap year (task 138 fix 3 review).
+ *
+ * @param text - a value that already matches its format's exact pattern.
+ * @returns `false` for a date such as `2023-02-29`, `2022-04-31` or `2023-13-01`.
+ */
+export const hasExistingDate = (text: string): boolean => {
+  const [year, month, day] = text.slice(0, 10).split('-').map(Number);
+  if (year === undefined || month === undefined || day === undefined) {
+    return false;
+  }
+  // A UTC date rolls an impossible day or month over into the next, so only an existing one round-trips.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+};
