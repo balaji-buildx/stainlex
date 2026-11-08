@@ -132,6 +132,7 @@ function buildParameter(
     isPositional: false,
     isSoftRequired: false,
     isClientManaged: false,
+    description: null,
     example: null,
     defaultValue: null,
     isDefaultSent: false,

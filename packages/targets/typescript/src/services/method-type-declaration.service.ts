@@ -225,11 +225,12 @@ export class MethodTypeDeclarationService {
   /**
    * Reads a params type's fields as the properties of its interface: each keyed by the name the SDK
    * gives it, required when the signature requires it (`isParameterRequiredInSignature`),
-   * undocumented but for its deprecation, with no Terraform data.
+   * documented by its description, led by where it travels when the params object mixes locations, with
+   * no Terraform data.
    *
    * @param parameters - the non-positional parameters, in SDK model order.
    * @param isMixed - whether the params object mixes locations (`listParamsLocations`), so each
-   *   field's doc comment says where it travels.
+   *   field's doc comment says where it travels (`toParamDoc`).
    * @returns one property per parameter, in the same order.
    */
   toParamsProperties(parameters: readonly IParameterModel[], isMixed = false): IPropertyModel[] {
@@ -240,13 +241,30 @@ export class MethodTypeDeclarationService {
       isRequired: isParameterRequiredInSignature(parameter),
       isReadOnly: false,
       isWriteOnly: false,
-      description: isMixed ? (paramDocPrefixByLocation.get(parameter.location) ?? null) : null,
+      description: this.toParamDoc(parameter, isMixed),
       example: null,
       paginationPurpose: parameter.paginationPurpose,
       deprecation: parameter.deprecation,
       excludedTargets: parameter.excludedTargets,
       terraform: null,
     }));
+  }
+
+  /**
+   * Writes a params field's doc comment: its description alone in a params object of one location;
+   * in a mixed one, the description led by `<Location> param:`, or that prefix alone with no
+   * description (Cloudflare writes `Path param: <description>`).
+   *
+   * @param parameter - the params field.
+   * @param isMixed - whether the params object mixes locations.
+   * @returns the doc comment text, or `null` for an undescribed field of a one-location params object.
+   */
+  private toParamDoc(parameter: IParameterModel, isMixed: boolean): string | null {
+    const prefix = isMixed ? paramDocPrefixByLocation.get(parameter.location) : undefined;
+    if (prefix === undefined) {
+      return parameter.description;
+    }
+    return parameter.description === null ? prefix : `${prefix} ${parameter.description}`;
   }
 
   /**

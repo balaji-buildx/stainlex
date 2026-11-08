@@ -60,6 +60,13 @@ export interface IParameterModel {
    */
   isClientManaged: boolean;
   /**
+   * What the spec says it is, for a params field's doc comment (M2c task 114, F21): a path, query,
+   * header or cookie parameter's Parameter Object `description`, else its schema's; a body field's is
+   * its property's ({@link IPropertyModel.description}). `null` when there is none, and for a body
+   * sent whole.
+   */
+  description: string | null;
+  /**
    * The example a test value takes first when it is valid for the type (M2c task 123): a path,
    * query, header or cookie parameter's Parameter Object `example`, else its schema's `example`, else
    * the first of its 3.1 `examples` (the schema's own, else the one its `$ref` chain ends at); a body

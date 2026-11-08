@@ -52,7 +52,7 @@ const specYaml = [
   '  /customers/{customer_id}/cards/{card_id}/limit:',
   '    post:',
   '      parameters:',
-  '        - { name: customer_id, in: path, required: true, schema: { type: string } }',
+  '        - { name: customer_id, in: path, required: true, description: Unique identifier, schema: { type: string } }',
   '        - { name: card_id, in: path, required: true, schema: { type: string } }',
   '        - { name: dry_run, in: query, schema: { type: boolean } }',
   '      requestBody:',
@@ -84,6 +84,12 @@ const specYaml = [
   '        - { name: customer_id, in: path, required: true, schema: { type: string } }',
   '        - { name: card_id, in: path, required: true, schema: { type: string } }',
   '        - { name: status, in: query, schema: { type: string } }',
+  "      responses: { '204': { description: ok } }",
+  '  /reports:',
+  '    get:',
+  '      parameters:',
+  '        - { name: since, in: query, schema: { type: string, description: Only newer entries } }',
+  '        - { name: until, in: query, description: Only older entries, schema: { type: string } }',
   "      responses: { '204': { description: ok } }",
   '  /drafts:',
   '    post:',
@@ -159,6 +165,7 @@ const configLines = [
   '  cards:',
   '    methods:',
   '      search: post /cards/search',
+  '      report: get /reports',
   '      lookup: get /lookups',
   '      trace: get /traces',
   '      purge: delete /purges',
@@ -316,6 +323,30 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
     expect(cards).toContain('/**\n   * Query param:\n   */\n  dry_run?: boolean;');
     expect(cards).toContain('/**\n   * Body param:\n   */\n  amount: number;');
     expect(topLevelCards).toContain('/**\n   * Query param:\n   */\n  page?: number;');
+  });
+
+  it('a mixed params field reads Path param: Unique identifier', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const cards = contentOf(files, 'src/resources/customers/cards.ts');
+
+    expect(cards).toContain(
+      '/**\n   * Path param: Unique identifier\n   */\n  customer_id: string;',
+    );
+  });
+
+  it('with no description it reads Path param:', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const cards = contentOf(files, 'src/resources/customers/cards.ts');
+
+    expect(cards).toContain('/**\n   * Path param:\n   */\n  customer_id: string;');
+  });
+
+  it('a query-only params field carries its description alone', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const cards = contentOf(files, 'src/resources/cards.ts');
+
+    expect(cards).toContain('/**\n   * Only newer entries\n   */\n  since?: string;');
+    expect(cards).toContain('/**\n   * Only older entries\n   */\n  until?: string;');
   });
 
   it('sends ?page=2 and the body fields only on the wire', async () => {

@@ -24,9 +24,10 @@ export const mixedParamsArgument = 'params';
 
 /**
  * What a params field's doc comment starts with, by where the field travels, when the params
- * object mixes locations (reference SDK, AN, `typescript-output-observed.md`). The reference
- * follows the prefix with the description; the SDK model carries none yet, so only the prefix is
- * written.
+ * object mixes locations (reference SDK, AN, `typescript-output-observed.md`). The prefix is
+ * followed by the field's description (M2c task 114); a field with none keeps the prefix alone, with
+ * its colon, whereas Cloudflare writes it bare (`Path param`, UNCONFIRMED, D38: the bare form is
+ * not adopted).
  */
 export const paramDocPrefixByLocation: ReadonlyMap<ParameterLocation, string> = new Map([
   [ParameterLocation.path, 'Path param:'],
