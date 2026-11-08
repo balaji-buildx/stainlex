@@ -12,6 +12,20 @@ client_settings:
 custom_casings:
   pdf: { initialism: true }
   json: { initialism: true }
+# The reference SDK's `Page` (src/core/pagination.ts): `after_id` / `before_id` from `last_id` / `first_id`.
+pagination:
+  - name: page
+    type: cursor
+    request:
+      after_id: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+      before_id:
+        { type: string, x-stainless-pagination-property: { purpose: previous_cursor_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }
+      first_id:
+        { type: string, x-stainless-pagination-property: { purpose: previous_cursor_field } }
+      last_id: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
 resources:
   messages:
     models:
@@ -84,7 +98,7 @@ resources:
       thinking_types: ThinkingTypes
     methods:
       retrieve: get /v1/models/{model_id}
-      list: get /v1/models
+      list: { endpoint: get /v1/models, paginated: page }
   beta:
     subresources:
       files:

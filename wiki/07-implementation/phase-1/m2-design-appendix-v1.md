@@ -298,11 +298,11 @@ The [M2 design](m2-design-v1.md) §9 gate, run on branch `m2c-lane-a-137` from t
    `.superpowers/sdd/m2c-typescript-plan-tasks-4-v1/task-137-conformance.json`. The runtime matrix is task 120's:
    Node 24 and Node 22 passed 119/119. Bun and Deno are not installed, and Node 18 is held for M3's Linux CI. All
    three are recorded as gaps (D72, TS-13).
-2. **The compile case and every other M2 parity case: not met.** At `currentMilestone = M2` the compile case
-   passes (9 files, 0 errors) and `adaptations` is empty. `wire.models.list.page-result` fails: the derived parity
-   config has no `pagination` block. Owner: the parity gate's M2 widening. The tally is 48 passed, 1 failed and 3
-   skipped. The delta from M2b's 39 / 3 is in the [parity gate plan](parity-gate-plan-v1.md), §15's note of this
-   date.
+2. **The compile case and every other M2 parity case: met.** At `currentMilestone = M2` the compile case passes
+   (9 files, 0 errors) and `adaptations` is empty. The first run had one failure, `wire.models.list.page-result`,
+   because the derived parity config had no `pagination` block. OD-75 derives that block from the reference SDK's
+   `Page` class, and the case now passes. The tally is 49 passed, 0 failed and 3 skipped. The delta from M2b's
+   39 / 3 is in the [parity gate plan](parity-gate-plan-v1.md), §15's note of this date.
 3. **E2E and check: met.** `npx vitest run --project e2e --maxWorkers=2` ran 6 files and 175 tests, and all
    passed. The new test `every M2c acceptance passes` finds each of these as an e2e test title or a conformance
    scenario:

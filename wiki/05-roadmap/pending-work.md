@@ -254,12 +254,17 @@ Moved here from §0 at the M1b final review (row 58). Each names its owner.
   than `purpose` (`from_header`, `is_top_level_array`, `required`) on a spec schema. They raise
   `Config/NotYetHonoured` (Note) until then; the design needs a per-method schema overlay and a rule for an
   ambiguous wire-name match.
-- [ ] Parity gate, M2 widening (added 2026-11-07 by M2a task 55 review): parity case `page-result` stays an
+- [x] Parity gate, M2 widening (added 2026-11-07 by M2a task 55 review): parity case `page-result` stays an
   expected failure because the derived parity `stainless.yml` has no `pagination` block, so the generated
   `models.list` returns the plain body where the reference SDK returns a `Page`. Once a scheme is derived,
   two more differences are expected to surface: the reference fills an absent `has_more` with `false`
   where the generated page keeps `null`, and the page's `options` object may not match key for key. Owner:
   the parity gate's M2 widening, not F13.
+  - **Done, 2026-11-08 (M2c task 137, OD-75).** The parity `stainless.yml` now derives a `cursor` scheme `page`
+    from the reference SDK's `Page` (`src/core/pagination.ts`), and `models.list` is `paginated: page`.
+    `page-result` passes at `M2`, `options` included. Prism's example sets `has_more`, so the absent-`has_more`
+    difference is not exercised. The parity tally is 49 passed and 3 skipped
+    ([parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15).
 - [ ] F6, F21 (added 2026-11-07 by M2a task 56, from M1b Task 40 review minor 4): a renamed path field is
   untested in `request-entry.service.ts`'s
   `renderPath` value map. A positional path rename in the existing fixture would cover it. Not re-checked

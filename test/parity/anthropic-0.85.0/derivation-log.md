@@ -285,3 +285,30 @@ lists exactly, so the rules were applied as written. The script is not committed
   `internal/builtin-types`, 1 from the `anthropic-version` params field on `batches.cancel`). An expected failure
   already counted as passed, so the count does not move. Every other case keeps its status, the wire cases included,
   with the client now sending `anthropic-version` on every request.
+
+## M2: the `pagination` block (task 137, ruling OD-75, 2026-11-08)
+
+- `stainless.yml` gains one scheme, derived from the reference SDK's `Page` class in `src/core/pagination.ts`
+  (`@anthropic-ai/sdk` 0.85.0). Every key and purpose is from the config reference, "`pagination`"
+  (`wiki/03-stainless-reference/config-reference-client-and-runtime.md`):
+  - `name: page`, after the class name `Page`. `type: cursor`, because `Page.nextPageRequestOptions()` resends
+    the request with a cursor value read from a response field, not from an item. That is the `cursor` type;
+    `cursor_id` reads the last item's ID.
+  - `after_id` (`next_cursor_param`) and `last_id` (`next_cursor_field`): forwards, `query.after_id = this.last_id`.
+  - `before_id` (`previous_cursor_param`) and `first_id` (`previous_cursor_field`): when the request set
+    `before_id`, `query.before_id = this.first_id`.
+  - `data` (`items`): `getPaginatedItems()` returns `this.data`.
+  - `has_more` (`has_next_page`): `hasNextPage()` returns false when `has_more === false`.
+  - `PageParams.limit` has no purpose a `cursor` scheme accepts, so it is left out. The method's own `limit`
+    query parameter is unchanged.
+- `models.list` is `{ endpoint: get /v1/models, paginated: page }`. The real `ModelsResource.list` returns
+  `PagePromise<ModelInfosPage, ModelInfo>`, and the generated one now does too. The trimmed config has no other
+  method that returns a `Page`. The real SDK's other `Page` methods are `messages.batches.list`, `beta.models.list`,
+  `beta.messages.batches.list` and `beta.files.list`; `beta.skills.list` and `beta.skills.versions.list` return a
+  `PageCursor`.
+- `compile.stainless.yml` is unchanged. The compile case passes without the block, and adding it there (with a
+  second, `PageCursor`, scheme) is a separate derivation.
+- The build adds one Warning, `Readme/MissingPaginationSnippet`, beside the existing `Readme/MissingStreamingSnippet`,
+  because the derivation sets no `readme.example_requests`.
+- **Tally.** With `currentMilestone` at `M2`, the full parity run gives 49 passed and 3 skipped. `page-result` moves
+  from an expected failure, which counted as passed, to a must-pass case that passes. No other case moved.
