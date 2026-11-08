@@ -110,6 +110,8 @@ export class TestValueService implements ITestValueRenderer {
    * SDK sends it as `{name}=a,b`, which a mock reading the spec's default `style: form`,
    * `explode: true` takes as the one item `a,b` (Prism 5.16.0 refuses it against an enum with 422;
    * task 138). The value is derived from the type instead, one item, which every format sends alike.
+   * A list whose `minItems` asks for two or more has no valid derivation under `comma` (task 138 fix
+   * 3 review): no comma-joined value reaches the mock as more than one item.
    *
    * @param type - the parameter's type.
    * @param name - the parameter's name, which a string takes as its text.
@@ -123,17 +125,33 @@ export class TestValueService implements ITestValueRenderer {
     context: ITestValueContext,
     example: IParameterModel['example'] = null,
   ): ITestValueOutcome<string | null> {
-    const isJoinedList =
-      Array.isArray(example) &&
-      example.length > 1 &&
-      context.model.querySettings.arrayFormat === ArrayFormat.comma;
-    const outcome = this.derivePrunedValue(type, name, context, isJoinedList ? null : example);
-    if (outcome.result === null || !this.holdsObjectInList(outcome.result, false)) {
+    const isCommaJoined = context.model.querySettings.arrayFormat === ArrayFormat.comma;
+    const isJoinedExample = Array.isArray(example) && example.length > 1 && isCommaJoined;
+    const outcome = this.derivePrunedValue(type, name, context, isJoinedExample ? null : example);
+    const reason =
+      outcome.result === null ? null : this.findQueryRefusal(outcome.result, isCommaJoined);
+    if (reason === null) {
       return this.writeOutcome(outcome);
     }
-    const reason = 'a list of objects, which a query string cannot encode';
     const cause = this.parts.testValueFindingService.toOmittedValue(name, reason, context);
     return { result: null, leftOut: [], blocking: [cause] };
+  }
+
+  /**
+   * Says why a query value cannot reach the mock as derived, worded to follow `is`: a list holding an
+   * object (T15), or, sent comma-joined, a list of several items, which its `minItems` asked for.
+   *
+   * @param value - the derived value.
+   * @param isCommaJoined - whether `query_settings.array_format` is `comma`.
+   * @returns the reason, or `null` when the value can be sent.
+   */
+  private findQueryRefusal(value: TestValue, isCommaJoined: boolean): string | null {
+    if (this.holdsObjectInList(value, false)) {
+      return 'a list of objects, which a query string cannot encode';
+    }
+    return isCommaJoined && value.kind === TestValueKind.list && value.items.length > 1
+      ? 'a list of at least two items, which the SDK sends comma-joined and the mock reads as one'
+      : null;
   }
 
   /**

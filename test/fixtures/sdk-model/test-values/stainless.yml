@@ -2,6 +2,9 @@
 edition: 2026-05-06
 organization: { name: testvalues }
 environments: { production: https://api.testvalues.example }
+# Lists are sent one pair per item, so a list of two items (tags, minItems: 2) reaches the mock as two;
+# under the default comma format it has no valid derivation (task 138 fix 3 review).
+query_settings: { array_format: repeat }
 client_settings:
   opts:
     api_key: { type: string, read_env: TESTVALUES_API_KEY }

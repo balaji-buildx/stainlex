@@ -339,6 +339,13 @@ Moved here from §0 at the M1b final review (row 58). Each names its owner.
   server reading one JSON `metadata` part rejects it; the endpoint tests of such an operation are
   generated skipped until then (`describeRenamedMultipartPart`). Whether Stainless JSON-encodes such a
   part is UNCONFIRMED.
+- [ ] **F19 (added 2026-11-08, M2c task 138 fix 3 review):** a query parameter's own `style` and
+  `explode` are not honoured when the spec leaves them at the defaults: under `array_format: comma`
+  the SDK sends `{name}=a,b` although the default `style: form, explode: true` means one pair per
+  item, so a server reading the default takes one item `a,b`. `Parameter/StyleNotHonoured` is raised
+  only for a written `style`/`explode`. Tests avoid it by deriving a list instead of taking a
+  multi-item example, and leave out (or skip on) a list whose `minItems` asks for two or more.
+  Whether Stainless honours either is UNCONFIRMED.
 
 ## 5. Phase 3 — Studio (v1.0 part 3)
 
