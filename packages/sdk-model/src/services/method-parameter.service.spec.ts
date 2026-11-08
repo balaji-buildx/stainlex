@@ -316,6 +316,12 @@ const parameterSpecYaml = [
   '        - { name: linked, in: query, schema: { $ref: "#/components/schemas/Tagged" } }',
   '        - { name: bare, in: query, schema: { type: string } }',
   "      responses: { '204': { description: ok } }",
+  '  /accounts/declared:',
+  '    get:',
+  '      parameters:',
+  '        - { name: declared, in: query, schema: { $ref: "#/components/schemas/Labelled" } }',
+  '        - { name: undeclared, in: query, schema: { $ref: "#/components/schemas/Tagged" } }',
+  "      responses: { '204': { description: ok } }",
   '  /accounts/retired:',
   '    get:',
   '      parameters:',
@@ -329,6 +335,7 @@ const parameterSpecYaml = [
   'components:',
   '  schemas:',
   '    Tagged: { type: string, description: From the referenced schema }',
+  '    Labelled: { type: object, description: Documents the model, properties: { id: { type: string } } }',
 ].join('\n');
 
 /**
@@ -470,6 +477,19 @@ describe('MethodParameterService, from the config', () => {
       ['inline', 'From the schema'],
       ['linked', 'From the referenced schema'],
       ['bare', null],
+    ]);
+  });
+
+  it('a parameter that $refs a declared model carries no description, one that $refs an undeclared schema does (OD-71)', async () => {
+    const build = await buildWithMethods(
+      [],
+      ['      declared: get /accounts/declared', '    models: { labelled: Labelled }'],
+    );
+
+    const parameters = build.model.resources[0]?.methods[0]?.parameters ?? [];
+    expect(parameters.map(({ wireName, description }) => [wireName, description])).toEqual([
+      ['declared', null],
+      ['undeclared', 'From the referenced schema'],
     ]);
   });
 
