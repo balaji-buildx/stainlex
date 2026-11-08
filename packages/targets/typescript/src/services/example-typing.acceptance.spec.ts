@@ -44,6 +44,8 @@ const specYaml = [
   '        - { name: since, in: query, required: true, schema: { type: string, example: 1689520412000 } }',
   '        - { name: scim, in: query, required: true, schema: { type: string, example: true } }',
   "        - { name: enabled, in: query, required: true, schema: { type: boolean, example: 'true' } }",
+  '        - { name: severity, in: query, required: true, schema: { type: array, items: { type: string, enum: [low, moderate, critical] }, example: [moderate, critical] } }',
+  '        - { name: zone, in: query, required: true, schema: { type: array, items: { type: string }, example: [z-1] } }',
   "      responses: { '204': { description: ok } }",
   '    post:',
   '      requestBody:',
@@ -192,6 +194,17 @@ describe('a parameter example whose JSON kind is not its TypeScript type (M2c ta
       status: 0,
       output: '',
     });
+  });
+});
+
+describe('a query array example of several items, which the SDK sends comma-joined (M2c task 138, task 123)', () => {
+  it('derives a one-item value instead, because the mock reads a,b as one item of a form-exploded parameter; a one-item example is kept', async () => {
+    const files = await writeSdk();
+    const test = readTest(files, 'tokens');
+
+    expect(test).toContain("severity: ['low']");
+    expect(test).not.toContain("'moderate', 'critical'");
+    expect(test).toContain("zone: ['z-1']");
   });
 });
 

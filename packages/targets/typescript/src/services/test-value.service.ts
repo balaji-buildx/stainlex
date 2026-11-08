@@ -1,4 +1,5 @@
 import {
+  ArrayFormat,
   type IClientOptionModel,
   type IModelTypeReference,
   type IObjectConstraintsModel,
@@ -105,6 +106,11 @@ export class TestValueService implements ITestValueRenderer {
    * runtime's query encoding refuses it (`encodeArrayItem`), and that refusal stays. Whether
    * Stainless leaves such a parameter out of its tests is UNCONFIRMED.
    *
+   * Under `query_settings.array_format: comma` an example list of several items is not taken: the
+   * SDK sends it as `{name}=a,b`, which a mock reading the spec's default `style: form`,
+   * `explode: true` takes as the one item `a,b` (Prism 5.16.0 refuses it against an enum with 422;
+   * task 138). The value is derived from the type instead, one item, which every format sends alike.
+   *
    * @param type - the parameter's type.
    * @param name - the parameter's name, which a string takes as its text.
    * @param context - whether optional fields are filled, and where the findings are collected.
@@ -117,7 +123,11 @@ export class TestValueService implements ITestValueRenderer {
     context: ITestValueContext,
     example: IParameterModel['example'] = null,
   ): ITestValueOutcome<string | null> {
-    const outcome = this.derivePrunedValue(type, name, context, example);
+    const isJoinedList =
+      Array.isArray(example) &&
+      example.length > 1 &&
+      context.model.querySettings.arrayFormat === ArrayFormat.comma;
+    const outcome = this.derivePrunedValue(type, name, context, isJoinedList ? null : example);
     if (outcome.result === null || !this.holdsObjectInList(outcome.result, false)) {
       return this.writeOutcome(outcome);
     }

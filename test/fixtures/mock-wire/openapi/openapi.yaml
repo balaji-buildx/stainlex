@@ -1,0 +1,53 @@
+openapi: 3.0.3
+info: { title: Wire, version: 1.0.0 }
+components:
+  securitySchemes:
+    api_email: { type: apiKey, in: header, name: X-Auth-Email }
+    api_key: { type: apiKey, in: header, name: X-Auth-Key }
+    api_token: { type: http, scheme: bearer }
+  schemas:
+    Stamp:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+security:
+  - { api_email: [], api_key: [] }
+  - { api_token: [] }
+paths:
+  /stamps:
+    get:
+      security: [{ api_email: [], api_key: [] }]
+      parameters:
+        - name: severity
+          in: query
+          schema: { type: array, items: { type: string, enum: [low, moderate, critical] }, example: [low, moderate] }
+      responses:
+        '200':
+          description: The stamps.
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Stamp' } } } }
+  /stamps/{stamp_id}:
+    get:
+      security: [{ api_token: [] }]
+      parameters:
+        - { name: stamp_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The stamp.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Stamp' } } }
+    put:
+      security: [{ api_email: [], api_key: [], api_token: [] }]
+      parameters:
+        - { name: stamp_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The stamp.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Stamp' } } }
+  /scripts/{script_name}/content:
+    get:
+      parameters:
+        - { name: script_name, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The script.
+          content: { string: { schema: { type: string, example: 'export default {};' } } }

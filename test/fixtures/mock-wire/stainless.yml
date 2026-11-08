@@ -1,0 +1,22 @@
+# stainless.yml: the three request shapes that failed the Cloudflare benchmark's test step against
+# Prism (M2c task 138). Every credential option is nullable, so the test client sets only the
+# credentials the operations need; stamps.list sends a query list whose example has two items; and
+# scripts.read answers a success content key that is not a media type.
+organization: { name: wire }
+environments: { production: https://api.wire.example }
+client_settings:
+  opts:
+    api_token: { type: string, nullable: true, auth: { security_scheme: api_token } }
+    api_key: { type: string, nullable: true, auth: { security_scheme: api_key } }
+    api_email: { type: string, nullable: true, auth: { security_scheme: api_email } }
+targets:
+  typescript: { package_name: wire }
+resources:
+  stamps:
+    methods:
+      list: get /stamps
+      retrieve: get /stamps/{stamp_id}
+      update: put /stamps/{stamp_id}
+  scripts:
+    methods:
+      read: get /scripts/{script_name}/content

@@ -26,6 +26,7 @@ import {
 import { scenariosDirectory } from '../../packages/conformance/src/index.js';
 import { replaceOnce } from '../support/replace-once.mjs';
 import {
+  checkCommandCodes,
   copyFixture,
   type ICliRun,
   type IGeneratedTestRun,
@@ -642,5 +643,33 @@ describe('M2c task 137: the M2 proof (design §9, D64)', () => {
     // The e2e run is green only when each test found here passed, so a missing id is the one gap.
     const provedIds = listProvedAcceptanceIds();
     expect(m2cAcceptanceIds.filter((id) => !provedIds.has(id))).toEqual([]);
+  });
+});
+
+describe('M2c task 138: the request shapes that failed the Cloudflare benchmark pass the build test step against Prism', () => {
+  const scenarioDirectory = join(scratchRoot, 'task-138-mock-wire');
+  let build: ICliRun;
+
+  beforeAll(async () => {
+    rmSync(scenarioDirectory, { recursive: true, force: true });
+    mkdirSync(scenarioDirectory, { recursive: true });
+    const directory = copyFixture(
+      join(repositoryRoot, 'test/fixtures/mock-wire'),
+      join(scenarioDirectory, 'wire'),
+    );
+    build = await runJson(directory, ['build']);
+  }, testTimeoutMs * 2);
+
+  afterAll(() => {
+    rmSync(scenarioDirectory, { recursive: true, force: true });
+  });
+
+  it('every operation is authenticated, a two-item query example is not sent comma-joined, and an invalid content key does not reach Accept', () => {
+    const checkFindings = build.result.diagnostics.filter(({ code }) =>
+      checkCommandCodes.includes(code),
+    );
+
+    expect(checkFindings.map(({ message }) => message)).toEqual([]);
+    expect(build.result.failedTargets).toEqual([]);
   });
 });
