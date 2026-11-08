@@ -348,3 +348,28 @@ cause is load, not the dual build. The failure text was not captured on that run
   and the test prints the path. The directory is kept (git-ignored scratch) because the record is the run's evidence.
 - Node 22 is found only through nvm-windows (`NVM_HOME` or `%LOCALAPPDATA%` + a backslash + `nvm`), so on Linux it
   is a recorded gap until M3 gives it a lookup.
+
+**2026-11-08 (M2c task 116, status note): the "F21 (M2)" kinds are re-owned to phase 2.** M2 closes with these
+shapes still refused as `Unsupported/NotYetWritten`; no source shows what Stainless writes for any of them, so
+each keeps its refusal (P1) and waits for F21 in phase 2. Each is UNCONFIRMED (D38). Where a line above says
+"owner F21 (M2)", read "F21 (phase 2)":
+- `httpMethod`: a verb the client has no helper for.
+- `unsafeLocalName`: a params field or argument with a reserved or reused local name (the `body` collision is
+  separate and is written).
+- `duplicateParamsField`: two params fields of one name that no rename separates (a query and a body field of
+  one name are keyed apart already, TS-3).
+- `intersection`: `allOf` parts that declare one property with different types.
+- `indexSignatureConflict`: an index signature no widening satisfies. Cloudflare's 9 findings over 6
+  cloudforce-one tag-category methods all reach `cloudforce-one-events_FieldDefinition.element`, an object with
+  `additionalProperties: true` beside an `allOf` of its own recursive `$ref`. The pinned read (6dbe1fc4) holds no
+  cloudforce-one resource, so no reference form exists to copy (OD-60).
+- `aliasCycle`, `hiddenModel`, `excludedModelUsed`, `filePathCollision`, `clientMemberCollision`, `nestingDepth`:
+  the layout and naming shapes TS-4 lists.
+- `fileInDeclaredModel` goes to F15 (phase 2): typing the file as `Uploadable` inside a declared model was not
+  attempted, and no source shows how Stainless writes a declared model that holds an upload.
+- Name collisions: `Errors`, `JSONLDecoder` and `Stream` join the reserved type names, so a nested type never
+  takes one, and a model or top-level resource named `Errors`, `JSONLDecoder`, `Stream` or `VERSION` is refused as
+  `clientMemberCollision`, because the client file imports each of those names.
+- A union that loses every variant to the `typescript` target is no longer refused: its holder (a property, a
+  body field or a union variant) is omitted from the written model like an excluded member
+  (`MemberExclusionService`). The kind `emptyUnion` is deleted. No observed instance exists.

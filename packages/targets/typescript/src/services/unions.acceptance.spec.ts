@@ -200,8 +200,8 @@ describe('unions, written (F21, F7)', () => {
         .findUnwritableShapes(model)
         .map(({ kind, specPointer, owner }) => ({ kind, specPointer, owner })),
     ).toEqual([
-      { kind: 'aliasCycle', specPointer: '/components/schemas/FrontCard', owner: 'F21 (M2)' },
-      { kind: 'aliasCycle', specPointer: '/components/schemas/BackCard', owner: 'F21 (M2)' },
+      { kind: 'aliasCycle', specPointer: '/components/schemas/FrontCard', owner: 'F21 (phase 2)' },
+      { kind: 'aliasCycle', specPointer: '/components/schemas/BackCard', owner: 'F21 (phase 2)' },
     ]);
   });
 });

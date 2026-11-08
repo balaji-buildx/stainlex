@@ -449,7 +449,7 @@ describe('TypeScriptWriter', () => {
           kind: UnwritableShapeKind.nestingDepth,
           specPointer: '/components/schemas/Account',
           configKeyPath: null,
-          owner: 'F21 (M2)',
+          owner: 'F21 (phase 2)',
           description: `model Account: types nested 301 levels deep, deeper than the ${String(typeNestingLimit)} levels it formats`,
         },
       ]);

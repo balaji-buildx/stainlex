@@ -668,7 +668,7 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
         UnwritableShapeKind.duplicateParamsField,
       ),
     ).toMatchObject({
-      owner: 'F21 (M2)',
+      owner: 'F21 (phase 2)',
       specPointer: '/paths/~1items~1clash/get/parameters/1',
       description:
         "method items.clash: parameters q and limit would both be the params field 'limit'",
@@ -689,7 +689,7 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
         UnwritableShapeKind.unsafeLocalName,
       ),
     ).toMatchObject({
-      owner: 'F21 (M2)',
+      owner: 'F21 (phase 2)',
       description:
         "method items.create_options: parameter options would be the local 'options', which is reserved or already used in the method",
     });

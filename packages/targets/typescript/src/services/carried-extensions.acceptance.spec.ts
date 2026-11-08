@@ -310,19 +310,19 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
       'a TypeScript naming override on an inline schema',
       { widgetKind: '          x-stainless-naming: { typescript: { type_name: Kind } }\n' },
       UnwritableShapeKind.namingOverride,
-      'F7 (M2)',
+      'F7 (phase 2)',
     ],
     [
       "a TypeScript type_name that renames a model to another model's name",
       { widget: '      x-stainless-naming: { node: { type_name: Gadget } }\n' },
       UnwritableShapeKind.namingOverride,
-      'F7 (M2)',
+      'F7 (phase 2)',
     ],
     [
       'a TypeScript naming override of a model in another category',
       { widget: '      x-stainless-naming: { typescript: { property_name: Thing } }\n' },
       UnwritableShapeKind.namingOverride,
-      'F7 (M2)',
+      'F7 (phase 2)',
     ],
   ])('lists %s until its owner lands', async (_label, extensions: ISpecExtensions, kind, owner) => {
     const model = await buildModel(widgetSpec(extensions));
@@ -380,6 +380,6 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
     expect(
       requireShape(typeScriptWriter.findUnwritableShapes(model), UnwritableShapeKind.namingOverride)
         .owner,
-    ).toBe('F7 (M2)');
+    ).toBe('F7 (phase 2)');
   });
 });

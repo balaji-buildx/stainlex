@@ -95,7 +95,13 @@ function contentOf(files: readonly IOutputFile[], path: string): string {
 
 describe('declared models named like a reserved global (D46, ruling R11)', () => {
   it('reports the names its output writes unqualified in members', () => {
-    expect(typeScriptWriter.reservedTypeNames).toEqual(['Array', 'Record']);
+    expect(typeScriptWriter.reservedTypeNames).toEqual([
+      'Array',
+      'Errors',
+      'JSONLDecoder',
+      'Record',
+      'Stream',
+    ]);
   });
 
   it('keeps a declared Record and Array model named as declared, with no collision', async () => {

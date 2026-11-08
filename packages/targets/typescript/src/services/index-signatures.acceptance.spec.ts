@@ -261,7 +261,7 @@ describe('objects with properties beside additionalProperties (F7, D41)', () => 
       kind: UnwritableShapeKind.indexSignatureConflict,
       specPointer,
       configKeyPath: null,
-      owner: 'F21 (M2)',
+      owner: 'F21 (phase 2)',
       description,
     });
 

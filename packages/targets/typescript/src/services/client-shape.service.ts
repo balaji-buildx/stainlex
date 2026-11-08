@@ -184,7 +184,7 @@ export class ClientShapeService {
    * it sends nothing and does not count, and an operation only digest authenticates is refused
    * (M10, ruling 2026-11-05). Stainless may build such a config as a credential-less SDK
    * (UNCONFIRMED, D38).
-   * Reading the lists fully (option selection per operation) stays F11 (M2).
+   * Reading the lists fully (option selection per operation) stays F11 (phase 2).
    */
   private listUnsatisfiedSecurityShapes(model: ISdkModel): IUnwritableShape[] {
     const { client } = model;

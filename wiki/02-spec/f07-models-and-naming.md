@@ -335,3 +335,12 @@ as a string, never as an object. Each ignored keyword raises the stainlex-only W
 `Schema/KeywordIgnoredForType` ([F4](f04-diagnostics.md)), naming the keyword and the type. The benchmark
 has one such schema (load-balancer pools `PATCH`). Other keyword and type pairs are not checked: no evidence
 for them. The rule is stainlex's own, UNCONFIRMED against Stainless.
+
+**2026-11-08 (M2c task 116, status note): `namingOverride` is re-owned to F7 (phase 2); `emptyUnion` is deleted.**
+- A `typescript` entry of `x-stainless-naming` on a schema TypeScript writes inline, a non-`type_name` category on
+  a declared model, or a `type_name` that clashes with another written name stays refused as `namingOverride`.
+  No source shows its effect (erratum 33-R1), so the owner is F7 (phase 2), not M2. UNCONFIRMED (D38).
+- This supersedes the list above that names `emptyUnion` as refused. A union whose every variant TypeScript omits
+  is not refused: its holder is omitted from the written model as an excluded member is, and the kind is gone. No
+  observed instance exists.
+- `paramVariantTypeNameClash` (F7, phase 2, OD-58.2) is unchanged.

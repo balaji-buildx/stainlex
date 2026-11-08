@@ -521,7 +521,7 @@ describe('authentication in TypeScript (F11, F10)', () => {
         typeScriptWriter.findUnwritableShapes(model),
         UnwritableShapeKind.clientMemberCollision,
       );
-      expect(shape.owner).toBe('F21 (M2)');
+      expect(shape.owner).toBe('F21 (phase 2)');
       expect(shape.description).toMatch(description);
     },
   );

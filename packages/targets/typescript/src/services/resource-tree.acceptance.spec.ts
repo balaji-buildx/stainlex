@@ -327,7 +327,7 @@ describe('the resource tree in TypeScript (F6)', () => {
       kind: UnwritableShapeKind.clientMemberCollision,
       specPointer: null,
       configKeyPath: 'resources.fetch',
-      owner: 'F21 (M2)',
+      owner: 'F21 (phase 2)',
       description: 'resource fetch: fetch is already a member of the client class',
     });
   });
@@ -448,7 +448,7 @@ describe('the resource tree in TypeScript (F6)', () => {
       expect.arrayContaining([
         expect.objectContaining({
           kind: UnwritableShapeKind.clientMemberCollision,
-          owner: 'F21 (M2)',
+          owner: 'F21 (phase 2)',
           description:
             'model RequestOptions: RequestOptions is already a member of the client namespace',
         }),
@@ -456,6 +456,29 @@ describe('the resource tree in TypeScript (F6)', () => {
     );
     expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
   });
+
+  it.each(['Errors', 'JSONLDecoder', 'Stream', 'VERSION'])(
+    'lists a model named %s, a binding the client file imports, as clientMemberCollision (task 116)',
+    async (name) => {
+      const { model } = await buildModel();
+      const renamed: ISdkModel = {
+        ...model,
+        models: model.models.map((definition) =>
+          definition.name === 'Account' ? { ...definition, name } : definition,
+        ),
+      };
+
+      expect(typeScriptWriter.findUnwritableShapes(renamed)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            kind: UnwritableShapeKind.clientMemberCollision,
+            owner: 'F21 (phase 2)',
+            description: `model ${name}: ${name} is already a member of the client namespace`,
+          }),
+        ]),
+      );
+    },
+  );
 
   it('no longer refuses a webhook-unwrap method, now F17 writes it (task 80)', async () => {
     const { model } = await buildModel();

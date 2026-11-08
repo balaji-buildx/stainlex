@@ -7,6 +7,12 @@ import {
   constructorOptionNames,
   tokenReplayMemberNames,
 } from '../constants/client-member-names.constant.js';
+import {
+  errorsNamespaceName,
+  jsonLinesDecoderTypeName,
+  streamTypeName,
+  versionConstantName,
+} from '../constants/reserved-type-names.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -63,13 +69,17 @@ export class ClientMemberShapeService {
   /**
    * Lists each top-level resource class, and each model the root index re-exports (a top-level
    * resource's or a models-only file's), named like a fixed member of the client's namespace
-   * (`ClientNamespaceService`): `RequestOptions`, a page class, or its `…Params` or `…Response`
+   * (`ClientNamespaceService`): `RequestOptions`, a binding the client file imports (`Errors`, `JSONLDecoder`, `Stream`, `VERSION`), a page class, or its `…Params` or `…Response`
    * type, which the namespace would declare twice (M2c task 118 fix round 1, ruling OD-56). A method
    * type named like one is not listed (recorded in the task 118 report).
    */
   private listNamespaceShapes(model: ISdkModel): IUnwritableShape[] {
     const fixedNames = [
       'RequestOptions',
+      errorsNamespaceName,
+      jsonLinesDecoderTypeName,
+      streamTypeName,
+      versionConstantName,
       ...model.paginationSchemes.flatMap(({ name }) => {
         const className = this.typeScriptNamingService.toPascalCase(name, model.casing);
         return [className, `${className}Params`, `${className}Response`];

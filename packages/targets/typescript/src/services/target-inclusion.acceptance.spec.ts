@@ -7,7 +7,7 @@ import { DiagnosticCollector, diagnosticCatalogue, type IDiagnostic } from '@sta
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
+import type { IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
@@ -384,24 +384,16 @@ describe('one target-inclusion rule on every placement (D47, F6, F7)', () => {
     ]);
   });
 
-  it('refuses a union whose every variant is excluded from TypeScript, instead of writing an empty union', async () => {
+  it('a property whose union loses every variant to typescript is absent from the interface', async () => {
     const { model } = await buildWidgetModel({
       firstVariant: '              x-stainless-skip: [typescript]\n',
       secondVariant: '              x-stainless-skip: [node]\n',
     });
-    const shapes = typeScriptWriter.findUnwritableShapes(model);
+    const files = await typeScriptWriter.write(model, context);
 
-    expect(shapes.map(({ kind, owner, specPointer }) => ({ kind, owner, specPointer }))).toEqual([
-      {
-        kind: UnwritableShapeKind.emptyUnion,
-        owner: 'F7 (M2)',
-        specPointer: '/components/schemas/Widget/properties/shape',
-      },
-    ]);
-    expect(shapes[0]?.description).toContain('every variant is excluded from typescript');
-    await expect(typeScriptWriter.write(model, context)).rejects.toThrow(
-      'every variant is excluded from typescript',
-    );
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(contentOf(files, widgetsPath)).not.toContain('shape');
+    expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
   });
 
   it('a schema whose x-stainless-model-only names typescript excludes every other target on its own', async () => {

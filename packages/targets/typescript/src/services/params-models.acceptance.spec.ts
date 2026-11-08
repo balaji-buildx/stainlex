@@ -223,7 +223,7 @@ describe('param_model: a params model in every request position (F7, F21)', () =
         kind: UnwritableShapeKind.excludedModelUsed,
         specPointer: '/components/schemas/CardParam',
         configKeyPath: null,
-        owner: 'F21 (M2)',
+        owner: 'F21 (phase 2)',
         description:
           'model CardParam: it is excluded from typescript (skip, only or an x-stainless skip) but a written type uses it',
       },

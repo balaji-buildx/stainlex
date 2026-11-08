@@ -11,9 +11,9 @@ const ownerByKind = Object.values(UnwritableShapeKind).map((kind) => ({
 
 /**
  * One or more feature pages and the later milestone or phase that writes the shape, for example
- * `F21 (M2)`, `F14, F15 (M2)` or `F37 (phase 2)`.
+ * `F21 (phase 2)`, `F14, F15 (M3)` or `F37 (phase 2)`.
  */
-const laterOwner = /^F\d+(, F\d+)* \((M2|M3|phase \d)\)$/;
+const laterOwner = /^F\d+(, F\d+)* \((M3|phase \d)\)$/;
 
 describe('toUnwritableShape owners (ruling R29)', () => {
   it('names feature pages and a milestone after M1b for every kind', () => {
@@ -23,6 +23,32 @@ describe('toUnwritableShape owners (ruling R29)', () => {
 
   it('names no owner in M1b, which is closed (task 48)', () => {
     expect(ownerByKind.filter(({ owner }) => owner.includes('(M1b)'))).toEqual([]);
+  });
+
+  it('names no owner in M2, which closes with M2c (task 116)', () => {
+    expect(ownerByKind.filter(({ owner }) => owner.includes('(M2)'))).toEqual([]);
+  });
+
+  it.each([
+    [UnwritableShapeKind.httpMethod, 'F21 (phase 2)'],
+    [UnwritableShapeKind.unsafeLocalName, 'F21 (phase 2)'],
+    [UnwritableShapeKind.intersection, 'F21 (phase 2)'],
+    [UnwritableShapeKind.aliasCycle, 'F21 (phase 2)'],
+    [UnwritableShapeKind.hiddenModel, 'F21 (phase 2)'],
+    [UnwritableShapeKind.excludedModelUsed, 'F21 (phase 2)'],
+    [UnwritableShapeKind.filePathCollision, 'F21 (phase 2)'],
+    [UnwritableShapeKind.clientMemberCollision, 'F21 (phase 2)'],
+    [UnwritableShapeKind.nestingDepth, 'F21 (phase 2)'],
+    [UnwritableShapeKind.duplicateParamsField, 'F21 (phase 2)'],
+    [UnwritableShapeKind.indexSignatureConflict, 'F21 (phase 2)'],
+    [UnwritableShapeKind.namingOverride, 'F7 (phase 2)'],
+    [UnwritableShapeKind.fileInDeclaredModel, 'F15 (phase 2)'],
+  ])('owns %s as %s (task 116, TS-4, TS-10)', (kind, owner) => {
+    expect(toUnwritableShape(kind, null, 'subject').owner).toBe(owner);
+  });
+
+  it('UnwritableShapeKind has no emptyUnion: its holder is omitted from the written model (task 116)', () => {
+    expect(Object.values(UnwritableShapeKind)).not.toContain('emptyUnion');
   });
 
   it('refuses a claimed Param name for phase 2, owner F7 (TS-2, OD-58.2)', () => {

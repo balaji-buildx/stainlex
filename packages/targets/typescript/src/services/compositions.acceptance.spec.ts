@@ -222,7 +222,7 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
 
-  it('a conflicting property stays refused, owner F21 (M2)', async () => {
+  it('a conflicting property stays refused, owner F21 (phase 2)', async () => {
     const { unwritableShapes } = await buildCompositionFixture('conflict.stainless.yml');
 
     expect(unwritableShapes).toEqual([
@@ -230,7 +230,7 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
         kind: UnwritableShapeKind.intersection,
         specPointer: '/components/schemas/ConflictedAccount',
         configKeyPath: null,
-        owner: 'F21 (M2)',
+        owner: 'F21 (phase 2)',
         description:
           'model ConflictedAccount: property name is declared with different types by Base (string), its own properties (number)',
       },

@@ -314,55 +314,6 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
     expect(models).toContain('export interface CardPayment {');
   });
 
-  it('lists what a union variant cannot hold, rather than listing the union', () => {
-    const emptyVariant: TypeReference = {
-      kind: TypeReferenceKind.union,
-      variants: [],
-      discriminatorProperty: null,
-      isExclusive: false,
-      isNullable: false,
-      namingOverrides: [],
-    };
-    const union: TypeReference = {
-      kind: TypeReferenceKind.union,
-      variants: [
-        {
-          name: 'Plain',
-          type: text,
-          discriminatorValue: null,
-          deprecation: null,
-          reference: null,
-          excludedTargets: [],
-          namingOverrides: [],
-        },
-        {
-          name: 'Mixed',
-          type: emptyVariant,
-          discriminatorValue: null,
-          deprecation: null,
-          reference: null,
-          excludedTargets: [],
-          namingOverrides: [],
-        },
-      ],
-      discriminatorProperty: null,
-      isExclusive: false,
-      isNullable: false,
-      namingOverrides: [],
-    };
-
-    expect(
-      typeShapeService
-        .listTypeShapes(union, 'model Thing', null)
-        .map(({ kind, description }) => [kind, description]),
-    ).toEqual([
-      [
-        UnwritableShapeKind.emptyUnion,
-        'model Thing: a union whose every variant is excluded from typescript',
-      ],
-    ]);
-  });
-
   it('sends a request body with properties beside a oneOf whole, as one body argument (F19)', async () => {
     const model = await buildShapesModel('body-union.stainless.yml');
     const shapes = typeScriptWriter.findUnwritableShapes(model);

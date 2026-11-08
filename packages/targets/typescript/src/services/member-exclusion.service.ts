@@ -27,9 +27,9 @@ import type { ParamsFieldNamingService } from './params-field-naming.service.js'
  *   `findUnwritableShapes` and `write` omit once.
  * - A query parameter and a body field of one name are keyed apart, `query_<name>` and `body_<name>`,
  *   once the excluded members are gone (TS-3, F21), so every reader sees the names the writer writes.
- * - A union whose every variant is excluded keeps no variant, and `UnwritableShapeFinderService`
- *   refuses it (`UnwritableShapeKind.emptyUnion`): no source shows what Stainless writes then, so
- *   nothing is written for it (UNCONFIRMED).
+ * - A union whose every variant is excluded keeps no variant, so its holder (a property, a body
+ *   field or a union variant, or a list of it) is omitted as an excluded member is: no source shows
+ *   what Stainless writes then, so nothing is written for it (UNCONFIRMED, task 116).
  */
 export class MemberExclusionService {
   private readonly writtenModels = new WeakMap<ISdkModel, ISdkModel>();
@@ -94,7 +94,8 @@ export class MemberExclusionService {
       parameters: this.paramsFieldNamingService.renameClashingParamsFields(
         method.parameters
           .filter(({ excludedTargets }) => this.isWritten(excludedTargets))
-          .map((parameter) => ({ ...parameter, type: this.omitFromType(parameter.type) })),
+          .map((parameter) => ({ ...parameter, type: this.omitFromType(parameter.type) }))
+          .filter(({ type }) => !this.isEmptied(type)),
         method.bodyParameterName,
       ),
       responseType: this.omitFromNullable(method.responseType),
@@ -137,14 +138,27 @@ export class MemberExclusionService {
   private omitFromProperties(properties: readonly IPropertyModel[]): IPropertyModel[] {
     return properties
       .filter(({ excludedTargets }) => this.isWritten(excludedTargets))
-      .map((property) => ({ ...property, type: this.omitFromType(property.type) }));
+      .map((property) => ({ ...property, type: this.omitFromType(property.type) }))
+      .filter(({ type }) => !this.isEmptied(type));
   }
 
   /** Drops the variants excluded from TypeScript, and the excluded members of the rest. */
   private omitFromVariants(variants: readonly IUnionVariantModel[]): IUnionVariantModel[] {
     return variants
       .filter(({ excludedTargets }) => this.isWritten(excludedTargets))
-      .map((variant) => ({ ...variant, type: this.omitFromType(variant.type) }));
+      .map((variant) => ({ ...variant, type: this.omitFromType(variant.type) }))
+      .filter(({ type }) => !this.isEmptied(type));
+  }
+
+  /**
+   * Whether an omitted type lost every variant: a union with none, or a list of one. Its holder is
+   * dropped, so a variant that empties its own union empties that union's holder in turn.
+   */
+  private isEmptied(type: TypeReference): boolean {
+    if (type.kind === TypeReferenceKind.array) {
+      return this.isEmptied(type.items);
+    }
+    return type.kind === TypeReferenceKind.union && type.variants.length === 0;
   }
 
   /** Whether TypeScript writes a member: its `excludedTargets` does not name `typescript`. */

@@ -562,7 +562,7 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
         UnwritableShapeKind.unsafeLocalName,
       ),
     ).toMatchObject({
-      owner: 'F21 (M2)',
+      owner: 'F21 (phase 2)',
       specPointer: '/paths/~1drafts/post/parameters/0',
       description:
         "method drafts.create: parameter default would be the local 'default', which is reserved or already used in the method",
@@ -582,7 +582,7 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
         UnwritableShapeKind.unsafeLocalName,
       ),
     ).toMatchObject({
-      owner: 'F21 (M2)',
+      owner: 'F21 (phase 2)',
       description:
         "method boxes.retrieve_item: parameter body would be the local 'body', which is reserved or already used in the method",
     });
