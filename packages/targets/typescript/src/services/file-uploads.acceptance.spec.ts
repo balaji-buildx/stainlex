@@ -107,6 +107,14 @@ paths:
           multipart/form-data:
             schema: { type: object, required: [files], properties: { files: { type: array, items: { type: string, format: binary } } } }
       responses: { '204': { description: ok } }
+  /logos:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object, properties: { image: { type: string } } }
+      responses: { '204': { description: ok } }
   /captures/{capture_id}:
     get:
       parameters:
@@ -181,6 +189,7 @@ const uploadsMethods = [
   '      put_object: put /objects/{key}',
   '      put_worker: put /workers/{name}',
   '      convert: post /convert',
+  '      add_logo: post /logos',
   '      read_capture: get /captures/{capture_id}',
   '      put_raw: put /files/raw',
   '      read_note: get /notes',
@@ -395,6 +404,9 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     // A required multipart object or array is renamed by its bracketed parts (metadata[main_module], files[]).
     expect(test).toContain("test.skip('putWorker: only required params'");
     expect(test).toContain("test.skip('convert: required and optional params'");
+    // A required form body with no required field is sent empty by the first test only.
+    expect(test).toContain("test.skip('addLogo: only required params'");
+    expect(test).toContain("test('addLogo: required and optional params'");
     // A pcap body with no string schema has no serializer in the mock.
     expect(test).toContain("test.skip('readCapture: only required params'");
     // The shapes the mock answers keep their tests.

@@ -10,6 +10,7 @@ import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
 import {
+  describeEmptyRequiredForm,
   describeRenamedMultipartPart,
   describeUnservedResponse,
 } from '../constants/mock-unserved-operation.constant.js';
@@ -112,7 +113,7 @@ export class TestValueFindingService {
   /**
    * Finds why no test of an operation can pass against a mock, whatever values it sends, as a value
    * with no valid derivation that skips its tests and is named `the operation`
-   * (`describeOperationSkip`).
+   * (`describeOperationSkip`); an empty required form skips only the test with required params.
    *
    * @param method - the method under test.
    * @param context - where the findings are collected, which names the subject; none on the writer
@@ -123,7 +124,8 @@ export class TestValueFindingService {
     const reason =
       this.describeOperationSkip(method) ??
       describeUnservedResponse(method) ??
-      describeRenamedMultipartPart(method, context.model);
+      describeRenamedMultipartPart(method, context.model) ??
+      describeEmptyRequiredForm(method, context.includesOptional);
     return reason === null ? null : this.toOmittedValue('the operation', reason, context);
   }
 
@@ -190,8 +192,9 @@ export class TestValueFindingService {
    * one the mock has no serializer for (Prism answers 500, "Cannot find serializer"), so its tests
    * are skipped too (M2b task 73), as is one whose success body Prism has no serializer for and no
    * string to send (`describeUnservedResponse`, task 138). `findOperationSkip` also skips a multipart
-   * body whose required part the runtime renames (`describeRenamedMultipartPart`). Whether Stainless
-   * skips any of them is UNCONFIRMED.
+   * body whose required part the runtime renames (`describeRenamedMultipartPart`) and, in the test
+   * with only required params, a required form body sent empty (`describeEmptyRequiredForm`).
+   * Whether Stainless skips any of them is UNCONFIRMED.
    *
    * @returns the reason, or `null` when the operation's tests can run.
    */

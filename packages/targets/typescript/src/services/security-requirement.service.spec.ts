@@ -79,6 +79,7 @@ function buildMethod(
     skipTestReason: null,
     requestEncoding: null,
     responseKind: ResponseKind.none,
+    isRequestBodyRequired: false,
     isResponseSchemaString: false,
     streaming: null,
   };

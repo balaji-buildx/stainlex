@@ -136,6 +136,11 @@ export interface IMethodModel {
    */
   responseKind: ResponseKind;
   /**
+   * Whether the request body is `required: true` in the spec; `false` when the method has none
+   * (M2c task 138: a target's tests read it to tell a required body sent empty).
+   */
+  isRequestBodyRequired: boolean;
+  /**
    * Whether the success response's schema under {@link responseMediaType} may be a string: it states
    * `type: string` (alone or among others), or is a `$ref` or a composition, which this flag does not
    * follow and so reads as may-be. `false` when the response has no body schema, or an inline schema

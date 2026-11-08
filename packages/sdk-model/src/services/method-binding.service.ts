@@ -180,19 +180,23 @@ export class MethodBindingService {
 
   /**
    * Reads how the method's request body travels and what its success response is, from their media
-   * types and its `streaming` block (F14, F15); and whether the success response's schema may be a
-   * string (`IMethodModel.isResponseSchemaString`, task 138).
+   * types and its `streaming` block (F14, F15); whether the request body is required, and whether the
+   * success response's schema may be a string (`IMethodModel.isResponseSchemaString`, task 138).
    */
   private readEncodings(
     source: IMethodBindingSource,
     endpoint: IEndpoint,
-  ): Pick<IMethodModel, 'requestEncoding' | 'responseKind' | 'isResponseSchemaString'> {
+  ): Pick<
+    IMethodModel,
+    'requestEncoding' | 'responseKind' | 'isRequestBodyRequired' | 'isResponseSchemaString'
+  > {
     return {
       requestEncoding: toRequestEncoding(endpoint.requestBody?.mediaType ?? null),
       responseKind: toResponseKind(
         endpoint.successResponse?.mediaType ?? null,
         source.declaration.streaming !== undefined,
       ),
+      isRequestBodyRequired: endpoint.requestBody?.isRequired === true,
       isResponseSchemaString: this.isSchemaMaybeString(endpoint.successResponse?.schema ?? null),
     };
   }

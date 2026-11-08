@@ -54,6 +54,33 @@ export const describeRenamedMultipartPart = (
 };
 
 /**
+ * Says why the test with only required params cannot pass, worded to follow `is`: a required
+ * form-urlencoded body with no required field is sent empty, which Prism reads as no body and
+ * refuses with 422, "Body parameter is required". The test with optional params sends its fields and
+ * runs. The form encoding is the reference SDK's (`stringifyQuery`, F15).
+ *
+ * @param method - the method.
+ * @param includesOptional - whether the test sends the optional params.
+ * @returns the reason, or `null` when the body is sent with a field or need not be sent.
+ */
+export const describeEmptyRequiredForm = (
+  method: IMethodModel,
+  includesOptional: boolean,
+): string | null => {
+  const isEmptyForm =
+    !includesOptional &&
+    method.requestEncoding === RequestEncoding.formUrlEncoded &&
+    method.isRequestBodyRequired &&
+    !method.parameters.some(
+      (parameter) =>
+        parameter.location === ParameterLocation.body && isParameterRequiredInSignature(parameter),
+    );
+  return isEmptyForm
+    ? 'a required form body with no required field, which the test sends empty and the mock reads as missing'
+    : null;
+};
+
+/**
  * Says why no test of an operation gets a success response from the mock, worded to follow `is`:
  * its success body is of a media type Prism serves only as JSON, XML or text, and its schema is not
  * a string (`IMethodModel.isResponseSchemaString`), so Prism has no string to send and answers 500.
