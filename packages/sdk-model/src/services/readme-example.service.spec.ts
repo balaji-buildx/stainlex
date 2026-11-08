@@ -415,3 +415,29 @@ describe('every README example slot (F34, M2-Q31)', () => {
     });
   });
 });
+
+describe('README examples and headers the client sends (OD-59)', () => {
+  it('leaves a client-managed header the example sets out of the call, as a parameter the method lacks', async () => {
+    const spec = tokensSpec.replace(
+      '        - { name: api_version, in: query',
+      '        - { name: acme-version, in: header, schema: { type: string } }\n        - { name: api_version, in: query',
+    );
+    const config = tokensConfig(
+      "{ endpoint: post /tokens, params: { name: Jane, acme-version: '2' } }",
+    ).replace(
+      'resources:',
+      "client_settings: { default_headers: { Acme-Version: '1' } }\nresources:",
+    );
+
+    const { model, diagnostics } = await buildInlineSdkModel(spec, config);
+
+    expect(model.readmeExamples[0]?.params).toEqual({ name: 'Jane' });
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'ReadmeExample/UnknownProperty')
+        .map(({ message }) => message),
+    ).toEqual([
+      'The README example passes acme-version, which is not a parameter of create, so it is left out of the call.',
+    ]);
+  });
+});

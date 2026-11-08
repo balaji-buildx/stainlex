@@ -1,6 +1,7 @@
 import * as Errors from './core/error';
 import { APIPromise } from './core/api-promise';
 import { PagePromise, type AbstractPage, type PageConstructor } from './core/pagination';
+import type { Fetch } from './internal/builtin-types';
 import { castToError, isAbortError } from './internal/errors';
 import { buildHeaders, type HeadersLike, type NullableHeaders } from './internal/headers';
 import type { APIResponseProps } from './internal/parse';
@@ -150,9 +151,6 @@ export interface ClientOptions {
    */
   logger?: Logger | undefined;
 }
-
-/** A function with the signature of the global `fetch`, which the client sends requests with. */
-export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 /**
  * Whether a request body is one `fetch` sends as it is: a form, a `Blob` or `File`, raw bytes, or a

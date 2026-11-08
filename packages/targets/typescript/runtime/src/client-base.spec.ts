@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { BaseStainlexClient, type ClientOptions, type Fetch } from './client-base';
+import { BaseStainlexClient, type ClientOptions } from './client-base';
+import type { Fetch } from './internal/builtin-types';
 import {
   APIConnectionError,
   APIConnectionTimeoutError,

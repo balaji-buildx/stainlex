@@ -91,7 +91,7 @@ export const isHeaderSentByMethod = (
  * @param config - the validated config.
  * @returns whether the client sends a header of that name.
  */
-export const isParameterSentByClient = (
+export const isClientManagedParameter = (
   location: ParameterLocation,
   wireName: string,
   config: IStainlessConfig,

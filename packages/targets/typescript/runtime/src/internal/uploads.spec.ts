@@ -4,7 +4,8 @@ import { join } from 'node:path';
 
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
-import { BaseStainlexClient, type Fetch } from '../client-base';
+import { BaseStainlexClient } from '../client-base';
+import type { Fetch } from './builtin-types';
 import { StainlexError } from '../core/error';
 import {
   checkFileSupport,

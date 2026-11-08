@@ -19,6 +19,7 @@ import {
   StainlexError,
   UnprocessableEntityError,
 } from '../src/core/error';
+import type { RequestInfo } from '../src/internal/builtin-types';
 
 type Options = NonNullable<ConstructorParameters<typeof StainlexClient>[0]>;
 
@@ -153,7 +154,7 @@ describe('instantiate client', () => {
   });
 
   test('custom fetch', async () => {
-    const requestedUrls: string[] = [];
+    const requestedUrls: RequestInfo[] = [];
     const client = newClient({
       fetch: (url) => {
         requestedUrls.push(url);
@@ -162,7 +163,9 @@ describe('instantiate client', () => {
     });
 
     expect(await client.get('/foo')).toEqual({ custom: true });
-    expect(requestedUrls.map(withoutQuery)).toEqual(['http://localhost:5000/foo']);
+    expect(requestedUrls.map((url) => withoutQuery(new Request(url).url))).toEqual([
+      'http://localhost:5000/foo',
+    ]);
   });
 
   test('explicit global fetch', async () => {

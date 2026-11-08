@@ -13,6 +13,7 @@ import {
   BadRequestError,
   InternalServerError,
 } from '../src/core/error';
+import type { RequestInfo } from '../src/internal/builtin-types';
 
 type Options = NonNullable<ConstructorParameters<typeof StainlexClient>[0]>;
 
@@ -59,7 +60,7 @@ const hangUntilAborted = (): Step => (init) =>
 /** Builds a client whose `fetch` runs `steps` in order, one per attempt, and fails on an extra attempt. */
 const scriptClient = (steps: Step[], options: Options = {}): IScriptedClient => {
   const attempts: RequestInit[] = [];
-  const fetch = (_url: string, init: RequestInit = {}): Promise<Response> => {
+  const fetch = (_url: RequestInfo, init: RequestInit = {}): Promise<Response> => {
     const step = steps[attempts.length];
     attempts.push(init);
     return step === undefined ? Promise.reject(new Error('an attempt beyond the script')) : step(init);

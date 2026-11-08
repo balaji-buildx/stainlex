@@ -8,6 +8,7 @@ import StainlexClient from '../src/client';
 // @stainlex-slot-end
 import { StainlexError } from '../src/core/error';
 import { AbstractPage, type PageRequestOptions } from '../src/core/pagination';
+import type { RequestInfo } from '../src/internal/builtin-types';
 
 type Options = NonNullable<ConstructorParameters<typeof StainlexClient>[0]>;
 
@@ -57,8 +58,8 @@ interface IPagedClient {
 /** Builds a client whose `fetch` answers with `bodies` in order, and records each URL requested. */
 const pagedClient = (bodies: IPageBody[]): IPagedClient => {
   const urls: string[] = [];
-  const fetch = (url: string): Promise<Response> => {
-    urls.push(url);
+  const fetch = (url: RequestInfo): Promise<Response> => {
+    urls.push(new Request(url).url);
     return Promise.resolve(
       new Response(JSON.stringify(bodies[urls.length - 1] ?? { data: [], next: null }), {
         headers: { 'Content-Type': 'application/json' },

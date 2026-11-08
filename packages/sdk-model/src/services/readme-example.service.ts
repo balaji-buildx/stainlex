@@ -328,8 +328,7 @@ export class ReadmeExampleService {
       ...method.parameters
         .filter(
           (parameter) =>
-            !isParameterFilledBySdk(parameter) &&
-            !parameter.isClientManaged &&
+            (isParamsField(parameter) || isPositionalArgument(parameter)) &&
             !isSpreadBody(method, parameter),
         )
         .map(({ wireName }) => wireName),

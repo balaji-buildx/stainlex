@@ -420,4 +420,20 @@ describe('query style in TypeScript (F19, D41)', () => {
       },
     ]);
   });
+
+  it('refuses a content-serialised header the method sends, but not one the client sends on every request (OD-59)', async () => {
+    const headerSpecYaml = contentSpecYaml.replace('in: query', 'in: header');
+    const clientHeaderConfigYaml = configYaml.replace(
+      'targets:',
+      "client_settings: { default_headers: { Filter: '{}' } }\ntargets:",
+    );
+
+    const sentByMethod = await buildModel(headerSpecYaml);
+    const sentByClient = await buildModel(headerSpecYaml, clientHeaderConfigYaml);
+
+    expect(typeScriptWriter.findUnwritableShapes(sentByMethod).map(({ kind }) => kind)).toContain(
+      UnwritableShapeKind.contentSerialisedParameter,
+    );
+    expect(typeScriptWriter.findUnwritableShapes(sentByClient)).toEqual([]);
+  });
 });

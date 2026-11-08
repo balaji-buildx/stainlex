@@ -5,6 +5,7 @@
 // @stainlex-slot testClientImport
 import StainlexClient from '../src/client';
 // @stainlex-slot-end
+import type { RequestInfo } from '../src/internal/builtin-types';
 
 type Options = NonNullable<ConstructorParameters<typeof StainlexClient>[0]>;
 
@@ -28,7 +29,7 @@ interface IRecordedClient {
 /** Builds a client whose `fetch` answers each attempt with the next status, and records its headers. */
 const recordClient = (statuses: number[]): IRecordedClient => {
   const sentHeaders: Array<string | null> = [];
-  const fetch = (_url: string, init: RequestInit = {}): Promise<Response> => {
+  const fetch = (_url: RequestInfo, init: RequestInit = {}): Promise<Response> => {
     sentHeaders.push(new Headers(init.headers).get(idempotencyHeader));
     const status = statuses[sentHeaders.length - 1] ?? 200;
     return Promise.resolve(

@@ -4,6 +4,7 @@ import {
   type IMethodModel,
   type ISdkModel,
   type IStreamingHandlerModel,
+  isHeaderSentByMethod,
   isParamsField,
   isPositionalArgument,
   ParameterLocation,
@@ -296,7 +297,8 @@ export class MethodShapeService {
    * and a path parameter through `encodeURIComponent`, so sending one would be a silent
    * mis-encoding (P1, F19). A header parameter is sent through `toString()`, which would write an object as
    * `[object Object]`, so it is refused the same way. A query parameter with `application/json`
-   * content is written, sent `JSON.stringify`d (ruling M2-Q46, D79), so it is not listed.
+   * content is written, sent `JSON.stringify`d (ruling M2-Q46, D79), so it is not listed. Nor is a
+   * header the client sends on every request (`isHeaderSentByMethod`, OD-59): the method never sends it.
    */
   private listContentParameterShapes(
     method: IMethodModel,
@@ -304,11 +306,11 @@ export class MethodShapeService {
   ): IUnwritableShape[] {
     return method.parameters
       .filter(
-        ({ location, contentMediaType }) =>
-          (location === ParameterLocation.query ||
-            location === ParameterLocation.path ||
-            location === ParameterLocation.header) &&
-          contentMediaType !== null,
+        (parameter) =>
+          (parameter.location === ParameterLocation.query ||
+            parameter.location === ParameterLocation.path ||
+            isHeaderSentByMethod(parameter)) &&
+          parameter.contentMediaType !== null,
       )
       .filter((parameter) => !isJsonContentQuery(parameter))
       .map(({ location, wireName, contentMediaType, specPointer }) =>
