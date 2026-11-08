@@ -21,4 +21,12 @@ export interface ITestValueMatchScope {
    * judged with `true` (M2c task 123).
    */
   isOneOfExclusive: boolean;
+  /**
+   * Whether an object may hold only the keys its TypeScript type writes, as the excess-property
+   * check of an object literal requires: no property the position leaves out (a `readOnly` one in a
+   * request, `TypePositionService.isPropertyWritten`) and no key an object of its own properties
+   * alone declares without typed extra properties. The mock accepts both, so only a spec example,
+   * written as it is, is judged with `true` (M2c task 138); a derived value never holds such a key.
+   */
+  isExcessPropertyRefused: boolean;
 }

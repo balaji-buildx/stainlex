@@ -73,11 +73,13 @@ export class TestValueMatchService {
    * refuses an example that is valid but can accept one that matches no variant when exactly one
    * unjudgeable variant stands in for it.
    *
-   * The example is written into the test as it is, so it must also match without coercion: a
-   * coerced parameter's mock accepts `true` or `1689520412000` for a `string` and `'true'` for a
-   * `boolean`, but the TypeScript type the literal is written against does not (M2c task 138). A
-   * value derived from the type is written in the type's own kind, so only an example is judged
-   * twice. Whether Stainless writes such an example converted, or leaves it out, is UNCONFIRMED;
+   * The example is written into the test as it is, so it must also match as the TypeScript type the
+   * literal is written against accepts it (M2c task 138): without coercion, because a coerced
+   * parameter's mock accepts `true` or `1689520412000` for a `string` and `'true'` for a `boolean`;
+   * and with no key the type does not write (`isExcessPropertyRefused`), because the mock accepts a
+   * `readOnly` key in a request and an undeclared key of an open object. A value derived from the
+   * type is written in the type's own kind and keys, so only an example is judged twice. Whether
+   * Stainless writes such an example converted or trimmed, or leaves it out, is UNCONFIRMED;
    * stainlex derives the value instead.
    *
    * @param example - the spec example, `IParameterModel.example` or `IPropertyModel.example`.
@@ -97,8 +99,11 @@ export class TestValueMatchService {
     }
     const value = this.toExampleValue(example);
     const isMockValid = this.matches(value, type, { ...matchScope, isOneOfExclusive: true });
-    const isLiteralValid =
-      !matchScope.isCoerced || this.matches(value, type, { ...matchScope, isCoerced: false });
+    const isLiteralValid = this.matches(value, type, {
+      ...matchScope,
+      isCoerced: false,
+      isExcessPropertyRefused: true,
+    });
     return isMockValid && isLiteralValid ? value : null;
   }
 
@@ -216,9 +221,13 @@ export class TestValueMatchService {
   ): boolean {
     const arePropertiesHeld = source.properties.every((property) => {
       const entry = value.entries.find(({ wireName }) => wireName === property.wireName);
-      return entry === undefined
-        ? !property.isRequired || property.isReadOnly
-        : this.matches(entry.value, property.type, matchScope);
+      if (entry === undefined) {
+        return !property.isRequired || property.isReadOnly;
+      }
+      const isWritten =
+        !matchScope.isExcessPropertyRefused ||
+        this.typePositionService.isPropertyWritten(property, matchScope.typeScope);
+      return isWritten && this.matches(entry.value, property.type, matchScope);
     });
     const arePartsHeld =
       this.typePositionService
@@ -238,8 +247,10 @@ export class TestValueMatchService {
 
   /**
    * Checks the entries no property declares: none may be there when the object is closed (D3 I3),
-   * and each must satisfy a typed `additionalProperties`, only for an object that composes no other
-   * part, whose own properties are then all it declares.
+   * or when excess properties are refused and the object is its own properties alone with no typed
+   * `additionalProperties`, so its TypeScript type has no index signature; else each must satisfy a
+   * typed `additionalProperties`, only for an object that composes no other part, whose own
+   * properties are then all it declares.
    */
   private areExtrasHeld(
     value: ITestObjectValue,
@@ -250,7 +261,8 @@ export class TestValueMatchService {
     const declared = properties.map(({ wireName }) => wireName);
     const extras = value.entries.filter(({ wireName }) => !declared.includes(wireName));
     const isOwnOnly = source.composedModels.length === 0 && source.unmergedTypes.length === 0;
-    if (source.isClosed) {
+    const isIndexless = isOwnOnly && additionalProperties === null;
+    if (source.isClosed || (matchScope.isExcessPropertyRefused && isIndexless)) {
       return extras.length === 0;
     }
     return (

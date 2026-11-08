@@ -149,6 +149,7 @@ export class TestValueService implements ITestValueRenderer {
       enteredModels: [],
       isCoerced: context.isCoerced,
       isOneOfExclusive: false,
+      isExcessPropertyRefused: false,
     });
     return exampleValue ?? this.deriveValueFromType(type, name, context);
   }

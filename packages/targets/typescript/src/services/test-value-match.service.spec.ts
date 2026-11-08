@@ -36,6 +36,7 @@ const scope: ITestValueMatchScope = {
   typeScope: typePositionService.buildScope(TypePosition.request, []),
   enteredModels: [],
   isOneOfExclusive: false,
+  isExcessPropertyRefused: false,
   isCoerced: false,
 };
 
@@ -419,6 +420,17 @@ describe('TestValueMatchService (T8b)', () => {
       expect(service.toValidExample('2', primitive(PrimitiveKind.string), coerced)).toEqual(
         scalar('2'),
       );
+    });
+
+    it('refuses an object example holding a readOnly key in a request or a key an indexless object does not declare, as derived values are not (task 138)', () => {
+      const group = objectOf([property('id', true), property('name', false, true)]);
+      const map = objectOf([], primitive(PrimitiveKind.string));
+
+      expect(service.toValidExample({ id: 'id', name: 'name' }, group, scope)).toBeNull();
+      expect(service.toValidExample({ id: 'id', other: 'other' }, group, scope)).toBeNull();
+      expect(service.toValidExample({ id: 'id' }, group, scope)).toEqual(objectValue('id'));
+      expect(service.toValidExample({ env: 'env' }, map, scope)).toEqual(objectValue('env'));
+      expect(service.matches(objectValue('id', 'name', 'other'), group, scope)).toBe(true);
     });
   });
 });

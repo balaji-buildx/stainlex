@@ -208,6 +208,7 @@ export class TestValueVariantService {
       enteredModels: [],
       isCoerced: scope.isCoerced,
       isOneOfExclusive: false,
+      isExcessPropertyRefused: false,
     };
   }
 

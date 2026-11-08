@@ -29,7 +29,10 @@ const packageName = 'acme';
 /**
  * A spec whose examples the mock would accept but whose own JSON kind or keys the TypeScript type
  * they are written against refuses, as Cloudflare's spec has them (M2c task 138): query parameters
- * whose example is a number or a boolean for a `string`, or a string for a `boolean`.
+ * whose example is a number or a boolean for a `string`, or a string for a `boolean`; and body
+ * examples holding a key the request type does not write: a `readOnly` key of an inline object and
+ * of `Grant`, which is used on both sides of the wire and so has a Param form without it, and a key
+ * an open inline object does not declare. `tags`, a map, keeps the keys of its example.
  */
 const specYaml = [
   'openapi: 3.1.0',
@@ -42,6 +45,60 @@ const specYaml = [
   '        - { name: scim, in: query, required: true, schema: { type: string, example: true } }',
   "        - { name: enabled, in: query, required: true, schema: { type: boolean, example: 'true' } }",
   "      responses: { '204': { description: ok } }",
+  '    post:',
+  '      requestBody:',
+  '        required: true',
+  '        content:',
+  '          application/json:',
+  '            schema:',
+  '              type: object',
+  '              required: [policies, grants, label, tags]',
+  '              properties:',
+  '                policies:',
+  '                  type: array',
+  '                  items:',
+  '                    type: object',
+  '                    required: [permission_groups]',
+  '                    properties:',
+  '                      permission_groups:',
+  '                        type: array',
+  '                        items:',
+  '                          type: object',
+  '                          required: [id]',
+  '                          properties:',
+  '                            id: { type: string }',
+  '                            name: { type: string, readOnly: true }',
+  "                        example: [{ id: pg-1, name: 'Zone Read' }]",
+  '                grants:',
+  '                  type: array',
+  "                  items: { $ref: '#/components/schemas/Grant' }",
+  "                  example: [{ id: gr-1, name: 'Grant Read' }]",
+  '                label:',
+  '                  type: object',
+  '                  required: [id]',
+  '                  properties: { id: { type: string } }',
+  '                  example: { id: lb-1, colour: red }',
+  '                tags:',
+  '                  type: object',
+  '                  additionalProperties: { type: string }',
+  '                  example: { env: prod }',
+  "      responses: { '204': { description: ok } }",
+  '  /grants:',
+  '    get:',
+  '      responses:',
+  "        '200':",
+  '          description: The grant.',
+  '          content:',
+  '            application/json:',
+  "              schema: { $ref: '#/components/schemas/Grant' }",
+  'components:',
+  '  schemas:',
+  '    Grant:',
+  '      type: object',
+  '      required: [id]',
+  '      properties:',
+  '        id: { type: string }',
+  '        name: { type: string, readOnly: true }',
   '',
 ].join('\n');
 
@@ -53,8 +110,11 @@ const configLines = [
   `  typescript: { package_name: ${packageName} }`,
   'resources:',
   '  tokens:',
+  '    models: { grant: Grant }',
   '    methods:',
   '      list: get /tokens',
+  '      create: post /tokens',
+  '      retrieve_grant: get /grants',
   '',
 ].join('\n');
 
@@ -128,6 +188,23 @@ describe('a parameter example whose JSON kind is not its TypeScript type (M2c ta
     expect(test).toContain('enabled: true');
     expect(test).not.toContain('1689520412000');
     expect(test).not.toContain("enabled: 'true'");
+    expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+});
+
+describe('a body example holding a key its request type does not write (M2c task 138, tasks 109 and 123)', () => {
+  it('derives the value instead of writing a readOnly key or an undeclared key, keeps a map example, and the test compiles', async () => {
+    const files = await writeSdk();
+    const test = readTest(files, 'tokens');
+
+    expect(test).not.toContain('Zone Read');
+    expect(test).not.toContain('Grant Read');
+    expect(test).not.toContain('colour');
+    expect(test).toContain("permission_groups: [{ id: 'id' }]");
+    expect(test).toContain("tags: { env: 'prod' }");
     expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
       status: 0,
       output: '',
