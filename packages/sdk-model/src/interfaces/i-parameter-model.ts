@@ -93,9 +93,9 @@ export interface IParameterModel {
   paginationPurpose: string | null;
   /**
    * Its deprecation, as {@link IPropertyModel.deprecation}: a body field's, or a query, header or
-   * cookie parameter's schema's (M2a task 9). `null` for a body sent whole and for a path parameter,
-   * whose deprecation the extension scan reports as not honoured; the Parameter Object's own
-   * `deprecated` is not read yet.
+   * cookie parameter's: the Parameter Object's own `deprecated` with its
+   * `x-stainless-deprecation-message` (M2c task 115), else its schema's (M2a task 9). `null` for a body
+   * sent whole and for a path parameter, whose deprecation the extension scan reports as not honoured.
    */
   deprecation: IDeprecationModel | null;
   /**

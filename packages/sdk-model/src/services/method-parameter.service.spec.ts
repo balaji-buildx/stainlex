@@ -316,6 +316,15 @@ const parameterSpecYaml = [
   '        - { name: linked, in: query, schema: { $ref: "#/components/schemas/Tagged" } }',
   '        - { name: bare, in: query, schema: { type: string } }',
   "      responses: { '204': { description: ok } }",
+  '  /accounts/retired:',
+  '    get:',
+  '      parameters:',
+  '        - { name: code, in: path, required: true, deprecated: true, schema: { type: string } }',
+  '        - { name: legacy, in: query, deprecated: true, schema: { type: string } }',
+  '        - { name: old, in: query, deprecated: true, x-stainless-deprecation-message: Use new, schema: { type: string } }',
+  '        - { name: current, in: query, schema: { type: string } }',
+  '        - { name: stray, in: query, x-stainless-deprecation-message: Use new, schema: { type: string } }',
+  "      responses: { '204': { description: ok } }",
   'components:',
   '  schemas:',
   '    Tagged: { type: string, description: From the referenced schema }',
@@ -461,6 +470,40 @@ describe('MethodParameterService, from the config', () => {
       ['linked', 'From the referenced schema'],
       ['bare', null],
     ]);
+  });
+
+  it('a deprecated query parameter has a deprecation', async () => {
+    const build = await buildWithMethods([], ['      retired: get /accounts/retired']);
+
+    const deprecations = new Map(
+      (build.model.resources[0]?.methods[0]?.parameters ?? []).map(({ wireName, deprecation }) => [
+        wireName,
+        deprecation,
+      ]),
+    );
+
+    expect(deprecations.get('legacy')).toEqual({ defaultMessage: '', byTarget: [] });
+    expect(deprecations.get('current')).toBeNull();
+    expect(deprecations.get('stray')).toBeNull();
+    expect(deprecations.get('code')).toBeNull();
+  });
+
+  it('its message comes from x-stainless-deprecation-message', async () => {
+    const build = await buildWithMethods([], ['      retired: get /accounts/retired']);
+
+    const old = build.model.resources[0]?.methods[0]?.parameters.find(
+      ({ wireName }) => wireName === 'old',
+    );
+
+    expect(old?.deprecation).toEqual({ defaultMessage: 'Use new', byTarget: [] });
+  });
+
+  it('a deprecation message with no deprecated flag on a parameter is reported and ignored', async () => {
+    const build = await buildWithMethods([], ['      retired: get /accounts/retired']);
+
+    expect(build.diagnostics.map(({ code }) => code)).toContain(
+      'Schema/DeprecationMessageWithoutDeprecation',
+    );
   });
 
   it('a body that is not an object is one parameter named by body_param_name', async () => {

@@ -304,9 +304,7 @@ export class MethodParameterService {
     this.reportPresence(entry, builtType, location, context);
     const type = this.toNonNullableType(builtType, location);
     const extensions = this.parts.propertyExtensionService.readParameterExtensions(
-      parameter,
-      resolved,
-      schemaPointer,
+      { parameter, resolved, parameterPointer: specPointer, schemaPointer },
       context,
     );
     this.parts.parameterSerialisationService.reportStyle(entry, resolved, location, context);

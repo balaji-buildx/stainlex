@@ -90,6 +90,7 @@ const specYaml = [
   '      parameters:',
   '        - { name: since, in: query, schema: { type: string, description: Only newer entries } }',
   '        - { name: until, in: query, description: Only older entries, schema: { type: string } }',
+  '        - { name: legacy, in: query, deprecated: true, x-stainless-deprecation-message: Use scope, schema: { type: string } }',
   '        - { name: scope, in: query, schema: { $ref: "#/components/schemas/Scope" } }',
   "      responses: { '204': { description: ok } }",
   '  /drafts:',
@@ -341,6 +342,13 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
     const cards = contentOf(files, 'src/resources/customers/cards.ts');
 
     expect(cards).toContain('/**\n   * Path param\n   */\n  customer_id: string;');
+  });
+
+  it('the params type tags a Parameter Object deprecated flag as it tags a schema deprecated flag', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const cards = contentOf(files, 'src/resources/cards.ts');
+
+    expect(cards).toContain('/**\n   * @deprecated Use scope\n   */\n  legacy?: string;');
   });
 
   it('a query-only params field carries its description alone, through a $ref too', async () => {

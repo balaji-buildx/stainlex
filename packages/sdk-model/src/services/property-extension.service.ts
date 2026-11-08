@@ -11,6 +11,7 @@ import type { IOpenApiParameter, IOpenApiSchema, OpenApiSchemaNode } from '@stai
 import { paginationPurposes } from '../constants/pagination-purposes.constant.js';
 import type { IExtensionChoiceRule } from '../interfaces/i-extension-choice-rule.js';
 import type { IPaginationPropertyModel } from '../interfaces/i-pagination-property-model.js';
+import type { IParameterExtensionSource } from '../interfaces/i-parameter-extension-source.js';
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
 import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
@@ -178,9 +179,8 @@ export class PropertyExtensionService {
    * purpose, each from the schema itself or else from the schema its `$ref` chain ends at; and its
    * schema's deprecation and excluded targets, as a property's (M2a task 9, pending row 25).
    *
-   * @param parameter - the parameter.
-   * @param resolved - the schema its schema's `$ref` chain ends at, or `null`.
-   * @param schemaPointer - where the parameter's own schema is written.
+   * @param source - the parameter, its schema's `$ref` chain end, and where the parameter and its schema
+   *   are written.
    * @param context - the schema context, whose declared models stop a `$ref`.
    * @returns the parameter's carried fields. A path parameter is never excluded from typescript:
    *   no source says how a URL segment is left out, so the extension scan reports that skip as not
@@ -189,9 +189,7 @@ export class PropertyExtensionService {
    *   so the scan reports it as not honoured (fix round 1).
    */
   readParameterExtensions(
-    parameter: IOpenApiParameter,
-    resolved: IOpenApiSchema | null,
-    schemaPointer: string,
+    source: IParameterExtensionSource,
     context: ISchemaContext,
   ): Pick<
     IParameterModel,
@@ -203,10 +201,11 @@ export class PropertyExtensionService {
     | 'deprecation'
     | 'excludedTargets'
   > {
+    const { parameter, resolved, schemaPointer } = source;
     const { schema } = parameter;
     const isOwnPurpose = schema?.['x-stainless-pagination-property'] !== undefined;
     return {
-      ...this.readParameterUse(parameter, schemaPointer, context),
+      ...this.readParameterUse(source, context),
       ...this.readParameterValues(parameter, resolved),
       isDefaultSent: parameter['x-stainless-useDefault'] === true,
       paginationPurpose: isOwnPurpose
@@ -244,12 +243,13 @@ export class PropertyExtensionService {
   }
 
   /**
-   * Reads a parameter's deprecation and excluded targets from its schema; a path parameter keeps
+   * Reads a parameter's deprecation and excluded targets. The deprecation is the Parameter Object's own
+   * `deprecated` (M2c task 115), else its schema's, which follows an undeclared `$ref` as a property's
+   * does; the excluded targets are its schema's. A path parameter keeps
    * no deprecation and is never excluded from typescript (see {@link readParameterExtensions}).
    */
   private readParameterUse(
-    parameter: IOpenApiParameter,
-    schemaPointer: string,
+    { parameter, parameterPointer, schemaPointer }: IParameterExtensionSource,
     context: ISchemaContext,
   ): Pick<IParameterModel, 'deprecation' | 'excludedTargets'> {
     const use = this.schemaExtensionService.readUseExtensions(
@@ -262,7 +262,12 @@ export class PropertyExtensionService {
           deprecation: null,
           excludedTargets: use.excludedTargets.filter((target) => target !== typescriptTarget),
         }
-      : use;
+      : {
+          ...use,
+          deprecation:
+            this.schemaExtensionService.readDeprecation(parameter, parameterPointer, context) ??
+            use.deprecation,
+        };
   }
 
   /**
