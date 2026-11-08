@@ -1,12 +1,21 @@
 import {
   ArrayFormat,
   type IMethodModel,
+  isJsonMediaType,
   isParameterRequiredInSignature,
   type ISdkModel,
   ParameterLocation,
   RequestEncoding,
+  toMediaTypeEssence,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+
+/**
+ * The response media types Prism 5.16.0 serves a generated body as: JSON, XML and `text/*`
+ * (`prism-http-server` `dist/serialize.js`). Any other is served only when the body it generated is
+ * a string; otherwise Prism answers 500, "Cannot find serializer".
+ */
+const servedMediaTypePattern = /^(?:application\/(?:[^/]+\+)?(?:json|xml)|text\/[^/]+)$/;
 
 /**
  * Says why a multipart request no test can send as the mock reads it, worded to follow `is`: a
@@ -42,4 +51,23 @@ export const describeRenamedMultipartPart = (
   return renamed === undefined
     ? null
     : `a multipart body whose required part ${renamed.wireName} is sent as bracketed parts, which the mock does not read as ${renamed.wireName}`;
+};
+
+/**
+ * Says why no test of an operation gets a success response from the mock, worded to follow `is`:
+ * its success body is of a media type Prism serves only as JSON, XML or text, and its schema is not
+ * a string (`IMethodModel.isResponseSchemaString`), so Prism has no string to send and answers 500.
+ *
+ * @param method - the method.
+ * @returns the reason, or `null` when the mock can serve the body.
+ */
+export const describeUnservedResponse = (method: IMethodModel): string | null => {
+  const { responseMediaType } = method;
+  if (responseMediaType === null || method.isResponseSchemaString) {
+    return null;
+  }
+  const essence = toMediaTypeEssence(responseMediaType);
+  return isJsonMediaType(essence) || servedMediaTypePattern.test(essence)
+    ? null
+    : `a ${essence} response with no string schema, which the mock cannot serialise`;
 };

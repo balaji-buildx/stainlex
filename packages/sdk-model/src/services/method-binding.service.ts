@@ -1,3 +1,5 @@
+import type { IOpenApiSchema } from '@stainlex/openapi';
+
 import {
   fieldRequestEncodings,
   toRequestEncoding,
@@ -178,19 +180,37 @@ export class MethodBindingService {
 
   /**
    * Reads how the method's request body travels and what its success response is, from their media
-   * types and its `streaming` block (F14, F15).
+   * types and its `streaming` block (F14, F15); and whether the success response's schema may be a
+   * string (`IMethodModel.isResponseSchemaString`, task 138).
    */
   private readEncodings(
     source: IMethodBindingSource,
     endpoint: IEndpoint,
-  ): Pick<IMethodModel, 'requestEncoding' | 'responseKind'> {
+  ): Pick<IMethodModel, 'requestEncoding' | 'responseKind' | 'isResponseSchemaString'> {
     return {
       requestEncoding: toRequestEncoding(endpoint.requestBody?.mediaType ?? null),
       responseKind: toResponseKind(
         endpoint.successResponse?.mediaType ?? null,
         source.declaration.streaming !== undefined,
       ),
+      isResponseSchemaString: this.isSchemaMaybeString(endpoint.successResponse?.schema ?? null),
     };
+  }
+
+  /**
+   * Whether a schema may be a string, read as `IMethodModel.isResponseSchemaString` says: it states
+   * `type: string`, or is a `$ref` or a composition, which is not followed.
+   *
+   * @param schema - the success response's schema, or `null` when it has none.
+   */
+  private isSchemaMaybeString(schema: IOpenApiSchema | null): boolean {
+    if (schema === null) {
+      return false;
+    }
+    const isUnfollowed = [schema.$ref, schema.allOf, schema.anyOf, schema.oneOf].some(
+      (part) => part !== undefined,
+    );
+    return isUnfollowed || [schema.type ?? []].flat().includes('string');
   }
 
   /**

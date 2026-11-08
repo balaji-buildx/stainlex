@@ -167,6 +167,7 @@ function buildMethod(
     responseTypeName: null,
     responseMediaType: null,
     responseKind: ResponseKind.none,
+    isResponseSchemaString: false,
     streaming: null,
     unmodelledShapes: [],
     aliasOf: null,

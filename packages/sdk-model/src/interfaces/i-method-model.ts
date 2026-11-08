@@ -136,6 +136,13 @@ export interface IMethodModel {
    */
   responseKind: ResponseKind;
   /**
+   * Whether the success response's schema under {@link responseMediaType} may be a string: it states
+   * `type: string` (alone or among others), or is a `$ref` or a composition, which this flag does not
+   * follow and so reads as may-be. `false` when the response has no body schema, or an inline schema
+   * of another type or of none (M2c task 138: a mock serves such a body only as JSON, XML or text).
+   */
+  isResponseSchemaString: boolean;
+  /**
    * How the method streams, from its `streaming` block, or from a JSON Lines success response
    * without one (MB-1); `null` when it does not stream (F14).
    */

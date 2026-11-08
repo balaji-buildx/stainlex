@@ -107,6 +107,12 @@ paths:
           multipart/form-data:
             schema: { type: object, required: [files], properties: { files: { type: array, items: { type: string, format: binary } } } }
       responses: { '204': { description: ok } }
+  /captures/{capture_id}:
+    get:
+      parameters:
+        - { name: capture_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: ok, content: { application/vnd.tcpdump.pcap: {} } }
   /scripts/content:
     get:
       responses:
@@ -175,6 +181,7 @@ const uploadsMethods = [
   '      put_object: put /objects/{key}',
   '      put_worker: put /workers/{name}',
   '      convert: post /convert',
+  '      read_capture: get /captures/{capture_id}',
   '      put_raw: put /files/raw',
   '      read_note: get /notes',
   '      write_note: put /notes',
@@ -388,6 +395,8 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     // A required multipart object or array is renamed by its bracketed parts (metadata[main_module], files[]).
     expect(test).toContain("test.skip('putWorker: only required params'");
     expect(test).toContain("test.skip('convert: required and optional params'");
+    // A pcap body with no string schema has no serializer in the mock.
+    expect(test).toContain("test.skip('readCapture: only required params'");
     // The shapes the mock answers keep their tests.
     expect(test).toContain("test('upload: only required params'");
     expect(test).toContain("test('download: only required params'");
