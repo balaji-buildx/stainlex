@@ -59,6 +59,15 @@ const specYaml = [
   '          application/json:',
   '            schema: { type: object, properties: { devices: { type: boolean } } }',
   "      responses: { '204': { description: ok } }",
+  '  /users/renamed:',
+  '    post:',
+  '      parameters:',
+  '        - { name: q, in: query, x-stainless-param: devices, schema: { type: string } }',
+  '      requestBody:',
+  '        content:',
+  '          application/json:',
+  '            schema: { type: object, properties: { devices: { type: string } } }',
+  "      responses: { '204': { description: ok } }",
   '  /users/trace:',
   '    get:',
   '      parameters:',
@@ -83,6 +92,7 @@ const configLines = [
   '    methods:',
   '      revoke: post /users/revoke',
   '      revoke_pair: post /users/{account_id}/{user_id}/revoke',
+  '      revoke_renamed: post /users/renamed',
 ];
 
 /** A method of the generated client. */
@@ -91,7 +101,7 @@ type GeneratedMethod = (...args: unknown[]) => Promise<unknown>;
 /** The part of the generated `src/client.ts` the wire tests import. */
 interface IGeneratedClientModule {
   Acme: new (options: { baseURL: string; maxRetries: number }) => {
-    users: Record<'revoke' | 'revokePair', GeneratedMethod>;
+    users: Record<'revoke' | 'revokePair' | 'revokeRenamed', GeneratedMethod>;
   };
 }
 
@@ -178,13 +188,10 @@ describe('a query and a body field of one name (TS-3, F21)', () => {
     expect(users).toContain(
       "this._client.post('/users/revoke', { query: { devices: queryDevices }, body: { ...body, devices: bodyDevices }, ...options, })",
     );
-    // The generated client-core tests fail the strict compile with TS2339 until their fix lands
-    // (a known M2c regression, not this task's), so only the errors in other files count here.
-    const { output } = compileStrictly(files, temporaryDirectory, packageName);
-    const otherErrors = output
-      .split('\n')
-      .filter((line) => line !== '' && !/tests\/(index|buildHeaders)\.test\.ts/.test(line));
-    expect(otherErrors).toEqual([]);
+    expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
   });
 
   it('the request has ?devices=true and a body {"devices": false}', async () => {
@@ -203,6 +210,8 @@ describe('a query and a body field of one name (TS-3, F21)', () => {
       body_devices: false,
     });
 
+    await client.users.revokeRenamed({ query_devices: 'x', body_devices: 'y' });
+
     expect(stubServer.received).toEqual([
       {
         method: 'POST',
@@ -210,6 +219,7 @@ describe('a query and a body field of one name (TS-3, F21)', () => {
         body: { devices: false, email: 'a@b.c' },
       },
       { method: 'POST', url: '/users/a1/u1/revoke?devices=true', body: { devices: false } },
+      { method: 'POST', url: '/users/renamed?q=x', body: { devices: 'y' } },
     ]);
   });
 

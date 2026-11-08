@@ -406,7 +406,7 @@ export class MethodShapeService {
    * `x-stainless-param` to another field's name would: the params type would hold one key twice
    * (F21, UNCONFIRMED how Stainless resolves it). A query field and a body field of one name never
    * reach it: the written model keys them `query_<name>` and `body_<name>`
-   * (`nameClashingParamsFields`, TS-3), so only a duplicate TS-3 cannot name is listed, such as two
+   * (`ParamsFieldNamingService`, TS-3), so only a duplicate TS-3 cannot name is listed, such as two
    * fields in one location, or one in the path or a header.
    */
   private listDuplicateFieldShapes(

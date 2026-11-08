@@ -9,8 +9,8 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { nameClashingParamsFields } from '../constants/params-field-clash.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import type { ParamsFieldNamingService } from './params-field-naming.service.js';
 
 /**
  * Omits what the config and the spec exclude from TypeScript (F7, D47): a property, a body field
@@ -33,6 +33,11 @@ import { typescriptTarget } from '../constants/typescript-target.constant.js';
  */
 export class MemberExclusionService {
   private readonly writtenModels = new WeakMap<ISdkModel, ISdkModel>();
+
+  /**
+   * @param paramsFieldNamingService - keys a query and a body field of one name apart.
+   */
+  constructor(private readonly paramsFieldNamingService: ParamsFieldNamingService) {}
 
   /**
    * Omits the excluded members from the SDK model, at every depth.
@@ -80,13 +85,13 @@ export class MemberExclusionService {
 
   /**
    * Omits the excluded body fields of a method, and the excluded members its types hold, then names
-   * a query and a body field of one name apart (`nameClashingParamsFields`, TS-3): the clash is
+   * a query and a body field of one name apart (`ParamsFieldNamingService`, TS-3): the clash is
    * judged on the fields that stay.
    */
   private omitFromMethod(method: IMethodModel): IMethodModel {
     return {
       ...method,
-      parameters: nameClashingParamsFields(
+      parameters: this.paramsFieldNamingService.renameClashingParamsFields(
         method.parameters
           .filter(({ excludedTargets }) => this.isWritten(excludedTargets))
           .map((parameter) => ({ ...parameter, type: this.omitFromType(parameter.type) })),

@@ -22,6 +22,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
 import { MemberExclusionService } from './member-exclusion.service.js';
+import { ParamsFieldNamingService } from './params-field-naming.service.js';
 import { ResourceLayoutService } from './resource-layout.service.js';
 import { TypeScriptConformanceDriver } from './typescript.conformance-driver.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -361,7 +362,7 @@ describe('TypeScriptConformanceDriver', () => {
     const driver = new TypeScriptConformanceDriver(
       typeScriptNamingService,
       new ResourceLayoutService(typeScriptNamingService),
-      new MemberExclusionService(),
+      new MemberExclusionService(new ParamsFieldNamingService()),
       templateDirectory,
     );
 

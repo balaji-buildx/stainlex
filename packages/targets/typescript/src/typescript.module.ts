@@ -18,6 +18,7 @@ import type { ComposedTypeService } from './services/composed-type.service.js';
 import { CredentialReferenceService } from './services/credential-reference.service.js';
 import { FileHeaderService } from './services/file-header.service.js';
 import { MemberExclusionService } from './services/member-exclusion.service.js';
+import { ParamsFieldNamingService } from './services/params-field-naming.service.js';
 import { MethodShapeService } from './services/method-shape.service.js';
 import { NamingOverrideService } from './services/naming-override.service.js';
 import { NamingOverrideShapeService } from './services/naming-override-shape.service.js';
@@ -147,7 +148,7 @@ function createWriterParts(
       composedTypeService,
     ),
     namingOverrideService: new NamingOverrideService(typeScriptNamingService),
-    memberExclusionService: new MemberExclusionService(),
+    memberExclusionService: new MemberExclusionService(new ParamsFieldNamingService()),
   };
 }
 
