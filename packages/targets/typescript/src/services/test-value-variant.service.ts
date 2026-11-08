@@ -209,6 +209,7 @@ export class TestValueVariantService {
       isCoerced: scope.isCoerced,
       isOneOfExclusive: false,
       isExcessPropertyRefused: false,
+      isFormatExact: false,
     };
   }
 

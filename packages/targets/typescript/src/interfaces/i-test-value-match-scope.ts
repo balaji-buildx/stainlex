@@ -29,4 +29,10 @@ export interface ITestValueMatchScope {
    * written as it is, is judged with `true` (M2c task 138); a derived value never holds such a key.
    */
   isExcessPropertyRefused: boolean;
+  /**
+   * Whether a string's format is judged by its exact rule (`exactFormatPatterns`), as the mock
+   * checks it, rather than by its loose shape, which only ever refuses a value the mock refuses. Only
+   * a spec example, which must be one the mock accepts, is judged with `true` (M2c task 138).
+   */
+  isFormatExact: boolean;
 }

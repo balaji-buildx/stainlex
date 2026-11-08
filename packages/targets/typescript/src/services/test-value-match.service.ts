@@ -85,7 +85,9 @@ export class TestValueMatchService {
    * @param example - the spec example, `IParameterModel.example` or `IPropertyModel.example`.
    * @param type - the type of the parameter or property it documents.
    * @param matchScope - where the value is written, and whether the mock coerces it; its
-   *   `isOneOfExclusive` is overridden to `true` here.
+   *   `isOneOfExclusive` and `isFormatExact` are overridden to `true` here: a string's format is
+   *   judged by its exact rule, because the loose shape lets through a value the mock refuses
+   *   (`2022-01-01T00:00:Z` for a `date-time`, task 138).
    * @returns the example as a test value, or `null` when there is none or it is not valid, so the
    *   value is derived from the type as before.
    */
@@ -98,7 +100,11 @@ export class TestValueMatchService {
       return null;
     }
     const value = this.toExampleValue(example);
-    const isMockValid = this.matches(value, type, { ...matchScope, isOneOfExclusive: true });
+    const isMockValid = this.matches(value, type, {
+      ...matchScope,
+      isOneOfExclusive: true,
+      isFormatExact: true,
+    });
     const isLiteralValid = this.matches(value, type, {
       ...matchScope,
       isCoerced: false,
@@ -157,7 +163,12 @@ export class TestValueMatchService {
   ): boolean {
     switch (type.kind) {
       case TypeReferenceKind.primitive:
-        return this.scalarMatchService.matchesPrimitive(value, type, matchScope.isCoerced);
+        return this.scalarMatchService.matchesPrimitive(
+          value,
+          type,
+          matchScope.isCoerced,
+          matchScope.isFormatExact,
+        );
       case TypeReferenceKind.enum:
       case TypeReferenceKind.constant:
         return this.scalarMatchService.matchesLiteral(value, type, matchScope.isCoerced);

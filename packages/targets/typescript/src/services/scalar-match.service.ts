@@ -8,7 +8,10 @@ import {
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
-import { formatShapePatterns } from '../constants/format-shape-patterns.constant.js';
+import {
+  exactFormatPatterns,
+  formatShapePatterns,
+} from '../constants/format-shape-patterns.constant.js';
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
 import type { PatternValueService } from './pattern-value.service.js';
@@ -39,9 +42,16 @@ export class ScalarMatchService {
    * @param value - the value, not `null` and not ambiguous.
    * @param type - the primitive.
    * @param isCoerced - whether the value is a parameter the mock coerces from text.
+   * @param isFormatExact - whether a string's format is judged by its exact rule
+   *   (`ITestValueMatchScope.isFormatExact`).
    * @returns `false` only when the value is certainly refused.
    */
-  matchesPrimitive(value: TestValue, type: IPrimitiveTypeReference, isCoerced: boolean): boolean {
+  matchesPrimitive(
+    value: TestValue,
+    type: IPrimitiveTypeReference,
+    isCoerced: boolean,
+    isFormatExact: boolean,
+  ): boolean {
     if (type.primitive === PrimitiveKind.unknown) {
       return true;
     }
@@ -53,7 +63,7 @@ export class ScalarMatchService {
     }
     const constraints = type.constraints ?? noValueConstraints;
     return this.listReadings(value.value, isCoerced).some((reading) =>
-      this.matchesScalar(reading, type, constraints),
+      this.matchesScalar(reading, type, constraints, isFormatExact),
     );
   }
 
@@ -103,15 +113,20 @@ export class ScalarMatchService {
    * scalar is a file (F15).
    *
    * @param constraints - the primitive's constraints, or none.
+   * @param isFormatExact - whether a string's format is judged by its exact rule.
    */
   private matchesScalar(
     scalar: string | number | boolean,
     type: IPrimitiveTypeReference,
     constraints: IValueConstraintsModel,
+    isFormatExact: boolean,
   ): boolean {
     switch (type.primitive) {
       case PrimitiveKind.string:
-        return typeof scalar === 'string' && this.matchesString(scalar, type.format, constraints);
+        return (
+          typeof scalar === 'string' &&
+          this.matchesString(scalar, type.format, constraints, isFormatExact)
+        );
       case PrimitiveKind.integer:
       case PrimitiveKind.number:
         return this.matchesNumber(scalar, type.primitive, constraints);
@@ -137,22 +152,31 @@ export class ScalarMatchService {
     return isWhole && this.isInBounds(scalar, constraints);
   }
 
-  /** Checks a string's lengths, counted by code point, its pattern and its format's shape. */
+  /** Checks a string's lengths, counted by code point, its pattern and its format. */
   private matchesString(
     text: string,
     format: string | null,
     constraints: IValueConstraintsModel,
+    isFormatExact: boolean,
   ): boolean {
     const { minLength, maxLength, pattern } = constraints;
     const length = Array.from(text).length;
     const isLengthHeld = length >= (minLength ?? 0) && length <= (maxLength ?? Infinity);
     const isPatternHeld = pattern === null || !this.patternValueService.rejects(pattern, text);
-    return isLengthHeld && isPatternHeld && this.hasFormatShape(text, format);
+    return isLengthHeld && isPatternHeld && this.hasFormatShape(text, format, isFormatExact);
   }
 
-  /** Whether a string has its format's shape; any string has a format of no known shape. */
-  private hasFormatShape(text: string, format: string | null): boolean {
-    const shape = format === null ? undefined : formatShapePatterns.get(format);
+  /**
+   * Whether a string has its format's shape, or under `isFormatExact` its exact rule where one is
+   * known; any string has a format of no known shape.
+   */
+  private hasFormatShape(text: string, format: string | null, isFormatExact: boolean): boolean {
+    if (format === null) {
+      return true;
+    }
+    const shape =
+      (isFormatExact ? exactFormatPatterns.get(format) : undefined) ??
+      formatShapePatterns.get(format);
     return shape === undefined || shape.test(text);
   }
 

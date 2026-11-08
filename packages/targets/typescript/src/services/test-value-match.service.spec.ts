@@ -37,6 +37,7 @@ const scope: ITestValueMatchScope = {
   enteredModels: [],
   isOneOfExclusive: false,
   isExcessPropertyRefused: false,
+  isFormatExact: false,
   isCoerced: false,
 };
 

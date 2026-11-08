@@ -22,3 +22,24 @@ export const formatShapePatterns: ReadonlyMap<string, RegExp> = new Map([
   ['hostname', /^[a-z0-9.-]+$/i],
   ['byte', /^[a-z0-9+/]*={0,2}$/i],
 ]);
+
+/**
+ * The exact rule of each format a spec example is judged by before a test takes it (M2c task 123):
+ * the `fastFormats` patterns of ajv-formats 2.1.1, the library Prism 5.16.0 validates formats with
+ * (`prism-http` `validator/validators/utils.js`).
+ *
+ * @remarks
+ * `formatShapePatterns` is looser on purpose, so it only ever refuses a value the mock refuses; an
+ * example needs the opposite, a value the mock accepts, so it is judged by these. Prism uses
+ * ajv-formats' `full` mode, which also checks that the date exists; these patterns do not (a day 31
+ * of a 30-day month passes here). A format not listed here falls back to its loose shape.
+ */
+export const exactFormatPatterns: ReadonlyMap<string, RegExp> = new Map([
+  ['date', /^\d\d\d\d-[0-1]\d-[0-3]\d$/],
+  [
+    'date-time',
+    /^\d\d\d\d-[0-1]\d-[0-3]\d[t\s](?:[0-2]\d:[0-5]\d:[0-5]\d|23:59:60)(?:\.\d+)?(?:z|[+-]\d\d(?::?\d\d)?)$/i,
+  ],
+  ['uuid', /^(?:urn:uuid:)?[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i],
+  ['ipv4', /^(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)$/],
+]);

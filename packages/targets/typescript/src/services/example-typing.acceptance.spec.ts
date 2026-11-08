@@ -46,6 +46,8 @@ const specYaml = [
   "        - { name: enabled, in: query, required: true, schema: { type: boolean, example: 'true' } }",
   '        - { name: severity, in: query, required: true, schema: { type: array, items: { type: string, enum: [low, moderate, critical] }, example: [moderate, critical] } }',
   '        - { name: zone, in: query, required: true, schema: { type: array, items: { type: string }, example: [z-1] } }',
+  "        - { name: after, in: query, required: true, schema: { type: string, format: date-time, example: '2022-01-01T00:00:Z' } }",
+  "        - { name: before, in: query, required: true, schema: { type: string, format: date-time, example: '2024-02-01T00:00:00Z' } }",
   "      responses: { '204': { description: ok } }",
   '    post:',
   '      requestBody:',
@@ -205,6 +207,17 @@ describe('a query array example of several items, which the SDK sends comma-join
     expect(test).toContain("severity: ['low']");
     expect(test).not.toContain("'moderate', 'critical'");
     expect(test).toContain("zone: ['z-1']");
+  });
+});
+
+describe('a date-time example the mock refuses, which the loose shape check let through (M2c task 138, task 123)', () => {
+  it('derives the value for an example with no seconds, and keeps an RFC 3339 one', async () => {
+    const files = await writeSdk();
+    const test = readTest(files, 'tokens');
+
+    expect(test).not.toContain('2022-01-01T00:00:Z');
+    expect(test).toContain("after: '2024-01-01T00:00:00Z'");
+    expect(test).toContain("before: '2024-02-01T00:00:00Z'");
   });
 });
 
