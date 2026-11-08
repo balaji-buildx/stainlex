@@ -328,6 +328,8 @@ export class BodyParameterService {
     }
     const bodyPointer = this.specPointerService.format(requestBody.schemaLocation);
     this.propertyExtensionService.reportUncarriedTerraform(body.properties, bodyPointer, context);
+    // A body field typed by a declared model carries no field doc: the model's description documents
+    // its own type, not each field that uses it (OD-71).
     const parameters = body.properties.map((property) => ({
       wireName: property.wireName,
       name: property.wireName,
@@ -339,7 +341,7 @@ export class BodyParameterService {
       isPositional: false,
       isSoftRequired: false,
       isClientManaged: false,
-      description: property.description,
+      description: property.type.kind === TypeReferenceKind.model ? null : property.description,
       example: property.example,
       defaultValue: null,
       isDefaultSent: false,

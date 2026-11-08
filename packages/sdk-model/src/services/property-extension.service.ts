@@ -206,23 +206,12 @@ export class PropertyExtensionService {
     const isOwnPurpose = schema?.['x-stainless-pagination-property'] !== undefined;
     return {
       ...this.readParameterUse(source, context),
-      ...this.readParameterValues(parameter, resolved),
+      ...this.readParameterValues(parameter, resolved, context),
       isDefaultSent: parameter['x-stainless-useDefault'] === true,
       paginationPurpose: isOwnPurpose
         ? this.readPaginationPurpose(schema, schemaPointer, context)
         : this.readReferencedPurpose(schema, resolved, context),
     };
-  }
-
-  /**
-   * Reads a parameter's description: the Parameter Object's own, else its schema's, else the schema
-   * its `$ref` chain ends at (M2c task 114, OD-57).
-   */
-  private readParameterDescription(
-    parameter: IOpenApiParameter,
-    resolved: IOpenApiSchema | null,
-  ): string | null {
-    return parameter.description ?? parameter.schema?.description ?? resolved?.description ?? null;
   }
 
   /**
@@ -232,11 +221,16 @@ export class PropertyExtensionService {
   private readParameterValues(
     parameter: IOpenApiParameter,
     resolved: IOpenApiSchema | null,
+    context: ISchemaContext,
   ): Pick<IParameterModel, 'defaultValue' | 'description' | 'example'> {
     const { schema } = parameter;
     return {
       defaultValue: schema?.default ?? resolved?.default ?? null,
-      description: this.readParameterDescription(parameter, resolved),
+      description: this.schemaExtensionService.readParameterDescription(
+        parameter,
+        resolved,
+        context,
+      ),
       example:
         parameter.example ?? this.readExample(schema) ?? this.readExample(resolved ?? undefined),
     };

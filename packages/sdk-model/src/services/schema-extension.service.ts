@@ -1,6 +1,7 @@
 import { isJsonArray, type JsonValue, languageNames } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type {
+  IOpenApiParameter,
   IOpenApiSchema,
   OpenApiSchemaNode,
   ReferenceResolverService,
@@ -291,6 +292,38 @@ export class SchemaExtensionService {
       ...inheritedTargets,
       ...(isSkippedByEntry ? this.targetAttributeService.listTargets() : []),
     ]);
+  }
+
+  /**
+   * Reads a parameter's description: the Parameter Object's own, else its schema's, else the schema
+   * its `$ref` chain ends at (M2c task 114, OD-57), unless the schema is a `$ref` to a declared
+   * model: that description documents the model's type, not each field that uses it (OD-71).
+   *
+   * @param parameter - the parameter.
+   * @param resolved - the schema its schema's `$ref` chain ends at, or `null`.
+   * @param context - the schema context, whose declared models stop a `$ref`.
+   * @returns the description, or `null`.
+   */
+  readParameterDescription(
+    parameter: IOpenApiParameter,
+    resolved: IOpenApiSchema | null,
+    context: ISchemaContext,
+  ): string | null {
+    const { schema } = parameter;
+    const isDeclaredModel = context.modelNamesByReference.has(schema?.$ref ?? '');
+    return (
+      parameter.description ??
+      schema?.description ??
+      this.readUndeclaredDescription(resolved, isDeclaredModel)
+    );
+  }
+
+  /** Reads the description of the schema a `$ref` chain ends at, unless the chain starts at a declared model. */
+  private readUndeclaredDescription(
+    resolved: IOpenApiSchema | null,
+    isDeclaredModel: boolean,
+  ): string | null {
+    return isDeclaredModel ? null : (resolved?.description ?? null);
   }
 
   /**
