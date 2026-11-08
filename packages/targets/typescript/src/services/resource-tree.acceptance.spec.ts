@@ -173,10 +173,11 @@ describe('the resource tree in TypeScript (F6)', () => {
     );
   });
 
-  it("tests import from 'acme'", async () => {
+  it("endpoint tests import from 'acme'", async () => {
     const files = await typeScriptWriter.write((await buildModel()).model, context);
 
-    const testFiles = files.filter(({ path }) => path.startsWith('tests/'));
+    // The client-core runtime tests (task 125) import from `../src/internal`, as AN's do.
+    const testFiles = files.filter(({ path }) => path.startsWith('tests/api-resources/'));
     expect(testFiles.length).toBeGreaterThan(0);
     for (const file of testFiles) {
       expect(file.content, file.path).toContain("import Acme from 'acme';");

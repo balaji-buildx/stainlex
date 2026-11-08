@@ -416,6 +416,7 @@ describe('ModelDefinitionService', () => {
             description: null,
             paginationPurpose: null,
             excludedTargets: [],
+            example: null,
             deprecation: null,
             terraform: null,
             isReadOnly: false,

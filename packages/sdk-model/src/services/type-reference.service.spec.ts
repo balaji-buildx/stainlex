@@ -47,6 +47,7 @@ const carriedNone = {
   paginationPurpose: null,
   deprecation: null,
   excludedTargets: [],
+  example: null,
   terraform: null,
   isReadOnly: false,
   isWriteOnly: false,
