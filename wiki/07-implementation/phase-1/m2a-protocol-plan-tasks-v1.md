@@ -377,7 +377,7 @@ Pinned:
   silently.
 - **An `x-stainless-const` header** is filled in.
 - **A cookie parameter** stays refused (PR-2).
-- **Parity.** Once the adaptation is gone, the reference's header parameters (`anthropic-version`, `anthropic-beta`, `x-api-key`) become optional params.
+- **Parity.** Once the adaptation is gone, the reference's header parameters (`anthropic-version`, `anthropic-beta`, `x-api-key`) become optional params. **Corrected 2026-11-08 (OD-59, M2c task 135):** `anthropic-version` does not. AN has no such field on any method and its client sends the header itself, so a header parameter named by a `client_settings.default_headers` key or an option's `send_in_header` is client-managed and left out of params (`isParamsField`, UNCONFIRMED against Stainless); the derived parity config declares `anthropic-version: '2023-06-01'` as a default header. `anthropic-beta` stays a params field (`betas`); `x-api-key` is unchanged, an open difference.
   The wire cases pass none, so they are unchanged. `wire.models.list.page-result` is expected to start
   passing: the page's serialised `options.headers` then match AN's `buildHeaders` result. If it passes,
   promote it (X6). If not, task 55 finds the difference.

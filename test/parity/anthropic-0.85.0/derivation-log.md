@@ -265,3 +265,23 @@ lists exactly, so the rules were applied as written. The script is not committed
 - `compile.stainless.yml` gets the same line (preflight scan rows 14 and 52), added after the rebase onto task
   101. The compile case compiles Anthropic's pinned `tests/` against the generated SDK. A grep of the pinned files
   finds no `dangerouslyAllowBrowser`, so the extra `ClientOptions` member changes nothing those tests compile.
+
+## M2c: `anthropic-version` as a default header, and the compile case promoted (task 135, 2026-11-08)
+
+- `client_settings.default_headers: { anthropic-version: '2023-06-01' }` is added to both `stainless.yml` and
+  `compile.stainless.yml` (ruling OD-59). The real client sends that header itself, hard-coded in `buildHeaders`
+  (`client.ts`), and has no params field for it on any method, although the spec declares it as an optional header
+  parameter on every operation. Under OD-59 a header parameter named by a `default_headers` key (or an option's
+  `send_in_header`) is client-managed and left out of params, so `messages.batches.cancel(id, options?)` now takes
+  no params, as the real one does. Declaring the header here is a derivation choice, not a Stainless fact: no
+  Stainless config for this SDK is published, and the rule is UNCONFIRMED against Stainless.
+- `anthropic-beta` is not declared: it stays a params field, `betas`, as in the real SDK.
+- `x-api-key`, also an optional header parameter on many operations, is left as it is: the `api_key` option has no
+  `send_in_header` here (there is no `auth` block, see Rules), so it is still an optional params field, which the
+  real SDK does not have. No case compiles or sends it.
+- **Tally.** The full parity run gives 49 passed and 3 skipped, unchanged. `compile.real-api-resources-tests` moves
+  from an expected failure at `m2` to must-pass at the new `m2c` milestone (`currentMilestone` is now `M2c`): it
+  compiles 9 files with 0 errors (27 before task 135: 22 `path` request options, 4 from the missing
+  `internal/builtin-types`, 1 from the `anthropic-version` params field on `batches.cancel`). An expected failure
+  already counted as passed, so the count does not move. Every other case keeps its status, the wire cases included,
+  with the client now sending `anthropic-version` on every request.

@@ -9,6 +9,7 @@ client_settings:
   opts:
     api_key: { type: string, read_env: ANTHROPIC_API_KEY }
   default_timeout: 600000
+  default_headers: { anthropic-version: '2023-06-01' }
 custom_casings:
   pdf: { initialism: true }
   json: { initialism: true }

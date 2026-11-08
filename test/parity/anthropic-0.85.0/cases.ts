@@ -617,15 +617,15 @@ const m1SurfaceCases: readonly ISurfaceCase[] = [
 /**
  * The compile case (parity gate plan §5, M2; TS-1; M2c task 101): the real SDK's own
  * `tests/api-resources`, pinned at tag `sdk-v0.85.0`, compiled against an SDK built from the full
- * derivation (`compile.stainless.yml`). It runs as an expected failure until M2c task 135 brings it to
- * zero errors. Three files are left out by name: the two stream tests, which test hand-written `src/lib`
+ * derivation (`compile.stainless.yml`). M2c task 135 brought it to zero errors, so it is due at M2c
+ * and must pass. Three files are left out by name: the two stream tests, which test hand-written `src/lib`
  * helpers (F37), and `completions.test.ts`, whose `client.completions` has no `api.md` heading, so the
  * derivation writes no such resource (OD-51.1).
  */
 export const compileCase: ICompileCase = {
   id: 'compile.real-api-resources-tests',
   kind: ParityCaseKind.compile,
-  dueAt: Milestone.m2,
+  dueAt: Milestone.m2c,
   needsRealConfig: false,
   config: 'compile.stainless.yml',
   excludedFiles: ['MessageStream.test.ts', 'BetaMessageStream.test.ts', 'completions.test.ts'],

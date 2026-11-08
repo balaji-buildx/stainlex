@@ -8,7 +8,7 @@ import { Milestone } from './enums/milestone.enum.js';
  * fails the run with "promote this case", so the manifest never lags the code. Adaptations whose
  * removal milestone is later than this are applied to the spec and config before the build.
  */
-export const currentMilestone: Milestone = Milestone.m2b;
+export const currentMilestone: Milestone = Milestone.m2c;
 
 /** Every milestone, in delivery order. */
 export const milestoneOrder: readonly Milestone[] = Object.values(Milestone);
