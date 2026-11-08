@@ -34,8 +34,10 @@ export class ModelWireUseService {
    * - A model reached through an inline type, a union variant, an `allOf` or another model's fields
    *   takes the use of every path that reaches it. A model reached from nothing is `response`,
    *   which writes it unchanged. An alias model is never reached: it has no schema, so no type
-   *   names it, and it stays `response` whatever its target's use. UNCONFIRMED (D38): whether
-   *   Stainless gives `type A = X` a params form when `X` is used on both sides.
+   *   names it (a link such as `param_model` or `stream_event_model` never resolves to an alias),
+   *   and it stays `response` whatever its target's use. A writer reads its target's use instead:
+   *   the TypeScript writer gives `type A = X` a Param form when `X` has one (OD-64). UNCONFIRMED
+   *   (D38): whether Stainless does.
    * - A request names a model's `param_model` in its place, as the writer swaps it
    *   (`TypePositionService.resolveModelName`): at every reference a request position names, an
    *   inline object nested in a params field included, never inside a declared model's own fields,

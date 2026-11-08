@@ -374,3 +374,11 @@ changes:
 - **+2, fix round 1, also in `pinned-source.spec.ts`:** a pin writes nothing when any listed file fails its git blob
   hash, and nothing from a truncated listing (review finding 2).
 - **0 from the compile case:** it was a planned expected failure and is still one.
+
+**Dated note, 2026-11-08 (M2c task 110, the compile-case re-measure).** Rerun on branch `m2c-lane-i-110` (Task
+109's tip `5f1e2046` on `08e048be`, plus the cherry-picked compile-harness fix `85ab4334`) after `pnpm build`: the
+compile case still reports **27 errors in 8 files**, 23 TS2353, 1 TS2307, 1 TS7006 and 2 TS1361, the same files as
+the table above. Task 110 (the `XParam` index re-exports, `XParam`'s own nested namespace and the alias Param form,
+OD-64) moves none of them, as OD-45 item 4 expected: the compiled tests never name a `Param` type. Task 135 had not
+merged into this branch, so the 26 errors it owns are still counted; the count changes when it lands. Parity tally
+on the same run: 49 passed, 3 skipped.

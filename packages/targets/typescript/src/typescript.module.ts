@@ -37,6 +37,7 @@ import { StreamingHandlerFillService } from './services/streaming-handler-fill.s
 import { SecuritySchemeShapeService } from './services/security-scheme-shape.service.js';
 import { SourceFileRendererService } from './services/source-file-renderer.service.js';
 import { TypeScriptNamingService } from './services/typescript-naming.service.js';
+import type { TypePositionService } from './services/type-position.service.js';
 import type { TypeShapeService } from './services/type-shape.service.js';
 import { TypeScriptConformanceDriver } from './services/typescript.conformance-driver.js';
 import { TypeScriptWriter } from './services/typescript.writer.js';
@@ -128,7 +129,7 @@ function createWriterParts(
       typeScriptNamingService,
       sourceFileRendererService,
     ),
-    ...createResourceFileParts(sourceFileRendererService, resourceServices),
+    ...createResourceFileParts(sourceFileRendererService, resourceServices, typePositionService),
     sourceFileRendererService,
     fileHeaderService: new FileHeaderService(),
     unwritableShapeFinderService: createUnwritableShapeFinderService(
@@ -157,11 +158,13 @@ function createWriterParts(
  *
  * @param sourceFileRendererService - renders the index file's declarations.
  * @param resourceServices - the layout, method, type declaration and resource file services.
+ * @param typePositionService - names each model's Param form, which the index re-exports.
  * @returns the resource file, resource index file, resource layout and WebSocket file services.
  */
 function createResourceFileParts(
   sourceFileRendererService: SourceFileRendererService,
   resourceServices: IResourceServices,
+  typePositionService: TypePositionService,
 ): Pick<
   ITypeScriptWriterParts,
   | 'resourceFileService'
@@ -173,12 +176,13 @@ function createResourceFileParts(
   return {
     resourceFileService,
     webSocketFileService,
-    resourceIndexFileService: new ResourceIndexFileService(
+    resourceIndexFileService: new ResourceIndexFileService({
       resourceLayoutService,
-      resourceServices.resourceTypeDeclarationService,
+      resourceTypeDeclarationService: resourceServices.resourceTypeDeclarationService,
       sourceFileRendererService,
-      resourceServices.methodOwnedTypeService,
-    ),
+      methodOwnedTypeService: resourceServices.methodOwnedTypeService,
+      typePositionService,
+    }),
     resourceLayoutService,
   };
 }

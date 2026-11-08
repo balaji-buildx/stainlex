@@ -29,9 +29,10 @@ const packageName = 'acme';
 
 /**
  * A spec whose models are used in requests, responses or both (TS-2; M2-Q40 as changed by OD-6):
- * `EveryoneRule` and `GroupRule` on both sides, with `readOnly` and `writeOnly` fields, a nested
- * inline object and a `param_model` field; `Label` and `Team` in requests only; `Badge` in a
- * response only.
+ * `EveryoneRule` and `GroupRule` on both sides, with `readOnly` and `writeOnly` fields, nested
+ * inline objects two deep, an inline array item and a `param_model` field; an alias of
+ * `EveryoneRule` and one of the `param_model` model `Tag`; `Label` and `Team` in requests only;
+ * `Badge` in a response only.
  */
 const specYaml = [
   'openapi: 3.1.0',
@@ -104,9 +105,18 @@ const specYaml = [
   '        secret: { type: string, writeOnly: true }',
   '        meta:',
   '          type: object',
-  '          required: [token]',
+  '          required: [token, etag]',
   '          properties:',
   '            token: { type: string, writeOnly: true }',
+  '            etag: { type: string, readOnly: true }',
+  '            inner:',
+  '              type: object',
+  '              properties:',
+  '                depth: { type: string, readOnly: true }',
+  '                hint: { type: string }',
+  '        items:',
+  '          type: array',
+  '          items: { type: object, required: [label], properties: { label: { type: string } } }',
   "        tag: { $ref: '#/components/schemas/Tag' }",
   '    Tag:',
   '      type: object',
@@ -160,6 +170,8 @@ const configLines = [
   '      group_rule: GroupRule',
   "      tag: { openapi_uri: '#/components/schemas/Tag', param_model: policies.tag_input }",
   '      tag_input: TagInput',
+  '      everyone_rule_alias: { type: alias, to: policies.everyone_rule }',
+  '      tag_alias: { type: alias, to: policies.tag }',
   '    methods:',
   '      create: post /policies',
   '      create_draft: post /policy-drafts',
@@ -231,6 +243,21 @@ function contentOf(files: readonly IOutputFile[], path: string): string {
   return file.content;
 }
 
+/** The client class the generated SDK exports by default, named for the organization. */
+const clientClassName = 'Acme';
+
+/**
+ * Cuts one top-level declaration out of a file: from the line that starts it to the first closing
+ * brace at the start of a line.
+ */
+function declarationOf(content: string, start: string): string {
+  const from = content.indexOf(`\n${start}`) + 1;
+  if (from === 0) {
+    throw new Error(`${start} was not written`);
+  }
+  return content.slice(from, content.indexOf('\n}', from) + '\n}'.length);
+}
+
 describe('a declared model used in requests and responses (TS-2; M2-Q40 changed by OD-6)', () => {
   it('a model in body and response writes EveryoneRule and EveryoneRuleParam', async () => {
     const files = await writeSdk();
@@ -248,15 +275,14 @@ describe('a declared model used in requests and responses (TS-2; M2-Q40 changed 
         '',
         '  meta?: EveryoneRule.Meta;',
         '',
+        '  items?: Array<EveryoneRule.Item>;',
+        '',
         '  tag?: Tag;',
         '}',
-        '',
-        'export namespace EveryoneRule {',
-        '  export interface Meta {',
-        '    token?: string;',
-        '  }',
-        '}',
-        '',
+      ].join('\n'),
+    );
+    expect(policies).toContain(
+      [
         '/**',
         ' * Matches everyone.',
         ' */',
@@ -265,7 +291,9 @@ describe('a declared model used in requests and responses (TS-2; M2-Q40 changed 
         '',
         '  secret: string;',
         '',
-        '  meta?: EveryoneRule.Meta;',
+        '  meta?: EveryoneRuleParam.Meta;',
+        '',
+        '  items?: Array<EveryoneRuleParam.Item>;',
         '',
         '  tag?: Tag;',
         '}',
@@ -418,14 +446,125 @@ describe('a declared model used in requests and responses (TS-2; M2-Q40 changed 
     });
   });
 
-  it("X's nested types keep the shared form, which both X and XParam name until XParam declares its own", async () => {
+  it("XParam's inline item is XParam.Item: XParam declares its own nested namespace (OD-64)", async () => {
+    const files = await writeSdk();
+    const policies = contentOf(files, 'src/resources/policies.ts');
+    const param = declarationOf(policies, 'export interface EveryoneRuleParam {');
+
+    expect(policies).toContain('export namespace EveryoneRuleParam {');
+    expect(param).toContain('  meta?: EveryoneRuleParam.Meta;');
+    expect(param).toContain('  items?: Array<EveryoneRuleParam.Item>;');
+    expect(param).not.toContain('EveryoneRule.');
+  });
+
+  it("X's nested namespace drops writeOnly fields and XParam's drops readOnly ones, at every depth (OD-6, 109 review M-2)", async () => {
     const files = await writeSdk();
     const policies = contentOf(files, 'src/resources/policies.ts');
 
-    expect(policies).toContain(
-      'export namespace EveryoneRule {\n  export interface Meta {\n    token?: string;\n  }\n}',
+    expect(declarationOf(policies, 'export namespace EveryoneRule {')).toBe(
+      [
+        'export namespace EveryoneRule {',
+        '  export interface Meta {',
+        '    etag: string;',
+        '',
+        '    inner?: EveryoneRule.Meta.Inner;',
+        '  }',
+        '',
+        '  export namespace Meta {',
+        '    export interface Inner {',
+        '      depth?: string;',
+        '',
+        '      hint?: string;',
+        '    }',
+        '  }',
+        '',
+        '  export interface Item {',
+        '    label: string;',
+        '  }',
+        '}',
+      ].join('\n'),
     );
-    expect(policies.match(/meta\?: EveryoneRule\.Meta;/g)).toHaveLength(2);
+    expect(declarationOf(policies, 'export namespace EveryoneRuleParam {')).toBe(
+      [
+        'export namespace EveryoneRuleParam {',
+        '  export interface Meta {',
+        '    token: string;',
+        '',
+        '    inner?: EveryoneRuleParam.Meta.Inner;',
+        '  }',
+        '',
+        '  export namespace Meta {',
+        '    export interface Inner {',
+        '      hint?: string;',
+        '    }',
+        '  }',
+        '',
+        '  export interface Item {',
+        '    label: string;',
+        '  }',
+        '}',
+      ].join('\n'),
+    );
+  });
+
+  it('an alias of a both-sided model writes its Param form, aliasing the Param form (OD-64)', async () => {
+    const files = await writeSdk();
+    const policies = contentOf(files, 'src/resources/policies.ts');
+
+    expect(policies).toContain('export type EveryoneRuleAlias = EveryoneRule;');
+    expect(policies).toContain('export type EveryoneRuleAliasParam = EveryoneRuleParam;');
+  });
+
+  it('an alias of a model with a param_model writes no Param form, as its target has none', async () => {
+    const files = await writeSdk();
+    const policies = contentOf(files, 'src/resources/policies.ts');
+
+    expect(policies).toContain('export type TagAlias = Tag;');
+    expect(policies).not.toContain('TagAliasParam');
+  });
+
+  it('the resource index and the client namespace re-export each XParam beside its X (OD-64)', async () => {
+    const files = await writeSdk();
+    const index = contentOf(files, 'src/resources/index.ts');
+
+    expect(index).toContain('type EveryoneRule,\n  type EveryoneRuleParam,');
+    expect(index).toContain('type GroupRule,\n  type GroupRuleParam,');
+    expect(index).toContain('type EveryoneRuleAlias,\n  type EveryoneRuleAliasParam,');
+    expect(contentOf(files, 'src/client.ts')).toContain(
+      '  export type EveryoneRuleParam = API.EveryoneRuleParam;',
+    );
+  });
+
+  it('a caller types the Param forms from the resources entry: writeOnly fields at every depth, and X reads readOnly ones', async () => {
+    const files = await writeSdk();
+    const usage = [
+      `import ${clientClassName} from '${packageName}';`,
+      `import type { EveryoneRule, EveryoneRuleAliasParam, EveryoneRuleParam } from '${packageName}/resources';`,
+      '',
+      `declare const client: ${clientClassName};`,
+      '',
+      'export const rule: EveryoneRuleParam = {',
+      "  group: { name: 'name', pin: 'pin' },",
+      "  secret: 'secret',",
+      "  meta: { token: 'token', inner: { hint: 'hint' } },",
+      "  items: [{ label: 'label' }],",
+      '};',
+      'export const aliased: EveryoneRuleAliasParam = rule;',
+      'export const created = client.policies.create({ rule: aliased });',
+      '',
+      'export function readEtag(returned: EveryoneRule): string | undefined {',
+      '  return returned.meta?.etag ?? returned.meta?.inner?.depth;',
+      '}',
+      '',
+    ].join('\n');
+
+    expect(
+      compileStrictly(
+        [...files, { path: 'tests/param-variant-usage.test.ts', content: usage }],
+        temporaryDirectory,
+        packageName,
+      ),
+    ).toEqual({ status: 0, output: '' });
   });
 
   it('a request-only model holding a both-sided model names its Param form, imports it, and its generated test compiles (OD-58)', async () => {

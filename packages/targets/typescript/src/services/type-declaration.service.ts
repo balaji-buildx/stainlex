@@ -231,6 +231,24 @@ export class TypeDeclarationService implements ITypeMemberWriter, ITypeRenderer 
   }
 
   /**
+   * Reads a declared model as what holds the inline objects its namespace declares: its properties
+   * and unmerged parts, or its non-object type.
+   *
+   * @param definition - the declared model, or one of its forms (its Param form, TS-2).
+   * @returns the holders.
+   */
+  toModelHolders(definition: IModelDefinition): INestedTypeHolder[] {
+    const { nonObjectType, specPointer } = definition;
+    if (nonObjectType !== null) {
+      return [{ type: nonObjectType, specPointer }];
+    }
+    return [
+      ...definition.properties,
+      ...definition.unmergedTypes.map((type) => ({ type, specPointer })),
+    ];
+  }
+
+  /**
    * Whether a method whose body composes declared models has a required field among theirs, so its
    * params argument cannot be left out.
    *

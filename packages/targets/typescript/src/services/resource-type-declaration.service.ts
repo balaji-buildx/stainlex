@@ -12,7 +12,6 @@ import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant
 import { TypePosition } from '../enums/type-position.enum.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
-import type { INestedTypeHolder } from '../interfaces/i-nested-type-holder.js';
 import type { IResourceTypeDeclarationParts } from '../interfaces/i-resource-type-declaration-parts.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
@@ -40,10 +39,10 @@ import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declarat
  * `XParam`. A model used on one side keeps protocol task 51's one shared type, with both kinds
  * written optional; a field of a model used in requests only is a request position, so it names a
  * both-sided model's Param form (OD-58). A Param name another written type already has is refused
- * (`listParamVariantClashShapes`). X's nested types are declared once, in X's namespace, and both
- * forms name them, so they keep the shared form until XParam declares its own (task 110). An alias
- * of a both-sided model stays one type and names the model's response form (UNCONFIRMED, D38; a
- * follow-up for task 110).
+ * (`listParamVariantClashShapes`). Each form declares its own nested types in its own namespace,
+ * `X.Meta` without the `writeOnly` fields and `XParam.Meta` without the `readOnly` ones, at every
+ * depth (OD-64). An alias of a both-sided model is declared twice too, `type A = X` then
+ * `type AParam = XParam` (OD-64; UNCONFIRMED (D38) against Stainless).
  *
  * The types of a resource's websocket and webhook-unwrap methods are `MethodOwnedTypeService`'s.
  */
@@ -79,50 +78,47 @@ export class ResourceTypeDeclarationService {
 
   /**
    * Declares the models a resource declares that TypeScript writes, each with its nested types, and
-   * a model used on both sides of the wire then with its Param form.
+   * a model used on both sides of the wire then with its Param form and the Param form's nested
+   * types, as Cloudflare's SDK orders them.
    *
    * @param resourcePath - the declaring resource's snake_case names from the top.
    * @param model - the SDK model.
-   * @returns the declarations, in the SDK model's order: `X`, its namespace, then `XParam`.
+   * @returns the declarations, in the SDK model's order: `X`, its namespace, `XParam`, then its
+   *   namespace.
    */
   buildModelDeclarations(
     resourcePath: readonly string[],
     model: ISdkModel,
   ): ITypeScriptDeclaration[] {
-    const { typePositionService, typeDeclarationService } = this.parts;
-    const sharedScope = typePositionService.buildSharedTypeScope(model.models);
+    const { typePositionService } = this.parts;
     const paramScope = typePositionService.buildScope(TypePosition.requestModel, model.models);
     return this.parts.resourceLayoutService
       .listWrittenModels(resourcePath, model)
       .flatMap((definition) => {
-        const paramVariant = typePositionService.toParamVariant(definition);
-        const scope = typePositionService.buildDeclarationScope(definition, model.models);
+        const paramVariant = typePositionService.toParamVariant(definition, model.models);
         return [
-          typeDeclarationService.buildModelDeclaration(definition, scope),
-          ...typeDeclarationService.buildNestedNamespaces(
-            definition.name,
-            this.toNestedHolders(definition),
-            paramVariant === null ? scope : sharedScope,
+          ...this.buildModelForm(
+            definition,
+            typePositionService.buildDeclarationScope(definition, model.models),
           ),
-          ...(paramVariant === null
-            ? []
-            : [typeDeclarationService.buildModelDeclaration(paramVariant, paramScope)]),
+          ...(paramVariant === null ? [] : this.buildModelForm(paramVariant, paramScope)),
         ];
       });
   }
 
-  /**
-   * Reads a declared model as what holds the inline objects its namespace declares: its properties
-   * and unmerged parts, or its non-object type.
-   */
-  private toNestedHolders(definition: IModelDefinition): INestedTypeHolder[] {
-    const { nonObjectType, specPointer } = definition;
-    if (nonObjectType !== null) {
-      return [{ type: nonObjectType, specPointer }];
-    }
+  /** Declares one form of a declared model, then the namespace of its nested types, in one scope. */
+  private buildModelForm(
+    definition: IModelDefinition,
+    scope: ITypeScope,
+  ): ITypeScriptDeclaration[] {
+    const { typeDeclarationService } = this.parts;
     return [
-      ...definition.properties,
-      ...definition.unmergedTypes.map((type) => ({ type, specPointer })),
+      typeDeclarationService.buildModelDeclaration(definition, scope),
+      ...typeDeclarationService.buildNestedNamespaces(
+        definition.name,
+        typeDeclarationService.toModelHolders(definition),
+        scope,
+      ),
     ];
   }
 
@@ -181,10 +177,9 @@ export class ResourceTypeDeclarationService {
     return [
       ...model.models
         .filter(({ excludedTargets }) => !excludedTargets.includes(typescriptTarget))
-        .flatMap((definition) => {
-          const paramVariant = this.parts.typePositionService.toParamVariant(definition);
-          return paramVariant === null ? [definition.name] : [definition.name, paramVariant.name];
-        }),
+        .flatMap((definition) =>
+          this.parts.typePositionService.listTypeNames(definition, model.models),
+        ),
       ...methodLists.flatMap((methods) =>
         this.listMethodTypeNames(
           this.parts.resourceLayoutService.listWrittenMethods(methods),
@@ -313,7 +308,9 @@ export class ResourceTypeDeclarationService {
       .filter(
         (definition) =>
           definition.excludedTargets.includes(typescriptTarget) &&
-          this.isModelUsed(definition, usedNames),
+          this.parts.typePositionService
+            .listTypeNames(definition, model.models)
+            .some((name) => usedNames.includes(name)),
       )
       .sort((first, second) => usedNames.indexOf(first.name) - usedNames.indexOf(second.name))
       .map(({ name, specPointer }) =>
@@ -342,7 +339,10 @@ export class ResourceTypeDeclarationService {
     return model.models
       .filter(({ excludedTargets }) => !excludedTargets.includes(typescriptTarget))
       .flatMap((definition) => {
-        const paramVariant = this.parts.typePositionService.toParamVariant(definition);
+        const paramVariant = this.parts.typePositionService.toParamVariant(
+          definition,
+          model.models,
+        );
         if (
           paramVariant === null ||
           writtenNames.indexOf(paramVariant.name) === writtenNames.lastIndexOf(paramVariant.name)
@@ -360,17 +360,6 @@ export class ResourceTypeDeclarationService {
   }
 
   /**
-   * Whether a written type uses a model, by its own name or, in a request, by its Param form.
-   */
-  private isModelUsed(definition: IModelDefinition, usedNames: readonly string[]): boolean {
-    const paramVariant = this.parts.typePositionService.toParamVariant(definition);
-    return (
-      usedNames.includes(definition.name) ||
-      (paramVariant !== null && usedNames.includes(paramVariant.name))
-    );
-  }
-
-  /**
    * Lists the models one model's declaration uses: the model it aliases, the models it composes, its
    * fields' types, or the type it is a type alias of; for a model used on both sides of the wire,
    * then those its Param form uses, as its request-model scope names them (TS-2).
@@ -381,7 +370,7 @@ export class ResourceTypeDeclarationService {
    */
   listDefinitionModelNames(definition: IModelDefinition, model: ISdkModel): string[] {
     const { typePositionService } = this.parts;
-    const paramVariant = typePositionService.toParamVariant(definition);
+    const paramVariant = typePositionService.toParamVariant(definition, model.models);
     return [
       ...this.listDeclarationModelNames(
         definition,

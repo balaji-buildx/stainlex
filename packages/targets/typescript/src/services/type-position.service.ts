@@ -65,13 +65,18 @@ export class TypePositionService {
   buildScope(position: TypePosition, models: readonly IModelDefinition[]): ITypeScope {
     const scopes = this.builtScopes.get(models) ?? new Map<TypePosition, ITypeScope>();
     this.builtScopes.set(models, scopes);
-    const built = scopes.get(position) ?? {
+    const memo = scopes.get(position);
+    if (memo !== undefined) {
+      return memo;
+    }
+    const modelsByName = new Map(models.map((definition) => [definition.name, definition]));
+    const built = {
       position,
       isSharedType: false,
       definitions: new Map(
         [
-          ...models.flatMap((definition) => this.toParamVariant(definition) ?? []),
-          ...models.map((definition) => this.toResponseForm(definition)),
+          ...models.flatMap((definition) => this.buildParamVariant(definition, modelsByName) ?? []),
+          ...models.map((definition) => this.toResponseForm(definition, modelsByName)),
         ].map((definition) => [definition.name, definition]),
       ),
       shadowedGlobalNames: new Set(
@@ -138,7 +143,7 @@ export class TypePositionService {
     if (scope.position === TypePosition.request && definition.paramsModelName !== null) {
       return definition.paramsModelName;
     }
-    return this.hasParamVariant(definition)
+    return this.hasParamVariant(definition, scope.definitions)
       ? this.typeScriptNamingService.toParamVariantName(name)
       : name;
   }
@@ -155,29 +160,131 @@ export class TypePositionService {
     return this.buildScope(TypePosition.response, models).definitions.get(name);
   }
 
-  /** Whether a declared model is also written as its Param form, as `toParamVariant` decides it. */
-  private hasParamVariant(definition: IModelDefinition): boolean {
-    return definition.wireUse === ModelWireUse.both && definition.paramsModelName === null;
+  /**
+   * Whether a declared model is also written as its Param form, as `toParamVariant` decides it: a
+   * model used on both sides of the wire with no params model, or an alias of such a model (OD-64).
+   * No type names an alias, so its target's use decides; an alias never targets another alias.
+   */
+  private hasParamVariant(
+    definition: IModelDefinition,
+    definitions: ReadonlyMap<string, IModelDefinition>,
+  ): boolean {
+    const target = definition.aliasOf === null ? definition : definitions.get(definition.aliasOf);
+    return target?.wireUse === ModelWireUse.both && target.paramsModelName === null;
   }
 
   /**
    * Builds a declared model's Param form (TS-2, M2-Q40 as changed by OD-6): the model under its
    * Param name, without its `readOnly` fields, used in requests only. The fields keep their types,
-   * which a request scope names in their Param forms in turn.
+   * which a request scope names in their Param forms in turn. Its nested types live in its own
+   * namespace, `EveryoneRuleParam.Meta` at every depth, as Cloudflare's SDK writes them, and an
+   * alias's Param form aliases its target's, `type AParam = XParam` (OD-64; UNCONFIRMED (D38)
+   * against Stainless).
    *
    * @param definition - the declared model.
+   * @param models - every declared model of the SDK model, which holds an alias's target.
    * @returns the Param form, or `null` when the model is not used on both sides of the wire, or
    *   has a params model, which is its request form instead.
    */
-  toParamVariant(definition: IModelDefinition): IModelDefinition | null {
-    if (!this.hasParamVariant(definition)) {
+  toParamVariant(
+    definition: IModelDefinition,
+    models: readonly IModelDefinition[],
+  ): IModelDefinition | null {
+    return this.buildParamVariant(
+      definition,
+      this.buildScope(TypePosition.response, models).definitions,
+    );
+  }
+
+  /**
+   * Lists the names a declared model is written under: its own, then its Param form's when it has
+   * one (TS-2), as its file declares them and an index re-exports them.
+   *
+   * @param definition - the declared model.
+   * @param models - every declared model of the SDK model.
+   * @returns one or two names.
+   */
+  listTypeNames(definition: IModelDefinition, models: readonly IModelDefinition[]): string[] {
+    const paramVariant = this.toParamVariant(definition, models);
+    return paramVariant === null ? [definition.name] : [definition.name, paramVariant.name];
+  }
+
+  /** Builds a declared model's Param form, as `toParamVariant` describes, reading `definitions`. */
+  private buildParamVariant(
+    definition: IModelDefinition,
+    definitions: ReadonlyMap<string, IModelDefinition>,
+  ): IModelDefinition | null {
+    if (!this.hasParamVariant(definition, definitions)) {
       return null;
     }
+    const { name, aliasOf, additionalProperties, nonObjectType } = definition;
+    const paramName = this.typeScriptNamingService.toParamVariantName(name);
+    const toParamForm = (type: TypeReference): TypeReference =>
+      this.toParamFormType(type, name, paramName);
     return {
       ...definition,
-      name: this.typeScriptNamingService.toParamVariantName(definition.name),
-      properties: definition.properties.filter(({ isReadOnly }) => !isReadOnly),
+      name: paramName,
+      aliasOf: aliasOf === null ? null : this.typeScriptNamingService.toParamVariantName(aliasOf),
+      properties: definition.properties
+        .filter(({ isReadOnly }) => !isReadOnly)
+        .map((property) => ({ ...property, type: toParamForm(property.type) })),
+      additionalProperties:
+        additionalProperties === null ? null : toParamForm(additionalProperties),
+      unmergedTypes: definition.unmergedTypes.map(toParamForm),
+      nonObjectType: nonObjectType === null ? null : toParamForm(nonObjectType),
       wireUse: ModelWireUse.request,
+    };
+  }
+
+  /**
+   * Writes a type as a Param form holds it, at every depth: each nested object moves from the
+   * model's namespace to the Param form's (`EveryoneRule.Meta.Inner` becomes
+   * `EveryoneRuleParam.Meta.Inner`) and leaves out its `readOnly` fields, as the Param form does.
+   */
+  private toParamFormType(type: TypeReference, fromRoot: string, toRoot: string): TypeReference {
+    switch (type.kind) {
+      case TypeReferenceKind.array:
+        return { ...type, items: this.toParamFormType(type.items, fromRoot, toRoot) };
+      case TypeReferenceKind.union:
+        return {
+          ...type,
+          variants: type.variants.map((variant) => ({
+            ...variant,
+            type: this.toParamFormType(variant.type, fromRoot, toRoot),
+          })),
+        };
+      case TypeReferenceKind.object:
+        return this.toParamFormObject(type, fromRoot, toRoot);
+      case TypeReferenceKind.primitive:
+      case TypeReferenceKind.model:
+      case TypeReferenceKind.enum:
+      case TypeReferenceKind.constant:
+        return type;
+    }
+  }
+
+  /** Writes an inline object, and the nested types its parts hold, as a Param form holds them. */
+  private toParamFormObject(
+    type: IObjectTypeReference,
+    fromRoot: string,
+    toRoot: string,
+  ): IObjectTypeReference {
+    const toParamForm = (part: TypeReference): TypeReference =>
+      this.toParamFormType(part, fromRoot, toRoot);
+    const { nestedName, additionalProperties } = type;
+    const [rootName, ...innerNames] = nestedName?.parentNames ?? [];
+    return {
+      ...type,
+      properties: type.properties
+        .filter(({ isReadOnly }) => !isReadOnly)
+        .map((property) => ({ ...property, type: toParamForm(property.type) })),
+      additionalProperties:
+        additionalProperties === null ? null : toParamForm(additionalProperties),
+      unmergedTypes: type.unmergedTypes.map(toParamForm),
+      nestedName:
+        nestedName === null || rootName !== fromRoot
+          ? nestedName
+          : { ...nestedName, parentNames: [toRoot, ...innerNames] },
     };
   }
 
@@ -185,8 +292,11 @@ export class TypePositionService {
    * Reads a declared model as its declaration writes it: a model used on both sides of the wire
    * without its `writeOnly` fields, which only its Param form holds; any other model unchanged.
    */
-  private toResponseForm(definition: IModelDefinition): IModelDefinition {
-    return this.hasParamVariant(definition)
+  private toResponseForm(
+    definition: IModelDefinition,
+    definitions: ReadonlyMap<string, IModelDefinition>,
+  ): IModelDefinition {
+    return this.hasParamVariant(definition, definitions)
       ? {
           ...definition,
           properties: definition.properties.filter(({ isWriteOnly }) => !isWriteOnly),
@@ -225,7 +335,8 @@ export class TypePositionService {
     if (scope.position === TypePosition.response || definition === undefined) {
       return this.changePosition(scope, TypePosition.response);
     }
-    const isRequestForm = this.hasParamVariant(definition) || this.isRequestOnly(definition);
+    const isRequestForm =
+      this.hasParamVariant(definition, scope.definitions) || this.isRequestOnly(definition);
     return this.changePosition(
       scope,
       isRequestForm ? TypePosition.requestModel : TypePosition.response,
@@ -248,8 +359,9 @@ export class TypePositionService {
     definition: IModelDefinition,
     models: readonly IModelDefinition[],
   ): ITypeScope {
-    if (this.hasParamVariant(definition)) {
-      return this.buildScope(TypePosition.response, models);
+    const responseScope = this.buildScope(TypePosition.response, models);
+    if (this.hasParamVariant(definition, responseScope.definitions)) {
+      return responseScope;
     }
     return this.isRequestOnly(definition)
       ? { ...this.buildScope(TypePosition.requestModel, models), isSharedType: true }

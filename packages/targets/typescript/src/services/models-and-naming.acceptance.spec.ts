@@ -436,6 +436,17 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
 
+  it('the resource index re-exports a $shared Param form beside its model, and an alias Param form beside its alias (OD-64)', async () => {
+    const { files } = await buildFixture();
+    const index = contentOf(files, 'src/resources/index.ts');
+
+    expect(index).toMatch(/export \{ type Address, type AddressParam \} from '\.\/shared';/);
+    expect(index).toContain('type CardAddress,\n  type CardAddressParam,');
+    expect(contentOf(files, 'src/resources/cards.ts')).toContain(
+      'export type CardAddressParam = AddressParam;',
+    );
+  });
+
   it('writes nested inline objects as <Parent>.<Property> types in a namespace under their parent', async () => {
     const { files } = await buildFixture();
     const accountsFile = contentOf(files, 'src/resources/accounts/accounts.ts');
