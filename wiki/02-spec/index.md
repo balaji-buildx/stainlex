@@ -42,6 +42,7 @@ departs from the page; F37's note gives the M0 limit that stands in for it.
 At the M1b close (2026-11-04), F6, F7, F8, F11, F13, F19, F21 and F35 end with an **M1b status** note on
 what M1b built and what holds the page at `in-progress`, with its owner. No status changed: under
 ruling M74 each of them still owns an item for M2 or a later phase.
+At the M2c close (2026-11-08), F21, F34 and F35 also end with an **M2c status** note.
 
 At the M2a close (2026-11-07), F10, F11, F12, F13, F16, F18 and F19 end with an M2a status note (F10, F12, F16 and
 F18 carry several, one per task). F18 moves from `specified` to `in-progress`: M2a built its raw responses,
@@ -68,6 +69,21 @@ conformance 117 passed, 0 failed, rows covered 12/12; parity 39 passed, 3 skippe
 - **F20 is `in-progress`.** Acceptance 1, 2, 5 and 6 pass. The task 87 report records no evidence for acceptance 3
   and 4, and an enabled writerless target whose inner typos go unreported is owed to M3 (F20). M2b's benchmark is
   deferred to the combined M2c run (OD-48).
+
+**M2c close, part 1 (2026-11-08).** F21, F34 and F35 end with a dated **M2c status** note: what the M2c tasks built on the
+`m2c-typescript` branch, each acceptance with its test or scenario id, what is UNCONFIRMED, the kinds re-owned past M2
+(OD-60, OD-62), and what stays open with its owner. No status changed under ruling M74:
+- **F21 stays `in-progress`.** It still owns acceptance 3 and 4 (M3) and the Bun, Deno and Node 18 runtime gaps (D72).
+- **F34 stays `in-progress`.** Acceptance 1 to 6 pass (task 134, OD-73), but `readme.example_types` is still
+  `Config/NotYetHonoured` (OD-61.6), as are `streaming.assign_to` and `docs.response_property`.
+- **F35 stays `in-progress`.** Acceptance 1 to 5 pass (task 127), but `unsatisfiableComposition` and `testValue` are
+  owned by F35 (phase 2).
+- **F20 stays `in-progress`.** Checked: its page carries no M2c evidence for acceptance 3 and 4, so nothing changed.
+- The F6 note (task 115) and the F7 note (task 116) were checked and are present.
+
+The proof run and the benchmark are recorded in the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md)
+§15 and the [M1b benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md). The open items are collected in
+[pending work](../05-roadmap/pending-work.md).
 
 The owners are in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md). F42's M2b note
 (`f42-stainlex-cli.md`, task 83) was verified present.

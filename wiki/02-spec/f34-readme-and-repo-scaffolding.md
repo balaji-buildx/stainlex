@@ -164,3 +164,87 @@ the CI workflows, and `.stats.yml`. Every file is generated deterministically an
 **Depends on:** [F6](f06-resources-and-methods.md), [F10](f10-client-and-environments.md),
 [F20](f20-target-contract.md), [F21](f21-typescript.md)
 **Applies:** [P3, P6, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**M2c status (2026-11-08).** Branch `m2c-typescript`. F34 stays `in-progress`. The README model, the README sections,
+the per-block compile check, `api.md`, the licence, the organisation files, `MIGRATION.md`, the developer scripts and CI
+are built, and acceptance scenarios 1 to 6 exist and pass. `readme.example_types` is not rendered yet, so the page still
+owns an open item (ruling M74). Hashes are lane commits, with the merge hash where the ledger
+(`m2c-typescript-plan-v1/progress.md`) gives one; a bare task report is `task-NNN-report.md` under
+`.superpowers/sdd/m2c-typescript-plan-tasks-*-v1/`.
+
+**Built, by task**
+- **README model and attribution default (task 128).** The config reads every `example_requests` slot, `example_types`,
+  `include_stainless_attribution` (default true), `default_client_example_name`, `readme_title` and `screencast`, and the
+  SDK model carries them as `ISdkModel.readme` (`5dc85802`, fix `9c956b48`; task-128-report).
+- **`api.md` (task 129).** Written by `ApiMdFileService`; `resources.*.document` is honoured (`494803c6`, fix `4b091602`;
+  m2c `0ab95756`; task-129-report). A dual-mode method shows its non-stream type, and `document: false` hides the
+  resource's sub-resources (ledger, task 129 review).
+- **`LICENSE` and `settings.file_header` (task 130).** `LICENSE` follows `settings.license`; the header is stamped on every
+  source file the writer produces, and on `jest.config.ts` and `scripts/*` (`21075383`, fix `0ef1a312`; task-130-report).
+  Per OD-50 an MIT file names `organization.name` with no year, and no placeholder ever ships.
+- **`CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS` (task 131).** `OrganisationFilesService`, wired into the target build by
+  the fix round (`23b736d3`, `9e703dc5`; m2c `68b22b61`; task-131-report). Task 132 made it render install and script
+  commands from `IClientModel.packageManager` (task-132-report).
+- **`MIGRATION.md` (task 106), `scripts/bootstrap`, `scripts/format`, `scripts/lint` and `.github/workflows/ci.yml`
+  (task 107).** CI has jobs `lint`, `build` and `test`, and names none of `stainless-sdks`, `pkg.stainless.com` or
+  `STAINLESS_API_KEY` (`b316d254`; `3314a183`, `4b3606e5`; task-106-report, task-107-report).
+- **README sections I (task 132; OD-63, OD-65).** `readme-file.service.ts` assembles the README, with the sections in three
+  services: usage, errors, retries, timeouts, pagination, versioning, requirements and attribution; raw responses, default
+  headers, nested params, `http_agent`, logging, undocumented requests and browser support; and the shared snippet
+  builder. The README writes a slot's own keys over `default`, and keys that cannot render stay `Config/NotYetHonoured`
+  (P1). Commit `b8ec24e2`, fix rounds to `3d539dd9`, merged `7c8d7d33`, `a135c8ce`, `c5d97393` (task-132-report; ledger).
+  The review's three problems (pagination keys, the compile deferral, copied prose) were ruled in OD-63, and
+  `ReadmeReadOnlyService` stays a service of its own (OD-65).
+- **Per-block README check (task 133b; OD-61).** Every TypeScript block of the shipped README is type-checked in one tsc
+  run, and each failing block is one `ReadmeExample/TypeCheckFailed` (details in the inline note above). Commit
+  `e7c03734`, rebased `92f8a1a1`, review round `386d4981` (task-133b-report; task-134-report).
+- **README sections II (task 133a; OD-61, OD-70).** The streaming and file-upload sections, `file_param` resolution
+  (`ReadmeExample/UnknownProperty`, `InvalidParameter`, `MissingParam`), and the slot rules for `pagination` and
+  `streaming` (`Config/KeyNotApplicable`, `MethodNotPaginated`, `MethodNotStreaming`, `Readme/MissingPaginationSnippet`,
+  `Readme/MissingStreamingSnippet`). Commit `825d10e4`, rebased `3d4651fb`, `a6ff6a77`, with the minors `79e79ed1`
+  (task-133a-report; task-134-report). The fixture shipped by task 134 renders 15 blocks.
+- **Acceptance scenarios and the offline clone (task 134; OD-73).** The `readme` fixture and
+  `test/e2e/m2-readme-scaffolding.e2e.spec.ts`, commit `a5ff4e76` (task-134-report). Acceptance 5 first failed because
+  pnpm 11 stops on the build script of `@scarf/scarf` (pulled in by Prism); the generated SDK now ships a
+  `pnpm-workspace.yaml` whose `allowBuilds` declines it, because pnpm 11 no longer reads the `pnpm` field of
+  `package.json` (`73e397ca`; OD-73, amended). Merged with the README lane.
+
+**Acceptance status at this note**
+| # | Acceptance | Evidence | State |
+|---|---|---|---|
+| 1 | Every README block compiles | e2e `f34-acceptance-1`: 15 blocks, no `TypeCheckFailed`; a broken variant raises exactly one | Met (task-134-report) |
+| 2 | Missing pagination snippet is a diagnostic | `f34-acceptance-2`: `Readme/MissingPaginationSnippet` Warning at `readme.example_requests` | Met (task-134-report; OD-61.5) |
+| 3 | MIT text and the file header only on source files | `f34-acceptance-3`; unit and core specs in task 130 | Met (task-134-report) |
+| 4 | Two builds are byte-identical, `.stats.yml` included | `f34-acceptance-4`: equal `.stats.yml` bytes and equal `hashTree` | Met (task-134-report) |
+| 5 | `scripts/bootstrap && lint && test` on a fresh clone | `f34-acceptance-5`, offline per M2-Q33, after OD-73 | Met locally, with a precondition below |
+| 6 | No hosted-Stainless string in any output | `f34-acceptance-6`: `check-no-hosted-stainless.mjs` on the main, broken and clone outputs | Met (task-134-report) |
+
+The offline clone in acceptance 5 depends on a pnpm store that already holds the packages, and part of what this machine's
+store holds came from an unplanned fetch during task 134's experiments (ledger, task 134 review). A CI run must seed the
+store, and the test should say so in a precondition hint (carried to task 139 and M3). The M2c proof run is recorded in
+the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15, not here.
+
+**UNCONFIRMED** (all stainlex's own wording or reading)
+- Slot inheritance and the attribution default (task-128-report). Whether `readme_title` holds "Acme" or "Acme API Library".
+- The README's section order, prose, browser-support wording and the default `my/file.txt` (OD-63, OD-70; task-132-report,
+  task-133a-report).
+- The `api.md` layout choices: where `$client` methods and models-only groups sit, WebSocket methods unlisted, the
+  streamed return form (task-129-report).
+- That Stainless fills an MIT licence this way (OD-50); that `file_header` is comment content and not user-written comment
+  markers; the leading dot added to a custom licence extension (task-130-report).
+- The headings and prose of `CONTRIBUTING.md`, `SECURITY.md` and `MIGRATION.md`, and writing no `SECURITY.md` when no
+  contact is configured (task-131-report, task-106-report). CI triggers and action versions (task-107-report).
+- Declining `@scarf/scarf`'s build script is stainlex's own choice for the generated SDK (OD-73); no Stainless source.
+
+**Re-owned past M2.** OD-60 and OD-62 name no F34 kind. Task 104 deleted the `noPackageName` kind and its F34 owner entry
+(F21 note above). Not in M2c: `enable_treeshaking` (M2-Q28) (task-140-brief).
+
+**Open, with owners**
+- `readme.example_types` and its dotted-path resolver (OD-61, the part called 133a2) still raise `Config/NotYetHonoured`
+  (OD-61.6). The ledger has no 133a2 entry, so it is not built; no owner is recorded.
+- `streaming.assign_to` stays `Config/NotYetHonoured` (task-133a-report).
+- `docs.response_property` stays `Config/NotYetHonoured`: task 129 needs an `IMethodModel` field and a ruling on a missing
+  property (task-129-report). No owner is recorded in the report or the ledger.
+- `ci.yml` and the new scripts carry no executable bit, so CI runs them through `bash` (task-107-report).
+- `@stoplight/prism-cli` declares `node >=24.18.0`, which makes a Yarn 1 install fail on an older Node; the default Yarn
+  edition cannot bootstrap there, and no owner is recorded (task-134-report, gap 2).
