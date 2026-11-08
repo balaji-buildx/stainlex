@@ -51,6 +51,7 @@ task plan once the one before it has proved its seams.
 | [M2c TypeScript plan tasks 2 v1](m2c-typescript-plan-tasks-2-v1.md) | Tasks 111–120: method shapes from Cloudflare evidence, descriptions, `deprecated`, re-owned kinds, the browser guard, root exports, `open`/`ping`/`close` tests, the matrix re-run. Draft. |
 | [M2c TypeScript plan tasks 3 v1](m2c-typescript-plan-tasks-3-v1.md) | Tasks 121–134: F35 keys, test values, client-core unit tests and the 30-endpoint fixture; F34 README model, `api.md`, licence, documents, README sections and acceptance. Draft. |
 | [M2c TypeScript plan tasks 4 v1](m2c-typescript-plan-tasks-4-v1.md) | Tasks 135–140: the compile case at zero, status notes, the whole-M2 proof, benchmark, records and sign-off; M2c names to confirm and self-review. Draft. |
+| [M2c names to confirm v1](m2c-names-to-confirm-v1.md) | The names the M2c plan proposed and the names its implementation and fix rounds added, with task and alternatives. Confirmed 2026-11-08: all names accepted, two chosen from options. |
 | [M0 generation plan v1](m0-generation-plan-v1.md) | Tasks 6–11: the SDK model, writer kit with atomic output, the TypeScript writer and its runtime files, artefacts, generated tests with Prism, and the core, CLI and M0 end-to-end test. |
 
 M0 has been executed. Each plan above keeps its v1 text and ends with an **Errata (M0 execution,

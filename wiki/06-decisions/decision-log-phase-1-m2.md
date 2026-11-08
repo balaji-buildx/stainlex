@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 1, M2
-count: 25
+count: 26
 date: 2026-11-06
 ---
 
@@ -296,3 +296,23 @@ Decided by the user on 2026-11-06 ("4 lanes"). The 2-agent cap is lifted.
 - Each lane has its own worktree and branch. The controller integrates onto `m2a-runtime` by rebase and
   fast-forward after review, and runs `pnpm check` serially after each integration.
 - Implementers run targeted tests only, because the Prism port 4010 is shared.
+
+### D85 — M2 is closed and signed off
+
+Decided by the user on 2026-11-08 ("Sign off and push"), on branch `m2c-typescript`.
+
+- **Proof.** All M2a, M2b and M2c tasks are complete. At the final commit, every gate is green: check, unit
+  3,520, e2e 176/176, parity at `m2` 49 passed, 0 failed, 3 skipped, and conformance 119/119 with no uncovered
+  row (the [M2 proof](../07-implementation/phase-1/m2-design-appendix-v1.md)). The Cloudflare benchmark passes
+  with no failed target and is recorded on the [M1b benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md).
+  That run also closes M2a Task 58 and M2b Task 88. Its 23 not-yet-written methods are reported, not gated
+  (D64); each has a phase 2 or M3 owner.
+- **Decisions re-validated.** The user kept the controller's overnight calls, with their recommended options:
+  - Generated-test examples are used only when they match their type exactly.
+  - The test client sets every credential each written operation's security needs, a deliberate departure
+    from Stainless's own Cloudflare tests (UNCONFIRMED whether its mock checks security).
+  - The Prism-unservable test skips stay. The multipart part encoding is revisited in phase 2 under F15.
+  - The earlier calls stand: the cloudforce-one refusals, Cloudflare's `query_`/`body_` keys with the correct
+    wire names, the open README keys going to M3, and the derived parity pagination block.
+- **Names.** Every M2c name is confirmed ([M2c names](../07-implementation/phase-1/m2c-names-to-confirm-v1.md)).
+- **Not in M2.** F21 acceptance 3 and 4 are M3. Node 18 and Deno are recorded runtime gaps (D72).
