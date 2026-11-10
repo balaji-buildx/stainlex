@@ -188,7 +188,7 @@ describe('BaselineCompileCheckService', () => {
         severity: DiagnosticSeverity.error,
         message:
           "The baseline test tests/api-resources/messages.test.ts (symbol create) no longer type-checks against the new output: TS2339: Property 'create' does not exist on type 'Messages'.",
-        location: { spec: null, config: null },
+        location: { spec: null, config: null, surface: null },
         target: 'typescript',
         fix: null,
       },

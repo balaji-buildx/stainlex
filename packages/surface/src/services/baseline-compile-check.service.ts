@@ -98,7 +98,7 @@ export class BaselineCompileCheckService {
         code: 'Breaking/BaselineMissing',
         severity: DiagnosticSeverity.note,
         message: `The ${request.target} SDK repository has no baseline to check, so its breaking changes are not compared.`,
-        location: { spec: null, config: null },
+        location: { spec: null, config: null, surface: null },
         target: request.target,
         fix: null,
       });
@@ -120,7 +120,7 @@ export class BaselineCompileCheckService {
           code: 'Breaking/BaselineTestFailed',
           severity: DiagnosticSeverity.error,
           message: this.describeFailure(failure),
-          location: { spec: null, config: null },
+          location: { spec: null, config: null, surface: null },
           target: request.target,
           fix: null,
         });

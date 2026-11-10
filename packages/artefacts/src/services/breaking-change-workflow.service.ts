@@ -71,7 +71,7 @@ export class BreakingChangeWorkflowService {
         code: 'Config/NotYetHonoured',
         severity: DiagnosticSeverity.warning,
         message: `codeflow.detect_breaking_changes is not honoured for the ${this.languageProfile.target} target yet: it has no baseline compile check, so neither the workflow nor the script is written.`,
-        location: { spec: null, config: null },
+        location: { spec: null, config: null, surface: null },
         target: this.languageProfile.target,
         fix: null,
       });
