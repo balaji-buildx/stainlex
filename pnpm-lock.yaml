@@ -135,6 +135,8 @@ importers:
         specifier: workspace:*
         version: link:../writer-kit
 
+  packages/bootstrap: {}
+
   packages/config:
     dependencies:
       '@stainlex/diagnostics':
@@ -180,6 +182,9 @@ importers:
       '@stainlex/artefacts':
         specifier: workspace:*
         version: link:../artefacts
+      '@stainlex/bootstrap':
+        specifier: workspace:*
+        version: link:../bootstrap
       '@stainlex/config':
         specifier: workspace:*
         version: link:../config
@@ -189,6 +194,9 @@ importers:
       '@stainlex/diagnostics':
         specifier: workspace:*
         version: link:../diagnostics
+      '@stainlex/migrate':
+        specifier: workspace:*
+        version: link:../migrate
       '@stainlex/mock-server':
         specifier: workspace:*
         version: link:../mock-server
@@ -227,6 +235,8 @@ importers:
         version: 5.9.3
 
   packages/diagnostics: {}
+
+  packages/migrate: {}
 
   packages/mock-server:
     dependencies:

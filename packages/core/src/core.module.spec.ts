@@ -12,7 +12,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { createBootstrapModule } from '@stainlex/bootstrap';
 import { FailOnThreshold } from '@stainlex/diagnostics';
+import { createMigrateModule } from '@stainlex/migrate';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createStainlexCore } from './core.module.js';
@@ -518,5 +520,10 @@ ${text}`,
       isFailing: true,
     });
     expect(existsSync(outputPathOf(request))).toBe(false);
+  });
+
+  it('resolves the bootstrap and migrate modules', () => {
+    expect(createBootstrapModule()).toStrictEqual({});
+    expect(createMigrateModule()).toStrictEqual({});
   });
 });
