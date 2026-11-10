@@ -14,7 +14,7 @@ const stickyGroupOpening = /\?(?::|<[A-Za-z_$][\w$]*>|[=!]|<[=!])?/uy;
  * minimum, then raises the first unbounded quantifier until the minimum length holds, and when the
  * pattern has none, the bounded quantifiers toward their maximum, in order. Whatever it
  * writes is checked against the pattern itself, so a value is never wrong, only absent: a lookaround,
- * a back-reference, a Unicode property or lengths no raise can meet give `null`. Every method is
+ * a group no value is written for or lengths no raise can meet give `null`. Every method is
  * pure apart from advancing the cursor it is given.
  */
 export class PatternValueService {
@@ -290,6 +290,7 @@ export class PatternValueService {
    */
   private readQuantified(cursor: IPatternCursor): string {
     const raiseBeforeAtom = cursor.extraRepetitions + cursor.extraBoundedRepetitions;
+    const capturesBeforeAtom = cursor.captures.length;
     const atom = this.readAtom(cursor);
     const isRaiseSpentInAtom =
       cursor.extraRepetitions + cursor.extraBoundedRepetitions < raiseBeforeAtom;
@@ -298,9 +299,15 @@ export class PatternValueService {
       return atom;
     }
     const count = quantifier.min + this.takeRaise(cursor, quantifier);
-    return atom.repeat(
-      Math.min(quantifier.max ?? Infinity, isRaiseSpentInAtom ? Math.max(count, 1) : count),
+    const repeats = Math.min(
+      quantifier.max ?? Infinity,
+      isRaiseSpentInAtom ? Math.max(count, 1) : count,
     );
+    if (repeats === 0) {
+      // A group written no times did not take part, so a back-reference to it matches nothing.
+      cursor.captures.fill('', capturesBeforeAtom);
+    }
+    return atom.repeat(repeats);
   }
 
   /**

@@ -74,6 +74,19 @@ describe('PatternValueService', () => {
     expect(service.generate('^((a)b)\\2\\1$', null, null)).toBe('abaab');
   });
 
+  it('writes a back-reference to a group written no times as nothing (task 500)', () => {
+    expect(service.generate('^x(a)?\\1$', null, null)).toBe('x');
+    expect(service.generate('^x(a)*\\1$', null, null)).toBe('x');
+  });
+
+  it('writes the same value every time for the same pattern and lengths', () => {
+    const patterns = ['^(?<tag>x|y)\\k<tag>$', '^\\p{Lu}\\p{Nd}+$', '^[^\\p{L}]{2}$', '^(a)\\1+$'];
+
+    for (const pattern of patterns) {
+      expect(service.generate(pattern, 4, null)).toBe(service.generate(pattern, 4, null));
+    }
+  });
+
   it('gives null for a back-reference to a group that does not exist', () => {
     expect(service.generate('^(a)\\2$', null, null)).toBeNull();
     expect(service.generate('^\\k<missing>$', null, null)).toBeNull();
@@ -84,6 +97,8 @@ describe('PatternValueService', () => {
     expect(service.generate('^\\p{Nd}\\p{Lu}$', null, null)).toBe('0A');
     expect(service.generate('^[\\p{Ll}\\d]$', null, null)).toBe('a');
     expect(service.generate('^\\P{L}$', null, null)).toBe(' ');
+    expect(service.generate('^[^\\p{L}]$', null, null)).toBe(' ');
+    expect(service.generate('^[^\\P{L}]$', null, null)).toBe('A');
     expect(service.generate('^\\p{Script=Greek}$', null, null)).toBe('Ͱ');
   });
 

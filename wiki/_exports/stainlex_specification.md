@@ -7423,10 +7423,10 @@ Dated status notes, rulings and fix rounds moved out of [Generated tests and moc
     their format (an integer part makes the value an integer).
   - **Compositions of lists** (an `allOf` of arrays, written `A[] & B[]`): one list whose items are the
     compositions of the parts' scalar items, with the largest `minItems` and the smallest `maxItems` of the
-    parts. Items that share no value, or that are not all scalars, are refused as `unsatisfiableComposition`.
+    parts. Items that share no value, or that differ and are not all scalars, are refused as `unsatisfiableComposition`; items of one and the same type are one list (2026-11-10, task 500, below).
   - **Refused, never guessed**, as `Unsupported/NotYetWritten` findings of kind `testValue` (owner F35, M2),
     located at the schema's parameter or model, so `lint` and `build` report them alike: a `pattern` with a
-    lookaround, a back-reference or a Unicode property, or lengths the generator cannot reach; crossed
+    lookaround (a back-reference and a Unicode property are derived since 2026-11-10, task 500, below), or lengths the generator cannot reach; crossed
     bounds, lengths or item counts (`minItems` above `maxItems`); a format whose value is outside the
     lengths; and a list that needs items whose item has no finite value (a required recursive list). A
     composition of scalars with two formats or two patterns is refused as `unsatisfiableComposition` (also F35, phase 2).
@@ -7704,12 +7704,14 @@ the benchmark had no `testValue`-kind refusal) are gone: `worker_script.worker_s
   refused. The refusal's wording now names only a lookaround or a construct the generator writes no value for.
 - **Derived: a `uri` or an `email` with a `minLength` above its value.** A `uri` takes a path of `a` after its
   first slash (`https://example.com/aaaa`), an `email` takes `x` at the end of its local part. A `maxLength`
-  below the value stays refused (a shorter value needs a format-specific minimal form no rule here picks).
+  below the value stays refused (a shorter value needs a format-specific minimal form no rule here picks), as
+  does an `email` that would need a local part above the 64 characters RFC 5321 allows.
 - **Kept, with the reason:** a lookahead or lookbehind (the value must be searched for, not walked); crossed
   `minLength`/`maxLength`, `minimum`/`maximum`, or `minItems`/`maxItems` (no value exists); lists whose items
   share no value, a list beside own properties (no JSON value is both); an `allOf` of two unions of scalars
   (satisfiable by intersecting the variants, no spec in the fixtures or the benchmark needs it); a `byte`
-  whose `maxLength` is below four; a pattern whose lengths no raise reaches. A required list of a model that
+  whose `maxLength` is below four; a pattern whose lengths no raise reaches. A group repeated no times writes
+  no text for a back-reference to it (`^x(a)?\1$` is `x`). A required list of a model that
   contains itself and an undeclared `required` name are not refusals since T11: they are omitted or skipped
   with `Test/ValueOmitted`.
 

@@ -29,10 +29,14 @@ const classEscapes: ReadonlyMap<string, (codePoint: number) => boolean> = new Ma
  * as the one character a value writes for it.
  *
  * @remarks
- * Every method is pure apart from advancing the cursor it is given. A construct it cannot write a
+ * Every method is pure apart from advancing the cursor it is given, and the memo of a Unicode
+ * property's first character (a function of the property alone). A construct it cannot write a
  * value for clears `IPatternCursor.isSupported`.
  */
 export class PatternCharacterService {
+  /** The first character of each Unicode property read so far, or `null` when it matches none. */
+  private readonly propertyCharacters = new Map<string, string | null>();
+
   /**
    * Reads an escape outside a character class.
    *
@@ -197,7 +201,7 @@ export class PatternCharacterService {
   /**
    * Reads an escape from its backslash.
    *
-   * @returns what it matches, or `null` for a back-reference, a Unicode property or a control letter.
+   * @returns what it matches, or `null` for an unknown Unicode property or a control letter.
    */
   private readEscapeMatcher(cursor: IPatternCursor): IPatternMatcher | null {
     const letter = cursor.source[cursor.index + 1] ?? '';
@@ -236,7 +240,14 @@ export class PatternCharacterService {
       return null;
     }
     const test = (code: number): boolean => property.test(String.fromCodePoint(code));
-    const first = this.findFirstPrintable(test) ?? this.findFirstCharacter(test);
+    const key = `${letter}{${name}}`;
+    if (!this.propertyCharacters.has(key)) {
+      this.propertyCharacters.set(
+        key,
+        this.findFirstPrintable(test) ?? this.findFirstCharacter(test),
+      );
+    }
+    const first = this.propertyCharacters.get(key) ?? null;
     return first === null ? null : { first, test, isSingleCharacter: false };
   }
 
@@ -244,7 +255,7 @@ export class PatternCharacterService {
    * Wraps a control escape such as `
 `, or the character an identity escape such as `\.` stands for.
    *
-   * @returns the matcher, or `null` for a back-reference, a Unicode property or a control letter.
+   * @returns the matcher, or `null` for a back-reference or a control letter.
    */
   private toLiteralEscapeMatcher(cursor: IPatternCursor, letter: string): IPatternMatcher | null {
     const control = controlEscapes.get(letter);

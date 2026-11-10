@@ -4,8 +4,8 @@
  */
 export enum PatternFailure {
   /**
-   * The walk at no raise writes anything: the pattern holds a lookaround, a back-reference, a Unicode
-   * property or a class the generator writes no value for.
+   * The walk at no raise writes anything: the pattern holds a lookaround, a back-reference to no group,
+   * an unknown Unicode property or a class the generator writes no value for.
    */
   unwritableConstruct = 'unwritableConstruct',
   /** No raise reaches the minimum length, or the shortest value written passes the maximum. */

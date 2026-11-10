@@ -31,6 +31,9 @@ const formatValues: ReadonlyMap<string, string> = new Map([
   ['ipv6', '2001:db8::1'],
 ]);
 
+/** The longest local part of an email (RFC 5321, 4.5.3.1.1), beyond which `padFormatValue` stops. */
+const maxEmailLocalPartLength = 64;
+
 /**
  * Derives the test value of a scalar: a primitive that respects its format, bounds, lengths and
  * pattern (F35, D41), an enum's first member, or a constant.
@@ -210,7 +213,8 @@ export class ScalarValueService {
   /**
    * Lengthens a `uri` or an `email` to the schema's minimum length, which a value of those formats
    * can reach: a `uri` takes a path of `a` after its first slash, and an `email` takes `x` at the end
-   * of its local part. Both rules are stainlex's own, UNCONFIRMED against Stainless (task 500). Any
+   * of its local part, up to the 64 characters a local part may have (a longer one is not padded, so
+   * it is refused). Both rules are stainlex's own, UNCONFIRMED against Stainless (task 500). Any
    * other format's value is returned as it is, since its length is fixed.
    *
    * @param format - the schema's format.
@@ -230,7 +234,10 @@ export class ScalarValueService {
     if (format === 'uri') {
       return `${formatValue}/${'a'.repeat(missing - 1)}`;
     }
-    return format === 'email' ? formatValue.replace('@', `${'x'.repeat(missing)}@`) : formatValue;
+    const localPart = formatValue.indexOf('@') + missing;
+    return format === 'email' && localPart <= maxEmailLocalPartLength
+      ? formatValue.replace('@', `${'x'.repeat(missing)}@`)
+      : formatValue;
   }
 
   /**

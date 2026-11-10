@@ -139,6 +139,25 @@ describe('ScalarValueService', () => {
       expect(service.derivePrimitive(type, 'any')).toBe(expected);
     });
 
+    it('holds a uri and an email to both lengths, and gives no value when they cross', () => {
+      const bounds = { minLength: 25, maxLength: 30 };
+      const crossed = primitive(PrimitiveKind.string, 'uri', { minLength: 30, maxLength: 10 });
+
+      expect(service.derivePrimitive(primitive(PrimitiveKind.string, 'uri', bounds), 'any')).toBe(
+        'https://example.com/aaaaa',
+      );
+      expect(service.derivePrimitive(primitive(PrimitiveKind.string, 'email', bounds), 'any')).toBe(
+        'userxxxxxxxxx@example.com',
+      );
+      expect(service.derivePrimitive(crossed, 'any')).toBeNull();
+    });
+
+    it('does not pad an email past the 64 characters a local part may have', () => {
+      const type = primitive(PrimitiveKind.string, 'email', { minLength: 100 });
+
+      expect(service.derivePrimitive(type, 'any')).toBeNull();
+    });
+
     it('still gives no value for a uri whose maximum length is below its value', () => {
       const type = primitive(PrimitiveKind.string, 'uri', { maxLength: 5 });
 
