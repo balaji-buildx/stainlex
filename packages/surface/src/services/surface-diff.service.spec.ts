@@ -218,6 +218,18 @@ describe('SurfaceDiffService', () => {
     ]);
   });
 
+  it('does not pair the methods of a renamed resource, which is no symbol of its own', () => {
+    const base = surfaceOf(method('Client.messages.create'), method('Client.messages.count'));
+    const head = surfaceOf(method('Client.msgs.create'), method('Client.msgs.count'));
+
+    expect(service.diff(base, head).map((change) => [change.kind, change.path])).toEqual([
+      [SurfaceChangeKind.removed, 'Client.messages.count'],
+      [SurfaceChangeKind.removed, 'Client.messages.create'],
+      [SurfaceChangeKind.added, 'Client.msgs.count'],
+      [SurfaceChangeKind.added, 'Client.msgs.create'],
+    ]);
+  });
+
   it('leaves an ambiguous pairing as removed and added', () => {
     const base = surfaceOf(property('Message#id'), property('Message#name'));
     const head = surfaceOf(property('Message#key'));

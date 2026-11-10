@@ -211,20 +211,38 @@ function toExportSymbol(entry: ISurfaceExport): ISurfaceSymbol {
 }
 
 /**
- * Lists the export paths that list their declaration's members: of all the paths that reach one
- * declaration (`Anthropic` and `default`, `Items` and `Client.ItemsResource`), the one with the
- * fewest segments, then the ordinally first. Every other path is an alias whose members would only
- * repeat the same ones, so one real change would read as several.
+ * Orders two exports of one declaration for listing its members: a path whose last segment is the
+ * declaration's own name first, then the path with fewer segments, then the ordinally first.
+ *
+ * @param left - one export.
+ * @param right - the other.
+ * @returns a negative number when `left` ranks first, a positive one when `right` does.
+ */
+function compareMemberOwners(left: ISurfaceExport, right: ISurfaceExport): number {
+  const leftSegments = left.path.split('.');
+  const rightSegments = right.path.split('.');
+  const isLeftNamed = leftSegments.at(-1) === left.declaredName;
+  const isRightNamed = rightSegments.at(-1) === right.declaredName;
+  if (isLeftNamed !== isRightNamed) {
+    return isLeftNamed ? -1 : 1;
+  }
+  const byDepth = leftSegments.length - rightSegments.length;
+  return byDepth === 0 ? compareOrdinal(left.path, right.path) : byDepth;
+}
+
+/**
+ * Lists the export paths that list their declaration's members. Of all the paths that reach one
+ * declaration, {@link compareMemberOwners} picks one: the declaration's own name before any alias
+ * (`Anthropic` before `default`, `Items` before `Client.ItemsResource`), then the shortest, then the
+ * ordinally first. Every other path is an alias whose members would only repeat the same ones, so
+ * one real change would read as several. Because the declared name ranks first, adding an alias,
+ * however short, never moves the members: it is reported as one added symbol.
  *
  * @param surface - the extracted model.
  * @returns the listing paths.
  */
 function listMemberOwners(surface: ISdkSurface): Set<string> {
-  const countSegments = (path: string): number => path.split('.').length;
-  const ranked = [...surface.exports].sort((left, right) => {
-    const byDepth = countSegments(left.path) - countSegments(right.path);
-    return byDepth === 0 ? compareOrdinal(left.path, right.path) : byDepth;
-  });
+  const ranked = [...surface.exports].sort(compareMemberOwners);
   const ownerByDeclaration = new Map<string, string>();
   for (const entry of ranked) {
     const identity = identifyDeclaration(entry);

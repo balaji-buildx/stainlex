@@ -171,9 +171,8 @@ function pairRenames(removed: IRenameCandidates, added: IRenameCandidates): ISur
     const [renamedTo, ...otherHeads] = listFreeCandidates(added, key);
     const isUnique = listFreeCandidates(removed, key).length === 1 && otherHeads.length === 0;
     if (renamedTo !== undefined && isUnique) {
-      const { renamed } = SurfaceChangeKind;
       renames.push({
-        kind: renamed,
+        kind: SurfaceChangeKind.renamed,
         path: renamedTo.path,
         renamedFrom: symbol.path,
         base: symbol,
@@ -216,6 +215,12 @@ function listUnpaired(candidates: IRenameCandidates, kind: SurfaceChangeKind): I
  * one parent with an identical member set (their own fields, and every symbol below them at the same
  * relative path with the same fields), when that pairing is unique. A rename covers the members below
  * the paired symbols, so a renamed type is one change.
+ *
+ * Only a symbol pairs. A path segment that is no symbol of its own (the resource `messages` in
+ * `Client.messages.create`, which the surface holds as the property `Client#messages`) is not
+ * paired: renaming it gives each method below it a new parent, so each reads as removed and added.
+ * A leaf pairs on its fields alone, so two unrelated members of one type and one type text, one
+ * removed and one added in the same release, read as a rename; the compatibility rules judge it.
  */
 export class SurfaceDiffService {
   /**
@@ -232,9 +237,16 @@ export class SurfaceDiffService {
         before !== undefined &&
         after !== undefined &&
         describeFields(before) !== describeFields(after);
-      const { changed } = SurfaceChangeKind;
       return isChanged
-        ? [{ kind: changed, path: key, renamedFrom: null, base: before, head: after }]
+        ? [
+            {
+              kind: SurfaceChangeKind.changed,
+              path: key,
+              renamedFrom: null,
+              base: before,
+              head: after,
+            },
+          ]
         : [];
     });
     const removed = indexCandidates(

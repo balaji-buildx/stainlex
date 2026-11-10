@@ -3,8 +3,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { ParameterPassing } from '../enums/parameter-passing.enum.js';
+import { SurfaceChangeKind } from '../enums/surface-change-kind.enum.js';
 import { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
 import { SurfaceExtractionException } from '../exceptions/surface-extraction.exception.js';
+import { SurfaceDiffService } from './surface-diff.service.js';
 import { compareOrdinal } from './surface-type-text.js';
 import { TypeScriptSurfaceReader } from './typescript.surface-reader.js';
 
@@ -175,7 +177,14 @@ describe('TypeScriptSurfaceReader: the entry and the symbols beside the members'
       expect.objectContaining({ path: 'Client.constructor' }),
     ]);
     // The type alias reaches `NotFoundErrorBody`, so its members list once, under that path.
-    expect(surface.symbols.map((symbol) => symbol.path)).toContain('NotFoundErrorBody#type');
+    expect(surface.symbols.find((symbol) => symbol.path === 'NotFoundErrorBody#type')).toEqual({
+      path: 'NotFoundErrorBody#type',
+      kind: SurfaceSymbolKind.property,
+      typeText: '"not_found_error"',
+      isOptional: false,
+      isNullable: false,
+      parameters: [],
+    });
   });
 
   it('lists the members an alias reaches once, under the shortest path', async () => {
@@ -204,5 +213,28 @@ describe('TypeScriptSurfaceReader: the entry and the symbols beside the members'
     await expect(reader.read(join(readerFixtures, 'duplicate'))).rejects.toThrow(
       'Two public symbols share the path Client.items.retrieve.',
     );
+  });
+
+  it('keeps the members under the declared name when a shorter alias is added', async () => {
+    const base = await reader.read(join(readerFixtures, 'alias-base'));
+    const head = await reader.read(join(readerFixtures, 'alias-head'));
+
+    expect(head.symbols.map((symbol) => symbol.path)).toEqual([
+      'A',
+      'Kit',
+      'Kit.Widget',
+      'Kit.Widget#resize',
+      'Kit.Widget#size',
+      'Kit.Widget.constructor',
+    ]);
+    expect(new SurfaceDiffService().diff(base, head)).toEqual([
+      {
+        kind: SurfaceChangeKind.added,
+        path: 'A',
+        renamedFrom: null,
+        base: null,
+        head: head.symbols[0],
+      },
+    ]);
   });
 });
