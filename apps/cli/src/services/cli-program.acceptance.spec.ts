@@ -350,6 +350,11 @@ describe('stainlex CLI acceptance', () => {
     const run = await runCli(directory, ['build', '--format', 'json']);
     const outcome = JSON.parse(run.stdout) as IJsonReport;
 
+    // The build's own result first, so a failed check or a stopped stage names its cause.
+    expect({ error: outcome.error, failedTargets: outcome.failedTargets }).toEqual({
+      error: null,
+      failedTargets: [],
+    });
     expect(outcome).toMatchObject({
       diagnostics: expect.arrayContaining([
         expect.objectContaining({
