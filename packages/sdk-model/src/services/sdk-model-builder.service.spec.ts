@@ -165,6 +165,7 @@ describe('SdkModelBuilderService', () => {
             jsonPointer: '/paths/~1internal~1health/get',
           },
           config: null,
+          surface: null,
         },
         target: null,
         fix: null,

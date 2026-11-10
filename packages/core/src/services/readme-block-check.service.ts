@@ -192,7 +192,7 @@ export class ReadmeBlockCheckService {
       code: readmeTypeCheckFailedCode,
       severity: DiagnosticSeverity.error,
       message: `README block ${block.index}${heading} does not type-check: ${shown.join('; ')}${more}`,
-      location: { spec: null, config: null },
+      location: { spec: null, config: null, surface: null },
       target,
       fix: typeCheckFailedFix,
     };

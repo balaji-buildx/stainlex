@@ -126,7 +126,7 @@ export class CheckCommandRunnerService {
       code: failureCodeByStep[step],
       severity: DiagnosticSeverity.error,
       message: `The ${target} ${step} step failed (${outcome.summary}): ${checkCommand.command}\n${outcome.outputExcerpt}`,
-      location: { spec: null, config: null },
+      location: { spec: null, config: null, surface: null },
       target,
       fix: null,
     });
@@ -154,7 +154,7 @@ export class CheckCommandRunnerService {
         code: error.diagnosticCode,
         severity: DiagnosticSeverity.error,
         message: `The ${request.target} ${request.step} step could not run: ${error.message}`,
-        location: { spec: null, config: null },
+        location: { spec: null, config: null, surface: null },
         target: request.target,
         fix: null,
       });

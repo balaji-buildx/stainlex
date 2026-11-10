@@ -70,7 +70,11 @@ export class KeyPathService {
    *   not written there.
    */
   locateConfigKey(document: IConfigDocument, tokens: readonly string[]): IDiagnosticLocation {
-    return { spec: null, config: document.positions.positionOf(this.format(tokens)) };
+    return {
+      spec: null,
+      config: document.positions.positionOf(this.format(tokens)),
+      surface: null,
+    };
   }
 
   /**

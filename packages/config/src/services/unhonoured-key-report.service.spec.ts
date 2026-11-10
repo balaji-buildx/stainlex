@@ -69,6 +69,7 @@ describe('UnhonouredKeyReportService', () => {
             column: 1,
             keyPath: 'client_setings',
           },
+          surface: null,
         },
         target: null,
         fix: 'Did you mean client_settings?',

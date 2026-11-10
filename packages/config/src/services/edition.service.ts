@@ -176,7 +176,7 @@ export class EditionService {
         message: isOverridden
           ? `${alternativeKeyPath} is the ambiguous placement of ${keyPath}; ${keyPath} is also set and wins.`
           : `${alternativeKeyPath} is read as ${keyPath}, its documented placement.`,
-        location: { spec: null, config: positions.positionOf(alternativeKeyPath) },
+        location: { spec: null, config: positions.positionOf(alternativeKeyPath), surface: null },
         target: null,
         fix: `Move it to ${keyPath}.`,
       });
@@ -209,7 +209,7 @@ export class EditionService {
       code: 'Config/GeneratorVersionMismatch',
       severity: DiagnosticSeverity.error,
       message: `The workspace pins generator_version ${generatorVersion}, but this is stainlex ${runningVersion}; the build stops before writing anything.`,
-      location: { spec: null, config: generatorVersionLocation },
+      location: { spec: null, config: generatorVersionLocation, surface: null },
       target: null,
       fix: `Run stainlex ${generatorVersion}, or change generator_version to ${runningVersion}.`,
     });
@@ -249,6 +249,7 @@ export class EditionService {
       location: {
         spec: null,
         config: position === null ? null : { ...position, keyPath: editionKey },
+        surface: null,
       },
       target: null,
       fix: null,
@@ -318,7 +319,7 @@ export class EditionService {
       code: 'Config/UnverifiedEdition',
       severity: DiagnosticSeverity.warning,
       message: `${keyPath}: ${written} is a known edition, but what it changes is unconfirmed, so stainlex cannot honour it.`,
-      location: { spec: null, config: location },
+      location: { spec: null, config: location, surface: null },
       target: scope === topLevelEditionScope ? null : scope,
       fix: null,
     };
@@ -336,7 +337,7 @@ export class EditionService {
       code: 'Config/UnknownEdition',
       severity: DiagnosticSeverity.error,
       message: `${keyPath}: ${written} is not a known edition. Valid editions: ${this.listEditions(scope).join(', ')}.`,
-      location: { spec: null, config: location },
+      location: { spec: null, config: location, surface: null },
       target: scope === topLevelEditionScope ? null : scope,
       fix: null,
     };

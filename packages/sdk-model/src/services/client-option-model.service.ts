@@ -133,7 +133,11 @@ export class ClientOptionModelService {
         code: 'Config/NotYetHonoured',
         severity: DiagnosticSeverity.warning,
         message: `${keyPath} is not honoured yet, because no method has a path parameter named ${transport.name}.`,
-        location: { spec: null, config: context.configDocument.positions.positionOf(keyPath) },
+        location: {
+          spec: null,
+          config: context.configDocument.positions.positionOf(keyPath),
+          surface: null,
+        },
         target: null,
         fix: `Name a path parameter of the spec in ${keyPath}, or remove it.`,
       });
@@ -183,7 +187,11 @@ export class ClientOptionModelService {
         code: 'Config/KeyNotApplicable',
         severity: DiagnosticSeverity.warning,
         message: `${keyPath} does not apply to a binary, NDJSON or text body, so ${transport.name} is not sent on ${endpoints.join(', ')}.`,
-        location: { spec: null, config: context.configDocument.positions.positionOf(keyPath) },
+        location: {
+          spec: null,
+          config: context.configDocument.positions.positionOf(keyPath),
+          surface: null,
+        },
         target: null,
         fix: 'Accept that these endpoints go without the option, or send it in a header or the query instead.',
       });
@@ -394,7 +402,11 @@ export class ClientOptionModelService {
       code: 'Config/NotYetHonoured',
       severity: DiagnosticSeverity.error,
       message,
-      location: { spec: null, config: context.configDocument.positions.positionOf(keyPath) },
+      location: {
+        spec: null,
+        config: context.configDocument.positions.positionOf(keyPath),
+        surface: null,
+      },
       target: null,
       fix,
     });

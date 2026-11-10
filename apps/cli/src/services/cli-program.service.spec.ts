@@ -293,7 +293,7 @@ describe('CliProgramService', () => {
 
       expect(exitCode).toBe(expectedExitCode);
       expect(JSON.parse(reporter.stdout)).toMatchObject({
-        schemaVersion: 2,
+        schemaVersion: 3,
         isFailing: expectedIsFailing,
       });
     },
@@ -380,7 +380,7 @@ describe('CliProgramService', () => {
           code: 'Config/SchemaViolation',
           severity: DiagnosticSeverity.error,
           message: 'bad',
-          location: { spec: null, config: null },
+          location: { spec: null, config: null, surface: null },
           target: null,
           fix: null,
         },
@@ -432,7 +432,7 @@ describe('CliProgramService', () => {
       code: 'OpenAPISpecFatalError',
       severity: DiagnosticSeverity.fatal,
       message: 'gone',
-      location: { spec: null, config: null },
+      location: { spec: null, config: null, surface: null },
       target: null,
       fix: null,
     });
@@ -463,7 +463,7 @@ describe('CliProgramService', () => {
           code: 'Config/UndocumentedKey',
           severity: DiagnosticSeverity.warning,
           message: 'client_setings is not a documented Stainless config key.',
-          location: { spec: null, config: null },
+          location: { spec: null, config: null, surface: null },
           target: null,
           fix: null,
         },
@@ -481,7 +481,7 @@ describe('CliProgramService', () => {
     expect(json.reporter.stderr).toBe('');
     const report: unknown = JSON.parse(json.reporter.stdout);
     expect(report).toEqual({
-      schemaVersion: 2,
+      schemaVersion: 3,
       isFailing: false,
       diagnostics: [expect.objectContaining({ code: 'Config/UndocumentedKey' })],
       writtenTargets: [],

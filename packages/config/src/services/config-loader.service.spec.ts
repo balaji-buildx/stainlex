@@ -152,7 +152,11 @@ describe('ConfigLoaderService', () => {
     expect(fatal).toMatchObject({
       code: 'UserGeneratedFatalError',
       severity: DiagnosticSeverity.fatal,
-      location: { spec: null, config: { file: path, line: 2, column: 1, keyPath: '' } },
+      location: {
+        spec: null,
+        config: { file: path, line: 2, column: 1, keyPath: '' },
+        surface: null,
+      },
     });
     if (raised instanceof PipelineStoppedException) {
       expect(raised.diagnostic).toBe(fatal);
@@ -174,7 +178,11 @@ describe('ConfigLoaderService', () => {
     expect(collector.list()).toEqual([
       expect.objectContaining({
         code: 'UserGeneratedFatalError',
-        location: { spec: null, config: { file: path, line: 5, column: 10, keyPath: '' } },
+        location: {
+          spec: null,
+          config: { file: path, line: 5, column: 10, keyPath: '' },
+          surface: null,
+        },
       }),
     ]);
     expect(collector.list()[0]?.message).toContain('Excessive alias count');

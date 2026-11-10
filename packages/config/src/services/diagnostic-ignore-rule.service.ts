@@ -64,6 +64,10 @@ export class DiagnosticIgnoreRuleService {
    * - A location is a spec JSON pointer (with or without a leading `#`), a config key path, or
    *   `<verb> <path>`, which becomes the pointer of that operation. A plain-string entry is read as
    *   a location (D38, UNCONFIRMED: Stainless's own form is not documented).
+   * - A location may also be `<target>:<symbol>`, which acknowledges a surface change (F41,
+   *   stainlex-own, UNCONFIRMED). It is kept as written: the symbol is the reader's owner path, the
+   *   path the surface diff reports, and a form that matches no change gives `Config/UnusedIgnore`.
+   * - An object entry's trimmed `reason` is kept on its rule, `null` when blank or absent.
    * - An object entry naming both `location` and `target` matches only a diagnostic matching both.
    *   An object naming neither applies everywhere.
    * - A plain-string entry is Stainless's documented shorthand and cannot carry a reason, so only an
@@ -108,7 +112,8 @@ export class DiagnosticIgnoreRuleService {
     collector: DiagnosticCollector,
   ): ISuppressionRule {
     const objectEntry = typeof entry === 'string' ? { location: entry } : entry;
-    if (typeof entry !== 'string' && (entry.reason === undefined || entry.reason.trim() === '')) {
+    const reason = typeof entry === 'string' ? null : this.toReason(entry.reason);
+    if (typeof entry !== 'string' && reason === null) {
       this.configDiagnosticService.reportIgnoreWithoutReason(collector, entryLocation, code);
     }
     if (objectEntry.location !== undefined) {
@@ -120,11 +125,21 @@ export class DiagnosticIgnoreRuleService {
           entryLocation,
         ),
         target: objectEntry.target ?? null,
+        reason,
       };
     }
-    return objectEntry.target === undefined
-      ? this.buildRule(code, SuppressionKind.everywhere, null, entryLocation)
-      : this.buildRule(code, SuppressionKind.target, objectEntry.target, entryLocation);
+    return {
+      ...(objectEntry.target === undefined
+        ? this.buildRule(code, SuppressionKind.everywhere, null, entryLocation)
+        : this.buildRule(code, SuppressionKind.target, objectEntry.target, entryLocation)),
+      reason,
+    };
+  }
+
+  /** Trims a reason, and reads a blank or absent one as `null`. */
+  private toReason(reason: string | undefined): string | null {
+    const trimmed = reason?.trim() ?? '';
+    return trimmed === '' ? null : trimmed;
   }
 
   /** Reads `<verb> <path>` as the operation's pointer, and drops a pointer's leading `#`. */
@@ -147,6 +162,6 @@ export class DiagnosticIgnoreRuleService {
     value: string | null,
     ruleLocation: IConfigLocation | null,
   ): ISuppressionRule {
-    return { code, kind, value, target: null, ruleLocation };
+    return { code, kind, value, target: null, reason: null, ruleLocation };
   }
 }

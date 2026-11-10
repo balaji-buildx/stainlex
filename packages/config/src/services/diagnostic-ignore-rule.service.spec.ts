@@ -134,6 +134,19 @@ describe('DiagnosticIgnoreRuleService', () => {
     ]);
   });
 
+  it('a surface acknowledgement keeps its <target>:<symbol> value and its trimmed reason', () => {
+    const { rules, diagnostics } = mapRules(
+      "    Breaking/SurfaceChanged:\n      - { location: 'typescript:Client.messages.create', reason: '  renamed on purpose  ' }\n      - get /health\n      - { target: typescript }\n",
+    );
+
+    expect(diagnostics.map((entry) => entry.code)).toEqual(['Config/IgnoreWithoutReason']);
+    expect(rules.map((rule) => [rule.kind, rule.value, rule.reason])).toEqual([
+      [SuppressionKind.location, 'typescript:Client.messages.create', 'renamed on purpose'],
+      [SuppressionKind.location, '/paths/~1health/get', null],
+      [SuppressionKind.target, 'typescript', null],
+    ]);
+  });
+
   it('an entry without reason raises Config/IgnoreWithoutReason and still applies', () => {
     const { rules, diagnostics } = mapRules(
       '    Model/NotFound:\n      - { location: /components/schemas/Widget }\n',

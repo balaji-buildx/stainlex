@@ -332,11 +332,12 @@ export class SdkModelBuilderService {
     if (configuredEndpointCount > 0 || hasUnboundMethod) {
       return configuredEndpointCount;
     }
+    const resourcesLocation = context.configDocument.positions.positionOf('resources');
     const diagnostic = {
       code: 'NoHTTPMethodFound',
       severity: DiagnosticSeverity.fatal,
       message: 'No endpoint is bound to a method in resources, so there is nothing to generate.',
-      location: { spec: null, config: context.configDocument.positions.positionOf('resources') },
+      location: { spec: null, config: resourcesLocation, surface: null },
       target: null,
       fix: "Add a method such as retrieve: 'get /accounts/{id}' to a resource.",
     };

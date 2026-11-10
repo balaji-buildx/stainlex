@@ -122,6 +122,7 @@ export class SecuritySchemeAuthService {
         location: {
           spec: this.specPointerService.locateNode(context.spec.positions, scheme.specPointer).spec,
           config: null,
+          surface: null,
         },
         target: null,
         fix: null,
@@ -136,7 +137,11 @@ export class SecuritySchemeAuthService {
     context: IModelDeclarationContext,
   ): void {
     const keyPath = this.keyPathService.format(['security_schemes', name, 'x-stainless-auth']);
-    const location = { spec: null, config: context.configDocument.positions.positionOf(keyPath) };
+    const location = {
+      spec: null,
+      config: context.configDocument.positions.positionOf(keyPath),
+      surface: null,
+    };
     if (isInSpec) {
       context.collector.add({
         code: 'Config/NotYetHonoured',
@@ -173,6 +178,7 @@ export class SecuritySchemeAuthService {
       location: {
         spec: this.specPointerService.locateNode(context.spec.positions, jsonPointer).spec,
         config: context.configDocument.positions.positionOf(keyPath),
+        surface: null,
       },
       target: null,
       fix: null,

@@ -119,7 +119,11 @@ export class TargetBuildService {
       message: `The ${target} target: ${warning.description}.`,
       location:
         warning.specPointer === null
-          ? { spec: null, config: configDocument.positions.positionOf(`targets.${target}`) }
+          ? {
+              spec: null,
+              config: configDocument.positions.positionOf(`targets.${target}`),
+              surface: null,
+            }
           : this.parts.specPointerService.locateNode(spec.positions, warning.specPointer),
       target,
       fix: null,
@@ -147,6 +151,7 @@ export class TargetBuildService {
         config:
           positions.positionOf(`constants.package.${name}`) ??
           positions.positionOf(`targets.${target}`),
+        surface: null,
       },
       target,
       fix: null,
@@ -171,7 +176,7 @@ export class TargetBuildService {
       message: `The ${target} target cannot write ${shape.description} yet (${shape.owner}), so ${target} is not built.`,
       location:
         shape.specPointer === null
-          ? { spec: null, config: configLocation }
+          ? { spec: null, config: configLocation, surface: null }
           : this.parts.specPointerService.locateNode(spec.positions, shape.specPointer),
       target,
       fix: null,
@@ -304,7 +309,7 @@ export class TargetBuildService {
       code: 'Build/TestsSkipped',
       severity: DiagnosticSeverity.note,
       message: `The SDK's tests were not run for the ${target} target because of --skip-tests.`,
-      location: { spec: null, config: null },
+      location: { spec: null, config: null, surface: null },
       target,
       fix: null,
     });

@@ -10,7 +10,7 @@ function diagnosticOf(severity: DiagnosticSeverity): IDiagnostic {
     code: 'Config/NotYetHonoured',
     severity,
     message: 'A finding.',
-    location: { spec: null, config: null },
+    location: { spec: null, config: null, surface: null },
     target: null,
     fix: null,
   };

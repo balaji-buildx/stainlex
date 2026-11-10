@@ -149,7 +149,7 @@ describe('stainlex CLI acceptance', () => {
     const isValid = validate(report);
     expect(validate.errors ?? []).toEqual([]);
     expect(isValid).toBe(true);
-    expect(report).toMatchObject({ schemaVersion: 2, isFailing: true });
+    expect(report).toMatchObject({ schemaVersion: 3, isFailing: true });
   });
 
   it('f42-acceptance-5: a diagnostic carrying a fix patch validates against schema --result', async () => {
@@ -190,8 +190,8 @@ describe('stainlex CLI acceptance', () => {
     expect(namesScratchDirectory(lint.stdout)).toBe(false);
     expect(JSON.parse(lint.stdout)).toMatchObject({
       diagnostics: [
-        { location: { spec: null, config: { file: 'stainless.yml', line: 4 } } },
-        { location: { spec: { file: 'openapi.yml' }, config: null } },
+        { location: { spec: null, config: { file: 'stainless.yml', line: 4 }, surface: null } },
+        { location: { spec: { file: 'openapi.yml' }, config: null, surface: null } },
       ],
     });
   });

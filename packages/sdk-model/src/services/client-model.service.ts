@@ -375,7 +375,11 @@ export class ClientModelService {
         code: 'Security/SchemeNotFound',
         severity: DiagnosticSeverity.error,
         message: `${keyPath} names the security scheme ${name}, ${reason}.`,
-        location: { spec: null, config: context.configDocument.positions.positionOf(keyPath) },
+        location: {
+          spec: null,
+          config: context.configDocument.positions.positionOf(keyPath),
+          surface: null,
+        },
         target: null,
         fix,
       });

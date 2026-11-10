@@ -421,6 +421,7 @@ describe('EditionService.reportAmbiguousPlacements', () => {
             line: 2,
             keyPath: 'settings.prefer_title_over_refnames',
           }) as unknown,
+          surface: null,
         },
         target: null,
         fix: 'Move it to prefer_title_over_refnames.',
@@ -550,6 +551,7 @@ describe('EditionService.reportUnhonouredSwitches', () => {
         location: {
           spec: null,
           config: { file: configPath, line: 2, column: 1, keyPath: 'edition' },
+          surface: null,
         },
         target: null,
         fix: 'Review the generated diff before releasing, or set settings.normalizer: v1 to opt out.',

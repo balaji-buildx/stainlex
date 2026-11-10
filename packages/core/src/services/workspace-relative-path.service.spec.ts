@@ -49,7 +49,7 @@ function diagnosticAt(file: string, message: string, fix: string | null = null):
     code: 'OpenAPISpecFatalError',
     severity: DiagnosticSeverity.fatal,
     message,
-    location: { spec: { file, line: 1, column: 1, jsonPointer: '' }, config: null },
+    location: { spec: { file, line: 1, column: 1, jsonPointer: '' }, config: null, surface: null },
     target: null,
     fix,
   };
@@ -60,7 +60,12 @@ function diagnosticAt(file: string, message: string, fix: string | null = null):
  */
 function rewriteMessage(message: string, pathScope: IRelativePathScope = scope): string {
   const [diagnostic] = service.toRelativeDiagnostics(
-    [{ ...diagnosticAt('openapi.yml', message), location: { spec: null, config: null } }],
+    [
+      {
+        ...diagnosticAt('openapi.yml', message),
+        location: { spec: null, config: null, surface: null },
+      },
+    ],
     pathScope,
   );
   return diagnostic?.message ?? '';

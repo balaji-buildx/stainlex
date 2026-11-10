@@ -497,6 +497,7 @@ describe('ClientModelService security schemes', () => {
             column: 62,
             keyPath: 'client_settings.opts.api_key.auth.security_scheme',
           },
+          surface: null,
         },
         target: null,
         fix: 'Name one of the schemes the spec or the config defines: BearerAuth.',

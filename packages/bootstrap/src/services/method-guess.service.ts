@@ -155,7 +155,7 @@ export class MethodGuessService {
       code: 'Name/Collision',
       severity: DiagnosticSeverity.warning,
       message: `${operation.method.toUpperCase()} ${operation.path} would be named ${shapeName}, which another method of ${scopeLabel} already has, so it is named ${name}.`,
-      location: { spec: null, config: null },
+      location: { spec: null, config: null, surface: null },
       target: null,
       fix: 'Rename the method under its resource in stainless.yml.',
     };

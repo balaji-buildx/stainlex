@@ -210,7 +210,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
     expect(notes[0]).toMatchObject({
       severity: 'note',
       target: 'typescript',
-      location: { spec: null, config: { keyPath: 'constants.package.MAX_RETRIES' } },
+      location: { spec: null, config: { keyPath: 'constants.package.MAX_RETRIES' }, surface: null },
     });
     expect(diagnostics.map(({ code }) => code)).not.toContain('Unsupported/NotYetWritten');
   });
@@ -234,7 +234,11 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
       outcome.diagnostics.find(({ code }) => code === 'ReadmeExample/UnknownProperty'),
     ).toMatchObject({
       severity: 'note',
-      location: { spec: null, config: { keyPath: 'readme.example_requests.default.params.nick' } },
+      location: {
+        spec: null,
+        config: { keyPath: 'readme.example_requests.default.params.nick' },
+        surface: null,
+      },
     });
     expect(outcome.isFailing).toBe(false);
   });
@@ -284,7 +288,11 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
 
     expect(
       outcome.diagnostics.find(({ code }) => code === 'Unsupported/NotYetWritten')?.location,
-    ).toMatchObject({ spec: null, config: { keyPath: 'resources.accounts.custom' } });
+    ).toMatchObject({
+      spec: null,
+      config: { keyPath: 'resources.accounts.custom' },
+      surface: null,
+    });
   });
   let stepsRun: TargetCheckStep[] = [];
   let mockServerStart: MockInstance<IMockServer['start']>;
@@ -744,7 +752,7 @@ describe('TargetBuildService: README blocks type-check against the built SDK (F3
     expect(typeCheckFailures()[0]).toMatchObject({
       severity: 'error',
       target: 'typescript',
-      location: { spec: null, config: null },
+      location: { spec: null, config: null, surface: null },
     });
     expect(typeCheckFailures()[0]?.message).toContain(`README.md:${readmeLine}:`);
     expect(outcome).toMatchObject({ error: null, failedTargets: [], isFailing: true });

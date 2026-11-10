@@ -89,6 +89,7 @@ export class ReadmeExampleFitService {
         location: {
           spec: null,
           config: examplesLocation ?? { file: configDocument.path, ...documentStart, keyPath },
+          surface: null,
         },
         target: null,
         fix: `Set ${keyPath} to an endpoint of a ${rule.methodKind} method.`,

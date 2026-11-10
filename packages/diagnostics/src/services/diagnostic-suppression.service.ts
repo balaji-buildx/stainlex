@@ -2,12 +2,20 @@ import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum.js';
 import { SuppressionKind } from '../enums/suppression-kind.enum.js';
 import type { IDiagnostic } from '../interfaces/i-diagnostic.js';
 import type { IDiagnosticDefinition } from '../interfaces/i-diagnostic-definition.js';
+import type { ISurfaceLocation } from '../interfaces/i-surface-location.js';
 import type { ISuppressionRule } from '../interfaces/i-suppression-rule.js';
 import type { ISuppressionScope } from '../interfaces/i-suppression-scope.js';
 import { DiagnosticCollector } from './diagnostic-collector.service.js';
 
 /** A spec JSON pointer starts with this; a config key path never does. */
 const jsonPointerPrefix = '/';
+
+/**
+ * `<target>:<symbol>`, the form of a surface acknowledgement (F41, stainlex-own, UNCONFIRMED). The
+ * target is a plain name; a key path whose quoted token holds a colon has a dot or quote before it,
+ * so it never reads as this form.
+ */
+const surfaceLocationPattern = /^([\w-]+):(\S.*)$/;
 
 /**
  * Applies the `diagnostics.ignored` rules to a run's final diagnostics (F4, P6).
@@ -71,9 +79,17 @@ export class DiagnosticSuppressionService {
     if (rule.kind === SuppressionKind.target) {
       return diagnostic.target === rule.value;
     }
-    return rule.value.startsWith(jsonPointerPrefix)
-      ? this.isWithin(diagnostic.location.spec?.jsonPointer, rule.value, jsonPointerPrefix)
+    if (rule.value.startsWith(jsonPointerPrefix)) {
+      return this.isWithin(diagnostic.location.spec?.jsonPointer, rule.value, jsonPointerPrefix);
+    }
+    return surfaceLocationPattern.test(rule.value)
+      ? this.isSurfaceSymbol(rule.value, diagnostic.location.surface)
       : this.isWithinKeyPath(diagnostic.location.config?.keyPath, rule.value);
+  }
+
+  /** Tells whether a `<target>:<symbol>` value names exactly the diagnostic's surface symbol. */
+  private isSurfaceSymbol(value: string, surface: ISurfaceLocation | null): boolean {
+    return surface !== null && value === `${surface.target}:${surface.symbol}`;
   }
 
   /** Tells whether a pointer is the ancestor or a descendant-or-equal of the rule's pointer. */
@@ -94,7 +110,7 @@ export class DiagnosticSuppressionService {
       code: 'Config/UnusedIgnore',
       severity: DiagnosticSeverity.note,
       message: `The diagnostics.ignored entry for ${rule.code}${this.describeScope(rule)} matches no diagnostic.`,
-      location: { spec: null, config: rule.ruleLocation },
+      location: { spec: null, config: rule.ruleLocation, surface: null },
       target: null,
       fix: 'Remove the entry if it is no longer needed.',
     };

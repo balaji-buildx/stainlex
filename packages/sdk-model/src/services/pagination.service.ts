@@ -296,7 +296,7 @@ export class PaginationService {
       ({ resourceKeyTokens, name }) =>
         name === method.name && resourceKeyTokens.join('\n') === resourceTokens.join('\n'),
     );
-    const location = specMethod?.location ?? { spec: null, config: null };
+    const location = specMethod?.location ?? { spec: null, config: null, surface: null };
     return {
       paginated: specMethod?.declaration.paginated,
       methodLocation: location,

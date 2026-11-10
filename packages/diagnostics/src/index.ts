@@ -16,6 +16,7 @@ export type { IEmptyMapping } from './interfaces/i-empty-mapping.js';
 export type { IFixOperation } from './interfaces/i-fix-operation.js';
 export type { IFixPatch } from './interfaces/i-fix-patch.js';
 export type { ISpecLocation } from './interfaces/i-spec-location.js';
+export type { ISurfaceLocation } from './interfaces/i-surface-location.js';
 export type { ISuppressionRule } from './interfaces/i-suppression-rule.js';
 export type { ISuppressionScope } from './interfaces/i-suppression-scope.js';
 export { DiagnosticCollector } from './services/diagnostic-collector.service.js';

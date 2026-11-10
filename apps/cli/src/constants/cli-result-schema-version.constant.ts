@@ -8,5 +8,8 @@
  *
  * Version 2 (M3 task 231, ruling OM-5): a diagnostic may carry `patch` (F4), which the closed v1
  * diagnostic schema refuses.
+ *
+ * Version 3 (M6 task 543): a diagnostic's location carries `surface` (F41), which the closed v2
+ * diagnostic schema refuses.
  */
-export const cliResultSchemaVersion = 2;
+export const cliResultSchemaVersion = 3;

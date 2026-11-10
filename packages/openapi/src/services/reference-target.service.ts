@@ -138,7 +138,7 @@ export class ReferenceTargetService {
   private reportNotFound(context: IBundleContext, run: IBundleRun, message: string): null {
     this.parts.specDiagnosticService.reportReferenceNotFound(
       run.collector,
-      { spec: this.locateReference(context), config: null },
+      { spec: this.locateReference(context), config: null, surface: null },
       message,
     );
     return null;

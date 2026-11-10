@@ -17,7 +17,7 @@ const ruleLocation = { file: 'stainless.yml', line: 30, column: 5, keyPath: 'dia
 function diagnostic(
   code: string,
   severity: DiagnosticSeverity,
-  where: { jsonPointer?: string; keyPath?: string; target?: string } = {},
+  where: { jsonPointer?: string; keyPath?: string; target?: string; symbol?: string } = {},
 ): IDiagnostic {
   return {
     code,
@@ -32,6 +32,10 @@ function diagnostic(
         where.keyPath === undefined
           ? null
           : { file: 'stainless.yml', line: 2, column: 1, keyPath: where.keyPath },
+      surface:
+        where.target === undefined || where.symbol === undefined
+          ? null
+          : { target: where.target, symbol: where.symbol },
     },
     target: where.target ?? null,
     fix: null,
@@ -39,7 +43,7 @@ function diagnostic(
 }
 
 function rule(code: string, kind: SuppressionKind, value: string | null): ISuppressionRule {
-  return { code, kind, value, target: null, ruleLocation };
+  return { code, kind, value, target: null, reason: null, ruleLocation };
 }
 
 describe('DiagnosticSuppressionService', () => {
@@ -185,5 +189,78 @@ describe('DiagnosticSuppressionService', () => {
     );
 
     expect(kept.map((entry) => entry.code)).toEqual(['Model/NotFound', 'Config/UnusedIgnore']);
+  });
+
+  describe('a surface acknowledgement (F41, stainlex-own)', () => {
+    const surfaceRule = rule(
+      'Breaking/SurfaceChanged',
+      SuppressionKind.location,
+      'typescript:Client.messages.create',
+    );
+    const create = diagnostic('Breaking/SurfaceChanged', DiagnosticSeverity.error, {
+      target: 'typescript',
+      symbol: 'Client.messages.create',
+    });
+
+    it('suppresses that symbol of that target and no other', () => {
+      const otherSymbol = diagnostic('Breaking/SurfaceChanged', DiagnosticSeverity.error, {
+        target: 'typescript',
+        symbol: 'Client.messages.list',
+      });
+      const otherTarget = diagnostic('Breaking/SurfaceChanged', DiagnosticSeverity.error, {
+        target: 'python',
+        symbol: 'Client.messages.create',
+      });
+
+      const kept = service.apply([create, otherSymbol, otherTarget], [surfaceRule], completeRun);
+
+      expect(kept).toEqual([otherSymbol, otherTarget]);
+    });
+
+    it('does not suppress another code at that symbol', () => {
+      const unreadable = diagnostic('Breaking/SurfaceUnreadable', DiagnosticSeverity.error, {
+        target: 'typescript',
+        symbol: 'Client.messages.create',
+      });
+
+      const kept = service.apply([unreadable], [surfaceRule], completeRun);
+
+      expect(kept.map((entry) => entry.code)).toEqual([
+        'Breaking/SurfaceUnreadable',
+        'Config/UnusedIgnore',
+      ]);
+    });
+
+    it('is not read as a config key path when the diagnostic has no surface', () => {
+      const atConfig = diagnostic('Breaking/SurfaceChanged', DiagnosticSeverity.error, {
+        keyPath: 'typescript:Client.messages.create',
+      });
+
+      expect(service.apply([atConfig], [surfaceRule], completeRun)).toContainEqual(atConfig);
+    });
+
+    it('an acknowledgement keyed on an alias path matches no change, so it is reported unused', () => {
+      const aliasRule = rule(
+        'Breaking/SurfaceChanged',
+        SuppressionKind.location,
+        'typescript:Message.create',
+      );
+
+      const kept = service.apply([create], [aliasRule], completeRun);
+
+      expect(kept.map((entry) => entry.code)).toEqual([
+        'Breaking/SurfaceChanged',
+        'Config/UnusedIgnore',
+      ]);
+      expect(kept.at(-1)?.message).toBe(
+        'The diagnostics.ignored entry for Breaking/SurfaceChanged at typescript:Message.create matches no diagnostic.',
+      );
+    });
+
+    it('a rule left unmatched once the baseline moves gives Config/UnusedIgnore', () => {
+      expect(service.apply([], [surfaceRule], completeRun).map((entry) => entry.code)).toEqual([
+        'Config/UnusedIgnore',
+      ]);
+    });
   });
 });

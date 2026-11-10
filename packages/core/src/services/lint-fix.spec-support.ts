@@ -45,7 +45,11 @@ export function createPatchedRun(
     code: 'Config/DefaultApplied',
     severity: DiagnosticSeverity.note,
     message: 'a fixable finding',
-    location: { spec: null, config: { file, line: 1, column: 1, keyPath: 'readme' } },
+    location: {
+      spec: null,
+      config: { file, line: 1, column: 1, keyPath: 'readme' },
+      surface: null,
+    },
     target: null,
     fix: null,
     patch: anyPatch,

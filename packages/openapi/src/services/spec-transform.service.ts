@@ -177,7 +177,7 @@ export class SpecTransformService {
   ): void {
     run.collector.add({
       ...finding,
-      location: { spec: null, config: this.locate(run.configPositions, keyPath) },
+      location: { spec: null, config: this.locate(run.configPositions, keyPath), surface: null },
       target: null,
     });
   }

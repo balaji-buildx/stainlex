@@ -169,7 +169,7 @@ describe('ReadmeBlockCheckService (F34, Gate TS-6, OD-61)', () => {
       { code: 'ReadmeExample/TypeCheckFailed', severity: 'error', target: 'typescript' },
       { code: 'ReadmeExample/TypeCheckFailed', severity: 'error', target: 'typescript' },
     ]);
-    expect(failures[0]?.location).toEqual({ spec: null, config: null });
+    expect(failures[0]?.location).toEqual({ spec: null, config: null, surface: null });
     expect(failures[0]?.message).toBe(
       "README block 2 (Retries) does not type-check: README.md:10:23 TS2339 Property 'nope' does not exist on type 'Accounts'.; README.md:9:32 TS2345 Argument of type 'string' is not assignable to parameter of type 'number'. Type 'string' is not assignable to type 'number'.",
     );

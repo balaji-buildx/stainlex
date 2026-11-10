@@ -373,7 +373,7 @@ export class UnhonouredKeyReportService {
     const [section, targetName] = this.keyPathService.parse(keyPath);
     return {
       ...finding,
-      location: { spec: null, config: document.positions.positionOf(keyPath) },
+      location: { spec: null, config: document.positions.positionOf(keyPath), surface: null },
       target: section === targetsSection && targetName !== undefined ? targetName : null,
     };
   }

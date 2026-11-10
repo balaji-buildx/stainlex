@@ -155,6 +155,7 @@ export class WorkspaceRelativePathService {
       location: {
         spec: spec && { ...spec, file: this.toRelativePath(spec.file, root) },
         config: config && { ...config, file: this.toRelativePath(config.file, root) },
+        surface: null,
       },
       fix:
         diagnostic.fix === null ? null : this.toRelativeText(diagnostic.fix, locationFiles, scope),

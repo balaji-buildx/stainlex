@@ -318,7 +318,7 @@ export class WorkspaceDiscoveryService {
       code: 'Migration/AmbiguousConfigFile',
       severity: DiagnosticSeverity.fatal,
       message: `${toPosixPath(directory)} holds more than one config file (${candidates.join(', ')}), and stainlex will not pick one silently.`,
-      location: { spec: null, config: null },
+      location: { spec: null, config: null, surface: null },
       target: null,
       fix: 'Delete all but one, or name the one to use with --config.',
     });

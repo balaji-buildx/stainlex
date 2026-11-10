@@ -31,7 +31,7 @@ export const diagnosticSchema: JSONSchemaType<IDiagnostic> = {
     location: {
       type: 'object',
       additionalProperties: false,
-      required: ['spec', 'config'],
+      required: ['spec', 'config', 'surface'],
       properties: {
         spec: {
           anyOf: [
@@ -62,6 +62,17 @@ export const diagnosticSchema: JSONSchemaType<IDiagnostic> = {
                 column: position,
                 keyPath: { type: 'string' },
               },
+            },
+          ],
+        },
+        surface: {
+          anyOf: [
+            nullValueSchema,
+            {
+              type: 'object',
+              additionalProperties: false,
+              required: ['target', 'symbol'],
+              properties: { target: { type: 'string' }, symbol: { type: 'string' } },
             },
           ],
         },

@@ -120,6 +120,7 @@ function expectRefused(outcome: IBoundaryLoad, rootPath: string): void {
           jsonPointer: '/components/schemas/Shared/$ref',
         },
         config: null,
+        surface: null,
       },
     },
   ]);
