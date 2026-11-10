@@ -1,0 +1,110 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { computeCacheKey, markSeeded, parsePins, requireSeeded } from './lib/seed-cache.mjs';
+import {
+  planGoSeed,
+  renderScratchGoMod,
+  requireGoModuleCache,
+  seedCommand as goSeedCommand,
+} from './seed-go-modules.mjs';
+import {
+  planPythonSeed,
+  requirePythonWheelhouse,
+  seedCommand as pythonSeedCommand,
+} from './seed-python-wheelhouse.mjs';
+
+const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
+
+describe('parsePins and computeCacheKey', () => {
+  it('skips comments and blank lines, and keeps file order', () => {
+    expect(parsePins('# note\n\na==1\r\n  b==2  \n')).toEqual(['a==1', 'b==2']);
+  });
+
+  it('is a stable SHA-256 that ignores order and changes with any pin', () => {
+    const key = computeCacheKey(['a==1', 'b==2']);
+    expect(key).toMatch(/^[0-9a-f]{64}$/u);
+    expect(computeCacheKey(['b==2', 'a==1'])).toBe(key);
+    expect(computeCacheKey(['a==1', 'b==3'])).not.toBe(key);
+  });
+});
+
+describe('planPythonSeed', () => {
+  const plan = planPythonSeed(repositoryRoot);
+
+  it('pins pydantic v1 and v2 separately, downloading each pin on its own', () => {
+    const pins = plan.downloadCommands.map((step) => step.args.at(-1));
+    expect(pins).toContain('pydantic==2.12.5');
+    expect(pins).toContain('pydantic==1.10.26');
+    expect(plan.downloadCommands.every((step) => step.args.includes('--no-deps'))).toBe(true);
+  });
+
+  it('downloads into .cache/wheelhouse and installs offline from it', () => {
+    expect(plan.wheelhouseDirectory).toBe(join(repositoryRoot, '.cache/wheelhouse'));
+    expect(plan.installFlags).toEqual([
+      '--offline',
+      '--no-index',
+      '--find-links',
+      plan.wheelhouseDirectory,
+    ]);
+    expect(plan.cacheKey).toMatch(/^[0-9a-f]{64}$/u);
+  });
+});
+
+describe('planGoSeed', () => {
+  const plan = planGoSeed(repositoryRoot);
+
+  it('renders the pins as a scratch go.mod', () => {
+    expect(renderScratchGoMod(['example.com/m@v1.2.3'])).toBe(
+      'module stainlex.invalid/seed\n\ngo 1.24.0\n\nrequire (\n\texample.com/m v1.2.3\n)\n',
+    );
+    expect(plan.scratchGoMod).toContain('\tgithub.com/tidwall/gjson v1.18.0\n');
+  });
+
+  it('serves the offline build from a file URL proxy over the repo-local cache', () => {
+    const { GOPROXY: proxy, ...rest } = plan.offlineEnv;
+    expect(proxy).toMatch(/^file:\/\/\/.+\/\.cache\/gomod\/cache\/download$/u);
+    expect(rest).toEqual({
+      GOMODCACHE: join(repositoryRoot, '.cache/gomod'),
+      GOSUMDB: 'off',
+      GOFLAGS: '-mod=mod',
+    });
+  });
+});
+
+describe('an offline miss', () => {
+  let cacheDirectory: string;
+
+  beforeEach(() => {
+    cacheDirectory = mkdtempSync(join(tmpdir(), 'stainlex-seed-spec-'));
+  });
+
+  afterEach(() => {
+    rmSync(cacheDirectory, { recursive: true, force: true });
+  });
+
+  it('names the seed command when the cache is empty or was seeded for another key', () => {
+    expect(() => requireSeeded(cacheDirectory, 'key-a', 'pnpm seed:x')).toThrow(/`pnpm seed:x`/u);
+    mkdirSync(cacheDirectory, { recursive: true });
+    markSeeded(cacheDirectory, 'key-b');
+    expect(() => requireSeeded(cacheDirectory, 'key-a', 'pnpm seed:x')).toThrow(/key-a/u);
+  });
+
+  it('passes once the cache holds the key', () => {
+    writeFileSync(join(cacheDirectory, 'unrelated'), '');
+    markSeeded(cacheDirectory, 'key-a');
+    expect(() => requireSeeded(cacheDirectory, 'key-a', 'pnpm seed:x')).not.toThrow();
+  });
+
+  it('is what the Python and Go requirers raise, without any network call', () => {
+    const emptyRoot = join(cacheDirectory, 'repo');
+    mkdirSync(join(emptyRoot, 'tools/seeds'), { recursive: true });
+    writeFileSync(join(emptyRoot, 'tools/seeds/python-wheels.txt'), 'httpx==0.28.1\n');
+    writeFileSync(join(emptyRoot, 'tools/seeds/go-modules.txt'), 'example.com/m@v1.0.0\n');
+    expect(() => requirePythonWheelhouse(emptyRoot)).toThrow(pythonSeedCommand);
+    expect(() => requireGoModuleCache(emptyRoot)).toThrow(goSeedCommand);
+  });
+});

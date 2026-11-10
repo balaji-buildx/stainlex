@@ -6,6 +6,8 @@ export interface ISeedCommand {
   readonly args: string[];
   /** The directory it runs in. */
   readonly cwd: string;
+  /** Environment variables added to the calling process's. */
+  readonly env?: ISeedEnvironment;
 }
 
 /** What `tools/seed-sdk-store.mjs` will do, decided without running anything. */
@@ -20,4 +22,41 @@ export interface ISeedPlan {
   readonly buildCommand: ISeedCommand;
   /** Installs the SDK's dependencies with its own bootstrap, online. */
   readonly installCommand: ISeedCommand;
+}
+
+/** Environment variables a seed command adds to the calling process's: name to value. */
+export type ISeedEnvironment = Readonly<Record<string, string>>;
+
+/** A parsed pin list and the cache key it hashes to. */
+export interface ISeedPins {
+  /** The pins, in file order. */
+  readonly pins: string[];
+  /** The SHA-256 of the sorted pins. */
+  readonly cacheKey: string;
+}
+
+/** What `tools/seed-python-wheelhouse.mjs` will do, decided without running anything. */
+export interface IPythonSeedPlan {
+  /** The wheelhouse, `.cache/wheelhouse/`. */
+  readonly wheelhouseDirectory: string;
+  /** The hash of the pin list; the wheelhouse is current when its marker holds this. */
+  readonly cacheKey: string;
+  /** One pip download per pin, online. */
+  readonly downloadCommands: readonly ISeedCommand[];
+  /** The flags every offline `uv pip install` adds to resolve from the wheelhouse only. */
+  readonly installFlags: readonly string[];
+}
+
+/** What `tools/seed-go-modules.mjs` will do, decided without running anything. */
+export interface IGoSeedPlan {
+  /** The repo-local `GOMODCACHE`, `.cache/gomod/`. */
+  readonly moduleCacheDirectory: string;
+  /** The hash of the pin list; the cache is current when its marker holds this. */
+  readonly cacheKey: string;
+  /** The `go.mod` of the scratch module the seed downloads. */
+  readonly scratchGoMod: string;
+  /** The environment of the online `go mod download`. */
+  readonly downloadEnv: ISeedEnvironment;
+  /** The environment of every offline Go command: the file-URL proxy, no sumdb, `-mod=mod`. */
+  readonly offlineEnv: ISeedEnvironment;
 }

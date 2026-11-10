@@ -15,3 +15,6 @@ test/benchmark/.tmp/
 packages/conformance/.fixtures/
 
 __pycache__/
+
+# The offline seeds for Python wheels and Go modules (pnpm seed:python, pnpm seed:go).
+.cache/
