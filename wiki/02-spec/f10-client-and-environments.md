@@ -264,3 +264,6 @@ Every other runtime feature reads its settings from the client this feature buil
 **Applies:** [P4, P6, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass as the conformance scenarios `f10-acceptance-1-a` to `-5` (`packages/conformance/scenarios/client/`), in the M2b and M2c proof runs ([parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15). The option refusal kinds this page names stay refused and are phase 2 (OD-62, [pending work](../05-roadmap/pending-work.md) §2).
+
+**2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
+- The option refusal kinds this page names (including `nonStringEnvironmentOption`): **phase 3.** No bannered SDK read shows a shape for any of them, and no spec was paired with an output.

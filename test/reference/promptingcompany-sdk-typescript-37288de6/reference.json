@@ -1,0 +1,58 @@
+{
+  "tests": {
+    "repository": "promptingcompany/sdk-typescript",
+    "commit": "37288de6ac3a7a22701c05a5c1bb235fe64d4662",
+    "cacheDirectory": "promptingcompany-sdk-typescript-37288de6-source",
+    "include": [
+      "^src/(client|index)[.]ts$",
+      "^src/internal/request-options[.]ts$",
+      "^src/resources/[^/]+[.]ts$",
+      "^package[.]json$",
+      "^[.]stats[.]yml$",
+      "^README[.]md$",
+      "^api[.]md$"
+    ],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "23a033d4b3360089042f81371bc20290e1e995b12188d05e83453f196b25c805"
+      },
+      {
+        "path": "README.md",
+        "sha256": "cfd6d2a0fd7aacee0538e8d1f63bdb4d6cb782e8b1db0fc308106e555cd545cc"
+      },
+      {
+        "path": "api.md",
+        "sha256": "a0786892b20fa77d0b65a0dd1b1dcce8ca80ed894604f2e3ccc6f24483a14ed4"
+      },
+      {
+        "path": "package.json",
+        "sha256": "1cefdc01ebafe1e8f0e12c808cbccfa43f6f765f161c5a3e7bbf41bb0ee3f550"
+      },
+      {
+        "path": "src/client.ts",
+        "sha256": "c246dc19adf1a184394552011027d468f13eaf5931999c8c7e6ca9f047b4d7c2"
+      },
+      {
+        "path": "src/index.ts",
+        "sha256": "60679039a16855ff9706f9afdea95be49b5a61d77eab465797ff0b5fade24e80"
+      },
+      {
+        "path": "src/internal/request-options.ts",
+        "sha256": "b256d8fdf6fb9f947fc2de6dac64c03cd1ec8a72ac97a6a1c2ea2ef318a5a9f8"
+      },
+      {
+        "path": "src/resources/document.ts",
+        "sha256": "6d08c3e4572335745036cf78ab7f5c8c964bd175d3de99767fa5aaf404a2cbcd"
+      },
+      {
+        "path": "src/resources/index.ts",
+        "sha256": "c914ba0810e88624905093aeac1423282d139d7fec60c9772d4623ea22372bee"
+      },
+      {
+        "path": "src/resources/v1.ts",
+        "sha256": "15fef40636b55633d7bce660c7b6968e43d2ab4db218518ee85aa630eb756ed3"
+      }
+    ]
+  }
+}

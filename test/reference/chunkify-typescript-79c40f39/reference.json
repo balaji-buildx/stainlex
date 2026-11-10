@@ -1,0 +1,90 @@
+{
+  "tests": {
+    "repository": "chunkifydev/chunkify-typescript",
+    "commit": "79c40f39bfbe8915515257fea905ff8699482ee2",
+    "cacheDirectory": "chunkify-typescript-79c40f39-source",
+    "include": [
+      "^src/(client|index)[.]ts$",
+      "^src/internal/request-options[.]ts$",
+      "^src/resources/[^/]+[.]ts$",
+      "^package[.]json$",
+      "^[.]stats[.]yml$",
+      "^README[.]md$",
+      "^api[.]md$"
+    ],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "38fec36fb27cb9bf524ef10529dfe1dd614c3750530ac11976406bb7cff042ad"
+      },
+      {
+        "path": "README.md",
+        "sha256": "382547b23575f38125aa2fa9c058427e604d2d66b189bf76e844a9196ca181ca"
+      },
+      {
+        "path": "api.md",
+        "sha256": "baf665424ebbd017da3ff613568fa1828f38c757c0c745c2f73e9f789ab1d7e0"
+      },
+      {
+        "path": "package.json",
+        "sha256": "0542cac4c28c8432e24c97750d129e57f741687591e1204a4d803950483946c2"
+      },
+      {
+        "path": "src/client.ts",
+        "sha256": "b69e828462ac10284e50fca6841618b1b8b27f2afc1a96ae615069c7c71925a9"
+      },
+      {
+        "path": "src/index.ts",
+        "sha256": "e8b0bdc0ae4113f0e21b49427c4da11bd636257631a25420f1531f1ceb3c5df3"
+      },
+      {
+        "path": "src/internal/request-options.ts",
+        "sha256": "e9ad0a514c4b15a1031b35f2595c6ba50d86f1f6b6282476877a918587ce9308"
+      },
+      {
+        "path": "src/resources/files.ts",
+        "sha256": "0236bd1492b22aebafc9446dac20b6313fb9c69ce880e5a6e878f9ca68cb1274"
+      },
+      {
+        "path": "src/resources/index.ts",
+        "sha256": "18000302490a60df41e062466d30f42ca6bcc3f0f2ad059b8a37a0cf2aaa9bec"
+      },
+      {
+        "path": "src/resources/jobs.ts",
+        "sha256": "a4d33bbbf22412a0d8f1eb5d75894c13b8a7f117f06139b32c022ea1016482f4"
+      },
+      {
+        "path": "src/resources/notifications.ts",
+        "sha256": "b27a0e3dfa60f33103e90070eedf54c3f31229a216ec07f073c08fd6b6983680"
+      },
+      {
+        "path": "src/resources/projects.ts",
+        "sha256": "c26ebabc5fc1016fa1fa96afe35f44c6720f09205361898a157906beec980d83"
+      },
+      {
+        "path": "src/resources/shared.ts",
+        "sha256": "716c322a272268dd5b84383114915f189f6ee0e162affac8d667c3e7b56f76fd"
+      },
+      {
+        "path": "src/resources/sources.ts",
+        "sha256": "15cdc51a0bb9ba953b1213541739be999d9cbbd62851d0f20e313a8f20652fa3"
+      },
+      {
+        "path": "src/resources/storages.ts",
+        "sha256": "7f27b5d45cfdb1805b43d02a1e5159d1fcf6431a8ff613c3ab94ec6c14b6b2d8"
+      },
+      {
+        "path": "src/resources/tokens.ts",
+        "sha256": "8c68db729015b5477e0e44c17c00a5ba7a7ba5a58e0aa289f828fd06ed8e537e"
+      },
+      {
+        "path": "src/resources/uploads.ts",
+        "sha256": "b98433c7ee23c017df5ea1c68a388d25cacc6d517575c9ee4e56c40db8288827"
+      },
+      {
+        "path": "src/resources/webhooks.ts",
+        "sha256": "91c8018caf1da8d3ad874e57c93a5c580e94a1d883ce87603167e7bcda5e21e8"
+      }
+    ]
+  }
+}

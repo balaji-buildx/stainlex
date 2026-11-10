@@ -1713,6 +1713,9 @@ own form for a deprecated parameter is UNCONFIRMED (D38), so no per-target or po
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass (`f6-acceptance-1` to `-5`). The followed-`$ref` response-kind heuristic is ratified (task 234, above); the renamed positional path field is tested through `renderPath` (commit `8035f7c5`); `custom: true` belongs to [F37](f37-custom-code-preservation.md) (phase 2) and does not hold F6 (ruling M74).
 
+**2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
+- Row 25 (a parameter's own `x-stainless-skip`, reported `Config/NotYetHonoured`): **phase 3.** The docs name the key, but no generated output paired with a spec shows a skipped parameter. The warning stays.
+
 <!-- source: 02-spec/f07-models-and-naming.md -->
 
 ## F7 — Models, naming and normalisation
@@ -2062,6 +2065,9 @@ for them. The rule is stainlex's own, UNCONFIRMED against Stainless.
 - `X`/`XParam` (40 rows): PARTIAL, with a contradiction (R4 §2). One schema used on both sides gives a Param twin in CF (`policies.ts:893,910`) and none in AN. Nobody should build "both-sided means Param". Owner: phase 3.
 - `param_model` and `force_params_generation`: NO SOURCE (R4 §4). Owner: phase 3.
 - `nested-deprecated-model-alias` (2 rows): hand-written, not generator output (R4 §5; AN `messages.ts:2521-2528`, added by human commit b88834fc, #706). Moved to [F37](f37-custom-code-preservation.md); dropped from F7.
+
+**2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
+- `namingOverride` and `paramVariantTypeNameClash`: **phase 3.** No generated output paired with a spec shows either (the M4 task 308 reads cover method-name scope and paginated naming, not these). The refusals stay.
 
 <!-- source: 02-spec/f08-openapi-extensions.md -->
 
@@ -2690,6 +2696,9 @@ Every other runtime feature reads its settings from the client this feature buil
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass as the conformance scenarios `f10-acceptance-1-a` to `-5` (`packages/conformance/scenarios/client/`), in the M2b and M2c proof runs ([parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15). The option refusal kinds this page names stay refused and are phase 2 (OD-62, [pending work](../05-roadmap/pending-work.md) §2).
 
+**2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
+- The option refusal kinds this page names (including `nonStringEnvironmentOption`): **phase 3.** No bannered SDK read shows a shape for any of them, and no spec was paired with an output.
+
 <!-- source: 02-spec/f11-authentication.md -->
 
 ## F11 — Authentication
@@ -3033,6 +3042,12 @@ source supports one (UNCONFIRMED).
 - `duplicateAuthHeader`: **provenance check failed, so the row is re-owned.** R5 §10 reads openai-node `src/client.ts` at b7fe31a0 (release 7.55.0, 2026-11-10). That file's banner reads "generated from our OpenAPI spec by Castiron", not Stainless, and its commit post-dates the Castiron switch (2026-08-12), so it never counts. Owner: phase 3. A lead for that re-check, not a verdict: `src/client.ts` at v7.0.0 (cf810ed5, release commit 2026-07-27) carries the Stainless banner, mentions `adminAPIKeyAuth` and defaults `options.__security ?? { bearerAuth: true }`; it was not read for the full rule.
 - An `http` scheme's `Authorization` as a client-managed header: PARTIAL (R5 §10; AN `client.ts:452-495`). The evidence shows omit-by-null and override-by-header, not the method-parameter question. Owner: phase 3.
 - `disable_base64` on a non-basic scheme: PARTIAL, schema only (R5 §10; the docs list it under basic only). No generated basic-auth SDK found. Owner: phase 3.
+
+**2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
+- `duplicateAuthHeader` (ON-5): **ADMITTED, M5c task 508.** openai-node v7.0.0 (`cf810ed5`, 2026-07-27) `src/client.ts` has the Stainless banner and predates the Castiron switch. Its per-endpoint `__security` mechanism came in bot commit `f711b1c0` (`client.ts:565-616@cf810ed`, `request-options.ts:80`). Its `?? { bearerAuth: true }` default (`:696,793,1176`) came from `a2573817`, a human patch re-committed by the bot, so that line is **not admitted**. Four independent bannered SDKs (Finch, keycard, chunkify, grid) each write two schemes to `Authorization` and default a request without `__security` to every scheme, in declaration order, the later replacing the earlier on a shared header. This closes the "no source supports a rule for the request without `__security`" gap in the 2026-11-10 task 235 note. Still refused: an alternative needing two same-header schemes together (no source), and the case with per-endpoint security off.
+- Cookie API key: **ADMITTED, M5c task 509**, one bannered bot-authored instance (`promptingcompany/sdk-typescript client.ts:375-380@37288de`): the credential is a client option and is sent as a header named by the cookie's name. Single source, so only that shape.
+- `ApiKeySetter`: **phase 3.** The only bannered copies are openai-node (`client.ts:250,265@cf810ed`, from human PR #1587, `51c8c022`) and anthropic-sdk-typescript (human `f09faaee`); both fail the line rule.
+- `missingCredentialOption`: **phase 3.** A refusal about stainlex config; no Stainless output to settle it.
 
 <!-- source: 02-spec/f12-retries-timeouts-idempotency.md -->
 
@@ -3484,6 +3499,9 @@ in the M2a status above. No behaviour changed.
 **2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
 
 - `continue_on_empty_items` with no stop field: PARTIAL (R5 §8; CF-TS `core/pagination.ts:31-35,134-166`). The docs give no rule for offset or page-number schemes without a stop field, so the refusal is correct and stays. Attributing OA's `NextCursorPage.hasNextPage` override to the flag is UNCONFIRMED. Owner: phase 3.
+
+**2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
+- The spec-schema `x-stainless-pagination-property` keys and T43-a (a method a scheme would page whose response is unwrapped): **phase 3.** No spec was paired with a generated SDK, so neither rule can be read from output. The refusals stay.
 
 <!-- source: 02-spec/f14-streaming-and-websockets-status.md -->
 
@@ -5048,6 +5066,9 @@ all pass against the TypeScript target:
 
 - Default query `style` and `explode`: PARTIAL (R5 §9). The docs say comma and brackets. Python's base default is repeat and brackets in all four SDKs read (CF-PY `_qs.py:26-27`), which contradicts the docs (UNCONFIRMED); Go v1's enum zero value is comma (LI-GO and OA-GO `internal/apiquery/query.go`); TS writes the configured setting. No SDK reads per-parameter `style`/`explode`. Owner: settled by W3 per language; M5a (Python) and M5b (Go) rows.
 
+**2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
+- Path, header and cookie parameters still refused (`pathParameterType`, `contentSerialisedParameter`, `headerParameterType`, cookie parameters) and the `+json` request media type: **phase 3.** No spec was paired with a generated SDK (live spec URLs return 404), and no bannered SDK read has a cookie parameter or a `+json` body. The refusals stay.
+
 <!-- source: 02-spec/f20-target-contract.md -->
 
 ## F20 — Target contract and conformance suite
@@ -5760,6 +5781,10 @@ implementation of the [target contract](f20-target-contract.md).
 - `resource-namespace-omits-model` (2): PARTIAL, observed with no rule (R4 §6; AN `messages/messages.ts:2640`). Owner: phase 3.
 - `error-type-field` (21) and `InputSchema#required` (1): hand-written (R4 §6; AN `core/error.ts:22-37` from human commit 4bf637d9, `beta/messages/messages.ts:2350` from human commit 2768590e). Moved to [F37](f37-custom-code-preservation.md); dropped from F21.
 - NDJSON request bodies (the `open_in_later_phase` entry): owner M5c (TS); see [F15](f15-file-uploads.md).
+
+**2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
+- `enable_treeshaking`: **ADMITTED, M5c task 507.** `src/tree-shakable.ts` is the same 102 lines in five independent bannered SDKs (cloudflare, together, beeper, hubspot, believe); the believe commit `e335bef3` (bot) is a clean before/after of the whole option (Base resource classes with `_key`, `BaseX` index exports, `tsc-multi.json` `pureClassAssignment`, README section, doubled generated tests).
+- The F21 refusal kinds listed in the 2026-11-08 task 116 note and the OD-71 gaps (a 3.1 sibling `description` beside a `$ref`; only the first `$ref` hop checked): **phase 3.** Each needs a spec paired with its generated output; none was paired (live spec URLs return 404), and no bannered SDK read shows the shape.
 
 <!-- source: 02-spec/f22-python.md -->
 

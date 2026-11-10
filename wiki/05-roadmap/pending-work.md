@@ -99,23 +99,23 @@ open names its owner outside M2 here:
 
 | Open row (above) | Owner | Source |
 |---|---|---|
-| F19 list or object path parameter (`pathParameterType`); `contentSerialisedParameter`; `headerParameterType` | F19 (phase 2) | OD-62 |
+| F19 list or object path parameter (`pathParameterType`); `contentSerialisedParameter`; `headerParameterType` | F19 (phase 2); task 490: owner phase 3, re-check on new evidence (M5c task 490, 2026-11-10; [pool](../07-implementation/phase-2/m5-typescript-pool-v1.md)) | OD-62 |
 | F8/F15 `x-stainless-param: false`, `excludedMediaType`, `fileInDeclaredModel` | F15 (phase 2); F8 (phase 2) for the `x-stainless-param` text | M2b task 86; TS-4; OD-62 |
 | `paginatedMultipartBody` | F15 (phase 2) | OD-62; re-owned by D86 (2026-11-10) |
-| F11 `missingCredentialOption`, `misplacedAuthKey`, `authBoundTransport`, `duplicateAuthHeader`; F10 option kinds | F11, F10 (phase 2) | OD-62 |
-| F21 kinds (`httpMethod`, `unsafeLocalName`, `intersection`, `aliasCycle`, `hiddenModel`, `excludedModelUsed`, `filePathCollision`, `clientMemberCollision`, `nestingDepth`, `duplicateParamsField`, `indexSignatureConflict`, non-omittable `emptyUnion`) | F21 (phase 2) | TS-4; OD-60; OD-72 |
-| F7 `namingOverride`; `paramVariantTypeNameClash` | F7 (phase 2) | TS-10; OD-58.2 |
+| F11 `missingCredentialOption`, `misplacedAuthKey`, `authBoundTransport`, `duplicateAuthHeader`; F10 option kinds | F11, F10 (phase 2); task 490: `duplicateAuthHeader` is built in M5c task 508, the F11 cookie API key in 509, `missingCredentialOption` and the F10 option kinds are owner phase 3, re-check on new evidence (M5c task 490, 2026-11-10; [pool](../07-implementation/phase-2/m5-typescript-pool-v1.md)) | OD-62 |
+| F21 kinds (`httpMethod`, `unsafeLocalName`, `intersection`, `aliasCycle`, `hiddenModel`, `excludedModelUsed`, `filePathCollision`, `clientMemberCollision`, `nestingDepth`, `duplicateParamsField`, `indexSignatureConflict`, non-omittable `emptyUnion`) | F21 (phase 2); task 490: owner phase 3, re-check on new evidence (M5c, 2026-11-10; [pool](../07-implementation/phase-2/m5-typescript-pool-v1.md)) | TS-4; OD-60; OD-72 |
+| F7 `namingOverride`; `paramVariantTypeNameClash` | F7 (phase 2); task 490: owner phase 3, re-check on new evidence (M5c task 490, 2026-11-10; [pool](../07-implementation/phase-2/m5-typescript-pool-v1.md)) | TS-10; OD-58.2 |
 | F35 `testValue`, `unsatisfiableComposition` | F35 (phase 2) | OD-62; task 124 |
 | F14 WebSocket kinds (`webSocketEventShape`, `webSocketTypeNameClash`, `webSocketPathParameter`) | F14 (phase 2) | OD-62; re-owned by D86 and OM-1 (task 232, 2026-11-10) |
 | F14 `streamingMethodShape` refusals (a dual-mode JSON Lines stream, a dual-mode method with a non-JSON or unwrapped non-streaming response, a non-boolean `param_discriminator`, a paginated stream) | F14 (phase 2) | task 240 (2026-11-10): no M3 task builds it and no source shows the shape; owner text in `unwritable-shape-owners.constant.ts` updated; OM-6 |
 | F14 WebSocket upgrade rejected with 401 under OAuth2 does not invalidate or replay the token (was `M3, F14 and F11`, pending-work-m2b-close.md) | F14 (phase 2) | OM-7 (task 240, 2026-11-10): no M3 task owns it and no source shows Stainless's WebSocket auth replay |
 | F13 spec-schema pagination keys | F13 (phase 2) | OD-7; re-owned by D86 (task 234) |
 | F10-F19 and F20 close: F20 acceptance 3 and 4 evidence check; runtime matrix gaps (Bun, Deno, Node 18, now Node 20 by D96); the Bun `f15-acceptance-5` stall | M3 (F20, F21) | OD-74; D72; F20 and F21 status notes |
-| F18 `.asResponse()` and `_thenUnwrap`; F19 `+json` request body media type; F11 non-Latin-1 basic credential and `disable_base64`; F11 row 21; F6 response-kind heuristic; F6/F7 row 25; F13 T43-a and `continue_on_empty_items`; F7 `param_model` helpers and `force_params_generation`; F7 row 16 | Each feature's own phase 2 (F18, F19, F11, F6, F13, F7) | OD-76 (replaces "unassigned", 2026-11-08) |
+| F18 `.asResponse()` and `_thenUnwrap`; F19 `+json` request body media type; F11 non-Latin-1 basic credential and `disable_base64`; F11 row 21; F6 response-kind heuristic; F6/F7 row 25; F13 T43-a and `continue_on_empty_items`; F7 `param_model` helpers and `force_params_generation`; F7 row 16 | Each feature's own phase 2 (F18, F19, F11, F6, F13, F7); task 490: F19 `+json`, F6/F7 row 25 and F13 T43-a are owner phase 3, re-check on new evidence (M5c task 490, 2026-11-10; [pool](../07-implementation/phase-2/m5-typescript-pool-v1.md)) | OD-76 (replaces "unassigned", 2026-11-08) |
 | `lint --watch --format jsonl` | F42 (phase 2) | OD-76 |
 | `Unsupported/ConstantNotEmitted` | F8 (phase 2) | OD-76 |
 | The composition-root duplicates | M3, close-the-phase cleanup | OD-76 |
-| The OD-71 known gaps | F21 (phase 2) | OD-76 |
+| The OD-71 known gaps | F21 (phase 2); task 490: owner phase 3, re-check on new evidence (M5c task 490, 2026-11-10; [pool](../07-implementation/phase-2/m5-typescript-pool-v1.md)); `enable_treeshaking` is built in M5c task 507 | OD-76 |
 | F15 `nonJsonRequestBody`: NDJSON and JSONL request bodies (5 Cloudflare methods at the M2c benchmark re-run; added 2026-11-08) | F15 (phase 2) | M2-Q22; M1b benchmark page; re-owned to phase 2 by D86 (2026-11-10) |
 | F7 a declared model named like a sub-resource class (a model `Cards` beside `accounts.cards`): the build fails at `tsc` with no diagnostic, because resource class names are not in `claimedTypeNames`. Not new, but M3 task 223a's sub-resource re-exports (`Accounts.Cards = CardsAPI.Cards;`, `export import Cards = …` in the parent namespace) add break sites. A fixture is in the task 223a review, item I-3 (added 2026-11-10) | F7 (phase 2) | D38; M3 task 223a review I-3 |
 

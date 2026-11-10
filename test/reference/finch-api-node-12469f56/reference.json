@@ -1,0 +1,98 @@
+{
+  "tests": {
+    "repository": "Finch-API/finch-api-node",
+    "commit": "12469f5664ef21938beae87bd045a6885a4bf405",
+    "cacheDirectory": "finch-api-node-12469f56-source",
+    "include": [
+      "^src/(client|index)[.]ts$",
+      "^src/internal/request-options[.]ts$",
+      "^src/resources/[^/]+[.]ts$",
+      "^package[.]json$",
+      "^[.]stats[.]yml$",
+      "^README[.]md$",
+      "^api[.]md$"
+    ],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "c999a6e44d099eaf0f4e0b39bd8d53b87b10edc8d9b9bc47c36a8eacbd8de68b"
+      },
+      {
+        "path": "README.md",
+        "sha256": "dd0bfa8a1fe2b6a81a06938a2cc207b551dc115e79f25f2538c99fa437895fc6"
+      },
+      {
+        "path": "api.md",
+        "sha256": "77e68d832f04e5eaf40c19134e4a87ce3e0c2cf3c7766d751edf1697f89eb226"
+      },
+      {
+        "path": "package.json",
+        "sha256": "10f32bb79cb09962d448ef187e15de24fddf57e1445c57a7f21da520454e9d55"
+      },
+      {
+        "path": "src/client.ts",
+        "sha256": "9382adb054df06fdeb921053812a5234e454cee17a8403b9b6de0094db9c18b4"
+      },
+      {
+        "path": "src/index.ts",
+        "sha256": "1c86619add19be888ac72481d95add4f81913b1f3d12a58cefe285ebac0dd42d"
+      },
+      {
+        "path": "src/internal/request-options.ts",
+        "sha256": "3d3d8e8c4525bbc200275dac7c423bf63c8f57add665b4cc49c6ac6f1c493178"
+      },
+      {
+        "path": "src/resources/access-tokens.ts",
+        "sha256": "0cc5521104cdac507cbbb2344c58918a1a65b3f26f857a5932b3d2eb07417c6a"
+      },
+      {
+        "path": "src/resources/account.ts",
+        "sha256": "fc3276a8672f1200e7c0569a3d12ce0aaee9403cae7425d97f5db6866ce05292"
+      },
+      {
+        "path": "src/resources/connect.ts",
+        "sha256": "8a2568853afd439cc62c941ff2d9567cc1763d6b130766135e7f0a94982a10a4"
+      },
+      {
+        "path": "src/resources/hris.ts",
+        "sha256": "dc15df3b06ee338df6edae9683c6d860a1c372290fea56c494eca2259e098abc"
+      },
+      {
+        "path": "src/resources/index.ts",
+        "sha256": "e8885cbcffb80c1305bb2f3b3b81c0df29b1ba01332c9e0ffcc955aaacbe7df5"
+      },
+      {
+        "path": "src/resources/jobs.ts",
+        "sha256": "a4d33bbbf22412a0d8f1eb5d75894c13b8a7f117f06139b32c022ea1016482f4"
+      },
+      {
+        "path": "src/resources/payroll.ts",
+        "sha256": "4417ebfb9079bada37ade2afa311bbb397e98f06a13d63a3a39cbae700a4c403"
+      },
+      {
+        "path": "src/resources/providers.ts",
+        "sha256": "5e96e0644af6c0f2ada88c830f0e7ee8fe5961ad1830fb7839f22baa2565e992"
+      },
+      {
+        "path": "src/resources/request-forwarding.ts",
+        "sha256": "e0ef227677b1b60643f7d164c779e03ecd1d6d8471871e8896ca503eb24effa8"
+      },
+      {
+        "path": "src/resources/sandbox.ts",
+        "sha256": "91318c8d5b91dab963dc250f06ebdcd21b04b78cc3b2c33b9cc249d2e3cf8382"
+      },
+      {
+        "path": "src/resources/shared.ts",
+        "sha256": "4c283f90f330acacdf0f7f7b85f785491674bbd3e48f3da57dabe30776d29f19"
+      },
+      {
+        "path": "src/resources/top-level.ts",
+        "sha256": "8ab4bf23bf64b342ba3338d6f9675da47bc1ec833bd575215fbaac68e3fbe0b9"
+      },
+      {
+        "path": "src/resources/webhooks.ts",
+        "sha256": "55578bb6e83c49e4beb4d569fa8459d126aa10416c4f2181cef9a98be3b890de"
+      }
+    ]
+  }
+}
