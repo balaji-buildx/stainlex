@@ -300,6 +300,17 @@ details are UNCONFIRMED against a Stainless source:
 - its `Authorization` is the `Basic` client pair (`f11-acceptance-4`, `-5`).
 The body and header follow RFC 6749 §2.3.1 and §4.4.2, not a cited Stainless SDK.
 
+
+**Note 2026-11-10** (M3 task 222, OD-59 follow-up). A header parameter whose name, in any case, is
+the `name` of a valid `apiKey` scheme sent in a header that a client option binds by
+`auth.security_scheme` is client-managed, like a `default_headers` key (OD-59): it leaves the
+method's params, signature, tests and README example, and the client sends it. A scheme no option
+binds, an `apiKey` in the query and an `http` scheme's `Authorization` are not covered; the last
+stays open. Under per-endpoint security the header is client-managed on every method, though the
+client sends it only where the operation's security picks the scheme. The rule is UNCONFIRMED
+against Stainless. A scheme the config alone defines (`security_schemes`, a name the spec lacks)
+counts, as "Scheme sources" above allows; the derived Anthropic parity config uses that form.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md)

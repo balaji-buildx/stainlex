@@ -19,6 +19,8 @@ listed here so a mismatch can be traced to the derivation rather than to stainle
   reads it. There is **no** `auth.security_scheme`, because the spec defines no `securitySchemes`. The
   real config must declare the `x-api-key` credential itself, so cases about auth headers are marked
   `needsRealConfig`.
+  **Superseded 2026-11-10 (M3 task 222):** the config now declares the credential itself, in an auth
+  block of its own; see "M3: the auth block" below. The text above is left as first written.
 - `targets.typescript.package_name`: `@anthropic-ai/sdk`, from `package.json`.
 - `resources`: one resource per `api.md` heading, with `Shared` as `$shared`. Heading depth gives
   `subresources`. A method's key is the snake_case of its `api.md` name, and its endpoint is the
@@ -279,6 +281,8 @@ lists exactly, so the rules were applied as written. The script is not committed
 - `x-api-key`, also an optional header parameter on many operations, is left as it is: the `api_key` option has no
   `send_in_header` here (there is no `auth` block, see Rules), so it is still an optional params field, which the
   real SDK does not have. No case compiles or sends it.
+  **Superseded 2026-11-10 (M3 task 222):** `x-api-key` is now client-managed through the auth block; see "M3: the
+  auth block" below.
 - **Tally.** The full parity run gives 49 passed and 3 skipped, unchanged. `compile.real-api-resources-tests` moves
   from an expected failure at `m2` to must-pass at the new `m2c` milestone (`currentMilestone` is now `M2c`): it
   compiles 9 files with 0 errors (27 before task 135: 22 `path` request options, 4 from the missing
@@ -312,3 +316,42 @@ lists exactly, so the rules were applied as written. The script is not committed
   because the derivation sets no `readme.example_requests`.
 - **Tally.** With `currentMilestone` at `M2`, the full parity run gives 49 passed and 3 skipped. `page-result` moves
   from an expected failure, which counted as passed, to a must-pass case that passes. No other case moved.
+
+## M3: the auth block (task 222, OD-59 follow-up, 2026-11-10)
+
+Both `stainless.yml` and `compile.stainless.yml` gain the same three keys. Every key and its meaning is from the
+config reference (`wiki/03-stainless-reference/config-reference.md`, top-level keys `security` and
+`security_schemes`; `config-reference-client-and-runtime.md`, "`security` and `security_schemes`"), and every value
+from the reference SDK's `src/client.ts` (`@anthropic-ai/sdk` 0.85.0):
+
+| Key | Value | Derived from |
+|---|---|---|
+| `security_schemes.ApiKeyAuth` | `{ type: apiKey, in: header, name: X-Api-Key }` | `apiKeyAuth()` returns `{ 'X-Api-Key': this.apiKey }` (`client.ts:481-486`). `X-Api-Key` is the reference's spelling; the rule matches names in any case, as the spec's parameter is `x-api-key` |
+| `security` | `[{ ApiKeyAuth: [] }]` | `authHeaders()` sends the API key on every request (`client.ts:477-479`). Without a root list, no operation inherits the scheme and the build raises `Security/MissingConfiguration` (F11) |
+| `client_settings.opts.api_key.auth.security_scheme` | `ApiKeyAuth` | The `apiKey` option is the value of that header. `role` is left out: `value` is the default (F11) |
+
+- **Config only; the spec is not adapted.** The spec has no `components.securitySchemes`, and the config reference
+  says `security_schemes` overrides (defaults to) `components.securitySchemes` and `security` overrides the spec's
+  root list. F11 "Scheme sources" and `SecuritySchemeSourceService` read a config scheme whose name the spec lacks as
+  an added scheme. So `adaptations.ts` is unchanged and Prism, which serves the unadapted spec, still validates no
+  credential.
+- **The scheme name `ApiKeyAuth`** has no source: Stainless publishes no config for this SDK. It is named after the
+  reference's `apiKeyAuth()` method, as the `page` scheme is named after its `Page` class (OD-75). Provisional.
+- **The rule (OD-59 follow-up).** A header parameter named by an `apiKey` scheme sent in a header, which a client
+  option binds, is client-managed, beside `default_headers` keys and `send_in_header` (`isClientManagedParameter`).
+  So the optional `x-api-key` header parameter on the spec's 32 operations leaves every params type, as in the real
+  SDK. The rule is UNCONFIRMED against Stainless, as OD-59 is.
+- **Not derived: `authToken`.** The real client also has `authToken` (`ANTHROPIC_AUTH_TOKEN`), sent as
+  `Authorization: Bearer` by `bearerAuth()` (`client.ts:488-493`). `api.md` does not name it and the spec has no
+  bearer scheme, so it is not added. It stays an open client-surface difference, for the surface diff to classify.
+- **Wire effect.** The generated client now sends `x-api-key` on every request; before, the `api_key` option had no
+  transport and the generated client sent no credential. The `request` aspect compares method, path, query and body,
+  never headers, so no other wire case moves.
+- **Cases.** `wire.models.retrieve.auth-headers` and `wire.models.retrieve.api-headers` lose `needsRealConfig`.
+  `auth-headers` compares `x-api-key` and `authorization`; `api-headers` compares `anthropic-version` (a default
+  header since task 135) and `anthropic-beta`. `wire.models.retrieve.request-id` stays skipped: it is the
+  `request-id` against `x-request-id` gap (M2-Q15), which no auth block touches.
+
+- **Tally.** The full parity run (no network, local `.cache`) gives 51 passed and 1 skipped, up from 49 and 3:
+  `auth-headers` and `api-headers` pass as must-pass `M2` cases. `compile.real-api-resources-tests` still compiles 9
+  files with 0 errors. Every other case keeps its status.
