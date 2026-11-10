@@ -248,3 +248,20 @@ the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15
 - `ci.yml` and the new scripts carry no executable bit, so CI runs them through `bash` (task-107-report).
 - `@stoplight/prism-cli` declares `node >=24.18.0`, which makes a Yarn 1 install fail on an older Node; the default Yarn
   edition cannot bootstrap there, and no owner is recorded (task-134-report, gap 2).
+
+**M3 status (2026-11-10, task 233).** Two of the three open keys above are closed; the third is re-owned.
+- `docs.response_property` is honoured. A method's `docs.response_property` is read into `IMethodModel.docsResponseProperty`
+  (a name, `false` for the whole response, `null` when unset; `true` is read as unset). Before any build, a name that is not
+  on the method's response (its `responseType`, composed models included; a union, `unknown` or open object accepts any name)
+  raises the catalogued `ReadmeExample/UnknownResponseProperty` (Note) at the key. A README slot's own `response_property` is
+  checked the same way at its slot key, and a bad name is dropped, so the example logs the whole response and the README still
+  type-checks instead of failing late as `ReadmeExample/TypeCheckFailed`. A slot with no `response_property` of its own falls
+  back to the method's valid `docs.response_property`. **UNCONFIRMED:** which snippets Stainless applies the method's value to
+  (README usage, code samples (F36) or `api.md`); the fallback is the smallest defensible effect, and stainlex's own.
+- `readme.example_requests.streaming.assign_to` is honoured as the name of the stream variable (`const <name> = await …`,
+  `for await (const event of <name>)`); the default stays `stream`. **UNCONFIRMED:** whether Stainless applies it to the stream
+  or to each event. The reference says only that it is the variable the result is assigned to
+  (`config-reference-readme-openapi-settings.md`), so a wrong guess costs one variable name. As with every slot, the `streaming`
+  slot inherits `default`'s `assign_to` when it sets none.
+- `readme.example_types` stays `Config/NotYetHonoured` and is **re-owned to phase 2** (D86): no source shows the rendered types
+  section or what an unresolved `model` path should raise, so building it would invent README prose.
