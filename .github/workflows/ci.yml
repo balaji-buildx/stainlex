@@ -256,6 +256,12 @@ jobs:
       - run: pnpm build
       - name: Run the runtime matrix
         run: pnpm test:e2e m2-typescript-target -t "the runtime matrix on the dual ESM/CJS build"
+      # The per-runtime results (pass counts and recorded gaps) live in the run's matrix record; print it
+      # so the result can be recorded on the F15, F20 and F21 pages.
+      - name: Print the matrix record
+        if: always()
+        shell: bash
+        run: cat test/e2e/.tmp/m2-typescript-target/*/matrix.json || echo "no matrix record"
 
   # ---------------------------------------------------------------------------
   # Final - one required check.
