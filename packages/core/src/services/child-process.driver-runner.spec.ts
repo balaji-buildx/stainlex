@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { ToolchainKind } from '@stainlex/writer-kit';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -49,7 +50,11 @@ describe('ChildProcessDriverRunner', () => {
     return {
       directory,
       runKey: 'harness--smoke',
-      command: { command: scriptPath, args: ['--first', 'second'] },
+      command: {
+        command: scriptPath,
+        toolchain: ToolchainKind.nodePackage,
+        args: ['--first', 'second'],
+      },
       input: {
         serverOrigin: 'http://127.0.0.1:1',
         fixtureHostSuffix: '.conformance.invalid',

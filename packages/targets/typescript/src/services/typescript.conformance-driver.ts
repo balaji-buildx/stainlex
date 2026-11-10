@@ -18,6 +18,7 @@ import {
   type IConformanceWebSocketEntry,
   type IOutputFile,
   type IToolCommand,
+  ToolchainKind,
 } from '@stainlex/writer-kit';
 
 import {
@@ -117,6 +118,7 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
 
   readonly compileCommand: IToolCommand = {
     command: typescriptCompilerCommand,
+    toolchain: ToolchainKind.nodePackage,
     args: ['-p', driverTsconfigPath],
   };
 
@@ -180,7 +182,11 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
 
   /** {@inheritDoc IConformanceDriver.runCommand} */
   runCommand(directory: string): IToolCommand {
-    return { command: join(directory, 'build', 'conformance', 'src', 'driver.js'), args: [] };
+    return {
+      command: join(directory, 'build', 'conformance', 'src', 'driver.js'),
+      toolchain: ToolchainKind.nodePackage,
+      args: [],
+    };
   }
 
   /**

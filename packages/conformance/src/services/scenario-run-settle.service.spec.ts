@@ -1,4 +1,5 @@
 import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { ToolchainKind } from '@stainlex/writer-kit';
 import { describe, expect, it, vi } from 'vitest';
 
 import type * as GapToleranceModule from '../constants/gap-tolerance.constant.js';
@@ -23,7 +24,11 @@ const context: IScenarioRunContext = {
   target: 'typescript',
   fixtureDirectory: '/fixtures/basic',
   executable: '/runtimes/node',
-  runCommand: { command: '/fixtures/basic/build/conformance/src/driver.js', args: [] },
+  runCommand: {
+    command: '/fixtures/basic/build/conformance/src/driver.js',
+    toolchain: ToolchainKind.nodePackage,
+    args: [],
+  },
 };
 
 /**

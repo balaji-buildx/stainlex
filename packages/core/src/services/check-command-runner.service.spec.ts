@@ -14,6 +14,7 @@ import {
   type ITargetWriter,
   TargetCheckStep,
   TargetWriterRegistryService,
+  ToolchainKind,
 } from '@stainlex/writer-kit';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -231,6 +232,7 @@ describe('CheckCommandRunnerService', () => {
           {
             step: TargetCheckStep.test,
             command: 'typescript/bin/tsc',
+            toolchain: ToolchainKind.nodePackage,
             args: ['--noEmit', '-p', 'tsconfig.json'],
           },
         ],
@@ -333,6 +335,7 @@ describe('CheckCommandRunnerService', () => {
           {
             step: TargetCheckStep.test,
             command: 'typescript/bin/tsc',
+            toolchain: ToolchainKind.nodePackage,
             args: ['--watch', '-p', 'tsconfig.json'],
           },
         ],
@@ -441,7 +444,12 @@ describe('CheckCommandRunnerService', () => {
       ...typeScriptWriter,
       target: 'missing-tsc',
       checkCommands: [
-        { step: TargetCheckStep.lint, command: 'no-such-typescript/bin/tsc', args: [] },
+        {
+          step: TargetCheckStep.lint,
+          command: 'no-such-typescript/bin/tsc',
+          toolchain: ToolchainKind.nodePackage,
+          args: [],
+        },
       ],
       write: typeScriptWriter.write.bind(typeScriptWriter),
       inspect: typeScriptWriter.inspect.bind(typeScriptWriter),

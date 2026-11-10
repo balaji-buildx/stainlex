@@ -9,6 +9,7 @@ import {
   type ITargetInspection,
   type IUnwritableShape,
   TargetCheckStep,
+  ToolchainKind,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
@@ -57,11 +58,13 @@ export class TypeScriptWriter implements ITargetWriter {
     {
       step: TargetCheckStep.lint,
       command: typescriptCompilerCommand,
+      toolchain: ToolchainKind.nodePackage,
       args: ['--noEmit', '-p', 'tsconfig.json'],
     },
     {
       step: TargetCheckStep.test,
       command: 'jest/bin/jest.js',
+      toolchain: ToolchainKind.nodePackage,
       args: ['--ci', `--maxWorkers=${resolveJestWorkerCount(availableParallelism())}`],
     },
   ];

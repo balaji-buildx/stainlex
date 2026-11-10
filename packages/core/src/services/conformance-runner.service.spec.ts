@@ -19,7 +19,7 @@ import {
 } from '@stainlex/conformance';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
-import type { IConformanceDriver } from '@stainlex/writer-kit';
+import { type IConformanceDriver, ToolchainKind } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { auditedContractRows } from '../constants/audited-contract-rows.constant.js';
@@ -66,9 +66,17 @@ const passingChildOutcome: IChildProcessOutcome = {
 /** A driver for the target `fake` that writes one file and compiles with `fake-compiler`. */
 const fakeDriver: IConformanceDriver = {
   target: 'fake',
-  compileCommand: { command: 'fake-compiler/bin/compile', args: ['--project', 'conformance'] },
+  compileCommand: {
+    command: 'fake-compiler/bin/compile',
+    toolchain: ToolchainKind.nodePackage,
+    args: ['--project', 'conformance'],
+  },
   files: () => [{ path: 'conformance/src/driver.js', content: '// the driver\n' }],
-  runCommand: (directory) => ({ command: join(directory, 'build', 'driver.js'), args: [] }),
+  runCommand: (directory) => ({
+    command: join(directory, 'build', 'driver.js'),
+    toolchain: ToolchainKind.nodePackage,
+    args: [],
+  }),
 };
 
 /** An unfiltered run of the `fake` target on stainlex's own Node, in the shared directories. */

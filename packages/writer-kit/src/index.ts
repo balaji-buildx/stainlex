@@ -1,5 +1,6 @@
 export { ConformanceCallShape } from './enums/conformance-call-shape.enum.js';
 export { TargetCheckStep } from './enums/target-check-step.enum.js';
+export { ToolchainKind } from './enums/toolchain-kind.enum.js';
 export { UnwritableShapeKind } from './enums/unwritable-shape-kind.enum.js';
 export { DuplicateTargetWriterException } from './exceptions/duplicate-target-writer.exception.js';
 export { OutputPathNotOwnedException } from './exceptions/output-path-not-owned.exception.js';
@@ -25,6 +26,7 @@ export type { IFileSystem } from './ports/file-system.port.js';
 export type { IFormatter } from './ports/formatter.port.js';
 export type { IRandom } from './ports/random.port.js';
 export type { ITargetWriter } from './ports/target-writer.port.js';
+export type { IToolchain } from './ports/toolchain.port.js';
 export { NodeFileSystem } from './services/node.file-system.js';
 export { OutputFileWriterService } from './services/output-file-writer.service.js';
 export { TargetWriterRegistryService } from './services/target-writer-registry.service.js';

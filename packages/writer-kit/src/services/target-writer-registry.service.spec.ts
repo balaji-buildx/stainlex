@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DuplicateTargetWriterException } from '../exceptions/duplicate-target-writer.exception.js';
 import { TargetCheckStep } from '../enums/target-check-step.enum.js';
+import { ToolchainKind } from '../enums/toolchain-kind.enum.js';
 import type { ITargetWriter } from '../ports/target-writer.port.js';
 import { TargetWriterRegistryService } from './target-writer-registry.service.js';
 
@@ -10,8 +11,13 @@ const typescriptWriter: ITargetWriter = {
   target: 'typescript',
   reservedTypeNames: ['Array', 'Record'],
   checkCommands: [
-    { step: TargetCheckStep.lint, command: 'tsc', args: ['--noEmit'] },
-    { step: TargetCheckStep.test, command: 'jest', args: [] },
+    {
+      step: TargetCheckStep.lint,
+      command: 'tsc',
+      toolchain: ToolchainKind.nodePackage,
+      args: ['--noEmit'],
+    },
+    { step: TargetCheckStep.test, command: 'jest', toolchain: ToolchainKind.nodePackage, args: [] },
   ],
   inspect: () => ({ shapes: [], warnings: [] }),
   write: () => Promise.resolve([]),
@@ -37,8 +43,18 @@ describe('TargetWriterRegistryService', () => {
 
   it("exposes the registered writer's check commands", () => {
     expect(registry.find('typescript')?.checkCommands).toEqual([
-      { step: TargetCheckStep.lint, command: 'tsc', args: ['--noEmit'] },
-      { step: TargetCheckStep.test, command: 'jest', args: [] },
+      {
+        step: TargetCheckStep.lint,
+        command: 'tsc',
+        toolchain: ToolchainKind.nodePackage,
+        args: ['--noEmit'],
+      },
+      {
+        step: TargetCheckStep.test,
+        command: 'jest',
+        toolchain: ToolchainKind.nodePackage,
+        args: [],
+      },
     ]);
   });
 

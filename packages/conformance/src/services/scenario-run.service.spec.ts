@@ -1,4 +1,5 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { ToolchainKind } from '@stainlex/writer-kit';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -32,7 +33,11 @@ const context: IScenarioRunContext = {
   target: 'typescript',
   fixtureDirectory: '/fixtures/basic',
   executable: '/runtimes/node',
-  runCommand: { command: '/fixtures/basic/build/conformance/src/driver.js', args: [] },
+  runCommand: {
+    command: '/fixtures/basic/build/conformance/src/driver.js',
+    toolchain: ToolchainKind.nodePackage,
+    args: [],
+  },
 };
 
 /** The report a driver writes when the scenario's one call returned `{ id: 'a' }`. */

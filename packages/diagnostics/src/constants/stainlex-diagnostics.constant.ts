@@ -74,4 +74,5 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Parameter/StyleNotHonoured', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F19' },
   { code: 'Build/TestsSkipped', allowedSeverities: [DiagnosticSeverity.note], owner: 'F42' },
   { code: 'Test/ValueOmitted', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F35' },
+  { code: 'Toolchain/NotFound', allowedSeverities: [DiagnosticSeverity.error], owner: 'F20' },
 ];

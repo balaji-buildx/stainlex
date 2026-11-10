@@ -11,6 +11,7 @@ export { CheckCommandUnavailableException } from './exceptions/check-command-una
 export { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
 export { MissingTargetWriterException } from './exceptions/missing-target-writer.exception.js';
 export { ScenarioPatternUnmatchedException } from './exceptions/scenario-pattern-unmatched.exception.js';
+export { ToolchainNotFoundException } from './exceptions/toolchain-not-found.exception.js';
 export { SpecFileNotFoundException } from '@stainlex/config';
 // The conformance report carries these, and `runConformance` throws `ScenarioInvalidException`, so its
 // callers need not import the conformance package.
@@ -37,3 +38,4 @@ export { ChildProcessService } from './services/child-process.service.js';
 export { CryptoRandom } from './services/crypto.random.js';
 export { EnvService } from './services/env.service.js';
 export { SystemClock } from './services/system.clock.js';
+export { ToolchainService } from './services/toolchain.service.js';
