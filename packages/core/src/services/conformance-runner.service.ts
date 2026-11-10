@@ -187,7 +187,9 @@ export class ConformanceRunnerService {
       );
       return await this.prepareAndRun(driver, selectedScenarios, executable, directories);
     } finally {
-      await rm(runDirectory, { recursive: true, force: true });
+      // Retried: on Windows an indexer or antivirus can briefly hold a file (EBUSY/EPERM), and a throw
+      // here would replace the run's own result.
+      await rm(runDirectory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }
   }
 
