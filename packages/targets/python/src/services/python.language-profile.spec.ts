@@ -36,7 +36,6 @@ describe('PythonLanguageProfile', () => {
     expect(profile.listModelOnlyResourcePaths(model)).toEqual([]);
   });
 
-
   it('renders the ON-7 example members as Python', () => {
     expect(profile.codeFenceLanguage).toBe('python');
     expect(

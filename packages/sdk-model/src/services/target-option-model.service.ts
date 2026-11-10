@@ -12,6 +12,11 @@ import type { IPythonTargetModel } from '../interfaces/i-python-target-model.js'
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import type { ITargetPackageModel } from '../interfaces/i-target-package-model.js';
 
+/** The targets whose `package_name` the SDK model lists in `targetPackages`. */
+const packagedTargets = ['typescript', 'python', 'go'] as const satisfies ReadonlyArray<
+  keyof ITargetsConfig
+>;
+
 /**
  * Reads the Python and Go targets' package and options from the config (F22, F23, task 320).
  *
@@ -40,13 +45,16 @@ export class TargetOptionModelService {
   }
 
   /**
-   * Reads each target's `package_name`. Only `targets.typescript.package_name` is typed, and so
-   * honoured, in M1a; the Python and Go packages are the `packageName` of their own models.
+   * Reads each target's `package_name`, in config order: TypeScript's (honoured since M1a) and the
+   * Python and Go packages (task 320), so a target's artefacts find its package as TypeScript's do
+   * (`requirePackageName`).
    */
   private listTargetPackages(config: IStainlessConfig): ITargetPackageModel[] {
-    const target: keyof ITargetsConfig = 'typescript';
-    const packageName = config.targets?.[target]?.package_name;
-    return packageName === undefined ? [] : [{ target, packageName }];
+    return Object.keys(config.targets ?? {}).flatMap((name) => {
+      const target = packagedTargets.find((candidate) => candidate === name);
+      const packageName = target === undefined ? undefined : config.targets?.[target]?.package_name;
+      return target === undefined || packageName === undefined ? [] : [{ target, packageName }];
+    });
   }
 
   /**
