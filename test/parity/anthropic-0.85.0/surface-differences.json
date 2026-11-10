@@ -13725,48 +13725,12 @@
     "differenceClass": "phase2"
   },
   {
-    "symbol": "Anthropic.Page#has_more",
-    "aspect": "memberNullable",
-    "reference": "neither",
-    "generated": "null",
-    "module": "core/pagination",
-    "ruleId": "page-body-field-nullability",
-    "differenceClass": "phase2"
-  },
-  {
     "symbol": "Anthropic.PageCursor#constructor",
     "aspect": "memberSignatures",
     "reference": "(BaseAnthropic, Response, PageCursorResponse<Item>, FinalRequestOptions) => PageCursor<Item>",
     "generated": "(BaseAnthropic, Response, unknown, FinalRequestOptions) => PageCursor<Item>",
     "module": "core/pagination",
     "ruleId": "page-runtime-departures",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.PageCursor#has_more",
-    "aspect": "memberNullable",
-    "reference": "neither",
-    "generated": "null",
-    "module": "core/pagination",
-    "ruleId": "page-body-field-nullability",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.PageCursorResponse#has_more",
-    "aspect": "memberNullable",
-    "reference": "neither",
-    "generated": "null",
-    "module": "core/pagination",
-    "ruleId": "page-body-field-nullability",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.PageResponse#has_more",
-    "aspect": "memberNullable",
-    "reference": "neither",
-    "generated": "null",
-    "module": "core/pagination",
-    "ruleId": "page-body-field-nullability",
     "differenceClass": "phase2"
   },
   {
@@ -14127,24 +14091,6 @@
     "generated": "(BaseAnthropic, Response, unknown, FinalRequestOptions) => TokenPage<Item>",
     "module": "core/pagination",
     "ruleId": "page-runtime-departures",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.TokenPage#has_more",
-    "aspect": "memberNullable",
-    "reference": "neither",
-    "generated": "null",
-    "module": "core/pagination",
-    "ruleId": "page-body-field-nullability",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.TokenPageResponse#has_more",
-    "aspect": "memberNullable",
-    "reference": "neither",
-    "generated": "null",
-    "module": "core/pagination",
-    "ruleId": "page-body-field-nullability",
     "differenceClass": "phase2"
   },
   {
