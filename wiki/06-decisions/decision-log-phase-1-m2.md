@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 1, M2
-count: 26
+count: 27
 date: 2026-11-06
 ---
 
@@ -316,3 +316,22 @@ Decided by the user on 2026-11-08 ("Sign off and push"), on branch `m2c-typescri
     wire names, the open README keys going to M3, and the derived parity pagination block.
 - **Names.** Every M2c name is confirmed ([M2c names](../07-implementation/phase-1/m2c-names-to-confirm-v1.md)).
 - **Not in M2.** F21 acceptance 3 and 4 are M3. Node 18 and Deno are recorded runtime gaps (D72).
+
+### D86 — The M3 design is approved
+
+Decided by the user on 2026-11-10, approving the [M3 design](../07-implementation/phase-1/m3-design-v1.md)
+with its recommended options.
+
+- **Environment.** Linux is covered by GitHub Actions: `m3-close` is pushed and a draft PR opened so CI runs.
+  Local Node is 24.22.2, pinned in `.nvmrc`.
+- **Scope.** Everything M3 owns. The phase gate covers every phase 1 feature: each ends `built`, or
+  `in-progress` with every open criterion owned by a later phase, enforced by `tools/check-phase-gate.py`.
+- **Builds.** The minimal machine-applicable F4 patch is built in M3.
+- **Re-owned to phase 2, with no new read:** F15 NDJSON request bodies and `paginatedMultipartBody`, F14
+  `webSocketPathParameter`, F34 `readme.example_types`, F13's spec-schema overlay, F20 acceptance 4 (F23),
+  F7's `param_model` helpers and `force_params_generation`, F42 acceptance 1, and F21 acceptance 4 read
+  against a migrated SDK (with `stainlex adopt`).
+- **Parity.** `surface.check-2-diff` must pass, against Anthropic 0.85.0, with the TypeScript compiler API
+  in place of api-extractor. The parity suite runs in CI on ubuntu.
+- **CI.** Parallel e2e (OD-68 option b) lands after CI is first green. Only the aggregate `ci` job is a
+  required check.
