@@ -126,6 +126,21 @@ describe('ReadmeStreamingUploadSectionService: streaming (F34, OD-61 point 7)', 
     );
   });
 
+  it("names the stream variable from the slot's assign_to (UNCONFIRMED: the stream, not each event)", async () => {
+    const readme = await renderReadme(
+      messagesConfig([
+        'streaming: { endpoint: post /messages, params: { model: claude }, assign_to: events }',
+      ]),
+    );
+
+    expect(sectionOf(readme, '## Streaming responses')).toContain(
+      [
+        "const events = await client.messages.create({ model: 'claude', stream: true });",
+        'for await (const event of events) {',
+      ].join('\n'),
+    );
+  });
+
   it('writes the streaming section after usage and before the errors', async () => {
     const readme = await renderReadme(messagesConfig([streamingSlot]));
 

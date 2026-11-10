@@ -9,6 +9,9 @@ import type { IReadmeSectionContext } from '../interfaces/i-readme-section-conte
 import type { ReadmeExampleCallService } from './readme-example-call.service.js';
 import type { ReadmeSnippetService } from './readme-snippet.service.js';
 
+/** The variable the streaming example assigns the stream to when the slot's `assign_to` names none. */
+const defaultStreamName = 'stream';
+
 /**
  * Writes the README's streaming-responses and file-uploads sections, from the `streaming` and
  * `file_uploads` slots (F34; OD-61 point 7).
@@ -18,6 +21,10 @@ import type { ReadmeSnippetService } from './readme-snippet.service.js';
  *   `ReadmeExampleCallService`: a dual-mode method's discriminator as `stream: true`, read from the
  *   method's streaming model, and the file, read from `file_param` and `file_path`.
  * - The wording is stainlex's own (OD-63 point 2), UNCONFIRMED against Stainless's README (D38).
+ * - The `streaming` slot's `assign_to` names the stream variable (`const <name> = await …`, then
+ *   `for await (const event of <name>)`), `stream` when unset. That it names the stream rather than
+ *   each event is UNCONFIRMED: the reference says only that it is the variable the result is
+ *   assigned to (`config-reference-readme-openapi-settings.md`).
  */
 export class ReadmeStreamingUploadSectionService {
   /**
@@ -51,6 +58,7 @@ export class ReadmeStreamingUploadSectionService {
     const streaming = slotCall === null ? null : findWrittenStreaming(slotCall.call.method);
     if (slotCall !== null && streaming !== null) {
       const { paramDiscriminator } = streaming;
+      const streamName = slotCall.example.assignTo ?? defaultStreamName;
       const call = this.readmeExampleCallService.build(
         model,
         slotCall.example,
@@ -58,8 +66,8 @@ export class ReadmeStreamingUploadSectionService {
       );
       lines.push(
         this.readmeSnippetService.fence([
-          `const stream = await ${this.readmeSnippetService.renderCall(call)};`,
-          'for await (const event of stream) {',
+          `const ${streamName} = await ${this.readmeSnippetService.renderCall(call)};`,
+          `for await (const event of ${streamName}) {`,
           '  console.log(event);',
           '}',
         ]),
