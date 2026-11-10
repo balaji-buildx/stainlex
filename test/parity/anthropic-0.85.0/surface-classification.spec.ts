@@ -71,7 +71,7 @@ const {
 } = SurfaceDifferenceAspect;
 
 describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
-  it('class a numbered beta method type as the D38 name scope (OM-12), but leave a list method to list-methods', () => {
+  it('class a numbered beta method type as the D38 name scope (OM-12), a list method too, and leave any other list difference to list-methods', () => {
     expect(
       classify(
         toRow(
@@ -88,7 +88,17 @@ describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
           'beta.models.list',
           resourceSignatures,
           '(?Anthropic.Beta.ModelListParams | null, ?RequestOptions) => PagePromise<BetaModelInfosPage, BetaModelInfo>',
-          '(?ModelListParams2 | null, ?RequestOptions) => APIPromise<ModelListResponse2>',
+          '(?ModelListParams2 | null, ?RequestOptions) => PagePromise<BetaModelInfosPage, BetaModelInfo>',
+        ),
+      ),
+    ).toBe('method-name-scope');
+    expect(
+      classify(
+        toRow(
+          'beta.models.list',
+          resourceSignatures,
+          '(?ModelListParams | null, ?RequestOptions) => PagePromise<BetaModelInfosPage, BetaModelInfo>',
+          '(?ModelListParams | null, ?RequestOptions) => PagePromise<Page<BetaModelInfo>, BetaModelInfo>',
         ),
       ),
     ).toBe('list-methods');
@@ -179,7 +189,7 @@ describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
     ).toBe('runtime-typed-forms');
   });
 
-  it('keep requestAPIList a fix for 223a, and a typed-forms row without Object or any a runtime-shape fix', () => {
+  it('class requestAPIList by the recorded page runtime departures, and a typed-forms row without Object or any a runtime-shape fix', () => {
     expect(
       classify(
         toRow(
@@ -189,7 +199,7 @@ describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
           '(PageConstructor<PageClass>) => PagePromise<PageClass, Item>',
         ),
       ),
-    ).toBe('request-api-list-page-constructor');
+    ).toBe('page-runtime-departures');
     expect(
       classify(
         inModule(
@@ -236,5 +246,84 @@ describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
 
     expect(referenceKeys.filter((key) => !runtimeKeys.includes(key))).toEqual(['defaultBaseURL']);
     expect(runtimeKeys.filter((key) => !referenceKeys.includes(key))).toEqual(['__security']);
+  });
+});
+
+describe('the Anthropic 0.85.0 classification rules of Task 223d', () => {
+  it('class the numbered Beta names and their reference twins by the D38 name scope (OM-12)', () => {
+    expect(
+      classify(
+        toRow(
+          'Anthropic.Beta.MessageCreateParams2.Message.Content',
+          exportAspect,
+          null,
+          'interface',
+        ),
+      ),
+    ).toBe('method-name-scope-types');
+    expect(
+      classify(toRow('Anthropic.Beta.Models.ModelListParams', exportAspect, 'interface', null)),
+    ).toBe('method-name-scope-twins');
+    expect(
+      classify(
+        inModule(
+          toRow('Anthropic.Beta.Models.ModelListParams', exportAspect, null, 'interface'),
+          'resources/messages/messages',
+        ),
+      ),
+    ).toBe('resource-type-naming');
+  });
+
+  it('class the measured undeclared-component names by side, and leave an unmeasured nested name a fix', () => {
+    expect(
+      classify(
+        toRow(
+          'Anthropic.Beta.BetaContentBlock.BetaResponseTextBlock',
+          exportAspect,
+          null,
+          'interface',
+        ),
+      ),
+    ).toBe('undeclared-component-nested-types');
+    expect(classify(toRow('Anthropic.WebFetchTool20250910', exportAspect, 'interface', null))).toBe(
+      'undeclared-component-reference-types',
+    );
+    expect(
+      classify(
+        inModule(
+          toRow('Anthropic.WebFetchTool20250910', exportAspect, null, 'interface'),
+          'resources/messages/messages',
+        ),
+      ),
+    ).toBe('resource-type-naming');
+    expect(
+      classify(
+        inModule(
+          toRow('Anthropic.Beta.BetaContentBlock.Metadata', exportAspect, null, 'interface'),
+          'resources/messages/messages',
+        ),
+      ),
+    ).toBe('resource-type-naming');
+  });
+
+  it('class the batch params copy and the paginated response names as re-owned naming patterns (OM-10)', () => {
+    expect(
+      classify(
+        toRow(
+          'Anthropic.Messages.BatchCreateParams.Request.Params.Metadata',
+          exportAspect,
+          null,
+          'interface',
+        ),
+      ),
+    ).toBe('batch-params-type-reuse');
+    expect(
+      classify(toRow('Anthropic.Models.ModelListResponse', exportAspect, null, 'interface')),
+    ).toBe('paginated-response-naming');
+    expect(
+      classify(
+        toRow('Anthropic.Beta.SkillListResponsesPageCursor', exportAspect, 'typeAlias', null),
+      ),
+    ).toBe('paginated-response-naming');
   });
 });
