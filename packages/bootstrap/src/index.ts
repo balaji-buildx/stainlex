@@ -9,6 +9,9 @@ export type { IModelGuess } from './interfaces/i-model-guess.js';
 export type { IModelResource } from './interfaces/i-model-resource.js';
 export type { INamedMethod } from './interfaces/i-named-method.js';
 export type { INamedResource } from './interfaces/i-named-resource.js';
+export type { IGuessedPaginationScheme } from './interfaces/i-guessed-pagination-scheme.js';
+export type { IPaginationFieldGuess } from './interfaces/i-pagination-field-guess.js';
+export type { IPaginationGuess } from './interfaces/i-pagination-guess.js';
 export type { IResourceGuess } from './interfaces/i-resource-guess.js';
 export type { IWalkedOperation } from './interfaces/i-walked-operation.js';
 export type { IWalkedSchema } from './interfaces/i-walked-schema.js';
@@ -18,5 +21,6 @@ export { TopLevelEditionMissingException } from './exceptions/top-level-edition-
 export { AuthGuessService } from './services/auth-guess.service.js';
 export { MethodGuessService } from './services/method-guess.service.js';
 export { ModelGuessService } from './services/model-guess.service.js';
+export { PaginationGuessService } from './services/pagination-guess.service.js';
 export { ResourceGuessService } from './services/resource-guess.service.js';
 export { SpecWalkService } from './services/spec-walk.service.js';

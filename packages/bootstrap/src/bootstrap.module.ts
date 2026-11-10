@@ -3,7 +3,9 @@ import { SpecPointerService } from '@stainlex/openapi';
 import type { IBootstrapModule } from './interfaces/i-bootstrap-module.js';
 import { MethodGuessService } from './services/method-guess.service.js';
 import { ModelGuessService } from './services/model-guess.service.js';
+import { PaginationGuessService } from './services/pagination-guess.service.js';
 import { ResourceGuessService } from './services/resource-guess.service.js';
+import { ResponseSchemaService } from './services/response-schema.service.js';
 import { SchemaReferenceService } from './services/schema-reference.service.js';
 import { SpecWalkService } from './services/spec-walk.service.js';
 
@@ -18,13 +20,20 @@ import { SpecWalkService } from './services/spec-walk.service.js';
  */
 export function createBootstrapModule(): IBootstrapModule {
   const specWalkService = new SpecWalkService();
+  const schemaReferenceService = new SchemaReferenceService(new SpecPointerService());
+  const responseSchemaService = new ResponseSchemaService(specWalkService, schemaReferenceService);
   return {
     specWalkService,
     resourceGuessService: new ResourceGuessService(specWalkService),
     methodGuessService: new MethodGuessService(),
     modelGuessService: new ModelGuessService(
       specWalkService,
-      new SchemaReferenceService(new SpecPointerService()),
+      schemaReferenceService,
+      responseSchemaService,
+    ),
+    paginationGuessService: new PaginationGuessService(
+      schemaReferenceService,
+      responseSchemaService,
     ),
   };
 }

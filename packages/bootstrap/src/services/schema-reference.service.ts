@@ -36,7 +36,7 @@ export class SchemaReferenceService {
    */
   public parseComponentName(
     reference: string,
-    section: 'schemas' | 'responses' = 'schemas',
+    section: 'schemas' | 'responses' | 'parameters' = 'schemas',
   ): string | null {
     const segments = this.parseLocalFragment(reference);
     const isComponent =

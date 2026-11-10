@@ -1,9 +1,4 @@
-import type {
-  IOpenApiDocument,
-  IOpenApiMediaType,
-  IOpenApiOperation,
-  IOpenApiResponse,
-} from '@stainlex/openapi';
+import type { IOpenApiDocument, IOpenApiOperation } from '@stainlex/openapi';
 import { toPropertySnakeName } from '@stainlex/sdk-model';
 
 import { ModelSelectionSource } from '../enums/model-selection-source.enum.js';
@@ -17,6 +12,7 @@ import type { IModelSelection } from '../interfaces/i-model-selection.js';
 import type { IModelUsage } from '../interfaces/i-model-usage.js';
 import type { INamedMethod } from '../interfaces/i-named-method.js';
 import type { INamedResource } from '../interfaces/i-named-resource.js';
+import type { ResponseSchemaService } from './response-schema.service.js';
 import type { SchemaReferenceService } from './schema-reference.service.js';
 import type { SpecWalkService } from './spec-walk.service.js';
 
@@ -26,12 +22,6 @@ const repeatedReferenceThreshold = 3;
 /** A model with exactly this many using resources belongs to that resource; any other count is shared. */
 const soleOwnerCount = 1;
 
-/** The response media type read first. */
-const preferredMediaType = 'application/json';
-
-/** A success status code written as three digits; `2XX` ranges and `default` are not read. */
-const successStatusPattern = /^2\d\d$/;
-
 /**
  * Chooses the models `init` proposes (F9 "Models").
  */
@@ -39,6 +29,7 @@ export class ModelGuessService {
   public constructor(
     private readonly specWalkService: SpecWalkService,
     private readonly schemaReferenceService: SchemaReferenceService,
+    private readonly responseSchemaService: ResponseSchemaService,
   ) {}
 
   /**
@@ -149,13 +140,11 @@ export class ModelGuessService {
 
   /** The component name of the first success response whose chosen media type has a `$ref` schema. */
   private readItemReference(operation: IOpenApiOperation, context: IModelContext): string | null {
-    const responses = operation.responses ?? {};
-    const successCodes = Object.keys(responses)
-      .filter((code) => successStatusPattern.test(code))
-      .sort((left, right) => this.specWalkService.compareByCodePoint(left, right));
-    for (const code of successCodes) {
-      const response = this.followResponseReference(responses[code], context);
-      const reference = this.readContentReference(response?.content ?? {});
+    const schemas = this.responseSchemaService.listSuccessSchemas(
+      operation,
+      context.componentResponses,
+    );
+    for (const { $ref: reference } of schemas) {
       const componentName =
         reference === undefined ? null : this.schemaReferenceService.parseComponentName(reference);
       if (componentName !== null) {
@@ -163,31 +152,6 @@ export class ModelGuessService {
       }
     }
     return null;
-  }
-
-  /** The response itself, or the `components.responses` entry a local `$ref` names (one hop only). */
-  private followResponseReference(
-    response: IOpenApiResponse | undefined,
-    context: IModelContext,
-  ): IOpenApiResponse | undefined {
-    const name =
-      response?.$ref === undefined
-        ? null
-        : this.schemaReferenceService.parseComponentName(response.$ref, 'responses');
-    if (name === null) {
-      return response;
-    }
-    return Object.hasOwn(context.componentResponses, name)
-      ? context.componentResponses[name]
-      : undefined;
-  }
-
-  /** The `$ref` of the schema of `application/json`, else of the first media type in code-point order. */
-  private readContentReference(content: Record<string, IOpenApiMediaType>): string | undefined {
-    const [firstMediaType = ''] = Object.keys(content).sort((left, right) =>
-      this.specWalkService.compareByCodePoint(left, right),
-    );
-    return (content[preferredMediaType] ?? content[firstMediaType])?.schema?.$ref;
   }
 
   /** Counts the `$ref` locations of every component, from `paths` and from the other components. */
