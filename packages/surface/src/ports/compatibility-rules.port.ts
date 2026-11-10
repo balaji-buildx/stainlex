@@ -1,4 +1,5 @@
 import type { CompatibilityVerdict } from '../enums/compatibility-verdict.enum.js';
+import type { IChangeSurfaces } from '../interfaces/i-change-surfaces.js';
 import type { ISurfaceChange } from '../interfaces/i-surface-change.js';
 
 /**
@@ -17,7 +18,10 @@ export interface ICompatibilityRules {
    * Judges one change.
    *
    * @param change - a change of this target's surfaces.
+   * @param surfaces - the two surfaces the change was found between, for a rule that needs the
+   *   declaration a member belongs to (Go: whether an interface is sealed). A rule that judges the
+   *   change alone, as TypeScript's does, ignores it.
    * @returns what the change means for existing callers.
    */
-  judge(change: ISurfaceChange): CompatibilityVerdict;
+  judge(change: ISurfaceChange, surfaces: IChangeSurfaces): CompatibilityVerdict;
 }

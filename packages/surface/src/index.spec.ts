@@ -70,6 +70,7 @@ describe('@stainlex/surface', () => {
       'BaselineCompileCheckService',
       'BreakingClassifierService',
       'CompatibilityVerdict',
+      'GoCompatibilityRules',
       'GoSurfaceReader',
       'ParameterPassing',
       'PythonCompatibilityRules',

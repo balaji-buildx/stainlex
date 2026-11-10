@@ -42,7 +42,7 @@ export class BreakingClassifierService {
     }
     const changes = this.diffService
       .diff(base, head)
-      .map((change) => ({ change, verdict: targetRules.judge(change) }));
+      .map((change) => ({ change, verdict: targetRules.judge(change, { base, head }) }));
     return {
       changes,
       isBreaking: changes.some(({ verdict }) => verdict === CompatibilityVerdict.breaking),
