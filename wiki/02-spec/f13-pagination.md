@@ -232,3 +232,7 @@ in the M2a status above. No behaviour changed.
 **Applies:** [P6, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass in TypeScript, the only phase 1 target, as the scenarios `f13-acceptance-1` to `-5` (`pagination` row); Python and Go re-check acceptance 5 in F22 and F23 (phase 2), as for [F17](f17-webhooks.md). Phase 2 and not holding the page: the spec-schema pagination overlay (D86, above), a method a scheme would page but whose response is unwrapped (T43-a), and `continue_on_empty_items` on a scheme with no stop field (OD-76).
+
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `continue_on_empty_items` with no stop field: PARTIAL (R5 §8; CF-TS `core/pagination.ts:31-35,134-166`). The docs give no rule for offset or page-number schemes without a stop field, so the refusal is correct and stays. Attributing OA's `NextCursorPage.hasNextPage` override to the flag is UNCONFIRMED. Owner: phase 3.

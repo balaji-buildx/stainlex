@@ -110,3 +110,7 @@ AST-aware merge, then a conflict pull request for a human. Custom code is never 
 **Depends on:** [F4](f04-diagnostics.md), [F34](f34-readme-and-repo-scaffolding.md),
 [F42](f42-stainlex-cli.md)
 **Applies:** [P3, P5, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- Three rows move here from F7 and F21, because the sources show custom code that `stainlex adopt` preserves, not generator output: `nested-deprecated-model-alias` (AN `messages/messages.ts:2521-2528`, human commit b88834fc, #706), `error-type-field` (AN `core/error.ts:22-37`, human commit 4bf637d9, #790) and `InputSchema#required` (AN `beta/messages/messages.ts:2350`, human commit 2768590e, 2025-09-15). Each passes the line-level test (R4's `git log -S` shows a human commit, not a `stainless-app[bot]` codegen commit), so none counts as generator evidence. Owner: F37, as adopt fixtures.

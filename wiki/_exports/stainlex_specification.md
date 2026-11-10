@@ -2047,6 +2047,15 @@ for them. The rule is stainlex's own, UNCONFIRMED against Stainless.
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass (`f7-acceptance-1` to `-5`, with `surface.api-md-type-names` for 5). Re-owned to phase 2 and not holding the page (ruling M74, D86): `param_model` conversion helpers and `force_params_generation` (no TypeScript form is sourced, Q29, 36-R1), `namingOverride` and `paramVariantTypeNameClash` (task 116, OD-58.2).
 
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `paginated-response-naming` (39 rows): EVIDENCE FOUND in four SDKs (R4 §3; AN `models.ts:55`, `beta/skills/skills.ts:132`; LI `disputes-v2.ts:29`; OA `audit-logs.ts:38`; CF `bgp-prefixes.ts:154`). The page alias is the item name pluralised plus the page class; an inferred item is `<Method>Response`. Owner: M5c build row; the exception cases rest on few instances and stay provisional.
+- Per-resource method-name scope (388 rows): EVIDENCE FOUND (R4 §7; AN `MessageCreateParams` in `messages/messages.ts:2662` and `beta/messages/messages.ts:3531`; CF `zones/settings.ts:1566,2331` for the one numbered case). Names are scoped per resource, and a numbered fallback appears only between siblings of one parent. This contradicts D38's SDK-wide name set. Owner: M5c build row with its own mini-design, which amends D38; gate on the Cloudflare benchmark.
+- `batch-params-type-reuse` (100 rows): PARTIAL (R4 §1). One instance (AN `messages/batches.ts:375`); the same SDK writes it inline in beta (`beta/messages/batches.ts:445`), so the rule is not recoverable. Owner: phase 3.
+- `X`/`XParam` (40 rows): PARTIAL, with a contradiction (R4 §2). One schema used on both sides gives a Param twin in CF (`policies.ts:893,910`) and none in AN. Nobody should build "both-sided means Param". Owner: phase 3.
+- `param_model` and `force_params_generation`: NO SOURCE (R4 §4). Owner: phase 3.
+- `nested-deprecated-model-alias` (2 rows): hand-written, not generator output (R4 §5; AN `messages.ts:2521-2528`, added by human commit b88834fc, #706). Moved to [F37](f37-custom-code-preservation.md); dropped from F7.
+
 <!-- source: 02-spec/f08-openapi-extensions.md -->
 
 ## F8 — `x-stainless-*` OpenAPI extensions
@@ -2314,6 +2323,11 @@ which is left as first written. The code already names that owner (`honoured-ext
 - Acceptance 1: `f8-acceptance-1` (`every-extension.acceptance.spec.ts`, the aggregate test and one per extension field): every catalogue extension at its placement gives no extension diagnostics and sets its model field. The TypeScript output half is built for the extensions whose owners landed in M1b (the M1b status note above).
 - Acceptance 2: `f8-acceptance-2`. Acceptance 3: `f8-acceptance-3`. Acceptance 4: `f8-acceptance-4`, at the SDK-model level, the D31 standard; it is re-checked on Go output with F23 (phase 2), as F6 acceptance 4 is.
 - Owned by phase 2 or by another feature, and not holding the page: the output half of the carried-only extensions on Go, Terraform, snippets and examples ([F23](f23-go.md), [F29](f29-terraform.md), [F36](f36-code-samples.md), [F45](f45-docs-site.md)); `x-stainless-param: false` and a string `x-stainless-param` that names nothing, F8 (phase 2, task 235 note above); the TypeScript naming overrides other than a declared model's `type_name`, F7 (phase 2); the Go rename, the array suffix on a declared model and the model extensions on a schema that is no declared model; `x-stainless-pagination-property` keys other than `purpose` (F13, phase 2, D86); request-body Terraform attributes (F29).
+
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `x-stainless-param` string form: EVIDENCE FOUND (R5 §7; CF-SPEC `R2 Bucket.json` line 5620 with CF-TS `r2/buckets/buckets.ts:203-209`, `storage_class` sent as header `cf-r2-storage-class`). A string on a nested schema property does not rename a header argument. Owner: M5c build row.
+- `x-stainless-param: false`: NO SOURCE (R5 §7). Owner: phase 3.
 
 <!-- source: 02-spec/f09-config-bootstrap.md -->
 
@@ -3007,6 +3021,12 @@ source supports one (UNCONFIRMED).
 - the WebSocket upgrade 401 replay under OAuth2: F14 (phase 2, OM-6);
 - the derived Anthropic parity config holds the API key scheme only; the bearer scheme and `authToken` rows are config input, owned by the real Stainless config (phase 2, `stainlex adopt`, OM-13).
 
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `duplicateAuthHeader`: **provenance check failed, so the row is re-owned.** R5 §10 reads openai-node `src/client.ts` at b7fe31a0 (release 7.55.0, 2026-11-10). That file's banner reads "generated from our OpenAPI spec by Castiron", not Stainless, and its commit post-dates the Castiron switch (2026-08-12), so it never counts. Owner: phase 3. A lead for that re-check, not a verdict: `src/client.ts` at v7.0.0 (cf810ed5, release commit 2026-07-27) carries the Stainless banner, mentions `adminAPIKeyAuth` and defaults `options.__security ?? { bearerAuth: true }`; it was not read for the full rule.
+- An `http` scheme's `Authorization` as a client-managed header: PARTIAL (R5 §10; AN `client.ts:452-495`). The evidence shows omit-by-null and override-by-header, not the method-parameter question. Owner: phase 3.
+- `disable_base64` on a non-basic scheme: PARTIAL, schema only (R5 §10; the docs list it under basic only). No generated basic-auth SDK found. Owner: phase 3.
+
 <!-- source: 02-spec/f12-retries-timeouts-idempotency.md -->
 
 ## F12 — Retries, timeouts and idempotency
@@ -3454,6 +3474,10 @@ in the M2a status above. No behaviour changed.
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass in TypeScript, the only phase 1 target, as the scenarios `f13-acceptance-1` to `-5` (`pagination` row); Python and Go re-check acceptance 5 in F22 and F23 (phase 2), as for [F17](f17-webhooks.md). Phase 2 and not holding the page: the spec-schema pagination overlay (D86, above), a method a scheme would page but whose response is unwrapped (T43-a), and `continue_on_empty_items` on a scheme with no stop field (OD-76).
 
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `continue_on_empty_items` with no stop field: PARTIAL (R5 §8; CF-TS `core/pagination.ts:31-35,134-166`). The docs give no rule for offset or page-number schemes without a stop field, so the refusal is correct and stays. Attributing OA's `NextCursorPage.hasNextPage` override to the flag is UNCONFIRMED. Owner: phase 3.
+
 <!-- source: 02-spec/f14-streaming-and-websockets-status.md -->
 
 ## Streaming (SSE / JSONL) and WebSockets status notes
@@ -3838,6 +3862,12 @@ rule) decides what each SSE event means.
 - the WebSocket upgrade 401 replay under OAuth2: F14 (phase 2, OM-6);
 - `stream_event_model` is built (the key resolves a model of the method's own resource). The parity row `messages-create-overloads`, `Stream<Message>` against `Stream<RawMessageStreamEvent>`, is a config input, not a stainlex gap: the derived parity config gives no `stream_event_model` and `RawMessageStreamEvent` has no spec component (task 223b; [parity report](../07-implementation/phase-1/m3-parity-report-v1.md)). Owner: the real Stainless config (phase 2, `stainlex adopt`).
 
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `webSocketPathParameter`: **re-owned on provenance.** The only generated example (R5 §3) is OA-TS `src/resources/live/**`, whose banner reads Castiron, not Stainless; the docs say only that the path supports path parameters. Owner: phase 3.
+- WebSocket upgrade 401 replay under OAuth2: NO SOURCE (R5 §4); F11 already calls its HTTP 401 replay a stainlex decision. No upgrade replay is shipped. Owner: phase 3.
+- The four `streamingMethodShape` refusals: NO SOURCE (R5 §5). Dual-mode by a boolean `stream` (AN `messages.ts:58-70,102`) and the stand-alone JSONL method (AN `batches.ts:148-168`) are evidenced and already covered. The refusals stay. Owner: phase 3.
+
 <!-- source: 02-spec/f15-file-uploads.md -->
 
 ## F15 — File uploads, multipart and binary responses
@@ -4118,6 +4148,13 @@ which cover acceptance 1 to 5. Still owed:
 **Depends on:** [F6](f06-resources-and-methods.md), [F8](f08-openapi-extensions.md),
 [F12](f12-retries-timeouts-idempotency.md), [F19](f19-serialisation-and-presence.md)
 **Applies:** [P2, P4, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- NDJSON request bodies: EVIDENCE FOUND for TS and Python, PARTIAL for Go (R5 §1; CF-TS `vectorize/indexes/indexes.ts:210-223`, CF-PY `indexes.py:416-470`, CF-GO `vectorize/index.go:209-226`). TS sends the raw body with `Content-Type: application/x-ndjson`; Python sends raw bytes and sets no content type (a stainlex choice there is UNCONFIRMED); Go sends multipart, which is UNCONFIRMED as intended. Owner: M5c (TS), M5a (Python), Go phase 3.
+- Multipart `encoding.<part>.contentType`: EVIDENCE FOUND (R5 §2c; CF-PY `scripts.py:268,629` with `multipart_syntax="json"`, CF-GO `internal/apiform/encoder.go:32-35,178-230`). Python and Go send an `application/json` part as one JSON part; TS has no JSON option at that SHA and keeps the bracketed form. Owner: M5a (Python), M5b (Go).
+- `paginatedMultipartBody`: PARTIAL (R5 §2a; OA-TS `client.ts:2034-2045`, AN-TS `client.ts:771-781`). The published runtime `getAPIList` takes a promise of options; no endpoint shows the case. Owner: M5c (runtime change; whether Stainless emits such a method stays UNCONFIRMED).
+- A file inside a declared model: NO SOURCE (R5 §2b). The refusal stays. Owner: phase 3.
 
 <!-- source: 02-spec/f16-errors.md -->
 
@@ -5000,6 +5037,10 @@ all pass against the TypeScript target:
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass as the conformance scenarios `f19-acceptance-1-a` to `-5` (`serialisation` row); the strict half of acceptance 5 applies to a language that validates, which TypeScript does not (M2-Q18). Phase 2 and not holding the page: cookie parameters, ruling R34's bodies (`jsonBodyWithoutFields`), `pathParameterType`, `contentSerialisedParameter`, `headerParameterType` (OD-62) and the `+json` request body media type (OD-76).
 
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- Default query `style` and `explode`: PARTIAL (R5 §9). The docs say comma and brackets. Python's base default is repeat and brackets in all four SDKs read (CF-PY `_qs.py:26-27`), which contradicts the docs (UNCONFIRMED); Go v1's enum zero value is comma (LI-GO and OA-GO `internal/apiquery/query.go`); TS writes the configured setting. No SDK reads per-parameter `style`/`explode`. Owner: settled by W3 per language; M5a (Python) and M5b (Go) rows.
+
 <!-- source: 02-spec/f20-target-contract.md -->
 
 ## F20 — Target contract and conformance suite
@@ -5704,6 +5745,14 @@ implementation of the [target contract](f20-target-contract.md).
 [F17](f17-webhooks.md), [F18](f18-escape-hatches.md), [F19](f19-serialisation-and-presence.md),
 [F20](f20-target-contract.md)
 **Applies:** [P1, P2, P4, P7, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `runtime-typed-forms` (20), `page-runtime-departures` (6), `runtime-own-members` (5) and `per-endpoint-base-url` (3): EVIDENCE FOUND (R4 §6). The runtime files carry the Stainless banner in AN (43686025, 2026-04-07), LI (a443d3c3, 2026-06-23) and OA v7.0.0 (cf810ed5, 2026-07-27), all before Castiron (banners checked 2026-11-10). Citations: `core/error.ts:11,61-63`, `core/api-promise.ts:33,87,93`, `core/pagination.ts:148,230,295`, `client.ts:784-790`, `internal/request-options.ts:77`, `client.ts:522-524`, bot commit 9be46a80. Of the five own-member rows, `[Symbol.species]` is absent from every SDK and `__security` belongs to per-endpoint security (OA only). The per-endpoint trigger (config `servers`) is unobserved. Owner: M5c build rows.
+- `nullable-model-alias` (3): PARTIAL, one instance (R4 §6; AN `beta/messages/messages.ts:1163,1572,3027`). Owner: phase 3.
+- `resource-namespace-omits-model` (2): PARTIAL, observed with no rule (R4 §6; AN `messages/messages.ts:2640`). Owner: phase 3.
+- `error-type-field` (21) and `InputSchema#required` (1): hand-written (R4 §6; AN `core/error.ts:22-37` from human commit 4bf637d9, `beta/messages/messages.ts:2350` from human commit 2768590e). Moved to [F37](f37-custom-code-preservation.md); dropped from F21.
+- NDJSON request bodies (the `open_in_later_phase` entry): owner M5c (TS); see [F15](f15-file-uploads.md).
 
 <!-- source: 02-spec/f22-python.md -->
 
@@ -7144,6 +7193,10 @@ the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 6 pass (`f34-acceptance-1` to `-6`, task 134). `docs.response_property` and `streaming.assign_to` are honoured (task 233); `readme.example_types` is re-owned to phase 2 (D86, above). Acceptance 5 meets its offline precondition in CI through the pnpm store seed (commit `4f9955e7`); its first green run on CI is recorded with the M3 proof (task 241).
 
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- `readme.example_types`: NO SOURCE for the rendering (R5 §6). No README shows a section built from a configured model (OA-GO, CF-GO and LI-GO use canned placeholder names). The key stays `Config/NotYetHonoured`. Owner: phase 3.
+
 <!-- source: 02-spec/f35-tests-and-mock-server-status.md -->
 
 ## Generated tests and mock server status notes
@@ -7731,6 +7784,10 @@ AST-aware merge, then a conflict pull request for a human. Custom code is never 
 **Depends on:** [F4](f04-diagnostics.md), [F34](f34-readme-and-repo-scaffolding.md),
 [F42](f42-stainlex-cli.md)
 **Applies:** [P3, P5, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- Three rows move here from F7 and F21, because the sources show custom code that `stainlex adopt` preserves, not generator output: `nested-deprecated-model-alias` (AN `messages/messages.ts:2521-2528`, human commit b88834fc, #706), `error-type-field` (AN `core/error.ts:22-37`, human commit 4bf637d9, #790) and `InputSchema#required` (AN `beta/messages/messages.ts:2350`, human commit 2768590e, 2025-09-15). Each passes the line-level test (R4's `git log -S` shows a human commit, not a `stainless-app[bot]` codegen commit), so none counts as generator evidence. Owner: F37, as adopt fixtures.
 
 <!-- source: 02-spec/f38-versioning-and-release.md -->
 

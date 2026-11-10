@@ -286,3 +286,10 @@ which cover acceptance 1 to 5. Still owed:
 **Depends on:** [F6](f06-resources-and-methods.md), [F8](f08-openapi-extensions.md),
 [F12](f12-retries-timeouts-idempotency.md), [F19](f19-serialisation-and-presence.md)
 **Applies:** [P2, P4, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M4 task 308, D103): carry-over evidence verdicts.** Sources: recon R4 and R5 (pinned SHAs, retrieved 2026-11-10) and the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5. A file counts only under the provenance rule (design §3.4, D103 item 2: Stainless banner on a release before the generator switch; a bannerless runtime file only when identical across two independent same-vintage SDKs). "Phase 3" below means owner "phase 3, re-check on new evidence" (D103 item 4); the diagnostic or refusal stays. No status change.
+
+- NDJSON request bodies: EVIDENCE FOUND for TS and Python, PARTIAL for Go (R5 §1; CF-TS `vectorize/indexes/indexes.ts:210-223`, CF-PY `indexes.py:416-470`, CF-GO `vectorize/index.go:209-226`). TS sends the raw body with `Content-Type: application/x-ndjson`; Python sends raw bytes and sets no content type (a stainlex choice there is UNCONFIRMED); Go sends multipart, which is UNCONFIRMED as intended. Owner: M5c (TS), M5a (Python), Go phase 3.
+- Multipart `encoding.<part>.contentType`: EVIDENCE FOUND (R5 §2c; CF-PY `scripts.py:268,629` with `multipart_syntax="json"`, CF-GO `internal/apiform/encoder.go:32-35,178-230`). Python and Go send an `application/json` part as one JSON part; TS has no JSON option at that SHA and keeps the bracketed form. Owner: M5a (Python), M5b (Go).
+- `paginatedMultipartBody`: PARTIAL (R5 §2a; OA-TS `client.ts:2034-2045`, AN-TS `client.ts:771-781`). The published runtime `getAPIList` takes a promise of options; no endpoint shows the case. Owner: M5c (runtime change; whether Stainless emits such a method stays UNCONFIRMED).
+- A file inside a declared model: NO SOURCE (R5 §2b). The refusal stays. Owner: phase 3.
