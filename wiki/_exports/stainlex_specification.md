@@ -547,7 +547,7 @@ documented key at exactly one owning feature.
 | **F12** | [Retries, timeouts and idempotency](f12-retries-timeouts-idempotency.md) | runtime | 1 | built |
 | **F13** | [Pagination](f13-pagination.md) | runtime | 1 | built |
 | **F14** | [Streaming (SSE / JSONL) and WebSockets](f14-streaming-and-websockets.md) | runtime | 1 | built |
-| **F15** | [File uploads, multipart and binary responses](f15-file-uploads.md) | runtime | 1 | in-progress |
+| **F15** | [File uploads, multipart and binary responses](f15-file-uploads.md) | runtime | 1 | built |
 | **F16** | [Error hierarchy](f16-errors.md) | runtime | 1 | built |
 | **F17** | [Webhook verification and unwrap](f17-webhooks.md) | runtime | 1 | built |
 | **F18** | [Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers](f18-escape-hatches.md) | runtime | 1 | built |
@@ -628,6 +628,8 @@ Status-note companion pages (dated notes split from the feature page, no status 
 | platform | F42–F46 |
 
 **M3 close, status flips round 3 (2026-11-10, task 240, D86).** F8, F11 and F14 are `built` under ruling M74: every acceptance criterion passes and what each still lists is owned by phase 2 (F8: carried-only output on Go, Terraform, snippets and examples, `x-stainless-param`; F11: OD-43 `duplicateAuthHeader` lift; F14: `streamingMethodShape`, WebSocket kinds, the 401 replay, and `stream_event_model` as a config input for `stainlex adopt`). F15, F20 and F21 still wait on the CI runtime-matrix record.
+
+**M3 close, status flips round 4 (2026-11-10, task 240, CI run 4, D72, D86).** The runtime matrix is recorded: Node 24, Node 22 and Bun 1.4.4 pass 120/120, Node 18 passes 112/120 (no global `File` or `WebSocket`) and Deno fails 0/120 at driver module resolution. F15 is `built` (acceptance 1 to 5 pass; the Bun stall did not recur; NDJSON and `excludedMediaType` are phase 2). F20 stays `in-progress` with acceptance 4 owned by F23 (phase 2). F21 stays `in-progress` with acceptance 1 (Node 18 and Deno), acceptance 4, `enable_treeshaking` and NDJSON bodies owned by phase 2. `python tools/check-phase-gate.py` reports no problems.
 
 <!-- source: 02-spec/f01-openapi-ingestion.md -->
 
@@ -4104,6 +4106,11 @@ which cover acceptance 1 to 5. Still owed:
 
 **2026-11-08 (M2c task 138): multipart parts the mock cannot read.** Prism 5.16.0 reads multipart part names as written, so a required body field the runtime sends as bracketed parts (an object as `key[name]`, an array as `key[]` or `key[0]` outside `array_format: repeat`; an empty object sends none) is never found, and Prism answers 422. Both endpoint tests of such an operation are generated skipped (`describeRenamedMultipartPart`). Cloudflare (benchmark config): `workerScript.workerScriptPutContent`, `workersForPlatforms.namespaceWorkerPutScriptContent`, `workerEnvironment.workerEnvironmentPutScriptContent`, `workerVersions.workerVersionsUploadVersion` (`metadata`, an object the spec encodes as `application/json`) and `workersAI.workersAIPostToMarkdown` (`files`). The runtime ignores a part's `encoding.contentType`, a gap tracked in [pending work](../05-roadmap/pending-work.md) §4; whether Stainless JSON-encodes such a part is UNCONFIRMED.
 
+**Status note, 2026-11-10 (M3 task 240, CI run 4; [D72](../06-decisions/decision-log-phase-1-m2.md), D86): `built`.** CI run 4 (`42812253607`, commit `bd40f833`, ubuntu, all jobs green) printed the runtime matrix (`gates-lane-h/ci4-runtime-matrix.log`, 120 scenarios per runtime): Node 24.22.2 120/120, Node 22.23.4 120/120, Bun 1.4.4 120/120, Node 18.20.8 112/120, Deno 2.9.8 0/120. None is skipped. The Bun `uploads/f15-acceptance-5` stall (D72, a 60 s timeout on Bun 1.2.19) did not recur on Bun 1.4.4: all 120 pass, `f15-acceptance-5` included. Its cause was never found, so this is a recorded pass, not a fix.
+- **Acceptance 1 to 5 pass:** scenarios `f15-acceptance-1` to `-5` on Node 24, Node 22 and Bun (CI run 4), and in the conformance suite since task 70 (task 87 proof run, `e66d194`).
+- **Node 18 uploads gap, owner [F21](f21-typescript.md) acceptance 1 (phase 2).** Acceptance 1 to 4 fail on Node 18 because the runtime has no global `File` (Node 20 adds it), and the runtime refuses with a typed error that names Node 20. It is a runtime support floor, not a F15 behaviour, and Node 18 is the only runtime with the gap.
+- **Owned elsewhere, not held against `built` (ruling M74):** NDJSON request bodies and `paginatedMultipartBody` (F15, phase 2, D86); `excludedMediaType` and `excludedResponseMediaType` (F15, phase 2).
+
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F8](f08-openapi-extensions.md),
@@ -5262,6 +5269,13 @@ in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
 - **Acceptance 4 is re-owned to F23 (phase 2).** The Go timeout default needs the Go writer, which is phase 2; it is
   not claimed in phase 1.
 
+**Status note, 2026-11-10 (M3 task 240, CI run 4; D72, D86): settled, `in-progress` with one open criterion.** CI run 4 (`42812253607`, commit `bd40f833`, ubuntu, all jobs green) printed the runtime matrix (`gates-lane-h/ci4-runtime-matrix.log`, 120 scenarios per runtime): Node 24.22.2 120/120, Node 22.23.4 120/120, Bun 1.4.4 120/120, Node 18.20.8 112/120, Deno 2.9.8 0/120. None is skipped.
+- **Acceptance 1, 2, 3 (TypeScript), 5 and 6 are met.** `stainlex conformance --target typescript` passes and the matrix's Node 24 run is 120/120 (CI run 4); the scenarios `retries/f20-acceptance-2` and `-3`, `conformance-runner.acceptance.spec.ts` (5) and the Kotlin warning case (6) are cited in the notes above.
+- **Acceptance 4 stays open, owner F23 (phase 2)** ([D86](../06-decisions/decision-log-phase-1-m2.md), task 230). It is the page's `open_in_later_phase` entry.
+- **The Bun stall is closed.** `uploads/f15-acceptance-5` passes on Bun 1.4.4; the 60 s stall of the task 87 proof run did not recur (cause never found).
+- **The matrix gaps belong to the TypeScript target, [F21](f21-typescript-status.md) acceptance 1 (phase 2),** not to the contract: Node 18 (no global `File` or `WebSocket`, 8 scenarios) and Deno (driver module resolution, all 120). Every contract row passes on Node 24, Node 22 and Bun.
+- The "enabled writerless target whose inner typos go unreported" item (owner M3) was built by task 230.
+
 <!-- source: 02-spec/f21-typescript-status.md -->
 
 ## TypeScript target status notes
@@ -5541,6 +5555,14 @@ This is a **type-only break for an SDK generated at M2 when it is regenerated**:
 - **Inherited by F21 (phase 2):** the error `type` field, the per-endpoint base URL, the typed forms, the runtime's
   own members, the page runtime departures (M1b task 43), the nullable-model alias and `InputSchema#required`
   (OM-13), two namespace omissions and the free-form object. The report's §7 has the rows.
+
+**Status note, 2026-11-10 (M3 task 240, CI run 4; [D72](../06-decisions/decision-log-phase-1-m2.md), D86): the runtime matrix is recorded; `in-progress`, with the open criteria owned by phase 2.** CI run 4 (`42812253607`, commit `bd40f833`, ubuntu, all jobs green) printed the runtime matrix (`gates-lane-h/ci4-runtime-matrix.log`, 120 scenarios per runtime): Node 24.22.2 120/120, Node 22.23.4 120/120, Bun 1.4.4 120/120, Node 18.20.8 112/120, Deno 2.9.8 0/120. None is skipped.
+- **Acceptance 1 is met on Node 24, Node 22 and Bun,** which pass all 120. The Bun `uploads/f15-acceptance-5` stall did not recur on Bun 1.4.4; its cause was never found.
+- **Node 18 gap, 8 of 120, owner phase 2 (F21).** The 8 failures are `f15-acceptance-1`, `-2`, `-3`, `-4`, `f15-binary-body` and `f15-nested-object` (no global `File`: `File is not defined`, or the runtime's typed error "Uploading files needs the global `File` class, which this runtime does not have. On Node.js, use version 20 or later.") and `f14-websocket-browser-exchange` and `f14-websocket-browser-reconnect` (no global `WebSocket`: no connection is recorded and the close code is 1006). Every other Node 18 scenario passes. The global `File` arrives in Node 20 and the global `WebSocket` in Node 22, and the runtime's own message tells Node 18 users to use Node 20 or later. Phase 2 either adds a fallback for both or raises the declared floor to Node 20 and drops Node 18 from the criterion (the user's call).
+- **Deno gap, 120 of 120, owner phase 2 (F21).** Deno fails every scenario before any SDK code runs: the compiled CommonJS driver exits 1 from `Module._resolveFilename` (`node:module`) at `build/conformance/src/driver.js:38:23`, a `require` of a module it cannot resolve. By import order that line is `require("./call-runner")`, but the log keeps only a capped tail of the driver output, so the module name and the reason are UNCONFIRMED. It is a driver or module-resolution gap, not an SDK result.
+- **Acceptance 2, 3, 5 and 6 are met:** `f21-acceptance-2`; the six checklist rows and `surface.check-2-diff` (task 223d); `m2-typescript-target`; `client/f21-acceptance-6`.
+- **Acceptance 4** is re-owned to phase 2 with `stainlex adopt` (F46), D86.
+- **Page status.** Acceptance 1 is not met on two of its four runtimes and acceptance 4 is phase 2, so the page stays `in-progress` and lists both under `open_in_later_phase`, with `options.enable_treeshaking` (accepted, no writer; proposed owner phase 2, awaiting the user) and NDJSON request bodies (D86). The deprecated-parameter form (OD-69) is built: the params type tags a deprecated parameter `@deprecated` (task 115); how Stainless marks it stays UNCONFIRMED.
 
 <!-- source: 02-spec/f21-typescript.md -->
 

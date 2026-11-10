@@ -6,6 +6,19 @@ area: target
 phase: 1
 depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20]
 stainless_keys: [targets.typescript, targets.typescript.package_name, targets.typescript.options.browser, targets.typescript.options.browser.state, targets.typescript.options.browser.message, targets.typescript.options.browser.headers, targets.typescript.options.node_migration, targets.typescript.options.node_migration.previous_version, targets.typescript.options.node_migration.migrated_version, targets.typescript.options.enable_treeshaking, targets.typescript.options.package_manager, targets.node, targets.node.package_name, targets.node.options.browser.state, x-stainless-typescript-use-array-suffix]
+open_in_later_phase:
+  - criterion: Acceptance 1, the F20 suite on Node 18, Node 22, Deno and Bun (the Node 18 and Deno part)
+    owner: phase 2
+    reason: Node 18 has no global File or WebSocket (8 of 120 fail) and the Deno run fails at driver module resolution (0 of 120); CI run 4, D72
+  - criterion: Acceptance 4, output parity against the last Stainless build of a migrated SDK
+    owner: phase 2
+    reason: it needs a migrated SDK and stainlex adopt (F46); re-owned by D86
+  - criterion: Must-do, options.enable_treeshaking
+    owner: phase 2
+    reason: the key is accepted but no writer emits subpath imports or src/tree-shakable.ts; proposed owner, not yet ruled by the user
+  - criterion: Must-do, NDJSON request bodies
+    owner: phase 2
+    reason: re-owned to phase 2 by D86 (F15 nonJsonRequestBody)
 ---
 
 # F21 — TypeScript target
