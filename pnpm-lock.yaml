@@ -137,6 +137,9 @@ importers:
 
   packages/bootstrap:
     dependencies:
+      '@stainlex/config':
+        specifier: workspace:*
+        version: link:../config
       '@stainlex/diagnostics':
         specifier: workspace:*
         version: link:../diagnostics
@@ -146,6 +149,10 @@ importers:
       '@stainlex/sdk-model':
         specifier: workspace:*
         version: link:../sdk-model
+    devDependencies:
+      '@stainlex/source-positions':
+        specifier: workspace:*
+        version: link:../source-positions
 
   packages/config:
     dependencies:

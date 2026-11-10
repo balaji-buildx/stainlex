@@ -2444,6 +2444,7 @@ F9 owns no config key. It *writes* keys that other features own.
 **Note (2026-11-11, M7 task 605).** Four method-naming details are stainlex's own choices, not Stainless behaviour. A path is an item path when its last segment is a parameter, so `POST /a/{id}/close` is `create` in the `close` subresource. An operation with no `operationId` that F9's table does not name is called `<method>_<last literal segment>`. On a duplicate name the first operation in the sorted walk keeps it and each later one falls back to its `operationId`. A method still clashing gets `_2`, `_3` appended to its shape name. Each renamed method raises one `Name/Collision` warning. The acceptance criteria are unchanged.
 
 **Note (2026-11-11, M7 task 606).** Model selection has six details that are stainlex's own choices, not Stainless behaviour. A reference location is one `$ref` in `paths` (path-level parameters included) or in `components` (schemas, parameters, request bodies, responses); a schema's `$ref` to itself is not a location, and webhooks are not counted. A resource uses a component when one of its own operations references it directly, and a nested resource is a different resource from its parent, so a component shared by a parent and its child goes to `$shared`. A component referenced three or more times that no resource uses directly also goes to `$shared`, because no single resource owns it. The item schema is the first three-digit `2xx` response in code-point order whose chosen media type (`application/json`, else the first in code-point order) has a direct `$ref` schema; a local `components.responses` `$ref` response is followed one level, and `create` is read only when `retrieve` gave none. A model is named by the snake_cased component name, and when two components in one scope snake to the same name the first in component-name order keeps it. `init` raises no `Model/Recommended` itself: F7's pass raises it for what is left. The acceptance criteria are unchanged.
+**Note (2026-11-11, M7 task 608).** Auth, environments and editions details that are stainlex's own choices, not Stainless behaviour. A scheme that is not Basic or OAuth2 client credentials (bearer, API key, the other OAuth2 flows, OpenID Connect, a `$ref` entry) gets one `value` option. Options are named after their scheme (`<scheme>_username`, `<scheme>_password`, `<scheme>_client_id`, `<scheme>_client_secret`, or just `<scheme>`), schemes are listed in code-point order, and an option name an earlier scheme took gets `_2`, `_3`. `<ORG>` is the `--org` value or `info.title`, each run of non-alphanumerics made one `_`, upper-cased. An environment is named from its `description` as snake_case words, `environment_<n>` (1-based position) when it has none, with `_<n>` appended on a repeated name; URLs are kept as written, `{variable}` templates included, and the first server stays the default. A target's newest edition is the last row of the edition registry for it, even where a later row is unverified. The acceptance criteria are unchanged.
 
 ---
 
@@ -8392,6 +8393,13 @@ users and a false positive costs one acknowledgement. The three leans are:
 Each lean is stainlex-own and UNCONFIRMED against Stainless, whose own check compiles the old
 public-API tests and sees only what those tests use. A new optional property, a new method and a new
 optional parameter stay additive; a renamed parameter stays neutral.
+
+**Note, 2026-11-11 (M6 task 537, ruling ON-31).** The Python surface reader writes type text with `ast.unparse`, whose
+output can differ between Python minors. Its golden hashes (`test/fixtures/surface/python/*.surface.sha256`) are
+therefore generated and checked with one interpreter: the uv-managed CPython 3.13.5, resolved by
+`uv python find 3.13.5 --offline` and installable in CI by setup-uv on every OS. The golden test fails, naming that
+command, when it is absent. One run reads a base and a head with a single interpreter, so a diff never mixes versions.
+The 3.9 and 3.14 pair is the M5a runtime matrix for generated SDKs, not the reader's interpreter.
 
 ---
 

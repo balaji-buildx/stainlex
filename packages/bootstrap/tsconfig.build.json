@@ -11,6 +11,7 @@
   "include": ["src/**/*.ts"],
   "exclude": ["src/**/*.spec.ts"],
   "references": [
+    { "path": "../config/tsconfig.build.json" },
     { "path": "../diagnostics/tsconfig.build.json" },
     { "path": "../openapi/tsconfig.build.json" },
     { "path": "../sdk-model/tsconfig.build.json" }

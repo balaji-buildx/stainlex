@@ -1,3 +1,5 @@
+export type { IAuthGuess } from './interfaces/i-auth-guess.js';
+export type { IAuthGuessInput } from './interfaces/i-auth-guess-input.js';
 export type { IBootstrapModule } from './interfaces/i-bootstrap-module.js';
 export type { IGuessedModel } from './interfaces/i-guessed-model.js';
 export type { IGuessedOperation } from './interfaces/i-guessed-operation.js';
@@ -12,6 +14,8 @@ export type { IWalkedOperation } from './interfaces/i-walked-operation.js';
 export type { IWalkedSchema } from './interfaces/i-walked-schema.js';
 export { ModelSelectionSource } from './enums/model-selection-source.enum.js';
 export { createBootstrapModule } from './bootstrap.module.js';
+export { TopLevelEditionMissingException } from './exceptions/top-level-edition-missing.exception.js';
+export { AuthGuessService } from './services/auth-guess.service.js';
 export { MethodGuessService } from './services/method-guess.service.js';
 export { ModelGuessService } from './services/model-guess.service.js';
 export { ResourceGuessService } from './services/resource-guess.service.js';

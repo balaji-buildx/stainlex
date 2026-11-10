@@ -377,6 +377,17 @@ export class EditionService {
     return definition.optOutValues.some((optOutValue) => optOutValue === value);
   }
 
+  /**
+   * Names the newest edition of a scope, for a project that starts current (F9).
+   *
+   * @param scope - `topLevelEditionScope`, or a target name such as `typescript`.
+   * @returns the last registry row of the scope, which is the newest because rows are listed oldest
+   *   first; `null` when the registry has no edition for the scope.
+   */
+  newestEdition(scope: string): string | null {
+    return this.listEditions(scope).at(-1) ?? null;
+  }
+
   /** Lists the editions of one scope in registry order, oldest first. */
   private listEditions(scope: string): readonly string[] {
     return this.editionRegistry.filter((row) => row.scope === scope).map((row) => row.edition);

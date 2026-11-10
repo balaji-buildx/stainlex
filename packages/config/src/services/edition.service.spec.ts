@@ -17,6 +17,7 @@ import { ambiguousKeyPlacements } from '../constants/ambiguous-key-placements.co
 import {
   editionRegistry,
   editionSwitchDefinitions,
+  topLevelEditionScope,
 } from '../constants/edition-registry.constant.js';
 import { EditionSwitch } from '../enums/edition-switch.enum.js';
 import type { IResolvedEditions } from '../interfaces/i-resolved-editions.js';
@@ -710,5 +711,11 @@ describe('EditionService.reportResolvedEditions', () => {
     editionService.reportResolvedEditions(editions, config, document.positions, collector);
 
     expect(collector.list()[0]?.message).toBe('Editions resolved: 2026-01-30 (no switches on).');
+  });
+
+  it('names the newest edition of a scope, and none for an unknown scope', () => {
+    expect(editionService.newestEdition(topLevelEditionScope)).toBe('2026-05-06');
+    expect(editionService.newestEdition('typescript')).toBe('typescript.2025-10-10');
+    expect(editionService.newestEdition('cobol')).toBeNull();
   });
 });

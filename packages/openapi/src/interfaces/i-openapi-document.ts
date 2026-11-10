@@ -1,6 +1,7 @@
 import type { IOpenApiComponents } from './i-openapi-components.js';
 import type { IOpenApiInfo } from './i-openapi-info.js';
 import type { IOpenApiPathItem } from './i-openapi-path-item.js';
+import type { IOpenApiServer } from './i-openapi-server.js';
 import type { OpenApiSecurityRequirement } from './i-openapi-security-requirement.js';
 
 /**
@@ -8,7 +9,7 @@ import type { OpenApiSecurityRequirement } from './i-openapi-security-requiremen
  *
  * @remarks
  * A typed subset: `openapi`, `info`, `paths`, the 3.1 `webhooks`, `components.schemas`,
- * `components.securitySchemes` and `security`. Keys outside it (`servers`, `tags`, `x-*`) stay in the runtime
+ * `components.securitySchemes`, `security` and `servers`. Keys outside it (`tags`, `x-*`) stay in the runtime
  * object but are not typed, and are added here when the feature that reads them ships. Paths keep
  * the order the user wrote them in.
  */
@@ -30,4 +31,6 @@ export interface IOpenApiDocument {
   components?: IOpenApiComponents;
   /** Document-wide security requirements. */
   security?: OpenApiSecurityRequirement[];
+  /** The servers the API is served from, in the order the user wrote them. */
+  servers?: IOpenApiServer[];
 }
