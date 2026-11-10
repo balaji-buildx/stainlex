@@ -89,7 +89,9 @@ export class MethodParameterService {
       source.declaration.body_param_name,
     );
     const parameters = [
-      ...endpoint.parameters.flatMap((parameter) => this.toParameterModel(parameter, context)),
+      ...endpoint.parameters.flatMap((parameter) =>
+        this.toParameterModel(parameter, endpoint.key, context),
+      ),
       ...body.parameters,
     ];
     this.reportBodyParameterName(source, body.bodyParameterName, context);
@@ -280,10 +282,12 @@ export class MethodParameterService {
    * own, else its `content` media type's, else `string` (`Parameter/MissingSchema`).
    *
    * @param entry - the parameter, its `$ref` followed, and its pointer.
+   * @param endpointKey - the key of the endpoint it belongs to.
    * @param context - the build context: the schema context and the query formats sent.
    */
   private toParameterModel(
     entry: IResolvedSpecNode<IOpenApiParameter>,
+    endpointKey: string,
     context: ISdkModelBuildContext,
   ): IParameterModel[] {
     const { specPointer, node } = entry;
@@ -319,7 +323,7 @@ export class MethodParameterService {
         isRequired: location === ParameterLocation.path || parameter.required === true,
         isPositional: false,
         isSoftRequired: parameter['x-stainless-soft-required'] === true,
-        isClientManaged: isClientManagedParameter(location, parameter.name, context),
+        isClientManaged: isClientManagedParameter(location, parameter.name, context, endpointKey),
         ...extensions,
         defaultValue: this.checkSentDefault(
           type,

@@ -222,6 +222,8 @@ export class SdkModelBuilderService {
       new Map([...entries].reverse());
     const declaredModelNames = new Set(declaredModels.map(({ name }) => name));
     const claimedTypeNames = new Set<string>();
+    const isSwitchOn = (editionSwitch: EditionSwitch): boolean =>
+      this.parts.editionService.isSwitchOn(editionSwitch, source.editions, source.config, null);
     return {
       ...declarationContext,
       modelNamesByReference: firstOf(this.listModelReferences(declaredModels)),
@@ -236,12 +238,7 @@ export class SdkModelBuilderService {
       ownModelPointer: null,
       direction: null,
       isMultipartBody: false,
-      isVariantTitleFirst: this.parts.editionService.isSwitchOn(
-        EditionSwitch.unionVariantNameFromTitle,
-        source.editions,
-        source.config,
-        null,
-      ),
+      isVariantTitleFirst: isSwitchOn(EditionSwitch.unionVariantNameFromTitle),
       sharedTypes: this.parts.normalizerService.isV2(source.editions, source.config)
         ? { namesByReference: new Map(), models: [], declaredModelNames, claimedTypeNames }
         : null,
@@ -259,8 +256,12 @@ export class SdkModelBuilderService {
       reservedTypeNames: source.reservedTypeNames,
       generatedTargets: source.extensionScanTargets.generatedTargets,
       querySettings: this.parts.parameterSerialisationService.resolveQuerySettings(source.config),
-      clientAuthHeaderNames:
-        this.parts.securitySchemeSourceService.listClientAuthHeaderNames(declarationContext),
+      clientAuthHeaderNamesByEndpoint:
+        this.parts.securitySchemeSourceService.mapClientAuthHeaderNames(
+          endpoints,
+          isSwitchOn(EditionSwitch.perEndpointSecurity),
+          declarationContext,
+        ),
     };
   }
 

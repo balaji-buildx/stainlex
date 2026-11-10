@@ -83,21 +83,24 @@ export const isHeaderSentByMethod = (
 /**
  * Whether the client sends a parameter itself on every request, so the method leaves it out: a
  * header parameter whose name, in any case, is a `client_settings.default_headers` key, a client
- * option's `send_in_header` (OD-59), or a header an auth scheme bound to a client option sends
- * (OD-59 follow-up). It sets `IParameterModel.isClientManaged`.
+ * option's `send_in_header` (OD-59), or a header an auth scheme bound to a client option sends on
+ * that endpoint (OD-59 follow-up, OM-9). It sets `IParameterModel.isClientManaged`.
  *
  * @param location - where the parameter travels; only a header can be sent by the client.
  * @param wireName - the parameter's wire name.
- * @param context - the validated config, and the headers the client sends through an auth scheme.
- * @returns whether the client sends a header of that name.
+ * @param context - the validated config, and the headers the client sends through an auth scheme
+ *   on each endpoint.
+ * @param endpointKey - the key of the endpoint the parameter belongs to.
+ * @returns whether the client sends a header of that name on that endpoint's requests.
  */
 export const isClientManagedParameter = (
   location: ParameterLocation,
   wireName: string,
   {
     config,
-    clientAuthHeaderNames,
-  }: Pick<ISdkModelBuildContext, 'config' | 'clientAuthHeaderNames'>,
+    clientAuthHeaderNamesByEndpoint,
+  }: Pick<ISdkModelBuildContext, 'config' | 'clientAuthHeaderNamesByEndpoint'>,
+  endpointKey: string,
 ): boolean =>
   location === ParameterLocation.header &&
   [
@@ -105,5 +108,5 @@ export const isClientManagedParameter = (
     ...Object.values(config.client_settings?.opts ?? {}).flatMap(
       ({ send_in_header: header }) => header ?? [],
     ),
-    ...clientAuthHeaderNames,
+    ...(clientAuthHeaderNamesByEndpoint.get(endpointKey) ?? []),
   ].some((clientHeader) => clientHeader.toLowerCase() === wireName.toLowerCase());

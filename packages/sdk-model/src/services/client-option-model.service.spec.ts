@@ -97,7 +97,7 @@ async function buildClientOptions(lines: readonly string[]): Promise<IBuiltClien
     collector,
     reportedSchemaFindings: new Set(),
     querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
-    clientAuthHeaderNames: [],
+    clientAuthHeaderNamesByEndpoint: new Map(),
     configDocument,
     config,
     keyOrder: configKeyOrderService.index(configDocument.positions),

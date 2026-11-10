@@ -93,7 +93,7 @@ async function buildEnvironments(lines: readonly string[]): Promise<IBuiltEnviro
     collector,
     reportedSchemaFindings: new Set(),
     querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
-    clientAuthHeaderNames: [],
+    clientAuthHeaderNamesByEndpoint: new Map(),
     configDocument,
     config,
     keyOrder: configKeyOrderService.index(configDocument.positions),
