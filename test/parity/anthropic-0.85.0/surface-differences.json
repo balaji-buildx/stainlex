@@ -11228,8 +11228,8 @@
     "reference": "ApiKeySetter | string",
     "generated": "string",
     "module": "client",
-    "ruleId": "auth-headers",
-    "differenceClass": "configInput"
+    "ruleId": "runtime-shape",
+    "differenceClass": "fix"
   },
   {
     "symbol": "ClientOptions#authToken",

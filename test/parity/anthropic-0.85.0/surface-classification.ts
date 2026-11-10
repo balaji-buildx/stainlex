@@ -52,8 +52,9 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'auth-headers',
     differenceClass: SurfaceDifferenceClass.configInput,
     reason:
-      'The derived config has no auth block, so x-api-key stays an operation parameter and the client has no API key and bearer schemes (OD-59; derivation log).',
+      'The derived config has no auth block, so x-api-key stays an operation parameter and the client has no API key and bearer schemes (OD-59; derivation log). UNCONFIRMED that an auth block also makes apiKey nullable; the key setter type is runtime shape, not this rule.',
     owner: 'Task 222',
+    aspects: [SurfaceDifferenceAspect.member, SurfaceDifferenceAspect.memberNullable],
     symbolPattern: /#(x-api-key|apiKey|authToken|apiKeyAuth|bearerAuth)$/,
   },
   {
