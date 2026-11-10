@@ -44,10 +44,11 @@ class FixedSurfaceReader implements ISurfaceReader {
 }
 
 describe('@stainlex/surface', () => {
-  it('exports the enums, the exception and the TypeScript reader at runtime', () => {
+  it('exports the enums, the exception and the readers at runtime', () => {
     expect(Object.keys(surfaceModule).sort()).toEqual([
       'CompatibilityVerdict',
       'ParameterPassing',
+      'PythonSurfaceReader',
       'SurfaceChangeKind',
       'SurfaceDeclarationKind',
       'SurfaceDiffService',

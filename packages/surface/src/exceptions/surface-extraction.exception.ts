@@ -7,12 +7,16 @@ import { DomainException } from '@stainlex/diagnostics';
  *
  * @remarks
  * Exit `1`, because it is a failed step the user can act on (an SDK directory with no entry, a broken
- * import in the SDK), not a stainlex fault.
+ * import in the SDK), not a stainlex fault. It is reported as the diagnostic `Breaking/SurfaceUnreadable`
+ * (`diagnosticCode`), so a caller that collects diagnostics raises that code with this message.
  */
 export class SurfaceExtractionException extends DomainException {
   readonly code = 'surfaceExtractionFailed';
 
   readonly exitCode = 1;
+
+  /** The catalogue code this failure is reported as. */
+  readonly diagnosticCode = 'Breaking/SurfaceUnreadable';
 
   /**
    * @param message - what could not be read, naming the file.

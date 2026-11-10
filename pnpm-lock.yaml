@@ -324,6 +324,9 @@ importers:
       '@stainlex/diagnostics':
         specifier: workspace:*
         version: link:../diagnostics
+      '@stainlex/writer-kit':
+        specifier: workspace:*
+        version: link:../writer-kit
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
