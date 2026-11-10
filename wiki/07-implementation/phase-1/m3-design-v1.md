@@ -230,8 +230,9 @@ two-OS wording of §4 as shown below.
 | F15, F20, F21 | F15 `built`; F20 and F21 `in-progress`, each open criterion owned by phase 2 (F20 acceptance 4 by F23) | 240 |
 | The sign-off records | This section, the [names page](m3-names-to-confirm-v1.md), D87 to D96, pending-work §3 | 241 |
 
-Pages still `in-progress` and why:
-- **F15 (file uploads):** the Bun `uploads/f15-acceptance-5` stall, owner M3 until the matrix record settles it.
-- **F20 (target contract):** the matrix gaps; acceptance 4 is already re-owned to F23 (task 230).
-- **F21 (TypeScript target):** acceptance 1 (Bun, Deno, Node 18 recorded) waits on the matrix record; acceptance 3 is met
-  ([parity report](m3-parity-report-v1.md) §2); acceptance 4 is phase 2 with `stainlex adopt` (D86).
+Pages still `in-progress` and why (each open criterion is owned by phase 2, so the gate passes):
+- **F20 (target contract):** acceptance 4 is re-owned to F23 (task 230).
+- **F21 (TypeScript target):** acceptance 1 for Node 18 and Deno (recorded in CI run 4) is phase 2; acceptance 3 is
+  met ([parity report](m3-parity-report-v1.md) §2); acceptance 4 is phase 2 with `stainlex adopt` (D86).
+
+F15 is `built`: the Bun `uploads/f15-acceptance-5` stall did not recur in CI run 4.

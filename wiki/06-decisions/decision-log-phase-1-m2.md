@@ -390,7 +390,7 @@ Draft, awaiting the user's sign-off. Settles M3 design §3.5. A page is `built` 
 ### D96 — Phase 1 is closed
 
 Draft, awaiting the user's sign-off; to be finalised only when the user signs off phase 1. Proposed text:
-- **Proof.** See the [M3 proof](../07-implementation/phase-1/m3-design-v1.md) (section 8): parity and `surface.check-2-diff` pass; CI run 3 is green on ubuntu; the local Windows check is green; the determinism manifests match over 24 fixtures; the runtime matrix is recorded (record pending the controller); every M3 row is built or re-owned.
-- **Gate.** `tools/check-phase-gate.py` passes once F15, F20 and F21 are settled by the controller. Every phase 1 feature is `built`, or `in-progress` with each open criterion owned by a later phase.
+- **Proof.** See the [M3 proof](../07-implementation/phase-1/m3-design-v1.md) (section 8): parity and `surface.check-2-diff` pass; CI runs 3 and 4 are green on ubuntu; the local Windows check is green; the determinism manifests match over 24 fixtures; the runtime matrix is recorded in CI run 4 (Node 24, Node 22 and Bun 120/120, Node 18 112/120, Deno 0/120, the gaps owned by F21 acceptance 1 in phase 2); every M3 row is built or re-owned.
+- **Gate.** `tools/check-phase-gate.py` passes with no problems and is a blocking CI step. Every phase 1 feature is `built`, or `in-progress` with each open criterion owned by a later phase (F20 and F21).
 - **Decisions.** D87 to D95 are confirmed with this entry. Names: [M3 names](../07-implementation/phase-1/m3-names-to-confirm-v1.md).
 - **Not in phase 1.** Everything re-owned to phase 2 (the parity report's phase 2 rows, F15 NDJSON, F14 WebSocket path parameter, F34 `example_types`, F13 spec-schema overlay, F21 acceptance 4 with `stainlex adopt`).
