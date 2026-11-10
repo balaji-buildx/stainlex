@@ -12,13 +12,22 @@ import type { EnvService } from './env.service.js';
 const executableSuffix = process.platform === 'win32' ? '.exe' : '';
 
 /**
+ * A path inside a `WindowsApps` directory: Windows puts App Execution Alias stubs there, such as the
+ * `python.exe` that opens the Microsoft Store when Python is not installed.
+ */
+const appExecutionAliasPattern = /[\\/]WindowsApps[\\/]/i;
+
+/**
  * Resolves the executable each toolchain runs on (`IToolchain`).
  *
  * @remarks
  * - `nodePackage` is `process.execPath`: a TypeScript command runs on the Node that runs stainlex.
  * - Python, uv and Go come from `STAINLEX_TOOLCHAIN_PYTHON`, `_UV` or `_GO` when set, otherwise the
  *   first match on `PATH`. A variable that is set wins even when it names nothing, so a typo is
- *   reported rather than silently replaced by another install.
+ *   reported rather than silently replaced by another install. On Windows the override must carry
+ *   its extension (`python.exe`), or it names no file and throws.
+ * - A zero-byte file or one under `WindowsApps` is a Microsoft Store alias stub, not a program: it is
+ *   skipped, so a machine without Python is `Toolchain/NotFound` and not a failed spawn.
  * - Nothing is spawned and the network is never read. A missing program is a
  *   `ToolchainNotFoundException`, never an `ENOENT` from a later spawn.
  */
@@ -78,14 +87,15 @@ export class ToolchainService implements IToolchain {
   }
 
   /**
-   * Checks that a path is an executable file.
+   * Checks that a path is an executable file and not a Microsoft Store alias stub.
    *
    * @param candidate - an absolute path.
-   * @returns the path when it is a file the process may execute, otherwise `null`.
+   * @returns the path when it is a real file the process may execute, otherwise `null`.
    */
   private toExecutablePath(candidate: string): string | null {
     try {
-      if (!statSync(candidate).isFile()) {
+      const stats = statSync(candidate);
+      if (!stats.isFile() || stats.size === 0 || appExecutionAliasPattern.test(candidate)) {
         return null;
       }
       accessSync(candidate, constants.X_OK);
