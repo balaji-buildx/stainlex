@@ -132,6 +132,48 @@ describe('SdkModelDiffService', () => {
     ]);
   });
 
+  it('reports a field that exists on one side only, whichever side it is', async () => {
+    const { model } = await buildInlineSdkModel(specYaml, baseConfig);
+    const [health] = model.client.methods;
+    if (health === undefined) {
+      throw new Error('fixture has no client method');
+    }
+    const withNote = Object.assign({}, health, { note: 'only here' });
+    const modelWithNote: ISdkModel = {
+      ...model,
+      client: { ...model.client, methods: [withNote] },
+    };
+    const expected = [
+      {
+        methodKey: '$client.health',
+        configKeyPath: 'resources.$client.methods.health',
+        changedFields: ['note'],
+      },
+    ];
+
+    expect(diffService.diff(model, modelWithNote).changedMethods).toEqual(expected);
+    expect(diffService.diff(modelWithNote, model).changedMethods).toEqual(expected);
+  });
+
+  it('gives a null config key to a method an operation declares with x-stainless-method', async () => {
+    const annotatedSpec = specYaml.replace(
+      '      operationId: getLegacyAccounts\n',
+      '      operationId: getLegacyAccounts\n      x-stainless-method: accounts.legacy\n',
+    );
+    const withoutLegacy = baseConfig.replace(/ {6}legacy:\n(?: {8}.*\n)+/, '');
+    const { model: base } = await buildInlineSdkModel(specYaml, baseConfig);
+    const { model: head } = await buildInlineSdkModel(annotatedSpec, withoutLegacy);
+    const annotated = head.resources[0]?.methods.find(({ name }) => name === 'legacy');
+
+    expect(annotated?.configKeyPath).toBeNull();
+    const change = diffService
+      .diff(base, head)
+      .changedMethods.find(({ methodKey }) => methodKey === 'accounts.legacy');
+
+    expect(change?.configKeyPath).toBeNull();
+    expect(change?.changedFields).toContain('excludedTargets');
+  });
+
   it('names a method on the client with its resources.$client key', async () => {
     const { model } = await buildInlineSdkModel(specYaml, baseConfig);
 

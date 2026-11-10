@@ -21,7 +21,10 @@ const clientMethodPrefix = '$client';
  * The `IMethodModel` fields a method diff leaves out: the config key is the method's address, not
  * its content, and the defaults have their own list.
  */
-const methodFieldsNotCompared: readonly string[] = ['configKeyPath', 'requestDefaults'];
+const methodFieldsNotCompared: ReadonlyArray<keyof IMethodModel> = [
+  'configKeyPath',
+  'requestDefaults',
+];
 
 /** The client-wide defaults, each with the model value it reads and the config key it comes from. */
 const clientDefaultReaders: readonly ISdkClientDefaultReader[] = [
@@ -130,21 +133,22 @@ function listMethods(model: ISdkModel): ISdkKeyedMethod[] {
 }
 
 /**
- * Lists the fields of a method that differ, by their JSON text.
+ * Lists the fields of a method that differ, by their JSON text. A field present on one side only
+ * differs, so the union of both sides' fields is compared.
  *
  * @param base - the base method.
  * @param head - the head method.
  * @returns the differing field names, in ordinal order.
  */
 function listChangedFields(base: IMethodModel, head: IMethodModel): string[] {
+  const baseFields = new Map(Object.entries(base));
   const headFields = new Map(Object.entries(head));
-  return Object.entries(base)
+  return [...new Set([...baseFields.keys(), ...headFields.keys()])]
     .filter(
-      ([field, value]) =>
-        !methodFieldsNotCompared.includes(field) &&
-        JSON.stringify(value) !== JSON.stringify(headFields.get(field)),
+      (field) =>
+        !methodFieldsNotCompared.some((skipped) => skipped === field) &&
+        JSON.stringify(baseFields.get(field)) !== JSON.stringify(headFields.get(field)),
     )
-    .map(([field]) => field)
     .sort(compareOrdinal);
 }
 
@@ -191,12 +195,25 @@ export class SdkModelDiffService {
     };
   }
 
-  /** Names one added or removed method with its config key. */
+  /**
+   * Names one added or removed method with the config key it is declared at.
+   *
+   * @param key - the method's key across models.
+   * @param method - the method, from the only side that has it.
+   * @returns the entry; its `configKeyPath` is `null` when the model records none.
+   */
   private toEntry(key: string, method: IMethodModel): ISdkMethodEntry {
     return { methodKey: key, configKeyPath: method.configKeyPath };
   }
 
-  /** Lists the change of a method present on both sides, or none when its model is equal. */
+  /**
+   * Lists the change of a method present on both sides.
+   *
+   * @param key - the method's key across models.
+   * @param base - the method on the base side.
+   * @param head - the method on the head side; its config key is the one reported.
+   * @returns one change naming the differing fields, or none when the two models are equal.
+   */
   private toChange(key: string, base: IMethodModel, head: IMethodModel): ISdkMethodChange[] {
     const changedFields = listChangedFields(base, head);
     return changedFields.length === 0
@@ -204,7 +221,14 @@ export class SdkModelDiffService {
       : [{ methodKey: key, configKeyPath: head.configKeyPath, changedFields }];
   }
 
-  /** Lists the client-wide defaults that differ, in the order of the readers. */
+  /**
+   * Lists the client-wide timeout and retry defaults that differ.
+   *
+   * @param base - the base client.
+   * @param head - the head client.
+   * @returns one change per differing default, in the fixed order of the readers, each naming the
+   *   `client_settings` key it is read from.
+   */
   private diffClientDefaults(base: IClientModel, head: IClientModel): ISdkDefaultChange[] {
     return clientDefaultReaders.flatMap(({ field, configKeyPath, read }) =>
       read(base) === read(head)
@@ -221,7 +245,16 @@ export class SdkModelDiffService {
     );
   }
 
-  /** Lists a method's own timeout and retries that differ, keyed under its `default_request_options`. */
+  /**
+   * Lists a method's own timeout and retries that differ.
+   *
+   * @param key - the method's key across models.
+   * @param base - the method on the base side.
+   * @param head - the method on the head side.
+   * @returns one change per differing default, in the fixed order of the readers; its
+   *   `configKeyPath` is the head method's `default_request_options` key, or `null` when the head
+   *   method has no config key.
+   */
   private diffMethodDefaults(
     key: string,
     base: IMethodModel,
