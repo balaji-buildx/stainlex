@@ -1,5 +1,6 @@
 import { StainlexError } from '../../core/error';
 import { ReadableStreamToAsyncIterable } from '../shims';
+import { concatBytes, encodeUTF8 } from '../utils/bytes';
 
 /** A chunk of a response body, as a runtime may hand it over. */
 export type Bytes = string | ArrayBuffer | Uint8Array | null | undefined;
@@ -42,9 +43,7 @@ export class LineDecoder {
       bytes = bytes.subarray(1);
     }
     this.#endedInCarriageReturn = false;
-    const buffer = new Uint8Array(this.#buffer.length + bytes.length);
-    buffer.set(this.#buffer);
-    buffer.set(bytes, this.#buffer.length);
+    const buffer = concatBytes([this.#buffer, bytes]);
 
     const lines: string[] = [];
     let lineStart = 0;
@@ -124,7 +123,7 @@ export function requireBodyChunks(
 /** Gives a chunk as bytes, encoding a string as UTF-8. */
 function toUint8Array(chunk: string | ArrayBuffer | Uint8Array): Uint8Array {
   if (typeof chunk === 'string') {
-    return new TextEncoder().encode(chunk);
+    return encodeUTF8(chunk);
   }
   return chunk instanceof ArrayBuffer ? new Uint8Array(chunk) : chunk;
 }

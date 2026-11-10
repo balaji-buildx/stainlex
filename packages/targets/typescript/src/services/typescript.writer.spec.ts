@@ -216,6 +216,61 @@ function mapOf(valueType: TypeReference): TypeReference {
   };
 }
 
+/**
+ * Every path the writer gives the acme M0 fixture, sorted: src/client.ts, the runtime files with
+ * core/pagination.ts but neither client-base.ts nor client.d.ts, the root re-export modules, the resource
+ * files and the tests.
+ */
+const acmeOutputPaths: readonly string[] = [
+  'src/api-promise.ts',
+  'src/client.ts',
+  'src/core/api-promise.ts',
+  'src/core/error.ts',
+  'src/core/pagination.ts',
+  'src/core/resource.ts',
+  'src/core/streaming.ts',
+  'src/core/uploads.ts',
+  'src/error.ts',
+  'src/index.ts',
+  'src/internal/builtin-types.ts',
+  'src/internal/decoders/jsonl.ts',
+  'src/internal/decoders/line.ts',
+  'src/internal/detect-platform.ts',
+  'src/internal/errors.ts',
+  'src/internal/headers.ts',
+  'src/internal/parse.ts',
+  'src/internal/request-options.ts',
+  'src/internal/shim-types.ts',
+  'src/internal/shims.ts',
+  'src/internal/stream-utils.ts',
+  'src/internal/to-file.ts',
+  'src/internal/types.ts',
+  'src/internal/uploads.ts',
+  'src/internal/utils.ts',
+  'src/internal/utils/base64.ts',
+  'src/internal/utils/bytes.ts',
+  'src/internal/utils/env.ts',
+  'src/internal/utils/log.ts',
+  'src/internal/utils/path.ts',
+  'src/internal/utils/query.ts',
+  'src/internal/utils/sleep.ts',
+  'src/internal/utils/uuid.ts',
+  'src/internal/utils/values.ts',
+  'src/pagination.ts',
+  'src/resource.ts',
+  'src/resources.ts',
+  'src/resources/accounts.ts',
+  'src/resources/index.ts',
+  'src/streaming.ts',
+  'src/uploads.ts',
+  'src/version.ts',
+  'tests/api-resources/accounts.test.ts',
+  'tests/buildHeaders.test.ts',
+  'tests/index.test.ts',
+  'tests/retries.test.ts',
+  'tests/stringifyQuery.test.ts',
+];
+
 describe('TypeScriptWriter', () => {
   const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
   let model: ISdkModel;
@@ -246,50 +301,7 @@ describe('TypeScriptWriter', () => {
   });
 
   it('writes exactly: src/client.ts, the runtime files with core/pagination.ts but neither client-base.ts nor client.d.ts, the root re-export modules, src/index.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts, tests/buildHeaders.test.ts, tests/index.test.ts, tests/retries.test.ts, tests/stringifyQuery.test.ts', () => {
-    expect(files.map((file) => file.path).sort()).toEqual([
-      'src/api-promise.ts',
-      'src/client.ts',
-      'src/core/api-promise.ts',
-      'src/core/error.ts',
-      'src/core/pagination.ts',
-      'src/core/resource.ts',
-      'src/core/streaming.ts',
-      'src/core/uploads.ts',
-      'src/error.ts',
-      'src/index.ts',
-      'src/internal/builtin-types.ts',
-      'src/internal/decoders/jsonl.ts',
-      'src/internal/decoders/line.ts',
-      'src/internal/detect-platform.ts',
-      'src/internal/errors.ts',
-      'src/internal/headers.ts',
-      'src/internal/parse.ts',
-      'src/internal/request-options.ts',
-      'src/internal/shims.ts',
-      'src/internal/to-file.ts',
-      'src/internal/types.ts',
-      'src/internal/uploads.ts',
-      'src/internal/utils/base64.ts',
-      'src/internal/utils/env.ts',
-      'src/internal/utils/log.ts',
-      'src/internal/utils/query.ts',
-      'src/internal/utils/sleep.ts',
-      'src/internal/utils/uuid.ts',
-      'src/internal/utils/values.ts',
-      'src/pagination.ts',
-      'src/resource.ts',
-      'src/resources.ts',
-      'src/resources/accounts.ts',
-      'src/resources/index.ts',
-      'src/streaming.ts',
-      'src/uploads.ts',
-      'src/version.ts',
-      'tests/api-resources/accounts.test.ts',
-      'tests/buildHeaders.test.ts',
-      'tests/index.test.ts',
-      'tests/retries.test.ts',
-      'tests/stringifyQuery.test.ts',
-    ]);
+    expect(files.map((file) => file.path).sort()).toEqual(acmeOutputPaths);
   });
 
   it('client.ts declares export class Acme with baseURL default https://api.acme.example', () => {
