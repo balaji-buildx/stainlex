@@ -1,10 +1,15 @@
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { GitRepositoryService } from '@stainlex/repo';
-import type { IChildProcessOutcome, IProcessRunner, IToolchain } from '@stainlex/writer-kit';
+import type {
+  IChildProcessOutcome,
+  IProcessRunner,
+  IToolchain,
+  IToolCommand,
+} from '@stainlex/writer-kit';
 
 import { BaselineCheckUnavailableException } from '../exceptions/baseline-check-unavailable.exception.js';
 import type { IBaselineCheckLimits } from '../interfaces/i-baseline-check-limits.js';
@@ -14,6 +19,7 @@ import type { IBaselineCompileRequest } from '../interfaces/i-baseline-compile-r
 import type { IBaselineTestFailure } from '../interfaces/i-baseline-test-failure.js';
 import type { IScratchCheckRequest } from '../interfaces/i-scratch-check-request.js';
 import type { IScratchCheckRun } from '../interfaces/i-scratch-check-run.js';
+import type { IScratchFile } from '../interfaces/i-scratch-file.js';
 import type { ISurfaceReader } from '../ports/surface-reader.port.js';
 import { resolveToolInvocation } from './baseline-check-invocation.js';
 import {
@@ -44,6 +50,35 @@ function compareFailures(left: IBaselineTestFailure, right: IBaselineTestFailure
   ];
   const decided = keys.map(([a, b]) => compareOrdinal(a, b)).find((order) => order !== 0);
   return decided ?? 0;
+}
+
+/**
+ * Writes files below a directory, creating the directories between.
+ *
+ * @param directory - the directory the files go under.
+ * @param files - the files, with paths relative to it.
+ */
+async function writeScratchFiles(directory: string, files: readonly IScratchFile[]): Promise<void> {
+  for (const file of files) {
+    await mkdir(dirname(join(directory, file.path)), { recursive: true });
+    await writeFile(join(directory, file.path), file.bytes);
+  }
+}
+
+/**
+ * Writes a tool's output without the scratch directories it ran in, so a message never names a
+ * directory that is gone and the same failure reads alike on every machine.
+ *
+ * @param output - what a command printed.
+ * @param directories - the directories the command ran in or read from.
+ * @returns the output with each directory, in either separator, written as `.`.
+ */
+function hideScratchDirectories(output: string, directories: readonly string[]): string {
+  return directories.reduce(
+    (text, directory) =>
+      text.replaceAll(directory, '.').replaceAll(toForwardSlashes(directory), '.'),
+    output,
+  );
 }
 
 /**
@@ -137,6 +172,7 @@ export class BaselineCompileCheckService {
     const run = await this.runInScratch({
       seedDirectory: request.newOutputDirectory,
       files,
+      buildConfigFiles: request.buildConfigFiles,
       commands: request.checkCommands,
     });
     const failures = this.listFailures(request, run, new Set(checkedFiles));
@@ -155,7 +191,8 @@ export class BaselineCompileCheckService {
 
   /**
    * Runs commands in a scratch directory: a seed copied in, files written over it, then each command
-   * in order. The directory is removed whether or not a command fails.
+   * in order, in the scratch directory or, when the request builds check-only configs, in a second
+   * directory that holds them. Both are removed whether or not a command fails.
    *
    * @param request - the seed, the files and the commands.
    * @returns the directory's path (already removed) and one outcome per command.
@@ -164,6 +201,7 @@ export class BaselineCompileCheckService {
    */
   async runInScratch(request: IScratchCheckRequest): Promise<IScratchCheckRun> {
     const scratchDirectory = await mkdtemp(join(tmpdir(), 'stainlex-baseline-check-'));
+    const configDirectory = await mkdtemp(join(tmpdir(), 'stainlex-baseline-config-'));
     try {
       if (request.seedDirectory !== null) {
         await cp(request.seedDirectory, scratchDirectory, {
@@ -171,29 +209,47 @@ export class BaselineCompileCheckService {
           filter: (source) => !seedExclusions.includes(basename(source)),
         });
       }
-      for (const file of request.files) {
-        await mkdir(dirname(join(scratchDirectory, file.path)), { recursive: true });
-        await writeFile(join(scratchDirectory, file.path), file.bytes);
-      }
-      const outcomes: IChildProcessOutcome[] = [];
-      for (const command of request.commands) {
-        const invocation = resolveToolInvocation(this.toolchain, command);
-        outcomes.push(
-          await this.runner.run({
-            command: invocation.executable,
-            args: invocation.args,
-            cwd: scratchDirectory,
-            environment: {},
-            timeoutMs: this.limits.timeoutMs,
-            outputLimitChars: this.limits.outputLimitChars,
-            isEnvironmentIsolated: false,
-          }),
-        );
-      }
-      return { scratchDirectory, outcomes };
+      await writeScratchFiles(scratchDirectory, request.files);
+      const configFiles = request.buildConfigFiles?.(scratchDirectory, configDirectory) ?? [];
+      await writeScratchFiles(configDirectory, configFiles);
+      const commandDirectory = configFiles.length === 0 ? scratchDirectory : configDirectory;
+      const outcomes = await this.runCommands(request.commands, commandDirectory);
+      return { scratchDirectory, commandDirectory, outcomes };
     } finally {
       await rm(scratchDirectory, { recursive: true, force: true });
+      await rm(configDirectory, { recursive: true, force: true });
     }
+  }
+
+  /**
+   * Runs each command in order in a directory; every one runs whatever the earlier ones did.
+   *
+   * @param commands - the commands.
+   * @param directory - where they run.
+   * @returns one outcome per command.
+   * @throws ToolchainNotFoundException when a command's toolchain is not on the machine.
+   * @throws BaselineCheckUnavailableException when a package bin is not installed.
+   */
+  private async runCommands(
+    commands: readonly IToolCommand[],
+    directory: string,
+  ): Promise<IChildProcessOutcome[]> {
+    const outcomes: IChildProcessOutcome[] = [];
+    for (const command of commands) {
+      const invocation = resolveToolInvocation(this.toolchain, command);
+      outcomes.push(
+        await this.runner.run({
+          command: invocation.executable,
+          args: invocation.args,
+          cwd: directory,
+          environment: {},
+          timeoutMs: this.limits.timeoutMs,
+          outputLimitChars: this.limits.outputLimitChars,
+          isEnvironmentIsolated: false,
+        }),
+      );
+    }
+    return outcomes;
   }
 
   /**
@@ -211,14 +267,9 @@ export class BaselineCompileCheckService {
     run.outcomes.forEach((outcome, index) => {
       const executable = request.checkCommands[index]?.command ?? 'a check command';
       this.assertCommandRan(executable, outcome);
-      const failures = this.listTestFileFailures(
-        request.reader,
-        run.scratchDirectory,
-        testFiles,
-        outcome.output,
-      );
+      const failures = this.listTestFileFailures(request.reader, run, testFiles, outcome.output);
       if (outcome.exitCode !== 0 && failures.length === 0) {
-        failures.push(this.describeUnblamedFailure(executable, outcome));
+        failures.push(this.describeUnblamedFailure(executable, outcome, run));
       }
       for (const failure of failures) {
         failureByKey.set(
@@ -251,14 +302,14 @@ export class BaselineCompileCheckService {
    * test files.
    *
    * @param reader - the target's reader.
-   * @param scratchDirectory - the directory the command ran in.
+   * @param run - the check, whose command directory printed paths are relative to.
    * @param testFiles - the baseline test files laid over the new output.
    * @param output - what the command printed.
    * @returns the failures, possibly none.
    */
   private listTestFileFailures(
     reader: ISurfaceReader,
-    scratchDirectory: string,
+    run: IScratchCheckRun,
     testFiles: ReadonlySet<string>,
     output: string,
   ): IBaselineTestFailure[] {
@@ -266,7 +317,13 @@ export class BaselineCompileCheckService {
       .parseCheckFailures(output)
       .map((parsed) => ({
         ...parsed,
-        testFile: toScratchRelativePath(parsed.testFile ?? '', scratchDirectory),
+        testFile:
+          parsed.testFile === null
+            ? ''
+            : toScratchRelativePath(
+                resolve(run.commandDirectory, parsed.testFile),
+                run.scratchDirectory,
+              ),
       }))
       .filter((failure) => testFiles.has(failure.testFile));
   }
@@ -277,16 +334,22 @@ export class BaselineCompileCheckService {
    *
    * @param executable - the command's name.
    * @param outcome - how it ended.
+   * @param run - the check, whose directories the quoted output no longer names.
    * @returns a failure with no file, quoting the exit code and the tail of the output.
    */
   private describeUnblamedFailure(
     executable: string,
     outcome: IChildProcessOutcome,
+    run: IScratchCheckRun,
   ): IBaselineTestFailure {
+    const output = hideScratchDirectories(outcome.output, [
+      run.commandDirectory,
+      run.scratchDirectory,
+    ]);
     return {
       testFile: null,
       symbol: null,
-      message: `${executable} exited ${String(outcome.exitCode)} with no failing baseline test: ${outcome.output.slice(-outputTailChars)}`,
+      message: `${executable} exited ${String(outcome.exitCode)} with no failing baseline test: ${output.slice(-outputTailChars)}`,
     };
   }
 

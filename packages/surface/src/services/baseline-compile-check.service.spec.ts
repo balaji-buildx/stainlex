@@ -169,6 +169,7 @@ describe('BaselineCompileCheckService', () => {
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
         releaseBranch: 'main',
+        buildConfigFiles: null,
         checkCommands: [tscCommand],
       },
       collector,
@@ -210,6 +211,7 @@ describe('BaselineCompileCheckService', () => {
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
         releaseBranch: 'main',
+        buildConfigFiles: null,
         checkCommands: [tscCommand],
       },
       collector,
@@ -232,6 +234,7 @@ describe('BaselineCompileCheckService', () => {
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
         releaseBranch: 'main',
+        buildConfigFiles: null,
         checkCommands: [tscCommand],
       },
       collector,
@@ -259,6 +262,7 @@ describe('BaselineCompileCheckService', () => {
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
         releaseBranch: 'main',
+        buildConfigFiles: null,
         checkCommands: [{ ...tscCommand, args: ['--noEmit', '-p', 'missing.json'] }],
       },
       collector,
@@ -278,6 +282,7 @@ describe('BaselineCompileCheckService', () => {
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
         releaseBranch: 'main',
+        buildConfigFiles: null,
         checkCommands: [tscCommand],
       },
       collector,
@@ -307,6 +312,7 @@ describe('BaselineCompileCheckService', () => {
           target: 'typescript',
           reader: new TypeScriptSurfaceReader(),
           releaseBranch: 'main',
+          buildConfigFiles: null,
           checkCommands: [tscCommand],
         },
         collector,
@@ -331,6 +337,7 @@ describe('BaselineCompileCheckService', () => {
           target: 'typescript',
           reader: new TypeScriptSurfaceReader(),
           releaseBranch: 'main',
+          buildConfigFiles: null,
           checkCommands: [{ ...tscCommand, command: 'not-a-package/bin/nothing' }],
         },
         collector,
@@ -360,6 +367,7 @@ describe('BaselineCompileCheckService', () => {
         target: 'go',
         reader: goReader,
         releaseBranch: 'main',
+        buildConfigFiles: null,
         checkCommands: goBaselineCheckCommands,
       },
       collector,
@@ -387,6 +395,7 @@ describe('BaselineCompileCheckService', () => {
         newOutputDirectory: directories.newOutputDirectory,
         target: 'typescript',
         reader: new TypeScriptSurfaceReader(),
+        buildConfigFiles: null,
         checkCommands: [tscCommand],
       },
       baselineDirectory,
@@ -398,5 +407,41 @@ describe('BaselineCompileCheckService', () => {
     expect(collector.list().map((diagnostic) => diagnostic.code)).toEqual([
       'Breaking/BaselineTestFailed',
     ]);
+  });
+
+  it('runs the commands in a check-only config directory when the request builds configs, and still names the test file relative to the output', async () => {
+    const directories = setUpCase(null, typeScriptFiles('send'));
+    const baselineDirectory = join(root, `config-baseline-${String(caseNumber)}`);
+    writeTextFiles(baselineDirectory, {
+      'tests/api-resources/messages.test.ts': messagesTest,
+    });
+    const { service, collector } = createService();
+    const before = listScratchDirectories();
+
+    const outcome = await service.checkDirectory(
+      {
+        newOutputDirectory: directories.newOutputDirectory,
+        target: 'typescript',
+        reader: new TypeScriptSurfaceReader(),
+        buildConfigFiles: (sdkPath) => [
+          {
+            path: 'tsconfig.json',
+            bytes: Buffer.from(JSON.stringify({ extends: join(sdkPath, 'tsconfig.json') })),
+          },
+        ],
+        checkCommands: [tscCommand],
+      },
+      baselineDirectory,
+      collector,
+    );
+
+    expect(outcome.failures).toEqual([
+      {
+        testFile: 'tests/api-resources/messages.test.ts',
+        symbol: 'create',
+        message: "TS2339: Property 'create' does not exist on type 'Messages'.",
+      },
+    ]);
+    expect(listScratchDirectories()).toEqual(before);
   });
 });

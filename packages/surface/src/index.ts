@@ -31,6 +31,7 @@ export type { IBaselineTestFailure } from './interfaces/i-baseline-test-failure.
 export type { IBaselineTestLayout } from './interfaces/i-baseline-test-layout.js';
 export type { IScratchCheckRequest } from './interfaces/i-scratch-check-request.js';
 export type { IScratchCheckRun } from './interfaces/i-scratch-check-run.js';
+export type { IScratchConfigBuilder } from './interfaces/i-scratch-config-builder.js';
 export type { IScratchFile } from './interfaces/i-scratch-file.js';
 export type { ISdkSurface } from './interfaces/i-sdk-surface.js';
 export type { ISurfaceChange } from './interfaces/i-surface-change.js';

@@ -1,6 +1,7 @@
 import type { IToolCommand } from '@stainlex/writer-kit';
 
 import type { ISurfaceReader } from '../ports/surface-reader.port.js';
+import type { IScratchConfigBuilder } from './i-scratch-config-builder.js';
 
 /**
  * One target's baseline compile check, whatever supplies the baseline tests: its tests against a new
@@ -13,6 +14,12 @@ export interface IBaselineCheckRequest {
   readonly reader: ISurfaceReader;
   /** The new build's output: the SDK the baseline tests are checked against. It is copied, never changed. */
   readonly newOutputDirectory: string;
+  /**
+   * Builds the check-only configs the commands run with, or `null` to run them over the scratch
+   * directory itself. A generated TypeScript SDK needs them: its `node_modules` is not copied, so its
+   * `tsconfig.json` alone finds neither the Node nor the test runner types.
+   */
+  readonly buildConfigFiles: IScratchConfigBuilder | null;
   /** The target's type-check commands (F20), run in order over the new output with the tests laid over it. */
   readonly checkCommands: readonly IToolCommand[];
 }

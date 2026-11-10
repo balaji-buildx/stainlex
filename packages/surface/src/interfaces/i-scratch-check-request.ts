@@ -1,5 +1,6 @@
 import type { IToolCommand } from '@stainlex/writer-kit';
 
+import type { IScratchConfigBuilder } from './i-scratch-config-builder.js';
 import type { IScratchFile } from './i-scratch-file.js';
 
 /**
@@ -10,6 +11,11 @@ export interface IScratchCheckRequest {
   readonly seedDirectory: string | null;
   /** The files written over the seed, in order. */
   readonly files: readonly IScratchFile[];
+  /**
+   * Builds check-only config files, written to a second directory outside the scratch directory, where
+   * the commands then run; `null`, or a builder that returns none, runs them in the scratch directory.
+   */
+  readonly buildConfigFiles: IScratchConfigBuilder | null;
   /** The commands run in the scratch directory, in order; every one runs whatever the earlier ones did. */
   readonly commands: readonly IToolCommand[];
 }
