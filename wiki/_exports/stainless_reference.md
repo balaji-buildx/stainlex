@@ -1526,21 +1526,20 @@ the behavioural surface, and a stainlex Go target must emit them verbatim or rei
 
 ##### Licence of the vendored `encoding/json` fork
 
-- **What it is.** About 4.4k lines in H (`decode.go`, `encode.go`, `fold.go`, `indent.go`, `opt.go`, `scanner.go`,
+- **What it is.** About 4.4k lines in H (4435 in the top-level files, 4685 with `sentinel/` and `shims/`; `decode.go`, `encode.go`, `fold.go`, `indent.go`, `opt.go`, `scanner.go`,
   `stream.go`, `tables.go`, `tags.go`, `time.go`, plus `sentinel/` and `shims/`). Its files open with a comment
   saying it is vendored from a Go 1.24.0 pre-release, and that alterations are found in the `shims` package and in
   comments marked `SHIM()` (H:internal/encoding/json/decode.go:1-3@8dd4897). Edits to the Go files themselves are
   fenced with `// EDIT(begin)` (H:internal/encoding/json/opt.go@8dd4897, which adds a skip-compaction option).
 - **Licence.** Each Go source file keeps the original header "Copyright <year> The Go Authors. All rights
   reserved", under a BSD-style licence that points at a `LICENSE` file (years seen: 2010, 2011, 2013, 2016;
-  H:internal/encoding/json/decode.go:4-6@8dd4897). That is Go's BSD-style licence.
+  H:internal/encoding/json/decode.go:4-6@8dd4897).
 - **No licence file travels with the fork.** The directory holds no `LICENSE`. The repository root `LICENSE` is
   Apache-2.0 (H, K, O) or MIT (A), and is about the SDK, not the fork. The fork's licence is therefore carried only
   by the per-file headers.
 - **Consequence for F23.** If stainlex ships the fork in generated SDKs, it must keep the per-file Go Authors
   headers, and should also ship Go's licence text beside it. Go's own `LICENSE` text is not in the clones, so it is
-  not quoted here; the licence name beyond "BSD-style" is UNCONFIRMED from these sources (Go's published licence is
-  the 3-clause BSD form).
+  not quoted here, and the licence name beyond "BSD-style" is UNCONFIRMED from these sources.
 
 #### Hand edits inside generated-looking files (A)
 
@@ -1819,7 +1818,7 @@ UNCONFIRMED (item 8). A parity fixture must pin the vintage it was derived from.
   `SKIP_MOCK_TESTS`). On error they log `DumpRequest(true)` then fail. `client_test.go` has the retry-header, retry
   delay and context tests, using a closure transport (H:client_test.go:15-60@8dd4897). Param style: v1 `F(...)`, v2
   `String("x")` and struct literals.
-- **Mock.** Prism (K, `~5.3.2`) or Steady (`@stdy/cli`, 0.20.2 in A, 0.22.1 in O), reading the spec URL from
+- **Mock.** Prism (K: `@stainless-api/prism-cli@5.8.5`, run by `scripts/mock`; the `@stoplight/prism-cli@~5.3.2` in K's `scripts/test:46` is only a help-text hint naming a different package) or Steady (`@stdy/cli`, 0.20.2 in A, 0.22.1 in O, both from `scripts/mock`), reading the spec URL from
   `.stats.yml`. Steady is a hosted-vendor tool name; stainlex does not emit it (P8) and F23 decides the mock story.
 - **README** (H, K, O template): sections Installation, Requirements, Usage, Request fields, (v2) Request unions,
   Response objects, (v2) Response Unions, RequestOptions, Pagination, Errors, Timeouts, File uploads, Retries, raw
@@ -1843,6 +1842,7 @@ Each item follows the D38 rule: stainlex does not guess it, and F23 either settl
 10. The pagination type naming rule.
 11. Where K's middleware type lives.
 12. The licence name of the vendored `encoding/json` fork beyond "BSD-style", and the text to ship beside it.
+13. Whether the v1 runtime files are admissible under the M4 design's §3.4 rule. The rule needs identity across two independent SDKs of the same vintage, and K and O are different vintages. Diffed K against O (2026-11-10): `internal/param` is identical; root `field.go`, `internal/apijson`, `apiquery`, `apiform` and `testutil` differ (70, 29, 40 and 4 changed lines in the last four). So only `internal/param` is shown identical, and the rest of the v1 runtime is not yet admissible.
 
 ### Related
 
