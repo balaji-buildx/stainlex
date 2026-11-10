@@ -1,9 +1,11 @@
 import type { ICasingModel } from './i-casing-model.js';
 import type { IClientModel } from './i-client-model.js';
+import type { IGoTargetModel } from './i-go-target-model.js';
 import type { IModelDefinition } from './i-model-definition.js';
 import type { IMultipartSettingsModel } from './i-multipart-settings-model.js';
 import type { IPackageConstantModel } from './i-package-constant-model.js';
 import type { IPaginationSchemeModel } from './i-pagination-scheme-model.js';
+import type { IPythonTargetModel } from './i-python-target-model.js';
 import type { IQuerySettingsModel } from './i-query-settings-model.js';
 import type { IReadmeExampleModel } from './i-readme-example-model.js';
 import type { IReadmeModel } from './i-readme-model.js';
@@ -50,6 +52,16 @@ export interface ISdkModel {
    * package files declare and the generated tests import (F34, G47-I3).
    */
   targetPackages: readonly ITargetPackageModel[];
+  /**
+   * The Python target's package and options, from `targets.python` and `client_settings.python`
+   * (F22), or `null` when `targets.python.package_name` is not set. Nothing is defaulted.
+   */
+  pythonTarget: IPythonTargetModel | null;
+  /**
+   * The Go target's package and options, from `targets.go` (F23), or `null` when
+   * `targets.go.package_name` is not set. Nothing is defaulted.
+   */
+  goTarget: IGoTargetModel | null;
   /** The organisation's name as written in `organization.name`, such as the MIT licence's holder (F34). */
   organizationName: string;
   /** The API documentation link, from `organization.docs`, or `null` (F34). */

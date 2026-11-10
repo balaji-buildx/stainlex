@@ -131,6 +131,19 @@ describe('UnhonouredKeyReportService', () => {
     ).toEqual([['Config/NotYetHonoured', DiagnosticSeverity.warning, 'targets.python']]);
   });
 
+  it('a typo in a Go option still raises Config/UndocumentedKey beside the typed options (F23, task 320)', () => {
+    const diagnostics = reportFixture('go-enabled-unknown-option.yml', ['typescript', 'go']);
+
+    expect(summarise(diagnostics)).toContainEqual([
+      'Config/UndocumentedKey',
+      DiagnosticSeverity.warning,
+      'targets.go.options.client_nam',
+    ]);
+    expect(diagnostics.find(({ code }) => code === 'Config/UndocumentedKey')?.fix).toBe(
+      'Did you mean targets.go.options.client_name?',
+    );
+  });
+
   it('targets.python.skip true raises no target Warning', () => {
     expect(reportFixture('python-skipped.yml', ['typescript'])).toEqual([]);
   });

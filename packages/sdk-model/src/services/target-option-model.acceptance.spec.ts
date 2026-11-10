@@ -1,0 +1,154 @@
+import { describe, expect, it } from 'vitest';
+
+import { ArrayFormat } from '../enums/array-format.enum.js';
+import { NestedFormat } from '../enums/nested-format.enum.js';
+import { buildInlineSdkModel, type IInlineBuild } from './sdk-model-build.spec-support.js';
+
+const specYaml = [
+  'openapi: 3.0.3',
+  'info: { title: Cards, version: 1.0.0 }',
+  'paths:',
+  '  /cards:',
+  '    get:',
+  "      responses: { '204': { description: ok } }",
+  '',
+].join('\n');
+
+/**
+ * Builds the SDK model of a config with extra top-level lines and extra `targets` entries.
+ *
+ * @param extraLines - lines before `targets`, such as `client_settings:`.
+ * @param targetLines - the `targets` entries beyond TypeScript, each indented two spaces.
+ * @returns the model and every finding.
+ */
+function buildWith(
+  extraLines: readonly string[],
+  targetLines: readonly string[],
+): Promise<IInlineBuild> {
+  const configYaml = [
+    'organization: { name: acme }',
+    'environments: { production: https://api.acme.example }',
+    ...extraLines,
+    'targets:',
+    '  typescript: { package_name: acme }',
+    ...targetLines,
+    'resources:',
+    '  cards:',
+    '    methods:',
+    '      list: get /cards',
+    '',
+  ].join('\n');
+  return buildInlineSdkModel(specYaml, configYaml);
+}
+
+describe('the Python and Go target option models (task 320)', () => {
+  it('carries every F22 option from the config to the Python model', async () => {
+    const { model } = await buildWith(
+      [
+        'client_settings:',
+        '  python:',
+        '    default_http_limits: { max_connections: 50, max_keepalive_connections: 10, keepalive_expiry: 2.5 }',
+      ],
+      [
+        '  python:',
+        '    package_name: acme_sdk',
+        '    project_name: acme-sdk',
+        '    options:',
+        '      use_uv: true',
+        '      use_eager_iterables: false',
+        "      python_version_range: '>=3.10'",
+        '      websockets_extra_name: ws',
+        '      standardwebhooks_extra_name: hooks',
+      ],
+    );
+
+    expect(model.pythonTarget).toEqual({
+      target: 'python',
+      packageName: 'acme_sdk',
+      projectName: 'acme-sdk',
+      useUv: true,
+      useEagerIterables: false,
+      pythonVersionRange: '>=3.10',
+      websocketsExtraName: 'ws',
+      standardwebhooksExtraName: 'hooks',
+      defaultHttpLimits: { maxConnections: 50, maxKeepaliveConnections: 10, keepaliveExpiry: 2.5 },
+    });
+  });
+
+  it('carries every F23 option from the config to the Go model', async () => {
+    const { model } = await buildWith(
+      [],
+      [
+        '  go:',
+        '    package_name: acme',
+        '    module_path: github.com/acme/acme-go',
+        '    options:',
+        '      go_module_path_override: github.com/acme/override',
+        '      option_package_name: option',
+        '      client_name: Acme',
+        "      go_language_version: '1.23'",
+        '      code_style: v2_migration',
+        '      enable_v2: true',
+        '      union_property_getters: true',
+        '      subtle_union_naming: false',
+        '      remove_params_suffix: true',
+        '      path_param_encoding: false',
+        '      escape_html_in_json: true',
+        '      nullable_map_items: true',
+        '      back_compat_options_field_name: false',
+      ],
+    );
+
+    expect(model.goTarget).toEqual({
+      target: 'go',
+      packageName: 'acme',
+      modulePath: 'github.com/acme/acme-go',
+      goModulePathOverride: 'github.com/acme/override',
+      optionPackageName: 'option',
+      clientName: 'Acme',
+      goLanguageVersion: '1.23',
+      codeStyle: 'v2_migration',
+      enableV2: true,
+      unionPropertyGetters: true,
+      subtleUnionNaming: false,
+      removeParamsSuffix: true,
+      pathParamEncoding: false,
+      escapeHtmlInJson: true,
+      nullableMapItems: true,
+      backCompatOptionsFieldName: false,
+    });
+  });
+
+  it('applies no default: a key the config leaves out stays absent from the model', async () => {
+    const { model } = await buildWith(
+      [],
+      ['  python:', '    package_name: acme_sdk', '  go:', '    package_name: acme'],
+    );
+    const setValues = (target: object | null): unknown[] =>
+      Object.values(target ?? {}).filter((value) => value !== undefined);
+
+    expect(setValues(model.pythonTarget)).toEqual(['python', 'acme_sdk']);
+    expect(setValues(model.goTarget)).toEqual(['go', 'acme']);
+  });
+
+  it('leaves TypeScript unchanged: no Python or Go model, and the same target packages', async () => {
+    const { model } = await buildWith([], []);
+
+    expect(model.pythonTarget).toBeNull();
+    expect(model.goTarget).toBeNull();
+    expect(model.targetPackages).toEqual([{ target: 'typescript', packageName: 'acme' }]);
+  });
+
+  it('fills no per-target query default yet: the Python and Go entries wait for task 307', async () => {
+    const { model } = await buildWith(
+      [],
+      ['  python:', '    package_name: acme_sdk', '  go:', '    package_name: acme'],
+    );
+
+    expect(model.querySettings).toEqual({
+      arrayFormat: ArrayFormat.comma,
+      nestedFormat: NestedFormat.brackets,
+      targetDefaults: [],
+    });
+  });
+});

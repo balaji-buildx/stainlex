@@ -60,6 +60,11 @@ export type { ICustomCasingConfig } from './interfaces/i-custom-casing-config.js
 export type { IModelConfig } from './interfaces/i-model-config.js';
 export type { IOpenApiConfig } from './interfaces/i-openapi-config.js';
 export type { IOrganizationConfig } from './interfaces/i-organization-config.js';
+export type { IGoOptionsConfig } from './interfaces/i-go-options-config.js';
+export type { IGoTargetConfig } from './interfaces/i-go-target-config.js';
+export type { IPythonClientSettingsConfig } from './interfaces/i-python-client-settings-config.js';
+export type { IPythonHttpLimitsConfig } from './interfaces/i-python-http-limits-config.js';
+export type { IPythonOptionsConfig } from './interfaces/i-python-options-config.js';
 export type { IPythonTargetConfig } from './interfaces/i-python-target-config.js';
 export type { IReadmeConfig } from './interfaces/i-readme-config.js';
 export type {

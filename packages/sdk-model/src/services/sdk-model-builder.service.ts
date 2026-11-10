@@ -1,4 +1,4 @@
-import { EditionSwitch, type ITargetsConfig } from '@stainlex/config';
+import { EditionSwitch } from '@stainlex/config';
 import {
   type DiagnosticCollector,
   DiagnosticSeverity,
@@ -16,7 +16,6 @@ import type { IMultipartSettingsModel } from '../interfaces/i-multipart-settings
 import type { IPackageConstantModel } from '../interfaces/i-package-constant-model.js';
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { IResourceTree } from '../interfaces/i-resource-tree.js';
-import type { ITargetPackageModel } from '../interfaces/i-target-package-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { ISdkModelBuilderParts } from '../interfaces/i-sdk-model-builder-parts.js';
@@ -173,10 +172,17 @@ export class SdkModelBuilderService {
     source: ISdkModelSource,
   ): Pick<
     ISdkModel,
-    'targetPackages' | 'organizationName' | 'docsUrl' | 'readmeExamples' | 'readme' | 'testSettings'
+    | 'targetPackages'
+    | 'pythonTarget'
+    | 'goTarget'
+    | 'organizationName'
+    | 'docsUrl'
+    | 'readmeExamples'
+    | 'readme'
+    | 'testSettings'
   > {
     return {
-      targetPackages: this.listTargetPackages(context),
+      ...this.parts.targetOptionModelService.buildTargets(context.config),
       organizationName: context.config.organization.name,
       docsUrl: context.config.organization.docs ?? null,
       readme: this.parts.readmeModelService.buildReadmeModel(context.config),
@@ -187,16 +193,6 @@ export class SdkModelBuilderService {
       ),
       testSettings: this.parts.testSettingsService.buildTestSettings(context),
     };
-  }
-
-  /**
-   * Reads each target's `package_name`. Only `targets.typescript.package_name` is typed, and so
-   * honoured, in M1a; another target's joins with that target's writer.
-   */
-  private listTargetPackages(context: IModelDeclarationContext): ITargetPackageModel[] {
-    const target: keyof ITargetsConfig = 'typescript';
-    const packageName = context.config.targets?.[target]?.package_name;
-    return packageName === undefined ? [] : [{ target, packageName }];
   }
 
   /**
