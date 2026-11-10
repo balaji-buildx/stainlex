@@ -560,7 +560,7 @@ export class BaseStainlexClient {
    * built from the query the path already carries, then `defaultQuery()`, then the call's own, later
    * winning. A call's `undefined` removes a parameter.
    */
-  buildURL(path: string, query: object | null | undefined): string {
+  buildURL(path: string, query: Record<string, unknown> | null | undefined): string {
     const url =
       isAbsoluteURL(path) ?
         new URL(path)
@@ -856,7 +856,8 @@ export class BaseStainlexClient {
         (authQuery) => authQuery && { ...authQuery, ...this.defaultQuery(), ...options.query },
       )) ??
         // @stainlex-slot-end
-        options.query,
+        // As the reference SDK does: a call's query is an object of named values.
+        (options.query as Record<string, unknown> | null | undefined),
     );
     const { bodyHeaders, body } = this.buildBody(options);
     const req: FinalizedRequestInit = {

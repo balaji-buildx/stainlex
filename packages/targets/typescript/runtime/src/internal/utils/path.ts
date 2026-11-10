@@ -23,19 +23,52 @@ export function encodeURIPath(value: string): string {
   return value.replace(unsafePathCharacters, encodeURIComponent);
 }
 
+/** An object with no prototype, the fallback where a value has no `hasOwnProperty` to read. */
+const emptyObject: object = Object.freeze(Object.create(null) as object);
+
 /**
- * Whether a value cannot be a path parameter: `null`, `undefined`, or an object whose text is the
- * default `[object …]` because it has no `toString` of its own.
+ * Gives the `Object.prototype.toString` of the realm a value comes from: the `toString` of the
+ * prototype of the prototype of its `hasOwnProperty` (a function of that realm), so an object from
+ * another realm, such as a `vm` context or an iframe, is judged by its own realm's default.
+ */
+function readRealmObjectToString(value: object): unknown {
+  const objectPrototype = readPrototype(readPrototype(Reflect.get(value, 'hasOwnProperty')));
+  return objectPrototype === emptyObject ? undefined : Reflect.get(objectPrototype, 'toString');
+}
+
+/** Gives a value's prototype, or the empty object when the value is no object or has none. */
+function readPrototype(value: unknown): object {
+  const prototype: unknown = isObjectLike(value) ? Object.getPrototypeOf(value) : null;
+  return isObjectLike(prototype) ? prototype : emptyObject;
+}
+
+/** Whether a value is an object or a function: something that has a prototype chain. */
+function isObjectLike(value: unknown): value is object {
+  return (typeof value === 'object' && value !== null) || typeof value === 'function';
+}
+
+/**
+ * Whether a value cannot be a path parameter: `null`, `undefined`, or an object whose `toString` is
+ * its realm's default, so its text would be `[object …]`.
  */
 function isInvalidPathValue(value: unknown): boolean {
   if (value === null || value === undefined) {
     return true;
   }
-  if (typeof value !== 'object') {
-    return false;
-  }
-  const valueToString: unknown = Reflect.get(value, 'toString');
-  return valueToString === Object.prototype.toString || valueToString === undefined;
+  return typeof value === 'object' && Reflect.get(value, 'toString') === readRealmObjectToString(value);
+}
+
+/** The empty text a value is added to, so `writeValueText` converts it as `+` does. */
+const emptyText = '';
+
+/**
+ * Writes a value as text the way `'' + value` does, as the reference SDK does: an object is turned
+ * into a primitive with the `default` hint (`valueOf` before `toString`), where `String(value)` and a
+ * template literal use the `string` hint.
+ */
+function writeValueText(value: unknown): string {
+  // The assertion only lets `+` accept the value: `+` converts whatever it is given.
+  return emptyText + (value as string);
 }
 
 /** Names a value's type for an error message: `Null`, `Undefined`, `Object`, `Math`. */
@@ -74,9 +107,10 @@ function buildInvalidPathError(builtPath: string, invalidSegments: InvalidSegmen
  * Builds a template tag that writes a request path from its values: each value in the path part is
  * encoded with `pathEncoder`, and each after a `?` or `#` as a URI component.
  *
- * The tag throws a `StainlexError` instead of sending a request elsewhere than meant: when a value is
- * `null`, `undefined` or an object with no `toString` of its own, or when the values make a whole `.`
- * or `..` segment. The message lists every such value and underlines it in the built path.
+ * The tag throws the SDK's base error, `StainlexError`, instead of sending a request elsewhere than
+ * meant: when a value is `null`, `undefined` or an object whose `toString` is its realm's default, or
+ * when the values make a whole `.` or `..` segment. The message lists every such value and underlines
+ * it in the built path.
  *
  * @param pathEncoder - how a value in the path part is encoded; `encodeURIPath` by default.
  * @returns the tag.
@@ -97,7 +131,7 @@ export const createPathTagFunction =
         return;
       }
       const value = params[index];
-      const text = String(value);
+      const text = writeValueText(value);
       if (isInvalidPathValue(value)) {
         invalidSegments.push({
           start: builtPath.length,

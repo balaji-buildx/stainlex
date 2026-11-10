@@ -19,4 +19,13 @@ describe('internal/utils', () => {
     expect(utils.sleep).toBe(sleep);
     expect(utils.stringifyQuery).toBe(stringifyQuery);
   });
+
+  it('leaves out bytes and path, which the published barrel does not re-export either', () => {
+    const exportedNames = Object.keys(utils);
+
+    expect(exportedNames).not.toContain('concatBytes');
+    expect(exportedNames).not.toContain('encodeUTF8');
+    expect(exportedNames).not.toContain('path');
+    expect(exportedNames).not.toContain('encodeURIPath');
+  });
 });

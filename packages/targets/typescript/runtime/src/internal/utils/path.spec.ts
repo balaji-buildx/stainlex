@@ -1,3 +1,5 @@
+import { runInNewContext } from 'node:vm';
+
 import { describe, expect, it } from 'vitest';
 
 import { StainlexError } from '../../core/error';
@@ -46,6 +48,23 @@ describe('path', () => {
     );
     expect(() => rawPath`/a/${undefined}/b`).toThrow('Value of type Undefined is not a valid path parameter');
     expect(() => rawPath`/${{}}`).toThrow('Value of type Object is not a valid path parameter');
+  });
+
+  it("judges an object from another realm by that realm's default toString", () => {
+    const foreignPlain: unknown = runInNewContext('({})');
+    const foreignNamed: unknown = runInNewContext('({ toString() { return "ok"; } })');
+
+    expect(() => rawPath`/${foreignPlain}`).toThrow('Value of type Object is not a valid path parameter');
+    expect(rawPath`/${foreignNamed}`).toBe('/ok');
+  });
+
+  it("writes a value as '' + value does: through Symbol.toPrimitive with the default hint", () => {
+    const hinted = {
+      [Symbol.toPrimitive]: (hint: string): string => hint,
+      toString: (): string => 'string',
+    };
+
+    expect(rawPath`/${hinted}`).toBe('/default');
   });
 
   it('refuses a value that makes a . or .. segment, encoded or not', () => {
