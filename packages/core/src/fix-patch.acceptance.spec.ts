@@ -86,10 +86,21 @@ describe('fix patch round trip', () => {
     };
   }
 
-  /** A diagnostic's identity without its line and column, which an edit above it may shift. */
+  /**
+   * A diagnostic without its line and column, which an edit above it may shift: everything a user
+   * reads, so an altered message or fix counts as a change.
+   */
   function identify(diagnostic: IDiagnostic): string {
     const { spec, config } = diagnostic.location;
-    return [diagnostic.code, diagnostic.severity, spec?.jsonPointer, config?.keyPath].join(' ');
+    return JSON.stringify([
+      diagnostic.code,
+      diagnostic.severity,
+      diagnostic.message,
+      spec?.jsonPointer,
+      config?.keyPath,
+      diagnostic.target,
+      diagnostic.fix,
+    ]);
   }
 
   /**
@@ -103,7 +114,7 @@ describe('fix patch round trip', () => {
     const [patched] = before.diagnostics.filter((diagnostic) => diagnostic.code === code);
     const textBefore = readFileSync(configPath, 'utf8');
     expect(patched?.location.config?.file).toMatch(/stainless\.yml$/);
-    expect(patched?.patch).not.toBeNull();
+    expect(patched?.patch).toBeDefined();
     const textAfter = configFixPatchService.applyFixPatch(
       textBefore,
       patched?.patch ?? { operations: [] },
@@ -136,5 +147,18 @@ describe('fix patch round trip', () => {
       run.before.filter((diagnostic) => diagnostic !== run.patched).map(identify),
     );
     expect(run.after.map((diagnostic) => diagnostic.code)).not.toContain('Endpoint/NotConfigured');
+  });
+
+  it('f4-acceptance-6: removing the only diagnostics.ignored entry leaves ignored: {}, which raises nothing new', async () => {
+    const sole = ['diagnostics:', '  ignored:', '    OpenAPISpecFatalError: true', ''].join('\n');
+    const soleAfter = ['diagnostics:', '  ignored: {}', ''].join('\n');
+    const request = prepareConfig((text) => `${text}${sole}`);
+
+    const run = await applyPatchOf(request, 'Config/FatalNotSuppressible');
+
+    expect(run.textAfter).toBe(`${run.textBefore.slice(0, -sole.length)}${soleAfter}`);
+    expect(run.after.map(identify)).toEqual(
+      run.before.filter((diagnostic) => diagnostic !== run.patched).map(identify),
+    );
   });
 });
