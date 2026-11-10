@@ -101,7 +101,10 @@ read')` (the fetch stub records 0 calls). Commit: `feat(migrate): adopt layout d
 3. The ladder (619).
 4. A dirty tree or an integrated tip not containing the mirror's tip → exit 2, naming the branch.
 
-**Consumes:** the hosted constant **imported** from `@stainlex/repo` (this task adds the dependency). **Produces:**
+**Consumes:** the hosted constant **imported** from `@stainlex/repo` (this task adds the dependency).
+
+*Note 2026-11-10 (task 602, [interface delta](m7-interface-delta-v1.md)):* M6 task 585 creates the constant
+(`hostedStainlessIdentifiers`), so this task also **depends on M6 585**. **Produces:**
 `AdoptionPreconditionService`.
 
 **Tests:** `adoption-precondition.service.spec.ts` `it('raises StainlessBotActive one second after --frozen-at, not
@@ -175,6 +178,7 @@ open release PR older than 60 days → `Adoption/StaleReleasePr` (Warning); repo
 Generated workflows change only through G1. A file outside the generated tree naming a hosted identifier →
 `Adoption/HostedReferenceInCustomCode`, with file and line. The acceptance 5 scan runs
 `node tools/check-no-hosted-stainless.mjs --sdk-output --root <N1>/.github`. **Consumes:** the hosted constant.
+*Note 2026-11-10 (task 602):* the constant is created by M6 task 585; this task depends on it.
 **Produces:** `AdoptionWorkflowScanService`.
 
 **Tests** (`adoption-workflow-scan.service.spec.ts`): `it('raises once for STAINLESS_API_KEY in a custom workflow')`;
