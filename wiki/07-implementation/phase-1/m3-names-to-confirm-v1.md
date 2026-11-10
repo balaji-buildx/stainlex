@@ -1,7 +1,7 @@
 ---
 title: M3 names to confirm (v1) — the names the M3 tasks proposed
 version: 1
-status: awaiting the user (draft 2026-11-10, task 241)
+status: confirmed by the user 2026-11-10 (D96)
 milestone: M3
 ---
 
@@ -12,7 +12,7 @@ Stainless and native `stainless.yml` migration. Its names are suggest-and-confir
 ([naming conventions](../conventions/naming-conventions-v1.md)). This page gathers every provisional name the
 [M3 close plan](m3-close-plan-v1.md) tasks reported, grouped by task, so nothing depends on the SDD ledgers under
 `.superpowers/sdd/`. Where a report gave alternatives they are listed; a dash means none was given. The user
-confirms at the phase 1 sign-off ([D96](../../06-decisions/decision-log-phase-1-m2.md), draft).
+confirmed every name as proposed at the phase 1 sign-off ([D96](../../06-decisions/decision-log-phase-1-m2.md), 2026-11-10).
 
 ## Wiki and gate (tasks 200, 201, 230)
 

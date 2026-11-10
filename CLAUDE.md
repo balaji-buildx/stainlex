@@ -17,8 +17,8 @@ custom code intact.
 | 7 | [`wiki/07-implementation/phase-1-plan-v1.md`](wiki/07-implementation/phase-1-plan-v1.md) | The current plan, and §7, the engineering standards |
 | 8 | [`wiki/07-implementation/architecture-v2.md`](wiki/07-implementation/architecture-v2.md) | Packages, ports, the composition root |
 
-**Status: phase 1, milestone M2 is built on branch `m2c-typescript` and signed off (D85).** Decisions
-D1–D85 are in the [decision log](wiki/06-decisions/decision-log.md), its
+**Status: phase 1 is closed (D96, 2026-11-10); M3 is on branch `m3-close`.** Decisions
+D1–D96 are in the [decision log](wiki/06-decisions/decision-log.md), its
 [phase 1 continuation](wiki/06-decisions/decision-log-phase-1.md) and
 [phase 1, M2](wiki/06-decisions/decision-log-phase-1-m2.md). The phase 1 plan's §10 names were
 confirmed in D25.

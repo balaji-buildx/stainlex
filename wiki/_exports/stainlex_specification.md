@@ -631,6 +631,8 @@ Status-note companion pages (dated notes split from the feature page, no status 
 
 **M3 close, status flips round 4 (2026-11-10, task 240, CI run 4, D72, D86).** The runtime matrix is recorded: Node 24, Node 22 and Bun 1.4.4 pass 120/120, Node 18 passes 112/120 (no global `File` or `WebSocket`) and Deno fails 0/120 at driver module resolution. F15 is `built` (acceptance 1 to 5 pass; the Bun stall did not recur; NDJSON and `excludedMediaType` are phase 2). F20 stays `in-progress` with acceptance 4 owned by F23 (phase 2). F21 stays `in-progress` with acceptance 1 (Node 18 and Deno), acceptance 4, `enable_treeshaking` and NDJSON bodies owned by phase 2. `python tools/check-phase-gate.py` reports no problems.
 
+**Phase 1 signed off (2026-11-10, D96).** The user signed off D87 to D96 and the M3 names, and set the generated TypeScript SDK floor at Node 20: F21 acceptance 1 now reads Node 20, Node 22, Deno and Bun, and the runtime matrix runs Node 20 in place of Node 18. No Node 20 run is recorded yet, so that part stays owned by phase 2.
+
 <!-- source: 02-spec/f01-openapi-ingestion.md -->
 
 ## F1 — OpenAPI ingestion
@@ -5577,12 +5579,13 @@ Node, Deno, Bun and edge runtimes with **zero runtime dependencies** and native 
 implementation of the [target contract](f20-target-contract.md).
 
 **Must do**
-- **Supported runtimes.** Emit code that runs on Node 18+, Deno 1.28+, Bun 1.0+, Cloudflare Workers,
+- **Supported runtimes.** Emit code that runs on Node 20+ ([D96](../06-decisions/decision-log-phase-1-m2.md)), Deno 1.28+, Bun 1.0+, Cloudflare Workers,
   Vercel Edge and Nitro 2.6+, and compiles under TypeScript 4.9+ with `moduleResolution` `bundler` or
   `NodeNext`, as Stainless documented ([TS docs](https://www.stainless.com/docs/sdks/typescript/)).
   Stainless-generated SDKs in the wild state Node 20+ (lithic-node, anthropic-sdk-typescript) or 22+
   (openai-node), so the floor stainlex emits for a migrated SDK is the floor that SDK already
-  advertises; the documented 18+ is the default for new SDKs.
+  advertises. Stainless documented 18+; stainlex's default for new SDKs is Node 20+ (D96), because the global
+  `File` that uploads need arrives in Node 20.
 - **Zero dependencies.** The SDK depends on nothing at runtime, with two conditional exceptions:
   - `standardwebhooks`, only when a `webhook_unwrap` method exists ([F17](f17-webhooks.md)), as
     Stainless output did ([lithic-node](https://github.com/lithic-com/lithic-node));
@@ -5676,7 +5679,7 @@ implementation of the [target contract](f20-target-contract.md).
   [raw 02 §2](../99-method/raw/02-sdk-runtime-and-targets.md).
 
 **Acceptance**
-1. The generated SDK passes the [F20](f20-target-contract.md) conformance suite on Node 18, Node 22,
+1. The generated SDK passes the [F20](f20-target-contract.md) conformance suite on Node 20, Node 22,
    Deno and Bun.
 2. `npm ls --prod` on the built package lists no dependencies when no webhook method is configured.
 3. **Public-surface parity, structural checklist** against lithic-node v0.143.0 and

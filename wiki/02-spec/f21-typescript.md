@@ -7,15 +7,15 @@ phase: 1
 depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20]
 stainless_keys: [targets.typescript, targets.typescript.package_name, targets.typescript.options.browser, targets.typescript.options.browser.state, targets.typescript.options.browser.message, targets.typescript.options.browser.headers, targets.typescript.options.node_migration, targets.typescript.options.node_migration.previous_version, targets.typescript.options.node_migration.migrated_version, targets.typescript.options.enable_treeshaking, targets.typescript.options.package_manager, targets.node, targets.node.package_name, targets.node.options.browser.state, x-stainless-typescript-use-array-suffix]
 open_in_later_phase:
-  - criterion: Acceptance 1, the F20 suite on Node 18, Node 22, Deno and Bun (the Node 18 and Deno part)
+  - criterion: Acceptance 1, the F20 suite on Node 20, Node 22, Deno and Bun (the Node 20 and Deno part)
     owner: phase 2
-    reason: Node 18 has no global File or WebSocket (8 of 120 fail) and the Deno run fails at driver module resolution (0 of 120); CI run 4, D72
+    reason: the floor moved from Node 18 to Node 20 at the phase 1 sign-off (D96) and no Node 20 run is recorded yet; Node 20 has the global File but not the global WebSocket the two browser WebSocket scenarios use; the Deno run fails at driver module resolution (0 of 120); CI run 4, D72
   - criterion: Acceptance 4, output parity against the last Stainless build of a migrated SDK
     owner: phase 2
     reason: it needs a migrated SDK and stainlex adopt (F46); re-owned by D86
   - criterion: Must-do, options.enable_treeshaking
     owner: phase 2
-    reason: the key is accepted but no writer emits subpath imports or src/tree-shakable.ts; proposed owner, not yet ruled by the user
+    reason: the key is accepted but no writer emits subpath imports or src/tree-shakable.ts; owner confirmed with the phase 1 sign-off (D96)
   - criterion: Must-do, NDJSON request bodies
     owner: phase 2
     reason: re-owned to phase 2 by D86 (F15 nonJsonRequestBody)
@@ -32,12 +32,13 @@ Node, Deno, Bun and edge runtimes with **zero runtime dependencies** and native 
 implementation of the [target contract](f20-target-contract.md).
 
 **Must do**
-- **Supported runtimes.** Emit code that runs on Node 18+, Deno 1.28+, Bun 1.0+, Cloudflare Workers,
+- **Supported runtimes.** Emit code that runs on Node 20+ ([D96](../06-decisions/decision-log-phase-1-m2.md)), Deno 1.28+, Bun 1.0+, Cloudflare Workers,
   Vercel Edge and Nitro 2.6+, and compiles under TypeScript 4.9+ with `moduleResolution` `bundler` or
   `NodeNext`, as Stainless documented ([TS docs](https://www.stainless.com/docs/sdks/typescript/)).
   Stainless-generated SDKs in the wild state Node 20+ (lithic-node, anthropic-sdk-typescript) or 22+
   (openai-node), so the floor stainlex emits for a migrated SDK is the floor that SDK already
-  advertises; the documented 18+ is the default for new SDKs.
+  advertises. Stainless documented 18+; stainlex's default for new SDKs is Node 20+ (D96), because the global
+  `File` that uploads need arrives in Node 20.
 - **Zero dependencies.** The SDK depends on nothing at runtime, with two conditional exceptions:
   - `standardwebhooks`, only when a `webhook_unwrap` method exists ([F17](f17-webhooks.md)), as
     Stainless output did ([lithic-node](https://github.com/lithic-com/lithic-node));
@@ -131,7 +132,7 @@ implementation of the [target contract](f20-target-contract.md).
   [raw 02 §2](../99-method/raw/02-sdk-runtime-and-targets.md).
 
 **Acceptance**
-1. The generated SDK passes the [F20](f20-target-contract.md) conformance suite on Node 18, Node 22,
+1. The generated SDK passes the [F20](f20-target-contract.md) conformance suite on Node 20, Node 22,
    Deno and Bun.
 2. `npm ls --prod` on the built package lists no dependencies when no webhook method is configured.
 3. **Public-surface parity, structural checklist** against lithic-node v0.143.0 and

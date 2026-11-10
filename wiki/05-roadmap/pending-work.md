@@ -110,7 +110,7 @@ open names its owner outside M2 here:
 | F14 `streamingMethodShape` refusals (a dual-mode JSON Lines stream, a dual-mode method with a non-JSON or unwrapped non-streaming response, a non-boolean `param_discriminator`, a paginated stream) | F14 (phase 2) | task 240 (2026-11-10): no M3 task builds it and no source shows the shape; owner text in `unwritable-shape-owners.constant.ts` updated; OM-6 |
 | F14 WebSocket upgrade rejected with 401 under OAuth2 does not invalidate or replay the token (was `M3, F14 and F11`, pending-work-m2b-close.md) | F14 (phase 2) | OM-7 (task 240, 2026-11-10): no M3 task owns it and no source shows Stainless's WebSocket auth replay |
 | F13 spec-schema pagination keys | F13 (phase 2) | OD-7; re-owned by D86 (task 234) |
-| F10-F19 and F20 close: F20 acceptance 3 and 4 evidence check; runtime matrix gaps (Bun, Deno, Node 18); the Bun `f15-acceptance-5` stall | M3 (F20, F21) | OD-74; D72; F20 and F21 status notes |
+| F10-F19 and F20 close: F20 acceptance 3 and 4 evidence check; runtime matrix gaps (Bun, Deno, Node 18, now Node 20 by D96); the Bun `f15-acceptance-5` stall | M3 (F20, F21) | OD-74; D72; F20 and F21 status notes |
 | F18 `.asResponse()` and `_thenUnwrap`; F19 `+json` request body media type; F11 non-Latin-1 basic credential and `disable_base64`; F11 row 21; F6 response-kind heuristic; F6/F7 row 25; F13 T43-a and `continue_on_empty_items`; F7 `param_model` helpers and `force_params_generation`; F7 row 16 | Each feature's own phase 2 (F18, F19, F11, F6, F13, F7) | OD-76 (replaces "unassigned", 2026-11-08) |
 | `lint --watch --format jsonl` | F42 (phase 2) | OD-76 |
 | `Unsupported/ConstantNotEmitted` | F8 (phase 2) | OD-76 |
@@ -284,8 +284,9 @@ Moved here from §0 at the M1b final review (row 58). Each names its owner.
 
 - [x] The first public-surface parity check. Its reference is Anthropic (D27). **Done 2026-11-10 (M3 tasks 220 to 223d):** the [parity report](../07-implementation/phase-1/m3-parity-report-v1.md): 0 *fix* rows, six checklist rows hold, `surface.check-2-diff` passes.
 - [x] The same build byte-identical on Windows and on Linux CI. **Done 2026-11-10 (M3 task 213, OM-14):** CI run 3's Linux manifest equals a local Windows manifest over 24 fixtures.
-- [ ] CI green on both operating systems. Make the phase gate pass, with each built feature at `status: built`.
-  - CI half **done 2026-11-10 (M3 tasks 210 to 215, OM-14):** run 3 is green on ubuntu (Windows by the local pre-push check, by the user's cost decision). Left open: the phase gate, which flags F15, F20 and F21 until the controller settles them after the runtime-matrix record.
+- [x] CI green on both operating systems. Make the phase gate pass, with each built feature at `status: built`.
+  - CI half **done 2026-11-10 (M3 tasks 210 to 215, OM-14):** run 3 is green on ubuntu (Windows by the local pre-push check, by the user's cost decision).
+  - Phase gate **done 2026-11-10 (M3 tasks 240, 241):** F15 is `built`, F20 and F21 own their open criteria in phase 2; `tools/check-phase-gate.py` reports no problems and blocks CI. Phase 1 signed off (D96).
 - [x] F4's machine-applicable `fix` patch. It is the only thing holding F4 at `in-progress` (M74). **Done 2026-11-10 (M3 task 231, OM-4, OM-5):** minimal patch built; F4 is `built`.
 - [x] Mark F3, F6, F7, F8 and F42 `built` once their remaining criteria pass. Each page says what is left.
   **Done 2026-11-10 (M3 tasks 234, 235, 240, 240b):** F3, F6, F7, F8 are `built`; F42 is `in-progress` with its open criteria owned by phase 2 (D95).

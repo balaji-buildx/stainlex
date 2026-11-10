@@ -191,10 +191,10 @@ engineer-months by hand. The unknowns are the parity diff's size and the number 
 
 ## 8. M3 proof (2026-11-10)
 
-Draft, for the user's phase 1 sign-off. Each §4 item is given with its evidence. The ledger is
+Signed off by the user on 2026-11-10 (D96). Each §4 item is given with its evidence. The ledger is
 `.superpowers/sdd/m3-close-plan-v1/progress.md`, kept in the SDD workspace. Nothing here is final until the user
-signs off. The proof is at `m3-close`, after task 216 (OM-15) and before this task's own commit. CI runs on
-Ubuntu only and by hand only ([OM-14](../../06-decisions/decision-log-phase-1-m2.md), draft D87), which amends the
+signed off. The proof is at `m3-close`, after task 216 (OM-15) and before this task's own commit. CI runs on
+Ubuntu only and by hand only ([OM-14](../../06-decisions/decision-log-phase-1-m2.md), D87), which amends the
 two-OS wording of §4 as shown below.
 
 | §4 item | Evidence |
@@ -205,7 +205,7 @@ two-OS wording of §4 as shown below.
 | The runtime matrix ran on Bun, Deno, Node 22 and Node 18, and its results are recorded | **Recorded in CI run 4** (`42812253607`, commit `bd40f833`, ubuntu, all jobs green; log `gates-lane-h/ci4-runtime-matrix.log`, 120 scenarios per runtime): Node 24.22.2 120/120, Node 22.23.4 120/120, Bun 1.4.4 120/120 (the D72 `uploads/f15-acceptance-5` stall did not recur), Node 18.20.8 112/120 (8 failed, none skipped: no global `File` for six upload scenarios, no global `WebSocket` for two browser WebSocket scenarios), Deno 2.9.8 0/120 (the driver exits 1 at module resolution, `driver.js:38:23`, before any SDK code runs; the module name is UNCONFIRMED, the log keeps a capped tail). The Node 18 and Deno gaps are owned by F21 acceptance 1 (phase 2), D72 and D86 (plan §8: a gap is closed when it ran and is recorded) |
 | Every M3 row of §3.3 and §3.4 is built or re-owned with a reason | See the table below |
 | `check-phase-gate.py` passes | `python tools/check-phase-gate.py` reports no problems (2026-11-10, task 240). F15 is `built`; F20 and F21 are `in-progress` and list every open criterion in `open_in_later_phase` with a phase 2 owner (F20 acceptance 4 to F23; F21 acceptance 1 for Node 18 and Deno, acceptance 4, `enable_treeshaking`, NDJSON bodies) |
-| The user signs off phase 1 | Awaiting the user. The draft entry is D96 in [decision log, phase 1, M2](../../06-decisions/decision-log-phase-1-m2.md) |
+| The user signs off phase 1 | Signed off on 2026-11-10: D96 in [decision log, phase 1, M2](../../06-decisions/decision-log-phase-1-m2.md), with D87 to D95, the M3 names and the generated TypeScript SDK floor at Node 20 |
 
 ### 8.1 The M3 rows, by task
 
