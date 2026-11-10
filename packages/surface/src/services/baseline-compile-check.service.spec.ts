@@ -67,7 +67,19 @@ const goReader: ISurfaceReader = {
   parseCheckFailures: (output: string): IBaselineTestFailure[] => parseGoCheckFailures(output),
 };
 
-const isGoInstalled = spawnSync('go', ['version']).status === 0;
+/**
+ * Fails the Go case with the fix when Go cannot run: the case is the only live proof of the Go
+ * parser's commands, so it never skips.
+ *
+ * @throws Error naming how to install Go.
+ */
+function requireGo(): void {
+  if (spawnSync(machineToolchain.resolve(ToolchainKind.go), ['version']).status !== 0) {
+    throw new Error(
+      'Go is required by this spec: install Go 1.22 or later and put it on PATH, or set STAINLEX_TOOLCHAIN_GO to the go executable.',
+    );
+  }
+}
 
 /**
  * Lists the scratch directories the check leaves in the system temporary directory.
@@ -207,7 +219,7 @@ describe('BaselineCompileCheckService', () => {
     expect(collector.list()).toEqual([]);
   });
 
-  it('does not report an error in the new SDK itself as a baseline failure', async () => {
+  it('raises a failure with no file when the check exits non-zero and no baseline test is to blame', async () => {
     const directories = setUpCase(
       { ...typeScriptFiles('create'), 'tests/api-resources/messages.test.ts': messagesTest },
       { ...typeScriptFiles('create'), 'src/broken.ts': 'export const broken: number = "x";\n' },
@@ -225,7 +237,34 @@ describe('BaselineCompileCheckService', () => {
       collector,
     );
 
-    expect(outcome.failures).toEqual([]);
+    expect(outcome.failures).toHaveLength(1);
+    expect(outcome.failures[0]?.testFile).toBeNull();
+    expect(outcome.failures[0]?.message).toContain('exited 2 with no failing baseline test');
+    expect(outcome.failures[0]?.message).toContain('src/broken.ts');
+    const [diagnostic] = collector.list();
+    expect(diagnostic?.code).toBe('Breaking/BaselineTestFailed');
+    expect(diagnostic?.message).toContain('The baseline check failed outside the baseline tests');
+  });
+
+  it('raises a failure with no file when the check crashes before reading any test', async () => {
+    const directories = setUpCase(
+      { ...typeScriptFiles('create'), 'tests/api-resources/messages.test.ts': messagesTest },
+      { 'src/index.ts': sdkSource('create') },
+    );
+    const { service, collector } = createService();
+
+    const outcome = await service.check(
+      {
+        ...directories,
+        target: 'typescript',
+        reader: new TypeScriptSurfaceReader(),
+        releaseBranch: 'main',
+        checkCommands: [{ ...tscCommand, args: ['--noEmit', '-p', 'missing.json'] }],
+      },
+      collector,
+    );
+
+    expect(outcome.failures.map((failure) => failure.testFile)).toEqual([null]);
   });
 
   it('raises the BaselineMissing note and runs nothing when the repository has no baseline', async () => {
@@ -301,40 +340,37 @@ describe('BaselineCompileCheckService', () => {
     expect(listScratchDirectories()).toEqual(before);
   });
 
-  it.skipIf(!isGoInstalled)(
-    'runs go vet and a no-match go test over a baseline test whose method was renamed',
-    async () => {
-      const goFiles = (method: string): Record<string, string> => ({
-        'go.mod': 'module example.com/sdk\n\ngo 1.22\n',
-        'client.go': `package sdk\n\ntype Messages struct{}\n\nfunc (m *Messages) ${method}(text string) string { return text }\n\ntype Client struct{ Messages *Messages }\n`,
-      });
-      const goTest =
-        'package sdk\n\nimport "testing"\n\nfunc TestMessages(t *testing.T) {\n\tclient := Client{Messages: &Messages{}}\n\t_ = client.Messages.Make("hi")\n}\n';
-      const directories = setUpCase(
-        { ...goFiles('Make'), 'client_test.go': goTest },
-        goFiles('Send'),
-      );
-      const { service, collector } = createService();
+  it('runs go vet and a no-match go test over a baseline test whose method was renamed', async () => {
+    requireGo();
+    const goFiles = (method: string): Record<string, string> => ({
+      'go.mod': 'module example.com/sdk\n\ngo 1.22\n',
+      'client.go': `package sdk\n\ntype Messages struct{}\n\nfunc (m *Messages) ${method}(text string) string { return text }\n\ntype Client struct{ Messages *Messages }\n`,
+    });
+    const goTest =
+      'package sdk\n\nimport "testing"\n\nfunc TestMessages(t *testing.T) {\n\tclient := Client{Messages: &Messages{}}\n\t_ = client.Messages.Make("hi")\n}\n';
+    const directories = setUpCase(
+      { ...goFiles('Make'), 'client_test.go': goTest },
+      goFiles('Send'),
+    );
+    const { service, collector } = createService();
 
-      const outcome = await service.check(
-        {
-          ...directories,
-          target: 'go',
-          reader: goReader,
-          releaseBranch: 'main',
-          checkCommands: goBaselineCheckCommands,
-        },
-        collector,
-      );
+    const outcome = await service.check(
+      {
+        ...directories,
+        target: 'go',
+        reader: goReader,
+        releaseBranch: 'main',
+        checkCommands: goBaselineCheckCommands,
+      },
+      collector,
+    );
 
-      expect(outcome.failures).toEqual([
-        {
-          testFile: 'client_test.go',
-          symbol: 'Make',
-          message: 'client.Messages.Make undefined (type *Messages has no field or method Make)',
-        },
-      ]);
-    },
-    120_000,
-  );
+    expect(outcome.failures).toEqual([
+      {
+        testFile: 'client_test.go',
+        symbol: 'Make',
+        message: 'client.Messages.Make undefined (type *Messages has no field or method Make)',
+      },
+    ]);
+  }, 120_000);
 });

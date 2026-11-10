@@ -16,7 +16,7 @@ const executableByKind: Readonly<Record<ToolchainKind, string>> = {
   nodePackage: process.execPath,
   python: 'python',
   uv: 'uv',
-  go: 'go',
+  go: env.STAINLEX_TOOLCHAIN_GO ?? 'go',
 };
 
 /** Resolves each toolchain to the program a developer machine has, by name or `process.execPath`. */

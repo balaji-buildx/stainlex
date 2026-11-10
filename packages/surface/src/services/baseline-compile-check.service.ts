@@ -13,6 +13,7 @@ import type { IBaselineCompileRequest } from '../interfaces/i-baseline-compile-r
 import type { IBaselineTestFailure } from '../interfaces/i-baseline-test-failure.js';
 import type { IScratchCheckRequest } from '../interfaces/i-scratch-check-request.js';
 import type { IScratchCheckRun } from '../interfaces/i-scratch-check-run.js';
+import type { ISurfaceReader } from '../ports/surface-reader.port.js';
 import { resolveToolInvocation } from './baseline-check-invocation.js';
 import {
   readBaselineTestFiles,
@@ -20,6 +21,9 @@ import {
   toScratchRelativePath,
 } from './baseline-test-files.js';
 import { compareOrdinal } from './surface-type-text.js';
+
+/** How much of a failed command's output a no-test-to-blame failure keeps, from the end. */
+const outputTailChars = 2_000;
 
 /** The directory names a seed copy leaves out: installed packages and git's own data. */
 const seedExclusions: readonly string[] = ['node_modules', '.git'];
@@ -33,7 +37,7 @@ const seedExclusions: readonly string[] = ['node_modules', '.git'];
  */
 function compareFailures(left: IBaselineTestFailure, right: IBaselineTestFailure): number {
   const keys: ReadonlyArray<readonly [string, string]> = [
-    [left.testFile, right.testFile],
+    [left.testFile ?? '', right.testFile ?? ''],
     [left.symbol ?? '', right.symbol ?? ''],
     [left.message, right.message],
   ];
@@ -184,30 +188,98 @@ export class BaselineCompileCheckService {
     const failureByKey = new Map<string, IBaselineTestFailure>();
     run.outcomes.forEach((outcome, index) => {
       const executable = request.checkCommands[index]?.command ?? 'a check command';
-      if (outcome.spawnError !== null || outcome.timedOut) {
-        throw new BaselineCheckUnavailableException(
-          executable,
-          outcome.spawnError ?? 'it ran past its time limit',
-        );
+      this.assertCommandRan(executable, outcome);
+      const failures = this.listTestFileFailures(
+        request.reader,
+        run.scratchDirectory,
+        testFiles,
+        outcome.output,
+      );
+      if (outcome.exitCode !== 0 && failures.length === 0) {
+        failures.push(this.describeUnblamedFailure(executable, outcome));
       }
-      for (const parsed of request.reader.parseCheckFailures(outcome.output)) {
-        const testFile = toScratchRelativePath(parsed.testFile, run.scratchDirectory);
-        if (testFiles.has(testFile)) {
-          const failure = { ...parsed, testFile };
-          failureByKey.set(JSON.stringify([testFile, failure.symbol, failure.message]), failure);
-        }
+      for (const failure of failures) {
+        failureByKey.set(
+          JSON.stringify([failure.testFile, failure.symbol, failure.message]),
+          failure,
+        );
       }
     });
     return [...failureByKey.values()].sort(compareFailures);
   }
 
   /**
-   * Writes a failure as the diagnostic's message, naming the test file and the symbol.
+   * Refuses a command that did not run to completion.
    *
-   * @param failure - the failing test.
+   * @param executable - the command's name.
+   * @param outcome - how it ended.
+   * @throws BaselineCheckUnavailableException when it did not start or timed out.
+   */
+  private assertCommandRan(executable: string, outcome: IChildProcessOutcome): void {
+    if (outcome.spawnError !== null || outcome.timedOut) {
+      throw new BaselineCheckUnavailableException(
+        executable,
+        outcome.spawnError ?? 'it ran past its time limit',
+      );
+    }
+  }
+
+  /**
+   * Reads one command's output through the target's reader and keeps the failures in the baseline's
+   * test files.
+   *
+   * @param reader - the target's reader.
+   * @param scratchDirectory - the directory the command ran in.
+   * @param testFiles - the baseline test files laid over the new output.
+   * @param output - what the command printed.
+   * @returns the failures, possibly none.
+   */
+  private listTestFileFailures(
+    reader: ISurfaceReader,
+    scratchDirectory: string,
+    testFiles: ReadonlySet<string>,
+    output: string,
+  ): IBaselineTestFailure[] {
+    return reader
+      .parseCheckFailures(output)
+      .map((parsed) => ({
+        ...parsed,
+        testFile: toScratchRelativePath(parsed.testFile ?? '', scratchDirectory),
+      }))
+      .filter((failure) => testFiles.has(failure.testFile));
+  }
+
+  /**
+   * Builds the failure of a command that exited non-zero with no error in a baseline test file, so a
+   * crash, a config error or an error in the new SDK's own code never passes.
+   *
+   * @param executable - the command's name.
+   * @param outcome - how it ended.
+   * @returns a failure with no file, quoting the exit code and the tail of the output.
+   */
+  private describeUnblamedFailure(
+    executable: string,
+    outcome: IChildProcessOutcome,
+  ): IBaselineTestFailure {
+    return {
+      testFile: null,
+      symbol: null,
+      message: `${executable} exited ${String(outcome.exitCode)} with no failing baseline test: ${outcome.output.slice(-outputTailChars)}`,
+    };
+  }
+
+  /**
+   * Writes a failure as the diagnostic's message, naming the test file and the symbol. A check that
+   * failed with no test to blame (a crash, a config error, an error in the new SDK's own code) has
+   * no file, and its message says what the command printed.
+   *
+   * @param failure - the failing test, or the failed check.
    * @returns the message.
    */
   private describeFailure(failure: IBaselineTestFailure): string {
+    if (failure.testFile === null) {
+      return `The baseline check failed outside the baseline tests: ${failure.message}`;
+    }
     const symbol = failure.symbol === null ? '' : ` (symbol ${failure.symbol})`;
     return `The baseline test ${toForwardSlashes(failure.testFile)}${symbol} no longer type-checks against the new output: ${failure.message}`;
   }

@@ -9,12 +9,21 @@ export const typescriptBaselineTests: IBaselineTestLayout = {
 };
 
 /**
- * Python: the resource tests and the client tests, checked with pyright's JSON output (M6 design
- * §3.1.4). The two paths are the design's wording; the file names are UNCONFIRMED against a
- * Stainless-generated Python repository.
+ * Python: the resource tests, the client tests and the support files they import
+ * (`from tests.utils import ...`, the `tests` package marker and the fixtures), checked with
+ * pyright's JSON output (M6 design §3.1.4). The paths are those of the two pinned Stainless-generated
+ * Python SDKs, anthropic-sdk-python 0.90.0 and isaacus-python 12b6674c, which both have
+ * `tests/api_resources/` and `tests/test_client.py`. The support files come from the baseline too, so
+ * pyright never fails on a support file the new output lacks.
  */
 export const pythonBaselineTests: IBaselineTestLayout = {
-  directories: ['tests/api_resources', 'tests/test_client.py'],
+  directories: [
+    'tests/__init__.py',
+    'tests/api_resources',
+    'tests/conftest.py',
+    'tests/test_client.py',
+    'tests/utils.py',
+  ],
   filePattern: /\.py$/,
 };
 

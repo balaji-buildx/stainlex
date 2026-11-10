@@ -7,7 +7,7 @@ import { BaselineCheckOutputUnreadableException } from '../exceptions/baseline-c
 import { parsePyrightCheckFailures } from './parse-pyright-check-failures.js';
 
 /**
- * A `pyright --outputjson` report written from pyright's documented format, NOT captured from a run:
+ * UNCONFIRMED: a `pyright --outputjson` report written from pyright's documented format, NOT captured from a run:
  * pyright is not installed on the machine that wrote this fixture and the build reads no network.
  * Recapture it with `python -m pyright --outputjson` when pyright is available.
  */
