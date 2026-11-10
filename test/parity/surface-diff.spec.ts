@@ -12,6 +12,7 @@ import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';
 import { checkStructuralChecklist } from './surface-checklist.ts';
 import { classifySurfaceDifferences } from './surface-classifier.ts';
 import { diffSurfaces } from './surface-diff.ts';
+import { countUnionMembers } from './surface-rule-conditions.ts';
 import { extractSurface } from './surface-extractor.ts';
 
 /** The two sides of the diff fixture. */
@@ -162,7 +163,11 @@ describe('surface classifier', () => {
         toDifference('models.list', SurfaceDifferenceAspect.resourceMethod, null),
       ],
       rules,
-      { namesWithoutComponent: new Set(['MessageParam']), generatedNames: new Set() },
+      {
+        namesWithoutComponent: new Set(['MessageParam']),
+        generatedNames: new Set(),
+        generatedPaths: new Set(),
+      },
     );
     expect(rows.map((row) => [row.symbol, row.ruleId, row.differenceClass])).toEqual([
       ['Parsed', 'lib', SurfaceDifferenceClass.phase2],
@@ -190,6 +195,7 @@ describe('surface classifier', () => {
     const rows = classifySurfaceDifferences([generatedOnly, copiedElsewhere], rules, {
       namesWithoutComponent: new Set(['Tool']),
       generatedNames: new Set(['Tool']),
+      generatedPaths: new Set(),
     });
     expect(rows.map((row) => row.ruleId)).toEqual([null, null]);
   });
@@ -224,13 +230,105 @@ describe('surface classification by side', () => {
         },
       ],
       [generatedOnlyRule, { ...generatedOnlyRule, id: 'both', side: SurfaceDifferenceSide.both }],
-      { namesWithoutComponent: new Set(), generatedNames: new Set() },
+      { namesWithoutComponent: new Set(), generatedNames: new Set(), generatedPaths: new Set() },
     );
     expect(rows.map((row) => [row.symbol, row.ruleId])).toEqual([
       ['Parent.Missing', null],
       ['Parent.Extra', 'generated-only'],
       ['Parent.Changed', 'both'],
     ]);
+  });
+});
+
+describe('surface classification by whole cause (223d fix round)', () => {
+  const base: ISurfaceClassificationRule = {
+    id: 'reading',
+    differenceClass: SurfaceDifferenceClass.phase2,
+    reason: 'a path reading',
+    owner: 'test',
+    aspects: [SurfaceDifferenceAspect.resourceSignatures],
+  };
+  const context = {
+    namesWithoutComponent: new Set<string>(),
+    generatedNames: new Set<string>(),
+    generatedPaths: new Set(['Beta.ModelListParams2']),
+  };
+  const toRow = (
+    symbol: string,
+    aspect: SurfaceDifferenceAspect,
+    reference: string | null,
+    generated: string | null,
+  ): ISurfaceDifference => ({ symbol, aspect, reference, generated, module: null });
+  const classify = (
+    rule: ISurfaceClassificationRule,
+    rows: readonly ISurfaceDifference[],
+  ): Array<string | null> =>
+    classifySurfaceDifferences(rows, [rule], context).map((row) => row.ruleId);
+
+  it('takes a row its rewrites make equal, and leaves one with any other difference', () => {
+    const rule = {
+      ...base,
+      causeRewrites: [{ pattern: /\bAnthropic\.(?:[A-Z]\w*\.)*/g, replacement: '' }],
+    };
+    const signature =
+      '(string, ?Anthropic.ModelRetrieveParams | null, ?RequestOptions) => APIPromise<ModelInfo>';
+    const sameOnceRead = signature.replace('Anthropic.', '');
+    const dropped = '(string, ?RequestOptions) => APIPromise<ModelInfo>';
+
+    expect(
+      classify(rule, [
+        toRow(
+          'models.retrieve',
+          SurfaceDifferenceAspect.resourceSignatures,
+          signature,
+          sameOnceRead,
+        ),
+        toRow('models.retrieve', SurfaceDifferenceAspect.resourceSignatures, signature, dropped),
+      ]),
+    ).toEqual(['reading', null]);
+  });
+
+  it('matches an alternative only with its own aspect and side', () => {
+    const rule = {
+      ...base,
+      aspects: undefined,
+      alternatives: [
+        { aspects: [SurfaceDifferenceAspect.export], side: SurfaceDifferenceSide.generatedOnly },
+        { aspects: [SurfaceDifferenceAspect.memberSignatures], side: SurfaceDifferenceSide.both },
+      ],
+    };
+
+    expect(
+      classify(rule, [
+        toRow('A.B', SurfaceDifferenceAspect.export, null, 'interface'),
+        toRow('A.B', SurfaceDifferenceAspect.export, 'interface', null),
+        toRow('A#list', SurfaceDifferenceAspect.memberSignatures, '() => X', '() => Y'),
+        toRow('A#list', SurfaceDifferenceAspect.member, 'method', null),
+      ]),
+    ).toEqual(['reading', null, 'reading', null]);
+  });
+
+  it('takes a reference-only name only when its numbered twin is exported', () => {
+    const rule = { ...base, aspects: [SurfaceDifferenceAspect.export], hasNumberedTwin: true };
+
+    expect(
+      classify(rule, [
+        toRow('Beta.ModelListParams', SurfaceDifferenceAspect.export, 'interface', null),
+        toRow('Beta.ModelRetrieveParams', SurfaceDifferenceAspect.export, 'interface', null),
+      ]),
+    ).toEqual(['reading', null]);
+  });
+
+  it('takes a type row only when both sides list as many union members', () => {
+    const rule = { ...base, aspects: [SurfaceDifferenceAspect.type], hasEqualVariantCount: true };
+
+    expect(
+      classify(rule, [
+        toRow('A', SurfaceDifferenceAspect.type, 'B | C', 'A.B | A.C'),
+        toRow('A', SurfaceDifferenceAspect.type, 'B | C', 'A.B'),
+      ]),
+    ).toEqual(['reading', null]);
+    expect(countUnionMembers('(x: A | B) => C | Array<D | E>')).toBe(2);
   });
 });
 

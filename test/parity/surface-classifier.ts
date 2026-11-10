@@ -5,6 +5,11 @@ import type { ISdkSurface } from './interfaces/i-sdk-surface.js';
 import type { ISurfaceClassificationContext } from './interfaces/i-surface-classification-context.js';
 import type { ISurfaceClassificationRule } from './interfaces/i-surface-classification-rule.js';
 import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';
+import {
+  hasEqualVariantCount,
+  hasNumberedTwin,
+  isSameOnceRewritten,
+} from './surface-rule-conditions.ts';
 
 /**
  * Gives the last name of a symbol: `Anthropic.Messages.MessageParam#role` gives `MessageParam`.
@@ -24,6 +29,16 @@ function readLastName(symbol: string): string {
  */
 export function listExportedNames(surface: ISdkSurface): ReadonlySet<string> {
   return new Set(surface.exports.map((entry) => readLastName(entry.path)));
+}
+
+/**
+ * Lists every path a surface exports, for {@link ISurfaceClassificationContext}.
+ *
+ * @param surface - the surface.
+ * @returns the export paths.
+ */
+export function listExportedPaths(surface: ISdkSurface): ReadonlySet<string> {
+  return new Set(surface.exports.map((entry) => entry.path));
 }
 
 /**
@@ -107,16 +122,30 @@ function evaluateConditions(
       isGiven: rule.isApiMdNameWithoutComponent === true,
       holds: (): boolean => isNameOnlyTheRealConfigGives(difference, context),
     },
+    {
+      isGiven: rule.causeRewrites !== undefined,
+      holds: (): boolean => isSameOnceRewritten(difference, rule.causeRewrites ?? []),
+    },
+    {
+      isGiven: rule.hasNumberedTwin === true,
+      holds: (): boolean => hasNumberedTwin(difference, context),
+    },
+    {
+      isGiven: rule.hasEqualVariantCount === true,
+      holds: (): boolean => hasEqualVariantCount(difference),
+    },
   ];
   return conditions.filter((condition) => condition.isGiven).map((condition) => condition.holds());
 }
 
 /**
  * Says whether a rule matches a difference: it gives at least one condition, and all of them hold.
+ * A rule with alternatives matches when, for at least one of them, every condition holds with the
+ * alternative's aspects, side and symbol in place of the rule's.
  *
  * @param rule - the rule.
  * @param difference - the difference.
- * @param context - the name sets the `api.md` condition reads.
+ * @param context - the name sets the `api.md` and twin conditions read.
  * @returns `true` when it matches.
  */
 function isMatchedBy(
@@ -124,8 +153,11 @@ function isMatchedBy(
   difference: ISurfaceDifference,
   context: ISurfaceClassificationContext,
 ): boolean {
-  const outcomes = evaluateConditions(rule, difference, context);
-  return outcomes.length > 0 && outcomes.every(Boolean);
+  const variants = rule.alternatives?.map((alternative) => ({ ...rule, ...alternative })) ?? [rule];
+  return variants.some((variant) => {
+    const outcomes = evaluateConditions(variant, difference, context);
+    return outcomes.length > 0 && outcomes.every(Boolean);
+  });
 }
 
 /**

@@ -14,7 +14,11 @@ import type { ISurfaceDiffCase } from './interfaces/i-surface-diff-case.js';
 import type { ISurfaceDiffOutcome } from './interfaces/i-surface-diff-outcome.js';
 import type { ParityWorkspace } from './parity-workspace.js';
 import { checkStructuralChecklist } from './surface-checklist.ts';
-import { classifySurfaceDifferences, listExportedNames } from './surface-classifier.ts';
+import {
+  classifySurfaceDifferences,
+  listExportedNames,
+  listExportedPaths,
+} from './surface-classifier.ts';
 import { diffSurfaces } from './surface-diff.ts';
 import { extractSurface } from './surface-extractor.ts';
 import type { SurfaceRunner } from './surface-runner.js';
@@ -198,6 +202,7 @@ export class SurfaceDiffRunner {
       {
         namesWithoutComponent: this.surfaceRunner.listApiMdNamesWithoutComponent(),
         generatedNames: listExportedNames(generated),
+        generatedPaths: listExportedPaths(generated),
       },
     );
     const checklist = checkStructuralChecklist(reference, generated, differences);

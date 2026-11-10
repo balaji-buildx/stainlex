@@ -1,6 +1,8 @@
 import type { SurfaceDifferenceAspect } from '../enums/surface-difference-aspect.enum.js';
 import type { SurfaceDifferenceClass } from '../enums/surface-difference-class.enum.js';
 import type { SurfaceDifferenceSide } from '../enums/surface-difference-side.enum.js';
+import type { ISurfaceRuleAlternative } from './i-surface-rule-alternative.js';
+import type { ISurfaceTextRewrite } from './i-surface-text-rewrite.js';
 
 /**
  * One entry of a reference's committed rationale table: which surface differences it classes, as
@@ -45,4 +47,25 @@ export interface ISurfaceClassificationRule {
    * cases' `needsRealConfig`), and the generated SDK exports that name nowhere.
    */
   isApiMdNameWithoutComponent?: boolean;
+  /**
+   * Holds when both sides have a value and the two are equal once each rewrite has been applied to
+   * both in order: the rule's cause is the whole difference, so any other difference (a dropped
+   * argument, a changed type) falls through to a later rule.
+   */
+  causeRewrites?: readonly ISurfaceTextRewrite[];
+  /**
+   * The rule's measured shapes: it matches when its own conditions and those of at least one
+   * alternative hold, each alternative's aspects, side and symbol replacing the rule's.
+   */
+  alternatives?: readonly ISurfaceRuleAlternative[];
+  /**
+   * Holds when the generated SDK exports the symbol's numbered twin: the same path with each
+   * `…Params` or `…Response` name numbered `2` (`Beta.ModelListParams` against `Beta.ModelListParams2`).
+   */
+  hasNumberedTwin?: boolean;
+  /**
+   * Holds when a `type` row's two sides list as many top-level union members, so a dropped variant
+   * falls through; any other aspect holds.
+   */
+  hasEqualVariantCount?: boolean;
 }
