@@ -49,6 +49,7 @@ jobs:
       - run: pnpm harness
       - run: pnpm format:check
       - run: python3 tools/verify-wiki.py
+      - run: python3 tools/check-phase-gate.py
 
   lint:
     name: Lint

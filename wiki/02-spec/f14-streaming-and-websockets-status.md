@@ -221,3 +221,8 @@ Acceptance 1 to 5 each have a passing scenario; acceptance 2 was met after the M
   into M3 only with a new approved read: that guide, or a generated SDK with a parameterised WebSocket path.
 - The kind owners changed from `F14 (M3)` to `F14 (phase 2)` in `unwritable-shape-owners.constant.ts`. The index status
   is unchanged (task 240).
+
+**Status note, 2026-11-10 (M3 task 240, rulings OM-6 and OM-7): two more items re-owned to phase 2.** No M3 task builds either, and no source shows the behaviour, so each stays refused or untested rather than guessed (P1).
+- **`streamingMethodShape`, owner F14 (phase 2).** The refusals listed above (a dual-mode JSON Lines stream, a dual-mode method with a non-JSON or unwrapped non-streaming response, a non-boolean `param_discriminator`, a paginated stream) stay refusals. The owner text in `unwritable-shape-owners.constant.ts` changed from `F14 (M3)` to `F14 (phase 2)`.
+- **A WebSocket upgrade rejected with 401 under OAuth2, owner F14 (phase 2).** The token is not invalidated or replayed on the upgrade; M2a's replay lives only in `makeRequest`. No source shows Stainless's WebSocket auth replay. Untested, as before.
+- Still open for M3 and unchanged: `stream_event_model`, waiting on the parity classification (task 221). The index status is unchanged.

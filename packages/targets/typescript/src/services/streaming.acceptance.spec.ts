@@ -370,7 +370,7 @@ describe('streaming methods TypeScript refuses (F14, P1)', () => {
       kind: UnwritableShapeKind.streamingMethodShape,
       specPointer: '/paths/~1chats/post',
       configKeyPath: null,
-      owner: 'F14 (M3)',
+      owner: 'F14 (phase 2)',
       description:
         'method messages.chat: dual-mode stream whose non-streaming response is not JSON (sse)',
     });

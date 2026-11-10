@@ -63,7 +63,7 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.webSocketPathParameter]: 'F14 (phase 2)',
   [UnwritableShapeKind.webSocketEventShape]: 'F14 (phase 2)',
   [UnwritableShapeKind.webSocketTypeNameClash]: 'F14 (phase 2)',
-  [UnwritableShapeKind.streamingMethodShape]: 'F14 (M3)',
+  [UnwritableShapeKind.streamingMethodShape]: 'F14 (phase 2)',
   [UnwritableShapeKind.webhookKeyOptionType]: 'F17 (phase 2)',
   [UnwritableShapeKind.webhookEventTypeNameClash]: 'F17 (phase 2)',
   [UnwritableShapeKind.paramVariantTypeNameClash]: 'F7 (phase 2)',
