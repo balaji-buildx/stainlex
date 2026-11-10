@@ -24,8 +24,11 @@ export const runtimeClientName = 'StainlexClient';
 export const referenceBannerLine =
   '// File generated from our OpenAPI spec by Stainless. See CONTRIBUTING.md for details.';
 
-/** What marks a slot in a runtime template: the whole line, then the slot's name. */
-export const runtimeSlotPrefix = '// stainlex:slot ';
+/**
+ * A slot line in a runtime or driver template: its indent, the marker `// stainlex:slot `, then the
+ * slot's name. The one declaration of the marker; `GoSourceService.fillSlots` replaces each line.
+ */
+export const templateSlotLinePattern = /^[\t ]*\/\/ stainlex:slot (\S+)$/gm;
 
 /**
  * The `go` directive of a new SDK when `options.go_language_version` is not set: F23's stainlex

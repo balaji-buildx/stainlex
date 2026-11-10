@@ -17,6 +17,7 @@ import { ConformanceDriverMissingException } from '../exceptions/conformance-dri
 import { ConformanceFixtureBuildException } from '../exceptions/conformance-fixture-build.exception.js';
 import { ConformanceRuntimeInvalidException } from '../exceptions/conformance-runtime-invalid.exception.js';
 import { ConformanceStoppedException } from '../exceptions/conformance-stopped.exception.js';
+import { UncompiledBinaryDriverException } from '../exceptions/uncompiled-binary-driver.exception.js';
 import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IConformanceReport } from '../interfaces/i-conformance-report.js';
 import type { IConformanceRequest } from '../interfaces/i-conformance-request.js';
@@ -137,6 +138,7 @@ export class ConformanceRunnerService {
    *   compile command's toolchain is resolved here instead, so a missing Go still fails before any
    *   fixture is built.
    * @throws ToolchainNotFoundException when the toolchain is not installed.
+   * @throws UncompiledBinaryDriverException when a built-binary driver has no compile command.
    * @throws ConformanceRuntimeInvalidException when `--runtime` is given for a driver that does not
    *   run on Node: the matrix of JS runtimes means nothing to it, and is never silently ignored (P1).
    * @remarks
@@ -158,9 +160,10 @@ export class ConformanceRunnerService {
       const compileCommand = driver.compileCommand((specifier) =>
         this.parts.resolveInstalledPath(driver.target, specifier),
       );
-      if (compileCommand !== null) {
-        this.parts.toolchain.resolve(compileCommand.toolchain);
+      if (compileCommand === null) {
+        throw new UncompiledBinaryDriverException(driver.target);
       }
+      this.parts.toolchain.resolve(compileCommand.toolchain);
       return null;
     }
     return runtimeExecutable ?? this.parts.toolchain.resolve(toolchain);

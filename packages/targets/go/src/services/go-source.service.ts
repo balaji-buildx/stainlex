@@ -1,4 +1,5 @@
-import { goCommentMarker } from '../constants/go-target.constant.js';
+import { goCommentMarker, templateSlotLinePattern } from '../constants/go-target.constant.js';
+import { UnfilledTemplateSlotException } from '../exceptions/unfilled-template-slot.exception.js';
 
 /** One import line's path: the quoted string, after an optional local name. */
 const importPathPattern = /"([^"]+)"/;
@@ -14,8 +15,8 @@ const standardLibraryPattern = /^[^./]+(?:\/|$)/;
  * formatter (M4 task 326, checked by `test/support/gofmt-check.mts`).
  *
  * @remarks
- * Only the layouts the writer produces are covered: aligned columns, sorted import groups and the
- * file header. Each follows what `gofmt` does, not a style of stainlex's own.
+ * Only the layouts the writer produces are covered: aligned columns, sorted import groups, wrapped
+ * comments and the file header. Each follows what `gofmt` does, not a style of stainlex's own.
  */
 export class GoSourceService {
   /**
@@ -166,6 +167,25 @@ export class GoSourceService {
     const configuredBlock = this.buildCommentBlock(fileHeader, goCommentMarker);
     const generatedLine = `// File generated from our OpenAPI spec by stainlex ${generatorVersion}.\n\n`;
     return configuredBlock === '' ? generatedLine : `${configuredBlock}\n${generatedLine}`;
+  }
+
+  /**
+   * Replaces each slot line of a template (`templateSlotLinePattern`) with its slot's text.
+   *
+   * @param template - a runtime or driver template.
+   * @param slots - the text of each slot, by name.
+   * @returns the template with every slot line replaced.
+   * @throws UnfilledTemplateSlotException when a slot line names a slot with no text, so a template
+   *   and the writer drifting apart is a fault, never a silently empty line.
+   */
+  fillSlots(template: string, slots: ReadonlyMap<string, string>): string {
+    return template.replace(templateSlotLinePattern, (_line, slotName: string) => {
+      const text = slots.get(slotName);
+      if (text === undefined) {
+        throw new UnfilledTemplateSlotException(slotName);
+      }
+      return text;
+    });
   }
 
   /** Orders two import lines by their path, then by the whole line (a local name). */

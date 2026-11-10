@@ -16,12 +16,8 @@ import {
   ToolchainKind,
 } from '@stainlex/writer-kit';
 
-import {
-  defaultGoLanguageVersion,
-  goTarget,
-  runtimeModulePath,
-  runtimeSlotPrefix,
-} from '../constants/go-target.constant.js';
+import { goTarget, runtimeModulePath } from '../constants/go-target.constant.js';
+import { requireGoModuleIdentity } from '../constants/go-module-identity.constant.js';
 import {
   listBodyFields,
   listPathArguments,
@@ -113,8 +109,7 @@ export class GoConformanceDriver implements IConformanceDriver {
 
   /** The driver module's `go.mod`: the SDK, replaced by the fixture's own. */
   private buildGoMod(model: ISdkModel): string {
-    const modulePath = this.requireModulePath(model);
-    const goVersion = model.goTarget?.goLanguageVersion ?? defaultGoLanguageVersion;
+    const { modulePath, goVersion } = requireGoModuleIdentity(model);
     return [
       `module ${driverModulePath}`,
       '',
@@ -134,12 +129,11 @@ export class GoConformanceDriver implements IConformanceDriver {
       ['calls', this.buildCallCases(model)],
     ]);
     const template = readFileSync(this.templatePath, 'utf8').replace(/\r\n/g, '\n');
-    const filled = template
-      .replaceAll(runtimeModulePath, this.requireModulePath(model))
-      .replace(
-        new RegExp(`^[\\t ]*${runtimeSlotPrefix}(\\S+)$`, 'gm'),
-        (_line, name: string) => slots.get(name) ?? '',
-      );
+    const { modulePath } = requireGoModuleIdentity(model);
+    const filled = this.goSourceService.fillSlots(
+      template.replaceAll(runtimeModulePath, modulePath),
+      slots,
+    );
     return this.goSourceService.sortImportGroups(filled);
   }
 
@@ -217,7 +211,11 @@ export class GoConformanceDriver implements IConformanceDriver {
     return [
       `\t\tbody := sdk.${typeName}{}`,
       ...bodyFields.flatMap((parameter) => {
-        const baseType = this.goTypeService.toParamsFieldType(parameter.type, true) ?? '';
+        const baseType = this.goTypeService.requireParamsFieldType(
+          parameter.type,
+          true,
+          `body field ${parameter.wireName}`,
+        );
         const reader = parameter.isRequired ? 'requireArg' : 'optionalArg';
         const fieldName = this.goNamingService.toExportedName(parameter.name, casing);
         return [
@@ -245,10 +243,5 @@ export class GoConformanceDriver implements IConformanceDriver {
       responseType.kind === TypeReferenceKind.array &&
       responseType.items.kind === TypeReferenceKind.model;
     return isModelList ? 'listResult' : 'valueResult';
-  }
-
-  /** The SDK's module path, which the writer required before the driver is written. */
-  private requireModulePath(model: ISdkModel): string {
-    return model.goTarget?.goModulePathOverride ?? model.goTarget?.modulePath ?? '';
   }
 }

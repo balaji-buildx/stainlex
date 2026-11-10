@@ -6,7 +6,7 @@ import {
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { goModuleRequirements } from '../constants/go-module-requirements.constant.js';
-import { defaultGoLanguageVersion, newSdkVersion } from '../constants/go-target.constant.js';
+import { newSdkVersion } from '../constants/go-target.constant.js';
 import { listWrittenResources } from '../constants/go-written-scope.constant.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoNamingService } from './go-naming.service.js';
@@ -62,7 +62,6 @@ export class GoClientFileService {
    * @returns the file.
    */
   buildGoModFile(context: IGoSdkContext): IOutputFile {
-    const goVersion = context.model.goTarget?.goLanguageVersion ?? defaultGoLanguageVersion;
     const blocks = [false, true].map((isIndirect) =>
       goModuleRequirements
         .filter((requirement) => requirement.isIndirect === isIndirect)
@@ -72,7 +71,7 @@ export class GoClientFileService {
     const requires = blocks.map((block) => `require (\n${block}\n)\n`).join('\n');
     return {
       path: 'go.mod',
-      content: `module ${context.modulePath}\n\ngo ${goVersion}\n\n${requires}`,
+      content: `module ${context.modulePath}\n\ngo ${context.goVersion}\n\n${requires}`,
     };
   }
 
@@ -125,16 +124,16 @@ export class GoClientFileService {
    */
   buildSlots(context: IGoSdkContext): ReadonlyMap<string, string> {
     const { casing, client } = context.model;
-    const optionRows = client.options.map((option) => [
+    const optionFieldNames = client.options.map((option) =>
       this.goNamingService.toExportedName(option.name, casing),
-    ]);
+    );
     return new Map([
       ['client', this.buildClientSlot(context)],
       [
         'config-fields',
         this.joinLines(
           this.goSourceService.alignColumns(
-            [...fixedConfigFields, ...optionRows.map(([name = '']) => [name, 'string'])],
+            [...fixedConfigFields, ...optionFieldNames.map((name) => [name, 'string'])],
             '\t',
           ),
         ),
@@ -143,7 +142,7 @@ export class GoClientFileService {
         'clone-fields',
         this.joinLines(
           this.goSourceService.alignColumns(
-            [...fixedCloneFields, ...optionRows.map(([name = '']) => [`${name}:`, `cfg.${name},`])],
+            [...fixedCloneFields, ...optionFieldNames.map((name) => [`${name}:`, `cfg.${name},`])],
             '\t\t',
           ),
         ),

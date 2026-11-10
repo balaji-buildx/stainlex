@@ -9,16 +9,12 @@ import {
   runtimeClientName,
   runtimeModulePath,
   runtimePackageName,
-  runtimeSlotPrefix,
 } from '../constants/go-target.constant.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoSourceService } from './go-source.service.js';
 
 /** `runtime/`, resolved the same way from `src/services/` and `dist/services/`. */
 const defaultRuntimeDirectory = fileURLToPath(new URL('../../runtime/', import.meta.url));
-
-/** A whole slot line: its indent, the marker and the slot's name. */
-const slotLinePattern = new RegExp(`^[\\t ]*${runtimeSlotPrefix}(\\S+)$`, 'gm');
 
 /**
  * Ships the runtime under this package's `runtime/` into an SDK: the fixed v2 runtime unchanged
@@ -39,7 +35,7 @@ const slotLinePattern = new RegExp(`^[\\t ]*${runtimeSlotPrefix}(\\S+)$`, 'gm');
  */
 export class GoRuntimeFilesService {
   /**
-   * @param goSourceService - sorts the import groups.
+   * @param goSourceService - fills the slots and sorts the import groups.
    * @param runtimeDirectory - the runtime tree; this package's `runtime/` by default.
    */
   constructor(
@@ -95,12 +91,15 @@ export class GoRuntimeFilesService {
       .replaceAll(runtimeModulePath, context.modulePath)
       .replaceAll(`${runtimeClientName}/Go`, `${context.model.client.className}/Go`)
       .replaceAll(`${runtimePackageName} API`, `${context.packageName} API`)
-      .replace(new RegExp(`^package ${runtimePackageName}$`, 'm'), `package ${context.packageName}`)
-      .replace(slotLinePattern, (_line, name: string) => slots.get(name) ?? '');
+      .replace(
+        new RegExp(`^package ${runtimePackageName}$`, 'm'),
+        `package ${context.packageName}`,
+      );
+    const filled = this.goSourceService.fillSlots(renamed, slots);
     const bannerBlock = `${referenceBannerLine}\n\n`;
-    const headed = renamed.startsWith(bannerBlock)
-      ? `${context.header}${renamed.slice(bannerBlock.length)}`
-      : renamed;
+    const headed = filled.startsWith(bannerBlock)
+      ? `${context.header}${filled.slice(bannerBlock.length)}`
+      : filled;
     return this.goSourceService.sortImportGroups(headed);
   }
 }

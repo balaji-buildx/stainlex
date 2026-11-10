@@ -11,7 +11,7 @@ import {
   listBodyFields,
   listPathArguments,
   listWrittenMethods,
-  writtenHttpMethods,
+  requireHttpMethodConstant,
 } from '../constants/go-written-scope.constant.js';
 import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
@@ -142,13 +142,13 @@ export class GoResourceFileService {
     ];
     const result = this.toMethodResult(method);
     const methodName = this.goNamingService.toMethodName(method.name, casing);
-    const httpMethod = writtenHttpMethods.get(method.httpMethod) ?? '';
+    const httpMethod = requireHttpMethodConstant(method);
     return [
       `func (r *${serviceName}) ${methodName}(${parameters.join(', ')}) ${result.signature} {`,
       '\topts = slices.Concat(r.Options, opts)',
       ...result.preludeLines,
-      ...pathArguments.flatMap((parameter, index) => [
-        `\tif ${argumentNames[index] ?? ''} == "" {`,
+      ...pathArguments.flatMap((parameter) => [
+        `\tif ${this.goNamingService.toLocalName(parameter.name, casing)} == "" {`,
         `\t\terr = errors.New("missing required ${parameter.wireName} parameter")`,
         `\t\t${result.errorReturn}`,
         '\t}',
@@ -202,7 +202,10 @@ export class GoResourceFileService {
       this.toResponseField(property, context),
     );
     const metadataRows = [
-      ...fields.map(({ cells: [name = ''] }) => [name, 'respjson.Field']),
+      ...this.orderFields(definition.properties).map(({ wireName }) => [
+        this.goNamingService.toExportedName(wireName, context.model.casing),
+        'respjson.Field',
+      ]),
       ['ExtraFields', 'map[string]respjson.Field'],
       ['raw', 'string'],
     ];
@@ -287,7 +290,7 @@ export class GoResourceFileService {
       description: property.description,
       cells: [
         this.goNamingService.toExportedName(property.wireName, context.model.casing),
-        this.goTypeService.toResponseType(property.type) ?? '',
+        this.goTypeService.requireResponseType(property.type, `property ${property.wireName}`),
         `\`json:"${property.wireName}"${flag}\``,
       ],
     };
@@ -302,7 +305,11 @@ export class GoResourceFileService {
       description: parameter.description,
       cells: [
         this.goNamingService.toExportedName(parameter.name, context.model.casing),
-        this.goTypeService.toParamsFieldType(parameter.type, parameter.isRequired) ?? '',
+        this.goTypeService.requireParamsFieldType(
+          parameter.type,
+          parameter.isRequired,
+          `body field ${parameter.wireName}`,
+        ),
         tag,
       ],
     };

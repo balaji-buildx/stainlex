@@ -7,9 +7,9 @@ import {
   type ITargetWriter,
   type ITargetWriterContext,
   TargetReleaseState,
-  UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
+import { requireGoModuleIdentity } from '../constants/go-module-identity.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import { listWrittenResources } from '../constants/go-written-scope.constant.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
@@ -92,20 +92,9 @@ export class GoWriter implements ITargetWriter {
    * @throws UnwritableSdkModelException when the package name or the module path is missing.
    */
   buildSdkContext(model: ISdkModel, generatorVersion: string): IGoSdkContext {
-    const goTargetModel = model.goTarget;
-    const packageName = goTargetModel?.packageName;
-    const modulePath = goTargetModel?.goModulePathOverride ?? goTargetModel?.modulePath;
-    if (packageName === undefined || modulePath === undefined) {
-      throw new UnwritableSdkModelException(
-        goTarget,
-        'the Go module',
-        'targets.go.package_name and targets.go.options.go_module_path_override must be set',
-      );
-    }
     return {
       model,
-      modulePath,
-      packageName,
+      ...requireGoModuleIdentity(model),
       header: this.parts.goSourceService.buildFileHeader(model.client.fileHeader, generatorVersion),
     };
   }

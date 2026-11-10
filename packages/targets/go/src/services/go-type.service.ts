@@ -5,6 +5,9 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+
+import { goTarget } from '../constants/go-target.constant.js';
 
 /**
  * The Go type of each primitive the skeleton writes: `int64` and `float64` for numbers, as every
@@ -59,6 +62,40 @@ export class GoTypeService {
       return null;
     }
     return isRequired ? primitiveType : `param.Opt[${primitiveType}]`;
+  }
+
+  /**
+   * Writes the type of a response field the shape finder let through.
+   *
+   * @param type - the field's type.
+   * @param subject - what holds it, for the exception.
+   * @returns the Go type.
+   * @throws UnwritableSdkModelException when the skeleton cannot write it, which means
+   *   `GoShapeFinderService` missed the shape: never an empty type in the output.
+   */
+  requireResponseType(type: TypeReference, subject: string): string {
+    const goType = this.toResponseType(type);
+    if (goType === null) {
+      throw new UnwritableSdkModelException(goTarget, subject, 'its type');
+    }
+    return goType;
+  }
+
+  /**
+   * Writes the type of a params field the shape finder let through.
+   *
+   * @param type - the field's type.
+   * @param isRequired - whether the field is required.
+   * @param subject - what holds it, for the exception.
+   * @returns the Go type.
+   * @throws UnwritableSdkModelException when the skeleton cannot write it (a missed shape).
+   */
+  requireParamsFieldType(type: TypeReference, isRequired: boolean, subject: string): string {
+    const goType = this.toParamsFieldType(type, isRequired);
+    if (goType === null) {
+      throw new UnwritableSdkModelException(goTarget, subject, 'its type');
+    }
+    return goType;
   }
 
   /**

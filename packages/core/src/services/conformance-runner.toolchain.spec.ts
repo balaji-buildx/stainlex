@@ -21,6 +21,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { externalToolchains } from '../constants/external-toolchains.constant.js';
 import { ConformanceRuntimeInvalidException } from '../exceptions/conformance-runtime-invalid.exception.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
+import { UncompiledBinaryDriverException } from '../exceptions/uncompiled-binary-driver.exception.js';
 import { UnresolvableToolchainException } from '../exceptions/unresolvable-toolchain.exception.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
@@ -329,5 +330,23 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
     await expect(running).rejects.toThrow('STAINLEX_TOOLCHAIN_GO');
     expect(recorded.builds).toEqual([]);
     expect(recorded.compiles).toEqual([]);
+  });
+
+  it('a built-binary driver with no compile command is a wiring fault, before any build', async () => {
+    const { parts, recorded } = createParts(goToolchain);
+    const uncompiledDriver: IConformanceDriver = {
+      ...builtBinaryDriver,
+      compileCommand: () => null,
+    };
+
+    const running = new ConformanceRunnerService({ ...parts, drivers: [uncompiledDriver] }).run({
+      target: 'go',
+      scenarioPatterns: null,
+      runtime: null,
+      isIsolated: false,
+    });
+
+    await expect(running).rejects.toThrow(UncompiledBinaryDriverException);
+    expect(recorded.builds).toEqual([]);
   });
 });

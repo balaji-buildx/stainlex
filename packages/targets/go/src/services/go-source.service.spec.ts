@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { GoSourceService } from './go-source.service.js';
+import { UnfilledTemplateSlotException } from '../exceptions/unfilled-template-slot.exception.js';
 
 describe('GoSourceService', () => {
   const goSourceService = new GoSourceService();
@@ -54,6 +55,17 @@ describe('GoSourceService', () => {
       '\t//',
       '\t// End.',
     ]);
+  });
+
+  it('fills each slot line with its text, and refuses a slot it has no text for', () => {
+    const template = 'switch name {\n\t// stainlex:slot cases\n}\n';
+
+    expect(goSourceService.fillSlots(template, new Map([['cases', '\tcase "a":']]))).toBe(
+      'switch name {\n\tcase "a":\n}\n',
+    );
+    expect(() => goSourceService.fillSlots(template, new Map())).toThrow(
+      UnfilledTemplateSlotException,
+    );
   });
 
   it('writes the configured header, then the generated line', () => {

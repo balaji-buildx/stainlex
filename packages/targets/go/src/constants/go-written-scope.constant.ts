@@ -6,6 +6,7 @@ import {
   isParameterFilledBySdk,
   ParameterLocation,
 } from '@stainlex/sdk-model';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { goTarget } from './go-target.constant.js';
 
@@ -25,6 +26,21 @@ export const writtenHttpMethods: ReadonlyMap<HttpMethod, string> = new Map([
   [HttpMethod.patch, 'http.MethodPatch'],
   [HttpMethod.delete, 'http.MethodDelete'],
 ]);
+
+/**
+ * The `http.Method<Verb>` constant of a method the shape finder let through.
+ *
+ * @param method - a written method.
+ * @returns the constant, for example `http.MethodGet`.
+ * @throws UnwritableSdkModelException for a verb the skeleton refuses (a missed shape).
+ */
+export const requireHttpMethodConstant = (method: IMethodModel): string => {
+  const constant = writtenHttpMethods.get(method.httpMethod);
+  if (constant === undefined) {
+    throw new UnwritableSdkModelException(goTarget, `method ${method.name}`, 'its HTTP verb');
+  }
+  return constant;
+};
 
 /**
  * The resources the Go target writes: the top-level ones not excluded from it, in config order.
