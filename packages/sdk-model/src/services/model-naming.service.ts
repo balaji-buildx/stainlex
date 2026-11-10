@@ -224,8 +224,10 @@ export class ModelNamingService {
    * The last PascalCase word takes its override's plural; `Metadata` stays as it is; a word ending
    * in `s`, `x`, `z`, `ch` or `sh` takes `es`; a consonant and `y` becomes `ies` (UNCONFIRMED); any
    * other word takes `s`. Only the first three are observed in Stainless SDKs. The page class
-   * follows the plural in four SDKs (R4: `SkillListResponsesPageCursor`, `ModelInfosPage`,
-   * `DisputeV2sCursorPage`, `BGPPrefixesSinglePage`).
+   * follows the plural in three SDKs (Anthropic, Lithic, Cloudflare; R4: `SkillListResponsesPageCursor`,
+   * `ModelInfosPage`, `DisputeV2sCursorPage`, `BGPPrefixesSinglePage`). OpenAI is an observed
+   * exception: its aliases end in `Page` whatever the class (`BatchesPage = CursorPage<Batch>`,
+   * `audit-logs.ts:38`); the cause is UNCONFIRMED and this method does not follow it.
    */
   resolvePageAliasName(itemName: string, schemeName: string, casing: ICasingModel): string {
     const lastWord = (itemName.match(humpPattern) ?? []).at(-1) ?? itemName;

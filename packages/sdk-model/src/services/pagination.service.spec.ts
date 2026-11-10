@@ -700,4 +700,14 @@ describe('PaginationService: an inline item (F7, F13)', () => {
         : [],
     ).toEqual([null, { parentNames: ['SkillListResponse'], name: 'Source' }]);
   });
+
+  it('reports a nested-name collision in an inline item once', async () => {
+    const clashing = skillsSpec.replace(
+      'source: { type: object, properties: { kind: { type: string } } }',
+      'source: { type: object, properties: { kind: { type: string } } }\n                        sources: { type: array, items: { type: object, properties: { kind: { type: string } } } }',
+    );
+    const { diagnostics } = await buildInlineSdkModel(clashing, skillsConfig);
+
+    expect(findingsOf(diagnostics, /^Name\/Collision$/)).toHaveLength(1);
+  });
 });

@@ -922,3 +922,35 @@ describe('TypeScriptWriter client base (D71)', () => {
     expect(clientBase).not.toContain('BaseStainlexClient');
   });
 });
+
+describe('TypeScriptWriter: a paginated method declares its item, not its list body', () => {
+  const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
+
+  it('finds no unwritable shape in the list body, which is not declared', async () => {
+    const model = await buildFixtureModel();
+    const leafType = model.models[0]?.properties[0]?.type;
+    if (leafType === undefined) {
+      throw new Error('the acme Account model has no property');
+    }
+    const listBody = Array.from({ length: 300 }).reduce<TypeReference>(mapOf, leafType);
+    const pagination = {
+      schemeName: 'page',
+      itemType: leafType,
+      itemName: 'Item',
+      hasPageAlias: true,
+    };
+    const paged: ISdkModel = {
+      ...model,
+      resources: model.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.map((method) =>
+          method.name === 'retrieve'
+            ? { ...method, responseType: listBody, responseTypeName: 'ListBody', pagination }
+            : method,
+        ),
+      })),
+    };
+
+    expect(typeScriptWriter.findUnwritableShapes(paged)).toEqual([]);
+  });
+});

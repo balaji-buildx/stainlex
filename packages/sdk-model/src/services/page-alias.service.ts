@@ -80,6 +80,12 @@ export class PageAliasService {
    * response (the list body's `data`, or an array response's item) by the method's response name,
    * with the objects nested in it renamed under that name, so the item is declared in place of the
    * list body. Any other item has no name.
+   *
+   * @param itemType - the item type the scheme found in the method's response.
+   * @param responseTypeName - the method's inferred response name, or `null` when it has none.
+   * @param declaration - where the method's findings are located.
+   * @param scope - the build's context.
+   * @returns the item type, renamed when it is an inline item, and its name or `null`.
    */
   private nameItem(
     itemType: TypeReference,
@@ -103,18 +109,31 @@ export class PageAliasService {
     };
   }
 
-  /** Gives an inline item the response name as its own, and renames its nested objects under it. */
+  /**
+   * Gives an inline item the response name as its own, and renames its nested objects under it, so
+   * they read `<Response>.<Property>` and not `<Response>.Data.<Property>`.
+   *
+   * @param item - the inline item, nested in the list body under the response name.
+   * @param responseTypeName - the method's inferred response name, which becomes the item's name.
+   * @param declaration - where the nested names are located.
+   * @param scope - the build's context.
+   * @returns the item, named and with its nested objects renamed.
+   */
   private renameInlineItem(
     item: IObjectTypeReference,
     responseTypeName: string,
     declaration: IPaginationDeclaration,
     scope: IPaginationScope,
   ): IObjectTypeReference {
-    const nestedScope = this.nestedTypeNamingService.createNestedScope(
-      responseTypeName,
-      declaration.methodLocation,
-      scope.context,
-    );
+    const nestedScope = {
+      ...this.nestedTypeNamingService.createNestedScope(
+        responseTypeName,
+        declaration.methodLocation,
+        scope.context,
+      ),
+      // The first naming pass, under the list body, already reported every sibling collision.
+      reportCollision: (): void => undefined,
+    };
     return {
       ...item,
       nestedName: { parentNames: [], name: responseTypeName },

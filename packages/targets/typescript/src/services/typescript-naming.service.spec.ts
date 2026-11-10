@@ -80,11 +80,18 @@ describe('TypeScriptNamingService', () => {
     ['DisputeV2', 'cursor_page', 'DisputeV2sCursorPage'],
     ['BGPPrefix', 'single_page', 'BGPPrefixesSinglePage'],
   ])(
-    'toPageAliasName(%s, %s) is %s, the page class after the plural item',
+    'toPageAliasName(%s, %s) is %s, the page class after the plural item (AN, LI, CF)',
     (itemName, schemeName, expected) => {
       expect(naming.toPageAliasName(itemName, schemeName, casing)).toBe(expected);
     },
   );
+
+  it('departs from OpenAI, whose alias ends in Page whatever the class (UNCONFIRMED cause; cf810ed5 batches.ts:56)', () => {
+    const openAiAlias = 'BatchesPage';
+
+    expect(naming.toPageAliasName('Batch', 'cursor_page', casing)).toBe('BatchesCursorPage');
+    expect(naming.toPageAliasName('Batch', 'cursor_page', casing)).not.toBe(openAiAlias);
+  });
 
   it('a casing override {singular: person, plural: people} gives PeoplePage', () => {
     const peopleCasing: ICasingModel = {
