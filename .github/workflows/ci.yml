@@ -1,0 +1,107 @@
+name: CI
+
+# The pipeline. Until this existed, `CLAUDE.md` said there was no CI and the `pre-push` hook was the
+# only gate. The hook stays as the fast local signal; this is the one `--no-verify` cannot skip.
+#
+# **Ordering is the feature.** Stages run cheapest-first, so a formatting slip costs two minutes rather
+# than twenty, and the expensive gates are never reached by a branch that could not pass the cheap ones.
+# Work that is independent runs in parallel *within* a stage; work that would be wasted runs after.
+#
+# Stage 1 (this file today): `precheck`, `lint`, `typecheck`, all on ubuntu.
+# Stage 2 and 3 (Task 211) slot in below the marked comment, `needs` stage 1, and join the `ci` job's
+# `needs` list.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Run the whole pipeline against any branch on demand.
+  workflow_dispatch:
+
+# Superseded pull-request runs are cancelled. Pushes to `main` are deliberately *not*: a default-branch
+# run is the only run whose caches every other run can restore from (a pull request's cache is scoped to
+# its own merge ref), so cancelling one costs every branch a cold install.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Least privilege at the workflow level; no job here writes anything back to the repository.
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Stage 1 - the cheap checks, in parallel.
+  # ---------------------------------------------------------------------------
+
+  # The fastest failures first: a misplaced file, a stale generated constant, unformatted source, or a
+  # wiki page that breaks the verifier. The rest of the pipeline can say nothing about any of these.
+  # `verify-wiki.py` is a plan section 8 gate step that `pnpm check` does not run, so it lives here.
+  precheck:
+    name: Harness, formatting and wiki
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm harness
+      - run: pnpm format:check
+      - run: python3 tools/verify-wiki.py
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      # `pnpm lint` re-runs the harness before ESLint. The few seconds of overlap with `precheck` are
+      # worth more than a CI-only command that could drift from the one people run locally.
+      - run: pnpm lint
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm typecheck
+
+  # ---------------------------------------------------------------------------
+  # Stage 2 and 3 - Task 211 adds the build-and-unit and e2e jobs here, with
+  # `needs: [precheck, lint, typecheck]`, and appends them to `ci` below.
+  # ---------------------------------------------------------------------------
+
+  # ---------------------------------------------------------------------------
+  # Final - one required check.
+  # ---------------------------------------------------------------------------
+
+  # Branch protection requires **this** job and nothing else, so adding a job means adding it to `needs`
+  # here and never reconfiguring protection. `skipped` counts as success (a job may be absent on some
+  # events); `failure` and `cancelled` do not, so a run killed part-way cannot be mistaken for a pass.
+  ci:
+    name: CI
+    needs: [precheck, lint, typecheck]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check every gate
+        run: |
+          echo "results: ${{ join(needs.*.result, ', ') }}"
+          if [ "${{ contains(needs.*.result, 'failure') }}" = "true" ]; then
+            echo "::error::At least one gate failed."
+            exit 1
+          fi
+          if [ "${{ contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            echo "::error::At least one gate was cancelled, so this run proves nothing."
+            exit 1
+          fi
+          echo "Every gate passed or was deliberately skipped."
