@@ -15,10 +15,15 @@ export interface ISurfaceMember {
   isStatic: boolean;
   /** Whether it is `protected`: subclass surface rather than caller surface. */
   isProtected: boolean;
+  /** Whether it is `readonly` (a modifier, or a readonly index signature). */
+  isReadonly: boolean;
   /** Whether it is optional (a question token). */
   isOptional: boolean;
-  /** A property's type; `null` for a method or a constructor. */
+  /** A property's or an index signature's type; `null` for anything with signatures. */
   type: ISurfaceType | null;
-  /** A method's or a constructor's signatures, in declaration order; empty for a property. */
+  /**
+   * A method's, a constructor's or an interface's call or construct signatures, in declaration
+   * order; empty for a property or an index signature.
+   */
   signatures: ISurfaceSignature[];
 }

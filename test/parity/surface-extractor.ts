@@ -8,13 +8,15 @@ import type { ISdkSurface } from './interfaces/i-sdk-surface.js';
 import type { ISurfaceDeclaration } from './interfaces/i-surface-declaration.js';
 import type { ISurfaceExport } from './interfaces/i-surface-export.js';
 import type { ISurfaceResourceMethod } from './interfaces/i-surface-resource-method.js';
+import type { IWalkedExport } from './interfaces/i-walked-export.js';
+import { DeclarationDescriber, isProtectedMember, isVisibleMember } from './surface-declaration.ts';
 import {
-  describeDeclaration,
-  describeSignature,
-  isProtectedMember,
-  isVisibleMember,
-} from './surface-declaration.ts';
-import { compareOrdinal } from './surface-type-text.ts';
+  createReferenceNamer,
+  ExportWalker,
+  resolveAlias,
+  sortByName,
+} from './surface-export-walker.ts';
+import { compareOrdinal, TypeTextWriter } from './surface-type-text.ts';
 
 /**
  * The compiler options the extractor reads an SDK with. `Bundler` resolution maps a `./client.js`
@@ -36,137 +38,9 @@ const compilerOptions: ts.CompilerOptions = {
 const moduleExtensionPattern = /(\.d)?\.[cm]?tsx?$/;
 
 /**
- * Orders symbols by name, ordinally.
- *
- * @param symbols - the symbols.
- * @returns a sorted copy.
- */
-function sortByName(symbols: readonly ts.Symbol[]): ts.Symbol[] {
-  return [...symbols].sort((left, right) => compareOrdinal(left.name, right.name));
-}
-
-/**
- * Follows a re-export or import alias to the declaration it names.
- *
- * @param checker - the program's type checker.
- * @param symbol - an exported symbol.
- * @returns the declaration's symbol.
- */
-function resolveAlias(checker: ts.TypeChecker, symbol: ts.Symbol): ts.Symbol {
-  return (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : checker.getAliasedSymbol(symbol);
-}
-
-/**
- * Follows a type alias that only renames another type declaration (`export type Message =
- * API.Message`) to that declaration, so it reads the same as a re-export of it (`export { type Message
- * }`): the two forms are one surface. An alias with type parameters or type arguments, or one that
- * names a class or any other value, is kept as written, since following it would hide a difference.
- *
- * @param checker - the program's type checker.
- * @param symbol - a resolved export symbol.
- * @param followed - the aliases followed so far, which end a (malformed) cycle.
- * @returns the renamed declaration's symbol, or `symbol` itself.
- */
-function resolveRenamingAlias(
-  checker: ts.TypeChecker,
-  symbol: ts.Symbol,
-  followed: ReadonlySet<ts.Symbol> = new Set(),
-): ts.Symbol {
-  const declaration = symbol.declarations?.find(ts.isTypeAliasDeclaration);
-  const renamed =
-    declaration?.typeParameters === undefined &&
-    declaration !== undefined &&
-    ts.isTypeReferenceNode(declaration.type) &&
-    declaration.type.typeArguments === undefined
-      ? checker.getSymbolAtLocation(declaration.type.typeName)
-      : undefined;
-  const target = renamed === undefined ? undefined : resolveAlias(checker, renamed);
-  const isTypeOnly =
-    target !== undefined &&
-    (target.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias)) !== 0 &&
-    (target.flags & ts.SymbolFlags.Value) === 0;
-  return isTypeOnly && !followed.has(target)
-    ? resolveRenamingAlias(checker, target, new Set([...followed, symbol]))
-    : symbol;
-}
-
-/**
- * Lists a namespace's exports. A class merged with a namespace carries its static members among the
- * same exports, so only a symbol declared directly in a namespace body counts.
- *
- * @param checker - the program's type checker.
- * @param namespace - the namespace's symbol.
- * @returns the namespace's own exports.
- */
-function listNamespaceExports(checker: ts.TypeChecker, namespace: ts.Symbol): ts.Symbol[] {
-  return checker.getExportsOfModule(namespace).filter((member) =>
-    (member.declarations ?? []).some((declaration) => {
-      const owner = ts.findAncestor(
-        declaration.parent,
-        (node) => ts.isModuleBlock(node) || ts.isClassLike(node),
-      );
-      return owner !== undefined && ts.isModuleBlock(owner);
-    }),
-  );
-}
-
-/**
- * Walks the public names of an SDK, depth first in sorted order, from one module or namespace.
- *
- * @remarks
- * A namespace reached by a second path (an alias, `default`) is listed there, pointing at the path
- * that lists its members, but not entered again,
- * which also ends a cycle.
- */
-class ExportWalker {
-  /** The surface exports found so far. */
-  readonly exports: ISurfaceExport[] = [];
-
-  /** Each namespace already entered, with the path its members are listed under. */
-  private readonly entered = new Map<ts.Symbol, string>();
-
-  /** Each declaration described so far, since one declaration is reached by several paths. */
-  private readonly described = new Map<ts.Symbol, ISurfaceDeclaration>();
-
-  /**
-   * @param checker - the program's type checker.
-   */
-  constructor(private readonly checker: ts.TypeChecker) {}
-
-  /**
-   * Records each of the given exports under a prefix, entering exported namespaces.
-   *
-   * @param symbols - the exports of one module or namespace.
-   * @param prefix - the path of that module (empty) or namespace.
-   */
-  walk(symbols: readonly ts.Symbol[], prefix: string): void {
-    for (const symbol of sortByName(symbols)) {
-      const target = resolveRenamingAlias(this.checker, resolveAlias(this.checker, symbol));
-      const path = prefix === '' ? symbol.name : `${prefix}.${symbol.name}`;
-      let declaration = this.described.get(target);
-      if (declaration === undefined) {
-        declaration = describeDeclaration(this.checker, target);
-        this.described.set(target, declaration);
-      }
-      const isNamespace = (target.flags & ts.SymbolFlags.Module) !== 0;
-      const listedAt = this.entered.get(target);
-      this.exports.push({
-        path,
-        membersListedAt: isNamespace ? (listedAt ?? path) : null,
-        ...declaration,
-      });
-      if (isNamespace && listedAt === undefined) {
-        this.entered.set(target, path);
-        this.walk(listNamespaceExports(this.checker, target), path);
-      }
-    }
-  }
-}
-
-/**
  * Lists the resource methods below a class (see {@link ISurfaceResourceMethod}).
  *
- * @param checker - the program's type checker.
+ * @param describer - describes the methods' signatures, with its program's type checker.
  * @param owner - the client class, or a resource class reached from it.
  * @param prefix - the property path to `owner`; empty for the client, whose own methods are not
  *   resource methods.
@@ -174,11 +48,12 @@ class ExportWalker {
  * @returns the methods, in sorted path order.
  */
 function listResourceMethods(
-  checker: ts.TypeChecker,
+  describer: DeclarationDescriber,
   owner: ts.Symbol,
   prefix: string,
   ancestors: ReadonlySet<ts.Symbol>,
 ): ISurfaceResourceMethod[] {
+  const { checker } = describer;
   const properties = checker
     .getDeclaredTypeOfSymbol(owner)
     .getProperties()
@@ -187,10 +62,9 @@ function listResourceMethods(
     const path = prefix === '' ? property.name : `${prefix}.${property.name}`;
     const propertyType = checker.getTypeOfSymbol(property);
     if ((property.flags & ts.SymbolFlags.Method) !== 0) {
-      const signatures = propertyType
-        .getCallSignatures()
-        .map((signature) => describeSignature(checker, signature));
-      return prefix === '' ? [] : [{ path, signatures }];
+      return prefix === ''
+        ? []
+        : [{ path, signatures: describer.describeSignatures(propertyType) }];
     }
     const resource = propertyType.getSymbol();
     const isResource =
@@ -198,7 +72,7 @@ function listResourceMethods(
       (resource.flags & ts.SymbolFlags.Class) !== 0 &&
       !ancestors.has(resource);
     return isResource
-      ? listResourceMethods(checker, resource, path, new Set([...ancestors, resource]))
+      ? listResourceMethods(describer, resource, path, new Set([...ancestors, resource]))
       : [];
   });
 }
@@ -274,13 +148,59 @@ function assertRelativeImportsResolve(
  */
 function listClientResourceMethods(
   checker: ts.TypeChecker,
+  describer: DeclarationDescriber,
   rootExports: readonly ts.Symbol[],
 ): ISurfaceResourceMethod[] {
   const defaultExport = rootExports.find((symbol) => symbol.name === 'default');
   const client = defaultExport === undefined ? undefined : resolveAlias(checker, defaultExport);
   return client === undefined || (client.flags & ts.SymbolFlags.Class) === 0
     ? []
-    : listResourceMethods(checker, client, '', new Set([client]));
+    : listResourceMethods(describer, client, '', new Set([client]));
+}
+
+/**
+ * Describes every walked export, each declaration once however many paths reach it.
+ *
+ * @param describer - describes declarations.
+ * @param walked - the walked exports.
+ * @returns the surface exports, sorted by path.
+ */
+function describeExports(
+  describer: DeclarationDescriber,
+  walked: readonly IWalkedExport[],
+): ISurfaceExport[] {
+  const described = new Map<ts.Symbol, ISurfaceDeclaration>();
+  return walked
+    .map(({ path, target, declaredName, membersListedAt, isTypeOnly }) => {
+      let declaration = described.get(target);
+      if (declaration === undefined) {
+        declaration = describer.describeDeclaration(target, declaredName);
+        described.set(target, declaration);
+      }
+      return { path, membersListedAt, isTypeOnly, ...declaration };
+    })
+    .sort((left, right) => compareOrdinal(left.path, right.path));
+}
+
+/**
+ * Checks that the model names no file: an `import("…")` type or an absolute path would make it
+ * differ between machines (task 220, review focus 1).
+ *
+ * @param surface - the extracted model.
+ * @param root - the entry's directory.
+ * @throws SurfaceExtractionException when the model holds either.
+ */
+function assertNoFileNames(surface: ISdkSurface, root: string): void {
+  const text = JSON.stringify(surface);
+  // JSON escapes a backslash, so a Windows path is searched for in its escaped form.
+  const leaks = ['import(', JSON.stringify(root).slice(1, -1), root.replaceAll('\\', '/')].filter(
+    (leak) => text.includes(leak),
+  );
+  if (leaks.length > 0) {
+    throw new SurfaceExtractionException(
+      `The surface model of ${root} names files (${leaks.join(', ')}), so it is not portable.`,
+    );
+  }
 }
 
 /**
@@ -314,15 +234,20 @@ export function extractSurface(entryPath: string): ISdkSurface {
     throw new SurfaceExtractionException(`The SDK entry ${entryFile} is not a module.`);
   }
   const rootExports = checker.getExportsOfModule(entryModule);
-  const walker = new ExportWalker(checker);
-  walker.walk(rootExports, '');
-  return {
-    exports: walker.exports.sort((left, right) => compareOrdinal(left.path, right.path)),
-    resourceMethods: listClientResourceMethods(checker, rootExports),
+  const walked = new ExportWalker(checker).walkFrom(rootExports);
+  const describer = new DeclarationDescriber(
+    checker,
+    new TypeTextWriter(createReferenceNamer(checker, walked)),
+  );
+  const surface: ISdkSurface = {
+    exports: describeExports(describer, walked),
+    resourceMethods: listClientResourceMethods(checker, describer, rootExports),
     files: sdkFiles
       .map((file) =>
         relative(root, file.fileName).replaceAll('\\', '/').replace(moduleExtensionPattern, ''),
       )
       .sort(compareOrdinal),
   };
+  assertNoFileNames(surface, root);
+  return surface;
 }

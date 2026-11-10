@@ -7,12 +7,7 @@ import type { ISurfaceMember } from './interfaces/i-surface-member.js';
 import type { ISurfaceParameter } from './interfaces/i-surface-parameter.js';
 import type { ISurfaceSignature } from './interfaces/i-surface-signature.js';
 import type { ISurfaceType } from './interfaces/i-surface-type.js';
-import {
-  compareOrdinal,
-  describeTypeNode,
-  describeTypeText,
-  writeTypeText,
-} from './surface-type-text.ts';
+import { compareOrdinal, describeTypeText, type TypeTextWriter } from './surface-type-text.ts';
 
 /** The symbol flag behind each surface kind, in the order a merged declaration lists its kinds. */
 const kindFlags: ReadonlyArray<readonly [SurfaceSymbolKind, ts.SymbolFlags]> = [
@@ -26,39 +21,34 @@ const kindFlags: ReadonlyArray<readonly [SurfaceSymbolKind, ts.SymbolFlags]> = [
 ];
 
 /**
- * Describes a type the compiler computed, for a declaration the source left unannotated.
+ * Says whether any of a symbol's declarations carries a modifier.
  *
- * @param checker - the program's type checker.
- * @param type - the type.
- * @returns the surface type, through the same normaliser as a written type.
+ * @param symbol - the symbol.
+ * @param flag - the modifier.
+ * @returns `true` when one does.
  */
-function describeComputedType(checker: ts.TypeChecker, type: ts.Type): ISurfaceType {
-  return describeTypeText(checker.typeToString(type, undefined, ts.TypeFormatFlags.NoTruncation));
-}
-
-/**
- * Says whether a member is private, by modifier or by a `#private` name, and so not surface.
- *
- * @param declaration - the member's declaration.
- * @returns `true` when it is private.
- */
-function isPrivate(declaration: ts.Declaration): boolean {
-  const name = ts.getNameOfDeclaration(declaration);
-  const isHashPrivate = name !== undefined && ts.isPrivateIdentifier(name);
-  return (
-    isHashPrivate || (ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Private) !== 0
+function hasModifier(symbol: ts.Symbol, flag: ts.ModifierFlags): boolean {
+  return (symbol.declarations ?? []).some(
+    (declaration) => (ts.getCombinedModifierFlags(declaration) & flag) !== 0,
   );
 }
 
 /**
- * Says whether a symbol is public or protected surface: it has a declaration, and none is private.
+ * Says whether a symbol is public or protected surface: it has a declaration, and none is private
+ * by modifier or by a `#private` name.
  *
  * @param symbol - a member symbol.
  * @returns `true` for a public or protected member.
  */
 export function isVisibleMember(symbol: ts.Symbol): boolean {
   const declarations = symbol.declarations ?? [];
-  return declarations.length > 0 && !declarations.some(isPrivate);
+  const isHashPrivate = declarations.some((declaration) => {
+    const name = ts.getNameOfDeclaration(declaration);
+    return name !== undefined && ts.isPrivateIdentifier(name);
+  });
+  return (
+    declarations.length > 0 && !isHashPrivate && !hasModifier(symbol, ts.ModifierFlags.Private)
+  );
 }
 
 /**
@@ -68,65 +58,7 @@ export function isVisibleMember(symbol: ts.Symbol): boolean {
  * @returns `true` when a declaration carries `protected`.
  */
 export function isProtectedMember(symbol: ts.Symbol): boolean {
-  return (symbol.declarations ?? []).some(
-    (declaration) => (ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Protected) !== 0,
-  );
-}
-
-/**
- * Describes one parameter of a signature.
- *
- * @param checker - the program's type checker.
- * @param parameter - the parameter's symbol.
- * @param index - its position, which names a destructured parameter (`arg0`).
- * @returns the surface parameter.
- */
-function describeParameter(
-  checker: ts.TypeChecker,
-  parameter: ts.Symbol,
-  index: number,
-): ISurfaceParameter {
-  const declaration = parameter.valueDeclaration;
-  if (declaration === undefined || !ts.isParameter(declaration)) {
-    const type = describeComputedType(checker, checker.getTypeOfSymbol(parameter));
-    return { name: parameter.name, isOptional: false, isRest: false, type };
-  }
-  return {
-    name: ts.isIdentifier(declaration.name) ? declaration.name.text : `arg${String(index)}`,
-    isOptional: checker.isOptionalParameter(declaration),
-    isRest: declaration.dotDotDotToken !== undefined,
-    type:
-      declaration.type === undefined
-        ? describeComputedType(checker, checker.getTypeOfSymbol(parameter))
-        : describeTypeNode(declaration.type),
-  };
-}
-
-/**
- * Describes one call or construct signature.
- *
- * @param checker - the program's type checker.
- * @param signature - the signature.
- * @returns the surface signature; the return type is the written one, else the computed one (a
- *   constructor's instance type).
- */
-export function describeSignature(
-  checker: ts.TypeChecker,
-  signature: ts.Signature,
-): ISurfaceSignature {
-  // A synthesised signature (an implicit constructor) has no declaration, or none that writes a type.
-  const declaration = signature.declaration;
-  const writtenReturn =
-    declaration === undefined || ts.isJSDocSignature(declaration) ? undefined : declaration.type;
-  return {
-    parameters: signature
-      .getParameters()
-      .map((parameter, index) => describeParameter(checker, parameter, index)),
-    returnType:
-      writtenReturn === undefined
-        ? describeComputedType(checker, signature.getReturnType())
-        : describeTypeNode(writtenReturn),
-  };
+  return hasModifier(symbol, ts.ModifierFlags.Protected);
 }
 
 /**
@@ -135,11 +67,12 @@ export function describeSignature(
  * @param declaration - a property, property signature or get accessor declaration.
  * @returns the written type node, or `undefined` for an unannotated or other declaration.
  */
-function readWrittenType(declaration: ts.Declaration): ts.TypeNode | undefined {
+function readWrittenType(declaration: ts.Declaration | undefined): ts.TypeNode | undefined {
   const isProperty =
-    ts.isPropertyDeclaration(declaration) ||
-    ts.isPropertySignature(declaration) ||
-    ts.isGetAccessorDeclaration(declaration);
+    declaration !== undefined &&
+    (ts.isPropertyDeclaration(declaration) ||
+      ts.isPropertySignature(declaration) ||
+      ts.isGetAccessorDeclaration(declaration));
   return isProperty ? declaration.type : undefined;
 }
 
@@ -160,43 +93,6 @@ function readMemberName(member: ts.Symbol, declaration: ts.Declaration | undefin
 }
 
 /**
- * Describes one visible member of a class, an interface or an object type alias.
- *
- * @param checker - the program's type checker.
- * @param member - the member's symbol.
- * @param isStatic - whether it is a static class member.
- * @returns the surface member.
- */
-function describeMember(
-  checker: ts.TypeChecker,
-  member: ts.Symbol,
-  isStatic: boolean,
-): ISurfaceMember {
-  const declaration = member.valueDeclaration ?? member.declarations?.[0];
-  const memberType = checker.getTypeOfSymbol(member);
-  const isMethod = (member.flags & ts.SymbolFlags.Method) !== 0;
-  const writtenType = declaration === undefined ? undefined : readWrittenType(declaration);
-  let type: ISurfaceType | null = null;
-  if (!isMethod) {
-    type =
-      writtenType === undefined
-        ? describeComputedType(checker, memberType)
-        : describeTypeNode(writtenType);
-  }
-  return {
-    name: readMemberName(member, declaration),
-    kind: isMethod ? SurfaceMemberKind.method : SurfaceMemberKind.property,
-    isStatic,
-    isProtected: isProtectedMember(member),
-    isOptional: (member.flags & ts.SymbolFlags.Optional) !== 0,
-    type,
-    signatures: isMethod
-      ? memberType.getCallSignatures().map((signature) => describeSignature(checker, signature))
-      : [],
-  };
-}
-
-/**
  * Says whether a static-side property is a class member, rather than a namespace export merged into
  * the class (`Client.Items`) or the implicit `prototype`.
  *
@@ -208,89 +104,252 @@ function isStaticClassMember(symbol: ts.Symbol): boolean {
 }
 
 /**
- * Lists a declaration's members (see {@link ISurfaceDeclaration.members}).
+ * Builds a member that has signatures and no type: a constructor, or an interface's call or
+ * construct signatures.
  *
- * @param checker - the program's type checker.
- * @param symbol - the resolved declaration symbol.
- * @returns the members, sorted by name, instance before static.
+ * @param name - the member's name.
+ * @param kind - its kind.
+ * @param signatures - its signatures.
+ * @returns the member.
  */
-function listMembers(checker: ts.TypeChecker, symbol: ts.Symbol): ISurfaceMember[] {
-  const aliasNode = symbol.declarations?.find(ts.isTypeAliasDeclaration)?.type;
-  const isObjectAlias =
-    aliasNode !== undefined &&
-    (ts.isTypeLiteralNode(aliasNode) || ts.isIntersectionTypeNode(aliasNode));
-  const hasInstanceMembers =
-    (symbol.flags & (ts.SymbolFlags.Class | ts.SymbolFlags.Interface)) !== 0 || isObjectAlias;
-  const instance = hasInstanceMembers
-    ? checker.getDeclaredTypeOfSymbol(symbol).getProperties().filter(isVisibleMember)
-    : [];
-  const members = instance.map((member) => describeMember(checker, member, false));
-  if ((symbol.flags & ts.SymbolFlags.Class) !== 0) {
-    const staticSide = checker.getTypeOfSymbol(symbol);
-    const statics = staticSide.getProperties().filter(isStaticClassMember);
-    members.push(
-      ...statics.filter(isVisibleMember).map((member) => describeMember(checker, member, true)),
-      {
-        name: 'constructor',
-        kind: SurfaceMemberKind.constructor,
-        isStatic: false,
-        isProtected: false,
-        isOptional: false,
-        type: null,
-        signatures: staticSide
-          .getConstructSignatures()
-          .map((signature) => describeSignature(checker, signature)),
-      },
-    );
-  }
-  return members.sort((left, right) =>
-    compareOrdinal(left.name, right.name) !== 0
-      ? compareOrdinal(left.name, right.name)
-      : Number(left.isStatic) - Number(right.isStatic),
-  );
+function toSignatureMember(
+  name: string,
+  kind: SurfaceMemberKind,
+  signatures: ISurfaceSignature[],
+): ISurfaceMember {
+  const flags = { isStatic: false, isProtected: false, isReadonly: false, isOptional: false };
+  return { name, kind, ...flags, type: null, signatures };
 }
 
 /**
- * Describes the declaration a public export resolves to.
- *
- * @param checker - the program's type checker.
- * @param symbol - the resolved declaration symbol (never an alias).
- * @returns the surface declaration.
+ * Describes the declarations of one program for its surface model.
  */
-export function describeDeclaration(
-  checker: ts.TypeChecker,
-  symbol: ts.Symbol,
-): ISurfaceDeclaration {
-  const declarations = symbol.declarations ?? [];
-  const aliasDeclaration = declarations.find(ts.isTypeAliasDeclaration);
-  const variableDeclaration = declarations.find(ts.isVariableDeclaration);
-  let type: ISurfaceType | null = null;
-  if (aliasDeclaration !== undefined) {
-    type = describeTypeNode(aliasDeclaration.type);
-  } else if (variableDeclaration !== undefined) {
-    type =
-      variableDeclaration.type === undefined
-        ? describeComputedType(checker, checker.getTypeOfSymbol(symbol))
-        : describeTypeNode(variableDeclaration.type);
+export class DeclarationDescriber {
+  /**
+   * @param checker - the program's type checker.
+   * @param writer - writes written types, resolving their references.
+   */
+  constructor(
+    readonly checker: ts.TypeChecker,
+    private readonly writer: TypeTextWriter,
+  ) {}
+
+  /**
+   * Describes the declaration a public export resolves to.
+   *
+   * @param symbol - the resolved declaration symbol (never an alias).
+   * @param declaredName - the name it is declared under.
+   * @returns the surface declaration.
+   */
+  describeDeclaration(symbol: ts.Symbol, declaredName: string): ISurfaceDeclaration {
+    const declarations = symbol.declarations ?? [];
+    const aliasDeclaration = declarations.find(ts.isTypeAliasDeclaration);
+    const variableDeclaration = declarations.find(ts.isVariableDeclaration);
+    let type: ISurfaceType | null = null;
+    if (aliasDeclaration !== undefined) {
+      type = this.writer.describe(aliasDeclaration.type);
+    } else if (variableDeclaration !== undefined) {
+      type = this.describeSymbolType(symbol, variableDeclaration.type);
+    }
+    const isFunction = (symbol.flags & ts.SymbolFlags.Function) !== 0;
+    return {
+      declaredName,
+      kinds: kindFlags.filter(([, flag]) => (symbol.flags & flag) !== 0).map(([kind]) => kind),
+      bases: declarations
+        .flatMap((declaration) =>
+          ts.isClassLike(declaration) || ts.isInterfaceDeclaration(declaration)
+            ? (declaration.heritageClauses ?? [])
+            : [],
+        )
+        .flatMap((clause) => clause.types.map((base) => this.writer.write(base))),
+      type,
+      members: this.listMembers(symbol),
+      signatures: isFunction ? this.describeSignatures(this.checker.getTypeOfSymbol(symbol)) : [],
+    };
   }
-  const isFunction = (symbol.flags & ts.SymbolFlags.Function) !== 0;
-  return {
-    declaredName: symbol.name,
-    kinds: kindFlags.filter(([, flag]) => (symbol.flags & flag) !== 0).map(([kind]) => kind),
-    bases: declarations
-      .flatMap((declaration) =>
-        ts.isClassLike(declaration) || ts.isInterfaceDeclaration(declaration)
-          ? (declaration.heritageClauses ?? [])
-          : [],
-      )
-      .flatMap((clause) => clause.types.map(writeTypeText)),
-    type,
-    members: listMembers(checker, symbol),
-    signatures: isFunction
-      ? checker
-          .getTypeOfSymbol(symbol)
-          .getCallSignatures()
-          .map((signature) => describeSignature(checker, signature))
-      : [],
-  };
+
+  /**
+   * Describes the call signatures of a type, overloads in declaration order.
+   *
+   * @param type - the type.
+   * @returns the signatures.
+   */
+  describeSignatures(type: ts.Type): ISurfaceSignature[] {
+    return type.getCallSignatures().map((signature) => this.describeSignature(signature));
+  }
+
+  /**
+   * Describes one call or construct signature.
+   *
+   * @param signature - the signature.
+   * @returns the surface signature; the return type is the written one, else the computed one (a
+   *   constructor's instance type).
+   */
+  private describeSignature(signature: ts.Signature): ISurfaceSignature {
+    // A synthesised signature (an implicit constructor) has no declaration, or none that writes a type.
+    const declaration = signature.declaration;
+    const writtenReturn =
+      declaration === undefined || ts.isJSDocSignature(declaration) ? undefined : declaration.type;
+    return {
+      parameters: signature
+        .getParameters()
+        .map((parameter, index) => this.describeParameter(parameter, index)),
+      returnType:
+        writtenReturn === undefined
+          ? this.describeComputedType(signature.getReturnType())
+          : this.writer.describe(writtenReturn),
+    };
+  }
+
+  /**
+   * Describes a symbol's type from its written annotation, or from the compiler when there is none.
+   *
+   * @param symbol - the symbol.
+   * @param written - the annotation, if any.
+   * @returns the surface type.
+   */
+  private describeSymbolType(symbol: ts.Symbol, written: ts.TypeNode | undefined): ISurfaceType {
+    return written === undefined
+      ? this.describeComputedType(this.checker.getTypeOfSymbol(symbol))
+      : this.writer.describe(written);
+  }
+
+  /**
+   * Describes a type the compiler computed. It is printed with no enclosing declaration: printed
+   * from a declaration in another file, a type out of scope there reads as an `import("…")` path.
+   *
+   * @param type - the type.
+   * @returns the surface type, through the same normaliser as a written type.
+   */
+  private describeComputedType(type: ts.Type): ISurfaceType {
+    return describeTypeText(
+      this.checker.typeToString(type, undefined, ts.TypeFormatFlags.NoTruncation),
+    );
+  }
+
+  /**
+   * Describes one parameter of a signature.
+   *
+   * @param parameter - the parameter's symbol.
+   * @param index - its position, which names a destructured parameter (`arg0`).
+   * @returns the surface parameter.
+   */
+  private describeParameter(parameter: ts.Symbol, index: number): ISurfaceParameter {
+    const declaration = parameter.valueDeclaration;
+    if (declaration === undefined || !ts.isParameter(declaration)) {
+      const type = this.describeSymbolType(parameter, undefined);
+      return { name: parameter.name, isOptional: false, isRest: false, type };
+    }
+    return {
+      name: ts.isIdentifier(declaration.name) ? declaration.name.text : `arg${String(index)}`,
+      isOptional: this.checker.isOptionalParameter(declaration),
+      isRest: declaration.dotDotDotToken !== undefined,
+      type: this.describeSymbolType(parameter, declaration.type),
+    };
+  }
+
+  /**
+   * Describes one visible property or method.
+   *
+   * @param member - the member's symbol.
+   * @param isStatic - whether it is a static class member.
+   * @returns the surface member.
+   */
+  private describeMember(member: ts.Symbol, isStatic: boolean): ISurfaceMember {
+    const declaration = member.valueDeclaration ?? member.declarations?.[0];
+    const isMethod = (member.flags & ts.SymbolFlags.Method) !== 0;
+    return {
+      name: readMemberName(member, declaration),
+      kind: isMethod ? SurfaceMemberKind.method : SurfaceMemberKind.property,
+      isStatic,
+      isProtected: isProtectedMember(member),
+      isReadonly: hasModifier(member, ts.ModifierFlags.Readonly),
+      isOptional: (member.flags & ts.SymbolFlags.Optional) !== 0,
+      type: isMethod ? null : this.describeSymbolType(member, readWrittenType(declaration)),
+      signatures: isMethod ? this.describeSignatures(this.checker.getTypeOfSymbol(member)) : [],
+    };
+  }
+
+  /**
+   * Lists the members a type has without a name: its index signatures, and its call and construct
+   * signatures (a callable or constructable interface).
+   *
+   * @param type - an interface's, class instance's or object alias's type.
+   * @returns the members.
+   */
+  private listUnnamedMembers(type: ts.Type): ISurfaceMember[] {
+    const indexMembers = this.checker.getIndexInfosOfType(type).map((info): ISurfaceMember => {
+      const keyType = this.checker.typeToString(info.keyType);
+      return {
+        ...toSignatureMember(`[${keyType}]`, SurfaceMemberKind.indexSignature, []),
+        isReadonly: info.isReadonly,
+        type:
+          info.declaration === undefined
+            ? this.describeComputedType(info.type)
+            : this.writer.describe(info.declaration.type),
+      };
+    });
+    const calls = type.getCallSignatures().map((signature) => this.describeSignature(signature));
+    const constructs = type
+      .getConstructSignatures()
+      .map((signature) => this.describeSignature(signature));
+    return [
+      ...indexMembers,
+      ...(calls.length > 0
+        ? [toSignatureMember('()', SurfaceMemberKind.callSignature, calls)]
+        : []),
+      ...(constructs.length > 0
+        ? [toSignatureMember('new()', SurfaceMemberKind.constructSignature, constructs)]
+        : []),
+    ];
+  }
+
+  /**
+   * Lists a declaration's members (see {@link ISurfaceDeclaration.members}).
+   *
+   * @param symbol - the resolved declaration symbol.
+   * @returns the members, sorted by name, instance before static.
+   */
+  private listMembers(symbol: ts.Symbol): ISurfaceMember[] {
+    const aliasNode = symbol.declarations?.find(ts.isTypeAliasDeclaration)?.type;
+    const isObjectAlias =
+      aliasNode !== undefined &&
+      (ts.isTypeLiteralNode(aliasNode) || ts.isIntersectionTypeNode(aliasNode));
+    const hasInstanceMembers =
+      (symbol.flags & (ts.SymbolFlags.Class | ts.SymbolFlags.Interface)) !== 0 || isObjectAlias;
+    const members: ISurfaceMember[] = [];
+    if (hasInstanceMembers) {
+      const instanceType = this.checker.getDeclaredTypeOfSymbol(symbol);
+      const properties = instanceType.getProperties().filter(isVisibleMember);
+      members.push(
+        ...properties.map((member) => this.describeMember(member, false)),
+        ...this.listUnnamedMembers(instanceType),
+      );
+    }
+    if ((symbol.flags & ts.SymbolFlags.Class) !== 0) {
+      members.push(...this.listClassStaticSide(symbol));
+    }
+    return members.sort((left, right) => {
+      const byName = compareOrdinal(left.name, right.name);
+      return byName === 0 ? Number(left.isStatic) - Number(right.isStatic) : byName;
+    });
+  }
+
+  /**
+   * Lists a class's static members and its constructor.
+   *
+   * @param symbol - the class symbol.
+   * @returns the members.
+   */
+  private listClassStaticSide(symbol: ts.Symbol): ISurfaceMember[] {
+    const staticSide = this.checker.getTypeOfSymbol(symbol);
+    const statics = staticSide.getProperties().filter(isStaticClassMember).filter(isVisibleMember);
+    const constructors = staticSide
+      .getConstructSignatures()
+      .map((signature) => this.describeSignature(signature));
+    return [
+      ...statics.map((member) => this.describeMember(member, true)),
+      toSignatureMember('constructor', SurfaceMemberKind.constructor, constructors),
+    ];
+  }
 }

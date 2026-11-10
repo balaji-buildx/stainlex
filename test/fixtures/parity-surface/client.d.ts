@@ -70,3 +70,41 @@ export declare namespace Client {
 }
 
 export declare function toFile(value: string | Blob, name?: string): Promise<File>;
+
+export declare namespace Alpha {
+    interface Params {
+        a: string;
+    }
+}
+
+export declare namespace Beta {
+    interface Params {
+        b: string;
+    }
+}
+
+export interface UsesParams {
+    alpha: Alpha.Params;
+    beta: Beta.Params;
+    owner: Owner;
+}
+
+export interface Metadata {
+    readonly version: number;
+    [key: string]: unknown;
+    (input: string): boolean;
+    new (seed: number): Metadata;
+}
+
+export interface Shapes {
+    record: { [key: string]: number };
+    quoted: { 'a': string; "b-c": number; readonly d: boolean };
+    frozen: readonly string[];
+    keys: keyof (Item | Owner);
+    callback: (value: string, index?: number) => void;
+}
+
+export declare namespace Cycle {
+    export import Self = Cycle;
+    const marker: number;
+}

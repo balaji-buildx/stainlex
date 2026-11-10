@@ -13,4 +13,10 @@ export interface ISurfaceExport extends ISurfaceDeclaration {
    * a subtree that two SDKs reach in a different order. `null` for anything that is not a namespace.
    */
   membersListedAt: string | null;
+  /**
+   * Whether the path gives a type only: the declaration has no value side (an interface, a type
+   * alias), or a re-export or import on the way to it is type-only (`export type { Client }`), so a
+   * caller cannot use it as a value.
+   */
+  isTypeOnly: boolean;
 }

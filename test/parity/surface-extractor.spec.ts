@@ -48,7 +48,11 @@ function memberOf(path: string, name: string, isStatic = false): ISurfaceMember 
 describe('surface extractor: exports', () => {
   it('lists every export path, resolving re-exports, `export import` and namespace members', () => {
     expect(surface.exports.map((entry) => entry.path)).toEqual([
+      'Alpha',
+      'Alpha.Params',
       'BaseClient',
+      'Beta',
+      'Beta.Params',
       'Client',
       'Client.ClientRequestOptions',
       'Client.Item',
@@ -59,7 +63,18 @@ describe('surface extractor: exports', () => {
       'Client.ItemsResource',
       'Client.Page',
       'ClientOptions',
+      'Cycle',
+      'Cycle.Self',
+      'Cycle.marker',
+      'ItemsType',
+      'Metadata',
+      'Pager',
+      'Pages',
+      'Pages.PageInfo',
+      'Pages.default',
       'RequestOptions',
+      'Shapes',
+      'UsesParams',
       'default',
       'toFile',
     ]);
@@ -121,7 +136,44 @@ describe('surface extractor: exports', () => {
   });
 
   it('lists the reachable module files without extensions', () => {
-    expect(surface.files).toEqual(['client', 'index']);
+    expect(surface.files).toEqual(['client', 'index', 'pages']);
+  });
+});
+
+describe('surface extractor: export forms', () => {
+  it('tells a type-only export from a value export', () => {
+    expect(
+      ['Client', 'ItemsType', 'ClientOptions', 'RequestOptions', 'toFile'].map(
+        (path) => exportAt(path).isTypeOnly,
+      ),
+    ).toEqual([false, true, true, true, false]);
+  });
+
+  it('ends a namespace cycle at the path that lists its members', () => {
+    expect(exportAt('Cycle.Self')).toMatchObject({
+      declaredName: 'Cycle',
+      membersListedAt: 'Cycle',
+    });
+  });
+
+  it('reads a module re-exported as a namespace, and a default-exported class by its name', () => {
+    expect(exportAt('Pages')).toMatchObject({
+      declaredName: 'Pages',
+      kinds: [SurfaceSymbolKind.namespace],
+      membersListedAt: 'Pages',
+    });
+    expect(exportAt('Pages.default').declaredName).toBe('Pager');
+    expect(exportAt('Pager').declaredName).toBe('Pager');
+  });
+
+  it('names a reference by its export path only when another export shares its name', () => {
+    expect(
+      exportAt('UsesParams').members.map((member) => [member.name, member.type?.text]),
+    ).toEqual([
+      ['alpha', 'Alpha.Params'],
+      ['beta', 'Beta.Params'],
+      ['owner', 'Owner'],
+    ]);
   });
 });
 
@@ -194,6 +246,63 @@ describe('surface extractor: members', () => {
   });
 });
 
+describe('surface extractor: signatures and normalised members', () => {
+  it('records index, call and construct signatures, and readonly members', () => {
+    expect(
+      exportAt('Metadata').members.map((member) => ({
+        name: member.name,
+        kind: member.kind,
+        isReadonly: member.isReadonly,
+        type: member.type?.text ?? null,
+        signatures: member.signatures.length,
+      })),
+    ).toEqual([
+      {
+        name: '()',
+        kind: SurfaceMemberKind.callSignature,
+        isReadonly: false,
+        type: null,
+        signatures: 1,
+      },
+      {
+        name: '[string]',
+        kind: SurfaceMemberKind.indexSignature,
+        isReadonly: false,
+        type: 'unknown',
+        signatures: 0,
+      },
+      {
+        name: 'new()',
+        kind: SurfaceMemberKind.constructSignature,
+        isReadonly: false,
+        type: null,
+        signatures: 1,
+      },
+      {
+        name: 'version',
+        kind: SurfaceMemberKind.property,
+        isReadonly: true,
+        type: 'number',
+        signatures: 0,
+      },
+    ]);
+  });
+
+  it('normalises equal types that are printed differently', () => {
+    expect(
+      Object.fromEntries(
+        exportAt('Shapes').members.map((member) => [member.name, member.type?.text]),
+      ),
+    ).toEqual({
+      callback: '(string, ?number) => void',
+      frozen: 'ReadonlyArray<string>',
+      keys: 'keyof (Item | Owner)',
+      quoted: '{ "b-c": number; a: string; readonly d: boolean }',
+      record: 'Record<string, number>',
+    });
+  });
+});
+
 describe('surface extractor: resource methods', () => {
   it('walks the client properties that hold a resource, keeping overloads in order', () => {
     expect(surface.resourceMethods.map((method) => method.path)).toEqual([
@@ -230,6 +339,10 @@ describe('surface extractor: failures and normalisation', () => {
     );
   });
 
+  it('refuses type text that is not exactly one type', () => {
+    expect(() => describeTypeText('string )')).toThrow(SurfaceExtractionException);
+  });
+
   it('refuses an entry file that does not exist', () => {
     expect(() => extractSurface(join(fixtureDirectory, 'absent.d.ts'))).toThrow(
       SurfaceExtractionException,
@@ -241,6 +354,12 @@ describe('surface extractor: failures and normalisation', () => {
       describeTypeText(`"x" | Array<Owner> | Array<Item> | null`),
     );
     expect(describeTypeText(`{ b?: string; a: Foo.Bar }`).text).toBe('{ a: Bar; b?: string }');
-    expect(describeTypeText(`(x: A.B) => void`).text).toBe('(x: B) => void');
+    expect(describeTypeText(`(A | B)['k'] | readonly (C | D)[]`).text).toBe(
+      '(A | B)["k"] | ReadonlyArray<C | D>',
+    );
+    expect(describeTypeText(`{ [k: string]: unknown }`)).toEqual(
+      describeTypeText(`Record<string, unknown>`),
+    );
+    expect(describeTypeText(`(x: A.B) => void`).text).toBe('(B) => void');
   });
 });
