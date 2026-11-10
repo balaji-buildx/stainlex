@@ -13,11 +13,14 @@ function documentOf(paths: Array<[string, IOpenApiPathItem]>): IOpenApiDocument 
   return { openapi: '3.1.0', info: { title: 'Test' }, paths: Object.fromEntries(paths) };
 }
 
-/** Guesses resources, then names the methods, with a fresh collector. */
-function nameMethodsOf(paths: Array<[string, IOpenApiPathItem]>): {
+/** What `nameMethodsOf` returns: the named tree and the collector that heard its warnings. */
+interface INamedMethodsRun {
   named: IMethodGuess;
   collector: DiagnosticCollector;
-} {
+}
+
+/** Guesses resources, then names the methods, with a fresh collector. */
+function nameMethodsOf(paths: Array<[string, IOpenApiPathItem]>): INamedMethodsRun {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const named = methodGuessService.nameMethods(
     resourceGuessService.guess(documentOf(paths)),

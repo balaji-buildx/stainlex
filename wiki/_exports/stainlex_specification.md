@@ -2439,7 +2439,7 @@ F9 owns no config key. It *writes* keys that other features own.
 
 **Note (2026-11-11, M7 task 604).** Two `init` details are stainlex's own choices, not Stainless behaviour. The shared-prefix strip never removes a path's last literal segment, so a single path `/v1/accounts` loses only `/v1`. Resources are listed in the order the sorted operation walk first meets them, not alphabetically. The acceptance criteria are unchanged.
 
-**Note (2026-11-11, M7 task 605).** Three method-naming details are stainlex's own choices, not Stainless behaviour. An operation with no `operationId` that F9's table does not name is called `<method>_<last literal segment>`. On a duplicate name the first operation in the sorted walk keeps it and each later one falls back to its `operationId`. A method still clashing gets `_2`, `_3` appended to its shape name. Each renamed method raises one `Name/Collision` warning. The acceptance criteria are unchanged.
+**Note (2026-11-11, M7 task 605).** Four method-naming details are stainlex's own choices, not Stainless behaviour. A path is an item path when its last segment is a parameter, so `POST /a/{id}/close` is `create` in the `close` subresource. An operation with no `operationId` that F9's table does not name is called `<method>_<last literal segment>`. On a duplicate name the first operation in the sorted walk keeps it and each later one falls back to its `operationId`. A method still clashing gets `_2`, `_3` appended to its shape name. Each renamed method raises one `Name/Collision` warning. The acceptance criteria are unchanged.
 
 ---
 

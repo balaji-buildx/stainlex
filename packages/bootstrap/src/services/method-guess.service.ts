@@ -112,9 +112,14 @@ export class MethodGuessService {
     return method === 'post' ? 'create' : null;
   }
 
+  /** The snake_cased `operationId`; empty when the operation has none. */
+  private resolveOperationIdName(operation: IGuessedOperation): string {
+    return toPropertySnakeName(operation.operation.operationId ?? '');
+  }
+
   /** The snake_cased `operationId`, else `<method>_<last literal segment>` (stainlex choice). */
   private resolveFallbackName(operation: IGuessedOperation): string {
-    const operationName = toPropertySnakeName(operation.operation.operationId ?? '');
+    const operationName = this.resolveOperationIdName(operation);
     if (operationName !== '') {
       return operationName;
     }
@@ -128,7 +133,7 @@ export class MethodGuessService {
     shapeName: string,
     claimed: ReadonlySet<string>,
   ): string {
-    const operationName = toPropertySnakeName(operation.operation.operationId ?? '');
+    const operationName = this.resolveOperationIdName(operation);
     if (operationName !== '' && !claimed.has(operationName)) {
       return operationName;
     }

@@ -80,6 +80,8 @@ apps/
 casing. It is to be inverted when a second target arrives. Some packages' specs also use other
 packages as `devDependencies`; product code does not.
 
+**Note (2026-11-11, M7 task 605).** `bootstrap` also depends on `diagnostics`, which the table above does not list: its method naming raises `Name/Collision` through the diagnostic collector, as `sdk-model` and the other packages do. The edge runs downwards.
+
 `tools/check-file-placement.mjs` enforces two import rules, not a general layering rule:
 - a non-spec file under `packages/targets/*/src` may import only `@stainlex/sdk-model` and
   `@stainlex/writer-kit` of the stainlex packages, and nothing outside its own package by a relative
