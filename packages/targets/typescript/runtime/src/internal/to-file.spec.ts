@@ -1,7 +1,10 @@
+import { EOL } from 'node:os';
+
 import { describe, expect, it } from 'vitest';
 
+import { BaseStainlexClient } from '../client-base';
 import { toFile, type ToFileInput } from './to-file';
-import type { BlobShaped } from './uploads';
+import type { BlobShaped, Uploadable } from './uploads';
 
 /** A blob-shaped plain object over the text given, as a `Blob` from another package or realm is. */
 function buildBlobShaped(text: string, type: string): BlobShaped {
@@ -139,5 +142,30 @@ describe('toFile (AN-M2b 3)', () => {
     const unreadable: unknown = 42;
 
     await expect(toFile(unreadable as Blob)).rejects.toBeInstanceOf(TypeError);
+  });
+});
+
+describe('the client static toFile', () => {
+  it('is toFile itself, so Client.toFile(...) works as in the published SDK', () => {
+    expect(BaseStainlexClient.toFile).toBe(toFile);
+  });
+});
+
+describe('toFile options and upload types, as the published SDK types them', () => {
+  it('passes FilePropertyBag endings through to the File', async () => {
+    const file = await toFile(partsOf('a\nb'), 'notes.txt', { endings: 'native' });
+
+    expect(await file.text()).toBe(`a${EOL}b`);
+  });
+
+  it('uploads a named Blob, as a BunFile is, under its name', async () => {
+    const bunFile: Uploadable = Object.assign(new Blob(['x'], { type: 'text/plain' }), {
+      name: 'notes.txt',
+    });
+
+    const file = await toFile(bunFile);
+
+    expect(file.name).toBe('notes.txt');
+    expect(file.type).toBe('text/plain');
   });
 });

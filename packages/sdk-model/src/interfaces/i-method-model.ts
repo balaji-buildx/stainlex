@@ -227,4 +227,15 @@ export interface IMethodModel {
    * `default` key is not read.
    */
   skipTestReason: string | null;
+  /**
+   * The response property the method's snippets refer to, from `docs.response_property`: the name,
+   * `false` to log the whole response, or `null` when unset (F34). A name that is not on the
+   * response is reported as `ReadmeExample/UnknownResponseProperty` and left as written here.
+   *
+   * @remarks
+   * Its only effect today is the fallback for a README example slot with no `response_property`
+   * of its own. Which snippets Stainless applies it to (README usage, code samples, `api.md`) is
+   * UNCONFIRMED.
+   */
+  docsResponseProperty: string | false | null;
 }

@@ -58,8 +58,8 @@ part 2 (section 7), after task 87's proof run.
 | Coercing `read_env` values for non-string options (UNCONFIRMED kept) | M3, F10 | OD-40 (5) |
 | NDJSON request bodies (`nonJsonRequestBody`) | M3, F15 | task 69 |
 | `streamingMethodShape` refusals | M3, F14 | task 73 |
-| `stream_event_model: messages.message_stream_event`; parity events typed `Message`, not `RawMessageStreamEvent` | M3, F14 | task 73 review |
-| Lifting `duplicateAuthHeader` under per-endpoint security | M3, F11 | OD-43 |
+| `stream_event_model: messages.message_stream_event`; parity events typed `Message`, not `RawMessageStreamEvent` | M3, F14. **2026-11-10 (M3 task 240):** a config input, owner the real Stainless config (phase 2, `stainlex adopt`): the derived parity config gives no `stream_event_model` and `RawMessageStreamEvent` is no spec component (task 223b); see the [F14 status page](../02-spec/f14-streaming-and-websockets-status.md) | task 73 review |
+| Lifting `duplicateAuthHeader` under per-endpoint security | M3, F11. **2026-11-10 (M3 task 235):** re-owned to F11 (phase 2), because no source shows two schemes sharing a header and a request without `__security` would still collide; see the [F11 page](../02-spec/f11-authentication.md) | OD-43 |
 | `surface.check-2-diff` | M3 | M2a client task 25 |
 | Node 18 and Deno matrix runs | M3 | D72 |
 

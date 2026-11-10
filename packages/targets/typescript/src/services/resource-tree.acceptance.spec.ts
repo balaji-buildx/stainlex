@@ -23,6 +23,7 @@ import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
+import { importGeneratedClient } from './stub-server.spec-support.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
@@ -512,5 +513,110 @@ describe('the resource tree in TypeScript (F6)', () => {
 
     expect(typeScriptWriter.findUnwritableShapes(withWebhooks([]))).toEqual([]);
     expect(typeScriptWriter.findUnwritableShapes(withWebhooks(['typescript']))).toEqual([]);
+  });
+});
+
+/** The generated client module, as the sub-resource runtime check reads it. */
+interface ISubresourceClientModule {
+  Acme: (new (options: Record<string, unknown>) => {
+    accounts: { cards: { limits: object } };
+  }) & {
+    Accounts: { Cards: (new (...args: never[]) => object) & { Limits: new () => object } };
+  };
+}
+
+/** The fixture with a grandchild: `accounts.cards.limits`, on the endpoint TypeScript skips. */
+function readDepthTwoConfig(): string {
+  return readFixtureConfig()
+    .replace('      internal: { endpoint: get /accounts/internal, skip: [typescript] }\n', '')
+    .replace(
+      '          retrieve: get /accounts/cards/{card_id}\n',
+      [
+        '          retrieve: get /accounts/cards/{card_id}',
+        '        subresources:',
+        '          limits:',
+        '            methods:',
+        '              retrieve: get /accounts/internal',
+        '',
+      ].join('\n'),
+    );
+}
+
+describe('a resource namespace re-exports its sub-resources, as the reference SDK does', () => {
+  it('Accounts.Cards is the Cards class: assigned after the class and exported from the namespace with its types', async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+    const accounts = contentOf(files, 'src/resources/accounts/accounts.ts');
+
+    expect(accounts).toContain('\nAccounts.Cards = CardsAPI.Cards;\n');
+    expect(accounts).toMatch(
+      /export declare namespace Accounts \{[\s\S]*export import Cards = CardsAPI\.Cards;\n\s*export type CardRetrieveResponse = CardsAPI\.CardRetrieveResponse;\n/,
+    );
+    expect(accounts.indexOf('Accounts.Cards = CardsAPI.Cards;')).toBeLessThan(
+      accounts.indexOf('export declare namespace Accounts'),
+    );
+  });
+
+  it('a compile check: Acme.Accounts.Cards constructs and Acme.Accounts.CardRetrieveResponse is a type', async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+    const consumer: IOutputFile = {
+      path: 'src/subresource-consumer.ts',
+      content: [
+        "import { Acme } from './index';",
+        '',
+        'const cards: Acme.Accounts.Cards = new Acme.Accounts.Cards(new Acme());',
+        'type Card = Acme.Accounts.CardRetrieveResponse;',
+        'export const used: [Acme.Accounts.Cards, Card | null] = [cards, null];',
+        '',
+      ].join('\n'),
+    };
+
+    expect(compileStrictly([...files, consumer], temporaryDirectory)).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
+  it('at runtime Acme.Accounts.Cards is the class client.accounts.cards is built from', async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+    const { Acme } = await importGeneratedClient<ISubresourceClientModule>(
+      files,
+      temporaryDirectory,
+    );
+    const client = new Acme({ apiKey: 'key', baseURL: 'http://127.0.0.1:1' });
+
+    expect(typeof Acme.Accounts.Cards).toBe('function');
+    expect(client.accounts.cards).toBeInstanceOf(Acme.Accounts.Cards);
+  });
+
+  it('depth 2: Acme.Accounts.Cards.Limits is a type and the class client.accounts.cards.limits is built from', async () => {
+    const files = await typeScriptWriter.write(
+      (await buildModel(readDepthTwoConfig())).model,
+      context,
+    );
+    const consumer: IOutputFile = {
+      path: 'src/depth-two-consumer.ts',
+      content: [
+        "import { Acme } from './index';",
+        '',
+        'const limits: Acme.Accounts.Cards.Limits = new Acme().accounts.cards.limits;',
+        'export const used: Acme.Accounts.Cards.Limits = limits;',
+        '',
+      ].join('\n'),
+    };
+    const { Acme } = await importGeneratedClient<ISubresourceClientModule>(
+      files,
+      temporaryDirectory,
+    );
+
+    expect(contentOf(files, 'src/resources/accounts/cards/cards.ts')).toContain(
+      'Cards.Limits = LimitsAPI.Limits;',
+    );
+    expect(new Acme({ baseURL: 'http://127.0.0.1:1' }).accounts.cards.limits).toBeInstanceOf(
+      Acme.Accounts.Cards.Limits,
+    );
+    expect(compileStrictly([...files, consumer], temporaryDirectory)).toEqual({
+      status: 0,
+      output: '',
+    });
   });
 });

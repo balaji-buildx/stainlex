@@ -218,24 +218,15 @@ export class SdkModelBuilderService {
     declaredModels: readonly IDeclaredModel[],
     endpoints: readonly IEndpoint[],
   ): Omit<ISdkModelBuildContext, 'specMethodDeclarations'> {
-    const referencedModels = declaredModels.flatMap(
-      ({ name, reference, schema, duplicateReferences }) => [
-        ...(reference === null || schema === null ? [] : [{ name, reference }]),
-        ...duplicateReferences.map((duplicateReference) => ({
-          name,
-          reference: duplicateReference,
-        })),
-      ],
-    );
     const firstOf = <TKey>(entries: ReadonlyArray<[TKey, string]>): Map<TKey, string> =>
       new Map([...entries].reverse());
     const declaredModelNames = new Set(declaredModels.map(({ name }) => name));
     const claimedTypeNames = new Set<string>();
+    const isSwitchOn = (editionSwitch: EditionSwitch): boolean =>
+      this.parts.editionService.isSwitchOn(editionSwitch, source.editions, source.config, null);
     return {
       ...declarationContext,
-      modelNamesByReference: firstOf(
-        referencedModels.map(({ name, reference }) => [reference, name]),
-      ),
+      modelNamesByReference: firstOf(this.listModelReferences(declaredModels)),
       modelNamesByDuplicatePointer: firstOf(
         declaredModels.flatMap(({ name, duplicateReferences }) =>
           duplicateReferences.map((reference): [string, string] => [
@@ -247,12 +238,7 @@ export class SdkModelBuilderService {
       ownModelPointer: null,
       direction: null,
       isMultipartBody: false,
-      isVariantTitleFirst: this.parts.editionService.isSwitchOn(
-        EditionSwitch.unionVariantNameFromTitle,
-        source.editions,
-        source.config,
-        null,
-      ),
+      isVariantTitleFirst: isSwitchOn(EditionSwitch.unionVariantNameFromTitle),
       sharedTypes: this.parts.normalizerService.isV2(source.editions, source.config)
         ? { namesByReference: new Map(), models: [], declaredModelNames, claimedTypeNames }
         : null,
@@ -270,7 +256,30 @@ export class SdkModelBuilderService {
       reservedTypeNames: source.reservedTypeNames,
       generatedTargets: source.extensionScanTargets.generatedTargets,
       querySettings: this.parts.parameterSerialisationService.resolveQuerySettings(source.config),
+      clientAuthHeaderNamesByEndpoint:
+        this.parts.securitySchemeSourceService.mapClientAuthHeaderNames(
+          endpoints,
+          isSwitchOn(EditionSwitch.perEndpointSecurity),
+          declarationContext,
+        ),
     };
+  }
+
+  /**
+   * Lists every reference a declared model covers, in source order: its own reference, when it has
+   * a schema, then each of its `deduplicate` entries (erratum 33-R3(1)). Extracted from
+   * `createContext` to keep that method within the function-length cap.
+   *
+   * @param declaredModels - the declared models, in source order.
+   * @returns each covered reference paired with the name of the model that covers it.
+   */
+  private listModelReferences(declaredModels: readonly IDeclaredModel[]): Array<[string, string]> {
+    return declaredModels.flatMap(
+      ({ name, reference, schema, duplicateReferences }): Array<[string, string]> =>
+        [...(reference === null || schema === null ? [] : [reference]), ...duplicateReferences].map(
+          (covered) => [covered, name],
+        ),
+    );
   }
 
   /**
@@ -349,15 +358,15 @@ export class SdkModelBuilderService {
     context: ISdkModelBuildContext,
     tree: IResourceTree,
   ): IClientModel {
-    const isSwitchOn = (editionSwitch: EditionSwitch): boolean =>
-      this.parts.editionService.isSwitchOn(editionSwitch, source.editions, source.config, null);
+    const isSwitchOn = (editionSwitch: EditionSwitch, target: string | null = null): boolean =>
+      this.parts.editionService.isSwitchOn(editionSwitch, source.editions, source.config, target);
     const client = this.parts.clientModelService.buildClient(
       context,
       tree.clientMethods,
       this.listWrittenMethods(tree.resources, tree.clientMethods),
       {
         isPerEndpointSecurity: isSwitchOn(EditionSwitch.perEndpointSecurity),
-        isPnpmDefault: isSwitchOn(EditionSwitch.typescriptPnpm),
+        isPnpmDefault: isSwitchOn(EditionSwitch.typescriptPnpm, 'typescript'),
       },
     );
     this.parts.webSocketMethodService.reportUnusedDependencies(client, tree.resources, context);

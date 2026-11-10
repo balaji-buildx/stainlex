@@ -15,7 +15,7 @@ import { runCli } from './e2e-support.js';
 
 /** One JS runtime the matrix looks for: its name and the executable found, or `null` when absent. */
 export interface IRuntimeCandidate {
-  /** `node 24`, `node 22`, `bun` or `deno`. */
+  /** `node 24`, `node 22`, `node 20`, `bun` or `deno`. */
   name: string;
   /** The absolute path of the executable, or `null` when the runtime was not found. */
   executable: string | null;
@@ -53,8 +53,11 @@ export interface IRuntimeMatrixEntry extends IRuntimeCandidate {
 /** Runs `stainlex conformance` with these arguments after its fixed ones; the stub point of tests. */
 export type ConformanceInvoker = (args: readonly string[]) => Promise<IChildProcessOutcome>;
 
-/** The Node major M2b's matrix also ran, found in an nvm-managed install. */
-const matrixNodeMajor = 22;
+/**
+ * The Node majors the matrix looks for besides the running one: 22 (M2b's matrix also ran it) and 20
+ * (the TypeScript SDK floor, D96). Each is found through `STAINLEX_MATRIX_NODE<major>` or an nvm install.
+ */
+const matrixNodeMajors: readonly number[] = [22, 20];
 
 /**
  * The most one full conformance run may take, ceiling, not a target: 119 scenarios take about 100 s
@@ -100,13 +103,15 @@ function findOnPath(name: string): string | null {
 }
 
 /**
- * Finds the newest nvm-managed Node of the matrix's second major, the way M2b's runner is given it.
+ * Finds the newest nvm-managed Node of one major, the way M2b's runner is given it.
  *
+ * @param major - the Node major.
  * @returns the path of its `node` executable, or `null` when nvm or that major is absent. Only
- *   nvm-windows is looked for (`NVM_HOME`, or `%LOCALAPPDATA%\nvm`), so on Linux this is always
- *   `null` and Node 22 is a recorded gap there.
+ *   nvm-windows is looked for (`NVM_HOME`, or `%LOCALAPPDATA%
+vm`), so on Linux this is always
+ *   `null`: CI names the executable through the environment instead.
  */
-function findNvmNode(): string | null {
+function findNvmNode(major: number): string | null {
   const nvmHomeVariable = readEnvironmentVariable('NVM_HOME');
   const nvmHome =
     nvmHomeVariable === '' ? join(readEnvironmentVariable('LOCALAPPDATA'), 'nvm') : nvmHomeVariable;
@@ -114,7 +119,7 @@ function findNvmNode(): string | null {
     return null;
   }
   const newest = readdirSync(nvmHome)
-    .filter((entry) => entry.startsWith(`v${matrixNodeMajor}.`))
+    .filter((entry) => entry.startsWith(`v${major}.`))
     .sort((left, right) => left.localeCompare(right, 'en', { numeric: true }))
     .at(-1);
   const executable = newest === undefined ? '' : join(nvmHome, newest, `node${executableSuffix}`);
@@ -122,26 +127,45 @@ function findNvmNode(): string | null {
 }
 
 /**
+ * Finds the Node of one major: the executable `STAINLEX_MATRIX_NODE<major>` names when that file
+ * exists, otherwise the newest nvm-windows install of the major.
+ *
+ * @param major - the Node major.
+ * @returns the path of its `node` executable, or `null` when neither source has it.
+ */
+function findNodeOfMajor(major: number): string | null {
+  const named = readEnvironmentVariable(`STAINLEX_MATRIX_NODE${major}`);
+  return named !== '' && existsSync(named) ? named : findNvmNode(major);
+}
+
+/**
  * Looks for every runtime of the matrix without installing or fetching any (TS-13).
  *
- * @returns Node of the running major (always found, and the only gating one), Node 22, Bun and
- *   Deno, in that order.
+ * @returns Node of the running major (always found, and the only gating one), Node 22, Node 20,
+ *   Bun and Deno, in that order.
  */
 export function discoverRuntimes(): IRuntimeCandidate[] {
   return [
     { name: `node ${process.versions.node.split('.')[0]}`, executable: process.execPath },
-    { name: `node ${matrixNodeMajor}`, executable: findNvmNode() },
+    ...matrixNodeMajors.map((major) => ({
+      name: `node ${major}`,
+      executable: findNodeOfMajor(major),
+    })),
     { name: 'bun', executable: findOnPath('bun') },
     { name: 'deno', executable: findOnPath('deno') },
   ];
 }
 
 /**
- * Runs `stainlex conformance` through the built CLI under the matrix's own timeout.
+ * Runs `stainlex conformance --isolated` through the built CLI under the matrix's own timeout.
  *
- * @param args - the arguments after `conformance --target typescript`.
+ * @param args - the arguments after `conformance --target typescript --isolated`.
  * @param cwd - where the CLI runs.
  * @returns how the child ended and what it printed.
+ * @remarks
+ * `--isolated` gives every run its own built fixtures, removed when it ends (OD-68(b)), so the
+ * matrix never shares `packages/conformance/.fixtures/` with the M2a conformance file running at the
+ * same time.
  */
 export function runConformanceCli(
   cwd: string,
@@ -149,7 +173,7 @@ export function runConformanceCli(
 ): Promise<IChildProcessOutcome> {
   return runCli(
     cwd,
-    ['conformance', '--target', 'typescript', ...args, '--format', 'json'],
+    ['conformance', '--target', 'typescript', '--isolated', ...args, '--format', 'json'],
     conformanceRunTimeoutMs,
   );
 }
@@ -173,7 +197,7 @@ interface IConformanceAttempt {
  * Runs one conformance child and reads its report.
  *
  * @param invoke - runs the CLI.
- * @param args - the arguments after `conformance --target typescript`.
+ * @param args - the arguments after `conformance --target typescript --isolated`.
  * @returns the report's facts, or `error` set when the child timed out, exited other than `0` or
  *   `1`, or printed something that is not a conformance result. Never throws for those.
  */
@@ -291,7 +315,10 @@ export async function runConformanceOnRuntime(
     error: '',
   };
   if (candidate.executable === null) {
-    return { ...emptyEntry, gap: 'not found on PATH or under nvm' };
+    return {
+      ...emptyEntry,
+      gap: 'not found on PATH, under nvm or through STAINLEX_MATRIX_NODE<major>',
+    };
   }
   const runtimeArgs = ['--runtime', candidate.executable];
   const first = await attemptConformance(invoke, runtimeArgs);

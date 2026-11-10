@@ -1,0 +1,22 @@
+fixture: client-core
+description: 'F20 acceptance 3 (TypeScript, phase 1): 409 then 200 makes exactly two requests that carry one idempotency key and x-stainless-retry-count 0 and 1, with one backoff gap in the band of 0.5 s.'
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: POST
+    path: /cards
+    responses:
+      - { action: respond, status: 409 }
+      - { action: respond, status: 200, body: { id: c1 } }
+calls: [{ target: cards.create, args: { name: n }, mode: await }]
+expect:
+  requests:
+    - method: POST
+      path: /cards
+      headers: { idempotency-key: { present: true }, x-stainless-retry-count: { equals: '0' } }
+    - method: POST
+      path: /cards
+      headers: { idempotency-key: { sameAs: 0 }, x-stainless-retry-count: { equals: '1' } }
+  gaps:
+    - { from: 0, to: 1, kind: backoff, baseMs: 500 }
+  outcomes: [{ result: { id: c1 } }]
+divergences: []

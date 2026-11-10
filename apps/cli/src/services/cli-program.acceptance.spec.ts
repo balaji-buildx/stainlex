@@ -60,7 +60,8 @@ interface IAcceptanceRun {
 
 /**
  * F42 and F4 acceptance through the real pipeline: the CLI program over `createStainlexCore`, run on
- * copies of the acme fixture. Only `lint`, `schema` and `spec` run, so no toolchain is needed.
+ * copies of the acme fixture. One `build` runs its check steps, Prism included, under their time
+ * limits, so the file is a `unit-process` spec (code conventions, amendment of 2026-11-06).
  */
 describe('stainlex CLI acceptance', () => {
   const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-cli-acceptance-'));
@@ -148,7 +149,26 @@ describe('stainlex CLI acceptance', () => {
     const isValid = validate(report);
     expect(validate.errors ?? []).toEqual([]);
     expect(isValid).toBe(true);
-    expect(report).toMatchObject({ schemaVersion: 1, isFailing: true });
+    expect(report).toMatchObject({ schemaVersion: 2, isFailing: true });
+  });
+
+  it('f42-acceptance-5: a diagnostic carrying a fix patch validates against schema --result', async () => {
+    const directory = prepareFixture(
+      (text) => `${text}diagnostics:
+  ignored:
+    FatalError: true
+`,
+    );
+
+    const schema = await runCli(directory, ['schema', '--result']);
+    const lint = await runCli(directory, ['lint', '--format', 'json']);
+
+    const validate = new Ajv({ allErrors: true }).compile(JSON.parse(schema.stdout) as object);
+    const report = JSON.parse(lint.stdout) as IJsonReport;
+    expect(validate(report)).toBe(true);
+    expect(report.diagnostics.map((diagnostic) => diagnostic.patch)).toContainEqual({
+      operations: [{ kind: 'remove', keyPath: 'diagnostics.ignored.FatalError', value: null }],
+    });
   });
 
   it('f4-acceptance-4 (CLI): two lint --format json runs from two copies are byte-identical', async () => {
@@ -317,40 +337,51 @@ describe('stainlex CLI acceptance', () => {
     });
   });
 
-  it('f20-acceptance-6: targets typescript and kotlin builds TypeScript, warns that kotlin is not honoured yet and writes no Kotlin output', async () => {
-    const directory = prepareFixture((text) =>
-      replaceOnce(
-        text,
-        'typescript: { package_name: acme }',
-        ['typescript: { package_name: acme }', '  kotlin: { reverse_domain: com.acme.api }'].join(
-          '\n',
+  // A whole build (tsc, the README check, Prism and Jest) measured 13-50 s alone, with other work on
+  // the machine, past `unit-process`'s 30 s default; 90 s is the limit it ran under in `unit`.
+  it(
+    'f20-acceptance-6: targets typescript and kotlin builds TypeScript, warns that kotlin is not honoured yet and writes no Kotlin output',
+    { timeout: 90_000 },
+    async () => {
+      const directory = prepareFixture((text) =>
+        replaceOnce(
+          text,
+          'typescript: { package_name: acme }',
+          ['typescript: { package_name: acme }', '  kotlin: { reverse_domain: com.acme.api }'].join(
+            '\n',
+          ),
         ),
-      ),
-    );
+      );
 
-    const run = await runCli(directory, ['build', '--format', 'json']);
-    const outcome = JSON.parse(run.stdout) as IJsonReport;
+      const run = await runCli(directory, ['build', '--format', 'json']);
+      const outcome = JSON.parse(run.stdout) as IJsonReport;
 
-    expect(outcome).toMatchObject({
-      diagnostics: expect.arrayContaining([
-        expect.objectContaining({
-          code: 'Config/NotYetHonoured',
-          severity: 'warning',
-          location: expect.objectContaining({
-            config: expect.objectContaining({ keyPath: 'targets.kotlin' }) as unknown,
+      // The build's own result first, so a failed check or a stopped stage names its cause.
+      expect({ error: outcome.error, failedTargets: outcome.failedTargets }).toEqual({
+        error: null,
+        failedTargets: [],
+      });
+      expect(outcome).toMatchObject({
+        diagnostics: expect.arrayContaining([
+          expect.objectContaining({
+            code: 'Config/NotYetHonoured',
+            severity: 'warning',
+            location: expect.objectContaining({
+              config: expect.objectContaining({ keyPath: 'targets.kotlin' }) as unknown,
+            }) as unknown,
+            message: expect.stringMatching(/F25.*phase 4/) as unknown,
           }) as unknown,
-          message: expect.stringMatching(/F25.*phase 4/) as unknown,
-        }) as unknown,
-      ]) as unknown,
-    });
-    // A target with no writer is a Warning only (F2's tiers); an Error would fail the build.
-    expect(
-      outcome.diagnostics.filter(
-        ({ severity }) =>
-          severity === DiagnosticSeverity.error || severity === DiagnosticSeverity.fatal,
-      ),
-    ).toEqual([]);
-    expect(existsSync(join(directory, 'out/typescript/package.json'))).toBe(true);
-    expect(existsSync(join(directory, 'out/kotlin'))).toBe(false);
-  });
+        ]) as unknown,
+      });
+      // A target with no writer is a Warning only (F2's tiers); an Error would fail the build.
+      expect(
+        outcome.diagnostics.filter(
+          ({ severity }) =>
+            severity === DiagnosticSeverity.error || severity === DiagnosticSeverity.fatal,
+        ),
+      ).toEqual([]);
+      expect(existsSync(join(directory, 'out/typescript/package.json'))).toBe(true);
+      expect(existsSync(join(directory, 'out/kotlin'))).toBe(false);
+    },
+  );
 });

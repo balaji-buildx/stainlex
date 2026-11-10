@@ -102,6 +102,19 @@ export const findSpreadBodyUnion = (method: IMethodModel): IUnionTypeReference |
 };
 
 /**
+ * Whether a method's params types are the dual-mode split (F14) whose `<Base>NonStreaming` and
+ * `<Base>Streaming` its file re-declares in namespace `<Base>` through its own module, as AN's
+ * `messages.ts` does (`import * as MessagesAPI from './messages'`; AN-M2b 10).
+ *
+ * @param method - a method that declares its types.
+ * @returns `true` for a dual-mode method with a params type whose body is not spread.
+ */
+export const hasModeAliases = (method: IMethodModel): boolean =>
+  method.paramsTypeName !== null &&
+  findSpreadBodyUnion(method) === null &&
+  resolveSplitParamsBase(method) !== null;
+
+/**
  * Finds the parameter whose local the request sends as the body itself: the positional argument
  * holding a body sent whole, or the params field holding one (`findWholeBodyField`) unless it
  * spreads into its variants (`findSpreadBodyUnion`), which is sent as the `...body` rest instead.

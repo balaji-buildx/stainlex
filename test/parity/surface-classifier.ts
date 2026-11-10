@@ -1,0 +1,185 @@
+import { SurfaceDifferenceSide } from './enums/surface-difference-side.enum.js';
+import type { IClassifiedSurfaceDifference } from './interfaces/i-classified-surface-difference.js';
+import type { IRuleCondition } from './interfaces/i-rule-condition.js';
+import type { ISdkSurface } from './interfaces/i-sdk-surface.js';
+import type { ISurfaceClassificationContext } from './interfaces/i-surface-classification-context.js';
+import type { ISurfaceClassificationRule } from './interfaces/i-surface-classification-rule.js';
+import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';
+import {
+  hasEqualVariantCount,
+  hasNumberedTwin,
+  isSameOnceRewritten,
+} from './surface-rule-conditions.ts';
+
+/**
+ * Gives the last name of a symbol: `Anthropic.Messages.MessageParam#role` gives `MessageParam`.
+ *
+ * @param symbol - the symbol, or an export path.
+ * @returns its last export-path name.
+ */
+function readLastName(symbol: string): string {
+  return symbol.split('#')[0]?.split('.').pop() ?? symbol;
+}
+
+/**
+ * Lists the last names a surface exports anywhere, for {@link ISurfaceClassificationContext}.
+ *
+ * @param surface - the surface.
+ * @returns the last name of every export path.
+ */
+export function listExportedNames(surface: ISdkSurface): ReadonlySet<string> {
+  return new Set(surface.exports.map((entry) => readLastName(entry.path)));
+}
+
+/**
+ * Lists every path a surface exports, for {@link ISurfaceClassificationContext}.
+ *
+ * @param surface - the surface.
+ * @returns the export paths.
+ */
+export function listExportedPaths(surface: ISdkSurface): ReadonlySet<string> {
+  return new Set(surface.exports.map((entry) => entry.path));
+}
+
+/**
+ * Says whether a difference is a reference name only the real config gives: absent from the
+ * generated side, an `api.md` name no spec component names, and a name the generated SDK exports
+ * nowhere. A name the generated SDK has elsewhere (a nested per-use copy) is a naming difference, not
+ * a config input.
+ *
+ * @param difference - the difference.
+ * @param context - the name sets.
+ * @returns `true` for such a name.
+ */
+function isNameOnlyTheRealConfigGives(
+  difference: ISurfaceDifference,
+  context: ISurfaceClassificationContext,
+): boolean {
+  const lastName = readLastName(difference.symbol);
+  return (
+    difference.generated === null &&
+    context.namesWithoutComponent.has(lastName) &&
+    !context.generatedNames.has(lastName)
+  );
+}
+
+/**
+ * Reads which side of a difference holds a value.
+ *
+ * @param difference - the difference.
+ * @returns `referenceOnly` or `generatedOnly` when one side has no value, else `both`.
+ */
+function readSide({ reference, generated }: ISurfaceDifference): SurfaceDifferenceSide {
+  if (generated === null) {
+    return SurfaceDifferenceSide.referenceOnly;
+  }
+  return reference === null ? SurfaceDifferenceSide.generatedOnly : SurfaceDifferenceSide.both;
+}
+
+/**
+ * Lists the outcome of each condition a rule gives, leaving out the conditions it does not give.
+ *
+ * @param rule - the rule.
+ * @param difference - the difference.
+ * @param context - the name sets the `api.md` condition reads.
+ * @returns one boolean per given condition.
+ */
+function evaluateConditions(
+  rule: ISurfaceClassificationRule,
+  difference: ISurfaceDifference,
+  context: ISurfaceClassificationContext,
+): boolean[] {
+  const { aspects, symbolPattern, modulePattern, valuePattern } = rule;
+  const value = difference.reference ?? difference.generated ?? '';
+  const conditions: IRuleCondition[] = [
+    {
+      isGiven: aspects !== undefined,
+      holds: (): boolean => aspects?.includes(difference.aspect) === true,
+    },
+    {
+      isGiven: symbolPattern !== undefined,
+      holds: (): boolean => symbolPattern?.test(difference.symbol) === true,
+    },
+    {
+      isGiven: modulePattern !== undefined,
+      holds: (): boolean => modulePattern?.test(difference.module ?? '') === true,
+    },
+    {
+      isGiven: valuePattern !== undefined,
+      holds: (): boolean => valuePattern?.test(value) === true,
+    },
+    {
+      isGiven: rule.generatedValuePattern !== undefined,
+      holds: (): boolean =>
+        difference.generated !== null &&
+        rule.generatedValuePattern?.test(difference.generated) === true,
+    },
+    {
+      isGiven: rule.side !== undefined,
+      holds: (): boolean => rule.side === readSide(difference),
+    },
+    {
+      isGiven: rule.isApiMdNameWithoutComponent === true,
+      holds: (): boolean => isNameOnlyTheRealConfigGives(difference, context),
+    },
+    {
+      isGiven: rule.causeRewrites !== undefined,
+      holds: (): boolean => isSameOnceRewritten(difference, rule.causeRewrites ?? []),
+    },
+    {
+      isGiven: rule.hasNumberedTwin === true,
+      holds: (): boolean => hasNumberedTwin(difference, context),
+    },
+    {
+      isGiven: rule.hasEqualVariantCount === true,
+      holds: (): boolean => hasEqualVariantCount(difference),
+    },
+  ];
+  return conditions.filter((condition) => condition.isGiven).map((condition) => condition.holds());
+}
+
+/**
+ * Says whether a rule matches a difference: it gives at least one condition, and all of them hold.
+ * A rule with alternatives matches when, for at least one of them, every condition holds with the
+ * alternative's aspects, side and symbol in place of the rule's.
+ *
+ * @param rule - the rule.
+ * @param difference - the difference.
+ * @param context - the name sets the `api.md` and twin conditions read.
+ * @returns `true` when it matches.
+ */
+function isMatchedBy(
+  rule: ISurfaceClassificationRule,
+  difference: ISurfaceDifference,
+  context: ISurfaceClassificationContext,
+): boolean {
+  const variants = rule.alternatives?.map((alternative) => ({ ...rule, ...alternative })) ?? [rule];
+  return variants.some((variant) => {
+    const outcomes = evaluateConditions(variant, difference, context);
+    return outcomes.length > 0 && outcomes.every(Boolean);
+  });
+}
+
+/**
+ * Classes each surface difference by the first rule of a reference's rationale table that matches
+ * it (see {@link ISurfaceClassificationRule}).
+ *
+ * @param differences - the diff's rows.
+ * @param rules - the rationale table, in order.
+ * @param context - the name sets the `api.md` condition reads.
+ * @returns the rows, each with its rule and class, or with `null` for both when no rule matches.
+ */
+export function classifySurfaceDifferences(
+  differences: readonly ISurfaceDifference[],
+  rules: readonly ISurfaceClassificationRule[],
+  context: ISurfaceClassificationContext,
+): IClassifiedSurfaceDifference[] {
+  return differences.map((difference) => {
+    const rule = rules.find((candidate) => isMatchedBy(candidate, difference, context));
+    return {
+      ...difference,
+      ruleId: rule?.id ?? null,
+      differenceClass: rule?.differenceClass ?? null,
+    };
+  });
+}

@@ -23,9 +23,11 @@ function listProductionSourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) {
-      return entry.name === 'node_modules' || entry.name === 'dist'
-        ? []
-        : listProductionSourceFiles(path);
+      // A dot directory (`.fixtures`, `.tmp`) holds generated SDKs that other specs write and delete
+      // while this one runs, never package source, so walking it races them.
+      const isSkipped =
+        entry.name === 'node_modules' || entry.name === 'dist' || entry.name.startsWith('.');
+      return isSkipped ? [] : listProductionSourceFiles(path);
     }
     const isSource = path.includes(`${sep}src${sep}`) && entry.name.endsWith('.ts');
     const isSpec = specFileSuffixes.some((suffix) => entry.name.endsWith(suffix));

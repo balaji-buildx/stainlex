@@ -24,6 +24,12 @@ import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-cont
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { IUnmodelledShape } from '../interfaces/i-unmodelled-shape.js';
 
+/** What a freshly bound method has before its config's attributes are read over it (F6, F34, F35). */
+const configAttributeDefaults: Pick<
+  IMethodModel,
+  'isDocumented' | 'skipTestReason' | 'docsResponseProperty'
+> = { isDocumented: true, skipTestReason: null, docsResponseProperty: null };
+
 /**
  * Binds one SDK method to the spec endpoint it calls (F6): everything about a method that comes
  * from its endpoint, as the method's positional, envelope and body-name keys shape it.
@@ -115,10 +121,9 @@ export class MethodBindingService {
         endpoint.specPointer,
         context,
       ),
-      isDocumented: true,
       pagination: null,
       requestDefaults: this.buildRequestDefaults(source, context),
-      skipTestReason: null,
+      ...configAttributeDefaults,
       ...this.methodParts.carriedExtensionService.readOperationExtensions(endpoint, context),
     };
   }

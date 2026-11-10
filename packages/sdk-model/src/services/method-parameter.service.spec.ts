@@ -127,6 +127,7 @@ async function loadContext(
     endpointsByKey: new Map(),
     specMethodDeclarations: [],
     querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
+    clientAuthHeaderNamesByEndpoint: new Map(),
     declaredModelNames: new Set(),
     claimedTypeNames: new Set(),
     leftOutEndpointKeys: new Set<string>(),

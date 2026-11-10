@@ -1,4 +1,5 @@
 import type { BaseStainlexClient } from '../client';
+import type { FilePropertyBag } from './builtin-types';
 import { StainlexError } from '../core/error';
 import type { FinalRequestOptions, RequestOptions } from './request-options';
 import type { QueryFormat } from './utils/query';
@@ -37,17 +38,19 @@ export type FileShaped = BlobShaped & { readonly name: string; readonly lastModi
  */
 export type ResponseShaped = { readonly url: string; blob(): Promise<BlobShaped> };
 
+/** A Bun file, typed by its members so no Bun type library is needed: a `Blob` that may carry a name. */
+interface BunFile extends Blob {
+  readonly name?: string | undefined;
+}
+
 /**
- * A value that can be sent as a file: a `File` or any `Blob`, a fetch `Response`, or a Node read
- * stream. `toFile` turns anything else that holds bytes into a `File`.
+ * A value that can be sent as a file: a `File`, a fetch `Response`, a Node read stream, or a Bun file,
+ * which any `Blob` also is. `toFile` turns anything else that holds bytes into a `File`.
  */
-export type Uploadable = File | Blob | Response | FsReadStream;
+export type Uploadable = File | Response | FsReadStream | BunFile;
 
 /** One piece of a file's contents, as the `File` constructor takes it: text, bytes or a `Blob`. */
 export type BlobLikePart = string | Uint8Array | Blob;
-
-/** The options a `File` is built with: its media type and its modification time. */
-export type FileOptions = { type?: string; lastModified?: number };
 
 /**
  * The contents read from an upload, with the name, media type and modification time it carried, when
@@ -106,7 +109,7 @@ export const checkFileSupport = (): void => {
 export const makeFile = (
   parts: BlobLikePart[],
   name: string | undefined,
-  options: FileOptions = {},
+  options: FilePropertyBag = {},
 ): File => {
   checkFileSupport();
   const type = options.type === undefined || options.type === '' ? fallbackFileType : options.type;
@@ -265,7 +268,7 @@ const bufferUpload = async (value: unknown): Promise<File | undefined> => {
  * Builds the `File` options an upload carried: its media type and modification time, each left out
  * when it carried none, so no `undefined` option is passed.
  */
-export const buildFileOptions = ({ type, lastModified }: FileSource): FileOptions => ({
+export const buildFileOptions = ({ type, lastModified }: FileSource): FilePropertyBag => ({
   ...(type === undefined ? {} : { type }),
   ...(lastModified === undefined ? {} : { lastModified }),
 });

@@ -47,15 +47,18 @@ export class MethodConfigReadService {
    * @param declaration - the method's declaration.
    * @param location - where the method is configured.
    * @param context - the build context.
-   * @returns the method's excluded targets, deprecation, whether it is documented, and why its
-   *   tests are skipped.
+   * @returns the method's excluded targets, deprecation, whether it is documented, why its
+   *   tests are skipped, and its `docs.response_property`.
    */
   readAttributes(
     scope: IResourceScope,
     declaration: IMethodConfig,
     location: IDiagnosticLocation,
     context: ISdkModelBuildContext,
-  ): Pick<IMethodModel, 'excludedTargets' | 'deprecation' | 'isDocumented' | 'skipTestReason'> {
+  ): Pick<
+    IMethodModel,
+    'excludedTargets' | 'deprecation' | 'isDocumented' | 'skipTestReason' | 'docsResponseProperty'
+  > {
     return {
       excludedTargets: this.targetAttributeService.resolveExcludedTargets(
         declaration,
@@ -67,7 +70,20 @@ export class MethodConfigReadService {
       deprecation: this.targetAttributeService.resolveDeprecation(declaration.deprecated),
       isDocumented: declaration.document !== false,
       skipTestReason: this.resolveSkipTestReason(declaration.skip_test_reason),
+      docsResponseProperty: this.resolveDocsResponseProperty(declaration.docs?.response_property),
     };
+  }
+
+  /**
+   * Reads a method's `docs.response_property` (F34): a name, `false` for the whole response, and
+   * `true`, which the config reference does not define, as unset.
+   *
+   * @param responseProperty - the written value, or absent.
+   */
+  private resolveDocsResponseProperty(
+    responseProperty: string | boolean | undefined,
+  ): string | false | null {
+    return responseProperty === undefined || responseProperty === true ? null : responseProperty;
   }
 
   /**

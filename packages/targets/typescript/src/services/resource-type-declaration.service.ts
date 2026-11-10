@@ -7,6 +7,7 @@ import {
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import { toPathFallbackMethod } from '../constants/path-transport.constant.js';
+import { resolveSplitParamsBase } from '../constants/streaming-method.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
@@ -77,6 +78,23 @@ export class ResourceTypeDeclarationService {
   }
 
   /**
+   * Names the method types a file declares and exports but no namespace and no index above the
+   * resource re-exports: each dual-mode method's `<Base>Base`, which AN's `Messages` namespace,
+   * `resources/index.ts` and client namespace leave out, as Beta's do (AN-M2b 10). Whether the
+   * resource's own directory index lists it is UNCONFIRMED: AN's `messages/index.ts` does, Beta's
+   * `beta/messages/index.ts` does not; it stays listed there.
+   *
+   * @param methods - the written methods of one resource or of the client.
+   * @returns the type names.
+   */
+  listFileOnlyTypeNames(methods: readonly IMethodModel[]): string[] {
+    return this.listDeclaringMethods(methods).flatMap((method) => {
+      const base = resolveSplitParamsBase(method);
+      return base === null ? [] : [`${base}Base`];
+    });
+  }
+
+  /**
    * Declares the models a resource declares that TypeScript writes, each with its nested types, and
    * a model used on both sides of the wire then with its Param form and the Param form's nested
    * types, as Cloudflare's SDK orders them.
@@ -130,11 +148,14 @@ export class ResourceTypeDeclarationService {
    * @param methods - the written methods of one resource or of the client.
    * @param model - the SDK model, whose interface models a params type may extend and whose models
    *   have params models.
+   * @param moduleAlias - the name the file imports itself as, which a dual-mode method's mode
+   *   aliases go through (`MethodTypeDeclarationService.buildParamsDeclarations`).
    * @returns the declarations; one set per method and its aliases.
    */
   buildMethodTypeDeclarations(
     methods: readonly IMethodModel[],
     model: ISdkModel,
+    moduleAlias: string,
   ): ITypeScriptDeclaration[] {
     const declaringMethods = this.listDeclaringMethods(methods);
     const requestScope = this.parts.typePositionService.buildScope(
@@ -154,6 +175,8 @@ export class ResourceTypeDeclarationService {
         methodTypeDeclarationService.buildParamsDeclarations(
           toPathFallbackMethod(method, model.client),
           requestScope,
+          this.parts.pageParamsService.resolvePageParamsBase(method, model),
+          moduleAlias,
         ),
       ),
       ...this.buildPageAliasDeclarations(declaringMethods, model),

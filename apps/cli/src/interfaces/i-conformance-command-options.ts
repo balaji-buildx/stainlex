@@ -11,4 +11,9 @@ export interface IConformanceCommandOptions {
   scenario: string[];
   /** `--runtime <executable>`: the path to the JS runtime executable file that runs the drivers, not a command name; absent for stainlex's own Node. */
   runtime?: string;
+  /**
+   * `--isolated`: build the fixtures in a fresh directory that is removed after the run (OD-68(b));
+   * `false` when not given.
+   */
+  isolated: boolean;
 }

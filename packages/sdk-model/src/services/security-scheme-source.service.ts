@@ -6,6 +6,8 @@ import type {
   SpecPointerService,
 } from '@stainlex/openapi';
 
+import type { IClientAuthHeader } from '../interfaces/i-client-auth-header.js';
+import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IMissingSchemeDescription } from '../interfaces/i-missing-scheme-description.js';
 import type { ISchemaFinding } from '../interfaces/i-schema-finding.js';
@@ -60,6 +62,51 @@ export class SecuritySchemeSourceService {
    */
   resolveSchemes(context: IModelDeclarationContext): ReadonlyMap<string, IOpenApiSecurityScheme> {
     return this.resolveOncePerBuild(context).schemes;
+  }
+
+  /**
+   * Maps each endpoint to the headers the client sends on its requests through an auth scheme: the
+   * `name` of each valid `apiKey` scheme sent in a header that a client option binds by
+   * `auth.security_scheme` (F11). A header parameter of such a name is client-managed, as a
+   * `default_headers` key is (OD-59 follow-up).
+   *
+   * @remarks
+   * - A scheme no option binds is never sent by the client, so its header stays the caller's.
+   * - Only an `apiKey` header counts, as the OD-59 follow-up names it. An `http` scheme's
+   *   `Authorization` is not listed, so a spec `Authorization` header stays a params field (open,
+   *   UNCONFIRMED against Stainless; owner F11, phase 2).
+   * - Under per-endpoint security the client sends a scheme only on an operation whose effective
+   *   security (its own, else the root list) names it in some alternative, so only there is its
+   *   header listed (ruling OM-9). Without it every supplied credential is sent on every request
+   *   (F11 target contract 4), so every endpoint lists every bound header.
+   * - Nothing is reported here: `resolveEffectiveSecurity` reports an undefined name for the
+   *   endpoints that are written.
+   *
+   * @param endpoints - every spec endpoint.
+   * @param isPerEndpointSecurity - whether per-endpoint security is on (F11 target contract 5).
+   * @param context - the config, the spec and the collector.
+   * @returns the header names by endpoint key, in the config's option order. A lookup only.
+   */
+  mapClientAuthHeaderNames(
+    endpoints: readonly IEndpoint[],
+    isPerEndpointSecurity: boolean,
+    context: IModelDeclarationContext,
+  ): ReadonlyMap<string, readonly string[]> {
+    const boundHeaders = this.listBoundAuthHeaders(context);
+    const rootSecurity = this.resolveRootSecurity(context) ?? [];
+    return new Map(
+      endpoints.map(({ key, operation }) => {
+        const alternatives =
+          operation.security === undefined
+            ? rootSecurity
+            : this.mapToRequirementModels(operation.security);
+        const listedNames = new Set(alternatives.flat().map(({ schemeName }) => schemeName));
+        const sentHeaders = boundHeaders.filter(
+          ({ schemeName }) => !isPerEndpointSecurity || listedNames.has(schemeName),
+        );
+        return [key, sentHeaders.map(({ headerName }) => headerName)];
+      }),
+    );
   }
 
   /**
@@ -165,6 +212,24 @@ export class SecuritySchemeSourceService {
         'Security schemes are defined but there is no usable root security list in the spec or the config, so no operation that has no security of its own sends any credential.',
       jsonPointer: '',
       fix: 'Add a root security list to the spec, or a security list to the config, that names the scheme to apply.',
+    });
+  }
+
+  /**
+   * Lists the valid `apiKey` schemes sent in a header that a client option binds, with their
+   * header names, in the config's option order.
+   */
+  private listBoundAuthHeaders(context: IModelDeclarationContext): IClientAuthHeader[] {
+    const { schemes } = this.resolveOncePerBuild(context);
+    return Object.values(context.config.client_settings?.opts ?? {}).flatMap(({ auth }) => {
+      const schemeName = auth?.security_scheme;
+      if (schemeName === undefined) {
+        return [];
+      }
+      const scheme = schemes.get(schemeName);
+      return scheme?.type === 'apiKey' && scheme.in === 'header' && scheme.name !== undefined
+        ? [{ schemeName, headerName: scheme.name }]
+        : [];
     });
   }
 

@@ -5,5 +5,8 @@
  * @remarks
  * Bumped only on a breaking change: a key removed, renamed or retyped, or a value a consumer could
  * not have accepted before. An added optional key is not breaking.
+ *
+ * Version 2 (M3 task 231, ruling OM-5): a diagnostic may carry `patch` (F4), which the closed v1
+ * diagnostic schema refuses.
  */
-export const cliResultSchemaVersion = 1;
+export const cliResultSchemaVersion = 2;

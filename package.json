@@ -23,6 +23,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "wiki:serve": "node tools/serve-wiki.js",
+    "phase-gate": "python tools/check-phase-gate.py",
     "prepare": "husky"
   },
   "lint-staged": {

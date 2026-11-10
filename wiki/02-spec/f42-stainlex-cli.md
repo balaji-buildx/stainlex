@@ -6,6 +6,13 @@ area: platform
 phase: 1
 depends_on: [F1, F2, F3, F4, F20]
 stainless_keys: []
+open_in_later_phase:
+  - criterion: Acceptance 1, build in a directory with only openapi.yml and stainless.yml
+    owner: phase 2
+    reason: it needs a default output path and none is invented (D36, G35); phase 1 stops with missingOutputPath, exit 2; re-owned by D86
+  - criterion: Must-do, lint --watch --format jsonl
+    owner: phase 2
+    reason: the jsonl result format is not built; --watch with --format json is invalid usage until it lands (OD-76)
 ---
 
 # F42 — `stainlex` CLI
@@ -245,8 +252,23 @@ longer answers "lands in phase N".
   result that validated before still validates, so the result schema stays at version `1`. The form is
   UNCONFIRMED: the plan says only that the conformance schema is registered for `schema --result`.
 
+**Note, 2026-11-10 (M3 task 231, D86).** Each diagnostic in a `--format json` result gains a seventh key,
+`patch`, after `fix`: `null`, or [F4](f04-diagnostics.md)'s machine-applicable patch
+`{ operations: [{ kind, keyPath, value }] }`. The key is always printed, but the result schema lists it as
+optional, so a v1 result printed before it existed still validates and the schema stays at version `1`.
+The diagnostic keys row in the table above is read with this key added. Stainlex-only (Beyond Stainless).
+
+**Note, 2026-11-10 (M3 task 231 fix round, ruling OM-5): result schema v2.** The note above is
+superseded on two points. A v1 consumer validates against a closed diagnostic schema, so any new key
+is a value it could not accept: `cliResultSchemaVersion` is now `2` and every result (build, lint,
+conformance) prints `schemaVersion: 2`. And `patch` is printed only when the diagnostic has one; a
+diagnostic without a patch prints the same six keys as before. No consumer of v1 existed before the
+first release.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F2](f02-config-file.md), [F3](f03-editions.md),
 [F4](f04-diagnostics.md), [F20](f20-target-contract.md)
 **Applies:** [P1, P3, P6, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, D86): status stays `in-progress`.** Acceptance 2 to 5 pass (`f42-acceptance-2` to `-5`, `cli-program.acceptance.spec.ts` and the M1a end-to-end test; result schema v2 per OM-5). Acceptance 1 is re-owned to phase 2 (D86) and listed in the front-matter `open_in_later_phase` with `lint --watch --format jsonl` (OD-76); the commands that land in later phases do not hold F42 (ruling M74).

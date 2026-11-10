@@ -145,7 +145,7 @@ export class TypeScriptWriter implements ITargetWriter {
       ...resourceIndexFileService.buildSubresourceIndexFiles(locations, model),
       ...this.buildWebSocketFiles(locations, model),
       ...resourceFileService.buildModelOnlyFiles(model),
-      ...(topLevelFile === null ? [] : [topLevelFile]),
+      topLevelFile,
       ...(pagesFile === null ? [] : [pagesFile]),
       resourceIndexFile,
     ].map((sourceFile) => sourceFileRendererService.render(sourceFile));

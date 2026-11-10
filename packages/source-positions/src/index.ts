@@ -4,5 +4,6 @@ export type { IParsedYaml } from './interfaces/i-parsed-yaml.js';
 export type { ISourceEntry } from './interfaces/i-source-entry.js';
 export type { ISourcePosition } from './interfaces/i-source-position.js';
 export type { ISourcePositionsModule } from './interfaces/i-source-positions-module.js';
+export { YamlEditService } from './services/yaml-edit.service.js';
 export { YamlSourceService } from './services/yaml-source.service.js';
 export { createSourcePositionsModule } from './source-positions.module.js';

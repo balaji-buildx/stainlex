@@ -108,10 +108,21 @@ export class PaginationFileService {
     return [
       ...(isTopLevelArray
         ? []
-        : [this.buildInterface(responseName, bodyFields, scheme.description, true)]),
+        : [
+            this.buildInterface(responseName, bodyFields, scheme.description, (field) =>
+              this.pageFieldService.isFieldNullable(field),
+            ),
+          ]),
       ...(requestFields.length === 0
         ? []
-        : [this.buildInterface(`${className}Params`, requestFields, null, false)]),
+        : [
+            this.buildInterface(
+              `${className}Params`,
+              requestFields,
+              null,
+              (field) => field.type.isNullable,
+            ),
+          ]),
       {
         kind: TypeScriptDeclarationKind.class,
         name: `${className}<Item${this.pageFieldService.renderItemConstraint(scheme)}>`,
@@ -122,7 +133,7 @@ export class PaginationFileService {
           ...pageFields.map((field) => ({
             docComment:
               field.paginationPurpose === maxPerPagePurpose ? this.buildFieldDoc(field) : null,
-            code: `${this.typeScriptNamingService.toPropertyKey(field.wireName)}: ${this.pageFieldService.renderFieldType(field, true)};`,
+            code: `${this.typeScriptNamingService.toPropertyKey(field.wireName)}: ${this.pageFieldService.renderFieldType(field, this.pageFieldService.isFieldNullable(field))};`,
           })),
           this.buildConstructor(pageFields, isTopLevelArray ? 'Array<Item>' : responseName, model),
           ...this.buildItemsMembers(scheme),
@@ -134,14 +145,22 @@ export class PaginationFileService {
   }
 
   /**
-   * Declares the interface of a page body's top-level fields, which may be `null`, or of a
-   * request's, which are left out rather than sent as `null`.
+   * Declares the interface of a page body's top-level fields or of a request's.
+   *
+   * @param name - the interface's name.
+   * @param fields - its fields.
+   * @param docComment - its doc comment, or `null`.
+   * @param isNullable - whether a field takes `| null`: for a request, when its fragment is nullable;
+   *   for a page body, as the page class holds it (`PageFieldService.isFieldNullable`), which the
+   *   class implements, so a required, non-nullable field is its type alone (OM-13 amendment; before
+   *   it, every response field was written nullable).
+   * @returns the interface declaration.
    */
   private buildInterface(
     name: string,
     fields: readonly IPaginationPropertyModel[],
     docComment: string | null,
-    isNullable: boolean,
+    isNullable: (field: IPaginationPropertyModel) => boolean,
   ): ITypeScriptDeclaration {
     return {
       kind: TypeScriptDeclarationKind.interface,
@@ -151,7 +170,7 @@ export class PaginationFileService {
       heritage: null,
       members: fields.map((field) => ({
         docComment: this.buildFieldDoc(field),
-        code: `${this.typeScriptNamingService.toPropertyKey(field.wireName)}${this.pageFieldService.isDeclaredRequired(field) ? '' : '?'}: ${this.pageFieldService.renderFieldType(field, isNullable)};`,
+        code: `${this.typeScriptNamingService.toPropertyKey(field.wireName)}${this.pageFieldService.isDeclaredRequired(field) ? '' : '?'}: ${this.pageFieldService.renderFieldType(field, isNullable(field))};`,
       })),
       initializer: null,
     };

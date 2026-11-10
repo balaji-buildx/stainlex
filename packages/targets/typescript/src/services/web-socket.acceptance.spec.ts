@@ -418,7 +418,7 @@ describe('what TypeScript refuses about a websocket method (F14, P1 writer rule)
       kind: UnwritableShapeKind.webSocketPathParameter,
       specPointer: null,
       configKeyPath: 'resources.realtime.methods.connect',
-      owner: 'F14 (M3)',
+      owner: 'F14 (phase 2)',
       description:
         'websocket method realtime.connect: its path /realtime/{session_id} has path parameters, which the WebSocket classes cannot fill',
     });
@@ -459,7 +459,7 @@ describe('what TypeScript refuses about a websocket method (F14, P1 writer rule)
       kind: UnwritableShapeKind.webSocketEventShape,
       specPointer: null,
       configKeyPath: 'resources.realtime.methods.connect',
-      owner: 'F14 (M3)',
+      owner: 'F14 (phase 2)',
       description:
         'websocket method realtime.connect: its server events are not all objects declaring type, which the WebSocket classes need',
     });
@@ -495,7 +495,7 @@ describe('what TypeScript refuses about a websocket method (F14, P1 writer rule)
       kind: UnwritableShapeKind.webSocketTypeNameClash,
       specPointer: null,
       configKeyPath: 'resources.realtime.methods.connect',
-      owner: 'F14 (M3)',
+      owner: 'F14 (phase 2)',
       description:
         'websocket method realtime.connect: its type name RealtimeServerEvent is a name another type already has',
     });

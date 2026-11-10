@@ -1,7 +1,7 @@
 ---
 id: F6
 title: Resources and methods
-status: in-progress
+status: built
 area: core
 phase: 1
 depends_on: [F1, F2, F4, F7]
@@ -187,6 +187,14 @@ TypeScript (`test/e2e/m1b-real-apis.e2e.spec.ts`). What holds F6 at `in-progress
 - a parameter's own OpenAPI `deprecated` was not read: read since M2c task 115 (2026-11-08, below);
 - the response-kind check for a followed `$ref` is a heuristic (task 41): F6, M2 ([pending work](../05-roadmap/pending-work.md) §2).
 
+**2026-11-10 (M3 task 234): the followed-`$ref` response-kind heuristic is ratified.** The guard
+(`openApiResponseObjectSchema`) accepts a node with `content` or `description` and none of `type`,
+`properties`, `items`, `allOf`, `oneOf`, `anyOf`. Tests in `reference-resolver.service.spec.ts` pin it: a
+real Response is followed, a schema with a structural key is refused, and a schema holding only a
+`description` with `enum` is accepted, a known false positive that must flip if the guard is tightened.
+The OpenAPI 3.1 Response Object it rests on is **UNCONFIRMED**: it is not in this wiki's sources. The
+heuristic is kept; the false positive stays listed in [pending work](../05-roadmap/pending-work.md) §2.
+
 **2026-11-06 (D5, T14): a request body on a GET or HEAD.** A `requestBody` on a `GET` or `HEAD` operation
 is ignored: the method is kept, and the body is neither in its signature, nor sent, nor tested
 (`fetch` refuses to send one). It raises the Warning `Method/RequestBodyNotSupported` at the operation.
@@ -218,3 +226,5 @@ own form for a deprecated parameter is UNCONFIRMED (D38), so no per-target or po
 **Depends on:** [F1](f01-openapi-ingestion.md), [F2](f02-config-file.md), [F4](f04-diagnostics.md),
 [F7](f07-models-and-naming.md)
 **Applies:** [P1, P2, P6, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass (`f6-acceptance-1` to `-5`). The followed-`$ref` response-kind heuristic is ratified (task 234, above); the renamed positional path field is tested through `renderPath` (commit `8035f7c5`); `custom: true` belongs to [F37](f37-custom-code-preservation.md) (phase 2) and does not hold F6 (ruling M74).

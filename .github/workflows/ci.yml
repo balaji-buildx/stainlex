@@ -1,0 +1,289 @@
+name: CI
+
+# The pipeline. Until M3 the `pre-push` hook was the only gate. The hook stays as the local signal;
+# this is the one `--no-verify` cannot skip.
+#
+# **Ordering is the feature.** Stages run cheapest-first, so a formatting slip costs two minutes rather
+# than twenty, and the expensive gates are never reached by a branch that could not pass the cheap ones.
+# Work that is independent runs in parallel *within* a stage; work that would be wasted runs after.
+#
+# Stage 1: `precheck`, `lint`, `typecheck`, all on ubuntu.
+# Stage 2: `build-and-unit`. Stage 3: `e2e` in three shards, and `determinism` (the Linux build
+# manifest). All on ubuntu: no Windows runners (user, 2026-11-10).
+
+# Run by hand only (user, 2026-11-10: each paid run counts). The local pre-push hook runs the full
+# check on every push; trigger CI at checkpoints with `gh workflow run CI --ref <branch>`.
+on:
+  # Run the whole pipeline against any branch on demand.
+  workflow_dispatch:
+
+# A newer manual run on the same ref cancels the older one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege at the workflow level; no job here writes anything back to the repository.
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Stage 1 - the cheap checks, in parallel.
+  # ---------------------------------------------------------------------------
+
+  # The fastest failures first: a misplaced file, a stale generated constant, unformatted source, or a
+  # wiki page that breaks the verifier. The rest of the pipeline can say nothing about any of these.
+  # `verify-wiki.py` is a plan section 8 gate step that `pnpm check` does not run, so it lives here.
+  precheck:
+    name: Harness, formatting and wiki
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm harness
+      - run: pnpm format:check
+      - run: python3 tools/verify-wiki.py
+      # Every phase 1 feature is `built` or names a later-phase owner for each open criterion (D86).
+      - run: python3 tools/check-phase-gate.py
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      # `pnpm lint` re-runs the harness before ESLint. The few seconds of overlap with `precheck` are
+      # worth more than a CI-only command that could drift from the one people run locally.
+      - run: pnpm lint
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm typecheck
+
+  # ---------------------------------------------------------------------------
+  # Stage 2 - build and unit specs, on both operating systems.
+  # ---------------------------------------------------------------------------
+
+  # `pnpm test` is the `unit` project, then the serial `unit-process` project
+  # (the specs that start real processes and race a clock), exactly as `pnpm check` runs it.
+  build-and-unit:
+    name: Build and unit
+    needs: [precheck, lint, typecheck]
+    # Ubuntu only, to keep CI cost down (user, 2026-11-10): Windows minutes cost twice as much, and the
+    # local pre-push hook already runs the unit suite on Windows.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm build
+      - run: pnpm test
+
+  # ---------------------------------------------------------------------------
+  # Stage 3 - e2e, sharded across runners, on both operating systems.
+  # ---------------------------------------------------------------------------
+
+  # Within a checkout the e2e files run one at a time (`singleFork`): the two that run conformance share
+  # the checkout's one `packages/conformance/.fixtures/` (D78). Rather than change that (OD-68(b), a
+  # separate task), each shard is its own runner and so its own checkout. Shards are selected by file
+  # name, which `vitest run --project e2e` takes as a positional filter.
+  #   1. `m2-typescript-target`: the heaviest file, and the one that holds the runtime matrix.
+  #   2. `m2a-conformance`: every conformance scenario against the TypeScript target.
+  #   3. The other four files (M0, M1a, M1b, README scaffolding).
+  e2e:
+    name: E2E ${{ matrix.shard.name }}
+    needs: build-and-unit
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+          - name: typescript-target
+            files: m2-typescript-target
+          - name: conformance
+            files: m2a-conformance
+          - name: rest
+            files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm build
+      # `f34-acceptance-5` (in the `rest` shard) runs `bash scripts/bootstrap` with pnpm offline in a fresh
+      # clone of the generated SDK. Offline, pnpm reads its registry metadata cache as well as the store,
+      # so `tools/seed-sdk-store.mjs` installs the readme fixture's SDK once, online, into a store and
+      # cache directory that CI caches. The same two variables point the e2e step at them. They are set
+      # on these steps only: the workspace install above keeps pnpm's default store (and its cache).
+      - name: Restore the SDK seed cache
+        if: matrix.shard.name == 'rest'
+        id: sdk-seed-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/sdk-seed
+          key: sdk-seed-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'packages/artefacts/src/constants/sdk-dev-dependencies.constant.ts') }}
+      - name: Seed the pnpm store
+        if: matrix.shard.name == 'rest' && steps.sdk-seed-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: node tools/seed-sdk-store.mjs
+        env:
+          pnpm_config_store_dir: ${{ runner.temp }}/sdk-seed/store
+          pnpm_config_cache_dir: ${{ runner.temp }}/sdk-seed/cache
+      - name: Run e2e specs
+        shell: bash
+        run: pnpm test:e2e ${{ matrix.shard.files }}
+        env:
+          pnpm_config_store_dir: ${{ runner.temp }}/sdk-seed/store
+          pnpm_config_cache_dir: ${{ runner.temp }}/sdk-seed/cache
+
+  # ---------------------------------------------------------------------------
+  # Determinism - the same build must be byte-identical on both operating systems (P3, plan section 8).
+  # ---------------------------------------------------------------------------
+
+  # Builds the fixture list with the built CLI and uploads `determinism-<os>.json` (tree hash and a
+  # POSIX path -> SHA-256 map per fixture; nothing machine-specific). Independent of `e2e`.
+  determinism:
+    name: Determinism manifest
+    needs: build-and-unit
+    # Linux only in CI (user, 2026-11-10: no Windows runners). The Windows half of the two-OS check is
+    # a local manifest, compared with this job's artifact at M3 close:
+    #   node tools/hash-build-output.mjs --out determinism --os Windows
+    #   node tools/compare-determinism.mjs <downloaded determinism-Linux.json> determinism/determinism-Windows.json
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm build
+      - name: Write the determinism manifest
+        shell: bash
+        run: node tools/hash-build-output.mjs --out determinism --os ${{ runner.os }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: determinism-${{ runner.os }}
+          path: determinism/determinism-${{ runner.os }}.json
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # Parity - the Stainless-generated reference SDKs against stainlex's output.
+  # ---------------------------------------------------------------------------
+
+  # `pnpm parity:fetch` downloads only pinned files and refuses any whose SHA-256 differs from the one
+  # in the committed `reference.json` files (`test/parity/fetch-spec.ts`; both sources are fully pinned,
+  # so the unpinned tree-listing path is never taken in CI). The cache key is therefore those two files:
+  # a changed pin is a new key, and a restored file is re-checked against its pin before it is kept.
+  # `pnpm test:parity` builds first (`package.json`).
+  parity:
+    name: Parity
+    needs: [precheck, lint, typecheck]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - name: Restore the pinned parity sources
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: test/parity/.cache
+          key: parity-sources-${{ hashFiles('test/parity/anthropic-0.85.0/reference.json', 'test/parity/cloudflare-typescript/reference.json') }}
+      - run: pnpm parity:fetch
+      - run: pnpm test:parity
+
+  # ---------------------------------------------------------------------------
+  # Runtime matrix - NOT gating (not in the `ci` job's `needs`).
+  # ---------------------------------------------------------------------------
+
+  # F21 acceptance 1 across Node 22, Node 20, Bun and Deno (D72, D96). `continue-on-error` keeps a red
+  # runtime from failing the run; the matrix records Bun, Deno and Node 22/20 failures rather than
+  # throwing (D64). Node 22 and Node 20 are installed first and their paths exported as
+  # `STAINLEX_MATRIX_NODE22` / `STAINLEX_MATRIX_NODE20` (`test/e2e/e2e-runtime-matrix.ts`); the workspace
+  # action then puts the repository's own Node last, so it is the running (gating) one. Only the matrix
+  # describe of the typescript-target e2e file runs (`-t`).
+  runtime-matrix:
+    name: Runtime matrix (non-gating)
+    needs: [precheck, lint, typecheck]
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The workspace (pnpm and the repo's Node from .nvmrc) goes first, so pnpm installs under the
+      # repo's Node (it failed under Node 18). Node 22 and 20 are then installed only to record their
+      # paths for the matrix, and the repo's Node is put back on PATH before anything else runs.
+      - uses: ./.github/actions/setup-workspace
+      - name: Install Node 22
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+      - run: echo "STAINLEX_MATRIX_NODE22=$(command -v node)" >> "$GITHUB_ENV"
+      - name: Install Node 20
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '20'
+      - run: echo "STAINLEX_MATRIX_NODE20=$(command -v node)" >> "$GITHUB_ENV"
+      - name: Restore the repo's Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - name: Install Deno
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+      - run: pnpm build
+      - name: Run the runtime matrix
+        run: pnpm test:e2e m2-typescript-target -t "the runtime matrix on the dual ESM/CJS build"
+      # The per-runtime results (pass counts and recorded gaps) live in the run's matrix record; print it
+      # so the result can be recorded on the F15, F20 and F21 pages.
+      - name: Print the matrix record
+        if: always()
+        shell: bash
+        run: cat test/e2e/.tmp/m2-typescript-target/*/matrix.json || echo "no matrix record"
+
+  # ---------------------------------------------------------------------------
+  # Final - one required check.
+  # ---------------------------------------------------------------------------
+
+  # Branch protection requires **this** job and nothing else, so adding a job means adding it to `needs`
+  # here and never reconfiguring protection. `skipped` counts as success (a job may be absent on some
+  # events); `failure` and `cancelled` do not, so a run killed part-way cannot be mistaken for a pass.
+  ci:
+    name: CI
+    needs: [precheck, lint, typecheck, build-and-unit, e2e, determinism, parity]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check every gate
+        run: |
+          echo "results: ${{ join(needs.*.result, ', ') }}"
+          if [ "${{ contains(needs.*.result, 'failure') }}" = "true" ]; then
+            echo "::error::At least one gate failed."
+            exit 1
+          fi
+          if [ "${{ contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            echo "::error::At least one gate was cancelled, so this run proves nothing."
+            exit 1
+          fi
+          echo "Every gate passed or was deliberately skipped."

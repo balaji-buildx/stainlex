@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import type { IChildProcessOutcome } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { withOfflineSeedHint } from '../support/offline-install-hint.mjs';
 import { replaceOnce } from '../support/replace-once.mjs';
 import {
   cloneSdkRepository,
@@ -120,7 +121,13 @@ describe('M2c task 134: F34 acceptance on the readme fixture (Gate M2-Q33)', () 
     firstStats = readFileSync(join(mainOutputPath, '.stats.yml'), 'utf8');
     secondBuild = await runJson(mainDirectory, ['build', '--skip-tests']);
     const brokenDirectory = prepareScenario('broken', (config) =>
-      replaceOnce(config, 'response_property: label', 'response_property: nope'),
+      // A number for the string path parameter: the usage block cannot compile. (An unknown
+      // response_property no longer reaches tsc; it is caught before build, task 233.)
+      replaceOnce(
+        config,
+        "headline: { endpoint: 'get /cards/{card_id}', params: { card_id: c1 }",
+        "headline: { endpoint: 'get /cards/{card_id}', params: { card_id: 5 }",
+      ),
     );
     brokenOutputPath = join(brokenDirectory, outputRelativePath);
     brokenBuild = await runJson(brokenDirectory, ['build', '--skip-tests']);
@@ -166,7 +173,7 @@ describe('M2c task 134: F34 acceptance on the readme fixture (Gate M2-Q33)', () 
     expect(mainBuild.result.diagnostics.map(({ code }) => code)).not.toContain(
       'ReadmeExample/TypeCheckFailed',
     );
-    // The same fixture with a response_property the card lacks: the usage block alone fails, and the
+    // The same fixture with a usage example that cannot compile: the usage block alone fails, and the
     // README is still written.
     expect(
       brokenBuild.result.diagnostics
@@ -214,7 +221,7 @@ describe('M2c task 134: F34 acceptance on the readme fixture (Gate M2-Q33)', () 
   });
 
   it('f34-acceptance-5: a fresh clone bootstraps from the local pnpm store, then scripts/lint and scripts/test pass (M2-Q33)', () => {
-    expect(bootstrap.exitCode, bootstrap.output).toBe(0);
+    expect(bootstrap.exitCode, withOfflineSeedHint(bootstrap.output)).toBe(0);
     // Installed into the clone itself, not linked to stainlex's installation.
     expect(lstatSync(join(clonePath, 'node_modules')).isSymbolicLink()).toBe(false);
     expect(existsSync(join(clonePath, 'node_modules/.bin'))).toBe(true);

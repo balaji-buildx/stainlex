@@ -15,7 +15,7 @@ export interface ISurfaceCase extends IParityCaseBase {
   /** The discriminant. */
   kind: ParityCaseKind.surface;
   /** What is checked. */
-  check: SurfaceCheck;
+  check: SurfaceCheck.apiMdTypeNames | SurfaceCheck.acronymCasing;
   /**
    * The `api.md` headings in scope, as their path from the top joined by ` > `, for example
    * `Messages > Batches`. A heading matches only by its full path, so `Messages > Batches` never

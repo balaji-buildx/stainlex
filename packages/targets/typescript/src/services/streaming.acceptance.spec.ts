@@ -103,6 +103,18 @@ paths:
           content:
             application/json: { schema: { $ref: '#/components/schemas/Message' } }
             text/event-stream: { schema: { $ref: '#/components/schemas/Event' } }
+  /threads:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { meta: { type: object, properties: { tag: { type: string } } }, stream: { type: boolean } } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Message' } }
+            text/event-stream: { schema: { $ref: '#/components/schemas/Event' } }
   /chats:
     post:
       requestBody:
@@ -246,6 +258,101 @@ describe('streaming methods in TypeScript (F14, AN-M2b 9-10)', () => {
     expect(resource).toContain("import { Stream } from '../core/streaming';");
   });
 
+  it('re-declares the two mode types in the params namespace through the file itself (AN-M2b 10)', async () => {
+    const resource = await writeResource(writtenMethods);
+
+    expect(resource).toContain("import * as MessagesAPI from './messages';");
+    expect(resource).toContain(
+      'export namespace MessageCreateParams { export type MessageCreateParamsNonStreaming = MessagesAPI.MessageCreateParamsNonStreaming; export type MessageCreateParamsStreaming = MessagesAPI.MessageCreateParamsStreaming; }',
+    );
+  });
+
+  it('re-exports <Base>Base from neither the resource namespace, the resources index nor the client namespace (AN-M2b 10)', async () => {
+    const files = await typeScriptWriter.write(await buildModel(writtenMethods), context);
+    const resource = squash(contentOf(files, resourcePath));
+    const namespace = resource.slice(resource.indexOf('export declare namespace Messages'));
+
+    expect(resource).toContain('export interface MessageCreateParamsBase {');
+    expect(namespace).toContain(
+      'type MessageCreateParamsNonStreaming as MessageCreateParamsNonStreaming',
+    );
+    expect(namespace).not.toContain('MessageCreateParamsBase');
+    expect(contentOf(files, 'src/resources/index.ts')).not.toContain('MessageCreateParamsBase');
+    expect(contentOf(files, 'src/client.ts')).not.toContain('MessageCreateParamsBase');
+  });
+
+  it("leaves a sub-resource's <Base>Base out of its parent's namespace, as AN's Beta namespace does (beta.d.ts)", async () => {
+    const model = await buildModel(writtenMethods, [
+      '    subresources:',
+      '      drafts:',
+      '        methods:',
+      '          create: { endpoint: post /drafts, streaming: { param_discriminator: stream } }',
+    ]);
+    const files = await typeScriptWriter.write(model, context);
+    const parent = contentOf(files, 'src/resources/messages/messages.ts');
+
+    expect(contentOf(files, 'src/resources/messages/drafts.ts')).toContain(
+      'export interface DraftCreateParamsBase {',
+    );
+    expect(parent).toContain(
+      'export type DraftCreateParamsNonStreaming = DraftsAPI.DraftCreateParamsNonStreaming;',
+    );
+    expect(parent).not.toContain('DraftCreateParamsBase');
+    expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
+  it('a dual-mode $client method aliases its mode types through top-level.ts and compiles under strict', async () => {
+    const model = await buildModel(writtenMethods, [
+      '  $client:',
+      '    methods:',
+      '      draft: { endpoint: post /drafts, streaming: { param_discriminator: stream } }',
+    ]);
+    const files = await typeScriptWriter.write(model, context);
+
+    expect(squash(contentOf(files, 'src/resources/top-level.ts'))).toContain(
+      'export namespace DraftParams { export type DraftParamsNonStreaming = TopLevelAPI.DraftParamsNonStreaming;',
+    );
+    expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
+  it('puts the mode aliases first in the one namespace that holds the params nested types, which compiles under strict', async () => {
+    const model = await buildModel([
+      '      thread: { endpoint: post /threads, streaming: { param_discriminator: stream } }',
+    ]);
+    const files = await typeScriptWriter.write(model, context);
+    const resource = squash(contentOf(files, resourcePath));
+
+    expect(resource.split('export namespace MessageThreadParams {')).toHaveLength(2);
+    expect(resource).toContain(
+      'export namespace MessageThreadParams { export type MessageThreadParamsNonStreaming = MessagesAPI.MessageThreadParamsNonStreaming; export type MessageThreadParamsStreaming = MessagesAPI.MessageThreadParamsStreaming; export interface Meta {',
+    );
+    expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
+  it("keeps <Base>Base in the resource's own directory index, a choice (UNCONFIRMED: AN's messages/index.ts lists it, Beta's does not)", async () => {
+    const model = await buildModel(writtenMethods, [
+      '    subresources:',
+      '      drafts:',
+      '        methods:',
+      '          create: post /drafts',
+    ]);
+    const files = await typeScriptWriter.write(model, context);
+
+    expect(contentOf(files, 'src/resources/messages/index.ts')).toContain(
+      'type MessageCreateParamsBase,',
+    );
+    expect(contentOf(files, 'src/resources/index.ts')).not.toContain('MessageCreateParamsBase');
+  });
+
   it('an always-streaming method returns APIPromise<Stream<E>>', async () => {
     const resource = await writeResource(writtenMethods);
 
@@ -370,7 +477,7 @@ describe('streaming methods TypeScript refuses (F14, P1)', () => {
       kind: UnwritableShapeKind.streamingMethodShape,
       specPointer: '/paths/~1chats/post',
       configKeyPath: null,
-      owner: 'F14 (M3)',
+      owner: 'F14 (phase 2)',
       description:
         'method messages.chat: dual-mode stream whose non-streaming response is not JSON (sse)',
     });

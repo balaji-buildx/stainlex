@@ -1,5 +1,6 @@
 import type { IConfigLocation } from '../interfaces/i-config-location.js';
 import type { IDiagnostic } from '../interfaces/i-diagnostic.js';
+import type { IFixPatch } from '../interfaces/i-fix-patch.js';
 import type { ISpecLocation } from '../interfaces/i-spec-location.js';
 
 /**
@@ -11,7 +12,8 @@ export class DiagnosticJsonService {
    *
    * @param diagnostics - the diagnostics to write, in the order they should appear.
    * @returns a two-space-indented JSON array ending in a single line feed. Keys are written in a
-   *   fixed order, so the same diagnostics always produce the same bytes.
+   *   fixed order, so the same diagnostics always produce the same bytes. `patch` is the one key
+   *   left out when the diagnostic has none (result schema v2, F42).
    * @remarks
    * Every key is copied out explicitly instead of serialising the object as given, so the output
    * order never depends on how a stage happened to build the diagnostic (P3), and a field added to
@@ -44,6 +46,24 @@ export class DiagnosticJsonService {
       },
       target: diagnostic.target,
       fix: diagnostic.fix,
+      ...(diagnostic.patch && { patch: this.toOrderedPatch(diagnostic.patch) }),
+    };
+  }
+
+  /**
+   * Copies a fix patch with its operation keys in the fixed JSON order.
+   *
+   * @param patch - the diagnostic's patch.
+   * @returns a new patch whose operations serialise as `kind`, `keyPath`, `value`, in their given
+   *   order, which is the order they are applied in.
+   */
+  private toOrderedPatch(patch: IFixPatch): IFixPatch {
+    return {
+      operations: patch.operations.map((operation) => ({
+        kind: operation.kind,
+        keyPath: operation.keyPath,
+        value: operation.value,
+      })),
     };
   }
 

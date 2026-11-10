@@ -26,6 +26,7 @@ import {
   resolveSplitParamsBase,
 } from '../constants/streaming-method.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
+import type { IPageParamsBase } from '../interfaces/i-page-params-base.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
@@ -134,15 +135,22 @@ export class MethodTypeDeclarationService {
 
   /**
    * Declares a method's params type, or a dual-mode method's split types, with the nested types,
-   * in a request scope.
+   * in a request scope. A paginated method's params type extends its page params and leaves out
+   * the fields they declare (F13).
    *
    * @param method - a method that declares its types.
    * @param requestScope - a request scope.
+   * @param pageParams - the page params the params type extends, from
+   *   `PageParamsService.resolvePageParamsBase`, or `null`.
+   * @param moduleAlias - the name the declaring file imports itself as (`MessagesAPI`), through
+   *   which namespace `<Base>` re-declares a dual-mode method's two mode types (`hasModeAliases`).
    * @returns the declarations; none when the method has no params type.
    */
   buildParamsDeclarations(
     method: IMethodModel,
     requestScope: ITypeScope,
+    pageParams: IPageParamsBase | null,
+    moduleAlias: string,
   ): ITypeScriptDeclaration[] {
     const { paramsTypeName, parameters, paramsComposedModels } = method;
     if (paramsTypeName === null) {
@@ -155,7 +163,12 @@ export class MethodTypeDeclarationService {
     const base = resolveSplitParamsBase(method);
     const discriminator = base === null ? undefined : findWrittenDiscriminator(method);
     const fields = parameters
-      .filter(isParamsField)
+      .filter(
+        (parameter) =>
+          isParamsField(parameter) &&
+          (parameter.location !== pageParams?.location ||
+            !pageParams.wireNames.includes(parameter.wireName)),
+      )
       .map((field) =>
         field === discriminator
           ? { ...field, type: discriminatorType, isRequired: false, isSoftRequired: false }
@@ -167,15 +180,37 @@ export class MethodTypeDeclarationService {
       requestScope,
     );
     const declare = (name: string): ITypeScriptDeclaration =>
-      this.buildParamsDeclaration(name, fields, paramsComposedModels, requestScope);
+      this.extendPageParams(
+        this.buildParamsDeclaration(name, fields, paramsComposedModels, requestScope),
+        pageParams,
+      );
     if (base === null || discriminator === undefined) {
       return [declare(paramsTypeName), ...nested];
     }
     const key = this.typeScriptNamingService.toPropertyKey(discriminator.name);
+    return [declare(`${base}Base`), ...this.buildModeDeclarations(base, key, nested, moduleAlias)];
+  }
+
+  /**
+   * Declares what a dual-mode method adds after `<Base>Base` (AN-M2b 10): `<Base>NonStreaming` and
+   * `<Base>Streaming`, their union `<Base>`, and the nested-type namespaces with the two mode aliases.
+   *
+   * @param base - the split params types' base name.
+   * @param key - the discriminator's property key.
+   * @param nested - the params type's nested-type namespaces.
+   * @param moduleAlias - the name the file imports itself as.
+   * @returns the declarations, in order.
+   */
+  private buildModeDeclarations(
+    base: string,
+    key: string,
+    nested: readonly ITypeScriptDeclaration[],
+    moduleAlias: string,
+  ): ITypeScriptDeclaration[] {
+    const { typeDeclarationService } = this;
     return [
-      declare(`${base}Base`),
-      this.buildModeInterface(`${base}NonStreaming`, base, `${key}?: false;`),
-      this.buildModeInterface(`${base}Streaming`, base, `${key}: true;`),
+      typeDeclarationService.buildModeInterface(`${base}NonStreaming`, base, `${key}?: false;`),
+      typeDeclarationService.buildModeInterface(`${base}Streaming`, base, `${key}: true;`),
       {
         kind: TypeScriptDeclarationKind.typeAlias,
         name: base,
@@ -185,7 +220,7 @@ export class MethodTypeDeclarationService {
         members: [],
         initializer: `${base}NonStreaming | ${base}Streaming`,
       },
-      ...nested,
+      ...typeDeclarationService.addModeAliases(base, nested, moduleAlias),
     ];
   }
 
@@ -220,6 +255,27 @@ export class MethodTypeDeclarationService {
       objectConstraints: null,
     };
     return this.typeDeclarationService.buildObjectDeclaration(name, null, source, scope);
+  }
+
+  /**
+   * Makes a params type extend its page params (F13): an interface lists them first among what it
+   * extends, and a type alias of an intersection intersects them too.
+   *
+   * @param declaration - the params type, as `buildParamsDeclaration` declares it.
+   * @param pageParams - the page params it extends, or `null` for none.
+   * @returns the declaration extending them, or the same declaration when there are none.
+   */
+  private extendPageParams(
+    declaration: ITypeScriptDeclaration,
+    pageParams: IPageParamsBase | null,
+  ): ITypeScriptDeclaration {
+    if (pageParams === null) {
+      return declaration;
+    }
+    const { typeName } = pageParams;
+    return declaration.kind === TypeScriptDeclarationKind.interface
+      ? { ...declaration, heritage: [typeName, declaration.heritage].filter(Boolean).join(', ') }
+      : { ...declaration, initializer: `${typeName} & ${declaration.initializer ?? '{}'}` };
   }
 
   /**
@@ -397,18 +453,5 @@ export class MethodTypeDeclarationService {
         responseScope,
       ),
     ];
-  }
-
-  /** Declares `<Base>NonStreaming` or `<Base>Streaming`: `<Base>Base` with the discriminator fixed. */
-  private buildModeInterface(name: string, base: string, member: string): ITypeScriptDeclaration {
-    return {
-      kind: TypeScriptDeclarationKind.interface,
-      name,
-      isExported: true,
-      docComment: null,
-      heritage: `${base}Base`,
-      members: [{ docComment: null, code: member }],
-      initializer: null,
-    };
   }
 }

@@ -1,8 +1,7 @@
-import type { MethodOwnedTypeService } from '../services/method-owned-type.service.js';
 import type { ResourceLayoutService } from '../services/resource-layout.service.js';
+import type { ResourceNamespaceService } from '../services/resource-namespace.service.js';
 import type { ResourceTypeDeclarationService } from '../services/resource-type-declaration.service.js';
 import type { SourceFileRendererService } from '../services/source-file-renderer.service.js';
-import type { TypePositionService } from '../services/type-position.service.js';
 
 /**
  * The services the resource index writer runs.
@@ -18,8 +17,6 @@ export interface IResourceIndexFileParts {
   resourceTypeDeclarationService: ResourceTypeDeclarationService;
   /** Describes the re-export statements. */
   sourceFileRendererService: SourceFileRendererService;
-  /** Names each resource's websocket and webhook types. */
-  methodOwnedTypeService: MethodOwnedTypeService;
-  /** Names each model's Param form, re-exported beside the model (TS-2, OD-64). */
-  typePositionService: TypePositionService;
+  /** Names the types each resource's file exports, which the index files re-export. */
+  resourceNamespaceService: ResourceNamespaceService;
 }

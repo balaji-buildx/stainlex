@@ -115,6 +115,22 @@ describe('UnhonouredKeyReportService', () => {
     expect(diagnostic?.message).toContain('phase 4');
   });
 
+  it('an enabled target without a writer raises its Warning, and a typo inside it raises Config/UndocumentedKey with a suggestion (F20)', () => {
+    const diagnostics = reportFixture('python-enabled-unknown-key.yml', ['typescript', 'python']);
+
+    expect(summarise(diagnostics)).toEqual([
+      ['Config/NotYetHonoured', DiagnosticSeverity.warning, 'targets.python'],
+      ['Config/UndocumentedKey', DiagnosticSeverity.warning, 'targets.python.optoins'],
+    ]);
+    expect(diagnostics[1]?.fix).toBe('Did you mean targets.python.options?');
+  });
+
+  it('a valid inner key of an enabled target without a writer raises nothing beyond the target Warning (F20)', () => {
+    expect(
+      summarise(reportFixture('python-enabled-valid-key.yml', ['typescript', 'python'])),
+    ).toEqual([['Config/NotYetHonoured', DiagnosticSeverity.warning, 'targets.python']]);
+  });
+
   it('targets.python.skip true raises no target Warning', () => {
     expect(reportFixture('python-skipped.yml', ['typescript'])).toEqual([]);
   });
@@ -153,17 +169,12 @@ describe('UnhonouredKeyReportService', () => {
     ]);
   });
 
-  it('only the README keys no writer renders yet raise Config/NotYetHonoured: a slot key it does not read and example_types (F34, tasks 132 and 133a)', () => {
+  it('only the README keys no writer renders yet raise Config/NotYetHonoured: a slot key it does not read and example_types (F34, tasks 132, 133a and 233)', () => {
     expect(summarise(reportFixture('readme-carried-keys.yml'))).toEqual([
       [
         'Config/NotYetHonoured',
         DiagnosticSeverity.error,
         'readme.example_requests.retries.assign_to',
-      ],
-      [
-        'Config/NotYetHonoured',
-        DiagnosticSeverity.error,
-        'readme.example_requests.streaming.assign_to',
       ],
       ['Config/NotYetHonoured', DiagnosticSeverity.error, 'readme.example_types'],
     ]);

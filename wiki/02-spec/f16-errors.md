@@ -1,7 +1,7 @@
 ---
 id: F16
 title: Error hierarchy
-status: in-progress
+status: built
 area: runtime
 phase: 1
 depends_on: [F10, F12]
@@ -179,3 +179,5 @@ config key: Stainless had no knobs for the hierarchy.
 
 **Depends on:** [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md)
 **Applies:** [P2, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 4 pass as the conformance scenarios `f16-acceptance-1` to `-4` (`errors` row), in the M2b and M2c proof runs. Nothing the page owns is open.

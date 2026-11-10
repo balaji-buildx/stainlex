@@ -1,25 +1,18 @@
-import type {
-  IConformanceDirectories,
-  ILoadedScenario,
-  IScenarioResult,
-  IScenarioRunContext,
-} from '@stainlex/conformance';
+import type { ILoadedScenario, IScenarioResult, IScenarioRunContext } from '@stainlex/conformance';
 import type { IConformanceDriver } from '@stainlex/writer-kit';
 
 import type { IBuildRequest } from './i-build-request.js';
 import type { IBuildWithModel } from './i-build-with-model.js';
 import type { IChildProcessOutcome } from './i-child-process-outcome.js';
 import type { IChildProcessRequest } from './i-child-process-request.js';
+import type { IFixtureDirectories } from './i-fixture-directories.js';
 
 /**
  * The collaborators of `ConformanceRunnerService`, grouped so the constructor stays within the
  * parameter cap (unconfirmed name). Its fixture and built-fixture directories are the run's
  * `IConformanceDirectories`; the scenarios directory is read by `loadScenarios`.
  */
-export interface IConformanceRunnerParts extends Pick<
-  IConformanceDirectories,
-  'fixturesDirectory' | 'builtFixturesDirectory'
-> {
+export interface IConformanceRunnerParts extends IFixtureDirectories {
   /** Builds one fixture's SDK through the pipeline and returns the model it wrote from. */
   buildWithModel: (request: IBuildRequest) => Promise<IBuildWithModel>;
   /** Loads every scenario, sorted by path. */

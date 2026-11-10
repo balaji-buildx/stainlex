@@ -17,10 +17,12 @@ import type { IMessageCreateBody } from '../interfaces/i-message-create-body.js'
 import type { IPlannedCase } from '../interfaces/i-planned-case.js';
 import type { IRefuseCase } from '../interfaces/i-refuse-case.js';
 import type { ISurfaceCase } from '../interfaces/i-surface-case.js';
+import type { ISurfaceDiffCase } from '../interfaces/i-surface-diff-case.js';
 import type { ISurfaceExpectation } from '../interfaces/i-surface-expectation.js';
 import type { IWireCase } from '../interfaces/i-wire-case.js';
 import type { ParityCase } from '../parity-case.js';
 import { perRequestHeaderName } from '../wire-comparison.js';
+import { surfaceClassificationRules } from './surface-classification.js';
 
 /** A model id the spec's examples use. Prism answers with the static example whatever the id. */
 const modelId = 'claude-opus-4-6';
@@ -345,7 +347,6 @@ const laterWireCases: readonly IWireCase[] = [
     ...retrieveCalls(),
     id: 'wire.models.retrieve.auth-headers',
     dueAt: Milestone.m2,
-    needsRealConfig: true,
     aspects: [WireAspect.authHeaders],
   },
   {
@@ -353,7 +354,6 @@ const laterWireCases: readonly IWireCase[] = [
     ...retrieveCalls(),
     id: 'wire.models.retrieve.api-headers',
     dueAt: Milestone.m2,
-    needsRealConfig: true,
     aspects: [WireAspect.apiHeaders],
   },
   {
@@ -632,6 +632,41 @@ export const compileCase: ICompileCase = {
 };
 
 /**
+ * Output parity check 2 (M3 design §3.1; parity gate plan, planned since M0): the public surface of
+ * `@anthropic-ai/sdk` 0.85.0 against the SDK built from the full derivation, each difference classed
+ * by `surface-classification.ts`. Two cases read one measurement.
+ *
+ * - `surface.check-2-classed-list`, due now: no difference is unclassed and the classed list equals
+ *   the committed `surface-differences.json`, so CI guards the list from M2 on, on every OS.
+ * - `surface.check-2-diff`: no *fix* row remains and F21 acceptance 3's checklist holds. Planned
+ *   for M3, it is due at M2 since ruling OM-13 left no *fix* row (Task 223d), so it guards the list.
+ */
+const surfaceDiffCases: readonly ISurfaceDiffCase[] = [
+  {
+    id: 'surface.check-2-classed-list',
+    kind: ParityCaseKind.surface,
+    dueAt: Milestone.m2,
+    needsRealConfig: false,
+    check: SurfaceCheck.publicSurfaceDiff,
+    config: 'compile.stainless.yml',
+    referencePackage: '@anthropic-ai/sdk',
+    rules: surfaceClassificationRules,
+    differencesFile: 'surface-differences.json',
+  },
+  {
+    id: 'surface.check-2-diff',
+    kind: ParityCaseKind.surface,
+    dueAt: Milestone.m2,
+    needsRealConfig: false,
+    check: SurfaceCheck.publicSurfaceParity,
+    config: 'compile.stainless.yml',
+    referencePackage: '@anthropic-ai/sdk',
+    rules: surfaceClassificationRules,
+    differencesFile: 'surface-differences.json',
+  },
+];
+
+/**
  * Later cases whose check cannot be written yet. Each always fails, and is replaced by a real case
  * when its milestone builds what it names.
  */
@@ -642,13 +677,6 @@ const plannedCases: readonly IPlannedCase[] = [
     dueAt: Milestone.m3,
     needsRealConfig: false,
     plannedWork: 'a wire case for each of the 33 methods in api.md, with the full derived config',
-  },
-  {
-    id: 'surface.check-2-diff',
-    kind: ParityCaseKind.surface,
-    dueAt: Milestone.m3,
-    needsRealConfig: false,
-    plannedWork: 'output parity check 2: a diff of the public surfaces of both SDKs',
   },
 ];
 
@@ -668,5 +696,6 @@ export const parityCases: readonly ParityCase[] = [
   ...m2bStreamingCases,
   ...m1SurfaceCases,
   compileCase,
+  ...surfaceDiffCases,
   ...plannedCases,
 ];

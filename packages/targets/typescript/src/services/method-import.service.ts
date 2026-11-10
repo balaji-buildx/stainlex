@@ -8,8 +8,11 @@ import {
 
 import { resolveAcceptMediaType } from '../constants/accept-media-type.constant.js';
 import { resolveContentTypeMediaType } from '../constants/content-type-media-type.constant.js';
+import { hasModeAliases } from '../constants/params-argument.constant.js';
 import { findPathTransportOption } from '../constants/path-transport.constant.js';
+import { toModuleAlias } from '../constants/resource-file-paths.constant.js';
 import { isStreamReturned } from '../constants/streaming-method.constant.js';
+import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
@@ -106,6 +109,38 @@ export class MethodImportService {
         ? [this.importFrom(fromPath, 'src/internal/decoders/jsonl.ts', ['JSONLDecoder'])]
         : []),
     ];
+  }
+
+  /**
+   * Imports resource modules as namespaces, each named by `toModuleAlias`: every child resource's
+   * file (`* as BatchesAPI from './messages/batches'`), then the file itself when one of its methods
+   * re-declares its mode types through it, as AN's `messages.ts` imports
+   * `* as MessagesAPI from './messages'` (AN-M2b 10).
+   *
+   * @param filePath - the importing file.
+   * @param className - the file's resource class name, or `TopLevel` for `top-level.ts`.
+   * @param children - the resource's written sub-resources; none for `top-level.ts`.
+   * @param methods - the file's written methods.
+   * @returns the imports; the self import only when a method is dual-mode (`hasModeAliases`).
+   */
+  buildModuleImports(
+    filePath: string,
+    className: string,
+    children: readonly IResourceLocation[],
+    methods: readonly IMethodModel[],
+  ): ITypeScriptImport[] {
+    return [
+      ...children.map((child) => this.importModule(filePath, child.filePath, child.className)),
+      ...(methods.some(hasModeAliases) ? [this.importModule(filePath, filePath, className)] : []),
+    ];
+  }
+
+  /** Imports one resource module as the namespace `toModuleAlias` names. */
+  private importModule(fromPath: string, toPath: string, className: string): ITypeScriptImport {
+    return this.sourceFileRendererService.buildNamespaceImport(
+      this.resourceLayoutService.toModuleSpecifier(fromPath, toPath),
+      toModuleAlias(className),
+    );
   }
 
   /** Imports the runtime's `Uploadable` type, which a file parameter is written as (F15). */

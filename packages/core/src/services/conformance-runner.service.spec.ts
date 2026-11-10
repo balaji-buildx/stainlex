@@ -1,6 +1,14 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { isAbsolute, join, relative } from 'node:path';
+import { isAbsolute, join, relative, sep } from 'node:path';
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
 
 import {
@@ -12,7 +20,7 @@ import {
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import type { IConformanceDriver } from '@stainlex/writer-kit';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { auditedContractRows } from '../constants/audited-contract-rows.constant.js';
 import { resolveConformanceConcurrency } from '../constants/conformance-concurrency.constant.js';
@@ -27,6 +35,7 @@ import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome
 import type { IChildProcessRequest } from '../interfaces/i-child-process-request.js';
 import { ConformanceRuntimeInvalidException } from '../exceptions/conformance-runtime-invalid.exception.js';
 import type { IConformanceReport } from '../interfaces/i-conformance-report.js';
+import type { IConformanceRequest } from '../interfaces/i-conformance-request.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
 import { buildAcmeSdkModel } from './acme-model.spec-support.js';
 import { ConformanceRunnerService } from './conformance-runner.service.js';
@@ -61,6 +70,17 @@ const fakeDriver: IConformanceDriver = {
   files: () => [{ path: 'conformance/src/driver.js', content: '// the driver\n' }],
   runCommand: (directory) => ({ command: join(directory, 'build', 'driver.js'), args: [] }),
 };
+
+/** An unfiltered run of the `fake` target on stainlex's own Node, in the shared directories. */
+const unfilteredRequest: IConformanceRequest = {
+  target: 'fake',
+  scenarioPatterns: null,
+  runtime: null,
+  isIsolated: false,
+};
+
+/** The same run, isolated in its own run directory (OD-68(b)). */
+const isolatedRequest: IConformanceRequest = { ...unfilteredRequest, isIsolated: true };
 
 /**
  * A scenario as the loader returns it.
@@ -154,6 +174,7 @@ function runOnRuntime(
     target: 'fake',
     scenarioPatterns: null,
     runtime,
+    isIsolated: false,
   });
 }
 
@@ -218,6 +239,7 @@ describe('ConformanceRunnerService', () => {
       target: 'fake',
       scenarioPatterns: ['*'],
       runtime: null,
+      isIsolated: false,
     });
 
     expect(recorded.builds.map((request) => request.startDirectory)).toEqual([
@@ -278,11 +300,7 @@ describe('ConformanceRunnerService', () => {
       buildWithModel: () => Promise.resolve({ outcome: failingOutcome, model: null }),
     });
 
-    const running = new ConformanceRunnerService(parts).run({
-      target: 'fake',
-      scenarioPatterns: null,
-      runtime: null,
-    });
+    const running = new ConformanceRunnerService(parts).run(unfilteredRequest);
 
     await expect(running).rejects.toThrow(ConformanceFixtureBuildException);
     await expect(running).rejects.toThrow(
@@ -302,11 +320,7 @@ describe('ConformanceRunnerService', () => {
         }),
     });
 
-    const running = new ConformanceRunnerService(parts).run({
-      target: 'fake',
-      scenarioPatterns: null,
-      runtime: null,
-    });
+    const running = new ConformanceRunnerService(parts).run(unfilteredRequest);
 
     await expect(running).rejects.toThrow(
       "The conformance fixture 'basic' did not build: the driver compile exited with code 2: driver.ts(1,1): error TS2307 first\n…",
@@ -323,11 +337,7 @@ describe('ConformanceRunnerService', () => {
         }),
     });
 
-    const running = new ConformanceRunnerService(parts).run({
-      target: 'fake',
-      scenarioPatterns: null,
-      runtime: null,
-    });
+    const running = new ConformanceRunnerService(parts).run(unfilteredRequest);
 
     await expect(running).rejects.toThrow(ConformanceStoppedException);
   });
@@ -340,6 +350,7 @@ describe('ConformanceRunnerService', () => {
         target: 'cobol',
         scenarioPatterns: null,
         runtime: null,
+        isIsolated: false,
       }),
     ).rejects.toThrow(ConformanceDriverMissingException);
     expect(recorded.builds).toEqual([]);
@@ -353,11 +364,7 @@ describe('ConformanceRunnerService', () => {
       writeFileSync(join(fixtureRoot, directory, 'stale.txt'), 'from the last run');
     }
 
-    await new ConformanceRunnerService(parts).run({
-      target: 'fake',
-      scenarioPatterns: null,
-      runtime: null,
-    });
+    await new ConformanceRunnerService(parts).run(unfilteredRequest);
 
     expect(existsSync(join(fixtureRoot, 'conformance', 'stale.txt'))).toBe(false);
     expect(existsSync(join(fixtureRoot, 'build', 'stale.txt'))).toBe(false);
@@ -384,11 +391,7 @@ describe('ConformanceRunnerService', () => {
       },
     });
 
-    const report = await new ConformanceRunnerService(parts).run({
-      target: 'fake',
-      scenarioPatterns: null,
-      runtime: null,
-    });
+    const report = await new ConformanceRunnerService(parts).run(unfilteredRequest);
 
     expect(resolveConformanceConcurrency(3)).toBe(2);
     expect(mostRunning).toBe(2);
@@ -411,11 +414,7 @@ describe('ConformanceRunnerService', () => {
       },
     });
 
-    const report = await new ConformanceRunnerService(parts).run({
-      target: 'fake',
-      scenarioPatterns: null,
-      runtime: null,
-    });
+    const report = await new ConformanceRunnerService(parts).run(unfilteredRequest);
 
     expect(report.results.map((result) => result.id)).toEqual(['a', 'b', 'c', 'd']);
   });
@@ -431,6 +430,7 @@ describe('ConformanceRunnerService', () => {
       target: 'fake',
       scenarioPatterns: ['retries/*'],
       runtime: null,
+      isIsolated: false,
     });
 
     expect(report.results.map((result) => `${result.row}/${result.id}`)).toEqual([
@@ -454,14 +454,25 @@ describe('ConformanceRunnerService', () => {
       target: 'fake',
       scenarioPatterns: ['retry-*', 'timeouts/slow', 'slow'],
       runtime: null,
+      isIsolated: false,
     });
 
     expect(report.results.map((result) => result.id)).toEqual(['retry-count', 'slow']);
     await expect(
-      runner.run({ target: 'fake', scenarioPatterns: ['*backoff'], runtime: null }),
+      runner.run({
+        target: 'fake',
+        scenarioPatterns: ['*backoff'],
+        runtime: null,
+        isIsolated: false,
+      }),
     ).resolves.toMatchObject({ results: [{ id: 'backoff' }] });
     await expect(
-      runner.run({ target: 'fake', scenarioPatterns: ['retries*'], runtime: null }),
+      runner.run({
+        target: 'fake',
+        scenarioPatterns: ['retries*'],
+        runtime: null,
+        isIsolated: false,
+      }),
     ).rejects.toThrow(ScenarioPatternUnmatchedException);
   });
 
@@ -475,6 +486,7 @@ describe('ConformanceRunnerService', () => {
       target: 'fake',
       scenarioPatterns: ['missing', 'second', 'gone/*', 'missing'],
       runtime: null,
+      isIsolated: false,
     });
 
     await expect(running).rejects.toThrow(ScenarioPatternUnmatchedException);
@@ -492,11 +504,7 @@ describe('ConformanceRunnerService', () => {
       createLoadedScenario('harness-1', 'basic'),
     ]);
 
-    const report = await new ConformanceRunnerService(parts).run({
-      target: 'fake',
-      scenarioPatterns: null,
-      runtime: null,
-    });
+    const report = await new ConformanceRunnerService(parts).run(unfilteredRequest);
 
     expect(report.results.every((result) => result.isPassed)).toBe(true);
     expect(report.uncoveredRows).toEqual([ContractRow.webhooks]);
@@ -517,11 +525,12 @@ describe('ConformanceRunnerService', () => {
     });
     const runner = new ConformanceRunnerService(parts);
 
-    const unfiltered = await runner.run({ target: 'fake', scenarioPatterns: null, runtime: null });
+    const unfiltered = await runner.run(unfilteredRequest);
     const filtered = await runner.run({
       target: 'fake',
       scenarioPatterns: ['client/*'],
       runtime: null,
+      isIsolated: false,
     });
 
     expect(auditedContractRows).toHaveLength(12);
@@ -548,6 +557,7 @@ describe('ConformanceRunnerService', () => {
       target: 'fake',
       scenarioPatterns: ['*'],
       runtime: executable,
+      isIsolated: false,
     });
 
     expect(report.runtime).toBe('bun 1.2.19');
@@ -579,6 +589,9 @@ describe('ConformanceRunnerService', () => {
 
   it('a relative --runtime is resolved once, and the probe and the scenarios get the absolute path', async () => {
     const executable = createRuntimeFile(temporaryRoot, 'relative');
+    // The working directory is the temporary root: the repository's may be on another drive than
+    // the temp directory (a Windows runner), where no relative path reaches the runtime.
+    const workingDirectory = vi.spyOn(process, 'cwd').mockReturnValue(temporaryRoot);
     const relativePath = relative(process.cwd(), executable);
     const { parts, recorded } = createParts([createLoadedScenario('first', 'basic')], {
       runChildProcess: (request) => {
@@ -587,11 +600,9 @@ describe('ConformanceRunnerService', () => {
       },
     });
 
-    const report = await new ConformanceRunnerService(parts).run({
-      target: 'fake',
-      scenarioPatterns: ['*'],
-      runtime: relativePath,
-    });
+    const report = await new ConformanceRunnerService(parts)
+      .run({ target: 'fake', scenarioPatterns: ['*'], runtime: relativePath, isIsolated: false })
+      .finally(() => workingDirectory.mockRestore());
 
     expect(isAbsolute(relativePath)).toBe(false);
     expect(report.runtime).toBe('relative 3.0.0');
@@ -612,4 +623,118 @@ describe('ConformanceRunnerService', () => {
       expect(recorded.compiles).toEqual([]);
     },
   );
+});
+
+describe('ConformanceRunnerService, an isolated run (OD-68(b))', () => {
+  const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-conformance-isolated-'));
+  const fixturesDirectory = join(temporaryRoot, 'fixtures');
+  const builtFixturesDirectory = join(temporaryRoot, '.fixtures');
+  let model: ISdkModel;
+
+  beforeAll(async () => {
+    model = await buildAcmeSdkModel();
+    for (const fixture of ['basic', 'other']) {
+      mkdirSync(join(fixturesDirectory, fixture, '.stainless'), { recursive: true });
+      writeFileSync(join(fixturesDirectory, fixture, 'stainless.yml'), `# ${fixture}\n`);
+    }
+  });
+
+  afterAll(() => {
+    rmSync(temporaryRoot, { recursive: true, force: true });
+  });
+
+  /**
+   * Parts over the shared fixtures, whose build checks the fixture's config was copied first.
+   *
+   * @param scenarios - what the loader returns.
+   * @param isBuildFailing - whether every build fails.
+   * @returns the parts and what they record.
+   */
+  function createIsolatedParts(scenarios: ILoadedScenario[], isBuildFailing = false): IFakeParts {
+    const recorded: IRecorded = { builds: [], compiles: [], contexts: [] };
+    const parts: IConformanceRunnerParts = {
+      buildWithModel: (request) => {
+        recorded.builds.push(request);
+        expect(existsSync(join(request.startDirectory, 'stainless.yml'))).toBe(true);
+        return Promise.resolve({
+          outcome: { ...passingOutcome, isFailing: isBuildFailing },
+          model,
+        });
+      },
+      loadScenarios: () => Promise.resolve(scenarios),
+      runScenario: (loaded, context) => {
+        recorded.contexts.push(context);
+        return Promise.resolve(toPassedResult(loaded));
+      },
+      runChildProcess: (request) => {
+        recorded.compiles.push(request);
+        return Promise.resolve(passingChildOutcome);
+      },
+      resolveInstalledPath: (_target, specifier) => join('/installed', specifier),
+      drivers: [fakeDriver],
+      fixturesDirectory,
+      builtFixturesDirectory,
+      cpuCount: 8,
+      compileTimeoutMs: 1_000,
+    };
+    return { parts, recorded };
+  }
+
+  it('builds each fixture from its copy in a fresh run directory under the built fixtures, and removes it after', async () => {
+    const { parts, recorded } = createIsolatedParts([
+      createLoadedScenario('first', 'basic'),
+      createLoadedScenario('second', 'other'),
+    ]);
+
+    const report = await new ConformanceRunnerService(parts).run({
+      target: 'fake',
+      scenarioPatterns: ['*'],
+      runtime: null,
+      isIsolated: true,
+    });
+
+    const runDirectory = relative(builtFixturesDirectory, recorded.builds[0]?.startDirectory ?? '')
+      .split(sep)
+      .at(0);
+    expect(runDirectory).toMatch(/^run-/);
+    const runRoot = join(builtFixturesDirectory, runDirectory ?? '');
+    expect(recorded.builds.map((request) => request.startDirectory)).toEqual([
+      join(runRoot, 'fixtures', 'basic'),
+      join(runRoot, 'fixtures', 'other'),
+    ]);
+    expect(recorded.compiles.map((request) => request.cwd)).toEqual([
+      join(runRoot, '.fixtures', 'basic'),
+      join(runRoot, '.fixtures', 'other'),
+    ]);
+    expect(recorded.contexts.map((context) => context.fixtureDirectory)).toEqual([
+      join(runRoot, '.fixtures', 'basic'),
+      join(runRoot, '.fixtures', 'other'),
+    ]);
+    expect(report.isFailing).toBe(false);
+    expect(existsSync(runRoot)).toBe(false);
+    expect(existsSync(join(builtFixturesDirectory, 'basic'))).toBe(false);
+  });
+
+  it('two isolated runs never share a run directory', async () => {
+    const first = createIsolatedParts([createLoadedScenario('first', 'basic')]);
+    const second = createIsolatedParts([createLoadedScenario('first', 'basic')]);
+
+    await Promise.all([
+      new ConformanceRunnerService(first.parts).run(isolatedRequest),
+      new ConformanceRunnerService(second.parts).run(isolatedRequest),
+    ]);
+
+    expect(first.recorded.builds[0]?.startDirectory).not.toBe(
+      second.recorded.builds[0]?.startDirectory,
+    );
+  });
+
+  it('a fixture that fails to build still has its run directory removed', async () => {
+    const { parts } = createIsolatedParts([createLoadedScenario('first', 'basic')], true);
+
+    await expect(new ConformanceRunnerService(parts).run(isolatedRequest)).rejects.toThrow(
+      ConformanceFixtureBuildException,
+    );
+    expect(readdirSync(builtFixturesDirectory)).toEqual([]);
+  });
 });

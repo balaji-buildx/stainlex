@@ -4,6 +4,7 @@ import type { OptionTransportService } from '../services/option-transport.servic
 import type { ResourceFileService } from '../services/resource-file.service.js';
 import type { ResourceLayoutService } from '../services/resource-layout.service.js';
 import type { ResourceMethodService } from '../services/resource-method.service.js';
+import type { ResourceNamespaceService } from '../services/resource-namespace.service.js';
 import type { ResourceTypeDeclarationService } from '../services/resource-type-declaration.service.js';
 import type { WebhookMethodService } from '../services/webhook-method.service.js';
 import type { WebSocketFileService } from '../services/web-socket-file.service.js';
@@ -22,6 +23,8 @@ export interface IResourceServices {
   methodTypeDeclarationService: MethodTypeDeclarationService;
   /** Writes a resource's file. */
   resourceFileService: ResourceFileService;
+  /** Names the types each resource's file exports, which the index files re-export too. */
+  resourceNamespaceService: ResourceNamespaceService;
   /** Writes a resource's WebSocket class files, and lists what they cannot be written with. */
   webSocketFileService: WebSocketFileService;
   /** Writes a resource's webhook-unwrap methods, and lists what they cannot be written with. */

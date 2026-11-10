@@ -6,11 +6,21 @@ import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
-import { paginationFilePath, topLevelFilePath } from '../constants/resource-file-paths.constant.js';
+import {
+  paginationFilePath,
+  toModuleAlias,
+  topLevelFilePath,
+} from '../constants/resource-file-paths.constant.js';
 import { isFileArgumentSent, isFileSent } from '../constants/upload-writing.constant.js';
 
 /** The client file, which imports the types of the methods that sit on the client. */
 const clientFilePath = 'src/client.ts';
+
+/**
+ * The class name `top-level.ts` is aliased by when it imports itself for a dual-mode client
+ * method's mode aliases (`TopLevelAPI`); UNCONFIRMED, no Stainless SDK shows such a method.
+ */
+const topLevelClassName = 'TopLevel';
 
 /**
  * Builds each written resource's file, the models-only files and `src/resources/top-level.ts`, in
@@ -21,7 +31,9 @@ const clientFilePath = 'src/client.ts';
  * response types, then their params types, then its websocket method's event and query types (F14) and its
  * webhook-unwrap methods' event unions (F17),
  * then a `declare namespace` re-exporting those types under
- * the class name. The class carries one property per written sub-resource
+ * the class name, and each written sub-resource's class and types, which the class is also given
+ * (`Accounts.Cards = CardsAPI.Cards;`), both written by `ResourceNamespaceService`. The class
+ * carries one property per written sub-resource
  * (`cards: CardsAPI.Cards = new CardsAPI.Cards(this._client)`) before its methods, and the
  * resource's description and deprecation as its doc comment. An alias method reuses its target's
  * types, so they are declared once, by the target.
@@ -58,7 +70,11 @@ export class ResourceFileService {
     const children = this.parts.resourceLayoutService.listChildren(location, locations);
     const typeDeclarations = [
       ...this.parts.resourceTypeDeclarationService.buildModelDeclarations(location.names, model),
-      ...this.parts.resourceTypeDeclarationService.buildMethodTypeDeclarations(methods, model),
+      ...this.parts.resourceTypeDeclarationService.buildMethodTypeDeclarations(
+        methods,
+        model,
+        toModuleAlias(location.className),
+      ),
       ...this.parts.methodOwnedTypeService.buildMethodOwnedTypeDeclarations(location, model),
     ];
     return {
@@ -78,30 +94,19 @@ export class ResourceFileService {
         ]),
         ...methodImportService.buildUploadImports(filePath, methods, isFileSent(methods)),
         ...methodImportService.buildStreamImports(filePath, methods),
-        ...this.buildPageImports(filePath, methods, model),
-        ...children.map((child) =>
-          this.parts.sourceFileRendererService.buildNamespaceImport(
-            this.parts.resourceLayoutService.toModuleSpecifier(filePath, child.filePath),
-            `${child.className}API`,
-          ),
-        ),
+        ...this.buildPageImports(filePath, methods, model, true),
+        ...methodImportService.buildModuleImports(filePath, location.className, children, methods),
         ...this.buildUsedModelImports(location, methods, model),
       ],
       declarations: [
         this.buildClassDeclaration(location, children, methods, model),
         ...typeDeclarations,
-        this.buildNamespaceDeclaration(
-          location.className,
-          typeDeclarations
-            // No namespace is re-exported: neither a nested-type one nor the `declare namespace` of
-            // a spread body's variants (`MethodTypeDeclarationService.buildSpreadParams`), whose
-            // type alias of the same name is.
-            .filter(
-              ({ kind }) =>
-                kind !== TypeScriptDeclarationKind.typeNamespace &&
-                kind !== TypeScriptDeclarationKind.namespace,
-            )
-            .map((declaration) => declaration.name),
+        ...this.parts.resourceNamespaceService.buildSubresourceAssignments(location, children),
+        this.parts.resourceNamespaceService.buildNamespaceDeclaration(
+          location,
+          typeDeclarations,
+          children,
+          model,
         ),
       ],
     };
@@ -170,17 +175,22 @@ export class ResourceFileService {
   /**
    * Builds `src/resources/top-level.ts`: the types of the methods that sit on the client.
    *
+   * @remarks
+   * The file is written even when no client method has a type of its own, empty, as the reference
+   * SDK has it (AN-M3 7; UNCONFIRMED whether Stainless always writes it: one data point).
+   *
    * @param model - the SDK model.
-   * @returns the file, or `null` when no written client method has a type of its own.
+   * @returns the file; with no declarations when no written client method has a type of its own.
    */
-  buildTopLevelFile(model: ISdkModel): ITypeScriptSourceFile | null {
+  buildTopLevelFile(model: ISdkModel): ITypeScriptSourceFile {
     const methods = this.parts.resourceLayoutService.listWrittenMethods(model.client.methods);
     const declarations = this.parts.resourceTypeDeclarationService.buildMethodTypeDeclarations(
       methods,
       model,
+      toModuleAlias(topLevelClassName),
     );
     if (declarations.length === 0) {
-      return null;
+      return { path: topLevelFilePath, imports: [], declarations: [] };
     }
     return {
       path: topLevelFilePath,
@@ -189,6 +199,12 @@ export class ResourceFileService {
           ? [this.parts.methodImportService.importUploadable(topLevelFilePath)]
           : []),
         ...this.buildPageClassImports(topLevelFilePath, methods, model),
+        ...this.parts.methodImportService.buildModuleImports(
+          topLevelFilePath,
+          topLevelClassName,
+          [],
+          methods,
+        ),
         ...this.buildModelImports(
           topLevelFilePath,
           this.parts.resourceTypeDeclarationService.listUsedModelNames(null, methods, model),
@@ -218,7 +234,7 @@ export class ResourceFileService {
         isFileArgumentSent(methods),
       ),
       ...methodImportService.buildStreamImports(clientFilePath, methods),
-      ...this.buildPageImports(clientFilePath, methods, model),
+      ...this.buildPageImports(clientFilePath, methods, model, false),
       ...(typeNames.length === 0
         ? []
         : [
@@ -240,18 +256,22 @@ export class ResourceFileService {
   }
 
   /**
-   * Imports, as types, the page classes the page aliases of a file name (F13): `top-level.ts` has
-   * no class that calls them, so it needs only the types. None when no method has an alias.
+   * Imports, as types, the page classes the page aliases of a file name and the page params its
+   * params types extend (F13): `top-level.ts` has no class that calls them, so it needs only the
+   * types. None when no method has an alias or page params.
    */
   private buildPageClassImports(
     fromPath: string,
     methods: readonly IMethodModel[],
     model: ISdkModel,
   ): ITypeScriptImport[] {
-    const pageClassNames = this.parts.resourceMethodService.listPageClassNames(
-      methods.filter(({ pagination }) => pagination?.hasPageAlias === true),
-      model,
-    );
+    const pageClassNames = [
+      ...this.parts.resourceMethodService.listPageClassNames(
+        methods.filter(({ pagination }) => pagination?.hasPageAlias === true),
+        model,
+      ),
+      ...this.parts.pageParamsService.listPageParamsNames(methods, model),
+    ];
     return pageClassNames.length === 0
       ? []
       : [
@@ -268,13 +288,18 @@ export class ResourceFileService {
 
   /**
    * Imports what paginated methods return (F13): `PagePromise` from the runtime, and their page
-   * classes from `src/pagination.ts`. None when no method of the file is paginated.
+   * classes from `src/pagination.ts`, beside, when the file declares the methods' params types,
+   * the page params they extend, as types. None when no method of the file is paginated.
    */
   private buildPageImports(
     fromPath: string,
     methods: readonly IMethodModel[],
     model: ISdkModel,
+    isParamsDeclared: boolean,
   ): ITypeScriptImport[] {
+    const pageParamsNames = isParamsDeclared
+      ? this.parts.pageParamsService.listPageParamsNames(methods, model)
+      : [];
     const pageClassNames = this.parts.resourceMethodService.listPageClassNames(methods, model);
     return pageClassNames.length === 0
       ? []
@@ -282,7 +307,10 @@ export class ResourceFileService {
           this.parts.methodImportService.importFrom(fromPath, 'src/core/pagination.ts', [
             'PagePromise',
           ]),
-          this.parts.methodImportService.importFrom(fromPath, paginationFilePath, pageClassNames),
+          this.parts.methodImportService.importFrom(fromPath, paginationFilePath, [
+            ...pageClassNames,
+            ...pageParamsNames.map((name) => `type ${name}`),
+          ]),
         ];
   }
 
@@ -350,26 +378,6 @@ export class ResourceFileService {
         ),
         ...this.parts.webhookMethodService.buildMethodMembers(location, model),
       ],
-      initializer: null,
-    };
-  }
-
-  /**
-   * Declares the namespace that re-exports the resource's types under its class name, so
-   * `Accounts.Account` names the same type as `Account`.
-   */
-  private buildNamespaceDeclaration(
-    className: string,
-    typeNames: readonly string[],
-  ): ITypeScriptDeclaration {
-    const exported = typeNames.map((typeName) => `type ${typeName} as ${typeName}`).join(', ');
-    return {
-      kind: TypeScriptDeclarationKind.namespace,
-      name: className,
-      isExported: true,
-      docComment: null,
-      heritage: null,
-      members: [{ docComment: null, code: `export { ${exported} };` }],
       initializer: null,
     };
   }

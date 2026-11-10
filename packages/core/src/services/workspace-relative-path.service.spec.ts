@@ -21,8 +21,12 @@ import { WorkspaceRelativePathService } from './workspace-relative-path.service.
 
 const service = new WorkspaceRelativePathService();
 
-/** The workspace root of most cases, absolute and POSIX on the platform running the spec. */
-const parentOfRoot = process.platform === 'win32' ? 'C:/work' : '/work';
+/**
+ * The workspace root of most cases, absolute and POSIX on the platform running the spec. Its parent
+ * is asserted absent from rewritten messages, so it must not occur in their fixed text: `/work`
+ * did, in `.stainless/workspace.json`.
+ */
+const parentOfRoot = process.platform === 'win32' ? 'C:/projects' : '/projects';
 const root = `${parentOfRoot}/acme`;
 
 /** A scope rooted at `root` that knows the workspace's config, spec and output path. */

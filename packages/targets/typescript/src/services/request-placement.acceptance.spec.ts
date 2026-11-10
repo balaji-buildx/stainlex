@@ -258,6 +258,7 @@ interface IGeneratedClient {
     | 'search'
     | 'tag'
     | 'delete'
+    | 'archive'
     | 'dryBatch'
     | 'profile'
     | 'lookup'
@@ -639,9 +640,15 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
   it('names a renamed positional path parameter by its SDK name in the signature and the path (40-R1)', async () => {
     const files = await typeScriptWriter.write(await buildModel(), context);
     const items = contentOf(files, 'src/resources/items.ts');
+    const client = await startClient();
+
+    await client.items.archive('a/b');
 
     expect(items).toContain('archive(id: string, options?: RequestOptions): APIPromise<void> {');
     expect(items).toMatch(/`\/items\/\$\{encodeURIComponent\(id\)\}\/archive`/);
+    expect(stubServer.received).toEqual([
+      { method: 'POST', url: '/items/a%2Fb/archive', body: null },
+    ]);
   });
 
   it('writes a positional header parameter as a local sent through buildHeaders', async () => {

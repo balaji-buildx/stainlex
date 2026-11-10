@@ -1,0 +1,71 @@
+import type { SurfaceDifferenceAspect } from '../enums/surface-difference-aspect.enum.js';
+import type { SurfaceDifferenceClass } from '../enums/surface-difference-class.enum.js';
+import type { SurfaceDifferenceSide } from '../enums/surface-difference-side.enum.js';
+import type { ISurfaceRuleAlternative } from './i-surface-rule-alternative.js';
+import type { ISurfaceTextRewrite } from './i-surface-text-rewrite.js';
+
+/**
+ * One entry of a reference's committed rationale table: which surface differences it classes, as
+ * what, why, and who owns them. A difference takes the first rule that matches it; a difference no
+ * rule matches is unclassified and fails the surface diff case.
+ *
+ * @remarks
+ * Every condition given must hold. A rule with no condition matches nothing, so a rule can never
+ * class every row by accident.
+ */
+export interface ISurfaceClassificationRule {
+  /** A stable name, quoted in the committed difference list. */
+  id: string;
+  /** The class the rule gives. */
+  differenceClass: SurfaceDifferenceClass;
+  /** Why the rows it matches have that class, with the source that says so. */
+  reason: string;
+  /** Who removes the rows: a task, a feature or a phase. */
+  owner: string;
+  /** The aspects it matches; any aspect when absent. */
+  aspects?: readonly SurfaceDifferenceAspect[];
+  /** Matches the difference's symbol. */
+  symbolPattern?: RegExp;
+  /** Matches the module the reference (else the generated SDK) declares the symbol in. */
+  modulePattern?: RegExp;
+  /** Matches the reference's value, else the generated value. */
+  valuePattern?: RegExp;
+  /**
+   * Matches the generated value only; a difference with none does not match. It lets a rule claim a
+   * row only while the generated side still shows its cause, so the row moves on to the next rule once
+   * that cause is fixed.
+   */
+  generatedValuePattern?: RegExp;
+  /**
+   * Matches the side whose value the difference holds: a symbol only the reference has, only the
+   * generated SDK has, or both have with different values. Any side when absent.
+   */
+  side?: SurfaceDifferenceSide;
+  /**
+   * Matches a name only the real Stainless config gives: the row is absent on the generated side,
+   * its last name is one the reference's `api.md` lists but no spec component names (the M1 surface
+   * cases' `needsRealConfig`), and the generated SDK exports that name nowhere.
+   */
+  isApiMdNameWithoutComponent?: boolean;
+  /**
+   * Holds when both sides have a value and the two are equal once each rewrite has been applied to
+   * both in order: the rule's cause is the whole difference, so any other difference (a dropped
+   * argument, a changed type) falls through to a later rule.
+   */
+  causeRewrites?: readonly ISurfaceTextRewrite[];
+  /**
+   * The rule's measured shapes: it matches when its own conditions and those of at least one
+   * alternative hold, each alternative's aspects, side and symbol replacing the rule's.
+   */
+  alternatives?: readonly ISurfaceRuleAlternative[];
+  /**
+   * Holds when the generated SDK exports the symbol's numbered twin: the same path with each
+   * `…Params` or `…Response` name numbered `2` (`Beta.ModelListParams` against `Beta.ModelListParams2`).
+   */
+  hasNumberedTwin?: boolean;
+  /**
+   * Holds when a `type` row's two sides list as many top-level union members, so a dropped variant
+   * falls through; any other aspect holds.
+   */
+  hasEqualVariantCount?: boolean;
+}

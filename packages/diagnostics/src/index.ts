@@ -2,6 +2,7 @@ export { diagnosticCatalogue, severityRank } from './constants/diagnostic-catalo
 export { createDiagnosticsModule } from './diagnostics.module.js';
 export { DiagnosticSeverity } from './enums/diagnostic-severity.enum.js';
 export { FailOnThreshold } from './enums/fail-on-threshold.enum.js';
+export { FixOperationKind } from './enums/fix-operation-kind.enum.js';
 export { SuppressionKind } from './enums/suppression-kind.enum.js';
 export { DomainException } from './exceptions/domain.exception.js';
 export { PipelineStoppedException } from './exceptions/pipeline-stopped.exception.js';
@@ -11,6 +12,9 @@ export type { IDiagnostic } from './interfaces/i-diagnostic.js';
 export type { IDiagnosticDefinition } from './interfaces/i-diagnostic-definition.js';
 export type { IDiagnosticLocation } from './interfaces/i-diagnostic-location.js';
 export type { IDiagnosticsModule } from './interfaces/i-diagnostics-module.js';
+export type { IEmptyMapping } from './interfaces/i-empty-mapping.js';
+export type { IFixOperation } from './interfaces/i-fix-operation.js';
+export type { IFixPatch } from './interfaces/i-fix-patch.js';
 export type { ISpecLocation } from './interfaces/i-spec-location.js';
 export type { ISuppressionRule } from './interfaces/i-suppression-rule.js';
 export type { ISuppressionScope } from './interfaces/i-suppression-scope.js';

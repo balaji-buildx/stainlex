@@ -1,6 +1,7 @@
 import {
   type DiagnosticCollector,
   DiagnosticSeverity,
+  FixOperationKind,
   type IConfigLocation,
   type IDiagnostic,
   PipelineStoppedException,
@@ -228,6 +229,8 @@ export class ConfigDiagnosticService {
    *
    * @param collector - the run's collector.
    * @param location - the start of the file, where the section would sit.
+   * @remarks
+   * The fix is mechanical, so it carries a patch adding the section as an empty mapping.
    */
   reportDefaultApplied(collector: DiagnosticCollector, location: IConfigLocation): void {
     collector.add({
@@ -238,6 +241,9 @@ export class ConfigDiagnosticService {
         `${location.keyPath} is not set; an empty mapping is used.`,
       ),
       fix: `Add ${location.keyPath}: {} to state it explicitly.`,
+      patch: {
+        operations: [{ kind: FixOperationKind.set, keyPath: location.keyPath, value: {} }],
+      },
     });
   }
 
@@ -270,6 +276,9 @@ export class ConfigDiagnosticService {
    * @param collector - the run's collector.
    * @param location - the code's key.
    * @param code - the Fatal code.
+   * @remarks
+   * The fix is mechanical, so it carries a patch removing the code's key, whatever it holds. With
+   * no location there is no file to edit, so there is no patch.
    */
   reportFatalNotSuppressible(
     collector: DiagnosticCollector,
@@ -284,6 +293,11 @@ export class ConfigDiagnosticService {
         `${code} is a Fatal and cannot be suppressed, so its diagnostics.ignored entry is dropped.`,
       ),
       fix: `Remove ${code} from diagnostics.ignored.`,
+      ...(location && {
+        patch: {
+          operations: [{ kind: FixOperationKind.remove, keyPath: location.keyPath, value: null }],
+        },
+      }),
     });
   }
 

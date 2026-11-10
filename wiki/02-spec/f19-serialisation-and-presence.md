@@ -1,7 +1,7 @@
 ---
 id: F19
 title: Serialisation and field presence (query, multipart, nullable vs omitted)
-status: in-progress
+status: built
 area: runtime
 phase: 1
 depends_on: [F1, F7, F8, F16]
@@ -265,3 +265,5 @@ all pass against the TypeScript target:
   (`contentSerialisedParameter`); only a query one is sent, JSON-stringified. Cookie parameters (phase 2), ruling R34's bodies (`jsonBodyWithoutFields` with
   properties beside `additionalProperties`; phase 2), and `pathParameterType` (a list or object path
   parameter, M2). Which of these Stainless supports is UNCONFIRMED (D38).
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass as the conformance scenarios `f19-acceptance-1-a` to `-5` (`serialisation` row); the strict half of acceptance 5 applies to a language that validates, which TypeScript does not (M2-Q18). Phase 2 and not holding the page: cookie parameters, ruling R34's bodies (`jsonBodyWithoutFields`), `pathParameterType`, `contentSerialisedParameter`, `headerParameterType` (OD-62) and the `+json` request body media type (OD-76).

@@ -1,16 +1,8 @@
-import { createHash } from 'node:crypto';
-import {
-  cpSync,
-  existsSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  symlinkSync,
-  unlinkSync,
-} from 'node:fs';
+import { cpSync, existsSync, readFileSync, rmSync, symlinkSync, unlinkSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { createServer } from 'node:net';
-import { join, relative, sep } from 'node:path';
+import { createServer, type Server } from 'node:net';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -28,6 +20,10 @@ import {
   compileStrictly,
   type ICompileOutcome,
 } from '../../packages/targets/typescript/src/services/typescript-compile.spec-support.js';
+import { listFiles } from '../support/tree-manifest.mts';
+
+// The tree helpers live in `test/support` so `tools/hash-build-output.mjs` hashes exactly as the suites do.
+export { hashTree, listFiles } from '../support/tree-manifest.mts';
 
 /**
  * What the end-to-end suites share: running the built CLI and the toolchain as child processes,
@@ -301,19 +297,6 @@ export function runTool(
 }
 
 /**
- * Lists every file below a directory as a POSIX path relative to it.
- *
- * @param root - the directory.
- * @returns the paths, sorted by code unit.
- */
-export function listFiles(root: string): string[] {
-  return readdirSync(root, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/'))
-    .sort();
-}
-
-/**
  * Type-checks a built SDK, as it sits on disk, under both kinds of consumer's flags (R35): the
  * SDK's own, then a tsconfig that sets only `strict`, with `skipLibCheck` off. Its `src/` and
  * generated `tests/` are checked, the tests against the SDK's own entry point.
@@ -336,22 +319,6 @@ export function compileBuiltSdk(
 }
 
 /**
- * Hashes a tree: SHA-256 over its sorted `(path, bytes)` pairs.
- *
- * @param root - the directory.
- * @returns the hex digest.
- */
-export function hashTree(root: string): string {
-  const hash = createHash('sha256');
-  for (const path of listFiles(root)) {
-    hash.update(`${path}\0`);
-    hash.update(readFileSync(join(root, path)));
-    hash.update('\0');
-  }
-  return hash.digest('hex');
-}
-
-/**
  * Asks the operating system for a free localhost port.
  *
  * @returns the port, already released.
@@ -365,6 +332,53 @@ async function findFreePort(): Promise<number> {
     throw new Error('no TCP address was assigned');
   }
   return address.port;
+}
+
+/**
+ * The port whose listener is the lock on the shared mock address, `127.0.0.1:4010`, that a generated
+ * SDK's `scripts/test` starts its own Prism on (OD-68(b)). The e2e files run in parallel, and that
+ * address is fixed in the generated scripts, so two such runs at once would share, and stop, one
+ * Prism. The port next to it, so it is easy to tell what holds it.
+ */
+const sharedMockAddressLockPort = 4011;
+
+/** How long a run waiting for the shared mock address sleeps between attempts to take it. */
+const sharedMockAddressPollMs = 500;
+
+/**
+ * Takes the lock on the shared mock address: listens on {@link sharedMockAddressLockPort}, and waits
+ * while anything else listens there, another e2e worker or another checkout's on this machine.
+ *
+ * @returns the listener; closing it releases the lock.
+ * @throws Error when the lock is still taken after one test's time limit.
+ * @remarks
+ * A listening port rather than a lock file: the operating system frees it when its process ends, so
+ * a killed run never leaves a stale lock behind.
+ */
+async function lockSharedMockAddress(): Promise<Server> {
+  const deadline = Date.now() + testTimeoutMs;
+  for (;;) {
+    const server = createServer();
+    const isListening = await new Promise<boolean>((resolve, reject) => {
+      server.once('error', (error: NodeJS.ErrnoException) => {
+        if (error.code === 'EADDRINUSE') {
+          resolve(false);
+          return;
+        }
+        reject(error);
+      });
+      server.listen(sharedMockAddressLockPort, '127.0.0.1', () => resolve(true));
+    });
+    if (isListening) {
+      return server;
+    }
+    if (Date.now() > deadline) {
+      throw new Error(
+        `the shared mock address lock (127.0.0.1:${String(sharedMockAddressLockPort)}) stayed taken for ${String(testTimeoutMs)} ms`,
+      );
+    }
+    await delay(sharedMockAddressPollMs);
+  }
 }
 
 /** The folder of a generated SDK's endpoint tests, as a forward-slash path fragment. */
@@ -513,7 +527,8 @@ export function installSdkDependenciesOffline(sdkPath: string): Promise<IChildPr
  * `scripts/test` passes its arguments to Jest, which is how `--maxWorkers` reaches it. Without a mock
  * served elsewhere the run sets no `TEST_API_BASE_URL`: an empty one would defeat the generated
  * tests' `??` fallback to the shared mock address, so the variable must not be set in the
- * environment the suite runs in.
+ * environment the suite runs in. A script that starts its own mock does so on the shared mock address,
+ * so it runs only while it holds that address's lock: one at a time across the e2e files (OD-68(b)).
  */
 export async function runGeneratedSdkTestScript(
   outputPath: string,
@@ -524,6 +539,7 @@ export async function runGeneratedSdkTestScript(
   const handle = options.isMockServedElsewhere
     ? await mockServer.start(join(outputPath, 'scripts/mock-spec.json'), await findFreePort())
     : null;
+  const sharedMockAddressLock = handle === null ? await lockSharedMockAddress() : null;
   try {
     const run = await runTool(
       'bash',
@@ -545,6 +561,7 @@ export async function runGeneratedSdkTestScript(
       : null;
     return { run, report };
   } finally {
+    sharedMockAddressLock?.close();
     await handle?.stop();
   }
 }

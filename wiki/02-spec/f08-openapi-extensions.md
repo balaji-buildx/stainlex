@@ -1,7 +1,7 @@
 ---
 id: F8
 title: x-stainless-* OpenAPI extensions
-status: in-progress
+status: built
 area: core
 phase: 1
 depends_on: [F1, F6, F7]
@@ -251,7 +251,25 @@ skip, are now read there:
 The Cloudflare lint now raises none of the 60; the 14 `OAS/ExtensionMisplaced` Warnings naming the two
 extensions (on operations and Parameter Objects) are unchanged.
 
+
+**Note 2026-11-10** (M3 task 235). `x-stainless-param: false` and a string `x-stainless-param`
+that names nothing are re-owned to F8 (phase 2). This replaces the "F8 (M2)" owner given above,
+which is left as first written. The code already names that owner (`honoured-extensions.constant.ts`,
+`endpoint-shape-report.service.ts`), and each stays `Config/NotYetHonoured`.
+- `false`: the sources give its meaning, "no named params type" (S1;
+  [OpenAPI extensions](../03-stainless-reference/openapi-extensions.md)). None of them shows the
+  TypeScript form. [TypeScript output observed](../03-stainless-reference/typescript-output-observed.md)
+  lists it under "Not observed (UNCONFIRMED)", and raw 09 §11 records that [EX] never showed it.
+  Writing a form would mean inventing an output shape, so it waits for a reference SDK that uses it.
+- A string that names nothing, on a request body sent whole with no other params-object
+  parameter: no source describes it.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md)
 **Applies:** [P1, P6](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, round 3, D86, ruling M74): status `built`.** Every criterion the page owns passes.
+- Acceptance 1: `f8-acceptance-1` (`every-extension.acceptance.spec.ts`, the aggregate test and one per extension field): every catalogue extension at its placement gives no extension diagnostics and sets its model field. The TypeScript output half is built for the extensions whose owners landed in M1b (the M1b status note above).
+- Acceptance 2: `f8-acceptance-2`. Acceptance 3: `f8-acceptance-3`. Acceptance 4: `f8-acceptance-4`, at the SDK-model level, the D31 standard; it is re-checked on Go output with F23 (phase 2), as F6 acceptance 4 is.
+- Owned by phase 2 or by another feature, and not holding the page: the output half of the carried-only extensions on Go, Terraform, snippets and examples ([F23](f23-go.md), [F29](f29-terraform.md), [F36](f36-code-samples.md), [F45](f45-docs-site.md)); `x-stainless-param: false` and a string `x-stainless-param` that names nothing, F8 (phase 2, task 235 note above); the TypeScript naming overrides other than a declared model's `type_name`, F7 (phase 2); the Go rename, the array suffix on a declared model and the model extensions on a schema that is no declared model; `x-stainless-pagination-property` keys other than `purpose` (F13, phase 2, D86); request-body Terraform attributes (F29).

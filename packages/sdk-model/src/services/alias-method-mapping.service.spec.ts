@@ -74,6 +74,7 @@ async function loadFixture(): Promise<IFixtureBuild> {
   const context: ISdkModelBuildContext = {
     spec,
     querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
+    clientAuthHeaderNamesByEndpoint: new Map(),
     configDocument,
     config,
     keyOrder: new ConfigKeyOrderService(keyPathService).index(configDocument.positions),

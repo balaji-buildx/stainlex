@@ -19,6 +19,8 @@ listed here so a mismatch can be traced to the derivation rather than to stainle
   reads it. There is **no** `auth.security_scheme`, because the spec defines no `securitySchemes`. The
   real config must declare the `x-api-key` credential itself, so cases about auth headers are marked
   `needsRealConfig`.
+  **Superseded 2026-11-10 (M3 task 222):** the config now declares the credential itself, in an auth
+  block of its own; see "M3: the auth block" below. The text above is left as first written.
 - `targets.typescript.package_name`: `@anthropic-ai/sdk`, from `package.json`.
 - `resources`: one resource per `api.md` heading, with `Shared` as `$shared`. Heading depth gives
   `subresources`. A method's key is the snake_case of its `api.md` name, and its endpoint is the
@@ -279,6 +281,8 @@ lists exactly, so the rules were applied as written. The script is not committed
 - `x-api-key`, also an optional header parameter on many operations, is left as it is: the `api_key` option has no
   `send_in_header` here (there is no `auth` block, see Rules), so it is still an optional params field, which the
   real SDK does not have. No case compiles or sends it.
+  **Superseded 2026-11-10 (M3 task 222):** `x-api-key` is now client-managed through the auth block; see "M3: the
+  auth block" below.
 - **Tally.** The full parity run gives 49 passed and 3 skipped, unchanged. `compile.real-api-resources-tests` moves
   from an expected failure at `m2` to must-pass at the new `m2c` milestone (`currentMilestone` is now `M2c`): it
   compiles 9 files with 0 errors (27 before task 135: 22 `path` request options, 4 from the missing
@@ -312,3 +316,92 @@ lists exactly, so the rules were applied as written. The script is not committed
   because the derivation sets no `readme.example_requests`.
 - **Tally.** With `currentMilestone` at `M2`, the full parity run gives 49 passed and 3 skipped. `page-result` moves
   from an expected failure, which counted as passed, to a must-pass case that passes. No other case moved.
+
+## M3: the auth block (task 222, OD-59 follow-up, 2026-11-10)
+
+Both `stainless.yml` and `compile.stainless.yml` gain the same three keys. Every key and its meaning is from the
+config reference (`wiki/03-stainless-reference/config-reference.md`, top-level keys `security` and
+`security_schemes`; `config-reference-client-and-runtime.md`, "`security` and `security_schemes`"), and every value
+from the reference SDK's `src/client.ts` (`@anthropic-ai/sdk` 0.85.0):
+
+| Key | Value | Derived from |
+|---|---|---|
+| `security_schemes.ApiKeyAuth` | `{ type: apiKey, in: header, name: X-Api-Key }` | `apiKeyAuth()` returns `{ 'X-Api-Key': this.apiKey }` (`client.ts:481-486`). `X-Api-Key` is the reference's spelling; the rule matches names in any case, as the spec's parameter is `x-api-key` |
+| `security` | `[{ ApiKeyAuth: [] }]` | `authHeaders()` sends the API key on every request (`client.ts:477-479`). Without a root list, no operation inherits the scheme and the build raises `Security/MissingConfiguration` (F11) |
+| `client_settings.opts.api_key.auth.security_scheme` | `ApiKeyAuth` | The `apiKey` option is the value of that header. `role` is left out: `value` is the default (F11) |
+
+- **Config only; the spec is not adapted.** The spec has no `components.securitySchemes`, and the config reference
+  says `security_schemes` overrides (defaults to) `components.securitySchemes` and `security` overrides the spec's
+  root list. F11 "Scheme sources" and `SecuritySchemeSourceService` read a config scheme whose name the spec lacks as
+  an added scheme. So `adaptations.ts` is unchanged and Prism, which serves the unadapted spec, still validates no
+  credential.
+- **The scheme name `ApiKeyAuth`** has no source: Stainless publishes no config for this SDK. It is named after the
+  reference's `apiKeyAuth()` method, as the `page` scheme is named after its `Page` class (OD-75). Provisional.
+- **The rule (OD-59 follow-up).** A header parameter named by an `apiKey` scheme sent in a header, which a client
+  option binds, is client-managed, beside `default_headers` keys and `send_in_header` (`isClientManagedParameter`).
+  So the optional `x-api-key` header parameter on the spec's 32 operations leaves every params type, as in the real
+  SDK. The rule is UNCONFIRMED against Stainless, as OD-59 is.
+- **Not derived: `authToken`.** The real client also has `authToken` (`ANTHROPIC_AUTH_TOKEN`), sent as
+  `Authorization: Bearer` by `bearerAuth()` (`client.ts:488-493`). `api.md` does not name it and the spec has no
+  bearer scheme, so it is not added. It stays an open client-surface difference, for the surface diff to classify.
+- **Wire effect.** The generated client now sends `x-api-key` on every request; before, the `api_key` option had no
+  transport and the generated client sent no credential. The `request` aspect compares method, path, query and body,
+  never headers, so no other wire case moves.
+- **Cases.** `wire.models.retrieve.auth-headers` and `wire.models.retrieve.api-headers` lose `needsRealConfig`.
+  `auth-headers` compares `x-api-key` and `authorization`; `api-headers` compares `anthropic-version` (a default
+  header since task 135) and `anthropic-beta`. `wire.models.retrieve.request-id` stays skipped: it is the
+  `request-id` against `x-request-id` gap (M2-Q15), which no auth block touches.
+
+- **Tally.** The full parity run (no network, local `.cache`) gives 51 passed and 1 skipped, up from 49 and 3:
+  `auth-headers` and `api-headers` pass as must-pass `M2` cases. `compile.real-api-resources-tests` still compiles 9
+  files with 0 errors. Every other case keeps its status.
+- **Fix round 1 (ruling OM-9, 2026-11-10).** Under per-endpoint security an auth-scheme header is client-managed only
+  on a method whose effective security names the scheme. The derived configs set no `edition`, which stainlex reads as
+  the oldest, so per-endpoint security is off and `x-api-key` stays client-managed on every method, as before.
+
+## M3: the `pagination` block of `compile.stainless.yml` (task 223a, ruling OM-10, 2026-11-10)
+
+- The surface diff (task 221) found every `list` returning `APIPromise<…ListResponse>`. The cause is the config, not
+  the generator: `compile.stainless.yml` had no `pagination` block (task 137 left it out, above), so the build raised
+  `Pagination/NotConfigured` and paged nothing.
+- `compile.stainless.yml` gains three schemes, one per page class of the reference SDK's `src/core/pagination.ts`
+  (`@anthropic-ai/sdk` 0.85.0), each `type: cursor` for the reason given for `page` above. Keys and purposes are from
+  the config reference, "`pagination`" (`wiki/03-stainless-reference/config-reference-client-and-runtime.md`):
+  - `page`: as in `stainless.yml`.
+  - `token_page` (`TokenPage`): `page_token` (`next_cursor_param`) from `next_page` (`next_cursor_field`),
+    `nextPageRequestOptions()` setting `query.page_token = this.next_page`; `data` (`items`), `has_more`
+    (`has_next_page`). No method of the SDK returns a `TokenPage`; the scheme is derived because the reference
+    exports the class and its params and response types from the client namespace, and a scheme is what writes
+    them.
+  - `page_cursor` (`PageCursor`): as `token_page`, with `page` (`next_cursor_param`): `query.page = this.next_page`.
+    Its `page` fragment is `nullable: true` (fix round 1 of task 223a), because the reference declares
+    `PageCursorParams.page?: string | null` (`core/pagination.ts`). The spec's own `page` query parameter is
+    `anyOf [string, null]` too, and `SkillListParams` inherits the field.
+  - `limit` is in each class's params interface (`PageParams.limit`, `TokenPageParams.limit`,
+    `PageCursorParams.limit`). It has no purpose a `cursor` scheme accepts, and the config reference lets a request
+    field go untagged ("each optionally tagged"), so it is listed untagged in all three. This differs from
+    `stainless.yml`'s `page`, which leaves it out (task 137); the trimmed config is unchanged.
+- Each `list` method pins its scheme, as `models.list` does in `stainless.yml`, so a scheme that stopped fitting
+  would warn (`Method/ExpectedMatchPaginationScheme`) instead of silently not paging: `page` for `models.list`,
+  `messages.batches.list`, `beta.models.list`, `beta.messages.batches.list` and `beta.files.list`; `page_cursor` for
+  `beta.skills.list` and `beta.skills.versions.list`. All seven fit.
+- The build adds one Warning, `Readme/MissingPaginationSnippet`, and drops the `Pagination/NotConfigured` Note.
+
+## M3: `required` on the page body fields of `compile.stainless.yml` (task 223d, 2026-11-10)
+
+- The reference SDK declares every page body field required: `PageResponse` has `has_more: boolean`,
+  `first_id: string | null` and `last_id: string | null`, and `TokenPageResponse` and `PageCursorResponse` have
+  `has_more` and `next_page` (`@anthropic-ai/sdk` 0.85.0 `core/pagination.d.ts`). The surface diff read them as
+  optional on the generated side.
+- The config reference lets a `request`/`response` field's `x-stainless-pagination-property` carry `required`
+  (`wiki/03-stainless-reference/config-reference-client-and-runtime.md`, "`pagination`"; F13), and stainlex reads it
+  (`PaginationSchemeService`; F13: it drops the field's `?`, UNCONFIRMED). So `has_more`, `first_id`, `last_id` and
+  `next_page` gain `required: true` in all three schemes of `compile.stainless.yml`. `data` was already required (the
+  `items` purpose). The trimmed `stainless.yml` is unchanged, so no M2 case moves.
+- Not derivable: `has_more` stays `boolean | null`, because stainlex writes every response field of a scheme
+  nullable. That row stays a *fix* under `page-body-field-nullability`, for a ruling.
+- **Fix round (OM-13 amendment, 2026-11-10).** stainlex no longer writes every page response field nullable:
+  a required field is nullable only when its fragment is. The reference declares the cursors `first_id`,
+  `last_id` and `next_page` `string | null` and `has_more` `boolean`, so the three cursor fragments gain
+  `nullable: true` (the OpenAPI 3.0 form F13's property maps take; task 223a read it for requests) and
+  `has_more` stays non-nullable. The `page-body-field-nullability` rule is gone.

@@ -4,8 +4,9 @@
  * @remarks
  * The kinds are exactly the constructs a Stainless-shaped SDK file declares: model and params
  * interfaces, the client and resource classes, the `declare namespace` that re-exports a resource's
- * types, the `namespace` that holds a type's nested types, and the `environments` constant with its
- * key type.
+ * types, the `namespace` that holds a type's nested types, the `environments` constant with its
+ * key type, and the assignment that sets a sub-resource class on its parent class
+ * (`Accounts.Cards = CardsAPI.Cards;`).
  */
 export enum TypeScriptDeclarationKind {
   /** `interface Name extends Heritage { members }`. */
@@ -20,4 +21,6 @@ export enum TypeScriptDeclarationKind {
   typeAlias = 'typeAlias',
   /** `const Name = initializer;`. */
   constant = 'constant',
+  /** `Name = initializer;`: a statement that sets an existing binding, never exported. */
+  assignment = 'assignment',
 }

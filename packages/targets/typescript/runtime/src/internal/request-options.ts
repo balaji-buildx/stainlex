@@ -13,6 +13,11 @@ export type FinalRequestOptions = RequestOptions & { method: HTTPMethod; path: s
 
 export type RequestOptions = {
   /**
+   * The HTTP method, in place of the one the method sends with.
+   */
+  method?: HTTPMethod;
+
+  /**
    * The URL path for the request, in place of the one the method sends to.
    *
    * @example "/v1/foo"

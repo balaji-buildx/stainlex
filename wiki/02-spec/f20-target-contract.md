@@ -6,6 +6,10 @@ area: target
 phase: 1
 depends_on: [F3, F4, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19]
 stainless_keys: [targets, "targets.*.skip"]
+open_in_later_phase:
+  - criterion: Acceptance 4, a Go SDK pinned to go.2026-04-15 keeps having no default timeout
+    owner: F23
+    reason: it needs the Go writer, which is phase 2; re-owned by D86 (task 230)
 ---
 
 # F20 — Target contract and conformance suite
@@ -264,3 +268,22 @@ undocumented keys go unreported (owner M3, F20; the skipped-target case of OD-40
 `uploads/f15-acceptance-5` stall above (owner M3, D72). **Benchmark:** M2b's benchmark (Task 88) is deferred to the
 combined M2c run (OD-48), so the "at most 100 refused methods" bound is checked once, on the M2c-era tip. Owners are
 in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
+
+**Status note, 2026-11-10 (M3 task 230, [D86](../06-decisions/decision-log-phase-1-m2.md)).** Two changes.
+- **No-writer typo (P1).** An enabled target with no writer still raises its one `Config/NotYetHonoured` Warning, and
+  its block is now walked: an unknown key inside it, such as `targets.python.optoins`, raises `Config/UndocumentedKey`
+  with `Did you mean targets.python.options?`. A documented key inside it raises nothing more, so a valid config such as
+  `kotlin-target.yml` gains no Warning. Asserted in `unhonoured-key-report.service.spec.ts`.
+- **Acceptance 3 reworded** to "TypeScript in phase 1, each target as its writer lands". It is met for TypeScript by
+  the scenario `retries/f20-acceptance-3` (`client-core`, `409` then `200`: two requests, one idempotency key,
+  retry counts `0` and `1`, one backoff gap of 0.5 s). The Ruby divergence clause is exercised once the Ruby writer
+  lands (F23 and the later target features), so it is not claimed here.
+- **Acceptance 4 is re-owned to F23 (phase 2).** The Go timeout default needs the Go writer, which is phase 2; it is
+  not claimed in phase 1.
+
+**Status note, 2026-11-10 (M3 task 240, CI run 4; D72, D86): settled, `in-progress` with one open criterion.** CI run 4 (`42812253607`, commit `bd40f833`, ubuntu, all jobs green) printed the runtime matrix (`gates-lane-h/ci4-runtime-matrix.log`, 120 scenarios per runtime): Node 24.22.2 120/120, Node 22.23.4 120/120, Bun 1.4.4 120/120, Node 18.20.8 112/120, Deno 2.9.8 0/120. None is skipped.
+- **Acceptance 1, 2, 3 (TypeScript), 5 and 6 are met.** `stainlex conformance --target typescript` passes and the matrix's Node 24 run is 120/120 (CI run 4); the scenarios `retries/f20-acceptance-2` and `-3`, `conformance-runner.acceptance.spec.ts` (5) and the Kotlin warning case (6) are cited in the notes above.
+- **Acceptance 4 stays open, owner F23 (phase 2)** ([D86](../06-decisions/decision-log-phase-1-m2.md), task 230). It is the page's `open_in_later_phase` entry.
+- **The Bun stall is closed.** `uploads/f15-acceptance-5` passes on Bun 1.4.4; the 60 s stall of the task 87 proof run did not recur (cause never found).
+- **The matrix gaps belong to the TypeScript target, [F21](f21-typescript-status.md) acceptance 1 (phase 2),** not to the contract: Node 18 (no global `File` or `WebSocket`, 8 scenarios) and Deno (driver module resolution, all 120). Every contract row passes on Node 24, Node 22 and Bun.
+- The "enabled writerless target whose inner typos go unreported" item (owner M3) was built by task 230.

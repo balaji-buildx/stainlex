@@ -148,7 +148,10 @@ export enum UnwritableShapeKind {
   webSocketPathParameter = 'webSocketPathParameter',
   /**
    * A WebSocket method (F14) whose server events are not all objects declaring the discriminator, or
-   * whose query is not an object: the runtime's connection class cannot be typed with them.
+   * whose query is not an object: the runtime's connection class cannot be typed with them. An event
+   * without the discriminator, or whose discriminator is no enum, never reaches this: the SDK model
+   * skips it with a Warning (F14 contract 1). What is left is a variant whose discriminator property
+   * TypeScript leaves out, or a non-object query, for which no source documents a behaviour (phase 2).
    */
   webSocketEventShape = 'webSocketEventShape',
   /**

@@ -203,7 +203,7 @@ export class PaginationSchemeService {
       const property: IPaginationPropertyModel = {
         wireName,
         specPointer: this.keyPathService.format(tokens),
-        type: this.buildFragmentType(fragment, ownFields),
+        type: this.buildNullableFragmentType(fragment, ownFields),
         description: typeof fragment.description === 'string' ? fragment.description : null,
         example: null,
         terraform: null,
@@ -275,6 +275,23 @@ export class PaginationSchemeService {
       });
     }
     return read;
+  }
+
+  /**
+   * Types a fragment and reads whether it may be `null`. The `request` and `response` maps are
+   * OpenAPI-style property maps (F13), so OpenAPI 3.0's `nullable: true` makes a field nullable, as
+   * the reference SDK's `PageCursorParams.page?: string | null` is. An `anyOf` with a `{ type: null }`
+   * variant is read the same way, typed by its first other variant (UNCONFIRMED: no Stainless
+   * example of an `anyOf` fragment is recorded).
+   */
+  private buildNullableFragmentType(
+    fragment: IJsonObject,
+    properties: readonly IPaginationPropertyModel[],
+  ): TypeReference {
+    const variants = Array.isArray(fragment.anyOf) ? fragment.anyOf.filter(isJsonObject) : [];
+    const typedVariant = variants.find((variant) => variant.type !== 'null');
+    const isNullable = fragment.nullable === true || variants.some(({ type }) => type === 'null');
+    return { ...this.buildFragmentType(typedVariant ?? fragment, properties), isNullable };
   }
 
   /** Types a fragment from its `type`: a primitive, an array of unknown items, or an object. */

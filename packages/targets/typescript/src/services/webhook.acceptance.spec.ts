@@ -142,6 +142,7 @@ type GeneratedClientClass = new (options?: IGeneratedClientOptions) => IGenerate
 /** The generated `src/client.ts` module. */
 type GeneratedClientModule = Record<string, GeneratedClientClass | undefined>;
 
+mkdirSync(conformanceFixturesDirectory, { recursive: true });
 const temporaryDirectory = mkdtempSync(join(conformanceFixturesDirectory, 'webhook-spec-'));
 
 /**
@@ -254,7 +255,6 @@ let acme: GeneratedClientClass;
 const vectorsFile = JSON.parse(readFileSync(vectorsPath, 'utf8')) as IStandardWebhooksVectorsFile;
 
 beforeAll(async () => {
-  mkdirSync(conformanceFixturesDirectory, { recursive: true });
   acme = await importAcme(await writeSdk());
 });
 

@@ -1,6 +1,5 @@
-import type { IStainlessConfig } from '@stainlex/config';
-
 import type { IParameterModel } from '../interfaces/i-parameter-model.js';
+import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import { ParameterLocation } from '../enums/parameter-location.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 
@@ -83,18 +82,25 @@ export const isHeaderSentByMethod = (
 
 /**
  * Whether the client sends a parameter itself on every request, so the method leaves it out: a
- * header parameter whose name, in any case, is a `client_settings.default_headers` key or a client
- * option's `send_in_header` (OD-59). It sets `IParameterModel.isClientManaged`.
+ * header parameter whose name, in any case, is a `client_settings.default_headers` key, a client
+ * option's `send_in_header` (OD-59), or a header an auth scheme bound to a client option sends on
+ * that endpoint (OD-59 follow-up, OM-9). It sets `IParameterModel.isClientManaged`.
  *
  * @param location - where the parameter travels; only a header can be sent by the client.
  * @param wireName - the parameter's wire name.
- * @param config - the validated config.
- * @returns whether the client sends a header of that name.
+ * @param context - the validated config, and the headers the client sends through an auth scheme
+ *   on each endpoint.
+ * @param endpointKey - the key of the endpoint the parameter belongs to.
+ * @returns whether the client sends a header of that name on that endpoint's requests.
  */
 export const isClientManagedParameter = (
   location: ParameterLocation,
   wireName: string,
-  config: IStainlessConfig,
+  {
+    config,
+    clientAuthHeaderNamesByEndpoint,
+  }: Pick<ISdkModelBuildContext, 'config' | 'clientAuthHeaderNamesByEndpoint'>,
+  endpointKey: string,
 ): boolean =>
   location === ParameterLocation.header &&
   [
@@ -102,4 +108,5 @@ export const isClientManagedParameter = (
     ...Object.values(config.client_settings?.opts ?? {}).flatMap(
       ({ send_in_header: header }) => header ?? [],
     ),
+    ...(clientAuthHeaderNamesByEndpoint.get(endpointKey) ?? []),
   ].some((clientHeader) => clientHeader.toLowerCase() === wireName.toLowerCase());

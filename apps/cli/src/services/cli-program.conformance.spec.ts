@@ -125,7 +125,9 @@ describe('stainlex conformance', () => {
 
     expect(laterPhaseCommands.map(({ name }) => name)).not.toContain('conformance');
     expect(exitCode).toBe(ExitCode.success);
-    expect(requests).toEqual([{ target: 'typescript', scenarioPatterns: null, runtime: null }]);
+    expect(requests).toEqual([
+      { target: 'typescript', scenarioPatterns: null, runtime: null, isIsolated: false },
+    ]);
     expect(stdout).toBe(
       [
         ...auditedContractRows.map((row) => `PASS ${row}/${row}-1`),
@@ -152,7 +154,12 @@ describe('stainlex conformance', () => {
 
     expect(exitCode).toBe(ExitCode.success);
     expect(requests).toEqual([
-      { target: 'typescript', scenarioPatterns: ['retries/*', 'slow'], runtime: null },
+      {
+        target: 'typescript',
+        scenarioPatterns: ['retries/*', 'slow'],
+        runtime: null,
+        isIsolated: false,
+      },
     ]);
     expect(stdout).toBe('PASS retries/backoff\n1 passed, 0 failed; rows covered 1/12\n');
   });
@@ -212,10 +219,29 @@ describe('stainlex conformance', () => {
     );
 
     expect(pretty.requests).toEqual([
-      { target: 'typescript', scenarioPatterns: null, runtime: '/tools/bun.exe' },
+      {
+        target: 'typescript',
+        scenarioPatterns: null,
+        runtime: '/tools/bun.exe',
+        isIsolated: false,
+      },
     ]);
     expect(pretty.stdout.split('\n')[0]).toBe('runtime bun 1.2.19');
     expect(JSON.parse(json.stdout)).toMatchObject({ runtime: 'bun 1.2.19' });
+  });
+
+  it('--isolated reaches the pipeline (OD-68(b))', async () => {
+    const { exitCode, requests } = await runCli([
+      'conformance',
+      '--target',
+      'typescript',
+      '--isolated',
+    ]);
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(requests).toEqual([
+      { target: 'typescript', scenarioPatterns: null, runtime: null, isIsolated: true },
+    ]);
   });
 
   it('--runtime with a missing file exits 2', async () => {
@@ -299,7 +325,7 @@ describe('stainlex conformance', () => {
       'isFailing',
     ]);
     expect(document).toMatchObject({
-      schemaVersion: 1,
+      schemaVersion: 2,
       target: 'typescript',
       runtime: null,
       results: report.results,

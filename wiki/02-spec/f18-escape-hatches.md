@@ -1,7 +1,7 @@
 ---
 id: F18
 title: "Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers"
-status: in-progress
+status: built
 area: runtime
 phase: 1
 depends_on: [F10, F12, F16]
@@ -226,3 +226,24 @@ credentials redacted.
 - **More redaction.** A redacted name in the call's own `query`, or in an object or form `body`, is
   `***`. So is a redacted query value inside an error message or a failed response's text.
 - **`readEnv`** joins the constructor names an option may not take.
+
+**Status note, 2026-11-10 (M3 task 236, deeper redaction; documented divergence).**
+- **Reference check.** The Anthropic reference SDK's `formatRequestDetails` (0.85.0, `internal/utils/log`)
+  drops the options' `headers` and redacts header values only. It redacts no `query`, `body` or message
+  text, so every redaction of those is stainlex's own addition (see the 2026-11-07 fix round 1 note).
+- **Divergence.** The walk of the options' `query` and object `body` now enters nested plain objects and
+  arrays, to 8 levels. A subtree deeper than that is written as `***` whole, so a deep credential never
+  reaches the log. Other values (dates, class instances) are kept. A redacted name in a message is also
+  matched with any of its characters percent-encoded (`api%5Fkey=`), as `redactURL` already did.
+- **Parity.** No parity case compares `log.ts` with the reference, so no row needed an entry. The
+  conformance fixtures' copies of `log.ts` are build output, regenerated, never edited.
+
+**Status note, 2026-11-10 (M3 task 236 fix round 1).**
+- A top-level array body is walked like an object body.
+- The walk keeps a memo of the objects it entered, so a shared reference is walked once and a cycle is
+  written as `[Circular]` (chosen over `***`: it names why the value is missing and holds no credential).
+  Its cost is the number of distinct objects, not the number of paths to them. The 8-level cap stays.
+- A `__proto__` key of a parsed body is kept as an own entry.
+- A space in a redacted name also matches `+` in message text, as the URL redaction already decodes it.
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass as the conformance scenarios `f18-acceptance-1` to `-5-b` (`escapeHatches` row); the deeper log redaction is task 236 (OM-3). `.asResponse()` and `_thenUnwrap` are phase 2 (OD-76) and do not hold the page.

@@ -1,7 +1,7 @@
 ---
 id: F34
 title: README, api.md and repo scaffolding
-status: in-progress
+status: built
 area: artefact
 phase: 1
 depends_on: [F6, F10, F20, F21]
@@ -248,3 +248,31 @@ the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15
 - `ci.yml` and the new scripts carry no executable bit, so CI runs them through `bash` (task-107-report).
 - `@stoplight/prism-cli` declares `node >=24.18.0`, which makes a Yarn 1 install fail on an older Node; the default Yarn
   edition cannot bootstrap there, and no owner is recorded (task-134-report, gap 2).
+
+**M3 status (2026-11-10, task 233).** Two of the three open keys above are closed; the third is re-owned.
+- `docs.response_property` is honoured. A method's `docs.response_property` is read into `IMethodModel.docsResponseProperty`
+  (a name, `false` for the whole response, `null` when unset; `true` is read as unset). Before any build, a name that is not
+  on the method's response (its `responseType`, composed models included; a union, `unknown` or open object accepts any name)
+  raises the catalogued `ReadmeExample/UnknownResponseProperty` (Note) at the key. A README slot's own `response_property` is
+  checked the same way at its slot key, and a bad name is dropped, so the example logs the whole response and the README still
+  type-checks instead of failing late as `ReadmeExample/TypeCheckFailed`. A slot with no `response_property` of its own falls
+  back to the method's valid `docs.response_property`. **UNCONFIRMED:** which snippets Stainless applies the method's value to
+  (README usage, code samples (F36) or `api.md`); the fallback is the smallest defensible effect, and stainlex's own.
+- `readme.example_requests.streaming.assign_to` is honoured as the name of the stream variable (`const <name> = await …`,
+  `for await (const event of <name>)`); the default stays `stream`. **UNCONFIRMED:** whether Stainless applies it to the stream
+  or to each event. The reference says only that it is the variable the result is assigned to
+  (`config-reference-readme-openapi-settings.md`), so a wrong guess costs one variable name. As with every slot, the `streaming`
+  slot inherits `default`'s `assign_to` when it sets none.
+- `readme.example_types` stays `Config/NotYetHonoured` and is **re-owned to phase 2** (D86): no source shows the rendered types
+  section or what an unresolved `model` path should raise, so building it would invent README prose.
+
+*Added 2026-11-10 (task 233, fix round 1).*
+- A `response_property` a slot inherits from `default` is reported once, at `default`'s key, where it was written; a slot's own
+  is reported at the slot's key.
+- Only methods under `resources` are validated: WebSocket and webhook-unwrap methods are not.
+- `assign_to` is not checked as an identifier. No catalogued diagnostic fits an invalid variable name (`ReadmeExample/InvalidParameter`
+  is about an example's param values), and a new code is not invented, so a name such as `my-stream` is kept as written and
+  fails late as `ReadmeExample/TypeCheckFailed`. **UNCONFIRMED** whether Stainless validates it; the same holds for the
+  `pagination` and `errors` slots' `assign_to`.
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 6 pass (`f34-acceptance-1` to `-6`, task 134). `docs.response_property` and `streaming.assign_to` are honoured (task 233); `readme.example_types` is re-owned to phase 2 (D86, above). Acceptance 5 meets its offline precondition in CI through the pnpm store seed (commit `4f9955e7`); its first green run on CI is recorded with the M3 proof (task 241).

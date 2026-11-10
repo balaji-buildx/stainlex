@@ -30,6 +30,10 @@ interface ISecurityVariant {
   configLines?: readonly string[];
   /** The `client_settings.opts` entries, each indented four spaces. */
   options?: readonly string[];
+  /** The first operation's parameters, YAML flow mappings, or `undefined` for none. */
+  firstOperationParameters?: readonly string[];
+  /** The first operation's own `security` flow sequence, or `undefined` to inherit the root. */
+  firstOperationSecurity?: string;
 }
 
 /**
@@ -51,6 +55,15 @@ async function buildVariant(
     'paths:',
     '  /first:',
     '    get:',
+    ...(variant.firstOperationSecurity === undefined
+      ? []
+      : [`      security: ${variant.firstOperationSecurity}`]),
+    ...(variant.firstOperationParameters === undefined
+      ? []
+      : [
+          '      parameters:',
+          ...variant.firstOperationParameters.map((parameter) => `        - ${parameter}`),
+        ]),
     '      responses: { "204": { description: Pong. } }',
     '  /second:',
     '    get:',
@@ -480,5 +493,135 @@ describe('SecuritySchemeSourceService', () => {
     rmSync(directory, { recursive: true, force: true });
 
     expect(listFindings(collector.list(), 'Config/NotYetHonoured')).toEqual([]);
+  });
+});
+
+describe('a header an auth scheme sends is client-managed (OD-59 follow-up)', () => {
+  /** A header and a query parameter both named `x-api-key`, as the Anthropic spec declares the header. */
+  const apiKeyParameters = [
+    '{ name: x-api-key, in: header, schema: { type: string } }',
+    '{ name: x-api-key, in: query, schema: { type: string } }',
+  ];
+
+  /** Each parameter of `pings.first` as its location, wire name and whether the client sends it. */
+  function listClientManaged(model: ISdkModel): Array<[ParameterLocation, string, boolean]> {
+    return findMethod(model, 'first').parameters.map(({ location, wireName, isClientManaged }) => [
+      location,
+      wireName,
+      isClientManaged,
+    ]);
+  }
+
+  it('a config-only apiKey scheme that an option binds makes the header, in any case, client-managed, and not the query parameter', async () => {
+    const { model, diagnostics } = await buildVariant({
+      schemes: [bearerScheme],
+      options: ['    api_key: { type: string, auth: { security_scheme: ApiKeyAuth } }'],
+      configLines: [
+        'security: [{ ApiKeyAuth: [] }]',
+        'security_schemes:',
+        '  ApiKeyAuth: { type: apiKey, in: header, name: X-Api-Key }',
+      ],
+      firstOperationParameters: apiKeyParameters,
+    });
+
+    expect(listClientManaged(model)).toEqual([
+      [ParameterLocation.header, 'x-api-key', true],
+      [ParameterLocation.query, 'x-api-key', false],
+    ]);
+    expect(listFindings(diagnostics, 'Security/SchemeNotFound')).toEqual([]);
+  });
+
+  it('a spec apiKey header scheme that an option binds makes the header client-managed', async () => {
+    const { model } = await buildVariant({
+      schemes: ['    ApiKeyAuth: { type: apiKey, in: header, name: x-api-key }'],
+      rootSecurity: '[{ ApiKeyAuth: [] }]',
+      options: ['    api_key: { type: string, auth: { security_scheme: ApiKeyAuth } }'],
+      firstOperationParameters: apiKeyParameters.slice(0, 1),
+    });
+
+    expect(listClientManaged(model)).toEqual([[ParameterLocation.header, 'x-api-key', true]]);
+  });
+
+  it('an apiKey header scheme no option binds leaves the header a params field: the client never sends it', async () => {
+    const { model } = await buildVariant({
+      schemes: ['    ApiKeyAuth: { type: apiKey, in: header, name: x-api-key }'],
+      options: ['    api_key: { type: string }'],
+      firstOperationParameters: apiKeyParameters.slice(0, 1),
+    });
+
+    expect(listClientManaged(model)).toEqual([[ParameterLocation.header, 'x-api-key', false]]);
+  });
+
+  it('a bound apiKey scheme in the query, and a bound bearer scheme, leave every header a params field', async () => {
+    const { model } = await buildVariant({
+      schemes: [bearerScheme, '    QueryKey: { type: apiKey, in: query, name: x-api-key }'],
+      rootSecurity: '[{ BearerAuth: [], QueryKey: [] }]',
+      options: [
+        bearerOption,
+        '    query_key: { type: string, auth: { security_scheme: QueryKey } }',
+      ],
+      firstOperationParameters: [
+        apiKeyParameters[0] ?? '',
+        '{ name: Authorization, in: header, schema: { type: string } }',
+      ],
+    });
+
+    expect(listClientManaged(model)).toEqual([
+      [ParameterLocation.header, 'x-api-key', false],
+      [ParameterLocation.header, 'Authorization', false],
+    ]);
+  });
+
+  describe('under per-endpoint security (ruling OM-9)', () => {
+    /** A spec `ApiKeyAuth` header scheme and a bearer scheme, both bound by an option. */
+    const boundSchemes: Pick<ISecurityVariant, 'schemes' | 'options'> = {
+      schemes: [bearerScheme, '    ApiKeyAuth: { type: apiKey, in: header, name: x-api-key }'],
+      options: [
+        bearerOption,
+        '    api_key: { type: string, auth: { security_scheme: ApiKeyAuth } }',
+      ],
+    };
+
+    /** Builds `pings.first`, whose `x-api-key` header is declared, under the given security. */
+    async function buildFirst(
+      edition: string,
+      firstOperationSecurity: string | undefined,
+    ): Promise<Array<[ParameterLocation, string, boolean]>> {
+      const { model } = await buildVariant({
+        ...boundSchemes,
+        rootSecurity: '[{ ApiKeyAuth: [] }]',
+        configLines: [`edition: ${edition}`],
+        firstOperationParameters: apiKeyParameters.slice(0, 1),
+        firstOperationSecurity,
+      });
+      return listClientManaged(model);
+    }
+
+    it('an operation with security: [] keeps its declared x-api-key header as a params field', async () => {
+      expect(await buildFirst('2026-01-30', '[]')).toEqual([
+        [ParameterLocation.header, 'x-api-key', false],
+      ]);
+    });
+
+    it('an operation whose security picks only another scheme keeps the header as a params field', async () => {
+      expect(await buildFirst('2026-01-30', '[{ BearerAuth: [] }]')).toEqual([
+        [ParameterLocation.header, 'x-api-key', false],
+      ]);
+    });
+
+    it('an operation that lists the scheme in some alternative, or inherits a root list that does, leaves the header to the client', async () => {
+      expect(await buildFirst('2026-01-30', '[{ BearerAuth: [] }, { ApiKeyAuth: [] }]')).toEqual([
+        [ParameterLocation.header, 'x-api-key', true],
+      ]);
+      expect(await buildFirst('2026-01-30', undefined)).toEqual([
+        [ParameterLocation.header, 'x-api-key', true],
+      ]);
+    });
+
+    it('with per-endpoint security off, the header is client-managed on every method, security: [] included', async () => {
+      expect(await buildFirst('2025-10-08', '[]')).toEqual([
+        [ParameterLocation.header, 'x-api-key', true],
+      ]);
+    });
   });
 });

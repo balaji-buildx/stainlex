@@ -166,6 +166,7 @@ async function buildClient(
       endpointsByKey: new Map(),
       specMethodDeclarations: [],
       querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
+      clientAuthHeaderNamesByEndpoint: new Map(),
     },
     [],
     [],

@@ -1,7 +1,7 @@
 ---
 id: F15
 title: File uploads, multipart and binary responses
-status: in-progress
+status: built
 area: runtime
 phase: 1
 depends_on: [F6, F8, F12, F19]
@@ -275,6 +275,11 @@ which cover acceptance 1 to 5. Still owed:
 **Status note, 2026-11-07 (M2b close, part 2 of task 86).** The index status moves from `specified` to `in-progress`: acceptance 1 to 5 pass in the task 87 proof run. Still owed: NDJSON request bodies (F15, M3), `excludedMediaType` and `excludedResponseMediaType` (F15, phase 2), and the Bun stall of `uploads/f15-acceptance-5`, the 32 MiB download (owner M3, D72; cause not found). It passes on Node 24 and Node 22.
 
 **2026-11-08 (M2c task 138): multipart parts the mock cannot read.** Prism 5.16.0 reads multipart part names as written, so a required body field the runtime sends as bracketed parts (an object as `key[name]`, an array as `key[]` or `key[0]` outside `array_format: repeat`; an empty object sends none) is never found, and Prism answers 422. Both endpoint tests of such an operation are generated skipped (`describeRenamedMultipartPart`). Cloudflare (benchmark config): `workerScript.workerScriptPutContent`, `workersForPlatforms.namespaceWorkerPutScriptContent`, `workerEnvironment.workerEnvironmentPutScriptContent`, `workerVersions.workerVersionsUploadVersion` (`metadata`, an object the spec encodes as `application/json`) and `workersAI.workersAIPostToMarkdown` (`files`). The runtime ignores a part's `encoding.contentType`, a gap tracked in [pending work](../05-roadmap/pending-work.md) §4; whether Stainless JSON-encodes such a part is UNCONFIRMED.
+
+**Status note, 2026-11-10 (M3 task 240, CI run 4; [D72](../06-decisions/decision-log-phase-1-m2.md), D86): `built`.** CI run 4 (`42812253607`, commit `bd40f833`, ubuntu, all jobs green) printed the runtime matrix (`gates-lane-h/ci4-runtime-matrix.log`, 120 scenarios per runtime): Node 24.22.2 120/120, Node 22.23.4 120/120, Bun 1.4.4 120/120, Node 18.20.8 112/120, Deno 2.9.8 0/120. None is skipped. The Bun `uploads/f15-acceptance-5` stall (D72, a 60 s timeout on Bun 1.2.19) did not recur on Bun 1.4.4: all 120 pass, `f15-acceptance-5` included. Its cause was never found, so this is a recorded pass, not a fix.
+- **Acceptance 1 to 5 pass:** scenarios `f15-acceptance-1` to `-5` on Node 24, Node 22 and Bun (CI run 4), and in the conformance suite since task 70 (task 87 proof run, `e66d194`).
+- **Node 18 uploads gap, owner [F21](f21-typescript.md) acceptance 1 (phase 2).** Acceptance 1 to 4 fail on Node 18 because the runtime has no global `File` (Node 20 adds it), and the runtime refuses with a typed error that names Node 20. It is a runtime support floor, not a F15 behaviour, and Node 18 is the only runtime with the gap.
+- **Owned elsewhere, not held against `built` (ruling M74):** NDJSON request bodies and `paginatedMultipartBody` (F15, phase 2, D86); `excludedMediaType` and `excludedResponseMediaType` (F15, phase 2).
 
 ---
 

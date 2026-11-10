@@ -357,8 +357,20 @@ describe('every README example slot (F34, M2-Q31)', () => {
   });
 
   it('assign_to names the result variable and response_property the property shown', async () => {
+    const responseSpec = accountsSpec.replace(
+      "      responses: { '200': { description: OK } }\n  /health:",
+      [
+        '      responses:',
+        "        '200':",
+        '          description: OK',
+        '          content:',
+        '            application/json:',
+        '              schema: { type: object, properties: { id: { type: string } } }',
+        '  /health:',
+      ].join('\n'),
+    );
     const { model } = await buildInlineSdkModel(
-      accountsSpec,
+      responseSpec,
       slotsConfig([
         'default: { endpoint: post /accounts, params: { name: Jane } }',
         'headline: { assign_to: account, response_property: id }',

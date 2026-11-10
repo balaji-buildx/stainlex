@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -57,8 +57,15 @@ const webhookUnwrapTest: IOutputFile = {
   ].join('\n'),
 };
 
-/** A scratch directory outside the repository, so nothing resolves from the workspace's packages. */
-const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-dependency-check-'));
+/**
+ * A scratch directory outside the repository, so nothing resolves from the workspace's packages.
+ * Canonical, as Jest makes its `rootDir` (`realpathSync.native`): a Windows temp directory may be an
+ * 8.3 short path (`RUNNER~1`) or on a substituted drive, and Jest finds no test at a
+ * `--runTestsByPath` path in another form than its own.
+ */
+const temporaryDirectory = realpathSync.native(
+  mkdtempSync(join(tmpdir(), 'stainlex-dependency-check-')),
+);
 
 /** An unauthenticated realtime API: one HTTP route, and a websocket method with both classes. */
 const realtimeSpecYaml = [

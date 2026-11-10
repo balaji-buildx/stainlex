@@ -1,10 +1,10 @@
+import type { FilePropertyBag } from './builtin-types';
 import {
   buildFileOptions,
   makeFile,
   readUploadSource,
   toBytes,
   type BlobShaped,
-  type FileOptions,
   type FileSource,
   type ResponseShaped,
 } from './uploads';
@@ -39,7 +39,7 @@ export type ToFileInput =
 export async function toFile(
   value: ToFileInput | PromiseLike<ToFileInput>,
   name?: string | null,
-  options?: FileOptions,
+  options?: FilePropertyBag,
 ): Promise<File> {
   const input = await value;
   const hasName = name !== undefined && name !== null;

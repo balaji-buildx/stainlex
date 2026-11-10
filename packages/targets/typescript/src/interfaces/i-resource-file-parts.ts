@@ -1,7 +1,9 @@
 import type { MethodImportService } from '../services/method-import.service.js';
 import type { MethodOwnedTypeService } from '../services/method-owned-type.service.js';
 import type { ResourceLayoutService } from '../services/resource-layout.service.js';
+import type { PageParamsService } from '../services/page-params.service.js';
 import type { ResourceMethodService } from '../services/resource-method.service.js';
+import type { ResourceNamespaceService } from '../services/resource-namespace.service.js';
 import type { ResourceTypeDeclarationService } from '../services/resource-type-declaration.service.js';
 import type { SourceFileRendererService } from '../services/source-file-renderer.service.js';
 import type { TypePositionService } from '../services/type-position.service.js';
@@ -23,6 +25,10 @@ export interface IResourceFileParts {
   methodOwnedTypeService: MethodOwnedTypeService;
   /** Writes the class's HTTP methods and doc comment. */
   resourceMethodService: ResourceMethodService;
+  /** Names the page params the file's params types extend, which it imports (F13). */
+  pageParamsService: PageParamsService;
+  /** Writes the namespace and the sub-resource assignments the file ends with. */
+  resourceNamespaceService: ResourceNamespaceService;
   /** Describes the import statements. */
   sourceFileRendererService: SourceFileRendererService;
   /** Writes the class's webhook-unwrap methods and their import (F17). */

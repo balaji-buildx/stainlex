@@ -1,7 +1,7 @@
 ---
 id: F3
 title: Editions and generator pinning
-status: in-progress
+status: built
 area: core
 phase: 1
 depends_on: [F2, F4]
@@ -111,6 +111,12 @@ reproducible (P3).
 `typescript.2025-10-08`). Its output half, yarn written as the package manager, is TypeScript output
 that lands with [F21](f21-typescript.md) (config plan ruling F2), so F3 stays `in-progress` until then.
 
+**2026-11-10 (M3 task 234): acceptance 1, output half.** `f3-acceptance-1-output`
+(`packages/artefacts/src/services/sdk-edition-package-manager.acceptance.spec.ts`) builds `edition:
+2026-01-30` with no `targets.typescript.edition` and checks the written SDK: `scripts/bootstrap` runs
+`yarn install`, `scripts/lint` names no `pnpm`, and there is no `pnpm-workspace.yaml`. Yarn is the
+`typescript.2025-10-08` default ([F21](f21-typescript.md), Package manager). The `status` is unchanged.
+
 **M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
@@ -143,3 +149,5 @@ that lands with [F21](f21-typescript.md) (config plan ruling F2), so F3 stays `i
 
 **Depends on:** [F2](f02-config-file.md), [F4](f04-diagnostics.md)
 **Applies:** [P3, P9, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 4 pass: `f3-acceptance-1` and `-3` (`edition.service.spec.ts`), `-2` (`normalizer.acceptance.spec.ts`), `-4` (`core.module.spec.ts`) and the output half `f3-acceptance-1-output` (task 234). Nothing the page owns is open.

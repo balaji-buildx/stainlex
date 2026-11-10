@@ -57,7 +57,9 @@ export class SourceFileRendererService {
    * Renders one file.
    *
    * @param sourceFile - the file's imports and declarations.
-   * @returns the output file, unformatted, without the generated-file header.
+   * @returns the output file, unformatted, without the generated-file header. A file with neither
+   *   imports nor declarations is written `export {};`, so it is still a module, as the reference
+   *   SDK's empty `resources/top-level.ts` is (AN-M3 7).
    */
   render(sourceFile: ITypeScriptSourceFile): IOutputFile {
     const imports = sourceFile.imports.map((statement) => this.renderImport(statement)).join('\n');
@@ -65,7 +67,10 @@ export class SourceFileRendererService {
       this.renderDeclaration(declaration),
     );
     const sections = [imports, ...declarations].filter((section) => section !== '');
-    return { path: sourceFile.path, content: `${sections.join('\n\n')}\n` };
+    return {
+      path: sourceFile.path,
+      content: sections.length === 0 ? 'export {};\n' : `${sections.join('\n\n')}\n`,
+    };
   }
 
   /**
@@ -108,6 +113,9 @@ export class SourceFileRendererService {
     const bodyKeyword = bodyKeywords[declaration.kind];
     if (bodyKeyword !== undefined) {
       return `${bodyKeyword} ${name}${heritage} ${this.renderBody(declaration.members)}`;
+    }
+    if (declaration.kind === TypeScriptDeclarationKind.assignment) {
+      return `${name} = ${declaration.initializer ?? 'undefined'};`;
     }
     return declaration.kind === TypeScriptDeclarationKind.typeAlias
       ? `type ${name} = ${declaration.initializer ?? 'never'};`

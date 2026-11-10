@@ -8,19 +8,6 @@ import {
 } from '../internal/parse';
 import type { PromiseOrValue } from '../internal/types';
 
-/** How an `APIPromise` turns a sent request into its value. */
-export type ParseResponse<T> = (
-  client: BaseStainlexClient,
-  props: APIResponseProps,
-) => PromiseOrValue<WithRequestID<T>>;
-
-/** What `withResponse()` resolves to: the parsed body, the raw response and the request's ID. */
-export type APIResponseWithData<T> = {
-  data: T;
-  response: Response;
-  request_id: string | null | undefined;
-};
-
 /**
  * The promise every client method returns. Awaited, it resolves to the parsed response body; it also
  * offers the raw `Response`, with or without the parsed body.
@@ -44,7 +31,11 @@ export class APIPromise<T> extends Promise<WithRequestID<T>> {
   constructor(
     client: BaseStainlexClient,
     private responsePromise: Promise<APIResponseProps>,
-    private parseResponse: ParseResponse<T> = defaultParseResponse,
+    /** How the sent request is turned into the promise's value. */
+    private parseResponse: (
+      client: BaseStainlexClient,
+      props: APIResponseProps,
+    ) => PromiseOrValue<WithRequestID<T>> = defaultParseResponse,
   ) {
     // The base promise settles to `null` at once and is never what a caller reads: `then`, `catch`
     // and `finally` below read the parsed body instead, so building one reads nothing.
@@ -59,11 +50,10 @@ export class APIPromise<T> extends Promise<WithRequestID<T>> {
    * property a method unwraps from a response envelope. The value keeps the request ID.
    */
   _thenUnwrap<U>(transform: (data: T, props: APIResponseProps) => U): APIPromise<U> {
-    const parseAndTransform: ParseResponse<U> = async (client, props) => {
+    return new APIPromise<U>(this.#client, this.responsePromise, async (client, props) => {
       const unwrapped = transform(await this.parseResponse(client, props), props);
       return addRequestID(unwrapped, props.response);
-    };
-    return new APIPromise<U>(this.#client, this.responsePromise, parseAndTransform);
+    });
   }
 
   /**
@@ -81,7 +71,7 @@ export class APIPromise<T> extends Promise<WithRequestID<T>> {
    *
    * To get the raw `Response` alone, use {@link asResponse()}.
    */
-  async withResponse(): Promise<APIResponseWithData<T>> {
+  async withResponse(): Promise<{ data: T; response: Response; request_id: string | null | undefined }> {
     const response = await this.asResponse();
     const data = await this.parse();
     return { data, response, request_id: response.headers.get(requestIDHeader) };

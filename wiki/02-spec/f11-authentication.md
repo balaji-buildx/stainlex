@@ -1,7 +1,7 @@
 ---
 id: F11
 title: Authentication
-status: in-progress
+status: built
 area: runtime
 phase: 1
 depends_on: [F3, F10, F12]
@@ -300,7 +300,46 @@ details are UNCONFIRMED against a Stainless source:
 - its `Authorization` is the `Basic` client pair (`f11-acceptance-4`, `-5`).
 The body and header follow RFC 6749 §2.3.1 and §4.4.2, not a cited Stainless SDK.
 
+
+**Note 2026-11-10** (M3 task 222, OD-59 follow-up). A header parameter whose name, in any case, is
+the `name` of a valid `apiKey` scheme sent in a header that a client option binds by
+`auth.security_scheme` is client-managed, like a `default_headers` key (OD-59): it leaves the
+method's params, signature, tests and README example, and the client sends it. A scheme no option
+binds, an `apiKey` in the query and an `http` scheme's `Authorization` are not covered; the last
+stays open (owner F11, phase 2). Under per-endpoint security the header is client-managed on every
+method, though the client sends it only where the operation's security picks the scheme. The rule is UNCONFIRMED
+against Stainless. A scheme the config alone defines (`security_schemes`, a name the spec lacks)
+counts, as "Scheme sources" above allows; the derived Anthropic parity config uses that form.
+
+**Note 2026-11-10** (M3 task 222 fix round 1, ruling OM-9). This corrects the note above. Under
+per-endpoint security, an auth-scheme header is client-managed only on a method whose effective
+security (its own `security`, else the root list) names the scheme in some alternative. On any
+other method, one with `security: []` or one whose alternatives name only other schemes, a declared
+header parameter of that name stays a params field, because the client would not send it there.
+With per-endpoint security off, every supplied credential is sent on every request (contract 4),
+so the header stays client-managed on every method.
+
+
+**Note 2026-11-10** (M3 task 235, OD-43). Lifting `duplicateAuthHeader` under per-endpoint
+security is re-owned to F11 (phase 2). This replaces "M3 work" in the M2a status note above, which is
+left as first written; the TypeScript owner table already names F11 (phase 2). Task 222's derived
+auth block holds one scheme, and the reference SDK's two credentials write different headers
+(`X-Api-Key` and `Authorization`). So no evidence shows two schemes that share a header. Two paths
+would still lose a credential silently if the refusal were lifted:
+- A request without `__security`, such as a custom `client.get` or `client.post`, sends every
+  scheme's helper.
+- An alternative that requires two such schemes together sends both.
+
+Lifting the refusal therefore needs a stainlex rule for the request without `__security`, and no
+source supports one (UNCONFIRMED).
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md)
 **Applies:** [P6, P7, P9, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, round 3, D86, ruling M74): status `built`.** Acceptance 1 to 5 pass in TypeScript, the only phase 1 target, as the scenarios `f11-acceptance-1`, `-2-a`, `-2-b`, `-3`, `-4` and `-5` (`authentication` row). Owned by phase 2 and not holding the page:
+- lifting `duplicateAuthHeader` under per-endpoint security (OD-43): F11 (phase 2), task 235 note above;
+- an `http` scheme's `Authorization` as a client-managed header parameter (task 222 note above), the async `ApiKeySetter` (OM-12), an API key in a cookie, `missingCredentialOption`, `misplacedAuthKey`, `authBoundTransport`, non-Latin-1 basic credentials and `disable_base64`: F11 (phase 2);
+- the WebSocket upgrade 401 replay under OAuth2: F14 (phase 2, OM-6);
+- the derived Anthropic parity config holds the API key scheme only; the bearer scheme and `authToken` rows are config input, owned by the real Stainless config (phase 2, `stainlex adopt`, OM-13).
