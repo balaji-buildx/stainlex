@@ -57,8 +57,8 @@ function parseFailure(stderr: string): ISurfaceScriptFailure | undefined {
  *
  * The type text is written with `ast.unparse`, whose output can differ between Python minors. So one run
  * reads a base and a head with one interpreter (the one {@link IToolchain} resolves), and a diff never
- * compares text written by two versions; the committed golden hashes are valid only for the interpreter
- * that wrote them.
+ * compares text written by two versions. The committed golden hashes hold only for
+ * `pythonGoldenInterpreterVersion`, the uv-managed CPython the golden test resolves (ON-31).
  */
 export class PythonSurfaceReader implements ISurfaceReader {
   readonly target = 'python';

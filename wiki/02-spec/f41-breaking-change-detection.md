@@ -84,6 +84,13 @@ change ([P2](../01-principles/principles.md)).
 4. Detection runs offline with `stainlex diff --breaking` and gives the same result as in CI.
 5. An acknowledged break no longer fails the check and appears in the release notes with its reason.
 
+**Note, 2026-11-11 (M6 task 537, ruling ON-31).** The Python surface reader writes type text with `ast.unparse`, whose
+output can differ between Python minors. Its golden hashes (`test/fixtures/surface/python/*.surface.sha256`) are
+therefore generated and checked with one interpreter: the uv-managed CPython 3.13.5, resolved by
+`uv python find 3.13.5 --offline` and installable in CI by setup-uv on every OS. The golden test fails, naming that
+command, when it is absent. One run reads a base and a head with a single interpreter, so a diff never mixes versions.
+The 3.9 and 3.14 pair is the M5a runtime matrix for generated SDKs, not the reader's interpreter.
+
 ---
 
 **Depends on:** [F20](f20-target-contract.md), [F35](f35-tests-and-mock-server.md)

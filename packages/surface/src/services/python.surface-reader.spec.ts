@@ -15,6 +15,7 @@ import { ParameterPassing } from '../enums/parameter-passing.enum.js';
 import { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
 import { SurfaceExtractionException } from '../exceptions/surface-extraction.exception.js';
 import type { IPublicSurface } from '../interfaces/i-public-surface.js';
+import { pythonGoldenInterpreterVersion } from '../constants/python-golden-interpreter.constant.js';
 import { PythonSurfaceReader } from './python.surface-reader.js';
 import { compareOrdinal } from './surface-type-text.js';
 
@@ -51,9 +52,24 @@ class RecordingProcessRunner implements IProcessRunner {
   }
 }
 
-/** The first of `python3` and `python` that starts, standing in for core's `ToolchainService`. */
-const pythonExecutable =
-  ['python3', 'python'].find((name) => spawnSync(name, ['--version']).status === 0) ?? 'python';
+/**
+ * Finds the uv-managed CPython the goldens are generated with, standing in for the toolchain seam.
+ *
+ * @returns the interpreter's path.
+ * @throws Error naming the uv command when that Python is not installed.
+ */
+function findGoldenInterpreter(): string {
+  const command = `uv python find ${pythonGoldenInterpreterVersion} --offline`;
+  const found = spawnSync('uv', command.split(' ').slice(1), { encoding: 'utf8' });
+  if (found.status !== 0) {
+    throw new Error(
+      `CPython ${pythonGoldenInterpreterVersion} is not installed. Run \`uv python install ${pythonGoldenInterpreterVersion}\` once (it needs the network); \`${command}\` must find it.`,
+    );
+  }
+  return found.stdout.trim();
+}
+
+const pythonExecutable = findGoldenInterpreter();
 
 const toolchain: IToolchain = { resolve: () => pythonExecutable };
 const processRunner = new RecordingProcessRunner();

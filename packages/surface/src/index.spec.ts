@@ -61,6 +61,7 @@ describe('@stainlex/surface', () => {
       'extractSurface',
       'identifyDeclaration',
       'pairByKey',
+      'pythonGoldenInterpreterVersion',
     ]);
   });
 

@@ -5,6 +5,7 @@ export { SurfaceDeclarationKind } from './enums/surface-declaration-kind.enum.js
 export { SurfaceMemberKind } from './enums/surface-member-kind.enum.js';
 export { SurfaceSymbolKind } from './enums/surface-symbol-kind.enum.js';
 export { SurfaceExtractionException } from './exceptions/surface-extraction.exception.js';
+export { pythonGoldenInterpreterVersion } from './constants/python-golden-interpreter.constant.js';
 export type { IKeyedPair } from './interfaces/i-keyed-pair.js';
 export type { IPublicSurface } from './interfaces/i-public-surface.js';
 export type { ISdkSurface } from './interfaces/i-sdk-surface.js';
