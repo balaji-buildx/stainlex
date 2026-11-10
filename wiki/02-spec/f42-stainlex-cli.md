@@ -1,15 +1,11 @@
 ---
 id: F42
 title: stainlex CLI
-status: in-progress
+status: built
 area: platform
 phase: 1
 depends_on: [F1, F2, F3, F4, F20]
 stainless_keys: []
-open_in_later_phase:
-  - criterion: lint --fix — Task 502 (M5c)
-    owner: phase 2
-    reason: `stainlex lint --fix` is built by Task 502 of m5-typescript-plan-v1; F42 flips to built when it lands
 ---
 
 # F42 — `stainlex` CLI
@@ -30,7 +26,7 @@ stainlex generates for an API ([F30](f30-cli-target.md)).
 | Command | What it does | Feature |
 |---|---|---|
 | `stainlex init` | Bootstrap a config from a spec and write a workspace file | [F9](f09-config-bootstrap.md) |
-| `stainlex lint [--watch]` | Ingest, transform and normalise; print diagnostics only | [F4](f04-diagnostics.md) |
+| `stainlex lint [--watch] [--fix]` | Ingest, transform and normalise; print diagnostics only | [F4](f04-diagnostics.md) |
 | `stainlex build [--target <t>...]` | Full pipeline: emit, format, lint, test; write each target to its output path | [F20](f20-target-contract.md)–[F35](f35-tests-and-mock-server.md) |
 | `stainlex build --integrate` | Also commit to `generated` and run the merge chain onto the integrated branch | [F37](f37-custom-code-preservation.md) |
 | `stainlex preview [--base <rev>] [--watch]` | Build the base revision and the working tree, then show the diagnostics delta, SDK diff and breaking changes; rebuild on change with `--watch` | [F40](f40-preview-builds-and-ci.md) |
@@ -282,4 +278,28 @@ first release.
 output path is invented: a target without `output_path` is refused with `missingOutputPath` and exit `2`
 ([D36](../06-decisions/decision-log-phase-1.md), [open questions](../06-decisions/open-questions.md)).
 Acceptance 1 is amended as above and is no longer open, so it leaves `open_in_later_phase`. `lint --fix` (Task 502, M5c) remains open, so F42
-stays `in-progress` until it lands.
+stays `in-progress` until it lands. It landed in Task 502, below.
+
+**Note, 2026-11-11 (M5c task 502): `lint --fix`, and F42 is `built`.** `stainlex lint --fix` lints, applies
+every machine-applicable patch ([F4](f04-diagnostics.md) acceptance 6) to the config file each
+diagnostic was raised on, and lints again; it prints and exits by the re-lint, so a fixed finding is
+not reported and what remains is. It reuses F4's patches and the config package's patch service; it is
+stainlex-only, since Stainless's `stl lint` has no fix flag (UNCONFIRMED in `wiki/03-stainless-reference/`).
+- **Config only.** It never edits a spec file (F4, OM-4): a patch exists only on a diagnostic with a
+  config location. A file is written only when its text changed, so `--fix` on a clean config writes
+  nothing, and running it twice changes nothing more than once (every operation is idempotent). A
+  diagnostic with no patch is untouched, in the file and in the report.
+- **With `--watch`.** Every run is a fixing run: lint, fix, re-lint, and the re-lint is the run's
+  one outcome. The write is a change to a watched file, so the watch runs once more; that run has
+  nothing to fix, writes nothing, and the watch settles.
+- **With `--format jsonl`.** Unchanged: each run is one result line (result schema v2) holding the
+  re-lint. No field says what was fixed; the config file is the record.
+- **With `--format json` and `--fail-on`.** As for `lint`: `--format json` prints the re-lint's
+  document, and the exit code follows `--fail-on` over the re-lint. `--watch --format json` stays
+  invalid usage.
+- Tests: `lint-fix.service.spec.ts` (a fixable diagnostic is fixed and not re-reported, an unfixable
+  one and the spec file are untouched, several patches keep comments, a second run changes nothing),
+  `lint-watch.service.spec.ts` (`--watch --fix`) and `cli-program.workspace.spec.ts` (the flags).
+
+Every acceptance criterion passes (acceptance 1 as amended by Task 503) and no `open_in_later_phase`
+entry is left, so F42 is `built`; the commands that land in later phases do not hold it (ruling M74).

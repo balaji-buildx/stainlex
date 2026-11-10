@@ -220,7 +220,8 @@ user's confirmation.
   other code prints `"patch": null`. Renames and moves (`Config/Deprecated`, `Migration/DeprecatedTarget`,
   a single-candidate `Did you mean X?`) and spec-file edits need an operation beyond `set` and `remove`,
   and are left for later.
-- **Applying.** Nothing in a run applies a patch, and there is no `--fix` flag; the language server
+- **Applying.** A plain run applies no patch. `stainlex lint --fix` ([F42](f42-stainlex-cli.md), M5c task 502)
+  applies every patch to the config and lints again; the language server
   ([F44](f44-language-server.md), phase 3) and the tests apply one through the config package, which
   edits through the `yaml` document model so comments and key order survive. The printer still
   normalises some formatting away from the edit (a multi-line flow mapping is joined onto one line,
