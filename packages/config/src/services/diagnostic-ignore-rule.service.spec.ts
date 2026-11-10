@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   DiagnosticCollector,
   diagnosticCatalogue,
+  FixOperationKind,
   type IDiagnostic,
   type ISuppressionRule,
   SuppressionKind,
@@ -159,6 +160,15 @@ describe('DiagnosticIgnoreRuleService', () => {
         code: 'Config/FatalNotSuppressible',
         severity: 'error',
         location: { config: { keyPath: 'diagnostics.ignored.OpenAPISpecFatalError' } },
+        patch: {
+          operations: [
+            {
+              kind: FixOperationKind.remove,
+              keyPath: 'diagnostics.ignored.OpenAPISpecFatalError',
+              value: null,
+            },
+          ],
+        },
       },
     ]);
   });

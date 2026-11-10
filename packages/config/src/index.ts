@@ -93,6 +93,7 @@ export type { IWorkspace } from './interfaces/i-workspace.js';
 export type { IWorkspaceInitRequest } from './interfaces/i-workspace-init-request.js';
 export { paginationTypes } from './schemas/client-runtime-config.schema.js';
 export { stainlessConfigSchema } from './schemas/stainless-config.schema.js';
+export { ConfigFixPatchService } from './services/config-fix-patch.service.js';
 export { ConfigLoaderService } from './services/config-loader.service.js';
 export { ConfigValidationService } from './services/config-validation.service.js';
 export { DiagnosticIgnoreRuleService } from './services/diagnostic-ignore-rule.service.js';

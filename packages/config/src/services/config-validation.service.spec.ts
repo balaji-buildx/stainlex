@@ -7,6 +7,7 @@ import {
   DiagnosticCollector,
   diagnosticCatalogue,
   DiagnosticSeverity,
+  FixOperationKind,
   type IDiagnostic,
 } from '@stainlex/diagnostics';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
@@ -511,6 +512,9 @@ describe('ConfigValidationService', () => {
     );
     expect(config).toMatchObject({ environments: {}, resources: {}, readme: {} });
     expect(Object.isFrozen(config?.resources)).toBe(true);
+    expect(diagnostics[0]?.patch).toEqual({
+      operations: [{ kind: FixOperationKind.set, keyPath: 'environments', value: {} }],
+    });
   });
 
   it('a BOM-prefixed CRLF config with the Stainless $schema modeline validates with zero diagnostics', () => {

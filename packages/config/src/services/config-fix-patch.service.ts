@@ -1,0 +1,40 @@
+import { FixOperationKind, type IFixPatch } from '@stainlex/diagnostics';
+import type { YamlEditService } from '@stainlex/source-positions';
+
+import type { KeyPathService } from './key-path.service.js';
+
+/**
+ * Applies a diagnostic's machine-applicable patch to the config text (F4, Beyond Stainless).
+ *
+ * @remarks
+ * Nothing in a run applies a patch: it is data in the diagnostic, for a tool to apply (the language
+ * server, F44, phase 3) and for the round-trip test. Edits go through `YamlEditService`, so comments
+ * and key order survive; its remarks name the formatting the YAML printer normalises.
+ */
+export class ConfigFixPatchService {
+  constructor(
+    private readonly keyPathService: KeyPathService,
+    private readonly yamlEditService: YamlEditService,
+  ) {}
+
+  /**
+   * Applies a patch's operations, in order, to the config file it was raised on.
+   *
+   * @param text - the config file's text: the file of the diagnostic's config location.
+   * @param patch - the diagnostic's patch.
+   * @returns the edited text, or `text` itself when the patch has no operations.
+   * @remarks
+   * Each `keyPath` is read with the config's own key-path syntax, so a quoted name
+   * (`["Config/Odd.Code"]`) or a sequence index (`[0]`) addresses what it addresses in a location.
+   */
+  applyFixPatch(text: string, patch: IFixPatch): string {
+    return patch.operations.reduce((current, operation) => {
+      const segments = this.keyPathService
+        .parse(operation.keyPath)
+        .map((token) => (this.keyPathService.isIndexToken(token) ? token.slice(1, -1) : token));
+      return operation.kind === FixOperationKind.set
+        ? this.yamlEditService.setIn(current, segments, operation.value)
+        : this.yamlEditService.removeIn(current, segments);
+    }, text);
+  }
+}
