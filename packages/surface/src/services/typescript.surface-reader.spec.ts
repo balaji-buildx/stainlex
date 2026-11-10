@@ -172,9 +172,32 @@ describe('TypeScriptSurfaceReader: the entry and the symbols beside the members'
         isNullable: false,
         parameters: [],
       },
-      expect.objectContaining({ path: 'Client.NotFoundError#type' }),
       expect.objectContaining({ path: 'Client.constructor' }),
     ]);
+    // The type alias reaches `NotFoundErrorBody`, so its members list once, under that path.
+    expect(surface.symbols.map((symbol) => symbol.path)).toContain('NotFoundErrorBody#type');
+  });
+
+  it('lists the members an alias reaches once, under the shortest path', async () => {
+    const paths = (await reader.read(sdkDirectory)).symbols.map((symbol) => symbol.path);
+
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        'default',
+        'Client.ItemsResource',
+        'Client.Options',
+        'Items#count',
+        'ClientOptions#apiKey',
+        'Client#apiKey',
+        'Client.constructor',
+      ]),
+    );
+    const aliasMembers = paths.filter((path) =>
+      ['default', 'Client.ItemsResource', 'Client.Options'].some(
+        (alias) => path.startsWith(`${alias}#`) || path.startsWith(`${alias}.`),
+      ),
+    );
+    expect(aliasMembers).toEqual(['Client.ItemsResource.ItemAlias']);
   });
 
   it('rejects two symbols that share a path any other way', async () => {

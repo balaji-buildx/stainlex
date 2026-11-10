@@ -1,0 +1,241 @@
+import { describe, expect, it } from 'vitest';
+
+import { ParameterPassing } from '../enums/parameter-passing.enum.js';
+import { SurfaceChangeKind } from '../enums/surface-change-kind.enum.js';
+import { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
+import type { IPublicSurface } from '../interfaces/i-public-surface.js';
+import type { ISurfaceParameter } from '../interfaces/i-surface-parameter.js';
+import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
+import { pairByKey, SurfaceDiffService } from './surface-diff.service.js';
+
+const service = new SurfaceDiffService();
+
+const bodyParameter: ISurfaceParameter = {
+  name: 'body',
+  passing: ParameterPassing.positional,
+  isOptional: false,
+};
+
+/**
+ * Builds a method symbol.
+ *
+ * @param path - its path.
+ * @param typeText - its signature text.
+ * @param parameters - its parameters.
+ * @returns the symbol.
+ */
+function method(
+  path: string,
+  typeText = '(MessageCreateParams) => Promise<Message>',
+  parameters: ISurfaceParameter[] = [bodyParameter],
+): ISurfaceSymbol {
+  return {
+    path,
+    kind: SurfaceSymbolKind.method,
+    typeText,
+    isOptional: false,
+    isNullable: false,
+    parameters,
+  };
+}
+
+/**
+ * Builds a property symbol.
+ *
+ * @param path - its path.
+ * @param typeText - its type text.
+ * @returns the symbol.
+ */
+function property(path: string, typeText = 'string'): ISurfaceSymbol {
+  return {
+    path,
+    kind: SurfaceSymbolKind.property,
+    typeText,
+    isOptional: false,
+    isNullable: false,
+    parameters: [],
+  };
+}
+
+/**
+ * Builds a class symbol.
+ *
+ * @param path - its path.
+ * @returns the symbol, with no bases.
+ */
+function declaredClass(path: string): ISurfaceSymbol {
+  return { ...property(path, ''), kind: SurfaceSymbolKind.class };
+}
+
+/**
+ * Builds a TypeScript surface.
+ *
+ * @param symbols - its symbols, in any order.
+ * @returns the surface.
+ */
+function surfaceOf(...symbols: ISurfaceSymbol[]): IPublicSurface {
+  return { target: 'typescript', symbols };
+}
+
+describe('SurfaceDiffService', () => {
+  it('reports an added, a removed and a changed symbol, sorted by path', () => {
+    const role = property('Message#role', "'user' | 'assistant'");
+    const base = surfaceOf(role, property('Message#id'), property('Message#model'));
+    const narrowed = property('Message#role', "'user'");
+    const head = surfaceOf(
+      property('Message#model'),
+      narrowed,
+      property('Message#type', "'message'"),
+    );
+
+    expect(service.diff(base, head)).toEqual([
+      {
+        kind: SurfaceChangeKind.removed,
+        path: 'Message#id',
+        renamedFrom: null,
+        base: property('Message#id'),
+        head: null,
+      },
+      {
+        kind: SurfaceChangeKind.changed,
+        path: 'Message#role',
+        renamedFrom: null,
+        base: role,
+        head: narrowed,
+      },
+      {
+        kind: SurfaceChangeKind.added,
+        path: 'Message#type',
+        renamedFrom: null,
+        base: null,
+        head: property('Message#type', "'message'"),
+      },
+    ]);
+  });
+
+  it('reports nothing for two equal surfaces', () => {
+    const surface = surfaceOf(method('Client.messages.create'), property('Message#id'));
+
+    expect(service.diff(surface, surface)).toEqual([]);
+  });
+
+  it('reports a changed flag or parameter, a parameter name included', () => {
+    const optional = { ...property('Message#id'), isOptional: true };
+    const nullable = { ...property('Message#id'), isNullable: true };
+    const renamedParameter = method('Client.messages.create', undefined, [
+      { ...bodyParameter, name: 'params' },
+    ]);
+    const base = surfaceOf(method('Client.messages.create'), property('Message#id'));
+
+    expect(service.diff(base, surfaceOf(renamedParameter, optional))).toHaveLength(2);
+    expect(service.diff(base, surfaceOf(method('Client.messages.create'), nullable))).toEqual([
+      {
+        kind: SurfaceChangeKind.changed,
+        path: 'Message#id',
+        renamedFrom: null,
+        base: property('Message#id'),
+        head: nullable,
+      },
+    ]);
+  });
+
+  it('pairs messages.create renamed to messages.send, with identical members, as one rename', () => {
+    const base = surfaceOf(method('Client.messages.create'), method('Client.messages.count'));
+    const head = surfaceOf(method('Client.messages.send'), method('Client.messages.count'));
+
+    expect(service.diff(base, head)).toEqual([
+      {
+        kind: SurfaceChangeKind.renamed,
+        path: 'Client.messages.send',
+        renamedFrom: 'Client.messages.create',
+        base: method('Client.messages.create'),
+        head: method('Client.messages.send'),
+      },
+    ]);
+  });
+
+  it('does not pair a removed and an added symbol whose members differ', () => {
+    const base = surfaceOf(method('Client.messages.create'));
+    const head = surfaceOf(
+      method('Client.messages.send', '(MessageSendParams) => Promise<Message>'),
+    );
+
+    expect(service.diff(base, head).map((change) => [change.kind, change.path])).toEqual([
+      [SurfaceChangeKind.removed, 'Client.messages.create'],
+      [SurfaceChangeKind.added, 'Client.messages.send'],
+    ]);
+  });
+
+  it('does not pair across parents', () => {
+    const base = surfaceOf(method('Client.messages.create'));
+    const head = surfaceOf(method('Client.completions.send'));
+
+    expect(service.diff(base, head).map((change) => change.kind)).toEqual([
+      SurfaceChangeKind.added,
+      SurfaceChangeKind.removed,
+    ]);
+  });
+
+  it('reports a renamed type once, its identical members absorbed into the rename', () => {
+    const base = surfaceOf(
+      declaredClass('Message'),
+      property('Message#id'),
+      property('Message#role'),
+    );
+    const head = surfaceOf(declaredClass('Reply'), property('Reply#id'), property('Reply#role'));
+
+    expect(service.diff(base, head)).toEqual([
+      {
+        kind: SurfaceChangeKind.renamed,
+        path: 'Reply',
+        renamedFrom: 'Message',
+        base: declaredClass('Message'),
+        head: declaredClass('Reply'),
+      },
+    ]);
+  });
+
+  it('does not pair a renamed type whose members differ, nor a prefix-sharing sibling', () => {
+    const base = surfaceOf(declaredClass('Message'), property('Message#id'));
+    const head = surfaceOf(declaredClass('Reply'), property('Reply#id'), property('Reply#role'));
+
+    expect(service.diff(base, head).map((change) => change.kind)).not.toContain(
+      SurfaceChangeKind.renamed,
+    );
+    const siblingBase = surfaceOf(
+      declaredClass('Item'),
+      declaredClass('ItemList'),
+      property('ItemList#id'),
+    );
+    const siblingHead = surfaceOf(
+      declaredClass('Entry'),
+      declaredClass('ItemList'),
+      property('ItemList#id'),
+    );
+
+    expect(service.diff(siblingBase, siblingHead)).toMatchObject([
+      { kind: SurfaceChangeKind.renamed, path: 'Entry', renamedFrom: 'Item' },
+    ]);
+  });
+
+  it('leaves an ambiguous pairing as removed and added', () => {
+    const base = surfaceOf(property('Message#id'), property('Message#name'));
+    const head = surfaceOf(property('Message#key'));
+
+    expect(service.diff(base, head).map((change) => [change.kind, change.path])).toEqual([
+      [SurfaceChangeKind.removed, 'Message#id'],
+      [SurfaceChangeKind.added, 'Message#key'],
+      [SurfaceChangeKind.removed, 'Message#name'],
+    ]);
+  });
+});
+
+describe('pairByKey', () => {
+  it('pairs two keyed lists in ordinal key order, absent sides undefined', () => {
+    expect(pairByKey(['b', 'a'], ['c', 'b'], (entry) => entry)).toEqual([
+      { key: 'a', base: 'a', head: undefined },
+      { key: 'b', base: 'b', head: 'b' },
+      { key: 'c', base: undefined, head: 'c' },
+    ]);
+  });
+});

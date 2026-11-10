@@ -16,6 +16,7 @@ import type { ISurfaceSignature } from '../interfaces/i-surface-signature.js';
 import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
 import type { ISurfaceType } from '../interfaces/i-surface-type.js';
 import type { ISurfaceReader } from '../ports/surface-reader.port.js';
+import { identifyDeclaration } from './surface-declaration.js';
 import { extractSurface } from './surface-extractor.js';
 import { compareOrdinal } from './surface-type-text.js';
 
@@ -210,16 +211,42 @@ function toExportSymbol(entry: ISurfaceExport): ISurfaceSymbol {
 }
 
 /**
+ * Lists the export paths that list their declaration's members: of all the paths that reach one
+ * declaration (`Anthropic` and `default`, `Items` and `Client.ItemsResource`), the one with the
+ * fewest segments, then the ordinally first. Every other path is an alias whose members would only
+ * repeat the same ones, so one real change would read as several.
+ *
+ * @param surface - the extracted model.
+ * @returns the listing paths.
+ */
+function listMemberOwners(surface: ISdkSurface): Set<string> {
+  const countSegments = (path: string): number => path.split('.').length;
+  const ranked = [...surface.exports].sort((left, right) => {
+    const byDepth = countSegments(left.path) - countSegments(right.path);
+    return byDepth === 0 ? compareOrdinal(left.path, right.path) : byDepth;
+  });
+  const ownerByDeclaration = new Map<string, string>();
+  for (const entry of ranked) {
+    const identity = identifyDeclaration(entry);
+    if (!ownerByDeclaration.has(identity)) {
+      ownerByDeclaration.set(identity, entry.path);
+    }
+  }
+  return new Set(ownerByDeclaration.values());
+}
+
+/**
  * Lists the paths of every member a caller reaches through its declaration (`Anthropic.NotFoundError`,
  * `Color.Red`), as {@link writeMemberPath} writes them.
  *
  * @param surface - the extracted model.
+ * @param owners - the paths that list their members ({@link listMemberOwners}).
  * @returns the paths.
  */
-function listStaticPaths(surface: ISdkSurface): Set<string> {
+function listStaticPaths(surface: ISdkSurface, owners: ReadonlySet<string>): Set<string> {
   return new Set(
     surface.exports.flatMap((entry) =>
-      entry.members
+      (owners.has(entry.path) ? entry.members : [])
         .filter(isReachedThroughOwner)
         .map((member) => writeMemberPath(entry.path, member)),
     ),
@@ -233,7 +260,8 @@ function listStaticPaths(surface: ISdkSurface): Set<string> {
  * @remarks
  * TypeScript keeps values and types apart, so one name can be both: a client class's static member
  * `Anthropic.NotFoundError` beside its namespace's type-only export of the same name. That path is
- * the static member, the value a caller writes; the type's members stay under its `#` paths.
+ * the static member, the value a caller writes; the type's members stay under its `#` paths. A
+ * declaration's members are listed only under its {@link listMemberOwners} path.
  *
  * @param surface - the extracted model.
  * @returns the symbols, sorted by ordinal path.
@@ -241,11 +269,14 @@ function listStaticPaths(surface: ISdkSurface): Set<string> {
  */
 function toSymbols(surface: ISdkSurface): ISurfaceSymbol[] {
   const client = surface.exports.find((entry) => entry.path === 'default')?.declaredName;
-  const staticPaths = listStaticPaths(surface);
+  const owners = listMemberOwners(surface);
+  const staticPaths = listStaticPaths(surface, owners);
   const symbols = [
     ...surface.exports.flatMap((entry) => [
       ...(entry.isTypeOnly && staticPaths.has(entry.path) ? [] : [toExportSymbol(entry)]),
-      ...entry.members.map((member) => toMemberSymbol(entry.path, member)),
+      ...(owners.has(entry.path) ? entry.members : []).map((member) =>
+        toMemberSymbol(entry.path, member),
+      ),
     ]),
     ...surface.resourceMethods.map((method) =>
       toCallableSymbol(
@@ -324,7 +355,8 @@ function requireEntryPath(sdkDirectory: string): string {
  * @remarks
  * Every export is a symbol at its export path (`Client`, `Client.Items.Item`), and every member of a
  * class, interface, object type alias or enum one below it (`Message#role`, `Client.constructor`,
- * `Color.Red`). The
+ * `Color.Red`), listed once per declaration, under {@link listMemberOwners}' path: an alias
+ * (`default`, `Client.ItemsResource`) is a symbol of its own, but its members are not repeated. The
  * default-exported client's resource methods are methods at `Client.messages.create`. A merged
  * declaration takes one kind, namespace last. A callable's type text is its overloads' text, and its
  * parameters are `positional`, a rest parameter `rest`.

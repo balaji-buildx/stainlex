@@ -5,6 +5,7 @@ export { SurfaceDeclarationKind } from './enums/surface-declaration-kind.enum.js
 export { SurfaceMemberKind } from './enums/surface-member-kind.enum.js';
 export { SurfaceSymbolKind } from './enums/surface-symbol-kind.enum.js';
 export { SurfaceExtractionException } from './exceptions/surface-extraction.exception.js';
+export type { IKeyedPair } from './interfaces/i-keyed-pair.js';
 export type { IPublicSurface } from './interfaces/i-public-surface.js';
 export type { ISdkSurface } from './interfaces/i-sdk-surface.js';
 export type { ISurfaceChange } from './interfaces/i-surface-change.js';
@@ -18,6 +19,8 @@ export type { ISurfaceSignatureParameter } from './interfaces/i-surface-signatur
 export type { ISurfaceSymbol } from './interfaces/i-surface-symbol.js';
 export type { ISurfaceType } from './interfaces/i-surface-type.js';
 export type { ISurfaceReader } from './ports/surface-reader.port.js';
+export { identifyDeclaration } from './services/surface-declaration.js';
+export { pairByKey, SurfaceDiffService } from './services/surface-diff.service.js';
 export { extractSurface } from './services/surface-extractor.js';
 export { compareOrdinal, describeTypeText } from './services/surface-type-text.js';
 export { TypeScriptSurfaceReader } from './services/typescript.surface-reader.js';

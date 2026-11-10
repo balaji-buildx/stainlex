@@ -50,6 +50,7 @@ describe('@stainlex/surface', () => {
       'ParameterPassing',
       'SurfaceChangeKind',
       'SurfaceDeclarationKind',
+      'SurfaceDiffService',
       'SurfaceExtractionException',
       'SurfaceMemberKind',
       'SurfaceSymbolKind',
@@ -57,6 +58,8 @@ describe('@stainlex/surface', () => {
       'compareOrdinal',
       'describeTypeText',
       'extractSurface',
+      'identifyDeclaration',
+      'pairByKey',
     ]);
   });
 

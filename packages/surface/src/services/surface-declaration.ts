@@ -52,6 +52,17 @@ export function isVisibleMember(symbol: ts.Symbol): boolean {
 }
 
 /**
+ * Gives a declaration's identity: its module and declared name. Every export path that reaches one
+ * declaration (an alias, `default`) gives the same identity.
+ *
+ * @param declaration - the declaration.
+ * @returns the key, `declaredIn:declaredName`.
+ */
+export function identifyDeclaration(declaration: ISurfaceDeclaration): string {
+  return `${declaration.declaredIn ?? ''}:${declaration.declaredName}`;
+}
+
+/**
  * Says whether a member is protected.
  *
  * @param symbol - a visible member symbol.
