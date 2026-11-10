@@ -3,5 +3,13 @@
   "commit": "bc3cdb9c51755fcb94425209f1ead4669bfccba6",
   "path": "config/stainless.yaml",
   "licence": "Apache-2.0",
-  "retrieved": "2026-10-31"
+  "retrieved": "2026-10-31",
+  "identicalRevisions": [
+    {
+      "commit": "4d7631bd25f78e3cec9c9fcb73731ed8f4129206",
+      "date": "2026-02-05T01:07:51Z",
+      "url": "https://github.com/isaacus-dev/openapi/blob/4d7631bd25f78e3cec9c9fcb73731ed8f4129206/config/stainless.yaml",
+      "md5": "9040e7359f066240ad536041fb2c5185"
+    }
+  ]
 }

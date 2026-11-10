@@ -205,6 +205,28 @@ describe('reference fetcher: pinned downloads of a reference fixture', () => {
       ]);
     });
 
+    it('pins an empty file the host would answer 501 for, then fetches it with no request', async () => {
+      const emptySha256 = toSha256(new Uint8Array());
+      const emptyListing: IGitTree = {
+        ...tree,
+        tree: [{ path: 'tests/__init__.py', type: 'blob', sha: toGitBlobSha1(new Uint8Array()) }],
+      };
+      const hostFetch: FetchFunction = (url) =>
+        Promise.resolve(
+          url === treeUrl(unpinnedSource)
+            ? new Response(JSON.stringify(emptyListing))
+            : new Response(null, { status: 501 }),
+        );
+      const referencePath = join(cacheRoot, 'reference.json');
+      writeFileSync(referencePath, JSON.stringify({ tests: unpinnedSource }));
+
+      await expect(fetchReferenceFixture(referencePath, cacheRoot, hostFetch)).resolves.toBe(1);
+
+      const emptyFile = join(cacheRoot, 'example-tests', 'tests', '__init__.py');
+      expect(readFileSync(emptyFile).byteLength).toBe(0);
+      expect(readFileSync(referencePath, 'utf8')).toContain(emptySha256);
+    });
+
     it('refuses a response that is not a tree listing', async () => {
       const fetchFunction: FetchFunction = () => Promise.resolve(new Response('{"message":"x"}'));
 
