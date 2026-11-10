@@ -14,7 +14,6 @@ describe('PythonLanguageProfile', () => {
 
   it('names members, arguments and options as written, and types in PascalCase', () => {
     expect(profile.target).toBe('python');
-    expect(profile.sourceCommentMarker).toBe('#');
     expect(profile.toMemberName('cards', model.casing)).toBe('cards');
     expect(profile.toArgumentName('card_id', model.casing)).toBe('card_id');
     expect(profile.toClientOptionName('api_key', model.casing)).toBe('api_key');
@@ -35,16 +34,8 @@ describe('PythonLanguageProfile', () => {
     ).toEqual([['CardsResource', 'src/acme/resources/cards.py']]);
     expect(profile.listWrittenModels(['cards'], model).map(({ name }) => name)).toEqual(['Card']);
     expect(profile.listModelOnlyResourcePaths(model)).toEqual([]);
-    expect(profile.hasWrittenWebSocketMethod(model)).toBe(false);
-    expect(profile.hasWrittenVerifiedWebhookMethod(model)).toBe(false);
   });
 
-  it('comments a configured file header with #', () => {
-    expect(profile.buildFileHeaderBlock('Copyright Acme\n\nAll rights', '#')).toBe(
-      '# Copyright Acme\n#\n# All rights\n',
-    );
-    expect(profile.buildFileHeaderBlock(null, '#')).toBe('');
-  });
 
   it('renders the ON-7 example members as Python', () => {
     expect(profile.codeFenceLanguage).toBe('python');

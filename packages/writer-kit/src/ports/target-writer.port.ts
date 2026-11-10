@@ -5,6 +5,7 @@ import type { IOutputFile } from '../interfaces/i-output-file.js';
 import type { ITargetCheckCommand } from '../interfaces/i-target-check-command.js';
 import type { ITargetInspection } from '../interfaces/i-target-inspection.js';
 import type { ITargetWriterContext } from '../interfaces/i-target-writer-context.js';
+import type { TargetReleaseState } from '../enums/target-release-state.enum.js';
 import type { IToolCommand } from '../interfaces/i-tool-command.js';
 import type { ILanguageProfile } from './language-profile.port.js';
 
@@ -19,6 +20,11 @@ import type { ILanguageProfile } from './language-profile.port.js';
 export interface ITargetWriter {
   /** The target name this writer answers to, e.g. `typescript`. Unique across registered writers. */
   readonly target: string;
+  /**
+   * Whether the target is shipped or in preview (ruling ON-22): only a shipped target is built by
+   * `build`, `lint` and `watch`; a preview one is built only for its own conformance run.
+   */
+  readonly releaseState: TargetReleaseState;
   /**
    * The type names this writer's output names unqualified inside the members of the types it
    * declares, for example TypeScript's `Array<T>` and `Record<string, T>`.

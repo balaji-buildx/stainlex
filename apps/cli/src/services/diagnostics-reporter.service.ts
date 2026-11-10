@@ -389,10 +389,14 @@ export class DiagnosticsReporterService {
   }
 
   /**
-   * One written target. Only a target whose lint and test steps passed is written.
+   * One written target. Only a target whose lint and test steps passed is written; a target whose
+   * writer declares no check command says that none ran, never that they passed.
    */
   private renderWrittenTarget(writtenTarget: IWrittenTarget): string {
-    return `Wrote ${writtenTarget.target} to ${writtenTarget.outputPath} (${writtenTarget.fileCount} files); lint and tests passed.`;
+    const checks = writtenTarget.hasCheckCommands
+      ? 'lint and tests passed'
+      : 'no lint or test command was run for this target';
+    return `Wrote ${writtenTarget.target} to ${writtenTarget.outputPath} (${writtenTarget.fileCount} files); ${checks}.`;
   }
 
   /**

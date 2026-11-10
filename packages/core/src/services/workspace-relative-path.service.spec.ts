@@ -213,10 +213,19 @@ describe('WorkspaceRelativePathService', () => {
   it('makes a written target output path relative to the root', () => {
     expect(
       service.toRelativeWrittenTargets(
-        [{ target: 'typescript', outputPath: `${root}/out/typescript`, fileCount: 3 }],
+        [
+          {
+            target: 'typescript',
+            outputPath: `${root}/out/typescript`,
+            fileCount: 3,
+            hasCheckCommands: true,
+          },
+        ],
         scope,
       ),
-    ).toEqual([{ target: 'typescript', outputPath: 'out/typescript', fileCount: 3 }]);
+    ).toEqual([
+      { target: 'typescript', outputPath: 'out/typescript', fileCount: 3, hasCheckCommands: true },
+    ]);
   });
 
   it.each([

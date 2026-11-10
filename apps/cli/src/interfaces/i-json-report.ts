@@ -1,7 +1,7 @@
-import type { IWrittenTarget } from '@stainlex/core';
 import type { IDiagnostic } from '@stainlex/diagnostics';
 
 import type { IJsonReportError } from './i-json-report-error.js';
+import type { IJsonWrittenTarget } from './i-json-written-target.js';
 
 /**
  * What `--format json` prints for a run that finished: the result of one `build` or `lint`.
@@ -23,7 +23,7 @@ export interface IJsonReport {
   /** Every finding, in the collector's order. */
   diagnostics: readonly IDiagnostic[];
   /** The targets written. */
-  writtenTargets: readonly IWrittenTarget[];
+  writtenTargets: readonly IJsonWrittenTarget[];
   /**
    * The targets not written: each has a shape it cannot write yet (`Unsupported/NotYetWritten`) or
    * a failed lint or test step.

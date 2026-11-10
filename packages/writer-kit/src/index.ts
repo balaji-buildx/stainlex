@@ -5,6 +5,7 @@ export { readmeUnitDirectory } from './constants/readme-unit-directory.constant.
 export { requirePackageName } from './constants/target-package.constant.js';
 export { ConformanceCallShape } from './enums/conformance-call-shape.enum.js';
 export { TargetCheckStep } from './enums/target-check-step.enum.js';
+export { TargetReleaseState } from './enums/target-release-state.enum.js';
 export { ToolchainKind } from './enums/toolchain-kind.enum.js';
 export { UnwritableShapeKind } from './enums/unwritable-shape-kind.enum.js';
 export { DuplicateTargetWriterException } from './exceptions/duplicate-target-writer.exception.js';

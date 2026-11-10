@@ -1,6 +1,6 @@
 /**
- * One target the build wrote: its lint and test steps passed and its files replaced its output
- * path.
+ * One target the build wrote: its lint and test steps passed, or it declares none, and its files
+ * replaced its output path.
  */
 export interface IWrittenTarget {
   /** The target name, for example `typescript`. */
@@ -12,4 +12,9 @@ export interface IWrittenTarget {
   outputPath: string;
   /** How many files the output path now holds. */
   fileCount: number;
+  /**
+   * Whether its writer declares any check command. A preview writer may declare none, and then no
+   * lint or test step ran, so nothing passed.
+   */
+  hasCheckCommands: boolean;
 }

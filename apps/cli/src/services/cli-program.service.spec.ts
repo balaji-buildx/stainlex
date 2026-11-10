@@ -348,7 +348,14 @@ describe('CliProgramService', () => {
       'a written target',
       {
         ...passingOutcome,
-        writtenTargets: [{ target: 'typescript', outputPath: 'out/typescript', fileCount: 3 }],
+        writtenTargets: [
+          {
+            target: 'typescript',
+            outputPath: 'out/typescript',
+            fileCount: 3,
+            hasCheckCommands: true,
+          },
+        ],
       },
     ],
   ])(

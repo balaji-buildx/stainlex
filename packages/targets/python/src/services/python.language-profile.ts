@@ -8,14 +8,13 @@ import type {
   ModelNamingService,
 } from '@stainlex/sdk-model';
 import {
-  buildCommentBlock,
   type ILanguageProfile,
   type IRenderedArgument,
   type IWrittenResource,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
-import { pythonCommentMarker, pythonTarget } from '../constants/python-target.constant.js';
+import { pythonTarget } from '../constants/python-target.constant.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 
 /**
@@ -34,8 +33,6 @@ import type { PythonLayoutService } from './python-layout.service.js';
  */
 export class PythonLanguageProfile implements ILanguageProfile {
   readonly target = pythonTarget;
-
-  readonly sourceCommentMarker = pythonCommentMarker;
 
   readonly clientMethodsFilePath = '_client.py';
 
@@ -151,21 +148,6 @@ export class PythonLanguageProfile implements ILanguageProfile {
   /** The skeleton writes only model responses. */
   findResponseBodyTypeName(): string | null {
     return null;
-  }
-
-  /** The skeleton writes no webhook-unwrap method. */
-  hasWrittenVerifiedWebhookMethod(): boolean {
-    return false;
-  }
-
-  /** The skeleton writes no WebSocket method. */
-  hasWrittenWebSocketMethod(): boolean {
-    return false;
-  }
-
-  /** {@inheritDoc ILanguageProfile.buildFileHeaderBlock} */
-  buildFileHeaderBlock(fileHeader: string | null, commentMarker: string): string {
-    return buildCommentBlock(fileHeader, commentMarker);
   }
 
   /** `client = Acme(\n    api_key=...,\n)`. */

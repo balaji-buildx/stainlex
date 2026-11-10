@@ -8,6 +8,8 @@ import {
   type ITargetInspection,
   type ITargetWriter,
   type ITargetWriterContext,
+  type IToolCommand,
+  TargetReleaseState,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
@@ -31,16 +33,24 @@ const pythonSourceSuffix = '.py';
  *   The runtime core carries no header, as in the observed SDKs (tier 2).
  * - Every Python file is formatted by ruff (`RuffFormatter`, task 321), so the output is the same
  *   bytes on every platform and run (P3).
+ * - It is in `preview` (ruling ON-22): only `stainlex conformance --target python` builds it; for
+ *   `build`, `lint` and `watch` an enabled `targets.python` stays a `Config/NotYetHonoured` Warning.
+ *   The M5 gate flips it to `shipped`.
  * - It declares no check command yet: linting and testing the Python output (pyright, pytest) come
  *   with the writer's build-out and task 327.
  */
 export class PythonWriter implements ITargetWriter {
+  readonly releaseState = TargetReleaseState.preview;
+
   readonly target = pythonTarget;
 
   /** The PascalCase keywords (`None`, `True`, `False`). */
   readonly reservedTypeNames = reservedTypeNames;
 
   readonly checkCommands: readonly ITargetCheckCommand[] = [];
+
+  /** No README check yet: the README block check is TypeScript-shaped (M5 task 423). */
+  readonly readmeCheckCommand: IToolCommand | null = null;
 
   /**
    * @param parts - the layout, the scope check, the file builders, the runtime and the formatter.
@@ -52,6 +62,15 @@ export class PythonWriter implements ITargetWriter {
     readonly languageProfile: ILanguageProfile,
     private readonly formatter: IFormatter,
   ) {}
+
+  /**
+   * No check-only configs: the skeleton declares no check command.
+   *
+   * @returns none.
+   */
+  buildCheckConfigFiles(): readonly IOutputFile[] {
+    return [];
+  }
 
   /** {@inheritDoc ITargetWriter.inspect} */
   inspect(model: ISdkModel): ITargetInspection {

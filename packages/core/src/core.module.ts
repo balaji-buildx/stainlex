@@ -29,6 +29,7 @@ import type { IConformanceWiring } from './interfaces/i-conformance-wiring.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { ILintWithInputs } from './interfaces/i-lint-with-inputs.js';
 import type { IPackageManifest } from './interfaces/i-package-manifest.js';
+import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import { BuildInputService } from './services/build-input.service.js';
 import { BuildOutcomeService } from './services/build-outcome.service.js';
@@ -57,8 +58,9 @@ import { WorkspaceService } from './services/workspace.service.js';
  *   `IDriverRunner` through `ChildProcessDriverRunner` (no third spawn path). `stop` tree-kills the test command and the mock
  *   server together; the check's `finally` stop then finds the mock server already exited. `kill`
  *   reaches every tree at once, a Prism still starting too.
- * - `ITargetWriter` is bound to the registered writers: TypeScript, and the Python walking skeleton
- *   (M4 task 325) with its conformance driver; `IMockServer` to
+ * - `ITargetWriter` is bound to the registered writers: TypeScript (shipped), and the Python walking
+ *   skeleton (M4 task 325, preview) with its conformance driver. `build`, `lint` and `watch` run a
+ *   pipeline over the shipped writers only; `conformance` runs one over every writer (ON-22); `IMockServer` to
  *   Prism; `IRemoteDocumentFetcher` to `NodeRemoteDocumentFetcher` with Node's default roots, which
  *   the spec loader calls only under `--allow-remote-refs` (D35); `IFileWatcher` to
  *   `NodeFileWatcher`, which only `lint --watch` starts; `IClock` and `IRandom` to
@@ -108,10 +110,10 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       buildService,
       configModule,
       diagnosticsModule,
-      workspaceRelativePathService,
+      pipelineParts.workspaceRelativePathService,
     ),
     ...createConformanceMethod({
-      buildService,
+      buildService: createPipeline(pipelineParts, writers),
       checkCommandRunnerService,
       childProcessService,
       yamlSourceService,

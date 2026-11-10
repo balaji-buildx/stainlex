@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DuplicateTargetWriterException } from '../exceptions/duplicate-target-writer.exception.js';
 import { TargetCheckStep } from '../enums/target-check-step.enum.js';
+import { TargetReleaseState } from '../enums/target-release-state.enum.js';
 import { ToolchainKind } from '../enums/toolchain-kind.enum.js';
 import type { ITargetWriter } from '../ports/target-writer.port.js';
 import { createStubLanguageProfile } from './language-profile.spec-support.js';
@@ -10,6 +11,7 @@ import { TargetWriterRegistryService } from './target-writer-registry.service.js
 
 const typescriptWriter: ITargetWriter = {
   target: 'typescript',
+  releaseState: TargetReleaseState.shipped,
   reservedTypeNames: ['Array', 'Record'],
   checkCommands: [
     {

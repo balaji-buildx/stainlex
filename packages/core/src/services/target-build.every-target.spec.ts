@@ -8,7 +8,11 @@ import { createMockServerModule } from '@stainlex/mock-server';
 import { SpecPointerService } from '@stainlex/openapi';
 import { ModelNamingService } from '@stainlex/sdk-model';
 import { createTypescriptModule } from '@stainlex/target-typescript';
-import { createWriterKitModule, type ITargetWriter } from '@stainlex/writer-kit';
+import {
+  createWriterKitModule,
+  type ITargetWriter,
+  TargetReleaseState,
+} from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { createStubLanguageProfile } from '../../../writer-kit/src/services/language-profile.spec-support.js';
@@ -26,6 +30,7 @@ import { ToolchainService } from './toolchain.service.js';
 /** A second writer beside TypeScript: one source file, no checks, no README check, no package files. */
 const stubWriter: ITargetWriter = {
   target: 'stub',
+  releaseState: TargetReleaseState.shipped,
   reservedTypeNames: [],
   checkCommands: [],
   readmeCheckCommand: null,

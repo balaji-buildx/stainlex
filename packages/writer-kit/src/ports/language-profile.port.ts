@@ -180,4 +180,44 @@ export interface ILanguageProfile {
    * @returns the type's name, or `null` when the kind resolves to the method's response type.
    */
   findResponseBodyTypeName(responseKind: ResponseKind): string | null;
+  /**
+   * The language tag a README code fence takes for this target's source, e.g. `python` (ON-7).
+   * Optional until every target's README reads it.
+   */
+  readonly codeFenceLanguage?: string;
+  /**
+   * Renders the construction of the client, as an example's first statement (ON-7).
+   *
+   * @param variableName - the name the client is assigned to.
+   * @param clientClassName - the client class's name.
+   * @param optionArguments - the constructor's options, rendered, in order.
+   * @returns the statement, as source text.
+   */
+  renderClientConstruction?(
+    variableName: string,
+    clientClassName: string,
+    optionArguments: readonly IRenderedArgument[],
+  ): string;
+  /**
+   * Renders a read of an environment variable, as an option's value in an example (ON-7).
+   *
+   * @param variable - the environment variable's name.
+   * @returns the expression, as source text.
+   */
+  renderEnvironmentRead?(variable: string): string;
+  /**
+   * Renders a method's params, as the arguments of an example call (ON-7).
+   *
+   * @param params - the params, rendered, in order.
+   * @returns the argument list's source text, without the surrounding parentheses.
+   */
+  renderParamsObject?(params: readonly IRenderedArgument[]): string;
+  /**
+   * Renders the head of a loop over every item a paginated call returns (ON-7).
+   *
+   * @param itemName - the loop variable's name.
+   * @param iterableSource - the call that returns the page, as source text.
+   * @returns the loop's opening line, as source text; the caller writes its body.
+   */
+  renderIteration?(itemName: string, iterableSource: string): string;
 }

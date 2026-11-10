@@ -291,7 +291,12 @@ export class TargetBuildService {
     if (inputs.isTestStepSkipped) {
       this.raiseTestsSkippedNote(writer.target, collector);
     }
-    return { target: writer.target, outputPath, fileCount: prepared.files.length };
+    return {
+      target: writer.target,
+      outputPath,
+      fileCount: prepared.files.length,
+      hasCheckCommands: writer.checkCommands.length > 0,
+    };
   }
 
   /**

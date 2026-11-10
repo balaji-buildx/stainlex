@@ -8,6 +8,7 @@ import {
   type ITargetCheckCommand,
   type ITargetWriter,
   type ITargetWriterContext,
+  TargetReleaseState,
   type ITargetInspection,
   type IToolCommand,
   type IUnwritableShape,
@@ -55,6 +56,8 @@ import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-p
  * SDK ships.
  */
 export class TypeScriptWriter implements ITargetWriter {
+  readonly releaseState = TargetReleaseState.shipped;
+
   readonly target = typescriptTarget;
 
   readonly reservedTypeNames = reservedTypeNames;
