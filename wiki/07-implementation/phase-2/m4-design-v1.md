@@ -186,6 +186,11 @@ any generator switch, and one of these holds:
 
 Files from Castiron (OpenAI since 2026-08-12) never count.
 
+*Note, 2026-11-10 (controller ruling, task 305; to be confirmed with the M4 sign-off):* Stainless's Python fixed runtime core
+(`_base_client.py`, `_models.py`, `_streaming.py`, `_response.py`, `_utils/*`) carries no banner even in stock repos. The
+Python rule therefore gains the Go tier: a runtime file without the banner counts when it is identical (or, where
+vintages differ, the cited construct is identical) across two independent same-vintage SDKs (isaacus and OneBusAway).
+
 | Item | Verdict | Outcome |
 |---|---|---|
 | `paginated-response-naming` (39 rows) | Found in four SDKs. The page alias is the item name pluralised plus the page class; an inferred item is `<Method>Response` | M5c build row (F7) |
