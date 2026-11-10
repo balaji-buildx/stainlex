@@ -7,9 +7,9 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { createTypescriptModule } from '@stainlex/target-typescript';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { createTypeScriptWriter } from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
 import { createArtefactsModule } from '../artefacts.module.js';
 // The strict compile is the target's own spec support: the README snippet is checked as a
 // generated test of the SDK, under the SDK's flags and under plain `strict`.
@@ -22,10 +22,9 @@ const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
   openapiModule,
   configModule,
 );
-const { typeScriptWriter, typeScriptNamingService } = createTypescriptModule(modelNamingService);
+const typeScriptWriter = createTypeScriptWriter(modelNamingService);
 const { readmeFileService } = createArtefactsModule(
   typeScriptWriter.languageProfile,
-  typeScriptNamingService,
   openapiModule.specPointerService,
 );
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-readme-spread-'));

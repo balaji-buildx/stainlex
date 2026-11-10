@@ -6,11 +6,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { ISdkModel } from '@stainlex/sdk-model';
-import { FileHeaderService } from '@stainlex/target-typescript';
 import type { IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { buildModel, typeScriptWriter, writeFiles } from './sdk-pipeline.spec-support.js';
+import {
+  buildModel,
+  typeScriptWriter,
+  writeFiles,
+} from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
 import { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
 import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
 
@@ -175,7 +178,7 @@ async function prepareCheck(
   extraFiles: readonly IOutputFile[] = [],
 ): Promise<ICheckDirectories> {
   const packageFilesService = new TypeScriptPackageFilesService(
-    new FileHeaderService(),
+    typeScriptWriter.languageProfile,
     new TypeScriptExportsMapService(),
   );
   const sdkPath = mkdtempSync(join(temporaryDirectory, 'sdk-'));

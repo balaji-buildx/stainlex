@@ -11,9 +11,9 @@ import {
   StreamFormat,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { createTypescriptModule, TypeScriptNamingService } from '@stainlex/target-typescript';
 import { describe, expect, it } from 'vitest';
 
+import { createTypeScriptWriter } from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
 import { createArtefactsModule } from '../artefacts.module.js';
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
 
@@ -47,8 +47,7 @@ function modelWith(
 }
 
 const { apiMdFileService } = createArtefactsModule(
-  createTypescriptModule(new ModelNamingService()).typeScriptWriter.languageProfile,
-  new TypeScriptNamingService(new ModelNamingService()),
+  createTypeScriptWriter(new ModelNamingService()).languageProfile,
   new SpecPointerService(),
 );
 

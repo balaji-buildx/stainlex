@@ -7,34 +7,24 @@ import {
   isPositionalArgument,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import {
-  findWrittenStreaming,
-  type IResourceLocation,
-  listWrittenWebhookMethods,
-  type ResourceLayoutService,
-  type TypeScriptNamingService,
-  typeByResponseKind,
-} from '@stainlex/target-typescript';
+import type { ILanguageProfile, IWrittenResource } from '@stainlex/writer-kit';
 
 /**
  * Writes the method entries of `api.md`: the call as the generated SDK writes it, linked to the file
  * that holds it (F34).
  *
  * @remarks
- * Every name is the one the TypeScript writer writes: the resource path and method names are cased by
- * its naming service and the return types follow its rules (`ResourceMethodService`), so a line never
- * names a member the SDK lacks. The format is that of `api.md` in `@anthropic-ai/sdk` 0.85.0 (pinned
+ * Every name is the one the target's writer writes: the resource path, method and argument names
+ * and the return types all come from its language profile, so a line never names a member the SDK
+ * lacks. The format is that of `api.md` in `@anthropic-ai/sdk` 0.85.0 (pinned
  * in the parity cache); what it shows no example of is marked UNCONFIRMED below.
  */
 export class ApiMdMethodLineService {
   /**
-   * @param typeScriptNamingService - cases method, argument and page alias names.
-   * @param resourceLayoutService - lists the methods the SDK writes.
+   * @param languageProfile - the target's rules: names methods, arguments and pages, lists the
+   *   methods the SDK writes and says how each resolves.
    */
-  constructor(
-    private readonly typeScriptNamingService: TypeScriptNamingService,
-    private readonly resourceLayoutService: ResourceLayoutService,
-  ) {}
+  constructor(private readonly languageProfile: ILanguageProfile) {}
 
   /**
    * Lists a resource's entries: its documented HTTP methods in config order, then its webhook
@@ -44,7 +34,7 @@ export class ApiMdMethodLineService {
    * @param filePath - the file the methods are written in.
    * @param methods - the resource's, or the client's, methods.
    * @param model - the SDK model.
-   * @returns the lines. A `document: false` method, or one TypeScript does not write, has none.
+   * @returns the lines. A `document: false` method, or one the target does not write, has none.
    */
   listMethodLines(
     owner: string,
@@ -52,7 +42,7 @@ export class ApiMdMethodLineService {
     methods: readonly IMethodModel[],
     model: ISdkModel,
   ): string[] {
-    return this.resourceLayoutService
+    return this.languageProfile
       .listWrittenMethods(methods)
       .filter(({ isDocumented }) => isDocumented)
       .map((method) => this.buildMethodLine(owner, filePath, method, model));
@@ -66,13 +56,13 @@ export class ApiMdMethodLineService {
    * @param model - the SDK model.
    * @returns the lines.
    */
-  listLocationLines(location: IResourceLocation, model: ISdkModel): string[] {
+  listLocationLines(location: IWrittenResource, model: ISdkModel): string[] {
     const owner = ['client', ...location.propertyPath].join('.');
     return [
       ...this.listMethodLines(owner, location.filePath, location.resource.methods, model),
-      ...listWrittenWebhookMethods(location.resource).map((method) =>
-        this.buildWebhookLine(owner, location, method, model),
-      ),
+      ...this.languageProfile
+        .listWrittenWebhookMethods(location.resource)
+        .map((method) => this.buildWebhookLine(owner, location, method, model)),
     ];
   }
 
@@ -88,12 +78,12 @@ export class ApiMdMethodLineService {
    */
   private buildWebhookLine(
     owner: string,
-    location: IResourceLocation,
+    location: IWrittenResource,
     method: IWebhookUnwrapMethodModel,
     model: ISdkModel,
   ): string {
-    const name = this.typeScriptNamingService.toCamelCase(method.name, model.casing);
-    const eventTypeName = this.typeScriptNamingService.toWebhookEventTypeName(
+    const name = this.languageProfile.toMemberName(method.name, model.casing);
+    const eventTypeName = this.languageProfile.toWebhookEventTypeName(
       location.className,
       method,
       model.casing,
@@ -120,10 +110,10 @@ export class ApiMdMethodLineService {
     model: ISdkModel,
   ): string {
     const { casing } = model;
-    const name = this.typeScriptNamingService.toCamelCase(method.name, casing);
+    const name = this.languageProfile.toMemberName(method.name, casing);
     const positional = method.parameters
       .filter(isPositionalArgument)
-      .map((parameter) => this.typeScriptNamingService.toCamelCase(parameter.name, casing));
+      .map((parameter) => this.languageProfile.toArgumentName(parameter.name, casing));
     const args = [...positional, ...(method.paramsTypeName === null ? [] : ['{ ...params }'])];
     const returnType = this.resolveReturnType(method, model);
     const arrow = returnType === null ? '' : ` -> ${returnType}`;
@@ -157,15 +147,15 @@ export class ApiMdMethodLineService {
    * writer's alone to render.
    */
   private resolveReturnType(method: IMethodModel, model: ISdkModel): string | null {
-    const streaming = findWrittenStreaming(method);
+    const streaming = this.languageProfile.findWrittenStreaming(method);
     if (streaming !== null && streaming.paramDiscriminator === null) {
       return this.resolveStreamType(streaming);
     }
     if (method.pagination !== null) {
       return this.resolvePageType(method.pagination, model);
     }
-    const bodyType = typeByResponseKind.get(method.responseKind);
-    if (bodyType !== undefined) {
+    const bodyType = this.languageProfile.findResponseBodyTypeName(method.responseKind);
+    if (bodyType !== null) {
       return bodyType;
     }
     if (method.responseType === null) {
@@ -199,7 +189,7 @@ export class ApiMdMethodLineService {
    */
   private resolvePageType(pagination: IMethodPaginationModel, model: ISdkModel): string {
     return pagination.hasPageAlias && pagination.itemType.kind === TypeReferenceKind.model
-      ? this.typeScriptNamingService.toPageAliasName(pagination.itemType.name, model.casing)
-      : this.typeScriptNamingService.toPascalCase(pagination.schemeName, model.casing);
+      ? this.languageProfile.toPageAliasName(pagination.itemType.name, model.casing)
+      : this.languageProfile.toTypeName(pagination.schemeName, model.casing);
   }
 }

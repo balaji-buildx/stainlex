@@ -4,10 +4,12 @@ import { dirname, join } from 'node:path';
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
-import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
+import { createSdkModelModule, type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { createTypescriptModule } from '@stainlex/target-typescript';
 import type { IOutputFile } from '@stainlex/writer-kit';
+
+import type { TypeScriptWriter } from '../services/typescript.writer.js';
+import { createTypescriptModule } from '../typescript.module.js';
 
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
@@ -17,8 +19,23 @@ const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
   configModule,
 );
 
+/**
+ * Builds the TypeScript target writer as the composition root wires it, for the specs of the
+ * packages that must not import the target, such as `artefacts`. They reach the target's rules
+ * through `typeScriptWriter.languageProfile`, as their production code does.
+ *
+ * @param namingService - the SDK model's naming service the writer cases names with; a fresh
+ *   `ModelNamingService` unless a spec stubs it.
+ * @returns the writer, whose `languageProfile` is its own.
+ */
+export function createTypeScriptWriter(
+  namingService: ModelNamingService = new ModelNamingService(),
+): TypeScriptWriter {
+  return createTypescriptModule(namingService).typeScriptWriter;
+}
+
 /** The TypeScript target writer, wired as the composition root wires it. */
-export const { typeScriptWriter } = createTypescriptModule(modelNamingService);
+export const typeScriptWriter = createTypeScriptWriter(modelNamingService);
 
 /**
  * Builds an SDK model through the real pipeline, shared by the specs that write and build whole

@@ -310,6 +310,70 @@ describe('check-file-placement', () => {
       "typescript.writer.ts: a target may not import outside its own package, not '../../../../core/src/x'",
     );
   });
+
+  it('flags artefacts importing a target package, in production code and in a spec', async () => {
+    const production = await createRepositoryWith(
+      'packages/artefacts/src/services/api-md-file.service.ts',
+      "import { ResourceLayoutService } from '@stainlex/target-typescript';\n",
+    );
+    const spec = await createRepositoryWith(
+      'packages/artefacts/src/services/api-md-file.service.spec.ts',
+      "import { createTypescriptModule } from '@stainlex/target-typescript';\n",
+    );
+
+    const productionRun = runChecker('check-file-placement.mjs', production);
+    const specRun = runChecker('check-file-placement.mjs', spec);
+
+    expect(productionRun.status).toBe(1);
+    expect(productionRun.stdout).toContain(
+      "packages/artefacts/src/services/api-md-file.service.ts: artefacts may not import a target package, not '@stainlex/target-typescript'",
+    );
+    expect(specRun.status).toBe(1);
+    expect(specRun.stdout).toContain(
+      "api-md-file.service.spec.ts: artefacts may not import a target package, not '@stainlex/target-typescript'",
+    );
+  });
+
+  it('flags artefacts production code reaching into a target by a relative import', async () => {
+    const root = await createRepositoryWith(
+      'packages/artefacts/src/services/api-md-file.service.ts',
+      "import { x } from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';\n",
+    );
+
+    const run = runChecker('check-file-placement.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "api-md-file.service.ts: artefacts may reach a target only from a spec, through its test support, not '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js'",
+    );
+  });
+
+  it("lets an artefacts spec build a target through its test support, and flags one reaching the target's source", async () => {
+    const allowed = await createRepositoryWith(
+      'packages/artefacts/src/services/api-md-file.service.spec.ts',
+      "import { createTypeScriptWriter } from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';\n",
+    );
+    const refused = await createRepositoryWith(
+      'packages/artefacts/src/services/api-md-file.service.spec.ts',
+      "import { createTypescriptModule } from '../../../targets/typescript/src/typescript.module.js';\n",
+    );
+
+    expect(runChecker('check-file-placement.mjs', allowed).status).toBe(0);
+    const run = runChecker('check-file-placement.mjs', refused);
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "api-md-file.service.spec.ts: artefacts may reach a target only from a spec, through its test support, not '../../../targets/typescript/src/typescript.module.js'",
+    );
+  });
+
+  it("exempts a target's test support from the target rules, as a spec is", async () => {
+    const root = await createRepositoryWith(
+      'packages/targets/typescript/src/test-support/sdk-pipeline.spec-support.ts',
+      "import { createConfigModule } from '@stainlex/config';\n",
+    );
+
+    expect(runChecker('check-file-placement.mjs', root).status).toBe(0);
+  });
 });
 
 describe('check-no-hosted-stainless', () => {

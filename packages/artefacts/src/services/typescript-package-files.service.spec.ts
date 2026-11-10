@@ -14,10 +14,10 @@ import {
   TypeReferenceKind,
   WebhookKeyEncoding,
 } from '@stainlex/sdk-model';
-import { FileHeaderService } from '@stainlex/target-typescript';
 import { createDefaultEsmPreset } from 'ts-jest';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { createTypeScriptWriter } from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
 import { sdkDevDependencies } from '../constants/sdk-dev-dependencies.constant.js';
 import { sdkJestConfig, sdkJestPresetExpansion } from '../constants/sdk-jest-config.constant.js';
 import { readmeCheckTsconfig } from '../constants/readme-check.constant.js';
@@ -133,7 +133,7 @@ afterAll(() => {
 /** Builds the service under test with its real collaborators. */
 function createPackageFilesService(): TypeScriptPackageFilesService {
   return new TypeScriptPackageFilesService(
-    new FileHeaderService(),
+    createTypeScriptWriter().languageProfile,
     new TypeScriptExportsMapService(),
   );
 }

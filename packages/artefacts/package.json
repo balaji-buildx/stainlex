@@ -21,7 +21,6 @@
     "@stainlex/openapi": "workspace:*",
     "@stainlex/sdk-model": "workspace:*",
     "@stainlex/source-positions": "workspace:*",
-    "@stainlex/target-typescript": "workspace:*",
     "@stainlex/writer-kit": "workspace:*"
   }
 }

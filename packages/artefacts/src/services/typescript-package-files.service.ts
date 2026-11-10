@@ -1,14 +1,7 @@
 import { dirname, join } from 'node:path';
 
 import { type ISdkModel, PackageManager } from '@stainlex/sdk-model';
-import {
-  hasWrittenVerifiedWebhookMethod,
-  type FileHeaderService,
-  hasWrittenWebSocketMethod,
-  typeScriptCommentMarker,
-  typescriptTarget,
-} from '@stainlex/target-typescript';
-import type { IOutputFile } from '@stainlex/writer-kit';
+import type { ILanguageProfile, IOutputFile } from '@stainlex/writer-kit';
 
 import {
   readmeCheckTsconfig,
@@ -93,11 +86,12 @@ const typesScope = '@types/';
  */
 export class TypeScriptPackageFilesService {
   /**
-   * @param fileHeaderService - renders `settings.file_header` as a comment block.
+   * @param languageProfile - the TypeScript target's rules: its name, its comment marker, the file
+   *   header block, and whether it writes a verified webhook or a WebSocket method.
    * @param exportsMapService - builds the `exports` map of `package.json` from the written paths.
    */
   constructor(
-    private readonly fileHeaderService: FileHeaderService,
+    private readonly languageProfile: ILanguageProfile,
     private readonly exportsMapService: TypeScriptExportsMapService,
   ) {}
 
@@ -155,7 +149,10 @@ export class TypeScriptPackageFilesService {
    */
   private stampFileHeader(file: IOutputFile, fileHeader: string | null): IOutputFile {
     if (javaScriptCommentedExtensions.some((extension) => file.path.endsWith(extension))) {
-      const block = this.fileHeaderService.buildCommentBlock(fileHeader, typeScriptCommentMarker);
+      const block = this.languageProfile.buildFileHeaderBlock(
+        fileHeader,
+        this.languageProfile.sourceCommentMarker,
+      );
       return block === '' ? file : { ...file, content: `${block}\n${file.content}` };
     }
     const isScript = file.path.startsWith('scripts/') && !file.path.endsWith('.json');
@@ -171,7 +168,7 @@ export class TypeScriptPackageFilesService {
    *   shebang when the first line is one (`#!`), so the interpreter still finds it, else first.
    */
   stampScript(content: string, fileHeader: string | null): string {
-    const block = this.fileHeaderService.buildCommentBlock(fileHeader, scriptCommentMarker);
+    const block = this.languageProfile.buildFileHeaderBlock(fileHeader, scriptCommentMarker);
     if (block === '') {
       return content;
     }
@@ -310,7 +307,9 @@ export class TypeScriptPackageFilesService {
    */
   private buildDependencyFields(model: ISdkModel): ISdkPackageDependencyFields {
     return {
-      ...(hasWrittenVerifiedWebhookMethod(model) ? { dependencies: sdkWebhookDependencies } : {}),
+      ...(this.languageProfile.hasWrittenVerifiedWebhookMethod(model)
+        ? { dependencies: sdkWebhookDependencies }
+        : {}),
       ...this.buildDevAndPeerFields(model),
     };
   }
@@ -325,7 +324,7 @@ export class TypeScriptPackageFilesService {
    *   optional.
    */
   private buildDevAndPeerFields(model: ISdkModel): ISdkPackageDependencyFields {
-    if (!hasWrittenWebSocketMethod(model)) {
+    if (!this.languageProfile.hasWrittenWebSocketMethod(model)) {
       return { devDependencies: sdkDevDependencies };
     }
     const devDependencies = Object.fromEntries(
@@ -457,15 +456,16 @@ export default config;
    * Reads the npm package name, which every TypeScript artefact names.
    *
    * @param model - the SDK model.
-   * @returns the TypeScript entry of `targetPackages`, from `targets.typescript.package_name`.
+   * @returns the profile's target's entry of `targetPackages`, from
+   *   `targets.typescript.package_name`.
    * @throws MissingPackageNameException when it is absent.
    */
   requirePackageName(model: ISdkModel): string {
     const packageName = model.targetPackages.find(
-      ({ target }) => target === typescriptTarget,
+      ({ target }) => target === this.languageProfile.target,
     )?.packageName;
     if (packageName === undefined) {
-      throw new MissingPackageNameException(typescriptTarget);
+      throw new MissingPackageNameException(this.languageProfile.target);
     }
     return packageName;
   }

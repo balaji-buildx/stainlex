@@ -8,20 +8,17 @@ import {
   type ISdkModel,
   ModelNamingService,
 } from '@stainlex/sdk-model';
-import { createTypescriptModule } from '@stainlex/target-typescript';
 import { describe, expect, it } from 'vitest';
 
+import { createTypeScriptWriter } from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
 import { createArtefactsModule } from '../artefacts.module.js';
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
 
 const { model } = await loadAcmeFixture();
 
-const { typeScriptWriter, typeScriptNamingService } = createTypescriptModule(
-  new ModelNamingService(),
-);
+const typeScriptWriter = createTypeScriptWriter(new ModelNamingService());
 const { readmeFileService } = createArtefactsModule(
   typeScriptWriter.languageProfile,
-  typeScriptNamingService,
   new SpecPointerService(),
 );
 

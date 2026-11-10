@@ -4,10 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { FileHeaderService } from '@stainlex/target-typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { buildModel, typeScriptWriter, writeFiles } from './sdk-pipeline.spec-support.js';
+import {
+  buildModel,
+  typeScriptWriter,
+  writeFiles,
+} from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
 import { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
 import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
 
@@ -98,7 +101,7 @@ async function buildFixtureSdk(fixtureName: string, packageName: string): Promis
   );
   const sourceFiles = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
   const packageFiles = new TypeScriptPackageFilesService(
-    new FileHeaderService(),
+    typeScriptWriter.languageProfile,
     new TypeScriptExportsMapService(),
   ).build(
     model,

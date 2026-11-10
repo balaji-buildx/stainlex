@@ -9,7 +9,7 @@ import { createMockServerModule } from '@stainlex/mock-server';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { createTypescriptModule, type TypeScriptNamingService } from '@stainlex/target-typescript';
+import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
   createWriterKitModule,
   type ITargetWriter,
@@ -96,7 +96,6 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       generatorVersion: version,
       specPointerService: openapiModule.specPointerService,
     },
-    typescriptModule.typeScriptNamingService,
     writerKitModule,
     { checkCommandRunnerService, childProcessService },
   );
@@ -134,7 +133,6 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
  * Wires the target builds: the writers, the artefacts, the output writer and the target checks.
  *
  * @param targetParts - the writers, the version and the spec pointer service.
- * @param typeScriptNamingService - the writer's naming service, which `api.md` cases names with.
  * @param writerKitModule - the output file writer.
  * @param checkWiring - the check runner and the child-process service: every check command, the
  *   README block check's compiler and the mock server run through the one child-process service,
@@ -146,13 +144,11 @@ function createTargetBuildService(
     ITargetBuildParts,
     'writers' | 'typeScriptWriter' | 'generatorVersion' | 'specPointerService'
   >,
-  typeScriptNamingService: TypeScriptNamingService,
   writerKitModule: IWriterKitModule,
   checkWiring: ITargetCheckWiring,
 ): TargetBuildService {
   const artefactsModule = createArtefactsModule(
     targetParts.typeScriptWriter.languageProfile,
-    typeScriptNamingService,
     targetParts.specPointerService,
   );
   const { checkCommandRunnerService, childProcessService } = checkWiring;

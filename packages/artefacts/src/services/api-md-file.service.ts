@@ -1,13 +1,5 @@
 import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
-import {
-  type IResourceLocation,
-  listWrittenWebhookMethods,
-  type ResourceLayoutService,
-  streamedResponseKinds,
-  topLevelFilePath,
-  type TypeScriptNamingService,
-} from '@stainlex/target-typescript';
-import type { IOutputFile } from '@stainlex/writer-kit';
+import type { ILanguageProfile, IOutputFile, IWrittenResource } from '@stainlex/writer-kit';
 
 import type { IApiMdGroup } from '../interfaces/i-api-md-group.js';
 import type { ApiMdMethodLineService } from './api-md-method-line.service.js';
@@ -37,13 +29,12 @@ const modelOnlyPrefix = '$';
  */
 export class ApiMdFileService {
   /**
-   * @param typeScriptNamingService - titles a models-only resource and names webhook event unions.
-   * @param resourceLayoutService - says which resources, methods and models are written, and where.
+   * @param languageProfile - the target's rules: says which resources, methods and models are
+   *   written, and where, titles a models-only resource and names webhook event unions.
    * @param apiMdMethodLineService - writes the method entries.
    */
   constructor(
-    private readonly typeScriptNamingService: TypeScriptNamingService,
-    private readonly resourceLayoutService: ResourceLayoutService,
+    private readonly languageProfile: ILanguageProfile,
     private readonly apiMdMethodLineService: ApiMdMethodLineService,
   ) {}
 
@@ -56,7 +47,7 @@ export class ApiMdFileService {
   build(model: ISdkModel): IOutputFile {
     const clientMethods = this.apiMdMethodLineService.listMethodLines(
       'client',
-      topLevelFilePath,
+      this.languageProfile.clientMethodsFilePath,
       model.client.methods,
       model,
     );
@@ -77,13 +68,13 @@ export class ApiMdFileService {
    * @returns one group per such resource, with its models as types and no methods.
    */
   private buildModelOnlyGroups(model: ISdkModel): IApiMdGroup[] {
-    return this.resourceLayoutService.listModelOnlyResourcePaths(model).map((resourcePath) => {
-      const filePath = this.resourceLayoutService.toModelOnlyFilePath(resourcePath);
+    return this.languageProfile.listModelOnlyResourcePaths(model).map((resourcePath) => {
+      const filePath = this.languageProfile.toModelOnlyFilePath(resourcePath);
       const name = (resourcePath.at(-1) ?? '').replace(modelOnlyPrefix, '');
       return {
-        heading: this.typeScriptNamingService.toPascalCase(name, model.casing),
+        heading: this.languageProfile.toTypeName(name, model.casing),
         depth: resourcePath.length,
-        typeLines: this.resourceLayoutService
+        typeLines: this.languageProfile
           .listWrittenModels(resourcePath, model)
           .map(({ name: typeName }) => this.buildTypeLine(filePath, typeName)),
         methodLines: [],
@@ -98,7 +89,7 @@ export class ApiMdFileService {
    * @returns the groups, in the order the layout lists the resources.
    */
   private buildResourceGroups(model: ISdkModel): IApiMdGroup[] {
-    return this.resourceLayoutService
+    return this.languageProfile
       .listWrittenResources(model)
       .filter((location, _index, locations) => this.isDocumented(location, locations))
       .map((location) => ({
@@ -120,8 +111,8 @@ export class ApiMdFileService {
    * @returns `false` when the resource or one of its ancestors is `document: false`.
    */
   private isDocumented(
-    location: IResourceLocation,
-    locations: readonly IResourceLocation[],
+    location: IWrittenResource,
+    locations: readonly IWrittenResource[],
   ): boolean {
     return locations
       .filter(
@@ -140,9 +131,9 @@ export class ApiMdFileService {
    * @param model - the SDK model.
    * @returns the type names, in that order.
    */
-  private listTypeNames(location: IResourceLocation, model: ISdkModel): string[] {
+  private listTypeNames(location: IWrittenResource, model: ISdkModel): string[] {
     const { resource } = location;
-    const declaringMethods = this.resourceLayoutService
+    const declaringMethods = this.languageProfile
       .listWrittenMethods(resource.methods)
       .filter(
         (method, index, written) =>
@@ -150,17 +141,13 @@ export class ApiMdFileService {
           written.findIndex((earlier) => this.isSameDeclaration(earlier, method)) === index,
       );
     return [
-      ...this.resourceLayoutService
-        .listWrittenModels(location.names, model)
-        .map(({ name }) => name),
+      ...this.languageProfile.listWrittenModels(location.names, model).map(({ name }) => name),
       ...declaringMethods.flatMap((method) => this.listResponseTypeNames(method)),
-      ...listWrittenWebhookMethods(resource).map((method) =>
-        this.typeScriptNamingService.toWebhookEventTypeName(
-          location.className,
-          method,
-          model.casing,
+      ...this.languageProfile
+        .listWrittenWebhookMethods(resource)
+        .map((method) =>
+          this.languageProfile.toWebhookEventTypeName(location.className, method, model.casing),
         ),
-      ),
     ];
   }
 
@@ -172,7 +159,7 @@ export class ApiMdFileService {
    * @returns the names, in declaration order.
    */
   private listResponseTypeNames(method: IMethodModel): string[] {
-    const isDeclared = !streamedResponseKinds.includes(method.responseKind);
+    const isDeclared = !this.languageProfile.isStreamedResponseKind(method.responseKind);
     const eventTypeName = method.streaming?.eventTypeName ?? null;
     return [
       ...(isDeclared && method.responseTypeName !== null ? [method.responseTypeName] : []),

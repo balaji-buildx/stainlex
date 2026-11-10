@@ -1,10 +1,10 @@
 import { Script } from 'node:vm';
 
 import type { ILicenseModel } from '@stainlex/sdk-model';
-import { FileHeaderService } from '@stainlex/target-typescript';
 import type { IOutputFile } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
+import { createTypeScriptWriter } from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
 import { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
 import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
@@ -15,7 +15,7 @@ const { model } = await loadAcmeFixture();
 const fileHeader = 'Copyright Acme.\nAll rights reserved.';
 
 const packageFilesService = new TypeScriptPackageFilesService(
-  new FileHeaderService(),
+  createTypeScriptWriter().languageProfile,
   new TypeScriptExportsMapService(),
 );
 

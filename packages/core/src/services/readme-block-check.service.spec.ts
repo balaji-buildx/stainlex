@@ -65,9 +65,7 @@ function tscOutcome(exitCode: number, output: string, isOutputCut = false): IChi
 }
 
 describe('ReadmeBlockCheckService (F34, Gate TS-6, OD-61)', () => {
-  const { typeScriptWriter, typeScriptNamingService } = createTypescriptModule(
-    new ModelNamingService(),
-  );
+  const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
   const childProcessService = new ChildProcessService(new EnvService(), 1_000);
   const toolchainService = new ToolchainService(new EnvService());
   const checkCommandRunnerService = new CheckCommandRunnerService(
@@ -77,11 +75,8 @@ describe('ReadmeBlockCheckService (F34, Gate TS-6, OD-61)', () => {
     1_000,
   );
   const service = new ReadmeBlockCheckService(
-    createArtefactsModule(
-      typeScriptWriter.languageProfile,
-      typeScriptNamingService,
-      new SpecPointerService(),
-    ).readmeBlockUnitService,
+    createArtefactsModule(typeScriptWriter.languageProfile, new SpecPointerService())
+      .readmeBlockUnitService,
     childProcessService,
     checkCommandRunnerService,
     1_000,

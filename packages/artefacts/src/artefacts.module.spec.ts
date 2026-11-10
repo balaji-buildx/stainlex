@@ -6,16 +6,14 @@ import { fileURLToPath } from 'node:url';
 
 import { SpecPointerService } from '@stainlex/openapi';
 import { type ICasingModel, ModelNamingService } from '@stainlex/sdk-model';
-import { createTypescriptModule } from '@stainlex/target-typescript';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { createTypeScriptWriter } from '../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
 import { createArtefactsModule } from './artefacts.module.js';
 import { loadAcmeFixture } from './services/acme-fixture.spec-support.js';
 
 const stubSuffix = 'Stub';
-const { typeScriptWriter, typeScriptNamingService } = createTypescriptModule(
-  new ModelNamingService(),
-);
+const typeScriptWriter = createTypeScriptWriter(new ModelNamingService());
 
 /**
  * A model naming service that marks every camelCase name, so a written name shows which language
@@ -47,7 +45,6 @@ describe('createArtefactsModule', () => {
     const { model } = await loadAcmeFixture();
     const artefacts = createArtefactsModule(
       typeScriptWriter.languageProfile,
-      typeScriptNamingService,
       new SpecPointerService(),
     );
     const outputFiles = [
@@ -77,8 +74,7 @@ describe('createArtefactsModule', () => {
   it('writes the README with the language profile it is given', async () => {
     const { model } = await loadAcmeFixture();
     const { readmeFileService } = createArtefactsModule(
-      createTypescriptModule(new StubModelNamingService()).typeScriptWriter.languageProfile,
-      typeScriptNamingService,
+      createTypeScriptWriter(new StubModelNamingService()).languageProfile,
       new SpecPointerService(),
     );
 

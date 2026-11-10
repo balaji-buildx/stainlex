@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { INodeMigrationConfig, IStainlessConfig } from '@stainlex/config';
-import { FileHeaderService } from '@stainlex/target-typescript';
 import { describe, expect, it } from 'vitest';
 
+import { createTypeScriptWriter } from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
 import { MigrationFileService } from './migration-file.service.js';
 import { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
@@ -44,7 +44,7 @@ function configWith(nodeMigration: INodeMigrationConfig | undefined): IStainless
 describe('MigrationFileService', () => {
   const { model } = acmeFixture;
   const typeScriptPackageFilesService = new TypeScriptPackageFilesService(
-    new FileHeaderService(),
+    createTypeScriptWriter().languageProfile,
     new TypeScriptExportsMapService(),
   );
   const service = new MigrationFileService(typeScriptPackageFilesService);
