@@ -15,7 +15,7 @@ import { runCli } from './e2e-support.js';
 
 /** One JS runtime the matrix looks for: its name and the executable found, or `null` when absent. */
 export interface IRuntimeCandidate {
-  /** `node 24`, `node 22`, `node 18`, `bun` or `deno`. */
+  /** `node 24`, `node 22`, `node 20`, `bun` or `deno`. */
   name: string;
   /** The absolute path of the executable, or `null` when the runtime was not found. */
   executable: string | null;
@@ -54,10 +54,10 @@ export interface IRuntimeMatrixEntry extends IRuntimeCandidate {
 export type ConformanceInvoker = (args: readonly string[]) => Promise<IChildProcessOutcome>;
 
 /**
- * The Node majors the matrix looks for besides the running one: 22 (M2b's matrix also ran it) and 18
- * (F21's remaining gap, D72). Each is found through `STAINLEX_MATRIX_NODE<major>` or an nvm install.
+ * The Node majors the matrix looks for besides the running one: 22 (M2b's matrix also ran it) and 20
+ * (the TypeScript SDK floor, D96). Each is found through `STAINLEX_MATRIX_NODE<major>` or an nvm install.
  */
-const matrixNodeMajors: readonly number[] = [22, 18];
+const matrixNodeMajors: readonly number[] = [22, 20];
 
 /**
  * The most one full conformance run may take, ceiling, not a target: 119 scenarios take about 100 s
@@ -141,7 +141,7 @@ function findNodeOfMajor(major: number): string | null {
 /**
  * Looks for every runtime of the matrix without installing or fetching any (TS-13).
  *
- * @returns Node of the running major (always found, and the only gating one), Node 22, Node 18,
+ * @returns Node of the running major (always found, and the only gating one), Node 22, Node 20,
  *   Bun and Deno, in that order.
  */
 export function discoverRuntimes(): IRuntimeCandidate[] {

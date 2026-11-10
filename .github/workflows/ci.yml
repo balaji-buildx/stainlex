@@ -213,10 +213,10 @@ jobs:
   # Runtime matrix - NOT gating (not in the `ci` job's `needs`).
   # ---------------------------------------------------------------------------
 
-  # F21 acceptance 1 across Node 22, Node 18, Bun and Deno (D72). `continue-on-error` keeps a red
-  # runtime from failing the run; the matrix records Bun, Deno and Node 22/18 failures rather than
-  # throwing (D64). Node 22 and Node 18 are installed first and their paths exported as
-  # `STAINLEX_MATRIX_NODE22` / `STAINLEX_MATRIX_NODE18` (`test/e2e/e2e-runtime-matrix.ts`); the workspace
+  # F21 acceptance 1 across Node 22, Node 20, Bun and Deno (D72, D96). `continue-on-error` keeps a red
+  # runtime from failing the run; the matrix records Bun, Deno and Node 22/20 failures rather than
+  # throwing (D64). Node 22 and Node 20 are installed first and their paths exported as
+  # `STAINLEX_MATRIX_NODE22` / `STAINLEX_MATRIX_NODE20` (`test/e2e/e2e-runtime-matrix.ts`); the workspace
   # action then puts the repository's own Node last, so it is the running (gating) one. Only the matrix
   # describe of the typescript-target e2e file runs (`-t`).
   runtime-matrix:
@@ -229,20 +229,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The workspace (pnpm and the repo's Node from .nvmrc) goes first: pnpm's self-installer fails
-      # under Node 18. Node 22 and 18 are then installed only to record their paths for the matrix, and
-      # the repo's Node is put back on PATH before anything else runs.
+      # The workspace (pnpm and the repo's Node from .nvmrc) goes first, so pnpm installs under the
+      # repo's Node (it failed under Node 18). Node 22 and 20 are then installed only to record their
+      # paths for the matrix, and the repo's Node is put back on PATH before anything else runs.
       - uses: ./.github/actions/setup-workspace
       - name: Install Node 22
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22'
       - run: echo "STAINLEX_MATRIX_NODE22=$(command -v node)" >> "$GITHUB_ENV"
-      - name: Install Node 18
+      - name: Install Node 20
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: '18'
-      - run: echo "STAINLEX_MATRIX_NODE18=$(command -v node)" >> "$GITHUB_ENV"
+          node-version: '20'
+      - run: echo "STAINLEX_MATRIX_NODE20=$(command -v node)" >> "$GITHUB_ENV"
       - name: Restore the repo's Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
