@@ -1,7 +1,7 @@
 ---
 title: M3 parity report (v1) — the Anthropic 0.85.0 public surface against the full derivation
 version: 1
-status: draft 2026-11-10 (M3 task 223d), for the controller's review
+status: final (D96)
 milestone: M3
 ---
 

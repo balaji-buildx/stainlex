@@ -514,7 +514,7 @@ conformance 117 passed, 0 failed, rows covered 12/12; parity 39 passed, 3 skippe
 - **F20 stays `in-progress`.** Checked: its page carries no M2c evidence for acceptance 3 and 4, so nothing changed.
 - The F6 note (task 115) and the F7 note (task 116) were checked and are present.
 
-**M3 close, status flips (2026-11-10, task 240, D86).** F3, F4, F6, F7, F10, F12, F13, F16, F18, F19, F34 and F35 are `built`: every acceptance criterion passes and what each still lists is owned by phase 2 or another feature (ruling M74). F42 stays `in-progress` with Acceptance 1 and `lint --watch --format jsonl` in its `open_in_later_phase`. F15, F20 and F21 wait on the CI runtime-matrix record and are unchanged. `python tools/check-phase-gate.py` lists them until they are settled.
+**M3 close, status flips (2026-11-10, task 240, D86).** F3, F4, F6, F7, F10, F12, F13, F16, F18, F19, F34 and F35 are `built`: every acceptance criterion passes and what each still lists is owned by phase 2 or another feature (ruling M74). F42 stays `in-progress` with Acceptance 1 and `lint --watch --format jsonl` in its `open_in_later_phase`. F15, F20 and F21 wait on the CI runtime-matrix record and are unchanged. `python tools/check-phase-gate.py` lists them until they are settled. *Note, 2026-11-10: the matrix was recorded in CI run 4 and these three were settled in round 4, below.*
 
 The proof run and the benchmark are recorded in the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md)
 §15 and the [M1b benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md). The open items are collected in
@@ -5564,7 +5564,7 @@ This is a **type-only break for an SDK generated at M2 when it is regenerated**:
 - **Deno gap, 120 of 120, owner phase 2 (F21).** Deno fails every scenario before any SDK code runs: the compiled CommonJS driver exits 1 from `Module._resolveFilename` (`node:module`) at `build/conformance/src/driver.js:38:23`, a `require` of a module it cannot resolve. By import order that line is `require("./call-runner")`, but the log keeps only a capped tail of the driver output, so the module name and the reason are UNCONFIRMED. It is a driver or module-resolution gap, not an SDK result.
 - **Acceptance 2, 3, 5 and 6 are met:** `f21-acceptance-2`; the six checklist rows and `surface.check-2-diff` (task 223d); `m2-typescript-target`; `client/f21-acceptance-6`.
 - **Acceptance 4** is re-owned to phase 2 with `stainlex adopt` (F46), D86.
-- **Page status.** Acceptance 1 is not met on two of its four runtimes and acceptance 4 is phase 2, so the page stays `in-progress` and lists both under `open_in_later_phase`, with `options.enable_treeshaking` (accepted, no writer; proposed owner phase 2, awaiting the user) and NDJSON request bodies (D86). The deprecated-parameter form (OD-69) is built: the params type tags a deprecated parameter `@deprecated` (task 115); how Stainless marks it stays UNCONFIRMED.
+- **Page status.** Acceptance 1 is not met on two of its four runtimes and acceptance 4 is phase 2, so the page stays `in-progress` and lists both under `open_in_later_phase`, with `options.enable_treeshaking` (accepted, no writer; owned by phase 2, settled by D96) and NDJSON request bodies (D86). The deprecated-parameter form (OD-69) is built: the params type tags a deprecated parameter `@deprecated` (task 115); how Stainless marks it stays UNCONFIRMED.
 
 <!-- source: 02-spec/f21-typescript.md -->
 

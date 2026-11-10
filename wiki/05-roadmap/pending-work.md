@@ -1,6 +1,6 @@
 ---
 title: Pending work by phase
-status: living list, updated 2026-11-08 (M2c close, task 139)
+status: living list, updated 2026-11-10
 ---
 
 # Pending work by phase
