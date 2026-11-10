@@ -338,3 +338,12 @@ machine change left for the morning review. Ruling: the goldens are generated an
 interpreter fails loudly naming the uv command. One diff run always reads base and head with one interpreter. The 3.9
 / 3.14 pair stays the M5a runtime matrix for generated SDKs. **Needs you:** approve `uv python install 3.9 3.14`
 before M5a's runtime matrix runs. Cost if wrong: one golden regeneration.
+
+## ON-32 — a reused params type lends its class only on an identical difference
+
+After ON-30 one Anthropic row stayed *fix*: `Beta.Messages.BatchCreateParams.Request.Params#model` (`Model` against
+`ModelParam`). It has no Beta-segment twin because the non-Beta reference reuses `MessageCreateParamsNonStreaming` in
+place of `Request.Params`; that reused type's `#model` row has the same difference and is classed
+`param-form-of-both-sided-model`. Ruling: a row borrows the class of the reused type's same-named member only when the
+reference's reuse is already recorded as evidence (`batch-params-type-reuse`) and the difference is identical; the
+reuse map comes from that rule's data, never a new list. Cost if wrong: one row classed by a recorded reuse.
