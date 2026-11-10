@@ -1,4 +1,5 @@
 import { SurfaceDifferenceAspect } from './enums/surface-difference-aspect.enum.js';
+import type { IKeyedPair } from './interfaces/i-keyed-pair.js';
 import type { ISdkSurface } from './interfaces/i-sdk-surface.js';
 import type { ISurfaceDeclaration } from './interfaces/i-surface-declaration.js';
 import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';
@@ -101,13 +102,15 @@ function pairByKey<T>(
   references: readonly T[],
   generateds: readonly T[],
   keyOf: (entry: T) => string,
-): Array<[string, T | undefined, T | undefined]> {
+): Array<IKeyedPair<T>> {
   const referenceByKey = new Map(references.map((entry) => [keyOf(entry), entry]));
   const generatedByKey = new Map(generateds.map((entry) => [keyOf(entry), entry]));
   const keys = [...new Set([...referenceByKey.keys(), ...generatedByKey.keys()])];
-  return keys
-    .sort(compareOrdinal)
-    .map((key) => [key, referenceByKey.get(key), generatedByKey.get(key)]);
+  return keys.sort(compareOrdinal).map((key) => ({
+    key,
+    reference: referenceByKey.get(key),
+    generated: generatedByKey.get(key),
+  }));
 }
 
 /**
@@ -207,7 +210,11 @@ class DifferenceCollector {
     );
     const keyOf = (member: ISurfaceMember): string =>
       member.isStatic ? `static ${member.name}` : member.name;
-    for (const [key, left, right] of pairByKey(reference.members, generated.members, keyOf)) {
+    for (const { key, reference: left, generated: right } of pairByKey(
+      reference.members,
+      generated.members,
+      keyOf,
+    )) {
       this.compareMember(`${path}#${key}`, left, right);
     }
   }
@@ -262,7 +269,7 @@ function compareResourceMethods(
   const render = (signatures: readonly ISurfaceSignature[] | undefined): string | null =>
     signatures === undefined ? null : renderSignatures(signatures);
   const keyOf = (method: ISurfaceResourceMethod): string => method.path;
-  for (const [path, left, right] of pairByKey(
+  for (const { key: path, reference: left, generated: right } of pairByKey(
     reference.resourceMethods,
     generated.resourceMethods,
     keyOf,
@@ -295,7 +302,7 @@ function compareExportPaths(
   const render = (entry: ISurfaceExport | undefined): string | null =>
     entry === undefined ? null : entry.kinds.join(' ');
   const pairs = pairByKey(reference.exports, generated.exports, (entry) => entry.path);
-  for (const [path, left, right] of pairs) {
+  for (const { key: path, reference: left, generated: right } of pairs) {
     if (left === undefined || right === undefined) {
       collector.module = left?.declaredIn ?? right?.declaredIn ?? null;
       collector.compare(path, SurfaceDifferenceAspect.export, render(left), render(right));
@@ -320,7 +327,11 @@ function compareExportPaths(
  */
 export function diffSurfaces(reference: ISdkSurface, generated: ISdkSurface): ISurfaceDifference[] {
   const collector = new DifferenceCollector();
-  for (const [file, left, right] of pairByKey(reference.files, generated.files, (file) => file)) {
+  for (const { key: file, reference: left, generated: right } of pairByKey(
+    reference.files,
+    generated.files,
+    (file) => file,
+  )) {
     collector.module = file;
     collector.compare(file, SurfaceDifferenceAspect.file, left ?? null, right ?? null);
   }
