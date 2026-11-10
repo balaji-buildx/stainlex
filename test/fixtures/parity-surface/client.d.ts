@@ -1,0 +1,70 @@
+// A tiny SDK for the surface extractor's spec (test/parity/surface-extractor.spec.ts).
+// Its shapes copy the forms a Stainless-generated SDK ships in its declaration files.
+
+export interface ClientOptions {
+    apiKey?: string | ApiKeySetter | null | undefined;
+    baseURL?: string|null;
+    timeout?: number | undefined;
+}
+
+export type ApiKeySetter = () => Promise<string>;
+
+export declare class BaseClient {
+    #private;
+    apiKey: string | null;
+    private secret;
+    protected authHeaders(): Record<string, string>;
+    constructor({ apiKey, ...rest }?: ClientOptions);
+    withOptions(options: Partial<ClientOptions>): this;
+    static DEFAULT_TIMEOUT: number;
+}
+
+export declare namespace Pagination {
+    class Page<Item> {
+        data: Item[];
+        hasNextPage(): boolean;
+    }
+}
+
+export interface Owner {
+    name: string;
+}
+
+export interface Item {
+    id: string;
+    tags: string[];
+    owner: Owner | null;
+    kind: 'b' | "a";
+}
+
+export interface ItemRetrieveParams {
+    expand?: Array<string>;
+}
+
+export type RequestOptions = {
+    timeout?: number;
+    signal?: AbortSignal | null;
+};
+
+export declare class Items {
+    retrieve(itemID: string, params?: ItemRetrieveParams | null | undefined, options?: RequestOptions): Promise<Item>;
+    stream(itemID: string): Promise<Item>;
+    stream(itemID: string, ...flags: string[]): Promise<Pagination.Page<Item>>;
+}
+
+export declare namespace Items {
+    export { type Item as Item, type ItemRetrieveParams as ItemRetrieveParams };
+}
+
+export declare class Client extends BaseClient {
+    items: Items;
+    static NestedHelper: typeof BaseClient;
+}
+
+export declare namespace Client {
+    export import Page = Pagination.Page;
+    export { Items as Items, Items as ItemsResource, type Item as Item };
+    export type ClientRequestOptions = RequestOptions;
+}
+
+export declare function toFile(value: string | Blob, name?: string): Promise<File>;
