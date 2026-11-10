@@ -41,7 +41,6 @@ def make_request_options(
 
 
 class SyncAPIClient:
-
     def __init__(
         self,
         *,

@@ -12,7 +12,6 @@ _ModelT = TypeVar("_ModelT", bound="BaseModel")
 
 
 class BaseModel(pydantic.BaseModel):
-
     if PYDANTIC_V1:
 
         class Config:
