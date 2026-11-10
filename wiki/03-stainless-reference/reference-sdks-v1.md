@@ -111,3 +111,11 @@ knock-python duplicates knock-go, and openmrp's spec is not public.
 - Whether an OpenAI spec exists publicly (9 commits checked).
 - Whether hypeman-go's `lib/` is tracked by stlc as custom code or is plain hand-written code (only file names were
   inspected).
+
+## 5. Appended 2026-11-10: second-tag pins (M6 task 531)
+
+Four more fixtures, each a second tag of a reference SDK whose method list differs from the main pin by removed
+methods, are pinned for the surface-diff tests: `anthropic-sdk-typescript-0.32.1`, `anthropic-sdk-python-0.40.0`,
+`anthropic-sdk-go-0.2.0-alpha.5` and `openai-python-1.65.0`, each under `test/reference/`. They hold `api.md`,
+`.stats.yml` where present and `scripts/` only. The breaks and their evidence are in
+[breaking-change workflows observed](breaking-change-observed-v1.md), section 6.

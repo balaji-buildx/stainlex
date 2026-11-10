@@ -1,0 +1,42 @@
+{
+  "tests": {
+    "repository": "openai/openai-python",
+    "commit": "939c861263b2b6ed2d086b794261766ddf5b5f65",
+    "cacheDirectory": "openai-python-1.65.0-source",
+    "include": ["^scripts/", "^[.]stats[.]yml$", "^api[.]md$"],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "39660549fa412c5220d3d69d85df53fba098805a3520ecf5a2ee3dba9e6ab85c"
+      },
+      {
+        "path": "api.md",
+        "sha256": "e57d5f433513d99188acf1a72cb1009f171ccdf9a2c4635674e51fc756de180c"
+      },
+      {
+        "path": "scripts/bootstrap",
+        "sha256": "c1681ffa674f209409d292817f81382e57f910c657b3ba80c6bb43893c6b7e44"
+      },
+      {
+        "path": "scripts/format",
+        "sha256": "c25cecdb749aa337fc412cd654762c04cd016c7653a621274b9380911f466043"
+      },
+      {
+        "path": "scripts/lint",
+        "sha256": "58f3fde2f87eaca75e44f6fa8c5ffd149509798b215c080246e1daf0e159ce46"
+      },
+      {
+        "path": "scripts/mock",
+        "sha256": "ccb1c61d6caf92cdd85f4356ef0fffb2e4f6df2ecfbf9e8145bb9d146b1f0bff"
+      },
+      {
+        "path": "scripts/test",
+        "sha256": "855e1bdba837697bc507924c0aec9da4e1aac7b105c4fec4129b1662c30fa53a"
+      },
+      {
+        "path": "scripts/utils/ruffen-docs.py",
+        "sha256": "da4c57fe200f40d65dc9cefdfb1fa65245c407daa595b6522f43c44f14b271af"
+      }
+    ]
+  }
+}
