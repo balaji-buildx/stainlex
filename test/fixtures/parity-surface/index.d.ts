@@ -5,3 +5,4 @@ export { Alpha, Beta, Cycle, type UsesParams, type Metadata, type Shapes } from 
 export type { Items as ItemsType } from "./client.js";
 export * as Pages from "./pages.js";
 export { default as Pager } from "./pages.js";
+export { marker, type Keyed } from "./client.js";

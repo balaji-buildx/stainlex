@@ -202,22 +202,26 @@ function describeExports(
 }
 
 /**
- * Checks that the model names no file: an `import("…")` type or an absolute path would make it
- * differ between machines (task 220, review focus 1).
+ * Checks that the model holds nothing that differs between machines or runs (task 220, review
+ * focus 1): an `import("…")` type, an absolute path, or a compiler-internal symbol name
+ * (`__@asyncIterator@2872`), whose id differs per program.
  *
  * @param surface - the extracted model.
  * @param root - the entry's directory.
- * @throws SurfaceExtractionException when the model holds either.
+ * @throws SurfaceExtractionException when the model holds any of them.
  */
-function assertNoFileNames(surface: ISdkSurface, root: string): void {
+function assertPortable(surface: ISdkSurface, root: string): void {
   const text = JSON.stringify(surface);
   // JSON escapes a backslash, so a Windows path is searched for in its escaped form.
-  const leaks = ['import(', JSON.stringify(root).slice(1, -1), root.replaceAll('\\', '/')].filter(
-    (leak) => text.includes(leak),
-  );
+  const leaks = [
+    'import(',
+    '__@',
+    JSON.stringify(root).slice(1, -1),
+    root.replaceAll('\\', '/'),
+  ].filter((leak) => text.includes(leak));
   if (leaks.length > 0) {
     throw new SurfaceExtractionException(
-      `The surface model of ${root} names files (${leaks.join(', ')}), so it is not portable.`,
+      `The surface model of ${root} holds ${leaks.join(', ')}, so it is not portable.`,
     );
   }
 }
@@ -263,6 +267,6 @@ export function extractSurface(entryPath: string): ISdkSurface {
     resourceMethods: listClientResourceMethods(checker, describer, rootExports),
     files: sdkFiles.map((file) => toModulePath(root, file.fileName)).sort(compareOrdinal),
   };
-  assertNoFileNames(surface, root);
+  assertPortable(surface, root);
   return surface;
 }

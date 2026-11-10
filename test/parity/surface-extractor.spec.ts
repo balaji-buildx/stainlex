@@ -67,6 +67,7 @@ describe('surface extractor: exports', () => {
       'Cycle.Self',
       'Cycle.marker',
       'ItemsType',
+      'Keyed',
       'Metadata',
       'Pager',
       'Pages',
@@ -76,6 +77,7 @@ describe('surface extractor: exports', () => {
       'Shapes',
       'UsesParams',
       'default',
+      'marker',
       'toFile',
     ]);
   });
@@ -223,6 +225,11 @@ describe('surface extractor: members', () => {
       'data',
       'hasNextPage',
     ]);
+  });
+
+  it('names a member keyed by a unique symbol as its source writes it, never by the compiler id', () => {
+    expect(exportAt('Keyed').members.map((member) => member.name)).toEqual(['[marker]']);
+    expect(JSON.stringify(surface)).not.toContain('__@');
   });
 
   it('names a destructured constructor parameter by its position', () => {

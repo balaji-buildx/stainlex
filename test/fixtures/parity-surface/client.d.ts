@@ -108,3 +108,9 @@ export declare namespace Cycle {
     export import Self = Cycle;
     const marker: number;
 }
+
+export declare const marker: unique symbol;
+
+export interface Keyed {
+    [marker]: string;
+}
