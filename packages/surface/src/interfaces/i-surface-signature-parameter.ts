@@ -1,7 +1,7 @@
 import type { ISurfaceType } from './i-surface-type.js';
 
 /** One parameter of a public call or construct signature. */
-export interface ISurfaceParameter {
+export interface ISurfaceSignatureParameter {
   /**
    * The parameter's name; a destructured parameter, which has none, reads `arg` and its position
    * (`arg0`).

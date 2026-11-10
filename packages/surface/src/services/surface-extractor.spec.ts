@@ -2,17 +2,26 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { SurfaceMemberKind } from './enums/surface-member-kind.enum.js';
-import { SurfaceSymbolKind } from './enums/surface-symbol-kind.enum.js';
-import { SurfaceExtractionException } from './exceptions/surface-extraction.exception.js';
-import type { ISdkSurface } from './interfaces/i-sdk-surface.js';
-import type { ISurfaceExport } from './interfaces/i-surface-export.js';
-import type { ISurfaceMember } from './interfaces/i-surface-member.js';
-import { extractSurface } from './surface-extractor.ts';
-import { describeTypeText } from './surface-type-text.ts';
+import { SurfaceMemberKind } from '../enums/surface-member-kind.enum.js';
+import { SurfaceDeclarationKind } from '../enums/surface-declaration-kind.enum.js';
+import { SurfaceExtractionException } from '../exceptions/surface-extraction.exception.js';
+import type { ISdkSurface } from '../interfaces/i-sdk-surface.js';
+import type { ISurfaceExport } from '../interfaces/i-surface-export.js';
+import type { ISurfaceMember } from '../interfaces/i-surface-member.js';
+import { extractSurface } from './surface-extractor.js';
+import { describeTypeText } from './surface-type-text.js';
 
 /** The tiny fixture SDK: an entry that re-exports from one declaration file. */
-const fixtureDirectory = join(import.meta.dirname, '..', 'fixtures', 'parity-surface');
+const fixtureDirectory = join(
+  import.meta.dirname,
+  '..',
+  '..',
+  '..',
+  '..',
+  'test',
+  'fixtures',
+  'parity-surface',
+);
 
 /** The fixture's surface, extracted once. */
 const surface: ISdkSurface = extractSurface(join(fixtureDirectory, 'index.d.ts'));
@@ -89,7 +98,7 @@ describe('surface extractor: exports', () => {
   it('resolves the default export to the declaration it renames, with both merged kinds', () => {
     expect(exportAt('default')).toMatchObject({
       declaredName: 'Client',
-      kinds: [SurfaceSymbolKind.class, SurfaceSymbolKind.namespace],
+      kinds: [SurfaceDeclarationKind.class, SurfaceDeclarationKind.namespace],
       bases: ['BaseClient'],
     });
     expect(exportAt('Client.ItemsResource').declaredName).toBe('Items');
@@ -100,14 +109,14 @@ describe('surface extractor: exports', () => {
     ).toEqual(['Client.Items', 'Client.Items', 'Client', null]);
     expect(exportAt('Client.Page')).toMatchObject({
       declaredName: 'Page',
-      kinds: [SurfaceSymbolKind.class],
+      kinds: [SurfaceDeclarationKind.class],
     });
   });
 
   it('follows a type alias that only renames another type declaration to that declaration', () => {
     expect(exportAt('Client.ClientRequestOptions')).toMatchObject({
       declaredName: 'RequestOptions',
-      kinds: [SurfaceSymbolKind.typeAlias],
+      kinds: [SurfaceDeclarationKind.typeAlias],
     });
     expect(exportAt('Client.ClientRequestOptions').members.map((member) => member.name)).toEqual([
       'signal',
@@ -122,17 +131,17 @@ describe('surface extractor: exports', () => {
   it('follows a generic alias that passes its own type parameters through, in order, to that declaration', () => {
     expect(exportAt('Client.PageResponse')).toMatchObject({
       declaredName: 'PageResponse',
-      kinds: [SurfaceSymbolKind.interface],
+      kinds: [SurfaceDeclarationKind.interface],
     });
     expect(exportAt('Client.PageResponse').members.map((member) => member.name)).toEqual(['data']);
     for (const path of ['Client.Constrained', 'Client.Defaulted']) {
       expect(exportAt(path), `${path} has a constraint or a default, so it is kept`).toMatchObject({
-        kinds: [SurfaceSymbolKind.typeAlias],
+        kinds: [SurfaceDeclarationKind.typeAlias],
       });
     }
     expect(exportAt('Client.Swapped')).toMatchObject({
       declaredName: 'Swapped',
-      kinds: [SurfaceSymbolKind.typeAlias],
+      kinds: [SurfaceDeclarationKind.typeAlias],
       type: { text: 'Map<Value, Key>' },
     });
   });
@@ -183,7 +192,7 @@ describe('surface extractor: export forms', () => {
   it('reads a module re-exported as a namespace, and a default-exported class by its name', () => {
     expect(exportAt('Pages')).toMatchObject({
       declaredName: 'Pages',
-      kinds: [SurfaceSymbolKind.namespace],
+      kinds: [SurfaceDeclarationKind.namespace],
       membersListedAt: 'Pages',
     });
     expect(exportAt('Pages.default').declaredName).toBe('Pager');

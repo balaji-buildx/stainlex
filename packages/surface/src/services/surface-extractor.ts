@@ -3,20 +3,20 @@ import { dirname, relative, resolve, sep } from 'node:path';
 
 import ts from 'typescript';
 
-import { SurfaceExtractionException } from './exceptions/surface-extraction.exception.js';
-import type { ISdkSurface } from './interfaces/i-sdk-surface.js';
-import type { ISurfaceDeclaration } from './interfaces/i-surface-declaration.js';
-import type { ISurfaceExport } from './interfaces/i-surface-export.js';
-import type { ISurfaceResourceMethod } from './interfaces/i-surface-resource-method.js';
-import type { IWalkedExport } from './interfaces/i-walked-export.js';
-import { DeclarationDescriber, isProtectedMember, isVisibleMember } from './surface-declaration.ts';
+import { SurfaceExtractionException } from '../exceptions/surface-extraction.exception.js';
+import type { ISdkSurface } from '../interfaces/i-sdk-surface.js';
+import type { ISurfaceDeclaration } from '../interfaces/i-surface-declaration.js';
+import type { ISurfaceExport } from '../interfaces/i-surface-export.js';
+import type { ISurfaceResourceMethod } from '../interfaces/i-surface-resource-method.js';
+import type { IWalkedExport } from '../interfaces/i-walked-export.js';
+import { DeclarationDescriber, isProtectedMember, isVisibleMember } from './surface-declaration.js';
 import {
   createReferenceNamer,
   ExportWalker,
   resolveAlias,
   sortByName,
-} from './surface-export-walker.ts';
-import { compareOrdinal, TypeTextWriter } from './surface-type-text.ts';
+} from './surface-export-walker.js';
+import { compareOrdinal, TypeTextWriter } from './surface-type-text.js';
 
 /**
  * The compiler options the extractor reads an SDK with. `Bundler` resolution maps a `./client.js`
@@ -146,6 +146,7 @@ function assertRelativeImportsResolve(
     if (unresolved !== undefined) {
       throw new SurfaceExtractionException(
         `${file.fileName} imports ${unresolved.getText()}, which does not resolve.`,
+        [file.fileName],
       );
     }
   }
@@ -222,8 +223,33 @@ function assertPortable(surface: ISdkSurface, root: string): void {
   if (leaks.length > 0) {
     throw new SurfaceExtractionException(
       `The surface model of ${root} holds ${leaks.join(', ')}, so it is not portable.`,
+      [root],
     );
   }
+}
+
+/**
+ * Reads the module symbol of the SDK's entry file.
+ *
+ * @param program - the program built from the entry.
+ * @param checker - the program's type checker.
+ * @param entryFile - the entry's absolute path.
+ * @returns the entry module's symbol.
+ * @throws SurfaceExtractionException when the entry is not a module (it has no import or export).
+ */
+function requireEntryModule(
+  program: ts.Program,
+  checker: ts.TypeChecker,
+  entryFile: string,
+): ts.Symbol {
+  const entry = program.getSourceFile(entryFile);
+  const entryModule = entry === undefined ? undefined : checker.getSymbolAtLocation(entry);
+  if (entryModule === undefined) {
+    throw new SurfaceExtractionException(`The SDK entry ${entryFile} is not a module.`, [
+      entryFile,
+    ]);
+  }
+  return entryModule;
 }
 
 /**
@@ -244,18 +270,14 @@ function assertPortable(surface: ISdkSurface, root: string): void {
 export function extractSurface(entryPath: string): ISdkSurface {
   const entryFile = resolve(entryPath);
   if (!existsSync(entryFile)) {
-    throw new SurfaceExtractionException(`The SDK entry ${entryFile} does not exist.`);
+    throw new SurfaceExtractionException(`The SDK entry ${entryFile} does not exist.`, [entryFile]);
   }
   const program = ts.createProgram([entryFile], compilerOptions);
   const checker = program.getTypeChecker();
   const root = dirname(entryFile);
   const sdkFiles = listSdkFiles(program, root);
   assertRelativeImportsResolve(checker, sdkFiles);
-  const entry = program.getSourceFile(entryFile);
-  const entryModule = entry === undefined ? undefined : checker.getSymbolAtLocation(entry);
-  if (entryModule === undefined) {
-    throw new SurfaceExtractionException(`The SDK entry ${entryFile} is not a module.`);
-  }
+  const entryModule = requireEntryModule(program, checker, entryFile);
   const rootExports = checker.getExportsOfModule(entryModule);
   const walked = new ExportWalker(checker).walkFrom(rootExports);
   const describer = new DeclarationDescriber(

@@ -1,4 +1,4 @@
-import type { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
+import type { SurfaceDeclarationKind } from '../enums/surface-declaration-kind.enum.js';
 import type { ISurfaceMember } from './i-surface-member.js';
 import type { ISurfaceSignature } from './i-surface-signature.js';
 import type { ISurfaceType } from './i-surface-type.js';
@@ -13,7 +13,7 @@ export interface ISurfaceDeclaration {
    */
   declaredIn: string | null;
   /** What it is, sorted; a class merged with a namespace has both kinds. */
-  kinds: SurfaceSymbolKind[];
+  kinds: SurfaceDeclarationKind[];
   /** The names a class or interface extends or implements, normalised, in source order. */
   bases: string[];
   /** A type alias's aliased type, or a variable's type; `null` otherwise. */

@@ -5,10 +5,19 @@ import { join } from 'node:path';
 import ts from 'typescript';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { extractSurface } from './surface-extractor.ts';
+import { extractSurface } from './surface-extractor.js';
 
 /** The fixture SDK written as source, which leaves several types to inference. */
-const sourceDirectory = join(import.meta.dirname, '..', 'fixtures', 'parity-surface-ts');
+const sourceDirectory = join(
+  import.meta.dirname,
+  '..',
+  '..',
+  '..',
+  '..',
+  'test',
+  'fixtures',
+  'parity-surface-ts',
+);
 
 /** Where the fixture's declarations are emitted, removed after the spec. */
 const declarationDirectory = mkdtempSync(join(tmpdir(), 'stainlex-surface-'));

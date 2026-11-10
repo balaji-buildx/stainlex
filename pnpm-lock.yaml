@@ -23,6 +23,9 @@ importers:
       '@stainlex/mock-server':
         specifier: workspace:*
         version: link:packages/mock-server
+      '@stainlex/surface':
+        specifier: workspace:*
+        version: link:packages/surface
       '@stoplight/prism-cli':
         specifier: 5.16.0
         version: 5.16.0(supports-color@8.1.1)
@@ -296,7 +299,14 @@ importers:
         specifier: ^2.9.1
         version: 2.9.1
 
-  packages/surface: {}
+  packages/surface:
+    dependencies:
+      '@stainlex/diagnostics':
+        specifier: workspace:*
+        version: link:../diagnostics
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
 
   packages/targets/typescript:
     dependencies:

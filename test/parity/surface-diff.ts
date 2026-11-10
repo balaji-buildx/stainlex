@@ -1,15 +1,18 @@
+import {
+  compareOrdinal,
+  type ISdkSurface,
+  type ISurfaceDeclaration,
+  type ISurfaceExport,
+  type ISurfaceMember,
+  type ISurfaceResourceMethod,
+  type ISurfaceSignature,
+  type ISurfaceSignatureParameter,
+  type ISurfaceType,
+} from '@stainlex/surface';
+
 import { SurfaceDifferenceAspect } from './enums/surface-difference-aspect.enum.js';
 import type { IKeyedPair } from './interfaces/i-keyed-pair.js';
-import type { ISdkSurface } from './interfaces/i-sdk-surface.js';
-import type { ISurfaceDeclaration } from './interfaces/i-surface-declaration.js';
 import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';
-import type { ISurfaceExport } from './interfaces/i-surface-export.js';
-import type { ISurfaceMember } from './interfaces/i-surface-member.js';
-import type { ISurfaceParameter } from './interfaces/i-surface-parameter.js';
-import type { ISurfaceResourceMethod } from './interfaces/i-surface-resource-method.js';
-import type { ISurfaceSignature } from './interfaces/i-surface-signature.js';
-import type { ISurfaceType } from './interfaces/i-surface-type.js';
-import { compareOrdinal } from './surface-type-text.ts';
 
 /**
  * Renders a type from its normalised fields. A top-level `undefined` is left out where the slot is
@@ -32,7 +35,7 @@ function renderType(type: ISurfaceType, isOptional: boolean): string {
  * @param parameter - the parameter.
  * @returns `...`, `?` and the type.
  */
-function renderParameter(parameter: ISurfaceParameter): string {
+function renderParameter(parameter: ISurfaceSignatureParameter): string {
   const rest = parameter.isRest ? '...' : '';
   const optional = parameter.isOptional ? '?' : '';
   return `${rest}${optional}${renderType(parameter.type, parameter.isOptional)}`;

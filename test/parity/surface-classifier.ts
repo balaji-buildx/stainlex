@@ -1,7 +1,8 @@
+import type { ISdkSurface } from '@stainlex/surface';
+
 import { SurfaceDifferenceSide } from './enums/surface-difference-side.enum.js';
 import type { IClassifiedSurfaceDifference } from './interfaces/i-classified-surface-difference.js';
 import type { IRuleCondition } from './interfaces/i-rule-condition.js';
-import type { ISdkSurface } from './interfaces/i-sdk-surface.js';
 import type { ISurfaceClassificationContext } from './interfaces/i-surface-classification-context.js';
 import type { ISurfaceClassificationRule } from './interfaces/i-surface-classification-rule.js';
 import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';

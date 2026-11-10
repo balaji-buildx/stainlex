@@ -2,12 +2,13 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { extractSurface, type ISdkSurface } from '@stainlex/surface';
+
 import { SurfaceChecklistItem } from './enums/surface-checklist-item.enum.js';
 import { SurfaceDifferenceAspect } from './enums/surface-difference-aspect.enum.js';
 import { SurfaceDifferenceClass } from './enums/surface-difference-class.enum.js';
 import { SurfaceDifferenceSide } from './enums/surface-difference-side.enum.js';
 import type { IClassifiedSurfaceDifference } from './interfaces/i-classified-surface-difference.js';
-import type { ISdkSurface } from './interfaces/i-sdk-surface.js';
 import type { ISurfaceChecklistRow } from './interfaces/i-surface-checklist-row.js';
 import type { ISurfaceClassificationRule } from './interfaces/i-surface-classification-rule.js';
 import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';
@@ -15,7 +16,6 @@ import { checkStructuralChecklist } from './surface-checklist.ts';
 import { classifySurfaceDifferences } from './surface-classifier.ts';
 import { diffSurfaces } from './surface-diff.ts';
 import { countUnionMembers } from './surface-rule-conditions.ts';
-import { extractSurface } from './surface-extractor.ts';
 
 /** The two sides of the diff fixture. */
 const fixtureDirectory = join(import.meta.dirname, '..', 'fixtures', 'parity-surface-diff');

@@ -1,7 +1,7 @@
 import ts from 'typescript';
 
-import { SurfaceExtractionException } from './exceptions/surface-extraction.exception.js';
-import type { ISurfaceType } from './interfaces/i-surface-type.js';
+import { SurfaceExtractionException } from '../exceptions/surface-extraction.exception.js';
+import type { ISurfaceType } from '../interfaces/i-surface-type.js';
 
 /** A run of whitespace, collapsed to one space in text the normaliser does not rebuild. */
 const whitespacePattern = /\s+/g;

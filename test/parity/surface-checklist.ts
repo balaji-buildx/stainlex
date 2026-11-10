@@ -1,14 +1,17 @@
+import {
+  compareOrdinal,
+  SurfaceDeclarationKind,
+  SurfaceMemberKind,
+  type ISdkSurface,
+  type ISurfaceExport,
+  type ISurfaceResourceMethod,
+} from '@stainlex/surface';
+
 import { SurfaceChecklistItem } from './enums/surface-checklist-item.enum.js';
 import { SurfaceDifferenceAspect } from './enums/surface-difference-aspect.enum.js';
 import { SurfaceDifferenceClass } from './enums/surface-difference-class.enum.js';
-import { SurfaceMemberKind } from './enums/surface-member-kind.enum.js';
-import { SurfaceSymbolKind } from './enums/surface-symbol-kind.enum.js';
 import type { IClassifiedSurfaceDifference } from './interfaces/i-classified-surface-difference.js';
-import type { ISdkSurface } from './interfaces/i-sdk-surface.js';
 import type { ISurfaceChecklistRow } from './interfaces/i-surface-checklist-row.js';
-import type { ISurfaceExport } from './interfaces/i-surface-export.js';
-import type { ISurfaceResourceMethod } from './interfaces/i-surface-resource-method.js';
-import { compareOrdinal } from './surface-type-text.ts';
 
 /** The member an auto-paging class is iterated through with `for await`. */
 const asyncIteratorMember = '[Symbol.asyncIterator]';
@@ -134,7 +137,7 @@ function listClientProblems(surface: ISdkSurface): string[] {
   if (client === undefined) {
     return ['no default export'];
   }
-  const isClassValue = client.kinds.includes(SurfaceSymbolKind.class) && !client.isTypeOnly;
+  const isClassValue = client.kinds.includes(SurfaceDeclarationKind.class) && !client.isTypeOnly;
   const optionsType = readOptionsType(client);
   let optionsProblems: string[] = [];
   if (optionsType === undefined) {
@@ -181,7 +184,7 @@ function listErrorClasses(surface: ISdkSurface): string[] {
   };
   return surface.exports
     .filter((entry) => !entry.path.includes('.') && entry.path !== 'default' && !entry.isTypeOnly)
-    .filter((entry) => entry.kinds.includes(SurfaceSymbolKind.class))
+    .filter((entry) => entry.kinds.includes(SurfaceDeclarationKind.class))
     .filter((entry) => entry.bases.some((base) => reachesError(base, new Set([entry.path]))))
     .map((entry) => entry.path)
     .sort(compareOrdinal);

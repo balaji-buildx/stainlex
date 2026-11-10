@@ -4,12 +4,13 @@ import { dirname, join, sep } from 'node:path';
 
 import { expect } from 'vitest';
 
+import { compareOrdinal, extractSurface, type ISdkSurface } from '@stainlex/surface';
+
 import { SurfaceCheck } from './enums/surface-check.enum.js';
 import { SurfaceDifferenceClass } from './enums/surface-difference-class.enum.js';
 import { SurfaceFixRowsRemainException } from './exceptions/surface-fix-rows-remain.exception.js';
 import type { IClassifiedSurfaceDifference } from './interfaces/i-classified-surface-difference.js';
 import type { IRuleCounts } from './interfaces/i-rule-counts.js';
-import type { ISdkSurface } from './interfaces/i-sdk-surface.js';
 import type { ISurfaceDiffCase } from './interfaces/i-surface-diff-case.js';
 import type { ISurfaceDiffOutcome } from './interfaces/i-surface-diff-outcome.js';
 import type { ParityWorkspace } from './parity-workspace.js';
@@ -20,9 +21,7 @@ import {
   listExportedPaths,
 } from './surface-classifier.ts';
 import { diffSurfaces } from './surface-diff.ts';
-import { extractSurface } from './surface-extractor.ts';
 import type { SurfaceRunner } from './surface-runner.js';
-import { compareOrdinal } from './surface-type-text.ts';
 
 /** A TypeScript source file, not a declaration file. */
 const sourceFilePattern = /(?<!\.d)\.[cm]?ts$/;

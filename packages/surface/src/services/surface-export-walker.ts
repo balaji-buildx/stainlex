@@ -1,7 +1,7 @@
 import ts from 'typescript';
 
-import type { IWalkedExport } from './interfaces/i-walked-export.js';
-import { compareOrdinal, writeLastName } from './surface-type-text.ts';
+import type { IWalkedExport } from '../interfaces/i-walked-export.js';
+import { compareOrdinal, writeLastName } from './surface-type-text.js';
 
 /**
  * Orders symbols by name, ordinally.

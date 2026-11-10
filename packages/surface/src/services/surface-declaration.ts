@@ -1,23 +1,23 @@
 import ts from 'typescript';
 
-import { SurfaceMemberKind } from './enums/surface-member-kind.enum.js';
-import { SurfaceSymbolKind } from './enums/surface-symbol-kind.enum.js';
-import type { ISurfaceDeclaration } from './interfaces/i-surface-declaration.js';
-import type { ISurfaceMember } from './interfaces/i-surface-member.js';
-import type { ISurfaceParameter } from './interfaces/i-surface-parameter.js';
-import type { ISurfaceSignature } from './interfaces/i-surface-signature.js';
-import type { ISurfaceType } from './interfaces/i-surface-type.js';
-import { compareOrdinal, describeTypeText, type TypeTextWriter } from './surface-type-text.ts';
+import { SurfaceMemberKind } from '../enums/surface-member-kind.enum.js';
+import { SurfaceDeclarationKind } from '../enums/surface-declaration-kind.enum.js';
+import type { ISurfaceDeclaration } from '../interfaces/i-surface-declaration.js';
+import type { ISurfaceMember } from '../interfaces/i-surface-member.js';
+import type { ISurfaceSignatureParameter } from '../interfaces/i-surface-signature-parameter.js';
+import type { ISurfaceSignature } from '../interfaces/i-surface-signature.js';
+import type { ISurfaceType } from '../interfaces/i-surface-type.js';
+import { compareOrdinal, describeTypeText, type TypeTextWriter } from './surface-type-text.js';
 
 /** The symbol flag behind each surface kind, in the order a merged declaration lists its kinds. */
-const kindFlags: ReadonlyArray<readonly [SurfaceSymbolKind, ts.SymbolFlags]> = [
-  [SurfaceSymbolKind.class, ts.SymbolFlags.Class],
-  [SurfaceSymbolKind.enum, ts.SymbolFlags.Enum],
-  [SurfaceSymbolKind.function, ts.SymbolFlags.Function],
-  [SurfaceSymbolKind.interface, ts.SymbolFlags.Interface],
-  [SurfaceSymbolKind.namespace, ts.SymbolFlags.Module],
-  [SurfaceSymbolKind.typeAlias, ts.SymbolFlags.TypeAlias],
-  [SurfaceSymbolKind.variable, ts.SymbolFlags.Variable],
+const kindFlags: ReadonlyArray<readonly [SurfaceDeclarationKind, ts.SymbolFlags]> = [
+  [SurfaceDeclarationKind.class, ts.SymbolFlags.Class],
+  [SurfaceDeclarationKind.enum, ts.SymbolFlags.Enum],
+  [SurfaceDeclarationKind.function, ts.SymbolFlags.Function],
+  [SurfaceDeclarationKind.interface, ts.SymbolFlags.Interface],
+  [SurfaceDeclarationKind.namespace, ts.SymbolFlags.Module],
+  [SurfaceDeclarationKind.typeAlias, ts.SymbolFlags.TypeAlias],
+  [SurfaceDeclarationKind.variable, ts.SymbolFlags.Variable],
 ];
 
 /**
@@ -240,7 +240,7 @@ export class DeclarationDescriber {
    * @param index - its position, which names a destructured parameter (`arg0`).
    * @returns the surface parameter.
    */
-  private describeParameter(parameter: ts.Symbol, index: number): ISurfaceParameter {
+  private describeParameter(parameter: ts.Symbol, index: number): ISurfaceSignatureParameter {
     const declaration = parameter.valueDeclaration;
     if (declaration === undefined || !ts.isParameter(declaration)) {
       const type = this.describeSymbolType(parameter, undefined);
