@@ -638,8 +638,8 @@ export const compileCase: ICompileCase = {
  *
  * - `surface.check-2-classed-list`, due now: no difference is unclassed and the classed list equals
  *   the committed `surface-differences.json`, so CI guards the list from M2 on, on every OS.
- * - `surface.check-2-diff`: no *fix* row remains and F21 acceptance 3's checklist holds. Planned
- *   for M3, it is promoted to M2 by Task 223d, which left no *fix* row, so it must pass now.
+ * - `surface.check-2-diff`, due at M3: no *fix* row remains and F21 acceptance 3's checklist holds.
+ *   Until then it may fail only with `SurfaceFixRowsRemainException`.
  */
 const surfaceDiffCases: readonly ISurfaceDiffCase[] = [
   {
@@ -656,7 +656,7 @@ const surfaceDiffCases: readonly ISurfaceDiffCase[] = [
   {
     id: 'surface.check-2-diff',
     kind: ParityCaseKind.surface,
-    dueAt: Milestone.m2,
+    dueAt: Milestone.m3,
     needsRealConfig: false,
     check: SurfaceCheck.publicSurfaceParity,
     config: 'compile.stainless.yml',

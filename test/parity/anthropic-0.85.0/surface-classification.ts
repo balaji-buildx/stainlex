@@ -237,14 +237,13 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
       /^(Anthropic\.(Page|TokenPage|PageCursor)#constructor|PagePromise#constructor|(Base)?Anthropic#requestAPIList)$/,
   },
   {
-    id: 'page-body-field-presence',
-    differenceClass: SurfaceDifferenceClass.phase2,
+    id: 'page-body-field-nullability',
+    differenceClass: SurfaceDifferenceClass.fix,
     reason:
-      "A page body field's presence: stainlex writes each response field of a pagination scheme optional unless the scheme marks it required, and nullable (PageFieldService), where the reference declares has_more: boolean and the cursors string | null, all required. The config reference's request and response maps are OpenAPI-style property maps with no per-field required key, so how Stainless types them is UNCONFIRMED; changing it moves every paginated SDK's pages, so it is not cheap and is re-owned case by case (ruling OM-10). measured on 2026-11-10 (Task 223d).",
-    owner: 'F13 (phase 2)',
-    aspects: [SurfaceDifferenceAspect.memberOptional, SurfaceDifferenceAspect.memberNullable],
-    symbolPattern:
-      /^Anthropic\.(Page|TokenPage|PageCursor)(Response)?#(has_more|first_id|last_id|next_page)$/,
+      "has_more is written boolean | null on a page class and its response interface, where the reference declares has_more: boolean. PageFieldService writes every response field of a pagination scheme nullable (a page body's fields \"may be null\"); the request side honours a fragment's nullable since Task 223a, the response side does not. No recorded decision covers it, and honouring the fragment there moves every paginated SDK's pages. Needs a ruling; proposed owner F13 (phase 2). The optionality of the same fields is cleared by the compile config's required tags (derivation log, Task 223d). measured on 2026-11-10 (Task 223d).",
+    owner: 'Task 223 (needs a ruling; proposed F13, phase 2)',
+    aspects: [SurfaceDifferenceAspect.memberNullable],
+    symbolPattern: /^Anthropic\.(Page|TokenPage|PageCursor)(Response)?#has_more$/,
   },
   {
     id: 'runtime-typed-forms',
@@ -411,29 +410,29 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
   },
   {
     id: 'nullable-model-alias',
-    differenceClass: SurfaceDifferenceClass.phase2,
+    differenceClass: SurfaceDifferenceClass.fix,
     reason:
-      "BetaIterationsUsage, a component that is itself nullable (anyOf array or null), is written type BetaIterationsUsage = Array<…> | null, so its uses (BetaUsage#iterations, BetaMessageDeltaUsage#iterations) are not nullable; the reference writes the alias without null and puts | null at each use. The stainlex form is its own (D56: a declared model alias takes | null when nullable); where Stainless puts the null is UNCONFIRMED beyond this one model, and changing the type writer moves other SDKs' output, so it is re-owned case by case (ruling OM-10). measured on 2026-11-10 (Task 223d).",
-    owner: 'F21 (phase 2)',
+      "BetaIterationsUsage, a component that is itself nullable (anyOf array or null), is written type BetaIterationsUsage = Array<…> | null, so its uses (BetaUsage#iterations, BetaMessageDeltaUsage#iterations) are not nullable; the reference writes the alias without null and puts | null at each use. No recorded decision covers a component that is itself nullable (D56 covers only a collapsing allOf alias); where Stainless puts the null is UNCONFIRMED beyond this one model, and changing the type writer moves other SDKs' output. Needs a ruling; proposed owner F21 (phase 2). measured on 2026-11-10 (Task 223d).",
+    owner: 'Task 223 (needs a ruling; proposed F21, phase 2)',
     aspects: [SurfaceDifferenceAspect.type, SurfaceDifferenceAspect.memberNullable],
     symbolPattern:
       /^Anthropic\.Beta\.(Messages\.BetaIterationsUsage|Beta(MessageDelta)?Usage#iterations)$/,
   },
   {
     id: 'input-schema-required-readonly',
-    differenceClass: SurfaceDifferenceClass.phase2,
+    differenceClass: SurfaceDifferenceClass.fix,
     reason:
-      'BetaTool.InputSchema#required reads Array<string> | ReadonlyArray<string> in the reference, where the spec gives an array of strings and stainlex writes Array<string>; the non-beta Tool.InputSchema#required matches. No source says why one copy accepts a readonly array; UNCONFIRMED (likely an edit to the reference), one instance, re-owned (ruling OM-10). measured on 2026-11-10 (Task 223d).',
-    owner: 'F21 (phase 2)',
+      'BetaTool.InputSchema#required reads Array<string> | ReadonlyArray<string> in the reference, where the spec gives an array of strings and stainlex writes Array<string>; the non-beta Tool.InputSchema#required matches. No source says why one copy accepts a readonly array; UNCONFIRMED (likely an edit to the reference), one instance. Needs a ruling; proposed owner F21 (phase 2). measured on 2026-11-10 (Task 223d).',
+    owner: 'Task 223 (needs a ruling; proposed F21, phase 2)',
     aspects: [SurfaceDifferenceAspect.memberType],
     symbolPattern: /^Anthropic\.Beta\.BetaTool\.InputSchema#required$/,
   },
   {
     id: 'reference-helper-type',
-    differenceClass: SurfaceDifferenceClass.phase2,
+    differenceClass: SurfaceDifferenceClass.fix,
     reason:
-      "BetaToolResultContentBlockParam = Extract<BetaToolResultBlockParam['content'], any[]>[number] is a helper type api.md does not list and no spec component names (AN resources/beta/messages/messages.d.ts:1886). UNCONFIRMED that it is custom code rather than generated; one instance. measured on 2026-11-10 (Task 223d).",
-    owner: 'F37 (phase 2)',
+      "BetaToolResultContentBlockParam = Extract<BetaToolResultBlockParam['content'], any[]>[number] is a helper type api.md does not list and no spec component names (AN resources/beta/messages/messages.d.ts:1886). It sits in a generated file, and design §3.1's hand-written rule is by module, so it is not classed custom by rule; UNCONFIRMED whether it is custom; one instance. Needs a ruling; proposed owner F37 (phase 2). measured on 2026-11-10 (Task 223d).",
+    owner: 'Task 223 (needs a ruling; proposed F37, phase 2)',
     aspects: [SurfaceDifferenceAspect.export],
     side: SurfaceDifferenceSide.referenceOnly,
     symbolPattern: /^Anthropic\.Beta\.Messages\.BetaToolResultContentBlockParam$/,
