@@ -197,6 +197,30 @@ The rest:
   ≥ 101, Go v1 ≥ 92.
 - **Cost if wrong:** per item, in the M5 design §6.
 
+### ON-17 — M6a starts before M4 formally closes
+
+- **Decided.** The surface lane starts while M4's last tasks finish.
+- **Why.** Its inputs are already merged: the `test/parity` surface code, the M4 seams and the pinned fixtures. M4's
+  remaining tasks touch other files.
+- **Cost if wrong.** Rebases.
+
+### ON-18 — M7a starts alongside M5 and M6
+
+- **Decided.** Migration work starts now, beginning with task 600, which pins more fixtures.
+- **Why.** The M7 plan adds each M6 package at its first use, so `init` and `migrate` do not wait on M6.
+- **Cost if wrong.** Rebases.
+
+### ON-19 — TypeScript packaging moves out of the language-neutral artefacts package
+
+- **Decided.** Task 319 also does the following:
+  - moves `TypeScriptPackageFilesService`, its constants and the exports-map service into the TypeScript target, and
+    drops the `ILanguageProfile` members only TypeScript packaging used;
+  - narrows the `src/test-support/` placement exemption to `*.spec-support.ts`, and flags production imports of it;
+  - moves the TS compile spec-support into `test-support/` and drops a placement carve-out;
+  - records the `src/test-support/` folder rule in the conventions.
+- **Why.** The task 318 review found TypeScript packaging leaking into the neutral port, and a placement-rule hole.
+- **Cost if wrong.** A larger task 319.
+
 ---
 
 ## Names awaiting the user (suggest-and-confirm)
