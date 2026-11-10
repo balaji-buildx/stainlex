@@ -36,16 +36,14 @@ export class PageAliasService {
    * Builds the page of the scheme that won a method, deciding its alias.
    *
    * @param choice - the winning scheme and the item type.
-   * @param resourceTokens - the method's resource key path, whose families the alias name is
-   *   checked in.
    * @param responseTypeName - the method's inferred response name, which an inline item takes.
-   * @param declaration - where the method's findings are located.
+   * @param declaration - where the method's findings are located, and its resource key path,
+   *   whose families the alias name is checked in.
    * @param scope - the build's context.
    * @returns the method's page.
    */
   buildPagination(
     choice: Pick<IMethodPaginationModel, 'schemeName' | 'itemType'>,
-    resourceTokens: readonly string[],
     responseTypeName: string | null,
     declaration: IPaginationDeclaration,
     scope: IPaginationScope,
@@ -66,7 +64,7 @@ export class PageAliasService {
       schemeName,
       context.casing,
     );
-    const families = this.modelNamingService.resolveTypeNameFamilies(resourceTokens);
+    const families = this.modelNamingService.resolveTypeNameFamilies(declaration.resourceTokens);
     if (
       context.declaredModelNames.has(aliasName) ||
       this.modelNamingService.isInferredTypeNameTaken(aliasName, families, context)

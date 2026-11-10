@@ -147,13 +147,7 @@ export class PaginationService {
         : this.decideMatched(method, declaration, scope);
     return choice === null
       ? null
-      : this.pageAliasService.buildPagination(
-          choice,
-          resourceTokens,
-          method.responseTypeName,
-          declaration,
-          scope,
-        );
+      : this.pageAliasService.buildPagination(choice, method.responseTypeName, declaration, scope);
   }
 
   /**
@@ -296,6 +290,7 @@ export class PaginationService {
           paginated === undefined
             ? methodLocation
             : this.locate(context, [...methodTokens, 'paginated']),
+        resourceTokens,
       };
     }
     const specMethod = context.specMethodDeclarations.find(
@@ -307,6 +302,7 @@ export class PaginationService {
       paginated: specMethod?.declaration.paginated,
       methodLocation: location,
       paginatedLocation: location,
+      resourceTokens,
     };
   }
 

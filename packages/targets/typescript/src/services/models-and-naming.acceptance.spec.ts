@@ -441,6 +441,27 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
 
+  it('a typescript type_name may take the response name of a paginated method that declares no list body (Task 493 review, M1)', async () => {
+    const specPath = join(temporaryDirectory, 'phantom-response-name.yaml');
+    const spec = readFileSync(join(fixtureDirectory, 'openapi/models.yaml'), 'utf8').replace(
+      '    Address:\n      type: object\n',
+      [
+        '    Address:',
+        '      type: object',
+        '      x-stainless-naming: { typescript: { type_name: AccountListResponse } }',
+        '',
+      ].join('\n'),
+    );
+    writeFileSync(specPath, spec);
+    const { files, shapes } = await buildFixture(specPath);
+
+    expect(shapes).toEqual([]);
+    expect(contentOf(files, 'src/resources/shared.ts')).toContain(
+      'export interface AccountListResponse {',
+    );
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
   it('the resource index re-exports a $shared Param form beside its model, and an alias Param form beside its alias (OD-64)', async () => {
     const { files } = await buildFixture();
     const index = contentOf(files, 'src/resources/index.ts');

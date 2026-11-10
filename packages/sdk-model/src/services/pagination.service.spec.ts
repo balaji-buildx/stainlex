@@ -628,7 +628,7 @@ describe('PaginationService: the page alias (F13)', () => {
         '      requestBody:',
         '        content:',
         '          application/json:',
-        '            schema: { type: object, x-stainless-param: CardsPage, properties: { id: { type: string } } }',
+        '            schema: { type: object, x-stainless-param: CardsCursorIDPage, properties: { id: { type: string } } }',
         "      responses: { '200': { description: ok } }",
         'components:',
         '',
