@@ -1,4 +1,4 @@
 {
   "name": "published-fixture",
-  "types": "dist/index.d.ts"
+  "types": "declared/index.d.ts"
 }

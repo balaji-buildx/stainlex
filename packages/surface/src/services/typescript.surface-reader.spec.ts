@@ -126,6 +126,13 @@ describe('TypeScriptSurfaceReader: the entry and the symbols beside the members'
     expect(await readPaths('unnamed')).toEqual(['fromRoot']);
   });
 
+  it('treats an empty types field as absent and refuses a manifest that is no object', async () => {
+    expect(await readPaths('empty-types')).toEqual(['fromRoot']);
+    await expect(reader.read(join(readerFixtures, 'null-manifest'))).rejects.toThrow(
+      SurfaceExtractionException,
+    );
+  });
+
   it('keeps a top-level null and undefined apart in the type text', async () => {
     const surface = await reader.read(join(readerFixtures, 'nullability'));
 

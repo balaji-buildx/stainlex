@@ -263,25 +263,32 @@ function toSymbols(surface: ISdkSurface): ISurfaceSymbol[] {
 }
 
 /**
- * Reads the declaration entry an SDK's `package.json` names: `types`, else `typings`.
+ * Reads the declaration entry an SDK's `package.json` names: `types`, else `typings`. A field that
+ * is not a string, or is empty, counts as absent.
  *
  * @param sdkDirectory - the SDK's root directory.
  * @returns the entry's path, or `undefined` when there is no `package.json` or it names none.
- * @throws SurfaceExtractionException when the `package.json` is not valid JSON.
+ * @throws SurfaceExtractionException when the `package.json` is not valid JSON or not a JSON object.
  */
 function readDeclaredEntryPath(sdkDirectory: string): string | undefined {
   const manifestPath = join(sdkDirectory, 'package.json');
   if (!existsSync(manifestPath)) {
     return undefined;
   }
-  let manifest: IPackageManifest;
+  let parsed: unknown;
   try {
-    // `JSON.parse` gives `any`; only the two string fields are read, each checked below.
-    manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as IPackageManifest;
+    parsed = JSON.parse(readFileSync(manifestPath, 'utf8'));
   } catch {
     throw new SurfaceExtractionException(`${manifestPath} is not valid JSON.`, [manifestPath]);
   }
-  const declared = [manifest.types, manifest.typings].find((field) => typeof field === 'string');
+  if (typeof parsed !== 'object' || parsed === null) {
+    throw new SurfaceExtractionException(`${manifestPath} is not a JSON object.`, [manifestPath]);
+  }
+  // Every field of a manifest is optional, so any object is one; each field is checked below.
+  const manifest: IPackageManifest = parsed;
+  const declared = [manifest.types, manifest.typings].find(
+    (field) => typeof field === 'string' && field !== '',
+  );
   return declared === undefined ? undefined : join(sdkDirectory, declared);
 }
 
