@@ -16,6 +16,7 @@
     "test/e2e/.tmp",
     "test/parity/.tmp",
     "test/parity/.cache",
+    "test/reference/.cache",
     "test/benchmark/.tmp",
     "test/benchmark/.cache"
   ]

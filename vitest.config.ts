@@ -55,6 +55,7 @@ export default defineConfig({
             'tools/**/*.spec.ts',
             'test/support/**/*.spec.ts',
             'test/benchmark/**/*.spec.ts',
+            'test/reference/**/*.spec.ts',
             'packages/**/src/**/*.spec.ts',
             'apps/**/src/**/*.spec.ts',
           ],

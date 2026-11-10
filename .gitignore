@@ -6,6 +6,7 @@ dist/
 test/e2e/.tmp/
 # The real-SDK parity check's fetched spec and its scratch builds.
 test/parity/.cache/
+test/reference/.cache/
 test/parity/.tmp/
 # The large-spec benchmark's fetched spec and its scratch projects.
 test/benchmark/.cache/

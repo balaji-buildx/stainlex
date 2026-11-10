@@ -280,10 +280,11 @@ export default tseslint.config(
     },
   },
 
-  // `pnpm parity:fetch` runs under plain Node, outside any reporter, and says where it stored the spec.
+  // `pnpm parity:fetch` and `pnpm reference:fetch` run under plain Node, outside any reporter, and says where it stored the spec.
   {
     files: [
       'test/parity/fetch-spec.ts',
+      'test/reference/fetch-reference.ts',
       'test/benchmark/fetch-benchmark-spec.ts',
       'test/benchmark/run-benchmark.ts',
     ],
