@@ -121,7 +121,13 @@ describe('M2c task 134: F34 acceptance on the readme fixture (Gate M2-Q33)', () 
     firstStats = readFileSync(join(mainOutputPath, '.stats.yml'), 'utf8');
     secondBuild = await runJson(mainDirectory, ['build', '--skip-tests']);
     const brokenDirectory = prepareScenario('broken', (config) =>
-      replaceOnce(config, 'response_property: label', 'response_property: nope'),
+      // A number for the string path parameter: the usage block cannot compile. (An unknown
+      // response_property no longer reaches tsc; it is caught before build, task 233.)
+      replaceOnce(
+        config,
+        "headline: { endpoint: 'get /cards/{card_id}', params: { card_id: c1 }",
+        "headline: { endpoint: 'get /cards/{card_id}', params: { card_id: 5 }",
+      ),
     );
     brokenOutputPath = join(brokenDirectory, outputRelativePath);
     brokenBuild = await runJson(brokenDirectory, ['build', '--skip-tests']);
@@ -167,7 +173,7 @@ describe('M2c task 134: F34 acceptance on the readme fixture (Gate M2-Q33)', () 
     expect(mainBuild.result.diagnostics.map(({ code }) => code)).not.toContain(
       'ReadmeExample/TypeCheckFailed',
     );
-    // The same fixture with a response_property the card lacks: the usage block alone fails, and the
+    // The same fixture with a usage example that cannot compile: the usage block alone fails, and the
     // README is still written.
     expect(
       brokenBuild.result.diagnostics
