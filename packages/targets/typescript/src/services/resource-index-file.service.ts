@@ -167,11 +167,12 @@ export class ResourceIndexFileService {
     model: ISdkModel,
   ): ITypeScriptImport {
     const methods = this.parts.resourceLayoutService.listWrittenMethods(location.resource.methods);
-    // `resources/index.ts` leaves out the types only their file exports; a directory index keeps them.
-    const omittedTypeNames =
-      fromPath === resourceIndexFilePath
-        ? this.parts.resourceTypeDeclarationService.listFileOnlyTypeNames(methods)
-        : [];
+    // `resources/index.ts` leaves out the types only their file exports; a directory index keeps
+    // them, UNCONFIRMED: AN's `messages/index.ts` lists `MessageCreateParamsBase`, Beta's does not.
+    const isTopIndex = fromPath === resourceIndexFilePath;
+    const omittedTypeNames = isTopIndex
+      ? this.parts.resourceTypeDeclarationService.listFileOnlyTypeNames(methods)
+      : [];
     const typeNames = this.parts.resourceNamespaceService
       .listExportedTypeNames(location, model)
       .filter((name) => !omittedTypeNames.includes(name));

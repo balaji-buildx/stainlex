@@ -6,17 +6,21 @@ import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
-import { paginationFilePath, topLevelFilePath } from '../constants/resource-file-paths.constant.js';
+import {
+  paginationFilePath,
+  toModuleAlias,
+  topLevelFilePath,
+} from '../constants/resource-file-paths.constant.js';
 import { isFileArgumentSent, isFileSent } from '../constants/upload-writing.constant.js';
 
 /** The client file, which imports the types of the methods that sit on the client. */
 const clientFilePath = 'src/client.ts';
 
 /**
- * The name `top-level.ts` imports itself as for a dual-mode client method's mode aliases, by AN's
- * `<Resource>API` form (`MessagesAPI`); UNCONFIRMED, no Stainless SDK shows a dual-mode client method.
+ * The class name `top-level.ts` is aliased by when it imports itself for a dual-mode client
+ * method's mode aliases (`TopLevelAPI`); UNCONFIRMED, no Stainless SDK shows such a method.
  */
-const topLevelModuleAlias = 'TopLevelAPI';
+const topLevelClassName = 'TopLevel';
 
 /**
  * Builds each written resource's file, the models-only files and `src/resources/top-level.ts`, in
@@ -69,7 +73,7 @@ export class ResourceFileService {
       ...this.parts.resourceTypeDeclarationService.buildMethodTypeDeclarations(
         methods,
         model,
-        `${location.className}API`,
+        toModuleAlias(location.className),
       ),
       ...this.parts.methodOwnedTypeService.buildMethodOwnedTypeDeclarations(location, model),
     ];
@@ -91,13 +95,7 @@ export class ResourceFileService {
         ...methodImportService.buildUploadImports(filePath, methods, isFileSent(methods)),
         ...methodImportService.buildStreamImports(filePath, methods),
         ...this.buildPageImports(filePath, methods, model, true),
-        ...children.map((child) =>
-          this.parts.sourceFileRendererService.buildNamespaceImport(
-            this.parts.resourceLayoutService.toModuleSpecifier(filePath, child.filePath),
-            `${child.className}API`,
-          ),
-        ),
-        ...methodImportService.buildSelfImport(filePath, `${location.className}API`, methods),
+        ...methodImportService.buildModuleImports(filePath, location.className, children, methods),
         ...this.buildUsedModelImports(location, methods, model),
       ],
       declarations: [
@@ -189,7 +187,7 @@ export class ResourceFileService {
     const declarations = this.parts.resourceTypeDeclarationService.buildMethodTypeDeclarations(
       methods,
       model,
-      topLevelModuleAlias,
+      toModuleAlias(topLevelClassName),
     );
     if (declarations.length === 0) {
       return { path: topLevelFilePath, imports: [], declarations: [] };
@@ -201,9 +199,10 @@ export class ResourceFileService {
           ? [this.parts.methodImportService.importUploadable(topLevelFilePath)]
           : []),
         ...this.buildPageClassImports(topLevelFilePath, methods, model),
-        ...this.parts.methodImportService.buildSelfImport(
+        ...this.parts.methodImportService.buildModuleImports(
           topLevelFilePath,
-          topLevelModuleAlias,
+          topLevelClassName,
+          [],
           methods,
         ),
         ...this.buildModelImports(

@@ -1,6 +1,17 @@
 /** The file that holds the types of the methods that sit on the client (F6, `$client`). */
 export const topLevelFilePath = 'src/resources/top-level.ts';
 
+/**
+ * Names the namespace a resource's module is imported as, AN's `<Resource>API` form: a parent
+ * imports a child as `BatchesAPI`, and a file with a dual-mode method imports itself as
+ * `MessagesAPI` (AN-M2b 10).
+ *
+ * @param className - the resource's class name, or `TopLevel` for `top-level.ts`, whose
+ *   `TopLevelAPI` is UNCONFIRMED: no Stainless SDK shows a dual-mode client method.
+ * @returns the namespace name.
+ */
+export const toModuleAlias = (className: string): string => `${className}API`;
+
 /** The endpoint test file of the methods that sit on the client. */
 export const topLevelTestFilePath = 'tests/api-resources/top-level.test.ts';
 

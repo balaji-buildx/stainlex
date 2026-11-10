@@ -103,6 +103,18 @@ paths:
           content:
             application/json: { schema: { $ref: '#/components/schemas/Message' } }
             text/event-stream: { schema: { $ref: '#/components/schemas/Event' } }
+  /threads:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { meta: { type: object, properties: { tag: { type: string } } }, stream: { type: boolean } } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Message' } }
+            text/event-stream: { schema: { $ref: '#/components/schemas/Event' } }
   /chats:
     post:
       requestBody:
@@ -284,6 +296,38 @@ describe('streaming methods in TypeScript (F14, AN-M2b 9-10)', () => {
       status: 0,
       output: '',
     });
+  });
+
+  it('puts the mode aliases first in the one namespace that holds the params nested types, which compiles under strict', async () => {
+    const model = await buildModel([
+      '      thread: { endpoint: post /threads, streaming: { param_discriminator: stream } }',
+    ]);
+    const files = await typeScriptWriter.write(model, context);
+    const resource = squash(contentOf(files, resourcePath));
+
+    expect(resource.split('export namespace MessageThreadParams {')).toHaveLength(2);
+    expect(resource).toContain(
+      'export namespace MessageThreadParams { export type MessageThreadParamsNonStreaming = MessagesAPI.MessageThreadParamsNonStreaming; export type MessageThreadParamsStreaming = MessagesAPI.MessageThreadParamsStreaming; export interface Meta {',
+    );
+    expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
+  it("keeps <Base>Base in the resource's own directory index, a choice (UNCONFIRMED: AN's messages/index.ts lists it, Beta's does not)", async () => {
+    const model = await buildModel(writtenMethods, [
+      '    subresources:',
+      '      drafts:',
+      '        methods:',
+      '          create: post /drafts',
+    ]);
+    const files = await typeScriptWriter.write(model, context);
+
+    expect(contentOf(files, 'src/resources/messages/index.ts')).toContain(
+      'type MessageCreateParamsBase,',
+    );
+    expect(contentOf(files, 'src/resources/index.ts')).not.toContain('MessageCreateParamsBase');
   });
 
   it('an always-streaming method returns APIPromise<Stream<E>>', async () => {

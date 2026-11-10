@@ -1,5 +1,6 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 
+import { toModuleAlias } from '../constants/resource-file-paths.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
@@ -93,7 +94,7 @@ export class ResourceNamespaceService {
       docComment: null,
       heritage: null,
       members: [],
-      initializer: `${className}API.${className}`,
+      initializer: `${toModuleAlias(className)}.${className}`,
     }));
   }
 
@@ -144,7 +145,7 @@ export class ResourceNamespaceService {
   /** Re-exports one sub-resource: its class, then each type its file exports. */
   private buildSubresourceExports(child: IResourceLocation, model: ISdkModel): ITypeScriptMember {
     const { className } = child;
-    const importName = `${className}API`;
+    const importName = toModuleAlias(className);
     const fileOnlyTypeNames = this.listFileOnlyTypeNames(child);
     return {
       docComment: null,
