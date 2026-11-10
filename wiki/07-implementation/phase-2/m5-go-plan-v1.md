@@ -42,9 +42,11 @@ port v2, build variants, the fixture overlay) land first; 403 marks the browser 
 2. **446 before 447 cannot build.** H's v2 `internal/apijson/encoder.go` and `packages/param/{encoder,null,option,
    param}.go` import `internal/encoding/json` (checked in the pinned cache, 2026-11-10). Resolved: **447 runs before
    446**; 446 depends on 447.
-3. **Go v1 floor.** `streaming-handlers` is SSE (`get /events`, `on_event`), so refusing v1 SSE drops its 5 scenarios
-   too. With every evidence task negative the Go v1 floor is **87**, not 92 (4 notApplicable, 29 notWritten: 11
-   webhooks, 4 WebSocket, 9 streaming, 5 streaming-handlers). If 440 admits v1 SSE, it is 101.
+3. **Go v1 floor — needs the controller.** `streaming-handlers` is SSE (`get /events`, `on_event`), so refusing v1
+   SSE drops its 5 scenarios too. With every evidence task negative the Go v1 floor is **87**, not the 92 ON-16
+   accepted (4 notApplicable, 29 notWritten: 11 webhooks, 4 WebSocket, 9 streaming, 5 streaming-handlers). If 440
+   admits v1 SSE, it is 101. A plan cannot lower an accepted gate: **87 holds only once the controller confirms it**;
+   until then task 464 passes only if 440 admits v1 SSE (floor 101).
 4. **Exceptions per surface.** `ITargetException` has no surface, so a v1-only refusal cannot be listed. Resolved: task
    401's `ITargetException` carries an optional `buildVariant` (absent = every build variant); v1 SSE entries use
    `buildVariant: v1`.
@@ -87,6 +89,7 @@ port v2, build variants, the fixture overlay) land first; 403 marks the browser 
 ## Evidence and foundations
 
 ### Task 440: Go evidence (M)
+*Depends on:* M4 close.
 - Pin, surface only, with the M4 task 302 fetcher: lithic-go (v1, bannered, about 2026-08) and openai-go (v2, the last
   commit before 2026-08-12), as `test/reference/<name>-<version>/reference.json`. Record the SHAs.
 - Read for environments (`WithEnvironment<Name>`), webhooks, WebSockets, OAuth and v1 streaming; apply the provenance
@@ -99,6 +102,7 @@ port v2, build variants, the fixture overlay) land first; 403 marks the browser 
   design §5's Go list. No code. Commit: `docs(wiki): Go observed output part 2 (M5 evidence)`.
 
 ### Task 441: the gofmt-canonical renderer (M)
+*Depends on:* M4 322, 326.
 `packages/targets/go/src/services/go-source-renderer.service.ts` (`GoSourceRenderer`): tabs; import groups (stdlib,
 then others, each sorted, one blank line between); struct field, tag and comment column alignment per gofmt's
 tabwriter rules (cells reset at a blank line or a multi-line field); `const`/`var` block alignment; one trailing
@@ -107,6 +111,7 @@ newline. Tests (`go-source-renderer.service.spec.ts`): a golden set of 12 inputs
 `feat(target-go): the gofmt-canonical source renderer`.
 
 ### Task 442: Go naming (M)
+*Depends on:* 326.
 `go-naming.service.ts` (`GoNamingService`): exported PascalCase; the **closed** initialism list `ID`, `URL`, `API`,
 `HTTP`, `JSON`, `IP`, `GPU`, `CPU`, `SMS`, `PDF`, `HTML`, `GB`, `MCP` (go-observed "Naming"; `Tcp`, `Io`, `Ms`, `Uuid`,
 `Json` in a word stay as written); enum constants `<EnumTypeName><PascalValue>` with `-_.:/ @` dropped and digits
@@ -116,6 +121,7 @@ members delegate to it. Tests: `size_gb` → `SizeGB`; `icon_url` → `IconURL`;
 `"image/jpeg"` → `…ImageJPEG`; `"5m"` refused. Commit: `feat(target-go): the Go naming service`.
 
 ### Task 443: module path and `go.mod` (M)
+*Depends on:* 442.
 - F4 first: `Go/ModulePathConflict`, Error, stainlex-only, owner F23.
 - `module-path.service.ts` (`ModulePathService`): `module_path`, else `go_module_path_override`, else
   `github.com/<org>/<repo>` (all four observed; no `/vN`, the `/vN` rule stays UNCONFIRMED); both set and different
@@ -125,6 +131,7 @@ members delegate to it. Tests: `size_gb` → `SizeGB`; `icon_url` → `IconURL`;
   pass; the default directive is `go 1.22`. Commit: `feat(target-go): module path, go.mod and Go/ModulePathConflict`.
 
 ### Task 444: surface selection and editions (S)
+*Depends on:* 443.
 - F4 first: `Go/ConflictingSurfaceOptions`, Error, stainlex-only, owner F23.
 - `surface-selection.service.ts` (`SurfaceSelectionService`): `enable_v2: true` selects v2, default v1 (hypeman sets
   it and is v2; knock and OneBusAway set neither and are v1). `code_style: v1`/`v2` agree or conflict with
@@ -141,6 +148,7 @@ members delegate to it. Tests: `size_gb` → `SizeGB`; `icon_url` → `IconURL`;
 ## Runtimes
 
 ### Task 445: the common runtime (L)
+*Depends on:* 441.
 `runtime/common/`, written fresh to H and O (identical, same vintage):
 - `option/requestoption.go` (template: `With<Env>`/`With<Auth>` slots) and `option/middleware.go`;
 - `internal/requestconfig` (template): `MaxRetries` 2; delay `Retry-After-Ms`, then `Retry-After` (seconds or HTTP
@@ -159,6 +167,7 @@ members delegate to it. Tests: `size_gb` → `SizeGB`; `icon_url` → `IconURL`;
 Commit: `feat(target-go): the common runtime`.
 
 ### Task 447: vendored `encoding/json` (L)
+*Depends on:* 445, 465.
 - `tools/vendor-go-json.mjs` copies `src/encoding/json` from the seeded `golang.org/toolchain@v0.0.1-go1.24.0.<os>-
   <arch>` module (task 465) into `runtime/v2/internal/encoding/json/`, renames the import paths, and records each
   file's SHA-256 in `vendor-manifest.json`. This is Go's BSD source, vendored with Go's `LICENSE` beside it (design
@@ -170,6 +179,7 @@ Commit: `feat(target-go): the common runtime`.
   `feat(target-go): vendored encoding/json with fresh shims`.
 
 ### Task 446: the v2 runtime (L)
+*Depends on:* 447.
 `runtime/v2/`: `field.go`, `packages/param` (`option`, `null`, `param`, `encoder` with skip-compaction),
 `packages/respjson`, `packages/ssestream` (template, the event switch per 440), `internal/paramutil`, the v2
 `apijson`, `apiquery`, `apiform` (A and H identical, clause (a); H's deltas clause (b)). Tests: Go unit tests for a
@@ -177,6 +187,7 @@ Commit: `feat(target-go): the common runtime`.
 runtime`.
 
 ### Task 453: the v1 runtime (M)
+*Depends on:* 445.
 `runtime/v1/`, in O's vintage: `field.go` (`F`, `Null`, `Raw`; K = O), `internal/param`, the v1 `apijson`
 (`field`, `port`, `registry`), `apiquery`, `apiform` with O's codec deltas (the `typ` rename, explicit returns, the
 `api` struct tag via `parseApiStructTag`; clause (b)). Tests: a `param.Field` null/raw/value round trip; vet and build
@@ -187,29 +198,34 @@ at 1.22. Commit: `feat(target-go): the v1 runtime`.
 ## v2 writers
 
 ### Task 448: v2 responses (L)
+*Depends on:* 442, 446.
 `response-struct.service.ts`, `union.service.ts`: `api:` tags, the `JSON` metadata struct, `ToParam`, flattened
 response unions ending `Union`, enums as typed string constants, `shared/constant`. Snapshot on `client-core` and
 `serialisation`. Commit: `feat(target-go): v2 response structs, unions and enums`.
 
 ### Task 449: v2 params (L)
+*Depends on:* 448.
 `param-struct.service.ts`: `param.Opt[T]`, `omitzero`, embedded `paramObj`, the shadow `MarshalJSON`/`UnmarshalJSON`,
 `URLQuery()` returning an error, header fields, `Of*` request unions with getters and constructors, multipart fields.
 Top-level param structs end `Param` or `Params`. Snapshot; a Go test marshals an unset `Opt` as omitted and
 `param.Null` as `null`. Commit: `feat(target-go): v2 params`.
 
 ### Task 450: v2 services (L)
+*Depends on:* 449.
 `service-file.service.ts`: value services `<Resource>Service`/`New<Resource>Service(opts...)` with the doc paragraph;
 methods `(ctx, params, opts...)`; a missing path parameter returns an error; `NewStreaming`; `ListAutoPaging`;
 `delete` with no body returns `error`; raw bodies (`io.Reader`); `slices.Concat` for options. Snapshot on
 `client-core`. Commit: `feat(target-go): v2 services`.
 
 ### Task 451: v2 client (M)
+*Depends on:* 450.
 `client-file.service.ts` (task 326's): `NewClient`, `DefaultClientOptions` reading `<PREFIX>_API_KEY`,
 `<PREFIX>_BASE_URL`, `<PREFIX>_CUSTOM_HEADERS` in H's order; `option.WithEnvironment<Name>` per configured environment;
 `option.With<Auth>` per scheme; `shared/shared.go`. Test: the f10 snapshot; env read order. Commit:
 `feat(target-go): the v2 client`.
 
 ### Task 452: pagination (M)
+*Depends on:* 450.
 `pagination-file.service.ts`: `packages/pagination` with one page type per configured scheme (named by the scheme),
 `GetNextPage`, and the auto-pager (`Next`, `Current`, `Err`) for both surfaces. Snapshot on `pagination`. Commit:
 `feat(target-go): pagination`.
@@ -217,16 +233,19 @@ methods `(ctx, params, opts...)`; a missing path parameter returns an error; `Ne
 ## v1 writers
 
 ### Task 454: v1 types and params (L)
+*Depends on:* 453, 442.
 `v1-struct.service.ts`: `param.Field[T]`, `xxxJSON` metadata structs, interface unions with `apijson.RegisterUnion`,
 `IsKnown()` on enums, `shared.Union*`, request unions ending `UnionParam`. Snapshot on `client-core` under
 `{enable_v2: false}`. Commit: `feat(target-go): v1 types and params`.
 
 ### Task 455: v1 services and client (L)
+*Depends on:* 454.
 `v1-service-file.service.ts`: pointer services `*<Resource>Service`, `*Client`, `opts = append(r.Options[:],
 opts...)`; the v1 `client.go`. Test: `client/f10-acceptance-1-a` on v1. Commit: `feat(target-go): v1 services and
 client`.
 
 ### Task 456: streaming (M)
+*Depends on:* 450, 455, 440.
 `packages/ssestream` on v2 (and v1 if 440 admits it), `packages/jsonl` (clause (c): called from
 `A betamessagebatch.go:176@80df704`; body written fresh to F14), the `on_event` rules rendered into the
 `ssestream.go` template to the F14 contract. If 440 finds no v1 SSE: `Unsupported/NotYetWritten` for v1 and

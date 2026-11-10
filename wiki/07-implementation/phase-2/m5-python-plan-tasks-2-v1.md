@@ -38,6 +38,7 @@ the main page apply to every task here.
 ## Writer completion
 
 ### Task 417: the unwritable-shape finder (M)
+*Depends on:* 409–411.
 - `packages/targets/python/src/services/python-unwritable-shape-finder.service.ts` (`PythonUnwritableShapeFinder`)
   replaces the skeleton's `PythonSkeletonScopeService` and deletes `skeleton-scope-rules.constant.ts` and the
   `outsideSkeleton` uses for Python. It refuses, as `Unsupported/NotYetWritten`, only what M5a does not write: the
@@ -52,6 +53,7 @@ the main page apply to every task here.
 Commit: `feat(target-python): the unwritable-shape finder and the Python codes`.
 
 ### Task 418: the ruff pipeline (S)
+*Depends on:* M4 321.
 Run the adapter task 321 landed over the whole written SDK: format, `check` with I001, apply the edits, format again
 (ON-2). Tests (`ruff.formatter.spec.ts`):
 - `idempotent`: the pipeline on its own output is a no-op;
@@ -63,6 +65,7 @@ Run the adapter task 321 landed over the whole written SDK: format, `check` with
 Commit: `feat(target-python): the ruff pipeline over the SDK`.
 
 ### Task 419: package files (M)
+*Depends on:* 411.
 Grow the file task 325 created (`package-file.service.ts`) into the Python package-file writer (design decision 8):
 - `pyproject.toml`: hatchling 1.26.3; `requires-python` from `python_version_range`, default `>= 3.9` (I and O), with
   classifiers 3.9–3.14; `license_classifier`; the `aiohttp` extra (`aiohttp`, `httpx_aiohttp>=0.1.9`) and the
@@ -77,6 +80,7 @@ Tests: `requires-python` default `>= 3.9`; `python_version_range: '>=3.10'` flow
 fixture SDK`. Commit: `feat(target-python): package files`.
 
 ### Task 420: scripts and CI (M)
+*Depends on:* 419.
 `python-scripts.service.ts`: `scripts/bootstrap` (resolves locks, Rye or uv), `format`, `lint`, `mock`, `test`,
 `scripts/utils/ruffen-docs.py`; `.github/workflows/ci.yml` with no hosted step.
 - `mock` runs **Steady `@stdy/cli@0.22.1`** with validator flags from the query settings (`O scripts/mock:35@b90fe1f`;
@@ -89,6 +93,7 @@ fixture SDK`. Commit: `feat(target-python): package files`.
 Commit: `feat(target-python): scripts and the CI file`.
 
 ### Task 421: generated tests (L)
+*Depends on:* 410, 411.
 `python-test-file.service.ts`: `tests/api_resources/**` (four tests per method: plain, with all params, raw response,
 streaming response; plus `test_path_params_<m>` when there are path params; the async class adds an `aiohttp`
 id), `tests/conftest.py` (the `client`/`async_client` fixtures, `TEST_API_BASE_URL`), `tests/utils.py`, and a fresh
@@ -97,6 +102,7 @@ id), `tests/conftest.py` (the `client`/`async_client` fixtures, `TEST_API_BASE_U
 `feat(target-python): generated tests`.
 
 ### Task 423: profile growth (M)
+*Depends on:* M4 317–319, 325.
 `packages/writer-kit/src/ports/language-profile.port.ts` (design §3.0.5, ON-7). Task 325 added optional rendering
 members (in its working tree: `codeFenceLanguage`, `renderClientConstruction`, `renderEnvironmentRead`,
 `renderParamsObject`, `renderIteration`). **Keep the names 325 landed** (the design's `fenceLanguage`,
@@ -110,6 +116,7 @@ artefacts computed before on two fixtures; review focus 3 (TS README, `api.md` a
 `feat(writer-kit): the profile's rendering members`.
 
 ### Task 422: README and `api.md` (M)
+*Depends on:* 423.
 The Python profile implements 423's members: README sections from O's headings (topic 14; pagination, uploads and
 nested params only when they apply); `api.md` in the Python form (a `Types:` fenced import, then the `Methods:`
 `<code>` lines). Rendered by `packages/artefacts`, never by the target. Tests: section order on `client-core` equals
@@ -121,10 +128,12 @@ through the profile`.
 ## Driver and gates
 
 ### Task 424: the Python conformance driver (L)
+*Depends on:* 402, 411.
 `packages/targets/python/conformance/driver.py` (task 325's) and `python.conformance-driver.ts`:
 - `runVariants: ['sync', 'async']`: `Client` or `AsyncClient`, with `async for` and `asyncio` throughout;
-- `prepareCommands`: `uv venv --python 3.14` with `UV_PYTHON_INSTALL_DIR=.cache/uv-python`, then
-  `uv pip install --offline --no-index -f .cache/wheelhouse ./sdk`;
+- `prepareCommands`: `uv venv --python 3.14` with `UV_PYTHON_INSTALL_DIR=<repo>/.cache/uv-python`, then
+  `uv pip install --offline --no-index -f <repo>/.cache/wheelhouse ./sdk` (absolute paths, through 402's `env` and
+  args; the command runs in the fixture root);
 - reads `input.json`, walks `target` by the profile's name map, calls with keyword arguments;
 - the modes (appendix §C.1): `await` (a call, or a webhook unwrap), `consumeStream`, `iterateAll`, `pages`
   (`get_next_page`), `withResponse` (`with_raw_response`), `concurrent` (threads or `gather`), `abortAfterMs`
@@ -135,6 +144,7 @@ through the profile`.
   variants. Commit: `feat(target-python): the conformance driver`.
 
 ### Task 425: gate, conformance green (M)
+*Depends on:* 405–424.
 `test/e2e/m5-python-conformance.e2e.spec.ts`, test **`f22-acceptance-1 (3.14, Pydantic v2)`**: `stainlex conformance
 --target python` on 3.14 × Pydantic v2, offline. Per variant (`sync`, `async`): **0 fail**; `pass + divergence` ≥
 **101**; `notApplicable` = 4; `notWritten` ≤ 15 (11 webhooks + 4 WebSocket, each listed). Fix the runtime or writer
@@ -142,6 +152,7 @@ for each failure; never add an exception to pass. The exceptions and `exceptedRo
 Commit: `test(e2e): Python conformance green on 3.14`.
 
 ### Task 426: gate, the runtime matrix (M)
+*Depends on:* 404, 425.
 Add the Python legs to `check:matrix` (task 327's script): 3.9 and 3.14 × Pydantic v2 and v1, v1 skipped on 3.14. The
 leg reaches the driver's prepare commands as two environment variables (propose names, e.g.
 `STAINLEX_PYTHON_VERSION`, `STAINLEX_PYDANTIC_MAJOR`; v1 installs `pydantic<2` from the cp39 wheels). Test **`f22-
@@ -149,13 +160,16 @@ acceptance-1 (matrix)`**: each of the three legs has 0 fail and the same excepti
 table (leg, pass, divergence, notApplicable, notWritten, minutes) for F22. Commit: `chore: the Python runtime matrix`.
 
 ### Task 427: gate, type checks (M)
+*Depends on:* 425.
 Test **`f22-acceptance-5`** (`test/e2e/m5-python-typecheck.e2e.spec.ts`): pyright 1.1.399 strict and mypy 1.17 report
 **0 errors** on every fixture SDK that builds for Python, and on the Anthropic-spec SDK (the pinned spec of
 `test/reference/anthropic-sdk-python-0.90.0/reference.json` with the derived config of
-`test/parity/anthropic-0.85.0/stainless.yml` and a `targets.python` overlay; shapes it refuses are listed, not
-guessed). Commit: `test(e2e): pyright and mypy clean on the Python SDKs`.
+`test/parity/anthropic-0.85.0/stainless.yml` and a `targets.python` overlay. The pairing is verified: the same spec
+SHA-256 `04225437…` and the same `config_hash` as the TS 0.85.0 pin (`reference-sdks-v1.md`). Shapes it refuses are
+listed, not guessed). Commit: `test(e2e): pyright and mypy clean on the Python SDKs`.
 
 ### Task 428: gate, the structural checklist (M)
+*Depends on:* 425.
 Test **`f22-acceptance-2`** (`packages/targets/python/src/services/python-surface.acceptance.spec.ts`), retargeted
 from lithic-python (unpinned) to the pinned fixtures (design §4): build the isaacus and OneBusAway configs
 (`test/fixtures/config/real/isaacus-dev-openapi`, `OneBusAway-sdk-config`) and the Anthropic-spec SDK, and assert
@@ -165,12 +179,14 @@ named client) reading `<PREFIX>_API_KEY`; the exception class names of topic 9; 
 `timeout` keyword arguments. Commit: `test(target-python): the F22 structural checklist`.
 
 ### Task 429: gate, Rye or uv (S)
+*Depends on:* 419, 420.
 Test **`f22-acceptance-4`** (`python-package-files.acceptance.spec.ts`), on the emitted text only (Rye is not seeded):
 no `edition` and no `use_uv` gives the Rye form of `scripts/bootstrap` and `pyproject.toml`; `edition:
 python.2025-11-20` gives the uv form; `use_uv: true` under `python.2025-10-08` gives uv. Commit: `test(target-python):
 F22 acceptance 4 on the emitted scripts`.
 
 ### Task 430: options (S)
+*Depends on:* 411.
 Flip `Config/NotYetHonoured` off for the honoured keys (design §3.1): `package_name`, `project_name`, `use_uv`,
 `python_version_range`, `license_classifier`, `default_http_limits.*`, both extra names when their feature is
 written, `readme.example_requests.python.raw_streaming_response`. `use_eager_iterables` raises
@@ -178,6 +194,7 @@ written, `readme.example_requests.python.raw_streaming_response`. `use_eager_ite
 changes output; `use_eager_iterables: true` reports. Commit: `feat(config): the Python keys stainlex honours`.
 
 ### Task 431: e2e, the generated tests (M)
+*Depends on:* 421.
 `test/e2e/m5-python-generated-tests.e2e.spec.ts`: run the generated pytest suite of `client-core` and `pagination` on
 3.14 against stainlex's Prism through `TEST_API_BASE_URL`, offline. Steady is never run. Assert 0 failures; skips
 only those F35 documents. Commit: `test(e2e): the generated Python tests against Prism`.
@@ -187,12 +204,14 @@ only those F35 documents. Commit: `test(e2e): the generated Python tests against
 ## Wiki and proof
 
 ### Task 432: F22 corrections (S)
+*Depends on:* 425–431.
 Dated F22 section: the checklist retargeted (acceptance 2 text corrected to the pinned fixtures), the defaults, the
 query default (comma and brackets with no setting, design §3.0.3), the `Resource` suffix, Steady in `scripts/mock`,
 mypy required, the unraised `Python/*` codes, the re-owned items (§5) with owners, the floor met. F4 rows for any code
 added. Commit: `docs(wiki): F22 after the M5a build`.
 
 ### Task 433: M5a lane proof (S)
+*Depends on:* 432.
 A dated "M5a proof" section on [M5 design](m5-design-v1.md): each F22 acceptance line with its test name and result,
 the exception list, `exceptedRows`, the matrix table, and the names to confirm. Commit: `docs(wiki): the M5a proof`.
 

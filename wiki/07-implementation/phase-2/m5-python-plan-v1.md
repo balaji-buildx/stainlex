@@ -27,7 +27,7 @@ conformance runners through `IToolchain`, `ILanguageProfile` (with `toScalarLite
 `IGoTargetModel`, `IGoOptionsModel`, `IConfiguredTargetModel`, the ruff WASM 0.17.3 adapter (format plus
 self-applied I001 edits, ON-2), `test/support/gofmt-check.mts`, `pnpm seed:python` and `pnpm seed:go`. Landing with
 M4 tasks 325–328: `packages/targets/python` and `packages/targets/go` (v2) passing `client/f10-acceptance-1-a`, the
-neutral profile members (ON-7), the built-binary `ToolchainKind` member (ON-11), and `check:matrix`. A brief that
+neutral profile members (ON-7), `ToolchainKind.builtBinary` (ON-11), and `check:matrix`. A brief that
 names "the file task 325 created" means the file as it landed; extend it, never add a parallel one.
 
 ## Global constraints (all of M5)
@@ -116,6 +116,7 @@ refused; task 417 retires what is left.
 ## Shared foundations
 
 ### Task 400: Python evidence (M)
+*Depends on:* M4 311.
 - Pin lithic-python (pre-stlc, bannered; the last release before 2026-08-12), surface only, as
   `test/reference/lithic-python-<version>/reference.json` with the fetcher of M4 task 302. Record the SHA.
 - Read it with the openai-python v2.53.0 (`5e36cd3`, ON-10) read of M4 task 311 for: environments (the
@@ -128,6 +129,7 @@ refused; task 417 retires what is left.
 - No code. Commit: `docs(wiki): Python observed output part 3 (M5 evidence)`.
 
 ### Task 401: per-target exceptions and divergence selection (M)
+*Depends on:* M4 close.
 **Step 1, extraction (no behaviour change).** `packages/core/src/services/conformance-runner.service.ts` measures 299
 counted lines (2026-11-10). Move fixture preparation (`prepareFixture`, `writeDriver`, `compileDriver`,
 `describeBuildFailure`, `describeCompileFailure`) into `packages/core/src/services/conformance-fixture.service.ts`.
@@ -148,11 +150,13 @@ Every existing runner spec passes unchanged.
 
 **Step 3, the run.**
 - `ScenarioRunService.assertNoDivergence` is replaced by **divergence selection**: a divergence applies when its
-  `target` is the run target and the fixture's effective edition for that target is in `editions`. The effective
-  edition is the fixture config's `edition` overlay for the target, else the target's default edition from
-  `packages/config/src/constants/edition-registry.constant.ts`. Its `routes` replace the scenario's, its `timeoutMs`
+  `target` is the run target and the fixture config (with its overlay) sets an edition of that target listed in
+  `editions`. The edition registry (`packages/config/src/constants/edition-registry.constant.ts`) has no per-target
+  default, so when the fixture sets no edition (none of the 20 does), a divergence applies only when its `editions`
+  lists **every** registered edition of that target. Its `routes` replace the scenario's, its `timeoutMs`
   replaces `scenarioTimeoutMs` (60 000), and its `expect` is compared. A pass reports `divergence`.
-- `notApplicable`: the scenario is not run and its fixture is not built for that target.
+- `notApplicable`: the scenario is not run; its fixture is not built for that target only when **every** selected
+  scenario on it is `notApplicable` (the `websocket` fixture mixes both kinds).
 - `notWritten`: the fixture is built; a refused build (`Unsupported/NotYetWritten`) reports `notWritten`; a build
   that succeeds and passes reports `fail` with `Conformance/ExceptionNowPasses`; a build that succeeds and fails
   reports `fail`.
@@ -177,6 +181,7 @@ Every existing runner spec passes unchanged.
 Commit: `feat(conformance): per-target exceptions, five outcomes and divergence selection`.
 
 ### Task 402: driver port v2 (M)
+*Depends on:* 401.
 - `IConformanceDriver` (`packages/writer-kit/src/ports/conformance-driver.port.ts`):
   - `compileCommand(resolveInstalledPath): IToolCommand | null` becomes
     `prepareCommands(resolveInstalledPath): readonly IToolCommand[]`, run in order once per fixture build;
@@ -184,22 +189,29 @@ Commit: `feat(conformance): per-target exceptions, five outcomes and divergence 
   - `readonly buildVariants: readonly IConformanceBuildVariant[]`, each `{name, targetOptions}`
     (`packages/writer-kit/src/interfaces/i-conformance-build-variant.ts`); TS has one, `default` with `{}`;
   - `runCommand(directory, runVariant)`.
-- **The run executable.** A run command may name a program its prepare step built, through the built-binary
-  `ToolchainKind` member task 326 added (ON-11). Do not add a second member: the design's `fixtureProgram` is that
-  member under 326's name.
+- **The run executable.** A run command may name a program its prepare step built, through
+  **`ToolchainKind.builtBinary`**, which task 326 adds (ON-11). Do not add a second member: the design's
+  `fixtureProgram` is this member. If 326 lands it under another name, use that name and report it.
+- **Environment.** `IToolCommand` (`{command, toolchain, args}`) gains an optional typed
+  `env: readonly IToolEnvironmentVariable[]` (`{name, value}`, new file
+  `packages/writer-kit/src/interfaces/i-tool-environment-variable.ts`; name to confirm), merged over the parent
+  environment by the check and conformance runners. The Python and Go drivers need it (`UV_PYTHON_INSTALL_DIR`,
+  `GOPROXY`, `GOSUMDB`, `GOFLAGS`, `GOTOOLCHAIN`, the matrix variables). Cache paths in it are **absolute** repo-root
+  paths, because prepare commands run in the fixture root.
 - **The fixture overlay** (`conformance-fixture.service.ts`): before building, inject
   `targets.<t>: {package_name: acme}` plus the build variant's `targetOptions` (design §3.0.4 item 1). Built fixtures
   go to `.fixtures/<target>-<buildVariant>/<fixture>/`.
 - The runner replays each scenario once per run variant, each on a fresh scripted-server session; result ids gain the
   suffix `@<buildVariant>/<runVariant>` only when a driver has more than one of either.
 - Migrate `typescript.conformance-driver.ts` with no output change.
-- Tests: `prepare commands run in order` (stub, two commands); `one result per run variant` (stub, `sync`/`async`);
+- Tests: `prepare commands run in order` (stub, two commands); `env reaches the command` (a stub echoes a variable); `one result per run variant` (stub, `sync`/`async`);
   `two build variants build twice` (stub, `v1`/`v2`, overlay `{enable_v2: true}` visible in the built config);
   review focus 3: TS conformance e2e 120/120 and the hash manifest unchanged.
 
 Commit: `feat(writer-kit): conformance driver port v2 (prepare, run and build variants)`.
 
 ### Task 403: browser exceptions (S)
+*Depends on:* 401.
 Add `targetExceptions` of kind `notApplicable`, owner F21, reason "browser-only", for `python` and `go`, to:
 `client/f21-acceptance-6`, `client/f21-browser-dangerous-allow`, `streaming/f14-websocket-browser-exchange`,
 `streaming/f14-websocket-browser-reconnect`. Test: the loader reads all four; the isolation audit passes on
@@ -207,6 +219,7 @@ Add `targetExceptions` of kind `notApplicable`, owner F21, reason "browser-only"
 Python and Go`.
 
 ### Task 404: Python seeds (M)
+*Depends on:* M4 324.
 Extend `tools/seed-python-wheelhouse.mjs`:
 - cp39 and cp314 wheels (pydantic-core is compiled) for pydantic v2 and v1, httpx, anyio, distro, sniffio,
   typing-extensions, `aiohttp` and `httpx_aiohttp>=0.1.9` (the generated extra, `A pyproject.toml:42@40155da`), pytest, pytest-asyncio, respx,
@@ -229,6 +242,7 @@ venv by `packages/targets/python/src/services/python-runtime.process.spec.ts`, a
 pyright 1.1.399 strict.
 
 ### Task 405: runtime 1 and the provenance manifest (M)
+*Depends on:* 325.
 - `_types.py`: `NotGiven`/`not_given`/`NOT_GIVEN`, `Omit`/`omit`, the request option types (O, topic 5).
 - `_compat.py`: Pydantic v1 and v2 shims (topic 5).
 - `_utils/*`: the twelve modules of topic 1, plus `_path` (`path_template`, A and O).
@@ -244,6 +258,7 @@ pyright 1.1.399 strict.
 Commit: `feat(target-python): runtime 1 (types, compat, utils, qs, files)`.
 
 ### Task 406: runtime 2, the base client (L)
+*Depends on:* 405.
 `_base_client.py` (topic 4; I and O agree, `I :771`, `O :775`):
 - retries: `max_retries` 2; delay `min(0.5 * 2**n, 8.0) * (1 - 0.25 * random())`; `retry-after-ms`, then
   `retry-after` (seconds or HTTP date), used when above 0 and up to 60 s; retry on timeout, transport error,
@@ -261,6 +276,7 @@ Commit: `feat(target-python): runtime 1 (types, compat, utils, qs, files)`.
 Commit: `feat(target-python): runtime 2 (the base client)`.
 
 ### Task 407: runtime 3 (M)
+*Depends on:* 406, 400.
 - `_models.py` (`BaseModel`, `construct`, `to_dict`/`to_json`, `DiscriminatorDetails`, `EagerIterable` private and
   unwired) and `_compat` use, both Pydantic majors;
 - `_response.py`: `APIResponse`, `AsyncAPIResponse`, the raw and streaming wrappers (I and O, not A's
@@ -279,6 +295,7 @@ Commit: `feat(target-python): runtime 3 (models, response, streaming, jsonl)`.
 ## Writer services
 
 ### Task 408: Python naming (M)
+*Depends on:* 325.
 `packages/targets/python/src/services/python-naming.service.ts` (`PythonNamingService`): snake-case members and
 modules, PascalCase types, the `Resource` suffix on resource classes (I and O), D46 `reservedTypeNames`, Python
 keywords and builtins (the skeleton's `python-keywords.constant.ts`), `Python/NameNotAllowed` (Note) where the
@@ -288,6 +305,7 @@ diagnostics page documents its trigger. The profile's naming members (`toMemberN
 `feat(target-python): the Python naming service`.
 
 ### Task 409: models and params (L)
+*Depends on:* 408.
 `model-file.service.ts`, `params-file.service.ts`, `types-index.service.ts` (appendix §C.1): Pydantic models with
 `FieldInfo(alias=…)`, `Optional`, `Literal`, `TypeAlias`, discriminated unions; `TypedDict(total=False)`, `Required`,
 `PropertyInfo`, the `*_param.py` twins, the streaming split (base, `…NonStreaming`, `…Streaming`, union;
@@ -296,6 +314,7 @@ diagnostics page documents its trigger. The profile's naming members (`toMemberN
 Commit: `feat(target-python): models and params`.
 
 ### Task 410: resources (L)
+*Depends on:* 409.
 `resource-file.service.ts` (the file task 325 created) and `resource-wrapper.service.ts`: sync and async classes,
 method shape (topic 6), path guards (`if not card_id: raise ValueError`), `path_template`, the three `stream`
 `@overload`s with `@required_args`, `with_raw_response`/`with_streaming_response` wrappers, `resources/__init__.py`.
@@ -303,6 +322,7 @@ Tests: snapshot of `cards.py` on `client-core`; the overload trio on `streaming`
 before sending. Commit: `feat(target-python): resources`.
 
 ### Task 411: client and package modules (M)
+*Depends on:* 410.
 `client-file.service.ts` (task 325's) and `exceptions-file.service.ts`: `_client.py`, `_exceptions.py`, `__init__.py`,
 `_version.py`, `_resource.py`, `_constants.py`:
 - `<PREFIX>_API_KEY` and the other env vars; `<PREFIX>_BASE_URL`; environments from the `environment=` idiom (F22);
@@ -316,27 +336,32 @@ before sending. Commit: `feat(target-python): resources`.
 Commit: `feat(target-python): the client, exceptions and package modules`.
 
 ### Task 412: pagination (M)
+*Depends on:* 406, 409.
 `pagination-file.service.ts`: one `SyncX`/`AsyncX` pair per configured scheme, named by the scheme's configured name;
 `_get_api_list`. Tests on `pagination`: cursor, offset, page-number and `f13-backward` shapes generate; a scheme with
 no evidence of name beyond the configured-scheme rule keeps that rule. Commit: `feat(target-python): pagination`.
 
 ### Task 413: uploads and bodies (M)
+*Depends on:* 410.
 `upload-body.service.ts`: multipart paths, JSON parts for `encoding.contentType`, raw `content=`, NDJSON raw bytes
 (no content type set, F15 note), binary and text responses. Tests on `uploads` and `uploads-repeat`. Commit:
 `feat(target-python): uploads and request bodies`.
 
 ### Task 414: auth (M)
+*Depends on:* 411.
 Bearer, header, query and basic in `client-file.service.ts`; `_validate_headers`; OAuth client credentials written to
 the F11 contract (decision 1). Tests on `auth`, `auth-legacy`, `auth-oauth`: the token request once, the 401 replay
 once. Commit: `feat(target-python): authentication`.
 
 ### Task 415: F12, F16 and F18 runtime rows (M)
+*Depends on:* 411.
 Idempotency per config (key stable across retries; header name from config); per-call `timeout`;
 `<PREFIX>_LOG` (`debug`, `info`) and `<PREFIX>_CUSTOM_HEADERS`; the platform, retry-count and read-timeout headers;
 credentials redacted as `'***'` in logs. Tests on `client-core`, `client-quiet`, `basic`. Commit:
 `feat(target-python): idempotency, timeouts, logging and platform headers`.
 
 ### Task 416: webhooks and WebSockets (M)
+*Depends on:* 400, 411.
 By task 400's verdicts:
 - **Built:** the shape 400 admits (openai-python v2.53.0 `webhooks.unwrap`/`verify_signature(tolerance=300)`;
   `connect(...)`), with the extra name from `standardwebhooks_extra_name`/`websockets_extra_name`.

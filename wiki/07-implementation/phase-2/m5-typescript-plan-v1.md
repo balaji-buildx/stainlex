@@ -60,6 +60,7 @@ parallel. 493–506 in any order, at most two code tasks at once on this lane. T
 ## Evidence and naming scope
 
 ### Task 490: evidence triage (M)
+*Depends on:* none.
 - Pin openai-node **v7.0.0 (`cf810ed5`)** with the M4 task 302 fetcher, as `test/reference/openai-node-7.0.0/
   reference.json` (network read; Stainless banner, release 2026-07-27, before the Castiron switch).
 - For each item, apply the full provenance rule and write a dated F-page note with the verdict, citation and owner:
@@ -72,6 +73,7 @@ parallel. 493–506 in any order, at most two code tasks at once on this lane. T
 - No code. Commit: `docs(wiki): the M5c evidence triage and the pool briefs`.
 
 ### Task 491: the method-name scope mini-design (M)
+*Depends on:* none.
 Write `wiki/07-implementation/phase-2/m5c-method-scope-design-v1.md` (design decision 12's name), for the controller's
 acceptance. It must cover:
 - **What it amends.** The F7 `Name/Collision` rule (`wiki/02-spec/f07-models-and-naming.md`, "a `Name/Collision`
@@ -91,6 +93,7 @@ acceptance. It must cover:
 - No code. Commit: `docs(wiki): the per-resource method-name scope mini-design`.
 
 ### Task 492: build the method-name scope (L)
+*Depends on:* 491.
 Build what 491's accepted text says, in the files it names. Then:
 - `pnpm benchmark` on the Cloudflare spec: record method count, `tsc` errors and wall time before and after in a
   dated section of `wiki/07-implementation/phase-1/m1b-benchmark-v1.md` (the benchmark page);
@@ -104,6 +107,7 @@ name get the fallback `…2`. Commit: `feat(sdk-model): per-resource method-name
 ## Builds with evidence
 
 ### Task 493: `paginated-response-naming` (M)
+*Depends on:* none.
 The page alias is the item name pluralised plus the page class; an inferred item is `<Method>Response` (F7 note; AN
 `models.ts:55`, `beta/skills/skills.ts:132`; LI `disputes-v2.ts:29`; OA `audit-logs.ts:38`; CF
 `bgp-prefixes.ts:154`). Through `page-alias.service.ts` and the profile's `toPageAliasName`. The exception cases stay
@@ -111,6 +115,7 @@ provisional (labelled on F7). Tests: four parity cases, one per SDK; the 39 rows
 `feat(sdk-model): paginated response naming`.
 
 ### Task 494: the sub-resource class clash and the union-merge Note (M)
+*Depends on:* none.
 - Resource class names join `claimedTypeNames`, so a declared model named like a sub-resource class (a model `Cards`
   beside `accounts.cards`) gets the existing `Name/Collision` fallback and diagnostic instead of a `tsc` failure
   (pending work, M3 task 223a review I-3). Test: that fixture builds and compiles; the diagnostic names both.
@@ -121,6 +126,7 @@ provisional (labelled on F7). Tests: four parity cases, one per SDK; the 39 rows
 Commit: `fix(sdk-model): sub-resource class clashes and the union-merge Note`.
 
 ### Task 495: the four F21 runtime rows (M)
+*Depends on:* none.
 `runtime-typed-forms` (20), `page-runtime-departures` (6), `runtime-own-members` (5), `per-endpoint-base-url` (3),
 from the F21 note's citations: `core/error.ts:11,61-63`, `core/api-promise.ts:33,87,93`,
 `core/pagination.ts:148,230,295`, `client.ts:784-790`, `internal/request-options.ts:77`, `client.ts:522-524`.
@@ -130,11 +136,13 @@ stays refused. Tests: the 34 parity rows; TS conformance unchanged. Commit: `fea
 rows with evidence`.
 
 ### Task 496: `.asResponse()` and `_thenUnwrap` (S)
+*Depends on:* 495.
 In `runtime/src/core/api-promise.ts`, per the same evidence (`core/api-promise.ts:33,87,93`): `.asResponse()` returns
 the raw `Response` without reading the body; `_thenUnwrap` maps the parsed body and keeps `.withResponse()`. Tests:
 runtime unit tests; F18 pending rows ticked. Commit: `feat(target-typescript): asResponse and _thenUnwrap`.
 
 ### Task 497: NDJSON bodies and `paginatedMultipartBody` (M)
+*Depends on:* none.
 - NDJSON request bodies (F15 note; CF-TS `vectorize/indexes/indexes.ts:210-223`): the raw body with
   `Content-Type: application/x-ndjson`; the `nonJsonRequestBody` refusal is lifted for NDJSON only (JSONL bodies keep
   it unless F15 cites more). Python and Go are not changed here (Python sends raw bytes, 413; Go stays refused, §5).
@@ -144,6 +152,7 @@ runtime unit tests; F18 pending rows ticked. Commit: `feat(target-typescript): a
 Commit: `feat(target-typescript): NDJSON request bodies and the paginated multipart runtime`.
 
 ### Task 498: `x-stainless-param` string form; `ConstantNotEmitted` (S)
+*Depends on:* none.
 - A string `x-stainless-param` on a nested schema property does not rename a header argument (F8 note; CF-SPEC
   `R2 Bucket.json` line 5620 with CF-TS `r2/buckets/buckets.ts:203-209`, `storage_class` sent as
   `cf-r2-storage-class`). `x-stainless-param: false` stays refused (no source).
@@ -152,6 +161,7 @@ Commit: `feat(target-typescript): NDJSON request bodies and the paginated multip
   string form and ConstantNotEmitted`.
 
 ### Task 499: the runtime matrix (M)
+*Depends on:* none.
 - Add Node 20 to the TS runtime matrix (D96); run it locally where installed and record it.
 - Fix the Deno driver's module resolution (0/120 in CI run 4: "driver module resolution, all 120"; F20 note). Node 18
   stays a documented gap (no global `File` or `WebSocket`, 8 scenarios).
@@ -163,6 +173,7 @@ Commit: `feat(target-typescript): NDJSON request bodies and the paginated multip
 ## Stainlex-own and hygiene
 
 ### Task 500: F35 `testValue` (S)
+*Depends on:* none.
 List the remaining `testValue` refusals (F35 status notes, `f35-tests-and-mock-server-status.md` lines 42–57 and 115)
 on the fixtures and the Cloudflare benchmark. For each shape, derive a value by a stainlex rule written on F35 as
 stainlex's own (UNCONFIRMED against Stainless), or keep the refusal with a reason. Tests: each newly derived shape;
@@ -170,22 +181,26 @@ the benchmark's refusal count before and after. Commit: `feat(target-typescript)
 shapes`.
 
 ### Task 501: `lint --watch --format jsonl` (M)
+*Depends on:* none.
 Today `--watch --format json` is a usage error (pending work). `--watch --format jsonl` prints one result object
 (result schema v2, OM-5) per line per lint run, flushed per line; `--format json` with `--watch` stays a usage error
 naming `jsonl`. Tests (`cli-program.acceptance.spec.ts` style): two edits give two lines that each parse; the usage
 error text. Commit: `feat(cli): lint --watch --format jsonl`.
 
 ### Task 502: `--fix` (S)
+*Depends on:* 501.
 `stainlex lint --fix` applies the machine-applicable patches of F4 acceptance 6 (`fix-patch.acceptance.spec.ts`) to
 the config file, then re-lints; it never edits a spec file (F4 note, OM-4). Tests: a fixable diagnostic is fixed and
 not re-reported; an unfixable one is untouched. Commit: `feat(cli): lint --fix`.
 
 ### Task 503: F42 acceptance 1 keeps D36 (S)
+*Depends on:* none.
 Amend F42 acceptance 1 with a dated note: there is no default output path (D36), as phase plan decision 9 and ON-15
 ("F42: keep D36") rule. Remove the item from F42's `open_in_later_phase`; `python tools/check-phase-gate.py` passes.
 Commit: `docs(wiki): F42 acceptance 1 keeps D36`.
 
 ### Task 504: test-file budgets (S)
+*Depends on:* none.
 Measured 2026-11-10: no spec is over the enforced cap (ESLint `max-lines` 800 counted lines, `eslint.config.mjs`
 `testBudget`). The two pending-work rows (`option-transports.acceptance.spec.ts` 805, `method-parameter.service.spec.ts`
 919) count raw lines. Re-measure every spec with the counted command; split any file over 800 counted lines by
@@ -193,18 +208,21 @@ Measured 2026-11-10: no spec is over the enforced cap (ESLint `max-lines` 800 co
 `chore(test): the test-file budget re-measured`.
 
 ### Task 505: the composition-root duplicates (S)
+*Depends on:* none.
 `TransformTargetService` is built twice in `openapi.module.ts`; `typescript.module.ts` and `artefacts.module.ts` each
 build a `ModelNamingService` apart from `sdk-model.module.ts`'s (pending work, M1b review M17). Share one instance
 each through the module factories. Tests: the module specs assert one instance (identity); outputs unchanged. Commit:
 `refactor: one instance of each shared composition-root service`.
 
 ### Task 506: D51 UNC hardening (S)
+*Depends on:* none.
 A committed junction or symlink inside the repository that points at a UNC share is still realpath'd. Follow links one
 hop at a time with a lexical check per hop, refusing a UNC target before any network access (pending work, M1a fix
 wave residual 1). Tests: a stubbed file system with a junction to `\\host\share` is refused without a call to
 `realpath`; a local junction resolves. Commit: `fix(core): refuse UNC link targets hop by hop (D51)`.
 
 ### Tasks 507–516: the reserved pool (M each)
+*Depends on:* 490.
 Each admitted row of task 490 gets one brief on `m5-typescript-pool-v1.md`, written to this template; unused numbers
 lapse:
 - **Row and evidence:** the F-page note and its citations (`repo path:line@sha7`), the provenance clause.
@@ -214,6 +232,7 @@ lapse:
 - **Commit message** and dependencies.
 
 ### Task 517: M5c lane proof (S)
+*Depends on:* 490–516.
 A dated "M5c proof" section on [M5 design](m5-design-v1.md): every §3.3 row with its task and commit, or its re-owning
 F-page note; the benchmark and parity deltas of 492; the matrix of 499; names to confirm. Tick the pending-work rows.
 Commit: `docs(wiki): the M5c proof`.
@@ -223,6 +242,7 @@ Commit: `docs(wiki): the M5c proof`.
 ## The M5 close
 
 ### Task 520: M5 close (M, controller)
+*Depends on:* 433, 472, 517.
 - Run `pnpm check` (full, Windows), `pnpm check:matrix` (recorded), `python tools/verify-wiki.py`,
   `python tools/check-phase-gate.py`, `python tools/generate-exports.py`.
 - Ask the user before one manual ubuntu CI run (`workflow_dispatch`); compare the ruff bytes SHA of task 418 there.
