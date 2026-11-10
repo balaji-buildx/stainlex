@@ -62,6 +62,8 @@ describe('surface extractor: exports', () => {
       'Client.Items.ItemRetrieveParams',
       'Client.ItemsResource',
       'Client.Page',
+      'Client.PageResponse',
+      'Client.Swapped',
       'ClientOptions',
       'Cycle',
       'Cycle.Self',
@@ -112,6 +114,19 @@ describe('surface extractor: exports', () => {
     expect(exportAt('Client.ItemPage')).toMatchObject({
       declaredName: 'ItemPage',
       type: { text: 'Page<Item>' },
+    });
+  });
+
+  it('follows a generic alias that passes its own type parameters through, in order, to that declaration', () => {
+    expect(exportAt('Client.PageResponse')).toMatchObject({
+      declaredName: 'PageResponse',
+      kinds: [SurfaceSymbolKind.interface],
+    });
+    expect(exportAt('Client.PageResponse').members.map((member) => member.name)).toEqual(['data']);
+    expect(exportAt('Client.Swapped')).toMatchObject({
+      declaredName: 'Swapped',
+      kinds: [SurfaceSymbolKind.typeAlias],
+      type: { text: 'Map<Value, Key>' },
     });
   });
 

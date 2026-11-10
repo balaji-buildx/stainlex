@@ -27,8 +27,10 @@ export function resolveAlias(checker: ts.TypeChecker, symbol: ts.Symbol): ts.Sym
 /**
  * Follows a type alias that only renames another type declaration (`export type Message =
  * API.Message`) to that declaration, so it reads the same as a re-export of it (`export { type Message
- * }`): the two forms are one surface. An alias with type parameters or type arguments, or one that
- * names a class or any other value, is kept as written, since following it would hide a difference.
+ * }`): the two forms are one surface. A generic alias that passes its own type parameters through
+ * is followed too (`type PageResponse<Item> = Pagination.PageResponse<Item>`). Any other alias with
+ * type parameters or type arguments, or one that names a class or any other value, is kept as
+ * written, since following it would hide a difference.
  *
  * @param checker - the program's type checker.
  * @param symbol - a resolved export symbol.
@@ -47,8 +49,40 @@ function resolveRenamingAlias(
 }
 
 /**
+ * Says whether a type alias's type arguments are its own type parameters, each bare, in order and
+ * with no constraint or default (`type PageResponse<Item> = Pagination.PageResponse<Item>`), or
+ * whether it has neither: such an alias only renames.
+ *
+ * @param declaration - the type alias.
+ * @param reference - the type it is written as.
+ * @returns `true` when the arguments pass the parameters through.
+ */
+function isPassedThrough(
+  declaration: ts.TypeAliasDeclaration,
+  reference: ts.TypeReferenceNode,
+): boolean {
+  const parameters = declaration.typeParameters ?? [];
+  const typeArguments = reference.typeArguments ?? [];
+  return (
+    parameters.length === typeArguments.length &&
+    parameters.every((parameter, index) => {
+      const typeArgument = typeArguments[index];
+      return (
+        parameter.constraint === undefined &&
+        parameter.default === undefined &&
+        typeArgument !== undefined &&
+        ts.isTypeReferenceNode(typeArgument) &&
+        typeArgument.typeArguments === undefined &&
+        ts.isIdentifier(typeArgument.typeName) &&
+        typeArgument.typeName.text === parameter.name.text
+      );
+    })
+  );
+}
+
+/**
  * Reads what a type alias renames, when it is written as a bare reference: no type parameters and
- * no type arguments.
+ * no type arguments, or its own type parameters passed through in order ({@link isPassedThrough}).
  *
  * @param checker - the program's type checker.
  * @param symbol - a resolved symbol.
@@ -56,14 +90,11 @@ function resolveRenamingAlias(
  */
 function readRenamedSymbol(checker: ts.TypeChecker, symbol: ts.Symbol): ts.Symbol | undefined {
   const declaration = symbol.declarations?.find(ts.isTypeAliasDeclaration);
-  const isBareReference =
+  const isRenaming =
     declaration !== undefined &&
-    declaration.typeParameters === undefined &&
     ts.isTypeReferenceNode(declaration.type) &&
-    declaration.type.typeArguments === undefined;
-  const renamed = isBareReference
-    ? checker.getSymbolAtLocation(declaration.type.typeName)
-    : undefined;
+    isPassedThrough(declaration, declaration.type);
+  const renamed = isRenaming ? checker.getSymbolAtLocation(declaration.type.typeName) : undefined;
   return renamed === undefined ? undefined : resolveAlias(checker, renamed);
 }
 

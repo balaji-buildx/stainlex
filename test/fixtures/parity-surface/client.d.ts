@@ -25,6 +25,9 @@ export declare namespace Pagination {
         hasNextPage(): boolean;
         [Symbol.asyncIterator](): AsyncIterator<Item>;
     }
+    interface PageResponse<Item> {
+        data: Item[];
+    }
 }
 
 export interface Owner {
@@ -67,6 +70,8 @@ export declare namespace Client {
     export { Items as Items, Items as ItemsResource, type Item as Item };
     export type ClientRequestOptions = RequestOptions;
     export type ItemPage = Pagination.Page<Item>;
+    export type PageResponse<Item> = Pagination.PageResponse<Item>;
+    export type Swapped<Key, Value> = Map<Value, Key>;
 }
 
 export declare function toFile(value: string | Blob, name?: string): Promise<File>;
