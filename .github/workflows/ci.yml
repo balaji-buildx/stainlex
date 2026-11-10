@@ -225,6 +225,47 @@ jobs:
         run: node tools/compare-determinism.mjs determinism/determinism-Linux.json determinism/determinism-Windows.json
 
   # ---------------------------------------------------------------------------
+  # Runtime matrix - NOT gating (not in the `ci` job's `needs`).
+  # ---------------------------------------------------------------------------
+
+  # F21 acceptance 1 across Node 22, Node 18, Bun and Deno (D72). `continue-on-error` keeps a red
+  # runtime from failing the run; the matrix records Bun, Deno and Node 22/18 failures rather than
+  # throwing (D64). Node 22 and Node 18 are installed first and their paths exported as
+  # `STAINLEX_MATRIX_NODE22` / `STAINLEX_MATRIX_NODE18` (`test/e2e/e2e-runtime-matrix.ts`); the workspace
+  # action then puts the repository's own Node last, so it is the running (gating) one. Only the matrix
+  # describe of the typescript-target e2e file runs (`-t`).
+  runtime-matrix:
+    name: Runtime matrix (non-gating)
+    needs: [precheck, lint, typecheck]
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Node 22
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+      - run: echo "STAINLEX_MATRIX_NODE22=$(command -v node)" >> "$GITHUB_ENV"
+      - name: Install Node 18
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '18'
+      - run: echo "STAINLEX_MATRIX_NODE18=$(command -v node)" >> "$GITHUB_ENV"
+      # TODO(controller): pin SHA. Tag below is unverified; a mutable tag until pinned.
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2 # v2
+      # TODO(controller): pin SHA. Tag below is unverified; a mutable tag until pinned.
+      - name: Install Deno
+        uses: denoland/setup-deno@v2 # v2
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm build
+      - name: Run the runtime matrix
+        run: pnpm test:e2e m2-typescript-target -t "the runtime matrix on the dual ESM/CJS build"
+
+  # ---------------------------------------------------------------------------
   # Final - one required check.
   # ---------------------------------------------------------------------------
 
