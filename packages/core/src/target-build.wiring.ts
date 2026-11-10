@@ -1,0 +1,87 @@
+import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefacts';
+import { createMockServerModule } from '@stainlex/mock-server';
+import type { ITargetWriter, IWriterKitModule } from '@stainlex/writer-kit';
+
+import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
+import type { ITargetBuildParts } from './interfaces/i-target-build-parts.js';
+import type { ITargetBuildWiring } from './interfaces/i-target-build-wiring.js';
+import type { ITargetCheckWiring } from './interfaces/i-target-check-wiring.js';
+import { CheckCommandRunnerService } from './services/check-command-runner.service.js';
+import type { ChildProcessService } from './services/child-process.service.js';
+import { EnvService } from './services/env.service.js';
+import { ReadmeBlockCheckService } from './services/readme-block-check.service.js';
+import { TargetBuildService } from './services/target-build.service.js';
+import { TargetCheckService } from './services/target-check.service.js';
+import { ToolchainService } from './services/toolchain.service.js';
+
+/**
+ * Wires the check runner and, over it, the target builds.
+ *
+ * @param writers - the registered writers, in registry order.
+ * @param writerKitModule - the output file writer.
+ * @param targetParts - the version and the spec pointer service.
+ * @param childProcessService - runs every check command, so `stop` can kill them.
+ * @returns the check runner, which the conformance run also uses, and the target build service.
+ */
+export function createTargetBuildWiring(
+  writers: readonly ITargetWriter[],
+  writerKitModule: IWriterKitModule,
+  targetParts: Pick<ITargetBuildParts, 'generatorVersion' | 'specPointerService'>,
+  childProcessService: ChildProcessService,
+): ITargetBuildWiring {
+  const checkCommandRunnerService = new CheckCommandRunnerService(
+    writerKitModule.targetWriterRegistryService,
+    childProcessService,
+    new ToolchainService(new EnvService()),
+    checkCommandTimeoutMs,
+  );
+  return {
+    checkCommandRunnerService,
+    targetBuildService: createTargetBuildService(writers, targetParts, writerKitModule, {
+      checkCommandRunnerService,
+      childProcessService,
+    }),
+  };
+}
+
+/**
+ * Wires the target builds: the writers, the artefacts, the output writer and the target checks.
+ *
+ * @param writers - the registered writers, in registry order. Each gets the artefacts built from
+ *   its own language profile, so every target's README and `api.md` are written alike.
+ * @param targetParts - the version and the spec pointer service.
+ * @param writerKitModule - the output file writer.
+ * @param checkWiring - the check runner and the child-process service: every check command, the
+ *   README block check's compiler and the mock server run through the one child-process service,
+ *   so `stop` can kill them.
+ * @returns the target build service.
+ */
+function createTargetBuildService(
+  writers: readonly ITargetWriter[],
+  targetParts: Pick<ITargetBuildParts, 'generatorVersion' | 'specPointerService'>,
+  writerKitModule: IWriterKitModule,
+  checkWiring: ITargetCheckWiring,
+): TargetBuildService {
+  const { checkCommandRunnerService, childProcessService } = checkWiring;
+  return new TargetBuildService({
+    ...targetParts,
+    writerArtefacts: writers.map((writer) => ({
+      writer,
+      artefactsModule: createArtefactsModule(
+        writer.languageProfile,
+        targetParts.specPointerService,
+      ),
+    })),
+    outputFileWriterService: writerKitModule.outputFileWriterService,
+    targetCheckService: new TargetCheckService({
+      checkCommandRunnerService,
+      readmeBlockCheckService: new ReadmeBlockCheckService(
+        new ReadmeBlockUnitService(),
+        childProcessService,
+        checkCommandRunnerService,
+        checkCommandTimeoutMs,
+      ),
+      mockServer: createMockServerModule(childProcessService).mockServer,
+    }),
+  });
+}

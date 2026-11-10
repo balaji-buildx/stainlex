@@ -22,6 +22,13 @@ const envSeparator = '_';
 /** What an environment name is when a server has no usable `description` (F9). */
 const undescribedEnvironmentPrefix = 'environment_';
 
+/**
+ * A scheme name whose last word is `auth`. The client writes a helper named `<scheme>Auth`, or the
+ * scheme's own name when it already ends in `Auth`, so an option named the same would declare one
+ * member twice and the TypeScript writer refuses it.
+ */
+const authSuffixPattern = /(^|_)auth$/;
+
 /** A `{var}` of a server URL template, its name captured (the pattern F10's URL check uses). */
 const serverVariablePattern = /\{([^{}]+)\}/g;
 
@@ -71,7 +78,9 @@ export class AuthGuessService {
    * `client_id` and `client_secret`, and `read_env` is `<ORG>_<NAME>`. Stainlex-own: every other
    * scheme (bearer, API key, the other OAuth2 flows, OpenID Connect, a `$ref` entry) gets one
    * `value` option, because F11 has the user pass a token for the flows that generate nothing; the
-   * option is named after its scheme, with `_<role>` appended for a credential pair; schemes go in
+   * option is named after its scheme, with `_<role>` appended for a credential pair and for a
+   * scheme whose name ends in `auth` (`petstore_auth` gives `petstore_auth_value`, because the client
+   * already has a `petstoreAuth` helper); schemes go in
    * code-point order of their names; and an option name taken by an earlier scheme gets `_2`, `_3`.
    * `<ORG>` may start with a digit when the title does (`3D API` gives `3D_API_KEY`), and an empty
    * `--org` leaves the prefix off.
@@ -112,7 +121,9 @@ export class AuthGuessService {
   /** The option name a scheme's role starts from, before any `_2` is added. */
   private toCredentialBaseName(schemeName: string, role: CredentialRole): string {
     const schemeWords = toPropertySnakeName(schemeName);
-    return role === 'value' ? schemeWords : `${schemeWords}_${role}`;
+    return role === 'value' && !authSuffixPattern.test(schemeWords)
+      ? schemeWords
+      : `${schemeWords}_${role}`;
   }
 
   /** Picks the first option name from `baseName` that no option has taken. */

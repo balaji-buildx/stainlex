@@ -1,16 +1,10 @@
-import { createConfigModule } from '@stainlex/config';
 import type { IOpenApiDocument, IOpenApiServer } from '@stainlex/openapi';
-import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
 import type { IAuthGuessInput } from '../interfaces/i-auth-guess-input.js';
-import { AuthGuessService } from './auth-guess.service.js';
-import { SpecWalkService } from './spec-walk.service.js';
+import { createTestBootstrapModule } from './bootstrap.spec-support.js';
 
-const authGuessService = new AuthGuessService(
-  createConfigModule(createSourcePositionsModule().yamlSourceService).editionService,
-  new SpecWalkService(),
-);
+const { authGuessService } = createTestBootstrapModule();
 
 const noInput: IAuthGuessInput = { org: null, targets: [] };
 
@@ -155,14 +149,29 @@ describe('AuthGuessService', () => {
 
   it('gives a bearer scheme one value option', () => {
     const guess = authGuessService.guess(
+      documentOf('Acme', { bearer: { type: 'http', scheme: 'bearer' } }),
+      noInput,
+    );
+
+    expect(guess.clientOptions).toEqual({
+      bearer: {
+        type: 'string',
+        read_env: 'ACME_BEARER',
+        auth: { security_scheme: 'bearer', role: 'value' },
+      },
+    });
+  });
+
+  it('suffixes _value onto the option of a scheme named like its client helper', () => {
+    const guess = authGuessService.guess(
       documentOf('Acme', { BearerAuth: { type: 'http', scheme: 'bearer' } }),
       noInput,
     );
 
     expect(guess.clientOptions).toEqual({
-      bearer_auth: {
+      bearer_auth_value: {
         type: 'string',
-        read_env: 'ACME_BEARER_AUTH',
+        read_env: 'ACME_BEARER_AUTH_VALUE',
         auth: { security_scheme: 'BearerAuth', role: 'value' },
       },
     });

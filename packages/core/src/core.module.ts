@@ -1,7 +1,6 @@
 import { type FSWatcher, readFileSync, type Stats, statSync, watch } from 'node:fs';
 import { availableParallelism } from 'node:os';
 
-import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefacts';
 import {
   ConfigFixPatchService,
   createConfigModule,
@@ -11,17 +10,14 @@ import {
 } from '@stainlex/config';
 import { createConformanceModule, defaultConformanceDirectories } from '@stainlex/conformance';
 import { createDiagnosticsModule, type IDiagnosticsModule } from '@stainlex/diagnostics';
-import { createMockServerModule } from '@stainlex/mock-server';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule } from '@stainlex/sdk-model';
 import { createSourcePositionsModule, YamlEditService } from '@stainlex/source-positions';
 import { createTypescriptModule } from '@stainlex/target-typescript';
-import {
-  createWriterKitModule,
-  type ITargetWriter,
-  type IWriterKitModule,
-} from '@stainlex/writer-kit';
+import { createWriterKitModule, type ITargetWriter } from '@stainlex/writer-kit';
 
+import { createInitMethod } from './init.wiring.js';
+import { createTargetBuildWiring } from './target-build.wiring.js';
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 import { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
 import { watchDebounceMs } from './constants/watch-debounce.constant.js';
@@ -34,13 +30,10 @@ import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { ILintWithInputs } from './interfaces/i-lint-with-inputs.js';
 import type { IPackageManifest } from './interfaces/i-package-manifest.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
-import type { ITargetBuildParts } from './interfaces/i-target-build-parts.js';
-import type { ITargetCheckWiring } from './interfaces/i-target-check-wiring.js';
 import { BuildInputService } from './services/build-input.service.js';
 import { BuildOutcomeService } from './services/build-outcome.service.js';
 import { BuildSourceService } from './services/build-source.service.js';
 import { BuildService } from './services/build.service.js';
-import { CheckCommandRunnerService } from './services/check-command-runner.service.js';
 import { ChildProcessDriverRunner } from './services/child-process.driver-runner.js';
 import { ChildProcessService } from './services/child-process.service.js';
 import { ConformanceRunnerService } from './services/conformance-runner.service.js';
@@ -48,9 +41,6 @@ import { EnvService } from './services/env.service.js';
 import { LintFixService } from './services/lint-fix.service.js';
 import { LintWatchService } from './services/lint-watch.service.js';
 import { NodeFileWatcher } from './services/node.file-watcher.js';
-import { ReadmeBlockCheckService } from './services/readme-block-check.service.js';
-import { TargetBuildService } from './services/target-build.service.js';
-import { TargetCheckService } from './services/target-check.service.js';
 import { ToolchainService } from './services/toolchain.service.js';
 import { WorkspaceRelativePathService } from './services/workspace-relative-path.service.js';
 import { WorkspaceService } from './services/workspace.service.js';
@@ -90,20 +80,11 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   const writerKitModule = createWriterKitModule(writers, options.random);
   const version = readGeneratorVersion();
   const childProcessService = new ChildProcessService(new EnvService(), childProcessKillGraceMs);
-  const checkCommandRunnerService = new CheckCommandRunnerService(
-    writerKitModule.targetWriterRegistryService,
-    childProcessService,
-    new ToolchainService(new EnvService()),
-    checkCommandTimeoutMs,
-  );
-  const targetBuildService = createTargetBuildService(
+  const { checkCommandRunnerService, targetBuildService } = createTargetBuildWiring(
     writers,
-    {
-      generatorVersion: version,
-      specPointerService: openapiModule.specPointerService,
-    },
     writerKitModule,
-    { checkCommandRunnerService, childProcessService },
+    { generatorVersion: version, specPointerService: openapiModule.specPointerService },
+    childProcessService,
   );
   const workspaceRelativePathService = new WorkspaceRelativePathService();
   const buildService = createBuildService(
@@ -115,6 +96,13 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   return {
     version,
     configSchema: stainlessConfigSchema,
+    ...createInitMethod(options, writers, {
+      configModule,
+      openapiModule,
+      diagnosticsModule,
+      buildService,
+      workspaceRelativePathService,
+    }),
     ...createBuildMethods(buildService),
     ...createWorkspaceAndWatchMethods(
       buildService,
@@ -133,48 +121,6 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     }),
     ...createProcessControls(childProcessService),
   };
-}
-
-/**
- * Wires the target builds: the writers, the artefacts, the output writer and the target checks.
- *
- * @param writers - the registered writers, in registry order. Each gets the artefacts built from
- *   its own language profile, so every target's README and `api.md` are written alike.
- * @param targetParts - the version and the spec pointer service.
- * @param writerKitModule - the output file writer.
- * @param checkWiring - the check runner and the child-process service: every check command, the
- *   README block check's compiler and the mock server run through the one child-process service,
- *   so `stop` can kill them.
- * @returns the target build service.
- */
-function createTargetBuildService(
-  writers: readonly ITargetWriter[],
-  targetParts: Pick<ITargetBuildParts, 'generatorVersion' | 'specPointerService'>,
-  writerKitModule: IWriterKitModule,
-  checkWiring: ITargetCheckWiring,
-): TargetBuildService {
-  const { checkCommandRunnerService, childProcessService } = checkWiring;
-  return new TargetBuildService({
-    ...targetParts,
-    writerArtefacts: writers.map((writer) => ({
-      writer,
-      artefactsModule: createArtefactsModule(
-        writer.languageProfile,
-        targetParts.specPointerService,
-      ),
-    })),
-    outputFileWriterService: writerKitModule.outputFileWriterService,
-    targetCheckService: new TargetCheckService({
-      checkCommandRunnerService,
-      readmeBlockCheckService: new ReadmeBlockCheckService(
-        new ReadmeBlockUnitService(),
-        childProcessService,
-        checkCommandRunnerService,
-        checkCommandTimeoutMs,
-      ),
-      mockServer: createMockServerModule(childProcessService).mockServer,
-    }),
-  });
 }
 
 /**

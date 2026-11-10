@@ -1,18 +1,12 @@
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import {
-  SpecPointerService,
-  type IOpenApiDocument,
-  type IOpenApiPathItem,
-} from '@stainlex/openapi';
+import { type IOpenApiDocument, type IOpenApiPathItem } from '@stainlex/openapi';
 import { describe, expect, it } from 'vitest';
 
-import { createBootstrapModule } from '../bootstrap.module.js';
+import { createTestBootstrapModule } from './bootstrap.spec-support.js';
 import type { IMethodGuess } from '../interfaces/i-method-guess.js';
 import type { INamedResource } from '../interfaces/i-named-resource.js';
 
-const { resourceGuessService, methodGuessService } = createBootstrapModule(
-  new SpecPointerService(),
-);
+const { resourceGuessService, methodGuessService } = createTestBootstrapModule();
 
 /** Builds a document whose `paths` keys are in the order given. */
 function documentOf(paths: Array<[string, IOpenApiPathItem]>): IOpenApiDocument {
@@ -124,6 +118,26 @@ describe('MethodGuessService', () => {
       expect.stringContaining('PATCH /a/{id} would be named update'),
       expect.stringContaining('POST /a/{id} would be named create'),
     ]);
+  });
+
+  it('locates a Name/Collision warning at the spec position of the renamed operation', () => {
+    const location = {
+      file: 'spec.yml',
+      line: 9,
+      column: 5,
+      jsonPointer: '/paths/~1a~1{id}/patch',
+    };
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    methodGuessService.nameMethods(
+      resourceGuessService.guess(documentOf([['/a/{id}', { put: {}, patch: {} }]]), {
+        positionOf: (jsonPointer) => (jsonPointer === location.jsonPointer ? location : null),
+        configOriginOf: () => null,
+      }),
+      collector,
+    );
+
+    expect(collector.list().map((diagnostic) => diagnostic.location.spec)).toEqual([location]);
   });
 
   it('keeps the same names for shuffled input', () => {

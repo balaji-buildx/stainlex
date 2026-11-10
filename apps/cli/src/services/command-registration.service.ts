@@ -10,6 +10,7 @@ import type { IBuildCommandOptions } from '../interfaces/i-build-command-options
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IConformanceCommandOptions } from '../interfaces/i-conformance-command-options.js';
+import type { IInitCommandOptions } from '../interfaces/i-init-command-options.js';
 import type { ILintCommandOptions } from '../interfaces/i-lint-command-options.js';
 import type { ISchemaCommandOptions } from '../interfaces/i-schema-command-options.js';
 import type { IWorkspaceInitCommandOptions } from '../interfaces/i-workspace-init-command-options.js';
@@ -27,7 +28,8 @@ import type { ExitCodeService } from './exit-code.service.js';
  *   `lint --watch` prints one outcome per run until interrupted; `spec --transformed` prints the spec after `openapi.transforms`;
  *   `schema` prints the config schema and `schema --result` the `--format json` result schema;
  *   `workspace init` writes the workspace file and `workspace status` prints the discovered
- *   workspace; `conformance --target <t> [--scenario <pattern>]...` runs the conformance
+ *   workspace; `init [--org <name>]` writes a first config from the spec, never over a file, and
+ *   lints it; `conformance --target <t> [--scenario <pattern>]...` runs the conformance
  *   scenarios (MB-14). Every other F42 command answers "lands in phase N".
  * - The working commands come first, so help lists them before the later-phase ones.
  * - Every command reads the global flags through `optsWithGlobals`, so they may come before or
@@ -103,9 +105,33 @@ export class CommandRegistrationService {
       .description('Print the spec after openapi.transforms.')
       .requiredOption('--transformed', 'print the spec after openapi.transforms')
       .action((_options, command: Command) => this.runSpecTransform(commandRun, command));
+    this.addInitCommand(program, commandRun);
     this.addConformanceCommand(program, commandRun);
     this.addWorkspaceCommands(program, commandRun);
     this.addLaterPhaseCommands(program);
+  }
+
+  /**
+   * Adds `init [--org <name>]` (F9): writes `stainlex.yml` and the workspace file, or
+   * `stainlex.init.yml` beside an existing config, then prints the diagnostic pass over it.
+   */
+  private addInitCommand(program: Command, commandRun: ICommandRun): void {
+    program
+      .command('init')
+      .description('Write a first config guessed from the spec, never over a file, and lint it.')
+      .option(
+        '--org <name>',
+        "the name organization.name and the read_env prefix take (default: the spec's title)",
+      )
+      .action(async (options: IInitCommandOptions, command: Command) => {
+        const globals = command.optsWithGlobals<ICliOptions>();
+        const outcome = await commandRun.stainlexCore.init({
+          ...this.toBuildRequest(globals, commandRun.startDirectory),
+          org: options.org ?? null,
+        });
+        commandRun.exitCode = this.exitCodeService.resolveOutcomeExitCode(outcome);
+        this.diagnosticsReporterService.reportInit(outcome, globals.format, commandRun.exitCode);
+      });
   }
 
   /**

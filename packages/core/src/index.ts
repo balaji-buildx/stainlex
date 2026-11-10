@@ -8,6 +8,8 @@ export { ConformanceFixtureBuildException } from './exceptions/conformance-fixtu
 export { ConformanceRuntimeInvalidException } from './exceptions/conformance-runtime-invalid.exception.js';
 export { ConformanceStoppedException } from './exceptions/conformance-stopped.exception.js';
 export { CheckCommandUnavailableException } from './exceptions/check-command-unavailable.exception.js';
+export { InitConfigExistsException } from './exceptions/init-config-exists.exception.js';
+export { InitConfigInvalidException } from './exceptions/init-config-invalid.exception.js';
 export { LintFixConfigIoException } from './exceptions/lint-fix-config-io.exception.js';
 export { LintFixNotConvergingException } from './exceptions/lint-fix-not-converging.exception.js';
 export { LintFixTargetNotConfigException } from './exceptions/lint-fix-target-not-config.exception.js';
@@ -30,6 +32,8 @@ export type { ICheckCommandRequest } from './interfaces/i-check-command-request.
 export type { IConformanceReport } from './interfaces/i-conformance-report.js';
 export type { IConformanceRequest } from './interfaces/i-conformance-request.js';
 export type { ICoreOptions } from './interfaces/i-core-options.js';
+export type { IInitOutcome } from './interfaces/i-init-outcome.js';
+export type { IInitRequest } from './interfaces/i-init-request.js';
 export type { IRelativeWorkspace } from './interfaces/i-relative-workspace.js';
 export type { ISpecOutcome } from './interfaces/i-spec-outcome.js';
 export type { IStainlexCore } from './interfaces/i-stainlex-core.js';

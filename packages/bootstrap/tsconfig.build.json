@@ -9,11 +9,12 @@
     "tsBuildInfoFile": "dist/tsconfig.tsbuildinfo"
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["src/**/*.spec.ts"],
+  "exclude": ["src/**/*.spec.ts", "src/**/*.spec-support.ts"],
   "references": [
     { "path": "../config/tsconfig.build.json" },
     { "path": "../diagnostics/tsconfig.build.json" },
     { "path": "../openapi/tsconfig.build.json" },
-    { "path": "../sdk-model/tsconfig.build.json" }
+    { "path": "../sdk-model/tsconfig.build.json" },
+    { "path": "../source-positions/tsconfig.build.json" }
   ]
 }

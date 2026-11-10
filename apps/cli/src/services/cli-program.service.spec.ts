@@ -9,6 +9,7 @@ import {
   EnvService,
   type IBuildOutcome,
   type IBuildRequest,
+  type IInitOutcome,
   type ILaunchedProcess,
   type ISpecOutcome,
   type IStainlexCore,
@@ -23,6 +24,7 @@ import {
 import { Ajv, type SchemaObject } from 'ajv';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 
+import { laterPhaseCommands } from '../constants/later-phase-commands.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { cliResultSchema } from '../schemas/cli-result.schema.js';
 import { resultSchema } from '../schemas/result.schema.js';
@@ -155,6 +157,14 @@ const passingOutcome: IBuildOutcome = {
   isFailing: false,
 };
 
+/** What the fake pipeline answers `init` with: a first config and its workspace file. */
+const passingInitOutcome: IInitOutcome = {
+  ...passingOutcome,
+  configPath: 'stainlex.yml',
+  workspaceFilePath: '.stainlex/workspace.json',
+  diff: null,
+};
+
 /** What the fake pipeline gives as its config schema. */
 const fakeConfigSchema = { title: 'stainless.yml', type: 'object' };
 
@@ -193,6 +203,10 @@ async function runCli(
     stop: () => Promise.resolve(),
     kill: () => undefined,
     ...uncalledWorkspaceWatchAndConformanceMethods,
+    init: (request) => {
+      requests.push(request);
+      return Promise.resolve(passingInitOutcome);
+    },
   };
   const reporter = new CapturingReporter();
   const exitCode = await new CliProgramService(
@@ -418,6 +432,21 @@ describe('CliProgramService', () => {
 
     expect(exitCode).toBe(ExitCode.usage);
     expect(reporter.stderr).toBe('error: stainlex diff lands in phase 2 (F41).\n');
+  });
+
+  it('no longer lists init as a later-phase command', async () => {
+    const { exitCode, reporter, requests } = await runCli([
+      'init',
+      '--org',
+      'acme',
+      '--spec',
+      's.yml',
+    ]);
+
+    expect(laterPhaseCommands.map(({ name }) => name)).not.toContain('init');
+    expect(exitCode).toBe(ExitCode.success);
+    expect(requests).toEqual([expect.objectContaining({ org: 'acme', specOverrides: ['s.yml'] })]);
+    expect(reporter.stdout).toContain('Wrote stainlex.yml\nWrote .stainlex/workspace.json\n');
   });
 
   it('prints the version and exits 0', async () => {

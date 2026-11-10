@@ -1,6 +1,5 @@
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import {
-  SpecPointerService,
   type IOpenApiDocument,
   type IOpenApiOperation,
   type IOpenApiParameter,
@@ -10,12 +9,11 @@ import { PaginationKind } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
 import { initPaginationMatchers } from '../constants/init-pagination-matchers.constant.js';
-import { createBootstrapModule } from '../bootstrap.module.js';
+import { createTestBootstrapModule } from './bootstrap.spec-support.js';
 import type { IPaginationGuess } from '../interfaces/i-pagination-guess.js';
 
-const { resourceGuessService, methodGuessService, paginationGuessService } = createBootstrapModule(
-  new SpecPointerService(),
-);
+const { resourceGuessService, methodGuessService, paginationGuessService } =
+  createTestBootstrapModule();
 
 /** A query parameter of the given JSON type. */
 function query(name: string, type: string): IOpenApiParameter {

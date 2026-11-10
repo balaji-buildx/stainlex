@@ -5,6 +5,8 @@ import type { IBuildOutcome } from './i-build-outcome.js';
 import type { IBuildRequest } from './i-build-request.js';
 import type { IConformanceReport } from './i-conformance-report.js';
 import type { IConformanceRequest } from './i-conformance-request.js';
+import type { IInitOutcome } from './i-init-outcome.js';
+import type { IInitRequest } from './i-init-request.js';
 import type { IRelativeWorkspace } from './i-relative-workspace.js';
 import type { ISpecOutcome } from './i-spec-outcome.js';
 import type { IWorkspaceStatus } from './i-workspace-status.js';
@@ -26,6 +28,17 @@ export interface IStainlexCore {
    * @returns the findings, the targets written and whether the run failed.
    */
   build(request: IBuildRequest): Promise<IBuildOutcome>;
+
+  /**
+   * Guesses a first config from a spec and writes it, never over a file, then runs the diagnostic
+   * pass over it (F9 `stainlex init`).
+   *
+   * @param request - where to write, the spec, the `--org` value and the threshold.
+   * @returns the findings of the guess and of the pass, what was written, and whether the run failed.
+   * @throws DomainException for a refusal: no spec, more than one spec, or a config and
+   *   `stainlex.init.yml` that both exist (`initConfigExists`, exit `2`).
+   */
+  init(request: IInitRequest): Promise<IInitOutcome>;
 
   /**
    * Runs the stages up to and including building the SDK model, and writes nothing.

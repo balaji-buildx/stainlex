@@ -261,6 +261,7 @@ describe('stainlex lint --watch', () => {
       build: unused,
       lint: unused,
       transformSpec: unused,
+      init: unused,
       initWorkspace: unused,
       describeWorkspace: unused,
       fixLint: unused,

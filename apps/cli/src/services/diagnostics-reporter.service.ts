@@ -3,6 +3,7 @@ import {
   auditedContractRows,
   type IBuildOutcome,
   type IConformanceReport,
+  type IInitOutcome,
   type IScenarioResult,
   type ISpecOutcome,
   type IWorkspaceStatus,
@@ -86,6 +87,28 @@ export class DiagnosticsReporterService {
     if (outcome.error !== null) {
       this.writeErr(`error: ${outcome.error.message}\n`);
     }
+  }
+
+  /**
+   * Prints a finished `init`: under `pretty`, the files it wrote and the diff against the config it
+   * wrote beside, then the diagnostic pass as for `lint`; under `json` and `jsonl` the same document
+   * as `lint`.
+   *
+   * @param outcome - what `init` wrote and the findings.
+   * @param format - `--format`.
+   * @param exitCode - the exit code the run ends with.
+   */
+  reportInit(outcome: IInitOutcome, format: OutputFormat, exitCode: ExitCode): void {
+    if (format === OutputFormat.pretty) {
+      const written = [outcome.configPath, outcome.workspaceFilePath]
+        .filter((path) => path !== null)
+        .map((path) => `Wrote ${path}`);
+      const lines = outcome.diff === null ? written : [...written, outcome.diff];
+      if (lines.length > 0) {
+        this.writeOut(`${lines.join('\n')}\n`);
+      }
+    }
+    this.reportOutcome(outcome, format, exitCode);
   }
 
   /**

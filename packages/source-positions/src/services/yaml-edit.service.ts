@@ -1,4 +1,6 @@
-import { type Document, parseDocument } from 'yaml';
+import { type Document, isMap, isScalar, parseDocument, Document as YamlDocument } from 'yaml';
+
+import type { IYamlComment } from '../interfaces/i-yaml-comment.js';
 
 /**
  * Edits one key of a YAML document through the parser's document model, so comments, key order and
@@ -48,6 +50,35 @@ export class YamlEditService {
       document.deleteIn(segments);
     }
     return this.print(document);
+  }
+
+  /**
+   * Prints plain data as a new YAML document, with whole-line comments above chosen keys.
+   *
+   * @param value - plain data; mappings print in their key order.
+   * @param comments - the comments to print, each above the key its path names; a path that names no
+   *   key is ignored.
+   * @returns the document: two-space indent, one line per scalar (no folding), LF, final newline.
+   * @remarks
+   * Only whole-line comments are written, so removing every line that starts with `#` leaves the data
+   * exactly as printed without comments. A key a JavaScript object reorders (an integer-like one,
+   * such as `2`) prints where the object holds it.
+   */
+  stringify<TValue>(value: TValue, comments: readonly IYamlComment[]): string {
+    const document = new YamlDocument(value);
+    for (const { segments, text } of comments) {
+      const parent = document.getIn(segments.slice(0, -1), true);
+      const pair = isMap(parent)
+        ? parent.items.find(({ key }) => isScalar(key) && key.value === segments.at(-1))
+        : undefined;
+      if (pair !== undefined && isScalar(pair.key)) {
+        const lines = text.split(/\r?\n/).map((line) => ` ${line}`);
+        pair.key.commentBefore = [pair.key.commentBefore, ...lines]
+          .filter((line) => line !== undefined && line !== null)
+          .join('\n');
+      }
+    }
+    return document.toString({ indent: 2, lineWidth: 0 });
   }
 
   private parse(text: string): Document {

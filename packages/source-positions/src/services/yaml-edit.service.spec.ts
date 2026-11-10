@@ -72,4 +72,36 @@ describe('YamlEditService', () => {
 
     expect(service.removeIn(text, ['ignored', 'FatalError'])).toBe('ignored:\n  Kept: true\n');
   });
+
+  it('prints comments above keys, one # line per text line, and nothing else changes', () => {
+    const value = { a: { b: 1, c: [1, 2] }, d: 'x' };
+    const comments = [
+      { segments: ['a'], text: 'init: first' },
+      { segments: ['a', 'c'], text: 'init: nested\nd: injected' },
+      { segments: ['missing'], text: 'ignored' },
+    ];
+
+    const text = service.stringify(value, comments);
+
+    expect(text).toBe(
+      [
+        '# init: first',
+        'a:',
+        '  b: 1',
+        '  # init: nested',
+        '  # d: injected',
+        '  c:',
+        '    - 1',
+        '    - 2',
+        'd: x',
+        '',
+      ].join('\n'),
+    );
+    expect(service.stringify(value, [])).toBe(
+      text
+        .split('\n')
+        .filter((line) => !line.trimStart().startsWith('#'))
+        .join('\n'),
+    );
+  });
 });

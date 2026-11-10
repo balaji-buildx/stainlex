@@ -46,7 +46,20 @@ export class ConfigLoaderService {
     if (!existsSync(path)) {
       throw new ConfigFileNotFoundException(path);
     }
-    const rawBytes = this.readConfigFile(path);
+    return this.loadBytes(path, this.readConfigFile(path), collector);
+  }
+
+  /**
+   * Indexes config bytes the caller already holds, as `load` does for a file it read.
+   *
+   * @param path - the name diagnostics report for the bytes; the file is not read.
+   * @param rawBytes - the config's bytes.
+   * @param collector - the run's collector.
+   * @returns the bytes, the parsed data, the key-path index and any repeated keys.
+   * @throws PipelineStoppedException carrying `UserGeneratedFatalError` at the parser's line and
+   *   column when the bytes are not well-formed YAML or JSON.
+   */
+  loadBytes(path: string, rawBytes: Uint8Array, collector: DiagnosticCollector): IConfigDocument {
     const parsed = this.parseConfig(path, rawBytes, collector);
     const tokensBySegments = this.buildTokenIndex(parsed);
     return {

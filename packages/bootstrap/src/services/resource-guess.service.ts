@@ -1,4 +1,4 @@
-import type { IOpenApiDocument } from '@stainlex/openapi';
+import type { IOpenApiDocument, IPointerPositionIndex } from '@stainlex/openapi';
 import { toPropertySnakeName } from '@stainlex/sdk-model';
 
 import type { IGuessedOperation } from '../interfaces/i-guessed-operation.js';
@@ -23,11 +23,15 @@ export class ResourceGuessService {
    * meets them.
    *
    * @param document - the typed spec the OpenAPI loader returned.
+   * @param positions - the loader's positions, so each operation carries its spec location.
    * @returns the resource tree. Two runs over the same spec, however its keys are ordered, give the
    *   same tree.
    */
-  public guess(document: IOpenApiDocument): IResourceGuess {
-    const walked = this.specWalkService.listOperations(document);
+  public guess(
+    document: IOpenApiDocument,
+    positions: IPointerPositionIndex | null = null,
+  ): IResourceGuess {
+    const walked = this.specWalkService.listOperations(document, positions);
     const prefixLength = this.measureSharedPrefix(walked);
     const guess: IResourceGuess = { resources: [], topLevelOperations: [] };
     for (const operation of walked) {

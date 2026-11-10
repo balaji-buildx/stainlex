@@ -1,6 +1,5 @@
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import {
-  SpecPointerService,
   type IOpenApiComponents,
   type IOpenApiDocument,
   type IOpenApiOperation,
@@ -9,14 +8,12 @@ import {
 } from '@stainlex/openapi';
 import { describe, expect, it } from 'vitest';
 
-import { createBootstrapModule } from '../bootstrap.module.js';
+import { createTestBootstrapModule } from './bootstrap.spec-support.js';
 import { ModelSelectionSource } from '../enums/model-selection-source.enum.js';
 import type { IModelGuess } from '../interfaces/i-model-guess.js';
 import type { IModelResource } from '../interfaces/i-model-resource.js';
 
-const { resourceGuessService, methodGuessService, modelGuessService } = createBootstrapModule(
-  new SpecPointerService(),
-);
+const { resourceGuessService, methodGuessService, modelGuessService } = createTestBootstrapModule();
 
 /** A GET operation whose 200 JSON body is the schema. */
 function jsonResponse(schema: IOpenApiSchema): IOpenApiOperation {

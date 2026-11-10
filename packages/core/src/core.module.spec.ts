@@ -20,7 +20,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { createStainlexCore } from './core.module.js';
 import { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
-import { SpecFileNotFoundException } from '@stainlex/config';
+import { createConfigModule, SpecFileNotFoundException } from '@stainlex/config';
+import { createSourcePositionsModule, YamlEditService } from '@stainlex/source-positions';
 import type { IBuildRequest } from './interfaces/i-build-request.js';
 import { replaceOnce } from '../../../test/support/replace-once.mjs';
 
@@ -526,7 +527,15 @@ ${text}`,
 
 describe('the package modules', () => {
   it('resolves the bootstrap and migrate modules', () => {
-    expect(Object.keys(createBootstrapModule(new SpecPointerService())).sort()).toEqual([
+    const bootstrapModule = createBootstrapModule(
+      new SpecPointerService(),
+      createConfigModule(createSourcePositionsModule().yamlSourceService).editionService,
+      new YamlEditService(),
+    );
+
+    expect(Object.keys(bootstrapModule).sort()).toEqual([
+      'authGuessService',
+      'initYamlEmitterService',
       'methodGuessService',
       'modelGuessService',
       'paginationGuessService',

@@ -1,3 +1,4 @@
+import type { ISpecLocation } from '@stainlex/diagnostics';
 import type { IOpenApiOperation, OperationMethod } from '@stainlex/openapi';
 
 /**
@@ -8,4 +9,9 @@ export interface IWalkedOperation {
   path: string;
   method: OperationMethod;
   operation: IOpenApiOperation;
+  /**
+   * Where the operation sits in the spec file, for the findings about it (`Name/Collision`); `null`
+   * when the walk was given no positions.
+   */
+  location: ISpecLocation | null;
 }

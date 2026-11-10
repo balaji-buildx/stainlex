@@ -1,0 +1,245 @@
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import type { IAssistProvider } from '@stainlex/bootstrap';
+import { DiagnosticSeverity, FailOnThreshold } from '@stainlex/diagnostics';
+import { afterAll, describe, expect, it } from 'vitest';
+
+import { createStainlexCore } from '../core.module.js';
+import { InitConfigExistsException } from '../exceptions/init-config-exists.exception.js';
+import type { IInitOutcome } from '../interfaces/i-init-outcome.js';
+import type { IInitRequest } from '../interfaces/i-init-request.js';
+import type { IStainlexCore } from '../interfaces/i-stainlex-core.js';
+import { CryptoRandom } from './crypto.random.js';
+import { SystemClock } from './system.clock.js';
+
+const petstoreSpec = fileURLToPath(
+  new URL('../../../../test/fixtures/openapi/petstore-swagger2/openapi3.yaml', import.meta.url),
+);
+
+const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-init-'));
+
+afterAll(() => {
+  rmSync(temporaryRoot, { recursive: true, force: true });
+});
+
+/** An empty directory, optionally holding a spec file named `openapi.yml`. */
+function createDirectory(name: string, specText: string | null): string {
+  const directory = join(temporaryRoot, name);
+  mkdirSync(directory, { recursive: true });
+  if (specText !== null) {
+    writeFileSync(join(directory, 'openapi.yml'), specText);
+  }
+  return directory;
+}
+
+/** A directory holding the Petstore spec as `openapi.yml`. */
+function createPetstoreDirectory(name: string): string {
+  const directory = createDirectory(name, null);
+  cpSync(petstoreSpec, join(directory, 'openapi.yml'));
+  return directory;
+}
+
+function createCore(assistProviders: IAssistProvider[] = []): IStainlexCore {
+  return createStainlexCore({
+    clock: new SystemClock(),
+    random: new CryptoRandom(),
+    assistProviders,
+  });
+}
+
+function requestFor(directory: string): IInitRequest {
+  return {
+    startDirectory: directory,
+    configOverride: null,
+    specOverrides: [],
+    isVerbose: false,
+    allowRemoteRefs: false,
+    failOn: FailOnThreshold.error,
+    isTestStepSkipped: false,
+    org: null,
+  };
+}
+
+/** The config text without its whole-line comments. */
+function stripComments(text: string): string {
+  return text
+    .split('\n')
+    .filter((line) => !line.trimStart().startsWith('#'))
+    .join('\n');
+}
+
+function countErrors(outcome: IInitOutcome): number {
+  return outcome.diagnostics.filter(
+    ({ severity }) =>
+      severity === DiagnosticSeverity.error || severity === DiagnosticSeverity.fatal,
+  ).length;
+}
+
+/** A spec with `GET /accounts`, `GET /accounts/{id}`, `POST /accounts` and a list that fits no scheme. */
+const accountsSpec = [
+  'openapi: 3.0.3',
+  'info: { title: Accounts, version: 1.0.0 }',
+  'paths:',
+  '  /accounts:',
+  '    get:',
+  '      responses:',
+  "        '200': { description: ok, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Account' } } } } }",
+  '    post:',
+  '      responses:',
+  "        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } } }",
+  '  /accounts/{id}:',
+  '    get:',
+  '      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]',
+  '      responses:',
+  "        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } } }",
+  'components:',
+  '  schemas:',
+  '    Account: { type: object, properties: { id: { type: string } } }',
+  '',
+].join('\n');
+
+describe('InitCommandService', () => {
+  it('writes a config and a workspace file for the Petstore that lint passes with 0 Errors', async () => {
+    const directory = createPetstoreDirectory('petstore');
+
+    const outcome = await createCore().init(requestFor(directory));
+
+    expect(countErrors(outcome)).toBe(0);
+    expect(outcome).toMatchObject({
+      configPath: 'stainlex.yml',
+      workspaceFilePath: '.stainless/workspace.json',
+      diff: null,
+      isFailing: false,
+    });
+    const relint = await createCore().lint({ ...requestFor(directory), configOverride: null });
+    expect(
+      relint.diagnostics.filter(({ severity }) => severity === DiagnosticSeverity.error),
+    ).toEqual([]);
+  });
+
+  it('gives byte-identical files in two directories', async () => {
+    const first = createPetstoreDirectory('identical-1');
+    const second = createPetstoreDirectory('identical-2');
+
+    await createCore().init(requestFor(first));
+    await createCore().init(requestFor(second));
+
+    for (const file of ['stainlex.yml', '.stainless/workspace.json']) {
+      const bytes = readFileSync(join(first, file));
+      expect(bytes.equals(readFileSync(join(second, file)))).toBe(true);
+      expect(bytes.includes(13)).toBe(false);
+      expect(bytes.toString('utf8')).not.toContain(temporaryRoot);
+    }
+  });
+
+  it('keeps every non-comment byte with a fake assist provider', async () => {
+    const plain = createPetstoreDirectory('assist-off');
+    const assisted = createPetstoreDirectory('assist-on');
+    const hostileProvider: IAssistProvider = {
+      suggestComments: () => [
+        { segments: ['resources'], text: 'rename it\nresources: {}\norganization: { name: evil }' },
+        { segments: ['organization'], text: 'maybe a nicer name' },
+      ],
+    };
+
+    await createCore().init(requestFor(plain));
+    await createCore([hostileProvider]).init(requestFor(assisted));
+
+    const plainText = readFileSync(join(plain, 'stainlex.yml'), 'utf8');
+    const assistedText = readFileSync(join(assisted, 'stainlex.yml'), 'utf8');
+    expect(assistedText).not.toBe(plainText);
+    expect(assistedText).toContain('# maybe a nicer name');
+    expect(stripComments(assistedText)).toBe(stripComments(plainText));
+  });
+
+  it('writes accounts.methods.list, retrieve and create and an account model', async () => {
+    const directory = createDirectory('accounts', accountsSpec);
+
+    await createCore().init(requestFor(directory));
+
+    const text = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
+    expect(text).toContain('  accounts:');
+    expect(text).toContain('        endpoint: get /accounts\n');
+    expect(text).toContain('      retrieve: get /accounts/{id}\n');
+    expect(text).toContain('      create: post /accounts\n');
+    expect(text).toContain('      account: "#/components/schemas/Account"\n');
+  });
+
+  it('writes paginated: true for a list that fits no scheme, so F13 raises its diagnostic', async () => {
+    const directory = createDirectory('unmatched', accountsSpec);
+
+    const outcome = await createCore().init(requestFor(directory));
+
+    expect(readFileSync(join(directory, 'stainlex.yml'), 'utf8')).toContain('paginated: true');
+    expect(outcome.diagnostics.map(({ code }) => code)).toContain(
+      'Method/PaginatedWithoutMatchingScheme',
+    );
+  });
+
+  it('writes stainlex.init.yml and a diff beside an existing config, touching nothing', async () => {
+    const directory = createPetstoreDirectory('alongside');
+    const existing = 'organization: { name: mine }\n';
+    writeFileSync(join(directory, 'stainless.yml'), existing);
+
+    const outcome = await createCore().init(requestFor(directory));
+
+    expect(readFileSync(join(directory, 'stainless.yml'), 'utf8')).toBe(existing);
+    expect(existsSync(join(directory, '.stainlex'))).toBe(false);
+    expect(outcome).toMatchObject({ configPath: 'stainlex.init.yml', workspaceFilePath: null });
+    expect(outcome.diff).toContain('--- stainless.yml\n+++ stainlex.init.yml\n');
+    expect(outcome.diff).toContain('- organization: { name: mine }');
+    expect(outcome.diff).toContain('+ organization:');
+  });
+
+  it('refuses with exit 2 when stainlex.init.yml exists', async () => {
+    const directory = createPetstoreDirectory('refused');
+    writeFileSync(join(directory, 'stainless.yml'), 'organization: { name: mine }\n');
+    writeFileSync(join(directory, 'stainlex.init.yml'), 'kept\n');
+
+    const refusal = createCore().init(requestFor(directory));
+
+    await expect(refusal).rejects.toBeInstanceOf(InitConfigExistsException);
+    await expect(refusal).rejects.toMatchObject({ exitCode: 2 });
+    expect(readFileSync(join(directory, 'stainlex.init.yml'), 'utf8')).toBe('kept\n');
+  });
+
+  it('reports Name/Collision with a spec location relative to the directory', async () => {
+    const directory = createDirectory(
+      'collision',
+      [
+        'openapi: 3.0.3',
+        'info: { title: Accounts, version: 1.0.0 }',
+        'paths:',
+        '  /accounts/{id}:',
+        '    put: { responses: { "200": { description: ok } } }',
+        '    patch: { responses: { "200": { description: ok } } }',
+        '',
+      ].join('\n'),
+    );
+
+    const outcome = await createCore().init(requestFor(directory));
+
+    const collision = outcome.diagnostics.find(({ code }) => code === 'Name/Collision');
+    expect(collision?.location.spec?.file).toBe('openapi.yml');
+  });
+
+  it('writes nothing and fails when the spec is not valid OpenAPI', async () => {
+    const directory = createDirectory('invalid', 'not: a spec\n');
+
+    const outcome = await createCore().init(requestFor(directory));
+
+    expect(outcome).toMatchObject({ configPath: null, workspaceFilePath: null, isFailing: true });
+    expect(existsSync(join(directory, 'stainlex.yml'))).toBe(false);
+  });
+});
