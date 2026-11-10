@@ -1,5 +1,6 @@
 import { SurfaceDifferenceAspect } from '../enums/surface-difference-aspect.enum.js';
 import { SurfaceDifferenceClass } from '../enums/surface-difference-class.enum.js';
+import { SurfaceDifferenceSide } from '../enums/surface-difference-side.enum.js';
 import type { ISurfaceClassificationRule } from '../interfaces/i-surface-classification-rule.js';
 
 /**
@@ -256,19 +257,10 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
       /^Anthropic\.(Messages\.)?\w+Param$|^Anthropic\.MessageC\w+Params(\.\w+)?#model$/,
   },
   {
-    id: 'mode-alias-reading',
-    differenceClass: SurfaceDifferenceClass.fix,
-    reason:
-      'Both SDKs now declare namespace MessageCreateParams with the two mode aliases through the file itself (AN-M2b 10; Task 223c), yet the surface reads the union MessageCreateParams through the aliases on the reference side (.d.ts) and through the interfaces on the generated side (src .ts). A harness reading difference, not a writer one; UNCONFIRMED until the extractor is checked on a renaming alias inside a namespace (Task 223c).',
-    owner: 'Task 221 follow-up (surface extractor)',
-    aspects: [SurfaceDifferenceAspect.type],
-    symbolPattern: /^Anthropic\.MessageCreateParams$/,
-  },
-  {
     id: 'messages-create-overloads',
     differenceClass: SurfaceDifferenceClass.fix,
     reason:
-      "messages.create's overloads differ in three ways: the streaming overload yields Stream<Message> where the reference yields Stream<RawMessageStreamEvent> (see resource-method-signatures), the params read through the mode aliases on the reference side only (see mode-alias-reading), and Message reads as Anthropic.Message beside the generated MessageCreateParams.Message (undeclared-component-types) (Task 223c).",
+      "messages.create's overloads differ in three ways: the streaming overload yields Stream<Message> where the reference yields Stream<RawMessageStreamEvent> (see resource-method-signatures), the params read by their path on the reference side only (see name-qualification-follows-sub-resources), and Message reads as Anthropic.Message beside the generated MessageCreateParams.Message (undeclared-component-types) (Task 223c).",
     owner: 'Task 223 (resource-method-signatures)',
     aspects: [SurfaceDifferenceAspect.memberSignatures],
     symbolPattern: /^Anthropic\.Messages#create$/,
@@ -277,10 +269,11 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'name-qualification-follows-sub-resources',
     differenceClass: SurfaceDifferenceClass.fix,
     reason:
-      'Only the reading of a type name differs: the reference reads MessageDeltaEvent.Delta, Tool.InputSchema and ModelRetrieveParams by their path because Beta declares a second Delta, InputSchema and ModelRetrieveParams, which the generated SDK does not re-export (see sub-resource-namespaces; Task 221 concern 3). Not a naming rule (Task 223c).',
+      'Only the reading of a type name differs: the reference reads MessageDeltaEvent.Delta, Tool.InputSchema, ModelRetrieveParams and the union MessageCreateParams (through its mode aliases) by their path because Beta declares a second Delta, InputSchema, ModelRetrieveParams, MessageCreateParamsNonStreaming and MessageCreateParamsStreaming, which the generated SDK does not re-export, and the namer writes a name two exported declarations share as its first export path (createReferenceNamer; see sub-resource-namespaces; Task 221 concern 3). Not a naming rule (Task 223c).',
     owner: 'Task 223 (sub-resource-namespaces)',
+    side: SurfaceDifferenceSide.both,
     symbolPattern:
-      /^Anthropic\.(MessageDeltaEvent#delta|Messages\.Tool#input_schema|Models#retrieve)$/,
+      /^Anthropic\.(MessageDeltaEvent#delta|Messages\.Tool#input_schema|Models#retrieve|MessageCreateParams)$/,
   },
   {
     id: 'list-response-follows-pagination',
@@ -313,19 +306,37 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'free-form-object-as-unknown',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:
-      'An object with no properties and additionalProperties: true is written unknown by the reference here (InputSchema.properties, nullable; ToolUseBlock.input) but { [key: string]: unknown } in JSONOutputFormat.schema, the same spec shape (14 such objects in the spec), and a map of a {} value is an index object (TypeScript output observed). No spec-side rule separates them, and the SDK model reads true and {} alike, so the OM-11 fix is not built. UNCONFIRMED; TypeScript type writer, not naming (Task 223c).',
+      'Tool.InputSchema.properties, an object with no properties and additionalProperties: true, is written unknown | null by the reference and as a string-keyed map by stainlex. The reference writes the same spec shape as { [key: string]: unknown } in JSONOutputFormat.schema, and a map of a {} value as an index object (TypeScript output observed), so no spec-side rule is evidenced and the SDK model reads true and {} alike; the OM-11 fix is not built (Task 223c report). UNCONFIRMED; TypeScript type writer, not naming.',
     owner: 'F21 (phase 2)',
     aspects: [SurfaceDifferenceAspect.memberType],
-    symbolPattern: /\.InputSchema#properties$/,
+    symbolPattern: /^Anthropic\.Messages\.Tool\.InputSchema#properties$/,
   },
   {
     id: 'undeclared-component-types',
     differenceClass: SurfaceDifferenceClass.configInput,
     reason:
-      "A spec component the derived config declares no model for, because its api.md name (TextBlock, TextBlockParam, MessageParam, RawContentBlockDelta, ErrorObject, MessageTokensCount) has no same-named component (derivation log, models rule). V1 writes such a $ref inline at each use and declares an inline union variant or array item under its parent's namespace (F7 rulings; O7, IS), so the generated SDK names it ContentBlock.ResponseTextBlock, MessageCreateParams.Message or UnionVariant1 where the real config's model gives TextBlock. Measured by Task 223c: 284 of the 324 v1 naming-gap rows; classed config input by OM-11.",
+      "A spec component the derived config declares no model for, because its api.md name (TextBlock, TextBlockParam, MessageParam, RawContentBlockDelta, ErrorObject, MessageTokensCount) has no same-named component (derivation log, models rule). V1 writes such a $ref inline at each use and declares an inline union variant or array item under its parent's namespace (F7 rulings; O7, IS), so the generated SDK alone exports ContentBlock.ResponseTextBlock, MessageCreateParams.Message or UnionVariant1, and the types nested in them, where the real config's model gives TextBlock. Generated-only exports of the measured name shapes under the measured parents, measured on 2026-11-10 (Task 223c); config input by OM-11.",
     owner: 'the real Stainless config (phase 2, stainlex adopt)',
+    aspects: [SurfaceDifferenceAspect.export],
+    side: SurfaceDifferenceSide.generatedOnly,
     symbolPattern:
-      /^Anthropic\.((CitationsDelta|ContentBlock|ContentBlockDeltaEvent|ContentBlockSource|ContentBlockStartEvent|ErrorResponse|MessageCountTokensParams|MessageCreateParams)([.#]|$)|MessageCreateParams(Non)?Streaming#(system|tools)$|MessageStreamEvent$|MessageStartEvent#message$|(Messages\.)?MessageCountTokensResponse$|Messages#countTokens$|Beta\.BetaErrorResponse#error$)/,
+      /^Anthropic\.((CitationsDelta|ContentBlock|ContentBlockDeltaEvent|ContentBlockSource|ContentBlockStartEvent|ErrorResponse|MessageCountTokensParams|MessageCreateParams)\.(Response\w+|Request\w+|\w+ContentBlockDelta|APIError|BashTool\d+|TextEditor\d+|ToolSearchTool\w+|WebFetchTool\d+|UnionVariant\d+|Message)(\.\w+)*|(Messages\.)?MessageCountTokensResponse)$/,
+  },
+  {
+    id: 'undeclared-component-holders',
+    differenceClass: SurfaceDifferenceClass.configInput,
+    reason:
+      "A spec component the derived config declares no model for, because its api.md name (TextBlock, TextBlockParam, MessageParam, RawContentBlockDelta, ErrorObject, MessageTokensCount) has no same-named component (derivation log, models rule). V1 writes such a $ref inline at each use and declares an inline union variant or array item under its parent's namespace (F7 rulings; O7, IS), so a type holding such a component reads it as the inline copy, gains a namespace for it, or (countTokens) returns the inferred MessageCountTokensResponse, where the reference names the real config's model. The listed holders, both sides present, measured on 2026-11-10 (Task 223c); config input by OM-11.",
+    owner: 'the real Stainless config (phase 2, stainlex adopt)',
+    aspects: [
+      SurfaceDifferenceAspect.kinds,
+      SurfaceDifferenceAspect.type,
+      SurfaceDifferenceAspect.memberType,
+      SurfaceDifferenceAspect.memberSignatures,
+    ],
+    side: SurfaceDifferenceSide.both,
+    symbolPattern:
+      /^Anthropic\.(CitationsDelta|ContentBlock|ContentBlockDeltaEvent|ContentBlockSource|ContentBlockStartEvent|ErrorResponse|MessageCountTokensParams|MessageStreamEvent|Beta\.BetaErrorResponse#error|CitationsDelta#citation|ContentBlockDeltaEvent#delta|ContentBlockSource#content|ContentBlockStartEvent#content_block|ErrorResponse#error|(MessageCountTokensParams|(MessageCreateParams\.)?MessageCreateParams(Non)?Streaming)#(system|tools)|MessageStartEvent#message|Messages#countTokens)$/,
   },
   {
     id: 'resource-type-naming',

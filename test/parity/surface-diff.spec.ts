@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { SurfaceChecklistItem } from './enums/surface-checklist-item.enum.js';
 import { SurfaceDifferenceAspect } from './enums/surface-difference-aspect.enum.js';
 import { SurfaceDifferenceClass } from './enums/surface-difference-class.enum.js';
+import { SurfaceDifferenceSide } from './enums/surface-difference-side.enum.js';
 import type { ISdkSurface } from './interfaces/i-sdk-surface.js';
 import type { ISurfaceClassificationRule } from './interfaces/i-surface-classification-rule.js';
 import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';
@@ -191,6 +192,45 @@ describe('surface classifier', () => {
       generatedNames: new Set(['Tool']),
     });
     expect(rows.map((row) => row.ruleId)).toEqual([null, null]);
+  });
+});
+
+describe('surface classification by side', () => {
+  it('matches a rule with a side only on rows whose values sit on that side', () => {
+    const generatedOnlyRule: ISurfaceClassificationRule = {
+      id: 'generated-only',
+      differenceClass: SurfaceDifferenceClass.phase2,
+      reason: 'generated only',
+      owner: 'F7',
+      symbolPattern: /^Parent\./,
+      side: SurfaceDifferenceSide.generatedOnly,
+    };
+    const rows = classifySurfaceDifferences(
+      [
+        { ...toDifference('Parent.Missing', SurfaceDifferenceAspect.export, null) },
+        {
+          symbol: 'Parent.Extra',
+          aspect: SurfaceDifferenceAspect.export,
+          reference: null,
+          generated: 'interface',
+          module: null,
+        },
+        {
+          symbol: 'Parent.Changed',
+          aspect: SurfaceDifferenceAspect.kinds,
+          reference: 'interface',
+          generated: 'interface namespace',
+          module: null,
+        },
+      ],
+      [generatedOnlyRule, { ...generatedOnlyRule, id: 'both', side: SurfaceDifferenceSide.both }],
+      { namesWithoutComponent: new Set(), generatedNames: new Set() },
+    );
+    expect(rows.map((row) => [row.symbol, row.ruleId])).toEqual([
+      ['Parent.Missing', null],
+      ['Parent.Extra', 'generated-only'],
+      ['Parent.Changed', 'both'],
+    ]);
   });
 });
 

@@ -1,5 +1,6 @@
 import type { SurfaceDifferenceAspect } from '../enums/surface-difference-aspect.enum.js';
 import type { SurfaceDifferenceClass } from '../enums/surface-difference-class.enum.js';
+import type { SurfaceDifferenceSide } from '../enums/surface-difference-side.enum.js';
 
 /**
  * One entry of a reference's committed rationale table: which surface differences it classes, as
@@ -33,6 +34,11 @@ export interface ISurfaceClassificationRule {
    * that cause is fixed.
    */
   generatedValuePattern?: RegExp;
+  /**
+   * Matches the side whose value the difference holds: a symbol only the reference has, only the
+   * generated SDK has, or both have with different values. Any side when absent.
+   */
+  side?: SurfaceDifferenceSide;
   /**
    * Matches a name only the real Stainless config gives: the row is absent on the generated side,
    * its last name is one the reference's `api.md` lists but no spec component names (the M1 surface

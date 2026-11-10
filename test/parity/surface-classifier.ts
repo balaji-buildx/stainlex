@@ -1,3 +1,4 @@
+import { SurfaceDifferenceSide } from './enums/surface-difference-side.enum.js';
 import type { IClassifiedSurfaceDifference } from './interfaces/i-classified-surface-difference.js';
 import type { IRuleCondition } from './interfaces/i-rule-condition.js';
 import type { ISdkSurface } from './interfaces/i-sdk-surface.js';
@@ -48,6 +49,19 @@ function isNameOnlyTheRealConfigGives(
 }
 
 /**
+ * Reads which side of a difference holds a value.
+ *
+ * @param difference - the difference.
+ * @returns `referenceOnly` or `generatedOnly` when one side has no value, else `both`.
+ */
+function readSide({ reference, generated }: ISurfaceDifference): SurfaceDifferenceSide {
+  if (generated === null) {
+    return SurfaceDifferenceSide.referenceOnly;
+  }
+  return reference === null ? SurfaceDifferenceSide.generatedOnly : SurfaceDifferenceSide.both;
+}
+
+/**
  * Lists the outcome of each condition a rule gives, leaving out the conditions it does not give.
  *
  * @param rule - the rule.
@@ -84,6 +98,10 @@ function evaluateConditions(
       holds: (): boolean =>
         difference.generated !== null &&
         rule.generatedValuePattern?.test(difference.generated) === true,
+    },
+    {
+      isGiven: rule.side !== undefined,
+      holds: (): boolean => rule.side === readSide(difference),
     },
     {
       isGiven: rule.isApiMdNameWithoutComponent === true,
