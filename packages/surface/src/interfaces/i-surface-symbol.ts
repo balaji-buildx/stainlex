@@ -1,4 +1,5 @@
 import type { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
+import type { ISurfaceOwner } from './i-surface-owner.js';
 import type { ISurfaceParameter } from './i-surface-parameter.js';
 
 /**
@@ -28,4 +29,26 @@ export interface ISurfaceSymbol {
   isNullable: boolean;
   /** A callable's parameters in declaration order; empty for a symbol that is not callable. */
   parameters: ISurfaceParameter[];
+  /**
+   * The return type text of a callable that has one signature, so a rule can compare the return type
+   * apart from the parameters; `null` for an overloaded callable and for a symbol that is not callable
+   * (their whole signature text is {@link ISurfaceSymbol.typeText}).
+   */
+  returnTypeText: string | null;
+  /**
+   * Whether the name gives a type only, so a caller cannot use it as a value: a TypeScript
+   * `export type { Client }`, or an interface. Turning a value export into a type-only one breaks
+   * callers that use it as a value.
+   */
+  isTypeOnly: boolean;
+  /**
+   * Whether only a subclass reaches the symbol (a TypeScript `protected` member). It is subclass
+   * surface rather than caller surface, but a subclass written against it breaks when it goes.
+   */
+  isProtected: boolean;
+  /**
+   * The declaration this symbol is a member of, with the path its members are listed under; `null`
+   * for a symbol that is not a member (an export, a resource method).
+   */
+  owner: ISurfaceOwner | null;
 }

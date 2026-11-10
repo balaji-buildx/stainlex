@@ -72,6 +72,7 @@ const folderBySuffix = [
   { suffix: '.driver-runner.ts', folder: 'services' },
   { suffix: '.language-profile.ts', folder: 'services' },
   { suffix: '.surface-reader.ts', folder: 'services' },
+  { suffix: '.compatibility-rules.ts', folder: 'services' },
   { suffix: '.spec-support.ts', folder: 'services' },
   { suffix: '.port.ts', folder: 'ports' },
   { suffix: '.enum.ts', folder: 'enums' },

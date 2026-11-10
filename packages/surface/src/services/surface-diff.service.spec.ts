@@ -12,6 +12,7 @@ const service = new SurfaceDiffService();
 
 const bodyParameter: ISurfaceParameter = {
   name: 'body',
+  typeText: 'MessageCreateParams',
   passing: ParameterPassing.positional,
   isOptional: false,
 };
@@ -36,6 +37,10 @@ function method(
     isOptional: false,
     isNullable: false,
     parameters,
+    returnTypeText: 'Promise<Message>',
+    isTypeOnly: false,
+    isProtected: false,
+    owner: null,
   };
 }
 
@@ -54,6 +59,10 @@ function property(path: string, typeText = 'string'): ISurfaceSymbol {
     isOptional: false,
     isNullable: false,
     parameters: [],
+    returnTypeText: null,
+    isTypeOnly: false,
+    isProtected: false,
+    owner: null,
   };
 }
 
@@ -248,6 +257,101 @@ describe('pairByKey', () => {
       { key: 'a', base: 'a', head: undefined },
       { key: 'b', base: 'b', head: 'b' },
       { key: 'c', base: undefined, head: 'c' },
+    ]);
+  });
+});
+
+describe('SurfaceDiffService: the type-only and protected flags', () => {
+  it('reports the type-only and protected flags as a change', () => {
+    const base = surfaceOf(declaredClass('Client'), property('Client#secret'));
+
+    const changes = service.diff(
+      base,
+      surfaceOf(
+        { ...declaredClass('Client'), isTypeOnly: true },
+        { ...property('Client#secret'), isProtected: true },
+      ),
+    );
+
+    expect(changes.map((change) => [change.kind, change.path])).toEqual([
+      [SurfaceChangeKind.changed, 'Client'],
+      [SurfaceChangeKind.changed, 'Client#secret'],
+    ]);
+  });
+});
+
+describe('SurfaceDiffService: a declaration whose members change owner path', () => {
+  const declaration = 'resources/messages:Message';
+
+  /**
+   * Builds a member of the `Message` declaration, listed under one owner path.
+   *
+   * @param owner - the owner path.
+   * @param name - the member's name.
+   * @param typeText - its type text.
+   * @returns the symbol.
+   */
+  function member(owner: string, name: string, typeText = 'string'): ISurfaceSymbol {
+    return {
+      ...property(`${owner}#${name}`, typeText),
+      owner: { declaration, path: owner },
+    };
+  }
+
+  it('reports one owner move, not every member removed and added', () => {
+    const base = surfaceOf(
+      declaredClass('Anthropic.Messages.Message'),
+      member('Anthropic.Messages.Message', 'id'),
+      member('Anthropic.Messages.Message', 'role'),
+    );
+    const head = surfaceOf(
+      declaredClass('Anthropic.Message'),
+      declaredClass('Anthropic.Messages.Message'),
+      member('Anthropic.Message', 'id'),
+      member('Anthropic.Message', 'role'),
+    );
+
+    expect(service.diff(base, head)).toEqual([
+      {
+        kind: SurfaceChangeKind.ownerMoved,
+        path: 'Anthropic.Message',
+        renamedFrom: 'Anthropic.Messages.Message',
+        base: declaredClass('Anthropic.Messages.Message'),
+        head: declaredClass('Anthropic.Message'),
+      },
+      {
+        kind: SurfaceChangeKind.added,
+        path: 'Anthropic.Message',
+        renamedFrom: null,
+        base: null,
+        head: declaredClass('Anthropic.Message'),
+      },
+    ]);
+  });
+
+  it('still reports a member that changed or went missing in the move', () => {
+    const base = surfaceOf(
+      member('Anthropic.Messages.Message', 'id'),
+      member('Anthropic.Messages.Message', 'role', "'user' | 'assistant'"),
+    );
+    const head = surfaceOf(member('Anthropic.Message', 'role', "'user'"));
+
+    const changes = service.diff(base, head);
+
+    expect(changes.map((change) => [change.kind, change.path])).toEqual([
+      [SurfaceChangeKind.ownerMoved, 'Anthropic.Message'],
+      [SurfaceChangeKind.removed, 'Anthropic.Message#id'],
+      [SurfaceChangeKind.changed, 'Anthropic.Message#role'],
+    ]);
+  });
+
+  it('reports no move for a declaration listed under two owner paths', () => {
+    const base = surfaceOf(member('Anthropic.A', 'id'), member('Anthropic.B', 'id'));
+    const head = surfaceOf(member('Anthropic.C', 'id'), member('Anthropic.B', 'id'));
+
+    expect(service.diff(base, head).map((change) => change.kind)).toEqual([
+      SurfaceChangeKind.removed,
+      SurfaceChangeKind.added,
     ]);
   });
 });

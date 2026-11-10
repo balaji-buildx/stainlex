@@ -50,9 +50,23 @@ describe('TypeScriptSurfaceReader', () => {
       isOptional: false,
       isNullable: false,
       parameters: [
-        { name: 'itemID', passing: ParameterPassing.positional, isOptional: false },
-        { name: 'options', passing: ParameterPassing.positional, isOptional: true },
+        {
+          name: 'itemID',
+          typeText: 'string',
+          passing: ParameterPassing.positional,
+          isOptional: false,
+        },
+        {
+          name: 'options',
+          typeText: 'ClientOptions',
+          passing: ParameterPassing.positional,
+          isOptional: true,
+        },
       ],
+      returnTypeText: 'Promise<Item>',
+      isTypeOnly: false,
+      isProtected: false,
+      owner: null,
     });
   });
 
@@ -66,6 +80,10 @@ describe('TypeScriptSurfaceReader', () => {
       isOptional: false,
       isNullable: false,
       parameters: [],
+      returnTypeText: null,
+      isTypeOnly: false,
+      isProtected: false,
+      owner: { declaration: 'client:Item', path: 'Item' },
     });
     expect(surface.symbols.find((symbol) => symbol.path === 'ClientOptions#apiKey')).toMatchObject({
       typeText: 'string | null',
@@ -173,6 +191,10 @@ describe('TypeScriptSurfaceReader: the entry and the symbols beside the members'
         isOptional: false,
         isNullable: false,
         parameters: [],
+        returnTypeText: null,
+        isTypeOnly: false,
+        isProtected: false,
+        owner: { declaration: 'index:Client', path: 'Client' },
       },
       expect.objectContaining({ path: 'Client.constructor' }),
     ]);
@@ -184,6 +206,10 @@ describe('TypeScriptSurfaceReader: the entry and the symbols beside the members'
       isOptional: false,
       isNullable: false,
       parameters: [],
+      returnTypeText: null,
+      isTypeOnly: false,
+      isProtected: false,
+      owner: { declaration: 'index:NotFoundErrorBody', path: 'NotFoundErrorBody' },
     });
   });
 
@@ -236,5 +262,36 @@ describe('TypeScriptSurfaceReader: the entry and the symbols beside the members'
         head: head.symbols[0],
       },
     ]);
+  });
+
+  it('reports a same-name re-export that takes over the listing as one owner move', async () => {
+    const base = await reader.read(join(readerFixtures, 'alias-base'));
+    const head = await reader.read(join(readerFixtures, 'owner-move-head'));
+
+    expect(head.symbols.filter((symbol) => symbol.path.includes('#')).map((s) => s.path)).toEqual([
+      'Widget#resize',
+      'Widget#size',
+    ]);
+    const changes = new SurfaceDiffService().diff(base, head);
+
+    expect(changes.map((change) => [change.kind, change.path, change.renamedFrom])).toEqual([
+      [SurfaceChangeKind.ownerMoved, 'Widget', 'Kit.Widget'],
+      [SurfaceChangeKind.added, 'Widget', null],
+    ]);
+  });
+
+  it('flags a protected member and a type-only name', async () => {
+    const { symbols } = await reader.read(join(readerFixtures, 'flags'));
+    const flagsOf = (path: string): boolean[] | undefined => {
+      const found = symbols.find((symbol) => symbol.path === path);
+      return found && [found.isTypeOnly, found.isProtected];
+    };
+
+    expect(flagsOf('Base#hidden')).toEqual([false, true]);
+    expect(flagsOf('Base#shown')).toEqual([false, false]);
+    expect(flagsOf('Base')).toEqual([false, false]);
+    expect(flagsOf('ValueBase')).toEqual([false, false]);
+    expect(flagsOf('TypeOnlyBase')).toEqual([true, false]);
+    expect(flagsOf('Shape')).toEqual([true, false]);
   });
 });

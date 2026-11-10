@@ -15,6 +15,7 @@ import {
 
 const createParameter: ISurfaceParameter = {
   name: 'body',
+  typeText: 'MessageCreateParams',
   passing: ParameterPassing.positional,
   isOptional: false,
 };
@@ -26,6 +27,10 @@ const createSymbol: ISurfaceSymbol = {
   isOptional: false,
   isNullable: false,
   parameters: [createParameter],
+  returnTypeText: 'Promise<Message>',
+  isTypeOnly: false,
+  isProtected: false,
+  owner: null,
 };
 
 /** A reader that returns one fixed surface, proving the port can be implemented from the exports. */
@@ -46,15 +51,18 @@ class FixedSurfaceReader implements ISurfaceReader {
 describe('@stainlex/surface', () => {
   it('exports the enums, the exception and the readers at runtime', () => {
     expect(Object.keys(surfaceModule).sort()).toEqual([
+      'BreakingClassifierService',
       'CompatibilityVerdict',
       'ParameterPassing',
       'PythonSurfaceReader',
       'SurfaceChangeKind',
+      'SurfaceClassificationException',
       'SurfaceDeclarationKind',
       'SurfaceDiffService',
       'SurfaceExtractionException',
       'SurfaceMemberKind',
       'SurfaceSymbolKind',
+      'TypeScriptCompatibilityRules',
       'TypeScriptSurfaceReader',
       'compareOrdinal',
       'describeTypeText',
@@ -67,7 +75,13 @@ describe('@stainlex/surface', () => {
 
   it('exports the parameter passings, change kinds and verdicts the design names', () => {
     expect(Object.values(ParameterPassing)).toEqual(['positional', 'keyword', 'rest']);
-    expect(Object.values(SurfaceChangeKind)).toEqual(['added', 'removed', 'changed', 'renamed']);
+    expect(Object.values(SurfaceChangeKind)).toEqual([
+      'added',
+      'removed',
+      'changed',
+      'renamed',
+      'ownerMoved',
+    ]);
     expect(Object.values(CompatibilityVerdict)).toEqual(['breaking', 'additive', 'neutral']);
   });
 

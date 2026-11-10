@@ -11,6 +11,7 @@ import type { IPublicSurface } from '../interfaces/i-public-surface.js';
 import type { ISdkSurface } from '../interfaces/i-sdk-surface.js';
 import type { ISurfaceExport } from '../interfaces/i-surface-export.js';
 import type { ISurfaceMember } from '../interfaces/i-surface-member.js';
+import type { ISurfaceOwner } from '../interfaces/i-surface-owner.js';
 import type { ISurfaceParameter } from '../interfaces/i-surface-parameter.js';
 import type { ISurfaceSignature } from '../interfaces/i-surface-signature.js';
 import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
@@ -101,6 +102,7 @@ function mergeParameters(signatures: readonly ISurfaceSignature[]): ISurfacePara
     const [first] = declared;
     return {
       name: first?.name ?? '',
+      typeText: first === undefined ? '' : renderType(first.type, first.isOptional),
       passing: first?.isRest === true ? ParameterPassing.rest : ParameterPassing.positional,
       isOptional:
         declared.length < signatures.length || declared.some((parameter) => parameter.isOptional),
@@ -121,9 +123,20 @@ function toCallableSymbol(
   kind: SurfaceSymbolKind,
   signatures: readonly ISurfaceSignature[],
 ): ISurfaceSymbol {
-  const parameters = mergeParameters(signatures);
-  const typeText = writeSignatures(signatures);
-  return { path, kind, typeText, isOptional: false, isNullable: false, parameters };
+  const [only] = signatures;
+  return {
+    path,
+    kind,
+    typeText: writeSignatures(signatures),
+    isOptional: false,
+    isNullable: false,
+    parameters: mergeParameters(signatures),
+    returnTypeText:
+      signatures.length === 1 && only !== undefined ? renderType(only.returnType, false) : null,
+    isTypeOnly: false,
+    isProtected: false,
+    owner: null,
+  };
 }
 
 /**
@@ -145,7 +158,18 @@ function toValueSymbol(
 ): ISurfaceSymbol {
   const typeText = type === null ? '' : renderType(type, isOptional);
   const isNullable = type?.isNullable ?? false;
-  return { path, kind, typeText, isOptional, isNullable, parameters: [] };
+  return {
+    path,
+    kind,
+    typeText,
+    isOptional,
+    isNullable,
+    parameters: [],
+    returnTypeText: null,
+    isTypeOnly: false,
+    isProtected: false,
+    owner: null,
+  };
 }
 
 /**
@@ -180,16 +204,18 @@ function writeMemberPath(owner: string, member: ISurfaceMember): string {
  * is its value; a call signature is a `method` named `()` and a construct signature a `method`
  * named `new()`.
  *
- * @param owner - the export's path.
+ * @param owner - the declaration, and the export path its members are listed under.
  * @param member - the member.
- * @returns the symbol.
+ * @returns the symbol, flagged protected when the member is, and owned by `owner`.
  */
-function toMemberSymbol(owner: string, member: ISurfaceMember): ISurfaceSymbol {
-  const path = writeMemberPath(owner, member);
+function toMemberSymbol(owner: ISurfaceOwner, member: ISurfaceMember): ISurfaceSymbol {
+  const path = writeMemberPath(owner.path, member);
   const valueKind = valueMemberKinds.get(member.kind);
-  return valueKind === undefined
-    ? toCallableSymbol(path, SurfaceSymbolKind.method, member.signatures)
-    : toValueSymbol(path, valueKind, member.type, member.isOptional);
+  const symbol =
+    valueKind === undefined
+      ? toCallableSymbol(path, SurfaceSymbolKind.method, member.signatures)
+      : toValueSymbol(path, valueKind, member.type, member.isOptional);
+  return { ...symbol, isProtected: member.isProtected, owner };
 }
 
 /**
@@ -204,9 +230,15 @@ function toExportSymbol(entry: ISurfaceExport): ISurfaceSymbol {
     declarationKinds.find(([declarationKind]) => entry.kinds.includes(declarationKind))?.[1] ??
     SurfaceSymbolKind.variable;
   if (kind === SurfaceSymbolKind.function) {
-    return toCallableSymbol(entry.path, kind, entry.signatures);
+    return {
+      ...toCallableSymbol(entry.path, kind, entry.signatures),
+      isTypeOnly: entry.isTypeOnly,
+    };
   }
-  const symbol = toValueSymbol(entry.path, kind, entry.type, false);
+  const symbol = {
+    ...toValueSymbol(entry.path, kind, entry.type, false),
+    isTypeOnly: entry.isTypeOnly,
+  };
   return entry.type === null ? { ...symbol, typeText: entry.bases.join(', ') } : symbol;
 }
 
@@ -293,7 +325,7 @@ function toSymbols(surface: ISdkSurface): ISurfaceSymbol[] {
     ...surface.exports.flatMap((entry) => [
       ...(entry.isTypeOnly && staticPaths.has(entry.path) ? [] : [toExportSymbol(entry)]),
       ...(owners.has(entry.path) ? entry.members : []).map((member) =>
-        toMemberSymbol(entry.path, member),
+        toMemberSymbol({ declaration: identifyDeclaration(entry), path: entry.path }, member),
       ),
     ]),
     ...surface.resourceMethods.map((method) =>

@@ -12,6 +12,11 @@ export interface ISurfaceParameter {
   name: string;
   /** How a caller passes it: by position, by keyword, or as the rest of the arguments. */
   passing: ParameterPassing;
+  /**
+   * Its type as normalised text, without the rest or optional marker. For an overloaded callable it
+   * is the first overload's that has the position.
+   */
+  typeText: string;
   /** Whether a caller may leave it out: it has a default, or is declared optional. */
   isOptional: boolean;
 }
