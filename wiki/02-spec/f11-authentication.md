@@ -319,6 +319,20 @@ header parameter of that name stays a params field, because the client would not
 With per-endpoint security off, every supplied credential is sent on every request (contract 4),
 so the header stays client-managed on every method.
 
+
+**Note 2026-11-10** (M3 task 235, OD-43). Lifting `duplicateAuthHeader` under per-endpoint
+security is re-owned to F11 (phase 2). This replaces "M3 work" in the M2a status note above, which is
+left as first written; the TypeScript owner table already names F11 (phase 2). Task 222's derived
+auth block holds one scheme, and the reference SDK's two credentials write different headers
+(`X-Api-Key` and `Authorization`). So no evidence shows two schemes that share a header. Two paths
+would still lose a credential silently if the refusal were lifted:
+- A request without `__security`, such as a custom `client.get` or `client.post`, sends every
+  scheme's helper.
+- An alternative that requires two such schemes together sends both.
+
+Lifting the refusal therefore needs a stainlex rule for the request without `__security`, and no
+source supports one (UNCONFIRMED).
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md)

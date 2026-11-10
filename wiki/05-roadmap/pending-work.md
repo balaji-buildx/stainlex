@@ -201,6 +201,9 @@ open names its owner outside M2 here:
   type `x-stainless-only` keeps from TypeScript, refused as `excludedMediaType` or `excludedResponseMediaType`.
   **Dated note, 2026-11-07 (M2b task 86):** not ticked. Both refusals still stand, now owned by `F15 (phase 2)`
   in the TypeScript writer's owner table.
+  **Dated note, 2026-11-10 (M3 task 235):** `x-stainless-param: false` and a string that names nothing are re-owned
+  to F8 (phase 2). Their meaning is cited, but no source shows a TypeScript form, so building one would invent it
+  (see the [F8 page](../02-spec/f08-openapi-extensions.md)).
 - [ ] F10–F19 runtime contract, F20 conformance suite, and F21 complete. That includes the `targets.node`
   alias (R17). **Dated note, 2026-11-06:** "enum output beyond M0's primitive" is stale and ticked off; M1b
   wrote enum output.

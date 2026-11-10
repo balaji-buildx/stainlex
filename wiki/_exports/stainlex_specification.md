@@ -2286,6 +2286,19 @@ skip, are now read there:
 The Cloudflare lint now raises none of the 60; the 14 `OAS/ExtensionMisplaced` Warnings naming the two
 extensions (on operations and Parameter Objects) are unchanged.
 
+
+**Note 2026-11-10** (M3 task 235). `x-stainless-param: false` and a string `x-stainless-param`
+that names nothing are re-owned to F8 (phase 2). This replaces the "F8 (M2)" owner given above,
+which is left as first written. The code already names that owner (`honoured-extensions.constant.ts`,
+`endpoint-shape-report.service.ts`), and each stays `Config/NotYetHonoured`.
+- `false`: the sources give its meaning, "no named params type" (S1;
+  [OpenAPI extensions](../03-stainless-reference/openapi-extensions.md)). None of them shows the
+  TypeScript form. [TypeScript output observed](../03-stainless-reference/typescript-output-observed.md)
+  lists it under "Not observed (UNCONFIRMED)", and raw 09 §11 records that [EX] never showed it.
+  Writing a form would mean inventing an output shape, so it waits for a reference SDK that uses it.
+- A string that names nothing, on a request body sent whole with no other params-object
+  parameter: no source describes it.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md)
@@ -2957,6 +2970,20 @@ other method, one with `security: []` or one whose alternatives name only other 
 header parameter of that name stays a params field, because the client would not send it there.
 With per-endpoint security off, every supplied credential is sent on every request (contract 4),
 so the header stays client-managed on every method.
+
+
+**Note 2026-11-10** (M3 task 235, OD-43). Lifting `duplicateAuthHeader` under per-endpoint
+security is re-owned to F11 (phase 2). This replaces "M3 work" in the M2a status note above, which is
+left as first written; the TypeScript owner table already names F11 (phase 2). Task 222's derived
+auth block holds one scheme, and the reference SDK's two credentials write different headers
+(`X-Api-Key` and `Authorization`). So no evidence shows two schemes that share a header. Two paths
+would still lose a credential silently if the refusal were lifted:
+- A request without `__security`, such as a custom `client.get` or `client.post`, sends every
+  scheme's helper.
+- An alternative that requires two such schemes together sends both.
+
+Lifting the refusal therefore needs a stainlex rule for the request without `__security`, and no
+source supports one (UNCONFIRMED).
 
 ---
 
