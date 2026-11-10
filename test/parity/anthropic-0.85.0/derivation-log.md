@@ -355,3 +355,6 @@ from the reference SDK's `src/client.ts` (`@anthropic-ai/sdk` 0.85.0):
 - **Tally.** The full parity run (no network, local `.cache`) gives 51 passed and 1 skipped, up from 49 and 3:
   `auth-headers` and `api-headers` pass as must-pass `M2` cases. `compile.real-api-resources-tests` still compiles 9
   files with 0 errors. Every other case keeps its status.
+- **Fix round 1 (ruling OM-9, 2026-11-10).** Under per-endpoint security an auth-scheme header is client-managed only
+  on a method whose effective security names the scheme. The derived configs set no `edition`, which stainlex reads as
+  the oldest, so per-endpoint security is off and `x-api-key` stays client-managed on every method, as before.

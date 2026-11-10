@@ -2945,10 +2945,18 @@ the `name` of a valid `apiKey` scheme sent in a header that a client option bind
 `auth.security_scheme` is client-managed, like a `default_headers` key (OD-59): it leaves the
 method's params, signature, tests and README example, and the client sends it. A scheme no option
 binds, an `apiKey` in the query and an `http` scheme's `Authorization` are not covered; the last
-stays open. Under per-endpoint security the header is client-managed on every method, though the
-client sends it only where the operation's security picks the scheme. The rule is UNCONFIRMED
+stays open (owner F11, phase 2). Under per-endpoint security the header is client-managed on every
+method, though the client sends it only where the operation's security picks the scheme. The rule is UNCONFIRMED
 against Stainless. A scheme the config alone defines (`security_schemes`, a name the spec lacks)
 counts, as "Scheme sources" above allows; the derived Anthropic parity config uses that form.
+
+**Note 2026-11-10** (M3 task 222 fix round 1, ruling OM-9). This corrects the note above. Under
+per-endpoint security, an auth-scheme header is client-managed only on a method whose effective
+security (its own `security`, else the root list) names the scheme in some alternative. On any
+other method, one with `security: []` or one whose alternatives name only other schemes, a declared
+header parameter of that name stays a params field, because the client would not send it there.
+With per-endpoint security off, every supplied credential is sent on every request (contract 4),
+so the header stays client-managed on every method.
 
 ---
 
