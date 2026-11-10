@@ -1,0 +1,191 @@
+---
+title: M5 Go plan, tasks 2 (v1) — tasks 457–472, features, driver, seeds and the F23 gates
+version: 1
+status: written 2026-11-10 from the accepted M5 design (ON-16)
+milestone: M5
+---
+
+# M5 Go plan, tasks 2
+
+This page continues the [M5 Go plan](m5-go-plan-v1.md) for **stainlex**, the open-source SDK generator with the full
+functionality of Stainless and native `stainless.yml` migration. The global constraints and review focus on the
+[M5 Python plan](m5-python-plan-v1.md) and the Go-specific constraints and corrections on the main Go page apply to
+every task here.
+
+## Task index
+
+| Task | Size | What | Depends on |
+|---|---|---|---|
+| 457 | M | Uploads, query and path; `escape_html_in_json`; binary and text responses | 450, 455 |
+| 458 | M | Auth; OAuth and idempotency to the contract | 451 |
+| 459 | M | Webhooks, WebSockets and environments, built or refused by 440 | 440, 451 |
+| 460 | M | `GoUnwritableShapeFinder`; the `Go/*` codes; `Config/NotYetHonoured` for six options | 450, 455 |
+| 461 | M | The generated Go conformance driver | 402, 451 |
+| 462 | S | Go exception and divergence data | 401 |
+| 463 | M | Gate: conformance green on v2 at 1.27.3 (`f23-acceptance-1`, v2) | 446–452, 456–462 |
+| 464 | M | Gate: conformance green on v1 at 1.27.3 (`f23-acceptance-1`, v1) | 453–461 |
+| 465 | M | Seeds: the `golang.org/toolchain` modules (1.22.12, 1.24.0) per platform | M4 324 |
+| 466 | M | Generated tests and scripts; `ci.yml`; e2e `go test` against Prism | 463 |
+| 467 | M | README and `api.md` through the profile | 423, 463 |
+| 468 | M | Gates: `f23-acceptance-4` and `f23-acceptance-1 (matrix)` at 1.22 | 463, 464, 465 |
+| 469 | M | Gate: the structural checklists (`f23-acceptance-2`) | 463, 464 |
+| 470 | S | Gate: F20-4, the edition overlay | 463 |
+| 471 | S | Wiki: F23, F20, F4, go-observed note | 463–470 |
+| 472 | S | The M5b lane proof | 471 |
+
+---
+
+## Features
+
+### Task 457: uploads, query and path (M)
+Both surfaces: `File`/`FileParam` and JSON parts in `apiform`; query settings per params struct, comma and brackets
+when no `query_settings` is set (`H build.go:306-307@8dd4897`; design §3.0.3), the configured format otherwise;
+`fmt.Sprintf` paths with the path-parameter error; `escape_html_in_json` through `SetEscapeHTML` (O); binary and text
+responses as `*http.Response`. NDJSON request bodies and path-parameter escaping stay refused (design §5). Tests on
+`uploads`, `uploads-repeat`, `serialisation`, `serialisation-repeat-dots`. Commit: `feat(target-go): uploads, query
+and path`.
+
+### Task 458: auth (M)
+Bearer, header, query and basic schemes as `option.With<Auth>` plus their env vars; OAuth client credentials and
+idempotency written to the F11 and F12 contract (design decision 1: no Go fixture sets `client_settings.idempotency`,
+so the absence is unobserved). Tests on `auth`, `auth-legacy`, `auth-oauth`, `client-core`. Commit:
+`feat(target-go): authentication, OAuth and idempotency`.
+
+### Task 459: webhooks, WebSockets and environments (M)
+By 440's verdicts. Environments are built from the observed `WithEnvironment<Name>` rule (451). Webhooks and
+WebSockets, if refused: `Unsupported/NotYetWritten` (owner "phase 3, re-check on new evidence") and `notWritten` for
+`go` on the 11 `webhooks/*` scenarios and on `streaming/f14-acceptance-5`, `f14-websocket-exchange`,
+`f14-websocket-no-reconnect-1000` and `f14-websocket-header-key`. Tests: the refusal names the feature; the isolation
+audit passes for `go`. Commit: `feat(target-go): webhooks, WebSockets and environments (or their refusal)`.
+
+### Task 460: the unwritable-shape finder (M)
+`go-unwritable-shape-finder.service.ts` (`GoUnwritableShapeFinder`) replaces the skeleton's scope check (as task 326
+landed it). Raise, where the catalogue documents a trigger: `Go/AddedParamsSuffix` (Warning: a model's param type
+gained `Param`), `Go/SchemaVariantTypeNotSupported` (Warning), `Go/NameNotAllowed` (Note; with the refusal of
+correction 5). `Config/NotYetHonoured` (Error once set off its default) for `union_property_getters`,
+`subtle_union_naming`, `remove_params_suffix`, `path_param_encoding`, `x-stainless-nominal`,
+`x-stainless-go-rename-response-model`. Flip `Config/NotYetHonoured` off for the honoured keys of design §3.2 and
+regenerate `node tools/generate-key-ownership.mjs`. Tests: each of the six reports when set; each honoured key changes
+output. Commit: `feat(target-go): the unwritable-shape finder, Go codes and option honouring`.
+
+---
+
+## Driver, data and gates
+
+### Task 461: the generated conformance driver (M)
+`packages/targets/go/src/services/go.conformance-driver.ts` and `go-driver-file.service.ts`: generate `main.go` and
+`calls.go` from the SDK model per fixture and surface, with typed parameter construction and no reflection.
+- `buildVariants`: `v1` with `{}` and `v2` with `{enable_v2: true}`; `runVariants: ['default']`.
+- `prepareCommands`: `go build -o driver[.exe]` with the seeded `GOPROXY`, `GOSUMDB=off`, `GOFLAGS=-mod=mod`,
+  `GOTOOLCHAIN=local`; the run command uses the built-binary `ToolchainKind` member (ON-11).
+- Modes: `await`, `pages` (`GetNextPage`), `iterateAll` (`ListAutoPaging`, `Next`/`Current`), `consumeStream`
+  (`Next`, `Close` on break), `withResponse` (`option.WithResponseInto`), `concurrent` (goroutines), `abortAfterMs`
+  (context cancel), `downloadToFile`.
+- Errors via `errors.As` on `*Error`; a transport error is the connection kind, a deadline the timeout kind.
+- Built-in client options map to `option.With*`; `log_level` has no Go equivalent and is dropped (correction 6);
+  any other unmapped option is a driver error naming it.
+- Tests: the driver for `client-core` passes `gofmtCheck`; `client/f10-acceptance-1-a` passes on both surfaces; an
+  unknown option fails the scenario with its name. Commit: `feat(target-go): the generated conformance driver`.
+
+### Task 462: Go exception and divergence data (S)
+- F20 table rows (`wiki/02-spec/f20-target-contract.md`, the divergence table): Go Retry-After is uncapped in the
+  reproduced vintage (divergence, reproduced; K caps at one minute); Go has no logger (observed absence; divergence,
+  reproduced).
+- `retries/f12-acceptance-3`: a `go` divergence, `editions` all four Go editions, `routes` as the scenario's with the
+  second 429 carrying `retry-after: '61'` (not 120), `expect.gaps` `{from: 0, to: 1, kind: directed, baseMs: 1500}`
+  and `{from: 2, to: 3, kind: directed, baseMs: 61000}` (band −25/+250 ms), `timeoutMs: 90000` (the runner kills at
+  `scenarioTimeoutMs` 60 000).
+- `escapeHatches/f18-acceptance-4`, `f18-log-query-api-key`, `f18-log-oauth-token-request`: a `go` divergence,
+  all four editions, same requests and outcomes, `logs` with `absent` only.
+- Tests: the loader accepts all four; the f12 divergence's gap band is 60 975–61 250 ms. Commit:
+  `test(conformance): the Go divergences (Retry-After, no logger)`.
+
+### Task 463: gate, v2 green (M)
+`test/e2e/m5-go-conformance.e2e.spec.ts`, test **`f23-acceptance-1 (v2, 1.27.3)`**: `stainlex conformance --target go`,
+build variant `v2`, offline. **0 fail**; `pass + divergence` ≥ **101**; `divergence` = 4 (`f12-acceptance-3` and the
+three captureLogs scenarios); `notApplicable` = 4; `notWritten` ≤ 15, each listed. Never add an exception to pass.
+Commit: `test(e2e): Go v2 conformance green`.
+
+### Task 464: gate, v1 green (M)
+Same file, test **`f23-acceptance-1 (v1, 1.27.3)`**, build variant `v1`: **0 fail**; `pass + divergence` ≥ **87**
+(corrected floor; 101 if 440 admitted v1 SSE); `divergence` = 4; `notApplicable` = 4; `notWritten` ≤ 29, each listed.
+Commit: `test(e2e): Go v1 conformance green`.
+
+### Task 465: Go toolchain seeds (M)
+Extend `tools/seed-go-modules.mjs`: `golang.org/toolchain@v0.0.1-go1.22.12.<os>-<arch>` (declared-version runs) and
+`@v0.0.1-go1.24.0.<os>-<arch>` (source of the vendored `encoding/json`) into the file `GOPROXY`, so
+`GOTOOLCHAIN=go1.22.12` runs offline. The cache key gains OS and architecture. Add the `check:matrix` Go legs (1.22.12
+and 1.27.3 × v1 and v2) to task 327's script; their green run is task 468. Tests
+(`tools/seed-offline-caches.spec.ts`): both modules in the plan; the key differs by platform; an offline miss names
+`pnpm seed:go`. Commit: `feat(tools): seed the Go toolchain modules`.
+
+### Task 466: generated tests and scripts (M)
+`go-test-file.service.ts`: `<resource>_test.go`, `usage_test.go`, a fresh `client_test.go` (go-observed "Tests");
+`go-scripts.service.ts`: `scripts/{bootstrap,format,lint,mock,test}` (`format` is `gofmt -s -w`, `lint` is
+`go build ./...`, `mock` is Steady `@stdy/cli@0.22.1` as O); `.github/workflows/ci.yml` with no hosted job;
+`go-package-files.service.ts` writes `go.mod` (443) and no `go.sum`. e2e `test/e2e/m5-go-generated-tests.e2e.spec.ts`:
+`go test ./...` of `client-core` on both surfaces against Prism through `TEST_API_BASE_URL`, 0 failures. Hosted guard
+passes on the output. Commit: `feat(target-go): generated tests, scripts and CI file`.
+
+### Task 467: README and `api.md` (M)
+The Go profile implements task 423's members: the H/K/O section list with the v2-only union sections; `api.md` in the
+Params Types, Response Types and Methods form. Tests: section order per surface; an `api.md` method line on v1 and v2.
+Commit: `feat(target-go): README and api.md through the profile`.
+
+### Task 468: gates, vet/build/gofmt and the 1.22 matrix (M)
+`test/e2e/m5-go-checks.e2e.spec.ts`:
+- **`f23-acceptance-4`**: on every fixture SDK that builds for Go, both surfaces: `go vet ./...` and
+  `go build ./...` exit 0 with empty stderr, and `gofmtCheck` = `[]`.
+- **`f23-acceptance-1 (matrix)`**: `check:matrix` at `GOTOOLCHAIN=go1.22.12` × v1 and v2: 0 fail and the same exception
+  lists as 463/464.
+- Design decision 7 fallback: if v2 does not build at 1.22, set the v2 default directive to the lowest version that
+  passes, record it in a dated F23 note, and re-run.
+
+Commit: `test(e2e): Go vet, build, gofmt and the 1.22 matrix`.
+
+### Task 469: gate, structural checklists (M)
+Test **`f23-acceptance-2`** (`go-surface.acceptance.spec.ts`), retargeted (design §4): v2 against hypeman-go and
+anthropic-go, built from `test/fixtures/config/real/kernel-hypeman-ebac6953` and the Anthropic-spec SDK; v1 against
+OneBusAway and knock, from `OneBusAway-sdk-config` and `knocklabs-docs-7f0146cf`. Assert: the package layout;
+`NewClient` with functional options reading `<PREFIX>_API_KEY`; `*Error` with `DumpRequest`/`DumpResponse`;
+`ListAutoPaging`; `option.WithResponseInto`; per-call `option.*` arguments. Commit: `test(target-go): the F23
+structural checklists`.
+
+### Task 470: gate, F20-4 (S)
+Unit test **`f20-acceptance-4 (go editions)`** (`go-edition.acceptance.spec.ts`): build `client-core` under each of
+`go.2025-10-08`, `go.2026-2-3`, `go.2026-03-10`, `go.2026-04-15` and assert no default timeout is written. Assert, in
+463's run, that `timeouts/f12-acceptance-6` passes for Go unchanged (the per-method timeout fires; `cards.retrieve`
+survives and sends no `x-stainless-timeout`). The "only a stainlex edition adds it" half is re-owned to F3 (design
+decision 5). Commit: `test(target-go): F20 acceptance 4 across the Go editions`.
+
+---
+
+## Wiki and proof
+
+### Task 471: wiki (S)
+Dated sections: F23 corrections (surface selection, the 1.22 default, uncapped Retry-After, no logger, the checklist
+targets, the `"window"` defect, the corrected v1 floor, the unraised `Go/*` codes, the re-owned items of §5); the F20
+divergence rows (462); F4 rows for the two new Go codes; a dated `go-output-observed-v1.md` note correcting UNCONFIRMED
+13 (K and O `field.go` identical once normalised). Commit: `docs(wiki): F23, F20 and F4 after the M5b build`.
+
+### Task 472: M5b lane proof (S)
+A dated "M5b proof" section on [M5 design](m5-design-v1.md): each F23 acceptance line with its test and result, the
+exception and divergence lists per surface, `exceptedRows`, the matrix table, names to confirm. Commit:
+`docs(wiki): the M5b proof`.
+
+---
+
+## Self-review (M5b)
+
+| Design acceptance line | Task |
+|---|---|
+| F23-1 (0 fail on v1 and v2 at 1.22 and 1.27.3) | 463, 464, 468 (`matrix`) |
+| F23-2 (checklists against hypeman-go, anthropic-go, OneBusAway, knock) | 469, 471 |
+| F23-4 (`go vet`, `go build`, `gofmt -l` clean, both surfaces) | 468 |
+| F23-5 (`Go/ModulePathConflict` names both keys) | 443 |
+| F20-4 (edition overlay, `f12-acceptance-6` for Go; second half re-owned) | 470 |
+| Floors (Go v2 ≥ 101; Go v1 ≥ 87, corrected from 92) | 463, 464 |
+| Decision 4 (Retry-After divergence, `routes` and `timeoutMs`) | 401, 462 |
+| Decision 9 (toolchain seeds) | 465 |
+| Decision 10 (no lock files; no `go.sum`) | 466 |
+| §3.2 options (six `NotYetHonoured`) and §5 Go re-owned | 460, 457, 459, 471 |
