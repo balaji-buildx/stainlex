@@ -161,7 +161,7 @@ describe('surface classifier', () => {
         toDifference('models.list', SurfaceDifferenceAspect.resourceMethod, null),
       ],
       rules,
-      new Set(['MessageParam']),
+      { namesWithoutComponent: new Set(['MessageParam']), generatedNames: new Set() },
     );
     expect(rows.map((row) => [row.symbol, row.ruleId, row.differenceClass])).toEqual([
       ['Parsed', 'lib', SurfaceDifferenceClass.phase2],
@@ -169,6 +169,28 @@ describe('surface classifier', () => {
       ['Anthropic.MessageParam#role', null, null],
       ['models.list', 'paging', SurfaceDifferenceClass.fix],
     ]);
+  });
+
+  it('classes an api.md name as config input only when the generated SDK has it nowhere', () => {
+    const generatedOnly: ISurfaceDifference = {
+      ...toDifference(
+        'Anthropic.Params.Tool',
+        SurfaceDifferenceAspect.export,
+        'resources/messages',
+      ),
+      reference: null,
+      generated: 'interface',
+    };
+    const copiedElsewhere = toDifference(
+      'Anthropic.Messages.Tool',
+      SurfaceDifferenceAspect.export,
+      'resources/messages',
+    );
+    const rows = classifySurfaceDifferences([generatedOnly, copiedElsewhere], rules, {
+      namesWithoutComponent: new Set(['Tool']),
+      generatedNames: new Set(['Tool']),
+    });
+    expect(rows.map((row) => row.ruleId)).toEqual([null, null]);
   });
 });
 

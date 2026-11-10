@@ -28,8 +28,9 @@ export interface ISurfaceClassificationRule {
   /** Matches the reference's value, else the generated value. */
   valuePattern?: RegExp;
   /**
-   * Matches when the symbol's last name is one the reference's `api.md` lists but no spec component
-   * names: a name only the real Stainless config gives (the M1 surface cases' `needsRealConfig`).
+   * Matches a name only the real Stainless config gives: the row is absent on the generated side,
+   * its last name is one the reference's `api.md` lists but no spec component names (the M1 surface
+   * cases' `needsRealConfig`), and the generated SDK exports that name nowhere.
    */
   isApiMdNameWithoutComponent?: boolean;
 }

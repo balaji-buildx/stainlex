@@ -5360,8 +5360,8 @@
     "reference": "interface",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.CodeExecutionTool20250825",
@@ -5369,8 +5369,8 @@
     "reference": "interface",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.CodeExecutionTool20260120",
@@ -5378,8 +5378,8 @@
     "reference": "interface",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.CodeExecutionToolResultBlock",
@@ -5711,8 +5711,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.ContentBlock.ResponseTextBlock",
@@ -5873,8 +5873,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.ContentBlock.ResponseWebFetchToolResultBlock",
@@ -5927,8 +5927,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.ContentBlock.ResponseWebSearchToolResultBlock",
@@ -5954,8 +5954,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.ContentBlock.ResponseWebSearchToolResultBlock.UnionVariant1",
@@ -6260,8 +6260,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.ContentBlockStartEvent.ResponseTextBlock",
@@ -6422,8 +6422,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.ContentBlockStartEvent.ResponseWebFetchToolResultBlock",
@@ -6476,8 +6476,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.ContentBlockStartEvent.ResponseWebSearchToolResultBlock",
@@ -6503,8 +6503,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.ContentBlockStartEvent.ResponseWebSearchToolResultBlock.UnionVariant1",
@@ -6620,8 +6620,8 @@
     "reference": "interface",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCountTokensParams",
@@ -6683,8 +6683,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCountTokensParams.CodeExecutionTool20250825",
@@ -6692,8 +6692,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCountTokensParams.CodeExecutionTool20260120",
@@ -6701,8 +6701,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCountTokensParams.MemoryTool20250818",
@@ -6710,8 +6710,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCountTokensParams.Message",
@@ -6944,8 +6944,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCountTokensParams.Message.RequestTextBlock",
@@ -7277,8 +7277,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCountTokensParams.Message.RequestWebFetchToolResultBlock",
@@ -7331,8 +7331,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCountTokensParams.Message.RequestWebSearchToolResultBlock",
@@ -7358,8 +7358,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCountTokensParams.Message.RequestWebSearchToolResultBlock.WebSearchToolResultBlockItem",
@@ -7412,8 +7412,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCountTokensParams.UnionVariant1",
@@ -7475,8 +7475,8 @@
     "reference": null,
     "generated": "interface namespace",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCountTokensParams.WebFetchTool20250910.Citations",
@@ -7493,8 +7493,8 @@
     "reference": null,
     "generated": "interface namespace",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCountTokensParams.WebFetchTool20260209.Citations",
@@ -7511,8 +7511,8 @@
     "reference": null,
     "generated": "interface namespace",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCountTokensParams.WebFetchTool20260309.Citations",
@@ -7529,8 +7529,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCountTokensParams.WebSearchTool20260209",
@@ -7538,8 +7538,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCountTokensResponse",
@@ -7583,8 +7583,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCreateParams.CodeExecutionTool20250825",
@@ -7592,8 +7592,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCreateParams.CodeExecutionTool20260120",
@@ -7601,8 +7601,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCreateParams.MemoryTool20250818",
@@ -7610,8 +7610,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCreateParams.Message",
@@ -7844,8 +7844,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCreateParams.Message.RequestTextBlock",
@@ -8177,8 +8177,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCreateParams.Message.RequestWebFetchToolResultBlock",
@@ -8231,8 +8231,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCreateParams.Message.RequestWebSearchToolResultBlock",
@@ -8258,8 +8258,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCreateParams.Message.RequestWebSearchToolResultBlock.WebSearchToolResultBlockItem",
@@ -8330,8 +8330,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCreateParams.UnionVariant1",
@@ -8393,8 +8393,8 @@
     "reference": null,
     "generated": "interface namespace",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCreateParams.WebFetchTool20250910.Citations",
@@ -8411,8 +8411,8 @@
     "reference": null,
     "generated": "interface namespace",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCreateParams.WebFetchTool20260209.Citations",
@@ -8429,8 +8429,8 @@
     "reference": null,
     "generated": "interface namespace",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCreateParams.WebFetchTool20260309.Citations",
@@ -8447,8 +8447,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCreateParams.WebSearchTool20260209",
@@ -8456,8 +8456,8 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.MessageCreateParamsBase",
@@ -9023,8 +9023,8 @@
     "reference": "interface",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.Messages.CodeExecutionTool20250825",
@@ -9032,8 +9032,8 @@
     "reference": "interface",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.Messages.CodeExecutionTool20260120",
@@ -9041,8 +9041,8 @@
     "reference": "interface",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.Messages.CodeExecutionToolResultBlock",
@@ -9221,8 +9221,8 @@
     "reference": "interface",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.Messages.MessageBatch",
@@ -9482,8 +9482,8 @@
     "reference": "interface",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.Messages.ServerToolCallerParam",
@@ -9761,8 +9761,8 @@
     "reference": "interface",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.Messages.ToolSearchToolResultBlock",
@@ -9905,8 +9905,8 @@
     "reference": "interface",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.Messages.WebFetchTool20260209",
@@ -9914,8 +9914,8 @@
     "reference": "interface",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.Messages.WebFetchTool20260309",
@@ -9923,8 +9923,8 @@
     "reference": "interface",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.Messages.WebFetchToolResultBlock",
@@ -9995,8 +9995,8 @@
     "reference": "interface namespace",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.Messages.WebSearchTool20250305.UserLocation",
@@ -10013,8 +10013,8 @@
     "reference": "interface namespace",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.Messages.WebSearchTool20260209.UserLocation",
@@ -10391,8 +10391,8 @@
     "reference": "interface",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.ServerToolCallerParam",
@@ -10679,8 +10679,8 @@
     "reference": "interface",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.ToolSearchToolResultBlock",
@@ -10823,8 +10823,8 @@
     "reference": "interface",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.WebFetchTool20260209",
@@ -10832,8 +10832,8 @@
     "reference": "interface",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.WebFetchTool20260309",
@@ -10841,8 +10841,8 @@
     "reference": "interface",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.WebFetchToolResultBlock",
@@ -10913,8 +10913,8 @@
     "reference": "interface namespace",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.WebSearchTool20260209",
@@ -10922,8 +10922,8 @@
     "reference": "interface namespace",
     "generated": null,
     "module": "resources/messages/messages",
-    "ruleId": "api-md-name-without-component",
-    "differenceClass": "configInput"
+    "ruleId": "resource-type-naming",
+    "differenceClass": "fix"
   },
   {
     "symbol": "Anthropic.WebSearchToolRequestError",
