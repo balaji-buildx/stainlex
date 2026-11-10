@@ -124,6 +124,14 @@ file-name suffixes and unsatisfied `//go:build` lines (`ignore` included) are le
 so an API declared only on another platform is not in the surface. Two declarations of one name that remain raise
 `Breaking/SurfaceUnreadable` naming the second file.
 
+**Note, 2026-11-11 (M6 task 540, ruling ON-34).** The Go compatibility rules apply ON-29 only where a struct's shape
+shows it is input: a new required field is `breaking` on a params struct (one whose fields in the head include a
+`param.Field[`, a `param.Opt[` or a field the reader marked optional through `omitzero`/`omitempty`) and `additive` on
+any other struct, since a response struct carries plain `json` tags and would otherwise flag every release. This
+supersedes the task brief's "a new struct field is additive" for required fields on params structs. Residual cost: a
+params struct with no wrapper or optional field at all is judged as a response struct. Stainlex-own and UNCONFIRMED
+against Stainless. A new optional field stays additive on every struct.
+
 ---
 
 **Depends on:** [F20](f20-target-contract.md), [F35](f35-tests-and-mock-server.md)

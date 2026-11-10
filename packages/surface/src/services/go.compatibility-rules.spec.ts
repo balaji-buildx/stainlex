@@ -1,3 +1,5 @@
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { IToolchain } from '@stainlex/writer-kit';
@@ -54,8 +56,13 @@ describe('GoCompatibilityRules on the go-rules fixtures read by the Go reader', 
     expect(verdictAt('Widget#Note')).toBe(CompatibilityVerdict.additive);
   });
 
-  it('judges a new required field breaking (ON-29)', () => {
+  it('judges a new required field of a params struct breaking (ON-34)', () => {
     expect(verdictAt('Widget#Code')).toBe(CompatibilityVerdict.breaking);
+    expect(verdictAt('V1Params#Org')).toBe(CompatibilityVerdict.breaking);
+  });
+
+  it('judges a new required field of a response struct additive (ON-34, over the brief)', () => {
+    expect(verdictAt('Report#Score')).toBe(CompatibilityVerdict.additive);
   });
 
   it('judges a removed field breaking', () => {
@@ -90,5 +97,123 @@ describe('GoCompatibilityRules on the go-rules fixtures read by the Go reader', 
 
   it('marks the classification breaking', () => {
     expect(classification.isBreaking).toBe(true);
+  });
+});
+
+const referenceCache = join(
+  import.meta.dirname,
+  '..',
+  '..',
+  '..',
+  '..',
+  'test',
+  'reference',
+  '.cache',
+);
+
+/** One field inserted at the top of a real struct of a pinned SDK. */
+interface IAddedFieldCase {
+  /** The SDK's directory in the reference cache. */
+  cacheDirectory: string;
+  /** The Go file that declares the struct, relative to the SDK. */
+  file: string;
+  /** The struct's name. */
+  structName: string;
+  /** The field's declaration, starting with its name. */
+  fieldLine: string;
+}
+
+/** How many changes each SDK showed against itself, one entry per classification. */
+const selfChanges: number[] = [];
+
+/**
+ * Copies a pinned SDK and inserts one field as the first of a struct, the way a regeneration adds one.
+ *
+ * @param added - the field and where it goes.
+ * @returns the copy's directory.
+ */
+function copyWithField(added: IAddedFieldCase): string {
+  const copy = join(mkdtempSync(join(tmpdir(), 'stainlex-go-rules-')), 'sdk');
+  cpSync(join(referenceCache, added.cacheDirectory), copy, { recursive: true });
+  const path = join(copy, added.file);
+  const header = `type ${added.structName} struct {\n`;
+  const source = readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
+  writeFileSync(path, source.replace(header, `${header}\t${added.fieldLine}\n`));
+  return copy;
+}
+
+/**
+ * Classifies a pinned SDK against a copy of it with one field added, and records its self-classification.
+ *
+ * @param added - the field and where it goes.
+ * @returns the verdict of the added field.
+ */
+async function classifyAddedField(
+  added: IAddedFieldCase,
+): Promise<CompatibilityVerdict | undefined> {
+  const base = await reader.read(join(referenceCache, added.cacheDirectory));
+  const head = await reader.read(copyWithField(added));
+  selfChanges.push(classifier.classify(base, base).changes.length);
+  const fieldPath = `${added.structName}#${added.fieldLine.split(' ')[0]}`;
+  return classifier.classify(base, head).changes.find(({ change }) => change.path === fieldPath)
+    ?.verdict;
+}
+
+const knock = 'knock-go-1.5.0-source';
+const hypeman = 'hypeman-go-0.21.0-source';
+const responseFields: IAddedFieldCase[] = [
+  {
+    cacheDirectory: knock,
+    file: 'audience.go',
+    structName: 'AudienceMember',
+    fieldLine: 'Zzz string `json:"zzz,required"`',
+  },
+  {
+    cacheDirectory: hypeman,
+    file: 'instance.go',
+    structName: 'Instance',
+    fieldLine: 'Zzz string `json:"zzz" api:"required"`',
+  },
+];
+const paramsFields: IAddedFieldCase[] = [
+  {
+    cacheDirectory: knock,
+    file: 'audience.go',
+    structName: 'AudienceAddMembersParams',
+    fieldLine: 'Zzz param.Field[string] `json:"zzz,required"`',
+  },
+  {
+    cacheDirectory: hypeman,
+    file: 'instance.go',
+    structName: 'InstanceLogsParams',
+    fieldLine: 'Zzz string `query:"zzz"`',
+  },
+  {
+    cacheDirectory: hypeman,
+    file: 'instance.go',
+    structName: 'InstanceLogsParams',
+    fieldLine: 'Yyy param.Opt[bool] `query:"yyy,omitzero" json:"-"`',
+  },
+];
+
+describe('GoCompatibilityRules on the pinned reference SDKs with one field appended (ON-34)', () => {
+  it('judges a field of a real response struct additive', async () => {
+    expect(await Promise.all(responseFields.map(classifyAddedField))).toEqual([
+      CompatibilityVerdict.additive,
+      CompatibilityVerdict.additive,
+    ]);
+  }, 600_000);
+
+  it('judges a required field of a real params struct breaking, an optional one additive', async () => {
+    expect(await Promise.all(paramsFields.map(classifyAddedField))).toEqual([
+      CompatibilityVerdict.breaking,
+      CompatibilityVerdict.breaking,
+      CompatibilityVerdict.additive,
+    ]);
+  }, 600_000);
+
+  it('finds no change when an SDK is classified against itself', () => {
+    expect(selfChanges.length).toBeGreaterThan(0);
+    expect(selfChanges.every((count) => count === 0)).toBe(true);
   });
 });

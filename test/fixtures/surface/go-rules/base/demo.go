@@ -40,3 +40,13 @@ func Rename(ctx string) error { return nil }
 
 // LimitMax is a constant.
 const LimitMax = 10
+
+// Report is a response struct: plain json tags, no wrappers.
+type Report struct {
+	ID string `json:"id"`
+}
+
+// V1Params is a v1 params struct.
+type V1Params struct {
+	User param.Field[string] `json:"user,required"`
+}

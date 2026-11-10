@@ -49,3 +49,15 @@ func Create() error { return nil }
 
 // LimitMax is a constant.
 const LimitMax = 20
+
+// Report is a response struct: plain json tags, no wrappers.
+type Report struct {
+	ID    string `json:"id"`
+	Score int64  `json:"score"`
+}
+
+// V1Params is a v1 params struct.
+type V1Params struct {
+	User param.Field[string] `json:"user,required"`
+	Org  param.Field[string] `json:"org,required"`
+}
