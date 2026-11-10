@@ -1,7 +1,20 @@
-import { existsSync, realpathSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 
+import { referenceLinkLimits } from '../constants/reference-link-limits.constant.js';
+import { ReferenceEntryKind } from '../enums/reference-entry-kind.enum.js';
 import type { IReferenceBoundary } from '../interfaces/i-reference-boundary.js';
+import type { IReferenceLinkRedirect } from '../interfaces/i-reference-link-redirect.js';
+import type { IReferenceWalk } from '../interfaces/i-reference-walk.js';
+import type { IReferenceFileSystem } from '../ports/reference-file-system.port.js';
+import { NodeReferenceFileSystem } from './node.reference-file-system.js';
+
+/** Splits a path into components on either separator on Windows, on `/` elsewhere. */
+const componentSeparator = sep === '\\' ? /[\\/]+/ : /\/+/;
+
+/** Splits a path into its non-empty components. */
+function splitComponents(path: string): string[] {
+  return path.split(componentSeparator).filter((component) => component !== '');
+}
 
 /**
  * Names local files by identity and keeps a spec's local `$ref`s inside the directory it may read
@@ -17,11 +30,16 @@ import type { IReferenceBoundary } from '../interfaces/i-reference-boundary.js';
  * A target is judged twice. First lexically, with no file system call at all: a path that `..`
  * climbs out of the boundary, an absolute path elsewhere, another drive, and a UNC (`//host/share`)
  * or `\\?\` path are refused before anything touches them, so a refusal never opens an SMB
- * connection to a host the spec chose. Only a target that is lexically inside is then judged on its
- * real path, which catches a symbolic link leading out; a target that does not exist is judged by
- * its nearest existing ancestor, so the finding never says whether a file outside exists.
+ * connection to a host the spec chose. Only a target that is lexically inside is then walked from
+ * the boundary down, one component at a time, and each link met on the way (a symbolic link or a
+ * Windows junction, even one committed to the repository) is read one hop only and judged
+ * lexically before it is followed: a link to a UNC share, another drive or anywhere outside the
+ * boundary is refused without a `realpath` ever touching it. A target that does not exist is
+ * judged by the part that does, so the finding never says whether a file outside exists.
  */
 export class ReferenceBoundaryService {
+  constructor(private readonly fileSystem: IReferenceFileSystem = new NodeReferenceFileSystem()) {}
+
   /**
    * Finds the directory a root spec's local `$ref`s are confined to.
    *
@@ -30,10 +48,10 @@ export class ReferenceBoundaryService {
    */
   findBoundary(rootPath: string): IReferenceBoundary {
     const lexicalSpecDirectory = dirname(resolve(rootPath));
-    const specDirectory = realpathSync.native(lexicalSpecDirectory);
+    const specDirectory = this.fileSystem.realPath(lexicalSpecDirectory);
     let directory = specDirectory;
     let lexicalDirectory = lexicalSpecDirectory;
-    while (!existsSync(join(directory, '.git'))) {
+    while (!this.fileSystem.exists(join(directory, '.git'))) {
       const parent = dirname(directory);
       if (parent === directory) {
         return this.toBoundary(specDirectory, lexicalSpecDirectory, false);
@@ -46,7 +64,7 @@ export class ReferenceBoundaryService {
 
   /**
    * Whether a local file lies inside a boundary: lexically first, with no file system call, then,
-   * only for a target lexically inside, on its real path.
+   * only for a target lexically inside, link by link from the boundary down.
    *
    * @param boundary - the root spec's boundary.
    * @param path - the file, which need not exist.
@@ -54,11 +72,12 @@ export class ReferenceBoundaryService {
    */
   contains(boundary: IReferenceBoundary, path: string): boolean {
     const target = this.toComparablePath(resolve(path));
-    const isLexicallyInside =
-      this.isWithin(boundary.lexicalDirectory, target) || this.isWithin(boundary.directory, target);
+    const start = [boundary.lexicalDirectory, boundary.directory].find((directory) =>
+      this.isWithin(directory, target),
+    );
     return (
-      isLexicallyInside &&
-      this.isWithin(boundary.directory, this.toComparablePath(this.resolveRealPath(resolve(path))))
+      start !== undefined &&
+      this.walkWithinBoundary(boundary, splitComponents(relative(start, target)))
     );
   }
 
@@ -69,19 +88,103 @@ export class ReferenceBoundaryService {
    * @returns its real path, lower-cased on Windows.
    */
   toLocalFileKey(path: string): string {
-    return this.toComparablePath(realpathSync.native(path));
+    return this.toComparablePath(this.fileSystem.realPath(path));
   }
 
   /**
-   * Resolves symbolic links in a path whose tail may not exist: the real path of its nearest
-   * existing ancestor, with the rest of the path appended.
+   * Follows path components from the boundary's real directory, reading each link one hop only
+   * and refusing the first step that leaves the boundary.
+   *
+   * @param boundary - the root spec's boundary.
+   * @param components - the target's components below a directory that is the boundary.
+   * @returns `false` when a step, a link target or a loop of links leaves the boundary.
    */
-  private resolveRealPath(path: string): string {
-    if (existsSync(path)) {
-      return realpathSync.native(path);
+  private walkWithinBoundary(boundary: IReferenceBoundary, components: readonly string[]): boolean {
+    const walk: IReferenceWalk = {
+      directory: boundary.directory,
+      pending: [...components],
+      hops: 0,
+      isInside: true,
+    };
+    while (walk.pending.length > 0) {
+      this.advanceWalk(boundary, walk);
     }
-    const parent = dirname(path);
-    return parent === path ? path : join(this.resolveRealPath(parent), basename(path));
+    return walk.isInside;
+  }
+
+  /**
+   * Takes one step of a walk: into a directory, across a link, or to a verdict. A step outside the
+   * boundary, a link that leaves it, too many links, or a missing entry (judged by the tail that
+   * would follow it) ends the walk.
+   */
+  private advanceWalk(boundary: IReferenceBoundary, walk: IReferenceWalk): void {
+    const next = this.stepInto(walk.directory, walk.pending.shift() ?? '');
+    walk.isInside = this.isInside(boundary, next);
+    const kind = walk.isInside ? this.fileSystem.classify(next) : null;
+    if (kind === ReferenceEntryKind.link) {
+      this.followLink(boundary, walk, next);
+    } else if (kind === ReferenceEntryKind.other) {
+      walk.directory = next;
+    } else if (kind === ReferenceEntryKind.missing) {
+      walk.isInside = this.isInside(boundary, resolve(next, ...walk.pending));
+      walk.pending.length = 0;
+    }
+    if (!walk.isInside) {
+      walk.pending.length = 0;
+    }
+  }
+
+  /** Crosses one link: the walk continues from where the link points, or is refused. */
+  private followLink(boundary: IReferenceBoundary, walk: IReferenceWalk, linkPath: string): void {
+    walk.hops += 1;
+    const redirect =
+      walk.hops > referenceLinkLimits.maxHops ? null : this.redirectLink(boundary, linkPath);
+    if (redirect === null) {
+      walk.isInside = false;
+      return;
+    }
+    walk.directory = redirect.directory;
+    walk.pending.unshift(...redirect.components);
+  }
+
+  /** Whether a path, spelled as given, is the boundary directory or below it. */
+  private isInside(boundary: IReferenceBoundary, path: string): boolean {
+    return this.isWithin(boundary.directory, this.toComparablePath(path));
+  }
+
+  /** Steps from a real directory into one path component; `..` is its real parent. */
+  private stepInto(directory: string, component: string): string {
+    if (component === '..') {
+      return dirname(directory);
+    }
+    return component === '.' ? directory : join(directory, component);
+  }
+
+  /**
+   * Reads one link and judges its target lexically before anything follows it.
+   *
+   * @param boundary - the root spec's boundary.
+   * @param linkPath - a link, at a real path inside the boundary.
+   * @returns where the walk continues, or `null` for a target that leaves the boundary: a UNC or
+   *   `\\?\` path, another drive, a path elsewhere, or an absolute path that climbs with `..`
+   *   (which a lexical reading cannot place).
+   */
+  private redirectLink(
+    boundary: IReferenceBoundary,
+    linkPath: string,
+  ): IReferenceLinkRedirect | null {
+    const linkTarget = this.fileSystem.readLink(linkPath);
+    if (parse(linkTarget).root === '') {
+      return { directory: dirname(linkPath), components: splitComponents(linkTarget) };
+    }
+    const target = this.toComparablePath(resolve(linkTarget));
+    if (splitComponents(linkTarget).includes('..') || !this.isWithin(boundary.directory, target)) {
+      return null;
+    }
+    return {
+      directory: boundary.directory,
+      components: splitComponents(relative(boundary.directory, target)),
+    };
   }
 
   /**
