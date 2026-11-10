@@ -343,6 +343,7 @@ Moved here from §0 at the M1b final review (row 58). Each names its owner.
 ---
 
 ## 4. Phase 2 — Python, Go and migration (v1.0 part 2)
+
 The M5 build rows, the phase 3 re-check list and the M4 ticks are on [pending work: phase 2](pending-work-phase-2.md).
 - [ ] F22 Python and F23 Go. The Go fields are carried model-only today (D31), and the per-target naming hook
   from M1b must exist first.

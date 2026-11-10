@@ -50,15 +50,17 @@ are the reserved pool for what task 490 admits.
 - [ ] F15 multipart `encoding.<part>.contentType`: an `application/json` part is sent as one JSON part (CF-PY
   `scripts.py:268,629`; task 413).
 - [ ] F19 default query `style` and `explode`: Python's base default is repeat with brackets in all four SDKs read
-  (CF-PY `_qs.py:26-27`), which contradicts the docs and is UNCONFIRMED. Settled per language in the Python writer
-  (tasks 405 and 432).
+  (CF-PY `_qs.py:26-27`), which contradicts the docs and is UNCONFIRMED. Settled per language in the Python writer:
+  task 405 (the `_qs` runtime, all four array formats), task 411 (the `_client` default, where the `qs` default is set)
+  and task 432 (the F22 wiki corrections).
 
 ### M5b, Go (F23)
 
 - [ ] F15 multipart `encoding.<part>.contentType`: Go sends an `application/json` part as one JSON part (CF-GO
   `internal/apiform/encoder.go:32-35,178-230`; v2 multipart, task 449).
 - [ ] F19 default query `style` and `explode`: the v1 enum zero value is comma (LI-GO and OA-GO
-  `internal/apiquery/query.go`). Settled in the Go writer.
+  `internal/apiquery/query.go`). Settled in the Go writer: task 453 (the v1 `apiquery` runtime) and task 457 (query settings per struct, comma and
+  brackets by default).
 
 ### M5c, TypeScript carry-over
 
@@ -86,7 +88,7 @@ at the start of phase 3, together with build vs buy.
 - [ ] F7 `param_model` and `force_params_generation`: no source.
 - [ ] F21 `nullable-model-alias` (3) and `resource-namespace-omits-model` (2): observed with no rule.
 - [ ] F8 `x-stainless-param: false`: no source.
-- [ ] F11 `duplicateAuthHeader`: the openai-node file read (b7fe31a0) is a Castiron file, so the provenance check failed.
+- [ ] F11 `duplicateAuthHeader` (an addition to design §5, from task 308's provenance result): the openai-node file read (b7fe31a0) is a Castiron file, so the provenance check failed.
   A lead only: v7.0.0 (cf810ed5) carries the Stainless banner and `options.__security ?? { bearerAuth: true }`. M5c task
   490 re-reads it under the full rule.
 - [ ] F11 an `http` scheme's `Authorization` as a client-managed header: partial, omit-by-null and override-by-header only.
@@ -98,7 +100,7 @@ at the start of phase 3, together with build vs buy.
 - [ ] F15 a file inside a declared model: no source. The refusal stays.
 - [ ] F15 Go NDJSON request bodies: Go sends multipart, which is UNCONFIRMED as intended.
 - [ ] `readme.example_types`: no source.
-- [ ] Owned by M5 and re-owned in its [design](../07-implementation/phase-2/m5-design-v1.md) §5: Python
+- [ ] Deviation from the M4 design §5 list: these are re-owned in the [M5 design](../07-implementation/phase-2/m5-design-v1.md) §5, not M4's. Python
   `use_eager_iterables`, the idempotency-header configuration shape, offset and page-number page names beyond the
   configured-scheme rule, and Python webhooks and WebSockets unless task 400 finds them; Go WebSockets, webhooks,
   environments beyond `WithEnvironment<Name>`, v1 SSE streaming, `code_style: v2_migration`, the six `NotYetHonoured`
