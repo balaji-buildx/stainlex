@@ -119,3 +119,12 @@ methods, are pinned for the surface-diff tests: `anthropic-sdk-typescript-0.32.1
 `anthropic-sdk-go-0.2.0-alpha.5` and `openai-python-1.65.0`, each under `test/reference/`. They hold `api.md`,
 `.stats.yml` where present and `scripts/` only. The breaks and their evidence are in
 [breaking-change workflows observed](breaking-change-observed-v1.md), section 6.
+
+---
+
+## Dated append, 2026-11-10 (M7 task 600)
+
+This page is superseded by [reference SDKs v2](reference-sdks-v2.md), which adds three TypeScript pins, the
+public-branch check and the real hypeman revisions. Shortfall recorded under controller ruling ON-12: after the task
+600 search, tier A (both hashes verified) stands at TypeScript 3, Python 1 (isaacus-python) and Go 1 (hypeman-go).
+The Anthropic fixtures are tier B and not counted. The candidates rejected, and why, are in v2 §3.

@@ -1,0 +1,178 @@
+[
+  {
+    "commit": "3d55a71b4ba24e8f0328637a372de041fc55ac6f",
+    "committedAt": "2026-07-29T17:15:31Z",
+    "configMd5": "6c3d12df98dffe34327778fe148a9556",
+    "configSha256": "6fdf6b5cd52c7b61f44c4da3095cfd485211838e12120203b86737110a60c4e0",
+    "specMd5": "dcaf246a5139bc05a0167bc42895113d",
+    "specSha256": "b4642bb950dc26694da29a7aa019cb6dfc272f1ff7f40f68bc35856a7cea3863"
+  },
+  {
+    "commit": "af39e062dc1409b1b98ccc64500fee7562958135",
+    "committedAt": "2026-08-05T14:35:44Z",
+    "configMd5": "5e57432e33cec2a8e17b17f88a42ddf5",
+    "configSha256": "9162a2033b6378a7477fe2bec8dbdd467dc9760fe8c4ca5a2879a38c67625f93",
+    "specMd5": "e7d333392ace46c0aa2809f8eb8ba5f5",
+    "specSha256": "81f56ccf05d825fdcd4181d3571465039d6f01f01f412872c976ece78c3a96e8"
+  },
+  {
+    "commit": "c02362221b227ddec91cfab0e7d169382b532cab",
+    "committedAt": "2026-08-05T14:35:45Z",
+    "configMd5": "5e57432e33cec2a8e17b17f88a42ddf5",
+    "configSha256": "9162a2033b6378a7477fe2bec8dbdd467dc9760fe8c4ca5a2879a38c67625f93",
+    "specMd5": "ccc1c22fe2287daa81730416de40f627",
+    "specSha256": "95f527cbabb66509000aa6c7754d6539970b201cd85a2bda8604b2b3ec8dbf4c"
+  },
+  {
+    "commit": "5668edbc0798fdff0f69c7de4158862c356896be",
+    "committedAt": "2026-08-05T16:41:19Z",
+    "configMd5": "f605525585303007f23c27d3d4d719e3",
+    "configSha256": "2fb901bebf2244be4243f2138c5753f80a36b000d727a0c4fd6b8fa066d7708f",
+    "specMd5": "33da8d5c02bb91f50ddd7a43610bd59e",
+    "specSha256": "d4b2756d7a3de5bb6ed90f722c086bbe49bd4fcb2eb20d1b5462a04ce805e993"
+  },
+  {
+    "commit": "07d2c6aa7a396ffb2d4dc47ca650181825aa7180",
+    "committedAt": "2026-08-06T00:36:12Z",
+    "configMd5": "9125eb22cb4c73bf2a4e74f30ffeab50",
+    "configSha256": "17c5ea58573e72877bdfa91cc1c517f2810d676a05b0696ed28845e39a892848",
+    "specMd5": "33da8d5c02bb91f50ddd7a43610bd59e",
+    "specSha256": "d4b2756d7a3de5bb6ed90f722c086bbe49bd4fcb2eb20d1b5462a04ce805e993"
+  },
+  {
+    "commit": "6f58001847d903749382b65ea349716235267c47",
+    "committedAt": "2026-08-10T15:22:13Z",
+    "configMd5": "9125eb22cb4c73bf2a4e74f30ffeab50",
+    "configSha256": "17c5ea58573e72877bdfa91cc1c517f2810d676a05b0696ed28845e39a892848",
+    "specMd5": "faa97acc6d6f13dc1cc47f54056db442",
+    "specSha256": "f2f9afc0905fb6d497f4a9a2123460334e8beb103dea5d9b08ce8d01bbca291c"
+  },
+  {
+    "commit": "b7c500bc7f648ce8f2abc8c6193ee83305501dd4",
+    "committedAt": "2026-08-10T20:05:15Z",
+    "configMd5": "9125eb22cb4c73bf2a4e74f30ffeab50",
+    "configSha256": "17c5ea58573e72877bdfa91cc1c517f2810d676a05b0696ed28845e39a892848",
+    "specMd5": "1fced2594cedcda78ac310db14e61f15",
+    "specSha256": "f0d47f14728f152bbd10b9b0216eecabdad58fcc4ddf7803753b8dcbe273d2c2"
+  },
+  {
+    "commit": "784e41294529793e6216708744c304837193b619",
+    "committedAt": "2026-08-11T18:47:48Z",
+    "configMd5": "ee536b54c5990aa80d0c976542c54b51",
+    "configSha256": "2030d4e8500e899676bddfe58ee8cba75fc822e8f7bfdb9dbe2005e3221e033f",
+    "specMd5": "642e0f06df8993e5a5cfcf2a5c1a2d46",
+    "specSha256": "2a69e739d88f6fe9154d97432da4b445b9b27a46a564903e6183bdfd8aa02548"
+  },
+  {
+    "commit": "a93bcbca8f0467b3a5b05eebd7d59e909c2bb036",
+    "committedAt": "2026-08-13T15:22:44Z",
+    "configMd5": "ee536b54c5990aa80d0c976542c54b51",
+    "configSha256": "2030d4e8500e899676bddfe58ee8cba75fc822e8f7bfdb9dbe2005e3221e033f",
+    "specMd5": "ff143be503cddc469e31f6af88b0d67e",
+    "specSha256": "bc3a919b976e2783153a74aae48eac9ab6217217b891f4850e8e4398a73d52fb"
+  },
+  {
+    "commit": "de9552689b15a320e875db3505f71e22818b269f",
+    "committedAt": "2026-08-17T12:58:18Z",
+    "configMd5": "6c5ca8dbb79e2675dce9847cd843958e",
+    "configSha256": "825126f5903984805b6dc9e64bf709c06e88e4d01b87a6db908f3ffeea344316",
+    "specMd5": "ff143be503cddc469e31f6af88b0d67e",
+    "specSha256": "bc3a919b976e2783153a74aae48eac9ab6217217b891f4850e8e4398a73d52fb"
+  },
+  {
+    "commit": "5d9eff09dd499e26c10f8b7acc417ba4b9a13ec4",
+    "committedAt": "2026-08-17T16:32:17Z",
+    "configMd5": "15a07d19bb7d854a690310356aeb0bcf",
+    "configSha256": "8c20d6fcab4fc63aed7432d11dbd080327e659cbf7cc8916da42c7dc60e3c8d6",
+    "specMd5": "3958e4a2d109368f9f4cf9161b2deb0d",
+    "specSha256": "3525104de5fdd9cc2ba369c5dc366bd682ea021d0e5a833bae917a7a92ed0571"
+  },
+  {
+    "commit": "f4aadddcb5e4c059cea6a2aed74cf7ba4d0a73e2",
+    "committedAt": "2026-08-17T20:21:20Z",
+    "configMd5": "55e15f6f4434f60e2079d741012d0756",
+    "configSha256": "8b99ca2a943def837f0c69e9ae03f498c5aead5573be57e8facb546b5462ba36",
+    "specMd5": "3958e4a2d109368f9f4cf9161b2deb0d",
+    "specSha256": "3525104de5fdd9cc2ba369c5dc366bd682ea021d0e5a833bae917a7a92ed0571"
+  },
+  {
+    "commit": "6213d9f332583986d159a4b2a561b7d474798be5",
+    "committedAt": "2026-08-21T18:37:21Z",
+    "configMd5": "55e15f6f4434f60e2079d741012d0756",
+    "configSha256": "8b99ca2a943def837f0c69e9ae03f498c5aead5573be57e8facb546b5462ba36",
+    "specMd5": "0f15511e31a6c8409d63a2d276921431",
+    "specSha256": "b00eacfe26b2fc06168a065e70af0f001b1c0980ec112674293af94c6ccbb534"
+  },
+  {
+    "commit": "ffa0357f344f4c260a9d1c21543caa7aa2c61a88",
+    "committedAt": "2026-08-25T19:09:05Z",
+    "configMd5": "55e15f6f4434f60e2079d741012d0756",
+    "configSha256": "8b99ca2a943def837f0c69e9ae03f498c5aead5573be57e8facb546b5462ba36",
+    "specMd5": "54167c86eaa99d4280a2180103936beb",
+    "specSha256": "c97e6daf362b13fdf6b858c8498d61b36b763b9bdff9cef977b0f11ff7e4e7ef"
+  },
+  {
+    "commit": "dcb0043baefb1b8175159c91a74368fec98faa3e",
+    "committedAt": "2026-08-31T20:03:02Z",
+    "configMd5": "55e15f6f4434f60e2079d741012d0756",
+    "configSha256": "8b99ca2a943def837f0c69e9ae03f498c5aead5573be57e8facb546b5462ba36",
+    "specMd5": "d51feb6f68b680055a69824ebf9057b6",
+    "specSha256": "40e128e83e5705035d3ebdf5a1a911b5101ec67b69a4239894894a05406f55ff"
+  },
+  {
+    "commit": "f39c2325230ad244f49983c3339a1631d717cdc9",
+    "committedAt": "2026-09-01T14:39:04Z",
+    "configMd5": "659c3687c3f0885e233546abdd127043",
+    "configSha256": "e3edecebedb4e5f3ed4931f58170a0d8022a562ed3ed6555d3e9ce6660a0985b",
+    "specMd5": "1061c067fc80fd7167f09b2f4b6c96bd",
+    "specSha256": "ede452fd5380bad91b349a86b1f0128caede5d8c0d4be8d097034970fa4666d3"
+  },
+  {
+    "commit": "20d3ec31902abb7d7f1b08c004fedd112618aed5",
+    "committedAt": "2026-09-02T04:50:50Z",
+    "configMd5": "659c3687c3f0885e233546abdd127043",
+    "configSha256": "e3edecebedb4e5f3ed4931f58170a0d8022a562ed3ed6555d3e9ce6660a0985b",
+    "specMd5": "68a5ffaebc93bdd333b932d54c2703a2",
+    "specSha256": "b2914ae674782c324b21e2d29e6f7b6673c0ea4b28fdc31ea432c2d03cabb917"
+  },
+  {
+    "commit": "ae5f4af9d6361573f67cfdc57e7c1d2f6e14914b",
+    "committedAt": "2026-09-02T04:50:50Z",
+    "configMd5": "659c3687c3f0885e233546abdd127043",
+    "configSha256": "e3edecebedb4e5f3ed4931f58170a0d8022a562ed3ed6555d3e9ce6660a0985b",
+    "specMd5": "5360de59e397c9f6247c50c3860de682",
+    "specSha256": "36d6207518959965369192efba21ff26f8e01082ae9e04a4a40940b43aa3e430"
+  },
+  {
+    "commit": "840d6235dbb3e2378d00fb099b922dd4c7a9d82b",
+    "committedAt": "2026-09-02T14:29:14Z",
+    "configMd5": "659c3687c3f0885e233546abdd127043",
+    "configSha256": "e3edecebedb4e5f3ed4931f58170a0d8022a562ed3ed6555d3e9ce6660a0985b",
+    "specMd5": "5407789a4868bbb79bcf5404b20b5941",
+    "specSha256": "f786ee519143f27e6f19b8b7ddab01cd768ec92c85850101d9d54880f6af4034"
+  },
+  {
+    "commit": "6bc7b5b2af646bad6262aeac2d0bea1ea6b55822",
+    "committedAt": "2026-09-02T20:38:10Z",
+    "configMd5": "659c3687c3f0885e233546abdd127043",
+    "configSha256": "e3edecebedb4e5f3ed4931f58170a0d8022a562ed3ed6555d3e9ce6660a0985b",
+    "specMd5": "a72fd0a7917b3fc4dc0b8363569843fc",
+    "specSha256": "632c2c48f038813a4b651d06c56a178adeb7d6658b916d43fd21d60508c4f791"
+  },
+  {
+    "commit": "18b5e2d89f1cadb6bdd8b33d268e9ca237bed87c",
+    "committedAt": "2026-10-19T16:34:06Z",
+    "configMd5": "659c3687c3f0885e233546abdd127043",
+    "configSha256": "e3edecebedb4e5f3ed4931f58170a0d8022a562ed3ed6555d3e9ce6660a0985b",
+    "specMd5": "347a7be06316450ce3f253b5876c93d4",
+    "specSha256": "9787f2320a2e40f7ee7a22cfc80b909af06f44417eb017d0d36424c73818aefd"
+  },
+  {
+    "commit": "004610851b0e070d595380857d9d20b54255d34b",
+    "committedAt": "2026-10-21T21:12:02Z",
+    "configMd5": "659c3687c3f0885e233546abdd127043",
+    "configSha256": "e3edecebedb4e5f3ed4931f58170a0d8022a562ed3ed6555d3e9ce6660a0985b",
+    "specMd5": "0f6faa2c6d9323aeead8250f6d0d51c0",
+    "specSha256": "befe3f654ef61b781c032df3bc0f77da095e3c75a3c7df806b1896f0567ecfdc"
+  }
+]

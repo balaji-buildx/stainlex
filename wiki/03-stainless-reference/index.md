@@ -39,5 +39,6 @@ Each page maps what it documents onto the stainlex feature that implements it
 | [Repo and release](repo-and-release.md) | Staging vs production repos, the branch model, the custom-code merge algorithm, release PRs, changelogs, and publishing to each registry. |
 | [Docs platform](docs-platform.md) | The Astro-based docs site, SDKJSON, the API reference, third-party docs integrations, and code samples. |
 | [Pricing and tiers](pricing-and-tiers.md) | What was free, paid and Enterprise-only, each of which is free in stainlex. |
-| [Phase 2 reference SDKs](reference-sdks-v1.md) | The eight public SDKs pinned as phase 2 fixtures (Python and Go), the rejected candidates, what `.stats.yml` proves, and what is UNCONFIRMED. |
+| [Phase 2 reference SDKs v1](reference-sdks-v1.md) | Superseded by v2. The eight public SDKs pinned as phase 2 fixtures (Python and Go), the rejected candidates, what `.stats.yml` proves, and what is UNCONFIRMED. |
+| [Phase 2 reference SDKs v2](reference-sdks-v2.md) | v1 plus the three TypeScript pins, the public-branch check per adoption fixture, the 22 real `kernel/hypeman` revisions after `ebac6953`, the stlc snapshot, every rejected candidate, and the qualifying count per language (TS 3, Python 1, Go 1: shortfall recorded). |
 | [Breaking-change workflows observed (v1)](breaking-change-observed-v1.md) | The `detect-breaking-changes` workflow and script in four public SDKs: triggers, steps, baseline ref, the test layout per language, provenance per file, four second-tag pins with a removed method, and the UNCONFIRMED list. |
