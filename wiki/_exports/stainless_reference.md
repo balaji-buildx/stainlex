@@ -3737,6 +3737,30 @@ OneBusAway/sdk-config keeps `stainless/custom-code/<lang>/<timestamp>-custom-cod
 - Python and Go candidates beyond the public configs GitHub code search returned (about 90 repositories): a private
   or differently named config would not appear.
 
+### 8. Append 2026-11-10: fetch-only config pins (task 600b, ON-26)
+
+Python now has **3 tier-A fixtures** (isaacus-python, honcho-python-core, lumaai-python). Go stays at **1** (the ON-12
+shortfall stands); TypeScript stays at 3.
+
+**The mechanism.** `reference.json` may carry a `config` record (`IReferenceConfigPin`): the raw URL at a config-repo
+commit, that commit, the SHA-256, the MD5 (the SDK's `config_hash`) and a cache file name. `pnpm reference:fetch`
+downloads it through the same `fetchPinnedFile` as the spec, refuses a SHA-256 or MD5 mismatch, and writes only into
+the git-ignored `test/reference/.cache/`. The two fixtures commit no config or spec byte, only the record and the SDK
+file hashes. This is how a licence-undeclared config serves as a reference without being redistributed.
+
+| Fixture | SDK commit | Config repository pin | Config MD5 = `config_hash` | Spec MD5 = `openapi_spec_hash` | SDK licence |
+|---|---|---|---|---|---|
+| `honcho-python-core-9be4f056` | `9be4f056dd866fde6102220904de433b65211370` | `plastic-labs/honcho-stainless-config@d0fe5dad` | `33cde6f3...` | `905416e1...` | Apache-2.0 |
+| `lumaai-python-6360134a` | `6360134afa6bd6b2255006eada63cec14a31c83f` | `lumalabs/lumaai-api@5834633b` | `8017bd14...` | `0d7c51a7...` | Apache-2.0 |
+
+Both hashes were computed here from the fetched bytes and equal the values in the cached SDK `.stats.yml`. The honcho
+spec's SHA-256 also equals the hash in the `openapi_spec_url` file name. The `storage.googleapis.com` spec URLs in the
+`.stats.yml` files now answer 404, so the specs are pinned at the config-repository commit instead. For lumaai the
+config bytes are identical at `5b1e6b17` (task 600's pairing) and `5834633b`; the pin uses `5834633b`, where config and
+spec are at one commit. The SDK repositories are Apache-2.0 (GitHub licence API), which permits pinning their files
+(hashes of them) and reading them as data; the config repositories stay licence-undeclared, which is why their bytes
+are fetch-only. The unconfirmed item in §7 about an unstated licence is unchanged.
+
 <!-- source: 03-stainless-reference/repo-and-release.md -->
 
 ## Repos and releases

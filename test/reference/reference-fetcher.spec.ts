@@ -1,4 +1,13 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -9,10 +18,12 @@ import { rawFileUrl, toGitBlobSha1, toSha256, treeUrl } from '../parity/pinned-s
 import type { IGitTree } from '../parity/interfaces/i-git-tree.js';
 import type { IPinnedFile } from '../parity/interfaces/i-pinned-file.js';
 import type { IPinnedSource } from '../parity/interfaces/i-pinned-source.js';
+import type { IReferenceConfigPin } from './interfaces/i-reference-config-pin.js';
 import type { IReferenceFixture } from './interfaces/i-reference-fixture.js';
 import {
   downloadBytes,
   fetchFixture,
+  fetchPinnedConfig,
   fetchPinnedFile,
   fetchPinnedSource,
   fetchReferenceFixture,
@@ -312,6 +323,90 @@ describe('reference fetcher: pinned downloads of a reference fixture', () => {
   });
 });
 
+describe('reference fetcher: a fetch-only pinned config', () => {
+  const configBytes = new TextEncoder().encode('organization:\n  name: example\n');
+  const config: IReferenceConfigPin = {
+    url: `https://example.test/config-repo/${'b'.repeat(40)}/openapi.stainless.yml`,
+    commit: 'b'.repeat(40),
+    sha256: toSha256(configBytes),
+    md5: createHash('md5').update(configBytes).digest('hex'),
+    cacheFile: 'example-config.stainless.yml',
+  };
+  let workspace = '';
+  let cacheRoot = '';
+
+  beforeEach(() => {
+    workspace = mkdtempSync(join(tmpdir(), 'stainlex-reference-config-'));
+    cacheRoot = join(workspace, '.cache');
+    mkdirSync(join(workspace, 'fixture'));
+    writeFileSync(join(workspace, 'fixture', 'reference.json'), '{}\n');
+  });
+
+  afterEach(() => {
+    rmSync(workspace, { recursive: true, force: true });
+  });
+
+  /**
+   * Lists every file below the workspace, relative to it, with forward slashes.
+   *
+   * @returns the sorted file paths.
+   */
+  function listWorkspaceFiles(): string[] {
+    return readdirSync(workspace, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name).slice(workspace.length + 1))
+      .map((path) => path.replaceAll('\\', '/'))
+      .sort();
+  }
+
+  it('fetches the config of a fixture into the cache once its SHA-256 and MD5 verify', async () => {
+    const fixture: IReferenceFixture = {
+      config,
+      tests: {
+        repository: 'example/sdk',
+        commit: 'a'.repeat(40),
+        cacheDirectory: 'src',
+        include: [],
+        files: [],
+      },
+    };
+    const { fetchFunction, calls } = stubFetch(configBytes);
+
+    await fetchFixture(fixture, cacheRoot, fetchFunction);
+
+    expect(calls()).toBe(1);
+    expect(readFileSync(join(cacheRoot, config.cacheFile))).toEqual(Buffer.from(configBytes));
+  });
+
+  it('refuses a config whose SHA-256 differs, naming both hashes, and caches nothing', async () => {
+    const { fetchFunction } = stubFetch(new TextEncoder().encode('organization: tampered\n'));
+
+    await expect(fetchPinnedConfig(config, cacheRoot, fetchFunction)).rejects.toThrow(
+      `Refused ${config.url}: its SHA-256 is `,
+    );
+    expect(listWorkspaceFiles()).toEqual(['fixture/reference.json']);
+  });
+
+  it('refuses a config whose SHA-256 verifies but whose MD5 differs, and removes it', async () => {
+    const { fetchFunction } = stubFetch(configBytes);
+    const wrongMd5 = '0'.repeat(32);
+
+    await expect(
+      fetchPinnedConfig({ ...config, md5: wrongMd5 }, cacheRoot, fetchFunction),
+    ).rejects.toThrow(`its MD5 is ${config.md5}, not the pinned ${wrongMd5}.`);
+    expect(existsSync(join(cacheRoot, config.cacheFile))).toBe(false);
+  });
+
+  it('writes no byte outside the cache', async () => {
+    await fetchPinnedConfig(config, cacheRoot, stubFetch(configBytes).fetchFunction);
+
+    expect(listWorkspaceFiles()).toEqual([
+      '.cache/example-config.stainless.yml',
+      'fixture/reference.json',
+    ]);
+  });
+});
+
 describe('isReferenceFixture', () => {
   const valid = {
     specUrl: 'u',
@@ -322,6 +417,12 @@ describe('isReferenceFixture', () => {
 
   it('accepts a fixture and tolerates extra keys', () => {
     expect(isReferenceFixture({ ...valid, apiMdUrl: 'x' })).toBe(true);
+  });
+
+  it('accepts a fixture with a complete config pin', () => {
+    const config = { url: 'u', commit: 'c', sha256: 's', md5: 'm', cacheFile: 'f' };
+
+    expect(isReferenceFixture({ ...valid, config })).toBe(true);
   });
 
   it('accepts a fixture with no spec at all', () => {
@@ -336,6 +437,11 @@ describe('isReferenceFixture', () => {
     ['tests without a files array', { ...valid, tests: { files: 'x' } }],
     ['a non-string specUrl', { ...valid, specUrl: 1 }],
     ['no specCacheFile', { ...valid, specCacheFile: undefined }],
+    [
+      'a config pin without an md5',
+      { ...valid, config: { url: 'u', commit: 'c', sha256: 's', cacheFile: 'f' } },
+    ],
+    ['a null config pin', { ...valid, config: null }],
   ])('rejects %s', (_label, value) => {
     expect(isReferenceFixture(value)).toBe(false);
   });

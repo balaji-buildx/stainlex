@@ -5,7 +5,8 @@
 // Run under plain Node by those scripts, with its built-in type stripping, so it uses only erasable
 // TypeScript and imports nothing but Node built-ins, the pin helpers and types.
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 
@@ -21,6 +22,7 @@ import {
 } from '../parity/pinned-source.ts';
 import { ReferenceHashMismatchException } from './exceptions/reference-hash-mismatch.exception.ts';
 import type { IPinnedSourceListing } from './interfaces/i-pinned-source-listing.js';
+import type { IReferenceConfigPin } from './interfaces/i-reference-config-pin.js';
 import type { IReferenceFixture } from './interfaces/i-reference-fixture.js';
 
 /** The first two bytes of every gzip stream. */
@@ -137,7 +139,33 @@ export async function fetchPinnedSource(
 }
 
 /**
- * Fetches a fixture's spec and every pinned file of its repository into the cache.
+ * Fetches a fetch-only pinned config into the cache and checks its MD5, the SDK's `config_hash`.
+ *
+ * @remarks
+ * The SHA-256 is checked before anything is written (`fetchPinnedFile`); the MD5 is checked on the
+ * cached bytes, so a config whose MD5 differs is removed rather than left for a later run to trust.
+ *
+ * @param config - the pinned config.
+ * @param cacheRoot - the absolute cache directory.
+ * @param fetchFunction - `fetch` in the script, a stub in tests.
+ * @throws ReferenceHashMismatchException when the SHA-256 or the MD5 differs.
+ */
+export async function fetchPinnedConfig(
+  config: IReferenceConfigPin,
+  cacheRoot: string,
+  fetchFunction: FetchFunction,
+): Promise<void> {
+  const cachePath = join(cacheRoot, config.cacheFile);
+  await fetchPinnedFile(config.url, config.sha256, cachePath, fetchFunction);
+  const md5 = createHash('md5').update(readFileSync(cachePath)).digest('hex');
+  if (md5 !== config.md5) {
+    rmSync(cachePath);
+    throw new ReferenceHashMismatchException(config.url, config.md5, md5, 'MD5');
+  }
+}
+
+/**
+ * Fetches a fixture's spec, its fetch-only config, if any, and every pinned file of its repository into the cache.
  *
  * @param fixture - the parsed `reference.json`.
  * @param cacheRoot - the absolute cache directory (`test/reference/.cache`).
@@ -152,6 +180,9 @@ export async function fetchFixture(
   const { specUrl, specSha256, specCacheFile } = fixture;
   if (specUrl !== undefined && specSha256 !== undefined && specCacheFile !== undefined) {
     await fetchPinnedFile(specUrl, specSha256, join(cacheRoot, specCacheFile), fetchFunction);
+  }
+  if (fixture.config !== undefined) {
+    await fetchPinnedConfig(fixture.config, cacheRoot, fetchFunction);
   }
   await fetchPinnedSource(fixture.tests, cacheRoot, fetchFunction);
 }
@@ -210,24 +241,50 @@ function hasAllOrNoSpecFields(value: object): boolean {
 }
 
 /**
+ * Says whether parsed JSON has no `config` pin or a complete one.
+ *
+ * @param value - the parsed object.
+ * @returns `true` when `config` is absent, or an object whose five fields are all strings.
+ */
+function hasNoOrCompleteConfigPin(value: object): boolean {
+  if (!('config' in value)) {
+    return true;
+  }
+  const { config } = value;
+  const configKeys = ['url', 'commit', 'sha256', 'md5', 'cacheFile'];
+  return (
+    typeof config === 'object' &&
+    config !== null &&
+    configKeys.every((key) => hasString(config, key))
+  );
+}
+
+/**
+ * Says whether a parsed `tests` field is a pinned source with a `files` array.
+ *
+ * @param tests - the parsed `tests` field.
+ * @returns `true` when it is an object with a `files` array.
+ */
+function hasFilesArray(tests: unknown): boolean {
+  return (
+    typeof tests === 'object' && tests !== null && 'files' in tests && Array.isArray(tests.files)
+  );
+}
+
+/**
  * Says whether parsed JSON is a reference fixture, so a malformed `reference.json` fails by name
  * instead of as a missing property deep in a fetch.
  *
  * @param value - the parsed `reference.json`.
- * @returns `true` when it has the spec fields (all three, or none) and a `tests` source with a `files`
- *   array.
+ * @returns `true` when it has the spec fields (all three, or none), a complete `config` pin or none, and
+ *   a `tests` source with a `files` array.
  */
 export function isReferenceFixture(value: unknown): value is IReferenceFixture {
   if (typeof value !== 'object' || value === null || !('tests' in value)) {
     return false;
   }
-  const { tests } = value;
   return (
-    hasAllOrNoSpecFields(value) &&
-    typeof tests === 'object' &&
-    tests !== null &&
-    'files' in tests &&
-    Array.isArray(tests.files)
+    hasAllOrNoSpecFields(value) && hasNoOrCompleteConfigPin(value) && hasFilesArray(value.tests)
   );
 }
 

@@ -1,14 +1,15 @@
 /**
- * A downloaded reference file does not have its pinned SHA-256, so it is refused and never cached.
+ * A downloaded reference file does not have its pinned hash (SHA-256, or MD5 for a pinned config), so it is refused and never cached.
  */
 export class ReferenceHashMismatchException extends Error {
   /**
    * @param url - where the file was downloaded from.
-   * @param expectedSha256 - the pinned SHA-256.
-   * @param actualSha256 - the SHA-256 of the bytes that arrived, after gzip decoding.
+   * @param expectedHash - the pinned hash.
+   * @param actualHash - the hash of the bytes that arrived, after gzip decoding.
+   * @param algorithm - the hash's algorithm.
    */
-  constructor(url: string, expectedSha256: string, actualSha256: string) {
-    super(`Refused ${url}: its SHA-256 is ${actualSha256}, not the pinned ${expectedSha256}.`);
+  constructor(url: string, expectedHash: string, actualHash: string, algorithm = 'SHA-256') {
+    super(`Refused ${url}: its ${algorithm} is ${actualHash}, not the pinned ${expectedHash}.`);
     this.name = 'ReferenceHashMismatchException';
   }
 }

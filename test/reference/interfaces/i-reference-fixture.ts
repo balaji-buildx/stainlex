@@ -1,4 +1,5 @@
 import type { IPinnedSource } from '../../parity/interfaces/i-pinned-source.js';
+import type { IReferenceConfigPin } from './i-reference-config-pin.js';
 
 /**
  * One pinned reference-SDK fixture: the contents of `test/reference/<fixture>/reference.json`, the
@@ -19,6 +20,11 @@ export interface IReferenceFixture {
   specSha256?: string;
   /** The spec's file name below `test/reference/.cache/`. */
   specCacheFile?: string;
+  /**
+   * The Stainless config, when it is pinned fetch-only because its repository declares no licence;
+   * a fixture whose config is committed leaves it out.
+   */
+  config?: IReferenceConfigPin;
   /** The reference repository: its commit, the include rules and the pinned files. */
   tests: IPinnedSource;
 }

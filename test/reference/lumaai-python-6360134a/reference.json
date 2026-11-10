@@ -1,0 +1,384 @@
+{
+  "specUrl": "https://raw.githubusercontent.com/lumalabs/lumaai-api/5834633ba93cce92c3849eaa0d36ee7f0776bf3f/openapi.yaml",
+  "specSha256": "d1f79351570e22aabbc239b2ae4a855aef2695fdeae5c07275219399d28e446f",
+  "specCacheFile": "lumaai-5834633b-openapi.yaml",
+  "config": {
+    "url": "https://raw.githubusercontent.com/lumalabs/lumaai-api/5834633ba93cce92c3849eaa0d36ee7f0776bf3f/openapi.stainless.yml",
+    "commit": "5834633ba93cce92c3849eaa0d36ee7f0776bf3f",
+    "sha256": "5da4c0e8cfe4c2e0cbaf6b0751c4c8956466fb30426252d3c005d3b0be0fef73",
+    "md5": "8017bd140eecc6eedb1d788d7b0edb3b",
+    "cacheFile": "lumaai-5834633b-openapi.stainless.yml"
+  },
+  "tests": {
+    "repository": "lumalabs/lumaai-python",
+    "commit": "6360134afa6bd6b2255006eada63cec14a31c83f",
+    "cacheDirectory": "lumaai-python-6360134a-source",
+    "include": [
+      "^src/",
+      "^tests/",
+      "^scripts/",
+      "^pyproject[.]toml$",
+      "^[.]stats[.]yml$",
+      "^README[.]md$",
+      "^api[.]md$"
+    ],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "fd97024f3bf1635df131e96b846ac150889bb754a9a84212b89f9a2769a664ed"
+      },
+      {
+        "path": "README.md",
+        "sha256": "b0b89264eb906c849064fa52b8ddbb32be70e4cbb511be3b91e7ffe48965d1b3"
+      },
+      {
+        "path": "api.md",
+        "sha256": "6e584d215e6e0016ea0315759d24f201ecb10e7a59ef2745b2cf81235116f952"
+      },
+      {
+        "path": "pyproject.toml",
+        "sha256": "051d00ae48d4ca7652befa8ec27d7c745ab8e088ddbfa7befa05f0ccd8870532"
+      },
+      {
+        "path": "scripts/bootstrap",
+        "sha256": "1534b7b2a20b847c48bf087df053bc9c51c1b7416650a03889273e173bca42be"
+      },
+      {
+        "path": "scripts/format",
+        "sha256": "c25cecdb749aa337fc412cd654762c04cd016c7653a621274b9380911f466043"
+      },
+      {
+        "path": "scripts/lint",
+        "sha256": "b36651201939d116a51355c03f95e77c7d47434209929909162b133a48edcc98"
+      },
+      {
+        "path": "scripts/mock",
+        "sha256": "fe3b9c5554fedd0292de5da4cd97f4177fba19d8de7d8f530fc21a825479189b"
+      },
+      {
+        "path": "scripts/test",
+        "sha256": "e1c21cd6d5738c3b89de711f31830d0ccc94cbfc30ab3017de79c56aba7ddfb1"
+      },
+      {
+        "path": "scripts/utils/ruffen-docs.py",
+        "sha256": "da4c57fe200f40d65dc9cefdfb1fa65245c407daa595b6522f43c44f14b271af"
+      },
+      {
+        "path": "scripts/utils/upload-artifact.sh",
+        "sha256": "a6fd3f933ad4fbd8ccd201d6e3b52042a07b5cb8010a8f8398e7ffa3f53cf400"
+      },
+      {
+        "path": "src/luma_ai/lib/.keep",
+        "sha256": "c2e36bcfee525e8de325a24e260cf8bc51cce35607fe0db4179711428d2f2deb"
+      },
+      {
+        "path": "src/lumaai/__init__.py",
+        "sha256": "ff12679bcc09098873a2df7e9df4d614cc7d0e305fee4475afa6ca769ff733ae"
+      },
+      {
+        "path": "src/lumaai/_base_client.py",
+        "sha256": "ee5b4cc7474670f2954e559f13ff6edf59960bf79429d0228be0d19cf20d798e"
+      },
+      {
+        "path": "src/lumaai/_client.py",
+        "sha256": "95ca7bb2ffff2e0f6b77047814dd52eabd5fe927c4893a02d7a8c5e8e48afa25"
+      },
+      {
+        "path": "src/lumaai/_compat.py",
+        "sha256": "0d00553918c56f7df3721db88f3921335e26b2f9f363b9a64a68032da54550cf"
+      },
+      {
+        "path": "src/lumaai/_constants.py",
+        "sha256": "4b5e0f173c8df7e237d70895ed298894be466b430b1f176f7a022719d5c7eed3"
+      },
+      {
+        "path": "src/lumaai/_exceptions.py",
+        "sha256": "bd2be18bb02919db603f6036c7527cd26c4d26ba0e52df44204e72d1a36196ab"
+      },
+      {
+        "path": "src/lumaai/_files.py",
+        "sha256": "2a71331a2fceef9e8cbcac89e1f3825bfbb726139e58f43846c983bea8a10d05"
+      },
+      {
+        "path": "src/lumaai/_models.py",
+        "sha256": "dc3eb9a6c8ff0b4d8cc342b6ce9056ae7d64866aefb445e04d343a3f8af7b546"
+      },
+      {
+        "path": "src/lumaai/_qs.py",
+        "sha256": "72b6882b2bcf92d27de1cbdff739fc8fc7a41bd756273856bf4a1bdf89483afe"
+      },
+      {
+        "path": "src/lumaai/_resource.py",
+        "sha256": "0462ae042ab6d48dddf4ab1f8ad1326f032fa7cf23cd17a82dfee30057b18f2e"
+      },
+      {
+        "path": "src/lumaai/_response.py",
+        "sha256": "a232686878a802dea20aecff5372563cc85b8c9ffee12e0134575ab29216df0c"
+      },
+      {
+        "path": "src/lumaai/_streaming.py",
+        "sha256": "ed16efaa4fef17e84ae928b9cb02fdd05acd7dc0dd7b7b9c826e8911b4ee3466"
+      },
+      {
+        "path": "src/lumaai/_types.py",
+        "sha256": "c0cc8e2a72965e564203d490a6e7aa07e43e4de00152a186fb8b5d792aaa34a3"
+      },
+      {
+        "path": "src/lumaai/_utils/__init__.py",
+        "sha256": "edf721d064fdce936712b6dc892a5435af928d3c718d8ea4c47c4a30e338006b"
+      },
+      {
+        "path": "src/lumaai/_utils/_compat.py",
+        "sha256": "0fc82d02f8c942b0d6b7dba94b45da1bd46be65d50862031fc8ff5bad4ffb6dd"
+      },
+      {
+        "path": "src/lumaai/_utils/_datetime_parse.py",
+        "sha256": "6c0053b3405ceab69b745be72305e312158bd794dc460599ffa5c64ea37cc549"
+      },
+      {
+        "path": "src/lumaai/_utils/_logs.py",
+        "sha256": "8b0878ec87fcc8a60fae08c3155d3206f5519ca0677b679aa0631f2299d315f5"
+      },
+      {
+        "path": "src/lumaai/_utils/_proxy.py",
+        "sha256": "6a09678f6c814c3c865fd02493672b647ae5d74a2a46671e532d99a74d3c5c4b"
+      },
+      {
+        "path": "src/lumaai/_utils/_reflection.py",
+        "sha256": "6661a42204ff3eec1e772341aeb2866f1a16b64a72b49354d6e5384079e610c5"
+      },
+      {
+        "path": "src/lumaai/_utils/_resources_proxy.py",
+        "sha256": "3222eb5a65fc2a30d541e68340ad63d42af6a02b942a9237dc2101ebf4f8dcab"
+      },
+      {
+        "path": "src/lumaai/_utils/_streams.py",
+        "sha256": "48c0bdd1d88515e729120ff38034556dd4778521088155628f8b5a0fe9e830b3"
+      },
+      {
+        "path": "src/lumaai/_utils/_sync.py",
+        "sha256": "1c19d9924067cf1b703997b4db5d82e04ca846fc614d5b53acb143cf6ff15428"
+      },
+      {
+        "path": "src/lumaai/_utils/_transform.py",
+        "sha256": "3630b39a77ea62bb008a450742283a37d41fb9355b2a2a6e3f7babf6670d17e1"
+      },
+      {
+        "path": "src/lumaai/_utils/_typing.py",
+        "sha256": "37fe4f3ee14db1aca06ed03f9e965df7c4953752d042f15328be9b9163c16465"
+      },
+      {
+        "path": "src/lumaai/_utils/_utils.py",
+        "sha256": "ba07d46a778e2bb23c87d6f7eb9e9f9707f9bbf92d858d20bcdbaabe038ba125"
+      },
+      {
+        "path": "src/lumaai/_version.py",
+        "sha256": "fc57e5cfa40142b1e7bbbdeec41cb08ab5a94cf8474cbf553e30533e27eeff6a"
+      },
+      {
+        "path": "src/lumaai/lib/.keep",
+        "sha256": "c2e36bcfee525e8de325a24e260cf8bc51cce35607fe0db4179711428d2f2deb"
+      },
+      {
+        "path": "src/lumaai/py.typed",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "src/lumaai/resources/__init__.py",
+        "sha256": "9375005116ea8dd9f7f5af36154197795cf695adefc4ea387cb5407ee575e006"
+      },
+      {
+        "path": "src/lumaai/resources/credits.py",
+        "sha256": "d1444c2c2ea663b0e9c65fdb1250d0547a7f1bf3aebe6417387179afb1d6ade1"
+      },
+      {
+        "path": "src/lumaai/resources/generations/__init__.py",
+        "sha256": "fb1250a472b2231ba6f0363cbd0e6d0d8c8b45393f403a994d6bc7c47350a7dc"
+      },
+      {
+        "path": "src/lumaai/resources/generations/concepts.py",
+        "sha256": "4700d04970e02f1d789ae30baa0cfdd12de42c47b024ed128563d27dd0511c8e"
+      },
+      {
+        "path": "src/lumaai/resources/generations/generations.py",
+        "sha256": "721bb0214b91eea83d607b7a71f46aeb81717d179ecc41baa750565a34cb88a1"
+      },
+      {
+        "path": "src/lumaai/resources/generations/image.py",
+        "sha256": "b209bf72dd52ef3f34ce786e07ad7062d0bf16ada784f051b0b426c4d53bfe45"
+      },
+      {
+        "path": "src/lumaai/resources/generations/video.py",
+        "sha256": "8e73ccb91c303d0bb157bf7c3b38743504af9595a0af0c4c88ce43e8aad08598"
+      },
+      {
+        "path": "src/lumaai/resources/ping.py",
+        "sha256": "47e29026dad035427da81b1507a8984b858ba54a2871e099b63dd81d9ce882b9"
+      },
+      {
+        "path": "src/lumaai/types/__init__.py",
+        "sha256": "4961f693a34cd4d2ae390c697f11012edc674c6b8a154fab971a088c9cfb03c8"
+      },
+      {
+        "path": "src/lumaai/types/credit_get_response.py",
+        "sha256": "9be7470bf50a7b9e560280018a660edf9f1c0852ce6b51eaee859ca2c6625f8f"
+      },
+      {
+        "path": "src/lumaai/types/generation.py",
+        "sha256": "002c6f4eb8547d2af040c0cb052f1115679ae59af146b7e60fe9e046cb71973c"
+      },
+      {
+        "path": "src/lumaai/types/generation_audio_params.py",
+        "sha256": "a3119044b2d8607ed4d2b9c6504b497a76b625c6ccefaecebd0446ac24a0e33a"
+      },
+      {
+        "path": "src/lumaai/types/generation_create_params.py",
+        "sha256": "f423d7c6e7341f0d57e8f534592c62f9d8c2594e8ec003f291c54b25d6be0ba2"
+      },
+      {
+        "path": "src/lumaai/types/generation_list_params.py",
+        "sha256": "662a8fb3a5fdd4c1844134e12b6404749b35df1ea9516c44874572974140098f"
+      },
+      {
+        "path": "src/lumaai/types/generation_list_response.py",
+        "sha256": "5602355e2ffe2d93c33a229338fc8c61141c9fef9eb5ae3e760c464ed81297c7"
+      },
+      {
+        "path": "src/lumaai/types/generation_upscale_params.py",
+        "sha256": "0984e995eb15c05e1fb28d69b276698590d786184a6ea4a2f6796a49e0072820"
+      },
+      {
+        "path": "src/lumaai/types/generations/__init__.py",
+        "sha256": "34569aa4f8cfff50af86a9f776250c80168e768f175ecd369a3af6820c4d6cb0"
+      },
+      {
+        "path": "src/lumaai/types/generations/concept_list_response.py",
+        "sha256": "7c33a00eeb4dc59ef1ba53723df306cdb04f5e1281992fb53e3caaf60dfdffda"
+      },
+      {
+        "path": "src/lumaai/types/generations/image_create_params.py",
+        "sha256": "cefcde26c40ecd99b0b8481e4af02bea87b00c3c149e1b86f16ac5cbe6d6cf77"
+      },
+      {
+        "path": "src/lumaai/types/generations/image_reframe_params.py",
+        "sha256": "f2f6426df59e172856f7b8c539c5281b9e78a9c2229b122ec9bda06bceaeb3a9"
+      },
+      {
+        "path": "src/lumaai/types/generations/video_create_params.py",
+        "sha256": "9190c0baa0e377c6936b08fe2d50188de7d59246f5cfde5ed51117e569191462"
+      },
+      {
+        "path": "src/lumaai/types/generations/video_modify_params.py",
+        "sha256": "8b0bd969496c869de7df781927de7684f990b072497245820433663f62dbdabb"
+      },
+      {
+        "path": "src/lumaai/types/generations/video_reframe_params.py",
+        "sha256": "7805815a2d95820a6f09c099bb8358c3ac37d7af4c5709d8089a300715dac56f"
+      },
+      {
+        "path": "src/lumaai/types/ping_check_response.py",
+        "sha256": "a4a6185c2bafe830cd53b70fc65c9de8ddfaae3c238fe7d0974f8737324f2402"
+      },
+      {
+        "path": "tests/__init__.py",
+        "sha256": "8a42a1e6e726f6a148f99e369ce2b184184423e60769ac6fb1275d3bf371d3e6"
+      },
+      {
+        "path": "tests/api_resources/__init__.py",
+        "sha256": "8a42a1e6e726f6a148f99e369ce2b184184423e60769ac6fb1275d3bf371d3e6"
+      },
+      {
+        "path": "tests/api_resources/generations/__init__.py",
+        "sha256": "8a42a1e6e726f6a148f99e369ce2b184184423e60769ac6fb1275d3bf371d3e6"
+      },
+      {
+        "path": "tests/api_resources/generations/test_concepts.py",
+        "sha256": "b907fe5494ac130cd6c20ffc99bf866bb8118a11c6e270f423c2077765198016"
+      },
+      {
+        "path": "tests/api_resources/generations/test_image.py",
+        "sha256": "59e4fc90c2bd61b0724dff1ffcdfce53c0f8132ac6791fe6d8e1a99d20afe5c5"
+      },
+      {
+        "path": "tests/api_resources/generations/test_video.py",
+        "sha256": "37688439e77d03170560f93838050c76f067d49704734561328735cbf5574006"
+      },
+      {
+        "path": "tests/api_resources/test_credits.py",
+        "sha256": "f4a0e354fad653057be6db2f194c2912f12459536afe49c103be710cf4640c01"
+      },
+      {
+        "path": "tests/api_resources/test_generations.py",
+        "sha256": "cbc8fff3b900a4db7ecc10c24d0c92a618ade00237ad4568869f059f93775ac7"
+      },
+      {
+        "path": "tests/api_resources/test_ping.py",
+        "sha256": "a7066ac873b9b71b7cd7c3f8f654bbb61a6f2664983d223c48a8630bb493b8e2"
+      },
+      {
+        "path": "tests/conftest.py",
+        "sha256": "93cfa49d66e6629d9fc778a95e2509761697aacbbf7094a2f29495b77875fd1d"
+      },
+      {
+        "path": "tests/sample_file.txt",
+        "sha256": "d9014c4624844aa5bac314773d6b689ad467fa4e1d1a50a1b8a99d5a95f72ff5"
+      },
+      {
+        "path": "tests/test_client.py",
+        "sha256": "430a19275e1639b5f9e919fa7bf0fa79d0257542e45b411b245b7bc2a2bff6bc"
+      },
+      {
+        "path": "tests/test_deepcopy.py",
+        "sha256": "c558bbf2928db347c3cbce46b64b8139da948af55ae00450c6135c497dd9be5d"
+      },
+      {
+        "path": "tests/test_extract_files.py",
+        "sha256": "b514dbf2d3d9e47405adc3affc6599838db4b8c30a1be55d83e7f820d9ca04b0"
+      },
+      {
+        "path": "tests/test_files.py",
+        "sha256": "020323dc8b813bde3ec00958a33d2813343d76b519d64e5cad2c688ab81b0fb0"
+      },
+      {
+        "path": "tests/test_models.py",
+        "sha256": "8a57f667c03457308e39974e199667cbc42171efae0cbbd469f1a213ba36e521"
+      },
+      {
+        "path": "tests/test_qs.py",
+        "sha256": "b692c347890dc01fdc12115526d5251610eb5b8c69248e5f5fc5cfc7340cc2bc"
+      },
+      {
+        "path": "tests/test_required_args.py",
+        "sha256": "857b6949e56caebd11e53824c9039377b37f83199acc6244eb6e96bd7c3d518b"
+      },
+      {
+        "path": "tests/test_response.py",
+        "sha256": "cdc5cf41a82e8f4d1f7b6775a9e4158dcd77159d0457757526f496138e893875"
+      },
+      {
+        "path": "tests/test_streaming.py",
+        "sha256": "40684d86b9531a89019d85b74295187664ad6cf8c017c014f0bb45831d358c76"
+      },
+      {
+        "path": "tests/test_transform.py",
+        "sha256": "466bfe0dd5a07d0da9c53ef3434b2cab15b3509cd4bb777be3ef59fb42c6ea00"
+      },
+      {
+        "path": "tests/test_utils/test_datetime_parse.py",
+        "sha256": "1b8ac3c19a78db163211aab5065c2a22a32e1aaf9cee85091b609e2471fa8c76"
+      },
+      {
+        "path": "tests/test_utils/test_proxy.py",
+        "sha256": "408dbc8a192fc83aeb3323919f12bf49e5f67b8217095013f22f8476b415f724"
+      },
+      {
+        "path": "tests/test_utils/test_typing.py",
+        "sha256": "ae0c29b3f455d8bcc9e5ae39ca144b276ad58023cd2acecf864b375ed71adf49"
+      },
+      {
+        "path": "tests/utils.py",
+        "sha256": "a994a9f8958904201967ecf623a6c8f76fb70fcdfab799bb8202596b614f5b17"
+      }
+    ]
+  }
+}
