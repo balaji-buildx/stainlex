@@ -66,6 +66,18 @@ export class GitRepositoryService {
   }
 
   /**
+   * Finds the top-level directory of the repository a directory is in, so a caller that works in a
+   * subdirectory can find the same place in a revision's archived tree.
+   *
+   * @param directory - any directory inside the repository's working tree.
+   * @returns the working tree's root directory, as an absolute path.
+   * @throws GitCommandFailedException when git cannot run or `directory` is not in a working tree.
+   */
+  async resolveTopLevel(directory: string): Promise<string> {
+    return resolve(await this.readSucceeding(directory, ['rev-parse', '--show-toplevel']));
+  }
+
+  /**
    * Writes a revision's tree, every tracked file as committed, to a directory.
    *
    * @param repositoryPath - the repository's working directory.

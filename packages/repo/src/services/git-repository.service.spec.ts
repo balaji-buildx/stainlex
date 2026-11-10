@@ -75,6 +75,14 @@ describe('GitRepositoryService', () => {
     expect(failure).toMatchObject({ code: 'gitCommandFailed', exitCode: 1 });
   });
 
+  it('finds the top-level directory from a subdirectory of the repository', async () => {
+    const service = new GitRepositoryService(new RecordingProcessRunner(), gitExecutable);
+
+    await expect(service.resolveTopLevel(join(repositoryPath, 'src'))).resolves.toBe(
+      resolve(repositoryPath),
+    );
+  });
+
   it('archives a revision tree and leaves the repository untouched', async () => {
     const targetDirectory = join(scratchDirectory, 'archive-v1');
     const service = new GitRepositoryService(new RecordingProcessRunner(), gitExecutable);
