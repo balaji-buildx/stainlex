@@ -1,0 +1,23 @@
+# Targets for ReferenceResolverService.resolveResponse: one real Response Object, and schemas that
+# a response `$ref` must not accept (F6, response-kind heuristic).
+openapi: 3.1.0
+info: { title: Response kinds, version: 1.0.0 }
+paths: {}
+components:
+  responses:
+    Ok:
+      description: A thing.
+      content:
+        application/json:
+          schema: { type: object }
+    NoContent:
+      description: Nothing is returned.
+  schemas:
+    Typed:
+      description: A typed schema.
+      type: object
+      properties:
+        id: { type: string }
+    DescribedEnum:
+      description: A schema with no structural key a response lacks.
+      enum: [a, b]

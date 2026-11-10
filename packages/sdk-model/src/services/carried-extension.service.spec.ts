@@ -183,6 +183,11 @@ describe('carried property and parameter extensions (F8)', () => {
       'next_cursor_field',
       null,
     ]);
+
+    const fromHeaderNote = diagnostics.find(({ code }) => code === 'Config/NotYetHonoured');
+    expect(fromHeaderNote?.message).toBe(
+      "x-stainless-pagination-property.from_header is honoured in a pagination scheme's request and response fragments only, where Stainless documents it; on a spec schema it is ignored (F13: config placement only, a spec-schema overlay is phase 2).",
+    );
   });
 
   it('reads a parameter default and pagination purpose through a $ref, and applies its empty-object flag after resolving', async () => {

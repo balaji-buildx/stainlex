@@ -137,3 +137,52 @@ describe('ReferenceResolverService', () => {
     expect(resolveCollector.list()).toEqual([]);
   });
 });
+
+describe('ReferenceResolverService.resolveResponse: the response-kind heuristic (F6, task 41)', () => {
+  /*
+   * Source: the OpenAPI 3.1 Response Object has `description` (required), `headers`, `content` and
+   * `links`; it has none of the keys a Schema Object uses for structure (`type`, `properties`,
+   * `items`, `allOf`, `oneOf`, `anyOf`). https://spec.openapis.org/oas/v3.1.0#response-object, from
+   * the published specification; not re-fetched here (no network, D86). The guard therefore
+   * accepts a node with `content` or `description` and none of those schema keys.
+   */
+  function resolveResponseAt(
+    spec: ISpecDocument,
+    reference: string,
+  ): { resolved: boolean; codes: string[] } {
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const response = referenceResolverService.resolveResponse(spec, reference, collector);
+    return { resolved: response !== null, codes: collector.list().map(({ code }) => code) };
+  }
+
+  it('follows a Response Object with content, and one that is only a description', async () => {
+    const spec = await loadFixture('response-kind-guard.yaml');
+
+    expect(resolveResponseAt(spec, '#/components/responses/Ok')).toEqual({
+      resolved: true,
+      codes: [],
+    });
+    expect(resolveResponseAt(spec, '#/components/responses/NoContent')).toEqual({
+      resolved: true,
+      codes: [],
+    });
+  });
+
+  it('refuses a schema that carries a structural key, though it has a description', async () => {
+    const spec = await loadFixture('response-kind-guard.yaml');
+
+    expect(resolveResponseAt(spec, '#/components/schemas/Typed')).toEqual({
+      resolved: false,
+      codes: ['OAS/ReferenceNotFound'],
+    });
+  });
+
+  it('accepts a schema whose only keys are a description and enum: a known limit of the heuristic, indistinguishable from a response by shape', async () => {
+    const spec = await loadFixture('response-kind-guard.yaml');
+
+    expect(resolveResponseAt(spec, '#/components/schemas/DescribedEnum')).toEqual({
+      resolved: true,
+      codes: [],
+    });
+  });
+});

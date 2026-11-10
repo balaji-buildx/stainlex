@@ -334,9 +334,9 @@ export class PropertyExtensionService {
 
   /**
    * Reports each `x-stainless-pagination-property` key other than `purpose` on a spec schema.
-   * Pagination (F13) reads those keys in a scheme's `request` and `response` fragments; on a spec
-   * schema no generated output depends on them, so this is a Note (where Stainless reads them is
-   * UNCONFIRMED, D38).
+   * Pagination (F13) reads those keys in a scheme's `request` and `response` fragments, the only
+   * placement Stainless documents (`openapi-extensions.md:85`); on a spec schema no generated output
+   * depends on them, so this is a Note. A spec-schema overlay has no source and is phase 2 (D86).
    */
   private reportUnreadPaginationKeys(
     value: IJsonObject,
@@ -347,7 +347,7 @@ export class PropertyExtensionService {
       this.schemaDiagnosticService.report(context, {
         code: 'Config/NotYetHonoured',
         severity: DiagnosticSeverity.note,
-        message: `x-stainless-pagination-property.${key} on a spec schema is not honoured (F13): stainlex reads it in a pagination scheme's request and response.`,
+        message: `x-stainless-pagination-property.${key} is honoured in a pagination scheme's request and response fragments only, where Stainless documents it; on a spec schema it is ignored (F13: config placement only, a spec-schema overlay is phase 2).`,
         jsonPointer: `${extensionPointer}/${key}`,
         fix: null,
       });

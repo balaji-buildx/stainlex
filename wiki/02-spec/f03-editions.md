@@ -111,6 +111,12 @@ reproducible (P3).
 `typescript.2025-10-08`). Its output half, yarn written as the package manager, is TypeScript output
 that lands with [F21](f21-typescript.md) (config plan ruling F2), so F3 stays `in-progress` until then.
 
+**2026-11-10 (M3 task 234): acceptance 1, output half.** `f3-acceptance-1-output`
+(`packages/artefacts/src/services/sdk-edition-package-manager.acceptance.spec.ts`) builds `edition:
+2026-01-30` with no `targets.typescript.edition` and checks the written SDK: `scripts/bootstrap` runs
+`yarn install`, `scripts/lint` names no `pnpm`, and there is no `pnpm-workspace.yaml`. Yarn is the
+`typescript.2025-10-08` default ([F21](f21-typescript.md), Package manager). The `status` is unchanged.
+
 **M0 status** (2026-10-29, `in-progress`). Rulings G*n* are in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
