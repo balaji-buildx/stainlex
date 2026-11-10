@@ -1,7 +1,7 @@
 name: CI
 
-# The pipeline. Until this existed, `CLAUDE.md` said there was no CI and the `pre-push` hook was the
-# only gate. The hook stays as the fast local signal; this is the one `--no-verify` cannot skip.
+# The pipeline. Until M3 the `pre-push` hook was the only gate. The hook stays as the local signal;
+# this is the one `--no-verify` cannot skip.
 #
 # **Ordering is the feature.** Stages run cheapest-first, so a formatting slip costs two minutes rather
 # than twenty, and the expensive gates are never reached by a branch that could not pass the cheap ones.
