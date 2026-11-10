@@ -1,5 +1,6 @@
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import type {
+  IOpenApiComponents,
   IOpenApiDocument,
   IOpenApiOperation,
   IOpenApiPathItem,
@@ -28,12 +29,13 @@ function ref(name: string): IOpenApiSchema {
 function documentOf(
   paths: Array<[string, IOpenApiPathItem]>,
   schemas: Record<string, IOpenApiSchema>,
+  otherComponents: IOpenApiComponents = {},
 ): IOpenApiDocument {
   return {
     openapi: '3.1.0',
     info: { title: 'Test' },
     paths: Object.fromEntries(paths),
-    components: { schemas },
+    components: { ...otherComponents, schemas },
   };
 }
 
@@ -141,17 +143,172 @@ describe('ModelGuessService', () => {
     expect(guess.resources.flatMap((resource) => describeModels(resource))).toEqual([]);
   });
 
-  it('does not count a self reference, a dangling reference or a repeated component no resource uses', () => {
+  it('does not count a self reference or a dangling reference', () => {
     const guess = guessModelsOf(
       documentOf([['/nodes', { get: jsonResponse({ properties: { x: ref('Missing') } }) }]], {
         Node: { properties: { a: ref('Node'), b: ref('Node'), c: ref('Node') } },
-        Hidden: { type: 'object' },
-        Holder: { properties: { a: ref('Hidden'), b: ref('Hidden'), c: ref('Hidden') } },
       }),
     );
 
     expect(guess.resources.flatMap((resource) => describeModels(resource))).toEqual([]);
     expect(guess.shared).toEqual([]);
+  });
+
+  it('declares a repeated component no resource uses in $shared', () => {
+    const guess = guessModelsOf(
+      documentOf([], {
+        Hidden: { type: 'object' },
+        Holder: { properties: { a: ref('Hidden'), b: ref('Hidden'), c: ref('Hidden') } },
+      }),
+    );
+
+    expect(guess.shared).toEqual([
+      {
+        name: 'hidden',
+        componentName: 'Hidden',
+        reference: '#/components/schemas/Hidden',
+        source: ModelSelectionSource.repeatedReference,
+      },
+    ]);
+  });
+
+  it('counts references in path-level parameters and in components.parameters, requestBodies and responses', () => {
+    const parameter = { name: 'q', in: 'query', schema: ref('Money') };
+    const content = { 'application/json': { schema: ref('Money') } };
+    const viaPathParameters = guessModelsOf(
+      documentOf(
+        [
+          ['/a', { parameters: [parameter] }],
+          ['/b', { parameters: [parameter] }],
+          ['/c', { parameters: [parameter] }],
+        ],
+        { Money: { type: 'object' } },
+      ),
+    );
+    const viaComponents = guessModelsOf(
+      documentOf(
+        [],
+        { Money: { type: 'object' } },
+        {
+          parameters: { P: parameter },
+          requestBodies: { B: { content } },
+          responses: { R: { content } },
+        },
+      ),
+    );
+
+    expect(viaPathParameters.shared.map(({ name }) => name)).toEqual(['money']);
+    expect(viaComponents.shared.map(({ name }) => name)).toEqual(['money']);
+  });
+
+  it('follows a components.responses reference one level to the item schema', () => {
+    const guess = guessModelsOf(
+      documentOf(
+        [
+          [
+            '/accounts/{id}',
+            { get: { responses: { '200': { $ref: '#/components/responses/AccountOk' } } } },
+          ],
+        ],
+        { Account: { type: 'object' } },
+        {
+          responses: { AccountOk: { content: { 'application/json': { schema: ref('Account') } } } },
+        },
+      ),
+    );
+
+    expect(guess.resources.flatMap((resource) => describeModels(resource))).toEqual([
+      'accounts:account',
+    ]);
+  });
+
+  it('moves a component a parent and its nested resource both use to $shared', () => {
+    const guess = guessModelsOf(
+      documentOf(
+        [
+          ['/accounts/{id}', { get: jsonResponse(ref('Account')) }],
+          ['/accounts/{id}/close', { post: jsonResponse(ref('Account')) }],
+        ],
+        { Account: { type: 'object' } },
+      ),
+    );
+
+    expect(guess.shared.map(({ name }) => name)).toEqual(['account']);
+    expect(guess.resources.flatMap((resource) => describeModels(resource))).toEqual([]);
+  });
+
+  it('reads the first three-digit 2xx response and ignores 2XX and default', () => {
+    const guess = guessModelsOf(
+      documentOf(
+        [
+          [
+            '/accounts/{id}',
+            {
+              get: {
+                responses: {
+                  default: { content: { 'application/json': { schema: ref('Failure') } } },
+                  '2XX': { content: { 'application/json': { schema: ref('Range') } } },
+                  '200': { content: { 'application/json': { schema: { type: 'object' } } } },
+                  '201': { content: { 'application/json': { schema: ref('Account') } } },
+                },
+              },
+            },
+          ],
+        ],
+        { Account: {}, Failure: {}, Range: {} },
+      ),
+    );
+
+    expect(guess.resources.flatMap((resource) => describeModels(resource))).toEqual([
+      'accounts:account',
+    ]);
+  });
+
+  it('prefers application/json, else the first media type in code-point order', () => {
+    const content = (types: Record<string, string>): IOpenApiOperation => ({
+      responses: {
+        '200': {
+          content: Object.fromEntries(
+            Object.entries(types).map(([type, name]) => [type, { schema: ref(name) }]),
+          ),
+        },
+      },
+    });
+    const guess = guessModelsOf(
+      documentOf(
+        [
+          ['/a/{id}', { get: content({ 'text/xml': 'Xml', 'application/json': 'Json' }) }],
+          ['/b/{id}', { get: content({ 'text/xml': 'Xml', 'application/xml': 'AppXml' }) }],
+        ],
+        { Xml: {}, Json: {}, AppXml: {} },
+      ),
+    );
+
+    expect(guess.resources.flatMap((resource) => describeModels(resource))).toEqual([
+      'a:json',
+      'b:app_xml',
+    ]);
+  });
+
+  it('keeps the first component when two snake to the same model name in one scope', () => {
+    const guess = guessModelsOf(
+      documentOf([], {
+        FooBar: { type: 'object' },
+        foo_bar: { type: 'object' },
+        Holder: {
+          properties: {
+            a: ref('FooBar'),
+            b: ref('FooBar'),
+            c: ref('FooBar'),
+            d: ref('foo_bar'),
+            e: ref('foo_bar'),
+            f: ref('foo_bar'),
+          },
+        },
+      }),
+    );
+
+    expect(guess.shared.map(({ componentName }) => componentName)).toEqual(['FooBar']);
   });
 
   it('gives the same models for shuffled paths and components', () => {

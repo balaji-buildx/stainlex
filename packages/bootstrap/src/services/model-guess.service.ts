@@ -1,9 +1,15 @@
-import type { IOpenApiDocument, IOpenApiMediaType, IOpenApiOperation } from '@stainlex/openapi';
+import type {
+  IOpenApiDocument,
+  IOpenApiMediaType,
+  IOpenApiOperation,
+  IOpenApiResponse,
+} from '@stainlex/openapi';
 import { toPropertySnakeName } from '@stainlex/sdk-model';
 
 import { ModelSelectionSource } from '../enums/model-selection-source.enum.js';
 import type { IGuessedModel } from '../interfaces/i-guessed-model.js';
 import type { IMethodGuess } from '../interfaces/i-method-guess.js';
+import type { IModelContext } from '../interfaces/i-model-context.js';
 import type { IModelGuess } from '../interfaces/i-model-guess.js';
 import type { IModelPlacement } from '../interfaces/i-model-placement.js';
 import type { IModelResource } from '../interfaces/i-model-resource.js';
@@ -17,8 +23,8 @@ import type { SpecWalkService } from './spec-walk.service.js';
 /** How many JSON-pointer locations make a component schema a model on its own (F9, S15: "3+ uses"). */
 const repeatedReferenceThreshold = 3;
 
-/** How many resources must use a model for it to be shared (F9: "cross-resource models"). */
-const sharedResourceThreshold = 2;
+/** A model with exactly this many using resources belongs to that resource; any other count is shared. */
+const soleOwnerCount = 1;
 
 /** The response media type read first. */
 const preferredMediaType = 'application/json';
@@ -37,21 +43,22 @@ export class ModelGuessService {
 
   /**
    * Declares a model for the component schema each resource's `retrieve` (else `create`) response
-   * `$ref`s, and for every component schema referenced from three or more JSON-pointer locations that
-   * some resource uses. A model two or more resources use goes to `$shared`. A component schema
+   * `$ref`s, and for every component schema referenced from three or more JSON-pointer locations. A
+   * model two or more resources use, or no resource uses directly, goes to `$shared`. A component schema
    * nothing declares is left to `Model/Recommended`, which F7's pass raises, so `init` raises nothing
    * itself and an inline schema gets no model.
    *
    * Everything beyond F9's text is stainlex's own choice, not Stainless behaviour (F9 note,
    * 2026-11-11):
-   * - A location is one `$ref` in `paths` (path-level parameters included) or in a component schema,
-   *   counted on the typed document. A schema's `$ref` to itself is not a location.
+   * - A location is one `$ref` in `paths` (path-level parameters included) or in `components`
+   *   (schemas, parameters, request bodies, responses), counted on the typed document. A schema's
+   *   `$ref` to itself is not a location, and webhooks are not counted.
    * - A resource uses a component when one of its own operations references it directly; a nested
-   *   resource is a different resource from its parent. A repeated component no resource uses is not
-   *   declared, because F9 names no home for it.
-   * - The item schema is the first three-digit `2xx` response (ordinal order), `application/json`
-   *   first else the first media type in ordinal order, whose schema is a direct `$ref`; a `$ref`
-   *   response object is not followed. `retrieve` wins; `create` is read only when `retrieve` gave none.
+   *   resource is a different resource from its parent. A repeated component no resource uses goes to
+   *   `$shared`, because no single resource owns it.
+   * - The item schema is the first three-digit `2xx` response (code-point order), `application/json`
+   *   first else the first media type in code-point order, whose schema is a direct `$ref`; a local
+   *   `components.responses` `$ref` response is followed one level. `retrieve` wins; `create` is read only when `retrieve` gave none.
    * - A model is named by the snake_cased component name; of two components that snake to the same
    *   name in one scope, the first in component-name order keeps it and the other is left undeclared.
    *
@@ -66,13 +73,17 @@ export class ModelGuessService {
       resourcePathsByComponent: new Map(),
       selectionByComponent: new Map(),
     };
-    this.collectUsage(methods.resources, '', new Set(componentNames), usage);
+    const context: IModelContext = {
+      knownSchemas: new Set(componentNames),
+      componentResponses: document.components?.responses ?? {},
+    };
+    this.collectUsage(methods.resources, '', context, usage);
     const referenceCounts = this.countReferences(document);
     const placement: IModelPlacement = { modelsByResourcePath: new Map(), shared: [] };
     for (const componentName of componentNames) {
       const source = this.resolveSource(componentName, referenceCounts, usage);
       const resourcePaths = [...(usage.resourcePathsByComponent.get(componentName) ?? [])];
-      if (source !== null && resourcePaths.length > 0) {
+      if (source !== null) {
         this.placeModel(placement, resourcePaths, this.toModel(componentName, source));
       }
     }
@@ -88,17 +99,17 @@ export class ModelGuessService {
   private collectUsage(
     resources: INamedResource[],
     parentPath: string,
-    known: ReadonlySet<string>,
+    context: IModelContext,
     usage: IModelUsage,
   ): void {
     for (const resource of resources) {
       const resourcePath = this.joinPath(parentPath, resource.name);
-      const selection = this.selectItemModel(resource.methods, known);
+      const selection = this.selectItemModel(resource.methods, context);
       const used = resource.methods
         .flatMap(({ operation }) =>
           this.schemaReferenceService.listOperationReferences(operation.operation),
         )
-        .filter((componentName) => known.has(componentName));
+        .filter((componentName) => context.knownSchemas.has(componentName));
       const selected = selection === null ? [] : [selection.componentName];
       for (const componentName of [...used, ...selected]) {
         const resourcePaths = usage.resourcePathsByComponent.get(componentName) ?? new Set();
@@ -107,20 +118,17 @@ export class ModelGuessService {
       if (selection !== null && !usage.selectionByComponent.has(selection.componentName)) {
         usage.selectionByComponent.set(selection.componentName, selection.source);
       }
-      this.collectUsage(resource.subresources, resourcePath, known, usage);
+      this.collectUsage(resource.subresources, resourcePath, context, usage);
     }
   }
 
   /** The component the resource's `retrieve` response names, else its `create` response's. */
-  private selectItemModel(
-    methods: INamedMethod[],
-    known: ReadonlySet<string>,
-  ): IModelSelection | null {
-    const fromRetrieve = this.resolveItemComponent(methods, 'retrieve', known);
+  private selectItemModel(methods: INamedMethod[], context: IModelContext): IModelSelection | null {
+    const fromRetrieve = this.resolveItemComponent(methods, 'retrieve', context);
     if (fromRetrieve !== null) {
       return { componentName: fromRetrieve, source: ModelSelectionSource.retrieveResponse };
     }
-    const fromCreate = this.resolveItemComponent(methods, 'create', known);
+    const fromCreate = this.resolveItemComponent(methods, 'create', context);
     return fromCreate === null
       ? null
       : { componentName: fromCreate, source: ModelSelectionSource.createResponse };
@@ -130,21 +138,24 @@ export class ModelGuessService {
   private resolveItemComponent(
     methods: INamedMethod[],
     methodName: string,
-    known: ReadonlySet<string>,
+    context: IModelContext,
   ): string | null {
     const method = methods.find(({ name }) => name === methodName);
-    const componentName = method ? this.readItemReference(method.operation.operation) : null;
-    return componentName !== null && known.has(componentName) ? componentName : null;
+    const componentName = method
+      ? this.readItemReference(method.operation.operation, context)
+      : null;
+    return componentName !== null && context.knownSchemas.has(componentName) ? componentName : null;
   }
 
   /** The component name of the first success response whose chosen media type has a `$ref` schema. */
-  private readItemReference(operation: IOpenApiOperation): string | null {
+  private readItemReference(operation: IOpenApiOperation, context: IModelContext): string | null {
     const responses = operation.responses ?? {};
     const successCodes = Object.keys(responses)
       .filter((code) => successStatusPattern.test(code))
-      .sort();
+      .sort((left, right) => this.specWalkService.compareByCodePoint(left, right));
     for (const code of successCodes) {
-      const reference = this.readContentReference(responses[code]?.content ?? {});
+      const response = this.followResponseReference(responses[code], context);
+      const reference = this.readContentReference(response?.content ?? {});
       const componentName =
         reference === undefined ? null : this.schemaReferenceService.parseComponentName(reference);
       if (componentName !== null) {
@@ -154,9 +165,28 @@ export class ModelGuessService {
     return null;
   }
 
-  /** The `$ref` of the schema of `application/json`, else of the first media type in ordinal order. */
+  /** The response itself, or the `components.responses` entry a local `$ref` names (one hop only). */
+  private followResponseReference(
+    response: IOpenApiResponse | undefined,
+    context: IModelContext,
+  ): IOpenApiResponse | undefined {
+    const name =
+      response?.$ref === undefined
+        ? null
+        : this.schemaReferenceService.parseComponentName(response.$ref, 'responses');
+    if (name === null) {
+      return response;
+    }
+    return Object.hasOwn(context.componentResponses, name)
+      ? context.componentResponses[name]
+      : undefined;
+  }
+
+  /** The `$ref` of the schema of `application/json`, else of the first media type in code-point order. */
   private readContentReference(content: Record<string, IOpenApiMediaType>): string | undefined {
-    const [firstMediaType = ''] = Object.keys(content).sort();
+    const [firstMediaType = ''] = Object.keys(content).sort((left, right) =>
+      this.specWalkService.compareByCodePoint(left, right),
+    );
     return (content[preferredMediaType] ?? content[firstMediaType])?.schema?.$ref;
   }
 
@@ -172,8 +202,9 @@ export class ModelGuessService {
           .listSchemaReferences(schema)
           .filter((componentName) => componentName !== name),
       );
+    const fromComponents = this.schemaReferenceService.listComponentReferences(document.components);
     const counts = new Map<string, number>();
-    for (const componentName of [...fromPaths, ...fromSchemas]) {
+    for (const componentName of [...fromPaths, ...fromSchemas, ...fromComponents]) {
       counts.set(componentName, (counts.get(componentName) ?? 0) + 1);
     }
     return counts;
@@ -203,7 +234,7 @@ export class ModelGuessService {
   }
 
   /**
-   * Puts a model under the one resource that uses it, or in `$shared` when several do, unless that
+   * Puts a model under the one resource that uses it, or in `$shared` when none or several do, unless that
    * scope already has a model of the same name.
    */
   private placeModel(
@@ -212,7 +243,7 @@ export class ModelGuessService {
     model: IGuessedModel,
   ): void {
     const [owner = ''] = resourcePaths;
-    const isShared = resourcePaths.length >= sharedResourceThreshold;
+    const isShared = resourcePaths.length !== soleOwnerCount;
     const scope = isShared ? placement.shared : (placement.modelsByResourcePath.get(owner) ?? []);
     if (scope.some(({ name }) => name === model.name)) {
       return;

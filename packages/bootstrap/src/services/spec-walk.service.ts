@@ -53,7 +53,12 @@ export class SpecWalkService {
     return names.sort((left, right) => this.compareByCodePoint(left, right));
   }
 
-  private compareByCodePoint(left: string, right: string): number {
+  /**
+   * Orders two names by Unicode code point, for callers that sort keys the way this walk does.
+   *
+   * @returns negative when `left` is first, positive when `right` is, zero when they are equal.
+   */
+  public compareByCodePoint(left: string, right: string): number {
     const leftPoints = Array.from(left, (char) => char.codePointAt(0) ?? 0);
     const rightPoints = Array.from(right, (char) => char.codePointAt(0) ?? 0);
     const shared = Math.min(leftPoints.length, rightPoints.length);

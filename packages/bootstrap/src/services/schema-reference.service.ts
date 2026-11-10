@@ -1,16 +1,17 @@
 import {
-  type IOpenApiMediaType,
+  type IOpenApiComponents,
   type IOpenApiOperation,
   type IOpenApiParameter,
   type IOpenApiPathItem,
+  type IOpenApiResponse,
   type IOpenApiSchema,
   type OpenApiSchemaNode,
   pathItemMethods,
   type SpecPointerService,
 } from '@stainlex/openapi';
 
-/** The pointer segments of a component schema reference: `components`, `schemas`, the name. */
-const componentSchemaSegmentCount = 3;
+/** The pointer segments of a component reference: `components`, the section, the name. */
+const componentSegmentCount = 3;
 
 /**
  * Lists the component schemas a spec node references, one entry per `$ref` location, so a count of
@@ -25,19 +26,46 @@ export class SchemaReferenceService {
   public constructor(private readonly specPointerService: SpecPointerService) {}
 
   /**
-   * Reads the component schema name out of a `$ref`.
+   * Reads the component name out of a `$ref`.
    *
    * @param reference - a `$ref` value, for example `#/components/schemas/Account`.
+   * @param section - the `components` section the reference must point into; `schemas` by default.
    * @returns the component name (`Account`), or `null` when the reference is not exactly a local
-   *   component schema (another section, a nested pointer, another document, an undecodable fragment).
+   *   component of that section (another section, a nested pointer, another document, an undecodable
+   *   fragment).
    */
-  public parseComponentName(reference: string): string | null {
+  public parseComponentName(
+    reference: string,
+    section: 'schemas' | 'responses' = 'schemas',
+  ): string | null {
     const segments = this.parseLocalFragment(reference);
-    const isComponentSchema =
-      segments.length === componentSchemaSegmentCount &&
+    const isComponent =
+      segments.length === componentSegmentCount &&
       segments[0] === 'components' &&
-      segments[1] === 'schemas';
-    return isComponentSchema ? (segments[2] ?? null) : null;
+      segments[1] === section;
+    return isComponent ? (segments[2] ?? null) : null;
+  }
+
+  /**
+   * Lists the component schemas the `components` maps other than `schemas` reference: its parameters,
+   * request bodies and responses. Component schemas are listed by `listSchemaReferences`, one at a
+   * time, so a schema's reference to itself can be left out.
+   *
+   * @param components - the document's `components`, if any.
+   * @returns one component name per `$ref` location.
+   */
+  public listComponentReferences(components: IOpenApiComponents | undefined): string[] {
+    return [
+      ...Object.values(components?.parameters ?? {}).flatMap((parameter) =>
+        this.listParameterReferences(parameter),
+      ),
+      ...Object.values(components?.requestBodies ?? {}).flatMap((requestBody) =>
+        this.listContentReferences(requestBody.content),
+      ),
+      ...Object.values(components?.responses ?? {}).flatMap((response) =>
+        this.listContentReferences(response.content),
+      ),
+    ];
   }
 
   /**
@@ -105,7 +133,7 @@ export class SchemaReferenceService {
     ];
   }
 
-  private listContentReferences(content: Record<string, IOpenApiMediaType> | undefined): string[] {
+  private listContentReferences(content: IOpenApiResponse['content']): string[] {
     return Object.values(content ?? {}).flatMap((mediaType) =>
       this.listSchemaReferences(mediaType.schema),
     );

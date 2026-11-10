@@ -1,0 +1,11 @@
+import type { IOpenApiResponse } from '@stainlex/openapi';
+
+/**
+ * What model selection reads of the document besides the resource tree.
+ */
+export interface IModelContext {
+  /** The names of the component schemas, which a reference must name to count. */
+  knownSchemas: ReadonlySet<string>;
+  /** The `components.responses` map, which a `$ref` response is looked up in. */
+  componentResponses: Record<string, IOpenApiResponse>;
+}
