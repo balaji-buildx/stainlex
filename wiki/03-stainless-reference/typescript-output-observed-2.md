@@ -40,7 +40,9 @@ surface diff's runtime rows. Paraphrased.
 Stainlex's runtime re-implements rows 1 to 6 and 8 to 9 typed, with no `any` and no `@ts-ignore`, so its
 `shim-types.ts` names the global `ReadableStream` only, and its `stream-utils.ts` holds the function that
 `shims.ts` re-exports instead of a second copy. Resource files keep `encodeURIComponent` for path
-parameters: switching them to `path` would change request bytes, so it is left to a later task.
+parameters: switching them to `path` would change request bytes, so it is owned by F21 (phase 2), ruling
+OM-12. Following row 7, the writer now always writes `resources/top-level.ts`, as an empty module
+(`export {};`) when no client method has types of its own; that it always does so is UNCONFIRMED.
 
 ## Related
 

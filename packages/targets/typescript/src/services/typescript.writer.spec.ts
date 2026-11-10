@@ -261,6 +261,7 @@ const acmeOutputPaths: readonly string[] = [
   'src/resources.ts',
   'src/resources/accounts.ts',
   'src/resources/index.ts',
+  'src/resources/top-level.ts',
   'src/streaming.ts',
   'src/uploads.ts',
   'src/version.ts',
@@ -302,6 +303,12 @@ describe('TypeScriptWriter', () => {
 
   it('writes exactly: src/client.ts, the runtime files with core/pagination.ts but neither client-base.ts nor client.d.ts, the root re-export modules, src/index.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts, tests/buildHeaders.test.ts, tests/index.test.ts, tests/retries.test.ts, tests/stringifyQuery.test.ts', () => {
     expect(files.map((file) => file.path).sort()).toEqual(acmeOutputPaths);
+    // With no client method types, top-level.ts is still written, as an empty module (AN-M3 7).
+    expect(
+      contentOf(files, 'src/resources/top-level.ts')
+        .split('\n')
+        .filter((line) => line !== '' && !line.startsWith('//')),
+    ).toEqual(['export {};']);
   });
 
   it('client.ts declares export class Acme with baseURL default https://api.acme.example', () => {

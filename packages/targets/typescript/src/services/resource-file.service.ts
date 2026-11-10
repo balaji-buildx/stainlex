@@ -175,17 +175,21 @@ export class ResourceFileService {
   /**
    * Builds `src/resources/top-level.ts`: the types of the methods that sit on the client.
    *
+   * @remarks
+   * The file is written even when no client method has a type of its own, empty, as the reference
+   * SDK has it (AN-M3 7; UNCONFIRMED whether Stainless always writes it: one data point).
+   *
    * @param model - the SDK model.
-   * @returns the file, or `null` when no written client method has a type of its own.
+   * @returns the file; with no declarations when no written client method has a type of its own.
    */
-  buildTopLevelFile(model: ISdkModel): ITypeScriptSourceFile | null {
+  buildTopLevelFile(model: ISdkModel): ITypeScriptSourceFile {
     const methods = this.parts.resourceLayoutService.listWrittenMethods(model.client.methods);
     const declarations = this.parts.resourceTypeDeclarationService.buildMethodTypeDeclarations(
       methods,
       model,
     );
     if (declarations.length === 0) {
-      return null;
+      return { path: topLevelFilePath, imports: [], declarations: [] };
     }
     return {
       path: topLevelFilePath,
