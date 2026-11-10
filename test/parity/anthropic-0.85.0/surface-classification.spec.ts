@@ -34,11 +34,18 @@ function inModule(row: ISurfaceDifference, module: string): ISurfaceDifference {
   return { ...row, module };
 }
 
-/** Gives the id of the rule that classes a row with the Anthropic table, or `null`. */
-function classify(row: ISurfaceDifference): string | null {
+/**
+ * Gives the id of the rule that classes a row with the Anthropic table, or `null`.
+ *
+ * @param row - the difference.
+ * @param generatedPaths - the generated export paths the numbered twin condition reads.
+ * @returns the rule id.
+ */
+function classify(row: ISurfaceDifference, generatedPaths: readonly string[] = []): string | null {
   const [classified] = classifySurfaceDifferences([row], surfaceClassificationRules, {
     namesWithoutComponent: new Set(),
     generatedNames: new Set(),
+    generatedPaths: new Set(generatedPaths),
   });
   return classified?.ruleId ?? null;
 }
@@ -127,7 +134,7 @@ describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
     ).toBe('resource-method-signatures');
   });
 
-  it('class batches.results by its cause, the hand-written Promise last', () => {
+  it('class batches.results as hand-written only when nothing else differs (223d fix round)', () => {
     const reference =
       '(string, ?RequestOptions) => Promise<JSONLDecoder<MessageBatchIndividualResponse>>';
     const withParams =
@@ -137,7 +144,7 @@ describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
 
     expect(
       classify(toRow('messages.batches.results', resourceSignatures, reference, withParams)),
-    ).toBe('results-auth-header-params');
+    ).toBe('resource-method-signatures');
     expect(
       classify(toRow('messages.batches.results', resourceSignatures, reference, withoutParams)),
     ).toBe('results-hand-written');
@@ -150,7 +157,7 @@ describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
           '(string, ?BatchResultsParams2 | null, ?RequestOptions) => APIPromise<JSONLDecoder<BetaMessageBatchIndividualResponse>>',
         ),
       ),
-    ).toBe('method-name-scope');
+    ).toBe('results-hand-written');
   });
 
   it('class the config-named responses, the error type field, the base URL and the typed forms', () => {
@@ -262,8 +269,18 @@ describe('the Anthropic 0.85.0 classification rules of Task 223d', () => {
       ),
     ).toBe('method-name-scope-types');
     expect(
-      classify(toRow('Anthropic.Beta.Models.ModelListParams', exportAspect, 'interface', null)),
+      classify(toRow('Anthropic.Beta.Models.ModelListParams', exportAspect, 'interface', null), [
+        'Anthropic.Beta.Models.ModelListParams2',
+      ]),
     ).toBe('method-name-scope-twins');
+    expect(
+      classify(
+        inModule(
+          toRow('Anthropic.Beta.Models.ModelListParams', exportAspect, 'interface', null),
+          'resources/beta/models',
+        ),
+      ),
+    ).toBe('resource-type-naming');
     expect(
       classify(
         inModule(
@@ -341,5 +358,76 @@ describe('the Anthropic 0.85.0 classification rules of Task 223d', () => {
         toRow('Anthropic.Beta.SkillListResponsesPageCursor', exportAspect, 'typeAlias', null),
       ),
     ).toBe('paginated-response-naming');
+  });
+});
+
+describe('regressions a re-baseline must not absorb (223d fix round, the review probes)', () => {
+  it('a dropped params argument on a path-read signature is a fix', () => {
+    expect(
+      classify(
+        toRow(
+          'models.retrieve',
+          resourceSignatures,
+          '(string, ?Anthropic.ModelRetrieveParams | null, ?RequestOptions) => APIPromise<ModelInfo>',
+          '(string, ?RequestOptions) => APIPromise<ModelInfo>',
+        ),
+      ),
+    ).toBe('resource-method-signatures');
+  });
+
+  it('a deleted list method and a missing Beta model are fixes', () => {
+    const deletedList = inModule(
+      toRow('Anthropic.Beta.Skills#list', member, 'method', null),
+      'resources/beta/skills/skills',
+    );
+    const missingModel = inModule(
+      toRow('Anthropic.Beta.BetaMessage', exportAspect, 'interface', null),
+      'resources/beta/messages/messages',
+    );
+
+    expect(classify(deletedList)).toBe('resource-type-naming');
+    expect(classify(missingModel)).toBe('resource-type-naming');
+  });
+
+  it('a list that stops paging is a fix before any naming rule', () => {
+    expect(
+      classify(
+        toRow(
+          'Anthropic.Beta.Models#list',
+          memberSignatures,
+          '(?Anthropic.Beta.ModelListParams | null, ?RequestOptions) => PagePromise<BetaModelInfosPage, BetaModelInfo>',
+          '(?ModelListParams2 | null, ?RequestOptions) => APIPromise<ModelListResponse2>',
+        ),
+      ),
+    ).toBe('list-method-unpaged');
+  });
+
+  it('a typed-forms row with another change, and a holder that lost a variant, are fixes', () => {
+    expect(
+      classify(
+        inModule(
+          toRow(
+            'APIError#static generate',
+            memberSignatures,
+            '(number | undefined, Object | undefined, string | undefined, Headers | undefined) => APIError',
+            '(number | undefined, object | undefined) => APIError',
+          ),
+          'core/error',
+        ),
+      ),
+    ).toBe('runtime-shape');
+    expect(
+      classify(
+        inModule(
+          toRow(
+            'Anthropic.ContentBlock',
+            type,
+            'TextBlock | ThinkingBlock',
+            'ContentBlock.ResponseTextBlock',
+          ),
+          'resources/messages/messages',
+        ),
+      ),
+    ).toBe('resource-type-naming');
   });
 });

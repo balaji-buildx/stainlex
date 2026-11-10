@@ -2,6 +2,44 @@ import { SurfaceDifferenceAspect } from '../enums/surface-difference-aspect.enum
 import { SurfaceDifferenceClass } from '../enums/surface-difference-class.enum.js';
 import { SurfaceDifferenceSide } from '../enums/surface-difference-side.enum.js';
 import type { ISurfaceClassificationRule } from '../interfaces/i-surface-classification-rule.js';
+import type { ISurfaceTextRewrite } from '../interfaces/i-surface-text-rewrite.js';
+
+/** The reference reads a name another declaration shares by its namespace path (`Anthropic.Messages.X`). */
+const pathReading: ISurfaceTextRewrite = {
+  pattern: /\bAnthropic\.(?:[A-Z]\w*\.)*/g,
+  replacement: '',
+};
+
+/** D38's SDK-wide name set numbers Beta's method types (`ModelListParams2`, OM-12). */
+const numberedNames: ISurfaceTextRewrite = {
+  pattern: /\b([A-Z]\w+?(?:Params|Response))\d+(?=NonStreaming\b|Streaming\b|Base\b|\b)/g,
+  replacement: '$1',
+};
+
+/** No stream event model can be derived: the reference streams `RawMessageStreamEvent` (Task 223b). */
+const streamEventModel: ISurfaceTextRewrite = {
+  pattern: /Stream<(Beta)?RawMessageStreamEvent>/g,
+  replacement: 'Stream<$1Message>',
+};
+
+/**
+ * The response names only the real config's models give (`response-model-names`), read as the
+ * inferred names the derived config leaves: each pair was measured on 2026-11-10 (Task 223d).
+ */
+const configResponseNames: readonly ISurfaceTextRewrite[] = [
+  { pattern: /\b(Beta)?MessageTokensCount\b/g, replacement: 'MessageCountTokensResponse' },
+  { pattern: /\b(Beta)?DeletedMessageBatch\b/g, replacement: 'BatchDeleteResponse' },
+  { pattern: /\bDeletedFile\b/g, replacement: 'FileDeleteResponse' },
+  { pattern: /\bFile(RetrieveMetadata|Upload)Response\b/g, replacement: 'FileMetadata' },
+  {
+    pattern: /\bPage<(?:Anthropic\.(?:[A-Z]\w*\.)*?)?FileListResponse\.Data>/g,
+    replacement: 'FileMetadataPage',
+  },
+  {
+    pattern: /\b(?:Anthropic\.(?:[A-Z]\w*\.)*?)?FileListResponse\.Data\b/g,
+    replacement: 'FileMetadata',
+  },
+];
 
 /**
  * The rationale table of output parity check 2 for `@anthropic-ai/sdk` 0.85.0 (M3 design §3.1): how
@@ -15,6 +53,16 @@ import type { ISurfaceClassificationRule } from '../interfaces/i-surface-classif
  * difference no rule explains fails the case.
  */
 export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] = [
+  {
+    id: 'list-method-unpaged',
+    differenceClass: SurfaceDifferenceClass.fix,
+    reason:
+      'A method the reference pages (it returns PagePromise) is not paged on the generated side. Checked before every other rule, so no naming or config rule can absorb a list method that stopped paging (Task 223d fix round).',
+    owner: 'Task 223',
+    aspects: [SurfaceDifferenceAspect.memberSignatures, SurfaceDifferenceAspect.resourceSignatures],
+    valuePattern: /PagePromise</,
+    generatedValuePattern: /^(?![\s\S]*PagePromise<)/,
+  },
   {
     id: 'hand-written-modules',
     differenceClass: SurfaceDifferenceClass.phase2,
@@ -60,15 +108,6 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
       /^(Anthropic|BaseAnthropic|ClientOptions)#(apiKey|authToken|apiKeyAuth|bearerAuth)$|#x-api-key$/,
   },
   {
-    id: 'auth-header-params',
-    differenceClass: SurfaceDifferenceClass.configInput,
-    reason:
-      'The only difference is a params argument holding the x-api-key header parameter, which the derived config keeps as an operation parameter for want of an auth block (OD-59).',
-    owner: 'Task 222',
-    aspects: [SurfaceDifferenceAspect.resourceSignatures],
-    symbolPattern: /^messages\.batches\.retrieve$/,
-  },
-  {
     id: 'derived-environments',
     differenceClass: SurfaceDifferenceClass.configInput,
     reason:
@@ -91,8 +130,24 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     reason:
       "A batch request's params ($ref CreateMessageParamsWithoutStream, a component the derived config declares no model for) are written as an inline copy under BatchCreateParams.Request.Params, where the reference reuses the method's own params type, MessageCreateParamsNonStreaming. No source says when Stainless writes a schema as another method's params type, so no rule is built: a naming pattern that is not cheap, re-owned with the measurement (rulings OM-10, OM-13). Non-beta only: Beta's reference nests its own Request.Params, so the Beta rows are the numbered names' (OM-12). UNCONFIRMED; measured on 2026-11-10 (Task 223d).",
     owner: 'F7 (phase 2)',
-    symbolPattern:
-      /^Anthropic\.Messages\.(Batches\.)?BatchCreateParams\.Request(\.Params(\.\w+)*|#params)?$/,
+    alternatives: [
+      {
+        aspects: [SurfaceDifferenceAspect.kinds],
+        side: SurfaceDifferenceSide.both,
+        symbolPattern: /^Anthropic\.Messages\.(Batches\.)?BatchCreateParams\.Request$/,
+      },
+      {
+        aspects: [SurfaceDifferenceAspect.memberType],
+        side: SurfaceDifferenceSide.both,
+        symbolPattern: /^Anthropic\.Messages\.(Batches\.)?BatchCreateParams\.Request#params$/,
+      },
+      {
+        aspects: [SurfaceDifferenceAspect.export],
+        side: SurfaceDifferenceSide.generatedOnly,
+        symbolPattern:
+          /^Anthropic\.Messages\.(Batches\.)?BatchCreateParams\.Request\.Params(\.\w+)*$/,
+      },
+    ],
   },
   {
     id: 'method-name-scope-types',
@@ -113,6 +168,7 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     owner: 'F7 (phase 2)',
     aspects: [SurfaceDifferenceAspect.export],
     side: SurfaceDifferenceSide.referenceOnly,
+    hasNumberedTwin: true,
     symbolPattern:
       /^Anthropic\.Beta\.(Messages\.)?(MessageCreateParams(\.MessageCreateParams(Non)?Streaming)?|MessageCreateParams(Non)?Streaming|MessageCountTokensParams)$|^Anthropic\.Beta\.(Models\.)?Model(List|Retrieve)Params$|^Anthropic\.Beta\.Messages\.(Batches\.)?Batch(Create|List)Params(\.Request(\.Params)?)?$/,
   },
@@ -122,8 +178,55 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     reason:
       "A paginated method's inferred response name: the generated SDK declares the raw list body (ModelListResponse, BatchListResponse, FileListResponse) and nests an inline item under it (SkillListResponse.Data), where the reference declares no list body and gives the inferred item the response name (SkillListResponse, with the page alias SkillListResponsesPageCursor; AN src/resources/beta/skills/skills.ts, models.ts). The page alias of a declared-model item is evidenced (AN-T54-1); the inferred-item form and the omitted list body are not recorded, and building them moves every paginated SDK's names: a naming pattern that is not cheap, re-owned with the measurement (rulings OM-10, OM-13); the strongest phase 2 candidate (OM-13). UNCONFIRMED; measured on 2026-11-10 (Task 223d).",
     owner: 'F7 (phase 2)',
-    symbolPattern:
-      /^Anthropic\.((Models\.)?ModelListResponse|Messages\.(Batches\.)?BatchListResponse|Beta\.(Files\.)?FileListResponse|Beta\.(Skills\.)?SkillListResponse(\.Data|#\w+)?|Beta\.Skills\.(Versions\.)?VersionListResponse(\.Data|#\w+)?|Beta\.(Skills\.)?SkillListResponsesPageCursor|Beta\.Skills\.(Versions\.)?VersionListResponsesPageCursor|Beta\.Skills(\.Versions)?#list)$|^beta\.skills(\.versions)?\.list$/,
+    alternatives: [
+      {
+        aspects: [SurfaceDifferenceAspect.export],
+        side: SurfaceDifferenceSide.generatedOnly,
+        symbolPattern:
+          /^Anthropic\.((Models\.)?ModelListResponse|Messages\.(Batches\.)?BatchListResponse|Beta\.(Files\.)?FileListResponse|Beta\.(Skills\.)?SkillListResponse\.Data|Beta\.Skills\.(Versions\.)?VersionListResponse\.Data)$/,
+      },
+      {
+        aspects: [SurfaceDifferenceAspect.export],
+        side: SurfaceDifferenceSide.referenceOnly,
+        symbolPattern:
+          /^Anthropic\.Beta\.((Skills\.)?SkillListResponsesPageCursor|Skills\.(Versions\.)?VersionListResponsesPageCursor)$/,
+      },
+      {
+        aspects: [SurfaceDifferenceAspect.kinds],
+        side: SurfaceDifferenceSide.both,
+        symbolPattern:
+          /^Anthropic\.Beta\.((Skills\.)?SkillListResponse|Skills\.(Versions\.)?VersionListResponse)$/,
+      },
+      {
+        aspects: [SurfaceDifferenceAspect.member],
+        side: SurfaceDifferenceSide.referenceOnly,
+        symbolPattern:
+          /^Anthropic\.Beta\.((Skills\.)?SkillListResponse#(created_at|display_title|id|latest_version|source|type|updated_at)|Skills\.(Versions\.)?VersionListResponse#(created_at|description|directory|id|name|skill_id|type|version))$/,
+      },
+      {
+        aspects: [SurfaceDifferenceAspect.member],
+        side: SurfaceDifferenceSide.generatedOnly,
+        symbolPattern:
+          /^Anthropic\.Beta\.((Skills\.)?SkillListResponse|Skills\.(Versions\.)?VersionListResponse)#(data|has_more|next_page)$/,
+      },
+      {
+        aspects: [
+          SurfaceDifferenceAspect.memberSignatures,
+          SurfaceDifferenceAspect.resourceSignatures,
+        ],
+        side: SurfaceDifferenceSide.both,
+        symbolPattern:
+          /^(Anthropic\.Beta\.Skills(\.Versions)?#list|beta\.skills(\.versions)?\.list)$/,
+        causeRewrites: [
+          {
+            pattern: /\bPageCursor<(?:Anthropic\.(?:[A-Z]\w*\.)*?)?(\w+)\.Data>/g,
+            replacement: '$1sPageCursor',
+          },
+          { pattern: /\b(?:Anthropic\.(?:[A-Z]\w*\.)*?)?(\w+)\.Data\b/g, replacement: '$1' },
+          pathReading,
+        ],
+      },
+    ],
   },
   {
     id: 'response-model-name-uses',
@@ -131,8 +234,29 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     reason:
       "A use of a response type api.md names DeletedFile, FileMetadata or DeletedMessageBatch, which no spec component names (see response-model-names): the generated SDK declares the inferred FileDeleteResponse, FileRetrieveMetadataResponse, FileUploadResponse or BatchDeleteResponse, or an inline list item (FileListResponse.Data), where the real config's model gives the name, and with it the page alias FileMetadataPage (AN-T54-1). measured on 2026-11-10 (Task 223d).",
     owner: 'the real Stainless config (phase 2, stainlex adopt)',
-    symbolPattern:
-      /^Anthropic\.(Beta\.(Files\.)?(File(Delete|RetrieveMetadata|Upload)Response|FileListResponse\.Data|FileMetadataPage)|Beta\.Files#(delete|retrieveMetadata|upload|list)|Messages\.(Batches\.)?BatchDeleteResponse|Messages\.Batches#delete)$|^beta\.files\.list$/,
+    alternatives: [
+      {
+        aspects: [SurfaceDifferenceAspect.export],
+        side: SurfaceDifferenceSide.generatedOnly,
+        symbolPattern:
+          /^Anthropic\.(Beta\.(Files\.)?(File(Delete|RetrieveMetadata|Upload)Response|FileListResponse\.Data)|Messages\.(Batches\.)?BatchDeleteResponse)$/,
+      },
+      {
+        aspects: [SurfaceDifferenceAspect.export],
+        side: SurfaceDifferenceSide.referenceOnly,
+        symbolPattern: /^Anthropic\.Beta\.(Files\.)?FileMetadataPage$/,
+      },
+      {
+        aspects: [
+          SurfaceDifferenceAspect.memberSignatures,
+          SurfaceDifferenceAspect.resourceSignatures,
+        ],
+        side: SurfaceDifferenceSide.both,
+        symbolPattern:
+          /^(Anthropic\.(Beta\.Files#(delete|retrieveMetadata|upload|list)|Messages\.Batches#delete)|beta\.files\.list)$/,
+        causeRewrites: [...configResponseNames, pathReading],
+      },
+    ],
   },
   {
     id: 'api-md-name-uses',
@@ -140,8 +264,39 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     reason:
       "A type that uses a name only the real config gives: MessageBatchResult and BetaMessageBatchResult (api.md unions no spec component names); BetaRawMessageDeltaEvent (an api.md name without a component, so neither its Delta nor the reference's path reading of MessageDeltaEvent.Delta, which Beta's second Delta forces, appears); and BetaContextManagementResponse, which the derived config maps by name to the same-named component (the count-tokens shape, title ContextManagementResponse) where the reference uses BetaResponseContextManagement, so BetaMessage.context_management is inlined (derivation log, models rule; ruling OM-11). measured on 2026-11-10 (Task 223d).",
     owner: 'the real Stainless config (phase 2, stainlex adopt)',
-    symbolPattern:
-      /^Anthropic\.((Beta\.)?Messages\.Batches\.(Beta)?MessageBatchIndividualResponse#result|MessageDeltaEvent#delta|Beta\.BetaRawMessageDeltaEvent\.Delta|Beta\.BetaContextManagementResponse#\w+|Beta\.BetaMessage(\.ContextManagement(\.\w+)*|#context_management)?)$/,
+    alternatives: [
+      {
+        aspects: [SurfaceDifferenceAspect.kinds],
+        side: SurfaceDifferenceSide.both,
+        symbolPattern: /^Anthropic\.Beta\.BetaMessage$/,
+      },
+      {
+        aspects: [SurfaceDifferenceAspect.memberType],
+        side: SurfaceDifferenceSide.both,
+        symbolPattern:
+          /^Anthropic\.(Beta\.BetaMessage#context_management|(Beta\.)?Messages\.Batches\.(Beta)?MessageBatchIndividualResponse#result|MessageDeltaEvent#delta)$/,
+      },
+      {
+        aspects: [SurfaceDifferenceAspect.export],
+        side: SurfaceDifferenceSide.generatedOnly,
+        symbolPattern: /^Anthropic\.Beta\.BetaMessage\.ContextManagement(\.\w+)*$/,
+      },
+      {
+        aspects: [SurfaceDifferenceAspect.export],
+        side: SurfaceDifferenceSide.referenceOnly,
+        symbolPattern: /^Anthropic\.Beta\.BetaRawMessageDeltaEvent\.Delta$/,
+      },
+      {
+        aspects: [SurfaceDifferenceAspect.member],
+        side: SurfaceDifferenceSide.referenceOnly,
+        symbolPattern: /^Anthropic\.Beta\.BetaContextManagementResponse#applied_edits$/,
+      },
+      {
+        aspects: [SurfaceDifferenceAspect.member],
+        side: SurfaceDifferenceSide.generatedOnly,
+        symbolPattern: /^Anthropic\.Beta\.BetaContextManagementResponse#original_input_tokens$/,
+      },
+    ],
   },
   {
     id: 'pagination-exports',
@@ -157,10 +312,11 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'method-name-scope',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:
-      "The generated method's params or response type carries a numbered name (BatchCreateParams2, ModelRetrieveParams2): MethodTypeNamingService claims every inferred name in one SDK-wide set (D38), where the reference scopes names per top-level resource (Anthropic.Beta.Messages.BatchCreateParams beside Anthropic.Messages.BatchCreateParams). Changing the scope alters D38 and Name/Collision for every SDK, so it gets its own design (ruling OM-12). Matched on the generated text, so a row shows its other causes once the names are fixed.",
+      "The generated method's params or response type carries a numbered name (BatchCreateParams2, ModelRetrieveParams2): MethodTypeNamingService claims every inferred name in one SDK-wide set (D38), where the reference scopes names per top-level resource (Anthropic.Beta.Messages.BatchCreateParams beside Anthropic.Messages.BatchCreateParams). Changing the scope alters D38 and Name/Collision for every SDK, so it gets its own design (ruling OM-12). Matched on the generated text, and only when nothing but the numbered names, the reference's path reading, the stream event model and the config-named responses differ (Task 223d fix round).",
     owner: 'F7 (phase 2)',
     aspects: [SurfaceDifferenceAspect.resourceSignatures, SurfaceDifferenceAspect.memberSignatures],
     generatedValuePattern: /(Params|Response)\d+(?![a-z\d])/,
+    causeRewrites: [pathReading, numberedNames, streamEventModel, ...configResponseNames],
   },
   {
     id: 'method-name-scope-reading',
@@ -176,16 +332,7 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     symbolPattern:
       /^(messages\.batches\.(create|list)|messages\.countTokens|messages\.create|models\.(list|retrieve)|Anthropic\.(Messages\.Batches#(create|list)|Models#(list|retrieve)|MessageCreateParams))$/,
     valuePattern: /\bAnthropic\.\w/,
-  },
-  {
-    id: 'results-auth-header-params',
-    differenceClass: SurfaceDifferenceClass.configInput,
-    reason:
-      'messages.batches.results takes a params argument holding only the x-api-key header parameter, which the derived config keeps as an operation parameter for want of an auth block (OD-59). Matched on the generated text, so the row moves on once Task 222 lands.',
-    owner: 'Task 222',
-    aspects: [SurfaceDifferenceAspect.resourceSignatures],
-    symbolPattern: /^messages\.batches\.results$/,
-    generatedValuePattern: /BatchResultsParams/,
+    causeRewrites: [pathReading, streamEventModel, ...configResponseNames],
   },
   {
     id: 'results-hand-written',
@@ -197,15 +344,22 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     symbolPattern:
       /^(beta\.)?messages\.batches\.results$|^Anthropic\.(Beta\.)?Messages\.Batches#results$/,
     valuePattern: /\) => Promise<JSONLDecoder</,
+    causeRewrites: [
+      { pattern: /\bAPIPromise</g, replacement: 'Promise<' },
+      { pattern: /(\?\w+Params\d*) \| null/g, replacement: '$1' },
+      numberedNames,
+      pathReading,
+    ],
   },
   {
     id: 'response-model-names',
     differenceClass: SurfaceDifferenceClass.configInput,
     reason:
-      "The method returns a type api.md names DeletedFile, FileMetadata or DeletedMessageBatch, which no spec component names (the spec has FileDeleteResponse, FileMetadataSchema and DeleteMessageBatchResponse), so only the real config's model gives the name (api-md-name-without-component). messages.batches.delete also keeps the x-api-key params argument for want of an auth block (OD-59).",
-    owner: 'the real Stainless config (phase 2, stainlex adopt); Task 222 for the params argument',
+      "The method returns a type api.md names DeletedFile, FileMetadata or DeletedMessageBatch, which no spec component names (the spec has FileDeleteResponse, FileMetadataSchema and DeleteMessageBatchResponse), so only the real config's model gives the name (api-md-name-without-component). Only those names differ: the two sides are equal once they are read alike (Task 223d fix round).",
+    owner: 'the real Stainless config (phase 2, stainlex adopt)',
     aspects: [SurfaceDifferenceAspect.resourceSignatures],
     symbolPattern: /^(beta\.files\.(delete|retrieveMetadata|upload)|messages\.batches\.delete)$/,
+    causeRewrites: [...configResponseNames, pathReading],
   },
   {
     id: 'error-type-field',
@@ -237,15 +391,6 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
       /^(Anthropic\.(Page|TokenPage|PageCursor)#constructor|PagePromise#constructor|(Base)?Anthropic#requestAPIList)$/,
   },
   {
-    id: 'page-body-field-nullability',
-    differenceClass: SurfaceDifferenceClass.phase2,
-    reason:
-      "has_more is written boolean | null on a page class and its response interface, where the reference declares has_more: boolean. PageFieldService writes every response field of a pagination scheme nullable (a page body's fields \"may be null\"); the request side honours a fragment's nullable since Task 223a, the response side does not. No source gives the reference's form, and honouring the fragment there moves every paginated SDK's pages, so it is re-owned (ruling OM-13). The optionality of the same fields is cleared by the compile config's required tags (derivation log, Task 223d). measured on 2026-11-10 (Task 223d).",
-    owner: 'F13 (phase 2)',
-    aspects: [SurfaceDifferenceAspect.memberNullable],
-    symbolPattern: /^Anthropic\.(Page|TokenPage|PageCursor)(Response)?#has_more$/,
-  },
-  {
     id: 'runtime-typed-forms',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:
@@ -255,6 +400,12 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     symbolPattern:
       /(#static generate|#makeStatusError|^(API|Page)Promise#(then|catch)|#getAPIList)$/,
     valuePattern: /\bObject\b|\bany\b/,
+    causeRewrites: [
+      { pattern: /new \(\.\.\.args: any\[\]\) => (\w+)/g, replacement: 'PageConstructor<$1>' },
+      { pattern: /\bObject\b/g, replacement: 'object' },
+      { pattern: /\bany\b/g, replacement: 'unknown' },
+      { pattern: /\bobject \| undefined\b/g, replacement: 'object' },
+    ],
   },
   {
     id: 'runtime-own-members',
@@ -324,9 +475,19 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     reason:
       'A declared model used on both sides of the wire is written twice, X and XParam (TS-2, OD-6, from Cloudflare pairs such as EveryoneRule and EveryoneRuleParam), but Anthropic writes Model, Base64PDFSource and the *ErrorCode enums once on both sides. Which key or rule produces the pair is UNCONFIRMED (TypeScript output observed: "A model used in requests and responses"), so no rule fits both SDKs yet (Task 223c). Widened to BetaRequestDocumentBlock#source, which names BetaBase64PDFSourceParam (Task 223d).',
     owner: 'F7 (phase 2)',
-    aspects: [SurfaceDifferenceAspect.export, SurfaceDifferenceAspect.memberType],
-    symbolPattern:
-      /^Anthropic\.(Messages\.)?\w+Param$|^Anthropic\.MessageC\w+Params(\.\w+)?#model$|^Anthropic\.Beta\.BetaRequestDocumentBlock#source$/,
+    alternatives: [
+      {
+        aspects: [SurfaceDifferenceAspect.export],
+        side: SurfaceDifferenceSide.generatedOnly,
+        symbolPattern: /^Anthropic\.(Messages\.)?\w+Param$/,
+      },
+      {
+        aspects: [SurfaceDifferenceAspect.memberType],
+        side: SurfaceDifferenceSide.both,
+        symbolPattern:
+          /^Anthropic\.MessageC\w+Params(\.\w+)?#model$|^Anthropic\.Beta\.BetaRequestDocumentBlock#source$/,
+      },
+    ],
   },
   {
     id: 'beta-param-form-of-both-sided-model',
@@ -346,6 +507,7 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     owner: 'the real Stainless config (phase 2, stainlex adopt); F7 (phase 2) for the name scope',
     aspects: [SurfaceDifferenceAspect.memberSignatures],
     symbolPattern: /^Anthropic\.Messages#create$/,
+    causeRewrites: [pathReading, streamEventModel],
   },
   {
     id: 'nested-deprecated-model-alias',
@@ -363,6 +525,7 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
       "The reference's Messages namespace leaves out WebSearchToolResultErrorCode, which api.md lists under Messages and the client namespace exports. The Beta namespace likewise leaves out BetaIterationsUsage while it re-exports BetaUsage and BetaMessageIterationUsage (AN resources/beta/beta.d.ts; Task 223d). No source explains the omission; UNCONFIRMED, two instances.",
     owner: 'F21 (phase 2)',
     aspects: [SurfaceDifferenceAspect.export],
+    side: SurfaceDifferenceSide.generatedOnly,
     symbolPattern:
       /^Anthropic\.(Messages\.WebSearchToolResultErrorCode|Beta\.BetaIterationsUsage)$/,
   },
@@ -450,6 +613,7 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
       SurfaceDifferenceAspect.memberSignatures,
     ],
     side: SurfaceDifferenceSide.both,
+    hasEqualVariantCount: true,
     symbolPattern:
       /^Anthropic\.(CitationsDelta|ContentBlock|ContentBlockDeltaEvent|ContentBlockSource|ContentBlockStartEvent|ErrorResponse|MessageCountTokensParams|MessageStreamEvent|Beta\.BetaErrorResponse#error|CitationsDelta#citation|ContentBlockDeltaEvent#delta|ContentBlockSource#content|ContentBlockStartEvent#content_block|ErrorResponse#error|(MessageCountTokensParams|(MessageCreateParams\.)?MessageCreateParams(Non)?Streaming)#(system|tools|messages)|MessageStartEvent#message|Messages#countTokens)$|^Anthropic\.(Beta\.(Messages\.Batches\.)?|Messages\.Batches\.)(Beta)?(CitationsDelta|ContentBlock|ContentBlockSource|ContextManagementConfig|MessageBatch|MessageBatchIndividualResponse|RequestDocumentBlock)(#(citation|content|edits|request_counts|citations))?$/,
   },
