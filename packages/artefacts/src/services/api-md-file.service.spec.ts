@@ -11,7 +11,7 @@ import {
   StreamFormat,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { TypeScriptNamingService } from '@stainlex/target-typescript';
+import { createTypescriptModule, TypeScriptNamingService } from '@stainlex/target-typescript';
 import { describe, expect, it } from 'vitest';
 
 import { createArtefactsModule } from '../artefacts.module.js';
@@ -47,6 +47,7 @@ function modelWith(
 }
 
 const { apiMdFileService } = createArtefactsModule(
+  createTypescriptModule(new ModelNamingService()).typeScriptWriter.languageProfile,
   new TypeScriptNamingService(new ModelNamingService()),
   new SpecPointerService(),
 );

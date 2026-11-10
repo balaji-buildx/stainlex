@@ -220,7 +220,7 @@ function expectSameMethodAnswers(model: ISdkModel): void {
     expect(languageProfile.findResponseBodyTypeName(method.responseKind)).toBe(
       typeByResponseKind.get(method.responseKind) ?? null,
     );
-    expect(languageProfile.toLiteral(method.path)).toBe(
+    expect(languageProfile.toScalarLiteral(method.path)).toBe(
       literalTypeService.renderLiteral(method.path),
     );
     if (method.pagination !== null) {
@@ -335,7 +335,7 @@ describe('TypeScriptLanguageProfile', () => {
   });
 
   it('writes literals and keys as the writer does', () => {
-    expect(languageProfile.toLiteral("it's")).toBe(literalTypeService.renderLiteral("it's"));
+    expect(languageProfile.toScalarLiteral("it's")).toBe(literalTypeService.renderLiteral("it's"));
     expect(languageProfile.toPropertyKey('content-type')).toBe("'content-type'");
     expect(languageProfile.toPropertyKey('label')).toBe('label');
   });

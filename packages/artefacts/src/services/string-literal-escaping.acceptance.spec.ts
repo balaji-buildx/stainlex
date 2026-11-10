@@ -25,6 +25,7 @@ const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
 );
 const { typeScriptWriter, typeScriptNamingService } = createTypescriptModule(modelNamingService);
 const { readmeFileService } = createArtefactsModule(
+  typeScriptWriter.languageProfile,
   typeScriptNamingService,
   openapiModule.specPointerService,
 );

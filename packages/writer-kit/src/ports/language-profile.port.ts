@@ -104,7 +104,7 @@ export interface ILanguageProfile {
    * @param value - the value.
    * @returns the literal, as source text.
    */
-  toLiteral(value: string | number | boolean): string;
+  toScalarLiteral(value: string | number | boolean): string;
   /**
    * Finds how the target streams one method (F14).
    *

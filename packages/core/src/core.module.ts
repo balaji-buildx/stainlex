@@ -133,7 +133,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
  * Wires the target builds: the writers, the artefacts, the output writer and the target checks.
  *
  * @param targetParts - the writers, the version and the spec pointer service.
- * @param typeScriptNamingService - the writer's naming service, which the README cases names with.
+ * @param typeScriptNamingService - the writer's naming service, which `api.md` cases names with.
  * @param writerKitModule - the output file writer.
  * @param checkWiring - the check runner and the child-process service: every check command, the
  *   README block check's compiler and the mock server run through the one child-process service,
@@ -150,6 +150,7 @@ function createTargetBuildService(
   checkWiring: ITargetCheckWiring,
 ): TargetBuildService {
   const artefactsModule = createArtefactsModule(
+    targetParts.typeScriptWriter.languageProfile,
     typeScriptNamingService,
     targetParts.specPointerService,
   );

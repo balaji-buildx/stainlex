@@ -7,8 +7,11 @@ import { createArtefactsModule } from '../artefacts.module.js';
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
 
 const { model } = await loadAcmeFixture();
-const { typeScriptNamingService } = createTypescriptModule(new ModelNamingService());
+const { typeScriptWriter, typeScriptNamingService } = createTypescriptModule(
+  new ModelNamingService(),
+);
 const { readmeBlockUnitService, readmeFileService } = createArtefactsModule(
+  typeScriptWriter.languageProfile,
   typeScriptNamingService,
   new SpecPointerService(),
 );

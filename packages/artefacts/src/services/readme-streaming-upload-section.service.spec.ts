@@ -10,8 +10,11 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { createArtefactsModule } from '../artefacts.module.js';
 import { buildModel } from './sdk-pipeline.spec-support.js';
 
-const { typeScriptNamingService } = createTypescriptModule(new ModelNamingService());
+const { typeScriptWriter, typeScriptNamingService } = createTypescriptModule(
+  new ModelNamingService(),
+);
 const { readmeFileService } = createArtefactsModule(
+  typeScriptWriter.languageProfile,
   typeScriptNamingService,
   new SpecPointerService(),
 );

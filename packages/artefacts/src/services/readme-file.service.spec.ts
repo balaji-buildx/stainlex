@@ -12,8 +12,11 @@ const acmeFixture = await loadAcmeFixture();
 
 describe('ReadmeFileService', () => {
   const { model } = acmeFixture;
-  const { typeScriptNamingService } = createTypescriptModule(new ModelNamingService());
+  const { typeScriptWriter, typeScriptNamingService } = createTypescriptModule(
+    new ModelNamingService(),
+  );
   const { readmeFileService } = createArtefactsModule(
+    typeScriptWriter.languageProfile,
     typeScriptNamingService,
     new SpecPointerService(),
   );

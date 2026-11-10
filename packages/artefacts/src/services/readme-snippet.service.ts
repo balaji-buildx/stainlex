@@ -1,6 +1,6 @@
 import type { ReadmeExampleSlotName } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
-import type { TypeScriptNamingService } from '@stainlex/target-typescript';
+import type { ILanguageProfile } from '@stainlex/writer-kit';
 
 import { closingFence, typeScriptFence } from '../constants/readme-fence.constant.js';
 import type { IReadmeOptionExampleText } from '../interfaces/i-readme-option-example-text.js';
@@ -17,9 +17,10 @@ const defaultSlot: ReadmeExampleSlotName = 'default';
  */
 export class ReadmeSnippetService {
   /**
-   * @param typeScriptNamingService - cases client option names the way the writer does.
+   * @param languageProfile - the target's profile, which cases client option names the way the
+   *   writer does.
    */
-  constructor(private readonly typeScriptNamingService: TypeScriptNamingService) {}
+  constructor(private readonly languageProfile: ILanguageProfile) {}
 
   /**
    * Wraps lines in a TypeScript code fence.
@@ -69,9 +70,9 @@ export class ReadmeSnippetService {
     const optionLines = model.client.options
       .filter((option) => option.isRequired)
       .map((option) => {
-        const name = this.typeScriptNamingService.toCamelCase(option.name, model.casing);
+        const name = this.languageProfile.toClientOptionName(option.name, model.casing);
         return option.environmentVariable === null
-          ? `${name}: 'My ${model.client.className} ${this.typeScriptNamingService.toTitleWords(option.name, model.casing)}',`
+          ? `${name}: 'My ${model.client.className} ${this.languageProfile.toTitleWords(option.name, model.casing)}',`
           : `${name}: process.env['${option.environmentVariable}'], // This is the default and can be omitted`;
       });
     const lines = [...optionLines, ...extraLines];

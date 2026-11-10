@@ -9,7 +9,7 @@ import {
   isSpreadBody,
   listSpreadBodyFieldNames,
 } from '@stainlex/sdk-model';
-import type { LiteralTypeService, TypeScriptNamingService } from '@stainlex/target-typescript';
+import type { ILanguageProfile } from '@stainlex/writer-kit';
 
 import type { IReadmeExampleCall } from '../interfaces/i-readme-example-call.js';
 import type { ReadmeSuppliedValues } from '../interfaces/i-readme-supplied-values.js';
@@ -26,13 +26,10 @@ import type { ReadmeSuppliedValues } from '../interfaces/i-readme-supplied-value
  */
 export class ReadmeExampleCallService {
   /**
-   * @param typeScriptNamingService - cases resource, method and argument names the way the writer does.
-   * @param literalTypeService - writes every string value, escaped as the writer's own literals are.
+   * @param languageProfile - the target's profile: cases resource, method and property names the
+   *   way the writer does, and writes every string value escaped as the writer's own literals are.
    */
-  constructor(
-    private readonly typeScriptNamingService: TypeScriptNamingService,
-    private readonly literalTypeService: LiteralTypeService,
-  ) {}
+  constructor(private readonly languageProfile: ILanguageProfile) {}
 
   /**
    * Builds the call for one README example.
@@ -66,7 +63,7 @@ export class ReadmeExampleCallService {
     const callee = [
       model.readme.clientVariableName,
       ...[...example.resourcePath, method.name].map((name) =>
-        this.typeScriptNamingService.toCamelCase(name, model.casing),
+        this.languageProfile.toMemberName(name, model.casing),
       ),
     ].join('.');
     return {
@@ -119,9 +116,7 @@ export class ReadmeExampleCallService {
     const spread = listSpreadBodyFieldNames(method).map((name): [string, string] => [name, name]);
     const fields = [...named, ...spread].flatMap(([wireName, name]) => {
       const value = this.renderValue(example, wireName, suppliedValues);
-      return value === null
-        ? []
-        : [`${this.typeScriptNamingService.toPropertyKey(name)}: ${value}`];
+      return value === null ? [] : [`${this.languageProfile.toPropertyKey(name)}: ${value}`];
     });
     if (fields.length > 0) {
       return `{ ${fields.join(', ')} }`;
@@ -157,15 +152,14 @@ export class ReadmeExampleCallService {
    */
   toLiteral(value: JsonValue): string {
     if (typeof value === 'string') {
-      return this.literalTypeService.renderLiteral(value);
+      return this.languageProfile.toScalarLiteral(value);
     }
     if (Array.isArray(value)) {
       return `[${value.map((item: JsonValue) => this.toLiteral(item)).join(', ')}]`;
     }
     if (value !== null && typeof value === 'object') {
       const entries = Object.entries(value).map(
-        ([name, item]) =>
-          `${this.typeScriptNamingService.toPropertyKey(name)}: ${this.toLiteral(item)}`,
+        ([name, item]) => `${this.languageProfile.toPropertyKey(name)}: ${this.toLiteral(item)}`,
       );
       return entries.length === 0 ? '{}' : `{ ${entries.join(', ')} }`;
     }

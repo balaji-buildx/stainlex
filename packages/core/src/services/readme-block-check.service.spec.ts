@@ -77,7 +77,11 @@ describe('ReadmeBlockCheckService (F34, Gate TS-6, OD-61)', () => {
     1_000,
   );
   const service = new ReadmeBlockCheckService(
-    createArtefactsModule(typeScriptNamingService, new SpecPointerService()).readmeBlockUnitService,
+    createArtefactsModule(
+      typeScriptWriter.languageProfile,
+      typeScriptNamingService,
+      new SpecPointerService(),
+    ).readmeBlockUnitService,
     childProcessService,
     checkCommandRunnerService,
     1_000,
