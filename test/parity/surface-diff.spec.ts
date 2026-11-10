@@ -6,7 +6,9 @@ import { SurfaceChecklistItem } from './enums/surface-checklist-item.enum.js';
 import { SurfaceDifferenceAspect } from './enums/surface-difference-aspect.enum.js';
 import { SurfaceDifferenceClass } from './enums/surface-difference-class.enum.js';
 import { SurfaceDifferenceSide } from './enums/surface-difference-side.enum.js';
+import type { IClassifiedSurfaceDifference } from './interfaces/i-classified-surface-difference.js';
 import type { ISdkSurface } from './interfaces/i-sdk-surface.js';
+import type { ISurfaceChecklistRow } from './interfaces/i-surface-checklist-row.js';
 import type { ISurfaceClassificationRule } from './interfaces/i-surface-classification-rule.js';
 import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';
 import { checkStructuralChecklist } from './surface-checklist.ts';
@@ -343,7 +345,7 @@ describe('structural checklist', () => {
       [SurfaceChecklistItem.rawResponse, true],
       [SurfaceChecklistItem.requestOptions, false],
     ]);
-    expect(rows[5]?.detail).toContain('short: items.retrieve');
+    expect(rows[5]?.detail).toContain('short: items.list (missing), items.retrieve');
   });
 
   it('fails the client row for a surface with no default export, and the layout row for a fix file', () => {
@@ -362,5 +364,40 @@ describe('structural checklist', () => {
       SurfaceChecklistItem.client,
       SurfaceChecklistItem.requestOptions,
     ]);
+  });
+
+  it('fails a method row for a reference method the generated SDK lacks, unless its row is classed out of fix (223d fix round)', () => {
+    const [dropped] = reference.resourceMethods;
+    if (dropped === undefined) {
+      throw new Error('the fixture has no resource method');
+    }
+    const withoutMethod: ISdkSurface = {
+      ...reference,
+      resourceMethods: reference.resourceMethods.filter((method) => method !== dropped),
+    };
+    const methodRow = (differenceClass: SurfaceDifferenceClass): IClassifiedSurfaceDifference => ({
+      ...toDifference(dropped.path, SurfaceDifferenceAspect.resourceMethod, null),
+      generated: null,
+      ruleId: 'a-rule',
+      differenceClass,
+    });
+    const failing = (rows: readonly ISurfaceChecklistRow[]): string[] =>
+      rows.filter((row) => !row.holds).map((row) => row.detail);
+
+    expect(failing(checkStructuralChecklist(reference, withoutMethod, []))).toEqual(
+      expect.arrayContaining([expect.stringContaining(`${dropped.path} (missing)`)]),
+    );
+    expect(
+      failing(
+        checkStructuralChecklist(reference, withoutMethod, [
+          methodRow(SurfaceDifferenceClass.phase2),
+        ]),
+      ),
+    ).toEqual([]);
+    expect(
+      failing(
+        checkStructuralChecklist(reference, withoutMethod, [methodRow(SurfaceDifferenceClass.fix)]),
+      ),
+    ).not.toEqual([]);
   });
 });

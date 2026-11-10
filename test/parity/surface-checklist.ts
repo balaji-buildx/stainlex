@@ -56,26 +56,53 @@ function hasMembers(surface: ISdkSurface, name: string, memberNames: readonly st
 }
 
 /**
- * Lists the resource methods both SDKs have that the reference meets a test on and the generated
- * SDK does not.
+ * Lists the resource methods the generated SDK may lack: those whose `resourceMethod` difference is
+ * classed config input or phase 2 (hand-written methods, the completions resource).
+ *
+ * @param differences - the classified diff.
+ * @returns their paths.
+ */
+function listExcusedMethods(
+  differences: readonly IClassifiedSurfaceDifference[],
+): ReadonlySet<string> {
+  return new Set(
+    differences
+      .filter(
+        ({ aspect, differenceClass }) =>
+          aspect === SurfaceDifferenceAspect.resourceMethod &&
+          differenceClass !== null &&
+          differenceClass !== SurfaceDifferenceClass.fix,
+      )
+      .map(({ symbol }) => symbol),
+  );
+}
+
+/**
+ * Lists the resource methods the reference meets a test on and the generated SDK does not: a
+ * generated counterpart that fails it, or none at all unless the missing method is classed out of
+ * fix ({@link listExcusedMethods}), so a deleted method cannot pass by being absent.
  *
  * @param reference - the reference SDK's surface.
  * @param generated - the generated SDK's surface.
+ * @param excused - the methods the generated SDK may lack.
  * @param meets - the test, given a surface and one of its methods.
- * @returns the paths that fall short.
+ * @returns the paths that fall short, a missing one marked `(missing)`.
  */
 function listMethodShortfalls(
   reference: ISdkSurface,
   generated: ISdkSurface,
+  excused: ReadonlySet<string>,
   meets: (surface: ISdkSurface, method: ISurfaceResourceMethod) => boolean,
 ): string[] {
   return reference.resourceMethods
     .filter((method) => meets(reference, method))
-    .filter((method) => {
+    .flatMap((method) => {
       const counterpart = generated.resourceMethods.find((entry) => entry.path === method.path);
-      return counterpart !== undefined && !meets(generated, counterpart);
-    })
-    .map((method) => method.path);
+      if (counterpart === undefined) {
+        return excused.has(method.path) ? [] : [`${method.path} (missing)`];
+      }
+      return meets(generated, counterpart) ? [] : [method.path];
+    });
 }
 
 /**
@@ -241,6 +268,7 @@ export function checkStructuralChecklist(
 ): ISurfaceChecklistRow[] {
   const hasPageClass = (surface: ISdkSurface): boolean =>
     surface.exports.some((entry) => hasMembers(surface, entry.path, pageMethods));
+  const excused = listExcusedMethods(differences);
   return [
     checkLayout(differences),
     toRow(
@@ -253,14 +281,14 @@ export function checkStructuralChecklist(
       SurfaceChecklistItem.paging,
       'methods returning a class iterated with for await, and a page class with hasNextPage() and getNextPage()',
       [
-        ...listMethodShortfalls(reference, generated, isPaged),
+        ...listMethodShortfalls(reference, generated, excused, isPaged),
         ...(hasPageClass(reference) && !hasPageClass(generated) ? ['no page class'] : []),
       ],
     ),
     toRow(
       SurfaceChecklistItem.rawResponse,
       'methods whose every return class has asResponse() and withResponse()',
-      listMethodShortfalls(reference, generated, (surface, method) =>
+      listMethodShortfalls(reference, generated, excused, (surface, method) =>
         method.signatures.every((signature) =>
           hasMembers(surface, signature.returnType.text, rawResponseMethods),
         ),
@@ -269,7 +297,7 @@ export function checkStructuralChecklist(
     toRow(
       SurfaceChecklistItem.requestOptions,
       `methods whose every signature ends in an optional ${requestOptionsParameter} argument`,
-      listMethodShortfalls(reference, generated, (_surface, method) =>
+      listMethodShortfalls(reference, generated, excused, (_surface, method) =>
         method.signatures.every((signature) => {
           const last = signature.parameters.at(-1);
           return last?.name === requestOptionsParameter && last.isOptional;
