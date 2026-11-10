@@ -81,6 +81,8 @@ conformance 117 passed, 0 failed, rows covered 12/12; parity 39 passed, 3 skippe
 - **F20 stays `in-progress`.** Checked: its page carries no M2c evidence for acceptance 3 and 4, so nothing changed.
 - The F6 note (task 115) and the F7 note (task 116) were checked and are present.
 
+**M3 close, status flips (2026-11-10, task 240, D86).** F3, F4, F6, F7, F10, F12, F13, F16, F18, F19, F34 and F35 are `built`: every acceptance criterion passes and what each still lists is owned by phase 2 or another feature (ruling M74). F42 stays `in-progress` with Acceptance 1 and `lint --watch --format jsonl` in its `open_in_later_phase`. F8, F11, F14, F15, F20 and F21 wait on in-flight M3 tasks and are unchanged. `python tools/check-phase-gate.py` lists them until they are settled.
+
 The proof run and the benchmark are recorded in the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md)
 §15 and the [M1b benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md). The open items are collected in
 [pending work](../05-roadmap/pending-work.md).
@@ -100,23 +102,23 @@ documented key at exactly one owning feature.
 |---|---|---|---|---|
 | **F1** | [OpenAPI ingestion](f01-openapi-ingestion.md) | core | 1 | built |
 | **F2** | [Config file and JSON schema](f02-config-file.md) | core | 1 | built |
-| **F3** | [Editions and generator pinning](f03-editions.md) | core | 1 | in-progress |
-| **F4** | [Diagnostics](f04-diagnostics.md) | core | 1 | in-progress |
+| **F3** | [Editions and generator pinning](f03-editions.md) | core | 1 | built |
+| **F4** | [Diagnostics](f04-diagnostics.md) | core | 1 | built |
 | **F5** | [OpenAPI transforms](f05-openapi-transforms.md) | core | 1 | built |
-| **F6** | [Resources and methods](f06-resources-and-methods.md) | core | 1 | in-progress |
-| **F7** | [Models, naming and normalisation](f07-models-and-naming.md) | core | 1 | in-progress |
+| **F6** | [Resources and methods](f06-resources-and-methods.md) | core | 1 | built |
+| **F7** | [Models, naming and normalisation](f07-models-and-naming.md) | core | 1 | built |
 | **F8** | [`x-stainless-*` OpenAPI extensions](f08-openapi-extensions.md) | core | 1 | in-progress |
 | **F9** | [Config bootstrap (`stainlex init`)](f09-config-bootstrap.md) | core | 2 | specified |
-| **F10** | [Client options and environments](f10-client-and-environments.md) | runtime | 1 | in-progress |
+| **F10** | [Client options and environments](f10-client-and-environments.md) | runtime | 1 | built |
 | **F11** | [Authentication](f11-authentication.md) | runtime | 1 | in-progress |
-| **F12** | [Retries, timeouts and idempotency](f12-retries-timeouts-idempotency.md) | runtime | 1 | in-progress |
-| **F13** | [Pagination](f13-pagination.md) | runtime | 1 | in-progress |
+| **F12** | [Retries, timeouts and idempotency](f12-retries-timeouts-idempotency.md) | runtime | 1 | built |
+| **F13** | [Pagination](f13-pagination.md) | runtime | 1 | built |
 | **F14** | [Streaming (SSE / JSONL) and WebSockets](f14-streaming-and-websockets.md) | runtime | 1 | in-progress |
 | **F15** | [File uploads, multipart and binary responses](f15-file-uploads.md) | runtime | 1 | in-progress |
-| **F16** | [Error hierarchy](f16-errors.md) | runtime | 1 | in-progress |
+| **F16** | [Error hierarchy](f16-errors.md) | runtime | 1 | built |
 | **F17** | [Webhook verification and unwrap](f17-webhooks.md) | runtime | 1 | built |
-| **F18** | [Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers](f18-escape-hatches.md) | runtime | 1 | in-progress |
-| **F19** | [Serialisation and field presence (query, multipart, nullable vs omitted)](f19-serialisation-and-presence.md) | runtime | 1 | in-progress |
+| **F18** | [Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers](f18-escape-hatches.md) | runtime | 1 | built |
+| **F19** | [Serialisation and field presence (query, multipart, nullable vs omitted)](f19-serialisation-and-presence.md) | runtime | 1 | built |
 | **F20** | [Target contract and conformance suite](f20-target-contract.md) | target | 1 | in-progress |
 | **F21** | [TypeScript target](f21-typescript.md) | target | 1 | in-progress |
 | **F22** | [Python target](f22-python.md) | target | 2 | specified |
@@ -131,8 +133,8 @@ documented key at exactly one owning feature.
 | **F31** | [MCP server](f31-mcp-server.md) | target | 5 | specified |
 | **F32** | [OpenAPI target (decorated spec)](f32-openapi-target.md) | target | 4 | specified |
 | **F33** | [SQL target (Postgres extension)](f33-sql-target.md) | target | 5 | specified |
-| **F34** | [README, `api.md` and repo scaffolding](f34-readme-and-repo-scaffolding.md) | artefact | 1 | in-progress |
-| **F35** | [Generated tests and mock server](f35-tests-and-mock-server.md) | artefact | 1 | in-progress |
+| **F34** | [README, `api.md` and repo scaffolding](f34-readme-and-repo-scaffolding.md) | artefact | 1 | built |
+| **F35** | [Generated tests and mock server](f35-tests-and-mock-server.md) | artefact | 1 | built |
 | **F36** | [Code samples and docs integrations](f36-code-samples.md) | artefact | 4 | specified |
 | **F37** | [Repo model and custom-code preservation](f37-custom-code-preservation.md) | workflow | 2 | specified |
 | **F38** | [Versioning, changelog and release PRs](f38-versioning-and-release.md) | workflow | 2 | specified |

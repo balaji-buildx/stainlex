@@ -1,7 +1,7 @@
 ---
 id: F6
 title: Resources and methods
-status: in-progress
+status: built
 area: core
 phase: 1
 depends_on: [F1, F2, F4, F7]
@@ -226,3 +226,5 @@ own form for a deprecated parameter is UNCONFIRMED (D38), so no per-target or po
 **Depends on:** [F1](f01-openapi-ingestion.md), [F2](f02-config-file.md), [F4](f04-diagnostics.md),
 [F7](f07-models-and-naming.md)
 **Applies:** [P1, P2, P6, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass (`f6-acceptance-1` to `-5`). The followed-`$ref` response-kind heuristic is ratified (task 234, above); the renamed positional path field is tested through `renderPath` (commit `8035f7c5`); `custom: true` belongs to [F37](f37-custom-code-preservation.md) (phase 2) and does not hold F6 (ruling M74).

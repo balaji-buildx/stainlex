@@ -1,7 +1,7 @@
 ---
 id: F3
 title: Editions and generator pinning
-status: in-progress
+status: built
 area: core
 phase: 1
 depends_on: [F2, F4]
@@ -149,3 +149,5 @@ that lands with [F21](f21-typescript.md) (config plan ruling F2), so F3 stays `i
 
 **Depends on:** [F2](f02-config-file.md), [F4](f04-diagnostics.md)
 **Applies:** [P3, P9, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 4 pass: `f3-acceptance-1` and `-3` (`edition.service.spec.ts`), `-2` (`normalizer.acceptance.spec.ts`), `-4` (`core.module.spec.ts`) and the output half `f3-acceptance-1-output` (task 234). Nothing the page owns is open.

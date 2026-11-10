@@ -1,7 +1,7 @@
 ---
 id: F10
 title: Client options and environments
-status: in-progress
+status: built
 area: runtime
 phase: 1
 depends_on: [F2, F6]
@@ -262,3 +262,5 @@ Every other runtime feature reads its settings from the client this feature buil
 
 **Depends on:** [F2](f02-config-file.md), [F6](f06-resources-and-methods.md)
 **Applies:** [P4, P6, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass as the conformance scenarios `f10-acceptance-1-a` to `-5` (`packages/conformance/scenarios/client/`), in the M2b and M2c proof runs ([parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15). The option refusal kinds this page names stay refused and are phase 2 (OD-62, [pending work](../05-roadmap/pending-work.md) §2).

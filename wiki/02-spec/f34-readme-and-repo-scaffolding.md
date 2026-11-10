@@ -1,7 +1,7 @@
 ---
 id: F34
 title: README, api.md and repo scaffolding
-status: in-progress
+status: built
 area: artefact
 phase: 1
 depends_on: [F6, F10, F20, F21]
@@ -274,3 +274,5 @@ the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15
   is about an example's param values), and a new code is not invented, so a name such as `my-stream` is kept as written and
   fails late as `ReadmeExample/TypeCheckFailed`. **UNCONFIRMED** whether Stainless validates it; the same holds for the
   `pagination` and `errors` slots' `assign_to`.
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 6 pass (`f34-acceptance-1` to `-6`, task 134). `docs.response_property` and `streaming.assign_to` are honoured (task 233); `readme.example_types` is re-owned to phase 2 (D86, above). Acceptance 5 meets its offline precondition in CI through the pnpm store seed (commit `4f9955e7`); its first green run on CI is recorded with the M3 proof (task 241).

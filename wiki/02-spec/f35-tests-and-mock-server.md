@@ -1,7 +1,7 @@
 ---
 id: F35
 title: Generated tests and mock server
-status: in-progress
+status: built
 area: artefact
 phase: 1
 depends_on: [F1, F4, F6, F20, F21, F34]
@@ -95,3 +95,5 @@ reaches the `generated` branch unnoticed.
 **Depends on:** [F1](f01-openapi-ingestion.md), [F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md),
 [F20](f20-target-contract.md), [F21](f21-typescript.md), [F34](f34-readme-and-repo-scaffolding.md)
 **Applies:** [P3, P6, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass (`f35-acceptance-1` to `-5`, task 127). `unsatisfiableComposition` and `testValue` are F35's own phase 2 items (OD-62, task 124) and do not hold the page (ruling M74, D86).

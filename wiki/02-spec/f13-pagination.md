@@ -1,7 +1,7 @@
 ---
 id: F13
 title: Pagination
-status: in-progress
+status: built
 area: runtime
 phase: 1
 depends_on: [F6, F7, F10]
@@ -230,3 +230,5 @@ in the M2a status above. No behaviour changed.
 **Depends on:** [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md),
 [F10](f10-client-and-environments.md)
 **Applies:** [P6, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass in TypeScript, the only phase 1 target, as the scenarios `f13-acceptance-1` to `-5` (`pagination` row); Python and Go re-check acceptance 5 in F22 and F23 (phase 2), as for [F17](f17-webhooks.md). Phase 2 and not holding the page: the spec-schema pagination overlay (D86, above), a method a scheme would page but whose response is unwrapped (T43-a), and `continue_on_empty_items` on a scheme with no stop field (OD-76).

@@ -1,7 +1,7 @@
 ---
 id: F7
 title: Models, naming and normalisation
-status: in-progress
+status: built
 area: core
 phase: 1
 depends_on: [F1, F3, F5]
@@ -344,3 +344,5 @@ for them. The rule is stainlex's own, UNCONFIRMED against Stainless.
   is not refused: its holder is omitted from the written model as an excluded member is, and the kind is gone. No
   observed instance exists.
 - `paramVariantTypeNameClash` (F7, phase 2, OD-58.2) is unchanged.
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass (`f7-acceptance-1` to `-5`, with `surface.api-md-type-names` for 5). Re-owned to phase 2 and not holding the page (ruling M74, D86): `param_model` conversion helpers and `force_params_generation` (no TypeScript form is sourced, Q29, 36-R1), `namingOverride` and `paramVariantTypeNameClash` (task 116, OD-58.2).

@@ -514,6 +514,8 @@ conformance 117 passed, 0 failed, rows covered 12/12; parity 39 passed, 3 skippe
 - **F20 stays `in-progress`.** Checked: its page carries no M2c evidence for acceptance 3 and 4, so nothing changed.
 - The F6 note (task 115) and the F7 note (task 116) were checked and are present.
 
+**M3 close, status flips (2026-11-10, task 240, D86).** F3, F4, F6, F7, F10, F12, F13, F16, F18, F19, F34 and F35 are `built`: every acceptance criterion passes and what each still lists is owned by phase 2 or another feature (ruling M74). F42 stays `in-progress` with Acceptance 1 and `lint --watch --format jsonl` in its `open_in_later_phase`. F8, F11, F14, F15, F20 and F21 wait on in-flight M3 tasks and are unchanged. `python tools/check-phase-gate.py` lists them until they are settled.
+
 The proof run and the benchmark are recorded in the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md)
 §15 and the [M1b benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md). The open items are collected in
 [pending work](../05-roadmap/pending-work.md).
@@ -533,23 +535,23 @@ documented key at exactly one owning feature.
 |---|---|---|---|---|
 | **F1** | [OpenAPI ingestion](f01-openapi-ingestion.md) | core | 1 | built |
 | **F2** | [Config file and JSON schema](f02-config-file.md) | core | 1 | built |
-| **F3** | [Editions and generator pinning](f03-editions.md) | core | 1 | in-progress |
-| **F4** | [Diagnostics](f04-diagnostics.md) | core | 1 | in-progress |
+| **F3** | [Editions and generator pinning](f03-editions.md) | core | 1 | built |
+| **F4** | [Diagnostics](f04-diagnostics.md) | core | 1 | built |
 | **F5** | [OpenAPI transforms](f05-openapi-transforms.md) | core | 1 | built |
-| **F6** | [Resources and methods](f06-resources-and-methods.md) | core | 1 | in-progress |
-| **F7** | [Models, naming and normalisation](f07-models-and-naming.md) | core | 1 | in-progress |
+| **F6** | [Resources and methods](f06-resources-and-methods.md) | core | 1 | built |
+| **F7** | [Models, naming and normalisation](f07-models-and-naming.md) | core | 1 | built |
 | **F8** | [`x-stainless-*` OpenAPI extensions](f08-openapi-extensions.md) | core | 1 | in-progress |
 | **F9** | [Config bootstrap (`stainlex init`)](f09-config-bootstrap.md) | core | 2 | specified |
-| **F10** | [Client options and environments](f10-client-and-environments.md) | runtime | 1 | in-progress |
+| **F10** | [Client options and environments](f10-client-and-environments.md) | runtime | 1 | built |
 | **F11** | [Authentication](f11-authentication.md) | runtime | 1 | in-progress |
-| **F12** | [Retries, timeouts and idempotency](f12-retries-timeouts-idempotency.md) | runtime | 1 | in-progress |
-| **F13** | [Pagination](f13-pagination.md) | runtime | 1 | in-progress |
+| **F12** | [Retries, timeouts and idempotency](f12-retries-timeouts-idempotency.md) | runtime | 1 | built |
+| **F13** | [Pagination](f13-pagination.md) | runtime | 1 | built |
 | **F14** | [Streaming (SSE / JSONL) and WebSockets](f14-streaming-and-websockets.md) | runtime | 1 | in-progress |
 | **F15** | [File uploads, multipart and binary responses](f15-file-uploads.md) | runtime | 1 | in-progress |
-| **F16** | [Error hierarchy](f16-errors.md) | runtime | 1 | in-progress |
+| **F16** | [Error hierarchy](f16-errors.md) | runtime | 1 | built |
 | **F17** | [Webhook verification and unwrap](f17-webhooks.md) | runtime | 1 | built |
-| **F18** | [Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers](f18-escape-hatches.md) | runtime | 1 | in-progress |
-| **F19** | [Serialisation and field presence (query, multipart, nullable vs omitted)](f19-serialisation-and-presence.md) | runtime | 1 | in-progress |
+| **F18** | [Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers](f18-escape-hatches.md) | runtime | 1 | built |
+| **F19** | [Serialisation and field presence (query, multipart, nullable vs omitted)](f19-serialisation-and-presence.md) | runtime | 1 | built |
 | **F20** | [Target contract and conformance suite](f20-target-contract.md) | target | 1 | in-progress |
 | **F21** | [TypeScript target](f21-typescript.md) | target | 1 | in-progress |
 | **F22** | [Python target](f22-python.md) | target | 2 | specified |
@@ -564,8 +566,8 @@ documented key at exactly one owning feature.
 | **F31** | [MCP server](f31-mcp-server.md) | target | 5 | specified |
 | **F32** | [OpenAPI target (decorated spec)](f32-openapi-target.md) | target | 4 | specified |
 | **F33** | [SQL target (Postgres extension)](f33-sql-target.md) | target | 5 | specified |
-| **F34** | [README, `api.md` and repo scaffolding](f34-readme-and-repo-scaffolding.md) | artefact | 1 | in-progress |
-| **F35** | [Generated tests and mock server](f35-tests-and-mock-server.md) | artefact | 1 | in-progress |
+| **F34** | [README, `api.md` and repo scaffolding](f34-readme-and-repo-scaffolding.md) | artefact | 1 | built |
+| **F35** | [Generated tests and mock server](f35-tests-and-mock-server.md) | artefact | 1 | built |
 | **F36** | [Code samples and docs integrations](f36-code-samples.md) | artefact | 4 | specified |
 | **F37** | [Repo model and custom-code preservation](f37-custom-code-preservation.md) | workflow | 2 | specified |
 | **F38** | [Versioning, changelog and release PRs](f38-versioning-and-release.md) | workflow | 2 | specified |
@@ -1063,6 +1065,8 @@ that lands with [F21](f21-typescript.md) (config plan ruling F2), so F3 stays `i
 **Depends on:** [F2](f02-config-file.md), [F4](f04-diagnostics.md)
 **Applies:** [P3, P9, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 4 pass: `f3-acceptance-1` and `-3` (`edition.service.spec.ts`), `-2` (`normalizer.acceptance.spec.ts`), `-4` (`core.module.spec.ts`) and the output half `f3-acceptance-1-output` (task 234). Nothing the page owns is open.
+
 <!-- source: 02-spec/f04-diagnostics.md -->
 
 ## F4 — Diagnostics
@@ -1315,6 +1319,8 @@ edit; the machine-applicable patch is unbuilt (Must do, Beyond Stainless). `Read
 
 **Depends on:** [F2](f02-config-file.md) · **Used by:** every stage
 **Applies:** [P1, P3, P6](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 6 pass (`f4-acceptance-1` to `-6`; `-6` is `fix-patch.acceptance.spec.ts`, task 231 and its fix round, ruling OM-4 and OM-5). The minimal machine-applicable patch is the whole of what D86 asked of F4. Renames, moves, any-JSON values, spec-file edits and a `--fix` flag are not phase 1 (OM-4: phase 2, F42 and F44).
 
 <!-- source: 02-spec/f05-openapi-transforms.md -->
 
@@ -1692,6 +1698,8 @@ own form for a deprecated parameter is UNCONFIRMED (D38), so no per-target or po
 [F7](f07-models-and-naming.md)
 **Applies:** [P1, P2, P6, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass (`f6-acceptance-1` to `-5`). The followed-`$ref` response-kind heuristic is ratified (task 234, above); the renamed positional path field is tested through `renderPath` (commit `8035f7c5`); `custom: true` belongs to [F37](f37-custom-code-preservation.md) (phase 2) and does not hold F6 (ruling M74).
+
 <!-- source: 02-spec/f07-models-and-naming.md -->
 
 ## F7 — Models, naming and normalisation
@@ -2030,6 +2038,8 @@ for them. The rule is stainlex's own, UNCONFIRMED against Stainless.
   is not refused: its holder is omitted from the written model as an excluded member is, and the kind is gone. No
   observed instance exists.
 - `paramVariantTypeNameClash` (F7, phase 2, OD-58.2) is unchanged.
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass (`f7-acceptance-1` to `-5`, with `surface.api-md-type-names` for 5). Re-owned to phase 2 and not holding the page (ruling M74, D86): `param_model` conversion helpers and `force_params_generation` (no TypeScript form is sourced, Q29, 36-R1), `namingOverride` and `paramVariantTypeNameClash` (task 116, OD-58.2).
 
 <!-- source: 02-spec/f08-openapi-extensions.md -->
 
@@ -2633,6 +2643,8 @@ Every other runtime feature reads its settings from the client this feature buil
 **Depends on:** [F2](f02-config-file.md), [F6](f06-resources-and-methods.md)
 **Applies:** [P4, P6, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass as the conformance scenarios `f10-acceptance-1-a` to `-5` (`packages/conformance/scenarios/client/`), in the M2b and M2c proof runs ([parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15). The option refusal kinds this page names stay refused and are phase 2 (OD-62, [pending work](../05-roadmap/pending-work.md) §2).
+
 <!-- source: 02-spec/f11-authentication.md -->
 
 ## F11 — Authentication
@@ -3150,6 +3162,8 @@ read from D79 / M2-Q14).
 - M2-Q14 still holds for the time limit itself: the sibling method waits the client's 60 s. Only the
   header changed. `f12-acceptance-6` now expects no header on that call.
 
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 6 pass as the conformance scenarios `f12-acceptance-1` to `-6` (`retries`, `idempotency` and `timeouts` rows), in the M2b and M2c proof runs. Nothing the page owns is open.
+
 <!-- source: 02-spec/f13-pagination.md -->
 
 ## F13 — Pagination
@@ -3374,6 +3388,8 @@ in the M2a status above. No behaviour changed.
 **Depends on:** [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md),
 [F10](f10-client-and-environments.md)
 **Applies:** [P6, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass in TypeScript, the only phase 1 target, as the scenarios `f13-acceptance-1` to `-5` (`pagination` row); Python and Go re-check acceptance 5 in F22 and F23 (phase 2), as for [F17](f17-webhooks.md). Phase 2 and not holding the page: the spec-schema pagination overlay (D86, above), a method a scheme would page but whose response is unwrapped (T43-a), and `continue_on_empty_items` on a scheme with no stop field (OD-76).
 
 <!-- source: 02-spec/f14-streaming-and-websockets-status.md -->
 
@@ -4196,6 +4212,8 @@ config key: Stainless had no knobs for the hierarchy.
 **Depends on:** [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md)
 **Applies:** [P2, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 4 pass as the conformance scenarios `f16-acceptance-1` to `-4` (`errors` row), in the M2b and M2c proof runs. Nothing the page owns is open.
+
 <!-- source: 02-spec/f17-webhooks.md -->
 
 ## F17 — Webhook verification and unwrap
@@ -4637,6 +4655,8 @@ credentials redacted.
 - A `__proto__` key of a parsed body is kept as an own entry.
 - A space in a redacted name also matches `+` in message text, as the URL redaction already decodes it.
 
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass as the conformance scenarios `f18-acceptance-1` to `-5-b` (`escapeHatches` row); the deeper log redaction is task 236 (OM-3). `.asResponse()` and `_thenUnwrap` are phase 2 (OD-76) and do not hold the page.
+
 <!-- source: 02-spec/f19-serialisation-and-presence.md -->
 
 ## F19 — Serialisation and field presence
@@ -4896,6 +4916,8 @@ all pass against the TypeScript target:
   (`contentSerialisedParameter`); only a query one is sent, JSON-stringified. Cookie parameters (phase 2), ruling R34's bodies (`jsonBodyWithoutFields` with
   properties beside `additionalProperties`; phase 2), and `pathParameterType` (a list or object path
   parameter, M2). Which of these Stainless supports is UNCONFIRMED (D38).
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass as the conformance scenarios `f19-acceptance-1-a` to `-5` (`serialisation` row); the strict half of acceptance 5 applies to a language that validates, which TypeScript does not (M2-Q18). Phase 2 and not holding the page: cookie parameters, ruling R34's bodies (`jsonBodyWithoutFields`), `pathParameterType`, `contentSerialisedParameter`, `headerParameterType` (OD-62) and the `+json` request body media type (OD-76).
 
 <!-- source: 02-spec/f20-target-contract.md -->
 
@@ -6999,6 +7021,8 @@ the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15
   fails late as `ReadmeExample/TypeCheckFailed`. **UNCONFIRMED** whether Stainless validates it; the same holds for the
   `pagination` and `errors` slots' `assign_to`.
 
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 6 pass (`f34-acceptance-1` to `-6`, task 134). `docs.response_property` and `streaming.assign_to` are honoured (task 233); `readme.example_types` is re-owned to phase 2 (D86, above). Acceptance 5 meets its offline precondition in CI through the pnpm store seed (commit `4f9955e7`); its first green run on CI is recorded with the M3 proof (task 241).
+
 <!-- source: 02-spec/f35-tests-and-mock-server-status.md -->
 
 ## Generated tests and mock server status notes
@@ -7398,6 +7422,8 @@ reaches the `generated` branch unnoticed.
 **Depends on:** [F1](f01-openapi-ingestion.md), [F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md),
 [F20](f20-target-contract.md), [F21](f21-typescript.md), [F34](f34-readme-and-repo-scaffolding.md)
 **Applies:** [P3, P6, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass (`f35-acceptance-1` to `-5`, task 127). `unsatisfiableComposition` and `testValue` are F35's own phase 2 items (OD-62, task 124) and do not hold the page (ruling M74, D86).
 
 <!-- source: 02-spec/f36-code-samples.md -->
 
@@ -8217,6 +8243,8 @@ first release.
 **Depends on:** [F1](f01-openapi-ingestion.md), [F2](f02-config-file.md), [F3](f03-editions.md),
 [F4](f04-diagnostics.md), [F20](f20-target-contract.md)
 **Applies:** [P1, P3, P6, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, D86): status stays `in-progress`.** Acceptance 2 to 5 pass (`f42-acceptance-2` to `-5`, `cli-program.acceptance.spec.ts` and the M1a end-to-end test; result schema v2 per OM-5). Acceptance 1 is re-owned to phase 2 (D86) and listed in the front-matter `open_in_later_phase` with `lint --watch --format jsonl` (OD-76); the commands that land in later phases do not hold F42 (ruling M74).
 
 <!-- source: 02-spec/f43-studio.md -->
 

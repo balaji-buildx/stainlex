@@ -1,7 +1,7 @@
 ---
 id: F4
 title: Diagnostics
-status: in-progress
+status: built
 area: core
 phase: 1
 depends_on: [F2]
@@ -258,3 +258,5 @@ edit; the machine-applicable patch is unbuilt (Must do, Beyond Stainless). `Read
 
 **Depends on:** [F2](f02-config-file.md) · **Used by:** every stage
 **Applies:** [P1, P3, P6](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 6 pass (`f4-acceptance-1` to `-6`; `-6` is `fix-patch.acceptance.spec.ts`, task 231 and its fix round, ruling OM-4 and OM-5). The minimal machine-applicable patch is the whole of what D86 asked of F4. Renames, moves, any-JSON values, spec-file edits and a `--fix` flag are not phase 1 (OM-4: phase 2, F42 and F44).

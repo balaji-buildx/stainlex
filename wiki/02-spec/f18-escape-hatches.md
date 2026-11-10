@@ -1,7 +1,7 @@
 ---
 id: F18
 title: "Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers"
-status: in-progress
+status: built
 area: runtime
 phase: 1
 depends_on: [F10, F12, F16]
@@ -245,3 +245,5 @@ credentials redacted.
   Its cost is the number of distinct objects, not the number of paths to them. The 8-level cap stays.
 - A `__proto__` key of a parsed body is kept as an own entry.
 - A space in a redacted name also matches `+` in message text, as the URL redaction already decodes it.
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass as the conformance scenarios `f18-acceptance-1` to `-5-b` (`escapeHatches` row); the deeper log redaction is task 236 (OM-3). `.asResponse()` and `_thenUnwrap` are phase 2 (OD-76) and do not hold the page.

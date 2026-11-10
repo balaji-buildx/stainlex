@@ -6,6 +6,13 @@ area: platform
 phase: 1
 depends_on: [F1, F2, F3, F4, F20]
 stainless_keys: []
+open_in_later_phase:
+  - criterion: Acceptance 1, build in a directory with only openapi.yml and stainless.yml
+    owner: phase 2
+    reason: it needs a default output path and none is invented (D36, G35); phase 1 stops with missingOutputPath, exit 2; re-owned by D86
+  - criterion: Must-do, lint --watch --format jsonl
+    owner: phase 2
+    reason: the jsonl result format is not built; --watch with --format json is invalid usage until it lands (OD-76)
 ---
 
 # F42 — `stainlex` CLI
@@ -263,3 +270,5 @@ first release.
 **Depends on:** [F1](f01-openapi-ingestion.md), [F2](f02-config-file.md), [F3](f03-editions.md),
 [F4](f04-diagnostics.md), [F20](f20-target-contract.md)
 **Applies:** [P1, P3, P6, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, D86): status stays `in-progress`.** Acceptance 2 to 5 pass (`f42-acceptance-2` to `-5`, `cli-program.acceptance.spec.ts` and the M1a end-to-end test; result schema v2 per OM-5). Acceptance 1 is re-owned to phase 2 (D86) and listed in the front-matter `open_in_later_phase` with `lint --watch --format jsonl` (OD-76); the commands that land in later phases do not hold F42 (ruling M74).

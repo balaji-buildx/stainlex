@@ -1,7 +1,7 @@
 ---
 id: F12
 title: Retries, timeouts and idempotency
-status: in-progress
+status: built
 area: runtime
 phase: 1
 depends_on: [F10]
@@ -223,3 +223,5 @@ read from D79 / M2-Q14).
   not the copy that `client.ts:937` fills with the client's timeout.
 - M2-Q14 still holds for the time limit itself: the sibling method waits the client's 60 s. Only the
   header changed. `f12-acceptance-6` now expects no header on that call.
+
+**2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 6 pass as the conformance scenarios `f12-acceptance-1` to `-6` (`retries`, `idempotency` and `timeouts` rows), in the M2b and M2c proof runs. Nothing the page owns is open.
