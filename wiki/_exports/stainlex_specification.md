@@ -1281,6 +1281,12 @@ user's confirmation.
   the config unchanged: `f4-acceptance-6` in `packages/core/src/fix-patch.acceptance.spec.ts`. With it,
   every F4 criterion passes and the row is ready to flip to `built` at the M3 close.
 
+**Note, 2026-11-10 (M3 task 231 fix round, ruling OM-5).** In `--format json`, `patch` is printed only
+when the diagnostic has one, and the result schema moves to version `2` instead of staying additive
+within v1 ([F42](f42-stainlex-cli.md) note of the same date). Removing a key repeated in its mapping
+removes every copy. Acceptance 6 also covers removing the only `diagnostics.ignored` entry (it leaves
+`ignored: {}`, which raises nothing), and compares every other diagnostic's message and fix too.
+
 **M1a status** (2026-11-02, `in-progress`). Every acceptance criterion passes as a test named
 `f4-acceptance-N`: config plan task 5 built the ignore rules (the three `location` forms, stale-ignore
 Notes, refusing to ignore a Fatal), and task 1 the catalogue generated from this page. F4 stays
@@ -8198,6 +8204,13 @@ longer answers "lands in phase N".
 `{ operations: [{ kind, keyPath, value }] }`. The key is always printed, but the result schema lists it as
 optional, so a v1 result printed before it existed still validates and the schema stays at version `1`.
 The diagnostic keys row in the table above is read with this key added. Stainlex-only (Beyond Stainless).
+
+**Note, 2026-11-10 (M3 task 231 fix round, ruling OM-5): result schema v2.** The note above is
+superseded on two points. A v1 consumer validates against a closed diagnostic schema, so any new key
+is a value it could not accept: `cliResultSchemaVersion` is now `2` and every result (build, lint,
+conformance) prints `schemaVersion: 2`. And `patch` is printed only when the diagnostic has one; a
+diagnostic without a patch prints the same six keys as before. No consumer of v1 existed before the
+first release.
 
 ---
 

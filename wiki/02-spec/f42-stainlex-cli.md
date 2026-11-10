@@ -251,6 +251,13 @@ longer answers "lands in phase N".
 optional, so a v1 result printed before it existed still validates and the schema stays at version `1`.
 The diagnostic keys row in the table above is read with this key added. Stainlex-only (Beyond Stainless).
 
+**Note, 2026-11-10 (M3 task 231 fix round, ruling OM-5): result schema v2.** The note above is
+superseded on two points. A v1 consumer validates against a closed diagnostic schema, so any new key
+is a value it could not accept: `cliResultSchemaVersion` is now `2` and every result (build, lint,
+conformance) prints `schemaVersion: 2`. And `patch` is printed only when the diagnostic has one; a
+diagnostic without a patch prints the same six keys as before. No consumer of v1 existed before the
+first release.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F2](f02-config-file.md), [F3](f03-editions.md),
