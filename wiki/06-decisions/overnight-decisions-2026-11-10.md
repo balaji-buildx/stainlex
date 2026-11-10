@@ -347,3 +347,14 @@ place of `Request.Params`; that reused type's `#model` row has the same differen
 `param-form-of-both-sided-model`. Ruling: a row borrows the class of the reused type's same-named member only when the
 reference's reuse is already recorded as evidence (`batch-params-type-reuse`) and the difference is identical; the
 reuse map comes from that rule's data, never a new list. Cost if wrong: one row classed by a recorded reuse.
+
+## ON-34 — a new Go struct field is breaking only on a params struct
+
+ON-29 leans "breaking" where the surface model cannot tell input from output. For Go that lean misfires: response
+structs carry plain `json` tags, so every new response field would read as a new *required* field and every release
+would be breaking. Go itself treats an added struct field as compatible (the apidiff / Go 1 compatibility concept). But
+Go structs do carry their direction in their shape: a request params struct is the one whose fields use the
+`param.Field[T]` (v1) or `param.Opt[T]` / `omitzero` (v2) wrappers the pinned SDKs show (knock-go, hypeman-go).
+Ruling: a new required field is breaking only on a struct that holds such param wrappers; on any other struct a new
+field is additive. Why: it keeps ON-29's protection where callers construct the value and removes the false positive
+everywhere else. Cost if wrong: a params struct with no wrapper fields at all is judged like a response struct.
