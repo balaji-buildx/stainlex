@@ -1,12 +1,12 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import type { IChildProcessOutcome, IProcessRunner } from '@stainlex/writer-kit';
 
 import {
   breakingChangeBaselineTag,
-  defaultReleaseBranch,
+  releaseBranchRemote,
 } from '../constants/breaking-change-baseline.constant.js';
 import {
   gitCommandTimeoutMs,
@@ -18,6 +18,13 @@ import { RevisionNotFoundException } from '../exceptions/revision-not-found.exce
 
 /** Set before every subcommand, so a user's or system `core.autocrlf=true` never rewrites bytes. */
 const lineEndingOverride: readonly string[] = ['-c', 'core.autocrlf=false'];
+
+/**
+ * Set in every command's environment, so git reads no system gitconfig: its output never depends on
+ * the machine (a system `core.autocrlf`, `core.eol` or filter), only on the repository and the
+ * options set here. With the isolated environment dropping `HOME`, no global config is read either.
+ */
+const noSystemConfigEnvironment: Readonly<Record<string, string>> = { GIT_CONFIG_NOSYSTEM: '1' };
 
 /** `git rev-parse --verify --quiet` exits `1`, printing nothing, when the revision does not exist. */
 const revisionMissingExitCode = 1;
@@ -32,7 +39,13 @@ const revisionMissingExitCode = 1;
  *   `GIT_WORK_TREE` that a git hook exported (the pre-push `pnpm check`) cannot point it at another
  *   repository. The environment also drops the home directory, so no global config is read.
  * - Every command runs with `core.autocrlf=false` and {@link gitIdentityEnvironment}, so the bytes it
- *   writes and the identity it uses are the same on every machine (M6 plan, review focus 3).
+ *   writes and the identity it uses are the same on every machine (M6 plan, review focus 3), and
+ *   with `GIT_CONFIG_NOSYSTEM=1`, so no system gitconfig is read.
+ * - Every command passes `-c safe.directory=<the repository's absolute path>`. Git refuses a
+ *   repository owned by another user ("dubious ownership", as in a CI container whose checkout
+ *   belongs to the runner's user) unless `safe.directory` names it, and it honours that key only
+ *   from protected config, which includes the command line. With no global config read, the command
+ *   line is the one place it can come from, and naming the one repository trusts nothing else.
  */
 export class GitRepositoryService {
   /**
@@ -66,8 +79,9 @@ export class GitRepositoryService {
    *
    * @param repositoryPath - the repository's working directory.
    * @param revision - the revision whose tree is written.
-   * @param targetDirectory - where the files go; created when missing. It should be empty: git
-   *   refuses to overwrite a file already there, and that fails the command.
+   * @param targetDirectory - where the files go; created when missing. A relative path is resolved
+   *   against the current directory, never against `repositoryPath` where git runs. It should be
+   *   empty: git refuses to overwrite a file already there, and that fails the command.
    * @returns once every file is written.
    * @throws RevisionNotFoundException when the repository has no such commit.
    * @throws GitCommandFailedException when git cannot run or a file cannot be written.
@@ -84,7 +98,7 @@ export class GitRepositoryService {
     const commit = await this.resolveRevision(repositoryPath, revision);
     const indexDirectory = await mkdtemp(join(tmpdir(), 'stainlex-git-index-'));
     const indexEnvironment = { GIT_INDEX_FILE: join(indexDirectory, 'index') };
-    const prefix = targetDirectory.replaceAll('\\', '/').replace(/\/?$/, '/');
+    const prefix = resolve(targetDirectory).replaceAll('\\', '/').replace(/\/?$/, '/');
     try {
       await this.runSucceeding(repositoryPath, ['read-tree', commit], indexEnvironment);
       await this.runSucceeding(
@@ -101,19 +115,23 @@ export class GitRepositoryService {
    * Finds the revision a new build's breaking changes are judged against (F41).
    *
    * @param repositoryPath - the SDK repository's working directory.
-   * @returns the commit of the `breaking-change-baseline` tag, else of the local release branch
-   *   (`main`), else `null` for a repository with neither, such as a new SDK.
+   * @param releaseBranch - the target's release branch, as the caller resolved it from
+   *   `publish.release.branch`, else the `#branch` of `production_repo`, else `main` (F38).
+   * @returns the commit of the `breaking-change-baseline` tag, else of the local release branch,
+   *   else of `origin`'s copy of it (a CI checkout often has only that), else `null` for a
+   *   repository with none of them, such as a new SDK.
    * @throws GitCommandFailedException when git cannot run or `repositoryPath` is not a repository.
    * @remarks
-   * Both are looked up by their full ref name, so a branch named like the tag, or a tag named like
-   * the branch, can never stand in for the other.
+   * Each is looked up by its full ref name, so a branch named like the tag, or a tag named like the
+   * branch, can never stand in for the other.
    */
-  async findBaseline(repositoryPath: string): Promise<string | null> {
-    const [taggedCommit, releaseCommit] = await Promise.all([
+  async findBaseline(repositoryPath: string, releaseBranch: string): Promise<string | null> {
+    const [taggedCommit, localCommit, remoteCommit] = await Promise.all([
       this.findCommit(repositoryPath, `refs/tags/${breakingChangeBaselineTag}`),
-      this.findCommit(repositoryPath, `refs/heads/${defaultReleaseBranch}`),
+      this.findCommit(repositoryPath, `refs/heads/${releaseBranch}`),
+      this.findCommit(repositoryPath, `refs/remotes/${releaseBranchRemote}/${releaseBranch}`),
     ]);
-    return taggedCommit ?? releaseCommit;
+    return taggedCommit ?? localCommit ?? remoteCommit;
   }
 
   /**
@@ -160,8 +178,8 @@ export class GitRepositoryService {
   }
 
   /**
-   * Runs one git command in the repository, isolated, with `core.autocrlf=false` and the fixed
-   * identity.
+   * Runs one git command in the repository, isolated, with no system config, `core.autocrlf=false`,
+   * the repository marked safe, and the fixed identity.
    *
    * @param repositoryPath - the repository's working directory.
    * @param gitArguments - the subcommand and its arguments.
@@ -175,9 +193,14 @@ export class GitRepositoryService {
   ): Promise<IChildProcessOutcome> {
     return this.runner.run({
       command: this.gitExecutable,
-      args: [...lineEndingOverride, ...gitArguments],
+      args: [
+        ...lineEndingOverride,
+        '-c',
+        `safe.directory=${resolve(repositoryPath).replaceAll('\\', '/')}`,
+        ...gitArguments,
+      ],
       cwd: repositoryPath,
-      environment: { ...gitIdentityEnvironment, ...environment },
+      environment: { ...noSystemConfigEnvironment, ...gitIdentityEnvironment, ...environment },
       timeoutMs: gitCommandTimeoutMs,
       outputLimitChars: gitOutputLimitChars,
       isEnvironmentIsolated: true,

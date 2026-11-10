@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
 import type {
   IChildProcessOutcome,
@@ -198,21 +198,61 @@ describe('GitRepositoryService', () => {
     expect(git(repositoryPath, ['ls-files'])).toBe('src/client.ts\nsrc/later.ts');
   });
 
-  it('takes the baseline from the tag, else the release branch, else none', async () => {
+  describe('findBaseline', () => {
     const service = new GitRepositoryService(new RecordingProcessRunner(), gitExecutable);
-    const untaggedPath = createRepository('untagged', 'main', [['README.md', 'a\n']]);
-    const taggedPath = createRepository('tagged', 'main', [['README.md', 'a\n']]);
-    const taggedCommit = git(taggedPath, ['rev-parse', 'HEAD']);
-    git(taggedPath, ['tag', 'breaking-change-baseline']);
-    commitFiles(taggedPath, [['README.md', 'b\n']], 'second');
-    const newPath = createRepository('new', 'trunk', [['README.md', 'a\n']]);
-    git(newPath, ['tag', 'v0']);
 
-    await expect(service.findBaseline(taggedPath)).resolves.toBe(taggedCommit);
-    await expect(service.findBaseline(untaggedPath)).resolves.toBe(
-      git(untaggedPath, ['rev-parse', 'HEAD']),
+    it('takes the breaking-change-baseline tag before a newer release branch', async () => {
+      const taggedPath = createRepository('tagged', 'main', [['README.md', 'a\n']]);
+      const taggedCommit = git(taggedPath, ['rev-parse', 'HEAD']);
+      git(taggedPath, ['tag', 'breaking-change-baseline']);
+      commitFiles(taggedPath, [['README.md', 'b\n']], 'second');
+
+      await expect(service.findBaseline(taggedPath, 'main')).resolves.toBe(taggedCommit);
+    });
+
+    it('takes the configured local release branch, not main, when there is no tag', async () => {
+      const releasePath = createRepository('release', 'main', [['README.md', 'a\n']]);
+      git(releasePath, ['switch', '--quiet', '--create', 'release']);
+      const releaseCommit = commitFiles(releasePath, [['README.md', 'b\n']], 'release');
+
+      await expect(service.findBaseline(releasePath, 'release')).resolves.toBe(releaseCommit);
+    });
+
+    it("takes the local release branch before origin's copy of it", async () => {
+      const bothPath = createRepository('both', 'main', [['README.md', 'a\n']]);
+      git(bothPath, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+      const localCommit = commitFiles(bothPath, [['README.md', 'b\n']], 'second');
+
+      await expect(service.findBaseline(bothPath, 'main')).resolves.toBe(localCommit);
+    });
+
+    it("takes origin's release branch when there is no local one, as in a CI checkout", async () => {
+      const ciPath = createRepository('ci', 'pull-request', [['README.md', 'a\n']]);
+      const remoteCommit = git(ciPath, ['rev-parse', 'HEAD']);
+      git(ciPath, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+      commitFiles(ciPath, [['README.md', 'b\n']], 'second');
+
+      await expect(service.findBaseline(ciPath, 'main')).resolves.toBe(remoteCommit);
+    });
+
+    it('is null with neither the tag nor the release branch, as for a new SDK', async () => {
+      const newPath = createRepository('new', 'trunk', [['README.md', 'a\n']]);
+      git(newPath, ['tag', 'v0']);
+
+      await expect(service.findBaseline(newPath, 'main')).resolves.toBeNull();
+    });
+  });
+
+  it('archives into a relative target against the current directory, not the repository', async () => {
+    const targetDirectory = join(scratchDirectory, 'archive-relative');
+    const service = new GitRepositoryService(new RecordingProcessRunner(), gitExecutable);
+
+    await service.archiveRevision(repositoryPath, 'v1', relative(process.cwd(), targetDirectory));
+
+    expect(readFileSync(join(targetDirectory, 'src', 'client.ts'), 'utf8')).toBe(
+      'export const a = 1;\n',
     );
-    await expect(service.findBaseline(newPath)).resolves.toBeNull();
+    expect(git(repositoryPath, ['status', '--porcelain', '--ignored'])).toBe('');
   });
 
   it("ignores the user's global autocrlf", async () => {
@@ -246,12 +286,13 @@ describe('GitRepositoryService', () => {
     expect(bytes.toString('utf8')).toBe('export const a = 1;\n');
   });
 
-  it('runs every command isolated, with autocrlf off and the fixed identity', async () => {
+  it('runs every command isolated, with no system config, autocrlf off, the repository marked safe and the fixed identity', async () => {
     const runner = new RecordingProcessRunner();
     const service = new GitRepositoryService(runner, gitExecutable);
+    const safeDirectory = `safe.directory=${resolve(repositoryPath).replaceAll('\\', '/')}`;
 
     await service.resolveRevision(repositoryPath, 'v1');
-    await service.findBaseline(repositoryPath);
+    await service.findBaseline(repositoryPath, 'main');
     await service.archiveRevision(repositoryPath, 'v1', join(scratchDirectory, 'archive-recorded'));
 
     expect(runner.requests.length).toBeGreaterThanOrEqual(5);
@@ -261,8 +302,11 @@ describe('GitRepositoryService', () => {
         cwd: repositoryPath,
         isEnvironmentIsolated: true,
       });
-      expect(request.args.slice(0, 2)).toEqual(['-c', 'core.autocrlf=false']);
-      expect(request.environment).toMatchObject(gitIdentityEnvironment);
+      expect(request.args.slice(0, 4)).toEqual(['-c', 'core.autocrlf=false', '-c', safeDirectory]);
+      expect(request.environment).toMatchObject({
+        ...gitIdentityEnvironment,
+        GIT_CONFIG_NOSYSTEM: '1',
+      });
     }
   });
 });

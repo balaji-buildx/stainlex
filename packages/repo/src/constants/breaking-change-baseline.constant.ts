@@ -5,11 +5,7 @@
 export const breakingChangeBaselineTag = 'breaking-change-baseline';
 
 /**
- * The release branch used as the baseline when the tag is absent: `main`, the default of
- * `targets.*.publish.release.branch` (`wiki/03-stainless-reference/config-reference-targets.md`).
- *
- * @remarks
- * Only the default. A configured branch, or the `#branch` of `production_repo` (F38), is not read
- * here yet.
+ * The remote whose tracking branch stands in for a missing local release branch: a CI checkout
+ * usually has only `origin/<branch>` (unconfirmed name).
  */
-export const defaultReleaseBranch = 'main';
+export const releaseBranchRemote = 'origin';
