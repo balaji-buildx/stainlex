@@ -13,6 +13,12 @@
 // purpose, `test/fixtures/` holds a deliberate leak for this checker's own spec, and `tools/` has to
 // name the terms in order to look for them — none of the three is ever walked.
 //
+// One path is exempt from the scan: `packages/<package>/src/constants/hosted-stainless-identifiers.constant.ts`.
+// Phase 2 features (adopt, migrate, the GitHub action) must DETECT these identifiers in other people's
+// repositories, so each package that does so keeps them in that single constants file. The pattern
+// matches one path segment for the package, so a nested package or any other directory is not exempt.
+// Output scanning (`--sdk-output`) never exempts anything.
+//
 // With `--sdk-output`, the root is a generated SDK instead of this repository. Emitted output must be
 // free of these identifiers too (conventions §3), and an SDK has no `packages/` or `apps/`, so its
 // whole tree is scanned.
@@ -41,6 +47,11 @@ const hostedIdentifiers = [
   'stainless-app[bot]',
 ];
 
+/** The one source path that may hold hosted identifiers on purpose. */
+const allowedSourcePath =
+  /^packages\/[^/]+\/src\/constants\/hosted-stainless-identifiers\.constant\.ts$/;
+const isSdkOutput = process.argv.includes('--sdk-output');
+
 const violations = [];
 
 for (const directory of scannedDirectories) {
@@ -52,8 +63,13 @@ for (const directory of scannedDirectories) {
       continue;
     }
 
-    const text = buffer.toString('utf8').toLowerCase();
     const path = toRelativePath(projectRoot, absolutePath);
+
+    if (!isSdkOutput && allowedSourcePath.test(path)) {
+      continue;
+    }
+
+    const text = buffer.toString('utf8').toLowerCase();
 
     for (const identifier of hostedIdentifiers) {
       if (text.includes(identifier)) {

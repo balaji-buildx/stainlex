@@ -366,6 +366,44 @@ describe('check-no-hosted-stainless', () => {
   );
 });
 
+describe('check-no-hosted-stainless allow-list', () => {
+  const allowedPath = 'packages/config/src/constants/hosted-stainless-identifiers.constant.ts';
+  const leak = "export const registry = 'https://pkg.stainless.com/acme';\n";
+
+  it('passes the allowed constants file', async () => {
+    const root = await createRepositoryWith(allowedPath, leak);
+
+    expect(runChecker('check-no-hosted-stainless.mjs', root).status).toBe(0);
+  });
+
+  it('flags the same identifier in any other file', async () => {
+    const root = await createRepositoryWith(
+      'packages/config/src/constants/other.constant.ts',
+      leak,
+    );
+
+    const run = runChecker('check-no-hosted-stainless.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain("other.constant.ts: contains 'pkg.stainless.com'");
+  });
+
+  it.each([
+    'packages/targets/typescript/src/constants/hosted-stainless-identifiers.constant.ts',
+    'packages/config/src/hosted-stainless-identifiers.constant.ts',
+  ])('flags a file with the allowed name at a different path: %s', async (path) => {
+    const root = await createRepositoryWith(path, leak);
+
+    expect(runChecker('check-no-hosted-stainless.mjs', root).status).toBe(1);
+  });
+
+  it('does not exempt the allowed name when scanning generated output', async () => {
+    const root = await createRepositoryWith(allowedPath, leak);
+
+    expect(runChecker('check-no-hosted-stainless.mjs', root, '--sdk-output').status).toBe(1);
+  });
+});
+
 describe('generate-key-ownership', () => {
   const constantPath = 'packages/config/src/constants/key-ownership.constant.ts';
   const featurePage = [
