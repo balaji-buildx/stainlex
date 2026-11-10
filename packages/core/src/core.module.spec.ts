@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createBootstrapModule } from '@stainlex/bootstrap';
+import { SpecPointerService } from '@stainlex/openapi';
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import { createMigrateModule } from '@stainlex/migrate';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -521,9 +522,14 @@ ${text}`,
     });
     expect(existsSync(outputPathOf(request))).toBe(false);
   });
+});
 
+describe('the package modules', () => {
   it('resolves the bootstrap and migrate modules', () => {
-    expect(Object.keys(createBootstrapModule()).sort()).toEqual([
+    expect(Object.keys(createBootstrapModule(new SpecPointerService())).sort()).toEqual([
+      'methodGuessService',
+      'modelGuessService',
+      'paginationGuessService',
       'resourceGuessService',
       'specWalkService',
     ]);

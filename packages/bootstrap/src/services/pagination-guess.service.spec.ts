@@ -1,9 +1,10 @@
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import type {
-  IOpenApiDocument,
-  IOpenApiOperation,
-  IOpenApiParameter,
-  IOpenApiSchema,
+import {
+  SpecPointerService,
+  type IOpenApiDocument,
+  type IOpenApiOperation,
+  type IOpenApiParameter,
+  type IOpenApiSchema,
 } from '@stainlex/openapi';
 import { PaginationKind } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
@@ -12,8 +13,9 @@ import { initPaginationMatchers } from '../constants/init-pagination-matchers.co
 import { createBootstrapModule } from '../bootstrap.module.js';
 import type { IPaginationGuess } from '../interfaces/i-pagination-guess.js';
 
-const { resourceGuessService, methodGuessService, paginationGuessService } =
-  createBootstrapModule();
+const { resourceGuessService, methodGuessService, paginationGuessService } = createBootstrapModule(
+  new SpecPointerService(),
+);
 
 /** A query parameter of the given JSON type. */
 function query(name: string, type: string): IOpenApiParameter {

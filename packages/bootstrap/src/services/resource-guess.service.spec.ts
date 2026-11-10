@@ -1,10 +1,14 @@
-import type { IOpenApiDocument, IOpenApiPathItem } from '@stainlex/openapi';
+import {
+  SpecPointerService,
+  type IOpenApiDocument,
+  type IOpenApiPathItem,
+} from '@stainlex/openapi';
 import { describe, expect, it } from 'vitest';
 
 import { createBootstrapModule } from '../bootstrap.module.js';
 import type { IGuessedResource } from '../interfaces/i-guessed-resource.js';
 
-const { resourceGuessService } = createBootstrapModule();
+const { resourceGuessService } = createBootstrapModule(new SpecPointerService());
 
 /** Builds a document whose `paths` keys are in the order given. */
 function documentOf(paths: Array<[string, IOpenApiPathItem]>): IOpenApiDocument {

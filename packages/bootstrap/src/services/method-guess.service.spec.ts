@@ -1,12 +1,18 @@
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import type { IOpenApiDocument, IOpenApiPathItem } from '@stainlex/openapi';
+import {
+  SpecPointerService,
+  type IOpenApiDocument,
+  type IOpenApiPathItem,
+} from '@stainlex/openapi';
 import { describe, expect, it } from 'vitest';
 
 import { createBootstrapModule } from '../bootstrap.module.js';
 import type { IMethodGuess } from '../interfaces/i-method-guess.js';
 import type { INamedResource } from '../interfaces/i-named-resource.js';
 
-const { resourceGuessService, methodGuessService } = createBootstrapModule();
+const { resourceGuessService, methodGuessService } = createBootstrapModule(
+  new SpecPointerService(),
+);
 
 /** Builds a document whose `paths` keys are in the order given. */
 function documentOf(paths: Array<[string, IOpenApiPathItem]>): IOpenApiDocument {

@@ -1,9 +1,9 @@
-import type { IOpenApiDocument } from '@stainlex/openapi';
+import { SpecPointerService, type IOpenApiDocument } from '@stainlex/openapi';
 import { describe, expect, it } from 'vitest';
 
 import { createBootstrapModule } from '../bootstrap.module.js';
 
-const { resourceGuessService, specWalkService } = createBootstrapModule();
+const { resourceGuessService, specWalkService } = createBootstrapModule(new SpecPointerService());
 
 describe('SpecWalkService', () => {
   it('sorts schemas by component name in code-point order', () => {
