@@ -386,3 +386,17 @@ from the reference SDK's `src/client.ts` (`@anthropic-ai/sdk` 0.85.0):
   `messages.batches.list`, `beta.models.list`, `beta.messages.batches.list` and `beta.files.list`; `page_cursor` for
   `beta.skills.list` and `beta.skills.versions.list`. All seven fit.
 - The build adds one Warning, `Readme/MissingPaginationSnippet`, and drops the `Pagination/NotConfigured` Note.
+
+## M3: `required` on the page body fields of `compile.stainless.yml` (task 223d, 2026-11-10)
+
+- The reference SDK declares every page body field required: `PageResponse` has `has_more: boolean`,
+  `first_id: string | null` and `last_id: string | null`, and `TokenPageResponse` and `PageCursorResponse` have
+  `has_more` and `next_page` (`@anthropic-ai/sdk` 0.85.0 `core/pagination.d.ts`). The surface diff read them as
+  optional on the generated side.
+- The config reference lets a `request`/`response` field's `x-stainless-pagination-property` carry `required`
+  (`wiki/03-stainless-reference/config-reference-client-and-runtime.md`, "`pagination`"; F13), and stainlex reads it
+  (`PaginationSchemeService`; F13: it drops the field's `?`, UNCONFIRMED). So `has_more`, `first_id`, `last_id` and
+  `next_page` gain `required: true` in all three schemes of `compile.stainless.yml`. `data` was already required (the
+  `items` purpose). The trimmed `stainless.yml` is unchanged, so no M2 case moves.
+- Not derivable: `has_more` stays `boolean | null`, because stainlex writes every response field of a scheme
+  nullable. That row stays a *fix* under `page-body-field-nullability`, for a ruling.

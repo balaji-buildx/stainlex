@@ -30,10 +30,21 @@ pagination:
       after_id: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
     response:
       data: { type: array, x-stainless-pagination-property: { purpose: items } }
-      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }
+      has_more:
+        {
+          type: boolean,
+          x-stainless-pagination-property: { purpose: has_next_page, required: true },
+        }
       first_id:
-        { type: string, x-stainless-pagination-property: { purpose: previous_cursor_field } }
-      last_id: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
+        {
+          type: string,
+          x-stainless-pagination-property: { purpose: previous_cursor_field, required: true },
+        }
+      last_id:
+        {
+          type: string,
+          x-stainless-pagination-property: { purpose: next_cursor_field, required: true },
+        }
   - name: token_page
     type: cursor
     request:
@@ -41,8 +52,16 @@ pagination:
       page_token: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
     response:
       data: { type: array, x-stainless-pagination-property: { purpose: items } }
-      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }
-      next_page: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
+      has_more:
+        {
+          type: boolean,
+          x-stainless-pagination-property: { purpose: has_next_page, required: true },
+        }
+      next_page:
+        {
+          type: string,
+          x-stainless-pagination-property: { purpose: next_cursor_field, required: true },
+        }
   - name: page_cursor
     type: cursor
     request:
@@ -55,8 +74,16 @@ pagination:
         }
     response:
       data: { type: array, x-stainless-pagination-property: { purpose: items } }
-      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }
-      next_page: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
+      has_more:
+        {
+          type: boolean,
+          x-stainless-pagination-property: { purpose: has_next_page, required: true },
+        }
+      next_page:
+        {
+          type: string,
+          x-stainless-pagination-property: { purpose: next_cursor_field, required: true },
+        }
 resources:
   '$shared':
     models:
