@@ -1,16 +1,7 @@
-import { createHash } from 'node:crypto';
-import {
-  cpSync,
-  existsSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  symlinkSync,
-  unlinkSync,
-} from 'node:fs';
+import { cpSync, existsSync, readFileSync, rmSync, symlinkSync, unlinkSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
-import { join, relative, sep } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -28,6 +19,10 @@ import {
   compileStrictly,
   type ICompileOutcome,
 } from '../../packages/targets/typescript/src/services/typescript-compile.spec-support.js';
+import { listFiles } from '../support/tree-manifest.mts';
+
+// The tree helpers live in `test/support` so `tools/hash-build-output.mjs` hashes exactly as the suites do.
+export { hashTree, listFiles } from '../support/tree-manifest.mts';
 
 /**
  * What the end-to-end suites share: running the built CLI and the toolchain as child processes,
@@ -301,19 +296,6 @@ export function runTool(
 }
 
 /**
- * Lists every file below a directory as a POSIX path relative to it.
- *
- * @param root - the directory.
- * @returns the paths, sorted by code unit.
- */
-export function listFiles(root: string): string[] {
-  return readdirSync(root, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/'))
-    .sort();
-}
-
-/**
  * Type-checks a built SDK, as it sits on disk, under both kinds of consumer's flags (R35): the
  * SDK's own, then a tsconfig that sets only `strict`, with `skipLibCheck` off. Its `src/` and
  * generated `tests/` are checked, the tests against the SDK's own entry point.
@@ -333,22 +315,6 @@ export function compileBuiltSdk(
     content: readFileSync(join(outputPath, path), 'utf8'),
   }));
   return compileStrictly(files, scratchDirectory, packageName);
-}
-
-/**
- * Hashes a tree: SHA-256 over its sorted `(path, bytes)` pairs.
- *
- * @param root - the directory.
- * @returns the hex digest.
- */
-export function hashTree(root: string): string {
-  const hash = createHash('sha256');
-  for (const path of listFiles(root)) {
-    hash.update(`${path}\0`);
-    hash.update(readFileSync(join(root, path)));
-    hash.update('\0');
-  }
-  return hash.digest('hex');
 }
 
 /**

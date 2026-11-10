@@ -8,7 +8,8 @@ name: CI
 # Work that is independent runs in parallel *within* a stage; work that would be wasted runs after.
 #
 # Stage 1: `precheck`, `lint`, `typecheck`, all on ubuntu.
-# Stage 2: `build-and-unit` on ubuntu and windows. Stage 3: `e2e`, three shards, each on both systems.
+# Stage 2: `build-and-unit` on ubuntu and windows. Stage 3: `e2e`, three shards, each on both systems,
+# and `determinism` (a build manifest per system) with `determinism-compare`.
 
 on:
   pull_request:
@@ -166,6 +167,60 @@ jobs:
           pnpm_config_cache_dir: ${{ runner.temp }}/sdk-seed/cache
 
   # ---------------------------------------------------------------------------
+  # Determinism - the same build must be byte-identical on both operating systems (P3, plan section 8).
+  # ---------------------------------------------------------------------------
+
+  # Builds the fixture list with the built CLI and uploads `determinism-<os>.json` (tree hash and a
+  # POSIX path -> SHA-256 map per fixture; nothing machine-specific). Independent of `e2e`.
+  determinism:
+    name: Determinism manifest (${{ matrix.os }})
+    needs: build-and-unit
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - name: Allow long paths
+        if: runner.os == 'Windows'
+        shell: bash
+        run: git config --global core.longpaths true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm build
+      - name: Write the determinism manifest
+        shell: bash
+        run: node tools/hash-build-output.mjs --out determinism --os ${{ runner.os }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: determinism-${{ runner.os }}
+          path: determinism/determinism-${{ runner.os }}.json
+          if-no-files-found: error
+
+  # A divergence is a writer bug (Linux-only separators, sort order, line endings): fix the writer,
+  # never exclude the file from the manifest.
+  determinism-compare:
+    name: Determinism compare
+    needs: determinism
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # TODO(controller): pin SHA. `actions/download-artifact@v7` is the tag; no verified commit SHA yet.
+      - uses: actions/download-artifact@v7 # TODO(controller): pin SHA (tag v7)
+        with:
+          pattern: determinism-*
+          path: determinism
+          merge-multiple: true
+      - name: Compare the manifests
+        run: node tools/compare-determinism.mjs determinism/determinism-Linux.json determinism/determinism-Windows.json
+
+  # ---------------------------------------------------------------------------
   # Final - one required check.
   # ---------------------------------------------------------------------------
 
@@ -174,7 +229,7 @@ jobs:
   # events); `failure` and `cancelled` do not, so a run killed part-way cannot be mistaken for a pass.
   ci:
     name: CI
-    needs: [precheck, lint, typecheck, build-and-unit, e2e]
+    needs: [precheck, lint, typecheck, build-and-unit, e2e, determinism, determinism-compare]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
