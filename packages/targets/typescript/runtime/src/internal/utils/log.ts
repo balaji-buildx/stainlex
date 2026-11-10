@@ -116,18 +116,34 @@ const isRedacted = (name: string, redactedNames: readonly string[]): boolean => 
 const maxRedactionDepth = 8;
 
 /**
+ * What the walk has made of each object or array it entered, so a shared reference is walked once and
+ * a reference back to one still being walked (a cycle) is written as `[Circular]`. The cost of a walk
+ * is then the number of distinct objects, never the number of paths to them.
+ */
+type RedactionMemo = Map<object, unknown>;
+
+/** What a reference back to an object still being walked is printed as. */
+const circularValue = '[Circular]';
+
+/**
  * Name-value pairs as a record, each redacted value written as `***`, and each plain object or array
- * a value holds redacted the same way.
+ * a value holds redacted the same way. A name is defined as an own entry, so `__proto__` is kept.
  */
 const redactPairs = (
   pairs: Iterable<[string, unknown]>,
   redactedNames: readonly string[],
   depth = 0,
+  memo: RedactionMemo = new Map(),
 ): Record<string, unknown> => {
   const record: Record<string, unknown> = {};
   for (const [name, value] of pairs) {
-    record[name] =
-      isRedacted(name, redactedNames) ? redactedValue : redactNested(value, redactedNames, depth);
+    Object.defineProperty(record, name, {
+      value:
+        isRedacted(name, redactedNames) ? redactedValue : redactNested(value, redactedNames, depth, memo),
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   }
   return record;
 };
@@ -157,20 +173,31 @@ const isPlainObject = (value: unknown): value is object =>
 
 /**
  * A value of a body or query with each redacted name inside it written as `***`. Plain objects and
- * arrays are walked, to {@link maxRedactionDepth} levels; any other value is kept as it is.
+ * arrays are walked, to {@link maxRedactionDepth} levels; any other value is kept as it is. It is a
+ * function declaration, not a constant, because it and {@link redactPairs} call each other.
  */
-function redactNested(value: unknown, redactedNames: readonly string[], depth: number): unknown {
-  const isContainer = Array.isArray(value) || isPlainObject(value);
-  if (isContainer && depth >= maxRedactionDepth) {
+function redactNested(
+  value: unknown,
+  redactedNames: readonly string[],
+  depth: number,
+  memo: RedactionMemo,
+): unknown {
+  if (!Array.isArray(value) && !isPlainObject(value)) {
+    return value;
+  }
+  if (memo.has(value)) {
+    return memo.get(value);
+  }
+  if (depth >= maxRedactionDepth) {
     return redactedValue;
   }
-  if (Array.isArray(value)) {
-    return value.map((item: unknown) => redactNested(item, redactedNames, depth + 1));
-  }
-  if (isPlainObject(value)) {
-    return redactPairs(Object.entries(value), redactedNames, depth + 1);
-  }
-  return value;
+  memo.set(value, circularValue);
+  const redacted =
+    Array.isArray(value) ?
+      value.map((item: unknown) => redactNested(item, redactedNames, depth + 1, memo))
+    : redactPairs(Object.entries(value), redactedNames, depth + 1, memo);
+  memo.set(value, redacted);
+  return redacted;
 }
 
 /** Decodes one query-string component, or gives it back as it is when it is not valid encoding. */
@@ -218,13 +245,14 @@ export const redactURL = (url: string, redactedNames: readonly string[]): string
 /** Escapes a text for use inside a regular expression. */
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** A name as a pattern that also matches it with any of its characters percent-encoded. */
+/** A name as a pattern that also matches it with any of its characters percent-encoded, or `+` for a space. */
 const encodedNamePattern = (name: string): string =>
   Array.from(name)
     .map((character) => {
       const code = character.charCodeAt(0);
       const encoded = code < 128 ? `%${code.toString(16).padStart(2, '0')}` : encodeURIComponent(character);
-      return `(?:${escapeRegExp(character)}|${escapeRegExp(encoded)})`;
+      const alternatives = [character, encoded, ...(character === ' ' ? ['+'] : [])];
+      return `(?:${alternatives.map(escapeRegExp).join('|')})`;
     })
     .join('');
 
@@ -255,8 +283,8 @@ const redactOptions = (
   }
   if (printed.body instanceof URLSearchParams) {
     printed.body = redactQueryString(printed.body.toString(), redactedNames);
-  } else if (isPlainObject(printed.body)) {
-    printed.body = redactPairs(Object.entries(printed.body), redactedNames);
+  } else if (isPlainObject(printed.body) || Array.isArray(printed.body)) {
+    printed.body = redactNested(printed.body, redactedNames, 0, new Map());
   }
   return printed;
 };

@@ -237,3 +237,11 @@ credentials redacted.
   matched with any of its characters percent-encoded (`api%5Fkey=`), as `redactURL` already did.
 - **Parity.** No parity case compares `log.ts` with the reference, so no row needed an entry. The
   conformance fixtures' copies of `log.ts` are build output, regenerated, never edited.
+
+**Status note, 2026-11-10 (M3 task 236 fix round 1).**
+- A top-level array body is walked like an object body.
+- The walk keeps a memo of the objects it entered, so a shared reference is walked once and a cycle is
+  written as `[Circular]` (chosen over `***`: it names why the value is missing and holds no credential).
+  Its cost is the number of distinct objects, not the number of paths to them. The 8-level cap stays.
+- A `__proto__` key of a parsed body is kept as an own entry.
+- A space in a redacted name also matches `+` in message text, as the URL redaction already decodes it.

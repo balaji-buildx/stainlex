@@ -189,6 +189,53 @@ describe('formatRequestDetails', () => {
     );
   });
 
+  it('writes *** for a redacted name in a top-level array body', () => {
+    const options: FinalRequestOptions = {
+      method: 'post',
+      path: '/x',
+      body: [{ api_key: 'secret', id: 1 }],
+    };
+
+    expect(formatRequestDetails({ options }, ['api_key']).options?.body).toEqual([{ api_key: '***', id: 1 }]);
+  });
+
+  it('writes a cyclic reference as [Circular], and walks many self-references fast', () => {
+    const cyclic: Record<string, unknown> = { api_key: 'secret', name: 'n' };
+    for (let key = 0; key < 10; key++) {
+      cyclic[`self${key}`] = cyclic;
+    }
+    const options: FinalRequestOptions = { method: 'post', path: '/x', body: cyclic };
+    const started = Date.now();
+
+    const body = formatRequestDetails({ options }, ['api_key']).options?.body;
+
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(body).toMatchObject({ api_key: '***', name: 'n', self0: '[Circular]' });
+    expect(JSON.stringify(body)).not.toContain('secret');
+  });
+
+  it('walks a shared, non-cyclic reference once and redacts it each place it appears', () => {
+    const shared = { api_key: 'secret' };
+    const options: FinalRequestOptions = { method: 'post', path: '/x', body: { a: shared, b: shared } };
+
+    expect(formatRequestDetails({ options }, ['api_key']).options?.body).toEqual({
+      a: { api_key: '***' },
+      b: { api_key: '***' },
+    });
+  });
+
+  it('keeps a __proto__ key of a parsed body as an own entry', () => {
+    const options: FinalRequestOptions = {
+      method: 'post',
+      path: '/x',
+      body: JSON.parse('{"__proto__":{"api_key":"secret"},"n":1}') as object,
+    };
+
+    const body = formatRequestDetails({ options }, ['api_key']).options?.body;
+
+    expect(JSON.stringify(body)).toBe('{"__proto__":{"api_key":"***"},"n":1}');
+  });
+
   it('keeps a nested value that is not a plain object or array as it is', () => {
     const when = new Date(0);
     const options: FinalRequestOptions = { method: 'post', path: '/x', body: { when, n: null } };
@@ -215,10 +262,10 @@ describe('formatRequestDetails', () => {
   it('writes *** for a redacted query value inside a message when the name is percent-encoded', () => {
     expect(
       formatRequestDetails(
-        { message: 'failed: /x?api%5Fkey=secret&API%5fKEY=s2&b=1 and /y?a=1&api_key=s3' },
-        ['api_key'],
+        { message: 'failed: /x?api%5Fkey=secret&API%5fKEY=s2&b=1 and /y?a=1&api_key=s3 /z?my+key=s4' },
+        ['api_key', 'my key'],
       ).message,
-    ).toBe('failed: /x?api%5Fkey=***&API%5fKEY=***&b=1 and /y?a=1&api_key=***');
+    ).toBe('failed: /x?api%5Fkey=***&API%5fKEY=***&b=1 and /y?a=1&api_key=*** /z?my+key=***');
   });
 
   it('prints retryOfRequestLogID as retryOf, and only when it is set', () => {
