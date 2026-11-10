@@ -1,16 +1,23 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { toSha256 } from '../parity/pinned-source.ts';
+import { rawFileUrl, toGitBlobSha1, toSha256, treeUrl } from '../parity/pinned-source.ts';
+import type { IGitTree } from '../parity/interfaces/i-git-tree.js';
+import type { IPinnedFile } from '../parity/interfaces/i-pinned-file.js';
+import type { IPinnedSource } from '../parity/interfaces/i-pinned-source.js';
 import type { IReferenceFixture } from './interfaces/i-reference-fixture.js';
 import {
   downloadBytes,
   fetchFixture,
   fetchPinnedFile,
+  fetchPinnedSource,
+  fetchReferenceFixture,
+  isReferenceFixture,
+  pinSourceFiles,
   type FetchFunction,
 } from './reference-fetcher.ts';
 
@@ -109,5 +116,156 @@ describe('reference fetcher: pinned downloads of a reference fixture', () => {
     expect(calls()).toBe(2);
     expect(existsSync(join(cacheRoot, 'example-spec.yml'))).toBe(true);
     expect(existsSync(join(cacheRoot, 'example-tests', 'tests', 'a b.py'))).toBe(true);
+  });
+
+  describe('pinning a source that has no pinned files', () => {
+    const unpinnedSource: IPinnedSource = {
+      repository: 'example/sdk',
+      commit: 'a'.repeat(40),
+      cacheDirectory: 'example-tests',
+      include: ['^tests/'],
+      files: [],
+    };
+    const tree: IGitTree = {
+      sha: 'b'.repeat(40),
+      truncated: false,
+      tree: [
+        { path: 'tests/b.py', type: 'blob', sha: toGitBlobSha1(content) },
+        { path: 'README.md', type: 'blob', sha: '1' },
+        { path: 'tests/a.py', type: 'blob', sha: toGitBlobSha1(content) },
+      ],
+    };
+
+    /**
+     * Routes the tree listing and the file downloads of the unpinned source to a stub, so no spec
+     * reads the network.
+     *
+     * @param listing - what the tree URL answers with.
+     * @returns the stub.
+     */
+    function routeFetch(listing: IGitTree): FetchFunction {
+      return (url) =>
+        Promise.resolve(
+          new Response(url === treeUrl(unpinnedSource) ? JSON.stringify(listing) : content),
+        );
+    }
+
+    it('returns the listing bytes and the kept files, sorted, with their SHA-256s', async () => {
+      const { listingBytes, downloads } = await pinSourceFiles(unpinnedSource, routeFetch(tree));
+
+      expect(JSON.parse(new TextDecoder().decode(listingBytes))).toEqual(tree);
+      expect(downloads.map(({ path, sha256 }) => [path, sha256])).toEqual([
+        ['tests/a.py', contentSha256],
+        ['tests/b.py', contentSha256],
+      ]);
+    });
+
+    it('refuses a response that is not a tree listing', async () => {
+      const fetchFunction: FetchFunction = () => Promise.resolve(new Response('{"message":"x"}'));
+
+      await expect(pinSourceFiles(unpinnedSource, fetchFunction)).rejects.toThrow(
+        `${treeUrl(unpinnedSource)} did not answer with a tree listing.`,
+      );
+    });
+
+    it('refuses a truncated listing and a file that fails its git blob hash, pinning nothing', async () => {
+      await expect(
+        pinSourceFiles(unpinnedSource, routeFetch({ ...tree, truncated: true })),
+      ).rejects.toThrow('No pins written for example/sdk: its tree listing is truncated.');
+      const wrongBlob: IGitTree = {
+        ...tree,
+        tree: [{ path: 'tests/a.py', type: 'blob', sha: '0'.repeat(40) }],
+      };
+
+      await expect(pinSourceFiles(unpinnedSource, routeFetch(wrongBlob))).rejects.toThrow(
+        /tests\/a\.py: its git blob hash is not the listed 0{40}/,
+      );
+    });
+
+    it('pins an unpinned reference.json, keeps its other keys, and fetches the pinned files', async () => {
+      const referencePath = join(cacheRoot, 'reference.json');
+      const original = {
+        specUrl,
+        specSha256: contentSha256,
+        specCacheFile: 'spec.yml',
+        apiMdUrl: 'https://example.test/api.md',
+        apiMdSha256: 'c'.repeat(64),
+        tests: unpinnedSource,
+      };
+      writeFileSync(referencePath, JSON.stringify(original));
+      const fetchFunction = routeFetch(tree);
+
+      await expect(fetchReferenceFixture(referencePath, cacheRoot, fetchFunction)).resolves.toBe(2);
+
+      const rewritten: unknown = JSON.parse(readFileSync(referencePath, 'utf8'));
+      expect(rewritten).toEqual({
+        ...original,
+        tests: {
+          ...unpinnedSource,
+          files: [
+            { path: 'tests/a.py', sha256: contentSha256 },
+            { path: 'tests/b.py', sha256: contentSha256 },
+          ],
+        },
+      });
+      expect(readFileSync(referencePath, 'utf8').endsWith('}\n')).toBe(true);
+      expect(existsSync(join(cacheRoot, 'example-tests', 'tests', 'a.py'))).toBe(true);
+      await expect(fetchReferenceFixture(referencePath, cacheRoot, fetchFunction)).resolves.toBe(0);
+    });
+
+    it('refuses a reference.json that is not a fixture, naming the file', async () => {
+      const referencePath = join(cacheRoot, 'reference.json');
+      writeFileSync(referencePath, '{"specUrl":"x"}');
+
+      await expect(
+        fetchReferenceFixture(referencePath, cacheRoot, routeFetch(tree)),
+      ).rejects.toThrow(`${referencePath} is not a reference fixture.`);
+    });
+  });
+
+  it('tells the caller, per pinned file, whether it was downloaded or kept', async () => {
+    const source: IPinnedSource = {
+      repository: 'example/sdk',
+      commit: 'a'.repeat(40),
+      cacheDirectory: 'example-tests',
+      include: [],
+      files: [{ path: 'a.py', sha256: contentSha256 }],
+    };
+    const { fetchFunction } = stubFetch(content);
+    const told: string[] = [];
+    const onFile = (file: IPinnedFile, downloaded: boolean): void => {
+      told.push(`${file.path}:${String(downloaded)}`);
+    };
+
+    await fetchPinnedSource(source, cacheRoot, fetchFunction, onFile);
+    await fetchPinnedSource(source, cacheRoot, fetchFunction, onFile);
+
+    expect(told).toEqual(['a.py:true', 'a.py:false']);
+    expect(rawFileUrl(source, 'a.py')).toContain(source.commit);
+  });
+});
+
+describe('isReferenceFixture', () => {
+  const valid = {
+    specUrl: 'u',
+    specSha256: 's',
+    specCacheFile: 'f',
+    tests: { files: [] },
+  };
+
+  it('accepts a fixture and tolerates extra keys', () => {
+    expect(isReferenceFixture({ ...valid, apiMdUrl: 'x' })).toBe(true);
+  });
+
+  it.each([
+    ['null', null],
+    ['a string', 'x'],
+    ['no tests', { ...valid, tests: undefined }],
+    ['null tests', { ...valid, tests: null }],
+    ['tests without a files array', { ...valid, tests: { files: 'x' } }],
+    ['a non-string specUrl', { ...valid, specUrl: 1 }],
+    ['no specCacheFile', { ...valid, specCacheFile: undefined }],
+  ])('rejects %s', (_label, value) => {
+    expect(isReferenceFixture(value)).toBe(false);
   });
 });

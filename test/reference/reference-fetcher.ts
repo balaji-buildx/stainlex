@@ -1,8 +1,8 @@
-// The network-free core of `pnpm reference:fetch`: download with an injected `fetch`, decode gzip, check
-// the pinned SHA-256 and keep the file in the git-ignored cache. The script in fetch-reference.ts only
-// wires it to the real `fetch` and the fixture files.
+// The one implementation behind `pnpm reference:fetch` and `pnpm parity:fetch`: download with an injected
+// `fetch`, decode gzip, check the pinned SHA-256 and keep the file in a git-ignored cache. The scripts
+// (fetch-reference.ts, parity/fetch-spec.ts) only wire it to the real `fetch`, their cache and their logs.
 //
-// Run under plain Node by fetch-reference.ts, with its built-in type stripping, so it uses only erasable
+// Run under plain Node by those scripts, with its built-in type stripping, so it uses only erasable
 // TypeScript and imports nothing but Node built-ins, the pin helpers and types.
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 
 import type { IPinnedFile } from '../parity/interfaces/i-pinned-file.js';
+import type { IPinnedSource } from '../parity/interfaces/i-pinned-source.js';
 import {
   downloadPinnedEntries,
   isGitTree,
@@ -18,6 +19,7 @@ import {
   treeUrl,
 } from '../parity/pinned-source.ts';
 import { ReferenceHashMismatchException } from './exceptions/reference-hash-mismatch.exception.ts';
+import type { IPinnedSourceListing } from './interfaces/i-pinned-source-listing.js';
 import type { IReferenceFixture } from './interfaces/i-reference-fixture.js';
 
 /** The first two bytes of every gzip stream. */
@@ -61,11 +63,23 @@ export async function downloadBytes(
 }
 
 /**
+ * Writes bytes into a cache: beside the final name and renamed into place, so an interrupted write
+ * never leaves a file a later run would trust.
+ *
+ * @param cachePath - the file's absolute cache path.
+ * @param bytes - the checked bytes.
+ */
+export function storeCacheFile(cachePath: string, bytes: Uint8Array): void {
+  mkdirSync(dirname(cachePath), { recursive: true });
+  writeFileSync(`${cachePath}.partial`, bytes);
+  renameSync(`${cachePath}.partial`, cachePath);
+}
+
+/**
  * Fetches one pinned file into the cache unless it is already cached with its SHA-256.
  *
  * @remarks
- * The bytes are written beside the final name and renamed into place, so an interrupted write never
- * leaves a file a later run would trust. A mismatching download is never written.
+ * A mismatching download is never written.
  *
  * @param url - where to download it from.
  * @param pinnedSha256 - the SHA-256 the decoded bytes must have.
@@ -88,10 +102,35 @@ export async function fetchPinnedFile(
   if (sha256 !== pinnedSha256) {
     throw new ReferenceHashMismatchException(url, pinnedSha256, sha256);
   }
-  mkdirSync(dirname(cachePath), { recursive: true });
-  writeFileSync(`${cachePath}.partial`, bytes);
-  renameSync(`${cachePath}.partial`, cachePath);
+  storeCacheFile(cachePath, bytes);
   return true;
+}
+
+/**
+ * Fetches every pinned file of a pinned source into `<cacheRoot>/<source.cacheDirectory>/`.
+ *
+ * @param source - the pinned source.
+ * @param cacheRoot - the absolute cache directory.
+ * @param fetchFunction - `fetch` in the script, a stub in tests.
+ * @param onFile - told, per file and in order, the pinned file and whether it was downloaded
+ *   (`false`: the cached copy was kept); the scripts do their logging here.
+ * @throws ReferenceHashMismatchException on the first file whose SHA-256 differs.
+ */
+export async function fetchPinnedSource(
+  source: IPinnedSource,
+  cacheRoot: string,
+  fetchFunction: FetchFunction,
+  onFile: (file: IPinnedFile, downloaded: boolean) => void = () => undefined,
+): Promise<void> {
+  for (const file of source.files) {
+    const downloaded = await fetchPinnedFile(
+      rawFileUrl(source, file.path),
+      file.sha256,
+      join(cacheRoot, source.cacheDirectory, file.path),
+      fetchFunction,
+    );
+    onFile(file, downloaded);
+  }
 }
 
 /**
@@ -113,42 +152,36 @@ export async function fetchFixture(
     join(cacheRoot, fixture.specCacheFile),
     fetchFunction,
   );
-  for (const file of fixture.tests.files) {
-    await fetchPinnedFile(
-      rawFileUrl(fixture.tests, file.path),
-      file.sha256,
-      join(cacheRoot, fixture.tests.cacheDirectory, file.path),
-      fetchFunction,
-    );
-  }
+  await fetchPinnedSource(fixture.tests, cacheRoot, fetchFunction);
 }
 
 /**
- * Pins a fixture whose repository has no pinned files yet: lists the commit's tree once, downloads each
- * file the include rules keep, checks it against the listing's git blob hash and returns the SHA-256s.
+ * Pins a source that has no pinned files yet: lists the commit's tree once, downloads each file the
+ * include rules keep and checks it against the listing's git blob hash.
  *
  * @remarks
  * All or nothing (`downloadPinnedEntries`): a truncated listing or any file that fails to download or
- * match refuses the whole pin, so the caller never writes a partial `files` list.
+ * match refuses the whole pin, so the caller never writes a partial `files` list. Nothing is stored:
+ * the caller decides what to keep.
  *
- * @param fixture - the fixture, with `tests.files` empty.
+ * @param source - the source, with `files` empty.
  * @param fetchFunction - `fetch` in the script, a stub in tests.
- * @returns the pins of every kept file, sorted by path.
+ * @returns the raw listing and every kept file with its bytes and SHA-256, sorted by path.
  * @throws Error when the listing cannot be read, is truncated, or any file failed.
  */
-export async function pinFixtureFiles(
-  fixture: IReferenceFixture,
+export async function pinSourceFiles(
+  source: IPinnedSource,
   fetchFunction: FetchFunction,
-): Promise<IPinnedFile[]> {
-  const listingBytes = await downloadBytes(treeUrl(fixture.tests), fetchFunction, listingHeaders);
+): Promise<IPinnedSourceListing> {
+  const listingBytes = await downloadBytes(treeUrl(source), fetchFunction, listingHeaders);
   const listing: unknown = JSON.parse(new TextDecoder().decode(listingBytes));
   if (!isGitTree(listing)) {
-    throw new Error(`${treeUrl(fixture.tests)} did not answer with a tree listing.`);
+    throw new Error(`${treeUrl(source)} did not answer with a tree listing.`);
   }
-  const downloads = await downloadPinnedEntries(fixture.tests, listing, (url) =>
+  const downloads = await downloadPinnedEntries(source, listing, (url) =>
     downloadBytes(url, fetchFunction),
   );
-  return downloads.map((file) => ({ path: file.path, sha256: file.sha256 }));
+  return { listingBytes, downloads };
 }
 
 /**
@@ -181,4 +214,39 @@ export function isReferenceFixture(value: unknown): value is IReferenceFixture {
     'files' in tests &&
     Array.isArray(tests.files)
   );
+}
+
+/**
+ * Fetches one fixture, pinning its repository first when it has no pinned files.
+ *
+ * @remarks
+ * A pin rewrites `reference.json` as two-space JSON with every other key of the parsed file kept as it
+ * was (an anthropic fixture's `apiMd*` fields, for one); only `tests.files` is filled in.
+ *
+ * @param referencePath - the fixture's `reference.json`.
+ * @param cacheRoot - the absolute cache directory.
+ * @param fetchFunction - `fetch` in the script, a stub in tests.
+ * @returns how many pins were written (0 when the fixture was already pinned).
+ * @throws Error when `reference.json` is not a fixture, a pin is refused, or a download fails.
+ */
+export async function fetchReferenceFixture(
+  referencePath: string,
+  cacheRoot: string,
+  fetchFunction: FetchFunction,
+): Promise<number> {
+  const fixture: unknown = JSON.parse(readFileSync(referencePath, 'utf8'));
+  if (!isReferenceFixture(fixture)) {
+    throw new Error(`${referencePath} is not a reference fixture.`);
+  }
+  let pinned: IReferenceFixture = fixture;
+  let pinsWritten = 0;
+  if (fixture.tests.files.length === 0) {
+    const { downloads } = await pinSourceFiles(fixture.tests, fetchFunction);
+    const files: IPinnedFile[] = downloads.map(({ path, sha256 }) => ({ path, sha256 }));
+    pinned = { ...fixture, tests: { ...fixture.tests, files } };
+    writeFileSync(referencePath, `${JSON.stringify(pinned, null, 2)}\n`);
+    pinsWritten = files.length;
+  }
+  await fetchFixture(pinned, cacheRoot, fetchFunction);
+  return pinsWritten;
 }

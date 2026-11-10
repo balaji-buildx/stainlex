@@ -6,13 +6,13 @@
 // Nothing fetched is committed, and nothing fetched is ever executed: it is read as data.
 //
 // Run by Node directly, with its built-in type stripping, so it uses only erasable TypeScript and
-// imports nothing but Node built-ins, the fetcher and types.
+// imports nothing but Node built-ins and the fetcher.
 
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { fetchFixture, isReferenceFixture, pinFixtureFiles } from './reference-fetcher.ts';
+import { fetchReferenceFixture } from './reference-fetcher.ts';
 
 /** `test/reference/`: one directory per fixture, each holding a `reference.json`. */
 const referenceRoot = fileURLToPath(new URL('.', import.meta.url));
@@ -37,30 +37,17 @@ function listFixtureNames(requested: string | undefined): string[] {
     .sort();
 }
 
-/**
- * Fetches one fixture, pinning its repository first when it has no pinned files.
- *
- * @param name - the fixture's directory name.
- */
-async function fetchNamedFixture(name: string): Promise<void> {
-  const referencePath = join(referenceRoot, name, 'reference.json');
-  const fixture: unknown = JSON.parse(readFileSync(referencePath, 'utf8'));
-  if (!isReferenceFixture(fixture)) {
-    throw new Error(`${referencePath} is not a reference fixture.`);
-  }
-  if (fixture.tests.files.length === 0) {
-    const files = await pinFixtureFiles(fixture, fetch);
-    fixture.tests = { ...fixture.tests, files };
-    writeFileSync(referencePath, `${JSON.stringify(fixture, null, 2)}\n`);
-    console.log(`Wrote ${String(files.length)} pins for ${fixture.tests.repository}.`);
-  }
-  await fetchFixture(fixture, cacheRoot, fetch);
-  console.log(`Fetched ${name}.`);
-}
-
 for (const name of listFixtureNames(process.argv[2])) {
   try {
-    await fetchNamedFixture(name);
+    const pinsWritten = await fetchReferenceFixture(
+      join(referenceRoot, name, 'reference.json'),
+      cacheRoot,
+      fetch,
+    );
+    if (pinsWritten > 0) {
+      console.log(`Wrote ${String(pinsWritten)} pins for ${name}.`);
+    }
+    console.log(`Fetched ${name}.`);
   } catch (error) {
     process.exitCode = 1;
     console.error(
