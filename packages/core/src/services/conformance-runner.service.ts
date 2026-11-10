@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 
 import {
@@ -26,6 +26,7 @@ import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome
 import type { IConformanceReport } from '../interfaces/i-conformance-report.js';
 import type { IConformanceRequest } from '../interfaces/i-conformance-request.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
+import type { IFixtureDirectories } from '../interfaces/i-fixture-directories.js';
 
 /**
  * The folders under a built fixture root that a run recreates. `sdk/` is not among them: the build's
@@ -41,6 +42,18 @@ const compileOutputLimitChars = 2000;
 
 /** What follows a quoted compile output that was cut. */
 const cutOutputMarker = '\n…';
+
+/** The start of an isolated run's own directory name under the built fixtures directory (OD-68(b)). */
+const isolatedRunDirectoryPrefix = 'run-';
+
+/**
+ * Where an isolated run puts its fixture copies and builds them, inside its own directory. The two
+ * names mirror the package's `fixtures/` and `.fixtures/`, so each fixture's unchanged
+ * `.stainless/workspace.json` (`../../../.fixtures/<name>/sdk`) writes its SDK into the run's own
+ * built directory, still inside the workspace where the fixtures' dependencies resolve (D78).
+ */
+const isolatedFixturesDirectoryName = 'fixtures';
+const isolatedBuiltFixturesDirectoryName = '.fixtures';
 
 /** The type package the TypeScript driver's `node:` imports, `process` and `__dirname` need. */
 const nodeTypesPackage = '@types/node';
@@ -67,6 +80,9 @@ const regExpSyntaxCharacters = /[.*+?^${}()|[\]\\]/g;
  *    `runs/` removed; the driver's files written; the driver compiled with stainlex's own toolchain.
  *    A failing build, a missing model or a failed compile throws `ConformanceFixtureBuildException`;
  *    a compile refused because stainlex is stopping throws `ConformanceStoppedException`.
+ *    An isolated run (`--isolated`, OD-68(b)) does this on copies of those fixtures in a fresh
+ *    `run-<suffix>/` under the built fixtures directory, which is removed when the run ends, passing or
+ *    not; any other run builds in the shared built fixtures directory and leaves the SDKs there (D78).
  * 4. The scenarios run on the `--runtime` executable, or on `process.execPath`, at most `resolveConformanceConcurrency(cpuCount)` at once.
  * 5. The results come back in the scenarios' path order, which the loader sorts by.
  * 6. An unfiltered run (`scenarioPatterns: null`) audits the rows: every row of
@@ -101,18 +117,85 @@ export class ConformanceRunnerService {
     const scenarios = await this.parts.loadScenarios();
     const selectedScenarios =
       scenarioPatterns === null ? scenarios : this.selectScenarios(scenarios, scenarioPatterns);
-    const fixtures = new Set(selectedScenarios.map((loaded) => loaded.scenario.fixture));
-    for (const fixture of fixtures) {
-      await this.prepareFixture(driver, fixture);
-    }
-    const results = await this.runScenarios(
-      driver,
-      selectedScenarios,
-      executable ?? process.execPath,
-    );
+    const driverRuntime = executable ?? process.execPath;
+    const results = request.isIsolated
+      ? await this.runIsolated(driver, selectedScenarios, driverRuntime)
+      : await this.prepareAndRun(driver, selectedScenarios, driverRuntime, this.parts);
     const uncoveredRows = scenarioPatterns === null ? this.listUncoveredRows(results) : [];
     const isFailing = results.some((result) => !result.isPassed) || uncoveredRows.length > 0;
     return { target, runtime, results, uncoveredRows, isFailing };
+  }
+
+  /**
+   * Prepares each fixture the scenarios name, once and serially, then runs the scenarios against them.
+   *
+   * @param driver - the target's driver.
+   * @param selectedScenarios - the scenarios to run, in path order.
+   * @param executable - the runtime that runs the drivers.
+   * @param directories - where the fixtures are built from and into.
+   * @returns the results in the scenarios' order.
+   */
+  private async prepareAndRun(
+    driver: IConformanceDriver,
+    selectedScenarios: readonly ILoadedScenario[],
+    executable: string,
+    directories: IFixtureDirectories,
+  ): Promise<IScenarioResult[]> {
+    for (const fixture of this.listFixtures(selectedScenarios)) {
+      await this.prepareFixture(driver, fixture, directories);
+    }
+    return this.runScenarios(
+      driver,
+      selectedScenarios,
+      executable,
+      directories.builtFixturesDirectory,
+    );
+  }
+
+  /**
+   * Runs the scenarios on copies of their fixtures in a fresh run directory under the built fixtures
+   * directory, and removes that directory when the run ends, however it ends (OD-68(b)).
+   *
+   * @param driver - the target's driver.
+   * @param selectedScenarios - the scenarios to run, in path order.
+   * @param executable - the runtime that runs the drivers.
+   * @returns the results in the scenarios' order.
+   * @remarks
+   * The directory is under the built fixtures directory, never the system temp directory, so the
+   * built SDKs stay inside the workspace and resolve the fixtures' dependencies offline (D78). Its
+   * name is random, which no output sees: it is never written into an SDK or a driver.
+   */
+  private async runIsolated(
+    driver: IConformanceDriver,
+    selectedScenarios: readonly ILoadedScenario[],
+    executable: string,
+  ): Promise<IScenarioResult[]> {
+    const { fixturesDirectory, builtFixturesDirectory } = this.parts;
+    await mkdir(builtFixturesDirectory, { recursive: true });
+    const runDirectory = await mkdtemp(join(builtFixturesDirectory, isolatedRunDirectoryPrefix));
+    const directories: IFixtureDirectories = {
+      fixturesDirectory: join(runDirectory, isolatedFixturesDirectoryName),
+      builtFixturesDirectory: join(runDirectory, isolatedBuiltFixturesDirectoryName),
+    };
+    try {
+      await Promise.all(
+        this.listFixtures(selectedScenarios).map((fixture) =>
+          cp(join(fixturesDirectory, fixture), join(directories.fixturesDirectory, fixture), {
+            recursive: true,
+          }),
+        ),
+      );
+      return await this.prepareAndRun(driver, selectedScenarios, executable, directories);
+    } finally {
+      await rm(runDirectory, { recursive: true, force: true });
+    }
+  }
+
+  /**
+   * The fixtures the scenarios name, each once, in the scenarios' order.
+   */
+  private listFixtures(selectedScenarios: readonly ILoadedScenario[]): string[] {
+    return [...new Set(selectedScenarios.map((loaded) => loaded.scenario.fixture))];
   }
 
   /**
@@ -228,12 +311,17 @@ export class ConformanceRunnerService {
    *
    * @param driver - the target's driver.
    * @param fixture - the fixture's name.
+   * @param directories - where the fixture is built from and into.
    * @throws ConformanceFixtureBuildException when the build fails, gives no model, or the compile
    *   fails.
    */
-  private async prepareFixture(driver: IConformanceDriver, fixture: string): Promise<void> {
+  private async prepareFixture(
+    driver: IConformanceDriver,
+    fixture: string,
+    directories: IFixtureDirectories,
+  ): Promise<void> {
     const { outcome, model } = await this.parts.buildWithModel({
-      startDirectory: join(this.parts.fixturesDirectory, fixture),
+      startDirectory: join(directories.fixturesDirectory, fixture),
       configOverride: null,
       specOverrides: [],
       isVerbose: false,
@@ -244,7 +332,7 @@ export class ConformanceRunnerService {
     if (outcome.isFailing || model === null) {
       throw new ConformanceFixtureBuildException(fixture, this.describeBuildFailure(outcome));
     }
-    const fixtureRoot = join(this.parts.builtFixturesDirectory, fixture);
+    const fixtureRoot = join(directories.builtFixturesDirectory, fixture);
     await this.writeDriver(driver, model, fixtureRoot);
     await this.compileDriver(driver, fixture, fixtureRoot);
   }
@@ -331,18 +419,20 @@ export class ConformanceRunnerService {
    * Runs the scenarios, at most `resolveConformanceConcurrency(cpuCount)` at once, each against its
    * built fixture.
    *
+   * @param builtFixturesDirectory - where the scenarios' fixtures were built.
    * @returns the results in the scenarios' order.
    */
   private async runScenarios(
     driver: IConformanceDriver,
     selectedScenarios: readonly ILoadedScenario[],
     executable: string,
+    builtFixturesDirectory: string,
   ): Promise<IScenarioResult[]> {
     const results: IScenarioResult[] = [];
     const queue = selectedScenarios.entries();
     const runFromQueue = async (): Promise<void> => {
       for (const [index, loaded] of queue) {
-        const fixtureDirectory = join(this.parts.builtFixturesDirectory, loaded.scenario.fixture);
+        const fixtureDirectory = join(builtFixturesDirectory, loaded.scenario.fixture);
         results[index] = await this.parts.runScenario(loaded, {
           target: driver.target,
           fixtureDirectory,

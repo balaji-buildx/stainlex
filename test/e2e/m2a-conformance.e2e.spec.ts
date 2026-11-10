@@ -24,7 +24,9 @@ import { scenariosDirectory } from '../../packages/conformance/src/index.js';
  * so adding a scenario needs no edit here (plan page, "Adding a scenario"). `vitest run --project e2e
  * -t <id>` runs one. The run happens once, in `beforeAll`; the fixtures' SDKs are left in
  * `packages/conformance/.fixtures/` on purpose, because a second run in the same checkout must pass
- * without any cleanup (Review Focus 4).
+ * without any cleanup (Review Focus 4). So this file runs without `isIsolated` (OD-68(b)), and is the
+ * one e2e file that uses the shared `.fixtures/`: the others run conformance `--isolated`, so the e2e
+ * files can run in parallel with this one.
  */
 
 /** The file extension of a scenario. */
@@ -123,6 +125,7 @@ describe('M2a conformance: every scenario against the TypeScript target', () => 
       target: 'typescript',
       scenarioPatterns: null,
       runtime: null,
+      isIsolated: false,
     });
   }, testTimeoutMs);
 
@@ -204,6 +207,7 @@ describe('M2a conformance: every scenario against the TypeScript target', () => 
         target: 'typescript',
         scenarioPatterns: scenarioIds,
         runtime: null,
+        isIsolated: false,
       });
       expect(rerun.results.flatMap((result) => result.failures)).toEqual([]);
       expect(rerun.isFailing).toBe(false);

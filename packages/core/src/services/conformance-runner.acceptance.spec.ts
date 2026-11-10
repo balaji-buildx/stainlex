@@ -74,6 +74,7 @@ describe('conformance runner acceptance (F20)', () => {
         target: 'typescript',
         scenarioPatterns: [addedScenarioId],
         runtime: null,
+        isIsolated: false,
       });
 
       expect(report.results.map(({ row, id, failures }) => ({ row, id, failures }))).toEqual([

@@ -114,12 +114,18 @@ export class CommandRegistrationService {
         '--runtime <executable>',
         "path to the JS runtime executable file that runs the drivers, not a command name (default: stainlex's own Node)",
       )
+      .option(
+        '--isolated',
+        'build the fixtures in a fresh directory removed after the run, so runs in one checkout never share them',
+        false,
+      )
       .action(async (options: IConformanceCommandOptions, command: Command) => {
         const { format } = command.optsWithGlobals<ICliOptions>();
         const report = await commandRun.stainlexCore.runConformance({
           target: options.target,
           scenarioPatterns: options.scenario.length === 0 ? null : options.scenario,
           runtime: options.runtime ?? null,
+          isIsolated: options.isolated,
         });
         commandRun.exitCode = this.exitCodeService.resolveConformanceExitCode(report);
         this.diagnosticsReporterService.reportConformance(report, format, commandRun.exitCode);

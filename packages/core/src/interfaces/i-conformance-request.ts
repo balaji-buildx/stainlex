@@ -14,4 +14,11 @@ export interface IConformanceRequest {
    * stainlex. The driver compile always uses stainlex's own Node.
    */
   runtime: string | null;
+  /**
+   * Whether `--isolated` is on (OD-68(b)): the run copies the fixtures it needs into a fresh
+   * `run-<suffix>/` under the built fixtures directory, builds them there, and removes that directory
+   * when it ends, so runs in one checkout never share a built fixture. Off, the fixtures build into
+   * the shared built fixtures directory and stay there (D78).
+   */
+  isIsolated: boolean;
 }
