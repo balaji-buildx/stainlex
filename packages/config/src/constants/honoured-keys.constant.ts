@@ -148,9 +148,10 @@
  * example assigns and logs the result), `assign_to` on `errors` and `pagination` (the caught error's
  * result and each item); and `errors.example_properties`. Task 133a adds the `streaming` slot's and
  * the `file_uploads` slot's `type`, `endpoint` and `params`, and `file_uploads.file_param` and
- * `file_path`. A slot key the writer does not read, such as `retries.assign_to` or
- * `streaming.assign_to`, stays `Config/NotYetHonoured` (P1), as does every `example_types` key until
- * task 133a2 renders it.
+ * `file_path`. M3 task 233 adds the `streaming` slot's `assign_to` (the stream variable's name) and a
+ * method's `docs.response_property`, checked against the response before build. A slot key the
+ * writer does not read, such as `retries.assign_to`, stays `Config/NotYetHonoured` (P1), as does
+ * every `example_types` key: the section's text is not sourced, so it is re-owned to phase 2 (D86).
  *
  * The `openapi.transforms` keys are the F5 transform entries, applied by `SpecTransformService`.
  * `openapi.transformations` is their deprecated spelling, with the same child keys: validation
@@ -270,6 +271,7 @@ export const honouredKeys: readonly string[] = [
   'settings.license.extension',
   'settings.file_header',
   'resources.*.methods.*.skip_test_reason',
+  'resources.*.methods.*.docs.response_property',
   'settings.disable_mock_tests',
   'settings.disable_tests',
   'settings.mock_server',
@@ -348,6 +350,7 @@ export const honouredKeys: readonly string[] = [
   'readme.example_requests.pagination.endpoint',
   'readme.example_requests.pagination.params',
   'readme.example_requests.pagination.assign_to',
+  'readme.example_requests.streaming.assign_to',
   'readme.example_requests.retries.type',
   'readme.example_requests.retries.endpoint',
   'readme.example_requests.retries.params',

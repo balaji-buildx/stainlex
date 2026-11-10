@@ -30,6 +30,7 @@ import { ModelRecommendationService } from './services/model-recommendation.serv
 import { ModelWireUseService } from './services/model-wire-use.service.js';
 import { ExtensionValueService } from './services/extension-value.service.js';
 import { ReadmeReadOnlyService } from './services/readme-read-only.service.js';
+import { ResponsePropertyService } from './services/response-property.service.js';
 import { ReadmeExampleFitService } from './services/readme-example-fit.service.js';
 import { ReadmeExampleService } from './services/readme-example.service.js';
 import { ReadmeModelService } from './services/readme-model.service.js';
@@ -317,8 +318,10 @@ function createSpecBindingParts(
  * @returns the README example service.
  */
 function createReadmeExampleService(keyPathService: KeyPathService): ReadmeExampleService {
+  const readmeExampleFitService = new ReadmeExampleFitService(keyPathService);
   return new ReadmeExampleService(
     new ReadmeReadOnlyService(),
-    new ReadmeExampleFitService(keyPathService),
+    readmeExampleFitService,
+    new ResponsePropertyService(keyPathService, readmeExampleFitService),
   );
 }

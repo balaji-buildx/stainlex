@@ -77,6 +77,7 @@ function buildMethod(
     pagination: null,
     requestDefaults: null,
     skipTestReason: null,
+    docsResponseProperty: null,
     requestEncoding: null,
     responseKind: ResponseKind.none,
     isRequestBodyRequired: false,

@@ -186,6 +186,7 @@ function buildMethod(
     pagination: null,
     requestDefaults: null,
     skipTestReason: null,
+    docsResponseProperty: null,
   };
 }
 

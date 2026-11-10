@@ -1,4 +1,5 @@
 import type { IMethodDiscriminatorConfig } from './i-method-discriminator-config.js';
+import type { IMethodDocsConfig } from './i-method-docs-config.js';
 import type { IMethodRequestOptionsConfig } from './i-method-request-options-config.js';
 import type { IMethodStreamingConfig } from './i-method-streaming-config.js';
 import type { IWebhookKeyOptionConfig } from './i-webhook-key-option-config.js';
@@ -74,4 +75,6 @@ export interface IMethodConfig {
   readonly default_request_options?: IMethodRequestOptionsConfig;
   /** Why the method's generated tests are skipped: everywhere, or a map of reasons by language (F35). */
   readonly skip_test_reason?: string | Readonly<Record<string, string>>;
+  /** The method's snippet documentation: the response property snippets refer to (F34). */
+  readonly docs?: IMethodDocsConfig;
 }

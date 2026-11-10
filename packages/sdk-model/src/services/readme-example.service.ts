@@ -25,6 +25,7 @@ import type { IReadmeExampleTarget } from '../interfaces/i-readme-example-target
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { ReadmeExampleFitService } from './readme-example-fit.service.js';
 import type { ReadmeReadOnlyService } from './readme-read-only.service.js';
+import type { ResponsePropertyService } from './response-property.service.js';
 
 /** An example request's endpoint: a verb, whitespace, then the path template. */
 const endpointPattern = /^(\S+)\s+(\S+)$/;
@@ -59,10 +60,12 @@ export class ReadmeExampleService {
    * @param readmeReadOnlyService - takes the read-only fields out of an example's params.
    * @param readmeExampleFitService - checks each slot fits its README section, and reports every
    *   finding at its config key.
+   * @param responsePropertyService - checks each `response_property` against its method's response.
    */
   constructor(
     private readonly readmeReadOnlyService: ReadmeReadOnlyService,
     private readonly readmeExampleFitService: ReadmeExampleFitService,
+    private readonly responsePropertyService: ResponsePropertyService,
   ) {}
 
   /**
@@ -81,6 +84,7 @@ export class ReadmeExampleService {
     const requests = context.config.readme?.example_requests;
     const scope: IReadmeExampleScope = { ...source, context, generatedTargets };
     this.readmeExampleFitService.reportMissingSnippets(requests, scope);
+    this.responsePropertyService.reportUnknownDocsProperties(source, context);
     if (requests === undefined) {
       return [];
     }
@@ -133,7 +137,18 @@ export class ReadmeExampleService {
       ...Object.fromEntries(suppliedNames.map((name): [string, null] => [name, null])),
     };
     return this.hasEveryNeededParam(slot, givenParams, target.method, scope.context)
-      ? { ...this.toExampleModel(slot, request, target, params), fileParam }
+      ? {
+          ...this.toExampleModel(slot, request, target, {
+            params,
+            responseProperty: this.responsePropertyService.resolveResponseProperty(
+              slot,
+              request,
+              target.method,
+              scope,
+            ),
+          }),
+          fileParam,
+        }
       : null;
   }
 
@@ -174,14 +189,13 @@ export class ReadmeExampleService {
     slot: ReadmeExampleSlotName,
     request: IReadmeExampleSlotConfig,
     target: IReadmeExampleTarget,
-    params: IJsonObject,
+    resolved: Pick<IReadmeExampleModel, 'params' | 'responseProperty'>,
   ): IReadmeExampleModel {
     return {
       name: slot,
       resourcePath: target.resourcePath,
       methodName: target.method.name,
-      params,
-      responseProperty: request.response_property ?? null,
+      ...resolved,
       assignTo: request.assign_to ?? null,
       fileParam: request.file_param ?? null,
       filePath: request.file_path ?? null,

@@ -44,6 +44,7 @@ export type { IKeyOwnershipEntry } from './interfaces/i-key-ownership-entry.js';
 export type { IKeyPositionIndex } from './interfaces/i-key-position-index.js';
 export type { IMatchesSchemaTargetConfig } from './interfaces/i-matches-schema-target-config.js';
 export type { IMethodConfig } from './interfaces/i-method-config.js';
+export type { IMethodDocsConfig } from './interfaces/i-method-docs-config.js';
 export type { IMethodRequestOptionsConfig } from './interfaces/i-method-request-options-config.js';
 export type { IMethodStreamingConfig } from './interfaces/i-method-streaming-config.js';
 export type { IStreamingConfig } from './interfaces/i-streaming-config.js';

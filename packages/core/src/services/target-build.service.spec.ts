@@ -453,8 +453,8 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
  * Gate TS-6 (OD-61, OD-63): every TypeScript block of the README is type-checked against the built
  * SDK, one unit per block in the check directory, by one real tsc. One build turns on every section
  * Tasks 132 and 133a added; lint and test are faked so only the README tsc starts. The `headline` slot's
- * `response_property` names a property the response does not have, which nothing before the check
- * catches: the usage block logs `response.nope`.
+ * `response_property` names a property the response does not have: it is dropped with a Note before
+ * the check, so the usage block logs the whole response and every block compiles.
  */
 describe('TargetBuildService: README blocks type-check against the built SDK (F34, Gate TS-6)', () => {
   const core = createStainlexCore({
@@ -663,12 +663,10 @@ describe('TargetBuildService: README blocks type-check against the built SDK (F3
     expect(readme).toContain("file: fs.createReadStream('my/file.txt'), purpose: 'fine-tune'");
   });
 
-  it('type-checks every block of every section: the usage block logging response.nope is the only failure', () => {
-    expect(typeCheckFailures().map(({ message }) => message)).toEqual([
-      expect.stringMatching(
-        /^README block 1 \(Usage\) does not type-check: README\.md:\d+:\d+ TS2339 Property 'nope' does not exist on type '[^']+'\.$/,
-      ),
-    ]);
+  it('type-checks every block of every section: none fails, because the unknown response_property is dropped before the check', () => {
+    expect(typeCheckFailures()).toEqual([]);
+    expect(readme).toContain('  console.log(response);');
+    expect(readme).not.toContain('response.nope');
   });
 
   it('the both-sided model readOnly request example compiles against the XParam types (OD-63, pinned)', () => {
@@ -684,17 +682,17 @@ describe('TargetBuildService: README blocks type-check against the built SDK (F3
     );
   });
 
-  it('a block calling an unknown property raises ReadmeExample/TypeCheckFailed and the README still builds', () => {
-    const readmeLine = readme.split('\n').indexOf('  console.log(response.nope);') + 1;
+  it('an unknown response_property raises one ReadmeExample/UnknownResponseProperty Note at its key and the README still builds (F34)', () => {
+    const findings = outcome.diagnostics.filter(
+      ({ code }) => code === 'ReadmeExample/UnknownResponseProperty',
+    );
 
-    expect(typeCheckFailures()[0]).toMatchObject({
-      severity: 'error',
-      target: 'typescript',
-      location: { spec: null, config: null },
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({
+      severity: 'note',
+      location: { config: { keyPath: 'readme.example_requests.headline.response_property' } },
     });
-    expect(typeCheckFailures()[0]?.message).toContain(`README.md:${readmeLine}:`);
-    expect(typeCheckFailures()[0]?.message).toContain("Property 'nope' does not exist");
-    expect(outcome).toMatchObject({ error: null, failedTargets: [], isFailing: true });
+    expect(outcome).toMatchObject({ error: null, failedTargets: [], isFailing: false });
     expect(outcome.writtenTargets.map(({ target }) => target)).toEqual(['typescript']);
     expect(existsSync(join(directory, 'out/typescript/README.md'))).toBe(true);
     // The units live only in the check-only directory: the shipped SDK has none (OD-61).
