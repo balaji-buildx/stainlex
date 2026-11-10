@@ -1,6 +1,7 @@
 import { expect } from 'vitest';
 
 import { ParityCaseKind } from './enums/parity-case-kind.enum.js';
+import { SurfaceCheck } from './enums/surface-check.enum.js';
 import type { IBuildRun } from './interfaces/i-build-run.js';
 import type { ICliBuildReport } from './interfaces/i-cli-build-report.js';
 import type { IParityCaseRunners } from './interfaces/i-parity-case-runners.js';
@@ -32,7 +33,7 @@ function requireReport(run: IBuildRun): ICliBuildReport {
  */
 export class ParityCaseRunner {
   /**
-   * @param runners - the wire, surface and compile runners.
+   * @param runners - the wire, surface, surface diff and compile runners.
    * @param workspace - builds the refusal projects.
    * @param adaptedBuild - how the adapted build ended.
    */
@@ -62,7 +63,9 @@ export class ParityCaseRunner {
         await this.runRefusal(parityCase);
         return null;
       case ParityCaseKind.surface:
-        return this.runners.surface.run(parityCase);
+        return parityCase.check === SurfaceCheck.publicSurfaceDiff
+          ? this.runners.surfaceDiff.run(parityCase)
+          : this.runners.surface.run(parityCase);
       case ParityCaseKind.compile:
         return this.runners.compile.run(parityCase);
       case ParityCaseKind.build:

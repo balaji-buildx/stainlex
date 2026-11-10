@@ -17,10 +17,12 @@ import type { IMessageCreateBody } from '../interfaces/i-message-create-body.js'
 import type { IPlannedCase } from '../interfaces/i-planned-case.js';
 import type { IRefuseCase } from '../interfaces/i-refuse-case.js';
 import type { ISurfaceCase } from '../interfaces/i-surface-case.js';
+import type { ISurfaceDiffCase } from '../interfaces/i-surface-diff-case.js';
 import type { ISurfaceExpectation } from '../interfaces/i-surface-expectation.js';
 import type { IWireCase } from '../interfaces/i-wire-case.js';
 import type { ParityCase } from '../parity-case.js';
 import { perRequestHeaderName } from '../wire-comparison.js';
+import { surfaceClassificationRules } from './surface-classification.js';
 
 /** A model id the spec's examples use. Prism answers with the static example whatever the id. */
 const modelId = 'claude-opus-4-6';
@@ -632,6 +634,25 @@ export const compileCase: ICompileCase = {
 };
 
 /**
+ * Output parity check 2 (M3 design §3.1; parity gate plan, planned since M0): the public surface of
+ * `@anthropic-ai/sdk` 0.85.0 against the SDK built from the full derivation, each difference classed
+ * by `surface-classification.ts`. It passes when the classed list equals the committed
+ * `surface-differences.json`, no *fix* row remains and F21 acceptance 3's checklist holds, so it is a
+ * regression guard once the fixes land.
+ */
+const surfaceDiffCase: ISurfaceDiffCase = {
+  id: 'surface.check-2-diff',
+  kind: ParityCaseKind.surface,
+  dueAt: Milestone.m3,
+  needsRealConfig: false,
+  check: SurfaceCheck.publicSurfaceDiff,
+  config: 'compile.stainless.yml',
+  referencePackage: '@anthropic-ai/sdk',
+  rules: surfaceClassificationRules,
+  differencesFile: 'surface-differences.json',
+};
+
+/**
  * Later cases whose check cannot be written yet. Each always fails, and is replaced by a real case
  * when its milestone builds what it names.
  */
@@ -642,13 +663,6 @@ const plannedCases: readonly IPlannedCase[] = [
     dueAt: Milestone.m3,
     needsRealConfig: false,
     plannedWork: 'a wire case for each of the 33 methods in api.md, with the full derived config',
-  },
-  {
-    id: 'surface.check-2-diff',
-    kind: ParityCaseKind.surface,
-    dueAt: Milestone.m3,
-    needsRealConfig: false,
-    plannedWork: 'output parity check 2: a diff of the public surfaces of both SDKs',
   },
 ];
 
@@ -668,5 +682,6 @@ export const parityCases: readonly ParityCase[] = [
   ...m2bStreamingCases,
   ...m1SurfaceCases,
   compileCase,
+  surfaceDiffCase,
   ...plannedCases,
 ];

@@ -12,4 +12,10 @@ export enum SurfaceCheck {
    * that differs from it only in case (`Base64PdfSource`) is exported.
    */
   acronymCasing = 'acronymCasing',
+  /**
+   * Output parity check 2 (M3): the public surfaces of both SDKs are diffed, every difference is
+   * classed by the reference's rationale table, the classed list equals the committed one, no *fix*
+   * row remains, and the structural checklist of F21 acceptance 3 holds.
+   */
+  publicSurfaceDiff = 'publicSurfaceDiff',
 }

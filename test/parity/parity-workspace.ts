@@ -124,6 +124,12 @@ export class ParityWorkspace {
   private adaptedConfig: Document | null = null;
 
   /**
+   * The compile SDK build started since the last {@link prepare}, by config file name, so the compile
+   * case and the surface diff case share one build.
+   */
+  private readonly compileBuilds = new Map<string, Promise<IBuildRun>>();
+
+  /**
    * @param referenceName - the reference's folder under `test/parity`, for example `anthropic-0.85.0`.
    * @param reference - the pinned files in `test/parity/.cache`, with their SHA-256s.
    */
@@ -225,6 +231,7 @@ export class ParityWorkspace {
     );
     writeFileSync(join(this.scratchDirectory, 'adaptation-log.txt'), `${changes.join('\n')}\n`);
     this.adaptedConfig = config;
+    this.compileBuilds.clear();
     this.writeProject(adaptedProjectName, config.toString());
     return changes;
   }
@@ -257,7 +264,8 @@ export class ParityWorkspace {
 
   /**
    * Builds the compile case's SDK from a config beside the reference's `stainless.yml`, with the
-   * SDK's own tests skipped (its type-check still runs).
+   * SDK's own tests skipped (its type-check still runs). A second call for the same config returns
+   * the first build.
    *
    * @param configFileName - the config's file name, for example `compile.stainless.yml`.
    * @returns how the build ended.
@@ -266,9 +274,25 @@ export class ParityWorkspace {
     if (this.adaptedConfig === null) {
       throw new Error('prepare() must run before the compile SDK is built.');
     }
-    const configText = readFileSync(join(this.referenceDirectory, configFileName), 'utf8');
-    this.writeProject(compileProjectName, configText);
-    return this.runBuild(compileProjectName, ['--skip-tests']);
+    const started = this.compileBuilds.get(configFileName);
+    if (started !== undefined) {
+      return started;
+    }
+    this.writeProject(compileProjectName, this.readReferenceFile(configFileName));
+    const build = this.runBuild(compileProjectName, ['--skip-tests']);
+    this.compileBuilds.set(configFileName, build);
+    return build;
+  }
+
+  /**
+   * Reads a file beside the reference's `stainless.yml`, such as a derived config or a committed
+   * expectation.
+   *
+   * @param fileName - the file's name.
+   * @returns its text.
+   */
+  readReferenceFile(fileName: string): string {
+    return readFileSync(join(this.referenceDirectory, fileName), 'utf8');
   }
 
   /**

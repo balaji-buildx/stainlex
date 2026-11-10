@@ -15,6 +15,8 @@ import { ParityCaseRunner } from './parity-case-runner.js';
 import { currentMilestone, isReachedBy, milestoneOrder } from './parity-milestone.js';
 import { childTimeoutMs, ParityWorkspace } from './parity-workspace.js';
 import { RecordingProxy } from './recording-proxy.js';
+import { SurfaceCheck } from './enums/surface-check.enum.js';
+import { SurfaceDiffRunner } from './surface-diff-runner.js';
 import { SurfaceRunner } from './surface-runner.js';
 import { sdkEnvironmentVariables, WireRunner } from './wire-runner.js';
 
@@ -38,17 +40,24 @@ const setupTimeoutMs = 2 * childTimeoutMs + caseMarginMs;
 /** One case: at most one refusal build, or a wire case whose retries back off for seconds. */
 const caseTimeoutMs = childTimeoutMs + caseMarginMs;
 
-/** The compile case runs two children: the full derivation's build, then `tsc`. */
+/**
+ * The compile case runs two children: the full derivation's build, then `tsc`. The surface diff case
+ * shares that build, and may be the one that starts it.
+ */
 const compileCaseTimeoutMs = 2 * childTimeoutMs + caseMarginMs;
 
 /**
  * The time limit of one case's test.
  *
  * @param parityCase - the case.
- * @returns the compile case's longer limit, or the usual one.
+ * @returns the longer limit for a case that builds the full derivation, or the usual one.
  */
 function timeoutOf(parityCase: ParityCase): number {
-  return parityCase.kind === ParityCaseKind.compile ? compileCaseTimeoutMs : caseTimeoutMs;
+  const isSurfaceDiff =
+    'check' in parityCase && parityCase.check === SurfaceCheck.publicSurfaceDiff;
+  return parityCase.kind === ParityCaseKind.compile || isSurfaceDiff
+    ? compileCaseTimeoutMs
+    : caseTimeoutMs;
 }
 
 /**
@@ -156,10 +165,12 @@ describe(`parity: @anthropic-ai/sdk 0.85.0 at ${currentMilestone}`, () => {
       unreachableBaseUrl: `http://127.0.0.1:${String(await findFreePort())}`,
       generatedSdk,
     });
+    const surfaceRunner = new SurfaceRunner(workspace);
     caseRunner = new ParityCaseRunner(
       {
         wire: wireRunner,
-        surface: new SurfaceRunner(workspace),
+        surface: surfaceRunner,
+        surfaceDiff: new SurfaceDiffRunner(workspace, surfaceRunner),
         compile: new CompileRunner(workspace),
       },
       workspace,

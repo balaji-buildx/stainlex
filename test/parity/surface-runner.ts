@@ -168,6 +168,22 @@ export class SurfaceRunner {
   }
 
   /**
+   * Lists every type name `api.md` gives, under any heading, that no spec component names
+   * ({@link isComponentFor}): names only the real Stainless config could produce.
+   *
+   * @returns the names.
+   */
+  listApiMdNamesWithoutComponent(): ReadonlySet<string> {
+    const componentNames = [...this.listComponentNames()];
+    const apiMdNames = [...listTypeNamesByHeading(this.workspace.readApiMd()).values()].flat();
+    return new Set(
+      apiMdNames.filter(
+        (name) => !componentNames.some((componentName) => isComponentFor(name, componentName)),
+      ),
+    );
+  }
+
+  /**
    * Reads the `api.md` type names under the given headings and splits them by whether a spec
    * component names them ({@link isComponentFor}). A name listed twice is kept once.
    *
