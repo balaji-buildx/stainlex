@@ -225,6 +225,33 @@ jobs:
         run: node tools/compare-determinism.mjs determinism/determinism-Linux.json determinism/determinism-Windows.json
 
   # ---------------------------------------------------------------------------
+  # Parity - the Stainless-generated reference SDKs against stainlex's output.
+  # ---------------------------------------------------------------------------
+
+  # `pnpm parity:fetch` downloads only pinned files and refuses any whose SHA-256 differs from the one
+  # in the committed `reference.json` files (`test/parity/fetch-spec.ts`; both sources are fully pinned,
+  # so the unpinned tree-listing path is never taken in CI). The cache key is therefore those two files:
+  # a changed pin is a new key, and a restored file is re-checked against its pin before it is kept.
+  # `pnpm test:parity` builds first (`package.json`).
+  parity:
+    name: Parity
+    needs: [precheck, lint, typecheck]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - name: Restore the pinned parity sources
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: test/parity/.cache
+          key: parity-sources-${{ hashFiles('test/parity/anthropic-0.85.0/reference.json', 'test/parity/cloudflare-typescript/reference.json') }}
+      - run: pnpm parity:fetch
+      - run: pnpm test:parity
+
+  # ---------------------------------------------------------------------------
   # Runtime matrix - NOT gating (not in the `ci` job's `needs`).
   # ---------------------------------------------------------------------------
 
@@ -254,12 +281,10 @@ jobs:
         with:
           node-version: '18'
       - run: echo "STAINLEX_MATRIX_NODE18=$(command -v node)" >> "$GITHUB_ENV"
-      # TODO(controller): pin SHA. Tag below is unverified; a mutable tag until pinned.
       - name: Install Bun
-        uses: oven-sh/setup-bun@v2 # v2
-      # TODO(controller): pin SHA. Tag below is unverified; a mutable tag until pinned.
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - name: Install Deno
-        uses: denoland/setup-deno@v2 # v2
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
       - uses: ./.github/actions/setup-workspace
       - run: pnpm build
       - name: Run the runtime matrix
@@ -274,7 +299,8 @@ jobs:
   # events); `failure` and `cancelled` do not, so a run killed part-way cannot be mistaken for a pass.
   ci:
     name: CI
-    needs: [precheck, lint, typecheck, build-and-unit, e2e, determinism, determinism-compare]
+    needs:
+      [precheck, lint, typecheck, build-and-unit, e2e, determinism, determinism-compare, parity]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
