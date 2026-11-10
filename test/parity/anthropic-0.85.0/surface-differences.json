@@ -356,7 +356,7 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/beta/messages/messages",
-    "ruleId": "param-form-of-both-sided-model",
+    "ruleId": "beta-param-form-of-both-sided-model",
     "differenceClass": "phase2"
   },
   {
@@ -752,7 +752,7 @@
     "reference": null,
     "generated": "typeAlias",
     "module": "resources/beta/messages/messages",
-    "ruleId": "param-form-of-both-sided-model",
+    "ruleId": "beta-param-form-of-both-sided-model",
     "differenceClass": "phase2"
   },
   {
@@ -1463,7 +1463,7 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/beta/messages/messages",
-    "ruleId": "param-form-of-both-sided-model",
+    "ruleId": "beta-param-form-of-both-sided-model",
     "differenceClass": "phase2"
   },
   {
@@ -1715,7 +1715,7 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/beta/messages/messages",
-    "ruleId": "param-form-of-both-sided-model",
+    "ruleId": "beta-param-form-of-both-sided-model",
     "differenceClass": "phase2"
   },
   {
@@ -1886,7 +1886,7 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/beta/messages/messages",
-    "ruleId": "param-form-of-both-sided-model",
+    "ruleId": "beta-param-form-of-both-sided-model",
     "differenceClass": "phase2"
   },
   {
@@ -2327,7 +2327,7 @@
     "reference": null,
     "generated": "typeAlias",
     "module": "resources/beta/messages/messages",
-    "ruleId": "param-form-of-both-sided-model",
+    "ruleId": "beta-param-form-of-both-sided-model",
     "differenceClass": "phase2"
   },
   {
@@ -2426,7 +2426,7 @@
     "reference": null,
     "generated": "typeAlias",
     "module": "resources/beta/messages/messages",
-    "ruleId": "param-form-of-both-sided-model",
+    "ruleId": "beta-param-form-of-both-sided-model",
     "differenceClass": "phase2"
   },
   {
@@ -5936,7 +5936,7 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/beta/messages/messages",
-    "ruleId": "param-form-of-both-sided-model",
+    "ruleId": "beta-param-form-of-both-sided-model",
     "differenceClass": "phase2"
   },
   {
@@ -6269,7 +6269,7 @@
     "reference": null,
     "generated": "typeAlias",
     "module": "resources/beta/messages/messages",
-    "ruleId": "param-form-of-both-sided-model",
+    "ruleId": "beta-param-form-of-both-sided-model",
     "differenceClass": "phase2"
   },
   {
@@ -6368,7 +6368,7 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/beta/messages/messages",
-    "ruleId": "param-form-of-both-sided-model",
+    "ruleId": "beta-param-form-of-both-sided-model",
     "differenceClass": "phase2"
   },
   {
@@ -6602,7 +6602,7 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/beta/messages/messages",
-    "ruleId": "param-form-of-both-sided-model",
+    "ruleId": "beta-param-form-of-both-sided-model",
     "differenceClass": "phase2"
   },
   {
@@ -6728,7 +6728,7 @@
     "reference": null,
     "generated": "interface",
     "module": "resources/beta/messages/messages",
-    "ruleId": "param-form-of-both-sided-model",
+    "ruleId": "beta-param-form-of-both-sided-model",
     "differenceClass": "phase2"
   },
   {
@@ -6998,7 +6998,7 @@
     "reference": "typeAlias",
     "generated": null,
     "module": "resources/beta/messages/messages",
-    "ruleId": "param-form-of-both-sided-model",
+    "ruleId": "reference-helper-type",
     "differenceClass": "phase2"
   },
   {
@@ -7241,7 +7241,7 @@
     "reference": null,
     "generated": "typeAlias",
     "module": "resources/beta/messages/messages",
-    "ruleId": "param-form-of-both-sided-model",
+    "ruleId": "beta-param-form-of-both-sided-model",
     "differenceClass": "phase2"
   },
   {
@@ -7340,7 +7340,7 @@
     "reference": null,
     "generated": "typeAlias",
     "module": "resources/beta/messages/messages",
-    "ruleId": "param-form-of-both-sided-model",
+    "ruleId": "beta-param-form-of-both-sided-model",
     "differenceClass": "phase2"
   },
   {
