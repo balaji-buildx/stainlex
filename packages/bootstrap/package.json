@@ -16,6 +16,7 @@
     "test": "vitest run --root ../.. --project unit --project unit-process packages/bootstrap/"
   },
   "dependencies": {
-    "@stainlex/openapi": "workspace:*"
+    "@stainlex/openapi": "workspace:*",
+    "@stainlex/sdk-model": "workspace:*"
   }
 }

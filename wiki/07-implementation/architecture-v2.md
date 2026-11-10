@@ -72,6 +72,7 @@ apps/
 | `mock-server` | `sdk-model`, `diagnostics` |
 | `writer-kit` | `sdk-model`, `diagnostics` |
 | `sdk-model` | `config`, `openapi`, `diagnostics` |
+| `bootstrap` | `openapi`, `sdk-model` (phase 2) |
 | `config`, `openapi` | `source-positions`, `diagnostics` |
 | `source-positions`, `diagnostics` | no stainlex package |
 

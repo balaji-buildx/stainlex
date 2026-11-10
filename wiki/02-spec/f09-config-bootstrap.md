@@ -96,6 +96,8 @@ F9 owns no config key. It *writes* keys that other features own.
 
 **Note (2026-11-10, M7 task 601, ON-13 item 5).** A name collision during `init` raises `Name/Collision` at Stainless's Warning severity, not Error. The acceptance criteria above are unchanged.
 
+**Note (2026-11-11, M7 task 604).** Two `init` details are stainlex's own choices, not Stainless behaviour. The shared-prefix strip never removes a path's last literal segment, so a single path `/v1/accounts` loses only `/v1`. Resources are listed in the order the sorted operation walk first meets them, not alphabetically. The acceptance criteria are unchanged.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F2](f02-config-file.md), [F3](f03-editions.md),

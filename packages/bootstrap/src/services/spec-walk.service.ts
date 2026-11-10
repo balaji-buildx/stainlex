@@ -1,6 +1,5 @@
-import type { IOpenApiDocument } from '@stainlex/openapi';
+import { type IOpenApiDocument, pathItemMethods } from '@stainlex/openapi';
 
-import { operationMethodOrder } from '../constants/operation-method-order.constant.js';
 import type { IWalkedOperation } from '../interfaces/i-walked-operation.js';
 import type { IWalkedSchema } from '../interfaces/i-walked-schema.js';
 
@@ -13,14 +12,16 @@ export class SpecWalkService {
    * Lists every operation of `paths`, sorted by path in code-point order, then by method.
    *
    * @param document - the typed spec the OpenAPI loader returned.
-   * @returns the operations; empty when the spec has no paths. Webhooks are not walked: they are
-   *   not callable methods.
+   * @returns the operations; empty when the spec has no paths. Keys that do not start with `/` (the `x-`
+   *   extensions OpenAPI allows under `paths`) are skipped. Webhooks are not walked in task 604: F9
+   *   gives no webhook rule.
    */
   public listOperations(document: IOpenApiDocument): IWalkedOperation[] {
     const paths = document.paths ?? {};
     const operations: IWalkedOperation[] = [];
-    for (const path of this.sortByCodePoint(Object.keys(paths))) {
-      for (const method of operationMethodOrder) {
+    const pathKeys = Object.keys(paths).filter((key) => key.startsWith('/'));
+    for (const path of this.sortByCodePoint(pathKeys)) {
+      for (const method of pathItemMethods) {
         const operation = paths[path]?.[method];
         if (operation !== undefined) {
           operations.push({ path, method, operation });

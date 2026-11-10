@@ -140,6 +140,9 @@ importers:
       '@stainlex/openapi':
         specifier: workspace:*
         version: link:../openapi
+      '@stainlex/sdk-model':
+        specifier: workspace:*
+        version: link:../sdk-model
 
   packages/config:
     dependencies:

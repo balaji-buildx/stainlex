@@ -4,6 +4,7 @@ export {
   mockServerPort,
   testBaseUrlVariable,
 } from './constants/mock-server-address.constant.js';
+export { toPropertySnakeName } from './constants/property-snake-name.constant.js';
 export { defaultInitialisms } from './constants/default-initialisms.constant.js';
 export { defaultLicenseName } from './constants/default-license-name.constant.js';
 export {

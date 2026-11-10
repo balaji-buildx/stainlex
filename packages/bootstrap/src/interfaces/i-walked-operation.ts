@@ -1,6 +1,4 @@
-import type { IOpenApiOperation } from '@stainlex/openapi';
-
-import type { OperationMethod } from '../constants/operation-method-order.constant.js';
+import type { IOpenApiOperation, OperationMethod } from '@stainlex/openapi';
 
 /**
  * One operation of the spec, in the order `init` walks them.

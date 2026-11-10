@@ -5,7 +5,7 @@ export type { IOpenApiMediaType } from './interfaces/i-openapi-media-type.js';
 export type { IOpenapiModule } from './interfaces/i-openapi-module.js';
 export type { IOpenApiOperation } from './interfaces/i-openapi-operation.js';
 export type { IOpenApiParameter } from './interfaces/i-openapi-parameter.js';
-export type { IOpenApiPathItem } from './interfaces/i-openapi-path-item.js';
+export type { IOpenApiPathItem, OperationMethod } from './interfaces/i-openapi-path-item.js';
 export type { IOpenApiRequestBody } from './interfaces/i-openapi-request-body.js';
 export type { IOpenApiResponse } from './interfaces/i-openapi-response.js';
 export type { IOpenApiDiscriminator } from './interfaces/i-openapi-discriminator.js';
@@ -26,6 +26,7 @@ export type { IPointerPositionIndex } from './interfaces/i-pointer-position-inde
 export type { ISpecDocument } from './interfaces/i-spec-document.js';
 export type { ISpecLoadRequest } from './interfaces/i-spec-load-request.js';
 export type { ISpecSourceFile } from './interfaces/i-spec-source-file.js';
+export { pathItemMethods } from './constants/path-item-method.constant.js';
 export { listForbiddenPropertySets } from './constants/forbidden-property-set.constant.js';
 export { isRequestReadOnly, isResponseWriteOnly } from './constants/read-only-marker.constant.js';
 export { createOpenapiModule } from './openapi.module.js';

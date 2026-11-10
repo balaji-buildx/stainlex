@@ -1,6 +1,6 @@
 import type { IOpenApiDocument } from '@stainlex/openapi';
+import { toPropertySnakeName } from '@stainlex/sdk-model';
 
-import { toSnakeCase } from '../constants/to-snake-case.constant.js';
 import type { IGuessedOperation } from '../interfaces/i-guessed-operation.js';
 import type { IGuessedResource } from '../interfaces/i-guessed-resource.js';
 import type { IResourceGuess } from '../interfaces/i-resource-guess.js';
@@ -18,6 +18,10 @@ export class ResourceGuessService {
    * further literal segments as nested subresources; with none, by its first tag; with no tag, as a
    * top-level method.
    *
+   * Two details are stainlex's own choices, not F9's (F9 note, 2026-11-11): the prefix strip never
+   * removes a path's last literal segment, and resources are listed in the order the sorted walk first
+   * meets them.
+   *
    * @param document - the typed spec the OpenAPI loader returned.
    * @returns the resource tree. Two runs over the same spec, however its keys are ordered, give the
    *   same tree.
@@ -31,7 +35,7 @@ export class ResourceGuessService {
       const literalNames = segments
         .slice(prefixLength)
         .filter((segment) => !this.isParameter(segment))
-        .map(toSnakeCase)
+        .map(toPropertySnakeName)
         .filter((name) => name !== '');
       const placed: IGuessedOperation = {
         ...operation,
@@ -50,7 +54,8 @@ export class ResourceGuessService {
 
   /**
    * Counts the leading literal segments every path shares (`/v1`, `/api`), never so many that a path
-   * is left with no literal segment: `/v1/accounts` alone strips `/v1`, not `/v1/accounts`.
+   * is left with no literal segment: `/v1/accounts` alone strips `/v1`, not `/v1/accounts`. The cap is
+   * a stainlex choice (F9 note, 2026-11-11).
    */
   private measureSharedPrefix(walked: IWalkedOperation[]): number {
     const paths = walked.map((operation) => this.splitPath(operation.path));
@@ -76,7 +81,7 @@ export class ResourceGuessService {
     if (literalNames.length > 0) {
       return literalNames;
     }
-    const firstTag = toSnakeCase(operation.operation.tags?.[0] ?? '');
+    const firstTag = toPropertySnakeName(operation.operation.tags?.[0] ?? '');
     return firstTag === '' ? [] : [firstTag];
   }
 
@@ -101,15 +106,18 @@ export class ResourceGuessService {
     }
   }
 
+  /** Splits a path into its non-empty segments. */
   private splitPath(path: string): string[] {
     return path.split('/').filter((segment) => segment !== '');
   }
 
+  /** The segments before the first parameter segment. */
   private takeLiteralLead(segments: string[]): string[] {
     const firstParameter = segments.findIndex((segment) => this.isParameter(segment));
     return firstParameter === -1 ? segments : segments.slice(0, firstParameter);
   }
 
+  /** Whether a segment is a path parameter: any segment holding a `{`. */
   private isParameter(segment: string): boolean {
     return segment.includes('{');
   }

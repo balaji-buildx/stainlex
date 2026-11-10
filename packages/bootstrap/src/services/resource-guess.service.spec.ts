@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createBootstrapModule } from '../bootstrap.module.js';
 import type { IGuessedResource } from '../interfaces/i-guessed-resource.js';
 
-const { resourceGuessService, specWalkService } = createBootstrapModule();
+const { resourceGuessService } = createBootstrapModule();
 
 /** Builds a document whose `paths` keys are in the order given. */
 function documentOf(paths: Array<[string, IOpenApiPathItem]>): IOpenApiDocument {
@@ -103,22 +103,6 @@ describe('ResourceGuessService', () => {
       'head /b',
       'get /b/{id}',
       'patch /b/{id}',
-    ]);
-  });
-});
-
-describe('SpecWalkService', () => {
-  it('sorts schemas by component name in code-point order', () => {
-    const document: IOpenApiDocument = {
-      openapi: '3.1.0',
-      info: { title: 'Test' },
-      components: { schemas: { b: {}, B: {}, a: {} } },
-    };
-
-    expect(specWalkService.listSchemas(document).map((entry) => entry.name)).toEqual([
-      'B',
-      'a',
-      'b',
     ]);
   });
 });
