@@ -312,6 +312,13 @@ export class ResourceMethodService {
     ];
     return [
       ...entries.options,
+      // A paginated list that is not a `GET` says so after the params entries and before `...options`,
+      // as OA `cf810ed5` `resources/vector-stores/vector-stores.ts:113-118` writes
+      // `{ body, method: 'post', ...options }`; `getAPIList` sends a `GET` otherwise. Its place
+      // relative to the request defaults is UNCONFIRMED: no pinned SDK has a method with both.
+      ...(method.pagination !== null && method.httpMethod !== HttpMethod.get
+        ? [`method: '${method.httpMethod}'`]
+        : []),
       ...this.renderRequestDefaults(method),
       '...options',
       ...(headers.length === 0
@@ -389,9 +396,10 @@ export class ResourceMethodService {
   /**
    * Writes a paginated method's return type and call (F13): it returns
    * `PagePromise<CardsPage, Card>` (the alias of `CursorPage<Card>`, or the class itself when the item has no alias) and asks the client for the page class, as the reference
-   * SDK does: `getAPIList(path, CursorPage<Card>, options)`, with the `method` entry for any other
-   * method than `GET`. `requestAPIList` is not called with a page class, because the class takes its
-   * typed body and `requestAPIList`'s constructor type takes `unknown`.
+   * SDK does: `getAPIList(path, CursorPage<Card>, options)`, with a `method` entry for any other
+   * method than `GET` (`listOptionEntries`; OA `cf810ed5` `vector-stores.ts:113-118`).
+   * `requestAPIList` is not called with a page class, because the class takes its typed body and
+   * `requestAPIList`'s constructor type takes `unknown`.
    *
    * @param method - a paginated method.
    * @param path - the written path.
@@ -425,11 +433,7 @@ export class ResourceMethodService {
             model.casing,
           )
         : page;
-    const listEntries =
-      method.httpMethod === HttpMethod.get
-        ? optionEntries
-        : [`method: '${method.httpMethod}'`, ...optionEntries];
-    const call = `getAPIList(${path}, ${page}, ${this.renderRequestOptions(listEntries)})`;
+    const call = `getAPIList(${path}, ${page}, ${this.renderRequestOptions(optionEntries)})`;
     return [`PagePromise<${itemsPage}, ${itemType}>`, call];
   }
 

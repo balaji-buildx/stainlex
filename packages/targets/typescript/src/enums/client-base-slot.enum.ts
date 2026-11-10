@@ -28,6 +28,8 @@ export enum ClientBaseSlot {
   requiredChecks = 'requiredChecks',
   /** Block: the Ambiguous URL check and `const options`. */
   baseUrl = 'baseUrl',
+  /** Block: the body of `#baseURLOverridden`, whether the base URL is not the environment's. */
+  baseUrlOverridden = 'baseUrlOverridden',
   /** Block: the option assignments at the end of the constructor. */
   optionAssignments = 'optionAssignments',
   /**

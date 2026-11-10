@@ -499,7 +499,17 @@ describe('the request options template, runtime/src/internal/request-options.ts 
   });
 
   it('a missing request options template is a missing slot', () => {
-    expect(() => service.fillRequestOptions(true, [])).toThrow(ClientBaseSlotException);
-    expect(Object.values(RequestOptionsSlot)).toHaveLength(2);
+    let fault: unknown;
+    try {
+      service.fillRequestOptions(true, []);
+    } catch (error) {
+      fault = error;
+    }
+
+    expect(fault).toBeInstanceOf(ClientBaseSlotException);
+    expect(fault).toMatchObject({
+      slot: RequestOptionsSlot.securityRequirementType,
+      fault: ClientBaseSlotFault.missing,
+    });
   });
 });

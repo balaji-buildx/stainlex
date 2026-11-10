@@ -300,3 +300,5 @@ which cover acceptance 1 to 5. Still owed:
 - `application/jsonl` and `application/x-jsonl` request bodies keep the `nonJsonRequestBody` refusal (owner F15, M3): no source shows how Stainless sends them. The SDK model separates them as `RequestEncoding.jsonl`.
 - Python (raw bytes, 413 on a content type) and Go (refused, §5) are not changed.
 - `paginatedMultipartBody`: the runtime `getAPIList` already takes `PromiseOrValue<RequestOptions>` (OA-TS `client.ts:2034-2045`, AN-TS `client.ts:771-781`); task 497 pins it with a runtime test (`tests/pagination.test.ts`). The writer still refuses `paginatedMultipartBody`, because whether Stainless emits such a method stays UNCONFIRMED.
+
+**2026-11-11 (M5c task 495).** A paginated list is requested through `getAPIList` with a `method` entry, not `requestAPIList` (OA `cf810ed5` `vector-stores.ts:113-118`), still with plain options: the `paginatedMultipartBody` refusal above holds, because `multipartFormRequestOptions` still cannot wrap them.

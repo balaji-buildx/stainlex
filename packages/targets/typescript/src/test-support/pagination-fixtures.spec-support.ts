@@ -1,0 +1,197 @@
+/** A cards API whose list endpoints carry the fields every page kind needs. */
+export const cardsSpec = [
+  'openapi: 3.0.3',
+  'info: { title: Cards, version: 1.0.0 }',
+  'paths:',
+  '  /cards:',
+  '    get:',
+  '      parameters:',
+  '        - { name: limit, in: query, schema: { type: integer } }',
+  '        - { name: starting_after, in: query, schema: { type: string } }',
+  '        - { name: ending_before, in: query, schema: { type: string } }',
+  '        - { name: after, in: query, schema: { type: string } }',
+  '        - { name: offset, in: query, schema: { type: integer } }',
+  '        - { name: page, in: query, schema: { type: integer } }',
+  '      responses:',
+  '        "200":',
+  '          description: A page of cards.',
+  '          content:',
+  '            application/json:',
+  '              schema:',
+  '                type: object',
+  '                required: [data]',
+  '                properties:',
+  "                  data: { type: array, items: { $ref: '#/components/schemas/Card' } }",
+  '                  has_more: { type: boolean }',
+  '                  next_cursor: { type: string, nullable: true }',
+  '                  total: { type: integer }',
+  '                  total_pages: { type: integer }',
+  '  /scim_cards:',
+  '    get:',
+  '      parameters:',
+  '        - { name: starting_after, in: query, schema: { type: string } }',
+  '      responses:',
+  '        "200":',
+  '          description: A page of cards, as SCIM.',
+  '          content:',
+  '            application/scim+json:',
+  '              schema:',
+  '                type: object',
+  '                required: [data]',
+  '                properties:',
+  "                  data: { type: array, items: { $ref: '#/components/schemas/Card' } }",
+  '                  has_more: { type: boolean }',
+  '  /all_cards:',
+  '    get:',
+  '      responses:',
+  '        "200":',
+  '          description: Every card.',
+  '          content:',
+  '            application/json:',
+  "              schema: { type: array, items: { $ref: '#/components/schemas/Card' } }",
+  '  /cards/search:',
+  '    post:',
+  '      requestBody:',
+  '        content:',
+  '          application/json:',
+  '            schema: { type: object, properties: { cursor: { type: string }, name: { type: string } } }',
+  '      responses:',
+  '        "200":',
+  '          description: A page of matches.',
+  '          content:',
+  '            application/json:',
+  '              schema:',
+  '                type: object',
+  '                required: [data]',
+  '                properties:',
+  "                  data: { type: array, items: { $ref: '#/components/schemas/Card' } }",
+  '                  next_cursor: { type: string, nullable: true }',
+  '  /things:',
+  '    get:',
+  '      parameters:',
+  '        - { name: starting_after, in: query, schema: { type: string } }',
+  '      responses:',
+  '        "200":',
+  '          description: A page of things.',
+  '          content:',
+  '            application/json:',
+  '              schema:',
+  '                type: object',
+  '                required: [data]',
+  '                properties:',
+  '                  data: { type: array, items: { type: object, properties: { id: { type: string } } } }',
+  '                  has_more: { type: boolean }',
+  '  /cards/filtered:',
+  '    post:',
+  '      parameters: [{ name: after, in: query, schema: { type: string } }]',
+  "      requestBody: { content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/CardFilter' }, { type: object, properties: { name: { type: string } } }] } } } }",
+  '      responses:',
+  '        "200":',
+  '          description: A page of filtered cards.',
+  "          content: { application/json: { schema: { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Card' } }, next_cursor: { type: string }, has_more: { type: boolean } } } } }",
+  '  /cards/{card_id}:',
+  '    get:',
+  '      parameters:',
+  '        - { name: card_id, in: path, required: true, schema: { type: string } }',
+  '      responses:',
+  '        "200":',
+  '          description: A card.',
+  '          content:',
+  '            application/json:',
+  "              schema: { $ref: '#/components/schemas/Card' }",
+  'components:',
+  '  schemas:',
+  '    Card: { type: object, required: [id], properties: { id: { type: string } } }',
+  '    CardsCursorIDPage: { type: object, properties: { id: { type: string } } }',
+  '    CardFilter:',
+  '      oneOf:',
+  '        - { type: object, properties: { brand: { type: string } } }',
+  '        - { type: object, properties: { issuer: { type: string } } }',
+  '',
+].join('\n');
+
+/** Tags a fragment with its purpose. */
+export const purpose = (name: string, extra = ''): string =>
+  `x-stainless-pagination-property: { purpose: ${name}${extra} }`;
+
+/** The items of a page, `data`, as every object-bodied scheme below declares them. */
+export const dataItems = `      data: { type: array, ${purpose('items')} }`;
+
+/** A cursor-id scheme with backward paging. */
+export const cursorIdScheme = [
+  '  - name: cursor_id_page',
+  '    type: cursor_id',
+  '    request:',
+  `      starting_after: { type: string, ${purpose('next_cursor_id_param')} }`,
+  `      ending_before: { type: string, ${purpose('previous_cursor_id_param')} }`,
+  '    response:',
+  '      data:',
+  '        type: array',
+  `        ${purpose('items')}`,
+  `        items: { type: object, properties: { id: { type: string, ${purpose('cursor_item_id')} } } }`,
+  `      has_more: { type: boolean, ${purpose('has_next_page')} }`,
+];
+
+/** A cursor scheme. */
+export const cursorScheme = (extraLines: readonly string[] = []): string[] => [
+  '  - name: cursor_page',
+  '    type: cursor',
+  ...extraLines,
+  '    request:',
+  `      after: { type: string, ${purpose('next_cursor_param')} }`,
+  '    response:',
+  dataItems,
+  `      next_cursor: { type: string, ${purpose('next_cursor_field')} }`,
+  `      has_more: { type: boolean, ${purpose('has_next_page')} }`,
+];
+
+/** A cursor-url scheme that reads the next URL from the `Link` header. */
+export const linkScheme = [
+  '  - name: link_page',
+  '    type: cursor_url',
+  '    response:',
+  dataItems,
+  `      next: { type: string, ${purpose('cursor_url_field', ', from_header: Link')} }`,
+];
+
+/** An offset scheme with a total. */
+export const offsetScheme = [
+  '  - name: offset_page',
+  '    type: offset',
+  '    request:',
+  `      offset: { type: integer, ${purpose('offset_count_param')} }`,
+  '    response:',
+  dataItems,
+  `      total: { type: integer, ${purpose('offset_total_count_field')} }`,
+];
+
+/** A page-number scheme with a page count. */
+export const pageNumberScheme = [
+  '  - name: numbered_page',
+  '    type: page_number',
+  '    request:',
+  `      page: { type: integer, ${purpose('page_number_param')} }`,
+  '    response:',
+  dataItems,
+  `      total_pages: { type: integer, ${purpose('total_page_count_field')} }`,
+];
+
+/** A single page whose body is the item array. */
+export const topLevelArrayScheme = [
+  '  - name: single_page',
+  '    type: fake_page',
+  '    response:',
+  `      items: { type: array, ${purpose('items', ', is_top_level_array: true')} }`,
+];
+
+/** A cursor scheme whose cursor travels in the JSON body. */
+export const bodyCursorScheme = [
+  '  - name: search_page',
+  '    type: cursor',
+  '    param_location: body',
+  '    request:',
+  `      cursor: { type: string, ${purpose('next_cursor_param')} }`,
+  '    response:',
+  dataItems,
+  `      next_cursor: { type: string, ${purpose('next_cursor_field')} }`,
+];

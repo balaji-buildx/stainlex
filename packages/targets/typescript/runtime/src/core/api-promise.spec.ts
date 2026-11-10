@@ -40,6 +40,21 @@ class ArrayPage<Item> extends AbstractPage<Item> {
 }
 
 describe('APIPromise', () => {
+  it('Promise.all, Promise.race and finally read the parsed body, and parse once', async () => {
+    const parse = vi.fn(defaultParseResponse<{ id: string }>);
+    const promise = new APIPromise(client, Promise.resolve(buildProps('{"id":"a"}')), parse);
+    const onFinally = vi.fn();
+
+    const [all] = await Promise.all([promise]);
+    const raced = await Promise.race([promise]);
+    await promise.finally(onFinally);
+
+    expect(all).toEqual({ id: 'a' });
+    expect(raced).toBe(all);
+    expect(onFinally).toHaveBeenCalledTimes(1);
+    expect(parse).toHaveBeenCalledTimes(1);
+  });
+
   it('awaiting twice parses once', async () => {
     const parse = vi.fn(defaultParseResponse<{ id: string }>);
     const promise = new APIPromise(client, Promise.resolve(buildProps('{"id":"a"}')), parse);

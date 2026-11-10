@@ -512,11 +512,13 @@ export class BaseStainlexClient {
   // @stainlex-slot-end
 
   /**
-   * Whether the `baseURL` option or the base URL environment variable set the base URL, in which case a
-   * call's `defaultBaseURL` does not replace it.
+   * Whether the base URL is not the selected environment's, in which case a call's `defaultBaseURL`
+   * does not replace it.
    */
   #baseURLOverridden(): boolean {
-    return (this._options.baseURL ?? '') !== '';
+    // @stainlex-slot baseUrlOverridden
+    return this.baseURL !== environments[this._options.environment ?? 'production'];
+    // @stainlex-slot-end
   }
 
   /**
@@ -569,8 +571,8 @@ export class BaseStainlexClient {
    * built from the query the path already carries, then `defaultQuery()`, then the call's own, later
    * winning. A call's `undefined` removes a parameter.
    *
-   * A call's `defaultBaseURL`, the server of its own endpoint, replaces the client's base URL unless the
-   * `baseURL` option or the environment variable set one.
+   * A call's `defaultBaseURL`, the server of its own endpoint, replaces the client's base URL unless that
+   * is not its environment's (LI `a443d3c3` `client.ts:607-609`).
    */
   buildURL(path: string, query: Record<string, unknown> | null | undefined, defaultBaseURL?: string): string {
     const useDefaultBaseURL =

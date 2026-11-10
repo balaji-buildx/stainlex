@@ -321,11 +321,17 @@ export default tseslint.config(
       // type alias cannot be swapped for an interface without changing how users can extend or merge
       // it, so the public declaration form is kept as published.
       '@typescript-eslint/consistent-type-definitions': 'off',
-      // The published runtime types a few signatures with `Object` and `any`: `APIError`'s body,
-      // `makeStatusError`, the rejection reason of `then` and `catch`, and `getAPIList`'s page
-      // constructor (`new (...args: any[])`), which a typed page body needs. Each is a signature the
-      // SDK's users see and subclass, so it is written as published. `any` is never a value here:
-      // every `no-unsafe-*` rule stays on.
+    },
+  },
+
+  // The TypeScript runtime types a few signatures with `Object` and `any`: `APIError`'s body,
+  // `makeStatusError`, the rejection reason of `then` and `catch`, and `getAPIList`'s page
+  // constructor (`new (...args: any[])`), which a typed page body needs. Each is a signature the
+  // SDK's users see and subclass, so it is written as published. Scoped to this one runtime tree, so
+  // no other target inherits it. `any` is never a value here: every `no-unsafe-*` rule stays on.
+  {
+    files: ['packages/targets/typescript/runtime/**/*.ts'],
+    rules: {
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-wrapper-object-types': 'off',
     },
