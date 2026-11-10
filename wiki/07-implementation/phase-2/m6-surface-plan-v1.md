@@ -119,7 +119,8 @@ Five failure modes the design implies but no acceptance row pins. Each is pinned
 | 549 | close | S | M6a close |
 
 **Order.** 530, 531, 532 and 533 start in parallel. Then 534 → 535 → 536; 537 → 538 and 539 → 540 run beside them;
-541 and 542 after their inputs; 543 → 544 → 545 → 546; 547, 548, 549 last. M6a runs in parallel with M6b's
+541 and 542 after their inputs; 543 → 544 → 545 → 546; 547, 548, 549 last. Beyond the design table, 547 also needs
+531 (its pinned pairs). M6a runs in parallel with M6b's
 550–570. M6b's index is on the [M6 repo plan](m6-repo-plan-v1.md).
 
 ---
@@ -278,7 +279,9 @@ Five failure modes the design implies but no acceptance row pins. Each is pinned
 
 ### Task 543: acknowledgement (M)
 - **Files.** `IDiagnosticLocation` gains `surface: ISurfaceLocation | null` (`{ target; symbol }`, null like its
-  siblings); `diagnostic.schema.ts`; `ISuppressionRule` gains `reason: string | null`, filled by
+  siblings; the interface lives in `packages/diagnostics/src/interfaces/`, so diagnostics never imports surface);
+  `diagnostic.schema.ts`, and `cliResultSchemaVersion` 2 → 3 (a new key the closed v2 diagnostic schema refuses, as
+  `patch` was for v2); `ISuppressionRule` gains `reason: string | null`, filled by
   `packages/config/src/services/diagnostic-ignore-rule.service.ts`; `diagnostic-suppression.service.ts` matches a
   `location` value of the form `<target>:<symbol>` against `location.surface`. F4: a dated note on the form.
 - **Tests.** `typescript:Client.messages.create` suppresses that `Breaking/SurfaceChanged` and no other; the kept
@@ -319,7 +322,7 @@ Five failure modes the design implies but no acceptance row pins. Each is pinned
 - **Files.** `test/e2e/m6-f41-readers.e2e.spec.ts`, parameterised by target.
 - **Tests.** On 531's pinned pairs: the known break is `breaking`; a known additive change is `additive`. The writer
   cases are `it.skipIf` until M5 registers `python` or `go`, so they re-run unchanged then.
-- **Commit:** `test(e2e): F41 on the Python and Go reference pairs`. **Depends on:** 538, 540, 541.
+- **Commit:** `test(e2e): F41 on the Python and Go reference pairs`. **Depends on:** 531, 538, 540, 541.
 
 ### Task 548: wiki updates (S)
 - F41: status, and the surface read from emitted code (replacing "SDK model public surface"); output parity §4: stdlib
