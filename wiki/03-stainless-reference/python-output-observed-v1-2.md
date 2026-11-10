@@ -46,12 +46,14 @@ sync and async class.
   still has the default (`A resources/completions.py:387@40155da`). These are customer settings.
 
 **Wrapper classes.** Each wrapper stores the resource and assigns every method through `to_raw_response_wrapper(...)` or
-`to_streamed_response_wrapper(...)` (async: `async_to_*`). A uses `_legacy_response.to_raw_response_wrapper`
-(`A _legacy_response.py:378@40155da`), which returns `LegacyAPIResponse` and sets the raw header to `true` (`:386`). I and O
-use `_response.to_raw_response_wrapper`, which returns `APIResponse`. The streamed form sets the header to `stream`
-(`A _response.py:698@40155da`) and the binary forms also set the cast-override header (`:744`). `APIResponse`
-(`:301`) has `parse(to=...)`, `read`, `text`, `json`, `iter_bytes`, `iter_text`, `iter_lines` and `request_id`.
-`StreamedBinaryAPIResponse` (`:568`) and `ResponseContextManager` (`:642`) back `with_streaming_response`. Tests rely on
+`to_streamed_response_wrapper(...)` (async: `async_to_*`). The evidence for stock output is I and O: their wrappers come from
+`_response`, return `APIResponse` and set the raw header to `raw` (`I _response.py:735-743@12b6674`, `O _response.py:740-748@b90fe1f`). A
+instead uses `_legacy_response.to_raw_response_wrapper` (`A _legacy_response.py:378-386@40155da`), which returns
+`LegacyAPIResponse` and sets `true`. `_legacy_response` exists only in A, so it is A-only and custom, not output to copy. The streamed form sets the header
+to `stream` (`I _response.py:653@12b6674`, `O _response.py:658@b90fe1f`, `A _response.py:698@40155da`) and the binary forms also set the cast-override header
+(`I :699`, `O :704`, `A :744`). `APIResponse` (`I :270`, `O :275`, `A :301`) has `parse(to=...)`, `read`, `text`, `json`, `iter_bytes`,
+`iter_text`, `iter_lines` and `request_id` (that method list was read in A only).
+`StreamedBinaryAPIResponse` (`I :523`, `O :528`) and `ResponseContextManager` (`I :597`, `O :602`) back `with_streaming_response`. Tests rely on
 the raw object having `.is_closed`, `.http_request.headers` and `.parse()`.
 
 ## 7. Streaming (settled)
@@ -74,7 +76,8 @@ non-streaming one) and passes `stream_cls=Stream[Completion]` to `_post`. The sa
 over `lib/streaming/_messages.py`, so it is tier 3 and not how generated `stream=True` works.
 
 **`_streaming.py`** (tier 2, 448 lines in A). `Stream[_T]` and `AsyncStream[_T]` are generic classes. The constructor takes
-the cast type, the response, the client and (async) options. The class has `__iter__`, `__next__`, `__enter__`, `__exit__` and
+the cast type, the response and the client. Both the sync and the async class also take an optional `options` in A and O
+(`A _streaming.py:52-58,171-177@40155da`, `O _streaming.py:29-35,94-100@b90fe1f`), and neither does in I (`I _streaming.py:28,91@12b6674`). The class has `__iter__`, `__next__`, `__enter__`, `__exit__` and
 `close()` (async: `__aiter__`, `__anext__`, `await close()`). The `__stream__` generator closes the response in a `finally`
 block. A wraps both classes in a metaclass (`A _streaming.py:24,45@40155da`), which is customer code. `ServerSentEvent` has
 `event`, `id`, `retry`, `data` and `json()`. `SSEDecoder` splits chunks on blank lines, handles `data`, `event`, `id` and
@@ -159,7 +162,8 @@ fourth reference is needed.
 formats are `comma`, `repeat`, `indices` and `brackets`, and the nested formats are `dots` and `brackets`. A mapping becomes
 `key[sub]` or `key.sub`. A list becomes `k=a,b` (comma, `None` dropped), `k=a&k=b` (repeat), `k[0]=a` (indices) or
 `k[]=a` (brackets). Booleans are `true` and `false`, and `None` and empty strings give no pair. `stringify`,
-`stringify_items` and `parse` exist, and a call can override both formats.
+`stringify_items` and `parse` exist (`I _qs.py:36,55@12b6674`), and a call can override both formats. **Drift:** I raises
+`NotImplementedError` for `indices` (`I _qs.py:103-104@12b6674`), while A and O implement it, so `indices` belongs to the newer vintage.
 
 The choice is per API and is mirrored into the mock script. A uses `comma` for arrays (`A _client.py:152-153@40155da`)
 and starts Steady with matching validator flags for comma arrays and bracket objects (`A scripts/mock:27@40155da`). O
@@ -183,7 +187,7 @@ a typed `parse()`, `:49-50`) and `test_streaming_response_<m>` (a context manage
 the spec's examples. I's tests carry a skip marker saying Prism tests are disabled (`:20`), and O and A omit it. Why the marker is
 emitted for I is UNCONFIRMED (I's mock was Prism). `assert_matches_type` is in `tests/utils.py` (`I tests/utils.py:49@12b6674`).
 
-**`test_client.py`** (no banner) is large boilerplate, roughly 1000 lines per sync and async class. It covers copy
+**`test_client.py`** (no banner) is large boilerplate. The size (roughly 1000 lines per class) was carried from the recon and not re-read: unverified. It covers copy
 semantics, default headers and query, timeouts, retries (`test_retries_taken` at `I tests/test_client.py:878@12b6674`, then
 `test_omit_retry_count_header` and `test_overwrite_retry_count_header`), retry-after parsing, base URL slashes, extra
 JSON, headers and query, multipart arrays, binary upload, union responses, proxy environment, redirects and the context
@@ -222,7 +226,7 @@ models, then `Methods:` with a raw HTML `<code>` line per method that links the 
 placeholders keep the spec's names (`{agencyID}`) while the Python argument is `agency_id`. Paginated returns show the
 page class. How a streaming method is rendered was not inspected, so it is UNCONFIRMED.
 
-**README, stock form** (`O README.md` headings, `@b90fe1f`). Title, badges, Documentation (line 14), Installation, Usage,
+**README, stock form** (`O README.md` headings, `@b90fe1f`; O's heading lines were re-read, the claims about I's and A's READMEs were carried from the recon and are unverified). Title, badges, Documentation (line 14), Installation, Usage,
 Async usage (45), With aiohttp (68), Using types (99), Handling errors (108), Retries (149), Timeouts (170), Advanced (197:
 Logging, how to tell `None` from missing, raw response data, custom requests, HTTP client configuration, managing HTTP
 resources), Versioning (334), Determining the installed version, Requirements (357) and Contributing (361). Pagination and

@@ -84,10 +84,14 @@ Ordered oldest to newest by evidence. "Absent" means the grep found nothing in t
 | 7 | TCP keep-alive transport, `x-stainless-timeout` header | present (`A _base_client.py:851`, `:444@40155da`) | absent | absent |
 | 8 | `.stats.yml` keys | four | four | one (`configured_endpoints` only, `O .stats.yml:1@b90fe1f`) |
 | 9 | Release plumbing | Stainless trigger action | none in repo | own workflow plus staging sync |
+| 10 | `Querystring` `indices` array format | implemented, `k[0]=a` (`A _qs.py:103-107@40155da`) | raises `NotImplementedError` (`I _qs.py:103-104@12b6674`) | implemented (`O _qs.py:99-103@b90fe1f`) |
+| 11 | `Stream` and `AsyncStream` constructors take `options` | yes (`A _streaming.py:58,177@40155da`) | no (`I _streaming.py:28,91@12b6674`) | yes (`O _streaming.py:35,100@b90fe1f`) |
+| 12 | Module holding the raw-response wrapper | `_legacy_response` (A only, `A _legacy_response.py:378@40155da`) | `_response` (`I _response.py:735@12b6674`) | `_response` (`O _response.py:740@b90fe1f`) |
 
 Rows 1 and 2 are the switch points: O's changelog records the move from Prism to Steady (`O CHANGELOG.md:164@b90fe1f`).
 Row 4 means a newer generator emits helpers before any resource uses them, so stainlex should emit them with
-the runtime, not on demand. `openapi_dumps` (`_utils/_json.py`) exists in all three, so it is not drift.
+the runtime, not on demand. Rows 10 to 12 are tier-2 differences: where I differs from A and O, the older vintage lacks a feature, and the newest
+vintage (O) is the target. `openapi_dumps` (`_utils/_json.py`) exists in all three, so it is not drift.
 
 Under D103 item 7, stainlex reproduces the newest vintage (O) and lists A-only items as divergences or custom code.
 
@@ -265,9 +269,9 @@ quoted as the shared runtime, with I and O as corroboration.
 **Constants** (`_constants.py`, bannered): the raw-response header name, the cast-override header name, 2 retries, a
 0.5 s first delay and an 8 s cap. The timeout and pool size are customer-tunable. Stock output has a 60 s timeout
 with a 5 s connect, and 100 connections with 20 kept alive (`I _constants.py:6-11@12b6674`). A has 600 s and 1000 with
-100 (`A _constants.py:8-11@40155da`). The README template reads the same constant, so its "1 minute" text follows it.
+100 (`A _constants.py:8-11@40155da`). The retry constants (2 retries, 0.5 s, 8 s) are the same in A and I (`A _constants.py:10,13-14@40155da`). The README template reads the same constant, so its "1 minute" text follows it.
 
-**Retries** (`A _base_client.py:745-840@40155da`, the same logic in I and O).
+**Retries** (`A _base_client.py:745-840@40155da`). I and O have the same logic at `_should_retry` (`I _base_client.py:771@12b6674`, `O _base_client.py:775@b90fe1f`), the `retry-after-ms` read (`I :725`, `O :729`), the jitter line (`I :767`, `O :771`) and the loop (`I :984`, `O :988`).
 
 - A request is retried on a timeout, on any other transport error, and when `_should_retry` (`:803`) says so. An
   `x-should-retry` header forces the answer. Otherwise 408, 409, 429 and any status of 500 or more retry.
@@ -286,10 +290,10 @@ files. Underscores in a host name are replaced for SNI (`:562`).
 **Headers** (`_build_headers`, `:440`).
 
 - Platform headers, cached: `X-Stainless-Lang: python`, package version, OS, architecture, runtime, runtime version
-  (`:724`, `:2199`). The async client resolves them off the event loop because it can do blocking IO.
+  (`A :724,2199@40155da`; I and O build the same six headers, `I _base_client.py:2055-2062@12b6674`, `O _base_client.py:2059-2066@b90fe1f`). The async client resolves them off the event loop because it can do blocking IO.
 - `User-Agent` is `<Client>/Python <version>`.
-- `x-stainless-retry-count` is the retry number, unless the caller set or omitted it (`:463-464`), and
-  `x-stainless-read-timeout` is the effective read timeout when it is not None (`:465-470`). `x-stainless-timeout` is A only.
+- `x-stainless-retry-count` is the retry number, unless the caller set or omitted it (`A :463-464@40155da`, `I :450-451@12b6674`, `O :450-451@b90fe1f`), and
+  `x-stainless-read-timeout` is the effective read timeout when it is not None (`A :465-470`, `I :452-457`, `O :452-457`). `x-stainless-timeout` is A only.
 - A key `stainless-python-retry-<uuid>` is generated once per non-GET request (`:839`) but is sent only when
   `_idempotency_header` is set (`:456`), and in all three repos it is `None` (`:396`, `I _base_client.py:391@12b6674`).
   So no idempotency header is ever sent. How the header name is configured is UNCONFIRMED.
@@ -305,23 +309,23 @@ missing. The sync wrapper closes the client in `__del__`, and the async wrapper 
 ## 5. Models and params
 
 **Models** (`_models.py`, tier 2, 918 lines in A). `BaseModel` has `extra="allow"` and `defer_build` driven by the
-`DEFER_PYDANTIC_BUILD` env var, default true (`A _models.py:97-110@40155da`). `scripts/test` sets it false. The Pydantic
-v1 and v2 split is `PYDANTIC_V1 = pydantic.VERSION.startswith("1.")` (`A _compat.py:20@40155da`) with shims for
-`model_copy`, `model_dump`, `model_parse` and `TypeAdapter` (`:122-175`). `construct()` (`:211`) builds nested models
+`DEFER_PYDANTIC_BUILD` env var, default true (`A _models.py:97-110@40155da`, `I _models.py:97-110@12b6674`, `O _models.py:107-120@b90fe1f`). `scripts/test` sets it false. The Pydantic
+v1 and v2 split is `PYDANTIC_V1 = pydantic.VERSION.startswith("1.")` (line 20 of `_compat.py` in all three) with shims for
+`model_copy`, `model_dump` and `model_parse` (`A _compat.py:122-175@40155da`, `I _compat.py:122-162@12b6674`, `O _compat.py:122-169@b90fe1f`). `construct()` (`A :211`, `I :195`, `O :205`) builds nested models
 without validation, and that is the default response path. `validate_type` runs only under strict validation. Public
-helpers are `to_dict` (`:129`) and `to_json` (`:167`), whose flags default to `use_api_names` and `exclude_unset`.
+helpers are `to_dict` (`A :129`, `I :113`, `O :123`) and `to_json` (`A :167`, `I :151`, `O :161`), whose flags default to `use_api_names` and `exclude_unset`.
 Aliased fields read as `snake_case: T = FieldInfo(alias="camelCase", default=None)`
 (`O types/agency_retrieve_response.py:27@b90fe1f`). Discriminated unions use `Annotated[Union[...],
-PropertyInfo(discriminator="...")]` built through `DiscriminatorDetails` (`A _models.py:626@40155da`). `_request_id` on
-top-level models is A's own addition.
+PropertyInfo(discriminator="...")]` built through `DiscriminatorDetails` (`A _models.py:626@40155da`, `I :610`, `O :690`). `_request_id` on
+top-level models is A's own addition (A-only, custom).
 
 `FinalRequestOptions` is a Pydantic model with the fields `method url params headers max_retries timeout files
-idempotency_key post_parser follow_redirects content json_data extra_json` (`A _models.py:856@40155da`). The public
-per-call subset is the `RequestOptions` TypedDict (`A _types.py:117@40155da`).
+idempotency_key post_parser follow_redirects content json_data extra_json` (`A _models.py:856@40155da`). I and O have the matching input type (`I :794`, `O :874`), but the field list was read in A only. The public
+per-call subset is the `RequestOptions` TypedDict (`A _types.py:117`, `I _types.py:116`, `O _types.py:119`).
 
-**Types** (`_types.py`). `NotGiven` with the `not_given` instance and the legacy `NOT_GIVEN` alias (`A _types.py:128,158@40155da`),
-`Omit` with `omit` (`:161`), both falsy. `Headers = Mapping[str, str | Omit]` (`:196`). File types are `FileTypes`, a
-content value or a tuple of name, content, type and headers (`:69`). Raw uploads use `BinaryTypes` (`:66`). `NoneType`
+**Types** (`_types.py`). `NotGiven` with the `not_given` instance and the legacy `NOT_GIVEN` alias (`A _types.py:128,158@40155da`, `I :127,157`, `O :130,160`),
+`Omit` with `omit` (`A :161`, `I :160`, `O :163`), both falsy. `Headers = Mapping[str, str | Omit]` (`A :196`, `I :195`, `O :198`). File types are `FileTypes`, a
+content value or a tuple of name, content, type and headers (`A :69`, `I :68`, `O :71`). Raw uploads use `BinaryTypes` (`A :66`, `I :65`, `O :68`). `NoneType`
 is exposed for `cast_to=NoneType` (`I _types.py:104-105@12b6674`). `SequenceNotStr` stops a bare `str` being accepted where
 a list of strings is wanted.
 
