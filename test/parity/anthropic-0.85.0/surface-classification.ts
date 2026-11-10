@@ -95,6 +95,75 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     aspects: [SurfaceDifferenceAspect.export, SurfaceDifferenceAspect.bases],
   },
   {
+    id: 'results-hand-written',
+    differenceClass: SurfaceDifferenceClass.phase2,
+    reason:
+      'batches.results is custom: the reference retrieves the batch, throws when it has no results_url, and fetches that URL as JSONL (AN src/resources/messages/batches.ts:148-169), so it takes no params and resolves to a plain Promise. UNCONFIRMED that it is hand-written rather than generated; nothing in the spec gives results_url that role.',
+    owner: 'F37 (phase 2)',
+    aspects: [SurfaceDifferenceAspect.resourceSignatures],
+    symbolPattern: /^(beta\.)?messages\.batches\.results$/,
+  },
+  {
+    id: 'response-model-names',
+    differenceClass: SurfaceDifferenceClass.configInput,
+    reason:
+      "The method returns a type api.md names DeletedFile, FileMetadata or DeletedMessageBatch, which no spec component names (the spec has FileDeleteResponse, FileMetadataSchema and DeleteMessageBatchResponse), so only the real config's model gives the name (api-md-name-without-component). messages.batches.delete also keeps the x-api-key params argument for want of an auth block (OD-59).",
+    owner: 'the real Stainless config (phase 2, stainlex adopt); Task 222 for the params argument',
+    aspects: [SurfaceDifferenceAspect.resourceSignatures],
+    symbolPattern: /^(beta\.files\.(delete|retrieveMetadata|upload)|messages\.batches\.delete)$/,
+  },
+  {
+    id: 'error-type-field',
+    differenceClass: SurfaceDifferenceClass.phase2,
+    reason:
+      "The reference's error classes carry a readonly type and take it as a fifth constructor argument, typed by Anthropic's shared ErrorType model. The M2a client plan's Global Constraints rule it Anthropic-only content the shared runtime never writes; UNCONFIRMED whether Stainless writes it from config or custom code.",
+    owner: 'F21 (phase 2)',
+    aspects: [SurfaceDifferenceAspect.member, SurfaceDifferenceAspect.memberSignatures],
+    symbolPattern: /^\w+Error#(type|constructor)$/,
+    valuePattern: /^readonly property$|ErrorType/,
+  },
+  {
+    id: 'per-endpoint-base-url',
+    differenceClass: SurfaceDifferenceClass.phase2,
+    reason:
+      "RequestOptions#defaultBaseURL and buildURL's third argument serve the reference's per-endpoint servers (with #baseURLOverridden), which the M2a client plan's Global Constraints rule out of the runtime: stainlex has no per-endpoint servers. buildURL's query type is the reference's Record cast, which stainlex reads as object.",
+    owner: 'F21 (phase 2)',
+    symbolPattern: /(#buildURL|RequestOptions#defaultBaseURL)$/,
+  },
+  {
+    id: 'runtime-typed-forms',
+    differenceClass: SurfaceDifferenceClass.phase2,
+    reason:
+      "The reference writes Object and any where the runtime writes object and unknown or a named type: static generate and makeStatusError's error body (Object, and undefined when the body is not JSON), APIPromise#then and #catch's rejection reason (any), getAPIList's page constructor (new (...args: any[])). no-wrapper-object-types and no-explicit-any bind the runtime and AN's any is re-implemented typed (M2a client plan, Global Constraints). requestAPIList takes the same PageConstructor, which the reference spells ConstructorParameters<typeof Pagination.AbstractPage>: structurally equal.",
+    owner: 'F21 (phase 2)',
+    aspects: [SurfaceDifferenceAspect.memberSignatures],
+    symbolPattern:
+      /(#static generate|#makeStatusError|^APIPromise#(then|catch)|#(getAPIList|requestAPIList))$/,
+  },
+  {
+    id: 'runtime-own-members',
+    differenceClass: SurfaceDifferenceClass.phase2,
+    reason:
+      "Members the runtime has for its own features: APIPromise's [Symbol.species] (Promise, so the base class's methods never build an APIPromise; M2a task 22 review M4); RequestOptions#__security, how a method selects its credentials under per-endpoint security (F11, ruling M2-Q16); defaultQuery() returning unknown values, because client options sent as query parameters need not be strings (F10, OptionTransportService). The RequestOptions type row differs by __security and defaultBaseURL (see per-endpoint-base-url).",
+    owner: 'F21 (phase 2)',
+    aspects: [
+      SurfaceDifferenceAspect.member,
+      SurfaceDifferenceAspect.memberSignatures,
+      SurfaceDifferenceAspect.type,
+    ],
+    symbolPattern:
+      /^(APIPromise#static \[Symbol\.species\]|Anthropic\.RequestOptions(#__security)?|\w+#defaultQuery)$/,
+  },
+  {
+    id: 'top-level-file',
+    differenceClass: SurfaceDifferenceClass.phase2,
+    reason:
+      "The reference's resources/top-level.ts is empty (export {}). Stainlex writes it only when a client method has types of its own (UNCONFIRMED, D38). When Stainless writes an empty one is UNCONFIRMED: one data point (TypeScript output observed (continued), AN-M3 7).",
+    owner: 'F21 (phase 2)',
+    aspects: [SurfaceDifferenceAspect.file],
+    symbolPattern: /^resources\/top-level$/,
+  },
+  {
     id: 'runtime-files',
     differenceClass: SurfaceDifferenceClass.fix,
     reason:
@@ -107,7 +176,7 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'runtime-shape',
     differenceClass: SurfaceDifferenceClass.fix,
     reason:
-      'The client and runtime files (client, core, internal) differ from the published Stainless 0.85.0 shape that SDK runtime files follow (repo CLAUDE.md): method signatures, error members, static toFile, request options, upload types and the API key setter. UNCONFIRMED that each difference is one Stainless output has rather than a hand edit in the reference.',
+      'The client and runtime files (client, core, internal) differ from the published Stainless 0.85.0 shape that SDK runtime files follow (repo CLAUDE.md), where no earlier rule explains why: after Task 223b, the API key setter (ApiKeySetter, ClientOptions#apiKey).',
     owner: 'Task 223',
     modulePattern: /^(client|core\/|internal\/)/,
   },
