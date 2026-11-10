@@ -2,7 +2,7 @@
 import ast
 
 from surface_ast import describe_type, flatten, last_name, literal_text, render_type
-from surface_signatures import callable_symbol, make_symbol
+from surface_signatures import callable_symbol, decorator_names, make_symbol, signature_defs
 
 
 ENUM_BASES = {"Enum", "IntEnum", "StrEnum", "Flag", "IntFlag"}
@@ -17,10 +17,6 @@ class Member:
     def __init__(self, kind, name, module, nodes=None, annotation=None, optional=False, static=False):
         self.kind, self.name, self.module, self.nodes = kind, name, module, nodes
         self.annotation, self.optional, self.static = annotation, optional, static
-
-
-def decorator_names(fn):
-    return {last_name(d.func if isinstance(d, ast.Call) else d) for d in fn.decorator_list}
 
 
 def is_enum(package, decl, seen=()):
@@ -54,7 +50,7 @@ def field_member(decl, statement, is_typed, is_total):
 
 def method_member(decl, name, defs):
     kinds = decorator_names(defs[0])
-    signatures = [d for d in defs if "overload" in decorator_names(d)] or defs[-1:]
+    signatures = signature_defs(defs)
     if kinds & PROPERTY_DECORATORS:
         return Member("prop", name, decl.module, annotation=defs[0].returns)
     return Member("method", name, decl.module, nodes=signatures, static=bool(kinds & {"staticmethod", "classmethod"}))

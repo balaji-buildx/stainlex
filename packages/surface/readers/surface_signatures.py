@@ -1,7 +1,7 @@
 """Turns a function, with its overloads, into one callable symbol of the neutral surface model."""
 import ast
 
-from surface_ast import inner_text
+from surface_ast import inner_text, last_name
 
 
 SECTION_PASSING = {"posonly": "positional", "normal": "keyword", "kwonly": "keyword", "var": "rest", "kwvar": "rest"}
@@ -35,6 +35,15 @@ def signature_text(fn, entries):
     return ("async " if isinstance(fn, ast.AsyncFunctionDef) else "") + "(" + ", ".join(texts) + ")" + returns
 
 
+def decorator_names(fn):
+    return {last_name(d.func if isinstance(d, ast.Call) else d) for d in fn.decorator_list}
+
+
+def signature_defs(defs):
+    """The defs that are public signatures: the `@overload` ones, else the last def. An implementation is not public."""
+    return [d for d in defs if "overload" in decorator_names(d)] or defs[-1:]
+
+
 def make_symbol(path, kind, text="", optional=False, nullable=False, parameters=(), return_text=None):
     """A symbol of the neutral model. Python has no type-only or protected names, and a member's owner is set later."""
     return {"path": path, "kind": kind, "typeText": text, "isOptional": optional, "isNullable": nullable,
@@ -44,6 +53,7 @@ def make_symbol(path, kind, text="", optional=False, nullable=False, parameters=
 
 def callable_symbol(path, kind, defs, drops_receiver):
     """A callable's symbol: its overloads' text, its parameters merged by name (absent from one overload: optional)."""
+    defs = signature_defs(defs)
     all_entries = [argument_entries(fn, drops_receiver) for fn in defs]
     merged = {}
     for entries in all_entries:

@@ -274,6 +274,14 @@ describe('PythonSurfaceReader on the fixture SDKs', () => {
     expect(positionalOnly).toBe('(a: int, b: int, /) -> None');
   });
 
+  it('drops the implementation of an overloaded module function from its type text', async () => {
+    const surface = await readFixture('signature-overloads');
+    const overloaded = surface.symbols.find((symbol) => symbol.path === 'f');
+
+    expect(overloaded?.typeText).toBe('((a: int, /) -> int) & ((a: str) -> str)');
+    expect(overloaded?.returnTypeText).toBeNull();
+  });
+
   it('gives an overloaded parameter the keyword passing when any overload accepts its name', async () => {
     const surface = await readFixture('signature-overloads');
     const parameters = surface.symbols.find((symbol) => symbol.path === 'f')?.parameters;
