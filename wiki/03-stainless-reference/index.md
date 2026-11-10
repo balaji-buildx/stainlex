@@ -29,6 +29,7 @@ Each page maps what it documents onto the stainlex feature that implements it
 | [SDK runtime features](sdk-runtime-features.md) | Behaviour shared by every generated SDK: auth, retries, timeouts, idempotency, pagination, streaming, uploads, errors, webhooks, escape hatches, headers, logging. |
 | [TypeScript output observed](typescript-output-observed.md) | The TypeScript shapes seen in public Stainless-generated SDKs (Anthropic, OpenAI, Cloudflare, Knock, Isaacus), each with its package, ref and retrieval date. |
 | ↳ [TypeScript output observed, continued](typescript-output-observed-2.md) | AN-M2c rows 11 on: the client namespace, `Logger` and `LogLevel`, and the root re-export modules. |
+| [Go output observed (v1)](go-output-observed-v1.md) | The Go shapes seen in four public Stainless SDKs, both the `param.Field` and `param.Opt` surfaces: the fixed runtime set and its licences, vintage differences, initialisms, and the UNCONFIRMED list. |
 | [Targets](targets/index.md) | One page per target: TypeScript, Python, Go, Java, Kotlin, Ruby, PHP, C#, Terraform, CLI, MCP server, OpenAPI, SQL. |
 | [Diagnostics catalogue](diagnostics-catalogue.md) | Severities, the ignore mechanism, and every documented diagnostic code by category. |
 | [Editions](editions.md) | Top-level and per-target editions, what each one changed, defaults and opt-outs. |
