@@ -317,3 +317,14 @@ direction would decide the class, F41 classes the change as breaking — a new r
 required property made optional all read as breaking. Each rule is labelled stainlex-own and UNCONFIRMED. Why: F41
 exists to stop a break from shipping unnoticed; a false positive costs one acknowledgement (F41 acceptance 5), a false
 negative costs users. Cost if wrong: extra acknowledgements until a later task adds input/output direction to the model.
+
+## ON-30 — a Beta row may borrow its non-Beta twin's cause, only on an identical difference
+
+After ON-28, 13 Anthropic 0.85.0 rows were still *fix*. Four are the paginated list responses Task 493 closes. For
+eight (config-only Beta responses; Beta `#model` param-form rows), the cause is measured only on their non-Beta twin.
+Ruling: a Beta row is classed by a rule when its non-Beta twin (the same symbol without the Beta segment) is classed by
+that rule in the same run AND the two differences are identical once the Beta segment is removed. A Beta row with no
+twin, or a different difference, stays *fix*. The last row differs only by path reading on a member type, so the
+multi-cause rule extends to member types and is renamed `multi-cause-difference`. Why: borrowing a measured cause under
+an identical-difference check is evidence, a path glob is not. Cost if wrong: up to 8 rows classed by analogy.
+Names awaiting review: `multi-cause-difference`, `undeclared-component-holders`, `listUndeclaredComponentCopies`.
