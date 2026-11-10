@@ -151,6 +151,25 @@ describe('stainlex CLI acceptance', () => {
     expect(report).toMatchObject({ schemaVersion: 1, isFailing: true });
   });
 
+  it('f42-acceptance-5: a diagnostic carrying a fix patch validates against schema --result', async () => {
+    const directory = prepareFixture(
+      (text) => `${text}diagnostics:
+  ignored:
+    FatalError: true
+`,
+    );
+
+    const schema = await runCli(directory, ['schema', '--result']);
+    const lint = await runCli(directory, ['lint', '--format', 'json']);
+
+    const validate = new Ajv({ allErrors: true }).compile(JSON.parse(schema.stdout) as object);
+    const report = JSON.parse(lint.stdout) as IJsonReport;
+    expect(validate(report)).toBe(true);
+    expect(report.diagnostics.map((diagnostic) => diagnostic.patch)).toContainEqual({
+      operations: [{ kind: 'remove', keyPath: 'diagnostics.ignored.FatalError', value: null }],
+    });
+  });
+
   it('f4-acceptance-4 (CLI): two lint --format json runs from two copies are byte-identical', async () => {
     const firstCopy = prepareFixture(addMisspeltClientSettings);
     const secondCopy = prepareFixture(addMisspeltClientSettings);
