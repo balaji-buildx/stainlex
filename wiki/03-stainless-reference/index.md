@@ -36,3 +36,4 @@ Each page maps what it documents onto the stainlex feature that implements it
 | [Repo and release](repo-and-release.md) | Staging vs production repos, the branch model, the custom-code merge algorithm, release PRs, changelogs, and publishing to each registry. |
 | [Docs platform](docs-platform.md) | The Astro-based docs site, SDKJSON, the API reference, third-party docs integrations, and code samples. |
 | [Pricing and tiers](pricing-and-tiers.md) | What was free, paid and Enterprise-only, each of which is free in stainlex. |
+| [Phase 2 reference SDKs](reference-sdks-v1.md) | The eight public SDKs pinned as phase 2 fixtures (Python and Go), the rejected candidates, what `.stats.yml` proves, and what is UNCONFIRMED. |
