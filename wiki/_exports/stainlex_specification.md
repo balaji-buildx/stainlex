@@ -1618,6 +1618,14 @@ TypeScript (`test/e2e/m1b-real-apis.e2e.spec.ts`). What holds F6 at `in-progress
 - a parameter's own OpenAPI `deprecated` was not read: read since M2c task 115 (2026-11-08, below);
 - the response-kind check for a followed `$ref` is a heuristic (task 41): F6, M2 ([pending work](../05-roadmap/pending-work.md) §2).
 
+**2026-11-10 (M3 task 234): the followed-`$ref` response-kind heuristic is ratified.** The guard
+(`openApiResponseObjectSchema`) accepts a node with `content` or `description` and none of `type`,
+`properties`, `items`, `allOf`, `oneOf`, `anyOf`. Tests in `reference-resolver.service.spec.ts` pin it: a
+real Response is followed, a schema with a structural key is refused, and a schema holding only a
+`description` with `enum` is accepted, a known false positive that must flip if the guard is tightened.
+The OpenAPI 3.1 Response Object it rests on is **UNCONFIRMED**: it is not in this wiki's sources. The
+heuristic is kept; the false positive stays listed in [pending work](../05-roadmap/pending-work.md) §2.
+
 **2026-11-06 (D5, T14): a request body on a GET or HEAD.** A `requestBody` on a `GET` or `HEAD` operation
 is ignored: the method is kept, and the body is neither in its signature, nor sent, nor tested
 (`fetch` refuses to send one). It raises the Warning `Method/RequestBodyNotSupported` at the operation.

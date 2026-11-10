@@ -4,6 +4,7 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
+import type { IResponseResolutionOutcome } from '../interfaces/i-response-resolution-outcome.js';
 import type { ISpecDocument } from '../interfaces/i-spec-document.js';
 import { createOpenapiModule } from '../openapi.module.js';
 import { NodeRemoteDocumentFetcher } from './node.remote-document-fetcher.js';
@@ -140,16 +141,17 @@ describe('ReferenceResolverService', () => {
 
 describe('ReferenceResolverService.resolveResponse: the response-kind heuristic (F6, task 41)', () => {
   /*
-   * Source: the OpenAPI 3.1 Response Object has `description` (required), `headers`, `content` and
-   * `links`; it has none of the keys a Schema Object uses for structure (`type`, `properties`,
-   * `items`, `allOf`, `oneOf`, `anyOf`). https://spec.openapis.org/oas/v3.1.0#response-object, from
-   * the published specification; not re-fetched here (no network, D86). The guard therefore
-   * accepts a node with `content` or `description` and none of those schema keys.
+   * Source (UNCONFIRMED: the OpenAPI 3.1 Response Object, not in the wiki's sources, so not
+   * traceable to wiki/03-stainless-reference or wiki/99-method/raw): a Response Object has
+   * `description`, `headers`, `content` and `links`, and none of the keys a Schema Object uses for
+   * structure (`type`, `properties`, `items`, `allOf`, `oneOf`, `anyOf`). The guard accepts a node
+   * with `content` or `description` and none of those schema keys.
+   *
+   * The `DescribedEnum` test pins the known false positive of pending-work.md:170 (a schema holding
+   * only `description` with `enum`, `format`, `additionalProperties` or `not` passes as a response).
+   * It must flip if the heuristic is tightened.
    */
-  function resolveResponseAt(
-    spec: ISpecDocument,
-    reference: string,
-  ): { resolved: boolean; codes: string[] } {
+  function resolveResponseAt(spec: ISpecDocument, reference: string): IResponseResolutionOutcome {
     const collector = new DiagnosticCollector(diagnosticCatalogue);
     const response = referenceResolverService.resolveResponse(spec, reference, collector);
     return { resolved: response !== null, codes: collector.list().map(({ code }) => code) };

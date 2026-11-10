@@ -34,12 +34,18 @@ async function writeSdkAtEdition(
   edition: string,
   typescriptEdition: string | null,
 ): Promise<readonly IOutputFile[]> {
-  const config = readFileSync(join(fixtureDirectory, 'edition-2026-02-23.stainless.yml'), 'utf8')
+  const targetLine = 'typescript: { package_name: normalizer }';
+  const baseConfig = readFileSync(
+    join(fixtureDirectory, 'edition-2026-02-23.stainless.yml'),
+    'utf8',
+  );
+  if (!baseConfig.includes(targetLine)) {
+    throw new Error(`the normalizer fixture no longer holds ${targetLine}`);
+  }
+  const typescriptOptions = typescriptEdition === null ? '' : `, edition: ${typescriptEdition}`;
+  const config = baseConfig
     .replace(/^edition: .*$/m, `edition: ${edition}`)
-    .replace(
-      'typescript: { package_name: normalizer }',
-      `typescript: { package_name: normalizer${typescriptEdition === null ? '' : `, edition: ${typescriptEdition}`} }`,
-    );
+    .replace(targetLine, `typescript: { package_name: normalizer${typescriptOptions} }`);
   const model = await buildModel(
     temporaryDirectory,
     readFileSync(join(fixtureDirectory, 'openapi.yml'), 'utf8'),
