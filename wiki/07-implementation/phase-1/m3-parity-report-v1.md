@@ -25,10 +25,10 @@ naming measurement and the streaming params namespace) on top of `m3-close`.
 | Item | Result |
 |---|---|
 | `surface.check-2-classed-list` | passes: no row is unclassed, and the list equals the committed one |
-| `surface.check-2-diff` | still an M3 expected failure: all six checklist rows hold, but **11 named *fix* rows** await a ruling (§3) |
-| Rows | 1712: 1021 config input, 680 phase 2, **11 fix** |
+| `surface.check-2-diff` | **passes**: 0 *fix* rows and all six checklist rows hold. Due at M2 since ruling OM-13, so it must pass and guards the list |
+| Rows | 1712: 1021 config input, 691 phase 2, **0 fix** |
 | `pnpm test:parity` | 9 files, 96 passed, 1 skipped (`wire.models.retrieve.request-id`, needs the real config) |
-| M3 expected failures | still **2** (`wire.all-33-methods` and `surface.check-2-diff`). Once the 11 rows are ruled, the case can be promoted and the tally goes to 1 |
+| M3 expected failures | 2 → **1**: only `wire.all-33-methods` is left |
 
 The 1712 rows break down as follows.
 - **Before the 223 lanes:** 1334 rows (task 221: 663 fix, 629 config input, 42 phase 2).
@@ -56,7 +56,7 @@ Each row holds where the reference meets it ("generated meets it wherever the re
 
 **Acceptance 3, the structural checklist, is met** against Anthropic 0.85.0. It is not checked against
 lithic-node v0.143.0, because D61 made Anthropic 0.85.0 the runtime reference. The M3 gate's other parity
-condition is no *fix* row, so `surface.check-2-diff` passes; that waits on the four rulings in §3.
+condition, no *fix* row, holds too since ruling OM-13, and `surface.check-2-diff` passes.
 
 ## 3. The classified list
 
@@ -65,8 +65,8 @@ condition is no *fix* row, so `surface.check-2-diff` passes; that waits on the f
 | Class | Rows |
 |---|---|
 | config input | 1021 |
-| phase 2 | 680 |
-| fix | 11 |
+| phase 2 | 691 |
+| fix | 0 |
 
 ### Config input (1021)
 
@@ -87,7 +87,7 @@ All of these are owned by **the real Stainless config (phase 2, `stainlex adopt`
 | `derived-environments` | 1 | UNCONFIRMED |
 | `messages-create-overloads` | 1 | `Stream<RawMessageStreamEvent>` has no event model to derive from. The row also carries the OM-12 reading |
 
-### Phase 2 (680)
+### Phase 2 (691)
 
 | Rule | Rows | Owner | Cause |
 |---|---|---|---|
@@ -114,23 +114,42 @@ All of these are owned by **the real Stainless config (phase 2, `stainlex adopt`
 | `resource-namespace-omits-model` | 2 | F21 | `WebSearchToolResultErrorCode` and `BetaIterationsUsage`. UNCONFIRMED |
 | `request-options-own-keys` | 1 | F21 | `__security` and `defaultBaseURL` |
 
-### Fix (11): each needs a ruling
+### The last 11 rows (ruling OM-13)
 
-No recorded decision covers these rows, and none is a cheap, sourced fix. Each rule's owner reads
-"Task 223 (needs a ruling; proposed …)".
+After integration, 11 rows had no source for the reference's form and no cheap fix. Ruling OM-13 re-owns
+them to phase 2. Each rule's reason cites OM-13 and the evidence:
 
-| Rule | Rows | Proposed owner | Cause |
+| Rule | Rows | Owner | Cause |
 |---|---|---|---|
 | `page-body-field-nullability` | 6 | F13 | `has_more` is `boolean \| null` on the page classes and their response interfaces, because stainlex writes every response field of a scheme nullable. The reference writes `has_more: boolean` |
 | `nullable-model-alias` | 3 | F21 | `BetaIterationsUsage`, a nullable component, is written `… \| null` in its alias, where the reference puts `\| null` at each use. D56 covers only the collapsing `allOf` alias |
 | `input-schema-required-readonly` | 1 | F21 | The reference's `BetaTool.InputSchema#required` also accepts a readonly array. UNCONFIRMED, likely an edit to the reference |
 | `reference-helper-type` | 1 | F37 | `BetaToolResultContentBlockParam`, an `Extract<…>` helper in a generated file. Design §3.1's hand-written rule is by module |
 
-To promote once ruled:
-1. Reclass the four rules.
-2. Set `surface.check-2-diff` to `dueAt: m2` in `cases.ts`.
-3. Run `pnpm test:parity` once, and copy `.tmp/anthropic-0.85.0/surface-differences.actual.json` over
-   `surface-differences.json`.
+OM-13 also upholds three earlier choices:
+- OM-10's re-owns of `batch-params-type-reuse` and `paginated-response-naming`;
+- `page-runtime-departures`, on the recorded M1b task 43 departure;
+- `BetaContextManagementResponse` as config input.
+
+### The strongest phase 2 candidate: `paginated-response-naming` (39 rows, F7)
+
+OM-13 names this pattern as the first to build. The evidence is the reference SDK alone; no wiki row records
+it yet.
+- **An inferred item takes the response name.** For a list method whose item is not a declared model, the
+  reference names the item `<Method>Response` and its page alias `<Method>ResponsesPageCursor`. Examples:
+  `SkillListResponse`, an interface with the item's fields `id`, `created_at`, `display_title`,
+  `latest_version`, `source`, `type` and `updated_at`, beside `SkillListResponsesPageCursor =
+  PageCursor<SkillListResponse>` (AN `src/resources/beta/skills/skills.ts`); likewise `VersionListResponse`
+  and `VersionListResponsesPageCursor` (`beta/skills/versions.ts`).
+- **No list body is declared.** For a declared-model item the reference declares no list body
+  (`models.ts` has `ModelInfosPage` and no `ModelListResponse`; `messages/batches.ts` has no
+  `BatchListResponse`), and the page alias follows the item (AN-T54-1).
+- **What stainlex does instead.** It declares the raw list body (`ModelListResponse`, `BatchListResponse`,
+  `FileListResponse`, `SkillListResponse` with `data`, `has_more` and `next_page`), nests the inline item
+  under it (`SkillListResponse.Data`), and pages `PageCursor<SkillListResponse.Data>`.
+- **Building it** would change how `MethodTypeNamingService` and `PageAliasService` name a paginated
+  method's response. That moves every paginated SDK's names, the Cloudflare benchmark included. It needs
+  first a D75 evidence row, then its own task.
 
 Several rules in the table classify no rows against Anthropic 0.85.0. They stay as guards.
 - **The *fix* rules:** `pagination-exports`, `runtime-files`, `runtime-shape`, `list-methods`,
@@ -208,11 +227,11 @@ Each is labelled in its rule's reason. The list:
 
 | Owner | Rows | What it inherits |
 |---|---|---|
-| **F7** | 569 | The per-resource name scope (OM-12: 388 rows). It changes D38 and `Name/Collision` for every SDK, the Cloudflare benchmark included, so it needs its own design. Also the batch params reuse (100), paginated inferred names and the omitted list body (39), the `X`/`XParam` key (40) and the deprecated alias (2) |
-| **F21** | 60 | The error `type` field, the per-endpoint base URL, typed forms, own members, the page runtime departures, namespace omissions, the free-form object, and the `path` tag switch (OM-12, no rows) |
-| **F37** | 49 | Hand-written modules and methods, the timeout and `batches.results`. `stainlex adopt` keeps them |
+| **F7** | 569 | First, `paginated-response-naming` (39), the strongest candidate (§3, OM-13). Then the per-resource name scope (OM-12: 388 rows). It changes D38 and `Name/Collision` for every SDK, the Cloudflare benchmark included, so it needs its own design. Also the batch params reuse (100), paginated inferred names and the omitted list body (39), the `X`/`XParam` key (40) and the deprecated alias (2) |
+| **F21** | 64 | The error `type` field, the per-endpoint base URL, typed forms, own members, the page runtime departures, the nullable-model alias, namespace omissions, the free-form object, `InputSchema#required` (OM-13), and the `path` tag switch (OM-12, no rows) |
+| **F37** | 50 | Hand-written modules and methods, the timeout, `batches.results` and the helper type (OM-13). `stainlex adopt` keeps them |
 | **F11** | 2 | The async `ApiKeySetter` |
-| **Awaiting a ruling** (*fix*) | 11 | §3: proposed F13 (6), F21 (4), F37 (1) |
+| **F13** | 6 | Page body field nullability (OM-13) |
 | **The real Stainless config (`stainlex adopt`)** | 1021 | Every config input. Once a migrated SDK brings its own `stainless.yml`, these rows should vanish; that is the acceptance 4 reading D86 re-owns |
 
 ## 8. F21 acceptance 4
