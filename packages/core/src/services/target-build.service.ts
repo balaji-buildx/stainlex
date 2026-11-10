@@ -84,13 +84,16 @@ export class TargetBuildService {
     return this.parts.writers
       .filter((writer) => sources.enabledTargets.includes(writer.target))
       .filter((writer) => {
-        const { shapes, warnings } = writer.inspect(model);
+        const { shapes, warnings, unemittedConstants = [] } = writer.inspect(model);
         for (const shape of shapes) {
           collector.add(this.toUnwritableShapeDiagnostic(writer, shape, sources));
         }
         if (shapes.length === 0) {
           for (const warning of warnings) {
             collector.add(this.toTargetWarningDiagnostic(writer, warning, sources));
+          }
+          for (const name of unemittedConstants) {
+            collector.add(this.toConstantNotEmittedDiagnostic(writer, name, sources));
           }
         }
         return shapes.length > 0;
@@ -117,6 +120,33 @@ export class TargetBuildService {
         warning.specPointer === null
           ? { spec: null, config: configDocument.positions.positionOf(`targets.${target}`) }
           : this.parts.specPointerService.locateNode(spec.positions, warning.specPointer),
+      target,
+      fix: null,
+    };
+  }
+
+  /**
+   * Describes one `constants.package` value a writer does not emit as its
+   * `Unsupported/ConstantNotEmitted` Note, located at the value's config key, else at
+   * `targets.<target>`.
+   */
+  private toConstantNotEmittedDiagnostic(
+    writer: ITargetWriter,
+    name: string,
+    sources: IBuildSources,
+  ): IDiagnostic {
+    const { positions } = sources.modelSource.configDocument;
+    const { target } = writer;
+    return {
+      code: 'Unsupported/ConstantNotEmitted',
+      severity: DiagnosticSeverity.note,
+      message: `The ${target} target does not emit the constants.package value '${name}'.`,
+      location: {
+        spec: null,
+        config:
+          positions.positionOf(`constants.package.${name}`) ??
+          positions.positionOf(`targets.${target}`),
+      },
       target,
       fix: null,
     };

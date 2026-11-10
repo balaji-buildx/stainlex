@@ -1233,7 +1233,7 @@ code, except at Fatal severity.
 | `ReadmeExample/TypeCheckFailed` | Error | A generated README example fails to type-check | [F34](f34-readme-and-repo-scaffolding.md) |
 | `ReadmeExample/EndpointNotConfigured` | Error | A README example's `endpoint` is not `"<verb> <path>"` of a configured method, or calls one a generated target leaves out (naming that target), so the README has no example call (rulings M70, M71) | [F34](f34-readme-and-repo-scaffolding.md) |
 | `Unsupported/NotYetWritten` | Error | A generated target's writer cannot write a shape of the SDK model yet; it names the `target` and the feature and milestone that write it, and that target is not built (ruling M70) | [F20](f20-target-contract.md) |
-| `Unsupported/ConstantNotEmitted` | Note | A target does not emit a `constants.package` value; reserved, as no shipped target lacks them in M1a (ruling M70) | [F7](f07-models-and-naming.md) |
+| `Unsupported/ConstantNotEmitted` | Note | A target does not emit a `constants.package` value; its writer names the value in `ITargetInspection.unemittedConstants` and core raises one Note per value, at its config key (ruling M70; M5c task 498). No shipped target lacks them: TypeScript emits every one | [F7](f07-models-and-naming.md) |
 | `Method/RequestBodyWithoutContent` | Error | An operation's `requestBody` has no `content`, or an empty one, so the method has no body (ruling M70) | [F6](f06-resources-and-methods.md) |
 | `Response/OnlyDefaultResponse` | Error | An operation declares only a `default` response, so it has no success response to type (UNCONFIRMED, D38; ruling M70) | [F6](f06-resources-and-methods.md) |
 | `Parameter/StyleNotHonoured` | Warning | A parameter's `style`, `explode` or `allowReserved` differs from what the SDK sends, so the SDK sends its own encoding; it is located at the key and says what is sent instead. Stainlex-only: whether Stainless reads `style` is UNCONFIRMED ([Q22](../06-decisions/open-questions.md), M1b task 38) | [F19](f19-serialisation-and-presence.md) |
@@ -2341,6 +2341,8 @@ which is left as first written. The code already names that owner (`honoured-ext
 
 - `x-stainless-param` string form: EVIDENCE FOUND (R5 §7; CF-SPEC `R2 Bucket.json` line 5620 with CF-TS `r2/buckets/buckets.ts:203-209`, `storage_class` sent as header `cf-r2-storage-class`). A string on a nested schema property does not rename a header argument. Owner: M5c build row.
 - `x-stainless-param: false`: NO SOURCE (R5 §7). Owner: phase 3.
+
+**2026-11-10 (M5c task 498): the string form is built.** The R2 header parameters carry the string on the parameter's own schema (`cf-r2-storage-class`: `allOf` of the storage-class component, with `x-stainless-param: storage_class`). The SDK model already read that placement (erratum 40-R1), and the TypeScript writer writes it: the params field is `storage_class` and the header goes out as `cf-r2-storage-class`, as CF-TS `r2/buckets/buckets.ts:203-209` shows. Task 498 pins it with `x-stainless-param-header.acceptance.spec.ts`. The same spec's other R2 header, `cf-r2-jurisdiction`, takes the string through a `$ref` to a component schema (`r2_jurisdiction`); that placement is still `OAS/ExtensionMisplaced` and the header keeps its wire name, because no source here shows the SDK name for it (UNCONFIRMED, D38). `x-stainless-param: false` stays `Config/NotYetHonoured`, owner phase 3.
 
 <!-- source: 02-spec/f09-config-bootstrap.md -->
 

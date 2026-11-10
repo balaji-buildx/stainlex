@@ -80,6 +80,15 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
     };
   }
 
+  /** Adds a `constants.package` value to the acme config. */
+  function addPackageConstant(text: string): string {
+    return replaceOnce(
+      text,
+      'resources:\n',
+      'constants:\n  package: { MAX_RETRIES: 3 }\nresources:\n',
+    );
+  }
+
   /** Where the fixture's workspace file sends the TypeScript output. */
   function outputPathOf(request: IBuildRequest): string {
     return join(request.startDirectory, 'out/typescript');
@@ -184,6 +193,34 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
       location: { spec: { jsonPointer: '/paths/~1accounts~1tag/post' } },
     });
     expect(diagnostics.map(({ code }) => code)).not.toContain('Unsupported/NotYetWritten');
+  });
+
+  it('reports an Unsupported/ConstantNotEmitted Note per constants.package value a target does not emit, at its config key, and blocks no target', async () => {
+    const request = prepareFixture('stainless.yml', (text) => addPackageConstant(text));
+    vi.spyOn(TypeScriptWriter.prototype, 'inspect').mockReturnValue({
+      shapes: [],
+      warnings: [],
+      unemittedConstants: ['MAX_RETRIES'],
+    });
+
+    const { diagnostics } = await core.lint(request);
+
+    const notes = diagnostics.filter(({ code }) => code === 'Unsupported/ConstantNotEmitted');
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({
+      severity: 'note',
+      target: 'typescript',
+      location: { spec: null, config: { keyPath: 'constants.package.MAX_RETRIES' } },
+    });
+    expect(diagnostics.map(({ code }) => code)).not.toContain('Unsupported/NotYetWritten');
+  });
+
+  it('raises no Unsupported/ConstantNotEmitted Note for the TypeScript target, which emits every constants.package value', async () => {
+    const request = prepareFixture('stainless.yml', (text) => addPackageConstant(text));
+
+    const { diagnostics } = await core.lint(request);
+
+    expect(diagnostics.map(({ code }) => code)).not.toContain('Unsupported/ConstantNotEmitted');
   });
 
   it('an unknown README example param is ReadmeExample/UnknownProperty at lint', async () => {

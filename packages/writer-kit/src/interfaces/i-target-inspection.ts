@@ -14,4 +14,10 @@ export interface ITargetInspection {
   shapes: readonly IUnwritableShape[];
   /** The warnings, in model order, each once. */
   warnings: readonly ITargetWarning[];
+  /**
+   * The names of the `constants.package` values this target does not emit, in config order (F7).
+   * Core raises one `Unsupported/ConstantNotEmitted` Note per name, located at its config key, and
+   * the target is built as usual. Absent means the target emits every one, as TypeScript does.
+   */
+  unemittedConstants?: readonly string[];
 }
