@@ -347,7 +347,6 @@ const laterWireCases: readonly IWireCase[] = [
     ...retrieveCalls(),
     id: 'wire.models.retrieve.auth-headers',
     dueAt: Milestone.m2,
-    needsRealConfig: true,
     aspects: [WireAspect.authHeaders],
   },
   {
@@ -355,7 +354,6 @@ const laterWireCases: readonly IWireCase[] = [
     ...retrieveCalls(),
     id: 'wire.models.retrieve.api-headers',
     dueAt: Milestone.m2,
-    needsRealConfig: true,
     aspects: [WireAspect.apiHeaders],
   },
   {

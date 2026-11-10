@@ -5,9 +5,13 @@
 # It is built only by the compile case; stainless.yml beside it stays trimmed to the current milestone.
 organization: { name: anthropic }
 environments: { production: https://api.anthropic.com }
+# The reference SDK's `apiKeyAuth` (src/client.ts) sends the key as `X-Api-Key` (task 222).
+security_schemes:
+  ApiKeyAuth: { type: apiKey, in: header, name: X-Api-Key }
+security: [{ ApiKeyAuth: [] }]
 client_settings:
   opts:
-    api_key: { type: string, read_env: ANTHROPIC_API_KEY }
+    api_key: { type: string, read_env: ANTHROPIC_API_KEY, auth: { security_scheme: ApiKeyAuth } }
   default_timeout: 600000
   default_headers: { anthropic-version: '2023-06-01' }
 custom_casings:
