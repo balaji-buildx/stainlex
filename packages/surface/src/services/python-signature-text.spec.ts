@@ -38,10 +38,10 @@ describe('parseSignature', () => {
     ]);
   });
 
-  it('lists the overloads of an overloaded callable, implementation included', () => {
-    expect(listSignatureTexts('((a: int) -> int) & ((a))', true)).toEqual([
+  it('lists the overloads of an overloaded callable', () => {
+    expect(listSignatureTexts('((a: int) -> int) & ((a: str) -> str)', true)).toEqual([
       '(a: int) -> int',
-      '(a)',
+      '(a: str) -> str',
     ]);
     expect(parseSignature('(a)').returnTypeText).toBe('');
   });

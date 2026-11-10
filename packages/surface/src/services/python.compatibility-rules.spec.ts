@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
-import type { IChildProcessOutcome, IProcessRunner, IToolchain } from '@stainlex/writer-kit';
+import type { IToolchain } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { pythonGoldenInterpreterVersion } from '../constants/python-golden-interpreter.constant.js';
@@ -10,6 +10,7 @@ import type { IBreakingClassification } from '../interfaces/i-breaking-classific
 import { BreakingClassifierService } from './breaking-classifier.service.js';
 import { PythonCompatibilityRules } from './python.compatibility-rules.js';
 import { PythonSurfaceReader } from './python.surface-reader.js';
+import { RecordingProcessRunner } from './recording-process-runner.spec-support.js';
 import { SurfaceDiffService } from './surface-diff.service.js';
 
 const fixtures = join(
@@ -23,29 +24,6 @@ const fixtures = join(
   'surface',
   'python',
 );
-
-/** Runs each request with `spawnSync`; core's `ChildProcessService` is the production runner. */
-class SpawnSyncProcessRunner implements IProcessRunner {
-  run(request: Parameters<IProcessRunner['run']>[0]): Promise<IChildProcessOutcome> {
-    const child = spawnSync(request.command, request.args, {
-      cwd: request.cwd,
-      encoding: 'utf8',
-      maxBuffer: request.outputLimitChars,
-    });
-    return Promise.resolve({
-      exitCode: child.status,
-      signal: child.signal,
-      timedOut: false,
-      spawnError: child.error?.message ?? null,
-      stdout: child.stdout,
-      stderr: child.stderr,
-      output: child.stdout + child.stderr,
-      outputHead: child.stdout + child.stderr,
-      outputChars: child.stdout.length + child.stderr.length,
-      isOutputCut: false,
-    });
-  }
-}
 
 /**
  * Finds the uv-managed CPython the surface goldens use (ON-31).
@@ -67,7 +45,7 @@ function findGoldenInterpreter(): string {
 
 const pythonExecutable = findGoldenInterpreter();
 const toolchain: IToolchain = { resolve: () => pythonExecutable };
-const reader = new PythonSurfaceReader(toolchain, new SpawnSyncProcessRunner());
+const reader = new PythonSurfaceReader(toolchain, new RecordingProcessRunner());
 const classifier = new BreakingClassifierService(new SurfaceDiffService(), [
   new PythonCompatibilityRules(),
 ]);
@@ -138,8 +116,9 @@ describe('PythonCompatibilityRules on the compat-rules pair', () => {
     expect(verdictAt(classification, 'remove_parameter')).toBe(CompatibilityVerdict.breaking);
   });
 
-  it('judges NotRequired made Required breaking', () => {
+  it('judges NotRequired made Required breaking, and Required made NotRequired too (ON-29)', () => {
     expect(verdictAt(classification, 'Options#stream')).toBe(CompatibilityVerdict.breaking);
+    expect(verdictAt(classification, 'Strict#flag')).toBe(CompatibilityVerdict.breaking);
   });
 
   it('judges a removed Literal member breaking and an added one additive', () => {
@@ -151,6 +130,14 @@ describe('PythonCompatibilityRules on the compat-rules pair', () => {
     expect(verdictAt(classification, 'remove_overload')).toBe(CompatibilityVerdict.breaking);
     expect(verdictAt(classification, 'add_overload')).toBe(CompatibilityVerdict.additive);
     expect(verdictAt(classification, 'reorder_overloads')).toBe(CompatibilityVerdict.breaking);
+  });
+
+  it('judges an untyped parameter made typed breaking (ON-29: an empty type text is an alternative-less type)', () => {
+    expect(verdictAt(classification, 'add_annotation')).toBe(CompatibilityVerdict.breaking);
+  });
+
+  it('sees no change when only an overload implementation is annotated', () => {
+    expect(verdictAt(classification, 'annotate_implementation')).toBeUndefined();
   });
 
   it('leaves every untouched symbol out of the changes', () => {

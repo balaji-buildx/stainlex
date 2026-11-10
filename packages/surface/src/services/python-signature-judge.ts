@@ -63,12 +63,12 @@ function judgeConvention(before: IPythonParameter, after: IPythonParameter): Com
  * @returns the worst verdict of how it is passed, its type and its default.
  */
 function judgeMatched(before: IPythonParameter, after: IPythonParameter): CompatibilityVerdict {
-  const defaultVerdict =
-    before.hasDefault === after.hasDefault
-      ? CompatibilityVerdict.neutral
-      : before.hasDefault
-        ? CompatibilityVerdict.breaking
-        : CompatibilityVerdict.additive;
+  let defaultVerdict = CompatibilityVerdict.neutral;
+  if (before.hasDefault && !after.hasDefault) {
+    defaultVerdict = CompatibilityVerdict.breaking;
+  } else if (!before.hasDefault && after.hasDefault) {
+    defaultVerdict = CompatibilityVerdict.additive;
+  }
   return takeWorst([
     judgeConvention(before, after),
     judgeTypeText(before.typeText, after.typeText),

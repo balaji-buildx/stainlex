@@ -1,8 +1,18 @@
 from typing import overload
-from typing_extensions import Literal, NotRequired, TypedDict
+from typing_extensions import Literal, NotRequired, Required, TypedDict
 
 
 def rename_keyword(*, name: str) -> None: ...
+
+
+def add_annotation(a) -> None: ...
+
+
+@overload
+def annotate_implementation(a: int, /) -> int: ...
+@overload
+def annotate_implementation(a: str) -> str: ...
+def annotate_implementation(a): ...
 
 
 def add_optional_keyword(a: int) -> None: ...
@@ -40,6 +50,10 @@ def reorder_overloads(a): ...
 
 class Options(TypedDict, total=False):
     stream: NotRequired[bool]
+
+
+class Strict(TypedDict):
+    flag: Required[bool]
 
 
 Grow = Literal["fast", "slow"]
