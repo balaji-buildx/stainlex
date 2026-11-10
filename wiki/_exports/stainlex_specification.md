@@ -8717,6 +8717,13 @@ conformance) prints `schemaVersion: 2`. And `patch` is printed only when the dia
 diagnostic without a patch prints the same six keys as before. No consumer of v1 existed before the
 first release.
 
+**Note, 2026-11-11 (M6 task 543): result schema v3.** Each diagnostic's `location` gains a required
+`surface` key (`{ target, symbol }`, or `null` when the diagnostic is not about the public surface),
+so a break can be acknowledged by its surface symbol ([F41](f41-breaking-change-detection.md)
+acceptance 5). Following the rule of the v2 note (a closed schema cannot accept a new key, and keys
+are `null`, never optional), `cliResultSchemaVersion` is now `3` and every result prints
+`schemaVersion: 3`.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F2](f02-config-file.md), [F3](f03-editions.md),

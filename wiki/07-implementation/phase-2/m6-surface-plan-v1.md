@@ -300,6 +300,7 @@ Five failure modes the design implies but no acceptance row pins. Each is pinned
 - **Tests.** `cli-program.diff.spec.ts`: the JSON validates against the schema; `stainlex diff` is no longer a stub;
   the output path is untouched.
 - **Commit:** `feat(cli): stainlex diff`. **Depends on:** 541, 542, 543.
+- **Dated 2026-11-11 (controller, after Task 543).** `stainlex diff --breaking` builds each classified change as a `Breaking/SurfaceChanged` diagnostic whose `location.surface` is `{ target, symbol: change.path }` (the reader's owner path), so Task 543's acknowledgements match it. `DiagnosticSuppressionService.apply` must also return each suppressed diagnostic with the rule that matched it, so the acknowledgement's `reason` reaches the output. Test: an acknowledged break does not fail the check and is listed with its reason.
 
 ### Task 545: the generated breaking-change workflow (M)
 - **Files.** `packages/artefacts/src/services/breaking-change-workflow.service.ts`; honour
@@ -317,6 +318,7 @@ Five failure modes the design implies but no acceptance row pins. Each is pinned
   `f41-acceptance-4` (CLI side): `diff --breaking --format json` output is committed as
   `test/fixtures/breaking/diff-result.golden.json`; task 587 asserts the action's bytes equal it.
 - **Commit:** `test(e2e): F41 acceptance 1, 2 and 4 on TypeScript`. **Depends on:** 544.
+- **Dated 2026-11-11 (controller, after Task 543).** F41 acceptance 5 end to end: an acknowledged break (a `diagnostics.ignored.Breaking/SurfaceChanged` entry with `location: '<target>:<symbol>'` and a `reason`) no longer fails `stainlex diff --breaking` and appears with its reason in the release-note input.
 
 ### Task 547: Python and Go F41 tests (M)
 - **Files.** `test/e2e/m6-f41-readers.e2e.spec.ts`, parameterised by target.
