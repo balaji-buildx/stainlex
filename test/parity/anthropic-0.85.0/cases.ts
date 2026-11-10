@@ -636,21 +636,37 @@ export const compileCase: ICompileCase = {
 /**
  * Output parity check 2 (M3 design §3.1; parity gate plan, planned since M0): the public surface of
  * `@anthropic-ai/sdk` 0.85.0 against the SDK built from the full derivation, each difference classed
- * by `surface-classification.ts`. It passes when the classed list equals the committed
- * `surface-differences.json`, no *fix* row remains and F21 acceptance 3's checklist holds, so it is a
- * regression guard once the fixes land.
+ * by `surface-classification.ts`. Two cases read one measurement.
+ *
+ * - `surface.check-2-classed-list`, due now: no difference is unclassed and the classed list equals
+ *   the committed `surface-differences.json`, so CI guards the list from M2 on, on every OS.
+ * - `surface.check-2-diff`, due at M3: no *fix* row remains and F21 acceptance 3's checklist holds.
+ *   Until then it may fail only with `SurfaceFixRowsRemainException`.
  */
-const surfaceDiffCase: ISurfaceDiffCase = {
-  id: 'surface.check-2-diff',
-  kind: ParityCaseKind.surface,
-  dueAt: Milestone.m3,
-  needsRealConfig: false,
-  check: SurfaceCheck.publicSurfaceDiff,
-  config: 'compile.stainless.yml',
-  referencePackage: '@anthropic-ai/sdk',
-  rules: surfaceClassificationRules,
-  differencesFile: 'surface-differences.json',
-};
+const surfaceDiffCases: readonly ISurfaceDiffCase[] = [
+  {
+    id: 'surface.check-2-classed-list',
+    kind: ParityCaseKind.surface,
+    dueAt: Milestone.m2,
+    needsRealConfig: false,
+    check: SurfaceCheck.publicSurfaceDiff,
+    config: 'compile.stainless.yml',
+    referencePackage: '@anthropic-ai/sdk',
+    rules: surfaceClassificationRules,
+    differencesFile: 'surface-differences.json',
+  },
+  {
+    id: 'surface.check-2-diff',
+    kind: ParityCaseKind.surface,
+    dueAt: Milestone.m3,
+    needsRealConfig: false,
+    check: SurfaceCheck.publicSurfaceParity,
+    config: 'compile.stainless.yml',
+    referencePackage: '@anthropic-ai/sdk',
+    rules: surfaceClassificationRules,
+    differencesFile: 'surface-differences.json',
+  },
+];
 
 /**
  * Later cases whose check cannot be written yet. Each always fails, and is replaced by a real case
@@ -682,6 +698,6 @@ export const parityCases: readonly ParityCase[] = [
   ...m2bStreamingCases,
   ...m1SurfaceCases,
   compileCase,
-  surfaceDiffCase,
+  ...surfaceDiffCases,
   ...plannedCases,
 ];

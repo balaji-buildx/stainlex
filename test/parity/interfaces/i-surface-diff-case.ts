@@ -10,8 +10,8 @@ import type { ISurfaceClassificationRule } from './i-surface-classification-rule
 export interface ISurfaceDiffCase extends IParityCaseBase {
   /** The discriminant. */
   kind: ParityCaseKind.surface;
-  /** The check. */
-  check: SurfaceCheck.publicSurfaceDiff;
+  /** The check: the classed list, or parity. */
+  check: SurfaceCheck.publicSurfaceDiff | SurfaceCheck.publicSurfaceParity;
   /** The config the generated SDK is built from, a file beside the reference's `stainless.yml`. */
   config: string;
   /** The reference package's name, resolved from `node_modules`; its `src/` gives the layout. */

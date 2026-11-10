@@ -16,6 +16,7 @@ import { currentMilestone, isReachedBy, milestoneOrder } from './parity-mileston
 import { childTimeoutMs, ParityWorkspace } from './parity-workspace.js';
 import { RecordingProxy } from './recording-proxy.js';
 import { SurfaceCheck } from './enums/surface-check.enum.js';
+import { SurfaceFixRowsRemainException } from './exceptions/surface-fix-rows-remain.exception.js';
 import { SurfaceDiffRunner } from './surface-diff-runner.js';
 import { SurfaceRunner } from './surface-runner.js';
 import { sdkEnvironmentVariables, WireRunner } from './wire-runner.js';
@@ -53,11 +54,24 @@ const compileCaseTimeoutMs = 2 * childTimeoutMs + caseMarginMs;
  * @returns the longer limit for a case that builds the full derivation, or the usual one.
  */
 function timeoutOf(parityCase: ParityCase): number {
-  const isSurfaceDiff =
-    'check' in parityCase && parityCase.check === SurfaceCheck.publicSurfaceDiff;
-  return parityCase.kind === ParityCaseKind.compile || isSurfaceDiff
+  return parityCase.kind === ParityCaseKind.compile || 'rules' in parityCase
     ? compileCaseTimeoutMs
     : caseTimeoutMs;
+}
+
+/**
+ * Says whether an error is one a case that is not due may fail with. Most cases may fail any way;
+ * the surface parity case may fail only by not being at parity yet, so a broken harness, or a list
+ * that differs on another OS, never hides as an expected failure.
+ *
+ * @param parityCase - the case.
+ * @param error - what its run threw.
+ * @returns `true` when the failure is the expected one.
+ */
+function isExpectedFailure(parityCase: ParityCase, error: unknown): boolean {
+  const isParityCase =
+    'check' in parityCase && parityCase.check === SurfaceCheck.publicSurfaceParity;
+  return !isParityCase || error instanceof SurfaceFixRowsRemainException;
 }
 
 /**
@@ -131,21 +145,27 @@ describe(`parity: @anthropic-ai/sdk 0.85.0 at ${currentMilestone}`, () => {
   }
 
   /**
-   * Runs a case that is not due yet, and fails only if it holds.
+   * Runs a case that is not due yet, and fails if it holds, or if it fails other than the way a
+   * case not yet due may ({@link isExpectedFailure}).
    *
    * @param parityCase - the case.
    */
   async function runAsExpectedFailure(parityCase: ParityCase): Promise<void> {
-    const hasPassed = await requireCaseRunner()
+    const failure = await requireCaseRunner()
       .run(parityCase)
       .then(
-        () => true,
-        () => false,
+        () => null,
+        (error: unknown) => error ?? new Error(`${parityCase.id} threw nothing to report.`),
       );
-    if (hasPassed) {
+    if (failure === null) {
       throw new Error(
         `${parityCase.id} passed, but it is due at ${parityCase.dueAt} and stainlex is at ${currentMilestone}: promote this case.`,
       );
+    }
+    if (!isExpectedFailure(parityCase, failure)) {
+      throw failure instanceof Error
+        ? failure
+        : new Error(`${parityCase.id} threw a non-error: ${JSON.stringify(failure)}`);
     }
   }
 
