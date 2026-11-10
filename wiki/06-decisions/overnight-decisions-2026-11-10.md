@@ -358,3 +358,13 @@ Go structs do carry their direction in their shape: a request params struct is t
 Ruling: a new required field is breaking only on a struct that holds such param wrappers; on any other struct a new
 field is additive. Why: it keeps ON-29's protection where callers construct the value and removes the false positive
 everywhere else. Cost if wrong: a params struct with no wrapper fields at all is judged like a response struct.
+
+## ON-35 — stainlex's own commits run without the user's git hooks
+
+F37 commits the generated output in a scratch worktree of the user's repo. The F37 page and the M6 design are silent on
+the user's git hooks, which would run there (a pre-commit linter can rewrite or block the commit). Ruling: the tool's
+own commits on its branches run with hooks suppressed through an empty `core.hooksPath` in the isolated git
+environment (never `--no-verify`), and the F37 page says so. Why: the generated commit must be byte-deterministic (P3)
+and must not depend on the user's local tooling; the user's hooks still run on every commit the user makes. Cost if
+wrong: a team that wants its hooks on generated commits needs an opt-in later. Also: git runs with `LC_ALL=C` so
+stderr parsing is locale-independent.
