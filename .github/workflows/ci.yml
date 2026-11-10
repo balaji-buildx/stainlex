@@ -7,9 +7,8 @@ name: CI
 # than twenty, and the expensive gates are never reached by a branch that could not pass the cheap ones.
 # Work that is independent runs in parallel *within* a stage; work that would be wasted runs after.
 #
-# Stage 1 (this file today): `precheck`, `lint`, `typecheck`, all on ubuntu.
-# Stage 2 and 3 (Task 211) slot in below the marked comment, `needs` stage 1, and join the `ci` job's
-# `needs` list.
+# Stage 1: `precheck`, `lint`, `typecheck`, all on ubuntu.
+# Stage 2: `build-and-unit` on ubuntu and windows. Stage 3: `e2e`, three shards, each on both systems.
 
 on:
   pull_request:
@@ -75,9 +74,78 @@ jobs:
       - run: pnpm typecheck
 
   # ---------------------------------------------------------------------------
-  # Stage 2 and 3 - Task 211 adds the build-and-unit and e2e jobs here, with
-  # `needs: [precheck, lint, typecheck]`, and appends them to `ci` below.
+  # Stage 2 - build and unit specs, on both operating systems.
   # ---------------------------------------------------------------------------
+
+  # `fail-fast: false`: a Linux-only red must not hide a Windows result, nor the reverse; the point of
+  # the matrix is to see both. `pnpm test` is the `unit` project, then the serial `unit-process` project
+  # (the specs that start real processes and race a clock), exactly as `pnpm check` runs it.
+  build-and-unit:
+    name: Build and unit (${{ matrix.os }})
+    needs: [precheck, lint, typecheck]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      # Nested fixture paths under `test/e2e/.tmp` are long; Windows needs this before checkout.
+      - name: Allow long paths
+        if: runner.os == 'Windows'
+        shell: bash
+        run: git config --global core.longpaths true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm build
+      - run: pnpm test
+
+  # ---------------------------------------------------------------------------
+  # Stage 3 - e2e, sharded across runners, on both operating systems.
+  # ---------------------------------------------------------------------------
+
+  # Within a checkout the e2e files run one at a time (`singleFork`): the two that run conformance share
+  # the checkout's one `packages/conformance/.fixtures/` (D78). Rather than change that (OD-68(b), a
+  # separate task), each shard is its own runner and so its own checkout. Shards are selected by file
+  # name, which `vitest run --project e2e` takes as a positional filter.
+  #   1. `m2-typescript-target`: the heaviest file, and the one that holds the runtime matrix.
+  #   2. `m2a-conformance`: every conformance scenario against the TypeScript target.
+  #   3. The other four files (M0, M1a, M1b, README scaffolding).
+  e2e:
+    name: E2E ${{ matrix.shard.name }} (${{ matrix.os }})
+    needs: build-and-unit
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        shard:
+          - name: typescript-target
+            files: m2-typescript-target
+          - name: conformance
+            files: m2a-conformance
+          - name: rest
+            files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - name: Allow long paths
+        if: runner.os == 'Windows'
+        shell: bash
+        run: git config --global core.longpaths true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm build
+      # TASK 212 PLACEHOLDER: `f34-acceptance-5` (in the `rest` shard) runs `pnpm install --offline` in
+      # a fresh clone of the generated SDK, so it needs a pre-seeded pnpm store. Task 212 adds the seed
+      # step here, with an `if:` for the `rest` shard, and the precondition hint in the spec. Until it
+      # lands that one test is expected to fail in this shard.
+      - name: Run e2e specs
+        shell: bash
+        run: pnpm test:e2e ${{ matrix.shard.files }}
 
   # ---------------------------------------------------------------------------
   # Final - one required check.
@@ -88,7 +156,7 @@ jobs:
   # events); `failure` and `cancelled` do not, so a run killed part-way cannot be mistaken for a pass.
   ci:
     name: CI
-    needs: [precheck, lint, typecheck]
+    needs: [precheck, lint, typecheck, build-and-unit, e2e]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
