@@ -67,7 +67,7 @@ apps/
 |---|---|
 | `apps/cli` | `core`, `diagnostics` |
 | `core` | every package below: it is the composition root |
-| `artefacts` | `config`, `openapi`, `source-positions`, `sdk-model`, `writer-kit`, `diagnostics`, and `targets/typescript` |
+| `artefacts` | `config`, `openapi`, `source-positions`, `sdk-model`, `writer-kit`, `diagnostics`, `surface`, and `targets/typescript` |
 | `targets/typescript` | `sdk-model`, `writer-kit` (plus Prettier) |
 | `mock-server` | `sdk-model`, `diagnostics` |
 | `writer-kit` | `sdk-model`, `diagnostics` |
@@ -75,6 +75,10 @@ apps/
 | `bootstrap` | `openapi`, `sdk-model` (phase 2) |
 | `config`, `openapi` | `source-positions`, `diagnostics` |
 | `source-positions`, `diagnostics` | no stainlex package |
+
+*Note, 2026-11-11 (M6 task 545).* `artefacts → surface` is a downward edge (`surface` depends on `diagnostics`,
+`repo` and `writer-kit`, not on `artefacts`): the generated breaking-change workflow reuses the baseline test layouts
+instead of listing the paths again.
 
 `artefacts → targets/typescript` is a sideways edge, taken so the README uses the writer's own name
 casing. It is to be inverted when a second target arrives. Some packages' specs also use other

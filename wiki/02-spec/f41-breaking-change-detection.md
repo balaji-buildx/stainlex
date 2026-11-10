@@ -142,6 +142,18 @@ guard, the argument guard, the pyright-only Python check, `go vet` in the Go che
 TypeScript, and no Python public-symbol script (`stainlex diff`, task 544, takes that job). A target with no compile check
 yet (Java, Kotlin, Ruby, PHP, C#) writes neither file.
 
+**Note, 2026-11-11 (M6 task 545, fix round 1).** This corrects and extends the task 545 note above.
+- A target with no compile check yet (Java, Kotlin, Ruby, PHP, C#), with the key on, writes neither file and raises
+  `Config/NotYetHonoured` (Warning, naming the key and the target) once per such target. The silent skip the note above
+  describes was wrong: P1 forbids ignoring a key.
+- Recorded divergence: Stainless's Python workflow also runs a `griffe` public-symbol script before the test check
+  ([breaking-change-observed-v1](../03-stainless-reference/breaking-change-observed-v1.md) section 4). Stainlex omits
+  it and compares surfaces through `stainlex diff`; task 544 wires `stainlex diff --breaking` into the generated
+  workflow.
+- UNCONFIRMED, stainlex-own: the TypeScript script restores the whole `tests` directory, where Stainless's lists
+  eleven test files by hand. The `actions/checkout@v6` tag is UNCONFIRMED for TypeScript, as the evidence marks it;
+  every action is pinned by a mutable tag, and SHA pinning is a later stainlex choice.
+
 ---
 
 **Depends on:** [F20](f20-target-contract.md), [F35](f35-tests-and-mock-server.md)

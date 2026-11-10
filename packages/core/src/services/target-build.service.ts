@@ -259,7 +259,7 @@ export class TargetBuildService {
       generatorVersion: this.parts.generatorVersion,
     });
     const mockSpecFile = artefactsModule.mockSpecFileService.build(inputs.spec);
-    const artefactFiles = this.buildArtefactFiles(artefactsModule, inputs);
+    const artefactFiles = this.buildArtefactFiles(artefactsModule, inputs, collector);
     const prepared = await outputFileWriterService.prepare(outputPath, [
       ...sourceFiles,
       ...artefactFiles,
@@ -324,6 +324,7 @@ export class TargetBuildService {
    * @param artefactsModule - the artefacts built from the target writer's language profile, so
    *   every target gets them alike, each in its own language.
    * @param inputs - the SDK model and the config.
+   * @param collector - receives the breaking-change workflow's `Config/NotYetHonoured` Warning.
    * @remarks
    * The artefacts read the SDK model alone: the package name, from
    * `targets.<target>.package_name`, which config validation requires of an enabled target (D21)
@@ -333,6 +334,7 @@ export class TargetBuildService {
   private buildArtefactFiles(
     artefactsModule: IArtefactsModule,
     inputs: ITargetBuildInputs,
+    collector: DiagnosticCollector,
   ): readonly IOutputFile[] {
     const {
       apiMdFileService,
@@ -351,7 +353,7 @@ export class TargetBuildService {
       readmeFileService.build(inputs.model),
       apiMdFileService.build(inputs.model),
       statsFileService.build(inputs.model),
-      ...breakingChangeWorkflowService.build(inputs.model, inputs.config),
+      ...breakingChangeWorkflowService.build(inputs.model, inputs.config, collector),
     ];
   }
 }

@@ -1,4 +1,5 @@
 import type { IStainlessConfig } from '@stainlex/config';
+import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   type ILanguageProfile,
@@ -9,6 +10,7 @@ import {
 import {
   breakingChangeScriptPath,
   breakingChangeWorkflowPath,
+  checkoutActionReference,
   goBreakingChangeTarget,
   pythonBreakingChangeTarget,
   typescriptBreakingChangeTarget,
@@ -30,9 +32,11 @@ const baseShaExpression = `\${{ github.event.pull_request.base.sha }}`;
  * public-API tests over the current tree and compiles them without running them. Stainlex's own,
  * UNCONFIRMED choices: the fork guard (the observed one names the repository), the `usage` guard
  * on the script's argument, the pyright-only Python check, `go vet` in the Go check, the package
- * manager's own setup and install for TypeScript, and the omission of Python's public-symbol
- * script (`griffe`), whose job `stainlex diff` (F42) takes. Actions are pinned by the tags the
- * observed files carry: those files carry no SHA. The effect of the config key on Stainless's own
+ * manager's own setup and install for TypeScript, and the restore of the whole `tests` directory.
+ * Recorded divergence: Stainless's Python workflow also runs a `griffe` public-symbol script
+ * (`an-py scripts/detect-breaking-changes.py`); stainlex omits it and compares surfaces through
+ * `stainlex diff` (task 544 wires it into this workflow). Actions are pinned by the tags the
+ * observed files carry, which are mutable: those files carry no SHA. The effect of the config key on Stainless's own
  * files is UNCONFIRMED; no `stainless.yml` using it is public.
  */
 export class BreakingChangeWorkflowService {
@@ -47,15 +51,30 @@ export class BreakingChangeWorkflowService {
    *
    * @param model - the SDK model, for the TypeScript package manager.
    * @param config - the validated config, for `codeflow.detect_breaking_changes`.
-   * @returns the workflow, then the script; none when the key is not `true`, or when the target is
-   *   one with no compile check yet (only TypeScript, Python and Go have one).
+   * @param collector - receives one `Config/NotYetHonoured` Warning, naming the key and the target,
+   *   when the key is on and the target has no compile check yet (only TypeScript, Python and Go
+   *   have one), so the key is never ignored silently (P1).
+   * @returns the workflow, then the script; none when the key is not `true`, or for a target with
+   *   no compile check.
    */
-  build(model: ISdkModel, config: IStainlessConfig): readonly IOutputFile[] {
+  build(
+    model: ISdkModel,
+    config: IStainlessConfig,
+    collector: DiagnosticCollector,
+  ): readonly IOutputFile[] {
     if (config.codeflow?.detect_breaking_changes !== true) {
       return [];
     }
     const target = this.resolveTarget(model);
     if (target === null) {
+      collector.add({
+        code: 'Config/NotYetHonoured',
+        severity: DiagnosticSeverity.warning,
+        message: `codeflow.detect_breaking_changes is not honoured for the ${this.languageProfile.target} target yet: it has no baseline compile check, so neither the workflow nor the script is written.`,
+        location: { spec: null, config: null },
+        target: this.languageProfile.target,
+        fix: null,
+      });
       return [];
     }
     return [
@@ -105,13 +124,14 @@ jobs:
   detect_breaking_changes:
     runs-on: ubuntu-latest
     name: detect-breaking-changes
+    # Stainlex-own, UNCONFIRMED: keeps forks out without naming the repository.
     if: github.event.pull_request.head.repo.full_name == github.repository
     steps:
       - name: Calculate fetch-depth
         run: |
           echo "FETCH_DEPTH=$(expr \${{ github.event.pull_request.commits }} + 1)" >> $GITHUB_ENV
 
-      - uses: actions/checkout@v6
+      - uses: ${checkoutActionReference}
         with:
           # Ensure we can check out the pull request base in the script below.
           fetch-depth: \${{ env.FETCH_DEPTH }}

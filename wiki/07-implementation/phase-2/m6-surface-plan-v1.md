@@ -301,6 +301,10 @@ Five failure modes the design implies but no acceptance row pins. Each is pinned
   the output path is untouched.
 - **Commit:** `feat(cli): stainlex diff`. **Depends on:** 541, 542, 543.
 - **Dated 2026-11-11 (controller, after Task 543).** `stainlex diff --breaking` builds each classified change as a `Breaking/SurfaceChanged` diagnostic whose `location.surface` is `{ target, symbol: change.path }` (the reader's owner path), so Task 543's acknowledgements match it. `DiagnosticSuppressionService.apply` must also return each suppressed diagnostic with the rule that matched it, so the acknowledgement's `reason` reaches the output. Test: an acknowledged break does not fail the check and is listed with its reason.
+- **Added 2026-11-11 (task 545 fix round 1).** 544 also wires `stainlex diff --breaking` into the generated
+  `detect-breaking-changes` workflow and script (`BreakingChangeWorkflowService`, task 545), as the step that replaces
+  Stainless's Python `griffe` script (F41, recorded divergence). Test: the generated workflow for each of TypeScript,
+  Python and Go holds the `stainlex diff --breaking` step, asserted structurally.
 
 ### Task 545: the generated breaking-change workflow (M)
 - **Files.** `packages/artefacts/src/services/breaking-change-workflow.service.ts`; honour

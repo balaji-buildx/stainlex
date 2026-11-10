@@ -5,13 +5,17 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { IStainlessConfig } from '@stainlex/config';
+import {
+  DiagnosticCollector,
+  DiagnosticSeverity,
+  diagnosticCatalogue,
+} from '@stainlex/diagnostics';
 import type { IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 import { createTypeScriptWriter } from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
 import { createStubLanguageProfile } from '../../../writer-kit/src/services/language-profile.spec-support.js';
-import type { IBreakingChangeWorkflowDocument } from '../interfaces/i-breaking-change-workflow-document.js';
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
 import { BreakingChangeWorkflowService } from './breaking-change-workflow.service.js';
 
@@ -53,13 +57,17 @@ function contentAt(files: readonly IOutputFile[], path: string): string {
  * Builds the files of one target with the key on.
  *
  * @param target - the writer's target name.
+ * @param collector - receives the diagnostics the build raises.
  */
-function buildFor(target: string): readonly IOutputFile[] {
+function buildFor(
+  target: string,
+  collector = new DiagnosticCollector(diagnosticCatalogue),
+): readonly IOutputFile[] {
   const profile =
     target === 'typescript'
       ? createTypeScriptWriter().languageProfile
       : createStubLanguageProfile(target);
-  return new BreakingChangeWorkflowService(profile).build(model, configWith(true));
+  return new BreakingChangeWorkflowService(profile).build(model, configWith(true), collector);
 }
 
 /**
@@ -67,10 +75,35 @@ function buildFor(target: string): readonly IOutputFile[] {
  *
  * @param target - the writer's target name.
  */
-function parseWorkflow(target: string): IBreakingChangeWorkflowDocument {
-  // The text is the service's own output, so its parsed shape is the document type.
-  return parse(contentAt(buildFor(target), workflowPath)) as IBreakingChangeWorkflowDocument;
+function parseWorkflow(target: string): ReturnType<typeof parse> {
+  return parse(contentAt(buildFor(target), workflowPath));
 }
+
+const baseSha = `\${{ github.event.pull_request.base.sha }}`;
+
+/** The step every language's job opens with: the fetch depth from the commit count. */
+const fetchDepthStep = {
+  name: 'Calculate fetch-depth',
+  run: `echo "FETCH_DEPTH=$(expr \${{ github.event.pull_request.commits }} + 1)" >> $GITHUB_ENV\n`,
+};
+
+/** The checkout step, with the fetch depth the first step wrote. */
+const checkoutStep = {
+  uses: 'actions/checkout@v6',
+  with: { 'fetch-depth': `\${{ env.FETCH_DEPTH }}` },
+};
+
+/** The last step: the base's own copy of the script, then the script with the base SHA. */
+const detectStep = {
+  name: 'Detect breaking changes',
+  run: [
+    "# Prefer the base commit's copy of the script, so a pull request that deletes whole",
+    '# files and their tests is still caught. It is absent when the base predates it.',
+    `git checkout "${baseSha}" -- scripts/detect-breaking-changes 2>/dev/null || true`,
+    `bash ./scripts/detect-breaking-changes ${baseSha}`,
+    '',
+  ].join('\n'),
+};
 
 /**
  * Runs git in a directory with a fixed identity and no CRLF conversion.
@@ -97,59 +130,129 @@ describe('BreakingChangeWorkflowService', () => {
   it.each([[undefined], [false]])('writes neither file when the key is %s', (detect) => {
     const service = new BreakingChangeWorkflowService(createTypeScriptWriter().languageProfile);
 
-    expect(service.build(model, configWith(detect))).toEqual([]);
+    expect(
+      service.build(model, configWith(detect), new DiagnosticCollector(diagnosticCatalogue)),
+    ).toEqual([]);
   });
 
-  it('writes neither file for a target with no compile check', () => {
-    expect(buildFor('java')).toEqual([]);
+  it('raises Config/NotYetHonoured, naming the key and target, and writes nothing, for a target with no compile check', () => {
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    expect(buildFor('java', collector)).toEqual([]);
+    const [diagnostic] = collector.list();
+
+    expect(collector.list()).toHaveLength(1);
+    expect(diagnostic?.code).toBe('Config/NotYetHonoured');
+    expect(diagnostic?.severity).toBe(DiagnosticSeverity.warning);
+    expect(diagnostic?.target).toBe('java');
+    expect(diagnostic?.message).toMatch(/^codeflow\.detect_breaking_changes .*java target/u);
+  });
+
+  it('raises nothing for a supported target', () => {
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    buildFor('go', collector);
+
+    expect(collector.list()).toEqual([]);
   });
 
   it('writes the observed job shape: pull requests into main and next, fetch depth, base SHA', () => {
-    const workflow = parseWorkflow('typescript');
-    const job = workflow.jobs.detect_breaking_changes;
-    const text = contentAt(buildFor('typescript'), workflowPath);
-
     expect(buildFor('typescript').map((file) => file.path)).toEqual([workflowPath, scriptPath]);
-    expect(workflow.on.pull_request.branches).toEqual(['main', 'next']);
-    expect(Object.keys(workflow.jobs)).toEqual(['detect_breaking_changes']);
-    expect(job?.name).toBe('detect-breaking-changes');
-    expect(job?.steps.map((step) => step.uses)).toEqual([
-      undefined,
-      'actions/checkout@v6',
-      'actions/setup-node@v3',
-      undefined,
-      undefined,
+    expect(parseWorkflow('typescript')).toMatchObject({
+      name: 'CI',
+      on: { pull_request: { branches: ['main', 'next'] } },
+      jobs: {
+        detect_breaking_changes: {
+          name: 'detect-breaking-changes',
+          'runs-on': 'ubuntu-latest',
+          if: 'github.event.pull_request.head.repo.full_name == github.repository',
+          steps: [
+            fetchDepthStep,
+            checkoutStep,
+            { uses: 'actions/setup-node@v3', with: { 'node-version': '20' } },
+            { name: 'Install dependencies', run: 'yarn install' },
+            detectStep,
+          ],
+        },
+      },
+    });
+  });
+
+  it('python sets up uv 0.10.2 and syncs, then runs the shared steps', () => {
+    expect(parseWorkflow('python')).toMatchObject({
+      jobs: {
+        detect_breaking_changes: {
+          steps: [
+            fetchDepthStep,
+            checkoutStep,
+            { uses: 'astral-sh/setup-uv@v5', with: { version: '0.10.2' } },
+            { name: 'Install dependencies', run: 'uv sync --all-extras' },
+            detectStep,
+          ],
+        },
+      },
+    });
+  });
+
+  it('go sets up Go from go.mod and has no install step', () => {
+    expect(parseWorkflow('go')).toMatchObject({
+      jobs: {
+        detect_breaking_changes: {
+          steps: [
+            fetchDepthStep,
+            checkoutStep,
+            { uses: 'actions/setup-go@v5', with: { 'go-version-file': './go.mod' } },
+            detectStep,
+          ],
+        },
+      },
+    });
+  });
+
+  it.each(['typescript', 'python', 'go'])(
+    '%s pins every action by a version tag, never @latest or @main, and uses no secret',
+    (target) => {
+      const text = contentAt(buildFor(target), workflowPath);
+      const actions = [...text.matchAll(/uses: (\S+)/gu)].map((match) => match[1]);
+
+      expect(actions.length).toBeGreaterThan(1);
+      for (const action of actions) {
+        expect(action).toMatch(/@v\d+$/u);
+      }
+      expect(text).not.toMatch(/@latest|@main|secrets\./u);
+    },
+  );
+
+  it('the TypeScript script restores tests, guards its argument and runs scripts/lint', () => {
+    expect(contentAt(buildFor('typescript'), scriptPath).split('\n')).toEqual([
+      '#!/usr/bin/env bash',
+      '',
+      'set -e',
+      '',
+      'cd "$(dirname "$0")/.."',
+      '',
+      `base="\${1:?usage: scripts/detect-breaking-changes <base-sha>}"`,
+      '',
+      "# Restore the base commit's public-API tests over the current tree. The current source stays.",
+      '# A path missing at the base is ignored.',
+      `git checkout "$base" -- 'tests' 2>/dev/null || true`,
+      '',
+      '# Compile the restored tests against the current SDK and run none of them: a test that no',
+      '# longer compiles is a breaking change.',
+      'bash ./scripts/lint',
+      '',
     ]);
-    expect(text).toContain(`fetch-depth: \${{ env.FETCH_DEPTH }}`);
-    expect(text).toContain('github.event.pull_request.commits }} + 1');
-    expect(text).toContain(
-      `bash ./scripts/detect-breaking-changes \${{ github.event.pull_request.base.sha }}`,
-    );
   });
 
-  it.each([
-    ['typescript', 'actions/setup-node@v3'],
-    ['python', 'astral-sh/setup-uv@v5'],
-    ['go', 'actions/setup-go@v5'],
-  ])('%s pins its setup action by the observed tag, never latest', (target, action) => {
-    const uses = parseWorkflow(target).jobs.detect_breaking_changes?.steps.map((s) => s.uses);
-
-    expect(uses).toContain(action);
-    expect(contentAt(buildFor(target), workflowPath)).not.toMatch(/@latest|secrets\./u);
-  });
-
-  it('python pins uv to 0.10.2 and go reads go.mod', () => {
-    expect(contentAt(buildFor('python'), workflowPath)).toContain("version: '0.10.2'");
-    expect(contentAt(buildFor('go'), workflowPath)).toContain('go-version-file: ./go.mod');
-  });
-
-  it('restores each language tests from the base and runs its check', () => {
-    expect(contentAt(buildFor('typescript'), scriptPath)).toContain("-- 'tests'");
-    expect(contentAt(buildFor('python'), scriptPath)).toContain("-- 'tests/api_resources'");
+  it('python and go restore their own tests and run their own check', () => {
+    const pythonScript = contentAt(buildFor('python'), scriptPath);
     const goScript = contentAt(buildFor('go'), scriptPath);
 
-    expect(goScript).toContain("-- '*_test.go'");
-    expect(goScript).toContain("go test -run '^$' ./...");
+    expect(pythonScript).toContain(
+      `git checkout "$base" -- 'tests/api_resources' 2>/dev/null || true`,
+    );
+    expect(pythonScript).toContain('\nuv run python -m pyright\n');
+    expect(goScript).toContain(`git checkout "$base" -- '*_test.go' 2>/dev/null || true`);
+    expect(goScript).toContain("\ngo vet ./...\ngo test -run '^$' ./...\n");
   });
 
   it('is byte-identical across runs, LF only, with a final newline', () => {
