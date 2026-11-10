@@ -16,6 +16,7 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
+import { isSecuritySelectionWritten } from '../constants/client-credentials-scheme.constant.js';
 import { resolveJestWorkerCount } from '../constants/jest-worker-count.constant.js';
 import { readmeCheckTsconfigFileName } from '../constants/readme-check-tsconfig.constant.js';
 import { topLevelTestFilePath } from '../constants/resource-file-paths.constant.js';
@@ -254,11 +255,17 @@ export class TypeScriptWriter implements ITargetWriter {
       hasWrittenWebSocketMethod(model),
       model.client.securitySchemes,
     );
+    const { clientBaseTemplateService } = this.parts;
+    const isSecurityOptionSent =
+      isSecuritySelectionWritten(model.client) || hasWrittenWebSocketMethod(model);
     return this.parts.multipartFormatFillService.fillUploadsTemplate(
       model,
       this.parts.streamingHandlerFillService.fillStreamingTemplate(
         model,
-        this.parts.clientBaseTemplateService.fillQueryFormat(model.querySettings, runtimeTemplates),
+        clientBaseTemplateService.fillRequestOptions(
+          isSecurityOptionSent,
+          clientBaseTemplateService.fillQueryFormat(model.querySettings, runtimeTemplates),
+        ),
       ),
     );
   }

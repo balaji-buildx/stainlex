@@ -310,62 +310,6 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     valuePattern: /^readonly property$|ErrorType/,
   },
   {
-    id: 'per-endpoint-base-url',
-    differenceClass: SurfaceDifferenceClass.phase2,
-    reason:
-      "RequestOptions#defaultBaseURL and buildURL's third argument serve the reference's per-endpoint servers (with #baseURLOverridden), which the M2a client plan's Global Constraints rule out of the runtime: stainlex has no per-endpoint servers.",
-    owner: 'F21 (phase 2)',
-    aspects: [SurfaceDifferenceAspect.member, SurfaceDifferenceAspect.memberSignatures],
-    symbolPattern: /^((Base)?Anthropic#buildURL|Anthropic\.RequestOptions#defaultBaseURL)$/,
-  },
-  {
-    id: 'page-runtime-departures',
-    differenceClass: SurfaceDifferenceClass.phase2,
-    reason:
-      "Departures of the page runtime recorded as forced by stainlex's own runtime (F21 status notes, M1b task 43; upheld by ruling OM-13): a generated page constructor takes body: unknown, as AbstractPage does, and casts it, where the reference types it as its response interface; and the page constructor type is the runtime's PageConstructor, which the reference spells inline (new (...args: ConstructorParameters<typeof AbstractPage>) => PageClass, through its Pagination import in the client). The two constructor types are structurally equal. measured on 2026-11-10 (Task 223d).",
-    owner: 'F21 (phase 2)',
-    aspects: [SurfaceDifferenceAspect.memberSignatures],
-    symbolPattern:
-      /^(Anthropic\.(Page|TokenPage|PageCursor)#constructor|PagePromise#constructor|(Base)?Anthropic#requestAPIList)$/,
-  },
-  {
-    id: 'runtime-typed-forms',
-    differenceClass: SurfaceDifferenceClass.phase2,
-    reason:
-      "The reference writes Object and any where the runtime writes object and unknown or a named type: static generate and makeStatusError's error body (Object, and undefined when the body is not JSON), APIPromise#then and #catch's rejection reason (any; PagePromise inherits them), getAPIList's page constructor (new (...args: any[])). no-wrapper-object-types and no-explicit-any bind the runtime and AN's any is re-implemented typed (M2a client plan, Global Constraints).",
-    owner: 'F21 (phase 2)',
-    aspects: [SurfaceDifferenceAspect.memberSignatures],
-    symbolPattern:
-      /(#static generate|#makeStatusError|^(API|Page)Promise#(then|catch)|#getAPIList)$/,
-    valuePattern: /\bObject\b|\bany\b/,
-    causeRewrites: [
-      { pattern: /new \(\.\.\.args: any\[\]\) => (\w+)/g, replacement: 'PageConstructor<$1>' },
-      { pattern: /\bObject\b/g, replacement: 'object' },
-      { pattern: /\bany\b/g, replacement: 'unknown' },
-      { pattern: /\bobject \| undefined\b/g, replacement: 'object' },
-    ],
-  },
-  {
-    id: 'runtime-own-members',
-    differenceClass: SurfaceDifferenceClass.phase2,
-    reason:
-      "Members the runtime has for its own features: APIPromise's and PagePromise's [Symbol.species] (Promise, so the base class's methods never build an APIPromise; M2a task 22 review M4); RequestOptions#__security, how a method selects its credentials under per-endpoint security (F11, ruling M2-Q16); defaultQuery() returning unknown values, because client options sent as query parameters need not be strings (F10, OptionTransportService).",
-    owner: 'F21 (phase 2)',
-    aspects: [SurfaceDifferenceAspect.member, SurfaceDifferenceAspect.memberSignatures],
-    symbolPattern:
-      /^((API|Page)Promise#static \[Symbol\.species\]|Anthropic\.RequestOptions#__security|(Base)?Anthropic#defaultQuery)$/,
-  },
-  {
-    id: 'request-options-own-keys',
-    differenceClass: SurfaceDifferenceClass.phase2,
-    reason:
-      "The RequestOptions type differs only by __security, the runtime's own (see runtime-own-members), and defaultBaseURL, the reference's (see per-endpoint-base-url); surface-classification.spec.ts checks that no other key differs. Matched while the generated type still has __security.",
-    owner: 'F21 (phase 2)',
-    aspects: [SurfaceDifferenceAspect.type],
-    symbolPattern: /^Anthropic\.RequestOptions$/,
-    generatedValuePattern: /\b__security\?:/,
-  },
-  {
     id: 'api-key-setter',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:

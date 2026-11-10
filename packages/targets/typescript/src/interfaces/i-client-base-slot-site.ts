@@ -14,4 +14,9 @@ export interface IClientBaseSlotSite {
    * the fill keeps its own line, and `''` otherwise.
    */
   fillTerminator: string;
+  /**
+   * What the template holds at the site between its markers: a block's lines, each ended by its
+   * newline, or a value's stand-in token. A `null` fill writes it back.
+   */
+  standIn: string;
 }

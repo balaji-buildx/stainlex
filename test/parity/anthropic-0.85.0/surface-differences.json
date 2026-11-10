@@ -9,30 +9,12 @@
     "differenceClass": "configInput"
   },
   {
-    "symbol": "APIConnectionError#static generate",
-    "aspect": "memberSignatures",
-    "reference": "(number | undefined, Object | undefined, string | undefined, Headers | undefined) => APIError",
-    "generated": "(number | undefined, object | undefined, string | undefined, Headers | undefined) => APIError",
-    "module": "core/error",
-    "ruleId": "runtime-typed-forms",
-    "differenceClass": "phase2"
-  },
-  {
     "symbol": "APIConnectionError#type",
     "aspect": "member",
     "reference": "readonly property",
     "generated": null,
     "module": "core/error",
     "ruleId": "error-type-field",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "APIConnectionTimeoutError#static generate",
-    "aspect": "memberSignatures",
-    "reference": "(number | undefined, Object | undefined, string | undefined, Headers | undefined) => APIError",
-    "generated": "(number | undefined, object | undefined, string | undefined, Headers | undefined) => APIError",
-    "module": "core/error",
-    "ruleId": "runtime-typed-forms",
     "differenceClass": "phase2"
   },
   {
@@ -54,57 +36,12 @@
     "differenceClass": "phase2"
   },
   {
-    "symbol": "APIError#static generate",
-    "aspect": "memberSignatures",
-    "reference": "(number | undefined, Object | undefined, string | undefined, Headers | undefined) => APIError",
-    "generated": "(number | undefined, object | undefined, string | undefined, Headers | undefined) => APIError",
-    "module": "core/error",
-    "ruleId": "runtime-typed-forms",
-    "differenceClass": "phase2"
-  },
-  {
     "symbol": "APIError#type",
     "aspect": "member",
     "reference": "readonly property",
     "generated": null,
     "module": "core/error",
     "ruleId": "error-type-field",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "APIPromise#catch",
-    "aspect": "memberSignatures",
-    "reference": "(?(any) => PromiseLike<TResult> | TResult | null) => Promise<TResult | WithRequestID<T>>",
-    "generated": "(?(unknown) => PromiseLike<TResult> | TResult | null) => Promise<TResult | WithRequestID<T>>",
-    "module": "core/api-promise",
-    "ruleId": "runtime-typed-forms",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "APIPromise#static [Symbol.species]",
-    "aspect": "member",
-    "reference": null,
-    "generated": "static property",
-    "module": "core/api-promise",
-    "ruleId": "runtime-own-members",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "APIPromise#then",
-    "aspect": "memberSignatures",
-    "reference": "(?(WithRequestID<T>) => PromiseLike<TResult1> | TResult1 | null, ?(any) => PromiseLike<TResult2> | TResult2 | null) => Promise<TResult1 | TResult2>",
-    "generated": "(?(WithRequestID<T>) => PromiseLike<TResult1> | TResult1 | null, ?(unknown) => PromiseLike<TResult2> | TResult2 | null) => Promise<TResult1 | TResult2>",
-    "module": "core/api-promise",
-    "ruleId": "runtime-typed-forms",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "APIUserAbortError#static generate",
-    "aspect": "memberSignatures",
-    "reference": "(number | undefined, Object | undefined, string | undefined, Headers | undefined) => APIError",
-    "generated": "(number | undefined, object | undefined, string | undefined, Headers | undefined) => APIError",
-    "module": "core/error",
-    "ruleId": "runtime-typed-forms",
     "differenceClass": "phase2"
   },
   {
@@ -153,15 +90,6 @@
     "differenceClass": "configInput"
   },
   {
-    "symbol": "Anthropic#buildURL",
-    "aspect": "memberSignatures",
-    "reference": "(string, Record<string, unknown> | null | undefined, ?string) => string",
-    "generated": "(string, Record<string, unknown> | null | undefined) => string",
-    "module": "client",
-    "ruleId": "per-endpoint-base-url",
-    "differenceClass": "phase2"
-  },
-  {
     "symbol": "Anthropic#calculateNonstreamingTimeout",
     "aspect": "member",
     "reference": "method",
@@ -178,42 +106,6 @@
     "module": "client",
     "ruleId": "completions-without-heading",
     "differenceClass": "configInput"
-  },
-  {
-    "symbol": "Anthropic#defaultQuery",
-    "aspect": "memberSignatures",
-    "reference": "() => Record<string, string | undefined> | undefined",
-    "generated": "() => Record<string, unknown> | undefined",
-    "module": "client",
-    "ruleId": "runtime-own-members",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic#getAPIList",
-    "aspect": "memberSignatures",
-    "reference": "(string, new (...args: any[]) => PageClass, ?PromiseOrValue<RequestOptions>) => PagePromise<PageClass, Item>",
-    "generated": "(string, PageConstructor<PageClass>, ?PromiseOrValue<RequestOptions>) => PagePromise<PageClass, Item>",
-    "module": "client",
-    "ruleId": "runtime-typed-forms",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic#makeStatusError",
-    "aspect": "memberSignatures",
-    "reference": "(number, Object, string | undefined, Headers) => APIError",
-    "generated": "(number, object | undefined, string | undefined, Headers) => APIError",
-    "module": "client",
-    "ruleId": "runtime-typed-forms",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic#requestAPIList",
-    "aspect": "memberSignatures",
-    "reference": "(new (...args: ConstructorParameters<typeof Pagination.AbstractPage>) => PageClass, PromiseOrValue<FinalRequestOptions>) => PagePromise<PageClass, Item>",
-    "generated": "(PageConstructor<PageClass>, PromiseOrValue<FinalRequestOptions>) => PagePromise<PageClass, Item>",
-    "module": "client",
-    "ruleId": "page-runtime-departures",
-    "differenceClass": "phase2"
   },
   {
     "symbol": "Anthropic#static AI_PROMPT",
@@ -13374,24 +13266,6 @@
     "differenceClass": "phase2"
   },
   {
-    "symbol": "Anthropic.Page#constructor",
-    "aspect": "memberSignatures",
-    "reference": "(BaseAnthropic, Response, PageResponse<Item>, FinalRequestOptions) => Page<Item>",
-    "generated": "(BaseAnthropic, Response, unknown, FinalRequestOptions) => Page<Item>",
-    "module": "core/pagination",
-    "ruleId": "page-runtime-departures",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.PageCursor#constructor",
-    "aspect": "memberSignatures",
-    "reference": "(BaseAnthropic, Response, PageCursorResponse<Item>, FinalRequestOptions) => PageCursor<Item>",
-    "generated": "(BaseAnthropic, Response, unknown, FinalRequestOptions) => PageCursor<Item>",
-    "module": "core/pagination",
-    "ruleId": "page-runtime-departures",
-    "differenceClass": "phase2"
-  },
-  {
     "symbol": "Anthropic.PlainTextSourceParam",
     "aspect": "export",
     "reference": null,
@@ -13489,33 +13363,6 @@
     "module": "resources/messages/messages",
     "ruleId": "api-md-name-without-component",
     "differenceClass": "configInput"
-  },
-  {
-    "symbol": "Anthropic.RequestOptions",
-    "aspect": "type",
-    "reference": "{ __binaryResponse?: boolean | undefined; __streamClass?: typeof Stream; body?: unknown; defaultBaseURL?: string | undefined; fetchOptions?: MergedRequestInit; headers?: HeadersLike; idempotencyKey?: string; maxRetries?: number; method?: HTTPMethod; path?: string; query?: null | object | undefined; signal?: AbortSignal | null | undefined; stream?: boolean | undefined; timeout?: number }",
-    "generated": "{ __binaryResponse?: boolean | undefined; __security?: ReadonlyArray<SecurityRequirement> | SecurityRequirement; __streamClass?: typeof Stream; body?: unknown; fetchOptions?: MergedRequestInit; headers?: HeadersLike; idempotencyKey?: string; maxRetries?: number; method?: HTTPMethod; path?: string; query?: null | object | undefined; signal?: AbortSignal | null | undefined; stream?: boolean | undefined; timeout?: number }",
-    "module": "internal/request-options",
-    "ruleId": "request-options-own-keys",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.RequestOptions#__security",
-    "aspect": "member",
-    "reference": null,
-    "generated": "property",
-    "module": "internal/request-options",
-    "ruleId": "runtime-own-members",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.RequestOptions#defaultBaseURL",
-    "aspect": "member",
-    "reference": "property",
-    "generated": null,
-    "module": "internal/request-options",
-    "ruleId": "per-endpoint-base-url",
-    "differenceClass": "phase2"
   },
   {
     "symbol": "Anthropic.SearchResultBlockParam",
@@ -13741,15 +13588,6 @@
     "module": "resources/messages/messages",
     "ruleId": "api-md-name-without-component",
     "differenceClass": "configInput"
-  },
-  {
-    "symbol": "Anthropic.TokenPage#constructor",
-    "aspect": "memberSignatures",
-    "reference": "(BaseAnthropic, Response, TokenPageResponse<Item>, FinalRequestOptions) => TokenPage<Item>",
-    "generated": "(BaseAnthropic, Response, unknown, FinalRequestOptions) => TokenPage<Item>",
-    "module": "core/pagination",
-    "ruleId": "page-runtime-departures",
-    "differenceClass": "phase2"
   },
   {
     "symbol": "Anthropic.ToolBash20250124",
@@ -14121,15 +13959,6 @@
     "differenceClass": "phase2"
   },
   {
-    "symbol": "AuthenticationError#static generate",
-    "aspect": "memberSignatures",
-    "reference": "(number | undefined, Object | undefined, string | undefined, Headers | undefined) => APIError",
-    "generated": "(number | undefined, object | undefined, string | undefined, Headers | undefined) => APIError",
-    "module": "core/error",
-    "ruleId": "runtime-typed-forms",
-    "differenceClass": "phase2"
-  },
-  {
     "symbol": "AuthenticationError#type",
     "aspect": "member",
     "reference": "readonly property",
@@ -14154,15 +13983,6 @@
     "generated": "(TStatus, TError, string | undefined, THeaders) => BadRequestError",
     "module": "core/error",
     "ruleId": "error-type-field",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "BadRequestError#static generate",
-    "aspect": "memberSignatures",
-    "reference": "(number | undefined, Object | undefined, string | undefined, Headers | undefined) => APIError",
-    "generated": "(number | undefined, object | undefined, string | undefined, Headers | undefined) => APIError",
-    "module": "core/error",
-    "ruleId": "runtime-typed-forms",
     "differenceClass": "phase2"
   },
   {
@@ -14211,57 +14031,12 @@
     "differenceClass": "configInput"
   },
   {
-    "symbol": "BaseAnthropic#buildURL",
-    "aspect": "memberSignatures",
-    "reference": "(string, Record<string, unknown> | null | undefined, ?string) => string",
-    "generated": "(string, Record<string, unknown> | null | undefined) => string",
-    "module": "client",
-    "ruleId": "per-endpoint-base-url",
-    "differenceClass": "phase2"
-  },
-  {
     "symbol": "BaseAnthropic#calculateNonstreamingTimeout",
     "aspect": "member",
     "reference": "method",
     "generated": null,
     "module": "client",
     "ruleId": "nonstreaming-timeout",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "BaseAnthropic#defaultQuery",
-    "aspect": "memberSignatures",
-    "reference": "() => Record<string, string | undefined> | undefined",
-    "generated": "() => Record<string, unknown> | undefined",
-    "module": "client",
-    "ruleId": "runtime-own-members",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "BaseAnthropic#getAPIList",
-    "aspect": "memberSignatures",
-    "reference": "(string, new (...args: any[]) => PageClass, ?PromiseOrValue<RequestOptions>) => PagePromise<PageClass, Item>",
-    "generated": "(string, PageConstructor<PageClass>, ?PromiseOrValue<RequestOptions>) => PagePromise<PageClass, Item>",
-    "module": "client",
-    "ruleId": "runtime-typed-forms",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "BaseAnthropic#makeStatusError",
-    "aspect": "memberSignatures",
-    "reference": "(number, Object, string | undefined, Headers) => APIError",
-    "generated": "(number, object | undefined, string | undefined, Headers) => APIError",
-    "module": "client",
-    "ruleId": "runtime-typed-forms",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "BaseAnthropic#requestAPIList",
-    "aspect": "memberSignatures",
-    "reference": "(new (...args: ConstructorParameters<typeof Pagination.AbstractPage>) => PageClass, PromiseOrValue<FinalRequestOptions>) => PagePromise<PageClass, Item>",
-    "generated": "(PageConstructor<PageClass>, PromiseOrValue<FinalRequestOptions>) => PagePromise<PageClass, Item>",
-    "module": "client",
-    "ruleId": "page-runtime-departures",
     "differenceClass": "phase2"
   },
   {
@@ -14328,15 +14103,6 @@
     "differenceClass": "phase2"
   },
   {
-    "symbol": "ConflictError#static generate",
-    "aspect": "memberSignatures",
-    "reference": "(number | undefined, Object | undefined, string | undefined, Headers | undefined) => APIError",
-    "generated": "(number | undefined, object | undefined, string | undefined, Headers | undefined) => APIError",
-    "module": "core/error",
-    "ruleId": "runtime-typed-forms",
-    "differenceClass": "phase2"
-  },
-  {
     "symbol": "ConflictError#type",
     "aspect": "member",
     "reference": "readonly property",
@@ -14373,15 +14139,6 @@
     "differenceClass": "phase2"
   },
   {
-    "symbol": "InternalServerError#static generate",
-    "aspect": "memberSignatures",
-    "reference": "(number | undefined, Object | undefined, string | undefined, Headers | undefined) => APIError",
-    "generated": "(number | undefined, object | undefined, string | undefined, Headers | undefined) => APIError",
-    "module": "core/error",
-    "ruleId": "runtime-typed-forms",
-    "differenceClass": "phase2"
-  },
-  {
     "symbol": "InternalServerError#type",
     "aspect": "member",
     "reference": "readonly property",
@@ -14400,57 +14157,12 @@
     "differenceClass": "phase2"
   },
   {
-    "symbol": "NotFoundError#static generate",
-    "aspect": "memberSignatures",
-    "reference": "(number | undefined, Object | undefined, string | undefined, Headers | undefined) => APIError",
-    "generated": "(number | undefined, object | undefined, string | undefined, Headers | undefined) => APIError",
-    "module": "core/error",
-    "ruleId": "runtime-typed-forms",
-    "differenceClass": "phase2"
-  },
-  {
     "symbol": "NotFoundError#type",
     "aspect": "member",
     "reference": "readonly property",
     "generated": null,
     "module": "core/error",
     "ruleId": "error-type-field",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "PagePromise#catch",
-    "aspect": "memberSignatures",
-    "reference": "(?(any) => PromiseLike<TResult> | TResult | null) => Promise<TResult | WithRequestID<T>>",
-    "generated": "(?(unknown) => PromiseLike<TResult> | TResult | null) => Promise<TResult | WithRequestID<T>>",
-    "module": "core/pagination",
-    "ruleId": "runtime-typed-forms",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "PagePromise#constructor",
-    "aspect": "memberSignatures",
-    "reference": "(BaseAnthropic, Promise<APIResponseProps>, new (...args: ConstructorParameters<typeof AbstractPage>) => PageClass) => PagePromise<PageClass, Item>",
-    "generated": "(BaseAnthropic, Promise<APIResponseProps>, PageConstructor<PageClass>) => PagePromise<PageClass, Item>",
-    "module": "core/pagination",
-    "ruleId": "page-runtime-departures",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "PagePromise#static [Symbol.species]",
-    "aspect": "member",
-    "reference": null,
-    "generated": "static property",
-    "module": "core/pagination",
-    "ruleId": "runtime-own-members",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "PagePromise#then",
-    "aspect": "memberSignatures",
-    "reference": "(?(WithRequestID<T>) => PromiseLike<TResult1> | TResult1 | null, ?(any) => PromiseLike<TResult2> | TResult2 | null) => Promise<TResult1 | TResult2>",
-    "generated": "(?(WithRequestID<T>) => PromiseLike<TResult1> | TResult1 | null, ?(unknown) => PromiseLike<TResult2> | TResult2 | null) => Promise<TResult1 | TResult2>",
-    "module": "core/pagination",
-    "ruleId": "runtime-typed-forms",
     "differenceClass": "phase2"
   },
   {
@@ -14490,15 +14202,6 @@
     "differenceClass": "phase2"
   },
   {
-    "symbol": "PermissionDeniedError#static generate",
-    "aspect": "memberSignatures",
-    "reference": "(number | undefined, Object | undefined, string | undefined, Headers | undefined) => APIError",
-    "generated": "(number | undefined, object | undefined, string | undefined, Headers | undefined) => APIError",
-    "module": "core/error",
-    "ruleId": "runtime-typed-forms",
-    "differenceClass": "phase2"
-  },
-  {
     "symbol": "PermissionDeniedError#type",
     "aspect": "member",
     "reference": "readonly property",
@@ -14517,15 +14220,6 @@
     "differenceClass": "phase2"
   },
   {
-    "symbol": "RateLimitError#static generate",
-    "aspect": "memberSignatures",
-    "reference": "(number | undefined, Object | undefined, string | undefined, Headers | undefined) => APIError",
-    "generated": "(number | undefined, object | undefined, string | undefined, Headers | undefined) => APIError",
-    "module": "core/error",
-    "ruleId": "runtime-typed-forms",
-    "differenceClass": "phase2"
-  },
-  {
     "symbol": "RateLimitError#type",
     "aspect": "member",
     "reference": "readonly property",
@@ -14541,15 +14235,6 @@
     "generated": "(TStatus, TError, string | undefined, THeaders) => UnprocessableEntityError",
     "module": "core/error",
     "ruleId": "error-type-field",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "UnprocessableEntityError#static generate",
-    "aspect": "memberSignatures",
-    "reference": "(number | undefined, Object | undefined, string | undefined, Headers | undefined) => APIError",
-    "generated": "(number | undefined, object | undefined, string | undefined, Headers | undefined) => APIError",
-    "module": "core/error",
-    "ruleId": "runtime-typed-forms",
     "differenceClass": "phase2"
   },
   {

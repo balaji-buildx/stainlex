@@ -6,17 +6,6 @@ import type { BaseStainlexClient } from '../client';
 
 export type PageRequestOptions = Pick<FinalRequestOptions, 'query' | 'headers' | 'body' | 'path' | 'method'>;
 
-/**
- * How a page class is constructed: from the client, the response, its parsed body and the options it
- * was requested with.
- */
-export type PageConstructor<PageClass> = new (
-  client: BaseStainlexClient,
-  response: Response,
-  body: unknown,
-  options: FinalRequestOptions,
-) => PageClass;
-
 export abstract class AbstractPage<Item> implements AsyncIterable<Item> {
   #client: BaseStainlexClient;
   protected options: FinalRequestOptions;
@@ -49,7 +38,12 @@ export abstract class AbstractPage<Item> implements AsyncIterable<Item> {
       );
     }
 
-    return this.#client.requestAPIList(this.constructor as PageConstructor<this>, nextOptions);
+    // A page class takes its own typed body, so the class is read as taking the constructor's `unknown`
+    // one, as `requestAPIList` asks.
+    return this.#client.requestAPIList(
+      this.constructor as new (...args: ConstructorParameters<typeof AbstractPage>) => this,
+      nextOptions,
+    );
   }
 
   async *iterPages(): AsyncGenerator<this> {
@@ -89,7 +83,7 @@ export class PagePromise<
   constructor(
     client: BaseStainlexClient,
     request: Promise<APIResponseProps>,
-    Page: PageConstructor<PageClass>,
+    Page: new (...args: ConstructorParameters<typeof AbstractPage>) => PageClass,
   ) {
     super(
       client,

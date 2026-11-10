@@ -1,6 +1,6 @@
 import * as Errors from './core/error';
 import { APIPromise } from './core/api-promise';
-import { PagePromise, type AbstractPage, type PageConstructor } from './core/pagination';
+import { PagePromise, type AbstractPage } from './core/pagination';
 import type { Fetch, RequestInfo } from './internal/builtin-types';
 import { castToError, isAbortError } from './internal/errors';
 import { buildHeaders, type HeadersLike, type NullableHeaders } from './internal/headers';
@@ -33,6 +33,7 @@ import { uuid4 } from './internal/utils/uuid';
 import { isAbsoluteURL, isEmptyObj, safeJSON } from './internal/utils/values';
 import { VERSION } from './version';
 // @stainlex-slot clientImports
+import type * as Pagination from './core/pagination';
 import { getPlatformHeaders, isRunningInBrowser } from './internal/detect-platform';
 import { ClientCredentialsTokenManager } from './internal/oauth';
 // @stainlex-slot-end
@@ -511,10 +512,18 @@ export class BaseStainlexClient {
   // @stainlex-slot-end
 
   /**
+   * Whether the `baseURL` option or the base URL environment variable set the base URL, in which case a
+   * call's `defaultBaseURL` does not replace it.
+   */
+  #baseURLOverridden(): boolean {
+    return (this._options.baseURL ?? '') !== '';
+  }
+
+  /**
    * The query parameters sent with every request: the options the client sends as query parameters,
    * then the `defaultQuery` option.
    */
-  protected defaultQuery(): Record<string, unknown> | undefined {
+  protected defaultQuery(): Record<string, string | undefined> | undefined {
     // @stainlex-slot defaultQuery
     return this._options.defaultQuery;
     // @stainlex-slot-end
@@ -548,7 +557,7 @@ export class BaseStainlexClient {
    */
   protected makeStatusError(
     status: number,
-    error: object | undefined,
+    error: Object,
     message: string | undefined,
     headers: Headers,
   ): Errors.APIError {
@@ -559,12 +568,18 @@ export class BaseStainlexClient {
    * The URL a request is sent to: the path on the base URL, unless it is absolute, with its query
    * built from the query the path already carries, then `defaultQuery()`, then the call's own, later
    * winning. A call's `undefined` removes a parameter.
+   *
+   * A call's `defaultBaseURL`, the server of its own endpoint, replaces the client's base URL unless the
+   * `baseURL` option or the environment variable set one.
    */
-  buildURL(path: string, query: Record<string, unknown> | null | undefined): string {
+  buildURL(path: string, query: Record<string, unknown> | null | undefined, defaultBaseURL?: string): string {
+    const useDefaultBaseURL =
+      !this.#baseURLOverridden() && defaultBaseURL !== undefined && defaultBaseURL !== '';
+    const baseURL = useDefaultBaseURL ? defaultBaseURL : this.baseURL;
     const url =
       isAbsoluteURL(path) ?
         new URL(path)
-      : new URL(this.baseURL + (this.baseURL.endsWith('/') && path.startsWith('/') ? path.slice(1) : path));
+      : new URL(baseURL + (baseURL.endsWith('/') && path.startsWith('/') ? path.slice(1) : path));
     const defaultQuery = this.defaultQuery();
     if (!isEmptyObj(defaultQuery) || !isEmptyObj(query)) {
       const pathQuery = Object.fromEntries(url.searchParams);
@@ -728,12 +743,13 @@ export class BaseStainlexClient {
     const errorObject = typeof parsedBody === 'object' && parsedBody !== null ? parsedBody : undefined;
     const message = errorObject === undefined && failedBodyText !== '' ? failedBodyText : undefined;
     logFailedResponse(attemptLog, response, isRetryable, message);
-    throw this.makeStatusError(response.status, errorObject, message, response.headers);
+    // A body that is not JSON gives `undefined`, which the reference's `Object` parameter does not say.
+    throw this.makeStatusError(response.status, errorObject as Object, message, response.headers);
   }
 
   getAPIList<Item, PageClass extends AbstractPage<Item> = AbstractPage<Item>>(
     path: string,
-    Page: PageConstructor<PageClass>,
+    Page: new (...args: any[]) => PageClass,
     opts?: PromiseOrValue<RequestOptions>,
   ): PagePromise<PageClass, Item> {
     const toListOptions = (callOptions: RequestOptions | undefined): FinalRequestOptions => ({
@@ -745,7 +761,7 @@ export class BaseStainlexClient {
   }
 
   requestAPIList<Item = unknown, PageClass extends AbstractPage<Item> = AbstractPage<Item>>(
-    Page: PageConstructor<PageClass>,
+    Page: new (...args: ConstructorParameters<typeof Pagination.AbstractPage>) => PageClass,
     options: PromiseOrValue<FinalRequestOptions>,
   ): PagePromise<PageClass, Item> {
     return new PagePromise<PageClass, Item>(this, this.makeRequest(options, null), Page);
@@ -858,6 +874,7 @@ export class BaseStainlexClient {
         // @stainlex-slot-end
         // As the reference SDK does: a call's query is an object of named values.
         (options.query as Record<string, unknown> | null | undefined),
+      options.defaultBaseURL,
     );
     const { bodyHeaders, body } = this.buildBody(options);
     const req: FinalizedRequestInit = {

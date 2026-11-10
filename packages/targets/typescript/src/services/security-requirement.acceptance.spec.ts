@@ -506,6 +506,9 @@ describe('per-endpoint security in TypeScript (F11 contract 5)', () => {
     expect(contentOf(files, 'src/resources/pings.ts')).toContain(
       '__security: [{ bearerAuth: true }, { undefined: true }]',
     );
+    expect(contentOf(files, 'src/internal/request-options.ts')).toContain(
+      '__security?: SecurityRequirement',
+    );
   });
 
   it('edition 2025-10-08 writes no __security, and the M1 e2e output is byte-identical', async () => {
@@ -527,9 +530,10 @@ describe('per-endpoint security in TypeScript (F11 contract 5)', () => {
     expect(client).not.toContain('#selectHelpers');
     expect(client).not.toContain('authQuery');
     expect(client).toContain(
-      "options.path,\n      // As the reference SDK does: a call's query is an object of named values.\n      options.query as Record<string, unknown> | null | undefined,\n    );",
+      "options.path,\n      // As the reference SDK does: a call's query is an object of named values.\n      options.query as Record<string, unknown> | null | undefined,\n      options.defaultBaseURL,\n    );",
     );
     expect(legacy.files.map(({ content }) => content).join('\n')).not.toContain('__security:');
+    expect(contentOf(legacy.files, 'src/internal/request-options.ts')).not.toContain('__security');
   });
 
   it('per_endpoint_security: false writes the legacy output under edition 2026-01-30', async () => {

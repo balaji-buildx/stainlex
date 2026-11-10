@@ -469,6 +469,11 @@ describe('option transports in TypeScript (F10 contract 6, ruling N6, UNCONFIRME
 
     await createClient({ trace: 't1' }).cards.list({ query: { trace: undefined } });
     expect(readRequest().url).toBe('/cards');
+    const client = built.files.find(({ path }) => path === 'src/client.ts')?.content ?? '';
+    expect(client).toContain('trace: this.trace?.toString(),');
+    expect(client).toContain(
+      'protected defaultQuery(): Record<string, string | undefined> | undefined',
+    );
   });
 
   it('send_as_body_param joins the JSON body, and a null option sends nothing', async () => {

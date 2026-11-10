@@ -197,9 +197,12 @@ export class ClientFileService implements IClientBaseSlotWriter {
     const imports: ITypeScriptImport[] = [
       this.sourceFileRendererService.buildNamespaceImport('./resources/index', 'API'),
       this.sourceFileRendererService.buildNamespaceImport('./internal/request-options', 'Opts'),
-      ...(model.paginationSchemes.length > 0
-        ? [this.sourceFileRendererService.buildNamespaceImport('./pagination', 'Pagination')]
-        : []),
+      // The page classes' file re-exports the page machinery, so either namespace has `AbstractPage`
+      // for the client base's `requestAPIList`.
+      this.sourceFileRendererService.buildNamespaceImport(
+        model.paginationSchemes.length > 0 ? './pagination' : './core/pagination',
+        'Pagination',
+      ),
       ...(isBase64Written
         ? [this.sourceFileRendererService.buildNamedImport('./internal/utils/base64', ['toBase64'])]
         : []),

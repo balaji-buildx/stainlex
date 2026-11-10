@@ -9,7 +9,10 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { isClientCredentialsScheme } from '../constants/client-credentials-scheme.constant.js';
+import {
+  isClientCredentialsScheme,
+  isSecuritySelectionWritten,
+} from '../constants/client-credentials-scheme.constant.js';
 import { selectHelpersBody } from '../constants/select-helpers-body.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
@@ -130,7 +133,7 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
    *
    * @remarks
    * Per-endpoint security or an OAuth2 client-credentials scheme writes `#selectHelpers`
-   * (`isSelectionWritten`), so an older-edition client with neither ignores `__security`, which
+   * (`isSecuritySelectionWritten`), so an older-edition client with neither ignores `__security`, which
    * nothing passes it. An OAuth2 token request passes `__security: {}` under every edition (protocol
    * task 44), so it carries none of the client's other credentials.
    *
@@ -152,7 +155,7 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
         .filter((scheme) => !isClientCredentialsScheme(scheme))
         .map((scheme) => this.buildSchemeMember(client, scheme, casing)),
       ...this.oAuthClientCredentialsService.renderMembers(client, casing),
-      ...(this.isSelectionWritten(client)
+      ...(isSecuritySelectionWritten(client)
         ? [this.buildSelectHelpersMember(client, schemes, casing)]
         : []),
     ].join('\n\n');
@@ -167,22 +170,6 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
   private renderRedactedLogNames(client: IClientModel): string {
     const names = this.credentialReferenceService.listRedactedNames(client);
     return `${this.sourceFileRendererService.renderDocComment(redactedLogNamesDocComment)}#redactedLogNames: readonly string[] = [${names.map((name) => JSON.stringify(name)).join(', ')}];`;
-  }
-
-  /**
-   * Whether the client routes its credentials through `#selectHelpers`, and so honours `__security`:
-   * under per-endpoint security, or when it has an OAuth2 client-credentials scheme, whose token
-   * request sends `__security: {}` so that it carries none of the client's other credentials and never
-   * asks for a token itself (protocol task 44, task 42 review minor 5). Without either, the members
-   * keep their M1b form.
-   */
-  private isSelectionWritten(client: IClientModel): boolean {
-    return client.isPerEndpointSecurity || this.hasClientCredentialsScheme(client);
-  }
-
-  /** Whether the client has an OAuth2 scheme with a client-credentials token URL. */
-  private hasClientCredentialsScheme(client: IClientModel): boolean {
-    return client.securitySchemes.some(isClientCredentialsScheme);
   }
 
   /** Whether a scheme sends its credential in the query: an API key `in: query`. */
@@ -209,7 +196,7 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
     const helperNames = schemes.map(({ name }) =>
       this.typeScriptNamingService.toAuthHelperName(name, casing),
     );
-    const helperCalls = this.isSelectionWritten(client)
+    const helperCalls = isSecuritySelectionWritten(client)
       ? helperNames.map(
           (helper) => `helpers.has('${helper}') ? await this.${helper}(opts) : undefined`,
         )
@@ -237,7 +224,7 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
       );
       const entry = `${this.typeScriptNamingService.toPropertyKey(scheme.apiKeyName ?? scheme.name)}: ${key.reference}`;
       const conditions = [
-        ...(this.isSelectionWritten(client)
+        ...(isSecuritySelectionWritten(client)
           ? [`helpers.has('${this.typeScriptNamingService.toAuthHelperName(scheme.name, casing)}')`]
           : []),
         ...(key.isRequired ? [] : [`${key.reference} !== null`]),
@@ -255,7 +242,7 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
    * unsatisfiable requirement still throws. Nothing without per-endpoint security.
    */
   private renderSelection(client: IClientModel, isRead: boolean): string {
-    if (!this.isSelectionWritten(client)) {
+    if (!isSecuritySelectionWritten(client)) {
       return '';
     }
     return isRead ? 'const helpers = this.#selectHelpers(opts);\n' : 'this.#selectHelpers(opts);\n';

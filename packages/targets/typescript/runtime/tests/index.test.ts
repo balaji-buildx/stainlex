@@ -213,6 +213,47 @@ describe('instantiate client', () => {
       expect(newClient({ baseURL: undefined }).baseURL).toEqual('https://example.com/from_env');
     });
 
+    test("a call's defaultBaseURL does not replace a base URL the client was given", async () => {
+      const client = newClient({ baseURL: 'http://localhost:5000/' });
+      expect(withoutQuery(client.buildURL('/foo', null, 'http://localhost:7000'))).toEqual(
+        'http://localhost:5000/foo',
+      );
+      const { url } = await client.buildRequest({
+        path: '/foo',
+        method: 'get',
+        defaultBaseURL: 'http://localhost:7000',
+      });
+      expect(withoutQuery(url)).toEqual('http://localhost:5000/foo');
+    });
+
+    test("a call's defaultBaseURL does not replace a base URL the env variable gave", () => {
+      process.env[baseUrlCase.variableName] = 'https://example.com/from_env';
+      const client = newClient({ baseURL: undefined });
+      expect(withoutQuery(client.buildURL('/foo', null, 'http://localhost:7000'))).toEqual(
+        'https://example.com/from_env/foo',
+      );
+    });
+
+    if (!baseUrlCase.isRequired) {
+      test("a call's defaultBaseURL replaces the base URL the environment gives", async () => {
+        const client = new StainlexClient({ ...requiredOptions });
+        expect(withoutQuery(client.buildURL('/foo', null, 'http://localhost:7000'))).toEqual(
+          'http://localhost:7000/foo',
+        );
+        const { url } = await client.buildRequest({
+          path: '/foo',
+          method: 'get',
+          defaultBaseURL: 'http://localhost:7000',
+        });
+        expect(withoutQuery(url)).toEqual('http://localhost:7000/foo');
+      });
+    }
+
+    test('an empty defaultBaseURL is ignored', () => {
+      const client = new StainlexClient({ ...requiredOptions, baseURL: testBaseURL });
+      expect(withoutQuery(client.buildURL('/foo', null, ''))).toEqual('http://localhost:5000/foo');
+    });
+
     test('explicit option over the env variable', () => {
       process.env[baseUrlCase.variableName] = 'https://example.com/from_env';
       expect(newClient({ baseURL: 'https://example.com/explicit' }).baseURL).toEqual(

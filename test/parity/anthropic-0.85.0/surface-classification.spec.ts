@@ -160,7 +160,7 @@ describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
     ).toBe('results-hand-written');
   });
 
-  it('class the config-named responses, the error type field, the base URL and the typed forms', () => {
+  it('class the config-named responses and the error type field', () => {
     expect(
       classify(
         toRow(
@@ -174,63 +174,9 @@ describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
     expect(classify(toRow('RateLimitError#type', member, 'readonly property', null))).toBe(
       'error-type-field',
     );
-    expect(
-      classify(
-        toRow(
-          'Anthropic#buildURL',
-          memberSignatures,
-          '(string, ?string) => string',
-          '(string) => string',
-        ),
-      ),
-    ).toBe('per-endpoint-base-url');
-    expect(
-      classify(
-        toRow(
-          'APIPromise#catch',
-          memberSignatures,
-          '(?(any) => TResult) => Promise<TResult>',
-          '(?(unknown) => TResult) => Promise<TResult>',
-        ),
-      ),
-    ).toBe('runtime-typed-forms');
   });
 
-  it('class requestAPIList by the recorded page runtime departures, and a typed-forms row without Object or any a runtime-shape fix', () => {
-    expect(
-      classify(
-        toRow(
-          'BaseAnthropic#requestAPIList',
-          memberSignatures,
-          '(new (...args: ConstructorParameters<typeof Pagination.AbstractPage>) => PageClass) => PagePromise<PageClass, Item>',
-          '(PageConstructor<PageClass>) => PagePromise<PageClass, Item>',
-        ),
-      ),
-    ).toBe('page-runtime-departures');
-    expect(
-      classify(
-        inModule(
-          toRow('Anthropic#getAPIList', memberSignatures, '(string) => Page', '(number) => Page'),
-          'client',
-        ),
-      ),
-    ).toBe('runtime-shape');
-  });
-
-  it("class the runtime's own members, the RequestOptions type while it has __security, and the API key setter (OM-12)", () => {
-    expect(classify(toRow('Anthropic.RequestOptions#__security', member, null, 'property'))).toBe(
-      'runtime-own-members',
-    );
-    expect(
-      classify(
-        toRow(
-          'Anthropic.RequestOptions',
-          type,
-          '{ path?: string }',
-          '{ __security?: X; path?: string }',
-        ),
-      ),
-    ).toBe('request-options-own-keys');
+  it('class a RequestOptions type that differs in a value as a runtime shape, and the API key setter (OM-12)', () => {
     expect(
       classify(
         inModule(
@@ -244,14 +190,14 @@ describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
     );
   });
 
-  it('RequestOptions differs from the reference by __security and defaultBaseURL only', () => {
+  it('RequestOptions differs from the reference by the __security stand-in only, which an SDK without per-endpoint security does not write', () => {
     const referenceRoot = dirname(createRequire(import.meta.url).resolve('@anthropic-ai/sdk'));
     const referenceKeys = listRequestOptionsKeys(
       join(referenceRoot, 'src/internal/request-options.ts'),
     );
     const runtimeKeys = listRequestOptionsKeys(runtimeRequestOptionsPath);
 
-    expect(referenceKeys.filter((key) => !runtimeKeys.includes(key))).toEqual(['defaultBaseURL']);
+    expect(referenceKeys.filter((key) => !runtimeKeys.includes(key))).toEqual([]);
     expect(runtimeKeys.filter((key) => !referenceKeys.includes(key))).toEqual(['__security']);
   });
 });

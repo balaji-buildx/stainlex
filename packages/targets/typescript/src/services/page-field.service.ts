@@ -166,13 +166,13 @@ export class PageFieldService {
    */
   renderFieldRead(field: IPaginationPropertyModel): string {
     if (field.isTopLevelArray) {
-      return 'page || []';
+      return 'body || []';
     }
     if (field.fromHeader !== null) {
       const header = `response.headers.get(${JSON.stringify(field.fromHeader)})`;
       return this.isLinkField(field) ? `${readNextLinkName}(${header})` : header;
     }
-    const access = this.pageNavigationService.renderAccess('page', field.path);
+    const access = this.pageNavigationService.renderAccess('body', field.path);
     if (field.paginationPurpose === 'items') {
       return `${access} || []`;
     }

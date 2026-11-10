@@ -178,9 +178,9 @@ export class PaginationFileService {
 
   /**
    * Writes the constructor, which reads each field from the body or the response's headers. It
-   * takes the body as `unknown`, as `AbstractPage` does, so the class fits `PageConstructor`, whose
-   * parameters a constructor type checks strictly; the reference SDK types it as its response
-   * interface and widens the constructor type with `any` instead.
+   * takes the body as its response interface, as the reference SDK does (`core/pagination.ts:148`),
+   * so the client's `getAPIList` takes the class through its `any[]` constructor type. A top-level
+   * array page takes `Array<Item>`, which no pinned SDK shows (UNCONFIRMED).
    */
   private buildConstructor(
     fields: readonly IPaginationPropertyModel[],
@@ -190,9 +190,8 @@ export class PaginationFileService {
     return {
       docComment: null,
       code: [
-        `constructor(client: ${clientBaseClassPrefix}${model.client.className}, response: Response, body: unknown, options: FinalRequestOptions) {`,
+        `constructor(client: ${clientBaseClassPrefix}${model.client.className}, response: Response, body: ${bodyType}, options: FinalRequestOptions) {`,
         'super(client, response, body, options);',
-        `const page = body as ${bodyType};`,
         '',
         ...fields.map(
           (field) =>

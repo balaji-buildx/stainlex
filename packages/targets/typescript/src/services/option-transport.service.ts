@@ -90,7 +90,7 @@ export class OptionTransportService implements IClientBaseSlotWriter {
     const { client } = model;
     const queryEntries = this.listTransportOptions(client, OptionTransportLocation.query).map(
       (option) =>
-        `${this.renderTransportKey(option)}: ${this.renderOptionRead(option, model.casing, clientSelfReference)} ?? undefined,`,
+        `${this.renderTransportKey(option)}: ${this.renderOptionRead(option, model.casing, clientSelfReference)}?.toString(),`,
     );
     return [
       { slot: ClientBaseSlot.defaultHeaders, code: this.renderHeaderEntries(model).join('\n') },

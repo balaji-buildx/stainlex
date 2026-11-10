@@ -389,8 +389,9 @@ export class ResourceMethodService {
   /**
    * Writes a paginated method's return type and call (F13): it returns
    * `PagePromise<CardsPage, Card>` (the alias of `CursorPage<Card>`, or the class itself when the item has no alias) and asks the client for the page class, as the reference
-   * SDK does: `getAPIList(path, CursorPage<Card>, options)` for a `GET`, else
-   * `requestAPIList(CursorPage<Card>, { method, path, ...options })`.
+   * SDK does: `getAPIList(path, CursorPage<Card>, options)`, with the `method` entry for any other
+   * method than `GET`. `requestAPIList` is not called with a page class, because the class takes its
+   * typed body and `requestAPIList`'s constructor type takes `unknown`.
    *
    * @param method - a paginated method.
    * @param path - the written path.
@@ -424,10 +425,11 @@ export class ResourceMethodService {
             model.casing,
           )
         : page;
-    const call =
+    const listEntries =
       method.httpMethod === HttpMethod.get
-        ? `getAPIList(${path}, ${page}, ${this.renderRequestOptions(optionEntries)})`
-        : `requestAPIList(${page}, { ${[`method: '${method.httpMethod}'`, `path: ${path}`, ...optionEntries].join(', ')} })`;
+        ? optionEntries
+        : [`method: '${method.httpMethod}'`, ...optionEntries];
+    const call = `getAPIList(${path}, ${page}, ${this.renderRequestOptions(listEntries)})`;
     return [`PagePromise<${itemsPage}, ${itemType}>`, call];
   }
 

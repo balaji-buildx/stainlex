@@ -704,9 +704,10 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
   it('src/pagination.ts re-exports the page machinery beside the page classes (T43-b)', async () => {
     const { files } = await buildSdk(cursorIdScheme, ['list_cards: get /cards']);
 
-    expect(files.find(({ path }) => path === 'src/pagination.ts')?.content).toContain(
-      "export * from './core/pagination';",
-    );
+    const pagination = files.find(({ path }) => path === 'src/pagination.ts')?.content;
+
+    expect(pagination).toContain("export * from './core/pagination';");
+    expect(pagination).toContain('body: CursorIDPageResponse<Item>,');
   });
 
   it('the client namespace exports each page class, then its params and response types where written (AN client.ts:1089-1096)', async () => {
