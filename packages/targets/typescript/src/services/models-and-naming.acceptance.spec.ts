@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createConfigModule } from '@stainlex/config';
@@ -76,7 +76,8 @@ afterAll(() => {
 /**
  * Builds the acme M1 fixture through the real pipeline and writes its TypeScript SDK.
  *
- * @param specPath - the root spec, relative to the fixture directory.
+ * @param specPath - the root spec, relative to the fixture directory, or absolute (a scratch copy,
+ *   which may be on another drive, where `relative` cannot reach it).
  * @param configPath - the config, absolute; the fixture's `stainless.yml` by default.
  * @returns the SDK model, the written files and the findings.
  */
@@ -89,7 +90,7 @@ async function buildFixture(
   const config = configModule.configValidationService.validate(configDocument, collector);
   const spec = await openapiModule.specLoaderService.load(
     {
-      specPaths: [join(fixtureDirectory, specPath)],
+      specPaths: [resolve(fixtureDirectory, specPath)],
       allowRemoteRefs: false,
       readPaths: [],
       transforms: [],
@@ -416,7 +417,7 @@ describe('models and naming: the TypeScript writer rule (F7)', () => {
         ].join('\n'),
       );
     writeFileSync(specPath, spec);
-    const { files, shapes, model } = await buildFixture(relative(fixtureDirectory, specPath));
+    const { files, shapes, model } = await buildFixture(specPath);
     const sharedFile = contentOf(files, 'src/resources/shared.ts');
     const cardsFile = contentOf(files, 'src/resources/cards.ts');
 

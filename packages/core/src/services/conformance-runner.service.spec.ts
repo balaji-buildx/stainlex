@@ -12,7 +12,7 @@ import {
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import type { IConformanceDriver } from '@stainlex/writer-kit';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { auditedContractRows } from '../constants/audited-contract-rows.constant.js';
 import { resolveConformanceConcurrency } from '../constants/conformance-concurrency.constant.js';
@@ -579,6 +579,9 @@ describe('ConformanceRunnerService', () => {
 
   it('a relative --runtime is resolved once, and the probe and the scenarios get the absolute path', async () => {
     const executable = createRuntimeFile(temporaryRoot, 'relative');
+    // The working directory is the temporary root: the repository's may be on another drive than
+    // the temp directory (a Windows runner), where no relative path reaches the runtime.
+    const workingDirectory = vi.spyOn(process, 'cwd').mockReturnValue(temporaryRoot);
     const relativePath = relative(process.cwd(), executable);
     const { parts, recorded } = createParts([createLoadedScenario('first', 'basic')], {
       runChildProcess: (request) => {
@@ -587,11 +590,9 @@ describe('ConformanceRunnerService', () => {
       },
     });
 
-    const report = await new ConformanceRunnerService(parts).run({
-      target: 'fake',
-      scenarioPatterns: ['*'],
-      runtime: relativePath,
-    });
+    const report = await new ConformanceRunnerService(parts)
+      .run({ target: 'fake', scenarioPatterns: ['*'], runtime: relativePath })
+      .finally(() => workingDirectory.mockRestore());
 
     expect(isAbsolute(relativePath)).toBe(false);
     expect(report.runtime).toBe('relative 3.0.0');
