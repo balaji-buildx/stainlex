@@ -281,6 +281,29 @@ describe('streaming methods in TypeScript (F14, AN-M2b 9-10)', () => {
     expect(contentOf(files, 'src/client.ts')).not.toContain('MessageCreateParamsBase');
   });
 
+  it("leaves a sub-resource's <Base>Base out of its parent's namespace, as AN's Beta namespace does (beta.d.ts)", async () => {
+    const model = await buildModel(writtenMethods, [
+      '    subresources:',
+      '      drafts:',
+      '        methods:',
+      '          create: { endpoint: post /drafts, streaming: { param_discriminator: stream } }',
+    ]);
+    const files = await typeScriptWriter.write(model, context);
+    const parent = contentOf(files, 'src/resources/messages/messages.ts');
+
+    expect(contentOf(files, 'src/resources/messages/drafts.ts')).toContain(
+      'export interface DraftCreateParamsBase {',
+    );
+    expect(parent).toContain(
+      'export type DraftCreateParamsNonStreaming = DraftsAPI.DraftCreateParamsNonStreaming;',
+    );
+    expect(parent).not.toContain('DraftCreateParamsBase');
+    expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
   it('a dual-mode $client method aliases its mode types through top-level.ts and compiles under strict', async () => {
     const model = await buildModel(writtenMethods, [
       '  $client:',
