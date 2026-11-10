@@ -1234,7 +1234,7 @@ code, except at Fatal severity.
 | `ReadmeExample/EndpointNotConfigured` | Error | A README example's `endpoint` is not `"<verb> <path>"` of a configured method, or calls one a generated target leaves out (naming that target), so the README has no example call (rulings M70, M71) | [F34](f34-readme-and-repo-scaffolding.md) |
 | `Unsupported/NotYetWritten` | Error | A generated target's writer cannot write a shape of the SDK model yet; it names the `target` and the feature and milestone that write it, and that target is not built (ruling M70) | [F20](f20-target-contract.md) |
 | `Unsupported/ConstantNotEmitted` | Note | A target does not emit a `constants.package` value; its writer names the value in `ITargetInspection.unemittedConstants` and core raises one Note per value, at its config key (ruling M70; M5c task 498). No shipped target lacks them: TypeScript emits every one | [F7](f07-models-and-naming.md) |
-| `Unsupported/BehaviourNotWritten` | Warning | A preview writer does not write a behaviour yet, such as an artefact its language profile does not provide; it names the `target`, the behaviour and the feature and milestone that write it, and the target is still built (ruling ON-25; M4 task 325). A writer moves to shipped only with none on its acceptance fixtures | [F20](f20-target-contract.md) |
+| `Unsupported/BehaviourNotWritten` | Warning | A writer does not write a behaviour yet, such as an artefact its language profile does not provide or a client behaviour a preview writer leaves out; in practice only preview writers raise it, though core raises it for any writer whose profile omits an artefact; it names the `target`, the behaviour and the feature and milestone that write it, and the target is still built (ruling ON-25; M4 task 325). A writer moves to shipped only with none on its acceptance fixtures | [F20](f20-target-contract.md) |
 | `Method/RequestBodyWithoutContent` | Error | An operation's `requestBody` has no `content`, or an empty one, so the method has no body (ruling M70) | [F6](f06-resources-and-methods.md) |
 | `Response/OnlyDefaultResponse` | Error | An operation declares only a `default` response, so it has no success response to type (UNCONFIRMED, D38; ruling M70) | [F6](f06-resources-and-methods.md) |
 | `Parameter/StyleNotHonoured` | Warning | A parameter's `style`, `explode` or `allowReserved` differs from what the SDK sends, so the SDK sends its own encoding; it is located at the key and says what is sent instead. Stainlex-only: whether Stainless reads `style` is UNCONFIRMED ([Q22](../06-decisions/open-questions.md), M1b task 38) | [F19](f19-serialisation-and-presence.md) |
@@ -5421,6 +5421,15 @@ in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
 - **The Bun stall is closed.** `uploads/f15-acceptance-5` passes on Bun 1.4.4; the 60 s stall of the task 87 proof run did not recur (cause never found).
 - **The matrix gaps belong to the TypeScript target, [F21](f21-typescript-status.md) acceptance 1 (phase 2),** not to the contract: Node 18 (no global `File` or `WebSocket`, 8 scenarios) and Deno (driver module resolution, all 120). Every contract row passes on Node 24, Node 22 and Bun.
 - The "enabled writerless target whose inner typos go unreported" item (owner M3) was built by task 230.
+
+### Update, 2026-11-11: behaviours a writer does not write yet (M4 task 325, ON-25)
+
+A writer may also raise `Unsupported/BehaviourNotWritten` (**Warning**) for a behaviour it leaves out. Two cases exist:
+- an artefact its language profile does not provide, which core skips and reports;
+- a client behaviour a preview writer always omits, which the writer lists among its inspection warnings.
+
+Each one names the target, the behaviour and the feature and milestone that write it. The target is still written. A
+preview writer moves to shipped only with none of these on its acceptance fixtures.
 
 <!-- source: 02-spec/f21-typescript-status.md -->
 

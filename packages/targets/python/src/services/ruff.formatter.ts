@@ -37,9 +37,12 @@ export class RuffFormatter implements IFormatter {
   format(file: IOutputFile): Promise<IOutputFile> {
     const source = file.content.replace(lineBreakPattern, '\n');
     try {
-      const content = this.workspace.format(this.sortImports(source));
+      const content = this.workspace.format(this.sortImports(file.path, source));
       return Promise.resolve({ path: file.path, content });
     } catch (error) {
+      if (error instanceof FormatterFailedException) {
+        return Promise.reject(error);
+      }
       const reason = error instanceof Error ? error.message : String(error);
       return Promise.reject(new FormatterFailedException(file.path, reason));
     }
@@ -49,23 +52,33 @@ export class RuffFormatter implements IFormatter {
    * Applies the fixes of every import-sort finding, from the last edit to the first, so an earlier
    * edit never moves a later one.
    *
+   * @param path - the file's output path, named when the edits cannot be applied.
    * @param source - the LF source.
    * @returns the source with its import blocks sorted; unchanged when none is unsorted.
+   * @throws FormatterFailedException when two edits overlap, which ruff's one-edit-per-block import
+   *   fix never produces; splicing them would corrupt the file.
    */
-  private sortImports(source: string): string {
-    const edits = this.check(source)
-      .filter(({ code }) => code === importSortRuleCode)
-      .flatMap(({ fix }) => fix?.edits ?? []);
+  private sortImports(path: string, source: string): string {
     const lineStarts = this.listLineStarts(source);
     const toOffset = ({ row, column }: RuffEdit['location']): number =>
       (lineStarts[row - 1] ?? source.length) + column - 1;
-    return [...edits]
-      .sort((first, second) => toOffset(second.location) - toOffset(first.location))
-      .reduce(
-        (text, edit) =>
-          `${text.slice(0, toOffset(edit.location))}${edit.content ?? ''}${text.slice(toOffset(edit.end_location))}`,
-        source,
-      );
+    const edits = this.check(source)
+      .filter(({ code }) => code === importSortRuleCode)
+      .flatMap(({ fix }) => fix?.edits ?? [])
+      .sort((first, second) => toOffset(second.location) - toOffset(first.location));
+    const isOverlapping = edits.some(
+      (edit, index) =>
+        index > 0 &&
+        toOffset(edit.end_location) > toOffset(edits[index - 1]?.location ?? edit.end_location),
+    );
+    if (isOverlapping) {
+      throw new FormatterFailedException(path, 'ruff returned overlapping import-sort edits');
+    }
+    return edits.reduce(
+      (text, edit) =>
+        `${text.slice(0, toOffset(edit.location))}${edit.content ?? ''}${text.slice(toOffset(edit.end_location))}`,
+      source,
+    );
   }
 
   /**

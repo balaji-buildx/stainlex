@@ -74,7 +74,8 @@ export function createTargetModules(modelNamingService: ModelNamingService): ITa
  * Wires the target builds: the writers, the artefacts, the output writer and the target checks.
  *
  * @param writers - the registered writers, in registry order. Each gets the artefacts built from
- *   its own language profile, so every target's README and `api.md` are written alike.
+ *   its own language profile, so each target gets exactly the artefacts its profile provides, in its
+ *   own language (ruling ON-25).
  * @param targetParts - the version and the spec pointer service.
  * @param writerKitModule - the output file writer.
  * @param checkWiring - the check runner and the child-process service: every check command, the

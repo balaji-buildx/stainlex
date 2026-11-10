@@ -1,0 +1,20 @@
+import { pythonSkeletonOwner } from './python-target.constant.js';
+
+/** The diagnostic a preview writer raises for a behaviour it does not write yet (ruling ON-25). */
+export const behaviourNotWrittenCode = 'Unsupported/BehaviourNotWritten';
+
+/**
+ * The behaviours a stock Stainless Python client has that the walking skeleton leaves out whatever
+ * the config, each raised as one `Unsupported/BehaviourNotWritten` Warning (ruling ON-25), so the M5
+ * gate ("none on the acceptance fixtures") cannot pass while one is missing. Each is observed in
+ * `wiki/03-stainless-reference/python-output-observed-v1.md` (topic 3 for the client, topic 4 for the
+ * headers) or its part 2 (topic 6 for the wrappers).
+ */
+export const skeletonOmittedBehaviours: readonly string[] = [
+  'the default Content-Type and User-Agent headers',
+  'the X-Stainless platform, retry-count and read-timeout headers',
+  'the async client',
+  'with_options, the copy of the client with changed options',
+  'the with_raw_response and with_streaming_response wrappers',
+  'the base-URL environment variable',
+].map((behaviour) => `it does not write ${behaviour} yet (${pythonSkeletonOwner})`);

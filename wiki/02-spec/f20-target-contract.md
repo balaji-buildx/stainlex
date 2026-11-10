@@ -287,3 +287,13 @@ in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
 - **The Bun stall is closed.** `uploads/f15-acceptance-5` passes on Bun 1.4.4; the 60 s stall of the task 87 proof run did not recur (cause never found).
 - **The matrix gaps belong to the TypeScript target, [F21](f21-typescript-status.md) acceptance 1 (phase 2),** not to the contract: Node 18 (no global `File` or `WebSocket`, 8 scenarios) and Deno (driver module resolution, all 120). Every contract row passes on Node 24, Node 22 and Bun.
 - The "enabled writerless target whose inner typos go unreported" item (owner M3) was built by task 230.
+
+## Update, 2026-11-11: behaviours a writer does not write yet (M4 task 325, ON-25)
+
+A writer may also raise `Unsupported/BehaviourNotWritten` (**Warning**) for a behaviour it leaves out. Two cases exist:
+- an artefact its language profile does not provide, which core skips and reports;
+- a client behaviour a preview writer always omits, which the writer lists among its inspection warnings.
+
+Each one names the target, the behaviour and the feature and milestone that write it. The target is still written. A
+preview writer moves to shipped only with none of these on its acceptance fixtures.
+

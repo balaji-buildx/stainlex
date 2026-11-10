@@ -387,11 +387,13 @@ only because I and O agree.
 
 - **Default `Accept` header.** The base client's default headers send `Accept: application/json`, beside a JSON
   content type (`I _base_client.py:670@12b6674`, `O _base_client.py:674@b90fe1f`).
-- **Redirects followed.** The default httpx clients set `follow_redirects` to true unless the caller sets it
+- **Redirects followed.** The default httpx clients set `follow_redirects` to true unless the caller does
   (`I _base_client.py:814@12b6674`, `O _base_client.py:818@b90fe1f`). This corrects topic 4, which cited A alone.
 - **Status error message.** Built from the response text (`I _base_client.py:413-422@12b6674`, the same lines in O):
   `Error code: <status> - <parsed body>` when the text parses as JSON, else the text, else `Error code: <status>`. The
   error's body is the parsed JSON or the text. This refines topic 9, which cited A alone.
 - **Connection error messages.** `APIConnectionError` defaults to `Connection error.`, and `APITimeoutError` passes
   `Request timed out.` (`I _exceptions.py:70,76@12b6674`, `O _exceptions.py:70,76@b90fe1f`; bannered).
-
+- **Runtime text reused as it is (2026-11-11).** The `NotGiven` and `Omit` docstrings (`I _types.py:128-145,161-175@12b6674`,
+  `O _types.py:131-148,164-178@b90fe1f`), the `make_request_options` docstring (`I _base_client.py:1956`, `O :1960`) and the
+  `could not resolve response (should never happen)` assert (`I :1071`, `O :1075`) are identical in I and O.

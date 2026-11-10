@@ -14,6 +14,10 @@ import {
 import { isWritablePythonName, toModuleName } from '../constants/python-identifier.constant.js';
 import { pythonSkeletonOwner } from '../constants/python-target.constant.js';
 import {
+  behaviourNotWrittenCode,
+  skeletonOmittedBehaviours,
+} from '../constants/skeleton-omitted-behaviours.constant.js';
+import {
   methodScopeRules,
   modelScopeRules,
   optionScopeRules,
@@ -47,12 +51,19 @@ export class PythonSkeletonScopeService {
    *
    * @param model - the SDK model.
    * @returns the refused shapes, the package first (alone, when it has none), then the client, the
-   *   resources and their methods in config order, then the models; never a warning.
+   *   resources and their methods in config order, then the models; and one
+   *   `Unsupported/BehaviourNotWritten` Warning per behaviour the skeleton always leaves out
+   *   (`skeletonOmittedBehaviours`, ruling ON-25).
    */
   inspect(model: ISdkModel): ITargetInspection {
+    const warnings = skeletonOmittedBehaviours.map((description) => ({
+      code: behaviourNotWrittenCode,
+      specPointer: null,
+      description,
+    }));
     const packageShapes = this.findPackageShapes(model);
     if (packageShapes.length > 0) {
-      return { shapes: packageShapes, warnings: [] };
+      return { shapes: packageShapes, warnings };
     }
     return {
       shapes: [
@@ -60,7 +71,7 @@ export class PythonSkeletonScopeService {
         ...this.findResourceShapes(model),
         ...this.findModelShapes(model),
       ],
-      warnings: [],
+      warnings,
     };
   }
 

@@ -391,7 +391,13 @@ export class TargetBuildService {
       .flatMap((kind) => builders[kind]());
   }
 
-  /** `MIGRATION.md`, only when `node_migration` is set. */
+  /**
+   * Builds `MIGRATION.md`, only when `node_migration` is set.
+   *
+   * @param artefactsModule - the target's artefacts.
+   * @param inputs - the SDK model and the config.
+   * @returns the file, or none when the config sets no migration.
+   */
   private buildMigrationFile(
     artefactsModule: IArtefactsModule,
     inputs: ITargetBuildInputs,

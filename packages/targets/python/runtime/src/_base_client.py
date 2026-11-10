@@ -17,7 +17,6 @@ __all__ = ["SyncAPIClient", "make_request_options"]
 
 _ModelT = TypeVar("_ModelT", bound=BaseModel)
 
-# The longest server-requested wait, in seconds, that is honoured as given.
 _MAX_RETRY_AFTER = 60
 
 
@@ -28,12 +27,20 @@ def make_request_options(
     extra_body: Optional[Body] = None,
     timeout: Union[Timeout, NotGiven] = not_given,
 ) -> Dict[str, Any]:
-    """Collects a method's per-request arguments into the options its request is sent with."""
-    return {"headers": extra_headers, "query": extra_query, "body": extra_body, "timeout": timeout}
+    """Create a dict of type RequestOptions without keys of NotGiven values."""
+    options: Dict[str, Any] = {}
+    if extra_headers is not None:
+        options["headers"] = extra_headers
+    if extra_body is not None:
+        options["extra_json"] = extra_body
+    if extra_query is not None:
+        options["params"] = extra_query
+    if not isinstance(timeout, NotGiven):
+        options["timeout"] = timeout
+    return options
 
 
 class SyncAPIClient:
-    """The synchronous client every generated client extends: it sends, retries and decodes requests."""
 
     def __init__(
         self,
@@ -75,8 +82,8 @@ class SyncAPIClient:
         return self.request(cast_to, "get", path, options)
 
     def request(self, cast_to: Type[_ModelT], method: str, path: str, options: Mapping[str, Any]) -> _ModelT:
-        """Sends one request, retrying as the client allows, and decodes the response as `cast_to`."""
         request = self._build_request(method, path, options)
+        response: Optional[httpx.Response] = None
         for retries_taken in range(self.max_retries + 1):
             remaining = self.max_retries - retries_taken
             try:
@@ -92,20 +99,21 @@ class SyncAPIClient:
                     continue
                 raise APIConnectionError(request=request) from error
             if response.is_success:
-                return cast_to.construct_from(response.json())
+                break
             if remaining > 0 and self._should_retry(response):
                 response.close()
                 self._sleep_before_retry(retries_taken, response.headers)
                 continue
             raise self._make_status_error_from_response(response)
-        raise RuntimeError("unreachable: the retry loop always returns or raises")
+        assert response is not None, "could not resolve response (should never happen)"
+        return cast_to.construct_from(response.json())
 
     def _build_request(self, method: str, path: str, options: Mapping[str, Any]) -> httpx.Request:
-        headers = {**self.default_headers, **(options["headers"] or {})}
+        headers = {**self.default_headers, **options.get("headers", {})}
         sent_headers = {key: value for key, value in headers.items() if not isinstance(value, Omit)}
-        params = {**self._custom_query, **(options["query"] or {})}
+        params = {**self._custom_query, **options.get("params", {})}
         url = self._base_url.copy_with(raw_path=self._base_url.raw_path + path.lstrip("/").encode("ascii"))
-        timeout = self.timeout if isinstance(options["timeout"], NotGiven) else options["timeout"]
+        timeout = options.get("timeout", self.timeout)
         return self._client.build_request(
             method.upper(), url, headers=sent_headers, params=params or None, timeout=timeout
         )

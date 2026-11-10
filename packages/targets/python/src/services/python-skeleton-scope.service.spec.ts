@@ -197,4 +197,33 @@ describe('PythonSkeletonScopeService', () => {
       'client option api_key: optional',
     ]);
   });
+
+  it('warns once per behaviour the skeleton always leaves out, with its owner (ON-25)', () => {
+    const { warnings } = createTestPythonModule().pythonWriter.inspect(skeletonModel);
+
+    expect(warnings).toEqual(
+      [
+        'the default Content-Type and User-Agent headers',
+        'the X-Stainless platform, retry-count and read-timeout headers',
+        'the async client',
+        'with_options, the copy of the client with changed options',
+        'the with_raw_response and with_streaming_response wrappers',
+        'the base-URL environment variable',
+      ].map((behaviour) => ({
+        code: 'Unsupported/BehaviourNotWritten',
+        specPointer: null,
+        description: `it does not write ${behaviour} yet (F22 (M5))`,
+      })),
+    );
+  });
+
+  it('warns of the omitted behaviours even beside a refused shape', () => {
+    const { shapes, warnings } = createTestPythonModule().pythonWriter.inspect({
+      ...skeletonModel,
+      pythonTarget: { target: 'python' },
+    });
+
+    expect(shapes).toHaveLength(1);
+    expect(warnings).toHaveLength(6);
+  });
 });

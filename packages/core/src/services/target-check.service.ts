@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 import { mockServerHost, testBaseUrlVariable } from '@stainlex/sdk-model';
-import { TargetCheckStep } from '@stainlex/writer-kit';
+import { ArtefactKind, TargetCheckStep } from '@stainlex/writer-kit';
 
 import type { ITargetCheckParts } from '../interfaces/i-target-check-parts.js';
 import type { ITargetCheckRequest } from '../interfaces/i-target-check-request.js';
@@ -97,7 +97,7 @@ export class TargetCheckService {
     collector: DiagnosticCollector,
   ): Promise<boolean> {
     const { target, readmeCheckCommand } = request.selectedTarget.writer;
-    const { checkCommandRunnerService, mockServer } = this.parts;
+    const { checkCommandRunnerService } = this.parts;
     const lintPassed = await checkCommandRunnerService.run(
       { target, step: TargetCheckStep.lint, workingDirectory, environment: {} },
       collector,
@@ -120,25 +120,42 @@ export class TargetCheckService {
         collector,
       );
     }
-    // A writer with no test command has nothing to run against a mock, and may write no mock spec.
-    const hasTestCommand = request.selectedTarget.writer.checkCommands.some(
-      ({ step }) => step === TargetCheckStep.test,
-    );
+    return this.runTestStep(request, workingDirectory, collector);
+  }
+
+  /**
+   * Runs the test step, against a mock server on the SDK's mock spec when the target writes one.
+   *
+   * @param request - the target, its writer and whether the test step is skipped.
+   * @param workingDirectory - where the test command runs.
+   * @param collector - receives the failed step's diagnostic.
+   * @returns `true` when the step is skipped, declares no command, or passes.
+   * @remarks
+   * The mock is started only on a mock spec the target wrote (`ArtefactKind.mockSpec`): a writer
+   * whose profile writes none runs its tests with no mock, never on a file that does not exist.
+   */
+  private async runTestStep(
+    request: ITargetCheckRequest,
+    workingDirectory: string,
+    collector: DiagnosticCollector,
+  ): Promise<boolean> {
+    const { writer } = request.selectedTarget;
+    const hasTestCommand = writer.checkCommands.some(({ step }) => step === TargetCheckStep.test);
     if (request.isTestStepSkipped || !hasTestCommand) {
       return true;
     }
-    const mockServerHandle = await mockServer.start(
+    const testStep = { target: writer.target, step: TargetCheckStep.test, workingDirectory };
+    const { writtenArtefacts } = writer.languageProfile.artefactSupport;
+    if (!writtenArtefacts.includes(ArtefactKind.mockSpec)) {
+      return this.parts.checkCommandRunnerService.run({ ...testStep, environment: {} }, collector);
+    }
+    const mockServerHandle = await this.parts.mockServer.start(
       request.mockSpecPath,
       await this.findFreePort(),
     );
     try {
-      return await checkCommandRunnerService.run(
-        {
-          target,
-          step: TargetCheckStep.test,
-          workingDirectory,
-          environment: { [testBaseUrlVariable]: mockServerHandle.baseUrl },
-        },
+      return await this.parts.checkCommandRunnerService.run(
+        { ...testStep, environment: { [testBaseUrlVariable]: mockServerHandle.baseUrl } },
         collector,
       );
     } finally {
