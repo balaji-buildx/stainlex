@@ -55,6 +55,8 @@ describe('surface extractor: exports', () => {
       'Beta.Params',
       'Client',
       'Client.ClientRequestOptions',
+      'Client.Constrained',
+      'Client.Defaulted',
       'Client.Item',
       'Client.ItemPage',
       'Client.Items',
@@ -123,6 +125,11 @@ describe('surface extractor: exports', () => {
       kinds: [SurfaceSymbolKind.interface],
     });
     expect(exportAt('Client.PageResponse').members.map((member) => member.name)).toEqual(['data']);
+    for (const path of ['Client.Constrained', 'Client.Defaulted']) {
+      expect(exportAt(path), `${path} has a constraint or a default, so it is kept`).toMatchObject({
+        kinds: [SurfaceSymbolKind.typeAlias],
+      });
+    }
     expect(exportAt('Client.Swapped')).toMatchObject({
       declaredName: 'Swapped',
       kinds: [SurfaceSymbolKind.typeAlias],

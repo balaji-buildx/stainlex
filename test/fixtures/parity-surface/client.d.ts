@@ -72,6 +72,8 @@ export declare namespace Client {
     export type ItemPage = Pagination.Page<Item>;
     export type PageResponse<Item> = Pagination.PageResponse<Item>;
     export type Swapped<Key, Value> = Map<Value, Key>;
+    export type Constrained<Item extends string> = Pagination.PageResponse<Item>;
+    export type Defaulted<Item = string> = Pagination.PageResponse<Item>;
 }
 
 export declare function toFile(value: string | Blob, name?: string): Promise<File>;
