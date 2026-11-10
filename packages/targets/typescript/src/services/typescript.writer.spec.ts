@@ -23,6 +23,7 @@ import {
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import {
   TargetCheckStep,
+  ToolchainKind,
   type IOutputFile,
   type IUnwritableShape,
   UnwritableShapeKind,
@@ -291,11 +292,13 @@ describe('TypeScriptWriter', () => {
       {
         step: TargetCheckStep.lint,
         command: 'typescript/bin/tsc',
+        toolchain: ToolchainKind.nodePackage,
         args: ['--noEmit', '-p', 'tsconfig.json'],
       },
       {
         step: TargetCheckStep.test,
         command: 'jest/bin/jest.js',
+        toolchain: ToolchainKind.nodePackage,
         args: ['--ci', `--maxWorkers=${resolveJestWorkerCount(availableParallelism())}`],
       },
     ]);
