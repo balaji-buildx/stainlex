@@ -195,6 +195,24 @@ function pairRenames(removed: IRenameCandidates, added: IRenameCandidates): ISur
 }
 
 /**
+ * Folds the members of a brand-new declaration into its one `added` change, the way a rename covers
+ * the members of a renamed type. A symbol that sits below another added symbol is covered, so a new
+ * type is one change and its members are never judged as members added to an existing type.
+ *
+ * @param added - the head's candidates; the covered symbols are absorbed.
+ */
+function absorbNewMembers(added: IRenameCandidates): void {
+  const addedPaths = new Set(
+    added.symbols.filter((symbol) => !added.absorbedPaths.has(symbol.path)).map(({ path }) => path),
+  );
+  for (const symbol of added.symbols) {
+    if (listOwnerPaths(symbol.path).some((owner) => addedPaths.has(owner))) {
+      added.absorbedPaths.add(symbol.path);
+    }
+  }
+}
+
+/**
  * Reports the candidates no rename covered as removed or added.
  *
  * @param candidates - one side's candidates.
@@ -235,6 +253,9 @@ function listUnpaired(candidates: IRenameCandidates, kind: SurfaceChangeKind): I
  * paired: renaming it gives each method below it a new parent, so each reads as removed and added.
  * A leaf pairs on its fields alone, so two unrelated members of one type and one type text, one
  * removed and one added in the same release, read as a rename; the compatibility rules judge it.
+ *
+ * A symbol added below another added symbol (the members of a new type) is not reported: the new
+ * type is one `added` change. Only a member added to a type the base already had is reported.
  */
 export class SurfaceDiffService {
   /**
@@ -279,6 +300,7 @@ export class SurfaceDiffService {
       head,
     );
     const renames = pairRenames(removed, added);
+    absorbNewMembers(added);
     const alignedChanges = [
       ...changes,
       ...renames,

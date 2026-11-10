@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { CompatibilityVerdict } from '../enums/compatibility-verdict.enum.js';
+import { ParameterPassing } from '../enums/parameter-passing.enum.js';
 import { SurfaceChangeKind } from '../enums/surface-change-kind.enum.js';
 import { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
 import { SurfaceClassificationException } from '../exceptions/surface-classification.exception.js';
 import type { IPublicSurface } from '../interfaces/i-public-surface.js';
+import type { ISurfaceParameter } from '../interfaces/i-surface-parameter.js';
 import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
 import { BreakingClassifierService } from './breaking-classifier.service.js';
 import { SurfaceDiffService } from './surface-diff.service.js';
@@ -105,6 +107,72 @@ describe('BreakingClassifierService', () => {
 
     expect(classifier.classify(base, head).isBreaking).toBe(false);
     expect(classifier.classify(base, base)).toEqual({ changes: [], isBreaking: false });
+  });
+
+  describe('a required property', () => {
+    const declaredInterface = (path: string): ISurfaceSymbol => ({
+      ...property(path, ''),
+      kind: SurfaceSymbolKind.interface,
+    });
+    const create = (...parameters: ISurfaceParameter[]): ISurfaceSymbol => ({
+      ...property('Client.messages.create', '(Params) => Promise<Message>'),
+      kind: SurfaceSymbolKind.method,
+      parameters,
+      returnTypeText: 'Promise<Message>',
+    });
+    const params = (name: string, isOptional: boolean): ISurfaceParameter => ({
+      name,
+      typeText: 'Params',
+      passing: ParameterPassing.positional,
+      isOptional,
+    });
+
+    it('of a brand-new type is one additive change, its members folded into it', () => {
+      const base = surfaceOf('typescript');
+      const head = surfaceOf('typescript', declaredInterface('Reply'), property('Reply#id'));
+
+      const classification = classifier.classify(base, head);
+
+      expect(classification.changes.map(({ change, verdict }) => [change.path, verdict])).toEqual([
+        ['Reply', CompatibilityVerdict.additive],
+      ]);
+      expect(classification.isBreaking).toBe(false);
+    });
+
+    it('of a new params type behind a new optional parameter is not breaking', () => {
+      const base = surfaceOf('typescript', create(params('body', false)));
+      const head = surfaceOf(
+        'typescript',
+        create(params('body', false), { ...params('options', true), typeText: 'Options' }),
+        declaredInterface('Options'),
+        property('Options#timeout'),
+      );
+
+      const classification = classifier.classify(base, head);
+
+      expect(classification.changes.map(({ verdict }) => verdict)).toEqual([
+        CompatibilityVerdict.additive,
+        CompatibilityVerdict.additive,
+      ]);
+      expect(classification.isBreaking).toBe(false);
+    });
+
+    it('added to a type the base already had is still breaking', () => {
+      const base = surfaceOf('typescript', declaredInterface('Message'), property('Message#id'));
+      const head = surfaceOf(
+        'typescript',
+        declaredInterface('Message'),
+        property('Message#id'),
+        property('Message#type', 'number'),
+      );
+
+      const classification = classifier.classify(base, head);
+
+      expect(classification.changes.map(({ change, verdict }) => [change.path, verdict])).toEqual([
+        ['Message#type', CompatibilityVerdict.breaking],
+      ]);
+      expect(classification.isBreaking).toBe(true);
+    });
   });
 
   it('refuses two surfaces of different targets', () => {

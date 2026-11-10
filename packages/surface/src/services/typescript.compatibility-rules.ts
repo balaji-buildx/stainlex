@@ -148,8 +148,10 @@ function judgeAdded(added: ISurfaceSymbol | null): CompatibilityVerdict {
  * arguments by position, and a compile check of their old code is what Stainless calls breaking.
  *
  * @remarks
- * - `added` is `additive`, except a required property, which is `breaking`; an `ownerMoved` is `neutral`, since a name that only moves its member
- *   listing keeps every member reachable; `removed` and `renamed` are `breaking`.
+ * - `added` is `additive`, except a required property (of a type the base already had: the diff folds
+ *   a new type's members into its one change), which is `breaking`; an `ownerMoved` is `neutral`,
+ *   since a name that only moves its member listing keeps every member reachable; `removed` and
+ *   `renamed` are `breaking`.
  * - `changed` is `breaking` for another kind, another type text, an optional flag that flipped (either
  *   way), a type-only or protected flag set, a parameter dropped, retyped or made required, a new
  *   required parameter, or another return type. It is `additive` for a new optional or rest
@@ -161,8 +163,8 @@ function judgeAdded(added: ISurfaceSymbol | null): CompatibilityVerdict {
  * and a false positive costs one acknowledgement:
  * - a widened type is `breaking` (a request type may gain a member harmlessly, a response type not);
  * - a required property made optional is `breaking` (a reader may now see `undefined`);
- * - a new required property is `breaking` (a request type breaks callers, though a response type may
- *   gain one harmlessly).
+ * - a new required property of an existing type is `breaking` (a request type breaks callers, though
+ *   a response type may gain one harmlessly).
  */
 export class TypeScriptCompatibilityRules implements ICompatibilityRules {
   readonly target = 'typescript';
