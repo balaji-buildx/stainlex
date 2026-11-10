@@ -53,8 +53,8 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'auth-headers',
     differenceClass: SurfaceDifferenceClass.configInput,
     reason:
-      'The derived config has no auth block, so x-api-key stays an operation parameter and the client has no API key and bearer schemes (OD-59; derivation log). UNCONFIRMED that an auth block also makes apiKey nullable; the key setter type is runtime shape, not this rule.',
-    owner: 'Task 222',
+      'The client auth surface the derived config cannot give. Task 222 added the API key auth block (x-api-key is client-managed and the client sends it), but not authToken and bearerAuth: api.md does not name them and the spec has no bearer scheme (derivation log, "Not derived: authToken"). UNCONFIRMED that the real auth block also makes apiKey nullable; the key setter type is api-key-setter, not this rule.',
+    owner: 'the real Stainless config (phase 2, stainlex adopt)',
     aspects: [SurfaceDifferenceAspect.member, SurfaceDifferenceAspect.memberNullable],
     symbolPattern:
       /^(Anthropic|BaseAnthropic|ClientOptions)#(apiKey|authToken|apiKeyAuth|bearerAuth)$|#x-api-key$/,
@@ -323,11 +323,21 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'param-form-of-both-sided-model',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:
-      'A declared model used on both sides of the wire is written twice, X and XParam (TS-2, OD-6, from Cloudflare pairs such as EveryoneRule and EveryoneRuleParam), but Anthropic writes Model, Base64PDFSource and the *ErrorCode enums once on both sides. Which key or rule produces the pair is UNCONFIRMED (TypeScript output observed: "A model used in requests and responses"), so no rule fits both SDKs yet (Task 223c). Widened to the Beta Param forms of declared models (BetaBase64PDFSourceParam, BetaDirectCallerParam, …) and BetaRequestDocumentBlock#source, which names BetaBase64PDFSourceParam; each base model was checked declared, measured on 2026-11-10 (Task 223d).',
+      'A declared model used on both sides of the wire is written twice, X and XParam (TS-2, OD-6, from Cloudflare pairs such as EveryoneRule and EveryoneRuleParam), but Anthropic writes Model, Base64PDFSource and the *ErrorCode enums once on both sides. Which key or rule produces the pair is UNCONFIRMED (TypeScript output observed: "A model used in requests and responses"), so no rule fits both SDKs yet (Task 223c). Widened to BetaRequestDocumentBlock#source, which names BetaBase64PDFSourceParam (Task 223d).',
     owner: 'F7 (phase 2)',
     aspects: [SurfaceDifferenceAspect.export, SurfaceDifferenceAspect.memberType],
     symbolPattern:
-      /^Anthropic\.(Beta\.)?(Messages\.)?\w+Param$|^Anthropic\.MessageC\w+Params(\.\w+)?#model$|^Anthropic\.Beta\.BetaRequestDocumentBlock#source$/,
+      /^Anthropic\.(Messages\.)?\w+Param$|^Anthropic\.MessageC\w+Params(\.\w+)?#model$|^Anthropic\.Beta\.BetaRequestDocumentBlock#source$/,
+  },
+  {
+    id: 'beta-param-form-of-both-sided-model',
+    differenceClass: SurfaceDifferenceClass.phase2,
+    reason:
+      'The Param form of a declared Beta model the generated SDK alone exports (BetaBase64PDFSourceParam, BetaDirectCallerParam, BetaPlainTextSourceParam, BetaServerToolCallerParam and the *ErrorCodeParam enums), for the cause param-form-of-both-sided-model names; each base model was checked declared in the config, measured on 2026-11-10 (Task 223d).',
+    owner: 'F7 (phase 2)',
+    aspects: [SurfaceDifferenceAspect.export],
+    side: SurfaceDifferenceSide.generatedOnly,
+    symbolPattern: /^Anthropic\.Beta\.(Messages\.)?Beta\w+Param$/,
   },
   {
     id: 'messages-create-overloads',

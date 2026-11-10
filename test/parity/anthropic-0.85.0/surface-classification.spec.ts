@@ -306,6 +306,22 @@ describe('the Anthropic 0.85.0 classification rules of Task 223d', () => {
     ).toBe('resource-type-naming');
   });
 
+  it('class a generated-only Beta Param form as the both-sided model rule, but never a reference-only one', () => {
+    expect(
+      classify(toRow('Anthropic.Beta.BetaDirectCallerParam', exportAspect, null, 'interface')),
+    ).toBe('beta-param-form-of-both-sided-model');
+    expect(
+      classify(
+        toRow(
+          'Anthropic.Beta.Messages.BetaToolResultContentBlockParam',
+          exportAspect,
+          'typeAlias',
+          null,
+        ),
+      ),
+    ).toBe('reference-helper-type');
+  });
+
   it('class the batch params copy and the paginated response names as re-owned naming patterns (OM-10)', () => {
     expect(
       classify(
