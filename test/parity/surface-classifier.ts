@@ -80,6 +80,12 @@ function evaluateConditions(
       holds: (): boolean => valuePattern?.test(value) === true,
     },
     {
+      isGiven: rule.generatedValuePattern !== undefined,
+      holds: (): boolean =>
+        difference.generated !== null &&
+        rule.generatedValuePattern?.test(difference.generated) === true,
+    },
+    {
       isGiven: rule.isApiMdNameWithoutComponent === true,
       holds: (): boolean => isNameOnlyTheRealConfigGives(difference, context),
     },

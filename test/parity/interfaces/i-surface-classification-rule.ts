@@ -28,6 +28,12 @@ export interface ISurfaceClassificationRule {
   /** Matches the reference's value, else the generated value. */
   valuePattern?: RegExp;
   /**
+   * Matches the generated value only; a difference with none does not match. It lets a rule claim a
+   * row only while the generated side still shows its cause, so the row moves on to the next rule once
+   * that cause is fixed.
+   */
+  generatedValuePattern?: RegExp;
+  /**
    * Matches a name only the real Stainless config gives: the row is absent on the generated side,
    * its last name is one the reference's `api.md` lists but no spec component names (the M1 surface
    * cases' `needsRealConfig`), and the generated SDK exports that name nowhere.

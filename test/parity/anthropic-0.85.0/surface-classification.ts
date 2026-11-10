@@ -95,13 +95,46 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     aspects: [SurfaceDifferenceAspect.export, SurfaceDifferenceAspect.bases],
   },
   {
+    id: 'method-name-scope',
+    differenceClass: SurfaceDifferenceClass.phase2,
+    reason:
+      "The generated method's params or response type carries a numbered name (BatchCreateParams2, ModelRetrieveParams2): MethodTypeNamingService claims every inferred name in one SDK-wide set (D38), where the reference scopes names per top-level resource (Anthropic.Beta.Messages.BatchCreateParams beside Anthropic.Messages.BatchCreateParams). Changing the scope alters D38 and Name/Collision for every SDK, so it gets its own design (ruling OM-12). Matched on the generated text, so a row shows its other causes once the names are fixed.",
+    owner: 'F7 (phase 2)',
+    aspects: [SurfaceDifferenceAspect.resourceSignatures],
+    // A list method's row is list-methods' (Task 223a), whatever its names.
+    valuePattern: /^(?![\s\S]*PagePromise<)/,
+    generatedValuePattern: /(Params|Response)\d+(?![a-z\d])/,
+  },
+  {
+    id: 'method-name-scope-reading',
+    differenceClass: SurfaceDifferenceClass.phase2,
+    reason:
+      "The reference reads the method's params type by its namespace path (Anthropic.Messages.BatchCreateParams, Anthropic.ModelRetrieveParams) because Beta declares a second type of that name, which the generated SDK numbers instead (see method-name-scope; ruling OM-12). The other causes these rows carry (the stream event model and the response names, config inputs) show once both sides read the same.",
+    owner: 'F7 (phase 2)',
+    aspects: [SurfaceDifferenceAspect.resourceSignatures],
+    symbolPattern:
+      /^(messages\.batches\.create|messages\.countTokens|messages\.create|models\.retrieve)$/,
+    valuePattern: /\bAnthropic\.\w/,
+  },
+  {
+    id: 'results-auth-header-params',
+    differenceClass: SurfaceDifferenceClass.configInput,
+    reason:
+      'messages.batches.results takes a params argument holding only the x-api-key header parameter, which the derived config keeps as an operation parameter for want of an auth block (OD-59). Matched on the generated text, so the row moves on once Task 222 lands.',
+    owner: 'Task 222',
+    aspects: [SurfaceDifferenceAspect.resourceSignatures],
+    symbolPattern: /^messages\.batches\.results$/,
+    generatedValuePattern: /BatchResultsParams/,
+  },
+  {
     id: 'results-hand-written',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:
-      'batches.results is custom: the reference retrieves the batch, throws when it has no results_url, and fetches that URL as JSONL (AN src/resources/messages/batches.ts:148-169), so it takes no params and resolves to a plain Promise. UNCONFIRMED that it is hand-written rather than generated; nothing in the spec gives results_url that role.',
+      'batches.results resolves to a plain Promise, not an APIPromise: the reference method is custom, retrieving the batch, throwing when it has no results_url, and fetching that URL as JSONL (AN src/resources/messages/batches.ts:148-169; beta src/resources/beta/messages/batches.ts:205, which takes params: BatchResultsParams). UNCONFIRMED that it is hand-written rather than generated; nothing in the spec gives results_url that role.',
     owner: 'F37 (phase 2)',
     aspects: [SurfaceDifferenceAspect.resourceSignatures],
     symbolPattern: /^(beta\.)?messages\.batches\.results$/,
+    valuePattern: /\) => Promise<JSONLDecoder</,
   },
   {
     id: 'response-model-names',
@@ -126,42 +159,58 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'per-endpoint-base-url',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:
-      "RequestOptions#defaultBaseURL and buildURL's third argument serve the reference's per-endpoint servers (with #baseURLOverridden), which the M2a client plan's Global Constraints rule out of the runtime: stainlex has no per-endpoint servers. buildURL's query type is the reference's Record cast, which stainlex reads as object.",
+      "RequestOptions#defaultBaseURL and buildURL's third argument serve the reference's per-endpoint servers (with #baseURLOverridden), which the M2a client plan's Global Constraints rule out of the runtime: stainlex has no per-endpoint servers.",
     owner: 'F21 (phase 2)',
-    symbolPattern: /(#buildURL|RequestOptions#defaultBaseURL)$/,
+    aspects: [SurfaceDifferenceAspect.member, SurfaceDifferenceAspect.memberSignatures],
+    symbolPattern: /^((Base)?Anthropic#buildURL|Anthropic\.RequestOptions#defaultBaseURL)$/,
+  },
+  {
+    id: 'request-api-list-page-constructor',
+    differenceClass: SurfaceDifferenceClass.fix,
+    reason:
+      "requestAPIList's page constructor is the runtime's PageConstructor, which the reference spells new (...args: ConstructorParameters<typeof Pagination.AbstractPage>) through its Pagination namespace import. The runtime can spell it the same once the client exports the Pagination namespace; importing it now would change how PagePromise reads in every signature.",
+    owner: 'Task 223a (pagination exports)',
+    aspects: [SurfaceDifferenceAspect.memberSignatures],
+    symbolPattern: /^(Base)?Anthropic#requestAPIList$/,
   },
   {
     id: 'runtime-typed-forms',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:
-      "The reference writes Object and any where the runtime writes object and unknown or a named type: static generate and makeStatusError's error body (Object, and undefined when the body is not JSON), APIPromise#then and #catch's rejection reason (any), getAPIList's page constructor (new (...args: any[])). no-wrapper-object-types and no-explicit-any bind the runtime and AN's any is re-implemented typed (M2a client plan, Global Constraints). requestAPIList takes the same PageConstructor, which the reference spells ConstructorParameters<typeof Pagination.AbstractPage>: structurally equal.",
+      "The reference writes Object and any where the runtime writes object and unknown or a named type: static generate and makeStatusError's error body (Object, and undefined when the body is not JSON), APIPromise#then and #catch's rejection reason (any), getAPIList's page constructor (new (...args: any[])). no-wrapper-object-types and no-explicit-any bind the runtime and AN's any is re-implemented typed (M2a client plan, Global Constraints).",
     owner: 'F21 (phase 2)',
     aspects: [SurfaceDifferenceAspect.memberSignatures],
-    symbolPattern:
-      /(#static generate|#makeStatusError|^APIPromise#(then|catch)|#(getAPIList|requestAPIList))$/,
+    symbolPattern: /(#static generate|#makeStatusError|^APIPromise#(then|catch)|#getAPIList)$/,
+    valuePattern: /\bObject\b|\bany\b/,
   },
   {
     id: 'runtime-own-members',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:
-      "Members the runtime has for its own features: APIPromise's [Symbol.species] (Promise, so the base class's methods never build an APIPromise; M2a task 22 review M4); RequestOptions#__security, how a method selects its credentials under per-endpoint security (F11, ruling M2-Q16); defaultQuery() returning unknown values, because client options sent as query parameters need not be strings (F10, OptionTransportService). The RequestOptions type row differs by __security and defaultBaseURL (see per-endpoint-base-url).",
+      "Members the runtime has for its own features: APIPromise's [Symbol.species] (Promise, so the base class's methods never build an APIPromise; M2a task 22 review M4); RequestOptions#__security, how a method selects its credentials under per-endpoint security (F11, ruling M2-Q16); defaultQuery() returning unknown values, because client options sent as query parameters need not be strings (F10, OptionTransportService).",
     owner: 'F21 (phase 2)',
-    aspects: [
-      SurfaceDifferenceAspect.member,
-      SurfaceDifferenceAspect.memberSignatures,
-      SurfaceDifferenceAspect.type,
-    ],
+    aspects: [SurfaceDifferenceAspect.member, SurfaceDifferenceAspect.memberSignatures],
     symbolPattern:
-      /^(APIPromise#static \[Symbol\.species\]|Anthropic\.RequestOptions(#__security)?|\w+#defaultQuery)$/,
+      /^(APIPromise#static \[Symbol\.species\]|Anthropic\.RequestOptions#__security|(Base)?Anthropic#defaultQuery)$/,
   },
   {
-    id: 'top-level-file',
+    id: 'request-options-own-keys',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:
-      "The reference's resources/top-level.ts is empty (export {}). Stainlex writes it only when a client method has types of its own (UNCONFIRMED, D38). When Stainless writes an empty one is UNCONFIRMED: one data point (TypeScript output observed (continued), AN-M3 7).",
+      "The RequestOptions type differs only by __security, the runtime's own (see runtime-own-members), and defaultBaseURL, the reference's (see per-endpoint-base-url); surface-classification.spec.ts checks that no other key differs. Matched while the generated type still has __security.",
     owner: 'F21 (phase 2)',
-    aspects: [SurfaceDifferenceAspect.file],
-    symbolPattern: /^resources\/top-level$/,
+    aspects: [SurfaceDifferenceAspect.type],
+    symbolPattern: /^Anthropic\.RequestOptions$/,
+    generatedValuePattern: /\b__security\?:/,
+  },
+  {
+    id: 'api-key-setter',
+    differenceClass: SurfaceDifferenceClass.phase2,
+    reason:
+      'The reference declares an async ApiKeySetter and accepts it for apiKey, but never honours it (client.ts:418 stores a non-string key as null). Writing the type without behaviour would mislead, and implementing it is new behaviour (ruling OM-12).',
+    owner: 'F11 (phase 2)',
+    aspects: [SurfaceDifferenceAspect.export, SurfaceDifferenceAspect.memberType],
+    symbolPattern: /^(Anthropic\.ApiKeySetter|ClientOptions#apiKey)$/,
   },
   {
     id: 'runtime-files',
@@ -176,7 +225,7 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'runtime-shape',
     differenceClass: SurfaceDifferenceClass.fix,
     reason:
-      'The client and runtime files (client, core, internal) differ from the published Stainless 0.85.0 shape that SDK runtime files follow (repo CLAUDE.md), where no earlier rule explains why: after Task 223b, the API key setter (ApiKeySetter, ClientOptions#apiKey).',
+      'The client and runtime files (client, core, internal) differ from the published Stainless 0.85.0 shape that SDK runtime files follow (repo CLAUDE.md), where no earlier rule explains why. After Task 223b and its review (ruling OM-12) no row of Anthropic 0.85.0 is left here; the rule stays as the guard for a new one.',
     owner: 'Task 223',
     modulePattern: /^(client|core\/|internal\/)/,
   },

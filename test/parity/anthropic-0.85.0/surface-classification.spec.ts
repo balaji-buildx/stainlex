@@ -1,0 +1,240 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import ts from 'typescript';
+import { describe, expect, it } from 'vitest';
+
+import { SurfaceDifferenceAspect } from '../enums/surface-difference-aspect.enum.js';
+import type { ISurfaceDifference } from '../interfaces/i-surface-difference.js';
+import { classifySurfaceDifferences } from '../surface-classifier.ts';
+import { surfaceClassificationRules } from './surface-classification.ts';
+
+/** The runtime's `request-options.ts`, which every generated SDK ships. */
+const runtimeRequestOptionsPath = fileURLToPath(
+  new URL(
+    '../../../packages/targets/typescript/runtime/src/internal/request-options.ts',
+    import.meta.url,
+  ),
+);
+
+/** Builds one difference row. */
+function toRow(
+  symbol: string,
+  aspect: SurfaceDifferenceAspect,
+  reference: string | null,
+  generated: string | null,
+): ISurfaceDifference {
+  return { symbol, aspect, reference, generated, module: null };
+}
+
+/** Gives a row declared in a module of the SDK. */
+function inModule(row: ISurfaceDifference, module: string): ISurfaceDifference {
+  return { ...row, module };
+}
+
+/** Gives the id of the rule that classes a row with the Anthropic table, or `null`. */
+function classify(row: ISurfaceDifference): string | null {
+  const [classified] = classifySurfaceDifferences([row], surfaceClassificationRules, {
+    namesWithoutComponent: new Set(),
+    generatedNames: new Set(),
+  });
+  return classified?.ruleId ?? null;
+}
+
+/** Lists the member names of the `RequestOptions` type alias a source file declares. */
+function listRequestOptionsKeys(path: string): string[] {
+  const source = ts.createSourceFile(
+    path,
+    readFileSync(path, 'utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const alias = source.statements.find(
+    (statement): statement is ts.TypeAliasDeclaration =>
+      ts.isTypeAliasDeclaration(statement) && statement.name.text === 'RequestOptions',
+  );
+  const literal = alias?.type;
+  if (literal === undefined || !ts.isTypeLiteralNode(literal)) {
+    throw new Error(`${path} declares no RequestOptions type literal`);
+  }
+  return literal.members.map((member) => member.name?.getText(source) ?? '').sort();
+}
+
+const {
+  resourceSignatures,
+  memberSignatures,
+  member,
+  type,
+  export: exportAspect,
+} = SurfaceDifferenceAspect;
+
+describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
+  it('class a numbered beta method type as the D38 name scope (OM-12), but leave a list method to list-methods', () => {
+    expect(
+      classify(
+        toRow(
+          'beta.models.retrieve',
+          resourceSignatures,
+          '(string, ?Anthropic.Beta.ModelRetrieveParams | null, ?RequestOptions) => APIPromise<BetaModelInfo>',
+          '(string, ?ModelRetrieveParams2 | null, ?RequestOptions) => APIPromise<BetaModelInfo>',
+        ),
+      ),
+    ).toBe('method-name-scope');
+    expect(
+      classify(
+        toRow(
+          'beta.models.list',
+          resourceSignatures,
+          '(?Anthropic.Beta.ModelListParams | null, ?RequestOptions) => PagePromise<BetaModelInfosPage, BetaModelInfo>',
+          '(?ModelListParams2 | null, ?RequestOptions) => APIPromise<ModelListResponse2>',
+        ),
+      ),
+    ).toBe('list-methods');
+  });
+
+  it('class a path-read non-beta params type as the name scope, and release the row once both sides read alike', () => {
+    expect(
+      classify(
+        toRow(
+          'models.retrieve',
+          resourceSignatures,
+          '(string, ?Anthropic.ModelRetrieveParams | null, ?RequestOptions) => APIPromise<ModelInfo>',
+          '(string, ?ModelRetrieveParams | null, ?RequestOptions) => APIPromise<ModelInfo>',
+        ),
+      ),
+    ).toBe('method-name-scope-reading');
+    expect(
+      classify(
+        toRow(
+          'models.retrieve',
+          resourceSignatures,
+          '(string, ?ModelRetrieveParams | null, ?RequestOptions) => APIPromise<ModelInfo>',
+          '(string, ?ModelRetrieveParams | null, ?RequestOptions) => APIPromise<ModelInfo2>',
+        ),
+      ),
+    ).toBe('resource-method-signatures');
+  });
+
+  it('class batches.results by its cause, the hand-written Promise last', () => {
+    const reference =
+      '(string, ?RequestOptions) => Promise<JSONLDecoder<MessageBatchIndividualResponse>>';
+    const withParams =
+      '(string, ?BatchResultsParams | null, ?RequestOptions) => APIPromise<JSONLDecoder<MessageBatchIndividualResponse>>';
+    const withoutParams =
+      '(string, ?RequestOptions) => APIPromise<JSONLDecoder<MessageBatchIndividualResponse>>';
+
+    expect(
+      classify(toRow('messages.batches.results', resourceSignatures, reference, withParams)),
+    ).toBe('results-auth-header-params');
+    expect(
+      classify(toRow('messages.batches.results', resourceSignatures, reference, withoutParams)),
+    ).toBe('results-hand-written');
+    expect(
+      classify(
+        toRow(
+          'beta.messages.batches.results',
+          resourceSignatures,
+          '(string, ?BatchResultsParams, ?RequestOptions) => Promise<JSONLDecoder<BetaMessageBatchIndividualResponse>>',
+          '(string, ?BatchResultsParams2 | null, ?RequestOptions) => APIPromise<JSONLDecoder<BetaMessageBatchIndividualResponse>>',
+        ),
+      ),
+    ).toBe('method-name-scope');
+  });
+
+  it('class the config-named responses, the error type field, the base URL and the typed forms', () => {
+    expect(
+      classify(
+        toRow(
+          'beta.files.upload',
+          resourceSignatures,
+          '(FileUploadParams, ?RequestOptions) => APIPromise<FileMetadata>',
+          '(FileUploadParams, ?RequestOptions) => APIPromise<FileUploadResponse>',
+        ),
+      ),
+    ).toBe('response-model-names');
+    expect(classify(toRow('RateLimitError#type', member, 'readonly property', null))).toBe(
+      'error-type-field',
+    );
+    expect(
+      classify(
+        toRow(
+          'Anthropic#buildURL',
+          memberSignatures,
+          '(string, ?string) => string',
+          '(string) => string',
+        ),
+      ),
+    ).toBe('per-endpoint-base-url');
+    expect(
+      classify(
+        toRow(
+          'APIPromise#catch',
+          memberSignatures,
+          '(?(any) => TResult) => Promise<TResult>',
+          '(?(unknown) => TResult) => Promise<TResult>',
+        ),
+      ),
+    ).toBe('runtime-typed-forms');
+  });
+
+  it('keep requestAPIList a fix for 223a, and a typed-forms row without Object or any a runtime-shape fix', () => {
+    expect(
+      classify(
+        toRow(
+          'BaseAnthropic#requestAPIList',
+          memberSignatures,
+          '(new (...args: ConstructorParameters<typeof Pagination.AbstractPage>) => PageClass) => PagePromise<PageClass, Item>',
+          '(PageConstructor<PageClass>) => PagePromise<PageClass, Item>',
+        ),
+      ),
+    ).toBe('request-api-list-page-constructor');
+    expect(
+      classify(
+        inModule(
+          toRow('Anthropic#getAPIList', memberSignatures, '(string) => Page', '(number) => Page'),
+          'client',
+        ),
+      ),
+    ).toBe('runtime-shape');
+  });
+
+  it("class the runtime's own members, the RequestOptions type while it has __security, and the API key setter (OM-12)", () => {
+    expect(classify(toRow('Anthropic.RequestOptions#__security', member, null, 'property'))).toBe(
+      'runtime-own-members',
+    );
+    expect(
+      classify(
+        toRow(
+          'Anthropic.RequestOptions',
+          type,
+          '{ path?: string }',
+          '{ __security?: X; path?: string }',
+        ),
+      ),
+    ).toBe('request-options-own-keys');
+    expect(
+      classify(
+        inModule(
+          toRow('Anthropic.RequestOptions', type, '{ path?: string }', '{ path?: number }'),
+          'internal/request-options',
+        ),
+      ),
+    ).toBe('runtime-shape');
+    expect(classify(toRow('Anthropic.ApiKeySetter', exportAspect, 'typeAlias', null))).toBe(
+      'api-key-setter',
+    );
+  });
+
+  it('RequestOptions differs from the reference by __security and defaultBaseURL only', () => {
+    const referenceRoot = dirname(createRequire(import.meta.url).resolve('@anthropic-ai/sdk'));
+    const referenceKeys = listRequestOptionsKeys(
+      join(referenceRoot, 'src/internal/request-options.ts'),
+    );
+    const runtimeKeys = listRequestOptionsKeys(runtimeRequestOptionsPath);
+
+    expect(referenceKeys.filter((key) => !runtimeKeys.includes(key))).toEqual(['defaultBaseURL']);
+    expect(runtimeKeys.filter((key) => !referenceKeys.includes(key))).toEqual(['__security']);
+  });
+});
