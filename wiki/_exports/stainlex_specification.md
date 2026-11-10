@@ -5503,12 +5503,17 @@ This is a **type-only break for an SDK generated at M2 when it is regenerated**:
 **Status note, 2026-11-10 (M3 task 223d; OM-10 to OM-12, D86): acceptance 3 met, acceptance 4 re-owned.**
 - **Acceptance 3's structural checklist holds** against `@anthropic-ai/sdk` 0.85.0 (the runtime reference since
   D61): all six rows hold (layout, client, error classes, paging, raw response, per-call options).
-  `surface.check-2-diff` passes with 0 *fix* rows in 1712 classed differences (1021 config input, 691 phase 2;
-  ruling OM-13 re-owned the last 11), so it is due at M2 and must pass. The record is the
+  `surface.check-2-diff` passes with 0 *fix* rows in 1706 classed differences (1021 config input, 685 phase 2;
+  ruling OM-13 re-owned five rows, and its amendment had the page nullability fixed), so it is due at M2 and must
+  pass. The record is the
   [M3 parity report](../07-implementation/phase-1/m3-parity-report-v1.md).
 - **Acceptance 4** ("the last Stainless build of a migrated SDK") is re-owned to phase 2 with `stainlex adopt`,
   as D86 decided. Anthropic's package against a derived config is not a migration. The extractor, diff,
   classifier and cases built in M3 are what phase 2 runs against a migrated SDK.
+- **Writer change, OM-13 amendment (fix round).** A page response field takes `| null` only when its fragment is
+  nullable, or when the scheme does not mark it `required` (the page class stores an absent value as `null` and
+  implements the interface). Before this, every response field was written nullable, so a required `has_more`
+  read `boolean | null`. A regenerated SDK whose scheme marks a field `required` gets a narrower type.
 - **Writer change, integration of tasks 223a and 223c.** A parent resource's namespace leaves a child's
   dual-mode `<Base>Base` out of its re-exports, as the reference's `Beta` namespace does
   (`resources/beta/beta.d.ts`).

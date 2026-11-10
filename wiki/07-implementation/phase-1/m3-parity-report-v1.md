@@ -26,11 +26,11 @@ naming measurement and the streaming params namespace) on top of `m3-close`.
 |---|---|
 | `surface.check-2-classed-list` | passes: no row is unclassed, and the list equals the committed one |
 | `surface.check-2-diff` | **passes**: 0 *fix* rows and all six checklist rows hold. Due at M2 since ruling OM-13, so it must pass and guards the list |
-| Rows | 1712: 1021 config input, 691 phase 2, **0 fix** |
-| `pnpm test:parity` | 9 files, 96 passed, 1 skipped (`wire.models.retrieve.request-id`, needs the real config) |
+| Rows | 1706: 1021 config input, 685 phase 2, **0 fix** |
+| `pnpm test:parity` | 9 files, 105 passed, 1 skipped (`wire.models.retrieve.request-id`, needs the real config) |
 | M3 expected failures | 2 → **1**: only `wire.all-33-methods` is left |
 
-The 1712 rows break down as follows.
+The 1706 rows break down as follows.
 - **Before the 223 lanes:** 1334 rows (task 221: 663 fix, 629 config input, 42 phase 2).
 - **The beta re-exports added rows.** Task 223a's sub-resource re-exports made the `Beta` and
   `Messages.Batches` namespaces comparable. That added about 600 nested-name rows of the causes task 223c
@@ -39,6 +39,9 @@ The 1712 rows break down as follows.
   renaming alias (`type PageResponse<Item> = Pagination.PageResponse<Item>`) as its declaration.
 - **The page body fields are now marked `required`** in the compile config, as the reference declares
   them (derivation log, task 223d). That removed 7 optionality rows.
+- **A page response field is nullable only when its fragment is,** or when the page may lack it
+  (fix round, OM-13 amendment). The writer had forced every response field nullable. The fix removed 6
+  `has_more` rows, and the compile config marks the cursors `nullable` as the reference declares them.
 
 ## 2. Structural checklist (F21 acceptance 3)
 
@@ -65,7 +68,7 @@ condition, no *fix* row, holds too since ruling OM-13, and `surface.check-2-diff
 | Class | Rows |
 |---|---|
 | config input | 1021 |
-| phase 2 | 691 |
+| phase 2 | 685 |
 | fix | 0 |
 
 ### Config input (1021)
@@ -87,7 +90,7 @@ All of these are owned by **the real Stainless config (phase 2, `stainlex adopt`
 | `derived-environments` | 1 | UNCONFIRMED |
 | `messages-create-overloads` | 1 | `Stream<RawMessageStreamEvent>` has no event model to derive from. The row also carries the OM-12 reading |
 
-### Phase 2 (691)
+### Phase 2 (685)
 
 | Rule | Rows | Owner | Cause |
 |---|---|---|---|
@@ -116,12 +119,12 @@ All of these are owned by **the real Stainless config (phase 2, `stainlex adopt`
 
 ### The last 11 rows (ruling OM-13)
 
-After integration, 11 rows had no source for the reference's form and no cheap fix. Ruling OM-13 re-owns
-them to phase 2. Each rule's reason cites OM-13 and the evidence:
+After integration, 11 rows had no source for the reference's form and no cheap fix. Ruling OM-13
+re-owns five of them to phase 2, each rule's reason citing OM-13 and the evidence. OM-13's amendment ruled
+the other 6 (`has_more` written `boolean | null`) a writer bug; it is fixed (§1), and its rule is gone.
 
 | Rule | Rows | Owner | Cause |
 |---|---|---|---|
-| `page-body-field-nullability` | 6 | F13 | `has_more` is `boolean \| null` on the page classes and their response interfaces, because stainlex writes every response field of a scheme nullable. The reference writes `has_more: boolean` |
 | `nullable-model-alias` | 3 | F21 | `BetaIterationsUsage`, a nullable component, is written `… \| null` in its alias, where the reference puts `\| null` at each use. D56 covers only the collapsing `allOf` alias |
 | `input-schema-required-readonly` | 1 | F21 | The reference's `BetaTool.InputSchema#required` also accepts a readonly array. UNCONFIRMED, likely an edit to the reference |
 | `reference-helper-type` | 1 | F37 | `BetaToolResultContentBlockParam`, an `Extract<…>` helper in a generated file. Design §3.1's hand-written rule is by module |
@@ -151,11 +154,38 @@ it yet.
   method's response. That moves every paginated SDK's names, the Cloudflare benchmark included. It needs
   first a D75 evidence row, then its own task.
 
-Several rules in the table classify no rows against Anthropic 0.85.0. They stay as guards.
-- **The *fix* rules:** `pagination-exports`, `runtime-files`, `runtime-shape`, `list-methods`,
-  `resource-method-signatures` and `resource-type-naming`. Any new difference that no cited rule explains
-  falls into one of them and fails the case.
-- **The two Task 222 rules:** `auth-header-params` and `results-auth-header-params` are now empty too.
+Several rules in the table classify no rows against Anthropic 0.85.0. They stay as guards:
+`list-method-unpaged` (checked first), `pagination-exports`, `runtime-files`, `runtime-shape`,
+`list-methods`, `resource-method-signatures` and `resource-type-naming`. Any new difference that no cited
+rule explains falls into one of them and fails the case. The two empty Task 222 rules are deleted.
+
+### How the rules stay narrow (fix round)
+
+A rule may class only what its cause explains, so a regression that a re-baseline would copy into the
+list still lands as *fix*. The classifier gained four conditions (`surface-rule-conditions.ts`):
+- **`causeRewrites`:** both sides must be present and equal once the cause is rewritten away. Examples:
+  the reference's `Anthropic.…` path, the numbered `X2` names, `Object`/`any`, the config-named responses
+  and the stream event model. Used by `method-name-scope`, `method-name-scope-reading`, `results-hand-written`,
+  `runtime-typed-forms`, `messages-create-overloads`, `response-model-names` and the signature
+  alternatives.
+- **`alternatives`:** each measured shape gives its own aspect and side (and rewrites), so an export rule
+  never classes a member or the other side. Used by `batch-params-type-reuse`, `paginated-response-naming`,
+  `response-model-name-uses`, `api-md-name-uses` and `param-form-of-both-sided-model`.
+- **`hasNumberedTwin`:** `method-name-scope-twins` takes a reference-only name only when the generated
+  SDK exports its numbered twin.
+- **`hasEqualVariantCount`:** `undeclared-component-holders` takes a `type` row only when both unions
+  have as many members.
+
+The checklist also fails a reference method the generated SDK lacks, unless that method's own row is
+classed config input or phase 2.
+
+The review's probes are pinned as classifier tests, and each lands as *fix*:
+- a dropped `models.retrieve` params argument;
+- a deleted `Beta.Skills#list`;
+- a missing `BetaMessage` export;
+- a list that stops paging;
+- a typed-forms signature with another change;
+- a holder union that lost a variant.
 
 ## 4. The naming measurement (OM-10, OM-11)
 
@@ -205,7 +235,7 @@ config (OM-11).
 | **223a** | Sub-resource namespaces and class assignments. List params extend the page params. The compile config's three page schemes; a nullable page fragment |
 | **223b** | Five `internal/` runtime modules; `static toFile`, `FilePropertyBag`, `BunFile`, `RequestOptions#method` and inline request shapes; `top-level.ts` always written (AN-M3 1–9) |
 | **223c** | The dual-mode params' mode aliases in their namespace, with `<Base>Base` kept out of the re-exports (AN-M2b 10) |
-| **223d** | The surface harness reads a generic renaming alias as its declaration. Beta's namespace leaves out a child's `<Base>Base`, as the reference's `beta.d.ts` does. The compile config marks the page body fields `required` |
+| **223d** | The surface harness reads a generic renaming alias as its declaration. Beta's namespace leaves out a child's `<Base>Base`, as the reference's `beta.d.ts` does. The compile config marks the page body fields `required`. A page response field is nullable only when its fragment is (OM-13 amendment) |
 
 ## 6. UNCONFIRMED items
 
@@ -213,7 +243,8 @@ Each is labelled in its rule's reason. The list:
 - `nonstreaming-timeout`, `derived-environments`, `results-hand-written` and `reference-helper-type`
   (custom or generated?).
 - `batch-params-type-reuse` and `paginated-response-naming` (no recorded Stainless rule).
-- `page-body-field-nullability` (where Stainless writes a page body field nullable).
+- That a page body field the scheme does not mark `required` stays nullable, because the page class
+  stores an absent value as `null` and implements the response interface (fix round).
 - `nullable-model-alias` (D56's form against the reference).
 - `input-schema-required-readonly`, `resource-namespace-omits-model` and `nested-deprecated-model-alias`
   (one or two instances each).
@@ -227,11 +258,10 @@ Each is labelled in its rule's reason. The list:
 
 | Owner | Rows | What it inherits |
 |---|---|---|
-| **F7** | 569 | First, `paginated-response-naming` (39), the strongest candidate (§3, OM-13). Then the per-resource name scope (OM-12: 388 rows). It changes D38 and `Name/Collision` for every SDK, the Cloudflare benchmark included, so it needs its own design. Also the batch params reuse (100), paginated inferred names and the omitted list body (39), the `X`/`XParam` key (40) and the deprecated alias (2) |
+| **F7** | 569 | First, `paginated-response-naming` (39), the strongest candidate (§3, OM-13). Then the per-resource name scope (OM-12: 388 rows). It changes D38 and `Name/Collision` for every SDK, the Cloudflare benchmark included, so it needs its own design. Also the batch params reuse (100), the `X`/`XParam` key (40) and the deprecated alias (2) |
 | **F21** | 64 | The error `type` field, the per-endpoint base URL, typed forms, own members, the page runtime departures, the nullable-model alias, namespace omissions, the free-form object, `InputSchema#required` (OM-13), and the `path` tag switch (OM-12, no rows) |
 | **F37** | 50 | Hand-written modules and methods, the timeout, `batches.results` and the helper type (OM-13). `stainlex adopt` keeps them |
 | **F11** | 2 | The async `ApiKeySetter` |
-| **F13** | 6 | Page body field nullability (OM-13) |
 | **The real Stainless config (`stainlex adopt`)** | 1021 | Every config input. Once a migrated SDK brings its own `stainless.yml`, these rows should vanish; that is the acceptance 4 reading D86 re-owns |
 
 ## 8. F21 acceptance 4
