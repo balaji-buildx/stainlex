@@ -242,7 +242,7 @@ export class MethodBindingService {
     const { mediaTypeChoiceService } = this.methodParts;
     mediaTypeChoiceService.reportBodyShapes(
       endpoint,
-      requestEncoding === RequestEncoding.binary,
+      requestEncoding === RequestEncoding.binary || requestEncoding === RequestEncoding.ndjson,
       context,
     );
     if (

@@ -179,9 +179,14 @@ paths:
       requestBody:
         content: { application/x-ndjson: { schema: { type: object, properties: { a: { type: string } } } } }
       responses: { '204': { description: ok } }
+  /jsonl:
+    post:
+      requestBody:
+        content: { application/jsonl: { schema: { type: object, properties: { a: { type: string } } } } }
+      responses: { '204': { description: ok } }
 `;
 
-/** The methods every build binds; `/lines` is bound only by the build that checks its refusal. */
+/** The methods every build binds; `/jsonl` is bound only by the build that checks its refusal. */
 const uploadsMethods = [
   '      upload: post /files',
   '      download: get /files/{file_id}/content',
@@ -192,6 +197,7 @@ const uploadsMethods = [
   '      add_logo: post /logos',
   '      read_capture: get /captures/{capture_id}',
   '      put_raw: put /files/raw',
+  '      lines: post /lines',
   '      read_note: get /notes',
   '      write_note: put /notes',
   '      submit_form: post /forms',
@@ -469,9 +475,20 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     );
   });
 
-  it('an ndjson body is still refused, owner F15 (M3)', async () => {
-    const model = await buildModel(['      lines: post /lines']);
+  it('an ndjson body is body: Uploadable sent raw with the x-ndjson Content-Type (CF-TS indexes.ts:210-223)', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const resource = squash(contentOf(files, 'src/resources/files.ts'));
 
+    expect(resource).toContain(
+      'lines(body: Uploadable, options?: RequestOptions): APIPromise<void> {',
+    );
+    expect(resource).toContain(
+      "{ body, ...options, headers: buildHeaders([{ 'Content-Type': 'application/x-ndjson' }, options?.headers]) }",
+    );
+  });
+
+  it('a JSON Lines body that is not NDJSON is still refused, owner F15 (M3)', async () => {
+    const model = await buildModel(['      jsonl: post /jsonl']);
     expect(
       requireShape(
         typeScriptWriter.findUnwritableShapes(model),
@@ -479,7 +496,7 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
       ),
     ).toMatchObject({
       owner: 'F15 (M3)',
-      description: 'method files.lines: request body sent as application/x-ndjson',
+      description: 'method files.jsonl: request body sent as application/jsonl',
     });
   });
 

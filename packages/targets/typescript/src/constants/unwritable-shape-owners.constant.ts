@@ -8,7 +8,7 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
  * Declared once, so every `Unsupported/NotYetWritten` of one kind names the same owner. An owner the
  * plan does not pin (the HTTP verbs, the media types, the layout collisions, the client member
  * collisions, a type nested past `typeNestingLimit`) is the
- * closest feature page's, UNCONFIRMED (D38). Since M2b task 69, an NDJSON request body waits for M3
+ * closest feature page's, UNCONFIRMED (D38). Since M2b task 69, a JSON Lines request body that is not NDJSON waits for M3
  * (M2-Q22), and an `x-stainless-only` conflict between generated targets for phase 2 (MB-5). Since
  * M2b task 73 streaming methods are written; the forms it does not write wait for M3 (UNCONFIRMED,
  * the plan pins no owner for them). A Param form name another type already has (TS-2) waits for

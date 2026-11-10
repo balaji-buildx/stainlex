@@ -14,12 +14,16 @@ export const eventStreamMediaType = 'text/event-stream';
 /** The prefix of every text media type, whose body is a string (MB-3, MB-4). */
 const textMediaTypePrefix = 'text/';
 
+/** The NDJSON media type, whose request body is sent as raw bytes (`RequestEncoding.ndjson`, F15). */
+const ndjsonMediaType = 'application/x-ndjson';
+
 /**
- * The JSON Lines media types, one JSON value per line: refused as request bodies (M2-Q22) and a
- * `jsonl` response kind (MB-1). The one list both directions read.
+ * The JSON Lines media types, one JSON value per line: a `jsonl` response kind (MB-1), and as
+ * request bodies the NDJSON one is sent raw while the others are refused (M2-Q22). The one list both
+ * directions read.
  */
 export const jsonLinesMediaTypes: readonly string[] = [
-  'application/x-ndjson',
+  ndjsonMediaType,
   'application/jsonl',
   'application/x-jsonl',
 ];
@@ -39,7 +43,7 @@ export const fieldRequestEncodings: readonly RequestEncoding[] = [
  *
  * @param mediaType - the chosen media type, or `null` when the endpoint takes no body.
  * @returns `json` for a JSON type, `multipart` and `formUrlEncoded` for the two form types,
- *   `ndjson` for a JSON Lines type, `text` for `text/*`, `binary` for any other type, wildcard ranges
+ *   `ndjson` for `application/x-ndjson` and `jsonl` for the other JSON Lines types, `text` for `text/*`, `binary` for any other type, wildcard ranges
  *   such as `application/` plus a star and the all-types range included (UNCONFIRMED); `null` for no
  *   body. Case and parameters are ignored (`toMediaTypeEssence`).
  */
@@ -57,8 +61,11 @@ export const toRequestEncoding = (mediaType: string | null): RequestEncoding | n
   if (essence === formUrlEncodedMediaType) {
     return RequestEncoding.formUrlEncoded;
   }
-  if (jsonLinesMediaTypes.includes(essence)) {
+  if (essence === ndjsonMediaType) {
     return RequestEncoding.ndjson;
+  }
+  if (jsonLinesMediaTypes.includes(essence)) {
+    return RequestEncoding.jsonl;
   }
   return essence.startsWith(textMediaTypePrefix) ? RequestEncoding.text : RequestEncoding.binary;
 };

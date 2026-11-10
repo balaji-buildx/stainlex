@@ -83,6 +83,25 @@ describe('pagination helper', () => {
     expect(page.hasNextPage()).toBe(true);
   });
 
+  test('a list call takes a promise of options, as a multipart request body is built asynchronously (OA-TS client.ts:2034-2045, AN-TS client.ts:771-781)', async () => {
+    const { client, urls } = pagedClient([firstPage]);
+    const options = Promise.resolve({ query: { limit: 2 } });
+
+    const page = await client.getAPIList<IItem, CursorPage>('/items', CursorPage, options);
+
+    expect(page.getPaginatedItems()).toEqual(firstPage.data);
+    expect(urls[0]).toContain('/items?limit=2');
+  });
+
+  test('a rejected promise of options rejects the list call without sending a request', async () => {
+    const { client, urls } = pagedClient([firstPage]);
+
+    await expect(
+      client.getAPIList<IItem, CursorPage>('/items', CursorPage, Promise.reject(new Error('no body'))),
+    ).rejects.toThrow('no body');
+    expect(urls).toEqual([]);
+  });
+
   test('getNextPage requests the next page with its cursor', async () => {
     const { client, urls } = pagedClient([firstPage, lastPage]);
 

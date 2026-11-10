@@ -38,6 +38,12 @@ const fileValueType: TypeReference = {
   isRecursionCut: false,
 };
 
+/** The encodings whose body is one file parameter sent as raw bytes: binary and NDJSON (MB-3, F15). */
+const fileBodyEncodings: ReadonlyArray<RequestEncoding | null> = [
+  RequestEncoding.binary,
+  RequestEncoding.ndjson,
+];
+
 /** The type of a `text/*` request body's one parameter: a string (MB-3). */
 const stringValueType: TypeReference = {
   kind: TypeReferenceKind.primitive,
@@ -113,10 +119,10 @@ export class BodyParameterService {
   ): IMethodParameters {
     const { requestBody } = endpoint;
     const encoding = toRequestEncoding(requestBody?.mediaType ?? null);
-    if (requestBody === null || encoding === null || encoding === RequestEncoding.ndjson) {
+    if (requestBody === null || encoding === null || encoding === RequestEncoding.jsonl) {
       return this.buildNoBody();
     }
-    if (encoding === RequestEncoding.binary) {
+    if (fileBodyEncodings.includes(encoding)) {
       return this.buildPositionalBody(requestBody, configuredName, fileValueType, true);
     }
     if (encoding === RequestEncoding.text) {

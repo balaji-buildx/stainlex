@@ -20,7 +20,8 @@ export enum UnwritableShapeKind {
   httpMethod = 'httpMethod',
   /**
    * A request body no encoding writes yet. Since M2b (task 69) multipart, form-urlencoded, binary and
-   * text bodies are written, so only an NDJSON body is (M2-Q22).
+   * text bodies are written, and since M5c (task 497) so are NDJSON ones, so only a JSON Lines body
+   * that is not NDJSON (`application/jsonl`, `application/x-jsonl`) is (M2-Q22).
    */
   nonJsonRequestBody = 'nonJsonRequestBody',
   /**

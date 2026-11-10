@@ -175,17 +175,18 @@ export class MethodShapeService {
   }
 
   /**
-   * Lists a request body the writer does not send yet: an NDJSON body (M2-Q22). JSON, multipart,
-   * form-urlencoded, binary and text bodies are written (F15, M2b task 69), and so is every
+   * Lists a request body the writer does not send yet: a JSON Lines body that is not NDJSON
+   * (`application/jsonl`, `application/x-jsonl`; M2-Q22). JSON, multipart, form-urlencoded, binary,
+   * text and NDJSON bodies are written (F15, M2b task 69, task 497), and so is every
    * response: JSON, binary and text ones (task 69), and event-stream and JSON Lines ones, as streams
    * or, when the method's streaming skips TypeScript, as an unread binary `Response` (task 73).
    *
    * @remarks
-   * Without this, an NDJSON body would be written with no body parameter: code that compiles and
+   * Without this, such a body would be written with no body parameter: code that compiles and
    * cannot work (P1).
    */
   private listBodyShapes(method: IMethodModel, shape: MethodShapeFactory): IUnwritableShape[] {
-    return method.requestEncoding === RequestEncoding.ndjson
+    return method.requestEncoding === RequestEncoding.jsonl
       ? [
           shape(
             UnwritableShapeKind.nonJsonRequestBody,

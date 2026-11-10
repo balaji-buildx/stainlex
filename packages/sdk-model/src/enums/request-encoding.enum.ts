@@ -20,8 +20,14 @@ export enum RequestEncoding {
   /** A `text/*` body: one positional `string` body parameter (MB-3). */
   text = 'text',
   /**
-   * `application/x-ndjson`, `application/jsonl` or `application/x-jsonl`: refused by the writer until
-   * M3 (M2-Q22).
+   * `application/x-ndjson`: one positional body parameter holding a file, sent as raw bytes under
+   * the declared media type, like `binary` (CF-TS `vectorize/indexes/indexes.ts:210-223` via R5 �1;
+   * the Python and Go forms are not decided).
    */
   ndjson = 'ndjson',
+  /**
+   * `application/jsonl` or `application/x-jsonl`: refused by the writer, because no source shows how
+   * Stainless sends them (UNCONFIRMED; M2-Q22).
+   */
+  jsonl = 'jsonl',
 }

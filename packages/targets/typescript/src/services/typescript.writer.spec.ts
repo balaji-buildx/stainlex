@@ -590,18 +590,18 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
-  it('lists an NDJSON request body rather than writing the method without it (M2-Q22)', () => {
-    const ndjsonModel = withMethods((method) => ({
+  it('lists a JSON Lines request body rather than writing the method without it (M2-Q22)', () => {
+    const jsonlModel = withMethods((method) => ({
       ...method,
-      requestMediaType: method.name === 'create' ? 'application/x-ndjson' : null,
-      requestEncoding: method.name === 'create' ? RequestEncoding.ndjson : null,
+      requestMediaType: method.name === 'create' ? 'application/jsonl' : null,
+      requestEncoding: method.name === 'create' ? RequestEncoding.jsonl : null,
     }));
 
-    expect(findShapes(ndjsonModel)).toEqual([
+    expect(findShapes(jsonlModel)).toEqual([
       expect.objectContaining({
         kind: UnwritableShapeKind.nonJsonRequestBody,
         owner: 'F15 (M3)',
-        description: 'method accounts.create: request body sent as application/x-ndjson',
+        description: 'method accounts.create: request body sent as application/jsonl',
       }),
     ]);
   });
@@ -646,8 +646,8 @@ describe('TypeScriptWriter', () => {
   it('lists a non-JSON body and a cookie parameter of one method, each once', () => {
     const cookieAndMultipartModel = withMethods((method) => ({
       ...method,
-      requestMediaType: method.name === 'create' ? 'application/x-ndjson' : null,
-      requestEncoding: method.name === 'create' ? RequestEncoding.ndjson : null,
+      requestMediaType: method.name === 'create' ? 'application/jsonl' : null,
+      requestEncoding: method.name === 'create' ? RequestEncoding.jsonl : null,
       parameters: method.parameters.map((parameter) => ({
         ...parameter,
         location: parameter.isPositional ? parameter.location : ParameterLocation.cookie,

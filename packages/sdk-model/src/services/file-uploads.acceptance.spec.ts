@@ -282,6 +282,11 @@ paths:
       requestBody:
         content: { application/x-ndjson: { schema: { type: object, properties: { a: { type: string } } } } }
       responses: { '200': { description: ok, content: { application/x-ndjson: { schema: { type: object } } } } }
+  /jsonl:
+    post:
+      requestBody:
+        content: { application/jsonl: { schema: { type: object, properties: { a: { type: string } } } } }
+      responses: { '204': { description: ok } }
   /notes:
     put:
       requestBody:
@@ -324,6 +329,7 @@ resources:
       mixed: get /mixed
       stream: { endpoint: get /stream, streaming: { param_discriminator: null } }
       lines: post /lines
+      jsonl: post /jsonl
       notes: put /notes
       anything: post /anything
       bare: post /bare
@@ -359,14 +365,31 @@ describe('the other request encodings and response kinds (F15, fix round 1)', ()
     expect(requireMethod(model, 'stream').responseKind).toBe(ResponseKind.sse);
   });
 
-  it('application/x-ndjson is an ndjson request with no body parameter and a jsonl response', async () => {
+  it('application/x-ndjson is an ndjson request with one required file body parameter and a jsonl response', async () => {
     const { model } = await buildInlineSdkModel(encodingsSpec, encodingsConfig);
 
     expect(requireMethod(model, 'lines')).toMatchObject({
       requestEncoding: RequestEncoding.ndjson,
+      bodyParameterName: 'body',
+      parameters: [
+        {
+          name: 'body',
+          isRequired: true,
+          isPositional: true,
+          type: { kind: TypeReferenceKind.primitive, primitive: PrimitiveKind.file },
+        },
+      ],
+      responseKind: ResponseKind.jsonl,
+    });
+  });
+
+  it('application/jsonl is a jsonl request with no body parameter', async () => {
+    const { model } = await buildInlineSdkModel(encodingsSpec, encodingsConfig);
+
+    expect(requireMethod(model, 'jsonl')).toMatchObject({
+      requestEncoding: RequestEncoding.jsonl,
       parameters: [],
       bodyParameterName: null,
-      responseKind: ResponseKind.jsonl,
     });
   });
 

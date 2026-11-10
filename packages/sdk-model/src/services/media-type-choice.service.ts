@@ -129,11 +129,11 @@ export class MediaTypeChoiceService {
 
   /**
    * Raises the Notes about a method's bodies (F15): `Method/FormUrlEncodedBody` on a form-urlencoded
-   * body, `Method/OptionalBinaryRequestBody` on an optional binary body (made required by
+   * body, `Method/OptionalBinaryRequestBody` on an optional binary or NDJSON body (made required by
    * `BodyParameterService`), and the response Notes of `reportResponseShape`.
    *
    * @param endpoint - the endpoint the method is bound to.
-   * @param isBinaryBody - whether the request body travels as `RequestEncoding.binary`.
+   * @param isBinaryBody - whether the request body travels as `RequestEncoding.binary` or `ndjson`.
    * @param context - the spec, the collector and the findings already raised.
    */
   reportBodyShapes(endpoint: IEndpoint, isBinaryBody: boolean, context: ISpecContext): void {
