@@ -8,6 +8,7 @@ import type { ISurfaceClassificationRule } from './interfaces/i-surface-classifi
 import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';
 import {
   hasEqualVariantCount,
+  isClassedLikeReusedTypeMember,
   isClassedLikeTwin,
   isSameOnceRewritten,
   toRowKey,
@@ -164,6 +165,12 @@ function listCauseConditions(
       isGiven: rule.twinWithoutSegment !== undefined,
       holds: (): boolean =>
         isClassedLikeTwin(difference, rule.twinWithoutSegment ?? '', rule.id, classedRows),
+    },
+    {
+      isGiven: rule.reusedTypeTwin !== undefined,
+      holds: (): boolean =>
+        rule.reusedTypeTwin !== undefined &&
+        isClassedLikeReusedTypeMember(difference, rule.reusedTypeTwin, rule.id, classedRows),
     },
   ];
 }

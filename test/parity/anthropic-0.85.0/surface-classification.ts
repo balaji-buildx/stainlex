@@ -296,7 +296,7 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'param-form-of-both-sided-model',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:
-      'A declared model used on both sides of the wire is written twice, X and XParam (TS-2, OD-6, from Cloudflare pairs such as EveryoneRule and EveryoneRuleParam), but Anthropic writes Model, Base64PDFSource and the *ErrorCode enums once on both sides. Which key or rule produces the pair is UNCONFIRMED (TypeScript output observed: "A model used in requests and responses"), so no rule fits both SDKs yet (Task 223c). Widened to BetaRequestDocumentBlock#source, which names BetaBase64PDFSourceParam (Task 223d). Beta rows by their non-Beta twin (ruling ON-30): a Beta row whose twin, the same symbol without the Beta segment, this rule classes in the same run, with the same difference once the segment is removed; for example Anthropic.Beta.MessageCountTokensParams#model, Model against ModelParam, beside Anthropic.MessageCountTokensParams#model, measured on 2026-11-11 (Task 492).',
+      'A declared model used on both sides of the wire is written twice, X and XParam (TS-2, OD-6, from Cloudflare pairs such as EveryoneRule and EveryoneRuleParam), but Anthropic writes Model, Base64PDFSource and the *ErrorCode enums once on both sides. Which key or rule produces the pair is UNCONFIRMED (TypeScript output observed: "A model used in requests and responses"), so no rule fits both SDKs yet (Task 223c). Widened to BetaRequestDocumentBlock#source, which names BetaBase64PDFSourceParam (Task 223d). Beta rows by their non-Beta twin (ruling ON-30): a Beta row whose twin, the same symbol without the Beta segment, this rule classes in the same run, with the same difference once the segment is removed; for example Anthropic.Beta.MessageCountTokensParams#model, Model against ModelParam, beside Anthropic.MessageCountTokensParams#model, measured on 2026-11-11 (Task 492). A member of a container the reference replaces by a reused type takes the class of the reused type member of the same name, when the difference is the same (ruling ON-32): the reuse is read from the rows of batch-params-type-reuse, for example Anthropic.Beta.Messages.BatchCreateParams.Request.Params#model beside Anthropic.MessageCreateParams.MessageCreateParamsNonStreaming#model, measured on 2026-11-11 (Task 492).',
     owner: 'F7 (phase 2)',
     alternatives: [
       {
@@ -314,6 +314,11 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
         aspects: [SurfaceDifferenceAspect.memberType],
         side: SurfaceDifferenceSide.both,
         twinWithoutSegment: 'Beta',
+      },
+      {
+        aspects: [SurfaceDifferenceAspect.memberType],
+        side: SurfaceDifferenceSide.both,
+        reusedTypeTwin: { reuseRuleId: 'batch-params-type-reuse', segment: 'Beta' },
       },
     ],
   },

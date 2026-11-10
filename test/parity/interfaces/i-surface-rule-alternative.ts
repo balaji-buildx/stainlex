@@ -1,5 +1,6 @@
 import type { SurfaceDifferenceAspect } from '../enums/surface-difference-aspect.enum.js';
 import type { SurfaceDifferenceSide } from '../enums/surface-difference-side.enum.js';
+import type { ISurfaceReusedTypeTwin } from './i-surface-reused-type-twin.js';
 import type { ISurfaceTextRewrite } from './i-surface-text-rewrite.js';
 
 /**
@@ -31,6 +32,13 @@ export interface ISurfaceRuleAlternative {
    * removed from both: the cause was measured on the twin, and the row carries the same difference.
    */
   twinWithoutSegment?: string;
+  /**
+   * Holds when the reference reuses a type in place of the row's container (the container, its
+   * segment removed, is what a reuse rule's row reads where the reference reads the reused type),
+   * and the reused type's member of the same name is a row this same rule classes, with the same
+   * difference (ruling ON-32).
+   */
+  reusedTypeTwin?: ISurfaceReusedTypeTwin;
   /** The rewrites after which this shape's two sides must be equal (see the rule's). */
   causeRewrites?: readonly ISurfaceTextRewrite[];
 }

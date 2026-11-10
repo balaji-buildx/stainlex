@@ -2091,6 +2091,27 @@ for them. The rule is stainlex's own, UNCONFIRMED against Stainless.
 
 **2026-11-10 (M5 task 493): paginated response naming built (TypeScript).** The R4 evidence above is honoured. A paginated method declares no list body: an inline item takes the method's inferred response name (`SkillListResponse`) with its nested objects under it (`SkillListResponse.Source`), and a declared-model item keeps its model. The page alias is the plural of the item name, then the page class (`SkillListResponsesPageCursor`, `ModelInfosPage`, `DisputeV2sCursorPage`, `BGPPrefixesSinglePage`). Against Anthropic 0.85.0 the 39 `paginated-response-naming` rows close: 37 leave the list and 2 (`FileListResponse`) move to `response-model-name-uses`, the real config's `FileMetadata` giving that name. The exception cases stay provisional, and the Cloudflare benchmark has no name expectation to update. **Correction (fix round 1):** the page-class rule rests on three SDKs (AN, LI, CF), not the four R4 §3 lists. OpenAI is an observed exception: its pinned source (cf810ed5) ends the alias in `Page` whatever the class (`audit-logs.ts:38` `AuditLogListResponsesPage = ConversationCursorPage<...>`, `batches.ts:56` `BatchesPage = CursorPage<Batch>`); the cause (a config option or the generator vintage) is UNCONFIRMED, and stainlex follows the three SDKs that agree.
 
+**2026-11-11 (M5 task 492, D38 amended by ON-24): the per-resource method-name scope built.** An inferred
+method type name (params, response, stream event and split params) must be free only in its method's two
+resource families: its resource's parent's family and its resource's own. A method of `$client` is in the
+root family only. Otherwise the name gets the numbered fallback `<name><n>` from 2, as before. These stay
+SDK-wide: declared model names, normalizer V2 shared names and the nested-type ruling. Numbering within a
+family is UNCONFIRMED (D38). See the
+[M5c design](../07-implementation/phase-2/m5c-method-scope-design-v1.md). In the AN parity derivation,
+Beta's ten numbered names lose their number.
+
+- **Known limitation (Task 493 review M1; ruling ON-32, option C).**
+  - **What happens.** A paginated method whose item is a declared model declares no list body
+    (`findDeclaredResponseType`). The SDK model still claims its `<Method>Response` name in the method's
+    families, because names are claimed when methods are bound and pagination is decided after every
+    binding.
+  - **Effect.** A later inferred name of the same family could be numbered against a type that is never
+    written.
+  - **Measured.** On 2026-11-11 the effect was 0. The AN compile derivation has 2 such names and 0
+    method-level `Name/Collision` findings on them. The CF benchmark lint config has none.
+  - **Fixed in the writer.** The TypeScript writer's naming-override clash check skips these names.
+  - **Fixing the SDK model** would mean deciding pagination at binding. That is left for a measured case.
+
 <!-- source: 02-spec/f08-openapi-extensions.md -->
 
 ## F8 — `x-stainless-*` OpenAPI extensions

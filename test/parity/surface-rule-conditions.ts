@@ -1,6 +1,7 @@
 import { SurfaceDifferenceAspect } from './enums/surface-difference-aspect.enum.js';
 import type { IClassifiedSurfaceDifference } from './interfaces/i-classified-surface-difference.js';
 import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';
+import type { ISurfaceReusedTypeTwin } from './interfaces/i-surface-reused-type-twin.js';
 import type { ISurfaceTextRewrite } from './interfaces/i-surface-text-rewrite.js';
 
 /** The brackets that open a nested type, inside which a `|` is not a top-level union bar. */
@@ -60,6 +61,45 @@ export function isClassedLikeTwin(
     twin?.ruleId === ruleId &&
     twin.reference === removeSegment(difference.reference) &&
     twin.generated === removeSegment(difference.generated)
+  );
+}
+
+/**
+ * Says whether a member row is classed like the same member of a type the reference reuses in
+ * place of the row's container (ruling ON-32): with the segment removed, the container is what a
+ * reuse rule's row reads on the generated side, that row's reference reads the reused type, and
+ * the reused type's member of the same name is a row the given rule classes, with the same values
+ * once the segment is removed from this row's.
+ *
+ * @param difference - the member row.
+ * @param reuse - the reuse rule and the segment to remove.
+ * @param ruleId - the rule the reused type's member must be classed by.
+ * @param classedRows - the run's rows as classed without twin conditions, by {@link toRowKey}.
+ * @returns `true` when the reused type's member carries the same difference under the same rule.
+ */
+export function isClassedLikeReusedTypeMember(
+  difference: ISurfaceDifference,
+  reuse: ISurfaceReusedTypeTwin,
+  ruleId: string,
+  classedRows: ReadonlyMap<string, IClassifiedSurfaceDifference>,
+): boolean {
+  const removeSegment = (text: string | null): string | null =>
+    text?.replaceAll(`.${reuse.segment}.`, '.') ?? null;
+  const [container = '', member] = difference.symbol.split('#');
+  const reusingRow = [...classedRows.values()].find(
+    (row) =>
+      row.ruleId === reuse.reuseRuleId &&
+      row.aspect === SurfaceDifferenceAspect.memberType &&
+      row.generated === removeSegment(container),
+  );
+  const counterpart =
+    reusingRow?.reference === null || reusingRow === undefined || member === undefined
+      ? undefined
+      : classedRows.get(toRowKey(`${reusingRow.reference}#${member}`, difference.aspect));
+  return (
+    counterpart?.ruleId === ruleId &&
+    counterpart.reference === removeSegment(difference.reference) &&
+    counterpart.generated === removeSegment(difference.generated)
   );
 }
 

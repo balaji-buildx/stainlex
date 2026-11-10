@@ -49,6 +49,21 @@ function classify(row: ISurfaceDifference): string | null {
   return classified?.ruleId ?? null;
 }
 
+/**
+ * Gives the id of the rule that classes each of several rows classed together, so a twin or a
+ * reuse row can be read, or `null`.
+ *
+ * @param rows - the differences.
+ * @returns one rule id per row.
+ */
+function classifyRows(rows: readonly ISurfaceDifference[]): Array<string | null> {
+  return classifySurfaceDifferences(rows, surfaceClassificationRules, {
+    namesWithoutComponent: new Set(),
+    generatedNames: new Set(),
+    undeclaredComponentCopies: { roots: new Set(), holders: new Set() },
+  }).map(({ ruleId }) => ruleId);
+}
+
 /** Lists the member names of the `RequestOptions` type alias a source file declares. */
 function listRequestOptionsKeys(path: string): string[] {
   const source = ts.createSourceFile(
@@ -463,12 +478,6 @@ describe('the Anthropic 0.85.0 classification rules of Task 492 (ruling ON-28)',
 });
 
 describe('the Anthropic 0.85.0 classification rules of Task 492 (ruling ON-30)', () => {
-  const classifyRows = (rows: readonly ISurfaceDifference[]): Array<string | null> =>
-    classifySurfaceDifferences(rows, surfaceClassificationRules, {
-      namesWithoutComponent: new Set(),
-      generatedNames: new Set(),
-      undeclaredComponentCopies: { roots: new Set(), holders: new Set() },
-    }).map(({ ruleId }) => ruleId);
   const twinModel = toRow(
     'Anthropic.MessageCountTokensParams#model',
     memberType,
@@ -520,6 +529,52 @@ describe('the Anthropic 0.85.0 classification rules of Task 492 (ruling ON-30)',
       classify(
         inModule({ ...pathRead, reference: 'OtherParams' }, 'resources/beta/messages/batches'),
       ),
+    ).toBe('resource-type-naming');
+  });
+});
+
+describe('the Anthropic 0.85.0 classification rules of Task 492 (ruling ON-32)', () => {
+  const reuseRow = toRow(
+    'Anthropic.Messages.BatchCreateParams.Request#params',
+    memberType,
+    'Anthropic.MessageCreateParams.MessageCreateParamsNonStreaming',
+    'Anthropic.Messages.BatchCreateParams.Request.Params',
+  );
+  const reusedMember = toRow(
+    'Anthropic.MessageCreateParams.MessageCreateParamsNonStreaming#model',
+    memberType,
+    'Model',
+    'ModelParam',
+  );
+  const betaMember = inModule(
+    toRow(
+      'Anthropic.Beta.Messages.BatchCreateParams.Request.Params#model',
+      memberType,
+      'Model',
+      'ModelParam',
+    ),
+    'resources/beta/messages/batches',
+  );
+
+  it("class a member of a reused container by the reused type's member of the same name, with the same difference", () => {
+    expect(classifyRows([reuseRow, reusedMember, betaMember])).toEqual([
+      'batch-params-type-reuse',
+      'param-form-of-both-sided-model',
+      'param-form-of-both-sided-model',
+    ]);
+  });
+
+  it('leave it a fix with no recorded reuse, another member name or another difference', () => {
+    expect(classifyRows([reusedMember, betaMember])[1]).toBe('resource-type-naming');
+    expect(
+      classifyRows([
+        reuseRow,
+        reusedMember,
+        { ...betaMember, symbol: 'Anthropic.Beta.Messages.BatchCreateParams.Request.Params#tools' },
+      ])[2],
+    ).toBe('resource-type-naming');
+    expect(
+      classifyRows([reuseRow, reusedMember, { ...betaMember, reference: 'Model | string' }])[2],
     ).toBe('resource-type-naming');
   });
 });
