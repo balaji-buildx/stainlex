@@ -114,6 +114,18 @@ natively. This feature is the Python target writer: it turns the SDK model into 
    use uv.
 5. `pyright` and `mypy` report no errors on the generated package.
 
+**Note, 2026-11-10 (task 311, open list update).** The [observed-output page, section 15](../03-stainless-reference/python-output-observed-v1-2.md)
+reads openai-python (surface only, provenance rule applied). It settles part of what was open here:
+
+- **Webhooks.** `webhooks.unwrap(payload, headers, secret=)` and `verify_signature(..., tolerance=300)` are plain methods on a
+  lazily built `webhooks` resource. The failure type derives from `ValueError`, and openai-python has no `standardwebhooks`
+  extra. The config keys that name the methods, and the extra's presence in a stock SDK, stay **UNCONFIRMED**.
+- **WebSockets.** A `connect(model=..., extra_query=, extra_headers=, websocket_connection_options=)` call returns a context
+  manager over a connection with `recv`, `recv_bytes`, `send`, `close` and `parse_event`, backed by the `websockets`
+  library in a feature-named extra. No evidence for reconnect behaviour or for a path-parameter WebSocket.
+- **Environments.** No evidence for named environments in any of four Python references. The `environment="sandbox"`
+  argument in the table above rests on the config docs alone.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),

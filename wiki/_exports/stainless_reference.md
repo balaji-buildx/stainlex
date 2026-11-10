@@ -2694,6 +2694,149 @@ appears in I. A's README is a short customer page (installation, getting started
 since A's docs live elsewhere. The stock timeout text says one minute, and A's constant is ten, so the template reads the
 constant (`A _constants.py:8@40155da`).
 
+---
+
+### 15. Addendum, 2026-11-10: webhooks, WebSockets and environments from openai-python (task 311)
+
+Topic 10 says none of A, I and O has webhook or WebSocket code, and topic 3 says no `environments` mapping exists. This
+section adds a fourth, **surface-only** reference, openai-python (key **P**), per
+[D103](../06-decisions/decision-log-phase-2.md) item 1 and the [reference SDK list](reference-sdks-v1.md). It claims no
+output parity. P is heavily customised, so each construct below is admitted only through the provenance rule (M4 design
+§3.4 and its 2026-11-10 note). Short identifiers are quoted and behaviour is paraphrased. Cites are `path:line@sha7` under
+`src/openai/`. Reads were pinned, read-only, over the GitHub contents API.
+
+**Pins.** `03b3ec4` is v2.54.0 (2026-08-11). `5e36cd3` is v2.53.0 (2026-08-03). `a825874` is v1.99.1.
+
+#### 15.1 Why two release pins: the banner change
+
+Every generated file this section needs carries, in v2.54.0, a banner naming **Castiron**, not Stainless
+(`resources/webhooks/webhooks.py:1@03b3ec4`, `_client.py:1@03b3ec4`, `types/webhooks/__init__.py:1@03b3ec4`). Read
+literally, the rule rejects them. A human PR dated 2026-08-10 (`ea17fda`, "update generated-file header attribution to
+Castiron") rewrote the header line only. A diff of `webhooks.py`, `_client.py` and `types/webhooks/unwrap_webhook_event.py`
+between `5e36cd3` and `03b3ec4` shows line 1 as the **only** difference. v2.53.0 is a release before the 2026-08-12 switch
+and its files carry the Stainless banner (`resources/webhooks/webhooks.py:1@5e36cd3`). So:
+
+- Webhook and client constructs are cited at **`5e36cd3`**, where banner and release both pass. The webhook module body is
+  also identical, apart from relative import depth, in v1.99.1 (`resources/webhooks.py@a825874`, Stainless banner), so it has
+  been stable since the feature arrived.
+- The WebSocket file is cited at **`03b3ec4`**, because its banner is still Stainless there
+  (`resources/beta/realtime/realtime.py:1@03b3ec4`).
+- **UNCONFIRMED:** whether Castiron emits the same output as Stainless for new input. Nothing here is evidence about
+  Castiron.
+
+#### 15.2 Webhooks (`unwrap` and `verify_signature`)
+
+Provenance: `resources/webhooks/webhooks.py` is bannered. The history of both its old path (`resources/webhooks.py`) and its
+new one lists only `stainless-app[bot]` commits (`156d518`, `18e0b36`) apart from the header PR. The path moved in `156d518`,
+so the listing may stop short of the file's first commit. **Counts as evidence, with that caveat.** `get_required_header` is
+a bannerless tier 2 helper whose body is **identical** in isaacus (`_utils/_utils.py:372@12b6674`), OneBusAway (`:384@b90fe1f`)
+and P (`_utils/_utils.py:388@5e36cd3`), so it counts under the carry-over rule.
+
+**Surface** (`resources/webhooks/webhooks.py@5e36cd3`):
+
+- `Webhooks(SyncAPIResource)` and `AsyncWebhooks(AsyncAPIResource)` hold two methods each, `unwrap` (`:23`, `:119`) and
+  `verify_signature` (`:44`, `:141`). The client exposes them as a cached property `webhooks` that imports the resource
+  inside the method (`_client.py:365-368@5e36cd3`, async `:971`). Every method is a plain `def`, even on the async class,
+  because nothing does I/O.
+- `unwrap(payload, headers, *, secret=None)` takes `str | bytes` and `HeadersLike`. It falls back to the client's
+  `webhook_secret`, calls `verify_signature`, then builds the event with `construct_type` (no validation) from
+  `json.loads` and returns the `UnwrapWebhookEvent` alias (`:23-42`). The async twin decodes bytes first (`:132`).
+- `verify_signature(payload, headers, *, secret=None, tolerance=300)` returns `None` and raises on failure (`:44-115`).
+  Order of checks: secret fallback; a plain `ValueError` naming the env var, the client argument and the call argument when
+  no secret exists (`:63-67`); three required headers `webhook-signature`, `webhook-timestamp` and `webhook-id` (`:69-71`);
+  an integer timestamp; a replay window in both directions, "too old" and "too new" (`:79-85`); the signature header split
+  on spaces with a leading `v1,` stripped and unprefixed values kept (`:90-95`); a secret starting `whsec_` is
+  base64-decoded and any other secret is used as UTF-8 bytes (`:98-101`); the signed text is `<id>.<timestamp>.<body>`;
+  HMAC-SHA256, base64, compared with `hmac.compare_digest` against **any** listed signature (`:106-115`).
+- The failure type is `InvalidWebhookSignatureError(ValueError)` (`_exceptions.py:190@5e36cd3`, bannered). It is not a
+  subclass of the package's API error. A bad timestamp, a stale timestamp and a mismatch all raise it. Messages are fixed
+  strings.
+- **Config.** `webhook_secret` defaults to `None`, then reads `OPENAI_WEBHOOK_SECRET` (`_client.py:136,243-245@5e36cd3`), and
+  `copy()` carries it (`:663`). The same lines exist, bannered, in v1.99.1 (`_client.py:98,143-145@a825874`). The name
+  follows the `<PKG>_API_KEY` pattern of topic 3. Whether the variable name is configurable is UNCONFIRMED.
+- **Event type** (`types/webhooks/unwrap_webhook_event.py@5e36cd3`, bannered): `Annotated[Union[...],
+  PropertyInfo(discriminator="type")]` over 16 per-event models, one file each under `types/webhooks/`, re-exported from
+  the package `__init__`. Union members are in alphabetical order.
+- **No extra.** The signature check is hand-written with the standard library, and `pyproject.toml` has no
+  `standardwebhooks` dependency or extra. Its only extra is `realtime` (`pyproject.toml:54@5e36cd3`). F22 describes a webhooks
+  extra seen in lithic-python, so a stock SDK may or may not carry one: UNCONFIRMED, and P is evidence for "no extra".
+
+**No evidence** for: the config keys that name the unwrap and verify methods; the output when the spec declares no
+webhooks; header names other than the trio above, which are OpenAI's and not necessarily Stainless's default; a verify-only
+method without `unwrap`.
+
+#### 15.3 WebSockets (the Realtime connection)
+
+Provenance: `resources/beta/realtime/realtime.py` has the Stainless banner at v2.54.0. Line-level check (R4): the file's
+first commit is `5fdba48` (2024-12-17, `stainless-app[bot]`, "add Realtime API support"). Three later edits are **human**
+and do not count: the Azure branch (`5481c2e`, `c98d740`), the callable `api_key` refresh (`25d16be`) and the HTTPX2 URL
+helper (`e1925e9`, 2026-07-21). A diff of the file at `0843a11` (bot) against `03b3ec4` shows only the two
+`_refresh_api_key` calls and `normalize_httpx_url` in place of `httpx.URL`, so everything below is bot-era output.
+`resources/realtime/realtime.py` (the GA file) is Castiron-bannered at v2.54.0 and was not read at a pre-switch pin, so it
+is not used. `lib/_realtime.py` has no banner and exists only in P: **no evidence**. The connection-options TypedDict is
+also Castiron-bannered, so only the option names that the bannered file passes through are noted.
+
+**Shape** (`resources/beta/realtime/realtime.py@03b3ec4`). Line cites for entering, URL and headers are the async manager;
+the sync manager mirrors it from `:526`.
+
+- **Entry point.** `Realtime.connect(*, model, extra_query={}, extra_headers={}, websocket_connection_options={})`
+  (`:94-120`) is a plain `def` that returns a **connection manager** and does not connect. Async twin at `:150`. `connect`
+  belongs to a resource class, not to the client.
+- **Manager** (`RealtimeConnectionManager` `:490`, `AsyncRealtimeConnectionManager` `:307`): holds the client, the three
+  arguments and the model. It is a context manager (`__enter__`/`__exit__`, async `__aenter__`/`__aexit__`), and
+  `enter = __enter__` (`:578`) is the form without `with`. The docstring warns the caller to call `.close()` in that form.
+  Entering imports the third-party `websockets` library lazily and, when the import fails, raises the package's base error
+  telling the user to install the `realtime` extra (`:343-358`).
+- **URL.** Base is the client's `websocket_base_url` when set, otherwise the HTTP base URL with its scheme changed to `wss`.
+  `/realtime` is then appended to the trimmed path (`_prepare_url`, `:397-404`). The query is the base URL's own query, then
+  `model`, then `extra_query` (`:365-373`).
+- **Headers.** The client's auth headers plus a fixed beta header (`OpenAI-Beta: realtime=v1`), merged under the caller's
+  `extra_headers`, and the client's user agent as `user_agent_header`. `websocket_connection_options` is spread last into
+  the `connect` call (`:381-391`). No 401 replay or retry appears, which matches the design's "no source" for it.
+- **Connection** (`RealtimeConnection` `:413`, async `:230`): iteration loops `recv` until a clean close (`:252-263`).
+  `recv()` parses and `recv_bytes()` returns raw bytes (`:265-283`). `send(event)` takes a model or a TypedDict: a model
+  goes through `to_json` with API names and without defaults, a TypedDict through the transform helper and `json.dumps`
+  (`:285-291`). `close(*, code=1000, reason="")` (`:293`). `parse_event(data)` builds the event union with
+  `construct_type_unchecked`, so nothing is validated (`:296-305`).
+- **Event helpers.** The connection carries one attribute per client-event family (`session`, `response`,
+  `input_audio_buffer`, `conversation` with an `item` sub-resource, `output_audio_buffer`, `transcription_session`). Each
+  is a small class whose methods wrap `send` with a typed event (`:601-843`), and an optional `event_id` is
+  `str | NotGiven`. Sync and async variants are separate classes. Event types are `RealtimeClientEvent` and
+  `RealtimeServerEvent` plus `Param` forms under `types/beta/realtime/`.
+- **Extra.** `realtime = ["websockets >= 13, < 16"]` (`pyproject.toml:54@5e36cd3`), named after the feature.
+- **Model is a query parameter**, not a path parameter, so this gives no evidence for `webSocketPathParameter` (design §3.4
+  keeps that row re-owned).
+
+**No evidence** for: how a WebSocket method is named when it is generated from a spec outside this one `beta` resource;
+reconnect, ping or backoff (the file has none); how several WebSocket endpoints in one SDK are named; what the
+`websockets_extra_name` option changes beyond the extra's name (UNCONFIRMED).
+
+#### 15.4 Multiple environments
+
+P has **no `environments` mapping and no `environment=` constructor argument**. `OpenAI.__init__` takes `base_url` and
+`websocket_base_url`. The base URL resolves from a provider-runtime override (a customer feature), then `base_url`, then
+`OPENAI_BASE_URL`, then the literal production URL (`_client.py:249-254@5e36cd3`). `websocket_base_url` is stored as given
+(`:247`), and `copy()` takes both (`:660-664`). The same three-step fallback, without the provider branch, is bannered in
+v1.99.1 (`_client.py:149-152@a825874`). This is the single-environment shape already seen in A, I and O (topic 3). One
+addition: a WebSocket base URL is a **second, independent override** beside the HTTP one, and only the WebSocket manager
+reads it.
+
+**No evidence** for named environments: an `environments:` setting, an `environment=` argument, a per-environment env
+var, a default environment, or an error for an unknown environment name. Topic 3's "no `environments` mapping appears in any
+repo" now holds for four repositories.
+
+#### 15.5 What this settles
+
+| Item | After this addendum |
+|---|---|
+| Webhook `unwrap` and `verify_signature` | Found in P (surface only): hand-written HMAC check, `ValueError` subclass, no extra. Config keys and naming: no evidence |
+| WebSocket client | Found in P at the Stainless-bannered beta file, bot-era lines: manager, connection, per-family event helpers |
+| Named environments | No evidence in four repositories |
+| Castiron-era output | Not read. UNCONFIRMED |
+
+UNCONFIRMED item 4 (topics 3 and 10) is narrowed: webhooks and WebSockets now have one surface reference each, and named
+`environments` still has none.
+
 <!-- source: 03-stainless-reference/python-output-observed-v1.md -->
 
 ## Python output observed in public Stainless SDKs (v1)
