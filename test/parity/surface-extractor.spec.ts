@@ -71,6 +71,11 @@ describe('surface extractor: exports', () => {
       bases: ['BaseClient'],
     });
     expect(exportAt('Client.ItemsResource').declaredName).toBe('Items');
+    expect(
+      ['Client.Items', 'Client.ItemsResource', 'default', 'Client.Item'].map(
+        (path) => exportAt(path).membersListedAt,
+      ),
+    ).toEqual(['Client.Items', 'Client.Items', 'Client', null]);
     expect(exportAt('Client.Page')).toMatchObject({
       declaredName: 'Page',
       kinds: [SurfaceSymbolKind.class],

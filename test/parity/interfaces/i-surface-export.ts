@@ -7,4 +7,10 @@ export interface ISurfaceExport extends ISurfaceDeclaration {
    * members are listed under the first path, in sorted order, that reaches the namespace.
    */
   path: string;
+  /**
+   * For a namespace, the path its members are listed under: its own path where it is first reached,
+   * the first path elsewhere (`Client.ItemsResource` lists under `Client.Items`), so a diff can follow
+   * a subtree that two SDKs reach in a different order. `null` for anything that is not a namespace.
+   */
+  membersListedAt: string | null;
 }

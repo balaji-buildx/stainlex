@@ -80,15 +80,16 @@ function listNamespaceExports(checker: ts.TypeChecker, namespace: ts.Symbol): ts
  * Walks the public names of an SDK, depth first in sorted order, from one module or namespace.
  *
  * @remarks
- * A namespace reached by a second path (an alias, `default`) is listed there but not entered again,
+ * A namespace reached by a second path (an alias, `default`) is listed there, pointing at the path
+ * that lists its members, but not entered again,
  * which also ends a cycle.
  */
 class ExportWalker {
   /** The surface exports found so far. */
   readonly exports: ISurfaceExport[] = [];
 
-  /** The namespaces already entered. */
-  private readonly entered = new Set<ts.Symbol>();
+  /** Each namespace already entered, with the path its members are listed under. */
+  private readonly entered = new Map<ts.Symbol, string>();
 
   /** Each declaration described so far, since one declaration is reached by several paths. */
   private readonly described = new Map<ts.Symbol, ISurfaceDeclaration>();
@@ -113,9 +114,15 @@ class ExportWalker {
         declaration = describeDeclaration(this.checker, target);
         this.described.set(target, declaration);
       }
-      this.exports.push({ path, ...declaration });
-      if ((target.flags & ts.SymbolFlags.Module) !== 0 && !this.entered.has(target)) {
-        this.entered.add(target);
+      const isNamespace = (target.flags & ts.SymbolFlags.Module) !== 0;
+      const listedAt = this.entered.get(target);
+      this.exports.push({
+        path,
+        membersListedAt: isNamespace ? (listedAt ?? path) : null,
+        ...declaration,
+      });
+      if (isNamespace && listedAt === undefined) {
+        this.entered.set(target, path);
         this.walk(listNamespaceExports(this.checker, target), path);
       }
     }
