@@ -53,6 +53,14 @@ describe('toUnwritableShape owners (ruling R29)', () => {
     );
   });
 
+  it.each([
+    [UnwritableShapeKind.webSocketPathParameter, 'F14 (phase 2)'],
+    [UnwritableShapeKind.webSocketEventShape, 'F14 (phase 2)'],
+    [UnwritableShapeKind.webSocketTypeNameClash, 'F14 (phase 2)'],
+  ])('owns %s as %s, like the other type name clash kinds (M3 task 232, D86)', (kind, owner) => {
+    expect(toUnwritableShape(kind, null, 'subject').owner).toBe(owner);
+  });
+
   it('refuses a claimed Param name for phase 2, owner F7 (TS-2, OD-58.2)', () => {
     expect(
       toUnwritableShape(UnwritableShapeKind.paramVariantTypeNameClash, null, 'claimed').owner,

@@ -197,3 +197,27 @@ Acceptance 1 to 5 each have a passing scenario; acceptance 2 was met after the M
   proof run; part 2 of task 86 flips it.
 
 **Status note, 2026-11-07 (M2b close, part 2 of task 86).** The index status moves from `specified` to `in-progress`: acceptance 1 to 5 pass in the task 87 proof run (conformance 117 passed, 0 failed, 12/12 rows), and the runtime-matrix rerun is done (see [F20](f20-target-contract.md)). The Bun websocket close-reason failure was fixed in `e66d194`. Still owed to F14 (M3): `streamingMethodShape` refusals and `stream_event_model`. A WebSocket upgrade rejected with 401 under OAuth2 does not replay the token (M3, F14 and F11).
+
+**Status note, 2026-11-10 (M3 task 232): WebSocket refusals settled; the rest re-owned to phase 2 (D86).**
+- **Event skip: already built, no new code.** The documented skip of an event without the discriminator
+  (`WebSocket/EventMissingDiscriminator`, Warning) or whose discriminator is not an enum
+  (`WebSocket/EventDiscriminatorNotAnEnum`, Warning) is done in the SDK model (`WebSocketEventService.checkVariant`).
+  Both codes are in the [diagnostics catalogue](../03-stainless-reference/diagnostics-catalogue.md) and contract 1
+  above; `web-socket-method.service.spec.ts` covers each, and a union left empty is
+  `WebSocket/EventSchemaIsNotADiscriminatedUnion` (Error, UNCONFIRMED). A skipped event never reaches the writer, so
+  `webSocketEventShape` is raised only for what the contract does not document.
+- **`webSocketEventShape`, owner F14 (phase 2).** Left: a server event variant whose discriminator property TypeScript
+  alone leaves out (`x-stainless-skip: [typescript]`), and a non-object `query_params_schema_uri`. Reason: the contract
+  documents a skip only for a spec-level missing or non-enum discriminator, and no source says what Stainless writes
+  for the target-level case or a non-object query. Skipping the variant silently would break P1, and a writer cannot
+  raise the model's Warnings. Stays a refusal.
+- **`webSocketTypeNameClash`, owner F14 (phase 2).** It follows the `…TypeNameClash` family: a refusal with the
+  numbered fallback not applied, as `webhookEventTypeNameClash` (F17, phase 2) and `paramVariantTypeNameClash` (F7,
+  phase 2, OD-58.2) are. Reason: the event and query type names are stainlex's own (UNCONFIRMED, above), and no
+  source shows how Stainless numbers a clashing name (`Name/Collision` in the catalogue says only that a generated name
+  may be undesirable). Reusing F7's numbered fallback would invent that rule for WebSocket names.
+- **`webSocketPathParameter`, owner F14 (phase 2).** Reason: the only observed class, `ResponsesWS`, takes no path
+  values (WS-M2b 2), and the Stainless WebSockets guide's path-parameter text is not in the wiki. It could move back
+  into M3 only with a new approved read: that guide, or a generated SDK with a parameterised WebSocket path.
+- The kind owners changed from `F14 (M3)` to `F14 (phase 2)` in `unwritable-shape-owners.constant.ts`. The index status
+  is unchanged (task 240).

@@ -12,7 +12,11 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
  * (M2-Q22), and an `x-stainless-only` conflict between generated targets for phase 2 (MB-5). Since
  * M2b task 73 streaming methods are written; the forms it does not write wait for M3 (UNCONFIRMED,
  * the plan pins no owner for them). A Param form name another type already has (TS-2) waits for
- * phase 2 under F7 (OD-58.2). No kind names M2 any longer (M2c task 116): the TS-4 kinds (an HTTP verb,
+ * phase 2 under F7 (OD-58.2). The three WebSocket kinds (a path parameter, an event shape the model's
+ * documented event skip leaves, a type name another type already has) wait for phase 2 under F14,
+ * as the webhook and Param name clash kinds do (M3 task 232, D86): no source shows how a path value
+ * reaches a WebSocket class, how Stainless names or numbers a clashing event type, or what it writes
+ * for a discriminator TypeScript leaves out. No kind names M2 any longer (M2c task 116): the TS-4 kinds (an HTTP verb,
  * a reserved or reused local name, a duplicate params field, an intersection, an alias cycle, a
  * hidden or excluded model, a file path or client member collision, a type nested too deep, an
  * index signature no widening satisfies) wait for F21, a `typescript` naming override for F7 and a
@@ -56,9 +60,9 @@ const ownerByKind: Readonly<Record<UnwritableShapeKind, string>> = {
   [UnwritableShapeKind.unsatisfiableComposition]: 'F35 (phase 2)',
   [UnwritableShapeKind.emptyUnion]: 'F21 (phase 2)',
   [UnwritableShapeKind.testValue]: 'F35 (phase 2)',
-  [UnwritableShapeKind.webSocketPathParameter]: 'F14 (M3)',
-  [UnwritableShapeKind.webSocketEventShape]: 'F14 (M3)',
-  [UnwritableShapeKind.webSocketTypeNameClash]: 'F14 (M3)',
+  [UnwritableShapeKind.webSocketPathParameter]: 'F14 (phase 2)',
+  [UnwritableShapeKind.webSocketEventShape]: 'F14 (phase 2)',
+  [UnwritableShapeKind.webSocketTypeNameClash]: 'F14 (phase 2)',
   [UnwritableShapeKind.streamingMethodShape]: 'F14 (M3)',
   [UnwritableShapeKind.webhookKeyOptionType]: 'F17 (phase 2)',
   [UnwritableShapeKind.webhookEventTypeNameClash]: 'F17 (phase 2)',
