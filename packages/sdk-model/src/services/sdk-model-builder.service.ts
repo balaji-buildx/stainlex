@@ -349,15 +349,15 @@ export class SdkModelBuilderService {
     context: ISdkModelBuildContext,
     tree: IResourceTree,
   ): IClientModel {
-    const isSwitchOn = (editionSwitch: EditionSwitch): boolean =>
-      this.parts.editionService.isSwitchOn(editionSwitch, source.editions, source.config, null);
+    const isSwitchOn = (editionSwitch: EditionSwitch, target: string | null = null): boolean =>
+      this.parts.editionService.isSwitchOn(editionSwitch, source.editions, source.config, target);
     const client = this.parts.clientModelService.buildClient(
       context,
       tree.clientMethods,
       this.listWrittenMethods(tree.resources, tree.clientMethods),
       {
         isPerEndpointSecurity: isSwitchOn(EditionSwitch.perEndpointSecurity),
-        isPnpmDefault: isSwitchOn(EditionSwitch.typescriptPnpm),
+        isPnpmDefault: isSwitchOn(EditionSwitch.typescriptPnpm, 'typescript'),
       },
     );
     this.parts.webSocketMethodService.reportUnusedDependencies(client, tree.resources, context);
