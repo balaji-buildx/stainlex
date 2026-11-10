@@ -1,7 +1,7 @@
 ---
 title: M7 design appendix (v1) — fixture matrix, adopt detail, re-owned items and tasks 600–660
 version: 1
-status: proposed 2026-11-10 (approval delegated to the controller overnight)
+status: accepted 2026-11-10 by the controller on the user's overnight delegation (ON-13); pending the user's review
 milestone: M7
 ---
 

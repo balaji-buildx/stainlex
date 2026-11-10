@@ -1,7 +1,7 @@
 ---
 title: M6 design, tasks (v1) — the new diagnostics and tasks 530–599
 version: 1
-status: proposed 2026-11-10 (approval delegated to the controller overnight)
+status: accepted 2026-11-10 by the controller on the user's overnight delegation (ON-15); pending the user's review
 milestone: M6
 ---
 

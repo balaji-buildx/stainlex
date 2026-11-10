@@ -1,7 +1,7 @@
 ---
 title: M5 design (v1) — targets
 version: 1
-status: proposed 2026-11-10; approval delegated overnight by the user, to be recorded by the controller
+status: accepted 2026-11-10 by the controller on the user's overnight delegation (ON-16); pending the user's review
 milestone: M5
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: M5 design appendix (v1) — task table and conformance applicability
 version: 1
-status: proposed 2026-11-10, with the M5 design v1
+status: accepted 2026-11-10 by the controller on the user's overnight delegation (ON-16); pending the user's review
 milestone: M5
 ---
 

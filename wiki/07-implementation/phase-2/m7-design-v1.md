@@ -1,7 +1,7 @@
 ---
 title: M7 design (v1) — migration, parity proof and close
 version: 1
-status: proposed 2026-11-10 (approval delegated to the controller overnight)
+status: accepted 2026-11-10 by the controller on the user's overnight delegation (ON-13); pending the user's review
 milestone: M7
 ---
 
