@@ -308,17 +308,17 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'free-form-object-as-unknown',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:
-      'An object with no properties and additionalProperties: true, nullable, is written unknown | null by the reference (TypeScript output observed, AN) and as a string-keyed map by stainlex. A TypeScript type-writer rule, not naming; evidenced, a candidate the controller may pull into M3 (Task 223c).',
+      'An object with no properties and additionalProperties: true is written unknown by the reference here (InputSchema.properties, nullable; ToolUseBlock.input) but { [key: string]: unknown } in JSONOutputFormat.schema, the same spec shape (14 such objects in the spec), and a map of a {} value is an index object (TypeScript output observed). No spec-side rule separates them, and the SDK model reads true and {} alike, so the OM-11 fix is not built. UNCONFIRMED; TypeScript type writer, not naming (Task 223c).',
     owner: 'F21 (phase 2)',
     aspects: [SurfaceDifferenceAspect.memberType],
     symbolPattern: /\.InputSchema#properties$/,
   },
   {
     id: 'undeclared-component-types',
-    differenceClass: SurfaceDifferenceClass.phase2,
+    differenceClass: SurfaceDifferenceClass.configInput,
     reason:
-      "A spec component the derived config declares no model for, because its api.md name (TextBlock, TextBlockParam, MessageParam, RawContentBlockDelta, ErrorObject, MessageTokensCount) has no same-named component (derivation log, models rule). V1 writes such a $ref inline at each use and declares an inline union variant or array item under its parent's namespace (F7 rulings; O7, IS), so the generated SDK names it ContentBlock.ResponseTextBlock, MessageCreateParams.Message or UnionVariant1 where the real config's model gives TextBlock. It behaves as a config input; measured by Task 223c, re-owned under OM-10.",
-    owner: 'F7 (phase 2)',
+      "A spec component the derived config declares no model for, because its api.md name (TextBlock, TextBlockParam, MessageParam, RawContentBlockDelta, ErrorObject, MessageTokensCount) has no same-named component (derivation log, models rule). V1 writes such a $ref inline at each use and declares an inline union variant or array item under its parent's namespace (F7 rulings; O7, IS), so the generated SDK names it ContentBlock.ResponseTextBlock, MessageCreateParams.Message or UnionVariant1 where the real config's model gives TextBlock. Measured by Task 223c: 284 of the 324 v1 naming-gap rows; classed config input by OM-11.",
+    owner: 'the real Stainless config (phase 2, stainlex adopt)',
     symbolPattern:
       /^Anthropic\.((CitationsDelta|ContentBlock|ContentBlockDeltaEvent|ContentBlockSource|ContentBlockStartEvent|ErrorResponse|MessageCountTokensParams|MessageCreateParams)([.#]|$)|MessageCreateParams(Non)?Streaming#(system|tools)$|MessageStreamEvent$|MessageStartEvent#message$|(Messages\.)?MessageCountTokensResponse$|Messages#countTokens$|Beta\.BetaErrorResponse#error$)/,
   },
