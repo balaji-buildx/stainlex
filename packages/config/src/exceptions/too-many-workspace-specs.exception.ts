@@ -1,7 +1,7 @@
 import { DomainException } from '@stainlex/diagnostics';
 
 /**
- * Raised when `workspace init` is given more than one `--spec`.
+ * Raised when `workspace init` or `init` is given more than one `--spec`.
  *
  * @remarks
  * Exit `2`, invalid usage: a workspace file's `openapi_spec` names one spec (S14), so several
@@ -15,10 +15,14 @@ export class TooManyWorkspaceSpecsException extends DomainException {
 
   /**
    * @param specCount - how many specs were given.
+   * @param command - the command that was given them, as the user types it.
    */
-  constructor(readonly specCount: number) {
+  constructor(
+    readonly specCount: number,
+    command = 'workspace init',
+  ) {
     super(
-      `workspace init was given ${specCount} specs, but a workspace file's openapi_spec names one. Pass a single --spec.`,
+      `${command} was given ${specCount} specs, but a workspace file's openapi_spec names one. Pass a single --spec.`,
     );
   }
 }

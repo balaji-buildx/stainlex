@@ -34,7 +34,7 @@ export function createInitMethod(
       parts.configModule.editionService,
       new YamlEditService(),
     ),
-    shippedTargets: writers.map((writer) => writer.target),
+    writers,
     assistProviders: options.assistProviders ?? [],
   });
   return { init: (request) => initCommandService.init(request) };

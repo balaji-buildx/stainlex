@@ -1,5 +1,11 @@
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import type { IOpenApiDocument, IOpenApiOperation, IOpenApiPathItem } from '@stainlex/openapi';
+import { type IJsonObject, isJsonObject, isJsonValue } from '@stainlex/config';
+import type {
+  IOpenApiDocument,
+  IOpenApiOperation,
+  IOpenApiPathItem,
+  IOpenApiSchema,
+} from '@stainlex/openapi';
 import { YamlSourceService } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
@@ -40,14 +46,26 @@ function listOperation(properties: IOpenApiOperation['parameters'] = []): IOpenA
   };
 }
 
+/** A `GET` that answers 200 with the `Shared` component, used twice so it is declared in `$shared`. */
+function sharedResponse(): IOpenApiOperation {
+  return {
+    responses: {
+      '200': {
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/Shared' } } },
+      },
+    },
+  };
+}
+
 /** Emits the config `init` proposes for the paths, with the assist providers given. */
 function emitFor(
   paths: Record<string, IOpenApiPathItem>,
   assistProviders: IAssistProvider[] = [],
 ): string {
   const document: IOpenApiDocument = { openapi: '3.1.0', info: { title: 'Acme Inc' }, paths };
+  const resourceGuess = resourceGuessService.guess(document);
   const methods = methodGuessService.nameMethods(
-    resourceGuessService.guess(document),
+    resourceGuess,
     new DiagnosticCollector(diagnosticCatalogue),
   );
   return initYamlEmitterService.emit({
@@ -55,17 +73,20 @@ function emitFor(
     methods,
     models: modelGuessService.guessModels(document, methods),
     pagination: paginationGuessService.guessPagination(document, methods),
-    auth: authGuessService.guess(document, { org: 'Acme Inc', targets: ['typescript'] }),
+    auth: authGuessService.guess(document, {
+      org: 'Acme Inc',
+      targets: ['typescript'],
+      isClientOptionNameFree: () => true,
+    }),
+    unspecifiedOperations: resourceGuess.unspecifiedOperations,
     assistProviders,
   });
 }
 
 /** The parsed config data. */
-function parse(text: string): Record<string, unknown> {
-  return new YamlSourceService().parse('init.yml', new TextEncoder().encode(text)).data as Record<
-    string,
-    unknown
-  >;
+function parse(text: string): IJsonObject {
+  const { data } = new YamlSourceService().parse('init.yml', new TextEncoder().encode(text));
+  return isJsonValue(data) && isJsonObject(data) ? data : {};
 }
 
 describe('InitYamlEmitterService', () => {
@@ -157,5 +178,56 @@ describe('InitYamlEmitterService', () => {
     expect(calls).toBe(1);
     expect(assisted).toContain('  # consider payment_cards\n  cards:\n');
     expect(assisted.replace('  # consider payment_cards\n', '')).toBe(plain);
+  });
+
+  it('lists an operation whose only response is default in unspecified_endpoints, with its reason', () => {
+    const text = emitFor({
+      '/cards': { get: listOperation() },
+      '/cards/{id}': { delete: { responses: { default: { description: 'x' } } } },
+    });
+
+    expect(text).toContain(
+      '# init: default-only-response\nunspecified_endpoints:\n  - delete /cards/{id}\n',
+    );
+    expect(text).not.toContain('unspecified_endpoints:\n  - get');
+  });
+
+  it('prints integer-like names and $shared in the documented order, not JavaScript key order', () => {
+    const shared: IOpenApiSchema = { type: 'object', properties: { id: { type: 'string' } } };
+    const document: IOpenApiDocument = {
+      openapi: '3.1.0',
+      info: { title: 'Acme' },
+      components: { schemas: { Shared: shared } },
+      paths: {
+        '/2/{id}': { get: sharedResponse() },
+        '/10/{id}': { get: sharedResponse() },
+      },
+    };
+    const resourceGuess = resourceGuessService.guess(document);
+    const methods = methodGuessService.nameMethods(
+      resourceGuess,
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
+
+    const text = initYamlEmitterService.emit({
+      organizationName: 'Acme',
+      methods,
+      models: modelGuessService.guessModels(document, methods),
+      pagination: paginationGuessService.guessPagination(document, methods),
+      auth: authGuessService.guess(document, {
+        org: 'Acme',
+        targets: [],
+        isClientOptionNameFree: () => true,
+      }),
+      unspecifiedOperations: [],
+      assistProviders: [],
+    });
+
+    const keys = text
+      .slice(text.indexOf('resources:'))
+      .split('\n')
+      .filter((line) => /^ {2}\S/.test(line) && !line.trimStart().startsWith('#'))
+      .map((line) => line.trim());
+    expect(keys).toEqual(['$shared:', '"10":', '"2":']);
   });
 });

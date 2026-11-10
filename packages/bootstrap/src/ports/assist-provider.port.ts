@@ -1,5 +1,6 @@
-import type { IStainlessConfig } from '@stainlex/config';
 import type { IYamlComment } from '@stainlex/source-positions';
+
+import type { IInitConfig } from '../interfaces/i-init-config.js';
 
 /**
  * The optional help `init` may ask for, such as name suggestions from a language model (D13).
@@ -14,9 +15,9 @@ export interface IAssistProvider {
   /**
    * Suggests comments for the finished guess.
    *
-   * @param config - the config `init` proposes, exactly as it will be written.
+   * @param config - a copy of the config `init` proposes, exactly as it will be written.
    * @returns the comments to add, each above the key its path names; a path that names no key is
    *   ignored.
    */
-  suggestComments(config: IStainlessConfig): readonly IYamlComment[];
+  suggestComments(config: IInitConfig): readonly IYamlComment[];
 }

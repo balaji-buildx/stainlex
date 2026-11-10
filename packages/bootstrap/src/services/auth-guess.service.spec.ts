@@ -6,7 +6,15 @@ import { createTestBootstrapModule } from './bootstrap.spec-support.js';
 
 const { authGuessService } = createTestBootstrapModule();
 
-const noInput: IAuthGuessInput = { org: null, targets: [] };
+/** The names the stand-in client already uses, which a real target's profile refuses. */
+const usedOptionNames = ['timeout', 'environment', 'bearer_auth'];
+
+/** An input with no enabled target, over a client that uses `usedOptionNames`. */
+const noInput: IAuthGuessInput = {
+  org: null,
+  targets: [],
+  isClientOptionNameFree: (optionName) => !usedOptionNames.includes(optionName),
+};
 
 /** Builds a document with the schemes and servers given. */
 function documentOf(
@@ -26,7 +34,7 @@ describe('AuthGuessService', () => {
       noInput,
     );
 
-    expect(guess.clientOptions.api_key).toEqual({
+    expect(guess.clientOptions.get('api_key')).toEqual({
       type: 'string',
       read_env: 'SWAGGER_PETSTORE_API_KEY',
       auth: { security_scheme: 'api_key', role: 'value' },
@@ -36,13 +44,10 @@ describe('AuthGuessService', () => {
   it('lets --org acme give ACME_API_KEY', () => {
     const guess = authGuessService.guess(
       documentOf('Swagger Petstore', { api_key: apiKeyScheme }),
-      {
-        org: 'acme',
-        targets: [],
-      },
+      { ...noInput, org: 'acme' },
     );
 
-    expect(guess.clientOptions.api_key?.read_env).toBe('ACME_API_KEY');
+    expect(guess.clientOptions.get('api_key')?.read_env).toBe('ACME_API_KEY');
   });
 
   it('names undescribed servers environment_1 and environment_2, the first the default', () => {
@@ -51,7 +56,7 @@ describe('AuthGuessService', () => {
       noInput,
     );
 
-    expect(Object.entries(guess.environments)).toEqual([
+    expect([...guess.environments]).toEqual([
       ['environment_1', 'https://a.example.com'],
       ['environment_2', 'https://b.example.com'],
     ]);
@@ -66,7 +71,7 @@ describe('AuthGuessService', () => {
       noInput,
     );
 
-    expect(Object.keys(guess.environments)).toEqual(['production', 'sandbox_eu']);
+    expect([...guess.environments.keys()]).toEqual(['production', 'sandbox_eu']);
   });
 
   it('gives Basic username and password options', () => {
@@ -75,7 +80,7 @@ describe('AuthGuessService', () => {
       noInput,
     );
 
-    expect(guess.clientOptions).toEqual({
+    expect(Object.fromEntries(guess.clientOptions)).toEqual({
       basic_username: {
         type: 'string',
         read_env: 'ACME_BASIC_USERNAME',
@@ -97,7 +102,7 @@ describe('AuthGuessService', () => {
       noInput,
     );
 
-    expect(Object.values(guess.clientOptions).map((option) => option.auth?.role)).toEqual([
+    expect([...guess.clientOptions.values()].map((option) => option.auth?.role)).toEqual([
       'client_id',
       'client_secret',
     ]);
@@ -111,7 +116,7 @@ describe('AuthGuessService', () => {
       noInput,
     );
 
-    expect(Object.keys(guess.clientOptions)).toEqual(['oauth']);
+    expect([...guess.clientOptions.keys()]).toEqual(['oauth']);
   });
 
   it('lists schemes in code-point order, so B comes before a', () => {
@@ -120,7 +125,7 @@ describe('AuthGuessService', () => {
       noInput,
     );
 
-    expect(Object.keys(guess.clientOptions)).toEqual(['b', 'a']);
+    expect([...guess.clientOptions.keys()]).toEqual(['b', 'a']);
   });
 
   it('suffixes an option name an earlier scheme took', () => {
@@ -129,12 +134,12 @@ describe('AuthGuessService', () => {
       noInput,
     );
 
-    expect(Object.keys(guess.clientOptions)).toEqual(['api_key', 'api_key_2']);
+    expect([...guess.clientOptions.keys()]).toEqual(['api_key', 'api_key_2']);
   });
 
   it('writes the newest verified top-level and per-target editions, never an unverified go one', () => {
     const guess = authGuessService.guess(documentOf('Acme'), {
-      org: null,
+      ...noInput,
       targets: ['typescript', 'go', 'unknown-target'],
     });
 
@@ -153,7 +158,7 @@ describe('AuthGuessService', () => {
       noInput,
     );
 
-    expect(guess.clientOptions).toEqual({
+    expect(Object.fromEntries(guess.clientOptions)).toEqual({
       bearer: {
         type: 'string',
         read_env: 'ACME_BEARER',
@@ -162,13 +167,43 @@ describe('AuthGuessService', () => {
     });
   });
 
+  it('gives a server variable the client already uses _value, then _2', () => {
+    const servers = [
+      { url: 'https://{environment}.api.com', variables: { environment: { default: 'prod' } } },
+    ];
+
+    const guess = authGuessService.guess(documentOf('Acme', {}, servers), noInput);
+
+    expect([...guess.clientOptions.keys()]).toEqual(['environment_value']);
+    expect(guess.clientOptions.get('environment_value')?.server_variable).toBe('environment');
+    expect(guess.clientOptions.get('environment_value')?.read_env).toBe('ACME_ENVIRONMENT_VALUE');
+  });
+
+  it('gives a scheme named like a client member _value, and numbers a repeat', () => {
+    const guess = authGuessService.guess(
+      documentOf('Acme', { timeout: apiKeyScheme, Timeout: apiKeyScheme }),
+      noInput,
+    );
+
+    expect([...guess.clientOptions.keys()]).toEqual(['timeout_value', 'timeout_value_2']);
+  });
+
+  it('keeps integer-like names in the order they were named, not numeric order', () => {
+    const guess = authGuessService.guess(
+      documentOf('Acme', { '2': apiKeyScheme, '10': apiKeyScheme }),
+      noInput,
+    );
+
+    expect([...guess.clientOptions.keys()]).toEqual(['10', '2']);
+  });
+
   it('suffixes _value onto the option of a scheme named like its client helper', () => {
     const guess = authGuessService.guess(
       documentOf('Acme', { BearerAuth: { type: 'http', scheme: 'bearer' } }),
       noInput,
     );
 
-    expect(guess.clientOptions).toEqual({
+    expect(Object.fromEntries(guess.clientOptions)).toEqual({
       bearer_auth_value: {
         type: 'string',
         read_env: 'ACME_BEARER_AUTH_VALUE',
@@ -183,7 +218,7 @@ describe('AuthGuessService', () => {
       noInput,
     );
 
-    expect(guess.clientOptions.shared?.auth).toEqual({
+    expect(guess.clientOptions.get('shared')?.auth).toEqual({
       security_scheme: 'shared',
       role: 'value',
     });
@@ -195,7 +230,7 @@ describe('AuthGuessService', () => {
       noInput,
     );
 
-    expect(Object.keys(guess.clientOptions)).toEqual(['constructor']);
+    expect([...guess.clientOptions.keys()]).toEqual(['constructor']);
   });
 
   it('suffixes the position onto a repeated server description', () => {
@@ -207,7 +242,7 @@ describe('AuthGuessService', () => {
       noInput,
     );
 
-    expect(Object.keys(guess.environments)).toEqual(['production', 'production_2']);
+    expect([...guess.environments.keys()]).toEqual(['production', 'production_2']);
   });
 
   it('fills a templated server URL with a server_variable option from its variables', () => {
@@ -221,8 +256,10 @@ describe('AuthGuessService', () => {
       noInput,
     );
 
-    expect(guess.environments).toEqual({ environment_1: 'https://{region}.example.com/{version}' });
-    expect(guess.clientOptions).toEqual({
+    expect(Object.fromEntries(guess.environments)).toEqual({
+      environment_1: 'https://{region}.example.com/{version}',
+    });
+    expect(Object.fromEntries(guess.clientOptions)).toEqual({
       region: {
         type: 'string',
         read_env: 'ACME_REGION',
@@ -243,8 +280,8 @@ describe('AuthGuessService', () => {
       noInput,
     );
 
-    expect(Object.keys(guess.clientOptions)).toEqual(['region']);
-    expect(guess.clientOptions.region?.default).toBe('eu');
+    expect([...guess.clientOptions.keys()]).toEqual(['region']);
+    expect(guess.clientOptions.get('region')?.default).toBe('eu');
   });
 
   it('orders astral scheme names by code point, not UTF-16 unit', () => {
@@ -253,9 +290,9 @@ describe('AuthGuessService', () => {
       noInput,
     );
 
-    expect(
-      Object.values(guess.clientOptions).map((option) => option.auth?.security_scheme),
-    ).toEqual(['\uFF21', '\u{1F600}']);
+    expect([...guess.clientOptions.values()].map((option) => option.auth?.security_scheme)).toEqual(
+      ['\uFF21', '\u{1F600}'],
+    );
   });
 
   it('gives byte-identical results on two runs', () => {

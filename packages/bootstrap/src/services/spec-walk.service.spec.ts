@@ -1,4 +1,4 @@
-import type { IOpenApiDocument } from '@stainlex/openapi';
+import type { IOpenApiDocument, IPointerPositionIndex } from '@stainlex/openapi';
 import { describe, expect, it } from 'vitest';
 
 import { createTestBootstrapModule } from './bootstrap.spec-support.js';
@@ -56,21 +56,6 @@ describe('SpecWalkService', () => {
     expect(guess.resources[0]?.operations).toHaveLength(2);
   });
 
-  it('leaves out an operation whose only response is default', () => {
-    const document: IOpenApiDocument = {
-      openapi: '3.1.0',
-      info: { title: 'Test' },
-      paths: {
-        '/a': { get: { responses: { default: { description: 'x' } } } },
-        '/b': {
-          get: { responses: { '200': { description: 'x' }, default: { description: 'x' } } },
-        },
-      },
-    };
-
-    expect(specWalkService.listOperations(document).map((entry) => entry.path)).toEqual(['/b']);
-  });
-
   it('gives each operation its spec location when positions are given', () => {
     const document: IOpenApiDocument = {
       openapi: '3.1.0',
@@ -78,10 +63,9 @@ describe('SpecWalkService', () => {
       paths: { '/a/{id}': { get: {} } },
     };
     const location = { file: 'spec.yml', line: 4, column: 5, jsonPointer: '/paths/~1a~1{id}/get' };
-    const positions = {
-      positionOf: (jsonPointer: string): typeof location | null =>
-        jsonPointer === location.jsonPointer ? location : null,
-      configOriginOf: (): null => null,
+    const positions: IPointerPositionIndex = {
+      positionOf: (jsonPointer) => (jsonPointer === location.jsonPointer ? location : null),
+      configOriginOf: () => null,
     };
 
     expect(specWalkService.listOperations(document, positions)[0]?.location).toEqual(location);

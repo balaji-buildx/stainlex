@@ -1,15 +1,21 @@
-import type {
-  ICasingModel,
-  IMethodModel,
-  IMethodStreamingModel,
-  IModelDefinition,
-  IResourceModel,
-  ISdkModel,
-  IWebhookUnwrapMethodModel,
-  ResponseKind,
+import {
+  defaultInitialisms,
+  type ICasingModel,
+  type IMethodModel,
+  type IMethodStreamingModel,
+  type IModelDefinition,
+  type IResourceModel,
+  type ISdkModel,
+  type IWebhookUnwrapMethodModel,
+  type ResponseKind,
 } from '@stainlex/sdk-model';
 import type { ILanguageProfile } from '@stainlex/writer-kit';
 
+import {
+  clientMemberNames,
+  constructorOptionNames,
+  tokenReplayMemberNames,
+} from '../constants/client-member-names.constant.js';
 import { topLevelFilePath } from '../constants/resource-file-paths.constant.js';
 import { findWrittenStreaming } from '../constants/streaming-method.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
@@ -74,6 +80,26 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
    */
   toClientOptionName(name: string, casing: ICasingModel): string {
     return this.typeScriptNamingService.toCamelCase(name, casing);
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.isClientOptionNameFree}
+   *
+   * @remarks
+   * TypeScript: the option's camelCase name must not be a member of `Base<Client>` (the token replay
+   * member is counted whether or not the client has an OAuth2 client-credentials scheme, which is
+   * conservative), a name the constructor takes, or a scheme's `<scheme>Auth` helper. These are the
+   * names `ClientMemberShapeService` refuses an option for.
+   */
+  isClientOptionNameFree(optionName: string, schemeNames: readonly string[]): boolean {
+    const casing: ICasingModel = { initialisms: defaultInitialisms, overrides: [] };
+    const takenNames = [
+      ...clientMemberNames,
+      ...tokenReplayMemberNames,
+      ...constructorOptionNames,
+      ...schemeNames.map((name) => this.typeScriptNamingService.toAuthHelperName(name, casing)),
+    ];
+    return !takenNames.includes(this.typeScriptNamingService.toCamelCase(optionName, casing));
   }
 
   /**

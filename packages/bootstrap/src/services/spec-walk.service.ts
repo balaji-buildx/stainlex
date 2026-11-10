@@ -1,7 +1,6 @@
 import type { ISpecLocation } from '@stainlex/diagnostics';
 import {
   type IOpenApiDocument,
-  type IOpenApiOperation,
   type IPointerPositionIndex,
   type OperationMethod,
   pathItemMethods,
@@ -29,10 +28,7 @@ export class SpecWalkService {
    * @param positions - the loader's positions, which give each operation its spec location; `null`
    *   leaves every location `null`.
    * @returns the operations; empty when the spec has no paths. Keys that do not start with `/` (the `x-`
-   *   extensions OpenAPI allows under `paths`) are skipped, and so is an operation whose only
-   *   response is `default` (stainlex choice, F9 note 2026-11-11): it has no success response to
-   *   type, so binding it would raise `Response/OnlyDefaultResponse` (Error) in the fresh config;
-   *   F6's `Endpoint/NotConfigured` Note reports it instead. Webhooks are not walked in task 604: F9
+   *   extensions OpenAPI allows under `paths`) are skipped. Webhooks are not walked in task 604: F9
    *   gives no webhook rule.
    */
   public listOperations(
@@ -45,7 +41,7 @@ export class SpecWalkService {
     for (const path of this.sortByCodePoint(pathKeys)) {
       for (const method of pathItemMethods) {
         const operation = paths[path]?.[method];
-        if (operation !== undefined && !this.hasOnlyDefaultResponse(operation)) {
+        if (operation !== undefined) {
           operations.push({
             path,
             method,
@@ -65,12 +61,6 @@ export class SpecWalkService {
     positions: IPointerPositionIndex | null,
   ): ISpecLocation | null {
     return positions?.positionOf(this.specPointerService.format(['paths', path, method])) ?? null;
-  }
-
-  /** Whether the operation's one declared response is `default`. */
-  private hasOnlyDefaultResponse(operation: IOpenApiOperation): boolean {
-    const statuses = Object.keys(operation.responses ?? {});
-    return statuses.length === 1 && statuses[0] === 'default';
   }
 
   /**

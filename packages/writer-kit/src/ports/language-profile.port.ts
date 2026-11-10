@@ -51,6 +51,17 @@ export interface ILanguageProfile {
    */
   toClientOptionName(name: string, casing: ICasingModel): string;
   /**
+   * Whether a client option of this name can be written beside the client's own members: the target
+   * would not declare it twice, as it would an option named like a member of the client, a name its
+   * constructor already takes, or a security scheme's credential helper.
+   *
+   * @param optionName - the option's snake_case name in the config, cased with the default casing a
+   *   config with no `custom_casings` has.
+   * @param schemeNames - the names of every security scheme, whose helpers the option must not take.
+   * @returns `true` when the name is free in this target.
+   */
+  isClientOptionNameFree(optionName: string, schemeNames: readonly string[]): boolean;
+  /**
    * Writes the key of a field in an object literal: as written when it is an identifier, quoted
    * otherwise.
    *

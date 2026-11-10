@@ -20,6 +20,21 @@ function describePlacements(resource: IGuessedResource): string[] {
 }
 
 describe('ResourceGuessService', () => {
+  it('lists an operation whose only response is default as unspecified, outside the tree', () => {
+    const guess = resourceGuessService.guess(
+      documentOf([
+        ['/a', { get: { responses: { default: { description: 'x' } } } }],
+        [
+          '/b',
+          { get: { responses: { '200': { description: 'x' }, default: { description: 'x' } } } },
+        ],
+      ]),
+    );
+
+    expect(guess.unspecifiedOperations.map(({ path }) => path)).toEqual(['/a']);
+    expect(guess.resources.map(({ name }) => name)).toEqual(['b']);
+  });
+
   it('strips the shared /v1 prefix', () => {
     const guess = resourceGuessService.guess(
       documentOf([

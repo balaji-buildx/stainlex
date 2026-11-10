@@ -11,6 +11,7 @@ import { toPropertySnakeName } from '@stainlex/sdk-model';
 import { TopLevelEditionMissingException } from '../exceptions/top-level-edition-missing.exception.js';
 import type { IAuthGuess } from '../interfaces/i-auth-guess.js';
 import type { IAuthGuessInput } from '../interfaces/i-auth-guess-input.js';
+import type { IOptionNameContext } from '../interfaces/i-option-name-context.js';
 import type { SpecWalkService } from './spec-walk.service.js';
 
 /** One of the roles `client_settings.opts.<name>.auth.role` accepts. */
@@ -21,13 +22,6 @@ const envSeparator = '_';
 
 /** What an environment name is when a server has no usable `description` (F9). */
 const undescribedEnvironmentPrefix = 'environment_';
-
-/**
- * A scheme name whose last word is `auth`. The client writes a helper named `<scheme>Auth`, or the
- * scheme's own name when it already ends in `Auth`, so an option named the same would declare one
- * member twice and the TypeScript writer refuses it.
- */
-const authSuffixPattern = /(^|_)auth$/;
 
 /** A `{var}` of a server URL template, its name captured (the pattern F10's URL check uses). */
 const serverVariablePattern = /\{([^{}]+)\}/g;
@@ -61,8 +55,10 @@ export class AuthGuessService {
   public guess(document: IOpenApiDocument, input: IAuthGuessInput): IAuthGuess {
     const servers = document.servers ?? [];
     const orgPrefix = this.toUpperSnake(input.org ?? document.info.title);
-    const clientOptions = this.guessCredentialOptions(document, orgPrefix);
-    this.addServerVariableOptions(clientOptions, servers, orgPrefix);
+    const schemeNames = Object.keys(document.components?.securitySchemes ?? {});
+    const nameContext: IOptionNameContext = { input, schemeNames };
+    const clientOptions = this.guessCredentialOptions(document, orgPrefix, nameContext);
+    this.addServerVariableOptions(clientOptions, servers, orgPrefix, nameContext);
     return {
       clientOptions,
       environments: this.guessEnvironments(servers),
@@ -78,30 +74,31 @@ export class AuthGuessService {
    * `client_id` and `client_secret`, and `read_env` is `<ORG>_<NAME>`. Stainlex-own: every other
    * scheme (bearer, API key, the other OAuth2 flows, OpenID Connect, a `$ref` entry) gets one
    * `value` option, because F11 has the user pass a token for the flows that generate nothing; the
-   * option is named after its scheme, with `_<role>` appended for a credential pair and for a
-   * scheme whose name ends in `auth` (`petstore_auth` gives `petstore_auth_value`, because the client
-   * already has a `petstoreAuth` helper); schemes go in
-   * code-point order of their names; and an option name taken by an earlier scheme gets `_2`, `_3`.
+   * option is named after its scheme, with `_<role>` appended for a credential pair; schemes go in
+   * code-point order of their names; an option name a shipped target's client already uses (a member
+   * of the client, a name its constructor takes, a scheme's helper) gets `_value`, and one an earlier
+   * option took gets `_2`, `_3`.
    * `<ORG>` may start with a digit when the title does (`3D API` gives `3D_API_KEY`), and an empty
    * `--org` leaves the prefix off.
    */
   private guessCredentialOptions(
     document: IOpenApiDocument,
     orgPrefix: string,
-  ): Record<string, IClientOptionConfig> {
+    nameContext: IOptionNameContext,
+  ): Map<string, IClientOptionConfig> {
     const schemes = Object.entries(document.components?.securitySchemes ?? {}).sort(
       ([left], [right]) => this.specWalkService.compareByCodePoint(left, right),
     );
-    const options: Record<string, IClientOptionConfig> = {};
+    const options = new Map<string, IClientOptionConfig>();
     for (const [schemeName, scheme] of schemes) {
       for (const role of this.listRoles(scheme)) {
         const baseName = this.toCredentialBaseName(schemeName, role);
-        const optionName = this.claimOptionName(options, baseName);
-        options[optionName] = {
+        const optionName = this.claimOptionName(options, baseName, nameContext);
+        options.set(optionName, {
           type: 'string',
           read_env: this.toReadEnv(orgPrefix, optionName),
           auth: { security_scheme: schemeName, role },
-        };
+        });
       }
     }
     return options;
@@ -121,16 +118,26 @@ export class AuthGuessService {
   /** The option name a scheme's role starts from, before any `_2` is added. */
   private toCredentialBaseName(schemeName: string, role: CredentialRole): string {
     const schemeWords = toPropertySnakeName(schemeName);
-    return role === 'value' && !authSuffixPattern.test(schemeWords)
-      ? schemeWords
-      : `${schemeWords}_${role}`;
+    return role === 'value' ? schemeWords : `${schemeWords}_${role}`;
   }
 
-  /** Picks the first option name from `baseName` that no option has taken. */
-  private claimOptionName(options: Record<string, IClientOptionConfig>, baseName: string): string {
-    let candidate = baseName;
-    for (let number = 2; Object.hasOwn(options, candidate); number += 1) {
-      candidate = `${baseName}_${number}`;
+  /**
+   * Picks the option name: `baseName`, or `<baseName>_value` when a target's client already uses
+   * `baseName`, then `_2`, `_3` until no earlier option has it and every target accepts it.
+   */
+  private claimOptionName(
+    options: ReadonlyMap<string, IClientOptionConfig>,
+    baseName: string,
+    { input, schemeNames }: IOptionNameContext,
+  ): string {
+    const isFree = (name: string): boolean =>
+      !options.has(name) && input.isClientOptionNameFree(name, schemeNames);
+    const stem = input.isClientOptionNameFree(baseName, schemeNames)
+      ? baseName
+      : `${baseName}_value`;
+    let candidate = stem;
+    for (let number = 2; !isFree(candidate); number += 1) {
+      candidate = `${stem}_${number}`;
     }
     return candidate;
   }
@@ -146,9 +153,10 @@ export class AuthGuessService {
    * `enum` is not written, because F10 has no key for it.
    */
   private addServerVariableOptions(
-    options: Record<string, IClientOptionConfig>,
+    options: Map<string, IClientOptionConfig>,
     servers: readonly IOpenApiServer[],
     orgPrefix: string,
+    nameContext: IOptionNameContext,
   ): void {
     const seenVariables = new Set<string>();
     for (const server of servers) {
@@ -158,15 +166,19 @@ export class AuthGuessService {
         }
         seenVariables.add(variableName);
         const definition = server.variables?.[variableName];
-        const optionName = this.claimOptionName(options, toPropertySnakeName(variableName));
-        options[optionName] = {
+        const optionName = this.claimOptionName(
+          options,
+          toPropertySnakeName(variableName),
+          nameContext,
+        );
+        options.set(optionName, {
           type: 'string',
           read_env: this.toReadEnv(orgPrefix, optionName),
           server_variable: variableName,
           ...(definition === undefined
             ? {}
             : { default: definition.default, description: definition.description }),
-        };
+        });
       }
     }
   }
@@ -180,13 +192,13 @@ export class AuthGuessService {
    * appended. A URL is kept as written, `{variable}` templates included, which
    * `addServerVariableOptions` fills.
    */
-  private guessEnvironments(servers: readonly IOpenApiServer[]): Record<string, string> {
-    const environments: Record<string, string> = {};
+  private guessEnvironments(servers: readonly IOpenApiServer[]): Map<string, string> {
+    const environments = new Map<string, string>();
     servers.forEach((server, index) => {
       const position = index + 1;
       const described = toPropertySnakeName(server.description ?? '');
       const name = described === '' ? `${undescribedEnvironmentPrefix}${position}` : described;
-      environments[Object.hasOwn(environments, name) ? `${name}_${position}` : name] = server.url;
+      environments.set(environments.has(name) ? `${name}_${position}` : name, server.url);
     });
     return environments;
   }

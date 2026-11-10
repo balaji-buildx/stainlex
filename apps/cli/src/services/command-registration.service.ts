@@ -125,6 +125,12 @@ export class CommandRegistrationService {
       )
       .action(async (options: IInitCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
+        if (globals.config !== undefined) {
+          command.error(
+            'error: init writes a config and does not read one, so it takes no --config; name the spec with --spec.',
+            { exitCode: ExitCode.usage, code: 'stainlex.initConfigFlag' },
+          );
+        }
         const outcome = await commandRun.stainlexCore.init({
           ...this.toBuildRequest(globals, commandRun.startDirectory),
           org: options.org ?? null,

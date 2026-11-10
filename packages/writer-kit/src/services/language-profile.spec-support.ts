@@ -15,6 +15,7 @@ export function createStubLanguageProfile(target: string): ILanguageProfile {
     toMemberName: (name) => name,
     toArgumentName: (name) => name,
     toClientOptionName: (name) => name,
+    isClientOptionNameFree: () => true,
     toPropertyKey: (name) => name,
     toTypeName: (name) => name,
     toTitleWords: (name) => name,

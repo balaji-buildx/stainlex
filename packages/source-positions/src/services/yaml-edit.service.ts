@@ -1,4 +1,4 @@
-import { type Document, isMap, isScalar, parseDocument, Document as YamlDocument } from 'yaml';
+import { Document, isMap, isScalar, parseDocument } from 'yaml';
 
 import type { IYamlComment } from '../interfaces/i-yaml-comment.js';
 
@@ -61,18 +61,19 @@ export class YamlEditService {
    * @returns the document: two-space indent, one line per scalar (no folding), LF, final newline.
    * @remarks
    * Only whole-line comments are written, so removing every line that starts with `#` leaves the data
-   * exactly as printed without comments. A key a JavaScript object reorders (an integer-like one,
-   * such as `2`) prints where the object holds it.
+   * exactly as printed without comments. A `Map` prints its entries in insertion order, which is how
+   * a caller keeps a documented key order that a plain object cannot hold (JavaScript always lists an
+   * integer-like key such as `2` first).
    */
   stringify<TValue>(value: TValue, comments: readonly IYamlComment[]): string {
-    const document = new YamlDocument(value);
+    const document = new Document(value);
     for (const { segments, text } of comments) {
       const parent = document.getIn(segments.slice(0, -1), true);
       const pair = isMap(parent)
         ? parent.items.find(({ key }) => isScalar(key) && key.value === segments.at(-1))
         : undefined;
       if (pair !== undefined && isScalar(pair.key)) {
-        const lines = text.split(/\r?\n/).map((line) => ` ${line}`);
+        const lines = text.split(/\r\n|\r|\n/).map((line) => ` ${line}`);
         pair.key.commentBefore = [pair.key.commentBefore, ...lines]
           .filter((line) => line !== undefined && line !== null)
           .join('\n');

@@ -313,6 +313,23 @@ describe('TypeScriptLanguageProfile', () => {
     expect(names).toEqual(['WebhooksUnwrapEvent', 'WebhooksUnsafeUnwrapEvent']);
   });
 
+  it('refuses the option names the client already uses and keeps the free ones', () => {
+    expect(languageProfile.isClientOptionNameFree('api_key', ['api_key'])).toBe(true);
+    expect(languageProfile.isClientOptionNameFree('auth', ['auth'])).toBe(true);
+    expect(languageProfile.isClientOptionNameFree('petstore_auth', ['petstore_auth'])).toBe(false);
+    for (const name of [
+      'timeout',
+      'fetch',
+      'logger',
+      'opts',
+      'console',
+      'environment',
+      'base_url',
+    ]) {
+      expect(languageProfile.isClientOptionNameFree(name, [])).toBe(false);
+    }
+  });
+
   it('writes literals and keys as the writer does', () => {
     expect(languageProfile.toScalarLiteral("it's")).toBe(literalTypeService.renderLiteral("it's"));
     expect(languageProfile.toPropertyKey('content-type')).toBe("'content-type'");

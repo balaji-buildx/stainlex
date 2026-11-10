@@ -19,6 +19,7 @@ export const initRuleIds = {
   clientMethods: 'top-level-methods',
   sharedModels: 'models-used-by-several-resources',
   unmatchedList: 'pagination-unmatched-list',
+  defaultOnlyResponse: 'default-only-response',
 } as const;
 
 /** The start of a model's rule id, followed by the `ModelSelectionSource` value that declared it. */

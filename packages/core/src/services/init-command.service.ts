@@ -1,9 +1,10 @@
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { diff } from 'node:util';
 
 import {
   ConfigFileNotFoundException,
+  type IStainlessConfig,
   SpecFileNotFoundException,
   TooManyWorkspaceSpecsException,
   toPosixPath,
@@ -50,6 +51,8 @@ const addedLine = -1;
  * - The config is loaded and validated before it is written, so a config that does not load is
  *   never written.
  * - The workspace file is skipped, not refused, when one already exists: it is the user's.
+ * - The diff uses `node:util`'s `diff`, which Node marks experimental (stability 1); the CLI requires
+ *   Node 24 or newer, and a test pins the sign of its operations.
  */
 export class InitCommandService {
   /**
@@ -117,7 +120,7 @@ export class InitCommandService {
   private resolveSpecPath(directory: string, request: IInitRequest): string {
     const [named, ...others] = request.specOverrides;
     if (others.length > 0) {
-      throw new TooManyWorkspaceSpecsException(request.specOverrides.length);
+      throw new TooManyWorkspaceSpecsException(request.specOverrides.length, 'stainlex init');
     }
     if (named === undefined) {
       const fallbackPath =
@@ -205,10 +208,8 @@ export class InitCommandService {
     const { document, positions } = spec;
     const bootstrap = this.parts.bootstrapModule;
     const organizationName = request.org ?? document.info.title;
-    const methods = bootstrap.methodGuessService.nameMethods(
-      bootstrap.resourceGuessService.guess(document, positions),
-      collector,
-    );
+    const resourceGuess = bootstrap.resourceGuessService.guess(document, positions);
+    const methods = bootstrap.methodGuessService.nameMethods(resourceGuess, collector);
     return bootstrap.initYamlEmitterService.emit({
       organizationName,
       methods,
@@ -216,8 +217,13 @@ export class InitCommandService {
       pagination: bootstrap.paginationGuessService.guessPagination(document, methods),
       auth: bootstrap.authGuessService.guess(document, {
         org: organizationName,
-        targets: this.parts.shippedTargets,
+        targets: this.parts.writers.map(({ target }) => target),
+        isClientOptionNameFree: (optionName, schemeNames) =>
+          this.parts.writers.every(({ languageProfile }) =>
+            languageProfile.isClientOptionNameFree(optionName, schemeNames),
+          ),
       }),
+      unspecifiedOperations: resourceGuess.unspecifiedOperations,
       assistProviders: this.parts.assistProviders,
     });
   }
@@ -230,8 +236,20 @@ export class InitCommandService {
   private assertConfigLoads(path: string, text: string): void {
     const { configLoaderService, configValidationService } = this.parts.configModule;
     const collector = this.parts.diagnosticsModule.createCollector();
-    const document = configLoaderService.loadBytes(path, new TextEncoder().encode(text), collector);
-    const config = configValidationService.validate(document, collector);
+    let config: IStainlessConfig | null = null;
+    try {
+      const document = configLoaderService.loadBytes(
+        path,
+        new TextEncoder().encode(text),
+        collector,
+      );
+      config = configValidationService.validate(document, collector);
+    } catch (error) {
+      if (error instanceof PipelineStoppedException) {
+        throw new InitConfigInvalidException([error.diagnostic.message]);
+      }
+      throw error;
+    }
     const findings = collector
       .list()
       .filter(
@@ -265,6 +283,9 @@ export class InitCommandService {
    *
    * @returns its path relative to the directory, or `null` when a workspace file already exists,
    *   which `init` leaves as it is.
+   * @throws whatever the writer refuses with (an overlapping output path, a refused write), after
+   *   removing the config this run wrote, so a failed `init` leaves nothing behind and a rerun takes
+   *   the same branch.
    */
   private writeWorkspaceFile(
     directory: string,
@@ -276,9 +297,9 @@ export class InitCommandService {
         directory,
         specPaths: [specPath],
         configPath: target.path,
-        targetOutputPaths: this.parts.shippedTargets.map((shippedTarget) => ({
-          target: shippedTarget,
-          outputPath: `${initOutputDirectory}/${shippedTarget}`,
+        targetOutputPaths: this.parts.writers.map(({ target }) => ({
+          target,
+          outputPath: `${initOutputDirectory}/${target}`,
         })),
       });
       return workspace.workspaceFilePath === null
@@ -288,6 +309,7 @@ export class InitCommandService {
       if (error instanceof WorkspaceFileExistsException) {
         return null;
       }
+      rmSync(target.path, { force: true });
       throw error;
     }
   }
@@ -320,6 +342,7 @@ export class InitCommandService {
     return collector.list();
   }
 
+  /** Makes the findings' paths relative to the directory `init` ran in. */
   private toRelativeDiagnostics(
     directory: string,
     diagnostics: readonly IDiagnostic[],
@@ -351,6 +374,7 @@ export class InitCommandService {
     ].join('\n');
   }
 
+  /** A path relative to the directory `init` ran in, POSIX-separated. */
   private toRelativePath(directory: string, path: string): string {
     return toPosixPath(relative(directory, path));
   }

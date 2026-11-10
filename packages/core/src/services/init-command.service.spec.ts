@@ -11,11 +11,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { IAssistProvider } from '@stainlex/bootstrap';
 import { DiagnosticSeverity, FailOnThreshold } from '@stainlex/diagnostics';
-import { afterAll, describe, expect, it } from 'vitest';
+import { type IAssistProvider, InitYamlEmitterService } from '@stainlex/bootstrap';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { createStainlexCore } from '../core.module.js';
+import { InitConfigInvalidException } from '../exceptions/init-config-invalid.exception.js';
 import { InitConfigExistsException } from '../exceptions/init-config-exists.exception.js';
 import type { IInitOutcome } from '../interfaces/i-init-outcome.js';
 import type { IInitRequest } from '../interfaces/i-init-request.js';
@@ -195,7 +196,7 @@ describe('InitCommandService', () => {
     const outcome = await createCore().init(requestFor(directory));
 
     expect(readFileSync(join(directory, 'stainless.yml'), 'utf8')).toBe(existing);
-    expect(existsSync(join(directory, '.stainlex'))).toBe(false);
+    expect(existsSync(join(directory, '.stainless', 'workspace.json'))).toBe(false);
     expect(outcome).toMatchObject({ configPath: 'stainlex.init.yml', workspaceFilePath: null });
     expect(outcome.diff).toContain('--- stainless.yml\n+++ stainlex.init.yml\n');
     expect(outcome.diff).toContain('- organization: { name: mine }');
@@ -212,6 +213,77 @@ describe('InitCommandService', () => {
     await expect(refusal).rejects.toBeInstanceOf(InitConfigExistsException);
     await expect(refusal).rejects.toMatchObject({ exitCode: 2 });
     expect(readFileSync(join(directory, 'stainlex.init.yml'), 'utf8')).toBe('kept\n');
+  });
+
+  it('lists default-only operations in unspecified_endpoints and reports them as ignored Notes', async () => {
+    const directory = createPetstoreDirectory('ignored');
+
+    const outcome = await createCore().init(requestFor(directory));
+
+    const text = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
+    expect(text).toContain('# init: default-only-response\nunspecified_endpoints:\n');
+    expect(text).toContain('  - post /user\n');
+    const ignored = outcome.diagnostics.filter(({ code }) => code === 'Endpoint/IsIgnored');
+    expect(ignored.map(({ message }) => message)).toContain(
+      'post /user is listed in unspecified_endpoints, so no code is generated for it.',
+    );
+    expect(ignored.every(({ severity }) => severity === DiagnosticSeverity.note)).toBe(true);
+    expect(outcome.diagnostics.map(({ code }) => code)).not.toContain(
+      'Response/OnlyDefaultResponse',
+    );
+  });
+
+  it('writes no Error for a server variable or a scheme named like a client member', async () => {
+    const directory = createDirectory(
+      'client-names',
+      [
+        'openapi: 3.0.3',
+        'info: { title: Accounts, version: 1.0.0 }',
+        'servers:',
+        '  - url: https://{environment}.example.com',
+        '    variables: { environment: { default: prod } }',
+        'paths:',
+        '  /accounts:',
+        '    post: { responses: { "200": { description: ok } } }',
+        'components:',
+        '  securitySchemes:',
+        '    timeout: { type: apiKey, in: header, name: X-Timeout }',
+        '    petstore_auth: { type: http, scheme: bearer }',
+        '',
+      ].join('\n'),
+    );
+
+    const outcome = await createCore().init(requestFor(directory));
+
+    expect(countErrors(outcome)).toBe(0);
+    const text = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
+    expect(text).toContain('    environment_value:\n');
+    expect(text).toContain('    timeout_value:\n');
+    expect(text).toContain('    petstore_auth_value:\n');
+  });
+
+  it('refuses a proposed config that does not load, writing nothing', async () => {
+    const directory = createPetstoreDirectory('invalid-proposal');
+    const emit = vi
+      .spyOn(InitYamlEmitterService.prototype, 'emit')
+      .mockReturnValue('organization: [\n');
+
+    const refusal = createCore().init(requestFor(directory));
+
+    await expect(refusal).rejects.toBeInstanceOf(InitConfigInvalidException);
+    emit.mockRestore();
+    expect(existsSync(join(directory, 'stainlex.yml'))).toBe(false);
+  });
+
+  it('names stainlex init when it is given more than one spec', async () => {
+    const directory = createPetstoreDirectory('two-specs');
+
+    const refusal = createCore().init({
+      ...requestFor(directory),
+      specOverrides: ['a.yml', 'b.yml'],
+    });
+
+    await expect(refusal).rejects.toThrow('stainlex init was given 2 specs');
   });
 
   it('reports Name/Collision with a spec location relative to the directory', async () => {

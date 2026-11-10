@@ -1,14 +1,4 @@
-import {
-  type IClientSettingsConfig,
-  type IJsonObject,
-  type IMethodConfig,
-  type IModelConfig,
-  type IPaginationSchemeConfig,
-  type IResourceConfig,
-  type IStainlessConfig,
-  type ITargetsConfig,
-  typescriptTarget,
-} from '@stainlex/config';
+import { type IMethodConfig, typescriptTarget } from '@stainlex/config';
 import { toPropertySnakeName } from '@stainlex/sdk-model';
 import type { IYamlComment, YamlEditService } from '@stainlex/source-positions';
 
@@ -16,15 +6,16 @@ import { initRuleIds, modelRuleIdPrefix } from '../constants/init-rule-ids.const
 import type { IAuthGuess } from '../interfaces/i-auth-guess.js';
 import type { IGuessedModel } from '../interfaces/i-guessed-model.js';
 import type { IGuessedPaginationScheme } from '../interfaces/i-guessed-pagination-scheme.js';
+import type { IInitConfig } from '../interfaces/i-init-config.js';
 import type { IInitEmitContext } from '../interfaces/i-init-emit-context.js';
 import type { IInitEmitInput } from '../interfaces/i-init-emit-input.js';
+import type { IInitPaginationFragment } from '../interfaces/i-init-pagination-fragment.js';
+import type { IInitPaginationScheme } from '../interfaces/i-init-pagination-scheme.js';
+import type { IInitResource } from '../interfaces/i-init-resource.js';
 import type { IModelResource } from '../interfaces/i-model-resource.js';
 import type { INamedMethod } from '../interfaces/i-named-method.js';
 import type { INamedResource } from '../interfaces/i-named-resource.js';
 import type { IPaginationFieldGuess } from '../interfaces/i-pagination-field-guess.js';
-
-/** The extension that gives a pagination fragment its purpose (F13). */
-const paginationPropertyKey = 'x-stainless-pagination-property';
 
 /** The purpose of the response field that holds the page's items. */
 const itemsPurpose = 'items';
@@ -38,15 +29,17 @@ const clientResourceName = '$client';
  * guessed block.
  *
  * @remarks
- * - The config is built as a typed `IStainlessConfig`, so every key written is one the config schema
- *   models; nothing here invents a key. It is printed by `YamlEditService.stringify`, the repo's one
- *   YAML writer: two-space indent, no folding, LF.
+ * - The config is built as an `IInitConfig`, whose keys are picked from `IStainlessConfig`, so every
+ *   key written is one the config schema models. It is printed by `YamlEditService.stringify`, the
+ *   repo's one YAML writer: two-space indent, no folding, LF.
  * - Two details are stainlex's own choices (F9 note, 2026-11-11): `organization.name` is the `--org`
  *   value or `info.title`, and `targets.typescript.package_name`, which the schema requires, is that
  *   name in kebab-case. No other target gets a `package_name`.
- * - Key order is the order of the guesses, which are already in code-point or walk order, so two runs
- *   give the same bytes. A key a JavaScript object reorders (an integer-like one) prints where the
- *   object holds it, still the same on every run.
+ * - Every name-keyed map is an ordered `Map`, in the order of the guesses (`$shared`, `$client`, then
+ *   walk order, code-point order elsewhere), so the printed order is the documented one even for an
+ *   integer-like name such as `2`.
+ * - An assist provider is handed a copy of the finished config, so it can change nothing that is
+ *   printed, and its text becomes whole `#` lines only (D13).
  */
 export class InitYamlEmitterService {
   /**
@@ -65,24 +58,23 @@ export class InitYamlEmitterService {
     const comments: IYamlComment[] = [];
     const config = this.buildConfig(input, comments);
     const assistComments = input.assistProviders.flatMap((provider) =>
-      provider.suggestComments(config),
+      provider.suggestComments(structuredClone(config)),
     );
     return this.yamlEditService.stringify(config, [...comments, ...assistComments]);
   }
 
   /** The config, its blocks in the order F9 lists them; `comments` receives one per block. */
-  private buildConfig(input: IInitEmitInput, comments: IYamlComment[]): IStainlessConfig {
+  private buildConfig(input: IInitEmitInput, comments: IYamlComment[]): IInitConfig {
     const { auth } = input;
     const context: IInitEmitContext = {
       comments,
       unmatchedMethodPaths: new Set(input.pagination.unmatchedMethodPaths),
     };
-    const note = (segments: string[], ruleId: string): void => {
-      comments.push({ segments, text: `init: ${ruleId}` });
-    };
-    note(['organization'], initRuleIds.organization);
-    note(['edition'], initRuleIds.edition);
-    note(['targets'], initRuleIds.targets);
+    comments.push(
+      { segments: ['organization'], text: `init: ${initRuleIds.organization}` },
+      { segments: ['edition'], text: `init: ${initRuleIds.edition}` },
+      { segments: ['targets'], text: `init: ${initRuleIds.targets}` },
+    );
     return {
       organization: { name: input.organizationName },
       edition: auth.editions.topLevel,
@@ -91,6 +83,7 @@ export class InitYamlEmitterService {
       targets: this.buildTargets(input),
       ...this.buildPagination(input.pagination.schemes, context),
       resources: this.buildResources(input, context),
+      ...this.buildUnspecifiedEndpoints(input, context),
     };
   }
 
@@ -98,8 +91,8 @@ export class InitYamlEmitterService {
   private buildEnvironments(
     auth: IAuthGuess,
     context: IInitEmitContext,
-  ): Pick<IStainlessConfig, 'environments'> {
-    if (Object.keys(auth.environments).length === 0) {
+  ): Pick<IInitConfig, 'environments'> {
+    if (auth.environments.size === 0) {
       return {};
     }
     context.comments.push({
@@ -113,20 +106,19 @@ export class InitYamlEmitterService {
   private buildClientSettings(
     auth: IAuthGuess,
     context: IInitEmitContext,
-  ): { client_settings?: IClientSettingsConfig } {
-    const optionNames = Object.keys(auth.clientOptions);
-    if (optionNames.length === 0) {
+  ): Pick<IInitConfig, 'client_settings'> {
+    if (auth.clientOptions.size === 0) {
       return {};
     }
     context.comments.push({
       segments: ['client_settings'],
       text: `init: ${initRuleIds.clientOptions}`,
     });
-    for (const name of optionNames) {
+    for (const [name, option] of auth.clientOptions) {
       context.comments.push({
         segments: ['client_settings', 'opts', name],
         text: `init: ${
-          auth.clientOptions[name]?.auth === undefined
+          option.auth === undefined
             ? initRuleIds.serverVariableOption
             : initRuleIds.securitySchemeOption
         }`,
@@ -136,7 +128,7 @@ export class InitYamlEmitterService {
   }
 
   /** One target per shipped writer with its newest verified edition; only TypeScript needs a package name. */
-  private buildTargets(input: IInitEmitInput): ITargetsConfig {
+  private buildTargets(input: IInitEmitInput): IInitConfig['targets'] {
     const packageName = toPropertySnakeName(input.organizationName).replaceAll('_', '-');
     return Object.fromEntries(
       input.auth.editions.byTarget.map(({ target, edition }) => [
@@ -150,56 +142,61 @@ export class InitYamlEmitterService {
   private buildPagination(
     schemes: readonly IGuessedPaginationScheme[],
     context: IInitEmitContext,
-  ): { pagination?: IPaginationSchemeConfig[] } {
+  ): Pick<IInitConfig, 'pagination'> {
     if (schemes.length === 0) {
       return {};
     }
     context.comments.push({ segments: ['pagination'], text: `init: ${initRuleIds.pagination}` });
-    return {
-      pagination: schemes.map((scheme) => ({
-        name: scheme.name,
-        type: scheme.type,
-        request: this.toFragments(scheme.request, []),
-        response: this.toFragments(scheme.response, scheme.response.filter(isItemField)),
-      })),
-    };
+    return { pagination: schemes.map((scheme) => this.toPaginationScheme(scheme)) };
   }
 
   /**
-   * The fields as an OpenAPI-style property map. Item fields sit under the items array's
-   * `items.properties`, the only place F13 reads them.
+   * One scheme. Item fields sit under the items array's `items.properties`, the only place F13 reads
+   * them.
    */
+  private toPaginationScheme(scheme: IGuessedPaginationScheme): IInitPaginationScheme {
+    const itemFields = scheme.response.filter((field) => field.isItemField);
+    return {
+      name: scheme.name,
+      type: scheme.type,
+      request: this.toFragments(scheme.request, []),
+      response: this.toFragments(scheme.response, itemFields),
+    };
+  }
+
+  /** The page-level fields as an ordered property map, the items array carrying the item fields. */
   private toFragments(
     fields: readonly IPaginationFieldGuess[],
     itemFields: readonly IPaginationFieldGuess[],
-  ): IJsonObject {
-    return Object.fromEntries(
+  ): Map<string, IInitPaginationFragment> {
+    return new Map(
       fields
         .filter((field) => !field.isItemField)
-        .map((field) => [
+        .map((field): [string, IInitPaginationFragment] => [
           field.name,
-          {
-            ...this.toFragment(field),
-            ...(field.purpose === itemsPurpose && itemFields.length > 0
-              ? {
-                  items: {
-                    type: 'object',
-                    properties: Object.fromEntries(
-                      itemFields.map((itemField) => [itemField.name, this.toFragment(itemField)]),
-                    ),
-                  },
-                }
-              : {}),
-          },
+          field.purpose === itemsPurpose && itemFields.length > 0
+            ? {
+                ...this.toFragment(field),
+                items: {
+                  type: 'object',
+                  properties: new Map(
+                    itemFields.map((itemField): [string, IInitPaginationFragment] => [
+                      itemField.name,
+                      this.toFragment(itemField),
+                    ]),
+                  ),
+                },
+              }
+            : this.toFragment(field),
         ]),
     );
   }
 
   /** One field: its JSON type and its purpose. */
-  private toFragment(field: IPaginationFieldGuess): IJsonObject {
+  private toFragment(field: IPaginationFieldGuess): IInitPaginationFragment {
     return {
       type: field.schemaType,
-      [paginationPropertyKey]: { purpose: field.purpose },
+      'x-stainless-pagination-property': { purpose: field.purpose },
     };
   }
 
@@ -207,26 +204,26 @@ export class InitYamlEmitterService {
   private buildResources(
     input: IInitEmitInput,
     context: IInitEmitContext,
-  ): Record<string, IResourceConfig> {
-    const resources: Record<string, IResourceConfig> = {};
+  ): Map<string, IInitResource> {
+    const resources = new Map<string, IInitResource>();
     if (input.models.shared.length > 0) {
-      resources[sharedResourceName] = {
+      resources.set(sharedResourceName, {
         models: this.buildModels(input.models.shared, ['resources', sharedResourceName], context),
-      };
+      });
       context.comments.push({
         segments: ['resources', sharedResourceName],
         text: `init: ${initRuleIds.sharedModels}`,
       });
     }
     if (input.methods.topLevelMethods.length > 0) {
-      resources[clientResourceName] = {
+      resources.set(clientResourceName, {
         methods: this.buildMethods(
           input.methods.topLevelMethods,
           ['resources', clientResourceName],
           [],
           context,
         ),
-      };
+      });
       context.comments.push({
         segments: ['resources', clientResourceName],
         text: `init: ${initRuleIds.clientMethods}`,
@@ -234,7 +231,7 @@ export class InitYamlEmitterService {
     }
     for (const resource of input.methods.resources) {
       const modelResource = input.models.resources.find(({ name }) => name === resource.name);
-      resources[resource.name] = this.buildResource(resource, modelResource, [], context);
+      resources.set(resource.name, this.buildResource(resource, modelResource, [], context));
     }
     return resources;
   }
@@ -247,20 +244,23 @@ export class InitYamlEmitterService {
     modelResource: IModelResource | undefined,
     parents: readonly string[],
     context: IInitEmitContext,
-  ): IResourceConfig {
+  ): IInitResource {
     const names = [...parents, resource.name];
     const configSegments = names.flatMap((name, index) =>
       index === 0 ? ['resources', name] : ['subresources', name],
     );
     context.comments.push({ segments: configSegments, text: `init: ${initRuleIds.resource}` });
     const models = modelResource?.models ?? [];
-    const subresources: Record<string, IResourceConfig> = {};
+    const subresources = new Map<string, IInitResource>();
     for (const subresource of resource.subresources) {
-      subresources[subresource.name] = this.buildResource(
-        subresource,
-        modelResource?.subresources.find(({ name }) => name === subresource.name),
-        names,
-        context,
+      subresources.set(
+        subresource.name,
+        this.buildResource(
+          subresource,
+          modelResource?.subresources.find(({ name }) => name === subresource.name),
+          names,
+          context,
+        ),
       );
     }
     return {
@@ -277,14 +277,14 @@ export class InitYamlEmitterService {
     models: readonly IGuessedModel[],
     ownerSegments: readonly string[],
     context: IInitEmitContext,
-  ): Record<string, string | IModelConfig> {
+  ): Map<string, string> {
     for (const model of models) {
       context.comments.push({
         segments: [...ownerSegments, 'models', model.name],
         text: `init: ${modelRuleIdPrefix}${model.source}`,
       });
     }
-    return Object.fromEntries(models.map((model) => [model.name, model.reference]));
+    return new Map(models.map((model): [string, string] => [model.name, model.reference]));
   }
 
   /**
@@ -299,27 +299,47 @@ export class InitYamlEmitterService {
     ownerSegments: readonly string[],
     resourceNames: readonly string[],
     context: IInitEmitContext,
-  ): Record<string, string | IMethodConfig> {
+  ): Map<string, string | IMethodConfig> {
     context.comments.push({
       segments: [...ownerSegments, 'methods'],
       text: `init: ${initRuleIds.methods}`,
     });
-    const entries = methods.map(({ name, operation }): [string, string | IMethodConfig] => {
-      const endpoint = `${operation.method} ${operation.path}`;
-      if (!context.unmatchedMethodPaths.has([...resourceNames, name].join('.'))) {
-        return [name, endpoint];
-      }
-      context.comments.push({
-        segments: [...ownerSegments, 'methods', name],
-        text: `init: ${initRuleIds.unmatchedList}`,
-      });
-      return [name, { endpoint, paginated: true }];
-    });
-    return Object.fromEntries(entries);
+    return new Map(
+      methods.map(({ name, operation }): [string, string | IMethodConfig] => {
+        const endpoint = `${operation.method} ${operation.path}`;
+        if (!context.unmatchedMethodPaths.has([...resourceNames, name].join('.'))) {
+          return [name, endpoint];
+        }
+        context.comments.push({
+          segments: [...ownerSegments, 'methods', name],
+          text: `init: ${initRuleIds.unmatchedList}`,
+        });
+        return [name, { endpoint, paginated: true }];
+      }),
+    );
   }
-}
 
-/** Whether a pagination field sits on each item. */
-function isItemField(field: IPaginationFieldGuess): boolean {
-  return field.isItemField;
+  /**
+   * `unspecified_endpoints`: the operations whose only response is `default`, which have no success
+   * response to type, so binding one would raise `Response/OnlyDefaultResponse` (Error). Listed here,
+   * they raise `Endpoint/IsIgnored` (Note); the user can bind one by deleting its line and adding a
+   * success response to the spec. Left out when there are none.
+   */
+  private buildUnspecifiedEndpoints(
+    input: IInitEmitInput,
+    context: IInitEmitContext,
+  ): Pick<IInitConfig, 'unspecified_endpoints'> {
+    if (input.unspecifiedOperations.length === 0) {
+      return {};
+    }
+    context.comments.push({
+      segments: ['unspecified_endpoints'],
+      text: `init: ${initRuleIds.defaultOnlyResponse}`,
+    });
+    return {
+      unspecified_endpoints: input.unspecifiedOperations.map(
+        ({ method, path }) => `${method} ${path}`,
+      ),
+    };
+  }
 }

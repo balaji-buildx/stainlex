@@ -24,6 +24,7 @@ export { ModelGuessService } from './services/model-guess.service.js';
 export { PaginationGuessService } from './services/pagination-guess.service.js';
 export { ResourceGuessService } from './services/resource-guess.service.js';
 export { SpecWalkService } from './services/spec-walk.service.js';
+export type { IInitConfig } from './interfaces/i-init-config.js';
 export type { IInitEmitInput } from './interfaces/i-init-emit-input.js';
 export type { IAssistProvider } from './ports/assist-provider.port.js';
 export { InitYamlEmitterService } from './services/init-yaml-emitter.service.js';

@@ -3,6 +3,7 @@ import type { IAuthGuess } from './i-auth-guess.js';
 import type { IMethodGuess } from './i-method-guess.js';
 import type { IModelGuess } from './i-model-guess.js';
 import type { IPaginationGuess } from './i-pagination-guess.js';
+import type { IWalkedOperation } from './i-walked-operation.js';
 
 /**
  * Everything the emitter turns into a config: the guesses, and the optional assist providers.
@@ -18,6 +19,11 @@ export interface IInitEmitInput {
   pagination: IPaginationGuess;
   /** The client options, environments and editions. */
   auth: IAuthGuess;
+  /**
+   * The operations whose only response is `default` (`IResourceGuess.unspecifiedOperations`), which
+   * the emitter lists in `unspecified_endpoints`.
+   */
+  unspecifiedOperations: readonly IWalkedOperation[];
   /** The registered assist providers; none by default, and then none is called. */
   assistProviders: readonly IAssistProvider[];
 }

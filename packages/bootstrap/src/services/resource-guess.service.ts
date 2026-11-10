@@ -24,16 +24,22 @@ export class ResourceGuessService {
    *
    * @param document - the typed spec the OpenAPI loader returned.
    * @param positions - the loader's positions, so each operation carries its spec location.
-   * @returns the resource tree. Two runs over the same spec, however its keys are ordered, give the
+   * @returns the resource tree, and the operations left out of it because their only response is
+   *   `default` (they have no success response to type). Two runs over the same spec, however its keys are ordered, give the
    *   same tree.
    */
   public guess(
     document: IOpenApiDocument,
     positions: IPointerPositionIndex | null = null,
   ): IResourceGuess {
-    const walked = this.specWalkService.listOperations(document, positions);
+    const listed = this.specWalkService.listOperations(document, positions);
+    const walked = listed.filter((operation) => !this.hasOnlyDefaultResponse(operation));
     const prefixLength = this.measureSharedPrefix(walked);
-    const guess: IResourceGuess = { resources: [], topLevelOperations: [] };
+    const guess: IResourceGuess = {
+      resources: [],
+      topLevelOperations: [],
+      unspecifiedOperations: listed.filter((operation) => this.hasOnlyDefaultResponse(operation)),
+    };
     for (const operation of walked) {
       const segments = this.splitPath(operation.path);
       const literalNames = segments
@@ -54,6 +60,12 @@ export class ResourceGuessService {
       }
     }
     return guess;
+  }
+
+  /** Whether the operation's one declared response is `default`. */
+  private hasOnlyDefaultResponse({ operation }: IWalkedOperation): boolean {
+    const statuses = Object.keys(operation.responses ?? {});
+    return statuses.length === 1 && statuses[0] === 'default';
   }
 
   /**
