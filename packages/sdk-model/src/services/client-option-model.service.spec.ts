@@ -118,6 +118,7 @@ async function buildClientOptions(lines: readonly string[]): Promise<IBuiltClien
     generatedTargets: ['typescript'],
     declaredModelNames: new Set<string>(),
     claimedTypeNames: new Set<string>(),
+    claimedTypeNamesByFamily: new Map(),
     leftOutEndpointKeys: new Set<string>(),
     endpointsByKey: new Map(),
     specMethodDeclarations: [],

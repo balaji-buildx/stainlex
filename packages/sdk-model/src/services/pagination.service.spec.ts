@@ -619,6 +619,51 @@ describe('PaginationService: the page alias (F13)', () => {
     expect(findingsOf(diagnostics, /^(?:Name\/Collision|Model\/GeneratedNameClash)$/)).toEqual([]);
   });
 
+  it("an inferred name equal to the alias is a clash only in one of the method's families (M5c)", async () => {
+    const draftsSpec = cardsSpec.replace(
+      'components:\n',
+      [
+        '  /drafts:',
+        '    post:',
+        '      requestBody:',
+        '        content:',
+        '          application/json:',
+        '            schema: { type: object, x-stainless-param: CardsPage, properties: { id: { type: string } } }',
+        "      responses: { '200': { description: ok } }",
+        'components:',
+        '',
+      ].join('\n'),
+    );
+    const buildWithDrafts = (
+      draftsResource: readonly string[],
+    ): ReturnType<typeof buildInlineSdkModel> =>
+      buildInlineSdkModel(
+        draftsSpec,
+        cardsConfig(['list_cards: get /cards'], cursorIdScheme, 'card: Card', draftsResource),
+      );
+    const nephew = await buildWithDrafts([
+      '  archive:',
+      '    subresources:',
+      '      drafts:',
+      '        methods:',
+      '          create: post /drafts',
+    ]);
+    const sibling = await buildWithDrafts([
+      '  drafts:',
+      '    methods:',
+      '      create: post /drafts',
+    ]);
+
+    expect([aliasOf(nephew.model, 'list_cards'), aliasOf(sibling.model, 'list_cards')]).toEqual([
+      true,
+      false,
+    ]);
+    expect(findingsOf(nephew.diagnostics, /^Model\/GeneratedNameClash$/)).toEqual([]);
+    expect(findingsOf(sibling.diagnostics, /^Model\/GeneratedNameClash$/)).toEqual([
+      ['Model/GeneratedNameClash', 'error', 'resources.cards.methods.list_cards'],
+    ]);
+  });
+
   it('another resource keeps its alias for the same item under another scheme, with no finding', async () => {
     const { model, diagnostics } = await buildInlineSdkModel(
       cardsSpec,

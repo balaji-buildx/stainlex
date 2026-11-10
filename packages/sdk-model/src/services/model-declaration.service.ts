@@ -53,6 +53,23 @@ export class ModelDeclarationService {
   }
 
   /**
+   * Lists every reference a declared model covers, in source order: its own reference, when it has
+   * a schema, then each of its `deduplicate` entries (erratum 33-R3(1)): what the SDK-model
+   * build keys its model-by-reference lookup on.
+   *
+   * @param declaredModels - the declared models, in source order.
+   * @returns each covered reference paired with the name of the model that covers it.
+   */
+  listModelReferences(declaredModels: readonly IDeclaredModel[]): Array<[string, string]> {
+    return declaredModels.flatMap(
+      ({ name, reference, schema, duplicateReferences }): Array<[string, string]> =>
+        [...(reference === null || schema === null ? [] : [reference]), ...duplicateReferences].map(
+          (covered) => [covered, name],
+        ),
+    );
+  }
+
+  /**
    * Lists the models of every resource in source order, `$shared` included: a resource's own, then
    * those of its sub-resources, to any depth.
    */

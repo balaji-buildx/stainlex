@@ -38,14 +38,13 @@ function inModule(row: ISurfaceDifference, module: string): ISurfaceDifference {
  * Gives the id of the rule that classes a row with the Anthropic table, or `null`.
  *
  * @param row - the difference.
- * @param generatedPaths - the generated export paths the numbered twin condition reads.
  * @returns the rule id.
  */
-function classify(row: ISurfaceDifference, generatedPaths: readonly string[] = []): string | null {
+function classify(row: ISurfaceDifference): string | null {
   const [classified] = classifySurfaceDifferences([row], surfaceClassificationRules, {
     namesWithoutComponent: new Set(),
     generatedNames: new Set(),
-    generatedPaths: new Set(generatedPaths),
+    undeclaredComponentCopies: { roots: new Set(), holders: new Set() },
   });
   return classified?.ruleId ?? null;
 }
@@ -73,12 +72,13 @@ const {
   resourceSignatures,
   memberSignatures,
   member,
+  memberType,
   type,
   export: exportAspect,
 } = SurfaceDifferenceAspect;
 
 describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
-  it('class a numbered beta method type as the D38 name scope (OM-12), a list method too, and leave any other list difference to list-methods', () => {
+  it('class a numbered beta method type as a fix (resource-method-signatures, or list-methods for a list) now that the method-name scope is per family (M5c, task 492), and leave any other list difference to list-methods', () => {
     expect(
       classify(
         toRow(
@@ -88,7 +88,7 @@ describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
           '(string, ?ModelRetrieveParams2 | null, ?RequestOptions) => APIPromise<BetaModelInfo>',
         ),
       ),
-    ).toBe('method-name-scope');
+    ).toBe('resource-method-signatures');
     expect(
       classify(
         toRow(
@@ -98,7 +98,7 @@ describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
           '(?ModelListParams2 | null, ?RequestOptions) => PagePromise<BetaModelInfosPage, BetaModelInfo>',
         ),
       ),
-    ).toBe('method-name-scope');
+    ).toBe('list-methods');
     expect(
       classify(
         toRow(
@@ -111,7 +111,7 @@ describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
     ).toBe('list-methods');
   });
 
-  it('class a path-read non-beta params type as the name scope, and release the row once both sides read alike', () => {
+  it('class a params type read by its path on one side only as multi-cause-signature, and a changed response name as a fix (M5c, task 492)', () => {
     expect(
       classify(
         toRow(
@@ -121,7 +121,7 @@ describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
           '(string, ?ModelRetrieveParams | null, ?RequestOptions) => APIPromise<ModelInfo>',
         ),
       ),
-    ).toBe('method-name-scope-reading');
+    ).toBe('multi-cause-signature');
     expect(
       classify(
         toRow(
@@ -154,10 +154,20 @@ describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
           'beta.messages.batches.results',
           resourceSignatures,
           '(string, ?BatchResultsParams, ?RequestOptions) => Promise<JSONLDecoder<BetaMessageBatchIndividualResponse>>',
-          '(string, ?BatchResultsParams2 | null, ?RequestOptions) => APIPromise<JSONLDecoder<BetaMessageBatchIndividualResponse>>',
+          '(string, ?BatchResultsParams | null, ?RequestOptions) => APIPromise<JSONLDecoder<BetaMessageBatchIndividualResponse>>',
         ),
       ),
     ).toBe('results-hand-written');
+    expect(
+      classify(
+        toRow(
+          'beta.messages.batches.results',
+          resourceSignatures,
+          '(string, ?BatchResultsParams, ?RequestOptions) => Promise<JSONLDecoder<BetaMessageBatchIndividualResponse>>',
+          '(string, ?BatchResultsParams2 | null, ?RequestOptions) => APIPromise<JSONLDecoder<BetaMessageBatchIndividualResponse>>',
+        ),
+      ),
+    ).toBe('resource-method-signatures');
   });
 
   it('class the config-named responses and the error type field', () => {
@@ -203,7 +213,7 @@ describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
 });
 
 describe('the Anthropic 0.85.0 classification rules of Task 223d', () => {
-  it('class the numbered Beta names and their reference twins by the D38 name scope (OM-12)', () => {
+  it('leave a numbered Beta name and its reference twin to no phase 2 rule now that the method-name scope is per family (M5c, task 492), and class a resource type by its module', () => {
     expect(
       classify(
         toRow(
@@ -213,12 +223,10 @@ describe('the Anthropic 0.85.0 classification rules of Task 223d', () => {
           'interface',
         ),
       ),
-    ).toBe('method-name-scope-types');
+    ).toBeNull();
     expect(
-      classify(toRow('Anthropic.Beta.Models.ModelListParams', exportAspect, 'interface', null), [
-        'Anthropic.Beta.Models.ModelListParams2',
-      ]),
-    ).toBe('method-name-scope-twins');
+      classify(toRow('Anthropic.Beta.Models.ModelListParams', exportAspect, 'interface', null)),
+    ).toBeNull();
     expect(
       classify(
         inModule(
@@ -375,5 +383,81 @@ describe('regressions a re-baseline must not absorb (223d fix round, the review 
         ),
       ),
     ).toBe('resource-type-naming');
+  });
+});
+
+describe('the Anthropic 0.85.0 classification rules of Task 492 (ruling ON-28)', () => {
+  const deleteReference =
+    '(string, ?BatchDeleteParams | null, ?RequestOptions) => APIPromise<BetaDeletedMessageBatch>';
+
+  it('class a signature whose every difference is path reading, the stream event model or a config-only response name as multi-cause-signature', () => {
+    expect(
+      classify(
+        toRow(
+          'beta.messages.batches.delete',
+          resourceSignatures,
+          deleteReference,
+          '(string, ?BatchDeleteParams | null, ?RequestOptions) => APIPromise<Anthropic.Beta.Messages.BatchDeleteResponse>',
+        ),
+      ),
+    ).toBe('multi-cause-signature');
+    expect(
+      classify(
+        toRow(
+          'Anthropic.Beta.Messages#countTokens',
+          memberSignatures,
+          '(Anthropic.Beta.MessageCountTokensParams, ?RequestOptions) => APIPromise<BetaMessageTokensCount>',
+          '(Anthropic.Beta.MessageCountTokensParams, ?RequestOptions) => APIPromise<Anthropic.Beta.MessageCountTokensResponse>',
+        ),
+      ),
+    ).toBe('multi-cause-signature');
+  });
+
+  it('leave a signature with one more difference, a dropped argument, a fix', () => {
+    expect(
+      classify(
+        toRow(
+          'beta.messages.batches.delete',
+          resourceSignatures,
+          deleteReference,
+          '(string, ?RequestOptions) => APIPromise<Anthropic.Beta.Messages.BatchDeleteResponse>',
+        ),
+      ),
+    ).toBe('resource-method-signatures');
+  });
+
+  it('class a Beta copy and its holder by cause, and leave the same rows a fix when no holder aligns', () => {
+    const holder = inModule(
+      toRow(
+        'Anthropic.Beta.MessageCountTokensParams#messages',
+        memberType,
+        'Array<BetaMessageParam>',
+        'Array<Anthropic.Beta.MessageCountTokensParams.Message>',
+      ),
+      'resources/beta/messages/messages',
+    );
+    const copy = inModule(
+      toRow(
+        'Anthropic.Beta.MessageCountTokensParams.Message.Content',
+        exportAspect,
+        null,
+        'interface',
+      ),
+      'resources/beta/messages/messages',
+    );
+    const classifyWith = (
+      roots: readonly string[],
+      holders: readonly string[],
+    ): Array<string | null> =>
+      classifySurfaceDifferences([holder, copy], surfaceClassificationRules, {
+        namesWithoutComponent: new Set(),
+        generatedNames: new Set(),
+        undeclaredComponentCopies: { roots: new Set(roots), holders: new Set(holders) },
+      }).map(({ ruleId }) => ruleId);
+
+    expect(
+      classifyWith(['Anthropic.Beta.MessageCountTokensParams.Message'], [holder.symbol]),
+    ).toEqual(['undeclared-component-holders', 'undeclared-component-nested-types']);
+    expect(classifyWith([], [])).toEqual(['resource-type-naming', 'resource-type-naming']);
   });
 });

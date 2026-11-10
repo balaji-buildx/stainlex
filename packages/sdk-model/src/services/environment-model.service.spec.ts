@@ -114,6 +114,7 @@ async function buildEnvironments(lines: readonly string[]): Promise<IBuiltEnviro
     generatedTargets: ['typescript'],
     declaredModelNames: new Set<string>(),
     claimedTypeNames: new Set<string>(),
+    claimedTypeNamesByFamily: new Map(),
     leftOutEndpointKeys: new Set<string>(),
     endpointsByKey: new Map(),
     specMethodDeclarations: [],

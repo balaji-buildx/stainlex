@@ -43,6 +43,17 @@ export interface ISdkModelBuildContext extends ISchemaContext {
    */
   claimedTypeNames: Set<string>;
   /**
+   * The inferred method type names claimed so far in each resource family, keyed by the family's
+   * parent resource's dotted path (`beta.messages`), with `''` for the root family of the client's
+   * own methods and the top-level resources (`ModelNamingService.resolveTypeNameFamilies`): an
+   * inferred method type name must be free in its method's two families, not SDK-wide (F7, M5c).
+   *
+   * @remarks
+   * Mutated by `MethodTypeNamingService`, in the config's method order, beside
+   * `claimedTypeNames`, which stays the SDK-wide union; a lookup only, never iterated (P3).
+   */
+  claimedTypeNamesByFamily: Map<string, Set<string>>;
+  /**
    * The `"<verb> <path>"` of each endpoint a configured method was left out for after a finding at
    * its spec (`Method/InvalidBinaryUpload`, F15), so it is not also reported as not configured.
    *

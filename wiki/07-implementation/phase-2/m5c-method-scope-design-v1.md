@@ -61,7 +61,8 @@ either, `Name/Collision` (Warning, message unchanged) gives it the next free `<n
 families. Then the name joins both.
 
 Inferred type names that are not in a common family are therefore never numbered against each other. That covers:
-- cousins, such as `messages.batches` and `beta.messages.batches`;
+- first cousins, such as `a.batches` and `b.batches`, and first cousins once removed, such as `messages.batches` and
+  `beta.messages.batches`;
 - an uncle and his nephew, such as `brand-protection.logos` and `brand-protection.v2.logos`;
 - a grandparent and his grandchild.
 
@@ -75,8 +76,8 @@ stainlex's ruling, UNCONFIRMED (U1, D38): no Stainless source shows that case.
 
 | Example | Today (SDK-wide) | Under the rule |
 |---|---|---|
-| `messages.create` and `beta.messages.create` (cousins) | `MessageCreateParams`, `MessageCreateParams2` | both `MessageCreateParams` |
-| `models.list` and `beta.models.list` (cousins) | `ModelListParams`, `ModelListParams2` | both `ModelListParams` |
+| `messages.create` and `beta.messages.create` (uncle and nephew) | `MessageCreateParams`, `MessageCreateParams2` | both `MessageCreateParams` |
+| `models.list` and `beta.models.list` (uncle and nephew) | `ModelListParams`, `ModelListParams2` | both `ModelListParams` |
 | `accounts.create` and `account.create` (siblings in the root family) | `AccountCreateParams`, `AccountCreateParams2` | unchanged |
 | A parent `cards` and its child `cards.card`, each with `create` | `CardCreateParams`, `CardCreateParams2` | unchanged (both are in the `cards` family) |
 
@@ -105,7 +106,7 @@ two of the three targets share the family namespace shape.
 
 | Target | Namespace observed | What it does |
 |---|---|---|
-| TypeScript | A resource file, re-exported into its parent's namespace; top-level types into `src/resources/index.ts` and the client namespace (E4) | Writes the SDK model's names as they are. Numbering is never needed between cousins, and within a family it keeps `tsc` clean |
+| TypeScript | A resource file, re-exported into its parent's namespace; top-level types into `src/resources/index.ts` and the client namespace (E4) | Writes the SDK model's names as they are. Numbering is never needed between unrelated families, and within a family it keeps `tsc` clean |
 | Python | `types/<parent path>/`, re-exported by its `__init__` (E5) | Writes the SDK model's names. A parent's own types sit one package up from its children's, so Python alone would not need parent-and-child numbering. That case is unobserved, and the shared rule numbers it (UNCONFIRMED, U1) |
 | Go | One package. Method types are named by the full resource path (E6), and Go says `New` where the model says `Create` | **Keeps package-wide names.** The Go writer derives its own method type names from the full resource path and checks them package-wide. It never writes the SDK model's scoped names as Go type names. **Owner M5b (Go naming, task 442).** A package-wide clash after full-path prefixing is UNCONFIRMED. That is a gap in the Go plan, which does not yet say the full path is the prefix |
 
@@ -142,7 +143,7 @@ The key is the parent resource's dotted key path, with `''` for the root. The he
 
 ## 6. Gates
 
-**Which output changes.** Only cousins that today carry a number. Lint was run over every fixture config on this
+**Which output changes.** Only names in unrelated families that today carry a number. Lint was run over every fixture config on this
 branch: the 55 under `test/fixtures` and the 20 under `packages/conformance/fixtures`. No method-level `Name/Collision`
 was found in any of them. The parity build reports 10 (`test/parity/.tmp/anthropic-0.85.0/compile/build-report.json`).
 So the predicted changes are these:
@@ -205,7 +206,7 @@ Beta's entries lose the number and nothing else moves. No README writer reads an
 
 These go in `method-type-naming.service.spec.ts`, beside the existing collision test, and in the page-alias and
 builder specs where noted:
-1. **Cousins keep one name each.** `messages.create` and `beta.messages.create` both give `MessageCreateParams`, and
+1. **An uncle and his nephew, and first cousins once removed, keep one name each.** `messages.create` and `beta.messages.create` both give `MessageCreateParams`, and
    `messages.batches.create` and `beta.messages.batches.create` both give `BatchCreateParams`. Neither raises
    `Name/Collision`. This is the brief's AN test.
 2. **Siblings are numbered.** The existing test (`accounts` and `account` give `AccountCreateParams` and
@@ -214,7 +215,7 @@ builder specs where noted:
 3. **A parent and its direct child are numbered.** A parent method and a child method with the same inferred name give
    `…2` on the later one.
 4. **A grandparent and his grandchild are not numbered.**
-5. **The split base is scoped.** Dual-mode cousins share `MessageCreateParams`, `…Base`, `…NonStreaming` and
+5. **The split base is scoped.** A dual-mode uncle and nephew share `MessageCreateParams`, `…Base`, `…NonStreaming` and
    `…Streaming` unnumbered, and dual-mode siblings move all four names to `…2` together.
 6. **Declared models stay SDK-wide.** An inferred name equal to a model declared under an unrelated resource is still
    `Model/GeneratedNameClash` (Error).
@@ -222,10 +223,11 @@ builder specs where noted:
    family, and an inferred name against a shared one.
 8. **Page aliases.** An alias name equal to an inferred name in a family the method is not in is written. Within the
    method's family, the name is still `Model/GeneratedNameClash`.
-9. **It compiles.** A TypeScript acceptance spec builds cousins with the same names, siblings with a number and
-   parent-and-child with a number, and `tsc` reports no error. That proves E4's namespace re-export takes the names.
-10. **Determinism.** Two builds of the cousins fixture are byte-equal, and reordering two cousin resources in the
-    config changes no name.
+9. **It compiles.** A TypeScript acceptance spec builds an uncle and nephew, and first cousins once removed, with the
+   same names, siblings with a number and parent-and-child with a number, and `tsc` reports no error. That proves E4's
+   namespace re-export takes the names.
+10. **Determinism.** Two builds of the uncle-and-nephew fixture are byte-equal, and reordering the uncle and the
+    nephew in the config changes no name.
 
 ## 8. Options
 
@@ -256,6 +258,13 @@ The controller adds this to the overnight log. The wording is proposed:
 >   is observed.
 > - **Effect.** The AN parity derivation's ten numbered Beta names lose the number, and the four OM-12 rules are
 >   deleted. The Cloudflare benchmark is unchanged, because its derived config has no sub-resources.
+
+## Correction (2026-11-10, task 492, controller ruling 4)
+
+The design review corrected the kinship labels. `messages` and `beta.messages`, and `models` and `beta.models`, are
+uncle and nephew, not cousins. `messages.batches` and `beta.messages.batches` are first cousins once removed. The rule,
+the gates and the predicted changes are unchanged: none of them depended on the label. The test names in §7 follow
+the corrected labels.
 
 ## Related
 

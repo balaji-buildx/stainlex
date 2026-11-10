@@ -147,7 +147,13 @@ export class PaginationService {
         : this.decideMatched(method, declaration, scope);
     return choice === null
       ? null
-      : this.pageAliasService.buildPagination(choice, method.responseTypeName, declaration, scope);
+      : this.pageAliasService.buildPagination(
+          choice,
+          resourceTokens,
+          method.responseTypeName,
+          declaration,
+          scope,
+        );
   }
 
   /**

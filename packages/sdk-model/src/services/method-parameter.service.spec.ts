@@ -134,6 +134,7 @@ async function loadContext(
     clientAuthHeaderNamesByEndpoint: new Map(),
     declaredModelNames: new Set(),
     claimedTypeNames: new Set(),
+    claimedTypeNamesByFamily: new Map(),
     leftOutEndpointKeys: new Set<string>(),
     collector,
     reportedSchemaFindings: new Set(),

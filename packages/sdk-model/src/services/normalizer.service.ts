@@ -379,6 +379,7 @@ export class NormalizerService {
     }
     registry.claimedTypeNames.add(uniqueName);
     registry.namesByReference.set(reference, uniqueName);
+    registry.typeNames.add(uniqueName);
     registry.models.push({
       name: uniqueName,
       configName: componentName,

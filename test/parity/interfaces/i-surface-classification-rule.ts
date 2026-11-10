@@ -59,10 +59,16 @@ export interface ISurfaceClassificationRule {
    */
   alternatives?: readonly ISurfaceRuleAlternative[];
   /**
-   * Holds when the generated SDK exports the symbol's numbered twin: the same path with each
-   * `…Params` or `…Response` name numbered `2` (`Beta.ModelListParams` against `Beta.ModelListParams2`).
+   * Holds when the row is a generated-only export that is an undeclared-component copy, or a type
+   * nested in one: a holder member's generated type names it exactly where the reference names a
+   * type only the real config declares (`listUndeclaredComponentCopies`, ruling OM-11).
    */
-  hasNumberedTwin?: boolean;
+  isUndeclaredComponentCopy?: boolean;
+  /**
+   * Holds when the row is a holder of undeclared-component copies: a member whose two texts differ
+   * by copies alone, or a type that gains a namespace for a copy declared directly under it.
+   */
+  isUndeclaredComponentHolder?: boolean;
   /**
    * Holds when a `type` row's two sides list as many top-level union members, so a dropped variant
    * falls through; any other aspect holds.

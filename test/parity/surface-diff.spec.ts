@@ -12,6 +12,7 @@ import type { IClassifiedSurfaceDifference } from './interfaces/i-classified-sur
 import type { ISurfaceChecklistRow } from './interfaces/i-surface-checklist-row.js';
 import type { ISurfaceClassificationRule } from './interfaces/i-surface-classification-rule.js';
 import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';
+import type { IUndeclaredComponentCopies } from './interfaces/i-undeclared-component-copies.js';
 import { checkStructuralChecklist } from './surface-checklist.ts';
 import { classifySurfaceDifferences } from './surface-classifier.ts';
 import { diffSurfaces } from './surface-diff.ts';
@@ -25,6 +26,9 @@ const reference: ISdkSurface = extractSurface(join(fixtureDirectory, 'reference'
 
 /** The generated side's surface. */
 const generated: ISdkSurface = extractSurface(join(fixtureDirectory, 'generated', 'index.d.ts'));
+
+/** No undeclared-component copies, for the rows that do not test them. */
+const noCopies: IUndeclaredComponentCopies = { roots: new Set(), holders: new Set() };
 
 /**
  * Builds a difference row for a rule to match.
@@ -168,7 +172,7 @@ describe('surface classifier', () => {
       {
         namesWithoutComponent: new Set(['MessageParam']),
         generatedNames: new Set(),
-        generatedPaths: new Set(),
+        undeclaredComponentCopies: noCopies,
       },
     );
     expect(rows.map((row) => [row.symbol, row.ruleId, row.differenceClass])).toEqual([
@@ -197,7 +201,7 @@ describe('surface classifier', () => {
     const rows = classifySurfaceDifferences([generatedOnly, copiedElsewhere], rules, {
       namesWithoutComponent: new Set(['Tool']),
       generatedNames: new Set(['Tool']),
-      generatedPaths: new Set(),
+      undeclaredComponentCopies: noCopies,
     });
     expect(rows.map((row) => row.ruleId)).toEqual([null, null]);
   });
@@ -232,7 +236,11 @@ describe('surface classification by side', () => {
         },
       ],
       [generatedOnlyRule, { ...generatedOnlyRule, id: 'both', side: SurfaceDifferenceSide.both }],
-      { namesWithoutComponent: new Set(), generatedNames: new Set(), generatedPaths: new Set() },
+      {
+        namesWithoutComponent: new Set(),
+        generatedNames: new Set(),
+        undeclaredComponentCopies: noCopies,
+      },
     );
     expect(rows.map((row) => [row.symbol, row.ruleId])).toEqual([
       ['Parent.Missing', null],
@@ -253,7 +261,7 @@ describe('surface classification by whole cause (223d fix round)', () => {
   const context = {
     namesWithoutComponent: new Set<string>(),
     generatedNames: new Set<string>(),
-    generatedPaths: new Set(['Beta.ModelListParams2']),
+    undeclaredComponentCopies: noCopies,
   };
   const toRow = (
     symbol: string,
@@ -308,17 +316,6 @@ describe('surface classification by whole cause (223d fix round)', () => {
         toRow('A#list', SurfaceDifferenceAspect.member, 'method', null),
       ]),
     ).toEqual(['reading', null, 'reading', null]);
-  });
-
-  it('takes a reference-only name only when its numbered twin is exported', () => {
-    const rule = { ...base, aspects: [SurfaceDifferenceAspect.export], hasNumberedTwin: true };
-
-    expect(
-      classify(rule, [
-        toRow('Beta.ModelListParams', SurfaceDifferenceAspect.export, 'interface', null),
-        toRow('Beta.ModelRetrieveParams', SurfaceDifferenceAspect.export, 'interface', null),
-      ]),
-    ).toEqual(['reading', null]);
   });
 
   it('takes a type row only when both sides list as many union members', () => {

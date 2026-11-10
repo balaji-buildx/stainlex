@@ -86,6 +86,7 @@ async function loadFixture(): Promise<IFixtureBuild> {
     specMethodDeclarations: [],
     declaredModelNames: new Set(),
     claimedTypeNames: new Set(),
+    claimedTypeNamesByFamily: new Map(),
     leftOutEndpointKeys: new Set<string>(),
     collector: new DiagnosticCollector(diagnosticCatalogue),
     reportedSchemaFindings: new Set(),

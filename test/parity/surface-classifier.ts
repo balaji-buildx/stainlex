@@ -6,11 +6,11 @@ import type { IRuleCondition } from './interfaces/i-rule-condition.js';
 import type { ISurfaceClassificationContext } from './interfaces/i-surface-classification-context.js';
 import type { ISurfaceClassificationRule } from './interfaces/i-surface-classification-rule.js';
 import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';
+import { hasEqualVariantCount, isSameOnceRewritten } from './surface-rule-conditions.ts';
 import {
-  hasEqualVariantCount,
-  hasNumberedTwin,
-  isSameOnceRewritten,
-} from './surface-rule-conditions.ts';
+  isUndeclaredComponentCopy,
+  isUndeclaredComponentHolder,
+} from './undeclared-component-copies.ts';
 
 /**
  * Gives the last name of a symbol: `Anthropic.Messages.MessageParam#role` gives `MessageParam`.
@@ -30,16 +30,6 @@ function readLastName(symbol: string): string {
  */
 export function listExportedNames(surface: ISdkSurface): ReadonlySet<string> {
   return new Set(surface.exports.map((entry) => readLastName(entry.path)));
-}
-
-/**
- * Lists every path a surface exports, for {@link ISurfaceClassificationContext}.
- *
- * @param surface - the surface.
- * @returns the export paths.
- */
-export function listExportedPaths(surface: ISdkSurface): ReadonlySet<string> {
-  return new Set(surface.exports.map((entry) => entry.path));
 }
 
 /**
@@ -128,8 +118,14 @@ function evaluateConditions(
       holds: (): boolean => isSameOnceRewritten(difference, rule.causeRewrites ?? []),
     },
     {
-      isGiven: rule.hasNumberedTwin === true,
-      holds: (): boolean => hasNumberedTwin(difference, context),
+      isGiven: rule.isUndeclaredComponentCopy === true,
+      holds: (): boolean =>
+        isUndeclaredComponentCopy(difference, context.undeclaredComponentCopies),
+    },
+    {
+      isGiven: rule.isUndeclaredComponentHolder === true,
+      holds: (): boolean =>
+        isUndeclaredComponentHolder(difference, context.undeclaredComponentCopies),
     },
     {
       isGiven: rule.hasEqualVariantCount === true,

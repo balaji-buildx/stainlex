@@ -17,8 +17,10 @@ import type { NestedTypeNamingService } from './nested-type-naming.service.js';
  * - The alias is written when the item has a name and the alias name is free. An item is a declared
  *   model, or an inline object, which takes the method's inferred response name (`SkillListResponse`)
  *   in place of the list body, as the reference SDKs name it (R4; AN `beta/skills/skills.ts:132`).
- * - A name a declared model or an inferred type already has is `Model/GeneratedNameClash` (Error,
- *   UNCONFIRMED trigger) at the method, and the method has no alias.
+ * - A name a declared model or a shared type already has, or an inferred method type in one of the
+ *   method's two resource families (`ModelNamingService.resolveTypeNameFamilies`, M5c), is
+ *   `Model/GeneratedNameClash` (Error, UNCONFIRMED trigger) at the method, and the method has no
+ *   alias.
  */
 export class PageAliasService {
   /**
@@ -34,6 +36,8 @@ export class PageAliasService {
    * Builds the page of the scheme that won a method, deciding its alias.
    *
    * @param choice - the winning scheme and the item type.
+   * @param resourceTokens - the method's resource key path, whose families the alias name is
+   *   checked in.
    * @param responseTypeName - the method's inferred response name, which an inline item takes.
    * @param declaration - where the method's findings are located.
    * @param scope - the build's context.
@@ -41,6 +45,7 @@ export class PageAliasService {
    */
   buildPagination(
     choice: Pick<IMethodPaginationModel, 'schemeName' | 'itemType'>,
+    resourceTokens: readonly string[],
     responseTypeName: string | null,
     declaration: IPaginationDeclaration,
     scope: IPaginationScope,
@@ -61,7 +66,11 @@ export class PageAliasService {
       schemeName,
       context.casing,
     );
-    if (context.declaredModelNames.has(aliasName) || context.claimedTypeNames.has(aliasName)) {
+    const families = this.modelNamingService.resolveTypeNameFamilies(resourceTokens);
+    if (
+      context.declaredModelNames.has(aliasName) ||
+      this.modelNamingService.isInferredTypeNameTaken(aliasName, families, context)
+    ) {
       context.collector.add({
         code: 'Model/GeneratedNameClash',
         severity: DiagnosticSeverity.error,

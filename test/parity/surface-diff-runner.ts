@@ -15,13 +15,10 @@ import type { ISurfaceDiffCase } from './interfaces/i-surface-diff-case.js';
 import type { ISurfaceDiffOutcome } from './interfaces/i-surface-diff-outcome.js';
 import type { ParityWorkspace } from './parity-workspace.js';
 import { checkStructuralChecklist } from './surface-checklist.ts';
-import {
-  classifySurfaceDifferences,
-  listExportedNames,
-  listExportedPaths,
-} from './surface-classifier.ts';
+import { classifySurfaceDifferences, listExportedNames } from './surface-classifier.ts';
 import { diffSurfaces } from './surface-diff.ts';
 import type { SurfaceRunner } from './surface-runner.js';
+import { listUndeclaredComponentCopies } from './undeclared-component-copies.ts';
 
 /** A TypeScript source file, not a declaration file. */
 const sourceFilePattern = /(?<!\.d)\.[cm]?ts$/;
@@ -195,15 +192,13 @@ export class SurfaceDiffRunner {
       join(referenceRoot, 'src'),
     );
     const generated = extractWithLayout(join(generatedRoot, 'index.ts'), generatedRoot);
-    const differences = classifySurfaceDifferences(
-      diffSurfaces(reference, generated),
-      diffCase.rules,
-      {
-        namesWithoutComponent: this.surfaceRunner.listApiMdNamesWithoutComponent(),
-        generatedNames: listExportedNames(generated),
-        generatedPaths: listExportedPaths(generated),
-      },
-    );
+    const unclassed = diffSurfaces(reference, generated);
+    const namesWithoutComponent = this.surfaceRunner.listApiMdNamesWithoutComponent();
+    const differences = classifySurfaceDifferences(unclassed, diffCase.rules, {
+      namesWithoutComponent,
+      generatedNames: listExportedNames(generated),
+      undeclaredComponentCopies: listUndeclaredComponentCopies(unclassed, namesWithoutComponent),
+    });
     const checklist = checkStructuralChecklist(reference, generated, differences);
     this.workspace.writeScratchFile(actualDifferencesFile, formatDifferences(differences));
     this.workspace.writeScratchFile(checklistFile, `${JSON.stringify(checklist, null, 2)}\n`);

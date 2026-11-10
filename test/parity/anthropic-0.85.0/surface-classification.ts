@@ -10,12 +10,6 @@ const pathReading: ISurfaceTextRewrite = {
   replacement: '',
 };
 
-/** D38's SDK-wide name set numbers Beta's method types (`ModelListParams2`, OM-12). */
-const numberedNames: ISurfaceTextRewrite = {
-  pattern: /\b([A-Z]\w+?(?:Params|Response))\d+(?=NonStreaming\b|Streaming\b|Base\b|\b)/g,
-  replacement: '$1',
-};
-
 /** No stream event model can be derived: the reference streams `RawMessageStreamEvent` (Task 223b). */
 const streamEventModel: ISurfaceTextRewrite = {
   pattern: /Stream<(Beta)?RawMessageStreamEvent>/g,
@@ -122,7 +116,7 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'batch-params-type-reuse',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:
-      "A batch request's params ($ref CreateMessageParamsWithoutStream, a component the derived config declares no model for) are written as an inline copy under BatchCreateParams.Request.Params, where the reference reuses the method's own params type, MessageCreateParamsNonStreaming. No source says when Stainless writes a schema as another method's params type, so no rule is built: a naming pattern that is not cheap, re-owned with the measurement (rulings OM-10, OM-13). Non-beta only: Beta's reference nests its own Request.Params, so the Beta rows are the numbered names' (OM-12). UNCONFIRMED; measured on 2026-11-10 (Task 223d).",
+      "A batch request's params ($ref CreateMessageParamsWithoutStream, a component the derived config declares no model for) are written as an inline copy under BatchCreateParams.Request.Params, where the reference reuses the method's own params type, MessageCreateParamsNonStreaming. No source says when Stainless writes a schema as another method's params type, so no rule is built: a naming pattern that is not cheap, re-owned with the measurement (rulings OM-10, OM-13). Non-beta only, by evidence rather than by scope: Beta's reference nests its own Request.Params (Anthropic.Beta.Messages.BatchCreateParams.Request.Params is an interface on both sides), so no params type is reused there, and the inline copies under it are the undeclared-component cause (undeclared-component-types and -holders, by cause; measured on 2026-11-11, Task 492). UNCONFIRMED; measured on 2026-11-10 (Task 223d).",
     owner: 'F7 (phase 2)',
     alternatives: [
       {
@@ -142,29 +136,6 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
           /^Anthropic\.Messages\.(Batches\.)?BatchCreateParams\.Request\.Params(\.\w+)*$/,
       },
     ],
-  },
-  {
-    id: 'method-name-scope-types',
-    differenceClass: SurfaceDifferenceClass.phase2,
-    reason:
-      "A generated-only export under a numbered params or response type (MessageCreateParams2, MessageCountTokensParams2, BatchCreateParams2, ModelListParams2 and the types nested in them): MethodTypeNamingService claims every inferred name in one SDK-wide set (D38), so Beta's method types are numbered and no type nested in them has a reference twin (ruling OM-12). The nested names also carry the undeclared-component cause (ruling OM-11); both are re-owned. measured on 2026-11-10 (Task 223d).",
-    owner: 'F7 (phase 2)',
-    aspects: [SurfaceDifferenceAspect.export],
-    side: SurfaceDifferenceSide.generatedOnly,
-    symbolPattern:
-      /^Anthropic\.Beta\.(\w+\.)*\w+(Params|Response)\d+(NonStreaming|Streaming)?(\.\w+)*$/,
-  },
-  {
-    id: 'method-name-scope-twins',
-    differenceClass: SurfaceDifferenceClass.phase2,
-    reason:
-      "A reference-only Beta method type whose generated twin carries a numbered name (Beta.MessageCreateParams against Beta.MessageCreateParams2, Beta.ModelListParams against ModelListParams2): the D38 SDK-wide name scope (ruling OM-12). Each row's numbered twin was found in the generated exports, measured on 2026-11-10 (Task 223d).",
-    owner: 'F7 (phase 2)',
-    aspects: [SurfaceDifferenceAspect.export],
-    side: SurfaceDifferenceSide.referenceOnly,
-    hasNumberedTwin: true,
-    symbolPattern:
-      /^Anthropic\.Beta\.(Messages\.)?(MessageCreateParams(\.MessageCreateParams(Non)?Streaming)?|MessageCreateParams(Non)?Streaming|MessageCountTokensParams)$|^Anthropic\.Beta\.(Models\.)?Model(List|Retrieve)Params$|^Anthropic\.Beta\.Messages\.(Batches\.)?Batch(Create|List)Params(\.Request(\.Params)?)?$/,
   },
   {
     id: 'response-model-name-uses',
@@ -247,32 +218,6 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     aspects: [SurfaceDifferenceAspect.export, SurfaceDifferenceAspect.bases],
   },
   {
-    id: 'method-name-scope',
-    differenceClass: SurfaceDifferenceClass.phase2,
-    reason:
-      "The generated method's params or response type carries a numbered name (BatchCreateParams2, ModelRetrieveParams2): MethodTypeNamingService claims every inferred name in one SDK-wide set (D38), where the reference scopes names per top-level resource (Anthropic.Beta.Messages.BatchCreateParams beside Anthropic.Messages.BatchCreateParams). Changing the scope alters D38 and Name/Collision for every SDK, so it gets its own design (ruling OM-12). Matched on the generated text, and only when nothing but the numbered names, the reference's path reading, the stream event model and the config-named responses differ (Task 223d fix round).",
-    owner: 'F7 (phase 2)',
-    aspects: [SurfaceDifferenceAspect.resourceSignatures, SurfaceDifferenceAspect.memberSignatures],
-    generatedValuePattern: /(Params|Response)\d+(?![a-z\d])/,
-    causeRewrites: [pathReading, numberedNames, streamEventModel, ...configResponseNames],
-  },
-  {
-    id: 'method-name-scope-reading',
-    differenceClass: SurfaceDifferenceClass.phase2,
-    reason:
-      "The reference reads the method's params type by its namespace path (Anthropic.Messages.BatchCreateParams, Anthropic.ModelRetrieveParams) because Beta declares a second type of that name, which the generated SDK numbers instead, and the namer writes a name two exported declarations share as its first export path (createReferenceNamer; see method-name-scope; ruling OM-12). Widened to the list methods, the class members and the MessageCreateParams union read through its mode aliases (Task 223d). The other causes these rows carry (the stream event model and the response names, config inputs) show once both sides read the same.",
-    owner: 'F7 (phase 2)',
-    aspects: [
-      SurfaceDifferenceAspect.resourceSignatures,
-      SurfaceDifferenceAspect.memberSignatures,
-      SurfaceDifferenceAspect.type,
-    ],
-    symbolPattern:
-      /^(messages\.batches\.(create|list)|messages\.countTokens|messages\.create|models\.(list|retrieve)|Anthropic\.(Messages\.Batches#(create|list)|Models#(list|retrieve)|MessageCreateParams))$/,
-    valuePattern: /\bAnthropic\.\w/,
-    causeRewrites: [pathReading, streamEventModel, ...configResponseNames],
-  },
-  {
     id: 'results-hand-written',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:
@@ -285,7 +230,6 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     causeRewrites: [
       { pattern: /\bAPIPromise</g, replacement: 'Promise<' },
       { pattern: /(\?\w+Params\d*) \| null/g, replacement: '$1' },
-      numberedNames,
       pathReading,
     ],
   },
@@ -344,14 +288,6 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     valuePattern: /PagePromise</,
   },
   {
-    id: 'resource-method-signatures',
-    differenceClass: SurfaceDifferenceClass.fix,
-    reason:
-      'A resource method names its params or response types differently (a numbered duplicate such as Params2, a *Response name for a type the reference names otherwise), or its streaming overload yields the message rather than the stream event (the v1 naming gap, F7, phase 1 plan §9).',
-    owner: 'Task 223',
-    aspects: [SurfaceDifferenceAspect.resourceSignatures],
-  },
-  {
     id: 'param-form-of-both-sided-model',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:
@@ -385,7 +321,7 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'messages-create-overloads',
     differenceClass: SurfaceDifferenceClass.configInput,
     reason:
-      "messages.create's overloads differ in three ways, none a fix: the streaming overload yields Stream<Message> where the reference yields Stream<RawMessageStreamEvent>, an api.md name no spec component names, so the derived config gives no stream event model (config-reference-resources, the documented default; Task 223b); Message reads as Anthropic.Message beside the generated MessageCreateParams.Message (undeclared-component-types, ruling OM-11); and the params read by their path on the reference side only, because Beta's twins are numbered (method-name-scope-reading, ruling OM-12) (Tasks 223c, 223d).",
+      "messages.create's overloads differ in two ways, neither a fix: the streaming overload yields Stream<Message> where the reference yields Stream<RawMessageStreamEvent>, an api.md name no spec component names, so the derived config gives no stream event model (config-reference-resources, the documented default; Task 223b); Message reads as Anthropic.Message beside the generated MessageCreateParams.Message (undeclared-component-types, ruling OM-11) (Tasks 223c, 223d).",
     owner: 'the real Stainless config (phase 2, stainlex adopt); F7 (phase 2) for the name scope',
     aspects: [SurfaceDifferenceAspect.memberSignatures],
     symbolPattern: /^Anthropic\.Messages#create$/,
@@ -435,12 +371,17 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'undeclared-component-nested-types',
     differenceClass: SurfaceDifferenceClass.configInput,
     reason:
-      "The undeclared-component cause (see undeclared-component-types; ruling OM-11) under the parents the Beta and batches re-exports (Task 223a) made visible, and the tool shapes the api.md rule now leaves to the generated side: a generated-only export whose first nested name is a spec component the derived config declares no model for (BetaResponseTextBlock, BetaRequestTextBlock, BetaClearThinking20251015, RequestCounts, CanceledResult, CodeExecutionTool20250522, …; each checked against the spec's components and the config's models) or the property-named copy of one (BetaRequestDocumentBlock.Citations, of BetaRequestCitationsConfig), with the types nested in it. measured on 2026-11-10 (Task 223d).",
+      "The undeclared-component cause (see undeclared-component-types; ruling OM-11) under the parents the Beta and batches re-exports (Task 223a) made visible, and the tool shapes the api.md rule now leaves to the generated side: a generated-only export whose first nested name is a spec component the derived config declares no model for (BetaResponseTextBlock, BetaRequestTextBlock, BetaClearThinking20251015, RequestCounts, CanceledResult, CodeExecutionTool20250522, …; each checked against the spec's components and the config's models) or the property-named copy of one (BetaRequestDocumentBlock.Citations, of BetaRequestCitationsConfig), with the types nested in it. measured on 2026-11-10 (Task 223d). Beta's copies are found by cause rather than by path: every generated-only export a holder member names exactly where the reference names a type only the real config declares (an api.md name no spec component names), with the types nested in it (listUndeclaredComponentCopies; for example Anthropic.Beta.MessageCreateParams.Message.BetaRequestWebSearchToolResultBlock, which Beta.MessageCreateParams.MessageCreateParamsNonStreaming#messages names where the reference names BetaMessageParam; measured on 2026-11-11, Task 492, ruling ON-28).",
     owner: 'the real Stainless config (phase 2, stainlex adopt)',
     aspects: [SurfaceDifferenceAspect.export],
     side: SurfaceDifferenceSide.generatedOnly,
-    symbolPattern:
-      /^Anthropic\.(Beta\.(Messages\.Batches\.)?|Messages\.Batches\.)?(Beta)?(CitationsDelta|ContentBlock|ContentBlockSource|ContextManagementConfig|MessageBatch|MessageBatchIndividualResponse|MessageCountTokensParams|MessageCreateParams|RequestDocumentBlock)\.(Beta(Response|Request)\w+|BetaClear\w+|BetaCompact\d+|RequestCounts|(Beta)?(Canceled|Errored|Expired|Succeeded)Result|(CodeExecutionTool|MemoryTool|WebSearchTool)\d+|Citations)(\.\w+)*$/,
+    alternatives: [
+      {
+        symbolPattern:
+          /^Anthropic\.(Beta\.(Messages\.Batches\.)?|Messages\.Batches\.)?(Beta)?(CitationsDelta|ContentBlock|ContentBlockSource|ContextManagementConfig|MessageBatch|MessageBatchIndividualResponse|MessageCountTokensParams|MessageCreateParams|RequestDocumentBlock)\.(Beta(Response|Request)\w+|BetaClear\w+|BetaCompact\d+|RequestCounts|(Beta)?(Canceled|Errored|Expired|Succeeded)Result|(CodeExecutionTool|MemoryTool|WebSearchTool)\d+|Citations)(\.\w+)*$/,
+      },
+      { isUndeclaredComponentCopy: true },
+    ],
   },
   {
     id: 'undeclared-component-reference-types',
@@ -486,7 +427,7 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'undeclared-component-holders',
     differenceClass: SurfaceDifferenceClass.configInput,
     reason:
-      "A spec component the derived config declares no model for, because its api.md name (TextBlock, TextBlockParam, MessageParam, RawContentBlockDelta, ErrorObject, MessageTokensCount) has no same-named component (derivation log, models rule). V1 writes such a $ref inline at each use and declares an inline union variant or array item under its parent's namespace (F7 rulings; O7, IS), so a type holding such a component reads it as the inline copy, gains a namespace for it, or (countTokens) returns the inferred MessageCountTokensResponse, where the reference names the real config's model. The listed holders, both sides present, measured on 2026-11-10 (Task 223c); widened to the #messages members (InputMessage, api.md MessageParam) and to the Beta and batches holders whose generated text or namespace holds a measured undeclared-component name, measured on 2026-11-10 (Task 223d); config input by OM-11.",
+      "A spec component the derived config declares no model for, because its api.md name (TextBlock, TextBlockParam, MessageParam, RawContentBlockDelta, ErrorObject, MessageTokensCount) has no same-named component (derivation log, models rule). V1 writes such a $ref inline at each use and declares an inline union variant or array item under its parent's namespace (F7 rulings; O7, IS), so a type holding such a component reads it as the inline copy, gains a namespace for it, or (countTokens) returns the inferred MessageCountTokensResponse, where the reference names the real config's model. The listed holders, both sides present, measured on 2026-11-10 (Task 223c); widened to the #messages members (InputMessage, api.md MessageParam) and to the Beta and batches holders whose generated text or namespace holds a measured undeclared-component name, measured on 2026-11-10 (Task 223d); and, by cause, every member whose two texts differ by undeclared-component copies alone and every type that gains a namespace for one (listUndeclaredComponentCopies: for example Anthropic.Beta.MessageCountTokensParams#messages, Array<BetaMessageParam> against Array<MessageCountTokensParams.Message>; measured on 2026-11-11, Task 492); config input by OM-11.",
     owner: 'the real Stainless config (phase 2, stainlex adopt)',
     aspects: [
       SurfaceDifferenceAspect.kinds,
@@ -496,8 +437,33 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     ],
     side: SurfaceDifferenceSide.both,
     hasEqualVariantCount: true,
-    symbolPattern:
-      /^Anthropic\.(CitationsDelta|ContentBlock|ContentBlockDeltaEvent|ContentBlockSource|ContentBlockStartEvent|ErrorResponse|MessageCountTokensParams|MessageStreamEvent|Beta\.BetaErrorResponse#error|CitationsDelta#citation|ContentBlockDeltaEvent#delta|ContentBlockSource#content|ContentBlockStartEvent#content_block|ErrorResponse#error|(MessageCountTokensParams|(MessageCreateParams\.)?MessageCreateParams(Non)?Streaming)#(system|tools|messages)|MessageStartEvent#message|Messages#countTokens)$|^Anthropic\.(Beta\.(Messages\.Batches\.)?|Messages\.Batches\.)(Beta)?(CitationsDelta|ContentBlock|ContentBlockSource|ContextManagementConfig|MessageBatch|MessageBatchIndividualResponse|RequestDocumentBlock)(#(citation|content|edits|request_counts|citations))?$/,
+    alternatives: [
+      {
+        symbolPattern:
+          /^Anthropic\.(CitationsDelta|ContentBlock|ContentBlockDeltaEvent|ContentBlockSource|ContentBlockStartEvent|ErrorResponse|MessageCountTokensParams|MessageStreamEvent|Beta\.BetaErrorResponse#error|CitationsDelta#citation|ContentBlockDeltaEvent#delta|ContentBlockSource#content|ContentBlockStartEvent#content_block|ErrorResponse#error|(MessageCountTokensParams|(MessageCreateParams\.)?MessageCreateParams(Non)?Streaming)#(system|tools|messages)|MessageStartEvent#message|Messages#countTokens)$|^Anthropic\.(Beta\.(Messages\.Batches\.)?|Messages\.Batches\.)(Beta)?(CitationsDelta|ContentBlock|ContentBlockSource|ContextManagementConfig|MessageBatch|MessageBatchIndividualResponse|RequestDocumentBlock)(#(citation|content|edits|request_counts|citations))?$/,
+      },
+      {
+        aspects: [SurfaceDifferenceAspect.kinds, SurfaceDifferenceAspect.memberType],
+        isUndeclaredComponentHolder: true,
+      },
+    ],
+  },
+  {
+    id: 'multi-cause-signature',
+    differenceClass: SurfaceDifferenceClass.configInput,
+    reason:
+      'A method signature whose every difference is one of three config-input causes, each rewritten on its own: the reference reads a shared name by its namespace path (Anthropic.Beta.MessageCountTokensParams), the derived config gives no stream event model (Stream<RawMessageStreamEvent> against Stream<Message>, config-reference-resources; Task 223b), or the method returns a response only the real config names (MessageTokensCount, DeletedMessageBatch; api-md-name-without-component). A signature with any other difference stays a fix. For example beta.messages.batches.delete: APIPromise<BetaDeletedMessageBatch> against APIPromise<Anthropic.Beta.Messages.BatchDeleteResponse>. measured on 2026-11-11 (Task 492, ruling ON-28).',
+    owner: 'the real Stainless config (phase 2, stainlex adopt)',
+    aspects: [SurfaceDifferenceAspect.resourceSignatures, SurfaceDifferenceAspect.memberSignatures],
+    causeRewrites: [pathReading, streamEventModel, ...configResponseNames],
+  },
+  {
+    id: 'resource-method-signatures',
+    differenceClass: SurfaceDifferenceClass.fix,
+    reason:
+      'A resource method names its params or response types differently (a *Response name for a type the reference names otherwise, where the derived config gives the name and no config-only response name explains it), or its streaming overload yields the message rather than the stream event (the v1 naming gap, F7, phase 1 plan §9).',
+    owner: 'Task 223',
+    aspects: [SurfaceDifferenceAspect.resourceSignatures],
   },
   {
     id: 'resource-type-naming',

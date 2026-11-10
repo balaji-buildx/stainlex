@@ -1,10 +1,12 @@
 import type { ICasingConfig, ICustomCasingConfig, IStainlessConfig } from '@stainlex/config';
 
 import { defaultInitialisms } from '../constants/default-initialisms.constant.js';
+import { clientResourceName } from '../constants/reserved-resource-names.constant.js';
 import type { ICasingModel } from '../interfaces/i-casing-model.js';
 import type { IConfigKeyOrder } from '../interfaces/i-config-key-order.js';
 import type { ICustomCasingModel } from '../interfaces/i-custom-casing-model.js';
 import type { IModelDeclarationSource } from '../interfaces/i-model-declaration-source.js';
+import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 
 /**
  * A model link: one or more resource names, then the model's config name, joined by dots. Names are
@@ -233,6 +235,53 @@ export class ModelNamingService {
     const lastWord = (itemName.match(humpPattern) ?? []).at(-1) ?? itemName;
     const stem = itemName.slice(0, itemName.length - lastWord.length);
     return `${stem}${this.pluralise(lastWord, casing)}${this.toPascalCase(schemeName, casing)}`;
+  }
+
+  /**
+   * Lists the two resource families an inferred method type name must be free in (F7, M5c): its
+   * resource's parent's family, which holds the resource beside its siblings, and its resource's
+   * own family, which holds its methods beside its sub-resources.
+   *
+   * @param resourceKeyTokens - the method's resource's config key tokens, for example
+   *   `['resources', 'beta', 'subresources', 'messages']`; an `x-stainless-method` method's are
+   *   those of the resource it maps to.
+   * @returns each family's key, its parent resource's dotted path (`beta`, then `beta.messages`),
+   *   with `''` for the root, whose parent is the client. A method of `$client` itself has no
+   *   resource of its own, so it is in the root family only.
+   * @remarks
+   * The family is stainlex's scope (M5c design §3): the smallest one whose names compile in a
+   * TypeScript parent namespace and a Python types package, both of which re-export their direct
+   * children's types. Numbering within a family is UNCONFIRMED (D38): no Stainless SDK shows it.
+   */
+  resolveTypeNameFamilies(resourceKeyTokens: readonly string[]): string[] {
+    const resourceNames = resourceKeyTokens.filter((_token, index) => index % 2 === 1);
+    if (resourceNames[0] === clientResourceName) {
+      return [''];
+    }
+    return [resourceNames.slice(0, -1).join('.'), resourceNames.join('.')];
+  }
+
+  /**
+   * Tells whether an inferred type name is taken for a method: by a normalizer V2 shared type,
+   * anywhere in the SDK, or by an inferred method type name in one of the method's families.
+   *
+   * @param name - the candidate name.
+   * @param families - the method's families, from {@link resolveTypeNameFamilies}.
+   * @param context - the build context, whose shared and claimed names are read.
+   * @returns `true` when the name is taken.
+   * @remarks
+   * A declared model's name is not checked here: each caller reports that clash as
+   * `Model/GeneratedNameClash` (Error) before numbering a name.
+   */
+  isInferredTypeNameTaken(
+    name: string,
+    families: readonly string[],
+    context: ISdkModelBuildContext,
+  ): boolean {
+    return (
+      context.sharedTypes?.typeNames.has(name) === true ||
+      families.some((family) => context.claimedTypeNamesByFamily.get(family)?.has(name) === true)
+    );
   }
 
   /** Makes one PascalCase word plural: its override's plural, else the English rule. */

@@ -1,10 +1,6 @@
 import { SurfaceDifferenceAspect } from './enums/surface-difference-aspect.enum.js';
-import type { ISurfaceClassificationContext } from './interfaces/i-surface-classification-context.js';
 import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';
 import type { ISurfaceTextRewrite } from './interfaces/i-surface-text-rewrite.js';
-
-/** A `…Params` or `…Response` name inside a path, which the D38 name scope numbers (OM-12). */
-const numberableName = /([A-Z]\w+?(?:Params|Response))(?=NonStreaming\b|Streaming\b|\.|$)/g;
 
 /** The brackets that open a nested type, inside which a `|` is not a top-level union bar. */
 const openingBrackets = new Set(['<', '(', '[', '{']);
@@ -45,23 +41,6 @@ export function isSameOnceRewritten(
     generated !== null &&
     rewrite(reference, rewrites) === rewrite(generated, rewrites)
   );
-}
-
-/**
- * Says whether the generated SDK exports a symbol's numbered twin: its path with each `…Params` or
- * `…Response` name numbered `2`, as D38's SDK-wide name set writes a second Beta copy.
- *
- * @param difference - a reference-side difference.
- * @param context - the generated export paths.
- * @returns `true` when the twin is exported.
- */
-export function hasNumberedTwin(
-  difference: ISurfaceDifference,
-  context: ISurfaceClassificationContext,
-): boolean {
-  const path = difference.symbol.split('#')[0] ?? difference.symbol;
-  const twin = path.replace(numberableName, '$12');
-  return twin !== path && context.generatedPaths.has(twin);
 }
 
 /**

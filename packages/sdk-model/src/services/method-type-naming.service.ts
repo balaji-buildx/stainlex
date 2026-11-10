@@ -28,16 +28,19 @@ const splitParamsSuffixes: readonly string[] = ['Base', 'NonStreaming', 'Streami
 const arrayResponseItemSuffix = 'Item';
 
 /**
- * Names the inferred types of a method, its params and its response, and keeps every type name of
- * the SDK unique (F7).
+ * Names the inferred types of a method, its params and its response, and keeps each unique in the
+ * method's two resource families (F7, M5c).
  *
  * @remarks
  * - Params: `x-stainless-param` on the request body's schema, when it is a string, else
  *   `<Resource><Method>Params`.
  * - Response: `<Resource><Method>Response`.
  * - An inferred name that a declared model already has is `Model/GeneratedNameClash`: the name is
- *   kept and the build fails on the Error. One that another inferred name already has is
- *   `Name/Collision`, and the next free `<name><n>` from 2 is used (UNCONFIRMED, D38).
+ *   kept and the build fails on the Error. One that a shared type has anywhere in the SDK, or
+ *   another inferred name has in one of the method's two families (its resource's parent's and its
+ *   resource's own, `ModelNamingService.resolveTypeNameFamilies`), is `Name/Collision`, and the
+ *   next free `<name><n>` from 2 is used (UNCONFIRMED, D38). Inferred names in unrelated families,
+ *   such as `messages` and `beta.messages`, are never numbered against each other (M5c design).
  * - A name with no letters to infer from (an empty or numeric resource and method) cannot start a
  *   type: `Schema/CannotInferName`, and the placeholder `Unnamed<Role>` is used.
  */
@@ -130,6 +133,7 @@ export class MethodTypeNamingService {
   ): string {
     const location = this.locateMethod(source, context);
     const methodPath = this.formatMethodPath(source);
+    const families = this.resolveFamilies(source);
     const splitNames = (candidate: string): string[] => [
       ...(candidate === paramsTypeName ? [] : [candidate]),
       ...splitParamsSuffixes.map((suffix) => `${candidate}${suffix}`),
@@ -149,7 +153,9 @@ export class MethodTypeNamingService {
     let unique = base;
     for (
       let suffix = firstFallbackSuffix;
-      splitNames(unique).some((name) => context.claimedTypeNames.has(name));
+      splitNames(unique).some((name) =>
+        this.modelNamingService.isInferredTypeNameTaken(name, families, context),
+      );
       suffix += 1
     ) {
       unique = `${base}${String(suffix)}`;
@@ -164,7 +170,9 @@ export class MethodTypeNamingService {
         fix: 'Set another params_type_name.',
       });
     }
-    splitNames(unique).forEach((name) => context.claimedTypeNames.add(name));
+    splitNames(unique).forEach((name) => {
+      this.recordClaim(name, families, context);
+    });
     return unique;
   }
 
@@ -354,7 +362,10 @@ export class MethodTypeNamingService {
       });
       return name;
     }
-    const unique = this.findFreeName(name, context.claimedTypeNames);
+    const families = this.resolveFamilies(source);
+    const unique = this.findFreeName(name, (candidate) =>
+      this.modelNamingService.isInferredTypeNameTaken(candidate, families, context),
+    );
     if (unique !== name) {
       context.collector.add({
         code: 'Name/Collision',
@@ -365,8 +376,30 @@ export class MethodTypeNamingService {
         fix: 'Rename one of the resources or methods.',
       });
     }
-    context.claimedTypeNames.add(unique);
+    this.recordClaim(unique, families, context);
     return unique;
+  }
+
+  /** The method's two families, from its resource's key tokens (its own less `methods`, `<name>`). */
+  private resolveFamilies(source: IMethodBindingSource): string[] {
+    return this.modelNamingService.resolveTypeNameFamilies(source.methodTokens.slice(0, -2));
+  }
+
+  /**
+   * Records a claimed name in each of the method's families and in the SDK-wide union, which a
+   * shared type registered later must still differ from.
+   */
+  private recordClaim(
+    name: string,
+    families: readonly string[],
+    context: ISdkModelBuildContext,
+  ): void {
+    context.claimedTypeNames.add(name);
+    for (const family of families) {
+      const familyNames = context.claimedTypeNamesByFamily.get(family) ?? new Set<string>();
+      familyNames.add(name);
+      context.claimedTypeNamesByFamily.set(family, familyNames);
+    }
   }
 
   /** Writes a method's dotted path from its config key tokens: `messages.batches.results`. */
@@ -374,10 +407,10 @@ export class MethodTypeNamingService {
     return source.methodTokens.filter((_token, index) => index % 2 === 1).join('.');
   }
 
-  /** The name itself when unclaimed, else the first `<name><n>` that is. */
-  private findFreeName(name: string, claimedTypeNames: ReadonlySet<string>): string {
+  /** The name itself when it is not taken, else the first `<name><n>` that is not. */
+  private findFreeName(name: string, isTaken: (candidate: string) => boolean): string {
     let candidate = name;
-    for (let suffix = firstFallbackSuffix; claimedTypeNames.has(candidate); suffix += 1) {
+    for (let suffix = firstFallbackSuffix; isTaken(candidate); suffix += 1) {
       candidate = `${name}${String(suffix)}`;
     }
     return candidate;
