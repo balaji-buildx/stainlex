@@ -46,7 +46,7 @@ the [M6 surface plan](m6-surface-plan-v1.md) and apply to every task here. The d
   - `f37-acceptance-4`: a resolution on `feature-x` is not reopened on `next`.
   - `f37-acceptance-5`: never force-push: the argument test from 555, every remote `receive.denyNonFastForwards`, and
     a grep over `packages/repo/src` finding no `--force` or `+refs/` literal outside specs.
-- **Commit:** `test(e2e): F37 acceptance 1-5`. **Depends on:** 559, 561, 564, 569.
+- **Commit:** `test(e2e): F37 acceptance 1-5`. **Depends on:** 559, 561, 564, 568, 569.
 
 ---
 
@@ -139,7 +139,9 @@ the [M6 surface plan](m6-surface-plan-v1.md) and apply to every task here. The d
   (`IRegistryPublisher { readonly registry: string; listFiles(model: ISdkModel): IOutputFile[];
   listDoctorChecks(model: ISdkModel): IDoctorCheck[] }`); `src/services/npm.registry-publisher.ts` (new
   `.registry-publisher.ts` row); honour `targets.typescript.publish.npm.*`. The publish settings reach the SDK model
-  through the target package model; add the fields there if absent, never re-read the raw config.
+  through the target package model; add the fields there if absent, never re-read the raw config. **Wiring:** core
+  gains a `registryPublishers` list in `core.module.ts`, and `target-build.service.ts` writes each publisher's files
+  (and 582's doctor files) with the target's output; 580 and 581 register beside npm.
 - **Writes.** `.github/workflows/publish-npm.yml` and `bin/publish-npm`, shaped from 551, action SHAs from 551. OIDC:
   `id-token: write` and no `NPM_TOKEN`; otherwise `TypeScript/PublishingWithoutOIDC`. Dist-tag = the pre-release word
   when a stable version exists, else `latest`. Idempotent through `npm view <name>@<version>`.
@@ -182,4 +184,4 @@ the [M6 surface plan](m6-surface-plan-v1.md) and apply to every task here. The d
   fails naming `PYPI_TOKEN` (PyPI reference config); `-3`: `bin/publish-npm` against the fake sets `beta` then
   `latest`; `-4`: `publish_packages: false` gives a release on the scripted API and no publish job; `-5`:
   `check-no-hosted-stainless --sdk-output` passes on every fixture SDK.
-- **Commit:** `test(e2e): F39 acceptance 1-5`. **Depends on:** 582, 583.
+- **Commit:** `test(e2e): F39 acceptance 1-5`. **Depends on:** 576, 582, 583.

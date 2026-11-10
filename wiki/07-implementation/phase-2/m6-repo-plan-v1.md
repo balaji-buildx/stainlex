@@ -72,7 +72,11 @@ every task here. The design is [M6 design](m6-design-v1.md) §3.2. Tasks 568–5
 **Order.** 550–554 first, in parallel (the spikes decide 560, 573 and 583). Then the git chain 555 → 556 → 557/558 →
 559; the AST merge 560 → 561–563 beside it; the forge 566 → 567 → 568; then 564, 565, 569 → 570. Release 571 →
 572 → 573/574 → 575 → 576 → 577/578. Publishing 579 → 580, 583 → 581 → 582 → 584. The action 585 onward last;
-596–599 close. Task 581 also needs 583 (its `GOPROXY` helper), beyond the design table's dependencies.
+596–599 close.
+
+**Dependencies added beyond the design table** (each brief lists them): 570 ← 568 (F37-2 on the scripted API);
+581 ← 583 (the `GOPROXY` helper); 584 ← 576 (F39-4's release); 587 ← 546 (the F41-4 golden); 597 ← 590 (the merge
+step). In M6a, 547 ← 531.
 
 ---
 
@@ -107,7 +111,8 @@ every task here. The design is [M6 design](m6-design-v1.md) §3.2. Tasks 568–5
 - **Question.** Can web-tree-sitter and the TypeScript, Python and Go grammar WASMs install under the supply-chain
   rules and load at a matching ABI? web-tree-sitter 0.27.2 (2026-11-07) is inside the 7-day `minimumReleaseAge`.
 - **Do.** Pick the newest exact web-tree-sitter older than 7 days (`npm view web-tree-sitter time`); pick grammar
-  packages whose WASM ABI that runtime accepts. Add them exactly pinned to `packages/repo/package.json`. A throwaway
+  packages whose WASM ABI that runtime accepts. Add them exactly pinned to `packages/repo/package.json`, or as root
+  devDependencies if 533 has not yet created that package (M4 task 312's pattern; 560 moves them). A throwaway
   spec parses one file per language and asserts no `ERROR` node. Record each licence (MIT required) and
   `trustPolicy` behaviour.
 - **Decision recorded** in the report: the versions, the ABI, the licences. **Pass:** all three parse. **Fallback:**
