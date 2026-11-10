@@ -48,7 +48,9 @@ export class ResourceIndexFileService {
         this.buildReExport(
           resourceIndexFilePath,
           resourceLayoutService.toModelOnlyFilePath(resourcePath),
-          this.listModelTypeNames(resourcePath, model).map((name) => `type ${name}`),
+          this.parts.resourceNamespaceService
+            .listModelTypeNames(resourcePath, model)
+            .map((name) => `type ${name}`),
         ),
       );
     const topLevelTypeNames = this.parts.resourceTypeDeclarationService.listMethodTypeNames(
@@ -167,18 +169,6 @@ export class ResourceIndexFileService {
       location.className,
       ...typeNames.map((typeName) => `type ${typeName}`),
     ]);
-  }
-
-  /**
-   * Names the types a resource's written models are declared as: each model, then its Param form
-   * when it has one.
-   */
-  private listModelTypeNames(resourcePath: readonly string[], model: ISdkModel): string[] {
-    return this.parts.resourceLayoutService
-      .listWrittenModels(resourcePath, model)
-      .flatMap((definition) =>
-        this.parts.typePositionService.listTypeNames(definition, model.models),
-      );
   }
 
   /**

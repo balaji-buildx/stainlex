@@ -51,15 +51,27 @@ export class ResourceNamespaceService {
    */
   listExportedTypeNames(location: IResourceLocation, model: ISdkModel): string[] {
     return [
-      ...this.resourceLayoutService
-        .listWrittenModels(location.names, model)
-        .flatMap((definition) => this.typePositionService.listTypeNames(definition, model.models)),
+      ...this.listModelTypeNames(location.names, model),
       ...this.resourceTypeDeclarationService.listMethodTypeNames(
         this.resourceLayoutService.listWrittenMethods(location.resource.methods),
         model,
       ),
       ...this.methodOwnedTypeService.listMethodOwnedTypes(location, model).map(({ name }) => name),
     ];
+  }
+
+  /**
+   * Names the types a resource name's written models are declared as: each model, then its Param
+   * form when it has one (TS-2, OD-64). A models-only file such as `$shared` exports exactly these.
+   *
+   * @param resourcePath - the resource's name path, for example `['accounts', 'cards']`.
+   * @param model - the SDK model.
+   * @returns the type names, in declaration order.
+   */
+  listModelTypeNames(resourcePath: readonly string[], model: ISdkModel): string[] {
+    return this.resourceLayoutService
+      .listWrittenModels(resourcePath, model)
+      .flatMap((definition) => this.typePositionService.listTypeNames(definition, model.models));
   }
 
   /**
