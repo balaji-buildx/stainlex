@@ -11,4 +11,4 @@ then its task plans.
 
 | Page | What it covers |
 |---|---|
-| (none yet) | M4, evidence and seams, is designed first. |
+| [M4 design v1](m4-design-v1.md) | M4, evidence and seams: build vs buy, seven reference fixtures (the Anthropic spec serves TS, Python and Go), the Python and Go observed-output pages, the carry-over evidence verdicts and the provenance rule, the core seams (toolchains, language profile, formatters, guard, offline seeds), CI and the walking skeleton. Proposed. |
