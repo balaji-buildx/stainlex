@@ -51,6 +51,19 @@ export class CommandRegistrationService {
    */
   register(program: Command, commandRun: ICommandRun): void {
     const { stainlexCore } = commandRun;
+    program.hook('preAction', (_program, actionCommand) => {
+      const isWatchingLint =
+        actionCommand.name() === 'lint' && actionCommand.opts<ILintCommandOptions>().watch;
+      if (
+        actionCommand.optsWithGlobals<ICliOptions>().format === OutputFormat.jsonl &&
+        !isWatchingLint
+      ) {
+        actionCommand.error('error: --format jsonl is for lint --watch only.', {
+          exitCode: ExitCode.usage,
+          code: 'stainlex.jsonlFormat',
+        });
+      }
+    });
     program
       .command('build')
       .description('Build every enabled target and run its checks.')
@@ -202,13 +215,13 @@ export class CommandRegistrationService {
    * SIGTERM, whose exit code (`130`, `143`) the run then ends with.
    *
    * @throws CommanderError, a usage error (exit `2`), under `--format json`: one JSON document
-   *   cannot hold several runs, and `jsonl` has not landed.
+   *   cannot hold several runs, so the stream format is `jsonl`.
    */
   private async runLintWatch(commandRun: ICommandRun, command: Command): Promise<void> {
     const options = command.optsWithGlobals<ICliOptions>();
-    if (options.format !== OutputFormat.pretty) {
+    if (options.format === OutputFormat.json) {
       command.error(
-        'error: lint --watch prints --format pretty only; a JSON stream lands with --format jsonl.',
+        'error: lint --watch cannot print --format json, one document for several runs; use --format jsonl.',
         { exitCode: ExitCode.usage, code: 'stainlex.watchFormat' },
       );
     }

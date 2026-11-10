@@ -9,6 +9,7 @@ import { Ajv } from 'ajv';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
+import type { IJsonReport } from '../interfaces/i-json-report.js';
 import { workspaceStatusSchema } from '../schemas/workspace-status.schema.js';
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
@@ -310,7 +311,33 @@ describe('stainlex lint --watch', () => {
     expect(hostProcess.listenerCount('SIGINT')).toBe(0);
   });
 
-  it('lint --watch --format json is invalid usage until jsonl lands', async () => {
+  it('lint --watch --format jsonl prints one parseable result per run, faults on stderr', async () => {
+    const hostProcess = new FakeHostProcess();
+
+    const running = runCli(
+      '/work',
+      ['lint', '--watch', '--format', 'jsonl'],
+      createWatchingCore([]),
+      hostProcess,
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    hostProcess.emit('SIGINT');
+    const run = await running;
+
+    const lines = run.stdout.split('\n');
+    expect(lines.pop()).toBe('');
+    expect(lines).toHaveLength(2);
+    const results = lines.map((line) => JSON.parse(line) as IJsonReport);
+    expect(results.map((result) => result.isFailing)).toEqual([true, false]);
+    expect(results.map((result) => result.schemaVersion)).toEqual([2, 2]);
+    expect(results[0]?.diagnostics).toHaveLength(1);
+    expect(run.stderr).toBe(
+      'internal error: a stainlex bug\nRun again with --debug for the stack trace.\n',
+    );
+    expect(run.exitCode).toBe(ExitCode.interrupted);
+  });
+
+  it('lint --watch --format json is invalid usage and names jsonl', async () => {
     const watchCalls: AbortSignal[] = [];
 
     const run = await runCli(
@@ -320,7 +347,24 @@ describe('stainlex lint --watch', () => {
     );
 
     expect(run.exitCode).toBe(ExitCode.usage);
-    expect(run.stderr).toContain('--watch');
+    expect(run.stderr).toContain('--format jsonl');
     expect(watchCalls).toEqual([]);
   });
+
+  it.each([[['lint']], [['build']], [['spec', '--transformed']]])(
+    '--format jsonl is invalid usage outside lint --watch: %j',
+    async (args) => {
+      const watchCalls: AbortSignal[] = [];
+
+      const run = await runCli(
+        '/work',
+        [...args, '--format', 'jsonl'],
+        createWatchingCore(watchCalls),
+      );
+
+      expect(run.exitCode).toBe(ExitCode.usage);
+      expect(run.stderr).toContain('lint --watch only');
+      expect(watchCalls).toEqual([]);
+    },
+  );
 });

@@ -8445,7 +8445,7 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
   `workspace init|status` and `lint --watch` (below). Every other command in the table prints "lands in phase N" and exits `2`. Flags: `--spec`
   (repeatable), `--allow-remote-refs`, `--config`, `--format pretty|json`, `--fail-on`, `--verbose`,
   `--debug`, `--version`. `--verbose` turns each discovery step and the resolved editions into Notes.
-  `jsonl` and `yaml` are refused as invalid usage.
+  `yaml` is refused as invalid usage, and `jsonl` outside `lint --watch`.
 - **`workspace init [--spec <p>] [--config <p>] [--output-path <target>=<dir>]…`** writes
   `.stainless/workspace.json` in the current directory, every path relative to that file and
   POSIX-separated (G31), keys in S14's order, two-space JSON with a final LF. The spec and config
@@ -8479,8 +8479,13 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
   the files watched before. Each run is a whole `lint`, with no stage cache and remote refs fetched
   again. Every run is printed; a failing run, a thrown fault or a watch that fails is printed and
   watching goes on, except that a first watch that cannot be opened at all ends the command (exit
-  `3`). SIGINT ends it with exit `130`. `--watch --format json` is invalid usage until `jsonl`
-  lands.
+  `3`). SIGINT ends it with exit `130`. `--watch --format jsonl` (M5c task 501, 2026-11-10) prints each
+  run as one compact result object (result schema v2, the `--format json` document) on one line of
+  stdout, one write per line; a fault still goes to stderr, so stdout stays parseable line by line.
+  `--watch --format json` stays invalid usage and its message names `jsonl`; `jsonl` on any command
+  but `lint --watch` is invalid usage too. Stainless's own `lint --watch` output format is
+  UNCONFIRMED in `wiki/03-stainless-reference/` (it records only that `--watch` exists), so this
+  stream is stainlex's own design.
 - **`build --skip-tests`** (2026-11-05, M1b; a status note, since the command table above is the
   spec's original text, which does not list the flag). Skips each target's test step after
   generation: Jest and the mock server are not started. The lint step, the `tsc` type-check, still

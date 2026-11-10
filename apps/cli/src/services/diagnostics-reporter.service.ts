@@ -33,6 +33,8 @@ import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-re
  * - `--format json` prints one JSON document on stdout and nothing on stderr: the diagnostics in
  *   F4's shape, the targets written and not written, and the deliberate failure that ended the run,
  *   if any ({@link IJsonReport}), so a CI step can parse every finished run.
+ * - `--format jsonl` (`lint --watch` only) prints the same document as `json`, compact, as one
+ *   line per run, so each flushed line parses on its own; faults still go to stderr.
  * - `--format pretty` prints each diagnostic, a line per target and a summary on stdout, and a
  *   deliberate failure that ended the run on stderr.
  * - `spec --transformed` prints the document on stdout, YAML under `pretty` and JSON under `json`,
@@ -64,6 +66,11 @@ export class DiagnosticsReporterService {
   reportOutcome(outcome: IBuildOutcome, format: OutputFormat, exitCode: ExitCode): void {
     if (format === OutputFormat.json) {
       this.writeJson(this.toJsonReport(outcome, exitCode === ExitCode.failed));
+      return;
+    }
+    if (format === OutputFormat.jsonl) {
+      this.writeOut(`${JSON.stringify(this.toJsonReport(outcome, exitCode === ExitCode.failed))}
+`);
       return;
     }
     const lines = [
