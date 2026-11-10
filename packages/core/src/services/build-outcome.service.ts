@@ -120,7 +120,7 @@ export class BuildOutcomeService {
    * @param reportsUnused - whether a rule that matched nothing is reported as stale.
    */
   private finaliseDiagnostics(run: IBuildRun, reportsUnused: boolean): IDiagnostic[] {
-    const diagnostics = this.diagnosticsModule.diagnosticSuppressionService.apply(
+    const { diagnostics } = this.diagnosticsModule.diagnosticSuppressionService.apply(
       run.collector.list(),
       run.suppressionRules,
       {

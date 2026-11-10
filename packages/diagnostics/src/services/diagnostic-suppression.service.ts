@@ -2,6 +2,8 @@ import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum.js';
 import { SuppressionKind } from '../enums/suppression-kind.enum.js';
 import type { IDiagnostic } from '../interfaces/i-diagnostic.js';
 import type { IDiagnosticDefinition } from '../interfaces/i-diagnostic-definition.js';
+import type { ISuppressedDiagnostic } from '../interfaces/i-suppressed-diagnostic.js';
+import type { ISuppressionOutcome } from '../interfaces/i-suppression-outcome.js';
 import type { ISurfaceLocation } from '../interfaces/i-surface-location.js';
 import type { ISuppressionRule } from '../interfaces/i-suppression-rule.js';
 import type { ISuppressionScope } from '../interfaces/i-suppression-scope.js';
@@ -37,19 +39,24 @@ export class DiagnosticSuppressionService {
    * @param diagnostics - the run's diagnostics.
    * @param rules - the rules read from the config.
    * @param scope - what the run reached.
-   * @returns the kept diagnostics and the stale-rule notes, in output order.
+   * @returns the kept diagnostics and the stale-rule notes, in output order, and the removed
+   *   diagnostics, each with the first rule that matched it.
    */
   apply(
     diagnostics: readonly IDiagnostic[],
     rules: readonly ISuppressionRule[],
     scope: ISuppressionScope,
-  ): IDiagnostic[] {
+  ): ISuppressionOutcome {
     const matchedRules = new Set<ISuppressionRule>();
+    const suppressed: ISuppressedDiagnostic[] = [];
     const collector = new DiagnosticCollector(this.catalogue);
     for (const diagnostic of diagnostics) {
       const matching = rules.filter((rule) => this.isMatch(rule, diagnostic));
-      if (matching.length === 0 || diagnostic.severity === DiagnosticSeverity.fatal) {
+      const [firstRule] = matching;
+      if (firstRule === undefined || diagnostic.severity === DiagnosticSeverity.fatal) {
         collector.add(diagnostic);
+      } else {
+        suppressed.push({ diagnostic, rule: firstRule });
       }
       if (diagnostic.severity !== DiagnosticSeverity.fatal) {
         matching.forEach((rule) => matchedRules.add(rule));
@@ -60,7 +67,7 @@ export class DiagnosticSuppressionService {
         .filter((rule) => !matchedRules.has(rule) && !scope.unreachedCodes.includes(rule.code))
         .forEach((rule) => collector.add(this.buildUnusedIgnore(rule)));
     }
-    return [...collector.list()];
+    return { diagnostics: [...collector.list()], suppressed };
   }
 
   private isMatch(rule: ISuppressionRule, diagnostic: IDiagnostic): boolean {
