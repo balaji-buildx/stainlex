@@ -1,13 +1,18 @@
 export type { IBootstrapModule } from './interfaces/i-bootstrap-module.js';
+export type { IGuessedModel } from './interfaces/i-guessed-model.js';
 export type { IGuessedOperation } from './interfaces/i-guessed-operation.js';
 export type { IGuessedResource } from './interfaces/i-guessed-resource.js';
 export type { IMethodGuess } from './interfaces/i-method-guess.js';
+export type { IModelGuess } from './interfaces/i-model-guess.js';
+export type { IModelResource } from './interfaces/i-model-resource.js';
 export type { INamedMethod } from './interfaces/i-named-method.js';
 export type { INamedResource } from './interfaces/i-named-resource.js';
 export type { IResourceGuess } from './interfaces/i-resource-guess.js';
 export type { IWalkedOperation } from './interfaces/i-walked-operation.js';
 export type { IWalkedSchema } from './interfaces/i-walked-schema.js';
+export { ModelSelectionSource } from './enums/model-selection-source.enum.js';
 export { createBootstrapModule } from './bootstrap.module.js';
 export { MethodGuessService } from './services/method-guess.service.js';
+export { ModelGuessService } from './services/model-guess.service.js';
 export { ResourceGuessService } from './services/resource-guess.service.js';
 export { SpecWalkService } from './services/spec-walk.service.js';

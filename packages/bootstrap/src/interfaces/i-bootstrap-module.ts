@@ -1,4 +1,5 @@
 import type { MethodGuessService } from '../services/method-guess.service.js';
+import type { ModelGuessService } from '../services/model-guess.service.js';
 import type { ResourceGuessService } from '../services/resource-guess.service.js';
 import type { SpecWalkService } from '../services/spec-walk.service.js';
 
@@ -12,4 +13,6 @@ export interface IBootstrapModule {
   resourceGuessService: ResourceGuessService;
   /** Names the methods of the guessed resource tree and raises `Name/Collision`. */
   methodGuessService: MethodGuessService;
+  /** Chooses the models, and the `$shared` models, of the guessed resources. */
+  modelGuessService: ModelGuessService;
 }
