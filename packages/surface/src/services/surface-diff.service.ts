@@ -196,17 +196,21 @@ function pairRenames(removed: IRenameCandidates, added: IRenameCandidates): ISur
 
 /**
  * Folds the members of a brand-new declaration into its one `added` change, the way a rename covers
- * the members of a renamed type. A symbol that sits below another added symbol is covered, so a new
- * type is one change and its members are never judged as members added to an existing type.
+ * the members of a renamed type. A symbol that sits below another added symbol is covered, unless it
+ * is a member of a declaration the base already had (found by declaration identity, not by path): a
+ * member added to an existing type stays its own change even when the type's listing moved.
  *
  * @param added - the head's candidates; the covered symbols are absorbed.
+ * @param baseDeclarations - the identities of the declarations whose members the base lists.
  */
-function absorbNewMembers(added: IRenameCandidates): void {
+function absorbNewMembers(added: IRenameCandidates, baseDeclarations: ReadonlySet<string>): void {
   const addedPaths = new Set(
     added.symbols.filter((symbol) => !added.absorbedPaths.has(symbol.path)).map(({ path }) => path),
   );
   for (const symbol of added.symbols) {
-    if (listOwnerPaths(symbol.path).some((owner) => addedPaths.has(owner))) {
+    const isNewDeclaration =
+      symbol.owner === null || !baseDeclarations.has(symbol.owner.declaration);
+    if (isNewDeclaration && listOwnerPaths(symbol.path).some((owner) => addedPaths.has(owner))) {
       added.absorbedPaths.add(symbol.path);
     }
   }
@@ -255,7 +259,8 @@ function listUnpaired(candidates: IRenameCandidates, kind: SurfaceChangeKind): I
  * removed and one added in the same release, read as a rename; the compatibility rules judge it.
  *
  * A symbol added below another added symbol (the members of a new type) is not reported: the new
- * type is one `added` change. Only a member added to a type the base already had is reported.
+ * type is one `added` change. A member of a declaration the base already had is always reported, even
+ * when its type's listing moved to a new owner path.
  */
 export class SurfaceDiffService {
   /**
@@ -300,7 +305,10 @@ export class SurfaceDiffService {
       head,
     );
     const renames = pairRenames(removed, added);
-    absorbNewMembers(added);
+    absorbNewMembers(
+      added,
+      new Set(base.symbols.flatMap(({ owner }) => (owner === null ? [] : [owner.declaration]))),
+    );
     const alignedChanges = [
       ...changes,
       ...renames,

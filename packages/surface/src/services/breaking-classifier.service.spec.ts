@@ -175,6 +175,28 @@ describe('BreakingClassifierService', () => {
     });
   });
 
+  it('judges a new required member breaking when its type also moved owner path', () => {
+    const declaration = 'resources/messages:Message';
+    const member = (owner: string, name: string): ISurfaceSymbol => ({
+      ...property(`${owner}#${name}`),
+      owner: { declaration, path: owner },
+    });
+    const base = surfaceOf('typescript', member('Anthropic.Messages.Message', 'id'));
+    const head = surfaceOf(
+      'typescript',
+      { ...property('Anthropic.Message', ''), kind: SurfaceSymbolKind.interface },
+      member('Anthropic.Message', 'id'),
+      member('Anthropic.Message', 'extra'),
+    );
+
+    const classification = classifier.classify(base, head);
+
+    expect(
+      classification.changes.map(({ change, verdict }) => [change.path, verdict]),
+    ).toContainEqual(['Anthropic.Message#extra', CompatibilityVerdict.breaking]);
+    expect(classification.isBreaking).toBe(true);
+  });
+
   it('refuses two surfaces of different targets', () => {
     expect(() => classifier.classify(surfaceOf('typescript'), surfaceOf('python'))).toThrow(
       SurfaceClassificationException,
