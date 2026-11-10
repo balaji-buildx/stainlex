@@ -119,7 +119,7 @@ export class BodyParameterService {
   ): IMethodParameters {
     const { requestBody } = endpoint;
     const encoding = toRequestEncoding(requestBody?.mediaType ?? null);
-    if (requestBody === null || encoding === null || encoding === RequestEncoding.jsonl) {
+    if (requestBody === null || encoding === null || this.isUnsourcedBody(requestBody, encoding)) {
       return this.buildNoBody();
     }
     if (fileBodyEncodings.includes(encoding)) {
@@ -134,6 +134,18 @@ export class BodyParameterService {
       );
     }
     return this.buildFieldBody(requestBody, encoding, context, configuredName);
+  }
+
+  /**
+   * Whether a body has no source for how Stainless sends it: a JSON Lines body that is not NDJSON, or
+   * an optional NDJSON one (CF-TS shows required bodies only, R5 section 1). Such a body gets no
+   * parameter, and the TypeScript writer refuses the method.
+   */
+  private isUnsourcedBody(requestBody: IEndpointBody, encoding: RequestEncoding): boolean {
+    return (
+      encoding === RequestEncoding.jsonl ||
+      (encoding === RequestEncoding.ndjson && !requestBody.isRequired)
+    );
   }
 
   /**

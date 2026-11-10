@@ -280,8 +280,14 @@ paths:
   /lines:
     post:
       requestBody:
+        required: true
         content: { application/x-ndjson: { schema: { type: object, properties: { a: { type: string } } } } }
       responses: { '200': { description: ok, content: { application/x-ndjson: { schema: { type: object } } } } }
+  /optional-lines:
+    post:
+      requestBody:
+        content: { application/x-ndjson: { schema: { type: object, properties: { a: { type: string } } } } }
+      responses: { '204': { description: ok } }
   /jsonl:
     post:
       requestBody:
@@ -330,6 +336,7 @@ resources:
       stream: { endpoint: get /stream, streaming: { param_discriminator: null } }
       lines: post /lines
       jsonl: post /jsonl
+      optional_lines: post /optional-lines
       notes: put /notes
       anything: post /anything
       bare: post /bare
@@ -380,6 +387,17 @@ describe('the other request encodings and response kinds (F15, fix round 1)', ()
         },
       ],
       responseKind: ResponseKind.jsonl,
+    });
+  });
+
+  it('an optional application/x-ndjson body gets no body parameter, as no source shows one', async () => {
+    const { model } = await buildInlineSdkModel(encodingsSpec, encodingsConfig);
+
+    expect(requireMethod(model, 'optional_lines')).toMatchObject({
+      requestEncoding: RequestEncoding.ndjson,
+      isRequestBodyRequired: false,
+      parameters: [],
+      bodyParameterName: null,
     });
   });
 

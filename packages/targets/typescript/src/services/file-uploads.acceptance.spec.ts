@@ -177,6 +177,12 @@ paths:
   /lines:
     post:
       requestBody:
+        required: true
+        content: { application/x-ndjson: { schema: { type: object, properties: { a: { type: string } } } } }
+      responses: { '204': { description: ok } }
+  /optional-lines:
+    post:
+      requestBody:
         content: { application/x-ndjson: { schema: { type: object, properties: { a: { type: string } } } } }
       responses: { '204': { description: ok } }
   /jsonl:
@@ -186,7 +192,7 @@ paths:
       responses: { '204': { description: ok } }
 `;
 
-/** The methods every build binds; `/jsonl` is bound only by the build that checks its refusal. */
+/** The methods every build binds; `/jsonl` and `/optional-lines` are bound only by the build that checks its refusal. */
 const uploadsMethods = [
   '      upload: post /files',
   '      download: get /files/{file_id}/content',
@@ -497,6 +503,21 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     ).toMatchObject({
       owner: 'F15 (M3)',
       description: 'method files.jsonl: request body sent as application/jsonl',
+    });
+  });
+
+  it('an optional NDJSON body is refused, because only required ones have evidence (CF-TS indexes.ts:210-223)', async () => {
+    const model = await buildModel(['      optional_lines: post /optional-lines']);
+
+    expect(
+      requireShape(
+        typeScriptWriter.findUnwritableShapes(model),
+        UnwritableShapeKind.nonJsonRequestBody,
+      ),
+    ).toMatchObject({
+      owner: 'F15 (M3)',
+      description:
+        'method files.optional_lines: request body sent as application/x-ndjson (an optional NDJSON body has no evidence)',
     });
   });
 

@@ -100,6 +100,21 @@ describe('retries', () => {
     expect(readRetryCounts(attempts)).toEqual(['0', '1', '2']);
   });
 
+  test('an NDJSON body is sent raw with its Content-Type, and a retry sends the same bytes (CF-TS indexes.ts:210-223)', async () => {
+    const ndjsonText = ['{"id":"a"}', '{"id":"b"}', ''].join('\n');
+    const lines = new Blob([ndjsonText], { type: 'application/x-ndjson' });
+    const { client, attempts } = scriptClient([failWith(503), succeed()]);
+
+    await client.post('/foo', { body: lines, headers: { 'Content-Type': 'application/x-ndjson' } });
+
+    expect(attempts).toHaveLength(2);
+    for (const attempt of attempts) {
+      expect(attempt.body).toBe(lines);
+      expect(readHeader(attempt, 'content-type')).toBe('application/x-ndjson');
+    }
+    expect(await new Response(attempts[1]?.body).text()).toBe(ndjsonText);
+  });
+
   test('a connection failure is retried', async () => {
     const { client, attempts } = scriptClient([failToConnect(), succeed()]);
 

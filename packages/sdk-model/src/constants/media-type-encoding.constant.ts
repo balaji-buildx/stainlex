@@ -43,8 +43,9 @@ export const fieldRequestEncodings: readonly RequestEncoding[] = [
  *
  * @param mediaType - the chosen media type, or `null` when the endpoint takes no body.
  * @returns `json` for a JSON type, `multipart` and `formUrlEncoded` for the two form types,
- *   `ndjson` for `application/x-ndjson` and `jsonl` for the other JSON Lines types, `text` for `text/*`, `binary` for any other type, wildcard ranges
- *   such as `application/` plus a star and the all-types range included (UNCONFIRMED); `null` for no
+ *   `ndjson` for `application/x-ndjson`, `jsonl` for the other JSON Lines types, `text` for `text/*`,
+ *   `binary` for any other type, wildcard ranges such as `application/` plus a star and the all-types
+ *   range included (UNCONFIRMED); `null` for no
  *   body. Case and parameters are ignored (`toMediaTypeEssence`).
  */
 export const toRequestEncoding = (mediaType: string | null): RequestEncoding | null => {
