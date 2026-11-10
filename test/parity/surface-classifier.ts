@@ -6,7 +6,12 @@ import type { IRuleCondition } from './interfaces/i-rule-condition.js';
 import type { ISurfaceClassificationContext } from './interfaces/i-surface-classification-context.js';
 import type { ISurfaceClassificationRule } from './interfaces/i-surface-classification-rule.js';
 import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';
-import { hasEqualVariantCount, isSameOnceRewritten } from './surface-rule-conditions.ts';
+import {
+  hasEqualVariantCount,
+  isClassedLikeTwin,
+  isSameOnceRewritten,
+  toRowKey,
+} from './surface-rule-conditions.ts';
 import {
   isUndeclaredComponentCopy,
   isUndeclaredComponentHolder,
@@ -73,12 +78,14 @@ function readSide({ reference, generated }: ISurfaceDifference): SurfaceDifferen
  * @param rule - the rule.
  * @param difference - the difference.
  * @param context - the name sets the `api.md` condition reads.
+ * @param classedRows - the run's rows as classed without twin conditions; empty in that pass.
  * @returns one boolean per given condition.
  */
 function evaluateConditions(
   rule: ISurfaceClassificationRule,
   difference: ISurfaceDifference,
   context: ISurfaceClassificationContext,
+  classedRows: ReadonlyMap<string, IClassifiedSurfaceDifference>,
 ): boolean[] {
   const { aspects, symbolPattern, modulePattern, valuePattern } = rule;
   const value = difference.reference ?? difference.generated ?? '';
@@ -118,6 +125,32 @@ function evaluateConditions(
       holds: (): boolean => isSameOnceRewritten(difference, rule.causeRewrites ?? []),
     },
     {
+      isGiven: rule.hasEqualVariantCount === true,
+      holds: (): boolean => hasEqualVariantCount(difference),
+    },
+    ...listCauseConditions(rule, difference, context, classedRows),
+  ];
+  return conditions.filter((condition) => condition.isGiven).map((condition) => condition.holds());
+}
+
+/**
+ * Lists the conditions that find a row's cause outside its own text: the undeclared-component
+ * copies and holders (ruling OM-11), and the twin classed by the same rule (ruling ON-30).
+ *
+ * @param rule - the rule.
+ * @param difference - the difference.
+ * @param context - the undeclared-component copies.
+ * @param classedRows - the run's rows as classed without twin conditions; empty in that pass.
+ * @returns the conditions, given or not.
+ */
+function listCauseConditions(
+  rule: ISurfaceClassificationRule,
+  difference: ISurfaceDifference,
+  context: ISurfaceClassificationContext,
+  classedRows: ReadonlyMap<string, IClassifiedSurfaceDifference>,
+): IRuleCondition[] {
+  return [
+    {
       isGiven: rule.isUndeclaredComponentCopy === true,
       holds: (): boolean =>
         isUndeclaredComponentCopy(difference, context.undeclaredComponentCopies),
@@ -128,11 +161,11 @@ function evaluateConditions(
         isUndeclaredComponentHolder(difference, context.undeclaredComponentCopies),
     },
     {
-      isGiven: rule.hasEqualVariantCount === true,
-      holds: (): boolean => hasEqualVariantCount(difference),
+      isGiven: rule.twinWithoutSegment !== undefined,
+      holds: (): boolean =>
+        isClassedLikeTwin(difference, rule.twinWithoutSegment ?? '', rule.id, classedRows),
     },
   ];
-  return conditions.filter((condition) => condition.isGiven).map((condition) => condition.holds());
 }
 
 /**
@@ -142,17 +175,19 @@ function evaluateConditions(
  *
  * @param rule - the rule.
  * @param difference - the difference.
- * @param context - the name sets the `api.md` and twin conditions read.
+ * @param context - the name sets the `api.md` and cause conditions read.
+ * @param classedRows - the run's rows as classed without twin conditions; empty in that pass.
  * @returns `true` when it matches.
  */
 function isMatchedBy(
   rule: ISurfaceClassificationRule,
   difference: ISurfaceDifference,
   context: ISurfaceClassificationContext,
+  classedRows: ReadonlyMap<string, IClassifiedSurfaceDifference>,
 ): boolean {
   const variants = rule.alternatives?.map((alternative) => ({ ...rule, ...alternative })) ?? [rule];
   return variants.some((variant) => {
-    const outcomes = evaluateConditions(variant, difference, context);
+    const outcomes = evaluateConditions(variant, difference, context, classedRows);
     return outcomes.length > 0 && outcomes.every(Boolean);
   });
 }
@@ -165,18 +200,28 @@ function isMatchedBy(
  * @param rules - the rationale table, in order.
  * @param context - the name sets the `api.md` condition reads.
  * @returns the rows, each with its rule and class, or with `null` for both when no rule matches.
+ * @remarks
+ * Two passes: the first classes every row with no twin condition holding, and a twin condition of
+ * the second reads the twin's class from the first, so a row never depends on its own class.
  */
 export function classifySurfaceDifferences(
   differences: readonly ISurfaceDifference[],
   rules: readonly ISurfaceClassificationRule[],
   context: ISurfaceClassificationContext,
 ): IClassifiedSurfaceDifference[] {
-  return differences.map((difference) => {
-    const rule = rules.find((candidate) => isMatchedBy(candidate, difference, context));
-    return {
-      ...difference,
-      ruleId: rule?.id ?? null,
-      differenceClass: rule?.differenceClass ?? null,
-    };
-  });
+  const classify = (
+    classedRows: ReadonlyMap<string, IClassifiedSurfaceDifference>,
+  ): IClassifiedSurfaceDifference[] =>
+    differences.map((difference) => {
+      const rule = rules.find((candidate) =>
+        isMatchedBy(candidate, difference, context, classedRows),
+      );
+      return {
+        ...difference,
+        ruleId: rule?.id ?? null,
+        differenceClass: rule?.differenceClass ?? null,
+      };
+    });
+  const firstPass = classify(new Map());
+  return classify(new Map(firstPass.map((row) => [toRowKey(row.symbol, row.aspect), row])));
 }

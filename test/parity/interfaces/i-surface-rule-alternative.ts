@@ -25,6 +25,12 @@ export interface ISurfaceRuleAlternative {
    * by copies alone, or a type that gains a namespace for a copy declared directly under it.
    */
   isUndeclaredComponentHolder?: boolean;
+  /**
+   * Holds when the row's twin, the same symbol with this namespace segment removed (`Beta`), is
+   * classed by this same rule in the same run, and the two rows differ alike once the segment is
+   * removed from both: the cause was measured on the twin, and the row carries the same difference.
+   */
+  twinWithoutSegment?: string;
   /** The rewrites after which this shape's two sides must be equal (see the rule's). */
   causeRewrites?: readonly ISurfaceTextRewrite[];
 }

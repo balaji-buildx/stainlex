@@ -111,7 +111,7 @@ describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
     ).toBe('list-methods');
   });
 
-  it('class a params type read by its path on one side only as multi-cause-signature, and a changed response name as a fix (M5c, task 492)', () => {
+  it('class a params type read by its path on one side only as multi-cause-difference, and a changed response name as a fix (M5c, task 492)', () => {
     expect(
       classify(
         toRow(
@@ -121,7 +121,7 @@ describe('the Anthropic 0.85.0 classification rules of Task 223b', () => {
           '(string, ?ModelRetrieveParams | null, ?RequestOptions) => APIPromise<ModelInfo>',
         ),
       ),
-    ).toBe('multi-cause-signature');
+    ).toBe('multi-cause-difference');
     expect(
       classify(
         toRow(
@@ -390,7 +390,7 @@ describe('the Anthropic 0.85.0 classification rules of Task 492 (ruling ON-28)',
   const deleteReference =
     '(string, ?BatchDeleteParams | null, ?RequestOptions) => APIPromise<BetaDeletedMessageBatch>';
 
-  it('class a signature whose every difference is path reading, the stream event model or a config-only response name as multi-cause-signature', () => {
+  it('class a signature whose every difference is path reading, the stream event model or a config-only response name as multi-cause-difference', () => {
     expect(
       classify(
         toRow(
@@ -400,7 +400,7 @@ describe('the Anthropic 0.85.0 classification rules of Task 492 (ruling ON-28)',
           '(string, ?BatchDeleteParams | null, ?RequestOptions) => APIPromise<Anthropic.Beta.Messages.BatchDeleteResponse>',
         ),
       ),
-    ).toBe('multi-cause-signature');
+    ).toBe('multi-cause-difference');
     expect(
       classify(
         toRow(
@@ -410,7 +410,7 @@ describe('the Anthropic 0.85.0 classification rules of Task 492 (ruling ON-28)',
           '(Anthropic.Beta.MessageCountTokensParams, ?RequestOptions) => APIPromise<Anthropic.Beta.MessageCountTokensResponse>',
         ),
       ),
-    ).toBe('multi-cause-signature');
+    ).toBe('multi-cause-difference');
   });
 
   it('leave a signature with one more difference, a dropped argument, a fix', () => {
@@ -459,5 +459,67 @@ describe('the Anthropic 0.85.0 classification rules of Task 492 (ruling ON-28)',
       classifyWith(['Anthropic.Beta.MessageCountTokensParams.Message'], [holder.symbol]),
     ).toEqual(['undeclared-component-holders', 'undeclared-component-nested-types']);
     expect(classifyWith([], [])).toEqual(['resource-type-naming', 'resource-type-naming']);
+  });
+});
+
+describe('the Anthropic 0.85.0 classification rules of Task 492 (ruling ON-30)', () => {
+  const classifyRows = (rows: readonly ISurfaceDifference[]): Array<string | null> =>
+    classifySurfaceDifferences(rows, surfaceClassificationRules, {
+      namesWithoutComponent: new Set(),
+      generatedNames: new Set(),
+      undeclaredComponentCopies: { roots: new Set(), holders: new Set() },
+    }).map(({ ruleId }) => ruleId);
+  const twinModel = toRow(
+    'Anthropic.MessageCountTokensParams#model',
+    memberType,
+    'Model',
+    'ModelParam',
+  );
+  const betaModel = toRow(
+    'Anthropic.Beta.MessageCountTokensParams#model',
+    memberType,
+    'Model',
+    'ModelParam',
+  );
+
+  it('class a Beta row by the rule that classes its non-Beta twin with the same difference', () => {
+    expect(classifyRows([twinModel, betaModel])).toEqual([
+      'param-form-of-both-sided-model',
+      'param-form-of-both-sided-model',
+    ]);
+    expect(
+      classifyRows([
+        toRow('Anthropic.Messages.BatchDeleteResponse', exportAspect, null, 'interface'),
+        toRow('Anthropic.Beta.Messages.BatchDeleteResponse', exportAspect, null, 'interface'),
+      ]),
+    ).toEqual(['response-model-name-uses', 'response-model-name-uses']);
+  });
+
+  it('leave a Beta row a fix when its twin is absent or differs otherwise', () => {
+    expect(classifyRows([inModule(betaModel, 'resources/beta/messages/messages')])).toEqual([
+      'resource-type-naming',
+    ]);
+    expect(
+      classifyRows([
+        twinModel,
+        inModule({ ...betaModel, reference: 'Model | string' }, 'resources/beta/messages/messages'),
+      ]),
+    ).toEqual(['param-form-of-both-sided-model', 'resource-type-naming']);
+  });
+
+  it('class a member type that differs by path reading alone as multi-cause-difference, and one more difference as a fix', () => {
+    const pathRead = toRow(
+      'Anthropic.Beta.Messages.BatchCreateParams.Request#params',
+      memberType,
+      'Params',
+      'Anthropic.Beta.Messages.BatchCreateParams.Request.Params',
+    );
+
+    expect(classify(pathRead)).toBe('multi-cause-difference');
+    expect(
+      classify(
+        inModule({ ...pathRead, reference: 'OtherParams' }, 'resources/beta/messages/batches'),
+      ),
+    ).toBe('resource-type-naming');
   });
 });

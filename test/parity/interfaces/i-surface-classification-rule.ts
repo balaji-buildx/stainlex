@@ -70,6 +70,12 @@ export interface ISurfaceClassificationRule {
    */
   isUndeclaredComponentHolder?: boolean;
   /**
+   * Holds when the row's twin, the same symbol with this namespace segment removed (`Beta`), is
+   * classed by this same rule in the same run, and the two rows differ alike once the segment is
+   * removed from both: the cause was measured on the twin, and the row carries the same difference.
+   */
+  twinWithoutSegment?: string;
+  /**
    * Holds when a `type` row's two sides list as many top-level union members, so a dropped variant
    * falls through; any other aspect holds.
    */

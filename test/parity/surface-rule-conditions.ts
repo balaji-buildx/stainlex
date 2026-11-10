@@ -1,4 +1,5 @@
 import { SurfaceDifferenceAspect } from './enums/surface-difference-aspect.enum.js';
+import type { IClassifiedSurfaceDifference } from './interfaces/i-classified-surface-difference.js';
 import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';
 import type { ISurfaceTextRewrite } from './interfaces/i-surface-text-rewrite.js';
 
@@ -19,6 +20,46 @@ function rewrite(text: string, rewrites: readonly ISurfaceTextRewrite[]): string
   return rewrites.reduce(
     (current, { pattern, replacement }) => current.replace(pattern, replacement),
     text,
+  );
+}
+
+/**
+ * Keys a row by its symbol and aspect, which together name one row of a diff.
+ *
+ * @param symbol - the row's symbol.
+ * @param aspect - the row's aspect.
+ * @returns the key.
+ */
+export function toRowKey(symbol: string, aspect: string): string {
+  return `${symbol}\n${aspect}`;
+}
+
+/**
+ * Says whether a row is classed like its twin: the same symbol with a namespace segment removed
+ * (`Anthropic.Beta.X` and `Anthropic.X`) is a row of the same aspect that the given rule classes,
+ * and the two rows' values are equal once the segment is removed from this row's.
+ *
+ * @param difference - the row.
+ * @param segment - the namespace segment whose removal gives the twin (`Beta`).
+ * @param ruleId - the rule the twin must be classed by.
+ * @param classedRows - the run's rows as classed without twin conditions, by {@link toRowKey}.
+ * @returns `true` when the twin carries the same difference under the same rule.
+ */
+export function isClassedLikeTwin(
+  difference: ISurfaceDifference,
+  segment: string,
+  ruleId: string,
+  classedRows: ReadonlyMap<string, IClassifiedSurfaceDifference>,
+): boolean {
+  const removeSegment = (text: string | null): string | null =>
+    text?.replaceAll(`.${segment}.`, '.') ?? null;
+  const twinSymbol = removeSegment(difference.symbol) ?? difference.symbol;
+  const twin = classedRows.get(toRowKey(twinSymbol, difference.aspect));
+  return (
+    twinSymbol !== difference.symbol &&
+    twin?.ruleId === ruleId &&
+    twin.reference === removeSegment(difference.reference) &&
+    twin.generated === removeSegment(difference.generated)
   );
 }
 

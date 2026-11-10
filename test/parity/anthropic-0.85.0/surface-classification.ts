@@ -141,7 +141,7 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'response-model-name-uses',
     differenceClass: SurfaceDifferenceClass.configInput,
     reason:
-      "A use of a response type api.md names DeletedFile, FileMetadata or DeletedMessageBatch, which no spec component names (see response-model-names): the generated SDK declares the inferred FileDeleteResponse, FileRetrieveMetadataResponse, FileUploadResponse or BatchDeleteResponse, or an inline list item (FileListResponse, with its page alias FileListResponsesPage), where the real config's model gives the name, and with it the page alias FileMetadataPage (AN-T54-1). measured on 2026-11-10 (Task 223d).",
+      "A use of a response type api.md names DeletedFile, FileMetadata or DeletedMessageBatch, which no spec component names (see response-model-names): the generated SDK declares the inferred FileDeleteResponse, FileRetrieveMetadataResponse, FileUploadResponse or BatchDeleteResponse, or an inline list item (FileListResponse, with its page alias FileListResponsesPage), where the real config's model gives the name, and with it the page alias FileMetadataPage (AN-T54-1). measured on 2026-11-10 (Task 223d). Beta rows by their non-Beta twin (ruling ON-30): a Beta row whose twin, the same symbol without the Beta segment, this rule classes in the same run, with the same difference once the segment is removed; for example Anthropic.Beta.Messages.BatchDeleteResponse beside Anthropic.Messages.BatchDeleteResponse, measured on 2026-11-11 (Task 492).",
     owner: 'the real Stainless config (phase 2, stainlex adopt)',
     alternatives: [
       {
@@ -164,6 +164,11 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
         symbolPattern:
           /^(Anthropic\.(Beta\.Files#(delete|retrieveMetadata|upload|list)|Messages\.Batches#delete)|beta\.files\.list)$/,
         causeRewrites: [...configResponseNames, pathReading],
+      },
+      {
+        aspects: [SurfaceDifferenceAspect.export],
+        side: SurfaceDifferenceSide.generatedOnly,
+        twinWithoutSegment: 'Beta',
       },
     ],
   },
@@ -291,7 +296,7 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'param-form-of-both-sided-model',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:
-      'A declared model used on both sides of the wire is written twice, X and XParam (TS-2, OD-6, from Cloudflare pairs such as EveryoneRule and EveryoneRuleParam), but Anthropic writes Model, Base64PDFSource and the *ErrorCode enums once on both sides. Which key or rule produces the pair is UNCONFIRMED (TypeScript output observed: "A model used in requests and responses"), so no rule fits both SDKs yet (Task 223c). Widened to BetaRequestDocumentBlock#source, which names BetaBase64PDFSourceParam (Task 223d).',
+      'A declared model used on both sides of the wire is written twice, X and XParam (TS-2, OD-6, from Cloudflare pairs such as EveryoneRule and EveryoneRuleParam), but Anthropic writes Model, Base64PDFSource and the *ErrorCode enums once on both sides. Which key or rule produces the pair is UNCONFIRMED (TypeScript output observed: "A model used in requests and responses"), so no rule fits both SDKs yet (Task 223c). Widened to BetaRequestDocumentBlock#source, which names BetaBase64PDFSourceParam (Task 223d). Beta rows by their non-Beta twin (ruling ON-30): a Beta row whose twin, the same symbol without the Beta segment, this rule classes in the same run, with the same difference once the segment is removed; for example Anthropic.Beta.MessageCountTokensParams#model, Model against ModelParam, beside Anthropic.MessageCountTokensParams#model, measured on 2026-11-11 (Task 492).',
     owner: 'F7 (phase 2)',
     alternatives: [
       {
@@ -304,6 +309,11 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
         side: SurfaceDifferenceSide.both,
         symbolPattern:
           /^Anthropic\.MessageC\w+Params(\.\w+)?#model$|^Anthropic\.Beta\.BetaRequestDocumentBlock#source$/,
+      },
+      {
+        aspects: [SurfaceDifferenceAspect.memberType],
+        side: SurfaceDifferenceSide.both,
+        twinWithoutSegment: 'Beta',
       },
     ],
   },
@@ -360,12 +370,17 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'undeclared-component-types',
     differenceClass: SurfaceDifferenceClass.configInput,
     reason:
-      "A spec component the derived config declares no model for, because its api.md name (TextBlock, TextBlockParam, MessageParam, RawContentBlockDelta, ErrorObject, MessageTokensCount) has no same-named component (derivation log, models rule). V1 writes such a $ref inline at each use and declares an inline union variant or array item under its parent's namespace (F7 rulings; O7, IS), so the generated SDK alone exports ContentBlock.ResponseTextBlock, MessageCreateParams.Message or UnionVariant1, and the types nested in them, where the real config's model gives TextBlock. Generated-only exports of the measured name shapes under the measured parents, measured on 2026-11-10 (Task 223c); config input by OM-11.",
+      "A spec component the derived config declares no model for, because its api.md name (TextBlock, TextBlockParam, MessageParam, RawContentBlockDelta, ErrorObject, MessageTokensCount) has no same-named component (derivation log, models rule). V1 writes such a $ref inline at each use and declares an inline union variant or array item under its parent's namespace (F7 rulings; O7, IS), so the generated SDK alone exports ContentBlock.ResponseTextBlock, MessageCreateParams.Message or UnionVariant1, and the types nested in them, where the real config's model gives TextBlock. Generated-only exports of the measured name shapes under the measured parents, measured on 2026-11-10 (Task 223c); config input by OM-11. Beta rows by their non-Beta twin (ruling ON-30): a Beta row whose twin, the same symbol without the Beta segment, this rule classes in the same run, with the same difference once the segment is removed; for example Anthropic.Beta.MessageCountTokensResponse beside Anthropic.MessageCountTokensResponse, measured on 2026-11-11 (Task 492).",
     owner: 'the real Stainless config (phase 2, stainlex adopt)',
     aspects: [SurfaceDifferenceAspect.export],
     side: SurfaceDifferenceSide.generatedOnly,
-    symbolPattern:
-      /^Anthropic\.((CitationsDelta|ContentBlock|ContentBlockDeltaEvent|ContentBlockSource|ContentBlockStartEvent|ErrorResponse|MessageCountTokensParams|MessageCreateParams)\.(Response\w+|Request\w+|\w+ContentBlockDelta|APIError|BashTool\d+|TextEditor\d+|ToolSearchTool\w+|WebFetchTool\d+|UnionVariant\d+|Message)(\.\w+)*|(Messages\.)?MessageCountTokensResponse)$/,
+    alternatives: [
+      {
+        symbolPattern:
+          /^Anthropic\.((CitationsDelta|ContentBlock|ContentBlockDeltaEvent|ContentBlockSource|ContentBlockStartEvent|ErrorResponse|MessageCountTokensParams|MessageCreateParams)\.(Response\w+|Request\w+|\w+ContentBlockDelta|APIError|BashTool\d+|TextEditor\d+|ToolSearchTool\w+|WebFetchTool\d+|UnionVariant\d+|Message)(\.\w+)*|(Messages\.)?MessageCountTokensResponse)$/,
+      },
+      { twinWithoutSegment: 'Beta' },
+    ],
   },
   {
     id: 'undeclared-component-nested-types',
@@ -449,13 +464,21 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     ],
   },
   {
-    id: 'multi-cause-signature',
+    id: 'multi-cause-difference',
     differenceClass: SurfaceDifferenceClass.configInput,
     reason:
-      'A method signature whose every difference is one of three config-input causes, each rewritten on its own: the reference reads a shared name by its namespace path (Anthropic.Beta.MessageCountTokensParams), the derived config gives no stream event model (Stream<RawMessageStreamEvent> against Stream<Message>, config-reference-resources; Task 223b), or the method returns a response only the real config names (MessageTokensCount, DeletedMessageBatch; api-md-name-without-component). A signature with any other difference stays a fix. For example beta.messages.batches.delete: APIPromise<BetaDeletedMessageBatch> against APIPromise<Anthropic.Beta.Messages.BatchDeleteResponse>. measured on 2026-11-11 (Task 492, ruling ON-28).',
+      'A method signature whose every difference is one of three config-input causes, each rewritten on its own, or a member type whose only difference is the first of them: the reference reads a shared name by its namespace path (Anthropic.Beta.MessageCountTokensParams), the derived config gives no stream event model (Stream<RawMessageStreamEvent> against Stream<Message>, config-reference-resources; Task 223b), or the method returns a response only the real config names (MessageTokensCount, DeletedMessageBatch; api-md-name-without-component). A signature with any other difference stays a fix. For example beta.messages.batches.delete: APIPromise<BetaDeletedMessageBatch> against APIPromise<Anthropic.Beta.Messages.BatchDeleteResponse>, and Anthropic.Beta.Messages.BatchCreateParams.Request#params: Params against Anthropic.Beta.Messages.BatchCreateParams.Request.Params. measured on 2026-11-11 (Task 492, rulings ON-28 and ON-30).',
     owner: 'the real Stainless config (phase 2, stainlex adopt)',
-    aspects: [SurfaceDifferenceAspect.resourceSignatures, SurfaceDifferenceAspect.memberSignatures],
-    causeRewrites: [pathReading, streamEventModel, ...configResponseNames],
+    alternatives: [
+      {
+        aspects: [
+          SurfaceDifferenceAspect.resourceSignatures,
+          SurfaceDifferenceAspect.memberSignatures,
+        ],
+        causeRewrites: [pathReading, streamEventModel, ...configResponseNames],
+      },
+      { aspects: [SurfaceDifferenceAspect.memberType], causeRewrites: [pathReading] },
+    ],
   },
   {
     id: 'resource-method-signatures',
