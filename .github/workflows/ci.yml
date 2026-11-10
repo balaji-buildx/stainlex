@@ -46,10 +46,8 @@ jobs:
       - run: pnpm harness
       - run: pnpm format:check
       - run: python3 tools/verify-wiki.py
-      # Non-blocking until M3 task 241 settles the last open pages; a red precheck would stop stages
-      # 2 and 3 from running at all. Task 241 removes `continue-on-error`.
+      # Every phase 1 feature is `built` or names a later-phase owner for each open criterion (D86).
       - run: python3 tools/check-phase-gate.py
-        continue-on-error: true
 
   lint:
     name: Lint
