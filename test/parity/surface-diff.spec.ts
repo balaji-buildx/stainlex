@@ -1,0 +1,206 @@
+import { join } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import { SurfaceChecklistItem } from './enums/surface-checklist-item.enum.js';
+import { SurfaceDifferenceAspect } from './enums/surface-difference-aspect.enum.js';
+import { SurfaceDifferenceClass } from './enums/surface-difference-class.enum.js';
+import type { ISdkSurface } from './interfaces/i-sdk-surface.js';
+import type { ISurfaceClassificationRule } from './interfaces/i-surface-classification-rule.js';
+import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';
+import { checkStructuralChecklist } from './surface-checklist.ts';
+import { classifySurfaceDifferences } from './surface-classifier.ts';
+import { diffSurfaces } from './surface-diff.ts';
+import { extractSurface } from './surface-extractor.ts';
+
+/** The two sides of the diff fixture. */
+const fixtureDirectory = join(import.meta.dirname, '..', 'fixtures', 'parity-surface-diff');
+
+/** The reference side's surface. */
+const reference: ISdkSurface = extractSurface(join(fixtureDirectory, 'reference', 'index.d.ts'));
+
+/** The generated side's surface. */
+const generated: ISdkSurface = extractSurface(join(fixtureDirectory, 'generated', 'index.d.ts'));
+
+/**
+ * Builds a difference row for a rule to match.
+ *
+ * @param symbol - the row's symbol.
+ * @param aspect - its aspect.
+ * @param module - its module.
+ * @returns the row.
+ */
+function toDifference(
+  symbol: string,
+  aspect: SurfaceDifferenceAspect,
+  module: string | null,
+): ISurfaceDifference {
+  return { symbol, aspect, reference: 'present', generated: null, module };
+}
+
+describe('surface diff', () => {
+  it('reports each known difference once, and none for equal types printed differently', () => {
+    expect(diffSurfaces(reference, generated)).toEqual([
+      {
+        symbol: 'Item#limit',
+        aspect: SurfaceDifferenceAspect.memberOptional,
+        reference: 'true',
+        generated: 'false',
+        module: 'index',
+      },
+      {
+        symbol: 'Item#owner',
+        aspect: SurfaceDifferenceAspect.memberNullable,
+        reference: 'null',
+        generated: 'neither',
+        module: 'index',
+      },
+      {
+        symbol: 'Items#list',
+        aspect: SurfaceDifferenceAspect.member,
+        reference: 'method',
+        generated: null,
+        module: 'index',
+      },
+      {
+        symbol: 'Items#stream',
+        aspect: SurfaceDifferenceAspect.memberSignatures,
+        reference: '(string) => Promise<Item>; (string, boolean) => Promise<string>',
+        generated: '(string) => Promise<Item>; (string, boolean) => Promise<number>',
+        module: 'index',
+      },
+      {
+        symbol: 'Removed',
+        aspect: SurfaceDifferenceAspect.export,
+        reference: 'interface',
+        generated: null,
+        module: 'index',
+      },
+      {
+        symbol: 'Thing',
+        aspect: SurfaceDifferenceAspect.typeOnly,
+        reference: 'value',
+        generated: 'type',
+        module: 'index',
+      },
+      {
+        symbol: 'items.list',
+        aspect: SurfaceDifferenceAspect.resourceMethod,
+        reference: '(?RequestOptions) => Promise<Array<Item>>',
+        generated: null,
+        module: null,
+      },
+      {
+        symbol: 'items.stream',
+        aspect: SurfaceDifferenceAspect.resourceSignatures,
+        reference: '(string) => Promise<Item>; (string, boolean) => Promise<string>',
+        generated: '(string) => Promise<Item>; (string, boolean) => Promise<number>',
+        module: null,
+      },
+    ]);
+  });
+
+  it('reports no difference between a surface and itself', () => {
+    expect(diffSurfaces(reference, reference)).toEqual([]);
+  });
+
+  it('reports a file present on one side only', () => {
+    const rows = diffSurfaces(
+      { ...reference, files: ['a', 'b'] },
+      { ...reference, files: ['b', 'c'] },
+    );
+    expect(rows.map((row) => [row.symbol, row.reference, row.generated])).toEqual([
+      ['a', 'a', null],
+      ['c', null, 'c'],
+    ]);
+  });
+});
+
+describe('surface classifier', () => {
+  const rules: readonly ISurfaceClassificationRule[] = [
+    { id: 'none', differenceClass: SurfaceDifferenceClass.fix, reason: 'no condition', owner: 'x' },
+    {
+      id: 'lib',
+      differenceClass: SurfaceDifferenceClass.phase2,
+      reason: 'hand-written',
+      owner: 'F37',
+      modulePattern: /^lib\//,
+    },
+    {
+      id: 'names',
+      differenceClass: SurfaceDifferenceClass.configInput,
+      reason: 'needs the real config',
+      owner: 'phase 2',
+      aspects: [SurfaceDifferenceAspect.export],
+      isApiMdNameWithoutComponent: true,
+    },
+    {
+      id: 'paging',
+      differenceClass: SurfaceDifferenceClass.fix,
+      reason: 'pages',
+      owner: 'Task 223',
+      valuePattern: /^present$/,
+      symbolPattern: /\.list$/,
+    },
+  ];
+
+  it('gives each row its first matching rule, a rule needing all its conditions', () => {
+    const rows = classifySurfaceDifferences(
+      [
+        toDifference('Parsed', SurfaceDifferenceAspect.export, 'lib/parser'),
+        toDifference(
+          'Anthropic.MessageParam',
+          SurfaceDifferenceAspect.export,
+          'resources/messages',
+        ),
+        toDifference(
+          'Anthropic.MessageParam#role',
+          SurfaceDifferenceAspect.member,
+          'resources/messages',
+        ),
+        toDifference('models.list', SurfaceDifferenceAspect.resourceMethod, null),
+      ],
+      rules,
+      new Set(['MessageParam']),
+    );
+    expect(rows.map((row) => [row.symbol, row.ruleId, row.differenceClass])).toEqual([
+      ['Parsed', 'lib', SurfaceDifferenceClass.phase2],
+      ['Anthropic.MessageParam', 'names', SurfaceDifferenceClass.configInput],
+      ['Anthropic.MessageParam#role', null, null],
+      ['models.list', 'paging', SurfaceDifferenceClass.fix],
+    ]);
+  });
+});
+
+describe('structural checklist', () => {
+  it('holds a row where the generated SDK meets it wherever the reference does', () => {
+    const rows = checkStructuralChecklist(reference, generated, []);
+    expect(rows.map((row) => [row.item, row.holds])).toEqual([
+      [SurfaceChecklistItem.layout, true],
+      [SurfaceChecklistItem.client, true],
+      [SurfaceChecklistItem.errorClasses, true],
+      [SurfaceChecklistItem.paging, true],
+      [SurfaceChecklistItem.rawResponse, true],
+      [SurfaceChecklistItem.requestOptions, false],
+    ]);
+    expect(rows[5]?.detail).toContain('short: items.retrieve');
+  });
+
+  it('fails the client row for a surface with no default export, and the layout row for a fix file', () => {
+    const withoutClient: ISdkSurface = {
+      ...generated,
+      exports: generated.exports.filter((entry) => entry.path !== 'default'),
+    };
+    const fileRow = {
+      ...toDifference('internal/utils/path', SurfaceDifferenceAspect.file, 'internal/utils/path'),
+      ruleId: 'runtime-files',
+      differenceClass: SurfaceDifferenceClass.fix,
+    };
+    const rows = checkStructuralChecklist(reference, withoutClient, [fileRow]);
+    expect(rows.filter((row) => !row.holds).map((row) => row.item)).toEqual([
+      SurfaceChecklistItem.layout,
+      SurfaceChecklistItem.client,
+      SurfaceChecklistItem.requestOptions,
+    ]);
+  });
+});

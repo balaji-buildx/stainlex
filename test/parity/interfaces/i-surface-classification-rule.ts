@@ -1,0 +1,35 @@
+import type { SurfaceDifferenceAspect } from '../enums/surface-difference-aspect.enum.js';
+import type { SurfaceDifferenceClass } from '../enums/surface-difference-class.enum.js';
+
+/**
+ * One entry of a reference's committed rationale table: which surface differences it classes, as
+ * what, why, and who owns them. A difference takes the first rule that matches it; a difference no
+ * rule matches is unclassified and fails the surface diff case.
+ *
+ * @remarks
+ * Every condition given must hold. A rule with no condition matches nothing, so a rule can never
+ * class every row by accident.
+ */
+export interface ISurfaceClassificationRule {
+  /** A stable name, quoted in the committed difference list. */
+  id: string;
+  /** The class the rule gives. */
+  differenceClass: SurfaceDifferenceClass;
+  /** Why the rows it matches have that class, with the source that says so. */
+  reason: string;
+  /** Who removes the rows: a task, a feature or a phase. */
+  owner: string;
+  /** The aspects it matches; any aspect when absent. */
+  aspects?: readonly SurfaceDifferenceAspect[];
+  /** Matches the difference's symbol. */
+  symbolPattern?: RegExp;
+  /** Matches the module the reference (else the generated SDK) declares the symbol in. */
+  modulePattern?: RegExp;
+  /** Matches the reference's value, else the generated value. */
+  valuePattern?: RegExp;
+  /**
+   * Matches when the symbol's last name is one the reference's `api.md` lists but no spec component
+   * names: a name only the real Stainless config gives (the M1 surface cases' `needsRealConfig`).
+   */
+  isApiMdNameWithoutComponent?: boolean;
+}
