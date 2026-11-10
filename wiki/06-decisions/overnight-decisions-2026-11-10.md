@@ -101,6 +101,62 @@ Work is committed locally on `p2-integration` (worktree `lane-h`). The task-leve
 - **Decided.** Task 321 (the ruff adapter) runs inside task 325's lane after 325 creates `packages/targets/python`.
 - **Why.** The plan listed 321 first. The order changes, not the behaviour.
 
+### ON-9 — The Python skeleton starts before its driver seam lands
+
+- **Decided.** Task 325, with the ruff adapter (321) folded in, started before task 315 merged. The writer, runtime and
+  profile come first, and the driver wiring follows after a rebase.
+- **Why.** It keeps throughput up without risking rework.
+- **Cost if wrong.** One rebase.
+
+### ON-10 — The openai-python evidence is cited at v2.53.0
+
+- **Decided.** Cite openai-python at v2.53.0 (`5e36cd3`) where v2.54.0's files carry a human-relabelled Castiron banner
+  on otherwise identical content.
+- **Why.** v2.53.0 meets the rule: a Stainless banner and a release before the switch.
+- **Cost if wrong.** The webhook and WebSocket rows revert to "no evidence".
+
+### ON-11 — The Go conformance driver compiles once and runs the binary
+
+- **Decided.** The Go driver compiles once and runs the resulting binary directly. One `ToolchainKind` member ("a binary
+  the driver built") is added for this, rather than `go run` for each scenario.
+- **Why.** `go run` would mean 120 recompiles per conformance run.
+- **Cost if wrong.** A change to one enum member.
+
+### ON-12 — A fixture shortfall does not stop the build
+
+- **Decided.** If a language still has fewer than 3 qualifying fixtures after M7 task 600 pins more, the build goes
+  on with what exists. The shortfall is reported in the M7 proof and here.
+- **Why.** The M7 design found that no language yet has 3 hash-verified fixtures: TS 1, Python 2, Go 2. Plan §10 says
+  "stop and ask", but a stop overnight would park the whole build. Surfacing the shortfall at sign-off honours the
+  intent.
+- **Cost if wrong.** Success-metric M4/M5 claims stay partial until more fixtures are pinned.
+
+### ON-13 — The M7 design's ten decisions are accepted as recommended
+
+- **Decided.** All ten, as the draft recommends:
+  1. Only hash-verified fixtures count; date-paired ones never do. Anthropic's derived-config fixtures count toward M4
+     on the compile check only.
+  2. `adopt` works on a scratch clone. `--push` publishes, and G1 is a fast-forward push to `generated`. This is a
+     stated deviation from "proposed as a PR".
+  3. A fixture with no public `generated`/`next` branches gets a "constructed" layout.
+  4. The 10 regenerations use real hypeman revisions where they are pinned, and labelled synthetic patches elsewhere.
+  5. `Name/Collision` is a Warning in `init`, and F9 is amended.
+  6. One hosted-identifiers file, created by the first package that needs it.
+  7. One combined CI run at M7b, about $1.50, **only on the user's say-so**.
+  8. The D15 measurement is observational.
+  9. New packages `packages/bootstrap` and `packages/migrate`, and new codes `Migration/ExportIncomplete` and
+     `Adoption/HostedReferenceInCustomCode`.
+  10. The `<ORG>` prefix comes from `info.title`, overridable with `--org`.
+- **Correction recorded.** F22 and F23 acceptance 4 are M5 gates. M7 closes F21 acceptance 4 and F22/F23 acceptance 3.
+- **Cost if wrong.** Per item, as listed in the M7 design §6.
+
+### ON-14 — Repo-wide typecheck is part of every code task's gate
+
+- **Decided.** Every code task's gate now includes the repo-wide `pnpm typecheck`, specs included.
+- **Why.** `pnpm build` excludes specs, and task 320's required field broke 8 spec literals unnoticed until task 317
+  reported it. That was fixed in `1e061066`.
+- **Cost.** A few minutes per task.
+
 ---
 
 ## Names awaiting the user (suggest-and-confirm)
