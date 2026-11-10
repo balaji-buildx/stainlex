@@ -4202,6 +4202,13 @@ which cover acceptance 1 to 5. Still owed:
 - `paginatedMultipartBody`: PARTIAL (R5 §2a; OA-TS `client.ts:2034-2045`, AN-TS `client.ts:771-781`). The published runtime `getAPIList` takes a promise of options; no endpoint shows the case. Owner: M5c (runtime change; whether Stainless emits such a method stays UNCONFIRMED).
 - A file inside a declared model: NO SOURCE (R5 §2b). The refusal stays. Owner: phase 3.
 
+**2026-11-11 (M5c task 497): NDJSON request bodies written for TypeScript; the multipart-page runtime.**
+- `application/x-ndjson` request bodies are written by the TypeScript target. The SDK model gives such a method one required positional `body` file parameter (the `binary` shape), the writer sends it untouched with the operation's media type as `Content-Type` (caller headers merge after it), and the other fields stay in the path and the query. Source: CF-TS `vectorize/indexes/indexes.ts:210-223` at `0eb9ef0e` (pinned SHA 0eb9ef0ea40c1fe38e4b19be92f41bd7466bc1d6), read through R5 §1 (the source file itself is not in this checkout; stainlex's tests pin the shape, not the file). Only a required NDJSON body is written: the four Cloudflare ones are required, and no source shows an optional one, so an optional NDJSON body keeps the `nonJsonRequestBody` refusal, with the reason in its message (fix round 1, ruling I1). The runtime already sends a `Blob`, buffer or one-shot stream verbatim and re-sends it on retry, as for `binary`; a native `ReadableStream` body is not re-sendable on retry (known, shared with binary, `bufferBinaryBody` in `client-base.ts`).
+- The brief's "5 NDJSON methods" is 4 NDJSON (`application/x-ndjson`: vectorize insert and upsert, v1 and v2) plus 1 JSON Lines (`application/jsonl`: `pay-per-use.submitUsageReport`). Four build; the JSONL one stays refused.
+- `application/jsonl` and `application/x-jsonl` request bodies keep the `nonJsonRequestBody` refusal (owner F15, M3): no source shows how Stainless sends them. The SDK model separates them as `RequestEncoding.jsonl`.
+- Python (raw bytes, 413 on a content type) and Go (refused, §5) are not changed.
+- `paginatedMultipartBody`: the runtime `getAPIList` already takes `PromiseOrValue<RequestOptions>` (OA-TS `client.ts:2034-2045`, AN-TS `client.ts:771-781`); task 497 pins it with a runtime test (`tests/pagination.test.ts`). The writer still refuses `paginatedMultipartBody`, because whether Stainless emits such a method stays UNCONFIRMED.
+
 <!-- source: 02-spec/f16-errors.md -->
 
 ## F16 — Error hierarchy
@@ -8403,6 +8410,22 @@ therefore generated and checked with one interpreter: the uv-managed CPython 3.1
 `uv python find 3.13.5 --offline` and installable in CI by setup-uv on every OS. The golden test fails, naming that
 command, when it is absent. One run reads a base and a head with a single interpreter, so a diff never mixes versions.
 The 3.9 and 3.14 pair is the M5a runtime matrix for generated SDKs, not the reader's interpreter.
+
+**Note, 2026-11-11 (M6 task 539).** The Go surface reader writes type text with `go/printer`, whose output can differ
+between Go releases. Its golden hashes (`test/fixtures/surface/go/*.surface.sha256`) are therefore generated and
+checked with Go 1.27.3 (`goGoldenToolchainVersion`, next to the reader). The golden test fails, naming the installed
+and the pinned version, when `go` on the path differs. The reader is a standard-library-only program run with
+`go run` and `GOPROXY=off`, so it downloads no module; one run reads a base and a head with a single toolchain. It
+reads syntax only (`go/ast`), so an interface is sealed when it has an unexported method of its own or of an embedded
+interface of its package, which is what the "sealed interface" additive rule needs.
+
+**Note, 2026-11-11 (M6 task 539, fix round 1).** Field optionality follows the two Stainless Go generations
+(f23-go): a `param.Opt[T]` field is optional; a v1 `param.Field[T]` field is optional unless its `json` tag says
+`required`; any other field is optional when its `json`, `query`, `header` or `path` tag says `omitempty` or
+`omitzero`. The files read are those `go build` selects for linux/amd64 with cgo off, on every host: other GOOS/GOARCH
+file-name suffixes and unsatisfied `//go:build` lines (`ignore` included) are left out, a custom tag counts as unset,
+so an API declared only on another platform is not in the surface. Two declarations of one name that remain raise
+`Breaking/SurfaceUnreadable` naming the second file.
 
 ---
 
