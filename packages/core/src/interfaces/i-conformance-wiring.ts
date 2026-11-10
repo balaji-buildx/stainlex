@@ -1,6 +1,6 @@
 import type { IConformanceDirectories } from '@stainlex/conformance';
 import type { YamlSourceService } from '@stainlex/source-positions';
-import type { IConformanceDriver } from '@stainlex/writer-kit';
+import type { IConformanceDriver, IToolchain } from '@stainlex/writer-kit';
 
 import type { BuildService } from '../services/build.service.js';
 import type { CheckCommandRunnerService } from '../services/check-command-runner.service.js';
@@ -19,6 +19,8 @@ export interface IConformanceWiring {
   childProcessService: ChildProcessService;
   /** The run's YAML parser, which the scenario loader shares. */
   yamlSourceService: YamlSourceService;
+  /** Resolves the executable each driver's compile and run commands run on. */
+  toolchain: IToolchain;
   /** Every target's conformance driver. */
   drivers: readonly IConformanceDriver[];
   /** Where the scenarios and fixtures are read and the fixtures built. */

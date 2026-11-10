@@ -17,10 +17,15 @@ export interface IConformanceDriver {
   readonly target: string;
   /**
    * The command that compiles the driver with the fixture's SDK, run once per fixture in the fixture
-   * root. It is a package bin specifier, resolved like a check command; `null` for a target that runs
-   * its sources directly.
+   * root, on the executable its `toolchain` resolves to.
+   *
+   * @param resolveInstalledPath - finds a package, or a file inside one, in stainlex's own
+   *   installation, for an argument that must name an installed path (such as a type root).
+   * @returns the command, or `null` for a target that runs its sources directly. For `nodePackage`
+   *   its `command` is a package bin specifier, resolved like a check command and run with its
+   *   `args`; for any other toolchain the toolchain's executable is run with its `args` alone.
    */
-  readonly compileCommand: IToolCommand | null;
+  compileCommand(resolveInstalledPath: (specifier: string) => string): IToolCommand | null;
   /**
    * The driver's files.
    *
@@ -32,7 +37,8 @@ export interface IConformanceDriver {
    * The command that runs the driver for one scenario.
    *
    * @param directory - the fixture root, as an absolute operating-system path.
-   * @returns an absolute script, run with `process.execPath`. The runner appends `<input.json>` and
+   * @returns an absolute script, run on the executable its `toolchain` resolves to (for
+   * `nodePackage`, the `--runtime` when one is given). The runner appends `<input.json>` and
    * `<report.json>`: the driver reads its input from the first and writes its report to the second.
    */
   runCommand(directory: string): IToolCommand;

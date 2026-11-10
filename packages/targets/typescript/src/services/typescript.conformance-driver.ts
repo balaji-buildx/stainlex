@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -70,6 +70,9 @@ const sourceExtensionPattern = /\.ts$/;
 /** The driver's tsconfig, relative to the fixture root. */
 const driverTsconfigPath = 'conformance/tsconfig.json';
 
+/** The type package the driver's `node:` imports, `process` and `__dirname` need. */
+const nodeTypesPackage = '@types/node';
+
 /**
  * The driver's tsconfig: the SDK's own options, emitting the driver and the SDK together to
  * `build/`. `module` and `moduleResolution` are stated here rather than inherited, because the
@@ -116,12 +119,6 @@ const buildPackageJson: IBuildPackageJson = { type: 'commonjs' };
 export class TypeScriptConformanceDriver implements IConformanceDriver {
   readonly target = typescriptTarget;
 
-  readonly compileCommand: IToolCommand = {
-    command: typescriptCompilerCommand,
-    toolchain: ToolchainKind.nodePackage,
-    args: ['-p', driverTsconfigPath],
-  };
-
   /**
    * @param typeScriptNamingService - cases method and option names as the writer does.
    * @param resourceLayoutService - lists the written resources and methods, and their property paths.
@@ -166,6 +163,30 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
         ...resourceLayoutService
           .listWrittenMethods(model.client.methods)
           .map((method) => this.toMethodName(method, [], [], casing)),
+      ],
+    };
+  }
+
+  /**
+   * {@inheritDoc IConformanceDriver.compileCommand}
+   *
+   * @remarks
+   * `tsc -p conformance/tsconfig.json`, with `@types/node` made to resolve from stainlex's own
+   * installation, so a fixture root anywhere, with no `node_modules` above it, still compiles. The
+   * written tsconfig cannot hold that absolute path (P3), so the type root is given on the command
+   * line instead, with `types` narrowed to `node`.
+   */
+  compileCommand(resolveInstalledPath: (specifier: string) => string): IToolCommand {
+    return {
+      command: typescriptCompilerCommand,
+      toolchain: ToolchainKind.nodePackage,
+      args: [
+        '-p',
+        driverTsconfigPath,
+        '--typeRoots',
+        dirname(resolveInstalledPath(nodeTypesPackage)),
+        '--types',
+        'node',
       ],
     };
   }

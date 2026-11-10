@@ -122,6 +122,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       checkCommandRunnerService,
       childProcessService,
       yamlSourceService,
+      toolchain: new ToolchainService(new EnvService()),
       drivers: [typescriptModule.typeScriptConformanceDriver],
       directories: options.conformanceDirectories ?? defaultConformanceDirectories,
     }),
@@ -202,6 +203,7 @@ function createConformanceMethod(
     runChildProcess: (request) => childProcessService.run(request),
     resolveInstalledPath: (target, specifier) =>
       checkCommandRunnerService.resolveInstalledPath(target, specifier),
+    toolchain: wiring.toolchain,
     drivers: wiring.drivers,
     fixturesDirectory: directories.fixturesDirectory,
     builtFixturesDirectory: directories.builtFixturesDirectory,

@@ -10,8 +10,7 @@ import {
 } from '@stainlex/conformance';
 import { DiagnosticSeverity, FailOnThreshold } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
-import { typescriptTarget } from '@stainlex/target-typescript';
-import type { IConformanceDriver } from '@stainlex/writer-kit';
+import { type IConformanceDriver, ToolchainKind } from '@stainlex/writer-kit';
 
 import { childProcessStoppingRefusal } from '../constants/child-process-stopping-refusal.constant.js';
 import { auditedContractRows } from '../constants/audited-contract-rows.constant.js';
@@ -55,9 +54,6 @@ const isolatedRunDirectoryPrefix = 'run-';
 const isolatedFixturesDirectoryName = 'fixtures';
 const isolatedBuiltFixturesDirectoryName = '.fixtures';
 
-/** The type package the TypeScript driver's `node:` imports, `process` and `__dirname` need. */
-const nodeTypesPackage = '@types/node';
-
 /** The Windows script extensions that cannot be spawned without a shell, so are refused as a runtime. */
 const shimExtensions: ReadonlySet<string> = new Set(['.cmd', '.bat']);
 
@@ -68,22 +64,26 @@ const regExpSyntaxCharacters = /[.*+?^${}()|[\]\\]/g;
  * Runs the conformance scenarios against one target's driver (F20, D70, D78).
  *
  * @remarks
- * 1. The target's driver is found, or `ConformanceDriverMissingException` is thrown. A `--runtime`
- *    is checked here too: its file must exist and answer `--version`, or
- *    `ConformanceRuntimeInvalidException` is thrown; the report's `runtime` is its name and version.
+ * 1. The target's driver is found, or `ConformanceDriverMissingException` is thrown. The executable
+ *    its run command's toolchain runs on is resolved through `IToolchain`, before anything is built,
+ *    so a missing Python or Go is a `ToolchainNotFoundException` (`Toolchain/NotFound`), never a
+ *    spawn's `ENOENT`. A `--runtime` replaces it for a `nodePackage` driver only, and is refused for
+ *    any other; its file must exist and answer `--version`, or `ConformanceRuntimeInvalidException`
+ *    is thrown; the report's `runtime` is its name and version.
  * 2. The scenarios are loaded and filtered by `scenarioPatterns` (MB-14): each pattern is matched
  *    against `<row>/<id>` and `<id>`, `*` matching any run of characters except `/`. A pattern that
  *    matches nothing throws `ScenarioPatternUnmatchedException` before anything is built; this
  *    supersedes the M2a `unknownScenarioIds` list (OD-15).
  * 3. Each fixture the selected scenarios name is prepared once, serially, in their path order: built
  *    through the pipeline (`--fail-on error`, test step skipped); its `conformance/`, `build/` and
- *    `runs/` removed; the driver's files written; the driver compiled with stainlex's own toolchain.
+ *    `runs/` removed; the driver's files written; the driver compiled on its toolchain's executable.
  *    A failing build, a missing model or a failed compile throws `ConformanceFixtureBuildException`;
  *    a compile refused because stainlex is stopping throws `ConformanceStoppedException`.
  *    An isolated run (`--isolated`, OD-68(b)) does this on copies of those fixtures in a fresh
  *    `run-<suffix>/` under the built fixtures directory, which is removed when the run ends, passing or
  *    not; any other run builds in the shared built fixtures directory and leaves the SDKs there (D78).
- * 4. The scenarios run on the `--runtime` executable, or on `process.execPath`, at most `resolveConformanceConcurrency(cpuCount)` at once.
+ * 4. The scenarios run on the executable of step 1, at most `resolveConformanceConcurrency(cpuCount)`
+ *    at once.
  * 5. The results come back in the scenarios' path order, which the loader sorts by.
  * 6. An unfiltered run (`scenarioPatterns: null`) audits the rows: every row of
  *    `auditedContractRows` with no passing scenario is in `uncoveredRows`, and fails the run.
@@ -102,7 +102,9 @@ export class ConformanceRunnerService {
    * @returns one result per scenario, the uncovered rows of an unfiltered run, and whether any
    *   result failed or any row is uncovered.
    * @throws ConformanceDriverMissingException when the target has no driver (exit `2`).
-   * @throws ConformanceRuntimeInvalidException when `--runtime` is missing or has no version (exit `2`).
+   * @throws ToolchainNotFoundException when the driver's toolchain is not installed (exit `1`).
+   * @throws ConformanceRuntimeInvalidException when `--runtime` is missing, has no version, or is
+   *   given for a driver that does not run on Node (exit `2`).
    * @throws ScenarioPatternUnmatchedException when a pattern matches no scenario (exit `2`).
    * @throws ConformanceFixtureBuildException when a fixture or its driver does not build (exit `1`).
    * @throws ConformanceStoppedException when stainlex is stopped while a fixture is prepared.
@@ -112,18 +114,46 @@ export class ConformanceRunnerService {
     const { target, scenarioPatterns } = request;
     const driver = this.requireDriver(target);
     // Resolved once: a relative command is looked up against the child's cwd, not stainlex's.
-    const executable = request.runtime === null ? null : resolve(request.runtime);
-    const runtime = executable === null ? null : await this.describeRuntime(executable);
+    const runtimePath = request.runtime === null ? null : resolve(request.runtime);
+    const executable = this.resolveRunExecutable(driver, runtimePath);
+    const runtime = runtimePath === null ? null : await this.describeRuntime(runtimePath);
     const scenarios = await this.parts.loadScenarios();
     const selectedScenarios =
       scenarioPatterns === null ? scenarios : this.selectScenarios(scenarios, scenarioPatterns);
-    const driverRuntime = executable ?? process.execPath;
     const results = request.isIsolated
-      ? await this.runIsolated(driver, selectedScenarios, driverRuntime)
-      : await this.prepareAndRun(driver, selectedScenarios, driverRuntime, this.parts);
+      ? await this.runIsolated(driver, selectedScenarios, executable)
+      : await this.prepareAndRun(driver, selectedScenarios, executable, this.parts);
     const uncoveredRows = scenarioPatterns === null ? this.listUncoveredRows(results) : [];
     const isFailing = results.some((result) => !result.isPassed) || uncoveredRows.length > 0;
     return { target, runtime, results, uncoveredRows, isFailing };
+  }
+
+  /**
+   * The executable the driver's scenarios run on: its run command's toolchain resolved through
+   * `IToolchain`, or, for a `nodePackage` driver, the `--runtime` when one is given.
+   *
+   * @param driver - the target's driver.
+   * @param runtimeExecutable - the absolute `--runtime` path, or `null` when none was given.
+   * @returns the absolute path of the executable.
+   * @throws ToolchainNotFoundException when the toolchain is not installed.
+   * @throws ConformanceRuntimeInvalidException when `--runtime` is given for a driver that does not
+   *   run on Node: the matrix of JS runtimes means nothing to it, and is never silently ignored (P1).
+   * @remarks
+   * The toolchain is read from the run command of the built fixtures directory: a driver's run
+   * command names one toolchain whichever fixture it runs.
+   */
+  private resolveRunExecutable(
+    driver: IConformanceDriver,
+    runtimeExecutable: string | null,
+  ): string {
+    const { toolchain } = driver.runCommand(this.parts.builtFixturesDirectory);
+    if (runtimeExecutable !== null && toolchain !== ToolchainKind.nodePackage) {
+      throw new ConformanceRuntimeInvalidException(
+        runtimeExecutable,
+        `--runtime applies only to a driver that runs on Node, and the ${driver.target} driver runs on ${toolchain}`,
+      );
+    }
+    return runtimeExecutable ?? this.parts.toolchain.resolve(toolchain);
   }
 
   /**
@@ -361,31 +391,34 @@ export class ConformanceRunnerService {
   }
 
   /**
-   * Runs the driver's compile command in the fixture root, resolved from stainlex's own
-   * installation and run with `process.execPath`, under the check timeout.
+   * Runs the driver's compile command in the fixture root, on the executable its toolchain resolves
+   * to through `IToolchain`, under the check timeout.
    *
+   * @throws ToolchainNotFoundException when the compile's toolchain is not installed.
    * @throws ConformanceStoppedException when the compile is refused because stainlex is stopping.
    * @throws ConformanceFixtureBuildException with the compile's output excerpt when it fails.
    * @remarks
-   * The compile inherits stainlex's environment on purpose, as a check command does: tsc is
-   * stainlex's own toolchain, and only the driver run is isolated (D70 layer 4).
+   * The compile inherits stainlex's environment on purpose, as a check command does: the compiler
+   * is a toolchain, and only the driver run is isolated (D70 layer 4).
    */
   private async compileDriver(
     driver: IConformanceDriver,
     fixture: string,
     fixtureRoot: string,
   ): Promise<void> {
-    const { compileCommand, target } = driver;
+    const resolveInstalled = (specifier: string): string =>
+      this.parts.resolveInstalledPath(driver.target, specifier);
+    const compileCommand = driver.compileCommand(resolveInstalled);
     if (compileCommand === null) {
       return;
     }
+    const { command, toolchain, args } = compileCommand;
+    // A Node package's bin is resolved from stainlex's own installation; any other toolchain's
+    // executable takes the arguments alone, as a check command's does.
+    const binArgs = toolchain === ToolchainKind.nodePackage ? [resolveInstalled(command)] : [];
     const outcome = await this.parts.runChildProcess({
-      command: process.execPath,
-      args: [
-        this.parts.resolveInstalledPath(target, compileCommand.command),
-        ...compileCommand.args,
-        ...this.listTypeRootArgs(target),
-      ],
+      command: this.parts.toolchain.resolve(toolchain),
+      args: [...binArgs, ...args],
       cwd: fixtureRoot,
       environment: {},
       timeoutMs: this.parts.compileTimeoutMs,
@@ -398,23 +431,6 @@ export class ConformanceRunnerService {
     if (outcome.timedOut || outcome.exitCode !== 0) {
       throw new ConformanceFixtureBuildException(fixture, this.describeCompileFailure(outcome));
     }
-  }
-
-  /**
-   * The compiler arguments that make `@types/node` resolve from stainlex's own installation, so a
-   * fixture root anywhere, with no `node_modules` above it, still compiles.
-   *
-   * @remarks
-   * TypeScript only, as the check-only configs are (`TargetBuildService.buildCheckConfigFiles`): the
-   * written driver tsconfig cannot hold an absolute path (P3), so the type root is given to `tsc` on
-   * its command line instead, with `types` narrowed to `node`.
-   */
-  private listTypeRootArgs(target: string): string[] {
-    if (target !== typescriptTarget) {
-      return [];
-    }
-    const typeRoot = dirname(this.parts.resolveInstalledPath(target, nodeTypesPackage));
-    return ['--typeRoots', typeRoot, '--types', 'node'];
   }
 
   /**

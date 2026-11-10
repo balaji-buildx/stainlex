@@ -19,7 +19,7 @@ import {
 } from '@stainlex/conformance';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
-import { type IConformanceDriver, ToolchainKind } from '@stainlex/writer-kit';
+import { type IConformanceDriver, type IToolchain, ToolchainKind } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { auditedContractRows } from '../constants/audited-contract-rows.constant.js';
@@ -66,11 +66,11 @@ const passingChildOutcome: IChildProcessOutcome = {
 /** A driver for the target `fake` that writes one file and compiles with `fake-compiler`. */
 const fakeDriver: IConformanceDriver = {
   target: 'fake',
-  compileCommand: {
+  compileCommand: () => ({
     command: 'fake-compiler/bin/compile',
     toolchain: ToolchainKind.nodePackage,
     args: ['--project', 'conformance'],
-  },
+  }),
   files: () => [{ path: 'conformance/src/driver.js', content: '// the driver\n' }],
   runCommand: (directory) => ({
     command: join(directory, 'build', 'driver.js'),
@@ -78,6 +78,9 @@ const fakeDriver: IConformanceDriver = {
     args: [],
   }),
 };
+
+/** A toolchain with only stainlex's own Node, as `ToolchainService` resolves `nodePackage`. */
+const nodeToolchain: IToolchain = { resolve: () => process.execPath };
 
 /** An unfiltered run of the `fake` target on stainlex's own Node, in the shared directories. */
 const unfilteredRequest: IConformanceRequest = {
@@ -227,6 +230,7 @@ describe('ConformanceRunnerService', () => {
         return Promise.resolve(passingChildOutcome);
       },
       resolveInstalledPath: (_target, specifier) => join('/installed', specifier),
+      toolchain: nodeToolchain,
       drivers: [fakeDriver],
       fixturesDirectory: join(temporaryRoot, `run-${counter}`, 'fixtures'),
       builtFixturesDirectory: join(temporaryRoot, `run-${counter}`, '.fixtures'),
@@ -255,6 +259,7 @@ describe('ConformanceRunnerService', () => {
     ]);
     expect(recorded.builds[0]?.isTestStepSkipped).toBe(true);
     expect(recorded.compiles).toHaveLength(1);
+    expect(recorded.compiles[0]?.command).toBe(process.execPath);
     expect(recorded.compiles[0]?.args).toEqual([
       join('/installed', 'fake-compiler/bin/compile'),
       '--project',
@@ -679,6 +684,7 @@ describe('ConformanceRunnerService, an isolated run (OD-68(b))', () => {
         return Promise.resolve(passingChildOutcome);
       },
       resolveInstalledPath: (_target, specifier) => join('/installed', specifier),
+      toolchain: nodeToolchain,
       drivers: [fakeDriver],
       fixturesDirectory,
       builtFixturesDirectory,

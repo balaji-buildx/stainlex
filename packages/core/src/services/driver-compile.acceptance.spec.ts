@@ -121,6 +121,7 @@ describe('the TypeScript conformance driver compile', () => {
       runChildProcess: (request) => childProcessService.run(request),
       resolveInstalledPath: (target, specifier) =>
         checkCommandRunnerService.resolveInstalledPath(target, specifier),
+      toolchain: toolchainService,
       drivers: [typeScriptConformanceDriver],
       fixturesDirectory: join(temporaryRoot, 'fixtures'),
       builtFixturesDirectory,

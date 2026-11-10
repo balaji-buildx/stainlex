@@ -7,7 +7,7 @@ import type { ToolchainKind } from '../enums/toolchain-kind.enum.js';
  * @remarks
  * The declaring member says how `command` is resolved. A check command is a package bin specifier,
  * resolved from stainlex's own installation; a conformance driver's run command is an absolute script
- * path, run with `process.execPath`. Its `toolchain` says which executable runs `command`.
+ * path. Its `toolchain` says which executable runs `command`.
  */
 export interface IToolCommand {
   /** The executable, as the declaring member specifies it. */
