@@ -321,8 +321,8 @@ Moved here from §0 at the M1b final review (row 58). Each names its owner.
   - Prism needs Node 24.18.0 or later (OD-73); this machine has 24.16.0. An M3 environment item.
   - OD-71 known gaps: a 3.1 sibling `description` beside a `$ref` to a declared model is dropped, and only the first `$ref` hop is checked. Both are UNCONFIRMED follow-ups with no fixture. Owner: F21 (phase 2) (OD-76).
   - OD-59 follow-up: a header sent through an auth scheme (`x-api-key`) joins the client-managed rule once the derived parity config carries an auth block. M3 parity work.
-  - `docs.response_property` validation before build (Task 133b `response_property`; OD-74). Owner F34 (M3).
-  - `readme.example_types` (the planned 133a2 dotted-path resolver) and `readme.streaming.assign_to` stay `Config/NotYetHonoured`. Owner F34 (M3; OD-74).
+  - `docs.response_property` validation before build (Task 133b `response_property`; OD-74). **Done 2026-11-10 (M3 task 233)**: raises `ReadmeExample/UnknownResponseProperty`.
+  - `readme.streaming.assign_to` is honoured (**done 2026-11-10, M3 task 233**). `readme.example_types` stays `Config/NotYetHonoured`, owner F34 (phase 2) (D86): no source shows its rendered section.
   - OD-68 option (b): a unique fixture build directory per conformance run, which would let e2e files run in parallel again (serial e2e costs 18 to 20 minutes). Changes D78's layout, so M3.
   - F20 acceptance 3 and 4: the task 87 report records no evidence for them. An evidence check (F20 page, M2b close part 2).
   - Page budgets: [F21](../02-spec/f21-typescript.md) (393 lines) and [F35](../02-spec/f35-tests-and-mock-server.md) (397) are near the 400-line cap. Split each before the next M3 note.
