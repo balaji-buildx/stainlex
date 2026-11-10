@@ -2072,6 +2072,9 @@ This happens after adoption is verified. Freezing the bot (§2, precondition 1) 
   - a drift classified with no public-surface hunks;
   - an empty interdiff between `C0` and `C1`;
   - its customer workflows (`stlc-*`, `release-please.yml`) unchanged on `next`.
+- **Note (2026-11-10, M7 task 601; appendix §E).** The "Lithic baseline" criterion is re-owned: the Lithic spec is unrecoverable
+  (0 of 12 sampled spec URLs on Wayback) and no config is public, so the M7 tier A pair (hypeman-go and isaacus-python)
+  carries it. The text above is unchanged.
 - **Foreign generator refused.** Adopting `openai/openai-python` stops with `Adoption/ForeignGenerator`.
 - **Next release is not a major.** After adoption, the next release PR proposes the manifest version
   bumped only by the Conventional Commits that followed it.

@@ -79,4 +79,6 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Breaking/BaselineTestFailed', allowedSeverities: [DiagnosticSeverity.error], owner: 'F41' },
   { code: 'Breaking/BaselineMissing', allowedSeverities: [DiagnosticSeverity.note], owner: 'F41' },
   { code: 'Breaking/SurfaceUnreadable', allowedSeverities: [DiagnosticSeverity.error], owner: 'F41' },
+  { code: 'Migration/ExportIncomplete', allowedSeverities: [DiagnosticSeverity.warning, DiagnosticSeverity.error], owner: 'F4' },
+  { code: 'Adoption/HostedReferenceInCustomCode', allowedSeverities: [DiagnosticSeverity.error], owner: 'F4' },
 ];

@@ -94,6 +94,8 @@ F9 owns no config key. It *writes* keys that other features own.
    `items` and `next_cursor_field` purposes.
 4. Running `init` where `stainless.yml` exists leaves it untouched and writes `stainlex.init.yml`.
 
+**Note (2026-11-10, M7 task 601, ON-13 item 5).** A name collision during `init` raises `Name/Collision` at Stainless's Warning severity, not Error. The acceptance criteria above are unchanged.
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F2](f02-config-file.md), [F3](f03-editions.md),
