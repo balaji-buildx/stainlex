@@ -6,6 +6,7 @@ export { TargetCheckStep } from './enums/target-check-step.enum.js';
 export { ToolchainKind } from './enums/toolchain-kind.enum.js';
 export { UnwritableShapeKind } from './enums/unwritable-shape-kind.enum.js';
 export { DuplicateTargetWriterException } from './exceptions/duplicate-target-writer.exception.js';
+export { FormatterFailedException } from './exceptions/formatter-failed.exception.js';
 export { MissingPackageNameException } from './exceptions/missing-package-name.exception.js';
 export { OutputPathNotOwnedException } from './exceptions/output-path-not-owned.exception.js';
 export { OutputWriteFailedException } from './exceptions/output-write-failed.exception.js';
