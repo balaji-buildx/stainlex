@@ -299,11 +299,13 @@ Moved here from §0 at the M1b final review (row 58). Each names its owner.
 - [ ] F6, F21 (added 2026-11-07 by M2a task 56, from M1b Task 40 review minor 4): a renamed path field is
   untested in `request-entry.service.ts`'s
   `renderPath` value map. A positional path rename in the existing fixture would cover it. Not re-checked
-  since the M1b review. Owner: the M3 test-hardening pass, with the F21 `open`, `ping` and `close` row.
-- [ ] Parity gate (added 2026-11-07 by M2a task 56, OD-9): the M2a plan pages said the final tally was
+  since the M1b review. Owner: the M3 test-hardening pass. (The F21 `open`, `ping` and `close` row it once shared is done, see above; clause dropped 2026-11-10, task 200.)
+- [x] Parity gate (added 2026-11-07 by M2a task 56, OD-9): the M2a plan pages said the final tally was
   42 / 3. The run shows 43 passed and 3 skipped, and the pages now carry a dated note
   ([parity gate plan §13](../07-implementation/phase-1/parity-gate-plan-v1.md#13-amendments-during-m2a-2026-11-07)).
   The tally for the M2a to M2b integration is M2b task 86's (§14). Owner: M2b.
+  **Done 2026-11-10 (M3 task 200):** the parity gate plan carries a dated tally in §13 (43 passed, 3 skipped), §14
+  (M2b close, 39 passed, 3 skipped) and §15 (M2c, 49 passed, 3 skipped). The final M3 tally is recorded at M3 close.
 - [ ] F18 (added 2026-11-07 by M2a task 57, from the client task 34 re-review): log redaction is shallow.
   A redacted name nested inside a body object is not walked, and a query value in message text is caught only
   after a literal `?` or `&` (an encoded name is missed). Accepted as low risk. Owner: F18, the M3

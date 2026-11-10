@@ -160,6 +160,9 @@ The sequencing rationale is in [build order](../05-roadmap/build-order.md).
 [F19](f19-serialisation-and-presence.md) [F20](f20-target-contract.md) [F21](f21-typescript.md)
 [F34](f34-readme-and-repo-scaffolding.md) [F35](f35-tests-and-mock-server.md) [F42](f42-stainlex-cli.md)
 
+Status-note companion pages (dated notes split from the feature page, no status of their own): 
+[F14](f14-streaming-and-websockets-status.md) [F21](f21-typescript-status.md) [F35](f35-tests-and-mock-server-status.md)
+
 **Phase 2 — Python, Go and migration** (9 features)
 [F9](f09-config-bootstrap.md) [F22](f22-python.md) [F23](f23-go.md) [F37](f37-custom-code-preservation.md)
 [F38](f38-versioning-and-release.md) [F39](f39-publishing.md) [F40](f40-preview-builds-and-ci.md)
