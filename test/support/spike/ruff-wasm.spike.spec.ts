@@ -17,26 +17,53 @@ interface IEdit {
   location: IPosition;
   end_location: IPosition;
 }
+interface IFix {
+  edits: IEdit[];
+}
 interface IDiagnostic {
   code: string | null;
-  fix: { edits: IEdit[] } | null;
+  fix: IFix | null;
+}
+interface IRuffFormatOptions {
+  'docstring-code-format': boolean;
+  'line-ending': string;
+}
+interface IRuffIsortOptions {
+  'length-sort': boolean;
+  'length-sort-straight': boolean;
+  'combine-as-imports': boolean;
+}
+interface IRuffLintOptions {
+  select: string[];
+  isort: IRuffIsortOptions;
+}
+interface IPackageManifest {
+  version: string;
+}
+interface IRuffOptions {
+  'line-length': number;
+  format?: IRuffFormatOptions;
+  lint?: IRuffLintOptions;
 }
 interface IWorkspace {
   format(contents: string): string;
   check(contents: string): IDiagnostic[];
 }
 interface IRuffModule {
-  Workspace: new (options: object, positionEncoding: number) => IWorkspace;
+  Workspace: new (options: IRuffOptions, positionEncoding: number) => IWorkspace;
   PositionEncoding: { Utf16: number };
 }
 
-const ruff = createRequire(import.meta.url)('@astral-sh/ruff-wasm-nodejs') as IRuffModule;
+const requireCjs = createRequire(import.meta.url);
+// The one cast: the package is CommonJS and `require` returns `any`, so the module shape is asserted here.
+const ruff = requireCjs('@astral-sh/ruff-wasm-nodejs') as IRuffModule;
+const PINNED_RUFF_VERSION = '0.17.3';
 
-const formatOptions = {
+const formatOptions: IRuffOptions = {
   'line-length': 120,
   format: { 'docstring-code-format': true, 'line-ending': 'lf' },
 };
-const lintOptions = {
+const lintOptions: IRuffOptions = {
   ...formatOptions,
   lint: {
     select: ['I'],
@@ -115,6 +142,17 @@ describe('ruff wasm spike (task 312)', () => {
     const sorting = workspace.check(messyLf).find((d) => d.code === 'I001');
     const result = workspace.format(applyEdits(messyLf, sorting?.fix?.edits ?? []));
     expect(result).not.toContain('\r');
-    expect(sha256(result)).toBe(WINDOWS_RESULT_SHA256);
+    const installed = (requireCjs('@astral-sh/ruff-wasm-nodejs/package.json') as IPackageManifest)
+      .version;
+    expect(
+      installed,
+      'ruff-wasm-nodejs is pinned; a bump is deliberate, see the spike header',
+    ).toBe(PINNED_RUFF_VERSION);
+    expect(
+      sha256(result),
+      `Output bytes changed for ruff-wasm-nodejs ${PINNED_RUFF_VERSION}. After a deliberate bump, re-pin ` +
+        'WINDOWS_RESULT_SHA256 and PINNED_RUFF_VERSION from a Windows run; on Linux this means a cross-OS ' +
+        'difference (task 328 compares Linux against the Windows hash).',
+    ).toBe(WINDOWS_RESULT_SHA256);
   });
 });
