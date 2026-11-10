@@ -3078,6 +3078,21 @@ repo" now holds for four repositories.
 UNCONFIRMED item 4 (topics 3 and 10) is narrowed: webhooks and WebSockets now have one surface reference each, and named
 `environments` still has none.
 
+### Update, 2026-11-10: runtime lines read for the Python skeleton (task 325)
+
+These lines were read at the pinned SHAs for the M4 walking skeleton. Each is bannerless runtime (tier 2), so it counts
+only because I and O agree.
+
+- **Default `Accept` header.** The base client's default headers send `Accept: application/json`, beside a JSON
+  content type (`I _base_client.py:670@12b6674`, `O _base_client.py:674@b90fe1f`).
+- **Redirects followed.** The default httpx clients set `follow_redirects` to true unless the caller sets it
+  (`I _base_client.py:814@12b6674`, `O _base_client.py:818@b90fe1f`). This corrects topic 4, which cited A alone.
+- **Status error message.** Built from the response text (`I _base_client.py:413-422@12b6674`, the same lines in O):
+  `Error code: <status> - <parsed body>` when the text parses as JSON, else the text, else `Error code: <status>`. The
+  error's body is the parsed JSON or the text. This refines topic 9, which cited A alone.
+- **Connection error messages.** `APIConnectionError` defaults to `Connection error.`, and `APITimeoutError` passes
+  `Request timed out.` (`I _exceptions.py:70,76@12b6674`, `O _exceptions.py:70,76@b90fe1f`; bannered).
+
 <!-- source: 03-stainless-reference/python-output-observed-v1.md -->
 
 ## Python output observed in public Stainless SDKs (v1)

@@ -1,4 +1,4 @@
-import { buildCommentBlock } from '@stainlex/writer-kit';
+import { buildCommentBlock, buildSourceFileHeader } from '@stainlex/writer-kit';
 
 import { typeScriptCommentMarker } from '../constants/typescript-comment-marker.constant.js';
 
@@ -33,8 +33,6 @@ export class FileHeaderService {
    *   `// File generated from our OpenAPI spec by stainlex <version>.` and a blank line.
    */
   buildSourceFileHeader(fileHeader: string | null, generatorVersion: string): string {
-    const configuredBlock = this.buildCommentBlock(fileHeader, typeScriptCommentMarker);
-    const generatedLine = `// File generated from our OpenAPI spec by stainlex ${generatorVersion}.\n\n`;
-    return configuredBlock === '' ? generatedLine : `${configuredBlock}\n${generatedLine}`;
+    return buildSourceFileHeader(fileHeader, generatorVersion, typeScriptCommentMarker);
   }
 }

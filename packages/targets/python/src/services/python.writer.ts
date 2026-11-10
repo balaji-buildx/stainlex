@@ -1,6 +1,6 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
-  buildCommentBlock,
+  buildSourceFileHeader,
   type IFormatter,
   type ILanguageProfile,
   type IOutputFile,
@@ -101,7 +101,11 @@ export class PythonWriter implements ITargetWriter {
       runtimeFilesService.readRuntimeFiles(packageName),
       runtimeFilesService.readTemplateFiles(packageName, model.client.className),
     ]);
-    const header = this.buildHeader(model.client.fileHeader, context.generatorVersion);
+    const header = buildSourceFileHeader(
+      model.client.fileHeader,
+      context.generatorVersion,
+      pythonCommentMarker,
+    );
     const generatedFiles = [...templateFiles, ...this.buildGeneratedFiles(model)].map((file) => ({
       path: file.path,
       content: `${header}${file.content}`,
@@ -127,15 +131,5 @@ export class PythonWriter implements ITargetWriter {
       ...resources.map((location) => resourceFileService.buildResourceFile(model, location)),
       ...models.map((definition) => resourceFileService.buildModelFile(model, definition)),
     ];
-  }
-
-  /**
-   * The header of a generated Python file: the configured comment and a blank line, when there is
-   * one, then the generated-file line and a blank line.
-   */
-  private buildHeader(fileHeader: string | null, generatorVersion: string): string {
-    const configuredBlock = buildCommentBlock(fileHeader, pythonCommentMarker);
-    const generatedLine = `${pythonCommentMarker} File generated from our OpenAPI spec by stainlex ${generatorVersion}.\n\n`;
-    return configuredBlock === '' ? generatedLine : `${configuredBlock}\n${generatedLine}`;
   }
 }

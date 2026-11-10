@@ -31,3 +31,27 @@ export function buildCommentBlock(fileHeader: string | null, commentMarker: stri
   const prefixedLines = lines.map((line) => `${commentMarker} ${line}`.trimEnd());
   return `${prefixedLines.join('\n')}\n`;
 }
+
+/**
+ * Builds the header of a generated source file in any target: the configured comment, then the
+ * generated-file line, as its own comment block (M2-Q32).
+ *
+ * @remarks
+ * The generated-file line is the observed first line of a Stainless-generated file (TypeScript:
+ * lithic-node; Python: `I _client.py:1@12b6674`), with stainlex and its version as the generator.
+ *
+ * @param fileHeader - `settings.file_header` as written, or `null` when the config sets none.
+ * @param generatorVersion - the stainlex version that is generating the SDK.
+ * @param commentMarker - what opens a comment line in the target's source, such as `//` or `#`.
+ * @returns the configured block and a blank line, when there is a block, then
+ *   `<marker> File generated from our OpenAPI spec by stainlex <version>.` and a blank line.
+ */
+export function buildSourceFileHeader(
+  fileHeader: string | null,
+  generatorVersion: string,
+  commentMarker: string,
+): string {
+  const configuredBlock = buildCommentBlock(fileHeader, commentMarker);
+  const generatedLine = `${commentMarker} File generated from our OpenAPI spec by stainlex ${generatorVersion}.\n\n`;
+  return configuredBlock === '' ? generatedLine : `${configuredBlock}\n${generatedLine}`;
+}

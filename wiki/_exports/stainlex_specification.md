@@ -6057,6 +6057,24 @@ unknown. The rule is therefore not corrected and not confirmed by a fixture.
 4. Offset and limit pagination classes, and what triggers the JSONL decoder (A only).
 5. What config decides the `Resource` class-name suffix (I and O have it, A does not).
 
+
+### Update, 2026-11-10: the skeleton's own wording (ruling ON-27)
+
+The Python walking skeleton (M4 task 325) emits a few strings that stainlex wrote itself, because the observed pages
+record no generated text for them. Under ruling ON-27 such wording is allowed only as a recorded divergence. These are
+the recorded divergences:
+
+| Where | Stainlex's wording | Why it is not the observed text |
+|---|---|---|
+| `_client.py`, the constructor's docstring | Builds the client. An option not given falls back to its environment variable, else its default. | The observed docstring names the environment variables (topic 3), but its text is not recorded |
+| `_client.py`, a missing required credential | The `<option>` client option must be set, by the argument or `<VARIABLE>`. | A missing key raises the package's error at construction (`I _client.py:76-80@12b6674`); its text is not recorded |
+| `resources/<name>.py`, an empty path parameter | `<param>` must be a non-empty string, not `<value>` | The guard raises `ValueError` with a fixed message (part 2, topic 6); its text is not recorded |
+| `_base_client.py`, `max_retries=None` | max_retries cannot be None; give 0 to turn retries off | `None` raises `TypeError` in the constructor (part 1, topic 4); its text is not recorded |
+| `resources/<name>.py`, the comment before the keyword tail | Extra request parameters, for anything the arguments above do not cover. | The observed comment is paraphrased, not recorded (part 2, topic 6) |
+
+`Request timed out.` and `Connection error.` are not on this list: they are observed (part 2, update of 2026-11-10).
+M5 replaces each row once the observed text is recorded on an evidence page.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),

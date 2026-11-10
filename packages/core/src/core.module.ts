@@ -24,6 +24,7 @@ import { watchDebounceMs } from './constants/watch-debounce.constant.js';
 import type { IBuildRequest } from './interfaces/i-build-request.js';
 import type { IBuildParts } from './interfaces/i-build-parts.js';
 import type { IBuildSourceParts } from './interfaces/i-build-source-parts.js';
+import type { IConformanceReport } from './interfaces/i-conformance-report.js';
 import type { IConformanceRunnerParts } from './interfaces/i-conformance-runner-parts.js';
 import type { IConformanceWiring } from './interfaces/i-conformance-wiring.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
@@ -45,6 +46,7 @@ import { NodeFileWatcher } from './services/node.file-watcher.js';
 import { ToolchainService } from './services/toolchain.service.js';
 import { WorkspaceRelativePathService } from './services/workspace-relative-path.service.js';
 import { WorkspaceService } from './services/workspace.service.js';
+import { MissingTargetWriterException } from './exceptions/missing-target-writer.exception.js';
 
 /**
  * The composition root: joins every package's module and binds each port to its adapter
@@ -60,7 +62,7 @@ import { WorkspaceService } from './services/workspace.service.js';
  *   reaches every tree at once, a Prism still starting too.
  * - `ITargetWriter` is bound to the registered writers: TypeScript (shipped), and the Python walking
  *   skeleton (M4 task 325, preview) with its conformance driver. `build`, `lint` and `watch` run a
- *   pipeline over the shipped writers only; `conformance` runs one over every writer (ON-22); `IMockServer` to
+ *   pipeline over the shipped writers only; `conformance` runs one over its target's writer (ON-22); `IMockServer` to
  *   Prism; `IRemoteDocumentFetcher` to `NodeRemoteDocumentFetcher` with Node's default roots, which
  *   the spec loader calls only under `--allow-remote-refs` (D35); `IFileWatcher` to
  *   `NodeFileWatcher`, which only `lint --watch` starts; `IClock` and `IRandom` to
@@ -113,7 +115,9 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       pipelineParts.workspaceRelativePathService,
     ),
     ...createConformanceMethod({
-      buildService: createPipeline(pipelineParts, writers),
+      buildServicesByTarget: new Map(
+        writers.map((writer) => [writer.target, createBuildPipeline(pipelineParts, [writer])]),
+      ),
       checkCommandRunnerService,
       childProcessService,
       yamlSourceService,
@@ -141,13 +145,13 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
 function createConformanceMethod(
   wiring: IConformanceWiring,
 ): Pick<IStainlexCore, 'runConformance'> {
-  const { buildService, checkCommandRunnerService, childProcessService, directories } = wiring;
+  const { buildServicesByTarget, checkCommandRunnerService, childProcessService, directories } =
+    wiring;
   const { scenarioLoaderService, scenarioRunService } = createConformanceModule(
     wiring.yamlSourceService,
     new ChildProcessDriverRunner(childProcessService),
   );
-  const runnerParts: IConformanceRunnerParts = {
-    buildWithModel: (request) => buildService.buildWithModel(request),
+  const runnerParts: Omit<IConformanceRunnerParts, 'buildWithModel'> = {
     loadScenarios: () =>
       scenarioLoaderService.loadAll(directories.scenariosDirectory, directories.fixturesDirectory),
     runScenario: (loaded, context) => scenarioRunService.run(loaded, context),
@@ -161,8 +165,16 @@ function createConformanceMethod(
     cpuCount: availableParallelism(),
     compileTimeoutMs: checkCommandTimeoutMs,
   };
-  const conformanceRunnerService = new ConformanceRunnerService(runnerParts);
-  return { runConformance: (request) => conformanceRunnerService.run(request) };
+  return {
+    runConformance: (request): Promise<IConformanceReport> => {
+      // A target with no writer has no pipeline; the runner refuses it for its missing driver first.
+      const buildService = buildServicesByTarget.get(request.target);
+      const buildWithModel: IConformanceRunnerParts['buildWithModel'] = (buildRequest) =>
+        buildService?.buildWithModel(buildRequest) ??
+        Promise.reject(new MissingTargetWriterException(request.target));
+      return new ConformanceRunnerService({ ...runnerParts, buildWithModel }).run(request);
+    },
+  };
 }
 
 /**

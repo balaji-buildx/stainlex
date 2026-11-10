@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import time
 import random
 import email.utils
@@ -147,11 +148,12 @@ class SyncAPIClient:
 
     def _make_status_error_from_response(self, response: httpx.Response) -> APIStatusError:
         text = response.read().decode("utf-8", errors="replace").strip()
+        body: object = text
         try:
-            body: object = response.json()
+            body = json.loads(text)
+            err_msg = f"Error code: {response.status_code} - {body}"
         except ValueError:
-            body = text or None
-        err_msg = f"Error code: {response.status_code} - {text}" if text else f"Error code: {response.status_code}"
+            err_msg = text or f"Error code: {response.status_code}"
         return self._make_status_error(err_msg, body=body, response=response)
 
     @staticmethod
