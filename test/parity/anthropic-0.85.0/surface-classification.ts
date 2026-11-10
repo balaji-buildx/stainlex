@@ -252,21 +252,26 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
       'A declared model used on both sides of the wire is written twice, X and XParam (TS-2, OD-6, from Cloudflare pairs such as EveryoneRule and EveryoneRuleParam), but Anthropic writes Model, Base64PDFSource and the *ErrorCode enums once on both sides. Which key or rule produces the pair is UNCONFIRMED (TypeScript output observed: "A model used in requests and responses"), so no rule fits both SDKs yet (Task 223c).',
     owner: 'F7 (phase 2)',
     aspects: [SurfaceDifferenceAspect.export, SurfaceDifferenceAspect.memberType],
-    symbolPattern: /^Anthropic\.(Messages\.)?\w+Param$|^Anthropic\.MessageC\w+Params\w*#model$/,
+    symbolPattern:
+      /^Anthropic\.(Messages\.)?\w+Param$|^Anthropic\.MessageC\w+Params(\.\w+)?#model$/,
   },
   {
-    id: 'streaming-params-namespace',
-    differenceClass: SurfaceDifferenceClass.phase2,
+    id: 'mode-alias-reading',
+    differenceClass: SurfaceDifferenceClass.fix,
     reason:
-      'The dual-mode params split: the reference re-declares MessageCreateParamsNonStreaming and MessageCreateParamsStreaming as aliases inside namespace MessageCreateParams and does not re-export MessageCreateParamsBase from the client namespace (reference .d.ts; AN-M2b 10 in TypeScript output observed). F14 writer shape, not naming; a cheap, evidenced candidate the controller may pull into M3 (Task 223c).',
-    owner: 'F14 (phase 2)',
-    aspects: [
-      SurfaceDifferenceAspect.export,
-      SurfaceDifferenceAspect.type,
-      SurfaceDifferenceAspect.memberSignatures,
-    ],
-    symbolPattern:
-      /^Anthropic\.(Messages\.)?MessageCreateParamsBase$|^Anthropic\.MessageCreateParams(\.MessageCreateParams(Non)?Streaming)?$|^Anthropic\.Messages#create$/,
+      'Both SDKs now declare namespace MessageCreateParams with the two mode aliases through the file itself (AN-M2b 10; Task 223c), yet the surface reads the union MessageCreateParams through the aliases on the reference side (.d.ts) and through the interfaces on the generated side (src .ts). A harness reading difference, not a writer one; UNCONFIRMED until the extractor is checked on a renaming alias inside a namespace (Task 223c).',
+    owner: 'Task 221 follow-up (surface extractor)',
+    aspects: [SurfaceDifferenceAspect.type],
+    symbolPattern: /^Anthropic\.MessageCreateParams$/,
+  },
+  {
+    id: 'messages-create-overloads',
+    differenceClass: SurfaceDifferenceClass.fix,
+    reason:
+      "messages.create's overloads differ in three ways: the streaming overload yields Stream<Message> where the reference yields Stream<RawMessageStreamEvent> (see resource-method-signatures), the params read through the mode aliases on the reference side only (see mode-alias-reading), and Message reads as Anthropic.Message beside the generated MessageCreateParams.Message (undeclared-component-types) (Task 223c).",
+    owner: 'Task 223 (resource-method-signatures)',
+    aspects: [SurfaceDifferenceAspect.memberSignatures],
+    symbolPattern: /^Anthropic\.Messages#create$/,
   },
   {
     id: 'name-qualification-follows-sub-resources',
