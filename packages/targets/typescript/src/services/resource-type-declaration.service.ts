@@ -154,6 +154,7 @@ export class ResourceTypeDeclarationService {
         methodTypeDeclarationService.buildParamsDeclarations(
           toPathFallbackMethod(method, model.client),
           requestScope,
+          this.parts.pageParamsService.resolvePageParamsBase(method, model),
         ),
       ),
       ...this.buildPageAliasDeclarations(declaringMethods, model),

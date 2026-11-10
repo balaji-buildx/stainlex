@@ -1,4 +1,5 @@
 import type { MethodTypeDeclarationService } from '../services/method-type-declaration.service.js';
+import type { PageParamsService } from '../services/page-params.service.js';
 import type { ResourceLayoutService } from '../services/resource-layout.service.js';
 import type { TypeDeclarationService } from '../services/type-declaration.service.js';
 import type { TypePositionService } from '../services/type-position.service.js';
@@ -19,4 +20,6 @@ export interface IResourceTypeDeclarationParts {
   typeScriptNamingService: TypeScriptNamingService;
   /** Declares each method's own types: response, stream event and (split) params (F14). */
   methodTypeDeclarationService: MethodTypeDeclarationService;
+  /** Finds the page params a paginated method's params type extends (F13). */
+  pageParamsService: PageParamsService;
 }

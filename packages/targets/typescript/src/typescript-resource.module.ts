@@ -12,6 +12,7 @@ import { ResourceFileService } from './services/resource-file.service.js';
 import { ResourceLayoutService } from './services/resource-layout.service.js';
 import { ResourceMethodService } from './services/resource-method.service.js';
 import { ResourceNamespaceService } from './services/resource-namespace.service.js';
+import { PageParamsService } from './services/page-params.service.js';
 import { ResourceTypeDeclarationService } from './services/resource-type-declaration.service.js';
 import { SecurityRequirementService } from './services/security-requirement.service.js';
 import { WebSocketFileService } from './services/web-socket-file.service.js';
@@ -71,6 +72,7 @@ export function createResourceServices(
       methodOwnedTypeService,
       resourceMethodService,
       resourceNamespaceService,
+      pageParamsService: declarationServices.pageParamsService,
       sourceFileRendererService,
       webhookMethodService,
       methodImportService: new MethodImportService(
@@ -155,12 +157,14 @@ function createDeclarationServices(
     typePositionService,
     typeScriptNamingService,
   );
+  const pageParamsService = new PageParamsService(typeScriptNamingService);
   const resourceTypeDeclarationService = new ResourceTypeDeclarationService({
     resourceLayoutService,
     typeDeclarationService,
     typePositionService,
     typeScriptNamingService,
     methodTypeDeclarationService,
+    pageParamsService,
   });
   const methodOwnedTypeService = new MethodOwnedTypeService(
     resourceTypeDeclarationService,
@@ -172,6 +176,7 @@ function createDeclarationServices(
     resourceTypeDeclarationService,
     methodTypeDeclarationService,
     methodOwnedTypeService,
+    pageParamsService,
     resourceNamespaceService: new ResourceNamespaceService(
       resourceLayoutService,
       resourceTypeDeclarationService,

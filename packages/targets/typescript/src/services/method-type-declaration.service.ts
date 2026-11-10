@@ -26,6 +26,7 @@ import {
   resolveSplitParamsBase,
 } from '../constants/streaming-method.constant.js';
 import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
+import type { IPageParamsBase } from '../interfaces/i-page-params-base.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import type { TypeDeclarationService } from './type-declaration.service.js';
@@ -134,15 +135,19 @@ export class MethodTypeDeclarationService {
 
   /**
    * Declares a method's params type, or a dual-mode method's split types, with the nested types,
-   * in a request scope.
+   * in a request scope. A paginated method's params type extends its page params and leaves out
+   * the fields they declare (F13).
    *
    * @param method - a method that declares its types.
    * @param requestScope - a request scope.
+   * @param pageParams - the page params the params type extends, from
+   *   `PageParamsService.resolvePageParamsBase`, or `null`.
    * @returns the declarations; none when the method has no params type.
    */
   buildParamsDeclarations(
     method: IMethodModel,
     requestScope: ITypeScope,
+    pageParams: IPageParamsBase | null,
   ): ITypeScriptDeclaration[] {
     const { paramsTypeName, parameters, paramsComposedModels } = method;
     if (paramsTypeName === null) {
@@ -155,7 +160,12 @@ export class MethodTypeDeclarationService {
     const base = resolveSplitParamsBase(method);
     const discriminator = base === null ? undefined : findWrittenDiscriminator(method);
     const fields = parameters
-      .filter(isParamsField)
+      .filter(
+        (parameter) =>
+          isParamsField(parameter) &&
+          (parameter.location !== pageParams?.location ||
+            !pageParams.wireNames.includes(parameter.wireName)),
+      )
       .map((field) =>
         field === discriminator
           ? { ...field, type: discriminatorType, isRequired: false, isSoftRequired: false }
@@ -167,7 +177,10 @@ export class MethodTypeDeclarationService {
       requestScope,
     );
     const declare = (name: string): ITypeScriptDeclaration =>
-      this.buildParamsDeclaration(name, fields, paramsComposedModels, requestScope);
+      this.extendPageParams(
+        this.buildParamsDeclaration(name, fields, paramsComposedModels, requestScope),
+        pageParams,
+      );
     if (base === null || discriminator === undefined) {
       return [declare(paramsTypeName), ...nested];
     }
@@ -220,6 +233,23 @@ export class MethodTypeDeclarationService {
       objectConstraints: null,
     };
     return this.typeDeclarationService.buildObjectDeclaration(name, null, source, scope);
+  }
+
+  /**
+   * Makes a params type extend its page params: an interface lists them first among what it
+   * extends, and a type alias of an intersection intersects them too.
+   */
+  private extendPageParams(
+    declaration: ITypeScriptDeclaration,
+    pageParams: IPageParamsBase | null,
+  ): ITypeScriptDeclaration {
+    if (pageParams === null) {
+      return declaration;
+    }
+    const { typeName } = pageParams;
+    return declaration.kind === TypeScriptDeclarationKind.interface
+      ? { ...declaration, heritage: [typeName, declaration.heritage].filter(Boolean).join(', ') }
+      : { ...declaration, initializer: `${typeName} & ${declaration.initializer ?? '{}'}` };
   }
 
   /**

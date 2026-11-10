@@ -80,7 +80,7 @@ export class ResourceFileService {
         ]),
         ...methodImportService.buildUploadImports(filePath, methods, isFileSent(methods)),
         ...methodImportService.buildStreamImports(filePath, methods),
-        ...this.buildPageImports(filePath, methods, model),
+        ...this.buildPageImports(filePath, methods, model, true),
         ...children.map((child) =>
           this.parts.sourceFileRendererService.buildNamespaceImport(
             this.parts.resourceLayoutService.toModuleSpecifier(filePath, child.filePath),
@@ -223,7 +223,7 @@ export class ResourceFileService {
         isFileArgumentSent(methods),
       ),
       ...methodImportService.buildStreamImports(clientFilePath, methods),
-      ...this.buildPageImports(clientFilePath, methods, model),
+      ...this.buildPageImports(clientFilePath, methods, model, false),
       ...(typeNames.length === 0
         ? []
         : [
@@ -245,18 +245,22 @@ export class ResourceFileService {
   }
 
   /**
-   * Imports, as types, the page classes the page aliases of a file name (F13): `top-level.ts` has
-   * no class that calls them, so it needs only the types. None when no method has an alias.
+   * Imports, as types, the page classes the page aliases of a file name and the page params its
+   * params types extend (F13): `top-level.ts` has no class that calls them, so it needs only the
+   * types. None when no method has an alias or page params.
    */
   private buildPageClassImports(
     fromPath: string,
     methods: readonly IMethodModel[],
     model: ISdkModel,
   ): ITypeScriptImport[] {
-    const pageClassNames = this.parts.resourceMethodService.listPageClassNames(
-      methods.filter(({ pagination }) => pagination?.hasPageAlias === true),
-      model,
-    );
+    const pageClassNames = [
+      ...this.parts.resourceMethodService.listPageClassNames(
+        methods.filter(({ pagination }) => pagination?.hasPageAlias === true),
+        model,
+      ),
+      ...this.parts.pageParamsService.listPageParamsNames(methods, model),
+    ];
     return pageClassNames.length === 0
       ? []
       : [
@@ -273,13 +277,18 @@ export class ResourceFileService {
 
   /**
    * Imports what paginated methods return (F13): `PagePromise` from the runtime, and their page
-   * classes from `src/pagination.ts`. None when no method of the file is paginated.
+   * classes from `src/pagination.ts`, beside, when the file declares the methods' params types,
+   * the page params they extend, as types. None when no method of the file is paginated.
    */
   private buildPageImports(
     fromPath: string,
     methods: readonly IMethodModel[],
     model: ISdkModel,
+    isParamsDeclared: boolean,
   ): ITypeScriptImport[] {
+    const pageParamsNames = isParamsDeclared
+      ? this.parts.pageParamsService.listPageParamsNames(methods, model)
+      : [];
     const pageClassNames = this.parts.resourceMethodService.listPageClassNames(methods, model);
     return pageClassNames.length === 0
       ? []
@@ -287,7 +296,10 @@ export class ResourceFileService {
           this.parts.methodImportService.importFrom(fromPath, 'src/core/pagination.ts', [
             'PagePromise',
           ]),
-          this.parts.methodImportService.importFrom(fromPath, paginationFilePath, pageClassNames),
+          this.parts.methodImportService.importFrom(fromPath, paginationFilePath, [
+            ...pageClassNames,
+            ...pageParamsNames.map((name) => `type ${name}`),
+          ]),
         ];
   }
 

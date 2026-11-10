@@ -822,7 +822,51 @@ describe('F13 TypeScript: the <Items>Page alias and max_per_page (Task 54)', () 
     const topLevel = files.find(({ path }) => path === 'src/resources/top-level.ts')?.content ?? '';
 
     expect(topLevel).toContain('export type CardsPage = CursorIDPage<Card>;');
-    expect(topLevel).toMatch(/import type \{ CursorIDPage \} from '..\/pagination/);
+    expect(topLevel).toMatch(
+      /import type \{ CursorIDPage, CursorIDPageParams \} from '..\/pagination/,
+    );
     expectCompiles(files);
+  });
+});
+
+describe('F13 TypeScript: a paginated method’s params extend its page params (AN models.ts ModelListParams)', () => {
+  it('CardListCardsParams extends CursorIDPageParams and keeps only the fields the scheme does not declare', async () => {
+    const { files } = await buildSdk(cursorIdScheme, ['list_cards: get /cards']);
+    const source = cardsFileOf(files);
+    const params =
+      /export interface CardListCardsParams extends CursorIDPageParams \{([\s\S]*?)\n\}/.exec(
+        source,
+      )?.[1];
+
+    expect(params).toBeDefined();
+    expect(params).toContain('limit?: number;');
+    expect(params).not.toContain('starting_after');
+    expect(params).not.toContain('ending_before');
+    expect(source).toMatch(/import \{[^}]*type CursorIDPageParams[^}]*\} from '\.\.\/pagination';/);
+    expectCompiles(files);
+  });
+
+  it("a client list method's params in top-level.ts extend the page params too", async () => {
+    const { files } = await buildSdk(
+      cursorIdScheme,
+      ['retrieve: get /cards/{card_id}'],
+      'card: Card',
+      ['list_all: get /cards'],
+    );
+    const topLevel = files.find(({ path }) => path === 'src/resources/top-level.ts')?.content ?? '';
+
+    expect(topLevel).toMatch(/export interface ListAllParams extends CursorIDPageParams \{/);
+    expect(topLevel).toMatch(
+      /import type \{[^}]*CursorIDPageParams[^}]*\} from '\.\.\/pagination';/,
+    );
+    expectCompiles(files);
+  });
+
+  it('a list method that is not paginated extends nothing', async () => {
+    const { files } = await buildSdk(cursorIdScheme, [
+      'list_cards: { endpoint: get /cards, paginated: false }',
+    ]);
+
+    expect(cardsFileOf(files)).toMatch(/export interface CardListCardsParams \{/);
   });
 });
