@@ -302,6 +302,8 @@ unchanged. **Produces:** `InitYamlEmitterService`, `InitCommandService` (names p
 `init-command.service.spec.ts` `it('keeps every non-comment byte with a fake assist provider')`, `it('refuses with
 exit 2 when stainlex.init.yml exists')`. Commit: `feat(bootstrap): stainlex init`. **Depends on:** 605–608.
 
+**2026-11-11 (task 607 review).** The emitter writes `paginated: true` on the method entry of every list in `PaginationGuess.unmatchedMethodPaths` (a top-level method is just `list`, under the client's methods), so F13's pass raises `Method/PaginatedWithoutMatchingScheme` and no unmatched list is dropped silently. `init-command.service.spec.ts` or the emitter spec carries a test for it.
+
 ### Task 610: F9 acceptance and byte identity (S)
 `packages/bootstrap/src/services/init.acceptance.spec.ts`:
 - `it('f09-acceptance-1')`: `test/fixtures/openapi/petstore-swagger2/openapi3.yaml` builds with 0 Errors; two runs give

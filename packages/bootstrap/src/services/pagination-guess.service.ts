@@ -12,6 +12,7 @@ import {
 } from '../constants/init-pagination-matchers.constant.js';
 import type { IGuessedPaginationScheme } from '../interfaces/i-guessed-pagination-scheme.js';
 import type { IMethodGuess } from '../interfaces/i-method-guess.js';
+import type { INamedMethod } from '../interfaces/i-named-method.js';
 import type { INamedResource } from '../interfaces/i-named-resource.js';
 import type { IPaginationCandidate } from '../interfaces/i-pagination-candidate.js';
 import type { IPaginationDocumentContext } from '../interfaces/i-pagination-document-context.js';
@@ -37,15 +38,19 @@ export class PaginationGuessService {
   /**
    * Matches each resource's `list` method to a page type and proposes one named scheme per distinct
    * shape, with its purposes filled in. A list that fits no type gets no scheme and is returned in
-   * `unmatchedMethodPaths`; `init` raises nothing for it itself. `fake_page` is never proposed.
+   * `unmatchedMethodPaths`. `init` raises nothing for it itself: the emitter (task 609) writes
+   * `paginated: true` on each such method, so F13's pass raises `Method/PaginatedWithoutMatchingScheme`
+   * for it and nothing is dropped silently. `fake_page` is never proposed.
    *
    * The matcher table is stainlex's own, because Stainless published none: it lives in
    * `initPaginationMatchers`, and every detail here is a stainlex choice, not Stainless behaviour (F9
    * note, 2026-11-11):
-   * - Only a `get` method named `list` in a resource at any depth is matched; a top-level method is not.
+   * - Only a `get` method named `list` is matched, in a resource at any depth or at the top level (its
+   *   path is then just `list`).
    * - A request parameter is a query parameter of the operation or its path item, a local
    *   `components.parameters` `$ref` followed one level. The response is the first three-digit `2xx`
    *   response's body schema, a `$ref` followed one level; its direct properties are the fields.
+   *   A response that is itself an array has no fields, so it stays unmatched.
    * - A field counts when its name is one of a row's names and its JSON type is one of the row's
    *   types; the first name in the row's order wins. `cursor_item_id` is read on the items array's item.
    * - Types are tried in the table's order and the first whose required rows all match wins.
@@ -60,7 +65,11 @@ export class PaginationGuessService {
     const context = this.buildContext(document);
     const schemes: IGuessedPaginationScheme[] = [];
     const unmatchedMethodPaths: string[] = [];
-    for (const candidate of this.listCandidates(methods.resources, '')) {
+    const candidates = [
+      ...this.listCandidates(methods.topLevelMethods, ''),
+      ...this.listResourceCandidates(methods.resources, ''),
+    ];
+    for (const candidate of candidates) {
       const shape = this.matchShape(candidate, context);
       if (shape === null) {
         unmatchedMethodPaths.push(candidate.methodPath);
@@ -82,14 +91,27 @@ export class PaginationGuessService {
     };
   }
 
-  /** Lists the `get` methods named `list`, resource by resource, subresources after their parent. */
-  private listCandidates(resources: INamedResource[], parentPath: string): IPaginationCandidate[] {
+  /** Lists the `get` methods named `list` among `methods`, each path prefixed by `resourcePath`. */
+  private listCandidates(methods: INamedMethod[], resourcePath: string): IPaginationCandidate[] {
+    return methods
+      .filter(({ name, operation }) => name === listMethodName && operation.method === 'get')
+      .map(({ name, operation }) => ({
+        methodPath: resourcePath === '' ? name : `${resourcePath}.${name}`,
+        operation,
+      }));
+  }
+
+  /** Lists the candidates of each resource, subresources after their parent. */
+  private listResourceCandidates(
+    resources: INamedResource[],
+    parentPath: string,
+  ): IPaginationCandidate[] {
     return resources.flatMap((resource) => {
       const resourcePath = parentPath === '' ? resource.name : `${parentPath}.${resource.name}`;
-      const own = resource.methods
-        .filter(({ name, operation }) => name === listMethodName && operation.method === 'get')
-        .map(({ name, operation }) => ({ methodPath: `${resourcePath}.${name}`, operation }));
-      return [...own, ...this.listCandidates(resource.subresources, resourcePath)];
+      return [
+        ...this.listCandidates(resource.methods, resourcePath),
+        ...this.listResourceCandidates(resource.subresources, resourcePath),
+      ];
     });
   }
 

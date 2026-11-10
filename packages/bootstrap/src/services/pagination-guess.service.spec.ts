@@ -8,6 +8,7 @@ import type {
 import { PaginationKind } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
+import { initPaginationMatchers } from '../constants/init-pagination-matchers.constant.js';
 import { createBootstrapModule } from '../bootstrap.module.js';
 import type { IPaginationGuess } from '../interfaces/i-pagination-guess.js';
 
@@ -208,11 +209,47 @@ describe('PaginationGuessService', () => {
     );
 
     expect(types).not.toContain(PaginationKind.fakePage);
+    // An items-only list could look like a single page, yet it gets no scheme at all.
+    const [, itemsOnly = documentOf({})] = fixtures;
+    expect(guessPaginationOf(itemsOnly)).toEqual({
+      schemes: [],
+      unmatchedMethodPaths: ['accounts.list'],
+    });
+    expect(initPaginationMatchers.map(({ kind }) => kind)).not.toContain(PaginationKind.fakePage);
   });
 
-  it('gives the same result on two runs', () => {
-    const document = documentOf({ '/b': cursorList(), '/a': cursorList() });
+  it('gives the same result when paths and properties are written in the opposite order', () => {
+    const forward = documentOf({ '/a': cursorList(), '/b': cursorList() });
+    const reversed = documentOf({
+      '/b': listOperation([query('cursor', 'string')], {
+        next_cursor: { type: 'string' },
+        data: { type: 'array', items: { type: 'object' } },
+      }),
+      '/a': listOperation([query('cursor', 'string')], {
+        next_cursor: { type: 'string' },
+        data: { type: 'array', items: { type: 'object' } },
+      }),
+    });
 
-    expect(guessPaginationOf(document)).toEqual(guessPaginationOf(document));
+    expect(guessPaginationOf(reversed)).toEqual(guessPaginationOf(forward));
+  });
+
+  it('matches a top-level list method', () => {
+    const guess = guessPaginationOf(documentOf({ '/': cursorList() }));
+
+    expect(guess.schemes.map(({ type, methodPaths }) => [type, methodPaths])).toEqual([
+      [PaginationKind.cursor, ['list']],
+    ]);
+  });
+
+  it('leaves a response that is itself an array unmatched', () => {
+    const operation: IOpenApiOperation = {
+      parameters: [query('cursor', 'string')],
+      responses: { '200': { content: { 'application/json': { schema: items } } } },
+    };
+
+    expect(guessPaginationOf(documentOf({ '/accounts': operation })).unmatchedMethodPaths).toEqual([
+      'accounts.list',
+    ]);
   });
 });
