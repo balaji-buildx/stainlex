@@ -63,8 +63,9 @@ these releases is from after a generator switch.
 | `an-py .github/workflows/create-releases.yml`, `release-doctor.yml` | `40155da` | Added and reshaped by bot commits `d0ea8cb`, `70f9dd9`, `b1b347c`, `7f623eb`, `02c3030`. Re-added by `40b39a9` (author a person, committer the bot app, "add back release workflow"). | Stainless evidence; the `40b39a9` re-add is a caveat |
 | `an-py .github/workflows/publish-pypi.yml` | `40155da` | As above, plus human PR `e8bd777` (RobertCraigie, #710) which added the `environment` line (`:11`). The same line is bot-origin in the other two workflows (`b1b347c`). | Stainless evidence, except `:11`: UNCONFIRMED |
 | checkout line `@v6` in every `an-py` and `an-ts` workflow | `40155da`, `4368602` | Arrived in release squashes `9c485f6` and `7b4849b`. | UNCONFIRMED |
+| `is-ts .github/workflows/publish-npm.yml`, `scripts/publish-packages.ts`, `release-please-config.json` | `3c85fd3` | Bot-authored only: `130248c` to `2d6f927` (workflow), `efe94d9` (script, "added npm MCP server"; also the multi-entry `extra-files`), `71f6b36` (config). | Stainless evidence: the `path` input, the `paths_released` flow and the object-form `extra-files` entry are the same kinds of shape the `an-ts` rows below carry |
 | `an-ts bin/check-release-environment`, `bin/publish-npm` | `4368602` | Bot-authored only (`5fa2ebf`, `5c1689e`, origin `1d5f87d`). | Stainless evidence |
-| `an-ts .github/workflows/create-releases.yml`, `publish-npm.yml`, `scripts/publish-packages.ts`, `bin/replace-internal-symlinks`, `release-please-config.json` | `4368602` | Many human-authored commits (RobertCraigie, dtmeadows, meorphis: for example `23431f1`, `c25200c`, `f09faae`). The switch from `bin/publish-npm` to `scripts/publish-packages.ts` arrived in the release squash `7b4849b`. | The multi-package shape is UNCONFIRMED (section 8). The bot origin, `bin/publish-npm`, is the single-package evidence |
+| `an-ts .github/workflows/create-releases.yml`, `publish-npm.yml`, `scripts/publish-packages.ts`, `bin/replace-internal-symlinks`, `release-please-config.json` | `4368602` | Many human-authored commits (RobertCraigie, dtmeadows, meorphis: for example `23431f1`, `c25200c`, `f09faae`). The switch from `bin/publish-npm` to `scripts/publish-packages.ts` arrived in the release squash `7b4849b`. | The an-ts specifics (five-package map, component tags, `DATA`, `replace-internal-symlinks`, the `chore: release main` title) are UNCONFIRMED (section 8). The `scripts/publish-packages.ts` flow and the `path` input are the same kind of shape as `is-ts`, whose copies are bot-only (next row): evidence through `is-ts`, not `an-ts`. The bot origin, `bin/publish-npm`, is the single-package evidence |
 | `an-go .github/workflows/create-releases.yml`, `release-please-config.json` | `80df704` | Five and three commits, all bot (`5ff0ff8`, `8473bdd`, `c93b7cd`). | Stainless evidence |
 | `kn-go`, `hy-go` `release-please-config.json` | `4b86a0d`, `8dd4897` | One commit each: `7ba2603` (bot, the squash of release PR #44) and `66c7ac5` (bot, "update SDK settings"). | Stainless evidence; `kn-go` carries the squash caveat |
 | `is-py` and `is-ts` workflows, `bin/` scripts, config | `12b6674`, `3c85fd3` | Bot-authored only (`eb4057b`, `3cb8672`, `ff4ced3`, `2d6f927`, `02f5170`, `3f2772e`, `efe94d9`). | Stainless evidence |
@@ -81,7 +82,7 @@ Every repo has a manifest and a config at the root.
 `hy-go` `0.21.0`; `is-py` `0.16.0`; `is-ts` `0.17.0`; `hy-ts` `0.2.2`). The files have no trailing newline in
 most repos. `an-ts` is multi-package (section 8).
 
-**Config, field by field.** The eight configs differ only in the rows marked "varies". Line numbers are those of
+**Config, field by field.** The eight configs differ only in the rows marked "varies". Every `an-ts` cite below was read through `gh api` and is not hash-checked (section 9). Line numbers are those of
 `an-py` and equal `an-go`, `kn-go`, `hy-go`, `is-py`, `is-ts` and `hy-ts` for lines 5 to 13 (checked with a diff);
 `an-ts` is the same shifted by four (`:9-17`).
 
@@ -90,7 +91,7 @@ most repos. `an-ts` is multi-package (section 8).
 | `packages` | `{ ".": {} }`, one root package | `an-py release-please-config.json:2-4@40155da` | not listed in §5 (structure) |
 | `$schema` | A URL in the `stainless-api/release-please` fork's `schemas/config.json`, `main` branch. Identical in all eight. Not fetched | `an-py ...:5@40155da` | not listed in §5 |
 | `include-v-in-tag` | `true` | `an-py ...:6@40155da` | tag shape |
-| `include-component-in-tag` | `false`; `true` only in `an-ts` | `an-py ...:7@40155da`, `an-ts ...:11@4368602` | tag shape |
+| `include-component-in-tag` | `false`; `true` only in `an-ts` | `an-py ...:7@40155da`, `an-ts ...:11@4368602, not hash-checked` | tag shape |
 | `versioning` | `"prerelease"` | `an-py ...:8@40155da` | prerelease versioning |
 | `prerelease` | `true` | `an-py ...:9@40155da` | prerelease versioning |
 | `bump-minor-pre-major` | `true` | `an-py ...:10@40155da` | pre-1.0 bump rules |
@@ -98,7 +99,7 @@ most repos. `an-ts` is multi-package (section 8).
 | `pull-request-header` | `"Automated Release PR"` | `an-py ...:12@40155da` | PR presentation |
 | `pull-request-title-pattern` | `"release: ${version}"` | `an-py ...:13@40155da` | PR presentation |
 | `changelog-sections` | Eleven `{type, section}` entries, in this order: `feat` Features, `fix` Bug Fixes, `perf` Performance Improvements, `revert` Reverts, `chore` Chores, `docs` Documentation, `style` Styles, `refactor` Refactors, `test` Tests, `build` Build System, `ci` Continuous Integration. Only `test` and `ci` carry `"hidden": true`. Identical in all eight | `an-py ...:14-61@40155da`, hidden at `:50` and `:59` | changelog sections |
-| `release-type` | varies: `python` (`an-py`, `is-py`), `node` (`an-ts`, `is-ts`, `hy-ts`), `go` (`an-go`, `kn-go`, `hy-go`) | `an-py ...:62@40155da`, `an-go ...:62@80df704`, `an-ts ...:66@4368602` | not listed in §5 |
+| `release-type` | varies: `python` (`an-py`, `is-py`), `node` (`an-ts`, `is-ts`, `hy-ts`), `go` (`an-go`, `kn-go`, `hy-go`) | `an-py ...:62@40155da`, `an-go ...:62@80df704`, `an-ts ...:66@4368602, not hash-checked` | not listed in §5 |
 | `extra-files` | varies, see below | `an-py ...:63-65@40155da` | `extra-files` |
 
 `extra-files` per repo (the files whose embedded version release-please rewrites):
@@ -111,7 +112,7 @@ most repos. `an-ts` is multi-package (section 8).
 | `kn-go`, `hy-go` | `internal/version.go`, `README.md` | `kn-go ...:63-66@4b86a0d` |
 | `hy-ts` | `src/version.ts`, `README.md` (one line) | `hy-ts ...:63@22f83f9` |
 | `is-ts` | `src/version.ts`, `README.md`, `packages/mcp-server/yarn.lock`, and an object `{type: "json", path: "packages/mcp-server/package.json", jsonpath: "$.version"}` | `is-ts ...:63-72@3c85fd3`, the object form at `:67-71` |
-| `an-ts` | `src/version.ts`, `README.md` and four `packages/*/yarn.lock` | `an-ts ...:67-74@4368602` |
+| `an-ts` | `src/version.ts`, `README.md` and four `packages/*/yarn.lock` | `an-ts ...:67-74@4368602, not hash-checked` |
 
 Two things stand out. The Go repos list a workflow file as an extra file in one repo only (`an-go`), because that
 file holds a version string inside a `x-release-please-start-version` block (`an-go
@@ -124,7 +125,7 @@ file holds a version string inside a `x-release-please-start-version` block (`an
 `false` at the pin). `pull-request-title-pattern` was added by `1681862`. `versioning: "prerelease"` and `prerelease`
 came with `9723a89` ("support pre-release versioning", 2024-01-30). A `reviewers` key (a list of GitHub handles) was
 added by `029a9e1` (2023-08-14) and removed by `8c4527b` (2024-08-15), which replaced it with a `.github/CODEOWNERS`
-file (`* @anthropics/sdk`, `an-py .github/CODEOWNERS:4@40155da`; the same file exists in `an-go` and `an-ts`). So at
+file (`* @anthropics/sdk`, read through `gh api` at `an-py` `40155da`, line 4, not hash-checked, since `.github/CODEOWNERS` is not in the include list; the same file exists in `an-go` and `an-ts`). So at
 the pins, review assignment is by CODEOWNERS and the config has no reviewers field. That bears on
 `codeflow.reviewers` (F38) and `code_owners` (F34); the mapping from the `stainless.yml` key to either file is
 UNCONFIRMED, because no public `stainless.yml` for these SDKs exists.
@@ -150,7 +151,7 @@ branch starting with `release-please` or equal to `next` (section 5), which agre
 Whether the label before merge is something other than `autorelease: tagged` is UNCONFIRMED: only closed PRs were read.
 
 **Multi-package title (`an-ts`).** At `an-ts` PR #978 the title is `chore: release main` although the config sets
-`release: ${version}` (`an-ts release-please-config.json:17@4368602`), and the body wraps each package in a
+`release: ${version}` (`an-ts release-please-config.json:17@4368602, not hash-checked`), and the body wraps each package in a
 `<details>` block headed `<package>: <version>`, opened with a sparkles line in place of the plain header. The file
 history is human-touched (section 1), so this is the multi-package shape and is UNCONFIRMED as Stainless behaviour.
 
@@ -184,7 +185,7 @@ shows the `GITHUB_TOKEN` problem F38 describes (that evidence is the customer pi
 - level-3 groups named by `changelog-sections` (Features, Bug Fixes, and so on), in config order, each a bulleted
   list;
 - an entry is `* **<scope>:** <text> (` plus a link with the 7-character SHA as text and the repo's `/commit/<full sha>` URL as target `)`, with a pull-request link such as `#810`
-  before the commit link when the commit carries one (`an-ts CHANGELOG.md:9@4368602`);
+  before the commit link when the commit carries one (`an-ts CHANGELOG.md:9@4368602, not hash-checked`);
 - two blank lines between groups in the same release, one blank line between releases.
 
 The `test` and `ci` types are hidden, as the config says; no `Tests` or `Continuous Integration` group occurs in the
@@ -218,8 +219,7 @@ Workflow name `Create releases` (`an-py ...:1@40155da`).
   setup and a publish step, each guarded by that output (`:25-36`).
 - **Publish step per language.** Python: install `uv` (version `0.9.13`), then `bash ./bin/publish-pypi` with
   `PYPI_TOKEN` from `ANTHROPIC_PYPI_TOKEN`, else `PYPI_TOKEN` (`an-py ...:25-36@40155da`). TypeScript: set up Node 20,
-  `yarn install`, replace internal symlinks, then `yarn tsn scripts/publish-packages.ts` with `NPM_TOKEN` and the
-  action's whole output as `DATA` (`an-ts ...:25-45@4368602`: UNCONFIRMED, section 8). Go: no publish, only a call to
+  `yarn install`, replace internal symlinks, then `yarn tsn scripts/publish-packages.ts` with `NPM_TOKEN`. The script call is the shape `is-ts` has in its own publish workflow (`is-ts publish-npm.yml:34-43@3c85fd3`, bot-only); passing the action's whole output as `DATA` is `an-ts` only (`an-ts ...:42-45@4368602, not hash-checked`: UNCONFIRMED, section 8). Go: no publish, only a call to
   the Go package index to fetch the new tag, with the version read from the manifest inside an
   `x-release-please-start-version` block (`an-go ...:25-31@80df704`).
 - **What the action does inside.** UNCONFIRMED. Its `action.yml` was not read (outside the pinned reads). What the
@@ -230,8 +230,8 @@ Workflow name `Create releases` (`an-py ...:1@40155da`).
 The two shapes in the file headers:
 
 - **Manual only.** `an-py`, `an-ts`: trigger is `workflow_dispatch` alone, with a comment saying the workflow exists
-  to re-run a failed publish (`an-py publish-pypi.yml:1-5@40155da`). The `an-ts` one takes a required `path` input
-  (`an-ts publish-npm.yml:5-9@4368602`: UNCONFIRMED, section 8).
+  to re-run a failed publish (`an-py publish-pypi.yml:1-5@40155da`). The `an-ts` and `is-ts` ones take a `path` input
+  (`is-ts publish-npm.yml:6-10@3c85fd3`, bot-only, so evidence; `an-ts publish-npm.yml:5-9@4368602, not hash-checked`, same shape).
 - **Release-triggered and manual.** `is-py`, `is-ts`, `hy-ts`: triggers are `workflow_dispatch` and `release` with
   type `published` (`is-py publish-pypi.yml:5-9@12b6674`, `hy-ts publish-npm.yml:5-9@22f83f9`). The comment says it
   runs when a release is created and can be re-run by hand. This is the shape F39's "runs when a release is
@@ -262,7 +262,7 @@ Rye in `an-py`), consistent with F39's "edition or `use_uv`" note.
 
 Identical in `an-ts` and `is-ts` (diff clean), with a pnpm and OIDC variant in `hy-ts`.
 
-1. Token. Writes the registry auth token from `NPM_TOKEN` (`an-ts bin/publish-npm:5@4368602`).
+1. Token. Writes the registry auth token from `NPM_TOKEN` (`an-ts bin/publish-npm:5@4368602, not hash-checked`).
 2. Build, then work inside `dist` (`:7-8`).
 3. Read the package name and version from `dist/package.json` with `jq` (`:11-12`).
 4. Ask the registry for the latest version (`npm view`), tolerating an E404 (a package that does not exist yet, so
@@ -305,12 +305,12 @@ and exits 1; with none it prints a ready message (`an-py bin/check-release-envir
 | Repo | Variables checked | Cite |
 |---|---|---|
 | `an-py` | `STAINLESS_API_KEY`, `PYPI_TOKEN` | `an-py bin/check-release-environment:5-11@40155da` |
-| `an-ts` | `STAINLESS_API_KEY`, `NPM_TOKEN` | `an-ts bin/check-release-environment:5-11@4368602` |
+| `an-ts` | `STAINLESS_API_KEY`, `NPM_TOKEN` | `an-ts bin/check-release-environment:5-11@4368602, not hash-checked` |
 | `is-py` | `PYPI_TOKEN` | `is-py bin/check-release-environment:5-7@12b6674` |
 | `is-ts` | `NPM_TOKEN` | `is-ts bin/check-release-environment:5-7@3c85fd3` |
 | `hy-ts` | none: the error list is declared empty and never filled (OIDC publish, no token) | `hy-ts bin/check-release-environment:3-5@22f83f9` |
 
-So the one-check-per-token-registry rule that F39 marks UNCONFIRMED is observed in `is-py`, `is-ts` and the
+So the one-check-per-token-registry rule that F39 marks UNCONFIRMED is supported by what is seen in `is-py`, `is-ts` and the
 Anthropic repos: the doctor checks exactly the variables the publish step uses, plus `STAINLESS_API_KEY` where the
 repo calls the hosted release action. Where publishing is by OIDC the script exists and checks nothing, so "no
 npm check" (F39 acceptance 1) is the empty list, not a missing file. The message wording differs per repo only in
@@ -328,8 +328,8 @@ tag pointed to when the SDK was released, so they identify a version stainlex ma
 |---|---|---|---|---|
 | `actions/checkout` | `v6` | every workflow here | `d23441a48e516b6c34aea4fa41551a30e30af803` | 2026-07-16 |
 | `actions/checkout` | `v4` (old, in history only, `an-ts` squash `7b4849b`) | history | `11d5960a326750d5838078e36cf38b85af677262` | 2026-07-16 |
-| `actions/setup-node` | `v3` | `an-ts create-releases.yml:27@4368602`, `is-ts publish-npm.yml:26@3c85fd3`, `hy-ts publish-npm.yml:23@22f83f9` | `3235b876344d2a9aa001b8d1453c930bba69e610` | 2025-04-17 |
-| `actions/setup-node` | `v4` | `an-ts publish-npm.yml:21@4368602` | `49933ea5288caeca8642d1e84afbd3f7d6820020` | 2025-04-02 |
+| `actions/setup-node` | `v3` | `an-ts create-releases.yml:27@4368602, not hash-checked`, `is-ts publish-npm.yml:26@3c85fd3`, `hy-ts publish-npm.yml:23@22f83f9` | `3235b876344d2a9aa001b8d1453c930bba69e610` | 2025-04-17 |
+| `actions/setup-node` | `v4` | `an-ts publish-npm.yml:21@4368602, not hash-checked` | `49933ea5288caeca8642d1e84afbd3f7d6820020` | 2025-04-02 |
 | `astral-sh/setup-uv` | `v5`, with `version: '0.9.13'` | `an-py create-releases.yml:27-29@40155da`, `publish-pypi.yml:17-19` | `d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86` | 2025-04-16 |
 | `pnpm/action-setup` | `v4` | `hy-ts publish-npm.yml:28@22f83f9` | `b906affcce14559ad1aafd4ab0e942779e9f58b1` | 2026-03-11 |
 | `stainless-api/trigger-release-please` | `v1` | `an-py create-releases.yml:19@40155da`, same line in `an-ts`, `an-go` | `bb6677c5a04578eec1ccfd9e1913b5b78ed64c61` | 2024-01-22 |
@@ -364,7 +364,7 @@ text, the `$schema` URL.
 | Item | Reason |
 |---|---|
 | Fields of the §5 subset or of release-please configs not in the table of section 2: UNCONFIRMED, not present in any pinned SDK. Any such field keeps `Release/UnsupportedOption` until evidence arrives. This includes any value of `bump-patch-for-minor-pre-major` other than `false` at a pin, any `extra-files` object type other than `json`, `packages` with more than one entry in a Stainless-origin file, and `release-type` values other than `python`, `node`, `go` | Eight configs read; none uses them. The `an-ts` four-extra-package `packages` map is human-touched |
-| The `an-ts` multi-package shape: `packages` with five entries, `include-component-in-tag: true`, `scripts/publish-packages.ts`, `bin/replace-internal-symlinks`, the `path` input of `publish-npm.yml`, the `DATA` environment variable, the `chore: release main` title and `<details>` body | Customer-owned or release-squash lines (`23431f1`, `c25200c`, `f09faae`, `7b4849b`). Not Stainless evidence |
+| The `an-ts` multi-package shape: `packages` with five entries, `include-component-in-tag: true`, `scripts/publish-packages.ts`, `bin/replace-internal-symlinks`, the `path` input of `publish-npm.yml`, the `DATA` environment variable, the `chore: release main` title and `<details>` body | Customer-owned or release-squash lines (`23431f1`, `c25200c`, `f09faae`, `7b4849b`). Not Stainless evidence. Applied alike to `is-ts`: its `path` input, `scripts/publish-packages.ts` call and multi-entry `extra-files` are bot-only, so they count; only what is specific to `an-ts` is excluded |
 | `actions/checkout@v6` in every workflow of `an-py` and `an-ts` | Arrived in release squashes `9c485f6`, `7b4849b`; the bot-authored earlier shape is `@v4` |
 | `an-py publish-pypi.yml:11` (`environment: production-release`) | Added by human PR `e8bd777` (#710); the same line in the other two `an-py` workflows is bot-origin |
 | `an-py create-releases.yml` as re-added by `40b39a9` | Author a person, committer the bot app; the content matches the bot-authored earlier shape (`02c3030`, `7f623eb`) apart from the later `uv` lines (`df679ca`, `8871657`, `a627e88`, all bot) |

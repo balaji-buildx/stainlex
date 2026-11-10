@@ -98,3 +98,9 @@ branch with the next version and changelog; merging it tags a release, which tri
 **Depends on:** [F4](f04-diagnostics.md), [F37](f37-custom-code-preservation.md),
 [F41](f41-breaking-change-detection.md), [F42](f42-stainlex-cli.md)
 **Applies:** [P2, P3, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+---
+
+## Update, 2026-11-11: observed release state
+
+The release-please config fields, the release PR branch and title, tags, changelog shape and release creator are recorded with file, line and commit in [release and publish workflows observed](../03-stainless-reference/release-workflow-observed-v1.md) (task 551), retrieved 2026-11-11. The text above is left as written. Two points differ from it: the observed release PR head branch is `release-please--branches--main--changes--next`, and at the pinned commits review assignment is by `.github/CODEOWNERS`, not a `reviewers` field in the config. The mapping from `codeflow.reviewers` to either is UNCONFIRMED.
