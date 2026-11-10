@@ -8970,6 +8970,85 @@ Final choices are made in [stack decisions v2](../07-implementation/stack-decisi
 
 Re-check this page at the start of every [build phase](../05-roadmap/build-order.md).
 
+---
+
+### Phase 2 re-check (2026-11-10)
+
+Recorded in [D102](decision-log-phase-2.md): **D8 stands, build standalone.** The page above is the 2026-10-28
+text and is kept as written. Three of its rows were out of date, and the corrections are below. They are written
+against the same needs, N1 to N6. A claim not checked against the vendor's own material is marked UNCONFIRMED.
+
+#### Corrected and new rows
+
+These rows replace the matching rows in the table above, for anyone reading the page today.
+
+| Tool | Licence / model | N1 `stainless.yml` | N2 targets | N3 repo adoption | N5 self-hosted | Notes |
+|---|---|---|---|---|---|---|
+| **stainful** (corrected) | MIT, open source | **Yes** | Python and TypeScript (TypeScript added in v0.5, 2026-05-21; v0.6.0 on 2026-05-22 is the latest). Docs and MCP output too. No Go, Java or the rest | Not described; the README shows generating into a fresh `./sdk` folder, with no adoption flow | Yes (local) | The v1 row said "Python only (v0.4.0)", which is wrong. Dormant: the last commit is the day of v0.6.0, about 170 days before this check. About 90 stars. Its migration guide lists no gaps for config keys, which says nothing about repos |
+| **Speakeasy** (corrected) | Generator open-sourced 2026-09-17 under AGPL-3.0. Output is AGPL-3.0-only, or commercial through a licence token. The CLI repo's licence is not stated by GitHub (UNCONFIRMED) | No (it reads its own `.speakeasy/gen.yaml`) | Many, including Terraform, the CLI and MCP | UNCONFIRMED (the README is silent) | Building from source is possible; normal use is the hosted CLI | The v1 row said the generator is proprietary, which is no longer true. **Reference-only watch item**: AGPL obligations rule out borrowing its code, so we read and never copy. Relevant to N5, but it fails N1 |
+| **Cloudflare Forge** (corrected) | Apache-2.0, open source | **No** (no mention in the repo or the blog; a code search found nothing) | Output today: the Cloudflare CLI, docs and an MCP server target (commit 2026-11-05). The TypeScript, Rust, Python, Go, PHP and Terraform SDKs are still described as upcoming. One secondary source says a TypeScript SDK has shipped (UNCONFIRMED) | Not described | Yes | No semver releases, only rolling tags to 2026-11-10; the repo dates from 2026-09-21 |
+| **Ferrule** (new) | Apache-2.0, open source | **Yes** | Python only | UNCONFIRMED (README not read in full) | Yes | A Python SDK built on Forge from OpenAPI plus `stainless.yml`, with a public-API diff against the last Stainless release. Created 2026-10-22, v0.1.0 on 2026-10-26, one star, one maintainer. It predates the v1 page but was missed. A third-party bridge, not part of Forge |
+
+#### Acquisitions
+
+- **Fern**: Postman acquired it (announced 2026-01-08). The repo is Apache-2.0 and still active. Open generators cover
+  TypeScript, Python, Go, Java, Ruby, C# and PHP; Scalar's write-up says the rest are enterprise-only (competitor
+  source). It does not read `stainless.yml` (assumed, UNCONFIRMED). SDK pricing is unpublished.
+- **liblab**: Postman acquired it (announced 2025-11). Commercial and hosted. No generator releases found on GitHub;
+  its org repos are MIT samples. Languages, licence detail and N3 are UNCONFIRMED.
+
+The v1 rows' "tied to Postman (competitor source)" is now confirmed for Fern by Fern's own announcement and the
+Business Wire release; for liblab it rests on a press announcement, so check Postman's own page before relying on it.
+
+#### Notes on Scalar and APIMatic
+
+- **Scalar**: imports `stainless.yml` as it stands, and most keys map. GA targets are TypeScript, Python, Go, Java,
+  Kotlin, Ruby and a CLI; C#, PHP, Rust, Swift, Dart and C++ are experimental; there is no Terraform. The generator
+  is closed, and only the docs and API client repo are MIT, so it fails N5. N3 is UNCONFIRMED. Hosted, with a free
+  tier of 1 SDK and 25 endpoints and paid tiers above it (figures from Scalar, checked by them on 2026-09-26). Most
+  of this comes from Scalar's own pages, which sell a competing product.
+- **APIMatic**: commercial and hosted, with no open generator repo. Translation from `stainless.yml` is manual,
+  through an assessment, so N1 fails. Its migration page claims custom code survives regeneration and offers a
+  mapping of Stainless custom code, but documents no mechanism (UNCONFIRMED). Competitor-authored source.
+
+#### Triggers: status on 2026-11-10
+
+| Trigger | Status |
+|---|---|
+| stainful expands beyond Python, with repo adoption | **Partial, not met.** It gained TypeScript, but it is dormant, has two languages and no repo adoption. The "contribute rather than compete" clause needs N3, which is absent. Worth a reference-only look at its TypeScript emitter output |
+| Forge adds `stainless.yml` input and ships its SDKs | **No.** No Stainless support anywhere; SDK targets still upcoming |
+| Anthropic open-sources the Stainless generator | **No evidence.** The `stainless-api` GitHub org holds only release-please, prism, tsc-multi and Stainless's own API SDKs; no generator. The body of the "joining Anthropic" post could not be retrieved, so what it says about open source is UNCONFIRMED |
+| **New, fourth:** a vendor ships a `stainless.yml` importer with repo adoption | **No.** Ferrule and stainful read the config but neither adopts repos; Scalar and APIMatic are hosted and closed. Nothing found since 2026-10-28 reads the config and targets orphaned customers. If it fires, reassess N1 to N3 against that vendor before building further |
+
+Nothing open source meets N1, N2 and N3 together, so the standalone build stands. Re-check at the start of phase 3.
+
+#### Sources
+
+All retrieved 2026-11-10. Each archive link is `https://web.archive.org/web/2026*/<url>`; these are links only, and
+their existence was not verified.
+
+- https://github.com/cloudflare/forge ([archive](https://web.archive.org/web/2026*/https://github.com/cloudflare/forge))
+- https://blog.cloudflare.com/forge-open-source-generation-pipeline/ ([archive](https://web.archive.org/web/2026*/https://blog.cloudflare.com/forge-open-source-generation-pipeline/))
+- https://github.com/stainlu/stainful: README, changelog, migration guide, releases ([archive](https://web.archive.org/web/2026*/https://github.com/stainlu/stainful))
+- https://github.com/shrijayan/ferrule ([archive](https://web.archive.org/web/2026*/https://github.com/shrijayan/ferrule))
+- https://github.com/speakeasy-api/openapi-generation ([archive](https://web.archive.org/web/2026*/https://github.com/speakeasy-api/openapi-generation))
+- https://github.com/speakeasy-api/speakeasy ([archive](https://web.archive.org/web/2026*/https://github.com/speakeasy-api/speakeasy))
+- https://github.com/fern-api/fern ([archive](https://web.archive.org/web/2026*/https://github.com/fern-api/fern))
+- https://buildwithfern.com/post/postman-acquires-fern ([archive](https://web.archive.org/web/2026*/https://buildwithfern.com/post/postman-acquires-fern))
+- https://www.businesswire.com/news/home/20260107174767/en/Postman-Acquires-Fern-to-Help-Businesses-Deliver-World-Class-Developer-Experiences ([archive](https://web.archive.org/web/2026*/https://www.businesswire.com/news/home/20260107174767/en/Postman-Acquires-Fern-to-Help-Businesses-Deliver-World-Class-Developer-Experiences))
+- https://github.com/scalar/scalar ([archive](https://web.archive.org/web/2026*/https://github.com/scalar/scalar))
+- https://github.com/scalar/sdk-generator ([archive](https://web.archive.org/web/2026*/https://github.com/scalar/sdk-generator))
+- https://scalar.com/resources/stainless-wind-down ([archive](https://web.archive.org/web/2026*/https://scalar.com/resources/stainless-wind-down))
+- https://scalar.com/resources/compare/stainless, competitor-authored ([archive](https://web.archive.org/web/2026*/https://scalar.com/resources/compare/stainless))
+- https://migrate-from-stainless.apimatic.io/, competitor-authored ([archive](https://web.archive.org/web/2026*/https://migrate-from-stainless.apimatic.io/))
+- https://github.com/workos/oagen ([archive](https://web.archive.org/web/2026*/https://github.com/workos/oagen))
+- https://workos.com/blog/stainless-alternatives, published 2026-05-27 ([archive](https://web.archive.org/web/2026*/https://workos.com/blog/stainless-alternatives))
+- https://github.com/OpenAPITools/openapi-generator ([archive](https://web.archive.org/web/2026*/https://github.com/OpenAPITools/openapi-generator))
+- https://github.com/stainless-api ([archive](https://web.archive.org/web/2026*/https://github.com/stainless-api))
+- https://www.stainless.com/blog/announcing-the-stainless-sdk-generator ([archive](https://web.archive.org/web/2026*/https://www.stainless.com/blog/announcing-the-stainless-sdk-generator))
+- https://thenewstack.io/anthropic-stainless-sdk-acquisition/ ([archive](https://web.archive.org/web/2026*/https://thenewstack.io/anthropic-stainless-sdk-acquisition/))
+- https://thenewstack.io/cloudflare-forge-anthropic-stainless/ ([archive](https://web.archive.org/web/2026*/https://thenewstack.io/cloudflare-forge-anthropic-stainless/))
+
 <!-- source: 06-decisions/decision-log.md -->
 
 ## Decision log
