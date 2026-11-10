@@ -893,17 +893,23 @@ describe('F13 TypeScript: which page params a params type extends (223a fix roun
     ['nullable: true (AN PageCursorParams.page)', 'type: string, nullable: true'],
     ['an anyOf with a null variant (UNCONFIRMED)', "anyOf: [{ type: string }, { type: 'null' }]"],
   ])(
-    'a request fragment marked %s writes `| null`, and a caller passing null compiles',
+    'a request fragment marked %s writes `| null`, a required non-nullable response field is its type alone (OM-13), and a caller passing null compiles',
     async (_case, fragment) => {
+      const hasMore = `      has_more: { type: boolean, ${purpose('has_next_page', ', required: true')} }`;
       const scheme = cursorScheme().map((line) =>
         line.includes('after:')
           ? `      after: { ${fragment}, ${purpose('next_cursor_param')} }`
           : line,
       );
-      const { files } = await buildSdk(scheme, ['list_cards: get /cards']);
+      const { files } = await buildSdk(
+        scheme.map((line) => (line.includes('has_more:') ? hasMore : line)),
+        ['list_cards: get /cards'],
+      );
       const pages = files.find(({ path }) => path === 'src/pagination.ts')?.content ?? '';
 
       expect(pages).toMatch(/export interface CursorPageParams \{\n\s*after\?: string \| null;/);
+      expect(pages).toMatch(/next_cursor\?: string \| null;\n\s*has_more: boolean;\n\}/);
+      expect(pages).toMatch(/\n\s*has_more: boolean;\n\n\s*constructor/);
       expectCompiles([...files, nullConsumer]);
     },
   );

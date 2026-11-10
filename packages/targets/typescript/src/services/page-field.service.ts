@@ -145,6 +145,20 @@ export class PageFieldService {
   }
 
   /**
+   * Tells whether a page class's field may hold `null`: one read from a response header, which may be
+   * absent; a body field the scheme does not mark `required`, which the constructor fills with `null`
+   * when the body leaves it out; and one whose fragment is nullable. A required, non-nullable body
+   * field is written as its type alone, as the reference SDK writes `has_more: boolean` (OM-13
+   * amendment).
+   *
+   * @param field - a top-level field.
+   * @returns `true` when its type takes `| null`.
+   */
+  isFieldNullable(field: IPaginationPropertyModel): boolean {
+    return field.fromHeader !== null || !this.isDeclaredRequired(field) || field.type.isNullable;
+  }
+
+  /**
    * Writes how the constructor fills a field: from the body, or from a response header.
    *
    * @param field - a top-level field.
@@ -159,7 +173,10 @@ export class PageFieldService {
       return this.isLinkField(field) ? `${readNextLinkName}(${header})` : header;
     }
     const access = this.pageNavigationService.renderAccess('page', field.path);
-    return field.paginationPurpose === 'items' ? `${access} || []` : `${access} ?? null`;
+    if (field.paginationPurpose === 'items') {
+      return `${access} || []`;
+    }
+    return this.isFieldNullable(field) ? `${access} ?? null` : access;
   }
 
   /** Whether a field is the next URL read from a `Link` header. */
