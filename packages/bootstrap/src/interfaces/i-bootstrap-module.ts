@@ -1,5 +1,12 @@
+import type { ResourceGuessService } from '../services/resource-guess.service.js';
+import type { SpecWalkService } from '../services/spec-walk.service.js';
+
 /**
- * The services the bootstrap package wires up, handed to the composition root. It has none yet: each
- * milestone-7 task adds its own, turning this alias into an interface with the first member.
+ * The services the bootstrap package wires up, handed to the composition root.
  */
-export type IBootstrapModule = Readonly<Record<never, never>>;
+export interface IBootstrapModule {
+  /** Lists a spec's operations and component schemas in `init`'s deterministic order. */
+  specWalkService: SpecWalkService;
+  /** Groups the walked operations into the resource tree `init` proposes. */
+  resourceGuessService: ResourceGuessService;
+}

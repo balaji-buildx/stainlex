@@ -1,0 +1,67 @@
+import type { IOpenApiDocument } from '@stainlex/openapi';
+
+import { operationMethodOrder } from '../constants/operation-method-order.constant.js';
+import type { IWalkedOperation } from '../interfaces/i-walked-operation.js';
+import type { IWalkedSchema } from '../interfaces/i-walked-schema.js';
+
+/**
+ * Walks a loaded spec in the one order `init` reads it in, so no map or file order reaches the
+ * output (P3).
+ */
+export class SpecWalkService {
+  /**
+   * Lists every operation of `paths`, sorted by path in code-point order, then by method.
+   *
+   * @param document - the typed spec the OpenAPI loader returned.
+   * @returns the operations; empty when the spec has no paths. Webhooks are not walked: they are
+   *   not callable methods.
+   */
+  public listOperations(document: IOpenApiDocument): IWalkedOperation[] {
+    const paths = document.paths ?? {};
+    const operations: IWalkedOperation[] = [];
+    for (const path of this.sortByCodePoint(Object.keys(paths))) {
+      for (const method of operationMethodOrder) {
+        const operation = paths[path]?.[method];
+        if (operation !== undefined) {
+          operations.push({ path, method, operation });
+        }
+      }
+    }
+    return operations;
+  }
+
+  /**
+   * Lists every component schema, sorted by component name in code-point order.
+   *
+   * @param document - the typed spec the OpenAPI loader returned.
+   * @returns the schemas; empty when the spec declares none.
+   */
+  public listSchemas(document: IOpenApiDocument): IWalkedSchema[] {
+    const schemas = document.components?.schemas ?? {};
+    return this.sortByCodePoint(Object.keys(schemas)).flatMap((name) => {
+      const schema = schemas[name];
+      return schema === undefined ? [] : [{ name, schema }];
+    });
+  }
+
+  /**
+   * Sorts names by Unicode code point. The default sort compares UTF-16 code units, which orders an
+   * astral character before a high BMP one, so the names are compared by code point instead.
+   */
+  private sortByCodePoint(names: string[]): string[] {
+    return names.sort((left, right) => this.compareByCodePoint(left, right));
+  }
+
+  private compareByCodePoint(left: string, right: string): number {
+    const leftPoints = Array.from(left, (char) => char.codePointAt(0) ?? 0);
+    const rightPoints = Array.from(right, (char) => char.codePointAt(0) ?? 0);
+    const shared = Math.min(leftPoints.length, rightPoints.length);
+    for (let index = 0; index < shared; index += 1) {
+      const difference = (leftPoints[index] ?? 0) - (rightPoints[index] ?? 0);
+      if (difference !== 0) {
+        return difference;
+      }
+    }
+    return leftPoints.length - rightPoints.length;
+  }
+}

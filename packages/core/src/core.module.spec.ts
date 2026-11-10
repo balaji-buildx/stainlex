@@ -523,7 +523,10 @@ ${text}`,
   });
 
   it('resolves the bootstrap and migrate modules', () => {
-    expect(createBootstrapModule()).toStrictEqual({});
+    expect(Object.keys(createBootstrapModule()).sort()).toEqual([
+      'resourceGuessService',
+      'specWalkService',
+    ]);
     expect(createMigrateModule()).toStrictEqual({});
   });
 });

@@ -1,13 +1,17 @@
 import type { IBootstrapModule } from './interfaces/i-bootstrap-module.js';
+import { ResourceGuessService } from './services/resource-guess.service.js';
+import { SpecWalkService } from './services/spec-walk.service.js';
 
 /**
  * Wires the bootstrap package: constructs its services and hands them to the composition root.
  *
- * @returns the package's services; none yet.
+ * @returns the package's services.
  * @remarks
  * There is no dependency-injection framework. The composition root in `packages/core` calls this
- * once. The package takes no M6 package dependency until the first task that uses one adds it.
+ * once. The caller reads the spec through the OpenAPI package's loader, so this package takes the
+ * loaded document and never parses a spec itself.
  */
 export function createBootstrapModule(): IBootstrapModule {
-  return {};
+  const specWalkService = new SpecWalkService();
+  return { specWalkService, resourceGuessService: new ResourceGuessService(specWalkService) };
 }

@@ -135,7 +135,11 @@ importers:
         specifier: workspace:*
         version: link:../writer-kit
 
-  packages/bootstrap: {}
+  packages/bootstrap:
+    dependencies:
+      '@stainlex/openapi':
+        specifier: workspace:*
+        version: link:../openapi
 
   packages/config:
     dependencies:
