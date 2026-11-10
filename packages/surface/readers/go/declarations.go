@@ -161,19 +161,62 @@ func embeddedName(expr ast.Expr) string {
 	return ""
 }
 
-// isOmittable says whether a field's JSON tag lets a caller leave the field out (`omitempty` or
-// `omitzero`).
-func isOmittable(field *ast.Field) bool {
+// tagOptions lists the options of a struct tag key (`omitzero` of `query:"tail,omitzero"`), or nil
+// when the field has no such tag.
+func tagOptions(field *ast.Field, key string) []string {
 	if field.Tag == nil {
-		return false
+		return nil
 	}
 	tag, err := strconv.Unquote(field.Tag.Value)
 	if err != nil {
-		return false
+		return nil
 	}
-	options := strings.Split(reflect.StructTag(tag).Get("json"), ",")
-	for _, option := range options[1:] {
-		if option == "omitempty" || option == "omitzero" {
+	value, found := reflect.StructTag(tag).Lookup(key)
+	if !found {
+		return nil
+	}
+	return strings.Split(value, ",")[1:]
+}
+
+// hasOption says whether a field's tag under the key carries the option.
+func hasOption(field *ast.Field, key string, option string) bool {
+	for _, candidate := range tagOptions(field, key) {
+		if candidate == option {
+			return true
+		}
+	}
+	return false
+}
+
+// paramWrapper names the `param` package wrapper a field type is (`Opt` or `Field`), or "" when it
+// is neither: `param.Opt[bool]` is `Opt`, `param.Field[string]` is `Field`.
+func paramWrapper(expr ast.Expr) string {
+	if indexed, isIndexed := expr.(*ast.IndexExpr); isIndexed {
+		expr = indexed.X
+	}
+	selector, isSelector := expr.(*ast.SelectorExpr)
+	if !isSelector {
+		return ""
+	}
+	if pkg, isIdent := selector.X.(*ast.Ident); !isIdent || pkg.Name != "param" {
+		return ""
+	}
+	return selector.Sel.Name
+}
+
+// isOmittable says whether a caller may leave a field out, in the way the Stainless Go surfaces
+// write it: a v2 `param.Opt[T]` field is optional; a v1 `param.Field[T]` field is optional unless
+// its json tag says `required`; any other field is optional when a json, query, header or path tag
+// says `omitempty` or `omitzero`.
+func isOmittable(field *ast.Field) bool {
+	switch paramWrapper(field.Type) {
+	case "Opt":
+		return true
+	case "Field":
+		return !hasOption(field, "json", "required")
+	}
+	for _, key := range []string{"json", "query", "header", "path"} {
+		if hasOption(field, key, "omitempty") || hasOption(field, key, "omitzero") {
 			return true
 		}
 	}

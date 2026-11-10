@@ -7,6 +7,7 @@ package main
 
 import (
 	"go/ast"
+	"go/build"
 	"go/parser"
 	"go/scanner"
 	"go/token"
@@ -23,23 +24,22 @@ func isSkippedDirectory(name string) bool {
 		strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_")
 }
 
-// isIgnoredFile says whether a parsed file is outside the package's API: a `package main` file,
-// or one the go tool never builds (`//go:build ignore`).
-func isIgnoredFile(file *ast.File) bool {
-	if file.Name.Name == "main" {
-		return true
-	}
-	for _, group := range file.Comments {
-		if group.Pos() >= file.Package {
-			break
-		}
-		for _, comment := range group.List {
-			if strings.TrimSpace(comment.Text) == "//go:build ignore" {
-				return true
-			}
-		}
-	}
-	return false
+// surfaceContext decides which files make up the surface, as `go build` would for one fixed platform
+// (linux/amd64, cgo off) on every host, so the same SDK gives the same surface everywhere. A file
+// whose name ends `_<goos>` or `_<goarch>` for another platform, or whose `//go:build` line is not
+// satisfied on this one (`ignore` never is), is left out; only the release tags depend on the Go
+// version, which the golden pins.
+var surfaceContext = build.Context{
+	GOOS:        "linux",
+	GOARCH:      "amd64",
+	Compiler:    "gc",
+	CgoEnabled:  false,
+	ReleaseTags: build.Default.ReleaseTags,
+}
+
+// isMainFile says whether a parsed file is a `package main` file, which no caller imports.
+func isMainFile(file *ast.File) bool {
+	return file.Name.Name == "main"
 }
 
 // listPackageDirectories finds every directory of the module that may hold a public package. A
@@ -95,10 +95,15 @@ func parseDirectory(fset *token.FileSet, root string, directory string) ([]*ast.
 		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
+		if isBuilt, err := surfaceContext.MatchFile(directory, name); err != nil {
+			fail("", 0, "cannot read the build constraints of "+filepath.Join(directory, name)+": "+err.Error())
+		} else if !isBuilt {
+			continue
+		}
 		path := filepath.Join(directory, name)
 		relative, _ := filepath.Rel(root, path)
 		relative = filepath.ToSlash(relative)
-		if file := parseFile(fset, path, relative); !isIgnoredFile(file) {
+		if file := parseFile(fset, path, relative); !isMainFile(file) {
 			files = append(files, file)
 			sources = append(sources, relative)
 		}

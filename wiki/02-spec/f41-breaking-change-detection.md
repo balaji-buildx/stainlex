@@ -116,6 +116,14 @@ and the pinned version, when `go` on the path differs. The reader is a standard-
 reads syntax only (`go/ast`), so an interface is sealed when it has an unexported method of its own or of an embedded
 interface of its package, which is what the "sealed interface" additive rule needs.
 
+**Note, 2026-11-11 (M6 task 539, fix round 1).** Field optionality follows the two Stainless Go generations
+(f23-go): a `param.Opt[T]` field is optional; a v1 `param.Field[T]` field is optional unless its `json` tag says
+`required`; any other field is optional when its `json`, `query`, `header` or `path` tag says `omitempty` or
+`omitzero`. The files read are those `go build` selects for linux/amd64 with cgo off, on every host: other GOOS/GOARCH
+file-name suffixes and unsatisfied `//go:build` lines (`ignore` included) are left out, a custom tag counts as unset,
+so an API declared only on another platform is not in the surface. Two declarations of one name that remain raise
+`Breaking/SurfaceUnreadable` naming the second file.
+
 ---
 
 **Depends on:** [F20](f20-target-contract.md), [F35](f35-tests-and-mock-server.md)

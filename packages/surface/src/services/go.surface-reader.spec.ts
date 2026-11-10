@@ -108,6 +108,16 @@ describe('GoSurfaceReader on the pinned reference SDKs', () => {
     },
   );
 
+  it('reads real field optionality: v1 required tags, v2 param.Opt with query tags', async () => {
+    const knock = await reader.read(requireCachedSdk(knockSdk));
+    const hypeman = await reader.read(requireCachedSdk(hypemanSdk));
+
+    expect(symbolAt(knock, 'AudienceAddMembersParamsMember#User')?.isOptional).toBe(false);
+    expect(symbolAt(knock, 'AudienceAddMembersParamsMember#Tenant')?.isOptional).toBe(true);
+    expect(symbolAt(hypeman, 'InstanceLogsParams#Tail')?.isOptional).toBe(true);
+    expect(symbolAt(hypeman, 'InstanceLogsParams#Follow')?.isOptional).toBe(true);
+  });
+
   it('reads a v1 resource field and a v2 sealed interface, runs with GOPROXY=off', async () => {
     const knock = await reader.read(requireCachedSdk(knockSdk));
     const hypeman = await reader.read(requireCachedSdk(hypemanSdk));
@@ -180,6 +190,28 @@ describe('GoSurfaceReader on the fixture SDKs', () => {
     });
     expect(surface.symbols.every((symbol) => !symbol.isTypeOnly)).toBe(true);
     expect(surface.symbols.every((symbol) => !symbol.isProtected)).toBe(true);
+  });
+
+  it('reads v1 param.Field and v2 param.Opt optionality, with query, header and path tags', async () => {
+    const surface = await readFixture('shapes');
+    const isOptional = (path: string): boolean | undefined => symbolAt(surface, path)?.isOptional;
+
+    expect(isOptional('V1Params#User')).toBe(false);
+    expect(isOptional('V1Params#Tenant')).toBe(true);
+    expect(isOptional('V2Params#Name')).toBe(false);
+    expect(isOptional('V2Params#Plain')).toBe(false);
+    expect(
+      ['Follow', 'Tail', 'Limit', 'Trace', 'ID'].map((name) => isOptional(`V2Params#${name}`)),
+    ).toEqual([true, true, true, true, true]);
+  });
+
+  it('reads the linux/amd64 files as `go build` selects them, on every host', async () => {
+    const paths = (await readFixture('shapes')).symbols.map((symbol) => symbol.path);
+
+    expect(paths).toContain('OnlyLinux');
+    expect(paths).not.toContain('OnlyWindows');
+    expect(paths).not.toContain('NotLinux');
+    expect(paths).not.toContain('Same');
   });
 
   it('reads fields, their json optionality and nil-ability, and embedded types as one field', async () => {

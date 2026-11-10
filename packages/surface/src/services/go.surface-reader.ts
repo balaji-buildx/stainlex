@@ -57,9 +57,15 @@ const unreadableExitCode = 1;
  * interface methods, constants with their value (an `iota` value with its position) and variables.
  * An interface's type text starts `sealed ` when an unexported method, its own or one of an embedded
  * interface of its package, makes it implementable only by its own package. Type text has no
- * parameter names. A field is optional when its `json` tag says `omitempty` or `omitzero`, and
+ * parameter names. A field is optional when it is a `param.Opt[T]` (v2), a `param.Field[T]` (v1) whose `json` tag lacks `required`, or carries `omitempty`/`omitzero` in its `json`, `query`, `header` or `path` tag, and
  * nullable when its type is a pointer, slice, map, channel, function, interface, `any` or `error`
  * (a named type of the same package is followed, one of another package is not).
+ *
+ * Which files make the surface is decided as `go build` does for one fixed platform on every host:
+ * linux/amd64, cgo off. A `_<goos>`/`_<goarch>` file name for another platform, or a `//go:build` line
+ * not satisfied there (`ignore` never is), is left out, so the surface is the linux/amd64 one and an
+ * API only another platform declares is not read; a custom build tag counts as unset. Two declarations
+ * of one name that remain still raise `SurfaceUnreadable`, never one silently dropped.
  *
  * Type text is written with `go/printer`, whose output can differ between Go releases. So one run reads
  * a base and a head with one toolchain, and a diff never compares text written by two versions. The
