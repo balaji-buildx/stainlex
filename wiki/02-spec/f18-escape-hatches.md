@@ -226,3 +226,14 @@ credentials redacted.
 - **More redaction.** A redacted name in the call's own `query`, or in an object or form `body`, is
   `***`. So is a redacted query value inside an error message or a failed response's text.
 - **`readEnv`** joins the constructor names an option may not take.
+
+**Status note, 2026-11-10 (M3 task 236, deeper redaction; documented divergence).**
+- **Reference check.** The Anthropic reference SDK's `formatRequestDetails` (0.85.0, `internal/utils/log`)
+  drops the options' `headers` and redacts header values only. It redacts no `query`, `body` or message
+  text, so every redaction of those is stainlex's own addition (see the 2026-11-07 fix round 1 note).
+- **Divergence.** The walk of the options' `query` and object `body` now enters nested plain objects and
+  arrays, to 8 levels. A subtree deeper than that is written as `***` whole, so a deep credential never
+  reaches the log. Other values (dates, class instances) are kept. A redacted name in a message is also
+  matched with any of its characters percent-encoded (`api%5Fkey=`), as `redactURL` already did.
+- **Parity.** No parity case compares `log.ts` with the reference, so no row needed an entry. The
+  conformance fixtures' copies of `log.ts` are build output, regenerated, never edited.

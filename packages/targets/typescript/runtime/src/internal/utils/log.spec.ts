@@ -160,6 +160,42 @@ describe('formatRequestDetails', () => {
     expect(query.query).toEqual({ api_key: 'secret', limit: 1 });
   });
 
+  it('writes *** for a redacted name nested in a body object or array, and keeps the rest', () => {
+    const options: FinalRequestOptions = {
+      method: 'post',
+      path: '/x',
+      body: { user: { Api_Key: 'secret', name: 'n' }, items: [{ api_key: 'secret', id: 1 }, 'text', 2] },
+    };
+
+    expect(formatRequestDetails({ options }, ['api_key']).options?.body).toEqual({
+      user: { Api_Key: '***', name: 'n' },
+      items: [{ api_key: '***', id: 1 }, 'text', 2],
+    });
+    expect(options.body).toEqual({
+      user: { Api_Key: 'secret', name: 'n' },
+      items: [{ api_key: 'secret', id: 1 }, 'text', 2],
+    });
+  });
+
+  it('writes a body nested deeper than the walk goes as *** whole', () => {
+    let deep: Record<string, unknown> = { api_key: 'secret' };
+    for (let level = 0; level < 12; level++) {
+      deep = { next: deep };
+    }
+    const options: FinalRequestOptions = { method: 'post', path: '/x', body: deep };
+
+    expect(JSON.stringify(formatRequestDetails({ options }, ['api_key']).options?.body)).not.toContain(
+      'secret',
+    );
+  });
+
+  it('keeps a nested value that is not a plain object or array as it is', () => {
+    const when = new Date(0);
+    const options: FinalRequestOptions = { method: 'post', path: '/x', body: { when, n: null } };
+
+    expect(formatRequestDetails({ options }, ['api_key']).options?.body).toEqual({ when, n: null });
+  });
+
   it('writes *** for a redacted query parameter of the URL, in any case, and keeps the rest as sent', () => {
     expect(
       formatRequestDetails({ url: 'https://api.example.invalid/x?a=%5B1%5D&API_KEY=secret#top' }, ['api_key'])
@@ -174,6 +210,15 @@ describe('formatRequestDetails', () => {
         ['api_key'],
       ).message,
     ).toBe('fetch failed: https://api.example.invalid/x?api_key=***&b=1 refused');
+  });
+
+  it('writes *** for a redacted query value inside a message when the name is percent-encoded', () => {
+    expect(
+      formatRequestDetails(
+        { message: 'failed: /x?api%5Fkey=secret&API%5fKEY=s2&b=1 and /y?a=1&api_key=s3' },
+        ['api_key'],
+      ).message,
+    ).toBe('failed: /x?api%5Fkey=***&API%5fKEY=***&b=1 and /y?a=1&api_key=***');
   });
 
   it('prints retryOfRequestLogID as retryOf, and only when it is set', () => {

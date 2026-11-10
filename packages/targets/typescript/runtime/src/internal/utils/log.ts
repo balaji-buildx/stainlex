@@ -109,14 +109,25 @@ const isRedacted = (name: string, redactedNames: readonly string[]): boolean => 
   );
 };
 
-/** Name-value pairs as a record, each redacted value written as `***`. */
+/**
+ * How many levels of objects and arrays a body or query is walked. Whatever lies deeper is written as
+ * `***` whole, for a credential that deep must not reach the log.
+ */
+const maxRedactionDepth = 8;
+
+/**
+ * Name-value pairs as a record, each redacted value written as `***`, and each plain object or array
+ * a value holds redacted the same way.
+ */
 const redactPairs = (
   pairs: Iterable<[string, unknown]>,
   redactedNames: readonly string[],
+  depth = 0,
 ): Record<string, unknown> => {
   const record: Record<string, unknown> = {};
   for (const [name, value] of pairs) {
-    record[name] = isRedacted(name, redactedNames) ? redactedValue : value;
+    record[name] =
+      isRedacted(name, redactedNames) ? redactedValue : redactNested(value, redactedNames, depth);
   }
   return record;
 };
@@ -143,6 +154,24 @@ const isPlainObject = (value: unknown): value is object =>
   value !== null &&
   !Array.isArray(value) &&
   Object.getPrototypeOf(value) === Object.prototype;
+
+/**
+ * A value of a body or query with each redacted name inside it written as `***`. Plain objects and
+ * arrays are walked, to {@link maxRedactionDepth} levels; any other value is kept as it is.
+ */
+function redactNested(value: unknown, redactedNames: readonly string[], depth: number): unknown {
+  const isContainer = Array.isArray(value) || isPlainObject(value);
+  if (isContainer && depth >= maxRedactionDepth) {
+    return redactedValue;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item: unknown) => redactNested(item, redactedNames, depth + 1));
+  }
+  if (isPlainObject(value)) {
+    return redactPairs(Object.entries(value), redactedNames, depth + 1);
+  }
+  return value;
+}
 
 /** Decodes one query-string component, or gives it back as it is when it is not valid encoding. */
 const decodeQueryComponent = (component: string): string => {
@@ -189,14 +218,25 @@ export const redactURL = (url: string, redactedNames: readonly string[]): string
 /** Escapes a text for use inside a regular expression. */
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** A name as a pattern that also matches it with any of its characters percent-encoded. */
+const encodedNamePattern = (name: string): string =>
+  Array.from(name)
+    .map((character) => {
+      const code = character.charCodeAt(0);
+      const encoded = code < 128 ? `%${code.toString(16).padStart(2, '0')}` : encodeURIComponent(character);
+      return `(?:${escapeRegExp(character)}|${escapeRegExp(encoded)})`;
+    })
+    .join('');
+
 /**
  * A free text, such as an error message, with the value after each `?<name>=` or `&<name>=` of a
- * redacted name written as `***`, so a URL quoted in it shows no credential.
+ * redacted name, whether or not its characters are percent-encoded, written as `***`, so a URL quoted
+ * in it shows no credential.
  */
 const redactQueryValuesInText = (text: string, redactedNames: readonly string[]): string =>
   redactedNames.reduce(
     (redacted, name) =>
-      redacted.replace(new RegExp(`([?&]${escapeRegExp(name)}=)[^&#\\s]*`, 'gi'), `$1${redactedValue}`),
+      redacted.replace(new RegExp(`([?&]${encodedNamePattern(name)}=)[^&#\\s]*`, 'gi'), `$1${redactedValue}`),
     text,
   );
 
