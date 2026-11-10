@@ -1,9 +1,11 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { gitIdentityEnvironment } from '../constants/git-identity.constant.js';
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import { PushRejectedException } from '../exceptions/push-rejected.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
@@ -157,15 +159,79 @@ describe('GitRepositoryService writes', () => {
       expect(pushes[0]?.args.slice(-2)).toEqual(['origin', 'refs/heads/main:refs/heads/main']);
     });
 
-    it('raises GitCommandFailedException, not a rejection, for a remote that does not exist', async () => {
-      const [, clonePath] = createRemoteAndClone('missing');
-      const service = new GitRepositoryService(new RecordingProcessRunner(), gitExecutable);
+    it.each([
+      ['a remote name that is not configured', 'nowhere'],
+      ['an unreachable remote URL', 'dead'],
+    ])('tries once and raises GitCommandFailedException for %s', async (_label, remote) => {
+      const [, clonePath] = createRemoteAndClone(`failing-${remote}`);
+      git(clonePath, ['remote', 'add', 'dead', join(scratchDirectory, 'no-such-remote.git')]);
+      const runner = new RecordingProcessRunner();
+      const service = new GitRepositoryService(runner, gitExecutable);
+      let redoCount = 0;
 
       const failure = await service
-        .pushFastForward(clonePath, 'nowhere', ['main'])
+        .pushFastForward(clonePath, remote, ['main'], () => {
+          redoCount += 1;
+          return Promise.resolve();
+        })
         .catch((error: unknown) => error);
 
       expect(failure).toBeInstanceOf(GitCommandFailedException);
+      expect(failure).not.toBeInstanceOf(PushRejectedException);
+      expect(runner.requests.filter((request) => request.args.includes('push'))).toHaveLength(1);
+      expect(runner.requests.filter((request) => request.args.includes('fetch'))).toHaveLength(0);
+      expect(redoCount).toBe(0);
+    });
+  });
+
+  describe('isolation', () => {
+    it('runs every command with a pinned locale', async () => {
+      const [, clonePath] = createRemoteAndClone('locale');
+      const runner = new RecordingProcessRunner({ LC_ALL: 'de_DE.UTF-8' });
+      const service = new GitRepositoryService(runner, gitExecutable);
+
+      await service.resolveRevision(clonePath, 'main');
+      await service.pushFastForward(clonePath, 'origin', ['main']);
+
+      expect(runner.requests.length).toBeGreaterThan(1);
+      for (const request of runner.requests) {
+        expect(request.environment).toMatchObject({ LC_ALL: 'C', LANGUAGE: 'C' });
+      }
+    });
+
+    it('commits without running the repository hooks', async () => {
+      const repositoryPath = createRepository(scratchDirectory, 'hooks', 'main', [
+        ['a.txt', '1\n'],
+      ]);
+      git(repositoryPath, ['branch', 'generated']);
+      const markerPath = join(scratchDirectory, 'hook-ran');
+      const treeDirectory = join(scratchDirectory, 'hooks-tree');
+      mkdirSync(treeDirectory);
+      writeFileSync(join(treeDirectory, 'a.txt'), '2\n');
+      for (const hook of ['pre-commit', 'commit-msg', 'post-checkout', 'reference-transaction']) {
+        writeFileSync(
+          join(repositoryPath, '.git', 'hooks', hook),
+          `#!/bin/sh\necho ran >> '${markerPath.split(sep).join('/')}'\nexit 1\n`,
+        );
+      }
+      const service = new GitRepositoryService(new RecordingProcessRunner(), gitExecutable);
+
+      const commit = await service.commitTree(repositoryPath, 'generated', treeDirectory, {
+        text: 'generated',
+        trailers: [],
+      });
+
+      expect(commit).toBe(git(repositoryPath, ['rev-parse', 'generated']));
+      expect(existsSync(markerPath)).toBe(false);
+      writeFileSync(join(repositoryPath, 'a.txt'), '3\n');
+      git(repositoryPath, ['add', 'a.txt']);
+      const control = spawnSync(
+        gitExecutable,
+        ['-c', 'core.autocrlf=false', 'commit', '--quiet', '-m', 'control'],
+        { cwd: repositoryPath, env: { ...gitIdentityEnvironment }, encoding: 'utf8' },
+      );
+      expect(control.status).not.toBe(0);
+      expect(existsSync(markerPath)).toBe(true);
     });
   });
 });

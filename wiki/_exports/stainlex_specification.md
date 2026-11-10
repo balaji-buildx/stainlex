@@ -8034,6 +8034,8 @@ AST-aware merge, then a conflict pull request for a human. Custom code is never 
 
 - Three rows move here from F7 and F21, because the sources show custom code that `stainlex adopt` preserves, not generator output: `nested-deprecated-model-alias` (AN `messages/messages.ts:2521-2528`, human commit b88834fc, #706), `error-type-field` (AN `core/error.ts:22-37`, human commit 4bf637d9, #790) and `InputSchema#required` (AN `beta/messages/messages.ts:2350`, human commit 2768590e, 2025-09-15). Each passes the line-level test (R4's `git log -S` shows a human commit, not a `stainless-app[bot]` codegen commit), so none counts as generator evidence. Owner: F37, as adopt fixtures.
 
+**2026-11-11 (M6 task 555, ON-35): stainlex's own commits run without the user's git hooks.** The commit stainlex makes on its branch (the `generated` branch) is built in a scratch `git worktree`, with the repository's hooks suppressed through an empty `core.hooksPath` set in the git environment, never `--no-verify`. The generated commit must be byte-deterministic (P3), and a user hook (a pre-commit linter, a husky install) could rewrite or block it. The hooks still run on every commit the user makes. Git also runs with `LC_ALL=C`, so the push-rejection check and failure messages do not depend on the machine's locale. A team that wants its hooks on generated commits needs an opt-in, which no task has yet. No status change.
+
 <!-- source: 02-spec/f38-versioning-and-release.md -->
 
 ## F38 — Versioning, changelog and release PRs

@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 
@@ -29,11 +29,14 @@ const lineEndingOverride: readonly string[] = ['-c', 'core.autocrlf=false'];
  */
 const noSystemConfigEnvironment: Readonly<Record<string, string>> = { GIT_CONFIG_NOSYSTEM: '1' };
 
+/** Pins git's messages to English, so the stderr that is parsed or reported never depends on the machine (ON-35). */
+const stableLocaleEnvironment: Readonly<Record<string, string>> = { LC_ALL: 'C', LANGUAGE: 'C' };
+
 /** `git rev-parse --verify --quiet` exits `1`, printing nothing, when the revision does not exist. */
 const revisionMissingExitCode = 1;
 
-/** Printed by `git push` on stderr, in every locale, for a ref the remote refused or turned away. */
-const pushRejectionPattern = /[(?:remote )?rejected]/;
+/** Printed by `git push` on stderr, in the pinned locale, for a ref the remote refused or turned away. */
+const pushRejectionPattern = /\[(?:remote )?rejected\]/;
 
 /**
  * Reads a git repository: resolves revisions, finds the breaking-change baseline and writes a
@@ -170,7 +173,8 @@ export class GitRepositoryService {
    * @remarks
    * The commit is made in a scratch `git worktree`, detached at the branch's tip and removed
    * afterwards (also on failure), so the repository's own index and working tree are never read or
-   * written. The branch ref then moves with `update-ref <ref> <new> <tip>`, which fails when the
+   * written. The user's git hooks are suppressed for it through an empty `core.hooksPath` (never
+   * `--no-verify`), so the commit is the same on every machine (ON-35, P3). The branch ref then moves with `update-ref <ref> <new> <tip>`, which fails when the
    * branch moved meanwhile instead of overwriting it.
    */
   async commitTree(
@@ -182,20 +186,20 @@ export class GitRepositoryService {
     const branchRef = `refs/heads/${branch}`;
     const tip = await this.resolveRevision(repositoryPath, branchRef);
     await this.assertBranchNotCheckedOut(repositoryPath, branchRef);
-    const scratchDirectory = await mkdtemp(join(tmpdir(), 'stainlex-git-worktree-'));
+    const scratchRoot = await mkdtemp(join(tmpdir(), 'stainlex-git-worktree-'));
     try {
+      const scratchDirectory = join(scratchRoot, 'worktree');
+      const hooksOff = await this.createHooksOffEnvironment(scratchRoot);
       const addArguments = ['worktree', 'add', '--detach', scratchDirectory, tip];
-      await this.runSucceeding(repositoryPath, addArguments, {});
+      await this.runSucceeding(repositoryPath, addArguments, hooksOff);
       if (!(await this.stageTree(scratchDirectory, treeDirectory))) {
         return null;
       }
-      const commit = await this.commitStaged(scratchDirectory, message);
-      await this.runSucceeding(repositoryPath, ['update-ref', branchRef, commit, tip], {});
+      const commit = await this.commitStaged(scratchDirectory, message, hooksOff);
+      await this.runSucceeding(repositoryPath, ['update-ref', branchRef, commit, tip], hooksOff);
       return commit;
     } finally {
-      await this.runGit(repositoryPath, ['worktree', 'remove', '--force', scratchDirectory], {});
-      await rm(scratchDirectory, { recursive: true, force: true });
-      await this.runGit(repositoryPath, ['worktree', 'prune'], {});
+      await this.removeScratchWorktree(repositoryPath, scratchRoot);
     }
   }
 
@@ -207,7 +211,7 @@ export class GitRepositoryService {
    * @param branches - local branch names (no `refs/heads/`). The refspec is built here as
    *   `refs/heads/<b>:refs/heads/<b>` and nothing else is passed: no `--force`,
    *   `--force-with-lease` or `+` refspec ever (F37).
-   * @param redoStep - the caller's step to redo on a rejection, after the fetch (for example, the
+   * @param redoStep - the caller's step, called with no arguments at most `pushAttemptLimit - 1` times, each time after a rejection and the fetch (for example, the
    *   integration that produced the branches). Without one, the push alone is tried again.
    * @returns once every branch is pushed; at once when `branches` is empty.
    * @throws PushRejectedException when the remote rejects all `pushAttemptLimit` attempts.
@@ -368,20 +372,54 @@ export class GitRepositoryService {
    *
    * @param worktreeDirectory - the scratch worktree.
    * @param message - the message, whose trailers follow its text after a blank line.
+   * @param environment - variables the commit needs, such as the empty hooks path.
    * @returns the new commit.
    */
   private async commitStaged(
     worktreeDirectory: string,
     message: IGitCommitMessage,
+    environment: Readonly<Record<string, string>>,
   ): Promise<string> {
     const trailerLines = message.trailers.map((trailer) => `${trailer.key}: ${trailer.value}`);
     const fullMessage = [message.text, ...(trailerLines.length === 0 ? [] : ['', ...trailerLines])];
     await this.runSucceeding(
       worktreeDirectory,
       ['commit', '--quiet', '-m', fullMessage.join('\n')],
-      {},
+      environment,
     );
     return this.resolveRevision(worktreeDirectory, 'HEAD');
+  }
+
+  /**
+   * Creates an empty hooks directory and the environment that makes git use it as `core.hooksPath`.
+   *
+   * @param scratchRoot - the scratch directory that will hold the hooks directory.
+   * @returns the variables to run a command with, so none of the user's hooks run (ON-35).
+   */
+  private async createHooksOffEnvironment(
+    scratchRoot: string,
+  ): Promise<Readonly<Record<string, string>>> {
+    const hooksDirectory = join(scratchRoot, 'no-hooks');
+    await mkdir(hooksDirectory);
+    return {
+      GIT_CONFIG_COUNT: '1',
+      GIT_CONFIG_KEY_0: 'core.hooksPath',
+      GIT_CONFIG_VALUE_0: hooksDirectory,
+    };
+  }
+
+  /**
+   * Removes a scratch worktree and its directory, whether or not the commit succeeded.
+   *
+   * @param repositoryPath - the repository that owns the worktree.
+   * @param scratchRoot - the scratch directory holding the `worktree` directory.
+   * @returns once the directory and the repository's record of the worktree are gone.
+   */
+  private async removeScratchWorktree(repositoryPath: string, scratchRoot: string): Promise<void> {
+    const removeArguments = ['worktree', 'remove', '--force', join(scratchRoot, 'worktree')];
+    await this.runGit(repositoryPath, removeArguments, {});
+    await rm(scratchRoot, { recursive: true, force: true });
+    await this.runGit(repositoryPath, ['worktree', 'prune'], {});
   }
 
   /**
@@ -422,7 +460,12 @@ export class GitRepositoryService {
         ...gitArguments,
       ],
       cwd: repositoryPath,
-      environment: { ...noSystemConfigEnvironment, ...gitIdentityEnvironment, ...environment },
+      environment: {
+        ...noSystemConfigEnvironment,
+        ...stableLocaleEnvironment,
+        ...gitIdentityEnvironment,
+        ...environment,
+      },
       timeoutMs: gitCommandTimeoutMs,
       outputLimitChars: gitOutputLimitChars,
       isEnvironmentIsolated: true,
