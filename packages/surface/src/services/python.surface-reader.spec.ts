@@ -65,14 +65,32 @@ interface IPinnedPythonSdk {
   golden: string;
 }
 
+const anthropicSdk: IPinnedPythonSdk = {
+  cacheDirectory: 'anthropic-sdk-python-0.90.0-source',
+  golden: 'anthropic-sdk-python-0.90.0',
+};
+
 const pinnedSdks: IPinnedPythonSdk[] = [
-  { cacheDirectory: 'anthropic-sdk-python-0.90.0-source', golden: 'anthropic-sdk-python-0.90.0' },
+  anthropicSdk,
   { cacheDirectory: 'isaacus-python-12b6674c-source', golden: 'isaacus-python-12b6674c' },
 ];
 
-const isCachePresent = pinnedSdks.every((sdk) =>
-  existsSync(join(referenceCache, sdk.cacheDirectory)),
-);
+/**
+ * Finds a pinned SDK's sources in the reference cache.
+ *
+ * @param sdk - the pinned SDK.
+ * @returns the cache directory.
+ * @throws Error naming `pnpm reference:fetch` when the sources are not cached: a golden is never skipped.
+ */
+function requireCachedSdk(sdk: IPinnedPythonSdk): string {
+  const directory = join(referenceCache, sdk.cacheDirectory);
+  if (!existsSync(directory)) {
+    throw new Error(
+      `${sdk.golden} is not cached at ${directory}. Run pnpm reference:fetch ${sdk.golden} once (it needs the network); the surface reader itself never fetches.`,
+    );
+  }
+  return directory;
+}
 
 /**
  * Reads one small fixture SDK.
@@ -85,30 +103,28 @@ async function readFixture(fixture: string): Promise<IPublicSurface> {
 }
 
 describe('PythonSurfaceReader on the pinned reference SDKs', () => {
-  it.skipIf(!isCachePresent)(
-    'reads Anthropic.messages.create with keyword parameters',
-    async () => {
-      const surface = await reader.read(join(referenceCache, pinnedSdks[0]?.cacheDirectory ?? ''));
-      const create = surface.symbols.find((symbol) => symbol.path === 'Anthropic.messages.create');
+  it('reads Anthropic.messages.create with keyword parameters', async () => {
+    const surface = await reader.read(requireCachedSdk(anthropicSdk));
+    const create = surface.symbols.find((symbol) => symbol.path === 'Anthropic.messages.create');
 
-      expect(surface.target).toBe('python');
-      expect(create?.kind).toBe(SurfaceSymbolKind.method);
-      expect(create?.parameters.find((parameter) => parameter.name === 'max_tokens')).toEqual({
-        name: 'max_tokens',
-        passing: ParameterPassing.keyword,
-        isOptional: false,
-      });
-      expect(create?.parameters.find((parameter) => parameter.name === 'stream')?.isOptional).toBe(
-        true,
-      );
-      expect(create?.parameters.every((p) => p.passing === ParameterPassing.keyword)).toBe(true);
-    },
-  );
+    expect(surface.target).toBe('python');
+    expect(create?.kind).toBe(SurfaceSymbolKind.method);
+    expect(create?.parameters.find((parameter) => parameter.name === 'max_tokens')).toEqual({
+      name: 'max_tokens',
+      passing: ParameterPassing.keyword,
+      isOptional: false,
+    });
+    expect(create?.parameters.find((parameter) => parameter.name === 'stream')?.isOptional).toBe(
+      true,
+    );
+    expect(create?.parameters.every((p) => p.passing === ParameterPassing.keyword)).toBe(true);
+  });
 
-  it.skipIf(!isCachePresent).each(pinnedSdks)(
+  it.each(pinnedSdks)(
     'the canonical JSON matches the committed golden for $golden',
-    async ({ cacheDirectory, golden }) => {
-      const canonical = await reader.readCanonicalJson(join(referenceCache, cacheDirectory));
+    async (sdk) => {
+      const { golden } = sdk;
+      const canonical = await reader.readCanonicalJson(requireCachedSdk(sdk));
       const expected = readFileSync(join(fixtures, `${golden}.surface.sha256`), 'utf8').trim();
 
       expect(createHash('sha256').update(canonical).digest('hex')).toBe(expected);
@@ -240,5 +256,38 @@ describe('PythonSurfaceReader on the fixture SDKs', () => {
     await expect(readFixture('empty')).rejects.toMatchObject({
       reportedPaths: [join(fixtures, 'empty')],
     });
+  });
+
+  it.each([
+    ['missing-import', /demo\/__init__\.py:1: imports demo\.gone/],
+    ['climbing-import', /demo\/__init__\.py:1: a relative import climbs above the package root/],
+    ['stale-all', /demo\/__init__\.py: the public name ghost resolves to nothing/],
+  ])('gives Breaking/SurfaceUnreadable for %s, naming the file', async (fixture, message) => {
+    const read = readFixture(fixture);
+
+    await expect(read).rejects.toBeInstanceOf(SurfaceExtractionException);
+    await expect(read).rejects.toThrow(message);
+    await expect(read).rejects.toMatchObject({ diagnosticCode: 'Breaking/SurfaceUnreadable' });
+  });
+
+  it('shows a parameter made keyword-only, or positional-only, in the signature text', async () => {
+    const textOf = async (fixture: string): Promise<string | undefined> =>
+      (await readFixture(fixture)).symbols.find((symbol) => symbol.path === 'f')?.typeText;
+    const plain = await textOf('signature-plain');
+    const keywordOnly = await textOf('signature-keyword-only');
+    const positionalOnly = await textOf('signature-positional-only');
+
+    expect(plain).toBe('(a: int, b: int) -> None');
+    expect(keywordOnly).toBe('(a: int, *, b: int) -> None');
+    expect(positionalOnly).toBe('(a: int, b: int, /) -> None');
+  });
+
+  it('gives an overloaded parameter the keyword passing when any overload accepts its name', async () => {
+    const surface = await readFixture('signature-overloads');
+    const parameters = surface.symbols.find((symbol) => symbol.path === 'f')?.parameters;
+
+    expect(parameters).toEqual([
+      { name: 'a', passing: ParameterPassing.keyword, isOptional: false },
+    ]);
   });
 });

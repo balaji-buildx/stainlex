@@ -48,6 +48,7 @@ def callable_symbol(path, kind, defs, drops_receiver):
         for arg, section, is_defaulted in entries:
             known = merged.setdefault(arg.arg, [SECTION_PASSING[section], is_defaulted])
             known[1] = known[1] or is_defaulted
+            known[0] = "keyword" if "keyword" in (known[0], SECTION_PASSING[section]) else known[0]
     for name, known in merged.items():
         known[1] = known[1] or any(name not in {e[0].arg for e in entries} for entries in all_entries)
     texts = [signature_text(fn, entries) for fn, entries in zip(defs, all_entries)]

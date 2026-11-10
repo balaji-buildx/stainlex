@@ -33,7 +33,8 @@ class Decl:
 class Module:
     def __init__(self, package, parts, path, is_package):
         self.parts, self.is_package, self.scope, self.stars, self.all_names = parts, is_package, {}, [], None
-        relative = os.path.relpath(path, package.base).replace(os.sep, "/")
+        self.star_lines = {}
+        relative = self.file = os.path.relpath(path, package.base).replace(os.sep, "/")
         try:
             with open(path, "rb") as handle:
                 tree = ast.parse(handle.read(), filename=relative)
@@ -45,7 +46,11 @@ class Module:
     def target_parts(self, package, statement):
         if statement.level:
             base = self.parts if self.is_package else self.parts[:-1]
-            parts = base[: len(base) - (statement.level - 1)] + tuple((statement.module or "").split(".") if statement.module else ())
+            kept = len(base) - (statement.level - 1)
+            if kept < 1:
+                raise Unreadable(self.file, statement.lineno,
+                                 f"{self.file}:{statement.lineno}: a relative import climbs above the package root")
+            parts = base[:kept] + tuple((statement.module or "").split(".") if statement.module else ())
         else:
             parts = tuple(statement.module.split("."))
         return parts if parts[0] == package.name else None
@@ -60,14 +65,16 @@ class Module:
             target = self.target_parts(package, statement)
             for alias in statement.names:
                 if alias.name == "*":
-                    self.stars.append(target) if target else None
+                    if target:
+                        self.stars.append(target)
+                        self.star_lines[target] = statement.lineno
                 else:
-                    self.scope[alias.asname or alias.name] = ("from", target, alias.name, statement.module or "")
+                    self.scope[alias.asname or alias.name] = ("from", target, alias.name, statement.module or "", statement.lineno)
         elif isinstance(statement, ast.Import):
             for alias in statement.names:
                 parts = tuple(alias.name.split("."))
                 if alias.asname:
-                    self.scope[alias.asname] = ("import", parts if parts[0] == package.name else None, alias.name)
+                    self.scope[alias.asname] = ("import", parts if parts[0] == package.name else None, alias.name, statement.lineno)
         elif isinstance(statement, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
             self.bind_assignment(statement)
         elif hasattr(ast, "TypeAlias") and isinstance(statement, ast.TypeAlias):
@@ -111,13 +118,21 @@ class Package:
                 self.modules[parts] = None
         return self.modules[parts]
 
+    def require(self, importer, parts, line):
+        """Loads a module an import names, which must be in the package: a missing one is unreadable."""
+        loaded = self.load(parts)
+        if loaded is None:
+            raise Unreadable(importer.file, line,
+                             f"{importer.file}:{line}: imports {'.'.join(parts)}, which the package does not hold")
+        return loaded
+
     def public_names(self, module, seen=()):
         if module.all_names is not None:
             return module.all_names
         names = [n for n, b in module.scope.items() if not n.startswith("_") and not (b[0] in ("from", "import") and b[1] is None)]
         for source in module.stars:
-            star = self.load(source)
-            names += self.public_names(star, seen + (module.parts,)) if star and star.parts not in seen else []
+            star = self.require(module, source, module.star_lines[source])
+            names += self.public_names(star, seen + (module.parts,)) if star.parts not in seen else []
         return list(dict.fromkeys(names))
 
     def resolve(self, module, name, seen=()):
@@ -128,8 +143,8 @@ class Package:
         seen += (key,)
         if binding is None:
             for source in module.stars:
-                star = self.load(source)
-                if star and name in self.public_names(star):
+                star = self.require(module, source, module.star_lines[source])
+                if name in self.public_names(star):
                     return self.resolve(star, name, seen)
             submodule = self.load(module.parts + (name,)) if module.is_package else None
             return Decl("module", submodule, name) if submodule else None
@@ -140,16 +155,18 @@ class Package:
         if binding[0] == "from":
             return self.resolve_import(module, binding, seen)
         if binding[0] == "import":
-            target = self.load(binding[1]) if binding[1] else None
-            return Decl("module", target, name) if target else Decl("external", module, binding[2])
+            if binding[1] is None:
+                return Decl("external", module, binding[2])
+            return Decl("module", self.require(module, binding[1], binding[3]), name)
         return self.resolve_assignment(module, name, binding, seen)
 
     def resolve_import(self, module, binding, seen):
-        _, target_parts, original, module_text = binding
+        _, target_parts, original, module_text, line = binding
         if target_parts is None:
             return Decl("external", module, f"{module_text}.{original}")
-        target = self.load(target_parts)
-        if target is not module and original in target.scope or any(original in self.public_names(self.load(s)) for s in target.stars if self.load(s)):
+        target = self.require(module, target_parts, line)
+        in_stars = any(original in self.public_names(self.require(target, s, target.star_lines[s])) for s in target.stars)
+        if (target is not module and original in target.scope) or in_stars:
             return self.resolve(target, original, seen)
         submodule = self.load(target_parts + (original,))
         return Decl("module", submodule, original) if submodule else None

@@ -56,7 +56,7 @@ def walk_exports(package, module, prefix, stack, found):
     for name in package.public_names(module):
         decl = package.resolve(module, name)
         if decl is None:
-            continue
+            raise Unreadable(module.file, 0, f"{module.file}: the public name {name} resolves to nothing the package holds")
         found.append((prefix + name, decl))
         if decl.kind == "module" and decl.module.parts not in stack:
             walk_exports(package, decl.module, f"{prefix}{name}.", stack + (decl.module.parts,), found)

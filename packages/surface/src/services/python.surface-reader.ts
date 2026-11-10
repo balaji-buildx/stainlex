@@ -35,7 +35,9 @@ function parseFailure(stderr: string): ISurfaceScriptFailure | undefined {
   try {
     // The `any` from `JSON.parse` is checked below: a line that is not a report has no string message.
     const failure = JSON.parse(lastLine) as ISurfaceScriptFailure;
-    return typeof failure.message === 'string' ? failure : undefined;
+    return typeof failure.message === 'string' && typeof failure.path === 'string'
+      ? failure
+      : undefined;
   } catch {
     return undefined;
   }
@@ -52,6 +54,11 @@ function parseFailure(stderr: string): ISurfaceScriptFailure | undefined {
  * root (`types.Message`), members `#`-joined (`types.Message#role`), and a declaration several
  * names reach is listed once under the same alias rule as every reader (see {@link IPublicSurface}).
  * Python 3.9 or newer is needed.
+ *
+ * The type text is written with `ast.unparse`, whose output can differ between Python minors. So one run
+ * reads a base and a head with one interpreter (the one {@link IToolchain} resolves), and a diff never
+ * compares text written by two versions; the committed golden hashes are valid only for the interpreter
+ * that wrote them.
  */
 export class PythonSurfaceReader implements ISurfaceReader {
   readonly target = 'python';
