@@ -52,6 +52,7 @@ describe('surface extractor: exports', () => {
       'Client',
       'Client.ClientRequestOptions',
       'Client.Item',
+      'Client.ItemPage',
       'Client.Items',
       'Client.Items.Item',
       'Client.Items.ItemRetrieveParams',
@@ -82,8 +83,22 @@ describe('surface extractor: exports', () => {
     });
   });
 
+  it('follows a type alias that only renames another type declaration to that declaration', () => {
+    expect(exportAt('Client.ClientRequestOptions')).toMatchObject({
+      declaredName: 'RequestOptions',
+      kinds: [SurfaceSymbolKind.typeAlias],
+    });
+    expect(exportAt('Client.ClientRequestOptions').members.map((member) => member.name)).toEqual([
+      'signal',
+      'timeout',
+    ]);
+    expect(exportAt('Client.ItemPage')).toMatchObject({
+      declaredName: 'ItemPage',
+      type: { text: 'Page<Item>' },
+    });
+  });
+
   it('gives a type alias its aliased type and a function its signatures', () => {
-    expect(exportAt('Client.ClientRequestOptions').type?.text).toBe('RequestOptions');
     expect(exportAt('toFile').signatures).toEqual([
       {
         parameters: [

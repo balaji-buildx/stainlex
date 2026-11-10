@@ -57,6 +57,40 @@ function resolveAlias(checker: ts.TypeChecker, symbol: ts.Symbol): ts.Symbol {
 }
 
 /**
+ * Follows a type alias that only renames another type declaration (`export type Message =
+ * API.Message`) to that declaration, so it reads the same as a re-export of it (`export { type Message
+ * }`): the two forms are one surface. An alias with type parameters or type arguments, or one that
+ * names a class or any other value, is kept as written, since following it would hide a difference.
+ *
+ * @param checker - the program's type checker.
+ * @param symbol - a resolved export symbol.
+ * @param followed - the aliases followed so far, which end a (malformed) cycle.
+ * @returns the renamed declaration's symbol, or `symbol` itself.
+ */
+function resolveRenamingAlias(
+  checker: ts.TypeChecker,
+  symbol: ts.Symbol,
+  followed: ReadonlySet<ts.Symbol> = new Set(),
+): ts.Symbol {
+  const declaration = symbol.declarations?.find(ts.isTypeAliasDeclaration);
+  const renamed =
+    declaration?.typeParameters === undefined &&
+    declaration !== undefined &&
+    ts.isTypeReferenceNode(declaration.type) &&
+    declaration.type.typeArguments === undefined
+      ? checker.getSymbolAtLocation(declaration.type.typeName)
+      : undefined;
+  const target = renamed === undefined ? undefined : resolveAlias(checker, renamed);
+  const isTypeOnly =
+    target !== undefined &&
+    (target.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias)) !== 0 &&
+    (target.flags & ts.SymbolFlags.Value) === 0;
+  return isTypeOnly && !followed.has(target)
+    ? resolveRenamingAlias(checker, target, new Set([...followed, symbol]))
+    : symbol;
+}
+
+/**
  * Lists a namespace's exports. A class merged with a namespace carries its static members among the
  * same exports, so only a symbol declared directly in a namespace body counts.
  *
@@ -107,7 +141,7 @@ class ExportWalker {
    */
   walk(symbols: readonly ts.Symbol[], prefix: string): void {
     for (const symbol of sortByName(symbols)) {
-      const target = resolveAlias(this.checker, symbol);
+      const target = resolveRenamingAlias(this.checker, resolveAlias(this.checker, symbol));
       const path = prefix === '' ? symbol.name : `${prefix}.${symbol.name}`;
       let declaration = this.described.get(target);
       if (declaration === undefined) {

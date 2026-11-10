@@ -66,6 +66,7 @@ export declare namespace Client {
     export import Page = Pagination.Page;
     export { Items as Items, Items as ItemsResource, type Item as Item };
     export type ClientRequestOptions = RequestOptions;
+    export type ItemPage = Pagination.Page<Item>;
 }
 
 export declare function toFile(value: string | Blob, name?: string): Promise<File>;
