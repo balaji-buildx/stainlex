@@ -139,13 +139,31 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
       - run: pnpm build
-      # TASK 212 PLACEHOLDER: `f34-acceptance-5` (in the `rest` shard) runs `pnpm install --offline` in
-      # a fresh clone of the generated SDK, so it needs a pre-seeded pnpm store. Task 212 adds the seed
-      # step here, with an `if:` for the `rest` shard, and the precondition hint in the spec. Until it
-      # lands that one test is expected to fail in this shard.
+      # `f34-acceptance-5` (in the `rest` shard) runs `bash scripts/bootstrap` with pnpm offline in a fresh
+      # clone of the generated SDK. Offline, pnpm reads its registry metadata cache as well as the store,
+      # so `tools/seed-sdk-store.mjs` installs the readme fixture's SDK once, online, into a store and
+      # cache directory that CI caches. The same two variables point the e2e step at them. They are set
+      # on these steps only: the workspace install above keeps pnpm's default store (and its cache).
+      - name: Restore the SDK seed cache
+        if: matrix.shard.name == 'rest'
+        id: sdk-seed-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/sdk-seed
+          key: sdk-seed-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'packages/artefacts/src/constants/sdk-dev-dependencies.constant.ts') }}
+      - name: Seed the pnpm store
+        if: matrix.shard.name == 'rest' && steps.sdk-seed-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: node tools/seed-sdk-store.mjs
+        env:
+          pnpm_config_store_dir: ${{ runner.temp }}/sdk-seed/store
+          pnpm_config_cache_dir: ${{ runner.temp }}/sdk-seed/cache
       - name: Run e2e specs
         shell: bash
         run: pnpm test:e2e ${{ matrix.shard.files }}
+        env:
+          pnpm_config_store_dir: ${{ runner.temp }}/sdk-seed/store
+          pnpm_config_cache_dir: ${{ runner.temp }}/sdk-seed/cache
 
   # ---------------------------------------------------------------------------
   # Final - one required check.

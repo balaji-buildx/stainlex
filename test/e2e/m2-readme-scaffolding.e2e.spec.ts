@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import type { IChildProcessOutcome } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { withOfflineSeedHint } from '../support/offline-install-hint.mjs';
 import { replaceOnce } from '../support/replace-once.mjs';
 import {
   cloneSdkRepository,
@@ -214,7 +215,7 @@ describe('M2c task 134: F34 acceptance on the readme fixture (Gate M2-Q33)', () 
   });
 
   it('f34-acceptance-5: a fresh clone bootstraps from the local pnpm store, then scripts/lint and scripts/test pass (M2-Q33)', () => {
-    expect(bootstrap.exitCode, bootstrap.output).toBe(0);
+    expect(bootstrap.exitCode, withOfflineSeedHint(bootstrap.output)).toBe(0);
     // Installed into the clone itself, not linked to stainlex's installation.
     expect(lstatSync(join(clonePath, 'node_modules')).isSymbolicLink()).toBe(false);
     expect(existsSync(join(clonePath, 'node_modules/.bin'))).toBe(true);
