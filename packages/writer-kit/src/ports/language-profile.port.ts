@@ -9,6 +9,7 @@ import type {
   ResponseKind,
 } from '@stainlex/sdk-model';
 
+import type { IArtefactSupport } from '../interfaces/i-artefact-support.js';
 import type { IRenderedArgument } from '../interfaces/i-rendered-argument.js';
 import type { IWrittenResource } from '../interfaces/i-written-resource.js';
 
@@ -26,6 +27,12 @@ export interface ILanguageProfile {
   readonly target: string;
   /** The source file that holds the methods declared on the client itself, e.g. `src/resources/top-level.ts`. */
   readonly clientMethodsFilePath: string;
+  /**
+   * The artefacts this target is given, and who writes the rest: an artefact the profile does not
+   * provide is not written, and core raises one Warning for it (ruling ON-25), so no output carries
+   * another language's text (P2).
+   */
+  readonly artefactSupport: IArtefactSupport;
   /**
    * Names a member reached through the client: a resource's property or a method, e.g.
    * `client.accounts.create`.

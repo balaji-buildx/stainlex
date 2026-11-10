@@ -8,13 +8,15 @@ import {
   type IDiagnostic,
 } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
-import type {
-  IOutputFile,
-  ITargetWarning,
-  ITargetWriter,
-  IUnwritableShape,
+import {
+  ArtefactKind,
+  type IOutputFile,
+  type ITargetWarning,
+  type ITargetWriter,
+  type IUnwritableShape,
 } from '@stainlex/writer-kit';
 
+import { artefactNames } from '../constants/artefact-names.constant.js';
 import { MissingOutputPathException } from '../exceptions/missing-output-path.exception.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
 import type { ISelectedTarget } from '../interfaces/i-selected-target.js';
@@ -259,11 +261,10 @@ export class TargetBuildService {
       generatorVersion: this.parts.generatorVersion,
     });
     const mockSpecFile = artefactsModule.mockSpecFileService.build(inputs.spec);
-    const artefactFiles = this.buildArtefactFiles(artefactsModule, inputs, collector);
+    const artefactFiles = this.buildArtefactFiles(selectedTarget, inputs, mockSpecFile, collector);
     const prepared = await outputFileWriterService.prepare(outputPath, [
       ...sourceFiles,
       ...artefactFiles,
-      mockSpecFile,
     ]);
     const checksPassed = await this.parts.targetCheckService
       .check(
@@ -321,15 +322,42 @@ export class TargetBuildService {
   }
 
   /**
-   * Builds the files beside the target's source: README, `api.md`, `.stats.yml`, `LICENSE`, the
-   * organisation files (`CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`), when `node_migration`
-   * is set `MIGRATION.md`, and, when `codeflow.detect_breaking_changes` is on, the breaking-change
-   * workflow and script.
+   * Raises one `Unsupported/BehaviourNotWritten` Warning per artefact the writer's language profile
+   * does not provide, so a skipped artefact is never silent (ruling ON-25).
    *
-   * @param artefactsModule - the artefacts built from the target writer's language profile, so
+   * @param writer - the target's writer.
+   * @param collector - receives the Warnings, in `ArtefactKind` order.
+   */
+  private reportUnwrittenArtefacts(writer: ITargetWriter, collector: DiagnosticCollector): void {
+    const { target, languageProfile } = writer;
+    const { writtenArtefacts, owner } = languageProfile.artefactSupport;
+    for (const kind of Object.values(ArtefactKind)) {
+      if (!writtenArtefacts.includes(kind)) {
+        collector.add({
+          code: 'Unsupported/BehaviourNotWritten',
+          severity: DiagnosticSeverity.warning,
+          message: `The ${target} target does not write ${artefactNames[kind]} yet (${owner}), so its output has none.`,
+          location: { spec: null, config: null, surface: null },
+          target,
+          fix: null,
+        });
+      }
+    }
+  }
+
+  /**
+   * Builds the files beside the target's source that its language profile provides: README,
+   * `api.md`, `.stats.yml`, `LICENSE`, the organisation files (`CONTRIBUTING.md`, `SECURITY.md`,
+   * `CODEOWNERS`), `MIGRATION.md` when `node_migration` is set, the breaking-change workflow and
+   * script when `codeflow.detect_breaking_changes` is on, and the mock's spec. Each one the
+   * profile does not provide is not built and is reported (`reportUnwrittenArtefacts`).
+   *
+   * @param selectedTarget - the writer and the artefacts built from its language profile, so
    *   every target gets them alike, each in its own language.
    * @param inputs - the SDK model and the config.
-   * @param collector - receives the breaking-change workflow's `Config/NotYetHonoured` Warning.
+   * @param mockSpecFile - `scripts/mock-spec.json`, already built for the check's mock server.
+   * @param collector - receives a Warning per artefact not built, and the breaking-change
+   *   workflow's `Config/NotYetHonoured` Warning.
    * @remarks
    * The artefacts read the SDK model alone: the package name, from
    * `targets.<target>.package_name`, which config validation requires of an enabled target (D21)
@@ -337,28 +365,38 @@ export class TargetBuildService {
    * (`package.json` and the rest for TypeScript) are the writer's own, from its `write`.
    */
   private buildArtefactFiles(
-    artefactsModule: IArtefactsModule,
+    selectedTarget: ISelectedTarget,
     inputs: ITargetBuildInputs,
+    mockSpecFile: IOutputFile,
     collector: DiagnosticCollector,
   ): readonly IOutputFile[] {
-    const {
-      apiMdFileService,
-      breakingChangeWorkflowService,
-      organisationFilesService,
-      licenseFileService,
-      migrationFileService,
-      readmeFileService,
-      statsFileService,
-    } = artefactsModule;
-    const migrationFile = migrationFileService.build(inputs.model, inputs.config);
-    return [
-      ...organisationFilesService.build(inputs.model, inputs.config),
-      licenseFileService.build(inputs.model),
-      ...(migrationFile === null ? [] : [migrationFile]),
-      readmeFileService.build(inputs.model),
-      apiMdFileService.build(inputs.model),
-      statsFileService.build(inputs.model),
-      ...breakingChangeWorkflowService.build(inputs.model, inputs.config, collector),
-    ];
+    const { writer, artefactsModule } = selectedTarget;
+    const { model, config } = inputs;
+    const builders: Readonly<Record<ArtefactKind, () => readonly IOutputFile[]>> = {
+      [ArtefactKind.organisationFiles]: () =>
+        artefactsModule.organisationFilesService.build(model, config),
+      [ArtefactKind.license]: () => [artefactsModule.licenseFileService.build(model)],
+      [ArtefactKind.migrationGuide]: () => this.buildMigrationFile(artefactsModule, inputs),
+      [ArtefactKind.readme]: () => [artefactsModule.readmeFileService.build(model)],
+      [ArtefactKind.apiMd]: () => [artefactsModule.apiMdFileService.build(model)],
+      [ArtefactKind.stats]: () => [artefactsModule.statsFileService.build(model)],
+      [ArtefactKind.breakingChangeWorkflow]: () =>
+        artefactsModule.breakingChangeWorkflowService.build(model, config, collector),
+      [ArtefactKind.mockSpec]: () => [mockSpecFile],
+    };
+    this.reportUnwrittenArtefacts(writer, collector);
+    const { writtenArtefacts } = writer.languageProfile.artefactSupport;
+    return Object.values(ArtefactKind)
+      .filter((kind) => writtenArtefacts.includes(kind))
+      .flatMap((kind) => builders[kind]());
+  }
+
+  /** `MIGRATION.md`, only when `node_migration` is set. */
+  private buildMigrationFile(
+    artefactsModule: IArtefactsModule,
+    inputs: ITargetBuildInputs,
+  ): readonly IOutputFile[] {
+    const migrationFile = artefactsModule.migrationFileService.build(inputs.model, inputs.config);
+    return migrationFile === null ? [] : [migrationFile];
   }
 }

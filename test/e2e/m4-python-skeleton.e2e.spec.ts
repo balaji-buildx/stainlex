@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -10,7 +10,13 @@ import {
 } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { repositoryRoot, resolveSuiteScratchRoot, runTool, testTimeoutMs } from './e2e-support.js';
+import {
+  listFiles,
+  repositoryRoot,
+  resolveSuiteScratchRoot,
+  runTool,
+  testTimeoutMs,
+} from './e2e-support.js';
 import { scenariosDirectory } from '../../packages/conformance/src/index.js';
 import {
   planPythonSeed,
@@ -148,5 +154,19 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
       'driver.py',
       'name-map.json',
     ]);
+  });
+
+  it('writes no TypeScript text: only the language-neutral artefacts beside the Python source', () => {
+    const sdkRoot = join(scratchRoot, 'conformance', '.fixtures', 'client-core', 'sdk');
+    const paths = listFiles(sdkRoot);
+    expect(paths.filter((path) => !path.startsWith('src/'))).toEqual([
+      '.stats.yml',
+      'LICENSE',
+      'pyproject.toml',
+    ]);
+    const typeScriptText = /TypeScript|npm install|yarn|import .* from '/;
+    for (const path of paths) {
+      expect(readFileSync(join(sdkRoot, path), 'utf8'), path).not.toMatch(typeScriptText);
+    }
   });
 });

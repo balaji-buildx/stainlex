@@ -69,6 +69,7 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'ReadmeExample/EndpointNotConfigured', allowedSeverities: [DiagnosticSeverity.error], owner: 'F34' },
   { code: 'Unsupported/NotYetWritten', allowedSeverities: [DiagnosticSeverity.error], owner: 'F20' },
   { code: 'Unsupported/ConstantNotEmitted', allowedSeverities: [DiagnosticSeverity.note], owner: 'F7' },
+  { code: 'Unsupported/BehaviourNotWritten', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F20' },
   { code: 'Method/RequestBodyWithoutContent', allowedSeverities: [DiagnosticSeverity.error], owner: 'F6' },
   { code: 'Response/OnlyDefaultResponse', allowedSeverities: [DiagnosticSeverity.error], owner: 'F6' },
   { code: 'Parameter/StyleNotHonoured', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F19' },

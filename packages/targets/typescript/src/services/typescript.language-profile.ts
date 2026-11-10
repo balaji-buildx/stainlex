@@ -9,7 +9,7 @@ import {
   type IWebhookUnwrapMethodModel,
   type ResponseKind,
 } from '@stainlex/sdk-model';
-import type { ILanguageProfile } from '@stainlex/writer-kit';
+import { ArtefactKind, type IArtefactSupport, type ILanguageProfile } from '@stainlex/writer-kit';
 
 import {
   clientMemberNames,
@@ -40,6 +40,12 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
   readonly target = typescriptTarget;
 
   readonly clientMethodsFilePath = topLevelFilePath;
+
+  /** Every artefact: each is written in TypeScript's shape (F34). */
+  readonly artefactSupport: IArtefactSupport = {
+    writtenArtefacts: Object.values(ArtefactKind),
+    owner: 'F34',
+  };
 
   /**
    * @param typeScriptNamingService - cases every name the way the writer does.

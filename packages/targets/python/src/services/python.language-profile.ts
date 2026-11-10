@@ -8,6 +8,8 @@ import type {
   ModelNamingService,
 } from '@stainlex/sdk-model';
 import {
+  ArtefactKind,
+  type IArtefactSupport,
   type ILanguageProfile,
   type IRenderedArgument,
   type IWrittenResource,
@@ -35,6 +37,21 @@ export class PythonLanguageProfile implements ILanguageProfile {
   readonly target = pythonTarget;
 
   readonly clientMethodsFilePath = '_client.py';
+
+  /**
+   * The language-neutral artefacts, `LICENSE` and `.stats.yml`, and the breaking-change workflow,
+   * whose service writes Python's own check (F41). The README, `api.md`, the organisation files, the
+   * migration guide and the mock spec are written in TypeScript's shape today, so Python gets them
+   * from M5 (F22). Each one skipped raises a Warning (ON-25).
+   */
+  readonly artefactSupport: IArtefactSupport = {
+    writtenArtefacts: [
+      ArtefactKind.license,
+      ArtefactKind.stats,
+      ArtefactKind.breakingChangeWorkflow,
+    ],
+    owner: 'F22 (M5)',
+  };
 
   readonly codeFenceLanguage = 'python';
 

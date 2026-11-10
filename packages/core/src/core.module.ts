@@ -11,7 +11,7 @@ import {
 import { createConformanceModule, defaultConformanceDirectories } from '@stainlex/conformance';
 import { createDiagnosticsModule, type IDiagnosticsModule } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
-import { createSdkModelModule, type ModelNamingService } from '@stainlex/sdk-model';
+import { createSdkModelModule } from '@stainlex/sdk-model';
 import { createSourcePositionsModule, YamlEditService } from '@stainlex/source-positions';
 import { createWriterKitModule, type ITargetWriter } from '@stainlex/writer-kit';
 
@@ -22,8 +22,6 @@ import { checkCommandTimeoutMs } from './constants/check-command-timeout.constan
 import { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
 import { watchDebounceMs } from './constants/watch-debounce.constant.js';
 import type { IBuildRequest } from './interfaces/i-build-request.js';
-import type { IBuildParts } from './interfaces/i-build-parts.js';
-import type { IBuildSourceParts } from './interfaces/i-build-source-parts.js';
 import type { IConformanceReport } from './interfaces/i-conformance-report.js';
 import type { IConformanceRunnerParts } from './interfaces/i-conformance-runner-parts.js';
 import type { IConformanceWiring } from './interfaces/i-conformance-wiring.js';
@@ -209,53 +207,6 @@ function createProcessControls(
       childProcessService.killAllNow();
     },
   };
-}
-
-/**
- * Wires the pipeline runner and the source stages it runs first.
- *
- * @param sourceParts - the config and openapi modules and the version.
- * @param buildParts - the collector factory, the SDK-model builder and the target builds.
- * @param workspaceRelativePathService - builds each run's path scope; shared with the workspace
- *   commands.
- * @param writers - the registered writers: their targets are the shipped ones, and each reserves
- *   type names in its own idiom.
- * @returns the build service.
- */
-function createBuildService(
-  sourceParts: Omit<
-    IBuildSourceParts,
-    | 'workspaceRelativePathService'
-    | 'buildInputService'
-    | 'shippedTargets'
-    | 'reservedTypeNamesByTarget'
-  >,
-  buildParts: Pick<
-    IBuildParts,
-    'diagnosticsModule' | 'sdkModelBuilderService' | 'targetBuildService'
-  >,
-  workspaceRelativePathService: WorkspaceRelativePathService,
-  writers: readonly ITargetWriter[],
-): BuildService {
-  const buildInputService = new BuildInputService();
-  return new BuildService({
-    ...buildParts,
-    buildSourceService: new BuildSourceService({
-      ...sourceParts,
-      shippedTargets: writers.map((writer) => writer.target),
-      reservedTypeNamesByTarget: new Map(
-        writers.map((writer) => [writer.target, writer.reservedTypeNames]),
-      ),
-      workspaceRelativePathService,
-      buildInputService,
-    }),
-    workspaceRelativePathService,
-    buildOutcomeService: new BuildOutcomeService(
-      buildParts.diagnosticsModule,
-      workspaceRelativePathService,
-    ),
-    buildInputService,
-  });
 }
 
 /**

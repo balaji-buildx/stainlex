@@ -3,6 +3,7 @@ export { initialSdkVersion } from './constants/initial-sdk-version.constant.js';
 export { packageManagerCommands } from './constants/package-manager-commands.constant.js';
 export { readmeUnitDirectory } from './constants/readme-unit-directory.constant.js';
 export { requirePackageName } from './constants/target-package.constant.js';
+export { ArtefactKind } from './enums/artefact-kind.enum.js';
 export { ConformanceCallShape } from './enums/conformance-call-shape.enum.js';
 export { TargetCheckStep } from './enums/target-check-step.enum.js';
 export { TargetReleaseState } from './enums/target-release-state.enum.js';
@@ -17,6 +18,7 @@ export { UnwritableSdkModelException } from './exceptions/unwritable-sdk-model.e
 export type { ICheckConfigContext } from './interfaces/i-check-config-context.js';
 export type { IChildProcessOutcome } from './interfaces/i-child-process-outcome.js';
 export type { IChildProcessRequest } from './interfaces/i-child-process-request.js';
+export type { IArtefactSupport } from './interfaces/i-artefact-support.js';
 export type { IConformanceMethodName } from './interfaces/i-conformance-method-name.js';
 export type { IConformanceNameMap } from './interfaces/i-conformance-name-map.js';
 export type { IConformanceNamePair } from './interfaces/i-conformance-name-pair.js';

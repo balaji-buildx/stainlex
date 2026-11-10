@@ -120,7 +120,11 @@ export class TargetCheckService {
         collector,
       );
     }
-    if (request.isTestStepSkipped) {
+    // A writer with no test command has nothing to run against a mock, and may write no mock spec.
+    const hasTestCommand = request.selectedTarget.writer.checkCommands.some(
+      ({ step }) => step === TargetCheckStep.test,
+    );
+    if (request.isTestStepSkipped || !hasTestCommand) {
       return true;
     }
     const mockServerHandle = await mockServer.start(
