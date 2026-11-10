@@ -1,10 +1,16 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
-import { createSdkModelModule, type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
+import {
+  createSdkModelModule,
+  type ISdkModel,
+  type ISdkModelSource,
+  ModelNamingService,
+} from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
@@ -17,6 +23,11 @@ const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocum
 const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
   openapiModule,
   configModule,
+);
+
+/** The acme M0 fixture, which the package-files and artefacts specs build their model from. */
+const acmeFixtureDirectory = fileURLToPath(
+  new URL('../../../../../test/fixtures/acme/m0/', import.meta.url),
 );
 
 /**
@@ -55,6 +66,38 @@ export async function buildModel(
   const directory = mkdtempSync(join(parentDirectory, 'input-'));
   writeFileSync(join(directory, 'openapi.yml'), specYaml);
   writeFileSync(join(directory, 'stainless.yml'), configYaml);
+  return loadModel(directory, {
+    extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+    reservedTypeNames: ['Array', 'Record'],
+  });
+}
+
+/**
+ * Builds the SDK model of the acme M0 fixture (`test/fixtures/acme/m0`) through the real pipeline,
+ * with no target's extensions scanned and no reserved type names, as the artefacts specs build it.
+ *
+ * @returns the fixture's SDK model.
+ * @throws Error when the fixture does not load.
+ */
+export function buildAcmeFixtureModel(): Promise<ISdkModel> {
+  return loadModel(acmeFixtureDirectory, {
+    extensionScanTargets: { enabledTargets: [], generatedTargets: [] },
+    reservedTypeNames: [],
+  });
+}
+
+/**
+ * Loads `openapi.yml` and `stainless.yml` from a directory and builds their SDK model.
+ *
+ * @param directory - the directory holding both files.
+ * @param scope - the targets whose extensions are scanned and the type names reserved.
+ * @returns the SDK model.
+ * @throws Error when the spec or the config does not load.
+ */
+async function loadModel(
+  directory: string,
+  scope: Pick<ISdkModelSource, 'extensionScanTargets' | 'reservedTypeNames'>,
+): Promise<ISdkModel> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
     join(directory, 'stainless.yml'),
@@ -80,8 +123,7 @@ export async function buildModel(
       configDocument,
       config,
       editions: configModule.editionService.resolve(config, collector, configDocument.positions),
-      extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
-      reservedTypeNames: ['Array', 'Record'],
+      ...scope,
     },
     collector,
   );

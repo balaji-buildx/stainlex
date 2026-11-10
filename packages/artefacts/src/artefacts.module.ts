@@ -16,14 +16,12 @@ import { ReadmeSectionService } from './services/readme-section.service.js';
 import { ReadmeSnippetService } from './services/readme-snippet.service.js';
 import { ReadmeStreamingUploadSectionService } from './services/readme-streaming-upload-section.service.js';
 import { StatsFileService } from './services/stats-file.service.js';
-import { TypeScriptExportsMapService } from './services/typescript-exports-map.service.js';
-import { TypeScriptPackageFilesService } from './services/typescript-package-files.service.js';
 
 /**
  * Wires the artefacts package: constructs its services and hands them to the composition root.
  *
- * @param languageProfile - the writer's language profile, so the README, `api.md` and the package
- *   files name, quote, stream, lay out and comment exactly as the writer does.
+ * @param languageProfile - the writer's language profile, so the README and `api.md` name, quote,
+ *   stream and lay out exactly as the writer does, and name the writer's own package.
  * @param specPointerService - reads the pointers the mock spec file follows.
  * @returns the services that write the files beside an SDK's source. All are stateless, so one
  *   instance serves the whole run.
@@ -37,10 +35,6 @@ export function createArtefactsModule(
 ): IArtefactsModule {
   const readmeExampleCallService = new ReadmeExampleCallService(languageProfile);
   const readmeSnippetService = new ReadmeSnippetService(languageProfile);
-  const typeScriptPackageFilesService = new TypeScriptPackageFilesService(
-    languageProfile,
-    new TypeScriptExportsMapService(),
-  );
   // api.md: reads the writer's own layout, so its links and names match the files written.
   const apiMdFileService = new ApiMdFileService(
     languageProfile,
@@ -49,10 +43,10 @@ export function createArtefactsModule(
   return {
     apiMdFileService,
     licenseFileService: new LicenseFileService(),
-    migrationFileService: new MigrationFileService(typeScriptPackageFilesService),
+    migrationFileService: new MigrationFileService(languageProfile),
     mockSpecFileService: new MockSpecFileService(specPointerService),
     organisationFilesService: new OrganisationFilesService(),
-    readmeBlockUnitService: new ReadmeBlockUnitService(typeScriptPackageFilesService),
+    readmeBlockUnitService: new ReadmeBlockUnitService(languageProfile),
     readmeExampleCallService,
     readmeFileService: new ReadmeFileService(
       readmeExampleCallService,
@@ -65,9 +59,8 @@ export function createArtefactsModule(
         ),
         advanced: new ReadmeAdvancedSectionService(readmeSnippetService),
       },
-      typeScriptPackageFilesService,
+      languageProfile,
     ),
     statsFileService: new StatsFileService(),
-    typeScriptPackageFilesService,
   };
 }

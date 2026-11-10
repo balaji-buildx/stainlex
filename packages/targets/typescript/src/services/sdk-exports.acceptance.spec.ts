@@ -10,12 +10,10 @@ import {
   buildModel,
   typeScriptWriter,
   writeFiles,
-} from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
-import { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
-import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
+} from '../test-support/sdk-pipeline.spec-support.js';
 
 /** The repository root, whose installation stands in for a generated SDK's own `node_modules`. */
-const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
+const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 
 /** The conformance fixtures, whose `pagination` and `websocket` SDKs these tests build. */
 const fixturesDirectory = join(repositoryRoot, 'packages/conformance/fixtures');
@@ -99,16 +97,9 @@ async function buildFixtureSdk(fixtureName: string, packageName: string): Promis
     readFileSync(join(fixtureDirectory, 'openapi.yml'), 'utf8'),
     readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8'),
   );
-  const sourceFiles = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
-  const packageFiles = new TypeScriptPackageFilesService(
-    typeScriptWriter.languageProfile,
-    new TypeScriptExportsMapService(),
-  ).build(
-    model,
-    sourceFiles.map(({ path }) => path),
-  );
+  const sdkFiles = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
   const sdkPath = mkdtempSync(join(temporaryDirectory, 'sdk-'));
-  writeFiles(sdkPath, [...sourceFiles, ...packageFiles]);
+  writeFiles(sdkPath, sdkFiles);
   linkDirectory(join(repositoryRoot, 'node_modules'), join(sdkPath, 'node_modules'));
   return { sdkPath, packageName, build: runCommand('bash', ['scripts/build-all'], sdkPath) };
 }

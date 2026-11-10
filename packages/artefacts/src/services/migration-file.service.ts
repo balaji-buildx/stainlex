@@ -1,8 +1,8 @@
-import type { IStainlessConfig } from '@stainlex/config';
+import type { INodeMigrationConfig, IStainlessConfig } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
-import type { IOutputFile } from '@stainlex/writer-kit';
+import { type ILanguageProfile, type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
 
-import type { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
+import { nodeMigrationTarget } from '../constants/node-migration-target.constant.js';
 
 /**
  * Writes `MIGRATION.md`, the guide for moving from the deprecated `node` target to `typescript`,
@@ -17,9 +17,10 @@ import type { TypeScriptPackageFilesService } from './typescript-package-files.s
  */
 export class MigrationFileService {
   /**
-   * @param typeScriptPackageFilesService - supplies the npm package name the guide names.
+   * @param languageProfile - the writer's profile: the guide is written only for the target
+   *   `node_migration` belongs to, and names that target's package.
    */
-  constructor(private readonly typeScriptPackageFilesService: TypeScriptPackageFilesService) {}
+  constructor(private readonly languageProfile: ILanguageProfile) {}
 
   /**
    * Builds the guide.
@@ -27,17 +28,18 @@ export class MigrationFileService {
    * @param model - the SDK model, for the package name.
    * @param config - the validated config, for `node_migration`.
    * @returns `MIGRATION.md`, or `null` when `node_migration` holds no version (a blank one counts
-   *   as none), because inventing a version would be inventing a fact.
+   *   as none), because inventing a version would be inventing a fact, and for any target but
+   *   the one whose options hold `node_migration`.
    * @throws MissingPackageNameException when the model names no TypeScript package.
    */
   build(model: ISdkModel, config: IStainlessConfig): IOutputFile | null {
-    const migration = config.targets?.typescript?.options?.node_migration;
+    const migration = this.findNodeMigration(config);
     const previousVersion = this.readText(migration?.previous_version);
     const migratedVersion = this.readText(migration?.migrated_version);
     if (previousVersion === null && migratedVersion === null) {
       return null;
     }
-    const packageName = this.typeScriptPackageFilesService.requirePackageName(model);
+    const packageName = requirePackageName(model, this.languageProfile.target);
     const sections = [
       `# Migrating \`${packageName}\` from the Node SDK to the TypeScript SDK`,
       this.buildSummary(packageName, previousVersion, migratedVersion),
@@ -47,6 +49,19 @@ export class MigrationFileService {
       ].join('\n\n'),
     ];
     return { path: 'MIGRATION.md', content: `${sections.join('\n\n')}\n` };
+  }
+
+  /**
+   * Reads `node_migration` for this profile's target.
+   *
+   * @param config - the validated config.
+   * @returns `targets.typescript.options.node_migration`, or `undefined` when it is unset or the
+   *   profile's target is not the one it belongs to.
+   */
+  private findNodeMigration(config: IStainlessConfig): INodeMigrationConfig | undefined {
+    return this.languageProfile.target === nodeMigrationTarget
+      ? config.targets?.typescript?.options?.node_migration
+      : undefined;
   }
 
   /**

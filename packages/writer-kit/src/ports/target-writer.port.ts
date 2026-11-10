@@ -1,9 +1,11 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 
+import type { ICheckConfigContext } from '../interfaces/i-check-config-context.js';
 import type { IOutputFile } from '../interfaces/i-output-file.js';
 import type { ITargetCheckCommand } from '../interfaces/i-target-check-command.js';
 import type { ITargetInspection } from '../interfaces/i-target-inspection.js';
 import type { ITargetWriterContext } from '../interfaces/i-target-writer-context.js';
+import type { IToolCommand } from '../interfaces/i-tool-command.js';
 import type { ILanguageProfile } from './language-profile.port.js';
 
 /**
@@ -30,8 +32,18 @@ export interface ITargetWriter {
   /** The commands that lint and test this target's output, run by the check runner in order. */
   readonly checkCommands: readonly ITargetCheckCommand[];
   /**
-   * The target's naming, literal, layout and file-header rules, which the README, `api.md` and the
-   * package files read so they match what this writer writes.
+   * The command that type-checks the README's code blocks against the SDK, run from the check-only
+   * config directory over the units core writes to `readmeUnitDirectory`; `null` when the target's
+   * README is not checked (F34 Gate TS-6, OD-61).
+   *
+   * @remarks
+   * Its `command` is resolved as a check command's is, and the check-only configs it reads come
+   * from `buildCheckConfigFiles`.
+   */
+  readonly readmeCheckCommand: IToolCommand | null;
+  /**
+   * The target's naming, literal and layout rules, which the README and `api.md` read so they
+   * match what this writer writes.
    */
   readonly languageProfile: ILanguageProfile;
   /**
@@ -48,10 +60,21 @@ export interface ITargetWriter {
    *
    * @param model - the SDK model to render.
    * @param context - generator-level values the model does not carry.
-   * @returns every file of the SDK. Order is irrelevant, because the output file writer sorts by path.
+   * @returns every file of the SDK, its package manifest and build files included. Order is
+   *   irrelevant, because the output file writer sorts by path.
    * @remarks
    * Called only for a model with no unwritable shape. A writer may still guard against one with
    * `UnwritableSdkModelException`; reaching that guard means its finder missed the shape.
    */
   write(model: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]>;
+  /**
+   * Builds the configs the target's check commands run with, held outside the SDK's tree, so the
+   * checks find their toolchain in stainlex's installation rather than above the SDK (ruling G42).
+   *
+   * @param model - the SDK model.
+   * @param context - the SDK directory, the directory these configs go in, and the toolchain.
+   * @returns the configs, with paths relative to `context.configDirectory`; none when the target's
+   *   checks run inside its own output.
+   */
+  buildCheckConfigFiles(model: ISdkModel, context: ICheckConfigContext): readonly IOutputFile[];
 }

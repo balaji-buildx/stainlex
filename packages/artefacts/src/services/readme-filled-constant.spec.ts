@@ -13,7 +13,7 @@ import { createTypeScriptWriter } from '../../../targets/typescript/src/test-sup
 import { createArtefactsModule } from '../artefacts.module.js';
 // The strict compile is the target's own spec support: the README snippet is checked as a
 // generated test of the SDK, under the SDK's flags and under plain `strict`.
-import { compileStrictly } from '../../../targets/typescript/src/services/typescript-compile.spec-support.js';
+import { compileStrictly } from '../../../targets/typescript/src/test-support/typescript-compile.spec-support.js';
 
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);

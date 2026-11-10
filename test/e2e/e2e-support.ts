@@ -19,7 +19,7 @@ import { cliResultSchema } from '../../apps/cli/src/schemas/cli-result.schema.js
 import {
   compileStrictly,
   type ICompileOutcome,
-} from '../../packages/targets/typescript/src/services/typescript-compile.spec-support.js';
+} from '../../packages/targets/typescript/src/test-support/typescript-compile.spec-support.js';
 import { listFiles } from '../support/tree-manifest.mts';
 
 // The tree helpers live in `test/support` so `tools/hash-build-output.mjs` hashes exactly as the suites do.

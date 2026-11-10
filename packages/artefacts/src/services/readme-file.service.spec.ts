@@ -1,10 +1,10 @@
 import type { IJsonObject } from '@stainlex/config';
 import { SpecPointerService } from '@stainlex/openapi';
 import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
+import { MissingPackageNameException } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
 import { createTypeScriptWriter } from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
-import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
 import { createArtefactsModule } from '../artefacts.module.js';
 import { loadAcmeFixture } from './acme-fixture.spec-support.js';
 

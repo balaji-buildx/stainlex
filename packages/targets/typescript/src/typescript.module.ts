@@ -36,7 +36,9 @@ import { MultipartFormatFillService } from './services/multipart-format-fill.ser
 import { StreamingHandlerFillService } from './services/streaming-handler-fill.service.js';
 import { SecuritySchemeShapeService } from './services/security-scheme-shape.service.js';
 import { SourceFileRendererService } from './services/source-file-renderer.service.js';
+import { TypeScriptExportsMapService } from './services/typescript-exports-map.service.js';
 import { TypeScriptNamingService } from './services/typescript-naming.service.js';
+import { TypeScriptPackageFilesService } from './services/typescript-package-files.service.js';
 import type { TypeShapeService } from './services/type-shape.service.js';
 import { TypeScriptConformanceDriver } from './services/typescript.conformance-driver.js';
 import { TypeScriptLanguageProfile } from './services/typescript.language-profile.js';
@@ -78,10 +80,16 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
     typeScriptNamingService,
     writerParts.resourceLayoutService,
     new LiteralTypeService(),
-    writerParts.fileHeaderService,
   );
   const typeScriptWriter = new TypeScriptWriter(
-    { ...writerParts, formatter: prettierFormatter },
+    {
+      ...writerParts,
+      formatter: prettierFormatter,
+      typeScriptPackageFilesService: new TypeScriptPackageFilesService(
+        writerParts.fileHeaderService,
+        new TypeScriptExportsMapService(),
+      ),
+    },
     typeScriptLanguageProfile,
   );
   const typeScriptConformanceDriver = new TypeScriptConformanceDriver(
@@ -98,20 +106,21 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
 }
 
 /**
- * Wires every service the writer is built from except its formatter: the resource services, which it
- * builds around the type services the module has already built.
+ * Wires every service the writer is built from except its formatter and its package files service:
+ * the resource services, which it builds around the type services the module has already built.
  *
  * @param typeScriptNamingService - cases the names every writer service uses.
  * @param sourceFileRendererService - renders the declarations every file writer uses.
  * @param typeServices - the type declaration, endpoint test file, type shape and type position
  *   services `createTypeServices` returns.
- * @returns the writer's parts other than the formatter, which the caller supplies.
+ * @returns the writer's parts other than the formatter and the package files service, which the
+ *   caller supplies.
  */
 function createWriterParts(
   typeScriptNamingService: TypeScriptNamingService,
   sourceFileRendererService: SourceFileRendererService,
   typeServices: ITypeServices,
-): Omit<ITypeScriptWriterParts, 'formatter'> {
+): Omit<ITypeScriptWriterParts, 'formatter' | 'typeScriptPackageFilesService'> {
   const {
     typeDeclarationService,
     endpointTestFileService,

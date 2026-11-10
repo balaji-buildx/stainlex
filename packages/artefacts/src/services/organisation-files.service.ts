@@ -1,8 +1,6 @@
 import type { IStainlessConfig } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
-import type { IOutputFile } from '@stainlex/writer-kit';
-
-import { packageManagerCommands } from '../constants/sdk-repository-files.constant.js';
+import { type IOutputFile, packageManagerCommands } from '@stainlex/writer-kit';
 
 /**
  * Writes the documents an SDK repository carries for the people around it: `CONTRIBUTING.md`,

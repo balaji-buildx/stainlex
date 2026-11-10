@@ -1,12 +1,16 @@
 import { dirname, join } from 'node:path';
 
 import { type ISdkModel, PackageManager } from '@stainlex/sdk-model';
-import type { ILanguageProfile, IOutputFile } from '@stainlex/writer-kit';
+import {
+  type ICheckConfigContext,
+  type IOutputFile,
+  requirePackageName,
+} from '@stainlex/writer-kit';
 
 import {
   readmeCheckTsconfig,
   readmeCheckTsconfigFileName,
-} from '../constants/readme-check.constant.js';
+} from '../constants/readme-check-tsconfig.constant.js';
 import { sdkBuildAllScript, sdkBuildScript } from '../constants/sdk-build-script.constant.js';
 import {
   buildBootstrapScript,
@@ -29,10 +33,13 @@ import {
 } from '../constants/sdk-web-socket-dependencies.constant.js';
 import { sdkWebhookDependencies } from '../constants/sdk-webhook-dependencies.constant.js';
 import { tsconfigFileName } from '../constants/tsconfig-file-name.constant.js';
-import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
-import type { ICheckConfigContext } from '../interfaces/i-check-config-context.js';
+import { typeScriptCommentMarker } from '../constants/typescript-comment-marker.constant.js';
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
+import { hasWrittenWebSocketMethod } from '../constants/web-socket-method.constant.js';
+import { hasWrittenVerifiedWebhookMethod } from '../constants/webhook-method.constant.js';
 import type { ISdkExportConditions } from '../interfaces/i-sdk-package-exports.js';
 import type { ISdkPackageDependencyFields } from '../interfaces/i-sdk-package-dependency-fields.js';
+import type { FileHeaderService } from './file-header.service.js';
 import type { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
 
 /** The directories the SDK's sources and tests live in, relative to the package root. */
@@ -86,12 +93,12 @@ const typesScope = '@types/';
  */
 export class TypeScriptPackageFilesService {
   /**
-   * @param languageProfile - the TypeScript target's rules: its name, its comment marker, the file
-   *   header block, and whether it writes a verified webhook or a WebSocket method.
+   * @param fileHeaderService - builds the `settings.file_header` comment block, as the writer's own
+   *   files carry it.
    * @param exportsMapService - builds the `exports` map of `package.json` from the written paths.
    */
   constructor(
-    private readonly languageProfile: ILanguageProfile,
+    private readonly fileHeaderService: FileHeaderService,
     private readonly exportsMapService: TypeScriptExportsMapService,
   ) {}
 
@@ -105,7 +112,7 @@ export class TypeScriptPackageFilesService {
    * @throws MissingPackageNameException when the model names no TypeScript package.
    */
   build(model: ISdkModel, sourcePaths: readonly string[]): readonly IOutputFile[] {
-    const packageName = this.requirePackageName(model);
+    const packageName = requirePackageName(model, typescriptTarget);
     const { packageManager } = model.client;
     const files = [
       { path: '.github/workflows/ci.yml', content: buildCiWorkflow(packageManager) },
@@ -149,10 +156,7 @@ export class TypeScriptPackageFilesService {
    */
   private stampFileHeader(file: IOutputFile, fileHeader: string | null): IOutputFile {
     if (javaScriptCommentedExtensions.some((extension) => file.path.endsWith(extension))) {
-      const block = this.languageProfile.buildFileHeaderBlock(
-        fileHeader,
-        this.languageProfile.sourceCommentMarker,
-      );
+      const block = this.fileHeaderService.buildCommentBlock(fileHeader, typeScriptCommentMarker);
       return block === '' ? file : { ...file, content: `${block}\n${file.content}` };
     }
     const isScript = file.path.startsWith('scripts/') && !file.path.endsWith('.json');
@@ -168,7 +172,7 @@ export class TypeScriptPackageFilesService {
    *   shebang when the first line is one (`#!`), so the interpreter still finds it, else first.
    */
   stampScript(content: string, fileHeader: string | null): string {
-    const block = this.languageProfile.buildFileHeaderBlock(fileHeader, scriptCommentMarker);
+    const block = this.fileHeaderService.buildCommentBlock(fileHeader, scriptCommentMarker);
     if (block === '') {
       return content;
     }
@@ -203,7 +207,7 @@ export class TypeScriptPackageFilesService {
    * - The SDK's own `jest.config.ts` is not read: Jest would need ts-node to load it.
    */
   buildCheckConfigFiles(model: ISdkModel, context: ICheckConfigContext): readonly IOutputFile[] {
-    const packageName = this.requirePackageName(model);
+    const packageName = requirePackageName(model, typescriptTarget);
     const dependencyFields = this.buildDependencyFields(model);
     const typePackageNames = Object.keys(dependencyFields.devDependencies).filter((name) =>
       name.startsWith(typesScope),
@@ -307,9 +311,7 @@ export class TypeScriptPackageFilesService {
    */
   private buildDependencyFields(model: ISdkModel): ISdkPackageDependencyFields {
     return {
-      ...(this.languageProfile.hasWrittenVerifiedWebhookMethod(model)
-        ? { dependencies: sdkWebhookDependencies }
-        : {}),
+      ...(hasWrittenVerifiedWebhookMethod(model) ? { dependencies: sdkWebhookDependencies } : {}),
       ...this.buildDevAndPeerFields(model),
     };
   }
@@ -324,7 +326,7 @@ export class TypeScriptPackageFilesService {
    *   optional.
    */
   private buildDevAndPeerFields(model: ISdkModel): ISdkPackageDependencyFields {
-    if (!this.languageProfile.hasWrittenWebSocketMethod(model)) {
+    if (!hasWrittenWebSocketMethod(model)) {
       return { devDependencies: sdkDevDependencies };
     }
     const devDependencies = Object.fromEntries(
@@ -450,24 +452,6 @@ export default config;
       [`^${escapedName}$`]: '<rootDir>/src/index.ts',
       [`^${escapedName}/(.*)$`]: '<rootDir>/src/$1',
     };
-  }
-
-  /**
-   * Reads the npm package name, which every TypeScript artefact names.
-   *
-   * @param model - the SDK model.
-   * @returns the profile's target's entry of `targetPackages`, from
-   *   `targets.typescript.package_name`.
-   * @throws MissingPackageNameException when it is absent.
-   */
-  requirePackageName(model: ISdkModel): string {
-    const packageName = model.targetPackages.find(
-      ({ target }) => target === this.languageProfile.target,
-    )?.packageName;
-    if (packageName === undefined) {
-      throw new MissingPackageNameException(this.languageProfile.target);
-    }
-    return packageName;
   }
 }
 

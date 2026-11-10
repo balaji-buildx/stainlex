@@ -12,15 +12,9 @@ import type { ILanguageProfile } from '@stainlex/writer-kit';
 
 import { topLevelFilePath } from '../constants/resource-file-paths.constant.js';
 import { findWrittenStreaming } from '../constants/streaming-method.constant.js';
-import { typeScriptCommentMarker } from '../constants/typescript-comment-marker.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
-import { hasWrittenWebSocketMethod } from '../constants/web-socket-method.constant.js';
-import {
-  hasWrittenVerifiedWebhookMethod,
-  listWrittenWebhookMethods,
-} from '../constants/webhook-method.constant.js';
+import { listWrittenWebhookMethods } from '../constants/webhook-method.constant.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
-import type { FileHeaderService } from './file-header.service.js';
 import type { LiteralTypeService } from './literal-type.service.js';
 import { streamedResponseKinds } from './method-type-declaration.service.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
@@ -29,8 +23,8 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /**
  * The TypeScript target's language profile: every answer delegates to the service or rule the
- * TypeScript writer itself uses, so the README, `api.md` and the package files name, place and
- * comment exactly what the writer writes.
+ * TypeScript writer itself uses, so the README and `api.md` name and place exactly what the writer
+ * writes.
  *
  * @remarks
  * Built from the writer's own service instances (`createTypescriptModule`), never second copies, so
@@ -39,21 +33,17 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
 export class TypeScriptLanguageProfile implements ILanguageProfile {
   readonly target = typescriptTarget;
 
-  readonly sourceCommentMarker = typeScriptCommentMarker;
-
   readonly clientMethodsFilePath = topLevelFilePath;
 
   /**
    * @param typeScriptNamingService - cases every name the way the writer does.
    * @param resourceLayoutService - says which resources, methods and models are written, and where.
    * @param literalTypeService - writes literals escaped as the writer's own are.
-   * @param fileHeaderService - renders `settings.file_header` as a comment block.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly resourceLayoutService: ResourceLayoutService,
     private readonly literalTypeService: LiteralTypeService,
-    private readonly fileHeaderService: FileHeaderService,
   ) {}
 
   /**
@@ -238,35 +228,5 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
    */
   findResponseBodyTypeName(responseKind: ResponseKind): string | null {
     return typeByResponseKind.get(responseKind) ?? null;
-  }
-
-  /**
-   * {@inheritDoc ILanguageProfile.hasWrittenVerifiedWebhookMethod}
-   *
-   * @remarks
-   * TypeScript: a written webhook-unwrap method with a key.
-   */
-  hasWrittenVerifiedWebhookMethod(model: ISdkModel): boolean {
-    return hasWrittenVerifiedWebhookMethod(model);
-  }
-
-  /**
-   * {@inheritDoc ILanguageProfile.hasWrittenWebSocketMethod}
-   *
-   * @remarks
-   * TypeScript: a written WebSocket method.
-   */
-  hasWrittenWebSocketMethod(model: ISdkModel): boolean {
-    return hasWrittenWebSocketMethod(model);
-  }
-
-  /**
-   * {@inheritDoc ILanguageProfile.buildFileHeaderBlock}
-   *
-   * @remarks
-   * TypeScript: each header line behind the marker, unless already commented.
-   */
-  buildFileHeaderBlock(fileHeader: string | null, commentMarker: string): string {
-    return this.fileHeaderService.buildCommentBlock(fileHeader, commentMarker);
   }
 }

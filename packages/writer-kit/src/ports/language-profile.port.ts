@@ -12,9 +12,8 @@ import type {
 import type { IWrittenResource } from '../interfaces/i-written-resource.js';
 
 /**
- * What the files beside an SDK's source (the README, `api.md`, the package files) need to know of
- * one target's language: how it names things, how it writes a literal, what it writes and where,
- * and how it comments a file header.
+ * What the files beside an SDK's source (the README and `api.md`) need to know of one target's
+ * language: how it names things, how it writes a literal, and what it writes and where.
  *
  * @remarks
  * Each target writer provides one (`ITargetWriter.languageProfile`), so the artefacts read a
@@ -24,8 +23,6 @@ import type { IWrittenResource } from '../interfaces/i-written-resource.js';
 export interface ILanguageProfile {
   /** The target this profile describes, e.g. `typescript`; the same as its writer's. */
   readonly target: string;
-  /** What opens a comment line in the target's source files, e.g. `//`. */
-  readonly sourceCommentMarker: string;
   /** The source file that holds the methods declared on the client itself, e.g. `src/resources/top-level.ts`. */
   readonly clientMethodsFilePath: string;
   /**
@@ -170,28 +167,4 @@ export interface ILanguageProfile {
    * @returns the type's name, or `null` when the kind resolves to the method's response type.
    */
   findResponseBodyTypeName(responseKind: ResponseKind): string | null;
-  /**
-   * Whether the target writes a webhook-unwrap method that verifies a signature, which needs the
-   * SDK's webhook dependencies.
-   *
-   * @param model - the SDK model.
-   * @returns `true` when one is written.
-   */
-  hasWrittenVerifiedWebhookMethod(model: ISdkModel): boolean;
-  /**
-   * Whether the target writes a WebSocket method, which needs the SDK's WebSocket dependencies.
-   *
-   * @param model - the SDK model.
-   * @returns `true` when one is written.
-   */
-  hasWrittenWebSocketMethod(model: ISdkModel): boolean;
-  /**
-   * Builds `settings.file_header` as the comment block at the top of a file (F34).
-   *
-   * @param fileHeader - `settings.file_header` as written, or `null` when the config sets none.
-   * @param commentMarker - what opens a comment line in that file: `sourceCommentMarker` for a
-   *   source file, `#` for a shell script.
-   * @returns the block with one final newline, or `''` when there is no header.
-   */
-  buildFileHeaderBlock(fileHeader: string | null, commentMarker: string): string;
 }

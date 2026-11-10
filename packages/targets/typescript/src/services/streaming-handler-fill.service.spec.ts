@@ -18,7 +18,7 @@ import { ClientBaseTemplateService } from './client-base-template.service.js';
 import { LiteralTypeService } from './literal-type.service.js';
 import { RuntimeFilesService } from './runtime-files.service.js';
 import { StreamingHandlerFillService } from './streaming-handler-fill.service.js';
-import { compileStrictly } from './typescript-compile.spec-support.js';
+import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';
 
 /** The runtime tree, `runtime/src/`. */
 const runtimeSourceDirectory = fileURLToPath(new URL('../../runtime/src/', import.meta.url));

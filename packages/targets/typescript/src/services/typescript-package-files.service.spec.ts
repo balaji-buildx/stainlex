@@ -14,17 +14,17 @@ import {
   TypeReferenceKind,
   WebhookKeyEncoding,
 } from '@stainlex/sdk-model';
+import { MissingPackageNameException } from '@stainlex/writer-kit';
 import { createDefaultEsmPreset } from 'ts-jest';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { createTypeScriptWriter } from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
+import { buildAcmeFixtureModel } from '../test-support/sdk-pipeline.spec-support.js';
 import { sdkDevDependencies } from '../constants/sdk-dev-dependencies.constant.js';
 import { sdkJestConfig, sdkJestPresetExpansion } from '../constants/sdk-jest-config.constant.js';
-import { readmeCheckTsconfig } from '../constants/readme-check.constant.js';
+import { readmeCheckTsconfig } from '../constants/readme-check-tsconfig.constant.js';
 import { sdkWebSocketDependencies } from '../constants/sdk-web-socket-dependencies.constant.js';
 import { sdkWebhookDependencies } from '../constants/sdk-webhook-dependencies.constant.js';
-import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
-import { loadAcmeFixture } from './acme-fixture.spec-support.js';
+import { FileHeaderService } from './file-header.service.js';
 import { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
 import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
 
@@ -55,11 +55,11 @@ interface IParsedTsconfig {
   compilerOptions: Record<string, string | boolean | string[] | Record<string, string[]>>;
 }
 
-const rootPackageJsonPath = fileURLToPath(new URL('../../../../package.json', import.meta.url));
+const rootPackageJsonPath = fileURLToPath(new URL('../../../../../package.json', import.meta.url));
 
 /** `@stainlex/conformance`'s package.json, which pins `ws` and `@types/ws` for the fixtures (D78, OD-23). */
 const conformancePackageJsonPath = fileURLToPath(
-  new URL('../../../conformance/package.json', import.meta.url),
+  new URL('../../../../conformance/package.json', import.meta.url),
 );
 
 /** A stand-in event type: the package files never read it. */
@@ -102,7 +102,7 @@ const unwrapMethod: IWebhookUnwrapMethodModel = {
   eventSpecPointers: ['/webhooks/cardCreated/post'],
 };
 
-const acmeFixture = await loadAcmeFixture();
+const model = await buildAcmeFixtureModel();
 
 /**
  * The source paths of an SDK shaped like the acme M1 build: root modules, the `core`, `internal`
@@ -133,7 +133,7 @@ afterAll(() => {
 /** Builds the service under test with its real collaborators. */
 function createPackageFilesService(): TypeScriptPackageFilesService {
   return new TypeScriptPackageFilesService(
-    createTypeScriptWriter().languageProfile,
+    new FileHeaderService(),
     new TypeScriptExportsMapService(),
   );
 }
@@ -150,7 +150,6 @@ function parsePackageJson(sdkModel: ISdkModel): IParsedPackageJson {
   return JSON.parse(packageJson ?? '{}') as IParsedPackageJson;
 }
 
-const { model } = acmeFixture;
 const files = createPackageFilesService().build(model, sourcePaths);
 
 /**

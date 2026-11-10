@@ -3,12 +3,10 @@ import { type AddressInfo, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { ICheckConfigContext } from '@stainlex/artefacts';
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
-import { type ISdkModel, mockServerHost, testBaseUrlVariable } from '@stainlex/sdk-model';
-import { type IOutputFile, TargetCheckStep } from '@stainlex/writer-kit';
+import { mockServerHost, testBaseUrlVariable } from '@stainlex/sdk-model';
+import { TargetCheckStep } from '@stainlex/writer-kit';
 
-import type { ISelectedTarget } from '../interfaces/i-selected-target.js';
 import type { ITargetCheckParts } from '../interfaces/i-target-check-parts.js';
 import type { ITargetCheckRequest } from '../interfaces/i-target-check-request.js';
 
@@ -32,8 +30,7 @@ const checkDirectoryPrefix = 'stainlex-check-';
  */
 export class TargetCheckService {
   /**
-   * @param parts - the TypeScript writer and its check-only configs, the check runner, the README
-   *   block check and the mock server.
+   * @param parts - the check runner, the README block check and the mock server.
    */
   constructor(private readonly parts: ITargetCheckParts) {}
 
@@ -59,7 +56,7 @@ export class TargetCheckService {
     const { selectedTarget, model, sdkPath } = request;
     const configDirectory = await mkdtemp(join(tmpdir(), checkDirectoryPrefix));
     try {
-      const configFiles = this.buildCheckConfigFiles(selectedTarget, model, {
+      const configFiles = selectedTarget.writer.buildCheckConfigFiles(model, {
         sdkPath,
         configDirectory,
         resolvePackageDirectory: (packageName) =>
@@ -82,24 +79,6 @@ export class TargetCheckService {
   }
 
   /**
-   * Builds the target's check-only configs.
-   *
-   * @remarks
-   * M0 has them for TypeScript only, beside its other artefacts (F34), so any other target gets
-   * none and is checked inside its own output.
-   */
-  private buildCheckConfigFiles(
-    selectedTarget: ISelectedTarget,
-    model: ISdkModel,
-    context: ICheckConfigContext,
-  ): readonly IOutputFile[] {
-    if (selectedTarget.writer.target !== this.parts.typeScriptWriter.target) {
-      return [];
-    }
-    return this.parts.typeScriptPackageFilesService.buildCheckConfigFiles(model, context);
-  }
-
-  /**
    * Runs the lint step, then the README block check, then the test step against a mock server,
    * unless the tests are skipped.
    *
@@ -117,7 +96,7 @@ export class TargetCheckService {
     workingDirectory: string,
     collector: DiagnosticCollector,
   ): Promise<boolean> {
-    const { target } = request.selectedTarget.writer;
+    const { target, readmeCheckCommand } = request.selectedTarget.writer;
     const { checkCommandRunnerService, mockServer } = this.parts;
     const lintPassed = await checkCommandRunnerService.run(
       { target, step: TargetCheckStep.lint, workingDirectory, environment: {} },
@@ -126,12 +105,18 @@ export class TargetCheckService {
     if (!lintPassed) {
       return false;
     }
-    // Only a target with check-only configs has `tsconfig.readme.json` and a directory outside the
-    // SDK for the units, so a README of any other target is never checked (OD-61).
+    // Only a writer that declares a README check has its README's blocks checked, from its
+    // check-only directory, where its own configs compile the units (OD-61).
     const { readmeContent } = request;
-    if (readmeContent !== null && target === this.parts.typeScriptWriter.target) {
+    if (readmeContent !== null && readmeCheckCommand !== null) {
       await this.parts.readmeBlockCheckService.check(
-        { target, model: request.model, readmeContent, workingDirectory },
+        {
+          target,
+          model: request.model,
+          readmeContent,
+          workingDirectory,
+          command: readmeCheckCommand,
+        },
         collector,
       );
     }

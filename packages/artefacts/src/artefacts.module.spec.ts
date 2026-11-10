@@ -49,10 +49,6 @@ describe('createArtefactsModule', () => {
     );
     const outputFiles = [
       artefacts.statsFileService.build(model),
-      ...artefacts.typeScriptPackageFilesService.build(model, [
-        'src/core/error.ts',
-        'src/index.ts',
-      ]),
       artefacts.readmeFileService.build(model),
     ];
     for (const file of outputFiles) {

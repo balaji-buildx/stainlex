@@ -62,6 +62,7 @@ describe('CheckCommandRunnerService toolchains', () => {
       ],
       write: typeScriptWriter.write.bind(typeScriptWriter),
       inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
+      buildCheckConfigFiles: typeScriptWriter.buildCheckConfigFiles.bind(typeScriptWriter),
     };
     const pythonRequest = (): ICheckCommandRequest => ({
       target: 'python-stub',

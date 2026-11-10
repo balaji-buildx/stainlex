@@ -19,9 +19,9 @@
 //
 // `packages/artefacts` writes the files beside an SDK's source for every target, so it reads a
 // target's rules only through `ILanguageProfile` (M4) and imports no target package. Its specs may
-// still build a target to test against, but only through that target's test code: its
-// `src/test-support/` or a `*.spec-support.ts` file. A target's `src/test-support/` is test code,
-// so it is exempt from the placement and target rules, as a spec is.
+// still build a target to test against, but only through that target's `src/test-support/`.
+// A target's `src/test-support/` holds only `*.spec-support.ts` files: test code, exempt from the
+// placement and target rules as a spec is, and never imported by a target's production code.
 //
 // Usage: node tools/check-file-placement.mjs [--root <dir>]   (default: the repository)
 // Output: one `<relative path>: <rule>` line per violation on stdout; exit 1 if there are any.
@@ -108,6 +108,8 @@ const sourcePathPattern = /^(?:packages\/targets\/[^/]+|packages\/[^/]+|apps\/[^
 const targetSourcePathPattern = /^(packages\/targets\/[^/]+)\/src\//;
 // A target's test code, which the specs of other packages may build the target through.
 const targetTestSupportPathPattern = /^packages\/targets\/[^/]+\/src\/test-support\//;
+/** The one kind of file a target's `src/test-support/` holds. */
+const specSupportSuffix = '.spec-support.ts';
 /** The package that must not import a target, and the prefix every target package's name has. */
 const artefactsSourcePath = 'packages/artefacts/src/';
 const targetPackagePrefix = '@stainlex/target-';
@@ -156,9 +158,7 @@ function findPlacementViolation(fileName, parentFolder, atPackageRoot) {
  */
 function findTargetImportViolation(specifier, importingPath, targetPackagePath) {
   if (specifier.startsWith('.')) {
-    return isRelativeImportOutside(specifier, importingPath, targetPackagePath)
-      ? `a target may not import outside its own package, not '${specifier}'`
-      : null;
+    return findTargetRelativeImportViolation(specifier, importingPath, targetPackagePath);
   }
 
   if (!specifier.startsWith(generatorPackageScope)) {
@@ -170,6 +170,27 @@ function findTargetImportViolation(specifier, importingPath, targetPackagePath) 
   return targetAllowedPackages.includes(packageName)
     ? null
     : `a target may import only ${targetAllowedPackages.join(', ')} of the stainlex packages, not '${specifier}'`;
+}
+
+/**
+ * Returns the violation for one relative import written inside a target package: it must stay in
+ * the package, and only test code may reach the target's `src/test-support/`.
+ *
+ * @param {string} specifier the relative module specifier as written
+ * @param {string} importingPath repo-relative path of the importing file
+ * @param {string} targetPackagePath repo-relative path of the target package
+ * @returns {string | null} the rule that was broken, or null
+ */
+function findTargetRelativeImportViolation(specifier, importingPath, targetPackagePath) {
+  if (isRelativeImportOutside(specifier, importingPath, targetPackagePath)) {
+    return `a target may not import outside its own package, not '${specifier}'`;
+  }
+
+  const resolved = posix.normalize(posix.join(posix.dirname(importingPath), specifier));
+
+  return targetTestSupportPathPattern.test(resolved) && !isTestFile(importingPath)
+    ? `a target's production code may not import its test support, not '${specifier}'`
+    : null;
 }
 
 /**
@@ -204,10 +225,7 @@ function findArtefactsImportViolation(specifier, importingPath) {
     return null;
   }
 
-  const isTargetTestCode =
-    targetTestSupportPathPattern.test(resolved) || resolved.endsWith('.spec-support.js');
-
-  return isTestFile(importingPath) && isTargetTestCode
+  return isTestFile(importingPath) && targetTestSupportPathPattern.test(resolved)
     ? null
     : `artefacts may reach a target only from a spec, through its test support, not '${specifier}'`;
 }
@@ -326,14 +344,19 @@ for (const directory of ['packages', 'apps']) {
 
     const sourceMatch = sourcePathPattern.exec(path);
 
+    const isTargetTestSupport = targetTestSupportPathPattern.test(path);
+
+    if (isTargetTestSupport && !path.endsWith(specSupportSuffix)) {
+      violations.push(
+        `${path}: a target's src/test-support/ holds only *${specSupportSuffix} files`,
+      );
+      continue;
+    }
+
     // A spec sits beside whatever it tests, so its own name says nothing about placement, and it
     // may import test tooling that a target's product code may not. A target's test support is
     // the same kind of file, gathered in one folder.
-    if (
-      sourceMatch === null ||
-      path.endsWith('.spec.ts') ||
-      targetTestSupportPathPattern.test(path)
-    ) {
+    if (sourceMatch === null || path.endsWith('.spec.ts') || isTargetTestSupport) {
       continue;
     }
 

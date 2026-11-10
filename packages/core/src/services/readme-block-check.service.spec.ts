@@ -117,7 +117,13 @@ describe('ReadmeBlockCheckService (F34, Gate TS-6, OD-61)', () => {
   /** Runs the check over the README above. */
   async function check(): Promise<void> {
     await service.check(
-      { target: 'typescript', model, readmeContent: readme, workingDirectory },
+      {
+        target: 'typescript',
+        model,
+        readmeContent: readme,
+        workingDirectory,
+        command: typeScriptWriter.readmeCheckCommand,
+      },
       collector,
     );
   }
@@ -222,7 +228,13 @@ describe('ReadmeBlockCheckService (F34, Gate TS-6, OD-61)', () => {
     fakeTsc(tscOutcome(0, ''));
 
     await service.check(
-      { target: 'typescript', model, readmeContent: '# Acme\n', workingDirectory },
+      {
+        target: 'typescript',
+        model,
+        readmeContent: '# Acme\n',
+        workingDirectory,
+        command: typeScriptWriter.readmeCheckCommand,
+      },
       collector,
     );
 

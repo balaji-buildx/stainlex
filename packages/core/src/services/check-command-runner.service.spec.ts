@@ -241,6 +241,7 @@ describe('CheckCommandRunnerService', () => {
         ],
         write: typeScriptWriter.write.bind(typeScriptWriter),
         inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
+        buildCheckConfigFiles: typeScriptWriter.buildCheckConfigFiles.bind(typeScriptWriter),
       };
       const noisyRunner = new CheckCommandRunnerService(
         new TargetWriterRegistryService([noisyWriter]),
@@ -346,6 +347,7 @@ describe('CheckCommandRunnerService', () => {
         ],
         write: typeScriptWriter.write.bind(typeScriptWriter),
         inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
+        buildCheckConfigFiles: typeScriptWriter.buildCheckConfigFiles.bind(typeScriptWriter),
       };
       const impatientRunner = new CheckCommandRunnerService(
         new TargetWriterRegistryService([watchingWriter]),
@@ -424,6 +426,7 @@ describe('CheckCommandRunnerService', () => {
       ),
       write: typeScriptWriter.write.bind(typeScriptWriter),
       inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
+      buildCheckConfigFiles: typeScriptWriter.buildCheckConfigFiles.bind(typeScriptWriter),
     };
     const lintOnlyRunner = new CheckCommandRunnerService(
       new TargetWriterRegistryService([lintOnlyWriter]),
@@ -460,6 +463,7 @@ describe('CheckCommandRunnerService', () => {
       ],
       write: typeScriptWriter.write.bind(typeScriptWriter),
       inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
+      buildCheckConfigFiles: typeScriptWriter.buildCheckConfigFiles.bind(typeScriptWriter),
     };
     const missingTscRunner = new CheckCommandRunnerService(
       new TargetWriterRegistryService([missingTscWriter]),

@@ -374,6 +374,58 @@ describe('check-file-placement', () => {
 
     expect(runChecker('check-file-placement.mjs', root).status).toBe(0);
   });
+
+  it("flags a file in a target's test support that is not a *.spec-support.ts", async () => {
+    const root = await createRepositoryWith(
+      'packages/targets/typescript/src/test-support/sdk-pipeline.ts',
+      "import { createConfigModule } from '@stainlex/config';\n",
+    );
+
+    const run = runChecker('check-file-placement.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "packages/targets/typescript/src/test-support/sdk-pipeline.ts: a target's src/test-support/ holds only *.spec-support.ts files",
+    );
+  });
+
+  it("flags a target's production code importing its test support, and lets its specs and spec support import it", async () => {
+    const production = await createRepositoryWith(
+      'packages/targets/typescript/src/services/typescript.writer.ts',
+      "import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';\n",
+    );
+    const spec = await createRepositoryWith(
+      'packages/targets/typescript/src/services/typescript.writer.spec.ts',
+      "import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';\n",
+    );
+    const specSupport = await createRepositoryWith(
+      'packages/targets/typescript/src/services/test-value.spec-support.ts',
+      "import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';\n",
+    );
+
+    const run = runChecker('check-file-placement.mjs', production);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "typescript.writer.ts: a target's production code may not import its test support, not '../test-support/typescript-compile.spec-support.js'",
+    );
+    expect(runChecker('check-file-placement.mjs', spec).status).toBe(0);
+    expect(runChecker('check-file-placement.mjs', specSupport).status).toBe(0);
+  });
+
+  it("flags an artefacts spec importing a target's *.spec-support.ts outside its test support", async () => {
+    const root = await createRepositoryWith(
+      'packages/artefacts/src/services/readme-spread-body.spec.ts',
+      "import { compileStrictly } from '../../../targets/typescript/src/services/typescript-compile.spec-support.js';\n",
+    );
+
+    const run = runChecker('check-file-placement.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(
+      "readme-spread-body.spec.ts: artefacts may reach a target only from a spec, through its test support, not '../../../targets/typescript/src/services/typescript-compile.spec-support.js'",
+    );
+  });
 });
 
 describe('check-no-hosted-stainless', () => {

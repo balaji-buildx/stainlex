@@ -2,12 +2,14 @@ import { availableParallelism } from 'node:os';
 
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
+  type ICheckConfigContext,
   type ILanguageProfile,
   type IOutputFile,
   type ITargetCheckCommand,
   type ITargetWriter,
   type ITargetWriterContext,
   type ITargetInspection,
+  type IToolCommand,
   type IUnwritableShape,
   TargetCheckStep,
   ToolchainKind,
@@ -15,6 +17,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import { resolveJestWorkerCount } from '../constants/jest-worker-count.constant.js';
+import { readmeCheckTsconfigFileName } from '../constants/readme-check-tsconfig.constant.js';
 import { topLevelTestFilePath } from '../constants/resource-file-paths.constant.js';
 import { reservedTypeNames } from '../constants/reserved-type-names.constant.js';
 import {
@@ -70,6 +73,13 @@ export class TypeScriptWriter implements ITargetWriter {
     },
   ];
 
+  /** tsc over the README units, with the check-only `tsconfig.readme.json` (Gate TS-6, OD-61). */
+  readonly readmeCheckCommand: IToolCommand = {
+    command: typescriptCompilerCommand,
+    toolchain: ToolchainKind.nodePackage,
+    args: ['--noEmit', '--pretty', 'false', '-p', readmeCheckTsconfigFileName],
+  };
+
   /**
    * @param parts - the file builders, the renderer and the formatter.
    * @param languageProfile - the TypeScript language profile, built from the same services as
@@ -112,7 +122,11 @@ export class TypeScriptWriter implements ITargetWriter {
    *   it with the declared models a TypeScript `type_name` renames renamed and the members excluded
    *   from TypeScript omitted.
    * @param context - the generator version, stamped into every file's header.
-   * @returns the generated and runtime files, formatted.
+   * @returns the generated and runtime files, formatted, then the package files (`package.json`,
+   *   the tsconfigs, Jest, the scripts and the CI workflow) as their service writes them: not
+   *   formatted, with `settings.file_header` but no generated-file line, and an `exports` map
+   *   built from the paths of the files above. The package files are built from `sdkModel` as
+   *   given, not the model the source is written from.
    * @throws UnwritableSdkModelException, as an internal guard, for a model with a shape
    *   `findUnwritableShapes` lists, which core never writes: a shape is refused, never written as
    *   code that compiles and cannot work (P1).
@@ -159,22 +173,50 @@ export class TypeScriptWriter implements ITargetWriter {
       resourceIndexFile,
     ].map((sourceFile) => sourceFileRendererService.render(sourceFile));
     const clientCoreTestFiles = await this.parts.clientCoreTestFileService.buildTestFiles(model);
+    const sourceFiles = await this.formatSourceFiles(model, context, [
+      clientFile,
+      ...generatedFiles,
+      ...resourceIndexFileService.buildRootModuleFiles(model),
+      ...runtimeFiles,
+      ...clientCoreTestFiles,
+      ...this.buildTestFiles(locations, model),
+    ]);
+    return [
+      ...sourceFiles,
+      ...this.parts.typeScriptPackageFilesService.build(
+        sdkModel,
+        sourceFiles.map(({ path }) => path),
+      ),
+    ];
+  }
+
+  /**
+   * Stamps every source file with the generated-file header and formats it with Prettier.
+   *
+   * @param model - the SDK model, as the writer writes it, for `settings.file_header`.
+   * @param context - the generator version the header names.
+   * @param files - the source, runtime and test files, unformatted.
+   * @returns the files, formatted, in the same order.
+   */
+  private formatSourceFiles(
+    model: ISdkModel,
+    context: ITargetWriterContext,
+    files: readonly IOutputFile[],
+  ): Promise<IOutputFile[]> {
     const header = this.parts.fileHeaderService.buildSourceFileHeader(
       model.client.fileHeader,
       context.generatorVersion,
     );
     return Promise.all(
-      [
-        clientFile,
-        ...generatedFiles,
-        ...resourceIndexFileService.buildRootModuleFiles(model),
-        ...runtimeFiles,
-        ...clientCoreTestFiles,
-        ...this.buildTestFiles(locations, model),
-      ].map((file) =>
+      files.map((file) =>
         this.parts.formatter.format({ path: file.path, content: `${header}${file.content}` }),
       ),
     );
+  }
+
+  /** {@inheritDoc ITargetWriter.buildCheckConfigFiles} */
+  buildCheckConfigFiles(model: ISdkModel, context: ICheckConfigContext): readonly IOutputFile[] {
+    return this.parts.typeScriptPackageFilesService.buildCheckConfigFiles(model, context);
   }
 
   /**

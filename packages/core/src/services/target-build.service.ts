@@ -252,11 +252,7 @@ export class TargetBuildService {
       generatorVersion: this.parts.generatorVersion,
     });
     const mockSpecFile = this.parts.artefactsModule.mockSpecFileService.build(inputs.spec);
-    const artefactFiles = this.buildArtefactFiles(
-      selectedTarget,
-      inputs,
-      sourceFiles.map(({ path }) => path),
-    );
+    const artefactFiles = this.buildArtefactFiles(selectedTarget, inputs);
     const prepared = await outputFileWriterService.prepare(outputPath, [
       ...sourceFiles,
       ...artefactFiles,
@@ -313,7 +309,7 @@ export class TargetBuildService {
   }
 
   /**
-   * Builds the files beside the target's source: package files, README, `.stats.yml`, and the
+   * Builds the files beside the target's source: README, `api.md`, `.stats.yml`, `LICENSE`, the
    * organisation files (`CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`) and, when `node_migration`
    * is set, `MIGRATION.md`.
    *
@@ -321,13 +317,12 @@ export class TargetBuildService {
    * M0 has artefacts for TypeScript only (F34), so any other target gets none. The artefacts read
    * the SDK model alone: its package name, from `targets.typescript.package_name`, which config
    * validation requires of an enabled TypeScript target (D21) and the artefacts still guard with
-   * `MissingPackageNameException`. `package.json`'s `exports` map is derived from `sourcePaths`,
-   * the paths the target writer wrote.
+   * `MissingPackageNameException`. The package files (`package.json` and the rest) are the
+   * writer's own, from its `write`.
    */
   private buildArtefactFiles(
     selectedTarget: ISelectedTarget,
     inputs: ITargetBuildInputs,
-    sourcePaths: readonly string[],
   ): readonly IOutputFile[] {
     if (selectedTarget.writer.target !== this.parts.typeScriptWriter.target) {
       return [];
@@ -339,14 +334,12 @@ export class TargetBuildService {
       migrationFileService,
       readmeFileService,
       statsFileService,
-      typeScriptPackageFilesService,
     } = this.parts.artefactsModule;
     const migrationFile = migrationFileService.build(inputs.model, inputs.config);
     return [
       ...organisationFilesService.build(inputs.model, inputs.config),
       licenseFileService.build(inputs.model),
       ...(migrationFile === null ? [] : [migrationFile]),
-      ...typeScriptPackageFilesService.build(inputs.model, sourcePaths),
       readmeFileService.build(inputs.model),
       apiMdFileService.build(inputs.model),
       statsFileService.build(inputs.model),

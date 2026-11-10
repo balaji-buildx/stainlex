@@ -157,8 +157,6 @@ function createTargetBuildService(
     artefactsModule,
     outputFileWriterService: writerKitModule.outputFileWriterService,
     targetCheckService: new TargetCheckService({
-      typeScriptWriter: targetParts.typeScriptWriter,
-      typeScriptPackageFilesService: artefactsModule.typeScriptPackageFilesService,
       checkCommandRunnerService,
       readmeBlockCheckService: new ReadmeBlockCheckService(
         artefactsModule.readmeBlockUnitService,

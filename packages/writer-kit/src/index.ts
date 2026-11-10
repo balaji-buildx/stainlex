@@ -1,11 +1,16 @@
+export { packageManagerCommands } from './constants/package-manager-commands.constant.js';
+export { readmeUnitDirectory } from './constants/readme-unit-directory.constant.js';
+export { requirePackageName } from './constants/target-package.constant.js';
 export { ConformanceCallShape } from './enums/conformance-call-shape.enum.js';
 export { TargetCheckStep } from './enums/target-check-step.enum.js';
 export { ToolchainKind } from './enums/toolchain-kind.enum.js';
 export { UnwritableShapeKind } from './enums/unwritable-shape-kind.enum.js';
 export { DuplicateTargetWriterException } from './exceptions/duplicate-target-writer.exception.js';
+export { MissingPackageNameException } from './exceptions/missing-package-name.exception.js';
 export { OutputPathNotOwnedException } from './exceptions/output-path-not-owned.exception.js';
 export { OutputWriteFailedException } from './exceptions/output-write-failed.exception.js';
 export { UnwritableSdkModelException } from './exceptions/unwritable-sdk-model.exception.js';
+export type { ICheckConfigContext } from './interfaces/i-check-config-context.js';
 export type { IChildProcessOutcome } from './interfaces/i-child-process-outcome.js';
 export type { IChildProcessRequest } from './interfaces/i-child-process-request.js';
 export type { IConformanceMethodName } from './interfaces/i-conformance-method-name.js';
@@ -14,6 +19,7 @@ export type { IConformanceNamePair } from './interfaces/i-conformance-name-pair.
 export type { IConformanceWebSocketEntry } from './interfaces/i-conformance-web-socket-entry.js';
 export type { IFileSystemEntry } from './interfaces/i-file-system-entry.js';
 export type { IOutputFile } from './interfaces/i-output-file.js';
+export type { IPackageManagerCommands } from './interfaces/i-package-manager-commands.js';
 export type { IPreparedOutput } from './interfaces/i-prepared-output.js';
 export type { ITargetCheckCommand } from './interfaces/i-target-check-command.js';
 export type { ITargetInspection } from './interfaces/i-target-inspection.js';

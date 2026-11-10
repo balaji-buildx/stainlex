@@ -8,8 +8,8 @@ import { PackageManager } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { createTypeScriptWriter } from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
-import { loadAcmeFixture } from './acme-fixture.spec-support.js';
+import { buildAcmeFixtureModel } from '../test-support/sdk-pipeline.spec-support.js';
+import { FileHeaderService } from './file-header.service.js';
 import { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
 import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
 
@@ -18,15 +18,15 @@ interface IParsedScripts {
   scripts: Record<string, string>;
 }
 
-const { model } = await loadAcmeFixture();
+const model = await buildAcmeFixtureModel();
 
 const packageFilesService = new TypeScriptPackageFilesService(
-  createTypeScriptWriter().languageProfile,
+  new FileHeaderService(),
   new TypeScriptExportsMapService(),
 );
 
 const hostedStainlessChecker = fileURLToPath(
-  new URL('../../../../tools/check-no-hosted-stainless.mjs', import.meta.url),
+  new URL('../../../../../tools/check-no-hosted-stainless.mjs', import.meta.url),
 );
 
 /**

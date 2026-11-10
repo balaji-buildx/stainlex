@@ -38,7 +38,10 @@ import { ClientBaseSlot } from '../enums/client-base-slot.enum.js';
 import type { IClientBaseSlotFill } from '../interfaces/i-client-base-slot-fill.js';
 import { createTypescriptModule } from '../typescript.module.js';
 import { ClientBaseTemplateService } from './client-base-template.service.js';
+import { FileHeaderService } from './file-header.service.js';
 import { RuntimeFilesService } from './runtime-files.service.js';
+import { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
+import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/acme/m0/', import.meta.url),
@@ -273,6 +276,23 @@ const acmeOutputPaths: readonly string[] = [
   'tests/stringifyQuery.test.ts',
 ];
 
+/** Builds the package files as the writer's own package files service does. */
+const packageFilesService = new TypeScriptPackageFilesService(
+  new FileHeaderService(),
+  new TypeScriptExportsMapService(),
+);
+
+/**
+ * Keeps the files the writer formats and stamps: everything it writes but its package files.
+ *
+ * @param model - the SDK model the files were written from.
+ * @param writtenFiles - everything `write` returned.
+ */
+function listSourceFiles(model: ISdkModel, writtenFiles: readonly IOutputFile[]): IOutputFile[] {
+  const packageFilePaths = new Set(packageFilesService.build(model, []).map(({ path }) => path));
+  return writtenFiles.filter(({ path }) => !packageFilePaths.has(path));
+}
+
 describe('TypeScriptWriter', () => {
   const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
   let model: ISdkModel;
@@ -305,7 +325,11 @@ describe('TypeScriptWriter', () => {
   });
 
   it('writes exactly: src/client.ts, the runtime files with core/pagination.ts but neither client-base.ts nor client.d.ts, the root re-export modules, src/index.ts, src/resources/accounts.ts, src/resources/index.ts, tests/api-resources/accounts.test.ts, tests/buildHeaders.test.ts, tests/index.test.ts, tests/retries.test.ts, tests/stringifyQuery.test.ts', () => {
-    expect(files.map((file) => file.path).sort()).toEqual(acmeOutputPaths);
+    expect(
+      listSourceFiles(model, files)
+        .map((file) => file.path)
+        .sort(),
+    ).toEqual(acmeOutputPaths);
     // With no client method types, top-level.ts is still written, as an empty module (AN-M3 7).
     expect(
       contentOf(files, 'src/resources/top-level.ts')
@@ -393,8 +417,20 @@ describe('TypeScriptWriter', () => {
     }
   });
 
-  it('stamps every file with the generator version', () => {
-    for (const file of files) {
+  it('adds the package files, unformatted, with an exports map from the paths of the files above', () => {
+    const sourceFiles = listSourceFiles(model, files);
+    const packageFiles = files.filter((file) => !sourceFiles.includes(file));
+
+    expect(packageFiles).toEqual(
+      packageFilesService.build(
+        model,
+        sourceFiles.map(({ path }) => path),
+      ),
+    );
+  });
+
+  it('stamps every source file with the generator version', () => {
+    for (const file of listSourceFiles(model, files)) {
       expect(file.content.split('\n')[0], file.path).toBe(
         '// File generated from our OpenAPI spec by stainlex 0.0.0-test.',
       );
@@ -415,7 +451,7 @@ describe('TypeScriptWriter', () => {
       '// File generated from our OpenAPI spec by stainlex 0.0.0-test.',
       '',
     ]);
-    for (const file of headedFiles) {
+    for (const file of listSourceFiles(model, headedFiles)) {
       expect(
         file.content.startsWith('// Copyright Acme.\n// All rights reserved.\n\n'),
         file.path,

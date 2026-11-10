@@ -1,10 +1,13 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
+import {
+  type ILanguageProfile,
+  readmeUnitDirectory,
+  requirePackageName,
+} from '@stainlex/writer-kit';
 
-import { readmeUnitDirectory } from '../constants/readme-check.constant.js';
 import { closingFence, typeScriptFence } from '../constants/readme-fence.constant.js';
 import type { IReadmeBlockUnit } from '../interfaces/i-readme-block-unit.js';
 import type { IReadmeBlock } from '../interfaces/i-readme-block.js';
-import type { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
 
 /** A Markdown heading of any level: its text is the first group. */
 const headingPattern = /^#{1,6} (.+)$/;
@@ -28,9 +31,10 @@ const moduleMarker = 'export {};';
  */
 export class ReadmeBlockUnitService {
   /**
-   * @param typeScriptPackageFilesService - reads the package name the preamble imports.
+   * @param languageProfile - the writer's profile, whose target names the package the preamble
+   *   imports.
    */
-  constructor(private readonly typeScriptPackageFilesService: TypeScriptPackageFilesService) {}
+  constructor(private readonly languageProfile: ILanguageProfile) {}
 
   /**
    * Finds every TypeScript block of a README, in order.
@@ -71,10 +75,10 @@ export class ReadmeBlockUnitService {
    * @param model - the SDK model: the client's class and variable names, and the package name.
    * @param readme - the README's text, LF only.
    * @returns the units, in block order, at `readme/<n>.ts`.
-   * @throws MissingPackageNameException when the model names no TypeScript package.
+   * @throws MissingPackageNameException when the model names no package for the profile's target.
    */
   buildUnits(model: ISdkModel, readme: string): readonly IReadmeBlockUnit[] {
-    const packageName = this.typeScriptPackageFilesService.requirePackageName(model);
+    const packageName = requirePackageName(model, this.languageProfile.target);
     const { className } = model.client;
     const variable = model.readme.clientVariableName;
     return this.extractBlocks(readme).map((block) => {

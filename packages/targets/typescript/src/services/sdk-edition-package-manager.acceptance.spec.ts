@@ -6,16 +6,11 @@ import { fileURLToPath } from 'node:url';
 import type { IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import {
-  buildModel,
-  typeScriptWriter,
-} from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
-import { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
-import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
+import { buildModel, typeScriptWriter } from '../test-support/sdk-pipeline.spec-support.js';
 
 /** The normalizer fixtures, whose spec and config stand in for a small real SDK. */
 const fixtureDirectory = fileURLToPath(
-  new URL('../../../../test/fixtures/sdk-model/normalizer/', import.meta.url),
+  new URL('../../../../../test/fixtures/sdk-model/normalizer/', import.meta.url),
 );
 
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-edition-package-manager-'));
@@ -53,15 +48,7 @@ async function writeSdkAtEdition(
     readFileSync(join(fixtureDirectory, 'openapi.yml'), 'utf8'),
     config,
   );
-  const sourceFiles = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
-  const packageFiles = new TypeScriptPackageFilesService(
-    typeScriptWriter.languageProfile,
-    new TypeScriptExportsMapService(),
-  ).build(
-    model,
-    sourceFiles.map(({ path }) => path),
-  );
-  return [...sourceFiles, ...packageFiles];
+  return typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
 }
 
 /** Finds one written file's contents, failing the test when it is missing. */

@@ -1,10 +1,11 @@
 import { DomainException } from '@stainlex/diagnostics';
 
 /**
- * Raised when a target's package files are asked for and the config names no package for it.
+ * Raised when a file that names a target's package is asked for and the config names no package for
+ * it (`requirePackageName`).
  *
  * @remarks
- * Exit `1`: the config can be fixed. A `skip: true` target needs no `package_name`, but artefacts
+ * Exit `1`: the config can be fixed. A `skip: true` target needs no `package_name`, but such files
  * are built only for enabled, shipped targets (ruling G4), so reaching this means an enabled target
  * has none, which the schema should already have refused. It is checked here too because the type
  * leaves `package_name` optional and an SDK with no name cannot be written.

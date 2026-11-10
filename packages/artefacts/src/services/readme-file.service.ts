@@ -1,11 +1,10 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
-import type { IOutputFile } from '@stainlex/writer-kit';
+import { type ILanguageProfile, type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
 
 import { readmeFilePath } from '../constants/readme-check.constant.js';
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
 import type { IReadmeSectionServices } from '../interfaces/i-readme-section-services.js';
 import type { ReadmeExampleCallService } from './readme-example-call.service.js';
-import type { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
 
 /** The heading of the group of sections about using the client beyond its methods. */
 const advancedUsageHeading = '## Advanced usage';
@@ -25,12 +24,13 @@ export class ReadmeFileService {
    * @param readmeExampleCallService - renders the model's README examples as calls.
    * @param readmeSectionServices - write the core, streaming and file-upload, and advanced-usage
    *   sections.
-   * @param typeScriptPackageFilesService - reads the package name the README installs.
+   * @param languageProfile - the writer's profile, whose target names the package the README
+   *   installs.
    */
   constructor(
     private readonly readmeExampleCallService: ReadmeExampleCallService,
     private readonly readmeSectionServices: IReadmeSectionServices,
-    private readonly typeScriptPackageFilesService: TypeScriptPackageFilesService,
+    private readonly languageProfile: ILanguageProfile,
   ) {}
 
   /**
@@ -39,7 +39,7 @@ export class ReadmeFileService {
    * @param model - the SDK model: the client's name, options and defaults, the package name, the
    *   docs link, the README settings and the README examples.
    * @returns `README.md`.
-   * @throws MissingPackageNameException when the model names no TypeScript package.
+   * @throws MissingPackageNameException when the model names no package for the profile's target.
    * @remarks
    * Without a README example (none configured, or one that does not fit the SDK, which the SDK
    * model reports) the README still has its sections, but no code that calls a method: inventing a
@@ -48,7 +48,7 @@ export class ReadmeFileService {
   build(model: ISdkModel): IOutputFile {
     const context: IReadmeSectionContext = {
       model,
-      packageName: this.typeScriptPackageFilesService.requirePackageName(model),
+      packageName: requirePackageName(model, this.languageProfile.target),
       slotCalls: model.readmeExamples.map((example) => ({
         example,
         call: this.readmeExampleCallService.build(model, example),

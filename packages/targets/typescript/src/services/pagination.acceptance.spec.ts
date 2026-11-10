@@ -22,7 +22,10 @@ import {
   type IReceivedRequest,
   type StubHandler,
 } from './stub-server.spec-support.js';
-import { compileStrictly, compileWithIsolatedModules } from './typescript-compile.spec-support.js';
+import {
+  compileStrictly,
+  compileWithIsolatedModules,
+} from '../test-support/typescript-compile.spec-support.js';
 
 const context = { generatorVersion: '0.0.0-test' };
 const { yamlSourceService } = createSourcePositionsModule();

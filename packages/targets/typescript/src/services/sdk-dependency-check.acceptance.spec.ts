@@ -13,12 +13,10 @@ import {
   buildModel,
   typeScriptWriter,
   writeFiles,
-} from '../../../targets/typescript/src/test-support/sdk-pipeline.spec-support.js';
-import { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
-import { TypeScriptPackageFilesService } from './typescript-package-files.service.js';
+} from '../test-support/sdk-pipeline.spec-support.js';
 
 /** The repository root, whose installation is the check toolchain (ruling G42, OD-28). */
-const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
+const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 
 /**
  * Finds a package in the check toolchain the way core's `CheckCommandRunnerService` does: in the
@@ -177,24 +175,13 @@ async function prepareCheck(
   model: ISdkModel,
   extraFiles: readonly IOutputFile[] = [],
 ): Promise<ICheckDirectories> {
-  const packageFilesService = new TypeScriptPackageFilesService(
-    typeScriptWriter.languageProfile,
-    new TypeScriptExportsMapService(),
-  );
   const sdkPath = mkdtempSync(join(temporaryDirectory, 'sdk-'));
   const configDirectory = mkdtempSync(join(temporaryDirectory, 'check-'));
-  const sourceFiles = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
-  writeFiles(sdkPath, [
-    ...sourceFiles,
-    ...packageFilesService.build(
-      model,
-      sourceFiles.map(({ path }) => path),
-    ),
-    ...extraFiles,
-  ]);
+  const sdkFiles = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+  writeFiles(sdkPath, [...sdkFiles, ...extraFiles]);
   writeFiles(
     configDirectory,
-    packageFilesService.buildCheckConfigFiles(model, {
+    typeScriptWriter.buildCheckConfigFiles(model, {
       sdkPath,
       configDirectory,
       resolvePackageDirectory: resolveToolchainPackage,
