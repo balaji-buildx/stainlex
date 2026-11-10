@@ -8143,7 +8143,7 @@ branch with the next version and changelog; merging it tags a release, which tri
 
 ### Update, 2026-11-11: observed release state
 
-The release-please config fields, the release PR branch and title, tags, changelog shape and release creator are recorded with file, line and commit in [release and publish workflows observed](../03-stainless-reference/release-workflow-observed-v1.md) (task 551), retrieved 2026-11-11. The text above is left as written. Two points differ from it: the observed release PR head branch is `release-please--branches--main--changes--next`, and at the pinned commits review assignment is by `.github/CODEOWNERS`, not a `reviewers` field in the config. The mapping from `codeflow.reviewers` to either is UNCONFIRMED.
+The release-please config fields, the release PR branch and title, tags, changelog shape and release creator are recorded with file, line and commit in [release and publish workflows observed](../03-stainless-reference/release-workflow-observed-v1.md) (task 551), retrieved 2026-11-11. The text above is left as written. Two points differ from it: the observed release PR head branch is `release-please--branches--main--changes--next`, and at the pinned commits review assignment is by `.github/CODEOWNERS` (read at the pinned commit but not hash-checked), not a `reviewers` field in the config. The mapping from `codeflow.reviewers` to either is UNCONFIRMED.
 
 <!-- source: 02-spec/f39-publishing.md -->
 
@@ -8247,7 +8247,7 @@ Moving trusted publishers and secrets from a Stainless setup is covered in
 
 Source: [release and publish workflows observed](../03-stainless-reference/release-workflow-observed-v1.md) (task 551), read at pinned commits of anthropic-sdk-python `40155da`, isaacus-python `12b6674`, isaacus-typescript `3c85fd3` and hypeman-ts `22f83f9`, retrieved 2026-11-11. The text above is left as written; this section supersedes it where they differ.
 
-**Settled by the pins.** In each repo read, `bin/check-release-environment` collects one error per unset variable and exits 1 when any is missing. The variables it checks are the token the publish step uses (`PYPI_TOKEN` or `NPM_TOKEN`), plus `STAINLESS_API_KEY` in the two Anthropic repos that call the hosted release action. So the one-check-per-token-registry rule is observed for PyPI and npm in four repos, and stops being an inference from anthropic-sdk-python v0.50.0 alone.
+**Supported by the pins.** In each repo read, `bin/check-release-environment` collects one error per unset variable and exits 1 when any is missing. The variables it checks are the token the publish step uses (`PYPI_TOKEN` or `NPM_TOKEN`), plus `STAINLESS_API_KEY` in anthropic-sdk-python, which calls the hosted release action (anthropic-sdk-typescript shows the same, but that copy is not hash-checked). So the one-check-per-token-registry rule is observed for PyPI and npm in four repos, and stops being an inference from anthropic-sdk-python v0.50.0 alone.
 
 **OIDC.** In hypeman-ts the doctor script exists with an empty error list, and the publish workflow has `id-token: write` and no token (bot commit `31bca82`). So acceptance 1's "no npm check" is an empty list, not a missing file. The npm dist-tag rule of acceptance 3 is in `bin/publish-npm` (same release page, section 5.4).
 

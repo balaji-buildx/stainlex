@@ -73,6 +73,9 @@ these releases is from after a generator switch.
 | `.release-please-manifest.json` and `CHANGELOG.md`, all | each pin | Written by the release pull requests, bot-authored (for example `an-py` `40155da`, "release: 0.90.0"). | Stainless evidence |
 | Release PR title, header, branch, labels, GitHub release author and flags | the release commit | Read from the GitHub API for the pull request that produced each release commit (`/commits/<sha>/pulls`). They are API data, not files, so they carry no line number. | Stainless evidence (author `stainless-app[bot]`) |
 
+
+**Caveat (controller, 2026-11-11).** "Bot-only" for an `is-ts` file means its commit authors at the pinned commit are the Stainless bot. Author history is a weak signal for TypeScript files under the provenance rule (phase-2 plan, Appendix A), and it cannot be re-checked offline, so these rows are evidence with that caveat, not proof.
+
 ## 2. The release-please state
 
 Every repo has a manifest and a config at the root.
