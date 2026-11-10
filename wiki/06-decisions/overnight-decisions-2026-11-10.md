@@ -221,6 +221,32 @@ The rest:
 - **Why.** The task 318 review found TypeScript packaging leaking into the neutral port, and a placement-rule hole.
 - **Cost if wrong.** A larger task 319.
 
+### ON-20 — The Go v1 conformance floor is 87, not 92
+
+- **Decided.** The Go v1 surface must pass at least 87 of the 120 conformance scenarios. ON-16 had 92.
+- **Why.** There is no evidence for v1 streaming (SSE), so the 5 `streaming-handlers` scenarios are refused too. The
+  floor rises if task 440 finds v1 SSE evidence.
+
+### ON-21 — M5c (TypeScript carry-over) starts before M4 closes
+
+- **Decided.** The TypeScript carry-over lane starts now.
+- **Why.** It does not depend on the Python or Go skeletons.
+
+### ON-22 — Skeleton writers ship as "preview"
+
+- **Decided.** `ITargetWriter` gains `releaseState` (`shipped` / `preview`). A preview writer is available to
+  `stainlex conformance`, but builds still skip it with the existing `Config/NotYetHonoured` Warning. Python and Go stay
+  preview until their M5 gates.
+- **Why.** Registering the Python skeleton made every real TS+Python config fail, with 16 Errors.
+- **Cost if wrong.** One flag flip.
+
+### ON-23 — The full unit suite runs after each merge batch
+
+- **Decided.** The controller runs the full unit suite on `p2-integration` after each merge batch, and implementer
+  gates include the full suite for the packages they touch.
+- **Why.** Two regressions slipped past targeted test runs: task 320's spec typecheck and task 313's writer spec. Both
+  are fixed.
+
 ---
 
 ## Names awaiting the user (suggest-and-confirm)
