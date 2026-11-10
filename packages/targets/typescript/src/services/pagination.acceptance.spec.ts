@@ -118,6 +118,14 @@ const cardsSpec = [
   '                properties:',
   '                  data: { type: array, items: { type: object, properties: { id: { type: string } } } }',
   '                  has_more: { type: boolean }',
+  '  /cards/filtered:',
+  '    post:',
+  '      parameters: [{ name: after, in: query, schema: { type: string } }]',
+  "      requestBody: { content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/CardFilter' }, { type: object, properties: { name: { type: string } } }] } } } }",
+  '      responses:',
+  '        "200":',
+  '          description: A page of filtered cards.',
+  "          content: { application/json: { schema: { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Card' } }, next_cursor: { type: string }, has_more: { type: boolean } } } } }",
   '  /cards/{card_id}:',
   '    get:',
   '      parameters:',
@@ -132,6 +140,10 @@ const cardsSpec = [
   '  schemas:',
   '    Card: { type: object, required: [id], properties: { id: { type: string } } }',
   '    CardsPage: { type: object, properties: { id: { type: string } } }',
+  '    CardFilter:',
+  '      oneOf:',
+  '        - { type: object, properties: { brand: { type: string } } }',
+  '        - { type: object, properties: { issuer: { type: string } } }',
   '',
 ].join('\n');
 
@@ -868,5 +880,69 @@ describe('F13 TypeScript: a paginated method’s params extend its page params (
     ]);
 
     expect(cardsFileOf(files)).toMatch(/export interface CardListCardsParams \{/);
+  });
+});
+
+describe('F13 TypeScript: which page params a params type extends (223a fix round 1)', () => {
+  const nullConsumer: IOutputFile = {
+    path: 'src/null-cursor-consumer.ts',
+    content: `import Acme from './index';\n\nexport const pages = new Acme({ baseURL: 'http://127.0.0.1:1' }).cards.listCards({ after: null });\n`,
+  };
+
+  it.each([
+    ['nullable: true (AN PageCursorParams.page)', 'type: string, nullable: true'],
+    ['an anyOf with a null variant (UNCONFIRMED)', "anyOf: [{ type: string }, { type: 'null' }]"],
+  ])(
+    'a request fragment marked %s writes `| null`, and a caller passing null compiles',
+    async (_case, fragment) => {
+      const scheme = cursorScheme().map((line) =>
+        line.includes('after:')
+          ? `      after: { ${fragment}, ${purpose('next_cursor_param')} }`
+          : line,
+      );
+      const { files } = await buildSdk(scheme, ['list_cards: get /cards']);
+      const pages = files.find(({ path }) => path === 'src/pagination.ts')?.content ?? '';
+
+      expect(pages).toMatch(/export interface CursorPageParams \{\n\s*after\?: string \| null;/);
+      expectCompiles([...files, nullConsumer]);
+    },
+  );
+
+  it('a method that lacks one of the scheme fields extends nothing and keeps its own fields', async () => {
+    const { files } = await buildSdk(cursorIdScheme, ['list_things: get /things']);
+    const source = cardsFileOf(files);
+
+    expect(source).toMatch(
+      /export interface CardListThingsParams \{\n\s*starting_after\?: string;/,
+    );
+    expect(source).not.toContain('CursorIDPageParams');
+    expectCompiles(files);
+  });
+
+  it('a param_location: body scheme is extended by the body params, which leave out the cursor', async () => {
+    const { files } = await buildSdk(bodyCursorScheme, [
+      'search: { endpoint: post /cards/search, paginated: true }',
+    ]);
+    const params =
+      /export interface CardSearchParams extends SearchPageParams \{([\s\S]*?)\n\}/.exec(
+        cardsFileOf(files),
+      )?.[1];
+
+    expect(params).toContain('name?: string;');
+    expect(params).not.toContain('cursor');
+    expectCompiles(files);
+  });
+
+  it('a params type written as an intersection intersects the page params too', async () => {
+    const { files } = await buildSdk(
+      cursorScheme(),
+      ['filter: { endpoint: post /cards/filtered, paginated: true }'],
+      'card: Card, card_filter: CardFilter',
+    );
+
+    expect(cardsFileOf(files)).toMatch(
+      /export type CardFilterParams = CursorPageParams &\s+CardFilter & \{/,
+    );
+    expectCompiles(files);
   });
 });

@@ -47,7 +47,12 @@ pagination:
     type: cursor
     request:
       limit: { type: integer }
-      page: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+      page:
+        {
+          type: string,
+          nullable: true,
+          x-stainless-pagination-property: { purpose: next_cursor_param },
+        }
     response:
       data: { type: array, x-stainless-pagination-property: { purpose: items } }
       has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }

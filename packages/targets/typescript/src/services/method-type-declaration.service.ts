@@ -236,8 +236,12 @@ export class MethodTypeDeclarationService {
   }
 
   /**
-   * Makes a params type extend its page params: an interface lists them first among what it
+   * Makes a params type extend its page params (F13): an interface lists them first among what it
    * extends, and a type alias of an intersection intersects them too.
+   *
+   * @param declaration - the params type, as `buildParamsDeclaration` declares it.
+   * @param pageParams - the page params it extends, or `null` for none.
+   * @returns the declaration extending them, or the same declaration when there are none.
    */
   private extendPageParams(
     declaration: ITypeScriptDeclaration,

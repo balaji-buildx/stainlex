@@ -135,7 +135,7 @@ export class PaginationFileService {
 
   /**
    * Declares the interface of a page body's top-level fields, which may be `null`, or of a
-   * request's, which are left out rather than sent as `null`.
+   * request's, which are left out rather than sent as `null` unless the fragment is nullable.
    */
   private buildInterface(
     name: string,
@@ -151,7 +151,7 @@ export class PaginationFileService {
       heritage: null,
       members: fields.map((field) => ({
         docComment: this.buildFieldDoc(field),
-        code: `${this.typeScriptNamingService.toPropertyKey(field.wireName)}${this.pageFieldService.isDeclaredRequired(field) ? '' : '?'}: ${this.pageFieldService.renderFieldType(field, isNullable)};`,
+        code: `${this.typeScriptNamingService.toPropertyKey(field.wireName)}${this.pageFieldService.isDeclaredRequired(field) ? '' : '?'}: ${this.pageFieldService.renderFieldType(field, isNullable || field.type.isNullable)};`,
       })),
       initializer: null,
     };

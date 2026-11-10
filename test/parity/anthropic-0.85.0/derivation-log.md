@@ -374,6 +374,9 @@ from the reference SDK's `src/client.ts` (`@anthropic-ai/sdk` 0.85.0):
     exports the class and its params and response types from the client namespace, and a scheme is what writes
     them.
   - `page_cursor` (`PageCursor`): as `token_page`, with `page` (`next_cursor_param`): `query.page = this.next_page`.
+    Its `page` fragment is `nullable: true` (fix round 1 of task 223a), because the reference declares
+    `PageCursorParams.page?: string | null` (`core/pagination.ts`). The spec's own `page` query parameter is
+    `anyOf [string, null]` too, and `SkillListParams` inherits the field.
   - `limit` is in each class's params interface (`PageParams.limit`, `TokenPageParams.limit`,
     `PageCursorParams.limit`). It has no purpose a `cursor` scheme accepts, and the config reference lets a request
     field go untagged ("each optionally tagged"), so it is listed untagged in all three. This differs from
