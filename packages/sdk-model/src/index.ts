@@ -120,5 +120,10 @@ export type { IWebSocketMethodModel } from './interfaces/i-web-socket-method-mod
 export { createSdkModelModule } from './sdk-model.module.js';
 export { ModelNamingService } from './services/model-naming.service.js';
 export { SdkModelBuilderService } from './services/sdk-model-builder.service.js';
+export { SdkModelDiffService } from './services/sdk-model-diff.service.js';
 export { hasPaginatedMethod } from './constants/paginated-method.constant.js';
 export { hasStreamingMethod } from './constants/streaming-method.constant.js';
+export type { ISdkDefaultChange } from './interfaces/i-sdk-default-change.js';
+export type { ISdkMethodChange } from './interfaces/i-sdk-method-change.js';
+export type { ISdkMethodEntry } from './interfaces/i-sdk-method-entry.js';
+export type { ISdkModelDiff } from './interfaces/i-sdk-model-diff.js';

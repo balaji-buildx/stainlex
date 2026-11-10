@@ -64,7 +64,7 @@ export class ResourceMappingService {
         const boundMethod =
           boundMethods.get(method.name) ??
           this.parts.aliasMethodMappingService.mapAliasMethod(scope, method, boundMethods, context);
-        return boundMethod === null ? [] : [boundMethod];
+        return boundMethod === null ? [] : [this.recordConfigKeyPath(scope, method, boundMethod)];
       }),
       webSocketMethod: this.parts.webSocketMethodService.mapWebSocketMethod(
         scope,
@@ -73,6 +73,23 @@ export class ResourceMappingService {
       ),
       webhookUnwrapMethods: this.mapWebhookUnwrapMethods(scope, methods, context),
     };
+  }
+
+  /**
+   * Records the config key a method is declared at, which only a config-declared method has.
+   *
+   * @returns the method with its `configKeyPath` set, or `null` for one an operation declares.
+   */
+  private recordConfigKeyPath(
+    scope: IResourceScope,
+    method: IMethodDeclaration,
+    boundMethod: IMethodModel,
+  ): IMethodModel {
+    const configKeyPath =
+      method.annotationPointer === null
+        ? this.parts.keyPathService.format([...scope.keyTokens, 'methods', method.name])
+        : null;
+    return { ...boundMethod, configKeyPath };
   }
 
   /**

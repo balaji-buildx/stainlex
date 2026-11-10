@@ -49,6 +49,7 @@ function buildMethod(
   return {
     name: 'list',
     specPointer: '',
+    configKeyPath: null,
     httpMethod: HttpMethod.get,
     path: '/pings',
     parameters: [],

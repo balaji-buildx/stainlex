@@ -92,6 +92,7 @@ export class MethodBindingService {
     return {
       name: methodTokens.at(-1) ?? '',
       specPointer: endpoint.specPointer,
+      configKeyPath: null,
       aliasOf: null,
       httpMethod: endpoint.httpMethod,
       path: endpoint.path,

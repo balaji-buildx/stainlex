@@ -31,6 +31,13 @@ export interface IMethodModel {
    */
   specPointer: string;
   /**
+   * The config key path the method is declared at, for example
+   * `resources.accounts.subresources.cards.methods.list` or `resources.$client.methods.health`; an
+   * alias carries its own. `null` for a method an operation declares with `x-stainless-method`,
+   * which has no config key. Read by the SDK-model diff to name the key responsible for a change.
+   */
+  configKeyPath: string | null;
+  /**
    * The snake_case name of the method of the same resource this one is an alias of, from `to`, or
    * `null` for a method that is not an alias.
    */

@@ -153,6 +153,7 @@ function buildMethod(
   return {
     name,
     specPointer: '',
+    configKeyPath: null,
     httpMethod,
     path: `/${name}`,
     parameters,

@@ -114,7 +114,12 @@ describe('ResourceTreeService', () => {
 
     expect(create.aliasOf).toBe('create_v2');
     expect(createV2.aliasOf).toBeNull();
-    expect({ ...create, name: createV2.name, aliasOf: null }).toEqual(createV2);
+    expect({
+      ...create,
+      name: createV2.name,
+      aliasOf: null,
+      configKeyPath: createV2.configKeyPath,
+    }).toEqual(createV2);
     expect(create.paramsTypeName).toBe('AccountCreateV2Params');
   });
 
