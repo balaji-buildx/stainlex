@@ -388,6 +388,21 @@ describe('check-no-hosted-stainless allow-list', () => {
     expect(run.stdout).toContain("other.constant.ts: contains 'pkg.stainless.com'");
   });
 
+  it('fails when two packages each hold the allowed file, naming both', async () => {
+    const root = await createRepositoryWith(allowedPath, leak);
+    const secondPath = join(root, 'packages', 'other', 'src', 'constants');
+    await mkdir(secondPath, { recursive: true });
+    await writeFile(join(secondPath, 'hosted-stainless-identifiers.constant.ts'), leak);
+
+    const run = runChecker('check-no-hosted-stainless.mjs', root);
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(allowedPath);
+    expect(run.stdout).toContain(
+      'packages/other/src/constants/hosted-stainless-identifiers.constant.ts',
+    );
+  });
+
   it.each([
     'packages/targets/typescript/src/constants/hosted-stainless-identifiers.constant.ts',
     'packages/config/src/hosted-stainless-identifiers.constant.ts',

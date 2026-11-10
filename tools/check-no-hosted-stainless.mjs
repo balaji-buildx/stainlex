@@ -15,7 +15,7 @@
 //
 // One path is exempt from the scan: `packages/<package>/src/constants/hosted-stainless-identifiers.constant.ts`.
 // Phase 2 features (adopt, migrate, the GitHub action) must DETECT these identifiers in other people's
-// repositories, so each package that does so keeps them in that single constants file. The pattern
+// repositories, so one constants file in the whole repository keeps them. The pattern
 // matches one path segment for the package, so a nested package or any other directory is not exempt.
 // Output scanning (`--sdk-output`) never exempts anything.
 //
@@ -53,6 +53,7 @@ const allowedSourcePath =
 const isSdkOutput = process.argv.includes('--sdk-output');
 
 const violations = [];
+const allowedFiles = [];
 
 for (const directory of scannedDirectories) {
   for await (const absolutePath of walk(join(projectRoot, directory), skippedDirectories)) {
@@ -66,6 +67,7 @@ for (const directory of scannedDirectories) {
     const path = toRelativePath(projectRoot, absolutePath);
 
     if (!isSdkOutput && allowedSourcePath.test(path)) {
+      allowedFiles.push(path);
       continue;
     }
 
@@ -77,6 +79,14 @@ for (const directory of scannedDirectories) {
       }
     }
   }
+}
+
+// Exactly one file in the repository may hold the identifiers, so a second match is a violation even
+// though each one is individually on the allowed path.
+if (allowedFiles.length > 1) {
+  violations.push(
+    `more than one allowed hosted-identifiers file, only one may exist: ${allowedFiles.join(', ')}`,
+  );
 }
 
 if (violations.length > 0) {
