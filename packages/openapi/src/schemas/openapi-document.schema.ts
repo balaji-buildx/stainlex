@@ -212,7 +212,7 @@ export const openApiDefinitions: SchemaObject = {
  * The JSON Schema for the typed subset of an OpenAPI 3.0 or 3.1 document (`IOpenApiDocument`).
  *
  * @remarks
- * Open on purpose: keys outside the subset (`servers`, `x-*`) are allowed, because the
+ * Open on purpose: keys outside the subset (`x-*`) are allowed, because the
  * subset grows feature by feature, and `x-` keys under `paths` and `responses` are extensions, not
  * paths or status codes. `webhooks` is checked only in a 3.1 document, where it is a plain map of
  * names to path items, so an `x-` name is a webhook like any other (F17); a 3.0 document has no
@@ -251,6 +251,29 @@ export const openApiDocumentSchema: SchemaObject = {
         securitySchemes: {
           type: 'object',
           additionalProperties: { $ref: '#/$defs/securityScheme' },
+        },
+      },
+    },
+    servers: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['url'],
+        properties: {
+          url: { type: 'string' },
+          description: { type: 'string' },
+          variables: {
+            type: 'object',
+            additionalProperties: {
+              type: 'object',
+              required: ['default'],
+              properties: {
+                default: { type: 'string' },
+                enum: { type: 'array', items: { type: 'string' } },
+                description: { type: 'string' },
+              },
+            },
+          },
         },
       },
     },

@@ -378,14 +378,18 @@ export class EditionService {
   }
 
   /**
-   * Names the newest edition of a scope, for a project that starts current (F9).
+   * Names the newest verified edition of a scope, for a project that starts current (F9).
    *
    * @param scope - `topLevelEditionScope`, or a target name such as `typescript`.
-   * @returns the last registry row of the scope, which is the newest because rows are listed oldest
-   *   first; `null` when the registry has no edition for the scope.
+   * @returns the last registry row of the scope whose changes are confirmed, which is the newest
+   *   because rows are listed oldest first. A later unverified row is skipped, because writing it
+   *   would raise `Config/UnverifiedEdition`. `null` when the scope has no verified edition.
    */
-  newestEdition(scope: string): string | null {
-    return this.listEditions(scope).at(-1) ?? null;
+  newestVerifiedEdition(scope: string): string | null {
+    return (
+      this.editionRegistry.filter((row) => row.scope === scope && row.isVerified).at(-1)?.edition ??
+      null
+    );
   }
 
   /** Lists the editions of one scope in registry order, oldest first. */

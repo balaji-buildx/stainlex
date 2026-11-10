@@ -5,9 +5,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { IAuthGuessInput } from '../interfaces/i-auth-guess-input.js';
 import { AuthGuessService } from './auth-guess.service.js';
+import { SpecWalkService } from './spec-walk.service.js';
 
 const authGuessService = new AuthGuessService(
   createConfigModule(createSourcePositionsModule().yamlSourceService).editionService,
+  new SpecWalkService(),
 );
 
 const noInput: IAuthGuessInput = { org: null, targets: [] };
@@ -136,18 +138,115 @@ describe('AuthGuessService', () => {
     expect(Object.keys(guess.clientOptions)).toEqual(['api_key', 'api_key_2']);
   });
 
-  it('writes the newest top-level and per-target editions', () => {
-    const { editionService } = createConfigModule(createSourcePositionsModule().yamlSourceService);
+  it('writes the newest verified top-level and per-target editions, never an unverified go one', () => {
     const guess = authGuessService.guess(documentOf('Acme'), {
       org: null,
-      targets: ['typescript', 'unknown-target'],
+      targets: ['typescript', 'go', 'unknown-target'],
     });
 
     expect(guess.editions).toEqual({
-      topLevel: editionService.newestEdition('topLevel'),
-      byTarget: [{ target: 'typescript', edition: editionService.newestEdition('typescript') }],
+      topLevel: '2026-05-06',
+      byTarget: [
+        { target: 'typescript', edition: 'typescript.2025-10-10' },
+        { target: 'go', edition: 'go.2025-10-08' },
+      ],
     });
-    expect(guess.editions.topLevel).toBe('2026-05-06');
+  });
+
+  it('gives a bearer scheme one value option', () => {
+    const guess = authGuessService.guess(
+      documentOf('Acme', { BearerAuth: { type: 'http', scheme: 'bearer' } }),
+      noInput,
+    );
+
+    expect(guess.clientOptions).toEqual({
+      bearer_auth: {
+        type: 'string',
+        read_env: 'ACME_BEARER_AUTH',
+        auth: { security_scheme: 'BearerAuth', role: 'value' },
+      },
+    });
+  });
+
+  it('gives a $ref scheme one value option', () => {
+    const guess = authGuessService.guess(
+      documentOf('Acme', { shared: { $ref: '#/components/securitySchemes/other' } }),
+      noInput,
+    );
+
+    expect(guess.clientOptions.shared?.auth).toEqual({
+      security_scheme: 'shared',
+      role: 'value',
+    });
+  });
+
+  it('is not caught out by a scheme named constructor', () => {
+    const guess = authGuessService.guess(
+      documentOf('Acme', { constructor: apiKeyScheme }),
+      noInput,
+    );
+
+    expect(Object.keys(guess.clientOptions)).toEqual(['constructor']);
+  });
+
+  it('suffixes the position onto a repeated server description', () => {
+    const guess = authGuessService.guess(
+      documentOf('Acme', {}, [
+        { url: 'https://a.example.com', description: 'Production' },
+        { url: 'https://b.example.com', description: 'Production' },
+      ]),
+      noInput,
+    );
+
+    expect(Object.keys(guess.environments)).toEqual(['production', 'production_2']);
+  });
+
+  it('fills a templated server URL with a server_variable option from its variables', () => {
+    const guess = authGuessService.guess(
+      documentOf('Acme', {}, [
+        {
+          url: 'https://{region}.example.com/{version}',
+          variables: { region: { default: 'eu', enum: ['eu', 'us'], description: 'The region.' } },
+        },
+      ]),
+      noInput,
+    );
+
+    expect(guess.environments).toEqual({ environment_1: 'https://{region}.example.com/{version}' });
+    expect(guess.clientOptions).toEqual({
+      region: {
+        type: 'string',
+        read_env: 'ACME_REGION',
+        server_variable: 'region',
+        default: 'eu',
+        description: 'The region.',
+      },
+      version: { type: 'string', read_env: 'ACME_VERSION', server_variable: 'version' },
+    });
+  });
+
+  it('writes one option for a variable two servers share, the first definition winning', () => {
+    const guess = authGuessService.guess(
+      documentOf('Acme', {}, [
+        { url: 'https://{region}.a.example.com', variables: { region: { default: 'eu' } } },
+        { url: 'https://{region}.b.example.com', variables: { region: { default: 'us' } } },
+      ]),
+      noInput,
+    );
+
+    expect(Object.keys(guess.clientOptions)).toEqual(['region']);
+    expect(guess.clientOptions.region?.default).toBe('eu');
+  });
+
+  it('orders astral scheme names by code point, not UTF-16 unit', () => {
+    const guess = authGuessService.guess(
+      documentOf('Acme', { '\u{1F600}': apiKeyScheme, Ａ: apiKeyScheme }),
+      noInput,
+    );
+
+    expect(
+      Object.values(guess.clientOptions).map((option) => option.auth?.security_scheme),
+    ).toEqual(['\uFF21', '\u{1F600}']);
   });
 
   it('gives byte-identical results on two runs', () => {

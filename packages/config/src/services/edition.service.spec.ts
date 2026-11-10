@@ -713,9 +713,10 @@ describe('EditionService.reportResolvedEditions', () => {
     expect(collector.list()[0]?.message).toBe('Editions resolved: 2026-01-30 (no switches on).');
   });
 
-  it('names the newest edition of a scope, and none for an unknown scope', () => {
-    expect(editionService.newestEdition(topLevelEditionScope)).toBe('2026-05-06');
-    expect(editionService.newestEdition('typescript')).toBe('typescript.2025-10-10');
-    expect(editionService.newestEdition('cobol')).toBeNull();
+  it('names the newest verified edition of a scope, skipping later unverified rows', () => {
+    expect(editionService.newestVerifiedEdition(topLevelEditionScope)).toBe('2026-05-06');
+    expect(editionService.newestVerifiedEdition('typescript')).toBe('typescript.2025-10-10');
+    expect(editionService.newestVerifiedEdition('go')).toBe('go.2025-10-08');
+    expect(editionService.newestVerifiedEdition('cobol')).toBeNull();
   });
 });

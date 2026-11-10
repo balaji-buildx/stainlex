@@ -54,9 +54,11 @@ export class SpecWalkService {
   }
 
   /**
-   * Orders two names by Unicode code point, for callers that sort keys the way this walk does.
+   * Orders two names by Unicode code point, never by locale or UTF-16 unit (P3).
    *
-   * @returns negative when `left` is first, positive when `right` is, zero when they are equal.
+   * @param left - the first name.
+   * @param right - the second name.
+   * @returns a negative number when `left` sorts first, positive when `right` does, `0` when equal.
    */
   public compareByCodePoint(left: string, right: string): number {
     const leftPoints = Array.from(left, (char) => char.codePointAt(0) ?? 0);

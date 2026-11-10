@@ -17,6 +17,7 @@ export type {
 } from './interfaces/i-openapi-schema.js';
 export type { OpenApiSecurityRequirement } from './interfaces/i-openapi-security-requirement.js';
 export type { IOpenApiOAuthFlow } from './interfaces/i-openapi-oauth-flow.js';
+export type { IOpenApiServerVariable } from './interfaces/i-openapi-server-variable.js';
 export type { IOpenApiServer } from './interfaces/i-openapi-server.js';
 export type { IOpenApiSecurityScheme } from './interfaces/i-openapi-security-scheme.js';
 export type { IBundledSpec } from './interfaces/i-bundled-spec.js';
