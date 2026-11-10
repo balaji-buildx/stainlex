@@ -89,7 +89,7 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'batch-params-type-reuse',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:
-      "A batch request's params ($ref CreateMessageParamsWithoutStream, a component the derived config declares no model for) are written as an inline copy under BatchCreateParams.Request.Params, where the reference reuses the method's own params type, MessageCreateParamsNonStreaming. No source says when Stainless writes a schema as another method's params type, so no rule is built: a naming pattern that is not cheap, re-owned with the measurement (ruling OM-10). Non-beta only: Beta's reference nests its own Request.Params, so the Beta rows are the numbered names' (OM-12). UNCONFIRMED; measured on 2026-11-10 (Task 223d).",
+      "A batch request's params ($ref CreateMessageParamsWithoutStream, a component the derived config declares no model for) are written as an inline copy under BatchCreateParams.Request.Params, where the reference reuses the method's own params type, MessageCreateParamsNonStreaming. No source says when Stainless writes a schema as another method's params type, so no rule is built: a naming pattern that is not cheap, re-owned with the measurement (rulings OM-10, OM-13). Non-beta only: Beta's reference nests its own Request.Params, so the Beta rows are the numbered names' (OM-12). UNCONFIRMED; measured on 2026-11-10 (Task 223d).",
     owner: 'F7 (phase 2)',
     symbolPattern:
       /^Anthropic\.Messages\.(Batches\.)?BatchCreateParams\.Request(\.Params(\.\w+)*|#params)?$/,
@@ -120,7 +120,7 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'paginated-response-naming',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:
-      "A paginated method's inferred response name: the generated SDK declares the raw list body (ModelListResponse, BatchListResponse, FileListResponse) and nests an inline item under it (SkillListResponse.Data), where the reference declares no list body and gives the inferred item the response name (SkillListResponse, with the page alias SkillListResponsesPageCursor; AN src/resources/beta/skills/skills.ts, models.ts). The page alias of a declared-model item is evidenced (AN-T54-1); the inferred-item form and the omitted list body are not recorded, and building them moves every paginated SDK's names: a naming pattern that is not cheap, re-owned with the measurement (ruling OM-10). UNCONFIRMED; measured on 2026-11-10 (Task 223d).",
+      "A paginated method's inferred response name: the generated SDK declares the raw list body (ModelListResponse, BatchListResponse, FileListResponse) and nests an inline item under it (SkillListResponse.Data), where the reference declares no list body and gives the inferred item the response name (SkillListResponse, with the page alias SkillListResponsesPageCursor; AN src/resources/beta/skills/skills.ts, models.ts). The page alias of a declared-model item is evidenced (AN-T54-1); the inferred-item form and the omitted list body are not recorded, and building them moves every paginated SDK's names: a naming pattern that is not cheap, re-owned with the measurement (rulings OM-10, OM-13); the strongest phase 2 candidate (OM-13). UNCONFIRMED; measured on 2026-11-10 (Task 223d).",
     owner: 'F7 (phase 2)',
     symbolPattern:
       /^Anthropic\.((Models\.)?ModelListResponse|Messages\.(Batches\.)?BatchListResponse|Beta\.(Files\.)?FileListResponse|Beta\.(Skills\.)?SkillListResponse(\.Data|#\w+)?|Beta\.Skills\.(Versions\.)?VersionListResponse(\.Data|#\w+)?|Beta\.(Skills\.)?SkillListResponsesPageCursor|Beta\.Skills\.(Versions\.)?VersionListResponsesPageCursor|Beta\.Skills(\.Versions)?#list)$|^beta\.skills(\.versions)?\.list$/,
@@ -230,7 +230,7 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'page-runtime-departures',
     differenceClass: SurfaceDifferenceClass.phase2,
     reason:
-      "Departures of the page runtime recorded as forced by stainlex's own runtime (F21 status notes, M1b task 43): a generated page constructor takes body: unknown, as AbstractPage does, and casts it, where the reference types it as its response interface; and the page constructor type is the runtime's PageConstructor, which the reference spells inline (new (...args: ConstructorParameters<typeof AbstractPage>) => PageClass, through its Pagination import in the client). The two constructor types are structurally equal. measured on 2026-11-10 (Task 223d).",
+      "Departures of the page runtime recorded as forced by stainlex's own runtime (F21 status notes, M1b task 43; upheld by ruling OM-13): a generated page constructor takes body: unknown, as AbstractPage does, and casts it, where the reference types it as its response interface; and the page constructor type is the runtime's PageConstructor, which the reference spells inline (new (...args: ConstructorParameters<typeof AbstractPage>) => PageClass, through its Pagination import in the client). The two constructor types are structurally equal. measured on 2026-11-10 (Task 223d).",
     owner: 'F21 (phase 2)',
     aspects: [SurfaceDifferenceAspect.memberSignatures],
     symbolPattern:
@@ -238,10 +238,10 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
   },
   {
     id: 'page-body-field-nullability',
-    differenceClass: SurfaceDifferenceClass.fix,
+    differenceClass: SurfaceDifferenceClass.phase2,
     reason:
-      "has_more is written boolean | null on a page class and its response interface, where the reference declares has_more: boolean. PageFieldService writes every response field of a pagination scheme nullable (a page body's fields \"may be null\"); the request side honours a fragment's nullable since Task 223a, the response side does not. No recorded decision covers it, and honouring the fragment there moves every paginated SDK's pages. Needs a ruling; proposed owner F13 (phase 2). The optionality of the same fields is cleared by the compile config's required tags (derivation log, Task 223d). measured on 2026-11-10 (Task 223d).",
-    owner: 'Task 223 (needs a ruling; proposed F13, phase 2)',
+      "has_more is written boolean | null on a page class and its response interface, where the reference declares has_more: boolean. PageFieldService writes every response field of a pagination scheme nullable (a page body's fields \"may be null\"); the request side honours a fragment's nullable since Task 223a, the response side does not. No source gives the reference's form, and honouring the fragment there moves every paginated SDK's pages, so it is re-owned (ruling OM-13). The optionality of the same fields is cleared by the compile config's required tags (derivation log, Task 223d). measured on 2026-11-10 (Task 223d).",
+    owner: 'F13 (phase 2)',
     aspects: [SurfaceDifferenceAspect.memberNullable],
     symbolPattern: /^Anthropic\.(Page|TokenPage|PageCursor)(Response)?#has_more$/,
   },
@@ -410,29 +410,29 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
   },
   {
     id: 'nullable-model-alias',
-    differenceClass: SurfaceDifferenceClass.fix,
+    differenceClass: SurfaceDifferenceClass.phase2,
     reason:
-      "BetaIterationsUsage, a component that is itself nullable (anyOf array or null), is written type BetaIterationsUsage = Array<…> | null, so its uses (BetaUsage#iterations, BetaMessageDeltaUsage#iterations) are not nullable; the reference writes the alias without null and puts | null at each use. No recorded decision covers a component that is itself nullable (D56 covers only a collapsing allOf alias); where Stainless puts the null is UNCONFIRMED beyond this one model, and changing the type writer moves other SDKs' output. Needs a ruling; proposed owner F21 (phase 2). measured on 2026-11-10 (Task 223d).",
-    owner: 'Task 223 (needs a ruling; proposed F21, phase 2)',
+      "BetaIterationsUsage, a component that is itself nullable (anyOf array or null), is written type BetaIterationsUsage = Array<…> | null, so its uses (BetaUsage#iterations, BetaMessageDeltaUsage#iterations) are not nullable; the reference writes the alias without null and puts | null at each use. No recorded decision covers a component that is itself nullable (D56 covers only a collapsing allOf alias); where Stainless puts the null is UNCONFIRMED beyond this one model, and changing the type writer moves other SDKs' output. Re-owned (ruling OM-13). measured on 2026-11-10 (Task 223d).",
+    owner: 'F21 (phase 2)',
     aspects: [SurfaceDifferenceAspect.type, SurfaceDifferenceAspect.memberNullable],
     symbolPattern:
       /^Anthropic\.Beta\.(Messages\.BetaIterationsUsage|Beta(MessageDelta)?Usage#iterations)$/,
   },
   {
     id: 'input-schema-required-readonly',
-    differenceClass: SurfaceDifferenceClass.fix,
+    differenceClass: SurfaceDifferenceClass.phase2,
     reason:
-      'BetaTool.InputSchema#required reads Array<string> | ReadonlyArray<string> in the reference, where the spec gives an array of strings and stainlex writes Array<string>; the non-beta Tool.InputSchema#required matches. No source says why one copy accepts a readonly array; UNCONFIRMED (likely an edit to the reference), one instance. Needs a ruling; proposed owner F21 (phase 2). measured on 2026-11-10 (Task 223d).',
-    owner: 'Task 223 (needs a ruling; proposed F21, phase 2)',
+      'BetaTool.InputSchema#required reads Array<string> | ReadonlyArray<string> in the reference, where the spec gives an array of strings and stainlex writes Array<string>; the non-beta Tool.InputSchema#required matches. No source says why one copy accepts a readonly array; UNCONFIRMED (likely an edit to the reference), one instance. Re-owned (ruling OM-13). measured on 2026-11-10 (Task 223d).',
+    owner: 'F21 (phase 2)',
     aspects: [SurfaceDifferenceAspect.memberType],
     symbolPattern: /^Anthropic\.Beta\.BetaTool\.InputSchema#required$/,
   },
   {
     id: 'reference-helper-type',
-    differenceClass: SurfaceDifferenceClass.fix,
+    differenceClass: SurfaceDifferenceClass.phase2,
     reason:
-      "BetaToolResultContentBlockParam = Extract<BetaToolResultBlockParam['content'], any[]>[number] is a helper type api.md does not list and no spec component names (AN resources/beta/messages/messages.d.ts:1886). It sits in a generated file, and design §3.1's hand-written rule is by module, so it is not classed custom by rule; UNCONFIRMED whether it is custom; one instance. Needs a ruling; proposed owner F37 (phase 2). measured on 2026-11-10 (Task 223d).",
-    owner: 'Task 223 (needs a ruling; proposed F37, phase 2)',
+      "BetaToolResultContentBlockParam = Extract<BetaToolResultBlockParam['content'], any[]>[number] is a helper type api.md does not list and no spec component names (AN resources/beta/messages/messages.d.ts:1886). It sits in a generated file, and design §3.1's hand-written rule is by module, so it is not classed custom by rule; UNCONFIRMED whether it is custom; one instance. Re-owned (ruling OM-13). measured on 2026-11-10 (Task 223d).",
+    owner: 'F37 (phase 2)',
     aspects: [SurfaceDifferenceAspect.export],
     side: SurfaceDifferenceSide.referenceOnly,
     symbolPattern: /^Anthropic\.Beta\.Messages\.BetaToolResultContentBlockParam$/,

@@ -1689,7 +1689,7 @@
     "generated": "neither",
     "module": "resources/beta/messages/messages",
     "ruleId": "nullable-model-alias",
-    "differenceClass": "fix"
+    "differenceClass": "phase2"
   },
   {
     "symbol": "Anthropic.Beta.BetaMessageParam",
@@ -2094,7 +2094,7 @@
     "generated": "Array<string>",
     "module": "resources/beta/messages/messages",
     "ruleId": "input-schema-required-readonly",
-    "differenceClass": "fix"
+    "differenceClass": "phase2"
   },
   {
     "symbol": "Anthropic.Beta.BetaToolBash20241022",
@@ -2238,7 +2238,7 @@
     "generated": "neither",
     "module": "resources/beta/messages/messages",
     "ruleId": "nullable-model-alias",
-    "differenceClass": "fix"
+    "differenceClass": "phase2"
   },
   {
     "symbol": "Anthropic.Beta.BetaWebFetchBlock",
@@ -6423,7 +6423,7 @@
     "generated": "Array<BetaCompactionIterationUsage | BetaMessageIterationUsage> | null",
     "module": "resources/beta/messages/messages",
     "ruleId": "nullable-model-alias",
-    "differenceClass": "fix"
+    "differenceClass": "phase2"
   },
   {
     "symbol": "Anthropic.Beta.Messages.BetaMCPToolResultBlock",
@@ -6999,7 +6999,7 @@
     "generated": null,
     "module": "resources/beta/messages/messages",
     "ruleId": "reference-helper-type",
-    "differenceClass": "fix"
+    "differenceClass": "phase2"
   },
   {
     "symbol": "Anthropic.Beta.Messages.BetaToolRunner",
@@ -13731,7 +13731,7 @@
     "generated": "null",
     "module": "core/pagination",
     "ruleId": "page-body-field-nullability",
-    "differenceClass": "fix"
+    "differenceClass": "phase2"
   },
   {
     "symbol": "Anthropic.PageCursor#constructor",
@@ -13749,7 +13749,7 @@
     "generated": "null",
     "module": "core/pagination",
     "ruleId": "page-body-field-nullability",
-    "differenceClass": "fix"
+    "differenceClass": "phase2"
   },
   {
     "symbol": "Anthropic.PageCursorResponse#has_more",
@@ -13758,7 +13758,7 @@
     "generated": "null",
     "module": "core/pagination",
     "ruleId": "page-body-field-nullability",
-    "differenceClass": "fix"
+    "differenceClass": "phase2"
   },
   {
     "symbol": "Anthropic.PageResponse#has_more",
@@ -13767,7 +13767,7 @@
     "generated": "null",
     "module": "core/pagination",
     "ruleId": "page-body-field-nullability",
-    "differenceClass": "fix"
+    "differenceClass": "phase2"
   },
   {
     "symbol": "Anthropic.PlainTextSourceParam",
@@ -14136,7 +14136,7 @@
     "generated": "null",
     "module": "core/pagination",
     "ruleId": "page-body-field-nullability",
-    "differenceClass": "fix"
+    "differenceClass": "phase2"
   },
   {
     "symbol": "Anthropic.TokenPageResponse#has_more",
@@ -14145,7 +14145,7 @@
     "generated": "null",
     "module": "core/pagination",
     "ruleId": "page-body-field-nullability",
-    "differenceClass": "fix"
+    "differenceClass": "phase2"
   },
   {
     "symbol": "Anthropic.ToolBash20250124",
