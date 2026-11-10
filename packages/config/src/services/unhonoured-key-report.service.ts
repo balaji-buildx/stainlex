@@ -28,8 +28,8 @@ const unknownTargetSubject = 'a known Stainless target';
  * 1. A name under `targets`: unknown is `Config/UndocumentedKey` at Error (D18, ruling R4); an
  *    enabled target whose dependency is not enabled is `Config/TargetDependencyMissing` at Error
  *    (F20); a skipped target raises no target finding, and its block is still walked for unknown
- *    keys, but an unhonoured key inside a skipped target with no writer raises nothing; a target with no writer is one
- *    `Config/NotYetHonoured` Warning and its whole block is skipped.
+ *    keys; an enabled target with no writer is one `Config/NotYetHonoured` Warning, and its block is
+ *    walked the same way. An unhonoured key inside any target with no writer raises nothing more.
  * 2. An honoured key, or a container above one (`client_settings`, `organization`), raises nothing;
  *    the walk continues where documented keys lie beneath it.
  * 3. A documented key that is not honoured raises `Config/NotYetHonoured`. F2's tiers set the
@@ -172,8 +172,8 @@ export class UnhonouredKeyReportService {
     this.reportMissingDependencies(keyPath, targetName, scope);
     if (!isShipped) {
       this.reportNotYetHonoured(keyPath, tokens, owner, scope);
-      return false;
     }
+    // The block is walked even without a writer: a typo inside it is still a typo (P1, F20).
     return true;
   }
 
@@ -201,17 +201,18 @@ export class UnhonouredKeyReportService {
   }
 
   /**
-   * Tells whether a key lies inside a skipped target that has no writer: nothing of it is built, so
-   * its unhonoured keys raise no `Config/NotYetHonoured`, while its unknown keys are still reported.
+   * Tells whether a key lies inside a target that has no writer, skipped or enabled: nothing of it
+   * is built, so its unhonoured keys raise no `Config/NotYetHonoured` (an enabled target's own
+   * Warning is raised on the target name, not here), while its unknown keys are still reported.
    */
-  private isInSkippedUnshippedTarget(
+  private isInUnshippedTarget(
     tokens: readonly string[],
     scope: IUnhonouredKeyReportScope,
   ): boolean {
     const targetName = this.resolveTargetName(tokens[1] ?? '');
     return (
       tokens[0] === targetsSection &&
-      !scope.enabledTargets.includes(targetName) &&
+      tokens.length > 2 &&
       !scope.shippedTargets.includes(targetName)
     );
   }
@@ -239,7 +240,7 @@ export class UnhonouredKeyReportService {
     owner: IKeyOwnershipEntry,
     scope: IUnhonouredKeyReportScope,
   ): void {
-    if (this.isInSkippedUnshippedTarget(tokens, scope)) {
+    if (this.isInUnshippedTarget(tokens, scope)) {
       return;
     }
     const outcome = this.resolveTier(tokens, owner, scope);

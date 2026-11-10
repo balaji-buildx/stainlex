@@ -264,3 +264,15 @@ undocumented keys go unreported (owner M3, F20; the skipped-target case of OD-40
 `uploads/f15-acceptance-5` stall above (owner M3, D72). **Benchmark:** M2b's benchmark (Task 88) is deferred to the
 combined M2c run (OD-48), so the "at most 100 refused methods" bound is checked once, on the M2c-era tip. Owners are
 in [M2b close: pending work](../05-roadmap/pending-work-m2b-close.md).
+
+**Status note, 2026-11-10 (M3 task 230, [D86](../06-decisions/decision-log-phase-1-m2.md)).** Two changes.
+- **No-writer typo (P1).** An enabled target with no writer still raises its one `Config/NotYetHonoured` Warning, and
+  its block is now walked: an unknown key inside it, such as `targets.python.optoins`, raises `Config/UndocumentedKey`
+  with `Did you mean targets.python.options?`. A documented key inside it raises nothing more, so a valid config such as
+  `kotlin-target.yml` gains no Warning. Asserted in `unhonoured-key-report.service.spec.ts`.
+- **Acceptance 3 reworded** to "TypeScript in phase 1, each target as its writer lands". It is met for TypeScript by
+  the scenario `retries/f20-acceptance-3` (`client-core`, `409` then `200`: two requests, one idempotency key,
+  retry counts `0` and `1`, one backoff gap of 0.5 s). The Ruby divergence clause is exercised once the Ruby writer
+  lands (F23 and the later target features), so it is not claimed here.
+- **Acceptance 4 is re-owned to F23 (phase 2).** The Go timeout default needs the Go writer, which is phase 2; it is
+  not claimed in phase 1.
