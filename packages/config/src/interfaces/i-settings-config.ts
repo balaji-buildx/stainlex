@@ -1,3 +1,4 @@
+import type { IPythonSettingsConfig } from './i-python-settings-config.js';
 import type { ICustomLicenseConfig } from './i-custom-license-config.js';
 
 /**
@@ -41,4 +42,6 @@ export interface ISettingsConfig {
    * `disable_tests` is copied onto it by validation.
    */
   readonly disable_mock_tests?: boolean;
+  /** The settings only the Python SDK reads (F22). */
+  readonly python?: IPythonSettingsConfig;
 }

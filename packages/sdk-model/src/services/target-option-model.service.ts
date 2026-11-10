@@ -1,5 +1,11 @@
-import type { IGoOptionsConfig, IStainlessConfig, ITargetsConfig } from '@stainlex/config';
+import type {
+  IGoOptionsConfig,
+  ISkippableTargetConfig,
+  IStainlessConfig,
+  ITargetsConfig,
+} from '@stainlex/config';
 
+import type { IGoOptionsModel } from '../interfaces/i-go-options-model.js';
 import type { IGoTargetModel } from '../interfaces/i-go-target-model.js';
 import type { IPythonHttpLimitsModel } from '../interfaces/i-python-http-limits-model.js';
 import type { IPythonTargetModel } from '../interfaces/i-python-target-model.js';
@@ -13,15 +19,15 @@ import type { ITargetPackageModel } from '../interfaces/i-target-package-model.j
  * Every field is filled only from the config: a key the config leaves out is `undefined` on the
  * model, and no default is applied here. A default is the target writer's to apply, once the
  * task that settles it (307 for Python, 311 for Go) has cited its evidence. A target is modelled
- * only when it names its `package_name`, as `targets.typescript` is for `targetPackages`.
+ * whenever it is present and not skipped, so its options are kept even without a `package_name`.
  */
 export class TargetOptionModelService {
   /**
    * Builds every target's package and the Python and Go target models.
    *
    * @param config - the validated config.
-   * @returns `targetPackages` and the two models, each `null` when its target names no
-   *   `package_name`.
+   * @returns `targetPackages` and the two models, each `null` when its target is absent or
+   *   skipped.
    */
   buildTargets(
     config: IStainlessConfig,
@@ -47,12 +53,12 @@ export class TargetOptionModelService {
    * Builds the Python target model.
    *
    * @param config - the validated config.
-   * @returns the model from `targets.python` and `client_settings.python`, or `null` when
-   *   `targets.python.package_name` is not set.
+   * @returns the model from `targets.python`, `client_settings.python` and
+   *   `settings.python`, or `null` when `targets.python` is absent or skipped.
    */
   private buildPythonTarget(config: IStainlessConfig): IPythonTargetModel | null {
     const python = config.targets?.python;
-    if (python?.package_name === undefined) {
+    if (python === undefined || this.isSkipped(python)) {
       return null;
     }
     const options = python.options ?? {};
@@ -65,6 +71,7 @@ export class TargetOptionModelService {
       pythonVersionRange: options.python_version_range,
       websocketsExtraName: options.websockets_extra_name,
       standardwebhooksExtraName: options.standardwebhooks_extra_name,
+      licenseClassifier: config.settings?.python?.license_classifier,
       defaultHttpLimits: this.readHttpLimits(config),
     };
   }
@@ -73,11 +80,11 @@ export class TargetOptionModelService {
    * Builds the Go target model.
    *
    * @param config - the validated config.
-   * @returns the model from `targets.go`, or `null` when `targets.go.package_name` is not set.
+   * @returns the model from `targets.go`, or `null` when it is absent or skipped.
    */
   private buildGoTarget(config: IStainlessConfig): IGoTargetModel | null {
     const go = config.targets?.go;
-    if (go?.package_name === undefined) {
+    if (go === undefined || this.isSkipped(go)) {
       return null;
     }
     return {
@@ -110,9 +117,7 @@ export class TargetOptionModelService {
    *
    * @returns every Go option the config sets; the rest are `undefined`.
    */
-  private readGoOptions(
-    options: IGoOptionsConfig = {},
-  ): Omit<IGoTargetModel, 'target' | 'packageName' | 'modulePath'> {
+  private readGoOptions(options: IGoOptionsConfig = {}): IGoOptionsModel {
     return {
       goModulePathOverride: options.go_module_path_override,
       optionPackageName: options.option_package_name,
@@ -128,5 +133,10 @@ export class TargetOptionModelService {
       nullableMapItems: options.nullable_map_items,
       backCompatOptionsFieldName: options.back_compat_options_field_name,
     };
+  }
+
+  /** Tells whether `skip: true` lists the target without generating it (F20). */
+  private isSkipped(target: ISkippableTargetConfig): boolean {
+    return target.skip === true;
   }
 }

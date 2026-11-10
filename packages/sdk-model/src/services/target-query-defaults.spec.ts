@@ -6,8 +6,8 @@ import { buildInlineSdkModel, type IInlineBuild } from './sdk-model-build.spec-s
 
 vi.mock('../constants/target-query-defaults.constant.js', () => ({
   targetQueryDefaults: [
-    { target: 'alpha', arrayFormat: 'repeat', nestedFormat: 'dots' },
-    { target: 'beta', arrayFormat: 'repeat' },
+    { target: 'python', arrayFormat: 'repeat', nestedFormat: 'dots' },
+    { target: 'go', arrayFormat: 'repeat' },
   ],
 }));
 
@@ -48,8 +48,8 @@ describe('the per-target query default map (task 320)', () => {
     const { model } = await buildWith([]);
 
     expect(model.querySettings.targetDefaults).toEqual([
-      { target: 'alpha', arrayFormat: ArrayFormat.repeat, nestedFormat: NestedFormat.dots },
-      { target: 'beta', arrayFormat: ArrayFormat.repeat, nestedFormat: undefined },
+      { target: 'python', arrayFormat: ArrayFormat.repeat, nestedFormat: NestedFormat.dots },
+      { target: 'go', arrayFormat: ArrayFormat.repeat, nestedFormat: undefined },
     ]);
   });
 
@@ -57,7 +57,7 @@ describe('the per-target query default map (task 320)', () => {
     const { model } = await buildWith(['  array_format: comma']);
 
     expect(model.querySettings.targetDefaults).toEqual([
-      { target: 'alpha', nestedFormat: NestedFormat.dots },
+      { target: 'python', nestedFormat: NestedFormat.dots },
     ]);
   });
 });

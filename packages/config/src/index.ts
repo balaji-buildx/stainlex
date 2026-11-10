@@ -65,6 +65,7 @@ export type { IGoTargetConfig } from './interfaces/i-go-target-config.js';
 export type { IPythonClientSettingsConfig } from './interfaces/i-python-client-settings-config.js';
 export type { IPythonHttpLimitsConfig } from './interfaces/i-python-http-limits-config.js';
 export type { IPythonOptionsConfig } from './interfaces/i-python-options-config.js';
+export type { IPythonSettingsConfig } from './interfaces/i-python-settings-config.js';
 export type { IPythonTargetConfig } from './interfaces/i-python-target-config.js';
 export type { IReadmeConfig } from './interfaces/i-readme-config.js';
 export type {

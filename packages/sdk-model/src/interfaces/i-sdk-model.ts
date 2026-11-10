@@ -54,12 +54,12 @@ export interface ISdkModel {
   targetPackages: readonly ITargetPackageModel[];
   /**
    * The Python target's package and options, from `targets.python` and `client_settings.python`
-   * (F22), or `null` when `targets.python.package_name` is not set. Nothing is defaulted.
+   * (F22), or `null` when `targets.python` is absent or skipped. Nothing is defaulted.
    */
   pythonTarget: IPythonTargetModel | null;
   /**
    * The Go target's package and options, from `targets.go` (F23), or `null` when
-   * `targets.go.package_name` is not set. Nothing is defaulted.
+   * `targets.go` is absent or skipped. Nothing is defaulted.
    */
   goTarget: IGoTargetModel | null;
   /** The organisation's name as written in `organization.name`, such as the MIT licence's holder (F34). */

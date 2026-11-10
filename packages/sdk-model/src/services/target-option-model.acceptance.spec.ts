@@ -48,6 +48,8 @@ describe('the Python and Go target option models (task 320)', () => {
         'client_settings:',
         '  python:',
         '    default_http_limits: { max_connections: 50, max_keepalive_connections: 10, keepalive_expiry: 2.5 }',
+        'settings:',
+        '  python: { license_classifier: "License :: OSI Approved :: MIT License" }',
       ],
       [
         '  python:',
@@ -71,6 +73,7 @@ describe('the Python and Go target option models (task 320)', () => {
       pythonVersionRange: '>=3.10',
       websocketsExtraName: 'ws',
       standardwebhooksExtraName: 'hooks',
+      licenseClassifier: 'License :: OSI Approved :: MIT License',
       defaultHttpLimits: { maxConnections: 50, maxKeepaliveConnections: 10, keepaliveExpiry: 2.5 },
     });
   });
@@ -129,6 +132,35 @@ describe('the Python and Go target option models (task 320)', () => {
 
     expect(setValues(model.pythonTarget)).toEqual(['python', 'acme_sdk']);
     expect(setValues(model.goTarget)).toEqual(['go', 'acme']);
+  });
+
+  it('keeps the options of a target that names no package_name', async () => {
+    const { model } = await buildWith(
+      [],
+      ['  python:', '    options: { use_uv: true }', '  go:', '    options: { client_name: Acme }'],
+    );
+
+    expect(model.pythonTarget).toMatchObject({ target: 'python', useUv: true });
+    expect(model.pythonTarget?.packageName).toBeUndefined();
+    expect(model.goTarget).toMatchObject({ target: 'go', clientName: 'Acme' });
+    expect(model.goTarget?.packageName).toBeUndefined();
+  });
+
+  it('models no skipped target', async () => {
+    const { model } = await buildWith(
+      [],
+      [
+        '  python:',
+        '    skip: true',
+        '    package_name: acme_sdk',
+        '  go:',
+        '    skip: true',
+        '    package_name: acme',
+      ],
+    );
+
+    expect(model.pythonTarget).toBeNull();
+    expect(model.goTarget).toBeNull();
   });
 
   it('leaves TypeScript unchanged: no Python or Go model, and the same target packages', async () => {

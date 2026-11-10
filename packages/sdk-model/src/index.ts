@@ -95,6 +95,8 @@ export type { ILicenseModel } from './interfaces/i-license-model.js';
 export type { IRetryPolicyModel } from './interfaces/i-retry-policy-model.js';
 export type { IRequestDefaultsModel } from './interfaces/i-request-defaults-model.js';
 export type { ISdkModel } from './interfaces/i-sdk-model.js';
+export type { IConfiguredTargetModel } from './interfaces/i-configured-target-model.js';
+export type { IGoOptionsModel } from './interfaces/i-go-options-model.js';
 export type { IGoTargetModel } from './interfaces/i-go-target-model.js';
 export type { IPythonHttpLimitsModel } from './interfaces/i-python-http-limits-model.js';
 export type { IPythonTargetModel } from './interfaces/i-python-target-model.js';
