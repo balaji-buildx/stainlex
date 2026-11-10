@@ -86,20 +86,13 @@ jobs:
   # the matrix is to see both. `pnpm test` is the `unit` project, then the serial `unit-process` project
   # (the specs that start real processes and race a clock), exactly as `pnpm check` runs it.
   build-and-unit:
-    name: Build and unit (${{ matrix.os }})
+    name: Build and unit
     needs: [precheck, lint, typecheck]
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    # Ubuntu only, to keep CI cost down (user, 2026-11-10): Windows minutes cost twice as much, and the
+    # local pre-push hook already runs the unit suite on Windows.
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      # Nested fixture paths under `test/e2e/.tmp` are long; Windows needs this before checkout.
-      - name: Allow long paths
-        if: runner.os == 'Windows'
-        shell: bash
-        run: git config --global core.longpaths true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
