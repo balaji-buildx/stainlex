@@ -176,7 +176,10 @@ function listExportedTypeNames(files: readonly IOutputFile[]): IExportedTypeName
  */
 function listFileTypeNames(file: IOutputFile): IExportedTypeName[] {
   const namespaces: INamespaceFrame[] = [];
-  return file.content.split('\n').flatMap((line) => {
+  // A resource's `export declare namespace` only re-exports names declared elsewhere (its own types
+  // and, since M3 task 223a, its sub-resources' types), so it names no type of its own.
+  const declarations = file.content.replace(/^export declare namespace \w+ \{\n[\s\S]*?^\}$/gm, '');
+  return declarations.split('\n').flatMap((line) => {
     const match = /^( *)export (namespace|interface|type) (\w+)/.exec(line);
     if (match === null) {
       return [];
