@@ -1,11 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { typescriptBaselineTests } from '../constants/baseline-test-layouts.constant.js';
 import { ParameterPassing } from '../enums/parameter-passing.enum.js';
 import { SurfaceDeclarationKind } from '../enums/surface-declaration-kind.enum.js';
 import { SurfaceMemberKind } from '../enums/surface-member-kind.enum.js';
 import { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
 import { SurfaceExtractionException } from '../exceptions/surface-extraction.exception.js';
+import type { IBaselineTestFailure } from '../interfaces/i-baseline-test-failure.js';
+import type { IBaselineTestLayout } from '../interfaces/i-baseline-test-layout.js';
 import type { IPackageManifest } from '../interfaces/i-package-manifest.js';
 import type { IPublicSurface } from '../interfaces/i-public-surface.js';
 import type { ISdkSurface } from '../interfaces/i-sdk-surface.js';
@@ -17,6 +20,7 @@ import type { ISurfaceSignature } from '../interfaces/i-surface-signature.js';
 import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
 import type { ISurfaceType } from '../interfaces/i-surface-type.js';
 import type { ISurfaceReader } from '../ports/surface-reader.port.js';
+import { parseTscCheckFailures } from './parse-tsc-check-failures.js';
 import { identifyDeclaration } from './surface-declaration.js';
 import { extractSurface } from './surface-extractor.js';
 import { compareOrdinal } from './surface-type-text.js';
@@ -414,6 +418,8 @@ function requireEntryPath(sdkDirectory: string): string {
 export class TypeScriptSurfaceReader implements ISurfaceReader {
   readonly target = 'typescript';
 
+  readonly baselineTests: IBaselineTestLayout = typescriptBaselineTests;
+
   /**
    * Reads the public surface of the SDK in one directory.
    *
@@ -427,5 +433,15 @@ export class TypeScriptSurfaceReader implements ISurfaceReader {
       const surface = extractSurface(requireEntryPath(sdkDirectory));
       resolve({ target: this.target, symbols: toSymbols(surface) });
     });
+  }
+
+  /**
+   * Reads `tsc --noEmit --pretty false` output into the errors that name a test file.
+   *
+   * @param output - what `tsc` printed.
+   * @returns the failures, in the order printed.
+   */
+  parseCheckFailures(output: string): IBaselineTestFailure[] {
+    return parseTscCheckFailures(output);
   }
 }

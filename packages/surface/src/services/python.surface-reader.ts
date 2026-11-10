@@ -7,10 +7,14 @@ import {
   ToolchainKind,
 } from '@stainlex/writer-kit';
 
+import { pythonBaselineTests } from '../constants/baseline-test-layouts.constant.js';
 import { SurfaceExtractionException } from '../exceptions/surface-extraction.exception.js';
+import type { IBaselineTestFailure } from '../interfaces/i-baseline-test-failure.js';
+import type { IBaselineTestLayout } from '../interfaces/i-baseline-test-layout.js';
 import type { IPublicSurface } from '../interfaces/i-public-surface.js';
 import type { ISurfaceReader } from '../ports/surface-reader.port.js';
 import { parseFailure } from './surface-script-failure.js';
+import { parsePyrightCheckFailures } from './parse-pyright-check-failures.js';
 
 /** The `ast` script, which ships beside `src/` and `dist/`, so both reach it the same way. */
 const scriptPath = join(import.meta.dirname, '..', '..', 'readers', 'read_surface.py');
@@ -43,6 +47,8 @@ const unreadableExitCode = 1;
  */
 export class PythonSurfaceReader implements ISurfaceReader {
   readonly target = 'python';
+
+  readonly baselineTests: IBaselineTestLayout = pythonBaselineTests;
 
   /**
    * @param toolchain - finds the Python executable.
@@ -119,5 +125,16 @@ export class PythonSurfaceReader implements ISurfaceReader {
       `Python could not read the surface of ${sdkDirectory}: ${reason}`,
       [sdkDirectory],
     );
+  }
+
+  /**
+   * Reads `pyright --outputjson` output into the errors that name a test file.
+   *
+   * @param output - what pyright printed.
+   * @returns the failures, in the order printed.
+   * @throws BaselineCheckOutputUnreadableException when the output is not a pyright report.
+   */
+  parseCheckFailures(output: string): IBaselineTestFailure[] {
+    return parsePyrightCheckFailures(output);
   }
 }

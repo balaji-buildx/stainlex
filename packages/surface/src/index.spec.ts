@@ -6,6 +6,9 @@ import {
   ParameterPassing,
   SurfaceChangeKind,
   SurfaceSymbolKind,
+  typescriptBaselineTests,
+  type IBaselineTestFailure,
+  type IBaselineTestLayout,
   type IPublicSurface,
   type ISurfaceChange,
   type ISurfaceParameter,
@@ -37,6 +40,17 @@ const createSymbol: ISurfaceSymbol = {
 class FixedSurfaceReader implements ISurfaceReader {
   readonly target = 'typescript';
 
+  readonly baselineTests: IBaselineTestLayout = typescriptBaselineTests;
+
+  /**
+   * Reads no failures: a fixed reader has no check tool.
+   *
+   * @returns no failures.
+   */
+  parseCheckFailures(): IBaselineTestFailure[] {
+    return [];
+  }
+
   /**
    * Returns the fixed surface, whatever the directory.
    *
@@ -51,6 +65,9 @@ class FixedSurfaceReader implements ISurfaceReader {
 describe('@stainlex/surface', () => {
   it('exports the enums, the exception and the readers at runtime', () => {
     expect(Object.keys(surfaceModule).sort()).toEqual([
+      'BaselineCheckOutputUnreadableException',
+      'BaselineCheckUnavailableException',
+      'BaselineCompileCheckService',
       'BreakingClassifierService',
       'CompatibilityVerdict',
       'GoSurfaceReader',
@@ -69,9 +86,17 @@ describe('@stainlex/surface', () => {
       'describeTypeText',
       'extractSurface',
       'goGoldenToolchainVersion',
+      'goBaselineCheckCommands',
+      'goBaselineTests',
       'identifyDeclaration',
       'pairByKey',
+      'parseGoCheckFailures',
+      'parsePyrightCheckFailures',
+      'parseTscCheckFailures',
+      'pythonBaselineCheckCommands',
+      'pythonBaselineTests',
       'pythonGoldenInterpreterVersion',
+      'typescriptBaselineTests',
     ]);
   });
 

@@ -7,9 +7,13 @@ import {
   ToolchainKind,
 } from '@stainlex/writer-kit';
 
+import { goBaselineTests } from '../constants/baseline-test-layouts.constant.js';
 import { SurfaceExtractionException } from '../exceptions/surface-extraction.exception.js';
+import type { IBaselineTestFailure } from '../interfaces/i-baseline-test-failure.js';
+import type { IBaselineTestLayout } from '../interfaces/i-baseline-test-layout.js';
 import type { IPublicSurface } from '../interfaces/i-public-surface.js';
 import type { ISurfaceReader } from '../ports/surface-reader.port.js';
+import { parseGoCheckFailures } from './parse-go-check-failures.js';
 import { parseFailure } from './surface-script-failure.js';
 
 /** The directory of the Go program, which ships beside `src/` and `dist/`, so both reach it the same way. */
@@ -73,6 +77,8 @@ const unreadableExitCode = 1;
  */
 export class GoSurfaceReader implements ISurfaceReader {
   readonly target = 'go';
+
+  readonly baselineTests: IBaselineTestLayout = goBaselineTests;
 
   /**
    * @param toolchain - finds the `go` executable.
@@ -150,5 +156,15 @@ export class GoSurfaceReader implements ISurfaceReader {
       `Go could not read the surface of ${sdkDirectory}: ${reason}`,
       [sdkDirectory],
     );
+  }
+
+  /**
+   * Reads `go vet` and `go test -run '^$'` output into the errors that name a test file.
+   *
+   * @param output - what the Go toolchain printed.
+   * @returns the failures, in the order printed.
+   */
+  parseCheckFailures(output: string): IBaselineTestFailure[] {
+    return parseGoCheckFailures(output);
   }
 }

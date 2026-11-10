@@ -5,6 +5,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { ChildProcessService, childProcessKillGraceMs, EnvService } from '@stainlex/core';
+import { GitRepositoryService } from '@stainlex/repo';
+import { BaselineCompileCheckService, type IScratchFile } from '@stainlex/surface';
+import { ToolchainKind } from '@stainlex/writer-kit';
 import { type Document, parseDocument } from 'yaml';
 
 import type { IAdaptableSpec } from './interfaces/i-adaptable-spec.js';
@@ -116,6 +119,14 @@ function parseBuildReport(stdout: string): ICliBuildReport | null {
  */
 export class ParityWorkspace {
   private readonly childProcessService = new ChildProcessService(new EnvService(), cliKillGraceMs);
+
+  /** Runs the compile case's `tsc` in a scratch directory, the same service the baseline check uses. */
+  private readonly baselineCompileCheck = new BaselineCompileCheckService(
+    new GitRepositoryService(this.childProcessService, 'git'),
+    this.childProcessService,
+    { resolve: (): string => process.execPath },
+    { timeoutMs: childTimeoutMs, outputLimitChars: childOutputLimitChars },
+  );
 
   private readonly referenceDirectory: string;
 
@@ -296,31 +307,32 @@ export class ParityWorkspace {
   }
 
   /**
-   * Runs `tsc -p tsconfig.json --pretty false --listFiles` in a directory, with stainlex's
-   * TypeScript. The file list lets the caller check where each import was read from.
+   * Writes files into a fresh scratch directory and runs `tsc -p tsconfig.json --pretty false
+   * --listFiles` there, with stainlex's TypeScript, through the baseline compile check's scratch
+   * runner, which removes the directory afterwards. The file list lets the caller check where each
+   * import was read from.
    *
-   * @param directory - the directory holding the `tsconfig.json`.
+   * @param files - the files to write, including the `tsconfig.json`.
    * @returns what `tsc` printed: the files it read and its error lines.
    * @throws Error when `tsc` timed out, did not start, or failed without printing an error line, so a
    *   crash is never read as zero errors.
    */
-  async runTypeScriptCheck(directory: string): Promise<string> {
-    const check = await this.childProcessService.run({
-      command: process.execPath,
-      args: [
-        nodeRequire.resolve('typescript/bin/tsc'),
-        '-p',
-        'tsconfig.json',
-        '--pretty',
-        'false',
-        '--listFiles',
+  async runTypeScriptCheck(files: readonly IScratchFile[]): Promise<string> {
+    const { outcomes } = await this.baselineCompileCheck.runInScratch({
+      seedDirectory: null,
+      files,
+      commands: [
+        {
+          command: 'typescript/bin/tsc',
+          toolchain: ToolchainKind.nodePackage,
+          args: ['-p', 'tsconfig.json', '--pretty', 'false', '--listFiles'],
+        },
       ],
-      cwd: directory,
-      environment: {},
-      timeoutMs: childTimeoutMs,
-      outputLimitChars: childOutputLimitChars,
-      isEnvironmentIsolated: false,
     });
+    const check = outcomes[0];
+    if (check === undefined) {
+      throw new Error('tsc did not run.');
+    }
     const hasErrorLines = /(?:^|\): )error TS\d+:/m.test(check.output);
     if (check.timedOut || check.spawnError !== null || (check.exitCode !== 0 && !hasErrorLines)) {
       throw new Error(`tsc did not finish its check:\n${check.output.slice(-4_000)}`);

@@ -1,3 +1,10 @@
+export {
+  goBaselineCheckCommands,
+  goBaselineTests,
+  pythonBaselineCheckCommands,
+  pythonBaselineTests,
+  typescriptBaselineTests,
+} from './constants/baseline-test-layouts.constant.js';
 export { CompatibilityVerdict } from './enums/compatibility-verdict.enum.js';
 export { ParameterPassing } from './enums/parameter-passing.enum.js';
 export { SurfaceChangeKind } from './enums/surface-change-kind.enum.js';
@@ -13,6 +20,16 @@ export type { IClassifiedSurfaceChange } from './interfaces/i-classified-surface
 export type { IKeyedPair } from './interfaces/i-keyed-pair.js';
 export type { IPublicSurface } from './interfaces/i-public-surface.js';
 export type { IOwnerMove } from './interfaces/i-owner-move.js';
+export { BaselineCheckOutputUnreadableException } from './exceptions/baseline-check-output-unreadable.exception.js';
+export { BaselineCheckUnavailableException } from './exceptions/baseline-check-unavailable.exception.js';
+export type { IBaselineCheckLimits } from './interfaces/i-baseline-check-limits.js';
+export type { IBaselineCompileOutcome } from './interfaces/i-baseline-compile-outcome.js';
+export type { IBaselineCompileRequest } from './interfaces/i-baseline-compile-request.js';
+export type { IBaselineTestFailure } from './interfaces/i-baseline-test-failure.js';
+export type { IBaselineTestLayout } from './interfaces/i-baseline-test-layout.js';
+export type { IScratchCheckRequest } from './interfaces/i-scratch-check-request.js';
+export type { IScratchCheckRun } from './interfaces/i-scratch-check-run.js';
+export type { IScratchFile } from './interfaces/i-scratch-file.js';
 export type { ISdkSurface } from './interfaces/i-sdk-surface.js';
 export type { ISurfaceChange } from './interfaces/i-surface-change.js';
 export type { ISurfaceDeclaration } from './interfaces/i-surface-declaration.js';
@@ -31,6 +48,10 @@ export type { ISurfaceReader } from './ports/surface-reader.port.js';
 export { PythonSurfaceReader } from './services/python.surface-reader.js';
 export { BreakingClassifierService } from './services/breaking-classifier.service.js';
 export { GoSurfaceReader } from './services/go.surface-reader.js';
+export { BaselineCompileCheckService } from './services/baseline-compile-check.service.js';
+export { parseGoCheckFailures } from './services/parse-go-check-failures.js';
+export { parsePyrightCheckFailures } from './services/parse-pyright-check-failures.js';
+export { parseTscCheckFailures } from './services/parse-tsc-check-failures.js';
 export { identifyDeclaration } from './services/surface-declaration.js';
 export { pairByKey, SurfaceDiffService } from './services/surface-diff.service.js';
 export { extractSurface } from './services/surface-extractor.js';

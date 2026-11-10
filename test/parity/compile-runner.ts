@@ -1,6 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import type { IBuildRun } from './interfaces/i-build-run.js';
@@ -226,8 +224,9 @@ export class CompileRunner {
   }
 
   /**
-   * Copies the tests into a fresh temporary directory, writes their tsconfig, runs `tsc` and removes
-   * the directory. `tsc`'s output is kept in the scratch directory.
+   * Hands the tests and their tsconfig to the baseline compile check's scratch runner, which writes
+   * them into a fresh temporary directory, runs `tsc` and removes the directory. `tsc`'s output is
+   * kept in the scratch directory.
    *
    * @param testFiles - the compiled tests and their support files, already checked against their pins.
    * @param selection - which pinned files are compiled.
@@ -240,22 +239,16 @@ export class CompileRunner {
     selection: ICompileFileSelection,
     excludedFiles: readonly string[],
   ): Promise<ICompileOutcome> {
-    const testsDirectory = mkdtempSync(join(tmpdir(), 'stainlex-compile-'));
-    try {
-      for (const file of testFiles) {
-        mkdirSync(dirname(join(testsDirectory, file.path)), { recursive: true });
-        writeFileSync(join(testsDirectory, file.path), file.bytes);
-      }
-      writeFileSync(join(testsDirectory, 'tsconfig.json'), this.buildTsconfig(selection));
-      const output = await this.workspace.runTypeScriptCheck(testsDirectory);
-      this.workspace.writeScratchFile('compile-tsc-output.txt', output);
-      if (installedPackagePattern.test(output)) {
-        throw new Error('The compile read the installed real SDK; see compile-tsc-output.txt.');
-      }
-      return summariseCompileOutput(output, selection.compiledFiles, excludedFiles);
-    } finally {
-      rmSync(testsDirectory, { recursive: true, force: true });
+    const tsconfig: IReferenceTestFile = {
+      path: 'tsconfig.json',
+      bytes: Buffer.from(this.buildTsconfig(selection)),
+    };
+    const output = await this.workspace.runTypeScriptCheck([...testFiles, tsconfig]);
+    this.workspace.writeScratchFile('compile-tsc-output.txt', output);
+    if (installedPackagePattern.test(output)) {
+      throw new Error('The compile read the installed real SDK; see compile-tsc-output.txt.');
     }
+    return summariseCompileOutput(output, selection.compiledFiles, excludedFiles);
   }
 
   /**

@@ -23,9 +23,15 @@ importers:
       '@stainlex/mock-server':
         specifier: workspace:*
         version: link:packages/mock-server
+      '@stainlex/repo':
+        specifier: workspace:*
+        version: link:packages/repo
       '@stainlex/surface':
         specifier: workspace:*
         version: link:packages/surface
+      '@stainlex/writer-kit':
+        specifier: workspace:*
+        version: link:packages/writer-kit
       '@stoplight/prism-cli':
         specifier: 5.16.0
         version: 5.16.0(supports-color@8.1.1)
@@ -331,6 +337,9 @@ importers:
       '@stainlex/diagnostics':
         specifier: workspace:*
         version: link:../diagnostics
+      '@stainlex/repo':
+        specifier: workspace:*
+        version: link:../repo
       '@stainlex/writer-kit':
         specifier: workspace:*
         version: link:../writer-kit
