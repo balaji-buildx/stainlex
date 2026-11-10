@@ -174,6 +174,53 @@ function isPaged(surface: ISdkSurface, method: ISurfaceResourceMethod): boolean 
 }
 
 /**
+ * Checks the layout row: a `src/` file on one side only falls short unless its difference is
+ * classed a config input or phase 2.
+ *
+ * @param differences - the classified diff.
+ * @returns the row.
+ */
+function checkLayout(differences: readonly IClassifiedSurfaceDifference[]): ISurfaceChecklistRow {
+  const shortfalls = differences
+    .filter((difference) => difference.aspect === SurfaceDifferenceAspect.file)
+    .filter(
+      (difference) =>
+        difference.differenceClass === SurfaceDifferenceClass.fix ||
+        difference.differenceClass === null,
+    )
+    .map((difference) => difference.symbol);
+  return toRow(
+    SurfaceChecklistItem.layout,
+    'src/ files present on one side only, unless classed config input or phase 2',
+    shortfalls,
+  );
+}
+
+/**
+ * Checks the error class row: both SDKs export the same root-level error classes.
+ *
+ * @param reference - the reference SDK's surface.
+ * @param generated - the generated SDK's surface.
+ * @returns the row.
+ */
+function checkErrorClasses(reference: ISdkSurface, generated: ISdkSurface): ISurfaceChecklistRow {
+  const referenceErrors = listErrorClasses(reference);
+  const generatedErrors = listErrorClasses(generated);
+  return toRow(
+    SurfaceChecklistItem.errorClasses,
+    `the root-level error classes (${String(referenceErrors.length)} in the reference)`,
+    [
+      ...referenceErrors
+        .filter((name) => !generatedErrors.includes(name))
+        .map((name) => `missing ${name}`),
+      ...generatedErrors
+        .filter((name) => !referenceErrors.includes(name))
+        .map((name) => `extra ${name}`),
+    ],
+  );
+}
+
+/**
  * Checks the six rows of F21 acceptance 3 against the reference. Each row holds when the generated
  * SDK meets it wherever the reference does.
  *
@@ -192,40 +239,16 @@ export function checkStructuralChecklist(
   generated: ISdkSurface,
   differences: readonly IClassifiedSurfaceDifference[],
 ): ISurfaceChecklistRow[] {
-  const referenceErrors = listErrorClasses(reference);
-  const generatedErrors = listErrorClasses(generated);
   const hasPageClass = (surface: ISdkSurface): boolean =>
     surface.exports.some((entry) => hasMembers(surface, entry.path, pageMethods));
   return [
-    toRow(
-      SurfaceChecklistItem.layout,
-      'src/ files present on one side only, unless classed config input or phase 2',
-      differences
-        .filter((difference) => difference.aspect === SurfaceDifferenceAspect.file)
-        .filter(
-          (difference) =>
-            difference.differenceClass === SurfaceDifferenceClass.fix ||
-            difference.differenceClass === null,
-        )
-        .map((difference) => difference.symbol),
-    ),
+    checkLayout(differences),
     toRow(
       SurfaceChecklistItem.client,
       'the default export is a class value whose constructor takes one options object with apiKey',
       listClientProblems(reference).length === 0 ? listClientProblems(generated) : [],
     ),
-    toRow(
-      SurfaceChecklistItem.errorClasses,
-      `the root-level error classes (${String(referenceErrors.length)} in the reference)`,
-      [
-        ...referenceErrors
-          .filter((name) => !generatedErrors.includes(name))
-          .map((name) => `missing ${name}`),
-        ...generatedErrors
-          .filter((name) => !referenceErrors.includes(name))
-          .map((name) => `extra ${name}`),
-      ],
-    ),
+    checkErrorClasses(reference, generated),
     toRow(
       SurfaceChecklistItem.paging,
       'methods returning a class iterated with for await, and a page class with hasNextPage() and getNextPage()',
