@@ -18,6 +18,40 @@ custom_casings:
   pdf: { initialism: true }
   json: { initialism: true }
   mcp: { initialism: true }
+# The reference SDK's three page classes (src/core/pagination.ts), one scheme each; derivation-log.md,
+# task 223a. `limit` is in each class's params but has no cursor purpose, so it is left untagged.
+pagination:
+  - name: page
+    type: cursor
+    request:
+      limit: { type: integer }
+      before_id:
+        { type: string, x-stainless-pagination-property: { purpose: previous_cursor_param } }
+      after_id: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }
+      first_id:
+        { type: string, x-stainless-pagination-property: { purpose: previous_cursor_field } }
+      last_id: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
+  - name: token_page
+    type: cursor
+    request:
+      limit: { type: integer }
+      page_token: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }
+      next_page: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
+  - name: page_cursor
+    type: cursor
+    request:
+      limit: { type: integer }
+      page: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }
+      next_page: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
 resources:
   '$shared':
     models:
@@ -91,7 +125,7 @@ resources:
         methods:
           create: post /v1/messages/batches
           retrieve: get /v1/messages/batches/{message_batch_id}
-          list: get /v1/messages/batches
+          list: { endpoint: get /v1/messages/batches, paginated: page }
           delete: delete /v1/messages/batches/{message_batch_id}
           cancel: post /v1/messages/batches/{message_batch_id}/cancel
           results: get /v1/messages/batches/{message_batch_id}/results
@@ -106,7 +140,7 @@ resources:
       thinking_types: ThinkingTypes
     methods:
       retrieve: get /v1/models/{model_id}
-      list: get /v1/models
+      list: { endpoint: get /v1/models, paginated: page }
   beta:
     models:
       anthropic_beta: AnthropicBeta
@@ -132,7 +166,7 @@ resources:
           beta_thinking_types: BetaThinkingTypes
         methods:
           retrieve: get /v1/models/{model_id}?beta=true
-          list: get /v1/models?beta=true
+          list: { endpoint: get /v1/models?beta=true, paginated: page }
       messages:
         models:
           beta_all_thinking_turns: BetaAllThinkingTurns
@@ -206,13 +240,13 @@ resources:
             methods:
               create: post /v1/messages/batches?beta=true
               retrieve: get /v1/messages/batches/{message_batch_id}?beta=true
-              list: get /v1/messages/batches?beta=true
+              list: { endpoint: get /v1/messages/batches?beta=true, paginated: page }
               delete: delete /v1/messages/batches/{message_batch_id}?beta=true
               cancel: post /v1/messages/batches/{message_batch_id}/cancel?beta=true
               results: get /v1/messages/batches/{message_batch_id}/results?beta=true
       files:
         methods:
-          list: get /v1/files
+          list: { endpoint: get /v1/files, paginated: page }
           delete: delete /v1/files/{file_id}
           download: get /v1/files/{file_id}/content
           retrieve_metadata: get /v1/files/{file_id}
@@ -221,14 +255,16 @@ resources:
         methods:
           create: post /v1/skills?beta=true
           retrieve: get /v1/skills/{skill_id}?beta=true
-          list: get /v1/skills?beta=true
+          list: { endpoint: get /v1/skills?beta=true, paginated: page_cursor }
           delete: delete /v1/skills/{skill_id}?beta=true
         subresources:
           versions:
             methods:
               create: post /v1/skills/{skill_id}/versions?beta=true
               retrieve: get /v1/skills/{skill_id}/versions/{version}?beta=true
-              list: get /v1/skills/{skill_id}/versions?beta=true
+              list:
+                endpoint: get /v1/skills/{skill_id}/versions?beta=true
+                paginated: page_cursor
               delete: delete /v1/skills/{skill_id}/versions/{version}?beta=true
 targets:
   typescript:

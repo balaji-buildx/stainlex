@@ -358,3 +358,28 @@ from the reference SDK's `src/client.ts` (`@anthropic-ai/sdk` 0.85.0):
 - **Fix round 1 (ruling OM-9, 2026-11-10).** Under per-endpoint security an auth-scheme header is client-managed only
   on a method whose effective security names the scheme. The derived configs set no `edition`, which stainlex reads as
   the oldest, so per-endpoint security is off and `x-api-key` stays client-managed on every method, as before.
+
+## M3: the `pagination` block of `compile.stainless.yml` (task 223a, ruling OM-10, 2026-11-10)
+
+- The surface diff (task 221) found every `list` returning `APIPromise<…ListResponse>`. The cause is the config, not
+  the generator: `compile.stainless.yml` had no `pagination` block (task 137 left it out, above), so the build raised
+  `Pagination/NotConfigured` and paged nothing.
+- `compile.stainless.yml` gains three schemes, one per page class of the reference SDK's `src/core/pagination.ts`
+  (`@anthropic-ai/sdk` 0.85.0), each `type: cursor` for the reason given for `page` above. Keys and purposes are from
+  the config reference, "`pagination`" (`wiki/03-stainless-reference/config-reference-client-and-runtime.md`):
+  - `page`: as in `stainless.yml`.
+  - `token_page` (`TokenPage`): `page_token` (`next_cursor_param`) from `next_page` (`next_cursor_field`),
+    `nextPageRequestOptions()` setting `query.page_token = this.next_page`; `data` (`items`), `has_more`
+    (`has_next_page`). No method of the SDK returns a `TokenPage`; the scheme is derived because the reference
+    exports the class and its params and response types from the client namespace, and a scheme is what writes
+    them.
+  - `page_cursor` (`PageCursor`): as `token_page`, with `page` (`next_cursor_param`): `query.page = this.next_page`.
+  - `limit` is in each class's params interface (`PageParams.limit`, `TokenPageParams.limit`,
+    `PageCursorParams.limit`). It has no purpose a `cursor` scheme accepts, and the config reference lets a request
+    field go untagged ("each optionally tagged"), so it is listed untagged in all three. This differs from
+    `stainless.yml`'s `page`, which leaves it out (task 137); the trimmed config is unchanged.
+- Each `list` method pins its scheme, as `models.list` does in `stainless.yml`, so a scheme that stopped fitting
+  would warn (`Method/ExpectedMatchPaginationScheme`) instead of silently not paging: `page` for `models.list`,
+  `messages.batches.list`, `beta.models.list`, `beta.messages.batches.list` and `beta.files.list`; `page_cursor` for
+  `beta.skills.list` and `beta.skills.versions.list`. All seven fit.
+- The build adds one Warning, `Readme/MissingPaginationSnippet`, and drops the `Pagination/NotConfigured` Note.
