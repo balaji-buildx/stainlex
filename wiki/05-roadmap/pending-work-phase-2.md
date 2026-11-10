@@ -1,0 +1,121 @@
+---
+title: "Pending work: phase 2"
+status: living list, written 2026-11-10 (M4 task 329)
+---
+
+# Pending work: phase 2
+
+Companion to [pending work](pending-work.md), whose own phase 2 section (§4) stays the list of carried F-page items.
+This page holds what the M4 evidence work (task 308) settled: the M5 build rows by lane, the items that wait for new
+evidence, and the M4 task ticks. Sources: the dated task 308 notes on the F-pages, the verdict table in the
+[M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.4 and §5, the [M5 design](../07-implementation/phase-2/m5-design-v1.md)
+and its [appendix](../07-implementation/phase-2/m5-design-appendix-v1.md), the
+[M6](../07-implementation/phase-2/m6-design-v1.md) and [M7](../07-implementation/phase-2/m7-design-v1.md) designs, and the
+[overnight log](../06-decisions/overnight-decisions-2026-11-10.md) (ON-15 and ON-16 accepted the M6 and M5 designs).
+Rows are removed when they land, as on the main page.
+
+## 1. M4 rows
+
+Plan: [M4 evidence plan](../07-implementation/phase-2/m4-evidence-plan-v1.md) and
+[tasks 312 to 330](../07-implementation/phase-2/m4-evidence-plan-tasks-2-v1.md).
+
+Done (ticked, 2026-11-10):
+- [x] 300 to 316: stale pages, build vs buy, the reference fetcher and fixtures, the Python and Go observed output, the
+  F22 and F23 corrections, the carry-over verdicts (308), the provenance standard, stack decisions v3, the openai-python
+  read, the ruff WASM spike, toolchains, the check runner and conformance through `IToolchain`, and the
+  `ILanguageProfile` port.
+- [x] 317: the readme services take `ILanguageProfile` (merged).
+- [x] 320: the per-target option models.
+- [x] 322: the gofmt check helper.
+- [x] 323: the hosted-name guard allow-list.
+- [x] 324: the offline Python and Go seeds.
+- [x] 329: this page and the spec index note.
+
+In progress (not ticked):
+- [ ] 318: the api-md services and `artefacts.module`.
+- [ ] 319: `target-build` and `target-check` lose their TypeScript-only branches.
+- [ ] 321: the ruff formatter adapter (not on the integration branch when this page was written).
+- [ ] 325 and 326: the Python and Go walking skeletons.
+- [ ] 327 and 328: the hook and `check:matrix`, and CI.
+- [ ] 330: the M4 proof (controller).
+
+## 2. M5 build rows, by lane
+
+Task numbers are from the M5 appendix. M5a is tasks 400 to 439, M5b 440 to 489 and M5c 490 to 529. M5c rows 507 to 516
+are the reserved pool for what task 490 admits.
+
+### M5a, Python (F22)
+
+- [ ] F15 NDJSON request bodies: raw bytes, with no content type set. A stainlex choice there is UNCONFIRMED (task 413).
+- [ ] F15 multipart `encoding.<part>.contentType`: an `application/json` part is sent as one JSON part (CF-PY
+  `scripts.py:268,629`; task 413).
+- [ ] F19 default query `style` and `explode`: Python's base default is repeat with brackets in all four SDKs read
+  (CF-PY `_qs.py:26-27`), which contradicts the docs and is UNCONFIRMED. Settled per language in the Python writer
+  (tasks 405 and 432).
+
+### M5b, Go (F23)
+
+- [ ] F15 multipart `encoding.<part>.contentType`: Go sends an `application/json` part as one JSON part (CF-GO
+  `internal/apiform/encoder.go:32-35,178-230`; v2 multipart, task 449).
+- [ ] F19 default query `style` and `explode`: the v1 enum zero value is comma (LI-GO and OA-GO
+  `internal/apiquery/query.go`). Settled in the Go writer.
+
+### M5c, TypeScript carry-over
+
+- [ ] F7 `paginated-response-naming` (39 rows): the page alias is the item name pluralised plus the page class; an
+  inferred item is `<Method>Response`. Evidence in four SDKs (task 493).
+- [ ] F7 per-resource method-name scope (388 rows): names are scoped per resource, and a numbered fallback appears only
+  between siblings of one parent. This contradicts the SDK-wide name set of D38. Own mini-design (task 491) that amends
+  D38, then the build (task 492), gated on the Cloudflare benchmark and the parity re-baseline.
+- [ ] F21 `runtime-typed-forms` (20), `page-runtime-departures` (6), `runtime-own-members` (5) and
+  `per-endpoint-base-url` (3): bannered Anthropic, Lithic and OpenAI v7.0.0 evidence (task 495; F18 `.asResponse()` and
+  `_thenUnwrap` follow in 496). `[Symbol.species]` is absent from every SDK and `__security` belongs to per-endpoint
+  security. The per-endpoint trigger (config `servers`) is unobserved.
+- [ ] F15 NDJSON request bodies for TypeScript (raw body, `application/x-ndjson`) and `paginatedMultipartBody` (the
+  runtime `getAPIList` takes a promise of options; whether Stainless emits such a method stays UNCONFIRMED) (task 497).
+- [ ] F8 `x-stainless-param` string form (CF R2 `storage_class` sent as header `cf-r2-storage-class`) (task 498).
+- [ ] Evidence triage for the rows without a pinned source yet (task 490), then build rows from the pool 507 to 516.
+
+## 3. Phase 3, re-check on new evidence
+
+Owner "phase 3, re-check on new evidence" (D103 item 4). Each item keeps its diagnostic or refusal. They are re-checked
+at the start of phase 3, together with build vs buy.
+
+- [ ] F7 `batch-params-type-reuse` (100 rows): one instance, and the same SDK writes it inline in beta.
+- [ ] F7 `X`/`XParam` (40 rows): Anthropic and Cloudflare contradict each other. Do not build "both-sided means Param".
+- [ ] F7 `param_model` and `force_params_generation`: no source.
+- [ ] F21 `nullable-model-alias` (3) and `resource-namespace-omits-model` (2): observed with no rule.
+- [ ] F8 `x-stainless-param: false`: no source.
+- [ ] F11 `duplicateAuthHeader`: the openai-node file read (b7fe31a0) is a Castiron file, so the provenance check failed.
+  A lead only: v7.0.0 (cf810ed5) carries the Stainless banner and `options.__security ?? { bearerAuth: true }`. M5c task
+  490 re-reads it under the full rule.
+- [ ] F11 an `http` scheme's `Authorization` as a client-managed header: partial, omit-by-null and override-by-header only.
+- [ ] F11 `disable_base64` on a non-basic scheme: schema only, no basic-auth SDK found.
+- [ ] F13 `continue_on_empty_items` with no stop field: the refusal is correct and stays.
+- [ ] F14 `webSocketPathParameter`: the only example is a Castiron file.
+- [ ] F14 the WebSocket upgrade 401 replay: no source. No replay is shipped.
+- [ ] F14 the four `streamingMethodShape` refusals: no source.
+- [ ] F15 a file inside a declared model: no source. The refusal stays.
+- [ ] F15 Go NDJSON request bodies: Go sends multipart, which is UNCONFIRMED as intended.
+- [ ] `readme.example_types`: no source.
+- [ ] Owned by M5 and re-owned in its [design](../07-implementation/phase-2/m5-design-v1.md) §5: Python
+  `use_eager_iterables`, the idempotency-header configuration shape, offset and page-number page names beyond the
+  configured-scheme rule, and Python webhooks and WebSockets unless task 400 finds them; Go WebSockets, webhooks,
+  environments beyond `WithEnvironment<Name>`, v1 SSE streaming, `code_style: v2_migration`, the six `NotYetHonoured`
+  options, path-parameter escaping and the digit-leading enum rule.
+
+Moved to [F37](../02-spec/f37-custom-code-preservation.md) as `adopt` fixtures, not generator output:
+`nested-deprecated-model-alias`, `error-type-field` and `InputSchema#required`.
+
+## 4. Later milestones
+
+- **M6** ([design](../07-implementation/phase-2/m6-design-v1.md), tasks 530 to 599): M6a, surface and breaking changes
+  (F41); M6b, the repo workflow (F37 to F40). GitLab repos, the non-npm publishers and the 60-day pause are re-owned
+  there.
+- **M7** ([design](../07-implementation/phase-2/m7-design-v1.md), tasks 600 to 660): F9 `init`, `migrate`, `adopt`, the
+  parity proof and the publishing handover. Its five re-owned items are in the M7 appendix §E.
+
+## Related
+
+- [Pending work](pending-work.md) and [M2b close: pending work](pending-work-m2b-close.md).
+- [M4 design](../07-implementation/phase-2/m4-design-v1.md) and [M5 design](../07-implementation/phase-2/m5-design-v1.md).
