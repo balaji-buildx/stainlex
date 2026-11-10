@@ -246,6 +246,83 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     aspects: [SurfaceDifferenceAspect.resourceSignatures],
   },
   {
+    id: 'param-form-of-both-sided-model',
+    differenceClass: SurfaceDifferenceClass.phase2,
+    reason:
+      'A declared model used on both sides of the wire is written twice, X and XParam (TS-2, OD-6, from Cloudflare pairs such as EveryoneRule and EveryoneRuleParam), but Anthropic writes Model, Base64PDFSource and the *ErrorCode enums once on both sides. Which key or rule produces the pair is UNCONFIRMED (TypeScript output observed: "A model used in requests and responses"), so no rule fits both SDKs yet (Task 223c).',
+    owner: 'F7 (phase 2)',
+    aspects: [SurfaceDifferenceAspect.export, SurfaceDifferenceAspect.memberType],
+    symbolPattern: /^Anthropic\.(Messages\.)?\w+Param$|^Anthropic\.MessageC\w+Params\w*#model$/,
+  },
+  {
+    id: 'streaming-params-namespace',
+    differenceClass: SurfaceDifferenceClass.phase2,
+    reason:
+      'The dual-mode params split: the reference re-declares MessageCreateParamsNonStreaming and MessageCreateParamsStreaming as aliases inside namespace MessageCreateParams and does not re-export MessageCreateParamsBase from the client namespace (reference .d.ts; AN-M2b 10 in TypeScript output observed). F14 writer shape, not naming; a cheap, evidenced candidate the controller may pull into M3 (Task 223c).',
+    owner: 'F14 (phase 2)',
+    aspects: [
+      SurfaceDifferenceAspect.export,
+      SurfaceDifferenceAspect.type,
+      SurfaceDifferenceAspect.memberSignatures,
+    ],
+    symbolPattern:
+      /^Anthropic\.(Messages\.)?MessageCreateParamsBase$|^Anthropic\.MessageCreateParams(\.MessageCreateParams(Non)?Streaming)?$|^Anthropic\.Messages#create$/,
+  },
+  {
+    id: 'name-qualification-follows-sub-resources',
+    differenceClass: SurfaceDifferenceClass.fix,
+    reason:
+      'Only the reading of a type name differs: the reference reads MessageDeltaEvent.Delta, Tool.InputSchema and ModelRetrieveParams by their path because Beta declares a second Delta, InputSchema and ModelRetrieveParams, which the generated SDK does not re-export (see sub-resource-namespaces; Task 221 concern 3). Not a naming rule (Task 223c).',
+    owner: 'Task 223 (sub-resource-namespaces)',
+    symbolPattern:
+      /^Anthropic\.(MessageDeltaEvent#delta|Messages\.Tool#input_schema|Models#retrieve)$/,
+  },
+  {
+    id: 'list-response-follows-pagination',
+    differenceClass: SurfaceDifferenceClass.fix,
+    reason:
+      'models.list returns its raw list response, so the generated SDK exports ModelListResponse where the reference returns a page of ModelInfo (see list-methods). Not a naming rule (Task 223c).',
+    owner: 'Task 223 (list-methods)',
+    aspects: [SurfaceDifferenceAspect.export],
+    symbolPattern: /^Anthropic\.(Models\.)?ModelListResponse$/,
+  },
+  {
+    id: 'nested-deprecated-model-alias',
+    differenceClass: SurfaceDifferenceClass.phase2,
+    reason:
+      'The reference keeps a deprecated alias, WebSearchTool20250305.UserLocation = Messages.UserLocation, for a model that once was nested. No source says when Stainless writes one; UNCONFIRMED, two instances of one shape (Task 223c).',
+    owner: 'F7 (phase 2)',
+    aspects: [SurfaceDifferenceAspect.export],
+    symbolPattern: /^Anthropic\.Messages\.WebSearchTool\d+\.UserLocation$/,
+  },
+  {
+    id: 'resource-namespace-omits-model',
+    differenceClass: SurfaceDifferenceClass.phase2,
+    reason:
+      "The reference's Messages namespace leaves out WebSearchToolResultErrorCode, which api.md lists under Messages and the client namespace exports. No source explains the omission; UNCONFIRMED, one instance (Task 223c).",
+    owner: 'F21 (phase 2)',
+    aspects: [SurfaceDifferenceAspect.export],
+    symbolPattern: /^Anthropic\.Messages\.WebSearchToolResultErrorCode$/,
+  },
+  {
+    id: 'free-form-object-as-unknown',
+    differenceClass: SurfaceDifferenceClass.phase2,
+    reason:
+      'An object with no properties and additionalProperties: true, nullable, is written unknown | null by the reference (TypeScript output observed, AN) and as a string-keyed map by stainlex. A TypeScript type-writer rule, not naming; evidenced, a candidate the controller may pull into M3 (Task 223c).',
+    owner: 'F21 (phase 2)',
+    aspects: [SurfaceDifferenceAspect.memberType],
+    symbolPattern: /\.InputSchema#properties$/,
+  },
+  {
+    id: 'undeclared-component-types',
+    differenceClass: SurfaceDifferenceClass.phase2,
+    reason:
+      "A spec component the derived config declares no model for, because its api.md name (TextBlock, TextBlockParam, MessageParam, RawContentBlockDelta, ErrorObject, MessageTokensCount) has no same-named component (derivation log, models rule). V1 writes such a $ref inline at each use and declares an inline union variant or array item under its parent's namespace (F7 rulings; O7, IS), so the generated SDK names it ContentBlock.ResponseTextBlock, MessageCreateParams.Message or UnionVariant1 where the real config's model gives TextBlock. It behaves as a config input; measured by Task 223c, re-owned under OM-10.",
+    owner: 'F7 (phase 2)',
+    symbolPattern:
+      /^Anthropic\.((CitationsDelta|ContentBlock|ContentBlockDeltaEvent|ContentBlockSource|ContentBlockStartEvent|ErrorResponse|MessageCountTokensParams|MessageCreateParams)([.#]|$)|MessageCreateParams(Non)?Streaming#(system|tools)$|MessageStreamEvent$|MessageStartEvent#message$|(Messages\.)?MessageCountTokensResponse$|Messages#countTokens$|Beta\.BetaErrorResponse#error$)/,
+  },
+  {
     id: 'resource-type-naming',
     differenceClass: SurfaceDifferenceClass.fix,
     reason:
