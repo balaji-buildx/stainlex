@@ -17,15 +17,26 @@ type parameter struct {
 	IsOptional bool   `json:"isOptional"`
 	Name       string `json:"name"`
 	Passing    string `json:"passing"`
+	TypeText   string `json:"typeText"`
+}
+
+// owner is the declaration a member symbol belongs to (ISurfaceOwner).
+type owner struct {
+	Declaration string `json:"declaration"`
+	Path        string `json:"path"`
 }
 
 type symbol struct {
-	IsNullable bool        `json:"isNullable"`
-	IsOptional bool        `json:"isOptional"`
-	Kind       string      `json:"kind"`
-	Parameters []parameter `json:"parameters"`
-	Path       string      `json:"path"`
-	TypeText   string      `json:"typeText"`
+	IsNullable     bool        `json:"isNullable"`
+	IsOptional     bool        `json:"isOptional"`
+	IsProtected    bool        `json:"isProtected"`
+	IsTypeOnly     bool        `json:"isTypeOnly"`
+	Kind           string      `json:"kind"`
+	Owner          *owner      `json:"owner"`
+	Parameters     []parameter `json:"parameters"`
+	Path           string      `json:"path"`
+	ReturnTypeText *string     `json:"returnTypeText"`
+	TypeText       string      `json:"typeText"`
 }
 
 type surface struct {

@@ -147,7 +147,9 @@ describe('GoSurfaceReader on the fixture SDKs', () => {
     expect(symbolAt(surface, 'NewClient')).toMatchObject({
       kind: SurfaceSymbolKind.function,
       typeText: 'func(...string) Client',
-      parameters: [{ name: 'opts', passing: ParameterPassing.rest, isOptional: true }],
+      parameters: [
+        { name: 'opts', passing: ParameterPassing.rest, typeText: 'string', isOptional: true },
+      ],
     });
     expect(symbolAt(surface, 'Client#Execute')).toMatchObject({
       kind: SurfaceSymbolKind.method,
@@ -158,6 +160,26 @@ describe('GoSurfaceReader on the fixture SDKs', () => {
     ).toEqual(['ctx', 'retries', 'arg2']);
     expect(symbolAt(surface, 'Client#Version')?.typeText).toBe('func() string');
     expect(symbolAt(surface, 'Map')?.typeText).toBe('[T, U any] func([]T, func(T) U) []U');
+  });
+
+  it('gives a callable its return text, a member its owner, and no symbol type-only or protected', async () => {
+    const surface = await readFixture('shapes');
+
+    expect(symbolAt(surface, 'Item')).toMatchObject({ owner: null, returnTypeText: null });
+    expect(symbolAt(surface, 'Client#Execute')).toMatchObject({
+      returnTypeText: 'error',
+      owner: { declaration: 'Client', path: 'Client' },
+    });
+    expect(symbolAt(surface, 'Client#Version')?.returnTypeText).toBe('string');
+    expect(symbolAt(surface, 'ItemService#Get')?.returnTypeText).toBe('(*Item, error)');
+    expect(symbolAt(surface, 'NewClient')).toMatchObject({ returnTypeText: 'Client', owner: null });
+    expect(symbolAt(surface, 'Item#ID')?.owner).toEqual({ declaration: 'Item', path: 'Item' });
+    expect(symbolAt(surface, 'Sealed#Name')?.owner).toEqual({
+      declaration: 'Sealed',
+      path: 'Sealed',
+    });
+    expect(surface.symbols.every((symbol) => !symbol.isTypeOnly)).toBe(true);
+    expect(surface.symbols.every((symbol) => !symbol.isProtected)).toBe(true);
   });
 
   it('reads fields, their json optionality and nil-ability, and embedded types as one field', async () => {

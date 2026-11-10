@@ -14,6 +14,7 @@ type reader struct {
 	fset       *token.FileSet
 	out        *collector
 	prefix     string
+	directory  string
 	source     string
 	named      map[string]ast.Expr
 	interfaces map[string]*ast.InterfaceType
@@ -28,6 +29,29 @@ func (r *reader) qualify(name string) string {
 }
 
 func (r *reader) emit(sym symbol) { r.out.add(sym, r.source) }
+
+// ownedBy names the declaration a member belongs to: its identity is the package directory (with `/`)
+// and the type name, so it holds across two SDKs that declare the type the same way, and its path is
+// where the type's members are listed.
+func (r *reader) ownedBy(typeName string) *owner {
+	declaration := typeName
+	if r.directory != "" {
+		declaration = r.directory + "." + typeName
+	}
+	return &owner{Declaration: declaration, Path: r.qualify(typeName)}
+}
+
+// callableSymbol builds the symbol of a function or method: one signature, so its return text is set.
+func (r *reader) callableSymbol(path string, kind string, signature *ast.FuncType, typeText string) symbol {
+	returns := resultsText(r.fset, signature)
+	return symbol{
+		Kind:           kind,
+		Parameters:     parametersOf(r.fset, signature),
+		Path:           path,
+		ReturnTypeText: &returns,
+		TypeText:       typeText,
+	}
+}
 
 // readDecl reads one top-level declaration of a file.
 func (r *reader) readDecl(decl ast.Decl) {
@@ -75,13 +99,14 @@ func (r *reader) readFunc(decl *ast.FuncDecl) {
 		return
 	}
 	text := typeParametersText(r.fset, decl.Type.TypeParams) + signatureText(r.fset, decl.Type)
-	sym := symbol{Kind: "function", Parameters: parametersOf(decl.Type), Path: r.qualify(decl.Name.Name), TypeText: text}
+	sym := r.callableSymbol(r.qualify(decl.Name.Name), "function", decl.Type, text)
 	if decl.Recv != nil && len(decl.Recv.List) > 0 {
 		base, isPointer := receiverBase(decl.Recv.List[0].Type)
 		if !ast.IsExported(base) {
 			return
 		}
 		sym.Kind = "method"
+		sym.Owner = r.ownedBy(base)
 		sym.Path = r.qualify(base) + "#" + decl.Name.Name
 		if isPointer {
 			sym.TypeText = "(*) " + text
@@ -95,18 +120,17 @@ func (r *reader) readType(spec *ast.TypeSpec) {
 	if !spec.Name.IsExported() {
 		return
 	}
-	path := r.qualify(spec.Name.Name)
-	sym := symbol{Kind: "typeAlias", Path: path}
+	sym := symbol{Kind: "typeAlias", Path: r.qualify(spec.Name.Name)}
 	text := typeParametersText(r.fset, spec.TypeParams)
 	switch body := spec.Type.(type) {
 	case *ast.StructType:
 		sym.Kind = "class"
 		sym.TypeText = text + "struct"
-		r.readFields(path, body)
+		r.readFields(spec.Name.Name, body)
 	case *ast.InterfaceType:
 		sym.Kind = "interface"
 		sym.TypeText = text + r.interfaceText(body)
-		r.readMethods(path, body)
+		r.readMethods(spec.Name.Name, body)
 	default:
 		sym.TypeText = text + exprText(r.fset, spec.Type)
 		if spec.Assign.IsValid() {
@@ -158,7 +182,7 @@ func isOmittable(field *ast.Field) bool {
 
 // readFields reads the exported fields of a struct, an embedded type as one field named after it.
 // Fields an embedded type promotes are not repeated: they belong to the embedded type's own symbols.
-func (r *reader) readFields(owner string, body *ast.StructType) {
+func (r *reader) readFields(ownerName string, body *ast.StructType) {
 	for _, field := range body.Fields.List {
 		names := []string{embeddedName(field.Type)}
 		if len(field.Names) > 0 {
@@ -175,7 +199,8 @@ func (r *reader) readFields(owner string, body *ast.StructType) {
 				IsNullable: isNilable(field.Type, r.named, 0),
 				IsOptional: isOmittable(field),
 				Kind:       "property",
-				Path:       owner + "#" + name,
+				Owner:      r.ownedBy(ownerName),
+				Path:       r.qualify(ownerName) + "#" + name,
 				TypeText:   exprText(r.fset, field.Type),
 			})
 		}
@@ -183,18 +208,15 @@ func (r *reader) readFields(owner string, body *ast.StructType) {
 }
 
 // readMethods reads the exported methods of an interface.
-func (r *reader) readMethods(owner string, body *ast.InterfaceType) {
+func (r *reader) readMethods(ownerName string, body *ast.InterfaceType) {
 	for _, method := range body.Methods.List {
 		signature, isMethod := method.Type.(*ast.FuncType)
 		if !isMethod || len(method.Names) == 0 || !method.Names[0].IsExported() {
 			continue
 		}
-		r.emit(symbol{
-			Kind:       "method",
-			Parameters: parametersOf(signature),
-			Path:       owner + "#" + method.Names[0].Name,
-			TypeText:   signatureText(r.fset, signature),
-		})
+		sym := r.callableSymbol(r.qualify(ownerName)+"#"+method.Names[0].Name, "method", signature, signatureText(r.fset, signature))
+		sym.Owner = r.ownedBy(ownerName)
+		r.emit(sym)
 	}
 }
 

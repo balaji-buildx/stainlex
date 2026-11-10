@@ -134,8 +134,9 @@ func readPackage(fset *token.FileSet, out *collector, root string, directory str
 		}
 	}
 	relative, _ := filepath.Rel(root, directory)
-	prefix := ""
+	prefix, directoryPath := "", ""
 	if relative != "." {
+		directoryPath = filepath.ToSlash(relative)
 		prefix = strings.ReplaceAll(filepath.ToSlash(relative), "/", ".")
 		out.add(symbol{Kind: "namespace", Path: prefix, TypeText: "package " + files[0].Name.Name}, sources[0])
 	}
@@ -147,7 +148,7 @@ func readPackage(fset *token.FileSet, out *collector, root string, directory str
 		}
 	}
 	for index, file := range files {
-		r := &reader{fset: fset, out: out, prefix: prefix, source: sources[index], named: named, interfaces: interfaces}
+		r := &reader{fset: fset, out: out, prefix: prefix, directory: directoryPath, source: sources[index], named: named, interfaces: interfaces}
 		for _, decl := range file.Decls {
 			r.readDecl(decl)
 		}

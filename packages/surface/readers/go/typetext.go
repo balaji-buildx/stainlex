@@ -64,32 +64,42 @@ func fieldTypes(fset *token.FileSet, list *ast.FieldList) []string {
 	return texts
 }
 
-// signatureText writes a callable's type without parameter names: `func(int, ...string) (R, error)`.
-func signatureText(fset *token.FileSet, signature *ast.FuncType) string {
-	text := "func(" + strings.Join(fieldTypes(fset, signature.Params), ", ") + ")"
+// resultsText writes a callable's result types as one text: "" for none, `T` for one, `(T, error)`
+// for several.
+func resultsText(fset *token.FileSet, signature *ast.FuncType) string {
 	results := fieldTypes(fset, signature.Results)
 	switch len(results) {
 	case 0:
-		return text
+		return ""
 	case 1:
-		return text + " " + results[0]
+		return results[0]
 	default:
-		return text + " (" + strings.Join(results, ", ") + ")"
+		return "(" + strings.Join(results, ", ") + ")"
 	}
 }
 
+// signatureText writes a callable's type without parameter names: `func(int, ...string) (R, error)`.
+func signatureText(fset *token.FileSet, signature *ast.FuncType) string {
+	text := "func(" + strings.Join(fieldTypes(fset, signature.Params), ", ") + ")"
+	if results := resultsText(fset, signature); results != "" {
+		return text + " " + results
+	}
+	return text
+}
+
 // parametersOf lists a callable's parameters in order. A parameter with no name, or `_`, is
-// `arg<index>`. A variadic parameter is `rest` and optional, because a caller may pass none.
-func parametersOf(signature *ast.FuncType) []parameter {
+// `arg<index>`. A variadic parameter is `rest` and optional, because a caller may pass none, and its
+// type text is its element type.
+func parametersOf(fset *token.FileSet, signature *ast.FuncType) []parameter {
 	parameters := []parameter{}
 	if signature.Params == nil {
 		return parameters
 	}
 	for _, field := range signature.Params.List {
-		_, isVariadic := field.Type.(*ast.Ellipsis)
-		passing := "positional"
+		ellipsis, isVariadic := field.Type.(*ast.Ellipsis)
+		passing, typeText := "positional", exprText(fset, field.Type)
 		if isVariadic {
-			passing = "rest"
+			passing, typeText = "rest", exprText(fset, ellipsis.Elt)
 		}
 		count := max(len(field.Names), 1)
 		for index := range count {
@@ -100,7 +110,7 @@ func parametersOf(signature *ast.FuncType) []parameter {
 			if name == "_" {
 				name = "arg" + strconv.Itoa(len(parameters))
 			}
-			parameters = append(parameters, parameter{IsOptional: isVariadic, Name: name, Passing: passing})
+			parameters = append(parameters, parameter{IsOptional: isVariadic, Name: name, Passing: passing, TypeText: typeText})
 		}
 	}
 	return parameters
