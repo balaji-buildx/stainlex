@@ -247,6 +247,37 @@ The rest:
 - **Why.** Two regressions slipped past targeted test runs: task 320's spec typecheck and task 313's writer spec. Both
   are fixed.
 
+### ON-24 — D38 is amended: inferred method type names are scoped per resource family
+
+- **Decided.** As set out in the [method-scope mini-design](../07-implementation/phase-2/m5c-method-scope-design-v1.md):
+  - An inferred params, response or event type name must be unique only within its resource's family: the parent's
+    family plus the resource's own children.
+  - Numbering applies only within a family. This defensive rule is UNCONFIRMED: no pinned SDK shows two family members
+    with the same name.
+  - Declared models, `$shared` names and the nested-type rule stay SDK-wide.
+  - Go keeps full-path names.
+- **Why.** The Anthropic and Cloudflare evidence shows names scoped per file. TypeScript and Python namespaces re-export
+  only a resource's direct children, so the family is the smallest scope that still compiles.
+- **Effect.** It closes the 388 OM-12 parity rows. Only 10 Anthropic Beta names lose their number; Cloudflare is
+  unchanged.
+- **Cost if wrong.** Some types are renamed in a later fix.
+
+### ON-25 — Preview writers warn about the behaviour they cannot write yet
+
+- **Decided.** While a writer is in preview, any behaviour it cannot write raises `Unsupported/BehaviourNotWritten` (a
+  Warning). Flipping Python or Go to shipped at its M5 gate requires zero such Warnings on that target's acceptance
+  fixtures.
+- **Also.** Go's skeleton ships ten runtime files from hypeman-go, the clean v2 baseline, labelled UNCONFIRMED until
+  M5b's evidence tasks clear or replace them.
+
+### ON-26 — Fetch-only config pins
+
+- **Decided.** A reference fixture may pin a config by URL and hash only. The bytes live in the git-ignored cache and
+  are never committed.
+- **Why.** Two Python SDKs, honcho and lumaai, verify on both hashes, but their config repos declare no licence. This
+  brings Python to 3 hash-verified fixtures.
+- **Unchanged.** Go stays at 1. No other public candidate exists, so the shortfall is recorded under ON-12.
+
 ---
 
 ## Names awaiting the user (suggest-and-confirm)
