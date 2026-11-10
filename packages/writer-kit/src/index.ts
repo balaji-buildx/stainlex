@@ -1,3 +1,5 @@
+export { buildCommentBlock } from './constants/comment-block.constant.js';
+export { initialSdkVersion } from './constants/initial-sdk-version.constant.js';
 export { packageManagerCommands } from './constants/package-manager-commands.constant.js';
 export { readmeUnitDirectory } from './constants/readme-unit-directory.constant.js';
 export { requirePackageName } from './constants/target-package.constant.js';
@@ -22,6 +24,7 @@ export type { IFileSystemEntry } from './interfaces/i-file-system-entry.js';
 export type { IOutputFile } from './interfaces/i-output-file.js';
 export type { IPackageManagerCommands } from './interfaces/i-package-manager-commands.js';
 export type { IPreparedOutput } from './interfaces/i-prepared-output.js';
+export type { IRenderedArgument } from './interfaces/i-rendered-argument.js';
 export type { ITargetCheckCommand } from './interfaces/i-target-check-command.js';
 export type { ITargetInspection } from './interfaces/i-target-inspection.js';
 export type { ITargetWarning } from './interfaces/i-target-warning.js';

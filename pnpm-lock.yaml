@@ -237,6 +237,9 @@ importers:
       '@stainlex/surface':
         specifier: workspace:*
         version: link:../surface
+      '@stainlex/target-python':
+        specifier: workspace:*
+        version: link:../targets/python
       '@stainlex/target-typescript':
         specifier: workspace:*
         version: link:../targets/typescript
@@ -357,9 +360,25 @@ importers:
       '@astral-sh/ruff-wasm-nodejs':
         specifier: 0.17.3
         version: 0.17.3
+      '@stainlex/sdk-model':
+        specifier: workspace:*
+        version: link:../../sdk-model
       '@stainlex/writer-kit':
         specifier: workspace:*
         version: link:../../writer-kit
+    devDependencies:
+      '@stainlex/config':
+        specifier: workspace:*
+        version: link:../../config
+      '@stainlex/diagnostics':
+        specifier: workspace:*
+        version: link:../../diagnostics
+      '@stainlex/openapi':
+        specifier: workspace:*
+        version: link:../../openapi
+      '@stainlex/source-positions':
+        specifier: workspace:*
+        version: link:../../source-positions
 
   packages/targets/typescript:
     dependencies:

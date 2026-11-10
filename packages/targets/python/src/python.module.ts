@@ -1,0 +1,44 @@
+import type { ModelNamingService } from '@stainlex/sdk-model';
+
+import type { IPythonModule } from './interfaces/i-python-module.js';
+import { ClientFileService } from './services/client-file.service.js';
+import { PackageFileService } from './services/package-file.service.js';
+import { PythonConformanceDriver } from './services/python.conformance-driver.js';
+import { PythonLanguageProfile } from './services/python.language-profile.js';
+import { PythonLayoutService } from './services/python-layout.service.js';
+import { PythonSkeletonScopeService } from './services/python-skeleton-scope.service.js';
+import { PythonWriter } from './services/python.writer.js';
+import { ResourceFileService } from './services/resource-file.service.js';
+import { RuffFormatter } from './services/ruff.formatter.js';
+import { RuntimeFilesService } from './services/runtime-files.service.js';
+
+/**
+ * Wires the target-python package: constructs its services and hands them to the composition root.
+ *
+ * @param modelNamingService - the composition root's model naming service, which cases the class
+ *   names the writer, its profile and its driver share.
+ * @returns the Python writer, its formatter and its conformance driver. Every service is stateless
+ *   apart from the formatter's ruff workspace, which holds only its settings, so one instance serves
+ *   the whole run.
+ */
+export function createPythonModule(modelNamingService: ModelNamingService): IPythonModule {
+  const pythonLayoutService = new PythonLayoutService(modelNamingService);
+  const ruffFormatter = new RuffFormatter();
+  const pythonWriter = new PythonWriter(
+    {
+      pythonLayoutService,
+      pythonSkeletonScopeService: new PythonSkeletonScopeService(pythonLayoutService),
+      clientFileService: new ClientFileService(pythonLayoutService),
+      packageFileService: new PackageFileService(pythonLayoutService),
+      resourceFileService: new ResourceFileService(pythonLayoutService),
+      runtimeFilesService: new RuntimeFilesService(),
+    },
+    new PythonLanguageProfile(modelNamingService, pythonLayoutService),
+    ruffFormatter,
+  );
+  return {
+    pythonWriter,
+    ruffFormatter,
+    pythonConformanceDriver: new PythonConformanceDriver(pythonLayoutService),
+  };
+}

@@ -1,0 +1,139 @@
+import { createHash } from 'node:crypto';
+
+import { type ISdkModel } from '@stainlex/sdk-model';
+import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import { buildFixtureModel } from '../../test/fixture-model.js';
+import { createTestPythonModule, skeletonFixtureDirectory } from './python-fixture.spec-support.js';
+
+/** The generator version the specs stamp, so the bytes do not move with stainlex's own version. */
+const generatorVersion = '0.0.0-spec';
+
+/**
+ * SHA-256 of the skeleton fixture's whole output (each path, a NUL, its content, a NUL, in path
+ * order). A change to it is a change to the generated SDK: review the output, then re-pin.
+ */
+const pinnedOutputSha256 = '333e1a84d59a91599fdad91c205b11dd9ca28b7cea31dcb2acc4ca69c4cdef23';
+
+/** Hashes a file list as `pinnedOutputSha256` describes. */
+function hashOutput(files: readonly IOutputFile[]): string {
+  const hash = createHash('sha256');
+  for (const { path, content } of [...files].sort((first, second) =>
+    first.path < second.path ? -1 : 1,
+  )) {
+    hash.update(`${path}\0${content}\0`);
+  }
+  return hash.digest('hex');
+}
+
+/** Finds one written file by path. */
+function requireFile(files: readonly IOutputFile[], path: string): string {
+  const file = files.find((candidate) => candidate.path === path);
+  if (file === undefined) {
+    throw new Error(`no ${path} in the output`);
+  }
+  return file.content;
+}
+
+describe('PythonWriter', () => {
+  const { pythonWriter } = createTestPythonModule();
+  let model: ISdkModel;
+  let files: readonly IOutputFile[];
+
+  beforeAll(async () => {
+    model = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
+    files = await pythonWriter.write(model, { generatorVersion });
+  });
+
+  it('answers to the python target, with the PascalCase keywords reserved and no check command', () => {
+    expect(pythonWriter.target).toBe('python');
+    expect(pythonWriter.reservedTypeNames).toEqual(['False', 'None', 'True']);
+    expect(pythonWriter.checkCommands).toEqual([]);
+  });
+
+  it('finds nothing to refuse in the skeleton fixture', () => {
+    expect(pythonWriter.inspect(model)).toEqual({ shapes: [], warnings: [] });
+  });
+
+  it('writes the pyproject, the generated modules and the runtime core', () => {
+    expect(files.map(({ path }) => path).sort()).toEqual([
+      'pyproject.toml',
+      'src/acme/__init__.py',
+      'src/acme/_base_client.py',
+      'src/acme/_client.py',
+      'src/acme/_compat.py',
+      'src/acme/_constants.py',
+      'src/acme/_exceptions.py',
+      'src/acme/_models.py',
+      'src/acme/_resource.py',
+      'src/acme/_types.py',
+      'src/acme/_version.py',
+      'src/acme/py.typed',
+      'src/acme/resources/__init__.py',
+      'src/acme/resources/cards.py',
+      'src/acme/types/__init__.py',
+      'src/acme/types/card.py',
+    ]);
+  });
+
+  it('heads every generated module with the banner, and leaves the runtime core and pyproject bare', () => {
+    const banner = `# File generated from our OpenAPI spec by stainlex ${generatorVersion}.\n\n`;
+    for (const path of [
+      'src/acme/_client.py',
+      'src/acme/_exceptions.py',
+      'src/acme/types/card.py',
+    ]) {
+      expect(requireFile(files, path).startsWith(banner), path).toBe(true);
+    }
+    for (const path of ['src/acme/_base_client.py', 'src/acme/_models.py', 'pyproject.toml']) {
+      expect(requireFile(files, path), path).not.toContain('File generated');
+    }
+  });
+
+  it('writes the client: the env read, the error, the fallback URL, the resource and bearer auth', () => {
+    const client = requireFile(files, 'src/acme/_client.py');
+
+    expect(client).toContain('class Acme(SyncAPIClient):');
+    expect(client).toContain('api_key = os.environ.get("ACME_API_KEY")');
+    expect(client).toContain('raise AcmeError(');
+    expect(client).toContain('base_url = "https://production.conformance.invalid"');
+    expect(client).toContain('def cards(self) -> CardsResource:');
+    expect(client).toContain('return {"Authorization": f"Bearer {self.api_key}"}');
+    expect(client.endsWith('\nClient = Acme\n')).toBe(true);
+  });
+
+  it('writes the resource method and the model', () => {
+    expect(requireFile(files, 'src/acme/resources/cards.py')).toContain(
+      'return self._get(\n            f"/cards/{card_id}",',
+    );
+    expect(requireFile(files, 'src/acme/types/card.py')).toContain(
+      'class Card(BaseModel):\n    id: str\n    name: Optional[str] = None\n',
+    );
+    expect(requireFile(files, 'pyproject.toml')).toContain('requires-python = ">= 3.9"\n');
+  });
+
+  it('writes the model timeout and retry policy into the constants', () => {
+    expect(requireFile(files, 'src/acme/_constants.py')).toContain(
+      'DEFAULT_TIMEOUT = httpx.Timeout(timeout=60.0, connect=5.0)\nDEFAULT_MAX_RETRIES = 2\nINITIAL_RETRY_DELAY = 0.5\nMAX_RETRY_DELAY = 8.0\n',
+    );
+  });
+
+  it('is deterministic and snapshot-stable: two runs give the pinned bytes, LF only', async () => {
+    const secondRun = await createTestPythonModule().pythonWriter.write(model, {
+      generatorVersion,
+    });
+
+    expect(hashOutput(secondRun)).toBe(hashOutput(files));
+    expect(files.some(({ content }) => content.includes('\r'))).toBe(false);
+    expect(hashOutput(files)).toBe(pinnedOutputSha256);
+  });
+
+  it('refuses to write a model with a shape inspect lists, as an internal guard', async () => {
+    const withoutPackage: ISdkModel = { ...model, pythonTarget: { target: 'python' } };
+
+    await expect(pythonWriter.write(withoutPackage, { generatorVersion })).rejects.toBeInstanceOf(
+      UnwritableSdkModelException,
+    );
+  });
+});

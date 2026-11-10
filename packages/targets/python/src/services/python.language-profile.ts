@@ -1,0 +1,198 @@
+import type {
+  ICasingModel,
+  IMethodModel,
+  IMethodStreamingModel,
+  IModelDefinition,
+  ISdkModel,
+  IWebhookUnwrapMethodModel,
+  ModelNamingService,
+} from '@stainlex/sdk-model';
+import {
+  buildCommentBlock,
+  type ILanguageProfile,
+  type IRenderedArgument,
+  type IWrittenResource,
+  UnwritableSdkModelException,
+} from '@stainlex/writer-kit';
+
+import { pythonCommentMarker, pythonTarget } from '../constants/python-target.constant.js';
+import type { PythonLayoutService } from './python-layout.service.js';
+
+/**
+ * The Python skeleton's language profile: every answer is the one the Python writer gives, so a
+ * README or `api.md` line never names a member the skeleton lacks.
+ *
+ * @remarks
+ * - Names are written as the config or wire spells them (snake_case), because the skeleton converts
+ *   none; type names are PascalCase, through the model naming service.
+ * - What the skeleton never writes (streaming, webhooks, WebSockets, pagination, models outside a
+ *   resource) answers "none"; naming one of them is unreachable and throws the writer's own guard.
+ * - Paths are relative to the package, because the profile does not know the package's name:
+ *   `clientMethodsFilePath` is `_client.py` and a models-only file `types/<name>.py`. The port names
+ *   paths from the SDK's root (task 316); giving it the model is an M5 port change.
+ * - The ON-7 rendering members render a Python example: keyword arguments, `os.environ` and `for`.
+ */
+export class PythonLanguageProfile implements ILanguageProfile {
+  readonly target = pythonTarget;
+
+  readonly sourceCommentMarker = pythonCommentMarker;
+
+  readonly clientMethodsFilePath = '_client.py';
+
+  readonly codeFenceLanguage = 'python';
+
+  /**
+   * @param modelNamingService - cases type names and title words.
+   * @param pythonLayoutService - lists what the writer writes.
+   */
+  constructor(
+    private readonly modelNamingService: ModelNamingService,
+    private readonly pythonLayoutService: PythonLayoutService,
+  ) {}
+
+  /** A resource property or method: its snake_case config name. */
+  toMemberName(name: string): string {
+    return name;
+  }
+
+  /** A positional argument: the parameter's name. */
+  toArgumentName(name: string): string {
+    return name;
+  }
+
+  /** A client option: its snake_case config name. */
+  toClientOptionName(name: string): string {
+    return name;
+  }
+
+  /** A dict key: always a string literal. */
+  toPropertyKey(name: string): string {
+    return this.toScalarLiteral(name);
+  }
+
+  /** A type or class: PascalCase. */
+  toTypeName(name: string, casing: ICasingModel): string {
+    return this.modelNamingService.toPascalCase(name, casing);
+  }
+
+  /** Capitalised words, e.g. `Api Key`. */
+  toTitleWords(name: string, casing: ICasingModel): string {
+    return this.modelNamingService.toCapitalWords(name, casing);
+  }
+
+  /** Unreachable: the skeleton writes no paginated method. */
+  toPageAliasName(itemModelName: string): string {
+    throw new UnwritableSdkModelException(
+      pythonTarget,
+      `the page of ${itemModelName}`,
+      'pagination',
+    );
+  }
+
+  /** Unreachable: the skeleton writes no webhook-unwrap method. */
+  toWebhookEventTypeName(resourceClassName: string, method: IWebhookUnwrapMethodModel): string {
+    throw new UnwritableSdkModelException(
+      pythonTarget,
+      `method ${resourceClassName}.${method.name}`,
+      'webhook-unwrap methods',
+    );
+  }
+
+  /** A Python literal: a double-quoted string, `True`/`False`, or the number. */
+  toScalarLiteral(value: string | number | boolean): string {
+    if (typeof value === 'boolean') {
+      return value ? 'True' : 'False';
+    }
+    return typeof value === 'string' ? JSON.stringify(value) : String(value);
+  }
+
+  /** The skeleton writes no streaming method. */
+  findWrittenStreaming(): IMethodStreamingModel | null {
+    return null;
+  }
+
+  /** {@inheritDoc PythonLayoutService.listWrittenResources} */
+  listWrittenResources(model: ISdkModel): IWrittenResource[] {
+    return this.pythonLayoutService.listWrittenResources(model);
+  }
+
+  /** {@inheritDoc PythonLayoutService.listWrittenMethods} */
+  listWrittenMethods(methods: readonly IMethodModel[]): IMethodModel[] {
+    return this.pythonLayoutService.listWrittenMethods(methods);
+  }
+
+  /** The skeleton writes no webhook-unwrap method. */
+  listWrittenWebhookMethods(): IWebhookUnwrapMethodModel[] {
+    return [];
+  }
+
+  /** The written models one resource declares. */
+  listWrittenModels(resourcePath: readonly string[], model: ISdkModel): IModelDefinition[] {
+    return this.pythonLayoutService
+      .listWrittenModels(model)
+      .filter((definition) => definition.resourcePath.join('.') === resourcePath.join('.'));
+  }
+
+  /** The skeleton writes every model into `types/`, beside no models-only resource. */
+  listModelOnlyResourcePaths(): Array<readonly string[]> {
+    return [];
+  }
+
+  /** `types/<name>.py`, relative to the package. */
+  toModelOnlyFilePath(resourcePath: readonly string[]): string {
+    return `types/${resourcePath.join('_')}.py`;
+  }
+
+  /** The skeleton writes only JSON responses. */
+  isStreamedResponseKind(): boolean {
+    return false;
+  }
+
+  /** The skeleton writes only model responses. */
+  findResponseBodyTypeName(): string | null {
+    return null;
+  }
+
+  /** The skeleton writes no webhook-unwrap method. */
+  hasWrittenVerifiedWebhookMethod(): boolean {
+    return false;
+  }
+
+  /** The skeleton writes no WebSocket method. */
+  hasWrittenWebSocketMethod(): boolean {
+    return false;
+  }
+
+  /** {@inheritDoc ILanguageProfile.buildFileHeaderBlock} */
+  buildFileHeaderBlock(fileHeader: string | null, commentMarker: string): string {
+    return buildCommentBlock(fileHeader, commentMarker);
+  }
+
+  /** `client = Acme(\n    api_key=...,\n)`. */
+  renderClientConstruction(
+    variableName: string,
+    clientClassName: string,
+    optionArguments: readonly IRenderedArgument[],
+  ): string {
+    if (optionArguments.length === 0) {
+      return `${variableName} = ${clientClassName}()`;
+    }
+    const lines = optionArguments.map(({ name, valueSource }) => `    ${name}=${valueSource},`);
+    return `${variableName} = ${clientClassName}(\n${lines.join('\n')}\n)`;
+  }
+
+  /** `os.environ.get("NAME")`. */
+  renderEnvironmentRead(variable: string): string {
+    return `os.environ.get(${JSON.stringify(variable)})`;
+  }
+
+  /** Keyword arguments, `name="x", count=2`. */
+  renderParamsObject(params: readonly IRenderedArgument[]): string {
+    return params.map(({ name, valueSource }) => `${name}=${valueSource}`).join(', ');
+  }
+
+  /** `for item in client.cards.list():`. */
+  renderIteration(itemName: string, iterableSource: string): string {
+    return `for ${itemName} in ${iterableSource}:`;
+  }
+}

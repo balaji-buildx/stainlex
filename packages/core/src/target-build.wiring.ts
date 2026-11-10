@@ -1,11 +1,15 @@
 import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefacts';
 import { createMockServerModule } from '@stainlex/mock-server';
+import type { ModelNamingService } from '@stainlex/sdk-model';
+import { createPythonModule } from '@stainlex/target-python';
+import { createTypescriptModule } from '@stainlex/target-typescript';
 import type { ITargetWriter, IWriterKitModule } from '@stainlex/writer-kit';
 
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 import type { ITargetBuildParts } from './interfaces/i-target-build-parts.js';
 import type { ITargetBuildWiring } from './interfaces/i-target-build-wiring.js';
 import type { ITargetCheckWiring } from './interfaces/i-target-check-wiring.js';
+import type { ITargetModules } from './interfaces/i-target-modules.js';
 import { CheckCommandRunnerService } from './services/check-command-runner.service.js';
 import type { ChildProcessService } from './services/child-process.service.js';
 import { EnvService } from './services/env.service.js';
@@ -13,6 +17,23 @@ import { ReadmeBlockCheckService } from './services/readme-block-check.service.j
 import { TargetBuildService } from './services/target-build.service.js';
 import { TargetCheckService } from './services/target-check.service.js';
 import { ToolchainService } from './services/toolchain.service.js';
+
+/**
+ * Creates the target packages and lists what the core registers of them.
+ *
+ * @param modelNamingService - the one model naming service, which every target cases names with.
+ * @returns the TypeScript module, and the writers and conformance drivers in registry order:
+ *   TypeScript, then the Python walking skeleton (M4 task 325).
+ */
+export function createTargetModules(modelNamingService: ModelNamingService): ITargetModules {
+  const typescriptModule = createTypescriptModule(modelNamingService);
+  const pythonModule = createPythonModule(modelNamingService);
+  return {
+    typescriptModule,
+    writers: [typescriptModule.typeScriptWriter, pythonModule.pythonWriter],
+    drivers: [typescriptModule.typeScriptConformanceDriver, pythonModule.pythonConformanceDriver],
+  };
+}
 
 /**
  * Wires the check runner and, over it, the target builds.

@@ -1,14 +1,12 @@
+import { buildCommentBlock } from '@stainlex/writer-kit';
+
 import { typeScriptCommentMarker } from '../constants/typescript-comment-marker.constant.js';
 
 /**
  * Renders `settings.file_header` as the comment block at the top of a generated source file (F34).
  *
  * @remarks
- * The config's text is the comment's content: each line is written behind the comment marker of the
- * file it goes into, `//` in TypeScript and `#` in a shell script, so one header is valid in both.
- * A header whose every non-blank line already starts with that file's marker is taken as already
- * commented and written as given, so `// Copyright` is never `// // Copyright`. Whether Stainless
- * wraps the text, or expects the user to write the markers, is UNCONFIRMED (M2-Q32).
+ * The comment rule is writer-kit's `buildCommentBlock`, which every target shares.
  */
 export class FileHeaderService {
   /**
@@ -22,19 +20,7 @@ export class FileHeaderService {
    *   config had set none. Line endings are LF whatever the config used (P3).
    */
   buildCommentBlock(fileHeader: string | null, commentMarker: string): string {
-    if (fileHeader === null || fileHeader.trim() === '') {
-      return '';
-    }
-    const lines = fileHeader.trimEnd().split(/\r?\n/);
-    const isCommented = lines
-      .filter((line) => line.trim() !== '')
-      .every((line) => line.startsWith(commentMarker));
-    if (isCommented) {
-      const keptLines = lines.map((line) => (line.trim() === '' ? commentMarker : line.trimEnd()));
-      return `${keptLines.join('\n')}\n`;
-    }
-    const prefixedLines = lines.map((line) => `${commentMarker} ${line}`.trimEnd());
-    return `${prefixedLines.join('\n')}\n`;
+    return buildCommentBlock(fileHeader, commentMarker);
   }
 
   /**

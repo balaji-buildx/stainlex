@@ -38,6 +38,11 @@
  * `deprecated` and `document` `Config/NotYetHonoured`. `event_name_separator` stays unhonoured: it
  * has no TypeScript meaning (MB-7).
  *
+ * `targets.python.package_name`, `targets.python.project_name` and
+ * `targets.python.options.python_version_range` are F22's (M4 task 325): the Python skeleton writes
+ * the import package, the distribution name (`package_name` when unset) and `requires-python`
+ * (`>= 3.9` when unset). Every other Python key still reports.
+ *
  * `targets.node` and `targets.node.package_name` are F21's (M2c task 103): the deprecated `node`
  * target is read as `typescript` (`Migration/DeprecatedTarget`), so its `package_name` names the
  * TypeScript package. Its other keys keep their owners' findings, judged as their `targets.typescript`
@@ -383,6 +388,9 @@ export const honouredKeys: readonly string[] = [
   'readme.include_stainless_attribution',
   'client_settings.default_client_example_name',
   'targets.typescript.package_name',
+  'targets.python.package_name',
+  'targets.python.project_name',
+  'targets.python.options.python_version_range',
   'targets.node',
   'targets.node.package_name',
   'edition',

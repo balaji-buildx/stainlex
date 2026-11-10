@@ -11,13 +11,12 @@ import {
 import { createConformanceModule, defaultConformanceDirectories } from '@stainlex/conformance';
 import { createDiagnosticsModule, type IDiagnosticsModule } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
-import { createSdkModelModule } from '@stainlex/sdk-model';
+import { createSdkModelModule, type ModelNamingService } from '@stainlex/sdk-model';
 import { createSourcePositionsModule, YamlEditService } from '@stainlex/source-positions';
-import { createTypescriptModule } from '@stainlex/target-typescript';
 import { createWriterKitModule, type ITargetWriter } from '@stainlex/writer-kit';
 
 import { createInitMethod } from './init.wiring.js';
-import { createTargetBuildWiring } from './target-build.wiring.js';
+import { createTargetBuildWiring, createTargetModules } from './target-build.wiring.js';
 import { createDiffMethod } from './diff.wiring.js';
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 import { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
@@ -58,7 +57,8 @@ import { WorkspaceService } from './services/workspace.service.js';
  *   `IDriverRunner` through `ChildProcessDriverRunner` (no third spawn path). `stop` tree-kills the test command and the mock
  *   server together; the check's `finally` stop then finds the mock server already exited. `kill`
  *   reaches every tree at once, a Prism still starting too.
- * - `ITargetWriter` is bound to the registered writers, TypeScript only in M0; `IMockServer` to
+ * - `ITargetWriter` is bound to the registered writers: TypeScript, and the Python walking skeleton
+ *   (M4 task 325) with its conformance driver; `IMockServer` to
  *   Prism; `IRemoteDocumentFetcher` to `NodeRemoteDocumentFetcher` with Node's default roots, which
  *   the spec loader calls only under `--allow-remote-refs` (D35); `IFileWatcher` to
  *   `NodeFileWatcher`, which only `lint --watch` starts; `IClock` and `IRandom` to
@@ -76,8 +76,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     openapiModule,
     configModule,
   );
-  const typescriptModule = createTypescriptModule(modelNamingService);
-  const writers = [typescriptModule.typeScriptWriter];
+  const { writers, drivers } = createTargetModules(modelNamingService);
   const writerKitModule = createWriterKitModule(writers, options.random);
   const version = readGeneratorVersion();
   const childProcessService = new ChildProcessService(new EnvService(), childProcessKillGraceMs);
@@ -117,7 +116,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       childProcessService,
       yamlSourceService,
       toolchain: new ToolchainService(new EnvService()),
-      drivers: [typescriptModule.typeScriptConformanceDriver],
+      drivers,
       directories: options.conformanceDirectories ?? defaultConformanceDirectories,
     }),
     ...createDiffMethod({ buildService, childProcessService, checkCommandRunnerService, writers }),

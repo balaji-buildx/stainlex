@@ -1,0 +1,122 @@
+import type { ISdkModel } from '@stainlex/sdk-model';
+import {
+  buildCommentBlock,
+  type IFormatter,
+  type ILanguageProfile,
+  type IOutputFile,
+  type ITargetCheckCommand,
+  type ITargetInspection,
+  type ITargetWriter,
+  type ITargetWriterContext,
+  UnwritableSdkModelException,
+} from '@stainlex/writer-kit';
+
+import { reservedTypeNames } from '../constants/python-keywords.constant.js';
+import { pythonCommentMarker, pythonTarget } from '../constants/python-target.constant.js';
+import type { IPythonWriterParts } from '../interfaces/i-python-writer-parts.js';
+
+/** The suffix of a Python source file: what is formatted and given the generated-file header. */
+const pythonSourceSuffix = '.py';
+
+/**
+ * Writes the Python walking skeleton (M4 task 325): a synchronous client for the subset of the SDK
+ * model `PythonSkeletonScopeService` admits, shaped like a Stainless Python SDK (F22).
+ *
+ * @remarks
+ * - The output is `pyproject.toml` and `src/<package_name>/`: the generated modules, the bannered
+ *   templates and the bannerless runtime core (see the services' remarks for each file's evidence).
+ * - Every generated Python file starts with `settings.file_header`, then
+ *   `# File generated from our OpenAPI spec by stainlex <version>.`: the observed first line
+ *   (`I _client.py:1@12b6674`) with stainlex as the generator, as the TypeScript writer writes it.
+ *   The runtime core carries no header, as in the observed SDKs (tier 2).
+ * - Every Python file is formatted by ruff (`RuffFormatter`, task 321), so the output is the same
+ *   bytes on every platform and run (P3).
+ * - It declares no check command yet: linting and testing the Python output (pyright, pytest) come
+ *   with the writer's build-out and task 327.
+ */
+export class PythonWriter implements ITargetWriter {
+  readonly target = pythonTarget;
+
+  /** The PascalCase keywords (`None`, `True`, `False`). */
+  readonly reservedTypeNames = reservedTypeNames;
+
+  readonly checkCommands: readonly ITargetCheckCommand[] = [];
+
+  /**
+   * @param parts - the layout, the scope check, the file builders, the runtime and the formatter.
+   * @param languageProfile - the Python language profile, built from the same layout.
+   * @param formatter - formats every Python file.
+   */
+  constructor(
+    private readonly parts: IPythonWriterParts,
+    readonly languageProfile: ILanguageProfile,
+    private readonly formatter: IFormatter,
+  ) {}
+
+  /** {@inheritDoc ITargetWriter.inspect} */
+  inspect(model: ISdkModel): ITargetInspection {
+    return this.parts.pythonSkeletonScopeService.inspect(model);
+  }
+
+  /**
+   * Writes the SDK's files.
+   *
+   * @param model - the SDK model, with no shape `inspect` lists.
+   * @param context - the generator version, stamped into every generated file's header.
+   * @returns the files, formatted.
+   * @throws UnwritableSdkModelException, as an internal guard, for a model with a shape `inspect`
+   *   lists, which core never writes.
+   */
+  async write(model: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
+    const [unwritableShape] = this.inspect(model).shapes;
+    if (unwritableShape !== undefined) {
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        unwritableShape.description,
+        `listed by inspect (${unwritableShape.owner}); core does not write such a model`,
+      );
+    }
+    const { pythonLayoutService, runtimeFilesService } = this.parts;
+    const packageName = pythonLayoutService.requirePackageName(model);
+    const [runtimeFiles, templateFiles] = await Promise.all([
+      runtimeFilesService.readRuntimeFiles(packageName),
+      runtimeFilesService.readTemplateFiles(packageName, model.client.className),
+    ]);
+    const header = this.buildHeader(model.client.fileHeader, context.generatorVersion);
+    const generatedFiles = [...templateFiles, ...this.buildGeneratedFiles(model)].map((file) => ({
+      path: file.path,
+      content: `${header}${file.content}`,
+    }));
+    return Promise.all(
+      [...generatedFiles, ...runtimeFiles].map((file) =>
+        file.path.endsWith(pythonSourceSuffix)
+          ? this.formatter.format(file)
+          : Promise.resolve(file),
+      ),
+    ).then((files) => [...files, this.parts.packageFileService.buildPyproject(model)]);
+  }
+
+  /** The generated Python modules: the client, the package files, the resources and the models. */
+  private buildGeneratedFiles(model: ISdkModel): IOutputFile[] {
+    const { pythonLayoutService, clientFileService, packageFileService, resourceFileService } =
+      this.parts;
+    const resources = pythonLayoutService.listWrittenResources(model);
+    const models = pythonLayoutService.listWrittenModels(model);
+    return [
+      clientFileService.buildClientFile(model, resources),
+      ...packageFileService.buildPackageFiles(model, resources, models),
+      ...resources.map((location) => resourceFileService.buildResourceFile(model, location)),
+      ...models.map((definition) => resourceFileService.buildModelFile(model, definition)),
+    ];
+  }
+
+  /**
+   * The header of a generated Python file: the configured comment and a blank line, when there is
+   * one, then the generated-file line and a blank line.
+   */
+  private buildHeader(fileHeader: string | null, generatorVersion: string): string {
+    const configuredBlock = buildCommentBlock(fileHeader, pythonCommentMarker);
+    const generatedLine = `${pythonCommentMarker} File generated from our OpenAPI spec by stainlex ${generatorVersion}.\n\n`;
+    return configuredBlock === '' ? generatedLine : `${configuredBlock}\n${generatedLine}`;
+  }
+}

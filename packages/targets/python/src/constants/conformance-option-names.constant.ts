@@ -1,0 +1,25 @@
+import type { IConformanceNamePair } from '@stainlex/writer-kit';
+
+/**
+ * The client options every skeleton client takes, by neutral name (D77): the keyword-only constructor
+ * arguments of the observed client (`wiki/03-stainless-reference/python-output-observed-v1.md`,
+ * topic 3) that the skeleton writes.
+ */
+export const builtInClientOptionNames: readonly IConformanceNamePair[] = [
+  { neutral: 'base_url', target: 'base_url' },
+  { neutral: 'timeout', target: 'timeout' },
+  { neutral: 'max_retries', target: 'max_retries' },
+  { neutral: 'default_headers', target: 'default_headers' },
+  { neutral: 'default_query', target: 'default_query' },
+];
+
+/**
+ * The per-request options every skeleton method takes, by neutral name: the observed keyword tail
+ * (`python-output-observed-v1-2.md`, topic 6).
+ */
+export const builtInRequestOptionNames: readonly IConformanceNamePair[] = [
+  { neutral: 'headers', target: 'extra_headers' },
+  { neutral: 'query', target: 'extra_query' },
+  { neutral: 'body', target: 'extra_body' },
+  { neutral: 'timeout', target: 'timeout' },
+];

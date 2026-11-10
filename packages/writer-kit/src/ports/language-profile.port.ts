@@ -9,6 +9,7 @@ import type {
   ResponseKind,
 } from '@stainlex/sdk-model';
 
+import type { IRenderedArgument } from '../interfaces/i-rendered-argument.js';
 import type { IWrittenResource } from '../interfaces/i-written-resource.js';
 
 /**

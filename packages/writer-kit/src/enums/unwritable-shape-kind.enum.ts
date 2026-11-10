@@ -181,4 +181,11 @@ export enum UnwritableShapeKind {
    * TypeScript) another written type already has, which would declare or export one name twice.
    */
   paramVariantTypeNameClash = 'paramVariantTypeNameClash',
+  /**
+   * A shape outside the subset a walking-skeleton target writes (M4): the Python skeleton writes one
+   * resource layer of GET methods with string path parameters and flat models, behind one environment
+   * and bearer credentials, and refuses everything else until its writer is built out (M5).
+   * Unconfirmed name.
+   */
+  outsideSkeleton = 'outsideSkeleton',
 }

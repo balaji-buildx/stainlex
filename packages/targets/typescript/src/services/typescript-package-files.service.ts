@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { type ISdkModel, PackageManager } from '@stainlex/sdk-model';
 import {
   type ICheckConfigContext,
+  initialSdkVersion,
   type IOutputFile,
   requirePackageName,
 } from '@stainlex/writer-kit';
@@ -22,7 +23,6 @@ import { sdkCompilerOptions } from '../constants/sdk-compiler-options.constant.j
 import { sdkDevDependencies } from '../constants/sdk-dev-dependencies.constant.js';
 import { sdkJestConfig, sdkJestPresetExpansion } from '../constants/sdk-jest-config.constant.js';
 import { sdkMockScript } from '../constants/sdk-mock-script.constant.js';
-import { initialSdkVersion } from '../constants/sdk-package.constant.js';
 import { sdkPnpmWorkspace } from '../constants/sdk-pnpm-workspace.constant.js';
 import { sdkPostprocessScript } from '../constants/sdk-postprocess-script.constant.js';
 import { sdkTestScript } from '../constants/sdk-test-script.constant.js';
