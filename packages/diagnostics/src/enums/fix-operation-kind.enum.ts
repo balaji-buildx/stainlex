@@ -1,0 +1,10 @@
+/**
+ * What one operation of a machine-applicable fix patch does to the config (F4, Beyond Stainless:
+ * stainlex's own shape, since Stainless documents no patch format).
+ */
+export enum FixOperationKind {
+  /** Writes `value` at the key path, adding the key when it is absent. */
+  set = 'set',
+  /** Deletes the key at the key path, with its value. */
+  remove = 'remove',
+}

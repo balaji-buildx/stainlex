@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { DiagnosticSeverity } from '../enums/diagnostic-severity.enum.js';
+import { FixOperationKind } from '../enums/fix-operation-kind.enum.js';
 import type { IDiagnostic } from '../interfaces/i-diagnostic.js';
 import { DiagnosticJsonService } from './diagnostic-json.service.js';
 
@@ -41,6 +42,7 @@ describe('DiagnosticJsonService', () => {
       'location',
       'target',
       'fix',
+      'patch',
     ]);
     expect(Object.keys(written?.location ?? {})).toEqual(['spec', 'config']);
     expect(Object.keys(written?.location.spec ?? {})).toEqual([
@@ -78,12 +80,37 @@ describe('DiagnosticJsonService', () => {
         '      "config": null',
         '    },',
         '    "target": null,',
-        '    "fix": null',
+        '    "fix": null,',
+        '    "patch": null',
         '  }',
         ']',
         '',
       ].join('\n'),
     );
+  });
+
+  it('writes a patch with its operation keys in a fixed order', () => {
+    const patched: IDiagnostic = {
+      ...scrambledDiagnostic,
+      patch: {
+        operations: [
+          { value: {}, keyPath: 'readme', kind: FixOperationKind.set },
+          { value: null, keyPath: 'diagnostics.ignored.X', kind: FixOperationKind.remove },
+        ],
+      },
+    };
+
+    const written = (JSON.parse(service.toJson([patched])) as IDiagnostic[])[0];
+
+    expect(written?.patch?.operations.map((operation) => Object.keys(operation))).toEqual([
+      ['kind', 'keyPath', 'value'],
+      ['kind', 'keyPath', 'value'],
+    ]);
+    expect(written?.patch?.operations[1]).toEqual({
+      kind: 'remove',
+      keyPath: 'diagnostics.ignored.X',
+      value: null,
+    });
   });
 
   it('writes an empty list as []', () => {

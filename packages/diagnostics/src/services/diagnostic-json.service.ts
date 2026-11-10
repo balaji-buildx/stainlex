@@ -1,5 +1,6 @@
 import type { IConfigLocation } from '../interfaces/i-config-location.js';
 import type { IDiagnostic } from '../interfaces/i-diagnostic.js';
+import type { IFixPatch } from '../interfaces/i-fix-patch.js';
 import type { ISpecLocation } from '../interfaces/i-spec-location.js';
 
 /**
@@ -44,6 +45,24 @@ export class DiagnosticJsonService {
       },
       target: diagnostic.target,
       fix: diagnostic.fix,
+      patch: diagnostic.patch ? this.toOrderedPatch(diagnostic.patch) : null,
+    };
+  }
+
+  /**
+   * Copies a fix patch with its operation keys in the fixed JSON order.
+   *
+   * @param patch - the diagnostic's patch.
+   * @returns a new patch whose operations serialise as `kind`, `keyPath`, `value`, in their given
+   *   order, which is the order they are applied in.
+   */
+  private toOrderedPatch(patch: IFixPatch): IFixPatch {
+    return {
+      operations: patch.operations.map((operation) => ({
+        kind: operation.kind,
+        keyPath: operation.keyPath,
+        value: operation.value,
+      })),
     };
   }
 

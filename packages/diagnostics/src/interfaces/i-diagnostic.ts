@@ -1,5 +1,6 @@
 import type { DiagnosticSeverity } from '../enums/diagnostic-severity.enum.js';
 import type { IDiagnosticLocation } from './i-diagnostic-location.js';
+import type { IFixPatch } from './i-fix-patch.js';
 
 /**
  * A coded finding about the spec, the config or the build. Diagnostics are data: a stage adds
@@ -18,4 +19,9 @@ export interface IDiagnostic {
   target: string | null;
   /** A suggested edit, when there is one. */
   fix: string | null;
+  /**
+   * The `fix` as config edits a tool can apply, when the edit is mechanical; absent or `null`
+   * otherwise. Set only on a diagnostic with a config location: its operations edit that file.
+   */
+  patch?: IFixPatch | null;
 }
