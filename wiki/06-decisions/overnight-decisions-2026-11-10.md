@@ -328,3 +328,13 @@ twin, or a different difference, stays *fix*. The last row differs only by path 
 multi-cause rule extends to member types and is renamed `multi-cause-difference`. Why: borrowing a measured cause under
 an identical-difference check is evidence, a path glob is not. Cost if wrong: up to 8 rows classed by analogy.
 Names awaiting review: `multi-cause-difference`, `undeclared-component-holders`, `listUndeclaredComponentCopies`.
+
+## ON-31 — the Python surface reader's goldens run on uv-managed CPython 3.13.5
+
+The reader's golden SHA-256s depend on `ast.unparse`, whose output can differ between Python minors. The pinned
+lowest/highest pair from stack-decisions-v3 (3.9 and 3.14) is not installed, and installing interpreters is a
+machine change left for the morning review. Ruling: the goldens are generated and checked with the uv-managed CPython
+3.13.5 already on this machine (reproducible in CI through `setup-uv`), resolved through IToolchain; a missing
+interpreter fails loudly naming the uv command. One diff run always reads base and head with one interpreter. The 3.9
+/ 3.14 pair stays the M5a runtime matrix for generated SDKs. **Needs you:** approve `uv python install 3.9 3.14`
+before M5a's runtime matrix runs. Cost if wrong: one golden regeneration.
