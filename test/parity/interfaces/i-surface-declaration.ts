@@ -7,6 +7,11 @@ import type { ISurfaceType } from './i-surface-type.js';
 export interface ISurfaceDeclaration {
   /** The name it is declared under, which an export may rename (`default` declares `Client`). */
   declaredName: string;
+  /**
+   * The module it is declared in, relative to the entry's directory and without its extension
+   * (`resources/messages/messages`); `null` for a declaration with no source file.
+   */
+  declaredIn: string | null;
   /** What it is, sorted; a class merged with a namespace has both kinds. */
   kinds: SurfaceSymbolKind[];
   /** The names a class or interface extends or implements, normalised, in source order. */

@@ -139,9 +139,14 @@ export class DeclarationDescriber {
    *
    * @param symbol - the resolved declaration symbol (never an alias).
    * @param declaredName - the name it is declared under.
+   * @param declaredIn - the module it is declared in.
    * @returns the surface declaration.
    */
-  describeDeclaration(symbol: ts.Symbol, declaredName: string): ISurfaceDeclaration {
+  describeDeclaration(
+    symbol: ts.Symbol,
+    declaredName: string,
+    declaredIn: string | null,
+  ): ISurfaceDeclaration {
     const declarations = symbol.declarations ?? [];
     const aliasDeclaration = declarations.find(ts.isTypeAliasDeclaration);
     const variableDeclaration = declarations.find(ts.isVariableDeclaration);
@@ -154,6 +159,7 @@ export class DeclarationDescriber {
     const isFunction = (symbol.flags & ts.SymbolFlags.Function) !== 0;
     return {
       declaredName,
+      declaredIn,
       kinds: kindFlags.filter(([, flag]) => (symbol.flags & flag) !== 0).map(([kind]) => kind),
       bases: declarations
         .flatMap((declaration) =>

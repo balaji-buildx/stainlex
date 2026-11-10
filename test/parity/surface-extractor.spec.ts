@@ -163,6 +163,11 @@ describe('surface extractor: export forms', () => {
       membersListedAt: 'Pages',
     });
     expect(exportAt('Pages.default').declaredName).toBe('Pager');
+    expect(['Client', 'Pages.PageInfo', 'Pages'].map((path) => exportAt(path).declaredIn)).toEqual([
+      'client',
+      'pages',
+      'pages',
+    ]);
     expect(exportAt('Pager').declaredName).toBe('Pager');
   });
 

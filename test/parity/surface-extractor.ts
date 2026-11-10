@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { dirname, relative, resolve } from 'node:path';
+import { dirname, relative, resolve, sep } from 'node:path';
 
 import ts from 'typescript';
 
@@ -36,6 +36,18 @@ const compilerOptions: ts.CompilerOptions = {
 
 /** A module file's extension: `.d.ts`, `.d.mts`, `.ts`, `.mts`, `.tsx` and their kin. */
 const moduleExtensionPattern = /(\.d)?\.[cm]?tsx?$/;
+
+/**
+ * Gives a module file's path relative to the SDK's entry directory, with `/` separators and without
+ * its extension, so `client.d.ts` and `client.ts` both read `client`.
+ *
+ * @param root - the entry's directory.
+ * @param fileName - the module file's path.
+ * @returns the module path.
+ */
+function toModulePath(root: string, fileName: string): string {
+  return relative(root, fileName).split(sep).join('/').replace(moduleExtensionPattern, '');
+}
 
 /**
  * Lists the resource methods below a class (see {@link ISurfaceResourceMethod}).
@@ -163,18 +175,25 @@ function listClientResourceMethods(
  *
  * @param describer - describes declarations.
  * @param walked - the walked exports.
+ * @param root - the entry's directory, which module paths are relative to.
  * @returns the surface exports, sorted by path.
  */
 function describeExports(
   describer: DeclarationDescriber,
   walked: readonly IWalkedExport[],
+  root: string,
 ): ISurfaceExport[] {
   const described = new Map<ts.Symbol, ISurfaceDeclaration>();
   return walked
     .map(({ path, target, declaredName, membersListedAt, isTypeOnly }) => {
       let declaration = described.get(target);
       if (declaration === undefined) {
-        declaration = describer.describeDeclaration(target, declaredName);
+        const file = target.declarations?.[0]?.getSourceFile().fileName;
+        declaration = describer.describeDeclaration(
+          target,
+          declaredName,
+          file === undefined ? null : toModulePath(root, file),
+        );
         described.set(target, declaration);
       }
       return { path, membersListedAt, isTypeOnly, ...declaration };
@@ -240,13 +259,9 @@ export function extractSurface(entryPath: string): ISdkSurface {
     new TypeTextWriter(createReferenceNamer(checker, walked)),
   );
   const surface: ISdkSurface = {
-    exports: describeExports(describer, walked),
+    exports: describeExports(describer, walked, root),
     resourceMethods: listClientResourceMethods(checker, describer, rootExports),
-    files: sdkFiles
-      .map((file) =>
-        relative(root, file.fileName).replaceAll('\\', '/').replace(moduleExtensionPattern, ''),
-      )
-      .sort(compareOrdinal),
+    files: sdkFiles.map((file) => toModulePath(root, file.fileName)).sort(compareOrdinal),
   };
   assertNoFileNames(surface, root);
   return surface;
