@@ -141,7 +141,7 @@ documented key at exactly one owning feature.
 | **F39** | [Publishing to registries](f39-publishing.md) | workflow | 2 | specified |
 | **F40** | [Preview builds, config branches and CI](f40-preview-builds-and-ci.md) | workflow | 2 | specified |
 | **F41** | [Breaking-change detection](f41-breaking-change-detection.md) | workflow | 2 | specified |
-| **F42** | [`stainlex` CLI](f42-stainlex-cli.md) | platform | 1 | built |
+| **F42** | [`stainlex` CLI](f42-stainlex-cli.md) | platform | 1 | in-progress |
 | **F43** | [Studio (self-hosted)](f43-studio.md) | platform | 3 | specified |
 | **F44** | [Language server](f44-language-server.md) | platform | 3 | specified |
 | **F45** | [Docs site and API reference](f45-docs-site.md) | platform | 5 | specified |

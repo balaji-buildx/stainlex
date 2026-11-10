@@ -1,11 +1,15 @@
 ---
 id: F42
 title: stainlex CLI
-status: built
+status: in-progress
 area: platform
 phase: 1
 depends_on: [F1, F2, F3, F4, F20]
 stainless_keys: []
+open_in_later_phase:
+  - criterion: lint --fix — Task 502 (M5c)
+    owner: phase 2
+    reason: `stainlex lint --fix` is built by Task 502 of m5-typescript-plan-v1; F42 flips to built when it lands
 ---
 
 # F42 — `stainlex` CLI
@@ -277,5 +281,5 @@ first release.
 **Note, 2026-11-10 (M5 task 503, ON-15, M5 design decision 9): F42 acceptance 1 keeps D36.** No default
 output path is invented: a target without `output_path` is refused with `missingOutputPath` and exit `2`
 ([D36](../06-decisions/decision-log-phase-1.md), [open questions](../06-decisions/open-questions.md)).
-Acceptance 1 is amended as above and is no longer open, so it leaves `open_in_later_phase`; F42 is `built`.
-Commands that land in later phases do not hold F42 (ruling M74).
+Acceptance 1 is amended as above and is no longer open, so it leaves `open_in_later_phase`. `lint --fix` (Task 502, M5c) remains open, so F42
+stays `in-progress` until it lands.
