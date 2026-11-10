@@ -7686,6 +7686,33 @@ composition that only a request body composes is written the same way as any oth
 **M2c status (2026-11-08).** Branch `m2c-typescript`; the notes above for tasks 121 to 124 are not repeated. Hashes are lane commits; `task-NNN-report` is under `.superpowers/sdd/m2c-typescript-plan-tasks-*-v1/`. **Built:** `TestValueListService` split (102; UNCONFIRMED name); client-core tests I, `index` and `buildHeaders` (125; TS-8, `42a2529d`, 54 of 54); II, `retries`, `stringifyQuery`, `idempotency`, `pagination` and `logging` (126; `ed49274f`, 109 tests over 5 suites, `responses.test.ts` renamed `pagination.test.ts`); strict-compile and e2e harness fixes (`85ab4334`, OD-68). **Acceptance** `f35-acceptance-1` to `-5` pass (127; `d4f23ada`, 60 tests with 58 passed and 2 pending; acceptance 3 is fail-closed on 54 unit tests; `test/fixtures/endpoints-30`); proof run and the 3 Prism-422 tests of the compile case (OD-51.5, unmeasured in task-122-report): [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15 and [M1b benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md).
 **UNCONFIRMED:** the client-core test contents are paraphrased from the Anthropic reference tests (task-126-report); the earlier rulings above stand. **Re-owned:** `unsatisfiableComposition` and `testValue` to F35 (phase 2; task-124-report, OD-62); OD-60 names none. **Open:** whether a shared required-option predicate landed (task 126 left a one-line `length > 0` inline; nothing else is recorded); names `EndpointTestSkipService`, `testSettings`, `resolveScalarRefusal`.
 
+**2026-11-10 (M5c task 500): the remaining `testValue` refusals, derived or kept.** Every rule below is
+stainlex's own, UNCONFIRMED against Stainless, and a fixed function of the schema (P3). Measured on the
+pinned Cloudflare spec (`37e7a4ae`) with `stainlex lint` over the full derived config: 23
+`Unsupported/NotYetWritten` errors before, 21 after. Both F35-owned ones (kind `unsatisfiableComposition`;
+the benchmark had no `testValue`-kind refusal) are gone: `worker_script.worker_script_patch_settings` and
+`workers_for_platforms.namespace_worker_patch_script_settings`. No other benchmark refusal is F35's.
+- **Derived: lists that declare the same item type.** An `allOf` of arrays whose items are one and the same
+  type (`A[] & A[]`, Cloudflare's `bindings`) is one list of `A`, with the largest `minItems` and the
+  smallest `maxItems`. An item that satisfies one of two identical schemas satisfies both. Lists whose items
+  differ and are not all scalars stay refused as `unsatisfiableComposition`.
+- **Derived: a back-reference** (`\1`, `\k<name>`) writes the text its group wrote, groups numbered by their
+  opening parenthesis. A reference to no group stays refused. The value is still checked against the whole
+  pattern, so a wrong guess is never written.
+- **Derived: a Unicode property** (`\p{...}`, `\P{...}`, also inside a class) writes the first printable ASCII
+  character it matches, else the first code point above ASCII (not a surrogate). An unknown property stays
+  refused. The refusal's wording now names only a lookaround or a construct the generator writes no value for.
+- **Derived: a `uri` or an `email` with a `minLength` above its value.** A `uri` takes a path of `a` after its
+  first slash (`https://example.com/aaaa`), an `email` takes `x` at the end of its local part. A `maxLength`
+  below the value stays refused (a shorter value needs a format-specific minimal form no rule here picks).
+- **Kept, with the reason:** a lookahead or lookbehind (the value must be searched for, not walked); crossed
+  `minLength`/`maxLength`, `minimum`/`maximum`, or `minItems`/`maxItems` (no value exists); lists whose items
+  share no value, a list beside own properties (no JSON value is both); an `allOf` of two unions of scalars
+  (satisfiable by intersecting the variants, no spec in the fixtures or the benchmark needs it); a `byte`
+  whose `maxLength` is below four; a pattern whose lengths no raise reaches. A required list of a model that
+  contains itself and an undeclared `required` name are not refusals since T11: they are omitted or skipped
+  with `Test/ValueOmitted`.
+
 <!-- source: 02-spec/f35-tests-and-mock-server.md -->
 
 ## F35 — Generated tests and mock server

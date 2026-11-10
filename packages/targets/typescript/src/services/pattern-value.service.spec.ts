@@ -62,11 +62,33 @@ describe('PatternValueService', () => {
     expect(service.generate('^[+-]$', null, null)).toBe('+');
   });
 
-  it('gives null for a lookahead, a lookbehind and a back-reference, which no walk satisfies', () => {
+  it('gives null for a lookahead and a lookbehind, which no walk satisfies', () => {
     expect(service.generate('^(?=.*\\d)[a-z0-9]+$', null, null)).toBeNull();
     expect(service.generate('(?<=a)b', null, null)).toBeNull();
-    expect(service.generate('^(a)\\1$', null, null)).toBeNull();
-    expect(service.generate('^\\p{L}+$', null, null)).toBeNull();
+  });
+
+  it('writes a back-reference as the text of the group it names, numbered or named (task 500)', () => {
+    expect(service.generate('^(a)\\1$', null, null)).toBe('aa');
+    expect(service.generate('^([a-c]{2})-\\1$', null, null)).toBe('aa-aa');
+    expect(service.generate('^(?<tag>x|y)\\k<tag>$', null, null)).toBe('xx');
+    expect(service.generate('^((a)b)\\2\\1$', null, null)).toBe('abaab');
+  });
+
+  it('gives null for a back-reference to a group that does not exist', () => {
+    expect(service.generate('^(a)\\2$', null, null)).toBeNull();
+    expect(service.generate('^\\k<missing>$', null, null)).toBeNull();
+  });
+
+  it('writes a Unicode property as its first matching character, a negation as the first outside it (task 500)', () => {
+    expect(service.generate('^\\p{L}+$', null, null)).toBe('A');
+    expect(service.generate('^\\p{Nd}\\p{Lu}$', null, null)).toBe('0A');
+    expect(service.generate('^[\\p{Ll}\\d]$', null, null)).toBe('a');
+    expect(service.generate('^\\P{L}$', null, null)).toBe(' ');
+    expect(service.generate('^\\p{Script=Greek}$', null, null)).toBe('Ͱ');
+  });
+
+  it('gives null for a Unicode property that does not exist', () => {
+    expect(service.generate('^\\p{NotAProperty}$', null, null)).toBeNull();
   });
 
   it('gives null for a pattern that is not a valid regular expression', () => {

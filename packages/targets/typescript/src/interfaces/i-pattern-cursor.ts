@@ -16,6 +16,13 @@ export interface IPatternCursor {
    * maximum, once no unbounded quantifier can reach the minimum length.
    */
   extraBoundedRepetitions: number;
+  /**
+   * The text written for each capturing group, in the order its parenthesis opens, so a
+   * back-reference writes the text of the group it names; a group still being read holds `''`.
+   */
+  readonly captures: string[];
+  /** The index in `captures` of each named capturing group, for `\k<name>`. */
+  readonly captureNames: Map<string, number>;
   /** `false` once the walk meets a construct it cannot write a value for. */
   isSupported: boolean;
 }

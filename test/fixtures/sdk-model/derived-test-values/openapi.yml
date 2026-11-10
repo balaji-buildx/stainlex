@@ -1,0 +1,46 @@
+openapi: 3.1.0
+info:
+  title: Derived test values API
+  version: 1.0.0
+paths:
+  /items:
+    get:
+      operationId: listItems
+      parameters:
+        - { name: twin, in: query, required: true, schema: { type: string, pattern: '^(?<half>[a-c]{2})-\k<half>$', minLength: 5 } }
+        - { name: doubled, in: query, required: true, schema: { type: string, pattern: '^(z)\1$' } }
+        - { name: letters, in: query, required: true, schema: { type: string, pattern: '^\p{Lu}\p{Nd}+$' } }
+        - { name: homepage, in: query, required: true, schema: { type: string, format: uri, minLength: 30 } }
+        - { name: contact, in: query, required: true, schema: { type: string, format: email, minLength: 24 } }
+      responses:
+        '204':
+          description: Listed.
+    post:
+      operationId: createItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bindings]
+              properties:
+                bindings:
+                  allOf:
+                    - $ref: '#/components/schemas/Bindings'
+                    - { type: array, minItems: 2, items: { $ref: '#/components/schemas/Binding' } }
+      responses:
+        '204':
+          description: Created.
+components:
+  schemas:
+    Bindings:
+      type: array
+      maxItems: 3
+      items:
+        $ref: '#/components/schemas/Binding'
+    Binding:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }

@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import {
   type IArrayTypeReference,
   type IPrimitiveTypeReference,
@@ -98,9 +100,11 @@ export class ScalarCompositionService {
 
   /**
    * Finds the one list of an intersection of lists (`A[] & B[]`): every part's items must be scalars
-   * that one item satisfies (`narrowScalars`), and the list has at least the largest `minItems` and
-   * at most the smallest `maxItems` of the parts, so a test value respects each part (F35, D41).
-   * Items that are not all scalars are not proved satisfiable together.
+   * that one item satisfies (`narrowScalars`), or the one same type (`A[] & A[]`, whose items are
+   * `A`), and the list has at least the largest `minItems` and at most the smallest `maxItems` of
+   * the parts, so a test value respects each part (F35, D41). Items that are neither are not proved
+   * satisfiable together. The same-type rule is stainlex's own, UNCONFIRMED against Stainless
+   * (task 500): an item that satisfies one of two identical schemas satisfies both.
    *
    * @param first - the first array part, whose other fields the list keeps.
    * @param lists - every array part of the composition, `first` included.
@@ -110,10 +114,16 @@ export class ScalarCompositionService {
     lists: readonly IArrayTypeReference[],
   ): IScalarComposition {
     const items = lists.map((list) => list.items);
-    if (!items.every((type) => this.isScalarType(type))) {
-      return { valueType: null, refusal: 'its list parts have items that are not all scalars' };
+    const isSameItemType = items.every((type) => isDeepStrictEqual(type, first.items));
+    if (!isSameItemType && !items.every((type) => this.isScalarType(type))) {
+      return {
+        valueType: null,
+        refusal: 'its list parts have items that are not all scalars or the same type',
+      };
     }
-    const narrowed = this.narrowScalars(items);
+    const narrowed = isSameItemType
+      ? { valueType: first.items, refusal: null }
+      : this.narrowScalars(items);
     if (narrowed.valueType === null) {
       return { valueType: null, refusal: `its list parts' items conflict: ${narrowed.refusal}` };
     }

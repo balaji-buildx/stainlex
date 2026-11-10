@@ -130,6 +130,21 @@ describe('ScalarValueService', () => {
       );
     });
 
+    it.each([
+      ['uri', 30, 'https://example.com/aaaaaaaaaa'],
+      ['email', 20, 'userxxxx@example.com'],
+    ])('lengthens a %s to its minimum length (task 500)', (format, minLength, expected) => {
+      const type = primitive(PrimitiveKind.string, format, { minLength });
+
+      expect(service.derivePrimitive(type, 'any')).toBe(expected);
+    });
+
+    it('still gives no value for a uri whose maximum length is below its value', () => {
+      const type = primitive(PrimitiveKind.string, 'uri', { maxLength: 5 });
+
+      expect(service.derivePrimitive(type, 'any')).toBeNull();
+    });
+
     // The literals are stainlex's own, UNCONFIRMED against Stainless: hostname example.com, ipv4 in
     // TEST-NET-1 (RFC 5737), ipv6 in the documentation prefix (RFC 3849), and base64 of zero bytes.
     it.each([
@@ -228,7 +243,7 @@ describe('ScalarValueService', () => {
     it('gives null for a pattern with no value, crossed lengths, or a format outside the lengths', () => {
       expect(
         service.derivePrimitive(
-          primitive(PrimitiveKind.string, null, { pattern: '^(a)\\1$' }),
+          primitive(PrimitiveKind.string, null, { pattern: '^(?=b)a$' }),
           'code',
         ),
       ).toBeNull();
@@ -246,10 +261,10 @@ describe('ScalarValueService', () => {
     it('names why no value satisfies a pattern, and why none satisfies bounds', () => {
       expect(
         service.describeUnsatisfiable(
-          primitive(PrimitiveKind.string, null, { pattern: '^(a)\\1$' }),
+          primitive(PrimitiveKind.string, null, { pattern: '^(?=b)a$' }),
         ),
       ).toBe(
-        'a string whose pattern ^(a)\\1$ holds a lookaround, a back-reference, a Unicode property or a class the generator writes no value for',
+        'a string whose pattern ^(?=b)a$ holds a lookaround or a construct the generator writes no value for',
       );
       expect(
         service.describeUnsatisfiable(

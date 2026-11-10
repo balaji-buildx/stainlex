@@ -602,7 +602,7 @@ describe('TestValueService with the schema’s formats, bounds, lengths and item
       subject: 'parameter code of method items.list',
       specPointer: '/paths/~1items/get/parameters/0',
     };
-    const backReference = constrained(PrimitiveKind.string, null, { pattern: '^(a)\\1$' });
+    const backReference = constrained(PrimitiveKind.string, null, { pattern: '^(?=b)a$' });
 
     expect(service.renderValue(backReference, 'code', { ...context, findings })).toBeNull();
     expect(shapes).toEqual([
@@ -612,13 +612,13 @@ describe('TestValueService with the schema’s formats, bounds, lengths and item
         configKeyPath: null,
         owner: 'F35 (phase 2)',
         description:
-          'parameter code of method items.list: code is a string whose pattern ^(a)\\1$ holds a lookaround, a back-reference, a Unicode property or a class the generator writes no value for, so no test value satisfies the spec',
+          'parameter code of method items.list: code is a string whose pattern ^(?=b)a$ holds a lookaround or a construct the generator writes no value for, so no test value satisfies the spec',
       },
     ]);
   });
 
   it('throws for a pattern with no value when a test is being written, never writing a failing value', () => {
-    const backReference = constrained(PrimitiveKind.string, null, { pattern: '^(a)\\1$' });
+    const backReference = constrained(PrimitiveKind.string, null, { pattern: '^(?=b)a$' });
 
     expect(() => service.renderValue(backReference, 'code', context)).toThrow(
       /a test value for code yet: a string whose pattern .* the unwritable-shape finder refuses this before a test is written/,
@@ -695,7 +695,7 @@ describe('TestValueService with the schema’s formats, bounds, lengths and item
 
     it('records the item’s own finding once, not a second one for the list', () => {
       const shapes: IUnwritableShape[] = [];
-      const backReference = constrained(PrimitiveKind.string, null, { pattern: '^(a)\\1$' });
+      const backReference = constrained(PrimitiveKind.string, null, { pattern: '^(?=b)a$' });
 
       service.renderValue(listOf(backReference, 2, null), 'tags', {
         ...context,

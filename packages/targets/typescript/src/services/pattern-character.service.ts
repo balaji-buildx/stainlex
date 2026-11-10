@@ -4,6 +4,8 @@ import type { IPatternMatcher } from '../interfaces/i-pattern-matcher.js';
 const firstPrintable = 0x20;
 const lastPrintable = 0x7e;
 const maxCodePoint = 0x10ffff;
+const firstSurrogate = 0xd800;
+const lastSurrogate = 0xdfff;
 
 /** The characters an escape such as `\n` stands for. */
 const controlEscapes: ReadonlyMap<string, string> = new Map([
@@ -35,14 +37,23 @@ export class PatternCharacterService {
    * Reads an escape outside a character class.
    *
    * @param cursor - at the backslash; left after the escape.
-   * @returns the text the escape writes: nothing for a word boundary, and nothing for a
-   *   back-reference or a Unicode property, which clear `isSupported`.
+   * @remarks
+   * A back-reference writes the text of the group it names, and a Unicode property its first
+   * matching character (task 500, stainlex's own rules, UNCONFIRMED against Stainless); the value is
+   * still checked against the whole pattern, so a wrong guess is never written.
+   * @returns the text the escape writes: nothing for a word boundary, and nothing for an escape no
+   *   value is written for (a control letter, or a back-reference to no group), which clears
+   *   `isSupported`.
    */
   readEscape(cursor: IPatternCursor): string {
     const letter = cursor.source[cursor.index + 1];
     if (letter === 'b' || letter === 'B') {
       cursor.index += 2;
       return '';
+    }
+    const reference = this.readBackReference(cursor);
+    if (reference !== null) {
+      return reference;
     }
     const character = this.readEscapeMatcher(cursor)?.first ?? null;
     if (character === null) {
@@ -70,6 +81,27 @@ export class PatternCharacterService {
       cursor.isSupported = false;
     }
     return character ?? '';
+  }
+
+  /**
+   * Reads a back-reference, a backslash with a group number or `k<name>`, as the text its group wrote.
+   *
+   * @param cursor - at the backslash; left after the reference when there is one.
+   * @returns the text, or `null` when the escape is not a back-reference. A reference to no group
+   *   clears `isSupported`, since the `u` flag does not allow one.
+   */
+  private readBackReference(cursor: IPatternCursor): string | null {
+    const rest = cursor.source.slice(cursor.index + 1);
+    const match = /^(?:([1-9]\d*)|k<([A-Za-z_$][\w$]*)>)/u.exec(rest);
+    if (match === null) {
+      return null;
+    }
+    cursor.index += 1 + match[0].length;
+    const captureIndex =
+      match[1] === undefined ? cursor.captureNames.get(match[2] ?? '') : Number(match[1]) - 1;
+    const text = captureIndex === undefined ? undefined : cursor.captures[captureIndex];
+    cursor.isSupported &&= text !== undefined;
+    return text ?? '';
   }
 
   /**
@@ -177,7 +209,35 @@ export class PatternCharacterService {
     if (letter === 'x' || letter === 'u') {
       return this.toCharacterMatcher(this.readNumericEscape(cursor, letter));
     }
+    if (letter === 'p' || letter === 'P') {
+      return this.readPropertyMatcher(cursor, letter);
+    }
     return this.toLiteralEscapeMatcher(cursor, letter);
+  }
+
+  /**
+   * Reads the braces of a Unicode property escape, after its letter, as what the property matches.
+   *
+   * @param cursor - after the `p` or `P`; left after the closing brace.
+   * @param letter - `p` for the property, `P` for its negation.
+   * @returns the matcher, whose character is the first printable ASCII one the property matches,
+   *   else the first of any code point; `null` when the property is unknown or matches nothing.
+   */
+  private readPropertyMatcher(cursor: IPatternCursor, letter: string): IPatternMatcher | null {
+    const name = /^\{([^}]+)\}/u.exec(cursor.source.slice(cursor.index))?.[1];
+    if (name === undefined) {
+      return null;
+    }
+    cursor.index += name.length + 2;
+    let property: RegExp;
+    try {
+      property = new RegExp(`^\\${letter}{${name}}$`, 'u');
+    } catch {
+      return null;
+    }
+    const test = (code: number): boolean => property.test(String.fromCodePoint(code));
+    const first = this.findFirstPrintable(test) ?? this.findFirstCharacter(test);
+    return first === null ? null : { first, test, isSingleCharacter: false };
   }
 
   /**
@@ -192,7 +252,7 @@ export class PatternCharacterService {
     if (control !== undefined && !isFollowedByDigit) {
       return this.toCharacterMatcher(control);
     }
-    return letter === '' || /[\dcpPk]/u.test(letter) ? null : this.toCharacterMatcher(letter);
+    return letter === '' || /[\dck]/u.test(letter) ? null : this.toCharacterMatcher(letter);
   }
 
   /**
@@ -246,6 +306,19 @@ export class PatternCharacterService {
     }
     const codePoint = character.codePointAt(0);
     return { first: character, test: (code) => code === codePoint, isSingleCharacter: true };
+  }
+
+  /**
+   * Finds the first character a test accepts above printable ASCII, skipping surrogates.
+   */
+  private findFirstCharacter(test: (codePoint: number) => boolean): string | null {
+    for (let code = lastPrintable + 1; code <= maxCodePoint; code += 1) {
+      const isSurrogate = code >= firstSurrogate && code <= lastSurrogate;
+      if (!isSurrogate && test(code)) {
+        return String.fromCodePoint(code);
+      }
+    }
+    return null;
   }
 
   /**

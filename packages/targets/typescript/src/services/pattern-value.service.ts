@@ -241,6 +241,8 @@ export class PatternValueService {
       index: 0,
       extraRepetitions,
       extraBoundedRepetitions,
+      captures: [],
+      captureNames: new Map(),
       isSupported: true,
     };
     const text = this.readAlternation(cursor);
@@ -344,25 +346,55 @@ export class PatternValueService {
   }
 
   /**
-   * Reads a group, which is its first alternative. A lookaround, and any other `(?` form but a
-   * non-capturing or a named group, is a construct no value is written for.
+   * Reads a group, which is its first alternative, and keeps the text of a capturing group for the
+   * back-references after it (task 500, stainlex's own rule, UNCONFIRMED against Stainless). A
+   * lookaround, and any other `(?` form but a non-capturing or a named group, is a construct no value
+   * is written for.
    */
   private readGroup(cursor: IPatternCursor): string {
     cursor.index += 1;
     stickyGroupOpening.lastIndex = cursor.index;
-    const match = stickyGroupOpening.exec(cursor.source);
-    if (match !== null) {
-      cursor.index += match[0].length;
-      const isGroup = match[0] === '?:' || /^\?<[A-Za-z_$]/u.test(match[0]);
-      cursor.isSupported &&= isGroup;
-    }
+    const opening = stickyGroupOpening.exec(cursor.source)?.[0] ?? null;
+    cursor.index += opening?.length ?? 0;
+    const captureIndex = this.openGroup(cursor, opening);
     const text = this.readAlternation(cursor);
-    if (cursor.source[cursor.index] === ')') {
-      cursor.index += 1;
-    } else {
-      cursor.isSupported = false;
+    if (captureIndex !== null) {
+      cursor.captures[captureIndex] = text;
     }
+    const isClosed = cursor.source[cursor.index] === ')';
+    cursor.isSupported &&= isClosed;
+    cursor.index += isClosed ? 1 : 0;
     return text;
+  }
+
+  /**
+   * Decides what a group's opening is: a plain or named group is numbered as a capture, a
+   * non-capturing one is not, and any other form (a lookaround) is a construct no value is written for.
+   *
+   * @param cursor - the walk, after the opening.
+   * @param opening - what follows the parenthesis (`?:`, `?<name>`, `?=`, …), or `null` for a plain group.
+   * @returns the index of the group in `captures`, or `null` when it is not a capture.
+   */
+  private openGroup(cursor: IPatternCursor, opening: string | null): number | null {
+    const isNamed = opening !== null && /^\?<[A-Za-z_$]/u.test(opening);
+    const isCapturing = opening === null || isNamed;
+    cursor.isSupported &&= isCapturing || opening === '?:';
+    return isCapturing ? this.openCapture(cursor, opening) : null;
+  }
+
+  /**
+   * Numbers a capturing group as its parenthesis opens, and names it when it is a named one.
+   *
+   * @param cursor - the walk.
+   * @param opening - the group's `?<name>` opening, or `null` for a plain group.
+   * @returns the group's index in `captures`.
+   */
+  private openCapture(cursor: IPatternCursor, opening: string | null): number {
+    const captureIndex = cursor.captures.push('') - 1;
+    if (opening !== null) {
+      cursor.captureNames.set(opening.slice(2, -1), captureIndex);
+    }
+    return captureIndex;
   }
 
   /**

@@ -193,3 +193,7 @@ The first re-runs found regressions the fixtures could not show; each is a decis
 - OD-77: an example becomes a test value only if it matches its TypeScript type exactly, and every string literal the generator writes goes through one escaping renderer (multi-line PEM examples).
 - OD-78: the test client sets credentials for every written operation's security, not only the first usable alternative (about 540 tests got 401 from Prism).
 - OD-79: 68 generated tests Prism cannot serve are skipped and recorded (required multipart object or array parts, schema-less or multipart responses, an empty required form body).
+
+**2026-11-10 (M5c task 500).** The last row of the table above, the multipart `bindings` list whose two parts
+declare the same item type, is no longer refused: F35 derives it (see its status page, 2026-11-10). A lint of
+the full config reports 21 `Unsupported/NotYetWritten` errors, not 23.

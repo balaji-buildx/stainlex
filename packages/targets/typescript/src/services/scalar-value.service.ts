@@ -126,7 +126,7 @@ export class ScalarValueService {
   ): string {
     switch (this.patternValueService.explainFailure(pattern, minLength, maxLength)) {
       case PatternFailure.unwritableConstruct:
-        return `a string whose pattern ${pattern} holds a lookaround, a back-reference, a Unicode property or a class the generator writes no value for`;
+        return `a string whose pattern ${pattern} holds a lookaround or a construct the generator writes no value for`;
       case PatternFailure.unreachedLength:
         return `a string whose pattern ${pattern} has no value the generator reaches between minLength ${minLength ?? 'none'} and maxLength ${maxLength ?? 'none'}`;
       case PatternFailure.valueRejected:
@@ -200,7 +200,37 @@ export class ScalarValueService {
     const formatValue = formatValues.get(format ?? '');
     return formatValue === undefined
       ? null
-      : this.fitFormatValue(formatValue, minLength, maxLength);
+      : this.fitFormatValue(
+          this.padFormatValue(format, formatValue, minLength),
+          minLength,
+          maxLength,
+        );
+  }
+
+  /**
+   * Lengthens a `uri` or an `email` to the schema's minimum length, which a value of those formats
+   * can reach: a `uri` takes a path of `a` after its first slash, and an `email` takes `x` at the end
+   * of its local part. Both rules are stainlex's own, UNCONFIRMED against Stainless (task 500). Any
+   * other format's value is returned as it is, since its length is fixed.
+   *
+   * @param format - the schema's format.
+   * @param formatValue - the format's value.
+   * @param minLength - the shortest the string may be, or `null`.
+   * @returns the value, as long as `minLength` when it could be lengthened.
+   */
+  private padFormatValue(
+    format: string | null,
+    formatValue: string,
+    minLength: number | null,
+  ): string {
+    const missing = (minLength ?? 0) - formatValue.length;
+    if (missing <= 0) {
+      return formatValue;
+    }
+    if (format === 'uri') {
+      return `${formatValue}/${'a'.repeat(missing - 1)}`;
+    }
+    return format === 'email' ? formatValue.replace('@', `${'x'.repeat(missing)}@`) : formatValue;
   }
 
   /**
