@@ -23,15 +23,10 @@ design says UNCONFIRMED and specifies a refusal or a diagnostic. It never guesse
 
 ## 1. Decisions already taken
 
-- **D97–D103** ([phase 2 log](../../06-decisions/decision-log-phase-2.md)). The relevant ones here:
-  - D99: both Go surfaces;
-  - D103 item 2: provenance;
-  - D103 item 3: ruff WASM, and the Go writer emits gofmt-canonical source;
-  - D103 item 4: unsourced items go to "phase 3, re-check on new evidence";
-  - D103 item 5: method names per resource, with its own mini-design;
-  - D103 item 7: the newest observed vintage;
-  - D103 item 8: generated `scripts/mock` uses the vintage's mock;
-  - D103 item 10: the toolchains are required.
+- **D97–D103** ([phase 2 log](../../06-decisions/decision-log-phase-2.md)). Relevant here: D99 both Go surfaces;
+  D103 item 2 provenance; item 3 ruff WASM and gofmt-canonical Go; item 4 unsourced items go to "phase 3, re-check on
+  new evidence"; item 5 per-resource method names with a mini-design; item 7 the newest observed vintage; item 8 the
+  vintage's mock in `scripts/mock`; item 10 the toolchains are required.
 - **Overnight rulings** (`wiki/06-decisions/overnight-decisions-2026-11-10.md`, on the controller's branch): ON-1
   the Python fixed-runtime tier; ON-2 ruff 0.17.3 with stainlex applying the I001 edits; ON-4 option models apply no
   defaults; ON-5 `duplicateAuthHeader` is read in M5c; ON-6 the Go v1 admissibility risk; ON-7 the profile grows its
@@ -165,7 +160,16 @@ K and A are recorded as older vintages, so their deltas are divergences, not tar
    - The pre-push hook runs 3.14 × Pydantic v2, sync and async, and Go 1.27.3 on both surfaces.
 
 The applicability of all 120 scenarios is in [appendix](m5-design-appendix-v1.md) §B. With every evidence task
-negative, the floors are 96 runnable for Python (per variant) and for Go v2, and 87 for Go v1.
+negative, the floors are 101 runnable for Python (per variant) and for Go v2, and 92 for Go v1.
+
+**Fixture isolation.** A refusal (`Unsupported/NotYetWritten`) drops the whole fixture build for that target, not one
+scenario. The audit for this design (2026-11-10) found the refusable features isolated: WebSockets (`websocket`,
+`websocket-header-key`), webhooks (`webhooks`), Go v1 SSE (`streaming`, `streaming-default`). The shared fixtures carry
+only writable features: `client-core` has three environments, a `{region}` server variable, `send_in_header`,
+idempotency and a method `timeout`; environments are written from the documented Python `environment=` idiom (F22) and
+the observed Go `WithEnvironment<Name>` rule, and `on_event` (in `streaming` too) is private runtime behaviour written to
+the F14 contract (decision 1). Task 401 adds a check that fails when a `notWritten` fixture holds a scenario that does
+not need the refused feature, so a later refusal cannot silently take unrelated scenarios with it.
 
 #### 3.0.5 The language profile and the package files
 
@@ -219,7 +223,7 @@ negative, the floors are 96 runnable for Python (per variant) and for Go v2, and
 | `_models.py`, `_compat.py` | static | topic 5; `construct`, `to_dict`/`to_json`, `DiscriminatorDetails`, `EagerIterable` (O) |
 | `_types.py`, `_qs.py`, `_files.py` | static | topics 5, 10 and 11; `NotGiven`/`not_given`/`NOT_GIVEN`, `Omit`/`omit`, `indices` (A and O) |
 | `_response.py` | static | topic 6; `APIResponse`, the wrappers, raw header `raw`/`stream` (I and O, not A's `_legacy_response`) |
-| `_streaming.py` | **template** | topic 7; the stock loop (`I :50-62`). An `on_event` slot only if task 400 proves A's dispatch is codegen |
+| `_streaming.py` | **template** | topic 7; the stock loop (`I :50-62`) plus an `on_event` slot rendered to the F14 contract (private behaviour, decision 1). Task 400's `git log -S` only records whether A's dispatch is codegen |
 | `_utils/*` | static | the twelve modules of topic 1, plus `_path` (`path_template`, A and O) |
 | `_decoders/jsonl.py` | static, only when a JSONL method exists | rule (c) |
 | `_constants.py`, `_client.py`, `_exceptions.py`, `_resource.py`, `_version.py`, `__init__.py`, `pagination.py` | **generated** (bannered) | topics 3, 4, 8 and 9 |
@@ -270,7 +274,7 @@ and the mock, README and `api.md`** are specified in [appendix](m5-design-append
 - No edition sets a default timeout (F20 acceptance 4).
 
 **Options.**
-- **Honoured, because their effect is stated exactly** by the [config reference](../../02-spec/f23-go.md):
+- **Honoured, because their effect is stated exactly** by the [config reference](../../03-stainless-reference/config-reference.md) (as listed on F23):
   `package_name`, `module_path`/`go_module_path_override` (a conflict is an Error), `option_package_name`,
   `client_name`, `go_language_version`, `enable_v2`/`code_style`, `escape_html_in_json` (`SetEscapeHTML`, O),
   `nullable_map_items` and `back_compat_options_field_name`.
@@ -327,7 +331,7 @@ and the mock, README and `api.md`** are specified in [appendix](m5-design-append
 | F23-2 | A checklist retargeted from lithic-go and openai-go (unpinned, or Castiron) to hypeman-go and anthropic-go (v2), and OneBusAway and knock (v1) | 469, 471 |
 | F23-4 | `go vet ./...` and `go build ./...` clean, and `gofmt -l` empty, on every fixture SDK on both surfaces | 468 |
 | F23-5 | `Go/ModulePathConflict` names both keys | 443 |
-| F20-4 | `timeouts/f12-acceptance-6` declares the Go divergence under all four Go editions, and the Go run shows no default timeout. The "only a stainlex edition adds it" half is re-owned (decision 5) | 470 |
+| F20-4 | An edition-overlay unit test builds the `client-core` Go SDK under each of the four Go editions and asserts no default timeout is set; `timeouts/f12-acceptance-6` runs unchanged for Go (its per-method timeout fires, and `cards.retrieve` survives and sends no `x-stainless-timeout`). The "only a stainlex edition adds it" half is re-owned (decision 5) | 470 |
 | M5c | Every row of §3.3 is built, or re-owned on its F-page with a reason. The Cloudflare benchmark and TS parity gate are unchanged except for the measured 492 delta | 490–517 |
 | M5 gate | `pnpm check` green on Windows; `check:matrix` recorded; `verify-wiki` and `check-phase-gate`; one manual ubuntu CI run, asked first; the proof and names pages | 520 |
 
@@ -343,7 +347,7 @@ diagnostic stays.
   - `use_eager_iterables`;
   - the idempotency-header *configuration shape* (the behaviour is the contract);
   - offset and page-number page *names* beyond the configured-scheme rule;
-  - environments, webhooks and WebSockets, unless task 400 finds them.
+  - webhooks and WebSockets, unless task 400 finds them (environments are written; 400 confirms their exact shape).
 - **Go:**
   - WebSockets, webhooks, environments beyond `WithEnvironment<Name>` and OAuth shape, unless task 440 finds them;
   - v1 SSE streaming;
@@ -360,10 +364,10 @@ diagnostic stays.
 
 | # | Decision | Options | Recommendation | Cost if wrong |
 |---|---|---|---|---|
-| 1 | Writability rule (§3.0.1) | (a) behaviour from the contract, shape from evidence; (b) evidence for both | **(a)**. Under (b), idempotency, OAuth and offset or page-number pages collapse into refusals, and roughly 25 scenarios are lost per target | A Stainless Go or Python SDK that ignores a configured feature shows up as M7 adoption drift. That is one edition-gated divergence per item |
+| 1 | Writability rule (§3.0.1) | (a) behaviour from the contract, shape from evidence; (b) evidence for both | **(a)**. Under (b), environments, idempotency, OAuth, `on_event` and the offset and page-number pages collapse into refusals, and the `client-core`, `streaming`, `streaming-handlers`, `pagination` and `auth-oauth` fixtures (over 60 scenarios) are lost per target | A Stainless Go or Python SDK that ignores a configured feature shows up as M7 adoption drift. That is one edition-gated divergence per item |
 | 2 | Admission rule (§3.0.2) | (a) the three-clause rule; (b) the literal identity rule only | **(a)**. It is the same standard as ON-1, applied evenly | A private construct is written to the contract instead of mirrored, which never changes public surface |
 | 3 | Go v1 vintage and admissibility | (a) O, with K→O identity and O=H same-vintage identity; (b) also require lithic-go identity first | **(a)**. The diffs show v1's public runtime is identical K=O; lithic-go only corroborates | If lithic-go shows another vintage at that date, one runtime file is re-diffed. No gate is affected |
-| 4 | Go Retry-After uncapped | (a) a declared F20 divergence (the Go run of `f12-acceptance-3` waits 120 s, marked slow); (b) cap it at 60 s as a bug | **(a)**, under P2 and F20 rule 2: the README is silent, so it is not a bug | 2 minutes per Go surface run. Under (b), an adopted SDK silently stops honouring long waits |
+| 4 | Go Retry-After uncapped | (a) a declared F20 divergence. `IDivergence` gains optional `routes` and `timeoutMs` (task 401): the Go entry of `f12-acceptance-3` scripts `retry-after: 61`, expects a gap of at least 61 s, and raises its timeout to 90 s, because the runner kills a driver at 60 s (`scenarioTimeoutMs`); (b) cap it at 60 s as a bug | **(a)**, under P2 and F20 rule 2: the README is silent, so it is not a bug | About 1 minute per Go surface run, plus a small schema change. Under (b), an adopted SDK silently stops honouring long waits |
 | 5 | F20 acceptance 4's second half | (a) re-own "only a stainlex edition adds 60 s" to F3 (phase 3); (b) mint a stainlex Go edition now | **(a)**. No stainlex edition naming scheme exists, and minting one is an F3 design | The criterion stays half-open until phase 3 |
 | 6 | Per-target exceptions | (a) inline `targetExceptions` with an owner, plus `Conformance/ExceptionNowPasses`; (b) a separate ledger per target | **(a)**, beside `divergences`: one source per scenario | A schema change, plus moving the entries |
 | 7 | Go v2 default `go` directive | (a) F23's 1.22, proven by the 1.22 matrix run; (b) 1.24.0 as H shows | **(a)**. H's 1.24.0 sits beside custom `lib/` dependencies, and the vendored fork exists so that `omitzero` works below 1.24. If 1.22 fails to build, v2 defaults to the lowest version that passes, with a dated F23 note | One `go.mod` line, under `Adoption/PublicSurfaceDrift` for a migrated SDK; `go_language_version` overrides it |
@@ -379,9 +383,7 @@ diagnostic stays.
 
 Tasks are numbered 400–439 (M5a), 440–489 (M5b) and 490–529 (M5c). The table, sizes and dependencies are in
 [appendix](m5-design-appendix-v1.md) §A. That is 34 Python, 33 Go and 18 TypeScript tasks, plus a reserved pool of
-10 for task 490's build rows and the close.
-
-It is below the phase plan's "about 130", because the M4 seams and skeletons took the shared work.
+10 for task 490's build rows and the close. It is below the phase plan's "about 130", because the M4 seams and skeletons took the shared work.
 
 **Order.**
 - M5a first builds 401–404 (the conformance growth and seeds), which M5b reuses.

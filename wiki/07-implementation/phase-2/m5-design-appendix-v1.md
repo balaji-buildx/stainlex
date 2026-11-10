@@ -25,7 +25,7 @@ about 3, each including review and one fix round.
 | # | Size | Task | Depends on |
 |---|---|---|---|
 | 400 | M | Evidence:<br>- pin lithic-python (pre-stlc, bannered, surface only) and read it with task 311's openai-python read, for environments, webhooks (names and the `standardwebhooks` extra), WebSockets and OAuth;<br>- `git log -S` on A's `_streaming.py` event dispatch and on `_decoders/jsonl.py`.<br>Output: `python-output-observed-v1-3.md` and a dated F22 note | M4 311 |
-| 401 | M | Scenario `targetExceptions` (schema, loader, the five report outcomes, the audit, `Conformance/ExceptionNowPasses` added to F4 first) | M4 close |
+| 401 | M | Scenario `targetExceptions` (schema, loader, the five report outcomes, the audit, `Conformance/ExceptionNowPasses` added to F4 first); `IDivergence` optional `routes` and `timeoutMs`; the fixture-isolation check | M4 close |
 | 402 | M | Driver port v2: `prepareCommands`, `runVariants`, `buildVariants`, `fixtureProgram`, the fixture target overlay. The TS driver is migrated with no output change | 315 |
 | 403 | S | Exception data: the four browser scenarios are `notApplicable` for `python` and `go` | 401 |
 | 404 | M | Seeds:<br>- cp39 and cp314 wheels;<br>- uv-managed CPython 3.9 and 3.14 in a repo-local install dir;<br>- mypy 1.17;<br>- cache keys by platform and ABI.<br>Amend S11 | M4 324 |
@@ -85,7 +85,7 @@ about 3, each including review and one fix round.
 | 459 | M | Webhooks, WebSockets and environments, built or refused according to 440 | 440, 451 |
 | 460 | M | `GoUnwritableShapeFinder`; the `Go/*` codes with triggers; `Config/NotYetHonoured` for the six options | 450, 455 |
 | 461 | M | Go driver generator: `main.go` and `calls.go` per surface, every mode; `prepareCommands`; `buildVariants` | 402, 451 |
-| 462 | S | Go exception and divergence data:<br>- the F20 rows (uncapped Retry-After, no logger);<br>- `f12-acceptance-3` (slow), `f12-acceptance-6`;<br>- the three `captureLogs` scenarios | 401 |
+| 462 | S | Go exception and divergence data:<br>- the F20 rows (uncapped Retry-After, no logger);<br>- `f12-acceptance-3` (route override `retry-after: 61`, `timeoutMs` 90 s);<br>- the three `captureLogs` scenarios | 401 |
 | 463 | M | Conformance green on v2 at 1.27.3 | 446–452, 456–462 |
 | 464 | M | Conformance green on v1 at 1.27.3 | 453–461 |
 | 465 | M | Seed the `golang.org/toolchain` modules (1.22.12 and 1.24.0, per platform); `check:matrix` at 1.22 and 1.27.3 × v1 and v2 | M4 324 |
@@ -93,7 +93,7 @@ about 3, each including review and one fix round.
 | 467 | M | README (the H/K/O sections, v1 and v2) and `api.md` (the Go form), through the profile | 423, 463 |
 | 468 | M | F23-4: `go vet`, `go build` and `gofmt -l` clean on every fixture SDK, both surfaces | 463, 464 |
 | 469 | M | The F23-2 checklists against hypeman-go and anthropic-go (v2), and OneBusAway and knock (v1) | 463, 464 |
-| 470 | S | F20-4: `f12-acceptance-6` under all four Go editions | 462, 463 |
+| 470 | S | F20-4: an edition-overlay unit test (four Go editions, no default timeout) and `f12-acceptance-6` passing for Go | 463 |
 | 471 | S | Wiki:<br>- F23 corrections (selection, defaults, Retry-After, logger, checklists, the `"window"` defect);<br>- the F20 divergence rows;<br>- the F4 rows;<br>- a dated go-observed note correcting UNCONFIRMED 13 | 463–470 |
 | 472 | S | The M5b lane proof note | 471 |
 
@@ -139,12 +139,12 @@ assume every evidence task comes back negative.
 | `authentication` and F18 on `auth-oauth` (OAuth to the contract) | 6 | run | run |
 | `errors` | 6 | run | run |
 | `escapeHatches` on `client-core` and `client-quiet`, and `f18-log-query-api-key` | 5 | run | run. Three `captureLogs` scenarios (F18-4, `log-query-api-key`, `log-oauth-token-request`) are a **divergence**: Go has no logger |
-| `idempotency`, `retries` (`f12-acceptance-3` is a slow **divergence** for Go), `timeouts` (`f12-acceptance-6` is a **divergence** for Go) | 12 | run | run |
+| `idempotency`, `retries` (`f12-acceptance-3` is a **divergence** for Go, with a `retry-after: 61` route override), `timeouts` | 12 | run | run |
 | `pagination`, `pagination-single` | 14 | run | run |
 | `serialisation`, `serialisation-repeat-dots` | 13 | run | run |
 | `uploads`, `uploads-repeat` | 13 | run | run |
 | `streaming` and `streaming-default`, SSE and JSONL | 9 | run | v2 run; v1 nW unless 440 |
-| `streaming-handlers` (`on_event`) | 5 | nW unless 400 | nW unless 440 |
+| `streaming-handlers` (`on_event`, written to the F14 contract) | 5 | run | run |
 | WebSocket on Node (`f14-acceptance-5`, `exchange`, `header-key`, `no-reconnect-1000`) | 4 | nW unless 400 | nW unless 440 |
 | WebSocket in the browser | 2 | notApplicable | notApplicable |
 | `webhooks` | 11 | nW unless 400 | nW unless 440 |
@@ -155,9 +155,9 @@ The counts add to 120. The F18 OAuth log scenario is counted under `auth-oauth`,
 
 | Target | notApplicable | notWritten at worst | Runnable floor |
 |---|---|---|---|
-| Python, per variant | 4 | 20 | 96 |
-| Go v2 | 4 | 20 | 96, five of them as declared divergences |
-| Go v1 | 4 | 29 | 87, five of them as declared divergences |
+| Python, per variant | 4 | 15 | 101 |
+| Go v2 | 4 | 15 | 101, four of them as declared divergences |
+| Go v1 | 4 | 24 | 92, four of them as declared divergences |
 
 Every `notWritten` entry names its owner, and every divergence its F20 row. `Conformance/ExceptionNowPasses` fails the
 run when a listed exception starts passing.
