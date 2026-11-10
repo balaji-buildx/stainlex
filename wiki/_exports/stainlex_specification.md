@@ -5500,6 +5500,21 @@ This corrects the 2026-11-08 task 116 note above, which said the kind `emptyUnio
 **Status note, 2026-11-10 (M3 task 223b; OM-10, OM-12).** The runtime follows the published 0.85.0 shape in more places (TypeScript output observed (continued), AN-M3 1–9): `static toFile` on the client, `FilePropertyBag`, the `BunFile` upload type, `RequestOptions#method`, the inline request shapes, five new `internal/` modules (the utils barrel, `bytes`, `path`, `stream-utils` and `shim-types`), and an always-written `resources/top-level.ts`.
 This is a **type-only break for an SDK generated at M2 when it is regenerated**: the runtime no longer exports `ParseResponse`, `APIResponseWithData`, `FinalizedRequest`, `RequestTarget` or `FileOptions`, and the `APIUserAbortError` and `APIConnectionTimeoutError` constructors take `{ message?: string }`, which under `exactOptionalPropertyTypes` no longer accepts an explicit `undefined`. Both match the reference SDK, and no runtime behaviour changes. The `path` tag ships but resources keep `encodeURIComponent`; switching is owned by F21 (phase 2), per OM-12.
 
+**Status note, 2026-11-10 (M3 task 223d; OM-10 to OM-12, D86): acceptance 3 met, acceptance 4 re-owned.**
+- **Acceptance 3 is met** against `@anthropic-ai/sdk` 0.85.0 (the runtime reference since D61). All six checklist
+  rows hold: layout, client, error classes, paging, raw response and per-call options.
+  `surface.check-2-diff` passes with 0 *fix* rows in 1719 classed differences (1021 config input, 698 phase 2), so
+  it is promoted from M3 to M2. The record is the [M3 parity report](../07-implementation/phase-1/m3-parity-report-v1.md).
+- **Acceptance 4** ("the last Stainless build of a migrated SDK") is re-owned to phase 2 with `stainlex adopt`,
+  as D86 decided. Anthropic's package against a derived config is not a migration. The extractor, diff,
+  classifier and cases built in M3 are what phase 2 runs against a migrated SDK.
+- **Writer change, integration of tasks 223a and 223c.** A parent resource's namespace leaves a child's
+  dual-mode `<Base>Base` out of its re-exports, as the reference's `Beta` namespace does
+  (`resources/beta/beta.d.ts`).
+- **Inherited by F21 (phase 2):** the error `type` field, the per-endpoint base URL, the typed forms, the runtime's
+  own members, the page runtime departures (M1b task 43), the nullable-model alias, two namespace omissions, the
+  free-form object and `InputSchema#required`. The report's §7 has the rows.
+
 <!-- source: 02-spec/f21-typescript.md -->
 
 ## F21 — TypeScript target

@@ -54,6 +54,7 @@ task plan once the one before it has proved its seams.
 | [M2c names to confirm v1](m2c-names-to-confirm-v1.md) | The names the M2c plan proposed and the names its implementation and fix rounds added, with task and alternatives. Confirmed 2026-11-08: all names accepted, two chosen from options. |
 | [M3 design v1](m3-design-v1.md) | What M3 must deliver to close phase 1: the Anthropic surface parity check, two-OS determinism and CI, the M3 feature rows, hardening, and a real phase gate; what is re-owned to phase 2; decisions for approval. Approved 2026-11-10 (D86). |
 | [M3 close plan v1](m3-close-plan-v1.md) | Tasks 200–241 that close phase 1: page splits and the phase-gate script, CI and determinism, the Anthropic surface parity check, the M3 feature rows and hardening, statuses and the sign-off records. Approved with the design (D86). |
+| [M3 parity report v1](m3-parity-report-v1.md) | Output parity check 2 at the M3 close: Anthropic 0.85.0's public surface against the full derivation, the six-row structural checklist (F21 acceptance 3), the classified list by class, rule and owner (0 *fix* rows), the naming-gap measurement, the UNCONFIRMED items and what each phase 2 owner inherits. Draft (task 223d). |
 | [M0 generation plan v1](m0-generation-plan-v1.md) | Tasks 6–11: the SDK model, writer kit with atomic output, the TypeScript writer and its runtime files, artefacts, generated tests with Prism, and the core, CLI and M0 end-to-end test. |
 
 M0 has been executed. Each plan above keeps its v1 text and ends with an **Errata (M0 execution,
