@@ -15,12 +15,33 @@
       "^tsc-multi[.]json$",
       "^[.]stats[.]yml$",
       "^README[.]md$",
-      "^api[.]md$"
+      "^api[.]md$",
+      "^[.]github/workflows/(create-releases|release-doctor|publish-[a-z]+)[.]yml$",
+      "^bin/(check-release-environment|publish-[a-z]+)$",
+      "^[.]release-please-manifest[.]json$",
+      "^release-please-config[.]json$",
+      "^CHANGELOG[.]md$"
     ],
     "files": [
       {
+        "path": ".github/workflows/publish-npm.yml",
+        "sha256": "b0fd1483e570385d9c76aa1430830ad6a03d2f989f01266e891f8b24bf66ffe2"
+      },
+      {
+        "path": ".github/workflows/release-doctor.yml",
+        "sha256": "e7453adb6b9df436abeede1e00e7ee0d97625901cc30cd14463a74d14fd90207"
+      },
+      {
+        "path": ".release-please-manifest.json",
+        "sha256": "75bd0810e353a923184120a884289b67cf579ac0938d6c697978487fac8aa687"
+      },
+      {
         "path": ".stats.yml",
         "sha256": "ab0b2abb8d495f1b3649d1bd587330876be1c35cd0567007e0da0b2079a4a896"
+      },
+      {
+        "path": "CHANGELOG.md",
+        "sha256": "306e450bdb616d4dff62b728ae620afc880809b5086ef6145733b0f74e2a7b21"
       },
       {
         "path": "README.md",
@@ -31,8 +52,20 @@
         "sha256": "5626ee59b38603552d946ab5ce54544cdd112bd488e3faf33e4ee3e9b8d03fb7"
       },
       {
+        "path": "bin/check-release-environment",
+        "sha256": "c1c6749925a68016cb19c82acfe800d6254418759cbdf433c939585d5c6e4f48"
+      },
+      {
+        "path": "bin/publish-npm",
+        "sha256": "818495bf2deefd15ad1ef19c023df53346742b33bcf2fbd5ac7c48f2b1313abe"
+      },
+      {
         "path": "package.json",
         "sha256": "fc5aa77de2ebb17895cff4221d86b5588390c56f46c0164256af84eb63d8fd65"
+      },
+      {
+        "path": "release-please-config.json",
+        "sha256": "e6eb9aaf99b028950b12bde4ae22f9c34d83866a12d6e14b1223e44c76447fa8"
       },
       {
         "path": "scripts/bootstrap",

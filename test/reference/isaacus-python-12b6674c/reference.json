@@ -13,12 +13,33 @@
       "^pyproject[.]toml$",
       "^[.]stats[.]yml$",
       "^README[.]md$",
-      "^api[.]md$"
+      "^api[.]md$",
+      "^[.]github/workflows/(create-releases|release-doctor|publish-[a-z]+)[.]yml$",
+      "^bin/(check-release-environment|publish-[a-z]+)$",
+      "^[.]release-please-manifest[.]json$",
+      "^release-please-config[.]json$",
+      "^CHANGELOG[.]md$"
     ],
     "files": [
       {
+        "path": ".github/workflows/publish-pypi.yml",
+        "sha256": "69cde43e4071b8083f7d17b2dae66f479312224a84f2e768bcb75f21ba663802"
+      },
+      {
+        "path": ".github/workflows/release-doctor.yml",
+        "sha256": "762e60830a73722a4376541274ec4426c3d2fa015310e93fc87348febd238db7"
+      },
+      {
+        "path": ".release-please-manifest.json",
+        "sha256": "d6a57ec8c9aaae4564418abea90139b995f98a3df9c0670c2bb48e91572cce93"
+      },
+      {
         "path": ".stats.yml",
         "sha256": "ab0b2abb8d495f1b3649d1bd587330876be1c35cd0567007e0da0b2079a4a896"
+      },
+      {
+        "path": "CHANGELOG.md",
+        "sha256": "b68cf33d94b2c55bc1fead66799786727ddd2aea327860c4a7c2148f7fbbf906"
       },
       {
         "path": "README.md",
@@ -29,8 +50,20 @@
         "sha256": "3d7ceb9fe062e1abc6811dc7fbf8d2b2618afaed5902ea82725491a09bd1f616"
       },
       {
+        "path": "bin/check-release-environment",
+        "sha256": "5c7fedf36975a377b39767ea2776e644ab79e7d6ad1c7c7e38542950838c0632"
+      },
+      {
+        "path": "bin/publish-pypi",
+        "sha256": "10011523e22aa64b59bd9891ecdd7f0021f5318fddd03aefd429491ceee54d7b"
+      },
+      {
         "path": "pyproject.toml",
         "sha256": "5c667e12be026ea73ebf120b292b86be371c33fe9fa061fc09d8f08be254611f"
+      },
+      {
+        "path": "release-please-config.json",
+        "sha256": "05e33d01cb4029deb433bee2bcc5121c51f7f4902a6eeadb0e2b913243c35c7c"
       },
       {
         "path": "scripts/bootstrap",

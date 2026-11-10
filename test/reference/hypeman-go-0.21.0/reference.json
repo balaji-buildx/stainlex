@@ -13,12 +13,25 @@
       "^go[.]sum$",
       "^[.]stats[.]yml$",
       "^README[.]md$",
-      "^api[.]md$"
+      "^api[.]md$",
+      "^[.]github/workflows/(create-releases|release-doctor|publish-[a-z]+)[.]yml$",
+      "^bin/(check-release-environment|publish-[a-z]+)$",
+      "^[.]release-please-manifest[.]json$",
+      "^release-please-config[.]json$",
+      "^CHANGELOG[.]md$"
     ],
     "files": [
       {
+        "path": ".release-please-manifest.json",
+        "sha256": "658da145abceca14dbba7e518884189e75e83c91a01a15eb3c5cf182a1b343a9"
+      },
+      {
         "path": ".stats.yml",
         "sha256": "174316806d84c3b65fa2216442748cd14b8601d819aa4bfc65c9ab6bf45ad9aa"
+      },
+      {
+        "path": "CHANGELOG.md",
+        "sha256": "19c1c448a66bc8cd2d0a7c730bd5107047eaea8c7de478be00dd6f2d81048dc5"
       },
       {
         "path": "README.md",
@@ -379,6 +392,10 @@
       {
         "path": "packages/ssestream/ssestream.go",
         "sha256": "4ed400e51787a63c640bc81fe94c51e2543491c14afafbc9bc0b30a81bc52bcc"
+      },
+      {
+        "path": "release-please-config.json",
+        "sha256": "35f0b44a08630edfa39096f46e6f4e2659035d32dceeece88b80855b5dc2c6b2"
       },
       {
         "path": "resource.go",

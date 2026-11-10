@@ -10,12 +10,25 @@
       "^go[.]sum$",
       "^[.]stats[.]yml$",
       "^README[.]md$",
-      "^api[.]md$"
+      "^api[.]md$",
+      "^[.]github/workflows/(create-releases|release-doctor|publish-[a-z]+)[.]yml$",
+      "^bin/(check-release-environment|publish-[a-z]+)$",
+      "^[.]release-please-manifest[.]json$",
+      "^release-please-config[.]json$",
+      "^CHANGELOG[.]md$"
     ],
     "files": [
       {
+        "path": ".release-please-manifest.json",
+        "sha256": "97db1a4e5c6db4cce3e94712e7c6211795c110db59806ed03b6fad8acbbee1d2"
+      },
+      {
         "path": ".stats.yml",
         "sha256": "351c2e8b212e5f666aedb0cbb4432dc1e590a3184d74b440e2718b2f83814e15"
+      },
+      {
+        "path": "CHANGELOG.md",
+        "sha256": "8163ee67d689da33352ade4ac0b22746c69dabfd6c7f46a3a2a2c2470d9f463f"
       },
       {
         "path": "README.md",
@@ -272,6 +285,10 @@
       {
         "path": "recipientsubscription.go",
         "sha256": "89d7b68dde6a3fda5305b799b253368be960a05e37f80900be558cb360d68e83"
+      },
+      {
+        "path": "release-please-config.json",
+        "sha256": "35f0b44a08630edfa39096f46e6f4e2659035d32dceeece88b80855b5dc2c6b2"
       },
       {
         "path": "schedule.go",

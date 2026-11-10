@@ -13,12 +13,37 @@
       "^pyproject[.]toml$",
       "^[.]stats[.]yml$",
       "^README[.]md$",
-      "^api[.]md$"
+      "^api[.]md$",
+      "^[.]github/workflows/(create-releases|release-doctor|publish-[a-z]+)[.]yml$",
+      "^bin/(check-release-environment|publish-[a-z]+)$",
+      "^[.]release-please-manifest[.]json$",
+      "^release-please-config[.]json$",
+      "^CHANGELOG[.]md$"
     ],
     "files": [
       {
+        "path": ".github/workflows/create-releases.yml",
+        "sha256": "10936145f2dd0710f69fb6b4bfbd0311b50f77251c12589475889f9942ed7c4b"
+      },
+      {
+        "path": ".github/workflows/publish-pypi.yml",
+        "sha256": "9f1d2f0736be8da4048f4139c5df5d9b21eeb934ee9c50c1c578579b2c496b0f"
+      },
+      {
+        "path": ".github/workflows/release-doctor.yml",
+        "sha256": "7be438edaf772d91c45f91e601e4ae4647e24b7f1ec8d4668b753bd55b591fd6"
+      },
+      {
+        "path": ".release-please-manifest.json",
+        "sha256": "ddf2a9ea1385971f48fc5b8d1daae9a49b530b2f98dd6e20ca634648de8ac7e3"
+      },
+      {
         "path": ".stats.yml",
         "sha256": "99956bb390867ec2e724525559e482e556d98eb34533e75a05077554b1aa57ce"
+      },
+      {
+        "path": "CHANGELOG.md",
+        "sha256": "ba0106e6a8070da33064106cd21d729bbd256c20823857d7ef9a5fdfc3fcb573"
       },
       {
         "path": "README.md",
@@ -29,8 +54,20 @@
         "sha256": "5d581b7698809c5256eed3962f0361bc1ebd48c3cb6994a402273c53fba9d693"
       },
       {
+        "path": "bin/check-release-environment",
+        "sha256": "94671d049fc500d9385cc287b89ba57cdcf231a9d570a8d321a98abf3b24090c"
+      },
+      {
+        "path": "bin/publish-pypi",
+        "sha256": "5344109b2ba4db85c9694abca15a10ddc998b380cc80efffb88cea1e92d04e7c"
+      },
+      {
         "path": "pyproject.toml",
         "sha256": "b5e0de9fe2c7d3ae5a42afc994fc9b9b4a14628c42764253ef940b863cc8ffbb"
+      },
+      {
+        "path": "release-please-config.json",
+        "sha256": "72bdaa5dca206bf67821bb88c50877d3871d1934726dfa96f03086a4f5acc62b"
       },
       {
         "path": "scripts/bootstrap",

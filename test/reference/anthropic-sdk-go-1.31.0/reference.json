@@ -13,12 +13,29 @@
       "^go[.]sum$",
       "^[.]stats[.]yml$",
       "^README[.]md$",
-      "^api[.]md$"
+      "^api[.]md$",
+      "^[.]github/workflows/(create-releases|release-doctor|publish-[a-z]+)[.]yml$",
+      "^bin/(check-release-environment|publish-[a-z]+)$",
+      "^[.]release-please-manifest[.]json$",
+      "^release-please-config[.]json$",
+      "^CHANGELOG[.]md$"
     ],
     "files": [
       {
+        "path": ".github/workflows/create-releases.yml",
+        "sha256": "234d199808998278a44fc6ba68ccf2224436fcd99363f3984d7abae7f492edeb"
+      },
+      {
+        "path": ".release-please-manifest.json",
+        "sha256": "a88db9a9237423ff874ff3f293b04f5dac483917ab4108ed833847110c605242"
+      },
+      {
         "path": ".stats.yml",
         "sha256": "99956bb390867ec2e724525559e482e556d98eb34533e75a05077554b1aa57ce"
+      },
+      {
+        "path": "CHANGELOG.md",
+        "sha256": "ce1250af33fb3a7693fca1b2b3ef89c6acc27f3e5bb39d9fb64315078f6d0cae"
       },
       {
         "path": "README.md",
@@ -419,6 +436,10 @@
       {
         "path": "paginationmanual_test.go",
         "sha256": "e8045585b30e403a36f1b7662fbca6c3803cc3599281ee953ff7619b3738a17c"
+      },
+      {
+        "path": "release-please-config.json",
+        "sha256": "753024bd19103ddeb19553f22e24cfb2a3a16fa47d9d4cdd85577181dde8bc62"
       },
       {
         "path": "schemautil.go",
