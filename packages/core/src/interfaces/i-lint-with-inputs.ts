@@ -17,4 +17,9 @@ export interface ILintWithInputs {
    * stopped earlier knows only some of them.
    */
   areInputPathsComplete: boolean;
+  /**
+   * The workspace root the outcome's diagnostic locations are relative to, absolute and POSIX:
+   * `lint --fix` resolves a config location's `file` against it.
+   */
+  rootDirectory: string;
 }

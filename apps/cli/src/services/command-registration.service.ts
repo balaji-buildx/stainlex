@@ -23,8 +23,8 @@ import type { ExitCodeService } from './exit-code.service.js';
  *
  * @remarks
  * - `build` and `lint` run the pipeline and print the outcome (`build --skip-tests` skips each
- *   SDK's test step only); `lint --watch` prints one outcome
- *   per run until interrupted; `spec --transformed` prints the spec after `openapi.transforms`;
+ *   SDK's test step only); `lint --fix` applies F4's config patches first;
+ *   `lint --watch` prints one outcome per run until interrupted; `spec --transformed` prints the spec after `openapi.transforms`;
  *   `schema` prints the config schema and `schema --result` the `--format json` result schema;
  *   `workspace init` writes the workspace file and `workspace status` prints the discovered
  *   workspace; `conformance --target <t> [--scenario <pattern>]...` runs the conformance
@@ -81,10 +81,13 @@ export class CommandRegistrationService {
       .command('lint')
       .description('Load the config and spec and print diagnostics only.')
       .option('--watch', 'lint again after every change to the files the last run read', false)
+      .option(
+        '--fix',
+        'apply the machine-applicable patches to the config file (never a spec file), then lint again',
+        false,
+      )
       .action((options: ILintCommandOptions, command: Command) =>
-        options.watch
-          ? this.runLintWatch(commandRun, command)
-          : this.runPipeline(commandRun, command, (request) => stainlexCore.lint(request)),
+        this.runLint(commandRun, command, options),
       );
     program
       .command('schema')
@@ -211,13 +214,37 @@ export class CommandRegistrationService {
   }
 
   /**
+   * Runs `lint`, `lint --fix`, `lint --watch` or `lint --watch --fix`. `--fix` applies F4's config
+   * patches (never to a spec file) and reports the re-lint; with `--watch` every run does, and
+   * `--format jsonl` prints each run's re-lint as usual.
+   */
+  private runLint(
+    commandRun: ICommandRun,
+    command: Command,
+    options: ILintCommandOptions,
+  ): Promise<void> {
+    const { stainlexCore } = commandRun;
+    if (options.watch) {
+      return this.runLintWatch(commandRun, command, options.fix);
+    }
+    return this.runPipeline(commandRun, command, (request) =>
+      options.fix ? stainlexCore.fixLint(request) : stainlexCore.lint(request),
+    );
+  }
+
+  /**
    * Runs `lint --watch`: prints each run's outcome and each fault until the first SIGINT or
    * SIGTERM, whose exit code (`130`, `143`) the run then ends with.
    *
+   * @param isFixing - `--fix`: every run fixes the config and reports the re-lint.
    * @throws CommanderError, a usage error (exit `2`), under `--format json`: one JSON document
    *   cannot hold several runs, so the stream format is `jsonl`.
    */
-  private async runLintWatch(commandRun: ICommandRun, command: Command): Promise<void> {
+  private async runLintWatch(
+    commandRun: ICommandRun,
+    command: Command,
+    isFixing: boolean,
+  ): Promise<void> {
     const options = command.optsWithGlobals<ICliOptions>();
     if (options.format === OutputFormat.json) {
       command.error(
@@ -225,7 +252,11 @@ export class CommandRegistrationService {
         { exitCode: ExitCode.usage, code: 'stainlex.watchFormat' },
       );
     }
-    await commandRun.stainlexCore.watchLint(
+    const { stainlexCore } = commandRun;
+    const watch = isFixing
+      ? stainlexCore.watchFixLint.bind(stainlexCore)
+      : stainlexCore.watchLint.bind(stainlexCore);
+    await watch(
       this.toBuildRequest(options, commandRun.startDirectory),
       (outcome) => {
         const exitCode = this.exitCodeService.resolveOutcomeExitCode(outcome);

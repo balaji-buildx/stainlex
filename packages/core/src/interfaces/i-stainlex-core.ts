@@ -36,6 +36,16 @@ export interface IStainlexCore {
   lint(request: IBuildRequest): Promise<IBuildOutcome>;
 
   /**
+   * Runs `lint`, applies the machine-applicable patches of its diagnostics to the config file
+   * (never a spec file, F4 OM-4), and lints again (F42 `lint --fix`).
+   *
+   * @param request - the run's inputs and threshold.
+   * @returns the findings and whether the run failed: the re-lint when the config changed, so a
+   *   fixed finding is not reported and what remains is; otherwise the first run.
+   */
+  fixLint(request: IBuildRequest): Promise<IBuildOutcome>;
+
+  /**
    * Runs the stages up to and including loading the spec, and returns the spec after
    * `openapi.transforms` (F5). Writes nothing.
    *
@@ -80,6 +90,26 @@ export interface IStainlexCore {
    * @throws Error when not even the first watch, before any run, can be opened.
    */
   watchLint(
+    request: IBuildRequest,
+    onOutcome: (outcome: IBuildOutcome) => void,
+    onFault: (error: unknown) => void,
+    signal: AbortSignal,
+  ): Promise<void>;
+
+  /**
+   * `watchLint` where each run is `fixLint` (F42 `lint --watch --fix`): every run fixes the config
+   * and reports the re-lint. A fix writes the config, which the watch sees as one more change; that
+   * run fixes nothing, so it writes nothing and the watch settles.
+   *
+   * @param request - the run's inputs and threshold.
+   * @param onOutcome - receives each run's outcome, failing or not.
+   * @param onFault - receives what a run threw when it was not a deliberate failure, and a watch
+   *   that fails; watching goes on.
+   * @param signal - ends the watch.
+   * @returns once the watch has ended.
+   * @throws Error when not even the first watch, before any run, can be opened.
+   */
+  watchFixLint(
     request: IBuildRequest,
     onOutcome: (outcome: IBuildOutcome) => void,
     onFault: (error: unknown) => void,

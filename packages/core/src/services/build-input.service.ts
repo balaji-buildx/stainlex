@@ -37,6 +37,7 @@ export class BuildInputService {
       outcome,
       inputPaths: [...new Set(run.inputPaths)].sort(),
       areInputPathsComplete: run.areInputPathsComplete,
+      rootDirectory: run.pathScope.rootDirectory,
     };
   }
 }

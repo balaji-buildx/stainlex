@@ -45,10 +45,17 @@ function failUncalled(): never {
  */
 export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   IStainlexCore,
-  'initWorkspace' | 'describeWorkspace' | 'watchLint' | 'runConformance'
+  | 'initWorkspace'
+  | 'describeWorkspace'
+  | 'fixLint'
+  | 'watchLint'
+  | 'watchFixLint'
+  | 'runConformance'
 > = {
   initWorkspace: failUncalled,
   describeWorkspace: failUncalled,
+  fixLint: failUncalled,
   watchLint: failUncalled,
+  watchFixLint: failUncalled,
   runConformance: failUncalled,
 };

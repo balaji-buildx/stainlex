@@ -2,13 +2,19 @@ import { type FSWatcher, readFileSync, type Stats, statSync, watch } from 'node:
 import { availableParallelism } from 'node:os';
 
 import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefacts';
-import { createConfigModule, type IConfigModule, stainlessConfigSchema } from '@stainlex/config';
+import {
+  ConfigFixPatchService,
+  createConfigModule,
+  type IConfigModule,
+  KeyPathService,
+  stainlessConfigSchema,
+} from '@stainlex/config';
 import { createConformanceModule, defaultConformanceDirectories } from '@stainlex/conformance';
 import { createDiagnosticsModule, type IDiagnosticsModule } from '@stainlex/diagnostics';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule } from '@stainlex/sdk-model';
-import { createSourcePositionsModule } from '@stainlex/source-positions';
+import { createSourcePositionsModule, YamlEditService } from '@stainlex/source-positions';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
   createWriterKitModule,
@@ -39,6 +45,7 @@ import { ChildProcessDriverRunner } from './services/child-process.driver-runner
 import { ChildProcessService } from './services/child-process.service.js';
 import { ConformanceRunnerService } from './services/conformance-runner.service.js';
 import { EnvService } from './services/env.service.js';
+import { LintFixService } from './services/lint-fix.service.js';
 import { LintWatchService } from './services/lint-watch.service.js';
 import { NodeFileWatcher } from './services/node.file-watcher.js';
 import { ReadmeBlockCheckService } from './services/readme-block-check.service.js';
@@ -291,42 +298,61 @@ function createBuildService(
 }
 
 /**
- * Binds `workspace init`, `workspace status` and `lint --watch`, with `IFileWatcher` bound to
+ * Binds `workspace init`, `workspace status`, `lint --fix` and `lint --watch`, with `IFileWatcher` bound to
  * `NodeFileWatcher` over Node's `fs.watch` and `fs.statSync`.
  *
  * @param buildService - runs each `lint` the watch starts.
  * @param configModule - discovery and the workspace file writer.
  * @param diagnosticsModule - the collector factory discovery needs.
  * @param workspaceRelativePathService - makes the workspace's and the failures' paths relative.
- * @returns the three pipeline methods.
+ * @returns the five pipeline methods.
  */
 function createWorkspaceAndWatchMethods(
   buildService: BuildService,
   configModule: IConfigModule,
   diagnosticsModule: IDiagnosticsModule,
   workspaceRelativePathService: WorkspaceRelativePathService,
-): Pick<IStainlexCore, 'initWorkspace' | 'describeWorkspace' | 'watchLint'> {
+): Pick<
+  IStainlexCore,
+  'initWorkspace' | 'describeWorkspace' | 'fixLint' | 'watchLint' | 'watchFixLint'
+> {
   const workspaceService = new WorkspaceService(
     configModule,
     diagnosticsModule,
     workspaceRelativePathService,
   );
-  const lintWatchService = new LintWatchService({
-    lint: (request: IBuildRequest): Promise<ILintWithInputs> =>
-      buildService.lintCollectingInputs(request),
-    listCandidatePaths: (request: IBuildRequest): string[] =>
-      configModule.workspaceDiscoveryService.listCandidatePaths(request),
-    fileWatcher: new NodeFileWatcher({
-      watch: (directory, listener): FSWatcher => watch(directory, listener),
-      stat: (path): Stats | undefined => statSync(path, { throwIfNoEntry: false }),
-    }),
-    debounceMs: watchDebounceMs,
+  const lintCollectingInputs = (request: IBuildRequest): Promise<ILintWithInputs> =>
+    buildService.lintCollectingInputs(request);
+  const lintFixService = new LintFixService({
+    lint: lintCollectingInputs,
+    configFixPatchService: new ConfigFixPatchService(new KeyPathService(), new YamlEditService()),
   });
+  const createLintWatchService = (
+    lint: (request: IBuildRequest) => Promise<ILintWithInputs>,
+  ): LintWatchService =>
+    new LintWatchService({
+      lint,
+      listCandidatePaths: (request: IBuildRequest): string[] =>
+        configModule.workspaceDiscoveryService.listCandidatePaths(request),
+      fileWatcher: new NodeFileWatcher({
+        watch: (directory, listener): FSWatcher => watch(directory, listener),
+        stat: (path): Stats | undefined => statSync(path, { throwIfNoEntry: false }),
+      }),
+      debounceMs: watchDebounceMs,
+    });
   return {
     initWorkspace: (request) => workspaceService.initWorkspace(request),
     describeWorkspace: (request) => workspaceService.describeWorkspace(request),
+    fixLint: async (request) => (await lintFixService.lintAndFix(request)).outcome,
     watchLint: (request, onOutcome, onFault, signal) =>
-      lintWatchService.watch(request, onOutcome, onFault, signal),
+      createLintWatchService(lintCollectingInputs).watch(request, onOutcome, onFault, signal),
+    watchFixLint: (request, onOutcome, onFault, signal) =>
+      createLintWatchService((lintRequest) => lintFixService.lintAndFix(lintRequest)).watch(
+        request,
+        onOutcome,
+        onFault,
+        signal,
+      ),
   };
 }
 

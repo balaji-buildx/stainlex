@@ -105,6 +105,14 @@ const invalidPackageName = (text: string): string =>
 const addMisspeltClientSettings = (text: string): string =>
   replaceOnce(text, 'client_settings:', 'client_setings: {}\nclient_settings:');
 
+/** The acme fixture's `readme` section, which the fix spec leaves out so `Config/DefaultApplied` fires. */
+const readmeSection = [
+  'readme:',
+  '  example_requests:',
+  '    default: { type: request, endpoint: post /accounts, params: { name: Jane } }',
+  '',
+].join('\n');
+
 /** The fixture's config unchanged. */
 const keepConfig = (text: string): string => text;
 
@@ -221,10 +229,15 @@ function createWatchedCore(fileWatcher: FakeFileWatcher): IStainlexCore {
 }
 
 /** Starts watching through the real pipeline, with a recorder and the controller that stops it. */
-function startCoreWatch(core: IStainlexCore, request: IBuildRequest): IStartedWatch {
+function startCoreWatch(
+  core: IStainlexCore,
+  request: IBuildRequest,
+  isFixing = false,
+): IStartedWatch {
   const recorder = new OutcomeRecorder();
   const controller = new AbortController();
-  const watching = core.watchLint(request, recorder.onOutcome, recorder.onFault, controller.signal);
+  const watch = isFixing ? core.watchFixLint.bind(core) : core.watchLint.bind(core);
+  const watching = watch(request, recorder.onOutcome, recorder.onFault, controller.signal);
   return { recorder, controller, watching };
 }
 
@@ -297,6 +310,33 @@ describe('watchLint through the composition root', () => {
     expect(fileWatcher.closedCount).toBe(fileWatcher.watchedPathSets.length);
   });
 
+  it('lint --watch --fix fixes the config on the first run and reports the re-lint, then a change that needs no fix writes nothing', async () => {
+    const fileWatcher = new FakeFileWatcher();
+    const request = prepareFixture();
+    const configPath = join(request.startDirectory, 'stainless.yml');
+    writeConfig(request, (text) => replaceOnce(text, readmeSection, ''));
+    const { recorder, controller, watching } = startCoreWatch(
+      createWatchedCore(fileWatcher),
+      request,
+      true,
+    );
+
+    await recorder.waitForReports(1);
+    await flushPromises();
+    expect(codesOf(recorder.outcomes[0])).toEqual(['Endpoint/NotConfigured']);
+    const fixedText = readFileSync(configPath, 'utf8');
+    expect(fixedText).toMatch(/^readme: \{\}$/m);
+
+    await editAndSettle(fileWatcher, request, 'stainless.yml');
+    await recorder.waitForReports(2);
+    expect(codesOf(recorder.outcomes[1])).toEqual(['Endpoint/NotConfigured']);
+    expect(readFileSync(configPath, 'utf8')).toBe(fixedText);
+
+    controller.abort();
+    await watching;
+    expect(recorder.faults).toEqual([]);
+  });
+
   it('a $ref target that is broken from the first run is watched, and its fix starts a run', async () => {
     const fileWatcher = new FakeFileWatcher();
     const request = prepareFixture();
@@ -362,7 +402,7 @@ describe('LintWatchService', () => {
 
   /** A lint run that read every input, watching `inputPaths`. */
   function completeRun(inputPaths: readonly string[]): ILintWithInputs {
-    return { outcome: passingOutcome, inputPaths, areInputPathsComplete: true };
+    return { outcome: passingOutcome, inputPaths, areInputPathsComplete: true, rootDirectory: '/' };
   }
 
   /** The service over a fake lint and watcher, with the fixed candidate paths. */
@@ -536,6 +576,7 @@ describe('LintWatchService', () => {
         outcome: passingOutcome,
         inputPaths: ['/work/stainless.yml'],
         areInputPathsComplete: false,
+        rootDirectory: '/',
       },
       completeRun(['/work/openapi.yml', '/work/stainless.yml']),
     ];
@@ -570,6 +611,7 @@ describe('LintWatchService', () => {
         outcome: passingOutcome,
         inputPaths: [],
         areInputPathsComplete: false,
+        rootDirectory: '/',
       }),
     ];
     const lint = (): Promise<ILintWithInputs> =>
