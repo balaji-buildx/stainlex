@@ -13,3 +13,9 @@ export const gitCommandTimeoutMs = 120_000;
  * characters, and a failure's message is a few lines, so this keeps enough to read either.
  */
 export const gitOutputLimitChars = 20_000;
+
+/**
+ * How many times a fast-forward push is tried before it raises `Repo/PushRejected` (M6 plan,
+ * task 555): the first push, then two more after a fetch and the caller's redo.
+ */
+export const pushAttemptLimit = 3;

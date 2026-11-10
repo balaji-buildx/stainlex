@@ -1,6 +1,6 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 
 import type { IChildProcessOutcome, IProcessRunner } from '@stainlex/writer-kit';
 
@@ -11,10 +11,13 @@ import {
 import {
   gitCommandTimeoutMs,
   gitOutputLimitChars,
+  pushAttemptLimit,
 } from '../constants/git-command-limits.constant.js';
 import { gitIdentityEnvironment } from '../constants/git-identity.constant.js';
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
+import { PushRejectedException } from '../exceptions/push-rejected.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
+import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
 
 /** Set before every subcommand, so a user's or system `core.autocrlf=true` never rewrites bytes. */
 const lineEndingOverride: readonly string[] = ['-c', 'core.autocrlf=false'];
@@ -29,9 +32,14 @@ const noSystemConfigEnvironment: Readonly<Record<string, string>> = { GIT_CONFIG
 /** `git rev-parse --verify --quiet` exits `1`, printing nothing, when the revision does not exist. */
 const revisionMissingExitCode = 1;
 
+/** Printed by `git push` on stderr, in every locale, for a ref the remote refused or turned away. */
+const pushRejectionPattern = /[(?:remote )?rejected]/;
+
 /**
  * Reads a git repository: resolves revisions, finds the breaking-change baseline and writes a
- * revision's tree to a directory. It never writes to the repository itself.
+ * revision's tree to a directory. It writes to the repository only through `commitTree`, `fetch` and
+ * `pushFastForward`, and none of them can rewrite history: a commit is added on top of a branch's
+ * tip and a push is fast-forward only (F37).
  *
  * @remarks
  * - Every command runs through `IProcessRunner`, the one spawn path, never a spawn of its own.
@@ -135,6 +143,102 @@ export class GitRepositoryService {
   }
 
   /**
+   * Fetches a remote's branches into the repository's remote-tracking refs.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param remote - the remote's name.
+   * @returns once the fetch has finished.
+   * @throws GitCommandFailedException when git cannot run or the fetch fails.
+   */
+  async fetch(repositoryPath: string, remote: string): Promise<void> {
+    await this.runSucceeding(repositoryPath, ['fetch', remote], {});
+  }
+
+  /**
+   * Commits a directory's files on top of a local branch without touching the user's checkout.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param branch - the local branch that receives the commit, by name (no `refs/heads/`).
+   * @param treeDirectory - the directory whose files become the branch's whole tree: tracked files
+   *   it lacks are deleted, and a `.git` entry in it is skipped.
+   * @param message - the commit message and its trailers.
+   * @returns the new commit, or `null` when the tree equals the branch's tip and nothing was
+   *   committed.
+   * @throws RevisionNotFoundException when the repository has no such local branch.
+   * @throws GitCommandFailedException when the branch is checked out in any working tree (moving it
+   *   would desync that checkout), or when git cannot run.
+   * @remarks
+   * The commit is made in a scratch `git worktree`, detached at the branch's tip and removed
+   * afterwards (also on failure), so the repository's own index and working tree are never read or
+   * written. The branch ref then moves with `update-ref <ref> <new> <tip>`, which fails when the
+   * branch moved meanwhile instead of overwriting it.
+   */
+  async commitTree(
+    repositoryPath: string,
+    branch: string,
+    treeDirectory: string,
+    message: IGitCommitMessage,
+  ): Promise<string | null> {
+    const branchRef = `refs/heads/${branch}`;
+    const tip = await this.resolveRevision(repositoryPath, branchRef);
+    await this.assertBranchNotCheckedOut(repositoryPath, branchRef);
+    const scratchDirectory = await mkdtemp(join(tmpdir(), 'stainlex-git-worktree-'));
+    try {
+      const addArguments = ['worktree', 'add', '--detach', scratchDirectory, tip];
+      await this.runSucceeding(repositoryPath, addArguments, {});
+      if (!(await this.stageTree(scratchDirectory, treeDirectory))) {
+        return null;
+      }
+      const commit = await this.commitStaged(scratchDirectory, message);
+      await this.runSucceeding(repositoryPath, ['update-ref', branchRef, commit, tip], {});
+      return commit;
+    } finally {
+      await this.runGit(repositoryPath, ['worktree', 'remove', '--force', scratchDirectory], {});
+      await rm(scratchDirectory, { recursive: true, force: true });
+      await this.runGit(repositoryPath, ['worktree', 'prune'], {});
+    }
+  }
+
+  /**
+   * Pushes local branches to a remote, fast-forward only. Never forces.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param remote - the remote's name.
+   * @param branches - local branch names (no `refs/heads/`). The refspec is built here as
+   *   `refs/heads/<b>:refs/heads/<b>` and nothing else is passed: no `--force`,
+   *   `--force-with-lease` or `+` refspec ever (F37).
+   * @param redoStep - the caller's step to redo on a rejection, after the fetch (for example, the
+   *   integration that produced the branches). Without one, the push alone is tried again.
+   * @returns once every branch is pushed; at once when `branches` is empty.
+   * @throws PushRejectedException when the remote rejects all `pushAttemptLimit` attempts.
+   * @throws GitCommandFailedException when git cannot run or the push fails for another reason.
+   */
+  async pushFastForward(
+    repositoryPath: string,
+    remote: string,
+    branches: readonly string[],
+    redoStep?: () => Promise<void>,
+  ): Promise<void> {
+    if (branches.length === 0) {
+      return;
+    }
+    const refspecs = branches.map((branch) => `refs/heads/${branch}:refs/heads/${branch}`);
+    const gitArguments = ['push', remote, ...refspecs];
+    for (let attempt = 1; attempt <= pushAttemptLimit; attempt += 1) {
+      const outcome = await this.runGit(repositoryPath, gitArguments, {});
+      if (!this.isPushRejected(outcome)) {
+        this.assertSucceeded(repositoryPath, gitArguments, outcome);
+        return;
+      }
+      if (attempt < pushAttemptLimit) {
+        await this.fetch(repositoryPath, remote);
+        await redoStep?.();
+      }
+    }
+    throw new PushRejectedException(repositoryPath, remote, branches, pushAttemptLimit);
+  }
+
+  /**
    * Looks a revision up as a commit.
    *
    * @param repositoryPath - the repository's working directory.
@@ -175,6 +279,124 @@ export class GitRepositoryService {
   ): Promise<void> {
     const outcome = await this.runGit(repositoryPath, gitArguments, environment);
     this.assertSucceeded(repositoryPath, gitArguments, outcome);
+  }
+
+  /**
+   * Runs one git command, fails unless it exits `0`, and returns what it printed.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param gitArguments - the subcommand and its arguments.
+   * @returns stdout, trimmed.
+   * @throws GitCommandFailedException when the command does not succeed.
+   */
+  private async readSucceeding(
+    repositoryPath: string,
+    gitArguments: readonly string[],
+  ): Promise<string> {
+    const outcome = await this.runGit(repositoryPath, gitArguments, {});
+    this.assertSucceeded(repositoryPath, gitArguments, outcome);
+    return outcome.stdout.trim();
+  }
+
+  /**
+   * Fails when a branch is checked out in the repository's main or any linked working tree.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param branchRef - the full ref, `refs/heads/<branch>`.
+   * @throws GitCommandFailedException when it is checked out: moving it would desync that checkout.
+   */
+  private async assertBranchNotCheckedOut(
+    repositoryPath: string,
+    branchRef: string,
+  ): Promise<void> {
+    const worktrees = await this.readSucceeding(repositoryPath, [
+      'worktree',
+      'list',
+      '--porcelain',
+    ]);
+    if (worktrees.split(/\r?\n/).includes(`branch ${branchRef}`)) {
+      throw new GitCommandFailedException(
+        repositoryPath,
+        ['update-ref', branchRef],
+        `${branchRef} is checked out in a working tree, and moving it would desync that checkout`,
+      );
+    }
+  }
+
+  /**
+   * Makes a scratch worktree hold exactly the files of a directory.
+   *
+   * @param worktreeDirectory - the scratch worktree.
+   * @param treeDirectory - the directory whose files replace the worktree's.
+   * @returns once the files are copied; a `.git` entry in either is left alone.
+   */
+  private async replaceWorktreeFiles(
+    worktreeDirectory: string,
+    treeDirectory: string,
+  ): Promise<void> {
+    for (const entry of await readdir(worktreeDirectory)) {
+      if (entry !== '.git') {
+        await rm(join(worktreeDirectory, entry), { recursive: true, force: true });
+      }
+    }
+    await cp(treeDirectory, worktreeDirectory, {
+      recursive: true,
+      filter: (source) => basename(source) !== '.git',
+    });
+  }
+
+  /**
+   * Makes a scratch worktree hold exactly the files of a directory, staged.
+   *
+   * @param worktreeDirectory - the scratch worktree.
+   * @param treeDirectory - the directory whose files replace the worktree's.
+   * @returns whether anything differs from the worktree's checked-out commit.
+   */
+  private async stageTree(worktreeDirectory: string, treeDirectory: string): Promise<boolean> {
+    await this.replaceWorktreeFiles(worktreeDirectory, treeDirectory);
+    await this.runSucceeding(worktreeDirectory, ['add', '--all'], {});
+    const stagedFiles = await this.readSucceeding(worktreeDirectory, [
+      'diff',
+      '--cached',
+      '--name-only',
+    ]);
+    return stagedFiles !== '';
+  }
+
+  /**
+   * Commits what is staged in a scratch worktree.
+   *
+   * @param worktreeDirectory - the scratch worktree.
+   * @param message - the message, whose trailers follow its text after a blank line.
+   * @returns the new commit.
+   */
+  private async commitStaged(
+    worktreeDirectory: string,
+    message: IGitCommitMessage,
+  ): Promise<string> {
+    const trailerLines = message.trailers.map((trailer) => `${trailer.key}: ${trailer.value}`);
+    const fullMessage = [message.text, ...(trailerLines.length === 0 ? [] : ['', ...trailerLines])];
+    await this.runSucceeding(
+      worktreeDirectory,
+      ['commit', '--quiet', '-m', fullMessage.join('\n')],
+      {},
+    );
+    return this.resolveRevision(worktreeDirectory, 'HEAD');
+  }
+
+  /**
+   * Tells a push the remote refused from one that failed for another reason.
+   *
+   * @param outcome - how `git push` ended.
+   * @returns whether it ran, failed, and named a rejected ref.
+   */
+  private isPushRejected(outcome: IChildProcessOutcome): boolean {
+    return (
+      outcome.spawnError === null &&
+      !outcome.timedOut &&
+      outcome.exitCode !== 0 &&
+      pushRejectionPattern.test(outcome.stderr)
+    );
   }
 
   /**

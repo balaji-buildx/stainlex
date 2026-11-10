@@ -1,131 +1,23 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 
-import type {
-  IChildProcessOutcome,
-  IChildProcessRequest,
-  IProcessRunner,
-} from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { gitIdentityEnvironment } from '../constants/git-identity.constant.js';
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
+import {
+  commitFiles,
+  createRepository,
+  git,
+  gitExecutable,
+  RecordingProcessRunner,
+} from './git-fixture.spec-support.js';
 import { GitRepositoryService } from './git-repository.service.js';
 
-/**
- * Git by absolute path, so it runs with an environment holding only what each call sets: not even
- * `PATH`. Nothing a git hook exported (`GIT_DIR` under the pre-push `pnpm check`) reaches it, so
- * neither the service nor this spec's own setup can touch stainlex's repository.
- */
-const gitExecutable = join(
-  spawnSync('git', ['--exec-path'], { encoding: 'utf8' }).stdout.trim(),
-  'git',
-);
-
-/**
- * Runs each request with `spawnSync`, records it, and gives the child exactly the request's
- * environment plus `extraEnvironment`: stricter than core's isolation, which keeps `PATH`. Core's
- * `ChildProcessService` is the production runner; repo cannot import core.
- */
-class RecordingProcessRunner implements IProcessRunner {
-  readonly requests: IChildProcessRequest[] = [];
-
-  /**
-   * @param extraEnvironment - variables added to every child, standing in for a user's environment.
-   */
-  constructor(private readonly extraEnvironment: Readonly<Record<string, string>> = {}) {}
-
-  run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
-    this.requests.push(request);
-    const child = spawnSync(request.command, request.args, {
-      cwd: request.cwd,
-      env: { ...request.environment, ...this.extraEnvironment },
-      encoding: 'utf8',
-    });
-    return Promise.resolve({
-      exitCode: child.status,
-      signal: child.signal,
-      timedOut: false,
-      spawnError: child.error?.message ?? null,
-      stdout: child.stdout,
-      stderr: child.stderr,
-      output: child.stdout + child.stderr,
-      outputHead: child.stdout + child.stderr,
-      outputChars: child.stdout.length + child.stderr.length,
-      isOutputCut: false,
-    });
-  }
-}
-
 const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-git-repository-'));
-
-/**
- * Runs one setup git command, isolated, with line endings kept as written.
- *
- * @param cwd - where it runs.
- * @param gitArguments - the subcommand and its arguments.
- * @param environment - variables on top of the fixed identity.
- * @returns what it printed on stdout, trimmed.
- */
-function git(
-  cwd: string,
-  gitArguments: readonly string[],
-  environment: Readonly<Record<string, string>> = {},
-): string {
-  const child = spawnSync(gitExecutable, ['-c', 'core.autocrlf=false', ...gitArguments], {
-    cwd,
-    env: { ...gitIdentityEnvironment, ...environment },
-    encoding: 'utf8',
-  });
-  expect(child.stderr, `git ${gitArguments.join(' ')}`).not.toMatch(/fatal|error/);
-  expect(child.status).toBe(0);
-  return child.stdout.trim();
-}
-
-/**
- * Creates a repository on `branch` with one committed file per entry.
- *
- * @param name - the repository's directory name under the scratch directory.
- * @param branch - its initial branch.
- * @param files - each file's path and content.
- * @returns its path.
- */
-function createRepository(
-  name: string,
-  branch: string,
-  files: ReadonlyArray<[string, string]>,
-): string {
-  const repositoryPath = join(scratchDirectory, name);
-  mkdirSync(repositoryPath);
-  git(repositoryPath, ['init', '--quiet', `--initial-branch=${branch}`]);
-  commitFiles(repositoryPath, files, 'first');
-  return repositoryPath;
-}
-
-/**
- * Writes and commits files.
- *
- * @param repositoryPath - the repository.
- * @param files - each file's path and content.
- * @param message - the commit message.
- * @returns the new commit.
- */
-function commitFiles(
-  repositoryPath: string,
-  files: ReadonlyArray<[string, string]>,
-  message: string,
-): string {
-  for (const [path, content] of files) {
-    mkdirSync(dirname(join(repositoryPath, path)), { recursive: true });
-    writeFileSync(join(repositoryPath, path), content);
-  }
-  git(repositoryPath, ['add', '--all']);
-  git(repositoryPath, ['commit', '--quiet', '-m', message]);
-  return git(repositoryPath, ['rev-parse', 'HEAD']);
-}
 
 describe('GitRepositoryService', () => {
   let repositoryPath: string;
@@ -133,7 +25,9 @@ describe('GitRepositoryService', () => {
   let secondCommit: string;
 
   beforeAll(() => {
-    repositoryPath = createRepository('sdk', 'main', [['src/client.ts', 'export const a = 1;\n']]);
+    repositoryPath = createRepository(scratchDirectory, 'sdk', 'main', [
+      ['src/client.ts', 'export const a = 1;\n'],
+    ]);
     firstCommit = git(repositoryPath, ['rev-parse', 'HEAD']);
     git(repositoryPath, ['tag', '--annotate', 'v1', '-m', 'v1']);
     secondCommit = commitFiles(
@@ -202,7 +96,9 @@ describe('GitRepositoryService', () => {
     const service = new GitRepositoryService(new RecordingProcessRunner(), gitExecutable);
 
     it('takes the breaking-change-baseline tag before a newer release branch', async () => {
-      const taggedPath = createRepository('tagged', 'main', [['README.md', 'a\n']]);
+      const taggedPath = createRepository(scratchDirectory, 'tagged', 'main', [
+        ['README.md', 'a\n'],
+      ]);
       const taggedCommit = git(taggedPath, ['rev-parse', 'HEAD']);
       git(taggedPath, ['tag', 'breaking-change-baseline']);
       commitFiles(taggedPath, [['README.md', 'b\n']], 'second');
@@ -211,7 +107,9 @@ describe('GitRepositoryService', () => {
     });
 
     it('takes the configured local release branch, not main, when there is no tag', async () => {
-      const releasePath = createRepository('release', 'main', [['README.md', 'a\n']]);
+      const releasePath = createRepository(scratchDirectory, 'release', 'main', [
+        ['README.md', 'a\n'],
+      ]);
       git(releasePath, ['switch', '--quiet', '--create', 'release']);
       const releaseCommit = commitFiles(releasePath, [['README.md', 'b\n']], 'release');
 
@@ -219,7 +117,7 @@ describe('GitRepositoryService', () => {
     });
 
     it("takes the local release branch before origin's copy of it", async () => {
-      const bothPath = createRepository('both', 'main', [['README.md', 'a\n']]);
+      const bothPath = createRepository(scratchDirectory, 'both', 'main', [['README.md', 'a\n']]);
       git(bothPath, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
       const localCommit = commitFiles(bothPath, [['README.md', 'b\n']], 'second');
 
@@ -227,7 +125,9 @@ describe('GitRepositoryService', () => {
     });
 
     it("takes origin's release branch when there is no local one, as in a CI checkout", async () => {
-      const ciPath = createRepository('ci', 'pull-request', [['README.md', 'a\n']]);
+      const ciPath = createRepository(scratchDirectory, 'ci', 'pull-request', [
+        ['README.md', 'a\n'],
+      ]);
       const remoteCommit = git(ciPath, ['rev-parse', 'HEAD']);
       git(ciPath, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
       commitFiles(ciPath, [['README.md', 'b\n']], 'second');
@@ -236,7 +136,7 @@ describe('GitRepositoryService', () => {
     });
 
     it('is null with neither the tag nor the release branch, as for a new SDK', async () => {
-      const newPath = createRepository('new', 'trunk', [['README.md', 'a\n']]);
+      const newPath = createRepository(scratchDirectory, 'new', 'trunk', [['README.md', 'a\n']]);
       git(newPath, ['tag', 'v0']);
 
       await expect(service.findBaseline(newPath, 'main')).resolves.toBeNull();
