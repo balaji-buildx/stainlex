@@ -323,4 +323,4 @@ text changed only by losing a number.
 | `response-model-name-uses` | 20 | 22 |
 | `multi-cause-difference` | 0 | 9 |
 
-§7's F7 row loses the 388 OM-12 rows. The per-resource scope is built (F7, 2026-11-11 note).
+§7's F7 row loses the OM-12 rows: 384 on this baseline, against the 388 before Task 493 (493 closed 4). The per-resource scope is built (F7, 2026-11-11 note).

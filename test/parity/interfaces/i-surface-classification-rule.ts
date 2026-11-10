@@ -77,6 +77,13 @@ export interface ISurfaceClassificationRule {
    */
   twinWithoutSegment?: string;
   /**
+   * Holds, in place of the plain `causeRewrites` check, when the two sides are equal once the cause
+   * rewrites are applied and a qualified name is read bare only where it is the same declaration:
+   * the other side reads that name bare, and its qualifier is the row's own namespace or one of
+   * its ancestors (review I2). A name both sides qualify must be qualified alike.
+   */
+  isPathReadingScoped?: boolean;
+  /**
    * Holds when the reference reuses a type in place of the row's container (the container, its
    * segment removed, is what a reuse rule's row reads where the reference reads the reused type),
    * and the reused type's member of the same name is a row this same rule classes, with the same

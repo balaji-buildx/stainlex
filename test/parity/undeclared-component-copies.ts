@@ -1,3 +1,5 @@
+import { compareOrdinal } from '@stainlex/surface';
+
 import { SurfaceDifferenceAspect } from './enums/surface-difference-aspect.enum.js';
 import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';
 import type { IUndeclaredComponentCopies } from './interfaces/i-undeclared-component-copies.js';
@@ -9,8 +11,8 @@ const pairedName = '§';
 const typeNamePattern = /[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/g;
 
 /**
- * A union of two or more named types or paired names. A keyword member (`string`, `null`) is
- * lower-case, so it never joins one.
+ * A union of two or more named types or paired names, compared as a set of members. A keyword member
+ * (`string`, `null`) is lower-case, so it never joins one.
  */
 const namedUnionPattern = /(?:§|[A-Z][\w$]*)(?: \| (?:§|[A-Z][\w$]*))+/g;
 
@@ -25,25 +27,42 @@ function readLastSegment(name: string): string {
 }
 
 /**
- * Writes a type text with each paired name as {@link pairedName}, every other name by its last
- * segment (each side reads a shared name by its own path), and each named union that holds a paired
- * name as one paired name: the real config names such a union once (`ToolUnion`), where the
- * derived config's SDK lists its members inline.
+ * Writes a type text with each paired name as {@link pairedName} and every other name by its last
+ * segment (each side reads a shared name by its own path), and lists each named union's members in
+ * ordinal order, so two sides that list the same members in another order compare equal.
  *
  * @param text - one side's type text.
- * @param isPaired - whether a name is paired.
+ * @param toName - what a name becomes: the paired name, or its last segment.
  * @returns the text the two sides are compared by.
  */
-function toPairedText(text: string, isPaired: (name: string) => boolean): string {
+function toPairedText(text: string, toName: (name: string) => string): string {
   return text
-    .replace(typeNamePattern, (name) => (isPaired(name) ? pairedName : readLastSegment(name)))
-    .replace(namedUnionPattern, (union) => (union.includes(pairedName) ? pairedName : union));
+    .replace(typeNamePattern, toName)
+    .replace(namedUnionPattern, (union) => union.split(' | ').sort(compareOrdinal).join(' | '));
+}
+
+/**
+ * Writes each named union of a paired text that holds a paired name as that one paired name: the
+ * real config may name such a union once (`ToolUnion`), where the derived config's SDK lists its
+ * members inline. It is compared only with the other side as written, so the other side must read
+ * one paired name at that place.
+ *
+ * @param pairedText - a text from {@link toPairedText}.
+ * @returns the text with each such union collapsed.
+ */
+function collapsePairedUnions(pairedText: string): string {
+  return pairedText.replace(namedUnionPattern, (union) =>
+    union.split(' | ').includes(pairedName) ? pairedName : union,
+  );
 }
 
 /**
  * Lists the copies a holder member's generated text names, when the two texts differ by them
  * alone: the generated side names an inline copy (a generated-only export) wherever the reference
- * names a type only the real config declares, an `api.md` name no spec component names.
+ * names a type only the real config declares, an `api.md` name no spec component names. A copy named
+ * as such a type that the reference also reads pairs with that name. Every other member must match one for one, in
+ * any order; only a union the reference names once as a config-only type may stand for the whole
+ * generated union (review I1).
  *
  * @param holder - a member row with both sides.
  * @param copyPaths - the generated-only export paths.
@@ -61,12 +80,23 @@ function listHeldCopies(
   }
   const generatedNames = [...generated.matchAll(typeNamePattern)].map(([name]) => name);
   const copies = generatedNames.filter((name) => copyPaths.has(name));
-  const sharedNames = new Set(generatedNames.map(readLastSegment));
-  const isConfigOnly = (name: string): boolean =>
-    namesWithoutComponent.has(readLastSegment(name)) && !sharedNames.has(readLastSegment(name));
+  const generatedLastNames = new Set(generatedNames.map(readLastSegment));
+  const referenceLastNames = new Set(
+    [...reference.matchAll(typeNamePattern)].map(([name]) => readLastSegment(name)),
+  );
+  const isConfigOnly = (name: string): boolean => namesWithoutComponent.has(readLastSegment(name));
+  const toGeneratedName = (name: string): string =>
+    copyPaths.has(name) && !(isConfigOnly(name) && referenceLastNames.has(readLastSegment(name)))
+      ? pairedName
+      : readLastSegment(name);
+  const toReferenceName = (name: string): string =>
+    isConfigOnly(name) && !generatedLastNames.has(readLastSegment(name))
+      ? pairedName
+      : readLastSegment(name);
+  const generatedText = toPairedText(generated, toGeneratedName);
+  const referenceText = toPairedText(reference, toReferenceName);
   const isAligned =
-    toPairedText(generated, (name) => copyPaths.has(name)) ===
-    toPairedText(reference, isConfigOnly);
+    generatedText === referenceText || collapsePairedUnions(generatedText) === referenceText;
   return copies.length > 0 && isAligned ? copies : [];
 }
 

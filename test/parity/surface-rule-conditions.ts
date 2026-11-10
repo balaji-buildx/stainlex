@@ -36,6 +36,17 @@ export function toRowKey(symbol: string, aspect: string): string {
 }
 
 /**
+ * Removes a namespace segment from a symbol or a type text: `Anthropic.Beta.X` becomes `Anthropic.X`.
+ *
+ * @param text - the symbol or text, or `null`.
+ * @param segment - the segment (`Beta`).
+ * @returns the text without the segment, or `null`.
+ */
+function removeSegment(text: string | null, segment: string): string | null {
+  return text?.replaceAll(`.${segment}.`, '.') ?? null;
+}
+
+/**
  * Says whether a row is classed like its twin: the same symbol with a namespace segment removed
  * (`Anthropic.Beta.X` and `Anthropic.X`) is a row of the same aspect that the given rule classes,
  * and the two rows' values are equal once the segment is removed from this row's.
@@ -52,15 +63,13 @@ export function isClassedLikeTwin(
   ruleId: string,
   classedRows: ReadonlyMap<string, IClassifiedSurfaceDifference>,
 ): boolean {
-  const removeSegment = (text: string | null): string | null =>
-    text?.replaceAll(`.${segment}.`, '.') ?? null;
-  const twinSymbol = removeSegment(difference.symbol) ?? difference.symbol;
+  const twinSymbol = removeSegment(difference.symbol, segment) ?? difference.symbol;
   const twin = classedRows.get(toRowKey(twinSymbol, difference.aspect));
   return (
     twinSymbol !== difference.symbol &&
     twin?.ruleId === ruleId &&
-    twin.reference === removeSegment(difference.reference) &&
-    twin.generated === removeSegment(difference.generated)
+    twin.reference === removeSegment(difference.reference, segment) &&
+    twin.generated === removeSegment(difference.generated, segment)
   );
 }
 
@@ -69,7 +78,8 @@ export function isClassedLikeTwin(
  * place of the row's container (ruling ON-32): with the segment removed, the container is what a
  * reuse rule's row reads on the generated side, that row's reference reads the reused type, and
  * the reused type's member of the same name is a row the given rule classes, with the same values
- * once the segment is removed from this row's.
+ * once the segment is removed from this row's. A row whose container holds no such segment has no
+ * reuse twin.
  *
  * @param difference - the member row.
  * @param reuse - the reuse rule and the segment to remove.
@@ -83,23 +93,100 @@ export function isClassedLikeReusedTypeMember(
   ruleId: string,
   classedRows: ReadonlyMap<string, IClassifiedSurfaceDifference>,
 ): boolean {
-  const removeSegment = (text: string | null): string | null =>
-    text?.replaceAll(`.${reuse.segment}.`, '.') ?? null;
   const [container = '', member] = difference.symbol.split('#');
-  const reusingRow = [...classedRows.values()].find(
-    (row) =>
-      row.ruleId === reuse.reuseRuleId &&
-      row.aspect === SurfaceDifferenceAspect.memberType &&
-      row.generated === removeSegment(container),
-  );
+  const twinContainer = removeSegment(container, reuse.segment);
+  const reusingRow =
+    twinContainer === container
+      ? undefined
+      : [...classedRows.values()].find(
+          (row) =>
+            row.ruleId === reuse.reuseRuleId &&
+            row.aspect === SurfaceDifferenceAspect.memberType &&
+            row.generated === twinContainer,
+        );
   const counterpart =
     reusingRow?.reference === null || reusingRow === undefined || member === undefined
       ? undefined
       : classedRows.get(toRowKey(`${reusingRow.reference}#${member}`, difference.aspect));
   return (
     counterpart?.ruleId === ruleId &&
-    counterpart.reference === removeSegment(difference.reference) &&
-    counterpart.generated === removeSegment(difference.generated)
+    counterpart.reference === removeSegment(difference.reference, reuse.segment) &&
+    counterpart.generated === removeSegment(difference.generated, reuse.segment)
+  );
+}
+
+/** A type name, maybe qualified by its namespace path (`Anthropic.Beta.Messages.BatchDeleteResponse`). */
+const qualifiedNamePattern = /[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/g;
+
+/**
+ * Says whether a qualifier is a row's own namespace or one of its ancestors, the client namespace
+ * left out: `Anthropic.Beta` and `Anthropic.Beta.Messages` for `Anthropic.Beta.Messages#create`
+ * and for the resource method `beta.messages.create`, whose path is read case-insensitively.
+ *
+ * @param qualifier - the qualified name's path without the name.
+ * @param symbol - the row's symbol.
+ * @returns `true` when the qualifier is in the row's scope.
+ */
+function isInRowScope(qualifier: string, symbol: string): boolean {
+  const isExportPath = /^[A-Z]/.test(symbol);
+  const scopePath = isExportPath
+    ? (symbol.split('#')[0] ?? symbol).split('.').slice(1)
+    : symbol.split('.');
+  const toKey = (segment: string): string => (isExportPath ? segment : segment.toLowerCase());
+  return qualifier
+    .split('.')
+    .slice(1)
+    .every(
+      (segment, index) =>
+        scopePath[index] !== undefined && toKey(segment) === toKey(scopePath[index] ?? ''),
+    );
+}
+
+/**
+ * Reads each qualified name of a text bare where it is the same declaration as the other side's
+ * bare name: the other text reads the name bare, and the qualifier is in the row's scope.
+ *
+ * @param text - one side's text.
+ * @param otherText - the other side's text.
+ * @param symbol - the row's symbol.
+ * @returns the text, those names read bare.
+ */
+function readPathsInScope(text: string, otherText: string, symbol: string): string {
+  const otherBareNames = new Set(
+    [...otherText.matchAll(qualifiedNamePattern)]
+      .map(([name]) => name)
+      .filter((name) => !name.includes('.')),
+  );
+  return text.replace(qualifiedNamePattern, (name) => {
+    const lastDot = name.lastIndexOf('.');
+    const bareName = name.slice(lastDot + 1);
+    const isSameDeclaration =
+      lastDot > 0 && otherBareNames.has(bareName) && isInRowScope(name.slice(0, lastDot), symbol);
+    return isSameDeclaration ? bareName : name;
+  });
+}
+
+/**
+ * Says whether a difference is wholly its cause with path reading scoped (review I2): both sides
+ * have a value, and once the cause's rewrites are applied, the two are equal with each qualified
+ * name read bare only where it is the same declaration as the other side's bare name.
+ *
+ * @param difference - the difference.
+ * @param rewrites - the rewrites that remove the cause's other parts.
+ * @returns `true` when nothing but the cause differs.
+ */
+export function isSameOnceRewrittenInScope(
+  difference: ISurfaceDifference,
+  rewrites: readonly ISurfaceTextRewrite[],
+): boolean {
+  if (difference.reference === null || difference.generated === null) {
+    return false;
+  }
+  const reference = rewrite(difference.reference, rewrites);
+  const generated = rewrite(difference.generated, rewrites);
+  return (
+    readPathsInScope(reference, generated, difference.symbol) ===
+    readPathsInScope(generated, reference, difference.symbol)
   );
 }
 

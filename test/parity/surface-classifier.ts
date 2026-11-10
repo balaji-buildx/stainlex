@@ -11,6 +11,7 @@ import {
   isClassedLikeReusedTypeMember,
   isClassedLikeTwin,
   isSameOnceRewritten,
+  isSameOnceRewrittenInScope,
   toRowKey,
 } from './surface-rule-conditions.ts';
 import {
@@ -122,8 +123,12 @@ function evaluateConditions(
       holds: (): boolean => isNameOnlyTheRealConfigGives(difference, context),
     },
     {
-      isGiven: rule.causeRewrites !== undefined,
+      isGiven: rule.causeRewrites !== undefined && rule.isPathReadingScoped !== true,
       holds: (): boolean => isSameOnceRewritten(difference, rule.causeRewrites ?? []),
+    },
+    {
+      isGiven: rule.isPathReadingScoped === true,
+      holds: (): boolean => isSameOnceRewrittenInScope(difference, rule.causeRewrites ?? []),
     },
     {
       isGiven: rule.hasEqualVariantCount === true,
@@ -208,8 +213,9 @@ function isMatchedBy(
  * @param context - the name sets the `api.md` condition reads.
  * @returns the rows, each with its rule and class, or with `null` for both when no rule matches.
  * @remarks
- * Two passes: the first classes every row with no twin condition holding, and a twin condition of
- * the second reads the twin's class from the first, so a row never depends on its own class.
+ * Passes repeat until no row's class changes: the first classes every row with no twin condition
+ * holding, and each later pass reads a twin's class from the pass before, so a row borrows its
+ * twin's final class and never its own (review M1). The passes are bounded by the rule count.
  */
 export function classifySurfaceDifferences(
   differences: readonly ISurfaceDifference[],
@@ -229,6 +235,14 @@ export function classifySurfaceDifferences(
         differenceClass: rule?.differenceClass ?? null,
       };
     });
-  const firstPass = classify(new Map());
-  return classify(new Map(firstPass.map((row) => [toRowKey(row.symbol, row.aspect), row])));
+  let classed = classify(new Map());
+  for (let pass = 1; pass <= rules.length; pass += 1) {
+    const next = classify(new Map(classed.map((row) => [toRowKey(row.symbol, row.aspect), row])));
+    const isSettled = next.every((row, index) => row.ruleId === classed[index]?.ruleId);
+    classed = next;
+    if (isSettled) {
+      break;
+    }
+  }
+  return classed;
 }

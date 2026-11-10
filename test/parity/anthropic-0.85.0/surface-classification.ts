@@ -472,7 +472,7 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'multi-cause-difference',
     differenceClass: SurfaceDifferenceClass.configInput,
     reason:
-      'A method signature whose every difference is one of three config-input causes, each rewritten on its own, or a member type whose only difference is the first of them: the reference reads a shared name by its namespace path (Anthropic.Beta.MessageCountTokensParams), the derived config gives no stream event model (Stream<RawMessageStreamEvent> against Stream<Message>, config-reference-resources; Task 223b), or the method returns a response only the real config names (MessageTokensCount, DeletedMessageBatch; api-md-name-without-component). A signature with any other difference stays a fix. For example beta.messages.batches.delete: APIPromise<BetaDeletedMessageBatch> against APIPromise<Anthropic.Beta.Messages.BatchDeleteResponse>, and Anthropic.Beta.Messages.BatchCreateParams.Request#params: Params against Anthropic.Beta.Messages.BatchCreateParams.Request.Params. measured on 2026-11-11 (Task 492, rulings ON-28 and ON-30).',
+      'A method signature whose every difference is one of three config-input causes, each rewritten on its own, or a member type whose only difference is the first of them: the reference reads a shared name by its namespace path (Anthropic.Beta.MessageCountTokensParams; only where the qualified name is the same declaration as the bare name on the other side: its qualifier is the namespace of the row or an ancestor of it, review I2), the derived config gives no stream event model (Stream<RawMessageStreamEvent> against Stream<Message>, config-reference-resources; Task 223b), or the method returns a response only the real config names (MessageTokensCount, DeletedMessageBatch; api-md-name-without-component). A signature with any other difference stays a fix. For example beta.messages.batches.delete: APIPromise<BetaDeletedMessageBatch> against APIPromise<Anthropic.Beta.Messages.BatchDeleteResponse>, and Anthropic.Beta.Messages.BatchCreateParams.Request#params: Params against Anthropic.Beta.Messages.BatchCreateParams.Request.Params. measured on 2026-11-11 (Task 492, rulings ON-28 and ON-30).',
     owner: 'the real Stainless config (phase 2, stainlex adopt)',
     alternatives: [
       {
@@ -480,9 +480,10 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
           SurfaceDifferenceAspect.resourceSignatures,
           SurfaceDifferenceAspect.memberSignatures,
         ],
-        causeRewrites: [pathReading, streamEventModel, ...configResponseNames],
+        causeRewrites: [streamEventModel, ...configResponseNames],
+        isPathReadingScoped: true,
       },
-      { aspects: [SurfaceDifferenceAspect.memberType], causeRewrites: [pathReading] },
+      { aspects: [SurfaceDifferenceAspect.memberType], isPathReadingScoped: true },
     ],
   },
   {

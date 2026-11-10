@@ -578,3 +578,38 @@ describe('the Anthropic 0.85.0 classification rules of Task 492 (ruling ON-32)',
     ).toBe('resource-type-naming');
   });
 });
+
+describe('the Anthropic 0.85.0 classification rules of Task 492 (review I2)', () => {
+  it('read a qualified name bare only where it is the same declaration as the bare name on the other side', () => {
+    expect(
+      classify(
+        toRow(
+          'Anthropic.Beta.Messages#retrieve',
+          memberSignatures,
+          '(string, ?RequestOptions) => APIPromise<Anthropic.Beta.Messages.X>',
+          '(string, ?RequestOptions) => APIPromise<Anthropic.Messages.X>',
+        ),
+      ),
+    ).not.toBe('multi-cause-difference');
+    expect(
+      classify(
+        toRow(
+          'Anthropic.Beta.Messages#retrieve',
+          memberSignatures,
+          '(string, ?RequestOptions) => APIPromise<X>',
+          '(string, ?RequestOptions) => APIPromise<Anthropic.Messages.X>',
+        ),
+      ),
+    ).not.toBe('multi-cause-difference');
+    expect(
+      classify(
+        toRow(
+          'Anthropic.Beta.Messages#retrieve',
+          memberSignatures,
+          '(string, ?RequestOptions) => APIPromise<X>',
+          '(string, ?RequestOptions) => APIPromise<Anthropic.Beta.Messages.X>',
+        ),
+      ),
+    ).toBe('multi-cause-difference');
+  });
+});
