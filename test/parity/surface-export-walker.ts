@@ -222,10 +222,15 @@ export class ExportWalker {
 
 /**
  * Builds the function that names a type reference in type text. A reference resolves to the
- * declaration it names; that declaration reads as its declared name when no other exported
- * declaration shares the name, and as its first export path otherwise, so `Beta.Messages`'s and
+ * declaration it names. That declaration reads as its declared name, or, when no path exports it
+ * under that name (a renaming alias of an unexported declaration), as the last name of its first
+ * export path; and as its whole first export path when another exported declaration reads the same, so `Beta.Messages`'s and
  * `Messages`'s same-named params types never read alike. A reference to nothing exported reads as
  * its last name.
+ *
+ * The name, not always the path, is what an unshared name reads as, because a type the
+ * compiler printed (the source wrote none) can only read as its last name: always writing the path
+ * would make an annotated and an inferred copy of one type differ.
  *
  * @param checker - the program's type checker.
  * @param walked - every export of the SDK.
@@ -235,23 +240,58 @@ export function createReferenceNamer(
   checker: ts.TypeChecker,
   walked: readonly IWalkedExport[],
 ): (name: ts.EntityName | ts.Expression) => string {
+  const firstPaths = indexFirstPaths(walked);
+  const shownNames = chooseShownNames(walked, firstPaths);
+  const sharedNameCounts = new Map<string, number>();
+  for (const shownName of shownNames.values()) {
+    sharedNameCounts.set(shownName, (sharedNameCounts.get(shownName) ?? 0) + 1);
+  }
+  return (name) => {
+    const symbol = checker.getSymbolAtLocation(name);
+    const target = symbol === undefined ? undefined : resolveSurfaceSymbol(checker, symbol);
+    const entry = target === undefined ? undefined : firstPaths.get(target);
+    const shownName = target === undefined ? undefined : shownNames.get(target);
+    if (entry === undefined || shownName === undefined) {
+      return writeLastName(name);
+    }
+    return (sharedNameCounts.get(shownName) ?? 0) > 1 ? entry.path : shownName;
+  };
+}
+
+/**
+ * Indexes each exported declaration by its first export path in sorted order.
+ *
+ * @param walked - every export of the SDK.
+ * @returns the first export of each declaration.
+ */
+function indexFirstPaths(walked: readonly IWalkedExport[]): Map<ts.Symbol, IWalkedExport> {
   const firstPaths = new Map<ts.Symbol, IWalkedExport>();
   for (const entry of [...walked].sort((left, right) => compareOrdinal(left.path, right.path))) {
     if (!firstPaths.has(entry.target)) {
       firstPaths.set(entry.target, entry);
     }
   }
-  const sharedNameCounts = new Map<string, number>();
-  for (const entry of firstPaths.values()) {
-    sharedNameCounts.set(entry.declaredName, (sharedNameCounts.get(entry.declaredName) ?? 0) + 1);
+  return firstPaths;
+}
+
+/**
+ * Chooses the name each exported declaration reads as (see {@link createReferenceNamer}).
+ *
+ * @param walked - every export of the SDK.
+ * @param firstPaths - each declaration's first export.
+ * @returns each declaration's name.
+ */
+function chooseShownNames(
+  walked: readonly IWalkedExport[],
+  firstPaths: ReadonlyMap<ts.Symbol, IWalkedExport>,
+): Map<ts.Symbol, string> {
+  const lastNameOf = (path: string): string => path.split('.').pop() ?? path;
+  const shownNames = new Map<ts.Symbol, string>();
+  for (const [target, entry] of firstPaths) {
+    const isExportedAsDeclared = walked.some(
+      (other) => other.target === target && lastNameOf(other.path) === entry.declaredName,
+    );
+    shownNames.set(target, isExportedAsDeclared ? entry.declaredName : lastNameOf(entry.path));
   }
-  return (name) => {
-    const symbol = checker.getSymbolAtLocation(name);
-    const entry =
-      symbol === undefined ? undefined : firstPaths.get(resolveSurfaceSymbol(checker, symbol));
-    if (entry === undefined) {
-      return writeLastName(name);
-    }
-    return (sharedNameCounts.get(entry.declaredName) ?? 0) > 1 ? entry.path : entry.declaredName;
-  };
+  return shownNames;
 }
