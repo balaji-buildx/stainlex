@@ -126,4 +126,27 @@ describe('ChildProcessDriverRunner', () => {
     expect(requests[0]?.command).toBe(executable);
     expect(requests[0]?.args.slice(0, 3)).toEqual([request.command.command, '--first', 'second']);
   });
+
+  it('the runner puts Deno before the script as `run --allow-all`, because a bare script has no read access', async () => {
+    const requests: IChildProcessRequest[] = [];
+    class RecordingChildProcessService extends ChildProcessService {
+      override run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
+        requests.push(request);
+        return super.run(request);
+      }
+    }
+    const request = prepareRun('deno-runtime', reportingDriverScript);
+    const executable = join(request.directory, 'deno.exe');
+
+    await new ChildProcessDriverRunner(
+      new RecordingChildProcessService(new EnvService(), 1_000),
+    ).run({ ...request, executable });
+
+    expect(requests[0]?.args.slice(0, 4)).toEqual([
+      'run',
+      '--allow-all',
+      request.command.command,
+      '--first',
+    ]);
+  });
 });

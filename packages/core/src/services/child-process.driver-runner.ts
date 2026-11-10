@@ -9,6 +9,7 @@ import {
   runsDirectoryName,
 } from '@stainlex/conformance';
 
+import { resolveRuntimeLaunchArguments } from '../constants/runtime-launch-arguments.constant.js';
 import type { ChildProcessService } from './child-process.service.js';
 
 /**
@@ -22,8 +23,9 @@ const driverOutputLimitChars = 2000;
  * (F20, D70).
  *
  * @remarks
- * - Per run, it writes `<directory>/runs/<runKey>/input.json`, then runs `request.executable` with the
- *   driver's script, its arguments, and the input and report paths, in the fixture root.
+ * - Per run, it writes `<directory>/runs/<runKey>/input.json`, then runs `request.executable` with its
+ *   launch arguments (Deno's `run --allow-all`; none for Node and Bun), the driver's
+ *   script, its arguments, and the input and report paths, in the fixture root.
  * - The child is isolated: its environment is the scenario's `client.env` plus only what Node needs
  *   to start (D70 layer 4), so no proxy or `NODE_OPTIONS` of stainlex's reaches it.
  * - It is no third spawn path: the run goes through `ChildProcessService.run()`, so `stop` and `kill`
@@ -49,7 +51,13 @@ export class ChildProcessDriverRunner implements IDriverRunner {
     const { command } = request;
     const outcome = await this.childProcessService.run({
       command: request.executable,
-      args: [command.command, ...command.args, inputPath, reportPath],
+      args: [
+        ...resolveRuntimeLaunchArguments(request.executable),
+        command.command,
+        ...command.args,
+        inputPath,
+        reportPath,
+      ],
       cwd: request.directory,
       environment: request.environment,
       timeoutMs: request.timeoutMs,

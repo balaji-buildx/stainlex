@@ -9,7 +9,7 @@ stainless_keys: [targets.typescript, targets.typescript.package_name, targets.ty
 open_in_later_phase:
   - criterion: Acceptance 1, the F20 suite on Node 20, Node 22, Deno and Bun (the Node 20 and Deno part)
     owner: phase 2
-    reason: the floor moved from Node 18 to Node 20 at the phase 1 sign-off (D96) and no Node 20 run is recorded yet; Node 20 has the global File but not the global WebSocket the two browser WebSocket scenarios use; the Deno run fails at driver module resolution (0 of 120); CI run 4, D72
+    reason: Node 20 runs 118 of 120 and Deno 119 of 120 (2026-11-10, M5c task 499; the Deno driver now starts: it was a missing permission, not module resolution). The gaps are the two browser WebSocket scenarios on Node 20 (no global WebSocket before Node 22) and `f14-websocket-browser-reconnect` on Deno (cause not found, UNCONFIRMED); Bun was not installed locally and is recorded only from CI run 4 (120 of 120); D72, D96
   - criterion: Acceptance 4, output parity against the last Stainless build of a migrated SDK
     owner: phase 2
     reason: it needs a migrated SDK and stainlex adopt (F46); re-owned by D86

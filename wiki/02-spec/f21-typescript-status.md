@@ -293,3 +293,17 @@ This is a **type-only break for an SDK generated at M2 when it is regenerated**:
 - **Acceptance 2, 3, 5 and 6 are met:** `f21-acceptance-2`; the six checklist rows and `surface.check-2-diff` (task 223d); `m2-typescript-target`; `client/f21-acceptance-6`.
 - **Acceptance 4** is re-owned to phase 2 with `stainlex adopt` (F46), D86.
 - **Page status.** Acceptance 1 is not met on two of its four runtimes and acceptance 4 is phase 2, so the page stays `in-progress` and lists both under `open_in_later_phase`, with `options.enable_treeshaking` (accepted, no writer; owned by phase 2, settled by D96) and NDJSON request bodies (D86). The deprecated-parameter form (OD-69) is built: the params type tags a deprecated parameter `@deprecated` (task 115); how Stainless marks it stays UNCONFIRMED.
+
+**Status note, 2026-11-10 (M5c task 499, local run on Windows; [D72](../06-decisions/decision-log-phase-1-m2.md), D96): the runtime matrix after the Deno fix; `in-progress`.** `m2-typescript-target` `f21-acceptance-1` ran 120 scenarios per runtime:
+
+| Runtime | Passed | Failed | Cause |
+|---|---|---|---|
+| Node 24.22.2 | 120 | 0 | none |
+| Node 22.23.4 | 120 | 0 | none |
+| Node 20.19.5 | 118 | 2 | `f14-websocket-browser-exchange` and `-reconnect`: Node 20 has no global `WebSocket` (added in Node 22), so no connection is recorded. The global `File` exists, so every upload scenario passes. Expected at the D96 floor |
+| Deno 2.9.8 | 119 | 1 | `f14-websocket-browser-reconnect`: one request recorded of two, `closeCode` 0 and `reconnects` 0. Deterministic over three solo reruns; cause not found, UNCONFIRMED |
+| Bun | not run | not run | gap: not installed locally; CI run 4 recorded Bun 1.4.4 at 120 of 120 |
+| Node 18 | not run | not run | documented gap: no global `File` or `WebSocket`, 8 scenarios (CI run 4: 112 of 120); outside the D96 floor |
+
+- **The Deno failure was never module resolution.** Run solo, a bare `deno driver.js` has no permissions, so the driver's first `require("./call-runner")` is refused with `NotCapable` (read access) from inside `Module._resolveFilename`, which CI's capped output tail showed as a resolution failure. The core driver runner now starts Deno as `deno run --allow-all <script>` (`resolveRuntimeLaunchArguments`); Node and Bun are unchanged. Specs: `runtime-launch-arguments.constant.spec.ts` and `child-process.driver-runner.spec.ts`.
+- **Page status.** Acceptance 1's open part is now the Node 20 `WebSocket` pair (a runtime fact below the Node 22 line), the Deno reconnect scenario, and a Bun confirmation on the Node 20 floor; the entry under `open_in_later_phase` says so.
