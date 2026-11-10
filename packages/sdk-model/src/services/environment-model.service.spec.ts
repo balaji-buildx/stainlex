@@ -92,7 +92,11 @@ async function buildEnvironments(lines: readonly string[]): Promise<IBuiltEnviro
     spec: await loadSpec(),
     collector,
     reportedSchemaFindings: new Set(),
-    querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
+    querySettings: {
+      arrayFormat: ArrayFormat.comma,
+      nestedFormat: NestedFormat.brackets,
+      targetDefaults: [],
+    },
     clientAuthHeaderNamesByEndpoint: new Map(),
     configDocument,
     config,

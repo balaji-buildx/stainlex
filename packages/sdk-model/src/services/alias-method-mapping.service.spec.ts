@@ -73,7 +73,11 @@ async function loadFixture(): Promise<IFixtureBuild> {
   }
   const context: ISdkModelBuildContext = {
     spec,
-    querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
+    querySettings: {
+      arrayFormat: ArrayFormat.comma,
+      nestedFormat: NestedFormat.brackets,
+      targetDefaults: [],
+    },
     clientAuthHeaderNamesByEndpoint: new Map(),
     configDocument,
     config,

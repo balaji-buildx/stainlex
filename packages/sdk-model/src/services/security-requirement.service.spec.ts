@@ -154,7 +154,11 @@ async function buildClient(
       leftOutEndpointKeys: new Set<string>(),
       endpointsByKey: new Map(),
       specMethodDeclarations: [],
-      querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
+      querySettings: {
+        arrayFormat: ArrayFormat.comma,
+        nestedFormat: NestedFormat.brackets,
+        targetDefaults: [],
+      },
       clientAuthHeaderNamesByEndpoint: new Map(),
     },
     [],

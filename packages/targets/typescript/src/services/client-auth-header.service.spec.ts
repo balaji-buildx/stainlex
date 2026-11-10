@@ -147,10 +147,16 @@ function buildModel(
       exampleTypes: [],
     },
     paginationSchemes: [],
-    querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
+    querySettings: {
+      arrayFormat: ArrayFormat.comma,
+      nestedFormat: NestedFormat.brackets,
+      targetDefaults: [],
+    },
     multipartSettings: { arrayFormat: ArrayFormat.brackets },
     streamingHandlers: [],
     testSettings: { isMockTestDisabled: false },
+    pythonTarget: null,
+    goTarget: null,
   };
 }
 

@@ -126,7 +126,11 @@ async function loadContext(
     keyOrder: new ConfigKeyOrderService(keyPathService).index(configDocument.positions),
     endpointsByKey: new Map(),
     specMethodDeclarations: [],
-    querySettings: { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
+    querySettings: {
+      arrayFormat: ArrayFormat.comma,
+      nestedFormat: NestedFormat.brackets,
+      targetDefaults: [],
+    },
     clientAuthHeaderNamesByEndpoint: new Map(),
     declaredModelNames: new Set(),
     claimedTypeNames: new Set(),

@@ -401,7 +401,7 @@ describe('the query template, runtime/src/internal/utils/query.ts (task 48, ruli
     const other = { path: 'src/internal/utils/sleep.ts', content: '/* @stainlex-slot x */ 1' };
 
     const [query, untouched] = service.fillQueryFormat(
-      { arrayFormat: ArrayFormat.repeat, nestedFormat: NestedFormat.dots },
+      { arrayFormat: ArrayFormat.repeat, nestedFormat: NestedFormat.dots, targetDefaults: [] },
       [template, other],
     );
 
@@ -414,7 +414,7 @@ describe('the query template, runtime/src/internal/utils/query.ts (task 48, ruli
     const template = await readQueryTemplate();
 
     const [query] = service.fillQueryFormat(
-      { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets },
+      { arrayFormat: ArrayFormat.comma, nestedFormat: NestedFormat.brackets, targetDefaults: [] },
       [template],
     );
 
@@ -424,7 +424,7 @@ describe('the query template, runtime/src/internal/utils/query.ts (task 48, ruli
     let fault: unknown;
     try {
       service.fillQueryFormat(
-        { arrayFormat: ArrayFormat.repeat, nestedFormat: NestedFormat.dots },
+        { arrayFormat: ArrayFormat.repeat, nestedFormat: NestedFormat.dots, targetDefaults: [] },
         [{ path: 'src/internal/utils/sleep.ts', content: '' }],
       );
     } catch (error) {
