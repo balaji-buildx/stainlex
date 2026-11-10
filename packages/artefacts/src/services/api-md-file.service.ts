@@ -1,4 +1,4 @@
-import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
+import { findDeclaredResponseType, type IMethodModel, type ISdkModel } from '@stainlex/sdk-model';
 import type { ILanguageProfile, IOutputFile, IWrittenResource } from '@stainlex/writer-kit';
 
 import type { IApiMdGroup } from '../interfaces/i-api-md-group.js';
@@ -162,7 +162,11 @@ export class ApiMdFileService {
     const isDeclared = !this.languageProfile.isStreamedResponseKind(method.responseKind);
     const eventTypeName = method.streaming?.eventTypeName ?? null;
     return [
-      ...(isDeclared && method.responseTypeName !== null ? [method.responseTypeName] : []),
+      ...(isDeclared &&
+      method.responseTypeName !== null &&
+      findDeclaredResponseType(method) !== null
+        ? [method.responseTypeName]
+        : []),
       ...(eventTypeName === null ? [] : [eventTypeName]),
     ];
   }

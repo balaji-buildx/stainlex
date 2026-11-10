@@ -72,13 +72,19 @@ describe('TypeScriptNamingService', () => {
   });
 
   it.each([
-    ['ModelInfo', 'ModelInfosPage'],
-    ['MessageBatch', 'MessageBatchesPage'],
-    ['FileMetadata', 'FileMetadataPage'],
-    ['Policy', 'PoliciesPage'],
-  ])('toPageAliasName(%s) is %s', (itemModelName, expected) => {
-    expect(naming.toPageAliasName(itemModelName, casing)).toBe(expected);
-  });
+    ['ModelInfo', 'page', 'ModelInfosPage'],
+    ['MessageBatch', 'page', 'MessageBatchesPage'],
+    ['FileMetadata', 'page', 'FileMetadataPage'],
+    ['Policy', 'page', 'PoliciesPage'],
+    ['SkillListResponse', 'page_cursor', 'SkillListResponsesPageCursor'],
+    ['DisputeV2', 'cursor_page', 'DisputeV2sCursorPage'],
+    ['BGPPrefix', 'single_page', 'BGPPrefixesSinglePage'],
+  ])(
+    'toPageAliasName(%s, %s) is %s, the page class after the plural item',
+    (itemName, schemeName, expected) => {
+      expect(naming.toPageAliasName(itemName, schemeName, casing)).toBe(expected);
+    },
+  );
 
   it('a casing override {singular: person, plural: people} gives PeoplePage', () => {
     const peopleCasing: ICasingModel = {
@@ -96,6 +102,6 @@ describe('TypeScriptNamingService', () => {
       ],
     };
 
-    expect(naming.toPageAliasName('Person', peopleCasing)).toBe('PeoplePage');
+    expect(naming.toPageAliasName('Person', 'page', peopleCasing)).toBe('PeoplePage');
   });
 });

@@ -188,8 +188,12 @@ export class ApiMdMethodLineService {
    * @returns the page's name.
    */
   private resolvePageType(pagination: IMethodPaginationModel, model: ISdkModel): string {
-    return pagination.hasPageAlias && pagination.itemType.kind === TypeReferenceKind.model
-      ? this.languageProfile.toPageAliasName(pagination.itemType.name, model.casing)
+    return pagination.hasPageAlias && pagination.itemName !== null
+      ? this.languageProfile.toPageAliasName(
+          pagination.itemName,
+          pagination.schemeName,
+          model.casing,
+        )
       : this.languageProfile.toTypeName(pagination.schemeName, model.casing);
   }
 }

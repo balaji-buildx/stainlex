@@ -559,6 +559,7 @@ describe('streaming methods TypeScript refuses (F14, P1)', () => {
                     isNullable: false,
                     isEmptyObject: false,
                   },
+                  itemName: 'Event',
                   hasPageAlias: false,
                 },
               }

@@ -4,48 +4,63 @@ import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IMethodPaginationModel } from '../interfaces/i-method-pagination-model.js';
 import type { IPaginationDeclaration } from '../interfaces/i-pagination-declaration.js';
 import type { IPaginationScope } from '../interfaces/i-pagination-scope.js';
+import type { IObjectTypeReference } from '../interfaces/i-object-type-reference.js';
+import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { ModelNamingService } from './model-naming.service.js';
+import type { NestedTypeNamingService } from './nested-type-naming.service.js';
 
 /**
- * Decides whether a paginated method gets a page alias, such as `CardsPage` for `CursorPage<Card>`
- * (F13), and builds the method's page.
+ * Decides whether a paginated method gets a page alias, such as `CardsPage` for `Page<Card>` or
+ * `CardsCursorPage` for `CursorPage<Card>` (F13), and builds the method's page.
  *
  * @remarks
- * - The alias is written when the item is a declared model and the alias name is free.
+ * - The alias is written when the item has a name and the alias name is free. An item is a declared
+ *   model, or an inline object, which takes the method's inferred response name (`SkillListResponse`)
+ *   in place of the list body, as the reference SDKs name it (R4; AN `beta/skills/skills.ts:132`).
  * - A name a declared model or an inferred type already has is `Model/GeneratedNameClash` (Error,
  *   UNCONFIRMED trigger) at the method, and the method has no alias.
- * - One alias name stands for one scheme in a resource's file: the first scheme to claim `CardsPage`
- *   keeps it, and a method of that file paged by another scheme of the same item has no alias, with
- *   `Name/Collision` (Warning; UNCONFIRMED: the observed SDKs have one scheme per item). Another
- *   resource's file is a separate claim.
  */
 export class PageAliasService {
   /**
    * @param modelNamingService - names the alias.
+   * @param nestedTypeNamingService - renames the types nested in an inline item under its new name.
    */
-  constructor(private readonly modelNamingService: ModelNamingService) {}
+  constructor(
+    private readonly modelNamingService: ModelNamingService,
+    private readonly nestedTypeNamingService: NestedTypeNamingService,
+  ) {}
 
   /**
    * Builds the page of the scheme that won a method, deciding its alias.
    *
    * @param choice - the winning scheme and the item type.
-   * @param resourceTokens - the method's resource key path, which is its file.
+   * @param responseTypeName - the method's inferred response name, which an inline item takes.
    * @param declaration - where the method's findings are located.
-   * @param scope - the build's context and the alias claims so far.
+   * @param scope - the build's context.
    * @returns the method's page.
    */
   buildPagination(
     choice: Pick<IMethodPaginationModel, 'schemeName' | 'itemType'>,
-    resourceTokens: readonly string[],
+    responseTypeName: string | null,
     declaration: IPaginationDeclaration,
     scope: IPaginationScope,
   ): IMethodPaginationModel {
-    const { schemeName, itemType } = choice;
+    const { schemeName } = choice;
     const { context } = scope;
-    if (itemType.kind !== TypeReferenceKind.model) {
-      return { schemeName, itemType, hasPageAlias: false };
+    const { itemType, itemName } = this.nameItem(
+      choice.itemType,
+      responseTypeName,
+      declaration,
+      scope,
+    );
+    if (itemName === null) {
+      return { schemeName, itemType, itemName, hasPageAlias: false };
     }
-    const aliasName = this.modelNamingService.resolvePageAliasName(itemType.name, context.casing);
+    const aliasName = this.modelNamingService.resolvePageAliasName(
+      itemName,
+      schemeName,
+      context.casing,
+    );
     if (context.declaredModelNames.has(aliasName) || context.claimedTypeNames.has(aliasName)) {
       context.collector.add({
         code: 'Model/GeneratedNameClash',
@@ -55,22 +70,55 @@ export class PageAliasService {
         target: null,
         fix: 'Rename the model or the type that has the name.',
       });
-      return { schemeName, itemType, hasPageAlias: false };
+      return { schemeName, itemType, itemName, hasPageAlias: false };
     }
-    const claimKey = `${resourceTokens.join('.')}
-${aliasName}`;
-    const claimant = scope.pageAliasSchemes.get(claimKey) ?? schemeName;
-    scope.pageAliasSchemes.set(claimKey, claimant);
-    if (claimant !== schemeName) {
-      context.collector.add({
-        code: 'Name/Collision',
-        severity: DiagnosticSeverity.warning,
-        message: `The page alias ${aliasName} already stands for the ${claimant} scheme in this resource's file, so this method, paged by ${schemeName}, has no alias and returns its page class.`,
-        location: declaration.methodLocation,
-        target: null,
-        fix: 'Page the resource by one scheme.',
-      });
+    return { schemeName, itemType, itemName, hasPageAlias: true };
+  }
+
+  /**
+   * Names a page's item: a declared model by its name; an inline object nested in the method's
+   * response (the list body's `data`, or an array response's item) by the method's response name,
+   * with the objects nested in it renamed under that name, so the item is declared in place of the
+   * list body. Any other item has no name.
+   */
+  private nameItem(
+    itemType: TypeReference,
+    responseTypeName: string | null,
+    declaration: IPaginationDeclaration,
+    scope: IPaginationScope,
+  ): Pick<IMethodPaginationModel, 'itemType' | 'itemName'> {
+    if (itemType.kind === TypeReferenceKind.model) {
+      return { itemType, itemName: itemType.name };
     }
-    return { schemeName, itemType, hasPageAlias: claimant === schemeName };
+    if (
+      responseTypeName === null ||
+      itemType.kind !== TypeReferenceKind.object ||
+      itemType.nestedName?.parentNames[0] !== responseTypeName
+    ) {
+      return { itemType, itemName: null };
+    }
+    return {
+      itemType: this.renameInlineItem(itemType, responseTypeName, declaration, scope),
+      itemName: responseTypeName,
+    };
+  }
+
+  /** Gives an inline item the response name as its own, and renames its nested objects under it. */
+  private renameInlineItem(
+    item: IObjectTypeReference,
+    responseTypeName: string,
+    declaration: IPaginationDeclaration,
+    scope: IPaginationScope,
+  ): IObjectTypeReference {
+    const nestedScope = this.nestedTypeNamingService.createNestedScope(
+      responseTypeName,
+      declaration.methodLocation,
+      scope.context,
+    );
+    return {
+      ...item,
+      nestedName: { parentNames: [], name: responseTypeName },
+      properties: this.nestedTypeNamingService.nameNestedProperties(item.properties, nestedScope),
+    };
   }
 }

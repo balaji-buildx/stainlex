@@ -83,7 +83,7 @@ function withPaginatedRetrieve(sdkModel: ISdkModel): ISdkModel {
   }
   const paginated: IMethodModel = {
     ...retrieve,
-    pagination: { schemeName: 'cursor', itemType, hasPageAlias: false },
+    pagination: { schemeName: 'cursor', itemType, itemName: null, hasPageAlias: false },
   };
   return {
     ...sdkModel,

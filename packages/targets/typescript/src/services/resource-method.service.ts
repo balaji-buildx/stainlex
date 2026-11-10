@@ -8,7 +8,6 @@ import {
   isPositionalArgument,
   RequestEncoding,
   ResponseKind,
-  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
 import {
@@ -418,8 +417,12 @@ export class ResourceMethodService {
     const [pageClass] = this.listPageClassNames([method], model);
     const page = `${pageClass ?? ''}<${itemType}>`;
     const itemsPage =
-      pagination?.hasPageAlias === true && pagination.itemType.kind === TypeReferenceKind.model
-        ? this.parts.typeScriptNamingService.toPageAliasName(pagination.itemType.name, model.casing)
+      pagination?.hasPageAlias === true && pagination.itemName !== null
+        ? this.parts.typeScriptNamingService.toPageAliasName(
+            pagination.itemName,
+            pagination.schemeName,
+            model.casing,
+          )
         : page;
     const call =
       method.httpMethod === HttpMethod.get

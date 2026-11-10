@@ -110,10 +110,10 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
    * {@inheritDoc ILanguageProfile.toPageAliasName}
    *
    * @remarks
-   * TypeScript: `<Item>sPage`, as the model naming service resolves it.
+   * TypeScript: `<Item>s<PageClass>`, as the model naming service resolves it.
    */
-  toPageAliasName(itemModelName: string, casing: ICasingModel): string {
-    return this.typeScriptNamingService.toPageAliasName(itemModelName, casing);
+  toPageAliasName(itemName: string, schemeName: string, casing: ICasingModel): string {
+    return this.typeScriptNamingService.toPageAliasName(itemName, schemeName, casing);
   }
 
   /**

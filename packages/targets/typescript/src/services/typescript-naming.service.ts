@@ -101,12 +101,13 @@ export class TypeScriptNamingService {
   /**
    * Names the alias of a paginated method's page, declared beside its models (F13).
    *
-   * @param itemModelName - the PascalCase name of the item's declared model, for example `ModelInfo`.
+   * @param itemName - the PascalCase name of the item's type, for example `ModelInfo`.
+   * @param schemeName - the pagination scheme's config name, which names the page class.
    * @param casing - the SDK model's casing.
-   * @returns the alias name: `ModelInfosPage`.
+   * @returns the alias name: `ModelInfosPage`, or `DisputeV2sCursorPage` for the `cursor_page` scheme.
    */
-  toPageAliasName(itemModelName: string, casing: ICasingModel): string {
-    return this.modelNamingService.resolvePageAliasName(itemModelName, casing);
+  toPageAliasName(itemName: string, schemeName: string, casing: ICasingModel): string {
+    return this.modelNamingService.resolvePageAliasName(itemName, schemeName, casing);
   }
 
   /**

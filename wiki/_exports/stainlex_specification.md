@@ -2072,6 +2072,8 @@ for them. The rule is stainlex's own, UNCONFIRMED against Stainless.
 **2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
 - `namingOverride` and `paramVariantTypeNameClash`: **phase 3.** No generated output paired with a spec shows either (the M4 task 308 reads cover method-name scope and paginated naming, not these). The refusals stay.
 
+**2026-11-10 (M5 task 493): paginated response naming built (TypeScript).** The R4 evidence above is honoured. A paginated method declares no list body: an inline item takes the method's inferred response name (`SkillListResponse`) with its nested objects under it (`SkillListResponse.Source`), and a declared-model item keeps its model. The page alias is the plural of the item name, then the page class (`SkillListResponsesPageCursor`, `ModelInfosPage`, `DisputeV2sCursorPage`, `BGPPrefixesSinglePage`). Against Anthropic 0.85.0 the 39 `paginated-response-naming` rows close: 37 leave the list and 2 (`FileListResponse`) move to `response-model-name-uses`, the real config's `FileMetadata` giving that name. The exception cases stay provisional, and the Cloudflare benchmark has no name expectation to update.
+
 <!-- source: 02-spec/f08-openapi-extensions.md -->
 
 ## F8 — `x-stainless-*` OpenAPI extensions
@@ -3513,6 +3515,8 @@ in the M2a status above. No behaviour changed.
 
 **2026-11-10 (M5c task 490, evidence triage).** Rule: [provenance appendix](../07-implementation/phase-2-plan-v1.md) (banner before any generator switch; a line in a generated file from a bot codegen commit; identical across independent SDKs). "Phase 3" means owner "phase 3, re-check on new evidence". Pins and citations: [M5 TypeScript pool](../07-implementation/phase-2/m5-typescript-pool-v1.md). 
 - The spec-schema `x-stainless-pagination-property` keys and T43-a (a method a scheme would page whose response is unwrapped): **phase 3.** No spec was paired with a generated SDK, so neither rule can be read from output. The refusals stay.
+
+**2026-11-10 (M5 task 493): page alias names.** The alias is `<Items><PageClass>`, with the item's last word plural and the page class the scheme's name in PascalCase (`CardsCursorIDPage` for `cursor_id_page`; `ModelInfosPage` for `page`), as four SDKs show (R4). An inline item takes the method's response name and gets an alias too (supersedes the 2026-11-07 line that an inline item gets none). Two schemes for one item now name two aliases, so the per-file scheme claim and its `Name/Collision` for aliases are removed; `Model/GeneratedNameClash` still guards an alias name another declared or inferred type has.
 
 <!-- source: 02-spec/f14-streaming-and-websockets-status.md -->
 

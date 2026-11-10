@@ -31,14 +31,8 @@ const configResponseNames: readonly ISurfaceTextRewrite[] = [
   { pattern: /\b(Beta)?DeletedMessageBatch\b/g, replacement: 'BatchDeleteResponse' },
   { pattern: /\bDeletedFile\b/g, replacement: 'FileDeleteResponse' },
   { pattern: /\bFile(RetrieveMetadata|Upload)Response\b/g, replacement: 'FileMetadata' },
-  {
-    pattern: /\bPage<(?:Anthropic\.(?:[A-Z]\w*\.)*?)?FileListResponse\.Data>/g,
-    replacement: 'FileMetadataPage',
-  },
-  {
-    pattern: /\b(?:Anthropic\.(?:[A-Z]\w*\.)*?)?FileListResponse\.Data\b/g,
-    replacement: 'FileMetadata',
-  },
+  { pattern: /\bFileListResponsesPage\b/g, replacement: 'FileMetadataPage' },
+  { pattern: /\bFileListResponse\b/g, replacement: 'FileMetadata' },
 ];
 
 /**
@@ -173,73 +167,17 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
       /^Anthropic\.Beta\.(Messages\.)?(MessageCreateParams(\.MessageCreateParams(Non)?Streaming)?|MessageCreateParams(Non)?Streaming|MessageCountTokensParams)$|^Anthropic\.Beta\.(Models\.)?Model(List|Retrieve)Params$|^Anthropic\.Beta\.Messages\.(Batches\.)?Batch(Create|List)Params(\.Request(\.Params)?)?$/,
   },
   {
-    id: 'paginated-response-naming',
-    differenceClass: SurfaceDifferenceClass.phase2,
-    reason:
-      "A paginated method's inferred response name: the generated SDK declares the raw list body (ModelListResponse, BatchListResponse, FileListResponse) and nests an inline item under it (SkillListResponse.Data), where the reference declares no list body and gives the inferred item the response name (SkillListResponse, with the page alias SkillListResponsesPageCursor; AN src/resources/beta/skills/skills.ts, models.ts). The page alias of a declared-model item is evidenced (AN-T54-1); the inferred-item form and the omitted list body are not recorded, and building them moves every paginated SDK's names: a naming pattern that is not cheap, re-owned with the measurement (rulings OM-10, OM-13); the strongest phase 2 candidate (OM-13). UNCONFIRMED; measured on 2026-11-10 (Task 223d).",
-    owner: 'F7 (phase 2)',
-    alternatives: [
-      {
-        aspects: [SurfaceDifferenceAspect.export],
-        side: SurfaceDifferenceSide.generatedOnly,
-        symbolPattern:
-          /^Anthropic\.((Models\.)?ModelListResponse|Messages\.(Batches\.)?BatchListResponse|Beta\.(Files\.)?FileListResponse|Beta\.(Skills\.)?SkillListResponse\.Data|Beta\.Skills\.(Versions\.)?VersionListResponse\.Data)$/,
-      },
-      {
-        aspects: [SurfaceDifferenceAspect.export],
-        side: SurfaceDifferenceSide.referenceOnly,
-        symbolPattern:
-          /^Anthropic\.Beta\.((Skills\.)?SkillListResponsesPageCursor|Skills\.(Versions\.)?VersionListResponsesPageCursor)$/,
-      },
-      {
-        aspects: [SurfaceDifferenceAspect.kinds],
-        side: SurfaceDifferenceSide.both,
-        symbolPattern:
-          /^Anthropic\.Beta\.((Skills\.)?SkillListResponse|Skills\.(Versions\.)?VersionListResponse)$/,
-      },
-      {
-        aspects: [SurfaceDifferenceAspect.member],
-        side: SurfaceDifferenceSide.referenceOnly,
-        symbolPattern:
-          /^Anthropic\.Beta\.((Skills\.)?SkillListResponse#(created_at|display_title|id|latest_version|source|type|updated_at)|Skills\.(Versions\.)?VersionListResponse#(created_at|description|directory|id|name|skill_id|type|version))$/,
-      },
-      {
-        aspects: [SurfaceDifferenceAspect.member],
-        side: SurfaceDifferenceSide.generatedOnly,
-        symbolPattern:
-          /^Anthropic\.Beta\.((Skills\.)?SkillListResponse|Skills\.(Versions\.)?VersionListResponse)#(data|has_more|next_page)$/,
-      },
-      {
-        aspects: [
-          SurfaceDifferenceAspect.memberSignatures,
-          SurfaceDifferenceAspect.resourceSignatures,
-        ],
-        side: SurfaceDifferenceSide.both,
-        symbolPattern:
-          /^(Anthropic\.Beta\.Skills(\.Versions)?#list|beta\.skills(\.versions)?\.list)$/,
-        causeRewrites: [
-          {
-            pattern: /\bPageCursor<(?:Anthropic\.(?:[A-Z]\w*\.)*?)?(\w+)\.Data>/g,
-            replacement: '$1sPageCursor',
-          },
-          { pattern: /\b(?:Anthropic\.(?:[A-Z]\w*\.)*?)?(\w+)\.Data\b/g, replacement: '$1' },
-          pathReading,
-        ],
-      },
-    ],
-  },
-  {
     id: 'response-model-name-uses',
     differenceClass: SurfaceDifferenceClass.configInput,
     reason:
-      "A use of a response type api.md names DeletedFile, FileMetadata or DeletedMessageBatch, which no spec component names (see response-model-names): the generated SDK declares the inferred FileDeleteResponse, FileRetrieveMetadataResponse, FileUploadResponse or BatchDeleteResponse, or an inline list item (FileListResponse.Data), where the real config's model gives the name, and with it the page alias FileMetadataPage (AN-T54-1). measured on 2026-11-10 (Task 223d).",
+      "A use of a response type api.md names DeletedFile, FileMetadata or DeletedMessageBatch, which no spec component names (see response-model-names): the generated SDK declares the inferred FileDeleteResponse, FileRetrieveMetadataResponse, FileUploadResponse or BatchDeleteResponse, or an inline list item (FileListResponse, with its page alias FileListResponsesPage), where the real config's model gives the name, and with it the page alias FileMetadataPage (AN-T54-1). measured on 2026-11-10 (Task 223d).",
     owner: 'the real Stainless config (phase 2, stainlex adopt)',
     alternatives: [
       {
         aspects: [SurfaceDifferenceAspect.export],
         side: SurfaceDifferenceSide.generatedOnly,
         symbolPattern:
-          /^Anthropic\.(Beta\.(Files\.)?(File(Delete|RetrieveMetadata|Upload)Response|FileListResponse\.Data)|Messages\.(Batches\.)?BatchDeleteResponse)$/,
+          /^Anthropic\.(Beta\.(Files\.)?(File(Delete|RetrieveMetadata|Upload)Response|FileListResponse(sPage)?)|Messages\.(Batches\.)?BatchDeleteResponse)$/,
       },
       {
         aspects: [SurfaceDifferenceAspect.export],

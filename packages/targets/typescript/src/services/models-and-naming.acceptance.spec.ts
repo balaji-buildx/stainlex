@@ -220,7 +220,8 @@ describe('models and naming (F7)', () => {
       /retrieve\(accountID: string, options\?: RequestOptions\): APIPromise<Account>/,
     );
     expect(accountsFile).toMatch(/create\([^)]*\): APIPromise<Account>/);
-    expect(accountsFile).toContain('export type AccountListResponse = Array<Account>;');
+    expect(accountsFile).toContain('export type AccountsSinglePage = SinglePage<Account>;');
+    expect(accountsFile).not.toContain('AccountListResponse');
   });
 
   it('f7-acceptance-2: a declared model covers only $refs to its schema, so inline copies of Account get inferred names, and the SDK compiles', async () => {
@@ -233,12 +234,11 @@ describe('models and naming (F7)', () => {
     );
     expect(accountsFile).toMatch(/create\([^)]*\): APIPromise<AccountCreateResponse>/);
     expect(accountsFile).toContain('export interface AccountRetrieveResponse {');
+    expect(accountsFile).toMatch(/export interface AccountListResponse \{\s+id: string;/);
     expect(accountsFile).toContain(
-      'export type AccountListResponse = Array<AccountListResponse.AccountListResponseItem>;',
+      'export type AccountListResponsesSinglePage = SinglePage<AccountListResponse>;',
     );
-    expect(accountsFile).toMatch(
-      /export namespace AccountListResponse \{\s+export interface AccountListResponseItem \{\s+id: string;/,
-    );
+    expect(accountsFile).not.toContain('AccountListResponseItem');
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
   });
 
@@ -295,7 +295,8 @@ describe('models and naming (F7)', () => {
       /retrieve\(accountID: string, options\?: RequestOptions\): APIPromise<Account>/,
     );
     expect(accountsFile).toMatch(/create\([^)]*\): APIPromise<Account>/);
-    expect(accountsFile).toContain('export type AccountListResponse = Array<Account>;');
+    expect(accountsFile).toContain('export type AccountsSinglePage = SinglePage<Account>;');
+    expect(accountsFile).not.toContain('AccountListResponse');
     expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
   });
 

@@ -211,21 +211,26 @@ export class ModelNamingService {
   }
 
   /**
-   * Names the alias of a paginated method's page: the item model's name with its last word plural,
-   * then `Page` (F13): `ModelInfo` gives `ModelInfosPage`.
+   * Names the alias of a paginated method's page: the item's name with its last word plural, then
+   * the page class (F13): `ModelInfo` paged by `page` gives `ModelInfosPage`, and `DisputeV2` paged
+   * by `cursor_page` gives `DisputeV2sCursorPage`.
    *
-   * @param itemModelName - the PascalCase name of the item's declared model.
+   * @param itemName - the PascalCase name of the item's type: a declared model's, or an inferred
+   *   `<Method>Response`.
+   * @param schemeName - the pagination scheme's config name, which names the page class.
    * @param casing - the SDK's casing, whose `{singular, plural}` overrides name a word's plural.
    * @returns the alias name.
    * @remarks
    * The last PascalCase word takes its override's plural; `Metadata` stays as it is; a word ending
    * in `s`, `x`, `z`, `ch` or `sh` takes `es`; a consonant and `y` becomes `ies` (UNCONFIRMED); any
-   * other word takes `s`. Only the first three are observed in Stainless SDKs.
+   * other word takes `s`. Only the first three are observed in Stainless SDKs. The page class
+   * follows the plural in four SDKs (R4: `SkillListResponsesPageCursor`, `ModelInfosPage`,
+   * `DisputeV2sCursorPage`, `BGPPrefixesSinglePage`).
    */
-  resolvePageAliasName(itemModelName: string, casing: ICasingModel): string {
-    const lastWord = (itemModelName.match(humpPattern) ?? []).at(-1) ?? itemModelName;
-    const stem = itemModelName.slice(0, itemModelName.length - lastWord.length);
-    return `${stem}${this.pluralise(lastWord, casing)}Page`;
+  resolvePageAliasName(itemName: string, schemeName: string, casing: ICasingModel): string {
+    const lastWord = (itemName.match(humpPattern) ?? []).at(-1) ?? itemName;
+    const stem = itemName.slice(0, itemName.length - lastWord.length);
+    return `${stem}${this.pluralise(lastWord, casing)}${this.toPascalCase(schemeName, casing)}`;
   }
 
   /** Makes one PascalCase word plural: its override's plural, else the English rule. */

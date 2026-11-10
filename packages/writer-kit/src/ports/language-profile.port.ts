@@ -77,11 +77,12 @@ export interface ILanguageProfile {
   /**
    * Names the alias of a paginated method's page, declared beside its models (F13).
    *
-   * @param itemModelName - the page item's model name.
+   * @param itemName - the page item's type name: a declared model's, or an inferred response name.
+   * @param schemeName - the pagination scheme's config name, which names the page class.
    * @param casing - the SDK model's casing.
-   * @returns the alias's name, e.g. `CardsPage`.
+   * @returns the alias's name, e.g. `CardsPage` or `CardsCursorPage`.
    */
-  toPageAliasName(itemModelName: string, casing: ICasingModel): string;
+  toPageAliasName(itemName: string, schemeName: string, casing: ICasingModel): string;
   /**
    * Names the event union a webhook-unwrap method returns (F17).
    *

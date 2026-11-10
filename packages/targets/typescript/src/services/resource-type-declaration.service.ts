@@ -1,9 +1,4 @@
-import {
-  type IMethodModel,
-  type IModelDefinition,
-  type ISdkModel,
-  TypeReferenceKind,
-} from '@stainlex/sdk-model';
+import { type IMethodModel, type IModelDefinition, type ISdkModel } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import { toPathFallbackMethod } from '../constants/path-transport.constant.js';
@@ -227,14 +222,12 @@ export class ResourceTypeDeclarationService {
     const scope = this.parts.typePositionService.buildScope(TypePosition.response, model.models);
     const declarations = new Map<string, ITypeScriptDeclaration>();
     for (const { pagination } of declaringMethods) {
-      if (
-        pagination?.hasPageAlias !== true ||
-        pagination.itemType.kind !== TypeReferenceKind.model
-      ) {
+      if (pagination?.hasPageAlias !== true || pagination.itemName === null) {
         continue;
       }
       const name = this.parts.typeScriptNamingService.toPageAliasName(
-        pagination.itemType.name,
+        pagination.itemName,
+        pagination.schemeName,
         model.casing,
       );
       const pageClass = this.parts.typeScriptNamingService.toPascalCase(

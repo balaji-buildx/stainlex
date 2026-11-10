@@ -339,7 +339,7 @@ describe('the Anthropic 0.85.0 classification rules of Task 223d', () => {
     ).toBe('reference-helper-type');
   });
 
-  it('class the batch params copy and the paginated response names as re-owned naming patterns (OM-10)', () => {
+  it('class the batch params copy as a re-owned naming pattern (OM-10), and leave a reappearing list body or page alias unclassed (task 493)', () => {
     expect(
       classify(
         toRow(
@@ -352,12 +352,12 @@ describe('the Anthropic 0.85.0 classification rules of Task 223d', () => {
     ).toBe('batch-params-type-reuse');
     expect(
       classify(toRow('Anthropic.Models.ModelListResponse', exportAspect, null, 'interface')),
-    ).toBe('paginated-response-naming');
+    ).toBeNull();
     expect(
       classify(
         toRow('Anthropic.Beta.SkillListResponsesPageCursor', exportAspect, 'typeAlias', null),
       ),
-    ).toBe('paginated-response-naming');
+    ).toBeNull();
   });
 });
 

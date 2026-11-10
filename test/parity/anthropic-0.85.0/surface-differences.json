@@ -2451,16 +2451,16 @@
     "symbol": "Anthropic.Beta.FileListResponse",
     "aspect": "export",
     "reference": null,
-    "generated": "interface namespace",
+    "generated": "interface",
     "module": "resources/beta/files",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
+    "ruleId": "response-model-name-uses",
+    "differenceClass": "configInput"
   },
   {
-    "symbol": "Anthropic.Beta.FileListResponse.Data",
+    "symbol": "Anthropic.Beta.FileListResponsesPage",
     "aspect": "export",
     "reference": null,
-    "generated": "interface",
+    "generated": "typeAlias",
     "module": "resources/beta/files",
     "ruleId": "response-model-name-uses",
     "differenceClass": "configInput"
@@ -2514,7 +2514,7 @@
     "symbol": "Anthropic.Beta.Files#list",
     "aspect": "memberSignatures",
     "reference": "(?FileListParams | null, ?RequestOptions) => PagePromise<FileMetadataPage, FileMetadata>",
-    "generated": "(?FileListParams | null, ?RequestOptions) => PagePromise<Page<Anthropic.Beta.FileListResponse.Data>, Anthropic.Beta.FileListResponse.Data>",
+    "generated": "(?FileListParams | null, ?RequestOptions) => PagePromise<FileListResponsesPage, FileListResponse>",
     "module": "resources/beta/files",
     "ruleId": "response-model-name-uses",
     "differenceClass": "configInput"
@@ -2559,10 +2559,19 @@
     "symbol": "Anthropic.Beta.Files.FileListResponse",
     "aspect": "export",
     "reference": null,
-    "generated": "interface namespace",
+    "generated": "interface",
     "module": "resources/beta/files",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
+    "ruleId": "response-model-name-uses",
+    "differenceClass": "configInput"
+  },
+  {
+    "symbol": "Anthropic.Beta.Files.FileListResponsesPage",
+    "aspect": "export",
+    "reference": null,
+    "generated": "typeAlias",
+    "module": "resources/beta/files",
+    "ruleId": "response-model-name-uses",
+    "differenceClass": "configInput"
   },
   {
     "symbol": "Anthropic.Beta.Files.FileMetadata",
@@ -5679,15 +5688,6 @@
     "differenceClass": "phase2"
   },
   {
-    "symbol": "Anthropic.Beta.Messages.BatchListResponse2",
-    "aspect": "export",
-    "reference": null,
-    "generated": "interface",
-    "module": "resources/beta/messages/batches",
-    "ruleId": "method-name-scope-types",
-    "differenceClass": "phase2"
-  },
-  {
     "symbol": "Anthropic.Beta.Messages.Batches#create",
     "aspect": "memberSignatures",
     "reference": "(Anthropic.Beta.Messages.BatchCreateParams, ?RequestOptions) => APIPromise<BetaMessageBatch>",
@@ -5761,15 +5761,6 @@
   },
   {
     "symbol": "Anthropic.Beta.Messages.Batches.BatchListParams2",
-    "aspect": "export",
-    "reference": null,
-    "generated": "interface",
-    "module": "resources/beta/messages/batches",
-    "ruleId": "method-name-scope-types",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.Messages.Batches.BatchListResponse2",
     "aspect": "export",
     "reference": null,
     "generated": "interface",
@@ -7452,15 +7443,6 @@
     "differenceClass": "phase2"
   },
   {
-    "symbol": "Anthropic.Beta.ModelListResponse2",
-    "aspect": "export",
-    "reference": null,
-    "generated": "interface",
-    "module": "resources/beta/models",
-    "ruleId": "method-name-scope-types",
-    "differenceClass": "phase2"
-  },
-  {
     "symbol": "Anthropic.Beta.ModelRetrieveParams",
     "aspect": "export",
     "reference": "interface",
@@ -7515,15 +7497,6 @@
     "differenceClass": "phase2"
   },
   {
-    "symbol": "Anthropic.Beta.Models.ModelListResponse2",
-    "aspect": "export",
-    "reference": null,
-    "generated": "interface",
-    "module": "resources/beta/models",
-    "ruleId": "method-name-scope-types",
-    "differenceClass": "phase2"
-  },
-  {
     "symbol": "Anthropic.Beta.Models.ModelRetrieveParams",
     "aspect": "export",
     "reference": "interface",
@@ -7539,285 +7512,6 @@
     "generated": "interface",
     "module": "resources/beta/models",
     "ruleId": "method-name-scope-types",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.SkillListResponse",
-    "aspect": "kinds",
-    "reference": "interface",
-    "generated": "interface namespace",
-    "module": "resources/beta/skills/skills",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.SkillListResponse#created_at",
-    "aspect": "member",
-    "reference": "property",
-    "generated": null,
-    "module": "resources/beta/skills/skills",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.SkillListResponse#data",
-    "aspect": "member",
-    "reference": null,
-    "generated": "property",
-    "module": "resources/beta/skills/skills",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.SkillListResponse#display_title",
-    "aspect": "member",
-    "reference": "property",
-    "generated": null,
-    "module": "resources/beta/skills/skills",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.SkillListResponse#has_more",
-    "aspect": "member",
-    "reference": null,
-    "generated": "property",
-    "module": "resources/beta/skills/skills",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.SkillListResponse#id",
-    "aspect": "member",
-    "reference": "property",
-    "generated": null,
-    "module": "resources/beta/skills/skills",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.SkillListResponse#latest_version",
-    "aspect": "member",
-    "reference": "property",
-    "generated": null,
-    "module": "resources/beta/skills/skills",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.SkillListResponse#next_page",
-    "aspect": "member",
-    "reference": null,
-    "generated": "property",
-    "module": "resources/beta/skills/skills",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.SkillListResponse#source",
-    "aspect": "member",
-    "reference": "property",
-    "generated": null,
-    "module": "resources/beta/skills/skills",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.SkillListResponse#type",
-    "aspect": "member",
-    "reference": "property",
-    "generated": null,
-    "module": "resources/beta/skills/skills",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.SkillListResponse#updated_at",
-    "aspect": "member",
-    "reference": "property",
-    "generated": null,
-    "module": "resources/beta/skills/skills",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.SkillListResponse.Data",
-    "aspect": "export",
-    "reference": null,
-    "generated": "interface",
-    "module": "resources/beta/skills/skills",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.SkillListResponsesPageCursor",
-    "aspect": "export",
-    "reference": "typeAlias",
-    "generated": null,
-    "module": "resources/beta/skills/skills",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.Skills#list",
-    "aspect": "memberSignatures",
-    "reference": "(?SkillListParams | null, ?RequestOptions) => PagePromise<SkillListResponsesPageCursor, SkillListResponse>",
-    "generated": "(?SkillListParams | null, ?RequestOptions) => PagePromise<PageCursor<Anthropic.Beta.SkillListResponse.Data>, Anthropic.Beta.SkillListResponse.Data>",
-    "module": "resources/beta/skills/skills",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.Skills.SkillListResponsesPageCursor",
-    "aspect": "export",
-    "reference": "typeAlias",
-    "generated": null,
-    "module": "resources/beta/skills/skills",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.Skills.VersionListResponse",
-    "aspect": "kinds",
-    "reference": "interface",
-    "generated": "interface namespace",
-    "module": "resources/beta/skills/versions",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.Skills.VersionListResponse#created_at",
-    "aspect": "member",
-    "reference": "property",
-    "generated": null,
-    "module": "resources/beta/skills/versions",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.Skills.VersionListResponse#data",
-    "aspect": "member",
-    "reference": null,
-    "generated": "property",
-    "module": "resources/beta/skills/versions",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.Skills.VersionListResponse#description",
-    "aspect": "member",
-    "reference": "property",
-    "generated": null,
-    "module": "resources/beta/skills/versions",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.Skills.VersionListResponse#directory",
-    "aspect": "member",
-    "reference": "property",
-    "generated": null,
-    "module": "resources/beta/skills/versions",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.Skills.VersionListResponse#has_more",
-    "aspect": "member",
-    "reference": null,
-    "generated": "property",
-    "module": "resources/beta/skills/versions",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.Skills.VersionListResponse#id",
-    "aspect": "member",
-    "reference": "property",
-    "generated": null,
-    "module": "resources/beta/skills/versions",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.Skills.VersionListResponse#name",
-    "aspect": "member",
-    "reference": "property",
-    "generated": null,
-    "module": "resources/beta/skills/versions",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.Skills.VersionListResponse#next_page",
-    "aspect": "member",
-    "reference": null,
-    "generated": "property",
-    "module": "resources/beta/skills/versions",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.Skills.VersionListResponse#skill_id",
-    "aspect": "member",
-    "reference": "property",
-    "generated": null,
-    "module": "resources/beta/skills/versions",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.Skills.VersionListResponse#type",
-    "aspect": "member",
-    "reference": "property",
-    "generated": null,
-    "module": "resources/beta/skills/versions",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.Skills.VersionListResponse#version",
-    "aspect": "member",
-    "reference": "property",
-    "generated": null,
-    "module": "resources/beta/skills/versions",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.Skills.VersionListResponse.Data",
-    "aspect": "export",
-    "reference": null,
-    "generated": "interface",
-    "module": "resources/beta/skills/versions",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.Skills.VersionListResponsesPageCursor",
-    "aspect": "export",
-    "reference": "typeAlias",
-    "generated": null,
-    "module": "resources/beta/skills/versions",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.Skills.Versions#list",
-    "aspect": "memberSignatures",
-    "reference": "(string, ?VersionListParams | null, ?RequestOptions) => PagePromise<VersionListResponsesPageCursor, VersionListResponse>",
-    "generated": "(string, ?VersionListParams | null, ?RequestOptions) => PagePromise<PageCursor<Anthropic.Beta.Skills.VersionListResponse.Data>, Anthropic.Beta.Skills.VersionListResponse.Data>",
-    "module": "resources/beta/skills/versions",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Beta.Skills.Versions.VersionListResponsesPageCursor",
-    "aspect": "export",
-    "reference": "typeAlias",
-    "generated": null,
-    "module": "resources/beta/skills/versions",
-    "ruleId": "paginated-response-naming",
     "differenceClass": "phase2"
   },
   {
@@ -12285,15 +11979,6 @@
     "differenceClass": "configInput"
   },
   {
-    "symbol": "Anthropic.Messages.BatchListResponse",
-    "aspect": "export",
-    "reference": null,
-    "generated": "interface",
-    "module": "resources/messages/batches",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
     "symbol": "Anthropic.Messages.Batches#create",
     "aspect": "memberSignatures",
     "reference": "(Anthropic.Messages.BatchCreateParams, ?RequestOptions) => APIPromise<MessageBatch>",
@@ -12337,15 +12022,6 @@
     "module": "resources/messages/batches",
     "ruleId": "response-model-name-uses",
     "differenceClass": "configInput"
-  },
-  {
-    "symbol": "Anthropic.Messages.Batches.BatchListResponse",
-    "aspect": "export",
-    "reference": null,
-    "generated": "interface",
-    "module": "resources/messages/batches",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
   },
   {
     "symbol": "Anthropic.Messages.Batches.DeletedMessageBatch",
@@ -13671,15 +13347,6 @@
     "differenceClass": "phase2"
   },
   {
-    "symbol": "Anthropic.ModelListResponse",
-    "aspect": "export",
-    "reference": null,
-    "generated": "interface",
-    "module": "resources/models",
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
     "symbol": "Anthropic.ModelParam",
     "aspect": "export",
     "reference": null,
@@ -13704,15 +13371,6 @@
     "generated": "(string, ?ModelRetrieveParams | null, ?RequestOptions) => APIPromise<ModelInfo>",
     "module": "resources/models",
     "ruleId": "method-name-scope-reading",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "Anthropic.Models.ModelListResponse",
-    "aspect": "export",
-    "reference": null,
-    "generated": "interface",
-    "module": "resources/models",
-    "ruleId": "paginated-response-naming",
     "differenceClass": "phase2"
   },
   {
@@ -14925,7 +14583,7 @@
     "symbol": "beta.files.list",
     "aspect": "resourceSignatures",
     "reference": "(?FileListParams | null, ?RequestOptions) => PagePromise<FileMetadataPage, FileMetadata>",
-    "generated": "(?FileListParams | null, ?RequestOptions) => PagePromise<Page<Anthropic.Beta.FileListResponse.Data>, Anthropic.Beta.FileListResponse.Data>",
+    "generated": "(?FileListParams | null, ?RequestOptions) => PagePromise<FileListResponsesPage, FileListResponse>",
     "module": null,
     "ruleId": "response-model-name-uses",
     "differenceClass": "configInput"
@@ -15045,24 +14703,6 @@
     "generated": "(string, ?ModelRetrieveParams2 | null, ?RequestOptions) => APIPromise<BetaModelInfo>",
     "module": null,
     "ruleId": "method-name-scope",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "beta.skills.list",
-    "aspect": "resourceSignatures",
-    "reference": "(?SkillListParams | null, ?RequestOptions) => PagePromise<SkillListResponsesPageCursor, SkillListResponse>",
-    "generated": "(?SkillListParams | null, ?RequestOptions) => PagePromise<PageCursor<Anthropic.Beta.SkillListResponse.Data>, Anthropic.Beta.SkillListResponse.Data>",
-    "module": null,
-    "ruleId": "paginated-response-naming",
-    "differenceClass": "phase2"
-  },
-  {
-    "symbol": "beta.skills.versions.list",
-    "aspect": "resourceSignatures",
-    "reference": "(string, ?VersionListParams | null, ?RequestOptions) => PagePromise<VersionListResponsesPageCursor, VersionListResponse>",
-    "generated": "(string, ?VersionListParams | null, ?RequestOptions) => PagePromise<PageCursor<Anthropic.Beta.Skills.VersionListResponse.Data>, Anthropic.Beta.Skills.VersionListResponse.Data>",
-    "module": null,
-    "ruleId": "paginated-response-naming",
     "differenceClass": "phase2"
   },
   {

@@ -1,4 +1,5 @@
 import {
+  findDeclaredResponseType,
   type IMethodModel,
   type IModelTypeReference,
   type IParameterModel,
@@ -87,7 +88,9 @@ export class MethodTypeDeclarationService {
   listResponseTypeNames(method: IMethodModel): string[] {
     const eventTypeName = findWrittenStreaming(method)?.eventTypeName ?? null;
     return [
-      ...(this.isResponseDeclared(method) && method.responseTypeName !== null
+      ...(this.isResponseDeclared(method) &&
+      method.responseTypeName !== null &&
+      findDeclaredResponseType(method) !== null
         ? [method.responseTypeName]
         : []),
       ...(eventTypeName === null ? [] : [eventTypeName]),
@@ -122,7 +125,8 @@ export class MethodTypeDeclarationService {
   ): ITypeScriptDeclaration[] {
     const streaming = findWrittenStreaming(method);
     const eventTypeName = streaming?.eventTypeName ?? null;
-    const { responseTypeName, responseType } = method;
+    const { responseTypeName } = method;
+    const responseType = findDeclaredResponseType(method);
     return [
       ...(this.isResponseDeclared(method) && responseTypeName !== null && responseType !== null
         ? this.buildNamedResponse(responseTypeName, responseType, responseScope)

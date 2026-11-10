@@ -18,7 +18,7 @@ export function createStubLanguageProfile(target: string): ILanguageProfile {
     toPropertyKey: (name) => name,
     toTypeName: (name) => name,
     toTitleWords: (name) => name,
-    toPageAliasName: (itemModelName) => `${itemModelName}sPage`,
+    toPageAliasName: (itemName) => `${itemName}sPage`,
     toWebhookEventTypeName: (resourceClassName) => `${resourceClassName}Event`,
     toScalarLiteral: (value) => String(value),
     findWrittenStreaming: ({ streaming }) => streaming,

@@ -132,6 +132,13 @@ export class NamingOverrideService {
         type: this.renameType(parameter.type, renames),
       })),
       responseType: this.renameNullable(method.responseType, renames),
+      pagination:
+        method.pagination === null
+          ? null
+          : {
+              ...method.pagination,
+              itemType: this.renameType(method.pagination.itemType, renames),
+            },
       paramsComposedModels: this.renameReferences(method.paramsComposedModels, renames),
     };
   }
@@ -171,7 +178,7 @@ export class NamingOverrideService {
     renames: ReadonlyMap<string, string>,
   ): IObjectTypeReference {
     const { nestedName } = type;
-    const [rootName = '', ...innerNames] = nestedName?.parentNames ?? [];
+    const [rootName, ...innerNames] = nestedName?.parentNames ?? [];
     return {
       ...type,
       properties: this.renameProperties(type.properties, renames),
@@ -183,7 +190,10 @@ export class NamingOverrideService {
           ? null
           : {
               ...nestedName,
-              parentNames: [this.renameModelName(rootName, renames), ...innerNames],
+              parentNames:
+                rootName === undefined
+                  ? []
+                  : [this.renameModelName(rootName, renames), ...innerNames],
             },
     };
   }

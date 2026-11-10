@@ -142,7 +142,7 @@ const cardsSpec = [
   'components:',
   '  schemas:',
   '    Card: { type: object, required: [id], properties: { id: { type: string } } }',
-  '    CardsPage: { type: object, properties: { id: { type: string } } }',
+  '    CardsCursorIDPage: { type: object, properties: { id: { type: string } } }',
   '    CardFilter:',
   '      oneOf:',
   '        - { type: object, properties: { brand: { type: string } } }',
@@ -525,7 +525,7 @@ describe('F13 TypeScript: how a list pages, and which scheme pages it', () => {
       ['list', 'cursor_id_page'],
       ['retrieve', null],
     ]);
-    expect(source).toContain('): PagePromise<CardsPage, Card> {');
+    expect(source).toContain('): PagePromise<CardsCursorIDPage, Card> {');
     expect(source).toContain("return this._client.getAPIList('/cards', CursorIDPage<Card>, {");
     expect(source).toContain(
       'retrieve(cardID: string, options?: RequestOptions): APIPromise<Card> {',
@@ -775,16 +775,16 @@ describe('F13 TypeScript: page kinds, placement and manual control', () => {
 });
 
 describe('F13 TypeScript: the <Items>Page alias and max_per_page (Task 54)', () => {
-  it('cards.list returns PagePromise<CardsPage, Card>, the file declares export type CardsPage = CursorIDPage<Card> once for two list methods', async () => {
+  it('cards.list returns PagePromise<CardsCursorIDPage, Card>, the file declares export type CardsCursorIDPage = CursorIDPage<Card> once for two list methods', async () => {
     const { files } = await buildSdk(cursorIdScheme, [
       'list_cards: get /cards',
       'list: get /cards',
     ]);
     const source = cardsFileOf(files);
 
-    expect(source.match(/export type CardsPage =/g)).toHaveLength(1);
-    expect(source).toContain('): PagePromise<CardsPage, Card> {');
-    expect(source).toContain('export type CardsPage = CursorIDPage<Card>;');
+    expect(source.match(/export type CardsCursorIDPage =/g)).toHaveLength(1);
+    expect(source).toContain('): PagePromise<CardsCursorIDPage, Card> {');
+    expect(source).toContain('export type CardsCursorIDPage = CursorIDPage<Card>;');
     expectCompiles(files);
   });
 
@@ -792,21 +792,25 @@ describe('F13 TypeScript: the <Items>Page alias and max_per_page (Task 54)', () 
     const { files } = await buildSdk(cursorIdScheme, ['list_cards: get /cards']);
     const index = files.find(({ path }) => path === 'src/resources/index.ts')?.content;
 
-    expect(cardsFileOf(files)).toMatch(/export \{[^}]*type CardsPage as CardsPage/);
-    expect(index).toContain('type CardsPage');
+    expect(cardsFileOf(files)).toMatch(/export \{[^}]*type CardsCursorIDPage as CardsCursorIDPage/);
+    expect(index).toContain('type CardsCursorIDPage');
   });
 
-  it('an inline item type writes no alias', async () => {
+  it('an inline item takes the response name in place of the list body, with its alias after it', async () => {
     const { files } = await buildSdk(cursorIdScheme, ['list_things: get /things']);
+    const source = cardsFileOf(files);
 
-    expect(cardsFileOf(files)).not.toMatch(/export type \w+Page =/);
+    expect(source).toMatch(/export interface CardListThingsResponse \{\s+id\?: string;/);
+    expect(source).toContain('ResponsesCursorIDPage = CursorIDPage<CardListThingsResponse>;');
+    expect(source).toContain('<CardListThingsResponsesCursorIDPage, CardListThingsResponse> {');
+    expectCompiles(files);
   });
 
   it('a clash with a declared model raises Model/GeneratedNameClash and writes no alias', async () => {
     const { diagnostics, files } = await buildSdk(
       cursorIdScheme,
       ['list_cards: get /cards'],
-      'card: Card, cards_page: CardsPage',
+      'card: Card, cards_cursor_id_page: CardsCursorIDPage',
     );
 
     expect(
@@ -836,7 +840,7 @@ describe('F13 TypeScript: the <Items>Page alias and max_per_page (Task 54)', () 
     );
     const topLevel = files.find(({ path }) => path === 'src/resources/top-level.ts')?.content ?? '';
 
-    expect(topLevel).toContain('export type CardsPage = CursorIDPage<Card>;');
+    expect(topLevel).toContain('export type CardsCursorIDPage = CursorIDPage<Card>;');
     expect(topLevel).toMatch(
       /import type \{ CursorIDPage, CursorIDPageParams \} from '..\/pagination/,
     );

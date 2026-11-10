@@ -213,8 +213,8 @@ function expectSameMethodAnswers(model: ISdkModel): void {
         typeScriptNamingService.toPascalCase(schemeName, casing),
       );
       if (itemType.kind === TypeReferenceKind.model) {
-        expect(languageProfile.toPageAliasName(itemType.name, casing)).toBe(
-          typeScriptNamingService.toPageAliasName(itemType.name, casing),
+        expect(languageProfile.toPageAliasName(itemType.name, schemeName, casing)).toBe(
+          typeScriptNamingService.toPageAliasName(itemType.name, schemeName, casing),
         );
       }
     }
@@ -332,8 +332,10 @@ describe('TypeScriptLanguageProfile', () => {
     expect(languageProfile.isStreamedResponseKind(ResponseKind.json)).toBe(false);
     expect(languageProfile.findResponseBodyTypeName(ResponseKind.binary)).toBe('Response');
     expect(languageProfile.findResponseBodyTypeName(ResponseKind.json)).toBeNull();
-    const pageAliasName = languageProfile.toPageAliasName('Card', readmeModel.casing);
-    expect(pageAliasName).toBe(typeScriptNamingService.toPageAliasName('Card', readmeModel.casing));
+    const pageAliasName = languageProfile.toPageAliasName('Card', 'page', readmeModel.casing);
+    expect(pageAliasName).toBe(
+      typeScriptNamingService.toPageAliasName('Card', 'page', readmeModel.casing),
+    );
     expect(pageAliasName).toBe('CardsPage');
   });
 });

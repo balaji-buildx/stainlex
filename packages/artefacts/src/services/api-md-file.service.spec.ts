@@ -205,11 +205,16 @@ describe('ApiMdFileService', () => {
     const list: IMethodModel = {
       ...acmeRetrieve,
       name: 'list',
-      pagination: { schemeName: 'cursor_page', itemType: responseType, hasPageAlias: true },
+      pagination: {
+        schemeName: 'cursor_page',
+        itemType: responseType,
+        itemName: 'Account',
+        hasPageAlias: true,
+      },
     };
     const { content } = apiMdFileService.build(modelWith({ ...modelsResource, methods: [list] }));
 
-    expect(content).toContain('list</a>(accountID) -> AccountsPage</code>');
+    expect(content).toContain('list</a>(accountID) -> AccountsCursorPage</code>');
   });
 
   it('a method with no response body shows void', () => {

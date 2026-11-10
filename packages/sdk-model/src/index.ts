@@ -21,6 +21,7 @@ export {
   isParamsField,
   isPositionalArgument,
 } from './constants/parameter-presence.constant.js';
+export { findDeclaredResponseType } from './constants/paginated-response.constant.js';
 export {
   isSpreadBody,
   listSpreadBodyFieldNames,
