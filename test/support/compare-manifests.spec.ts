@@ -4,6 +4,7 @@ import { compareManifests } from './compare-manifests.mts';
 import type {
   IDeterminismManifest,
   IFileHashes,
+  IFixtureManifests,
   ITreeManifest,
 } from './interfaces/i-determinism-manifest.ts';
 
@@ -11,7 +12,7 @@ function tree(treeHash: string, files: IFileHashes): ITreeManifest {
   return { treeHash, files };
 }
 
-function manifest(fixtures: Record<string, ITreeManifest>): IDeterminismManifest {
+function manifest(fixtures: IFixtureManifests): IDeterminismManifest {
   return { fixtures };
 }
 

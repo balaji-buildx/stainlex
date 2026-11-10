@@ -38,3 +38,25 @@ export interface IManifestDivergence {
   /** The path's digest in the second manifest, or null when it is absent there. */
   readonly secondHash: string | null;
 }
+
+/** A fixture to build: its manifest key and the directory it is copied from. */
+export interface IFixtureSource {
+  /** The key in the manifest, such as `acme/m0` or `conformance/basic`. */
+  readonly name: string;
+  /** The absolute source directory. */
+  readonly directory: string;
+}
+
+/** What a finished child process left behind, reduced to what the build check reads. */
+export interface IChildOutcome {
+  /** The exit status, or null when the process was killed or never started. */
+  readonly status: number | null;
+  /** The signal that ended it, such as `SIGTERM` after a timeout, or null. */
+  readonly signal: string | null;
+  /** The spawn error's message (timeout, ENOBUFS, ENOENT), or null. */
+  readonly errorMessage: string | null;
+  /** Everything it wrote to stdout; empty when none was captured. */
+  readonly stdout: string;
+  /** Everything it wrote to stderr; empty when none was captured. */
+  readonly stderr: string;
+}

@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  parseDeterminismManifest,
+  requireExpectedFixtures,
+  requireWrittenOutputPath,
+} from './determinism-checks.mts';
+import type { IChildOutcome } from './interfaces/i-determinism-manifest.ts';
+
+const written = { target: 'typescript', outputPath: 'out/typescript', fileCount: 3 };
+
+function outcome(overrides: Partial<IChildOutcome>): IChildOutcome {
+  return {
+    status: 0,
+    signal: null,
+    errorMessage: null,
+    stdout: JSON.stringify({ error: null, writtenTargets: [written], failedTargets: [] }),
+    stderr: '',
+    ...overrides,
+  };
+}
+
+function reportOutcome(report: object, status = 0): IChildOutcome {
+  return outcome({ status, stdout: JSON.stringify(report) });
+}
+
+describe('requireWrittenOutputPath', () => {
+  it('returns the output path of the one written target', () => {
+    expect(requireWrittenOutputPath('basic', outcome({}))).toBe('out/typescript');
+  });
+
+  it('accepts a non-zero exit when the SDK was written (readme reports errors yet writes)', () => {
+    expect(requireWrittenOutputPath('readme', outcome({ status: 1 }))).toBe('out/typescript');
+  });
+
+  it('fails readably on a timeout instead of printing "nullnull"', () => {
+    const run = outcome({ status: null, errorMessage: 'spawnSync node ETIMEDOUT', stdout: '' });
+    expect(() => requireWrittenOutputPath('basic', run)).toThrow(
+      'basic: the CLI did not finish: spawnSync node ETIMEDOUT',
+    );
+  });
+
+  it('fails when a signal ended the CLI', () => {
+    const run = outcome({ status: null, signal: 'SIGTERM', stdout: '' });
+    expect(() => requireWrittenOutputPath('basic', run)).toThrow('ended by SIGTERM');
+  });
+
+  it('fails when the CLI printed no JSON', () => {
+    expect(() => requireWrittenOutputPath('basic', outcome({ stdout: 'boom', status: 2 }))).toThrow(
+      'basic: no JSON result (exit 2)',
+    );
+  });
+
+  it('fails when the report carries a run-ending error', () => {
+    const run = reportOutcome({
+      error: { code: 'X' },
+      writtenTargets: [written],
+      failedTargets: [],
+    });
+    expect(() => requireWrittenOutputPath('basic', run)).toThrow('the run ended with an error');
+  });
+
+  it('fails when no target, or more than one, was written', () => {
+    const none = reportOutcome({ error: null, writtenTargets: [], failedTargets: [] });
+    const two = reportOutcome({
+      error: null,
+      writtenTargets: [written, written],
+      failedTargets: [],
+    });
+    expect(() => requireWrittenOutputPath('basic', none)).toThrow('exactly one written target');
+    expect(() => requireWrittenOutputPath('basic', two)).toThrow('exactly one written target');
+  });
+
+  it('fails when any target failed, even if one was written', () => {
+    const run = reportOutcome({
+      error: null,
+      writtenTargets: [written],
+      failedTargets: ['python'],
+    });
+    expect(() => requireWrittenOutputPath('basic', run)).toThrow('failed=python');
+  });
+});
+
+describe('requireExpectedFixtures', () => {
+  const fixed = ['acme/m0', 'acme/m1', 'readme', 'endpoints-30'];
+
+  it('accepts the fixed four plus a conformance fixture', () => {
+    expect(() => requireExpectedFixtures([...fixed, 'conformance/basic'])).not.toThrow();
+  });
+
+  it('fails when a fixed fixture is missing', () => {
+    expect(() => requireExpectedFixtures(['acme/m0', 'conformance/basic'])).toThrow(
+      'missing: acme/m1, readme, endpoints-30',
+    );
+  });
+
+  it('fails on an empty conformance glob', () => {
+    expect(() => requireExpectedFixtures(fixed)).toThrow('No conformance fixtures');
+  });
+});
+
+describe('parseDeterminismManifest', () => {
+  const valid = JSON.stringify({ fixtures: { a: { treeHash: 't', files: { 'x.ts': 'h' } } } });
+
+  it('returns a well-formed manifest', () => {
+    expect(parseDeterminismManifest('m.json', valid).fixtures.a?.treeHash).toBe('t');
+  });
+
+  it.each([
+    ['not JSON', '{'],
+    ['no fixtures', '{}'],
+    ['fixtures not an object', '{"fixtures":1}'],
+    ['a fixture without files', '{"fixtures":{"a":{"treeHash":"t"}}}'],
+    ['a non-string digest', '{"fixtures":{"a":{"treeHash":"t","files":{"x":1}}}}'],
+  ])('rejects %s with the file name in the message', (_name, text) => {
+    expect(() => parseDeterminismManifest('m.json', text)).toThrow(/^m\.json: /);
+  });
+});

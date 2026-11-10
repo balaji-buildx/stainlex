@@ -8,6 +8,9 @@
 // only in the file name). A divergence is a writer bug and is fixed in the writer, never by
 // excluding a file here.
 //
+// Types named in the JSDoc (`IFixtureSource`, `ITreeManifest`) live in
+// `test/support/interfaces/i-determinism-manifest.ts`.
+//
 // Needs `pnpm build` first (it runs `apps/cli/dist/main.js`). Each fixture is copied to a scratch
 // directory outside the repository, laid out as `<scratch>/<fixture>/fixtures/<fixture>` so the
 // conformance fixtures' `../../.fixtures/<name>/sdk` output also lands in scratch.
@@ -22,6 +25,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import {
+  requireExpectedFixtures,
+  requireWrittenOutputPath,
+} from '../test/support/determinism-checks.mts';
 import { buildTreeManifest } from '../test/support/tree-manifest.mts';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -35,7 +42,7 @@ const cliTimeoutMs = 240_000;
  * The fixtures whose built SDK is hashed, in a fixed order.
  * `test/fixtures/openapi/remote*` is left out on purpose: it reads the network.
  *
- * @returns {{ name: string, directory: string }[]} each fixture's manifest key and source directory
+ * @returns {IFixtureSource[]} each fixture's manifest key and source directory
  */
 function listFixtures() {
   const fixed = ['acme/m0', 'acme/m1', 'readme', 'endpoints-30'].map((name) => ({
@@ -73,9 +80,9 @@ function readFlag(flag, fallback) {
 /**
  * Builds one fixture in a scratch copy and hashes the SDK the CLI reports writing.
  *
- * @param {{ name: string, directory: string }} fixture the fixture
+ * @param {IFixtureSource} fixture the fixture
  * @param {string} scratchRoot a directory to build in
- * @returns {{ treeHash: string, files: Record<string, string> }} the SDK's manifest
+ * @returns {ITreeManifest} the SDK's manifest
  */
 function buildFixture(fixture, scratchRoot) {
   const slug = fixture.name.replaceAll('/', '-');
@@ -89,21 +96,14 @@ function buildFixture(fixture, scratchRoot) {
     maxBuffer: cliOutputLimitBytes,
     timeout: cliTimeoutMs,
   });
-  // A non-zero exit is not a failed build: `readme` reports error-severity `Config/NotYetHonoured`
-  // findings and still writes its SDK (the e2e suites accept that too). What matters is that the CLI
-  // wrote exactly one target and none failed.
-  let report;
-  try {
-    report = JSON.parse(run.stdout);
-  } catch {
-    throw new Error(`${fixture.name}: no JSON result (exit ${run.status}).
-${run.stdout}${run.stderr}`);
-  }
-  if (report.writtenTargets.length !== 1 || report.failedTargets.length !== 0) {
-    throw new Error(`${fixture.name}: the build did not write exactly one target.
-${run.stdout}`);
-  }
-  return buildTreeManifest(resolve(workingDirectory, report.writtenTargets[0].outputPath));
+  const outputPath = requireWrittenOutputPath(fixture.name, {
+    status: run.status,
+    signal: run.signal,
+    errorMessage: run.error?.message ?? null,
+    stdout: run.stdout ?? '',
+    stderr: run.stderr ?? '',
+  });
+  return buildTreeManifest(resolve(workingDirectory, outputPath));
 }
 
 const outDirectory = resolve(readFlag('--out', process.cwd()));
@@ -111,8 +111,11 @@ const osLabel = readFlag('--os', process.platform);
 const scratchRoot = mkdtempSync(join(tmpdir(), 'stainlex-determinism-'));
 
 try {
+  /** @type {IFixtureManifests} */
   const fixtures = {};
-  for (const fixture of listFixtures()) {
+  const sources = listFixtures();
+  requireExpectedFixtures(sources.map((source) => source.name));
+  for (const fixture of sources) {
     fixtures[fixture.name] = buildFixture(fixture, scratchRoot);
   }
   mkdirSync(outDirectory, { recursive: true });
