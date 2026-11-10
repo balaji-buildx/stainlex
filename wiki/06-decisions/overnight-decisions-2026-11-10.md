@@ -290,3 +290,22 @@ The rest:
 - **Task 320:** `IConfiguredTargetModel`, `IGoOptionsModel`, `licenseClassifier`.
 - **Task 302:** `reference-fetcher.ts`, `fetch-reference.ts`, `pnpm reference:fetch`, `IReferenceFixture`,
   `ReferenceHashMismatchException`.
+
+## ON-27 — stainlex-authored wording only where nothing generated is observed
+
+Stainlex writes its own wording (header text, README prose, runtime messages) only where no generated equivalent is
+observed in the pinned SDKs, and each such place is listed as a recorded divergence. Raised by the Task 325 review.
+Cost if wrong: re-wording in M5a once more evidence is pinned.
+
+## ON-28 — Task 492's parity rows widen by cause, never by path
+
+The method-name scope change (Task 492) moved 350 Anthropic 0.85.0 rows onto *fix*. 345 carry the OM-11
+undeclared-component cause on Beta paths that the existing rules (measured on non-Beta only) did not reach; 5 are
+signature rows that differ for several known reasons at once. Ruling: extend the OM-11 rules to Beta only through a
+cause predicate (generated-only nested export whose reference twin is a config-declared component), never a path glob;
+add one `multi-cause-signature` rule that matches only when every component of the difference is a known cause (path
+reading, stream event model, config-only response name). Any row neither matches stays *fix* and blocks the gate.
+Why: the gate's meaning is "0 unexplained differences"; a glob would hide real misses. Cost if wrong: a few rows
+misclassed as config input — the reviewer samples each widened rule against its rows.
+Names awaiting review: `claimedTypeNamesByFamily`, `ISharedTypeRegistry.typeNames`, `resolveTypeNameFamilies`,
+`isInferredTypeNameTaken`, `multi-cause-signature`.
