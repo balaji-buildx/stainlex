@@ -1,3 +1,4 @@
+import type { MethodGuessService } from '../services/method-guess.service.js';
 import type { ResourceGuessService } from '../services/resource-guess.service.js';
 import type { SpecWalkService } from '../services/spec-walk.service.js';
 
@@ -9,4 +10,6 @@ export interface IBootstrapModule {
   specWalkService: SpecWalkService;
   /** Groups the walked operations into the resource tree `init` proposes. */
   resourceGuessService: ResourceGuessService;
+  /** Names the methods of the guessed resource tree and raises `Name/Collision`. */
+  methodGuessService: MethodGuessService;
 }

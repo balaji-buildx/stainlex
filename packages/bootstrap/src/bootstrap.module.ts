@@ -1,4 +1,5 @@
 import type { IBootstrapModule } from './interfaces/i-bootstrap-module.js';
+import { MethodGuessService } from './services/method-guess.service.js';
 import { ResourceGuessService } from './services/resource-guess.service.js';
 import { SpecWalkService } from './services/spec-walk.service.js';
 
@@ -13,5 +14,9 @@ import { SpecWalkService } from './services/spec-walk.service.js';
  */
 export function createBootstrapModule(): IBootstrapModule {
   const specWalkService = new SpecWalkService();
-  return { specWalkService, resourceGuessService: new ResourceGuessService(specWalkService) };
+  return {
+    specWalkService,
+    resourceGuessService: new ResourceGuessService(specWalkService),
+    methodGuessService: new MethodGuessService(),
+  };
 }

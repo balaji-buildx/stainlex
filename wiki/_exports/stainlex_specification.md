@@ -574,7 +574,7 @@ documented key at exactly one owning feature.
 | **F39** | [Publishing to registries](f39-publishing.md) | workflow | 2 | specified |
 | **F40** | [Preview builds, config branches and CI](f40-preview-builds-and-ci.md) | workflow | 2 | specified |
 | **F41** | [Breaking-change detection](f41-breaking-change-detection.md) | workflow | 2 | specified |
-| **F42** | [`stainlex` CLI](f42-stainlex-cli.md) | platform | 1 | in-progress |
+| **F42** | [`stainlex` CLI](f42-stainlex-cli.md) | platform | 1 | built |
 | **F43** | [Studio (self-hosted)](f43-studio.md) | platform | 3 | specified |
 | **F44** | [Language server](f44-language-server.md) | platform | 3 | specified |
 | **F45** | [Docs site and API reference](f45-docs-site.md) | platform | 5 | specified |
@@ -1289,7 +1289,8 @@ user's confirmation.
   other code prints `"patch": null`. Renames and moves (`Config/Deprecated`, `Migration/DeprecatedTarget`,
   a single-candidate `Did you mean X?`) and spec-file edits need an operation beyond `set` and `remove`,
   and are left for later.
-- **Applying.** Nothing in a run applies a patch, and there is no `--fix` flag; the language server
+- **Applying.** A plain run applies no patch. `stainlex lint --fix` ([F42](f42-stainlex-cli.md), M5c task 502)
+  applies every patch to the config and lints again; the language server
   ([F44](f44-language-server.md), phase 3) and the tests apply one through the config package, which
   edits through the `yaml` document model so comments and key order survive. The printer still
   normalises some formatting away from the edit (a multi-line flow mapping is joined onto one line,
@@ -2437,6 +2438,8 @@ F9 owns no config key. It *writes* keys that other features own.
 **Note (2026-11-10, M7 task 601, ON-13 item 5).** A name collision during `init` raises `Name/Collision` at Stainless's Warning severity, not Error. The acceptance criteria above are unchanged.
 
 **Note (2026-11-11, M7 task 604).** Two `init` details are stainlex's own choices, not Stainless behaviour. The shared-prefix strip never removes a path's last literal segment, so a single path `/v1/accounts` loses only `/v1`. Resources are listed in the order the sorted operation walk first meets them, not alphabetically. The acceptance criteria are unchanged.
+
+**Note (2026-11-11, M7 task 605).** Three method-naming details are stainlex's own choices, not Stainless behaviour. An operation with no `operationId` that F9's table does not name is called `<method>_<last literal segment>`. On a duplicate name the first operation in the sorted walk keeps it and each later one falls back to its `operationId`. A method still clashing gets `_2`, `_3` appended to its shape name. Each renamed method raises one `Name/Collision` warning. The acceptance criteria are unchanged.
 
 ---
 
@@ -8392,7 +8395,7 @@ stainlex generates for an API ([F30](f30-cli-target.md)).
 | Command | What it does | Feature |
 |---|---|---|
 | `stainlex init` | Bootstrap a config from a spec and write a workspace file | [F9](f09-config-bootstrap.md) |
-| `stainlex lint [--watch]` | Ingest, transform and normalise; print diagnostics only | [F4](f04-diagnostics.md) |
+| `stainlex lint [--watch] [--fix]` | Ingest, transform and normalise; print diagnostics only | [F4](f04-diagnostics.md) |
 | `stainlex build [--target <t>...]` | Full pipeline: emit, format, lint, test; write each target to its output path | [F20](f20-target-contract.md)–[F35](f35-tests-and-mock-server.md) |
 | `stainlex build --integrate` | Also commit to `generated` and run the merge chain onto the integrated branch | [F37](f37-custom-code-preservation.md) |
 | `stainlex preview [--base <rev>] [--watch]` | Build the base revision and the working tree, then show the diagnostics delta, SDK diff and breaking changes; rebuild on change with `--watch` | [F40](f40-preview-builds-and-ci.md) |
@@ -8472,10 +8475,10 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 4. `stainlex build` run twice produces byte-identical output trees.
 5. `stainlex lint --format json` output validates against the published result schema.
 
-**Status** (M0 2026-10-29, M1a 2026-11-01, `in-progress`). Rulings G*n* are in
+**Status** (M0 2026-10-29, M1a 2026-11-01, then `in-progress`; `built` since M5c task 502, 2026-11-11, see the last note on this page; the bullets below read as of M1a to M3). Rulings G*n* are in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
-- **Built:** `build` and `lint`; in M1a also `schema [--result]`, `spec --transformed`,
+- **Built:** `build` and `lint`; in M5c also `lint --fix` and `--watch --format jsonl`; in M1a also `schema [--result]`, `spec --transformed`,
   `workspace init|status` and `lint --watch` (below). Every other command in the table prints "lands in phase N" and exits `2`. Flags: `--spec`
   (repeatable), `--allow-remote-refs`, `--config`, `--format pretty|json`, `--fail-on`, `--verbose`,
   `--debug`, `--version`. `--verbose` turns each discovery step and the resolved editions into Notes.
@@ -8532,7 +8535,7 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 - **Acceptance 1** cannot pass in phase 1: it needs a default output path, and none is invented.
   Without a workspace file naming `output_path`, `build` stops with `missingOutputPath` (exit `2`)
   and an actionable message (G35, [D36](../06-decisions/decision-log-phase-1.md)). So F42 stays
-  `in-progress`, with the commands still to land in later phases.
+  `in-progress` then, with the commands still to land in later phases; `built` since task 502.
 - **Acceptances 2–5 pass** as tests named `f42-acceptance-N`. 2 and 4 are in the M1a end-to-end test
   (`test/e2e/m1a-pipeline.e2e.spec.ts`): a workspace file with `project: acme` gives one
   `Migration/HostedServiceKey` Note and writes to its `output_path`, and two builds of the same
@@ -8644,7 +8647,44 @@ first release.
 output path is invented: a target without `output_path` is refused with `missingOutputPath` and exit `2`
 ([D36](../06-decisions/decision-log-phase-1.md), [open questions](../06-decisions/open-questions.md)).
 Acceptance 1 is amended as above and is no longer open, so it leaves `open_in_later_phase`. `lint --fix` (Task 502, M5c) remains open, so F42
-stays `in-progress` until it lands.
+stays `in-progress` until it lands. It landed in Task 502, below.
+
+**Note, 2026-11-11 (M5c task 502): `lint --fix`, and F42 is `built`.** `stainlex lint --fix` lints, applies
+every machine-applicable patch ([F4](f04-diagnostics.md) acceptance 6) to the config file each
+diagnostic was raised on, and lints again; it prints and exits by the re-lint, so a fixed finding is
+not reported and what remains is. It reuses F4's patches and the config package's patch service; it is
+stainlex-only, since Stainless's `stl lint` has no fix flag (UNCONFIRMED in `wiki/03-stainless-reference/`).
+- **Config only, enforced.** It never edits a spec file (F4, OM-4). A patch exists only on a diagnostic
+  with a config location, and `--fix` also refuses to write any file that is not the run's discovered
+  config: `LintFixTargetNotConfigException` (an internal fault, exit `3`), with nothing written. A file
+  is written only when its text changed, so `--fix` on a clean config writes nothing, and running it
+  twice changes nothing more than once (every operation is idempotent). A diagnostic with no patch is
+  untouched, in the file and in the report.
+- **Atomic write, line endings, formatting.** The write goes to a temporary file in the config's
+  directory, with the config's mode, and is renamed over it, so a kill never leaves a truncated
+  config; on failure the temporary file is removed. A config that read or write cannot reach is
+  `LintFixConfigIoException` (code `lintFixConfigIo`, exit `1`). LF and CRLF are both kept: a file with
+  any CRLF is written back all CRLF. Limitations: the YAML printer still normalises some formatting
+  where it edits (a multi-line flow mapping is joined onto one line, a flow sequence gains inner
+  spaces, some blank lines between sections go; see F4 "Applying"), and a byte order mark is not
+  specially handled (UNCONFIRMED: untested).
+- **With `--watch`.** Every run is a fixing run: lint, fix, re-lint, and the re-lint is the run's
+  one outcome. The write is a change to a watched file, so the watch runs once more; that run has
+  nothing to fix, writes nothing, and the watch settles. The watch is bounded: if the config changes on
+  `lintFixMaxConsecutiveFixes` (3) runs in a row, the next run writes nothing and reports
+  `LintFixNotConvergingException` as a fault (an internal fault: every shipped patch is idempotent),
+  and the next change fixes again.
+- **With `--format jsonl`.** Unchanged: each run is one result line (result schema v2) holding the
+  re-lint. No field says what was fixed; the config file is the record.
+- **With `--format json` and `--fail-on`.** As for `lint`: `--format json` prints the re-lint's
+  document, and the exit code follows `--fail-on` over the re-lint. `--watch --format json` stays
+  invalid usage.
+- Tests: `lint-fix.service.spec.ts` (a fixable diagnostic is fixed and not re-reported, an unfixable
+  one and the spec file are untouched, several patches keep comments, a second run changes nothing),
+  `lint-watch.service.spec.ts` (`--watch --fix`) and `cli-program.workspace.spec.ts` (the flags).
+
+Every acceptance criterion passes (acceptance 1 as amended by Task 503) and no `open_in_later_phase`
+entry is left, so F42 is `built`; the commands that land in later phases do not hold it (ruling M74).
 
 <!-- source: 02-spec/f43-studio.md -->
 

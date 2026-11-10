@@ -137,6 +137,9 @@ importers:
 
   packages/bootstrap:
     dependencies:
+      '@stainlex/diagnostics':
+        specifier: workspace:*
+        version: link:../diagnostics
       '@stainlex/openapi':
         specifier: workspace:*
         version: link:../openapi
