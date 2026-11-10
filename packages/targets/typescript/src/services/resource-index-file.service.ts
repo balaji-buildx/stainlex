@@ -162,17 +162,7 @@ export class ResourceIndexFileService {
     location: IResourceLocation,
     model: ISdkModel,
   ): ITypeScriptImport {
-    const { resource } = location;
-    const typeNames = [
-      ...this.listModelTypeNames(location.names, model),
-      ...this.parts.resourceTypeDeclarationService.listMethodTypeNames(
-        this.parts.resourceLayoutService.listWrittenMethods(resource.methods),
-        model,
-      ),
-      ...this.parts.methodOwnedTypeService
-        .listMethodOwnedTypes(location, model)
-        .map(({ name }) => name),
-    ];
+    const typeNames = this.parts.resourceNamespaceService.listExportedTypeNames(location, model);
     return this.buildReExport(fromPath, location.filePath, [
       location.className,
       ...typeNames.map((typeName) => `type ${typeName}`),

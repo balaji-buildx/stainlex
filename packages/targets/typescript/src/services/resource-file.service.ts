@@ -21,7 +21,9 @@ const clientFilePath = 'src/client.ts';
  * response types, then their params types, then its websocket method's event and query types (F14) and its
  * webhook-unwrap methods' event unions (F17),
  * then a `declare namespace` re-exporting those types under
- * the class name. The class carries one property per written sub-resource
+ * the class name, and each written sub-resource's class and types, which the class is also given
+ * (`Accounts.Cards = CardsAPI.Cards;`), both written by `ResourceNamespaceService`. The class
+ * carries one property per written sub-resource
  * (`cards: CardsAPI.Cards = new CardsAPI.Cards(this._client)`) before its methods, and the
  * resource's description and deprecation as its doc comment. An alias method reuses its target's
  * types, so they are declared once, by the target.
@@ -90,8 +92,9 @@ export class ResourceFileService {
       declarations: [
         this.buildClassDeclaration(location, children, methods, model),
         ...typeDeclarations,
-        this.buildNamespaceDeclaration(
-          location.className,
+        ...this.parts.resourceNamespaceService.buildSubresourceAssignments(location, children),
+        this.parts.resourceNamespaceService.buildNamespaceDeclaration(
+          location,
           typeDeclarations
             // No namespace is re-exported: neither a nested-type one nor the `declare namespace` of
             // a spread body's variants (`MethodTypeDeclarationService.buildSpreadParams`), whose
@@ -102,6 +105,8 @@ export class ResourceFileService {
                 kind !== TypeScriptDeclarationKind.namespace,
             )
             .map((declaration) => declaration.name),
+          children,
+          model,
         ),
       ],
     };
@@ -350,26 +355,6 @@ export class ResourceFileService {
         ),
         ...this.parts.webhookMethodService.buildMethodMembers(location, model),
       ],
-      initializer: null,
-    };
-  }
-
-  /**
-   * Declares the namespace that re-exports the resource's types under its class name, so
-   * `Accounts.Account` names the same type as `Account`.
-   */
-  private buildNamespaceDeclaration(
-    className: string,
-    typeNames: readonly string[],
-  ): ITypeScriptDeclaration {
-    const exported = typeNames.map((typeName) => `type ${typeName} as ${typeName}`).join(', ');
-    return {
-      kind: TypeScriptDeclarationKind.namespace,
-      name: className,
-      isExported: true,
-      docComment: null,
-      heritage: null,
-      members: [{ docComment: null, code: `export { ${exported} };` }],
       initializer: null,
     };
   }

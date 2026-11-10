@@ -22,6 +22,9 @@ export interface ITypeScriptDeclaration {
   heritage: string | null;
   /** The body of an interface, class or namespace, in order. Empty for the other kinds. */
   members: readonly ITypeScriptMember[];
-  /** The right-hand side of a type alias or constant, or `null` for the kinds with a body. */
+  /**
+   * The right-hand side of a type alias, constant or assignment, or `null` for the kinds with a
+   * body.
+   */
   initializer: string | null;
 }

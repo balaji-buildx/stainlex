@@ -514,3 +514,38 @@ describe('the resource tree in TypeScript (F6)', () => {
     expect(typeScriptWriter.findUnwritableShapes(withWebhooks(['typescript']))).toEqual([]);
   });
 });
+
+describe('a resource namespace re-exports its sub-resources, as the reference SDK does', () => {
+  it('Accounts.Cards is the Cards class: assigned after the class and exported from the namespace with its types', async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+    const accounts = contentOf(files, 'src/resources/accounts/accounts.ts');
+
+    expect(accounts).toContain('\nAccounts.Cards = CardsAPI.Cards;\n');
+    expect(accounts).toMatch(
+      /export declare namespace Accounts \{[\s\S]*export import Cards = CardsAPI\.Cards;\n\s*export type CardRetrieveResponse = CardsAPI\.CardRetrieveResponse;\n/,
+    );
+    expect(accounts.indexOf('Accounts.Cards = CardsAPI.Cards;')).toBeLessThan(
+      accounts.indexOf('export declare namespace Accounts'),
+    );
+  });
+
+  it('a compile check: Acme.Accounts.Cards constructs and Acme.Accounts.CardRetrieveResponse is a type', async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+    const consumer: IOutputFile = {
+      path: 'src/subresource-consumer.ts',
+      content: [
+        "import { Acme } from './index';",
+        '',
+        'const cards: Acme.Accounts.Cards = new Acme.Accounts.Cards(new Acme());',
+        'type Card = Acme.Accounts.CardRetrieveResponse;',
+        'export const used: [Acme.Accounts.Cards, Card | null] = [cards, null];',
+        '',
+      ].join('\n'),
+    };
+
+    expect(compileStrictly([...files, consumer], temporaryDirectory)).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+});

@@ -1,5 +1,6 @@
 import type { MethodOwnedTypeService } from '../services/method-owned-type.service.js';
 import type { MethodTypeDeclarationService } from '../services/method-type-declaration.service.js';
+import type { ResourceNamespaceService } from '../services/resource-namespace.service.js';
 import type { ResourceTypeDeclarationService } from '../services/resource-type-declaration.service.js';
 
 /** The type declaration services `createResourceServices` shares among the resource writers. */
@@ -10,4 +11,6 @@ export interface IDeclarationServices {
   methodOwnedTypeService: MethodOwnedTypeService;
   /** Declares each method's own types, its params types among them. */
   methodTypeDeclarationService: MethodTypeDeclarationService;
+  /** Writes a resource's namespace and names the types its file exports. */
+  resourceNamespaceService: ResourceNamespaceService;
 }

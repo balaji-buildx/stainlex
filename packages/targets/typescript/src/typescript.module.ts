@@ -180,7 +180,7 @@ function createResourceFileParts(
       resourceLayoutService,
       resourceTypeDeclarationService: resourceServices.resourceTypeDeclarationService,
       sourceFileRendererService,
-      methodOwnedTypeService: resourceServices.methodOwnedTypeService,
+      resourceNamespaceService: resourceServices.resourceNamespaceService,
       typePositionService,
     }),
     resourceLayoutService,

@@ -11,6 +11,7 @@ import { RequestEntryService } from './services/request-entry.service.js';
 import { ResourceFileService } from './services/resource-file.service.js';
 import { ResourceLayoutService } from './services/resource-layout.service.js';
 import { ResourceMethodService } from './services/resource-method.service.js';
+import { ResourceNamespaceService } from './services/resource-namespace.service.js';
 import { ResourceTypeDeclarationService } from './services/resource-type-declaration.service.js';
 import { SecurityRequirementService } from './services/security-requirement.service.js';
 import { WebSocketFileService } from './services/web-socket-file.service.js';
@@ -46,13 +47,14 @@ export function createResourceServices(
       typeDeclarationService,
       typePositionService,
     );
-  const { resourceTypeDeclarationService, methodOwnedTypeService, methodTypeDeclarationService } =
-    createDeclarationServices(
-      resourceLayoutService,
-      typeDeclarationService,
-      typePositionService,
-      typeScriptNamingService,
-    );
+  const declarationServices = createDeclarationServices(
+    resourceLayoutService,
+    typeDeclarationService,
+    typePositionService,
+    typeScriptNamingService,
+  );
+  const { resourceTypeDeclarationService, methodOwnedTypeService, resourceNamespaceService } =
+    declarationServices;
   const webhookMethodService = new WebhookMethodService(
     typeScriptNamingService,
     sourceFileRendererService,
@@ -62,14 +64,13 @@ export function createResourceServices(
     resourceLayoutService,
     resourceMethodService,
     webhookMethodService,
-    resourceTypeDeclarationService,
-    methodOwnedTypeService,
-    methodTypeDeclarationService,
+    ...declarationServices,
     resourceFileService: new ResourceFileService({
       resourceLayoutService,
       resourceTypeDeclarationService,
       methodOwnedTypeService,
       resourceMethodService,
+      resourceNamespaceService,
       sourceFileRendererService,
       webhookMethodService,
       methodImportService: new MethodImportService(
@@ -133,13 +134,15 @@ function createMethodWriters(
 
 /**
  * Wires the services that declare a file's types: the resource's, with each method's own types
- * (response, stream event and split params, F14), and the types a websocket or webhook method owns.
+ * (response, stream event and split params, F14), the types a websocket or webhook method owns,
+ * and the namespace that re-exports a resource's types and sub-resources.
  *
  * @param resourceLayoutService - lists the models TypeScript writes.
  * @param typeDeclarationService - declares and writes each type.
  * @param typePositionService - builds each type's scope and lists the models a type uses.
  * @param typeScriptNamingService - names page aliases, websocket types and split params keys.
- * @returns the resource type declaration, method-owned type and method type declaration services.
+ * @returns the resource type declaration, method-owned type, method type declaration and resource
+ *   namespace services.
  */
 function createDeclarationServices(
   resourceLayoutService: ResourceLayoutService,
@@ -159,14 +162,21 @@ function createDeclarationServices(
     typeScriptNamingService,
     methodTypeDeclarationService,
   });
+  const methodOwnedTypeService = new MethodOwnedTypeService(
+    resourceTypeDeclarationService,
+    typeDeclarationService,
+    typePositionService,
+    typeScriptNamingService,
+  );
   return {
     resourceTypeDeclarationService,
     methodTypeDeclarationService,
-    methodOwnedTypeService: new MethodOwnedTypeService(
+    methodOwnedTypeService,
+    resourceNamespaceService: new ResourceNamespaceService(
+      resourceLayoutService,
       resourceTypeDeclarationService,
-      typeDeclarationService,
+      methodOwnedTypeService,
       typePositionService,
-      typeScriptNamingService,
     ),
   };
 }

@@ -109,6 +109,9 @@ export class SourceFileRendererService {
     if (bodyKeyword !== undefined) {
       return `${bodyKeyword} ${name}${heritage} ${this.renderBody(declaration.members)}`;
     }
+    if (declaration.kind === TypeScriptDeclarationKind.assignment) {
+      return `${name} = ${declaration.initializer ?? 'undefined'};`;
+    }
     return declaration.kind === TypeScriptDeclarationKind.typeAlias
       ? `type ${name} = ${declaration.initializer ?? 'never'};`
       : `const ${name} = ${declaration.initializer ?? 'undefined'};`;
