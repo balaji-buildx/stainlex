@@ -125,6 +125,7 @@ describe('BuildSourceService reserved type names', () => {
       lastStage: BuildStage.buildSdkModel,
       pathScope: new WorkspaceRelativePathService().createStartScope(directory),
       inputPaths: [],
+      configPath: null,
       areInputPathsComplete: false,
       model: null,
     };

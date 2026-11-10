@@ -25,6 +25,11 @@ export interface IBuildRun {
    * missing or broken `$ref` target included.
    */
   inputPaths: string[];
+  /**
+   * The discovered config file, absolute and POSIX, or `null` until discovery returns: the one file
+   * `lint --fix` may write.
+   */
+  configPath: string | null;
   /** Whether `inputPaths` is complete: discovery returned and the spec load returned. */
   areInputPathsComplete: boolean;
   /**

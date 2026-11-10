@@ -134,6 +134,7 @@ export class BuildService {
       lastStage,
       pathScope: this.parts.workspaceRelativePathService.createStartScope(request.startDirectory),
       inputPaths: [],
+      configPath: null,
       areInputPathsComplete: false,
       model: null,
     };

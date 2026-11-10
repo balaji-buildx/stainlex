@@ -323,10 +323,12 @@ function createWorkspaceAndWatchMethods(
   );
   const lintCollectingInputs = (request: IBuildRequest): Promise<ILintWithInputs> =>
     buildService.lintCollectingInputs(request);
-  const lintFixService = new LintFixService({
-    lint: lintCollectingInputs,
-    configFixPatchService: new ConfigFixPatchService(new KeyPathService(), new YamlEditService()),
-  });
+  const configFixPatchService = new ConfigFixPatchService(
+    new KeyPathService(),
+    new YamlEditService(),
+  );
+  const createLintFixService = (): LintFixService =>
+    new LintFixService({ lint: lintCollectingInputs, configFixPatchService });
   const createLintWatchService = (
     lint: (request: IBuildRequest) => Promise<ILintWithInputs>,
   ): LintWatchService =>
@@ -343,16 +345,18 @@ function createWorkspaceAndWatchMethods(
   return {
     initWorkspace: (request) => workspaceService.initWorkspace(request),
     describeWorkspace: (request) => workspaceService.describeWorkspace(request),
-    fixLint: async (request) => (await lintFixService.lintAndFix(request)).outcome,
+    fixLint: async (request) => (await createLintFixService().lintAndFix(request)).outcome,
     watchLint: (request, onOutcome, onFault, signal) =>
       createLintWatchService(lintCollectingInputs).watch(request, onOutcome, onFault, signal),
-    watchFixLint: (request, onOutcome, onFault, signal) =>
-      createLintWatchService((lintRequest) => lintFixService.lintAndFix(lintRequest)).watch(
+    watchFixLint: (request, onOutcome, onFault, signal): Promise<void> => {
+      const lintFixService = createLintFixService();
+      return createLintWatchService((lintRequest) => lintFixService.lintAndFix(lintRequest)).watch(
         request,
         onOutcome,
         onFault,
         signal,
-      ),
+      );
+    },
   };
 }
 

@@ -8,6 +8,9 @@ export { ConformanceFixtureBuildException } from './exceptions/conformance-fixtu
 export { ConformanceRuntimeInvalidException } from './exceptions/conformance-runtime-invalid.exception.js';
 export { ConformanceStoppedException } from './exceptions/conformance-stopped.exception.js';
 export { CheckCommandUnavailableException } from './exceptions/check-command-unavailable.exception.js';
+export { LintFixConfigIoException } from './exceptions/lint-fix-config-io.exception.js';
+export { LintFixNotConvergingException } from './exceptions/lint-fix-not-converging.exception.js';
+export { LintFixTargetNotConfigException } from './exceptions/lint-fix-target-not-config.exception.js';
 export { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
 export { MissingTargetWriterException } from './exceptions/missing-target-writer.exception.js';
 export { ScenarioPatternUnmatchedException } from './exceptions/scenario-pattern-unmatched.exception.js';

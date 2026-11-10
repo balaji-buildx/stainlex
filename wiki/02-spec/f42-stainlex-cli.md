@@ -106,10 +106,10 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 4. `stainlex build` run twice produces byte-identical output trees.
 5. `stainlex lint --format json` output validates against the published result schema.
 
-**Status** (M0 2026-10-29, M1a 2026-11-01, `in-progress`). Rulings G*n* are in
+**Status** (M0 2026-10-29, M1a 2026-11-01, then `in-progress`; `built` since M5c task 502, 2026-11-11, see the last note on this page; the bullets below read as of M1a to M3). Rulings G*n* are in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
-- **Built:** `build` and `lint`; in M1a also `schema [--result]`, `spec --transformed`,
+- **Built:** `build` and `lint`; in M5c also `lint --fix` and `--watch --format jsonl`; in M1a also `schema [--result]`, `spec --transformed`,
   `workspace init|status` and `lint --watch` (below). Every other command in the table prints "lands in phase N" and exits `2`. Flags: `--spec`
   (repeatable), `--allow-remote-refs`, `--config`, `--format pretty|json`, `--fail-on`, `--verbose`,
   `--debug`, `--version`. `--verbose` turns each discovery step and the resolved editions into Notes.
@@ -166,7 +166,7 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 - **Acceptance 1** cannot pass in phase 1: it needs a default output path, and none is invented.
   Without a workspace file naming `output_path`, `build` stops with `missingOutputPath` (exit `2`)
   and an actionable message (G35, [D36](../06-decisions/decision-log-phase-1.md)). So F42 stays
-  `in-progress`, with the commands still to land in later phases.
+  `in-progress` then, with the commands still to land in later phases; `built` since task 502.
 - **Acceptances 2–5 pass** as tests named `f42-acceptance-N`. 2 and 4 are in the M1a end-to-end test
   (`test/e2e/m1a-pipeline.e2e.spec.ts`): a workspace file with `project: acme` gives one
   `Migration/HostedServiceKey` Note and writes to its `output_path`, and two builds of the same
@@ -285,13 +285,26 @@ every machine-applicable patch ([F4](f04-diagnostics.md) acceptance 6) to the co
 diagnostic was raised on, and lints again; it prints and exits by the re-lint, so a fixed finding is
 not reported and what remains is. It reuses F4's patches and the config package's patch service; it is
 stainlex-only, since Stainless's `stl lint` has no fix flag (UNCONFIRMED in `wiki/03-stainless-reference/`).
-- **Config only.** It never edits a spec file (F4, OM-4): a patch exists only on a diagnostic with a
-  config location. A file is written only when its text changed, so `--fix` on a clean config writes
-  nothing, and running it twice changes nothing more than once (every operation is idempotent). A
-  diagnostic with no patch is untouched, in the file and in the report.
+- **Config only, enforced.** It never edits a spec file (F4, OM-4). A patch exists only on a diagnostic
+  with a config location, and `--fix` also refuses to write any file that is not the run's discovered
+  config: `LintFixTargetNotConfigException` (an internal fault, exit `3`), with nothing written. A file
+  is written only when its text changed, so `--fix` on a clean config writes nothing, and running it
+  twice changes nothing more than once (every operation is idempotent). A diagnostic with no patch is
+  untouched, in the file and in the report.
+- **Atomic write, line endings, formatting.** The write goes to a temporary file in the config's
+  directory, with the config's mode, and is renamed over it, so a kill never leaves a truncated
+  config; on failure the temporary file is removed. A config that read or write cannot reach is
+  `LintFixConfigIoException` (code `lintFixConfigIo`, exit `1`). LF and CRLF are both kept: a file with
+  any CRLF is written back all CRLF. Limitations: the YAML printer still normalises some formatting
+  where it edits (a multi-line flow mapping is joined onto one line, a flow sequence gains inner
+  spaces, some blank lines between sections go; see F4 "Applying"), and a byte order mark is not
+  specially handled (UNCONFIRMED: untested).
 - **With `--watch`.** Every run is a fixing run: lint, fix, re-lint, and the re-lint is the run's
   one outcome. The write is a change to a watched file, so the watch runs once more; that run has
-  nothing to fix, writes nothing, and the watch settles.
+  nothing to fix, writes nothing, and the watch settles. The watch is bounded: if the config changes on
+  `lintFixMaxConsecutiveFixes` (3) runs in a row, the next run writes nothing and reports
+  `LintFixNotConvergingException` as a fault (an internal fault: every shipped patch is idempotent),
+  and the next change fixes again.
 - **With `--format jsonl`.** Unchanged: each run is one result line (result schema v2) holding the
   re-lint. No field says what was fixed; the config file is the record.
 - **With `--format json` and `--fail-on`.** As for `lint`: `--format json` prints the re-lint's

@@ -22,4 +22,9 @@ export interface ILintWithInputs {
    * `lint --fix` resolves a config location's `file` against it.
    */
   rootDirectory: string;
+  /**
+   * The discovered config file, absolute and POSIX, or `null` when discovery did not return: the
+   * only file `lint --fix` writes.
+   */
+  configPath: string | null;
 }
