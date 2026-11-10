@@ -145,6 +145,7 @@ describe('TargetBuildService writes only the artefacts a profile provides', () =
         'api.md',
         'CONTRIBUTING.md, SECURITY.md or CODEOWNERS',
         'MIGRATION.md',
+        'the detect-breaking-changes workflow and script',
         'scripts/mock-spec.json',
       ].map((name) => ({
         severity: DiagnosticSeverity.warning,
