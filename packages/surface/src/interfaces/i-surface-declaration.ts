@@ -19,8 +19,9 @@ export interface ISurfaceDeclaration {
   /** A type alias's aliased type, or a variable's type; `null` otherwise. */
   type: ISurfaceType | null;
   /**
-   * The members of a class, an interface, or a type alias written as an object literal or an
-   * intersection, sorted by name, then static after instance; a constructor sorts as `constructor`.
+   * The members of a class, an interface, a type alias written as an object literal or an
+   * intersection, or an enum, sorted by name, then static after instance; a constructor sorts as
+   * `constructor`.
    */
   members: ISurfaceMember[];
   /** A function's call signatures, in declaration order; empty otherwise. */

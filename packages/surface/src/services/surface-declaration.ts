@@ -335,10 +335,38 @@ export class DeclarationDescriber {
     if ((symbol.flags & ts.SymbolFlags.Class) !== 0) {
       members.push(...this.listClassStaticSide(symbol));
     }
+    members.push(...this.listEnumMembers(symbol));
     return members.sort((left, right) => {
       const byName = compareOrdinal(left.name, right.name);
       return byName === 0 ? Number(left.isStatic) - Number(right.isStatic) : byName;
     });
+  }
+
+  /**
+   * Lists an enum's members, each with its constant value as its type text, so a removed member or a
+   * changed value shows. A member whose value is not a compile-time constant reads as its initializer.
+   *
+   * @param symbol - the resolved declaration symbol; a symbol that is no enum has none.
+   * @returns the members, readonly, in declaration order; {@link listMembers} sorts them.
+   */
+  private listEnumMembers(symbol: ts.Symbol): ISurfaceMember[] {
+    const declarations = (symbol.declarations ?? []).filter(ts.isEnumDeclaration);
+    return declarations
+      .flatMap((declaration) => declaration.members)
+      .map((member): ISurfaceMember => {
+        const value = this.checker.getConstantValue(member);
+        const text =
+          value === undefined ? (member.initializer?.getText() ?? '') : JSON.stringify(value);
+        const name =
+          ts.isIdentifier(member.name) || ts.isStringLiteral(member.name)
+            ? member.name.text
+            : member.name.getText();
+        return {
+          ...toSignatureMember(name, SurfaceMemberKind.enumMember, []),
+          isReadonly: true,
+          type: { text, isNullable: false, isUndefinable: false },
+        };
+      });
   }
 
   /**

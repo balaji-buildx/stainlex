@@ -14,4 +14,6 @@ export enum SurfaceMemberKind {
   callSignature = 'callSignature',
   /** The construct signatures of a constructable interface, named `new()`. */
   constructSignature = 'constructSignature',
+  /** A member of an enum (`Color.Red`), whose type text is its constant value (`"red"`, `0`). */
+  enumMember = 'enumMember',
 }

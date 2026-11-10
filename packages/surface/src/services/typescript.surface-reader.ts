@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { ParameterPassing } from '../enums/parameter-passing.enum.js';
@@ -6,6 +6,7 @@ import { SurfaceDeclarationKind } from '../enums/surface-declaration-kind.enum.j
 import { SurfaceMemberKind } from '../enums/surface-member-kind.enum.js';
 import { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
 import { SurfaceExtractionException } from '../exceptions/surface-extraction.exception.js';
+import type { IPackageManifest } from '../interfaces/i-package-manifest.js';
 import type { IPublicSurface } from '../interfaces/i-public-surface.js';
 import type { ISdkSurface } from '../interfaces/i-sdk-surface.js';
 import type { ISurfaceExport } from '../interfaces/i-surface-export.js';
@@ -19,10 +20,12 @@ import { extractSurface } from './surface-extractor.js';
 import { compareOrdinal } from './surface-type-text.js';
 
 /**
- * Where an SDK's entry module is looked for, relative to its directory, in order: a generated SDK's
- * source entry, a source entry at the root, and a published package's declarations.
+ * Where an SDK's entry module is looked for, relative to its directory, when its `package.json`
+ * declares none: a published package's root declarations first, because a consumer compiles against
+ * them even when the package also ships `src/`, then a generated SDK's source entry, then a source
+ * entry at the root.
  */
-const entryCandidates = ['src/index.ts', 'index.ts', 'index.d.ts'];
+const entryCandidates = ['index.d.ts', 'src/index.ts', 'index.ts'];
 
 /**
  * The neutral kind of a declaration, in the order a merged declaration picks its one kind: a class or
@@ -39,35 +42,47 @@ const declarationKinds: ReadonlyArray<readonly [SurfaceDeclarationKind, SurfaceS
   [SurfaceDeclarationKind.namespace, SurfaceSymbolKind.namespace],
 ];
 
+/** The neutral kind of each member kind that holds a value; every other member kind is a `method`. */
+const valueMemberKinds: ReadonlyMap<SurfaceMemberKind, SurfaceSymbolKind> = new Map([
+  [SurfaceMemberKind.property, SurfaceSymbolKind.property],
+  [SurfaceMemberKind.indexSignature, SurfaceSymbolKind.property],
+  [SurfaceMemberKind.enumMember, SurfaceSymbolKind.constant],
+]);
+
 /**
- * Renders a type with its top-level `null` and `undefined` written back, for a type inside a
- * signature's text.
+ * Renders a type with its top-level `null` and `undefined` written back, so `T | null` and
+ * `T | undefined` read differently. A top-level `undefined` is left out where the slot is optional,
+ * since the question token already admits it.
  *
  * @param type - the type.
+ * @param isOptional - whether its slot (a member or a parameter) is optional.
  * @returns for example `Item | null`.
  */
-function renderType(type: ISurfaceType): string {
+function renderType(type: ISurfaceType, isOptional: boolean): string {
   const nullPart = type.isNullable ? ' | null' : '';
-  return `${type.text}${nullPart}${type.isUndefinable ? ' | undefined' : ''}`;
+  const hasUndefinedPart = type.isUndefinable && !isOptional;
+  return `${type.text}${nullPart}${hasUndefinedPart ? ' | undefined' : ''}`;
 }
 
 /**
- * Writes a callable's signatures as one type text: each overload `(A, B?, ...C) => R`, in declaration
- * order, joined by ` & `. Parameter names are left out, because TypeScript passes by position.
+ * Writes a callable's signatures as one type text: one signature reads `(A, B?, ...C) => R`; several
+ * overloads read `((A) => R) & ((A, B) => S)`, each in parentheses and in declaration order, so an
+ * overload set never reads like a signature returning an intersection. Parameter names are left
+ * out, because TypeScript passes by position.
  *
  * @param signatures - the overloads.
  * @returns the text.
  */
 function writeSignatures(signatures: readonly ISurfaceSignature[]): string {
-  return signatures
-    .map((signature) => {
-      const parameters = signature.parameters.map((parameter) => {
-        const rest = parameter.isRest ? '...' : '';
-        return `${rest}${renderType(parameter.type)}${parameter.isOptional ? '?' : ''}`;
-      });
-      return `(${parameters.join(', ')}) => ${renderType(signature.returnType)}`;
-    })
-    .join(' & ');
+  const texts = signatures.map((signature) => {
+    const parameters = signature.parameters.map((parameter) => {
+      const rest = parameter.isRest ? '...' : '';
+      const optional = parameter.isOptional ? '?' : '';
+      return `${rest}${renderType(parameter.type, parameter.isOptional)}${optional}`;
+    });
+    return `(${parameters.join(', ')}) => ${renderType(signature.returnType, false)}`;
+  });
+  return texts.length > 1 ? texts.map((text) => `(${text})`).join(' & ') : (texts[0] ?? '');
 }
 
 /**
@@ -118,7 +133,8 @@ function toCallableSymbol(
  * @param kind - its kind.
  * @param type - its type, if it has one.
  * @param isOptional - whether a caller may leave it out.
- * @returns the symbol; `null` and `undefined` both make it nullable.
+ * @returns the symbol; its type text keeps a top-level `null` and `undefined` apart (see
+ *   {@link renderType}), and a top-level `null` makes it nullable.
  */
 function toValueSymbol(
   path: string,
@@ -126,28 +142,53 @@ function toValueSymbol(
   type: ISurfaceType | null,
   isOptional: boolean,
 ): ISurfaceSymbol {
-  const isNullable = type !== null && (type.isNullable || type.isUndefinable);
-  return { path, kind, typeText: type?.text ?? '', isOptional, isNullable, parameters: [] };
+  const typeText = type === null ? '' : renderType(type, isOptional);
+  const isNullable = type?.isNullable ?? false;
+  return { path, kind, typeText, isOptional, isNullable, parameters: [] };
 }
 
 /**
- * Maps one member of an export to a symbol. An instance member is joined to its owner by `#`; a
- * static member and the constructor, which a caller reaches through the class, by `.`. An index
- * signature is a `property` named by its key type (`Headers#[string]`); a call signature is a
- * `method` named `()` and a construct signature a `method` named `new()`.
+ * Says whether a caller reaches a member through its declaration itself rather than an instance: a
+ * static member, the constructor or an enum member (`Client.constructor`, `Color.Red`).
+ *
+ * @param member - the member.
+ * @returns `true` for a member joined to its owner by `.`; `false` for one joined by `#`.
+ */
+function isReachedThroughOwner(member: ISurfaceMember): boolean {
+  return (
+    member.isStatic ||
+    member.kind === SurfaceMemberKind.constructor ||
+    member.kind === SurfaceMemberKind.enumMember
+  );
+}
+
+/**
+ * Writes a member's path: joined to its owner by `.` when {@link isReachedThroughOwner}, else by `#`.
+ *
+ * @param owner - the export's path.
+ * @param member - the member.
+ * @returns the path.
+ */
+function writeMemberPath(owner: string, member: ISurfaceMember): string {
+  return `${owner}${isReachedThroughOwner(member) ? '.' : '#'}${member.name}`;
+}
+
+/**
+ * Maps one member of an export to a symbol at {@link writeMemberPath}. An index signature is a
+ * `property` named by its key type (`Headers#[string]`), an enum member a `constant` whose type text
+ * is its value; a call signature is a `method` named `()` and a construct signature a `method`
+ * named `new()`.
  *
  * @param owner - the export's path.
  * @param member - the member.
  * @returns the symbol.
  */
 function toMemberSymbol(owner: string, member: ISurfaceMember): ISurfaceSymbol {
-  const isReachedThroughClass = member.isStatic || member.kind === SurfaceMemberKind.constructor;
-  const path = `${owner}${isReachedThroughClass ? '.' : '#'}${member.name}`;
-  const isValue =
-    member.kind === SurfaceMemberKind.property || member.kind === SurfaceMemberKind.indexSignature;
-  return isValue
-    ? toValueSymbol(path, SurfaceSymbolKind.property, member.type, member.isOptional)
-    : toCallableSymbol(path, SurfaceSymbolKind.method, member.signatures);
+  const path = writeMemberPath(owner, member);
+  const valueKind = valueMemberKinds.get(member.kind);
+  return valueKind === undefined
+    ? toCallableSymbol(path, SurfaceSymbolKind.method, member.signatures)
+    : toValueSymbol(path, valueKind, member.type, member.isOptional);
 }
 
 /**
@@ -169,7 +210,8 @@ function toExportSymbol(entry: ISurfaceExport): ISurfaceSymbol {
 }
 
 /**
- * Lists the paths of every static class member (`Anthropic.NotFoundError`).
+ * Lists the paths of every member a caller reaches through its declaration (`Anthropic.NotFoundError`,
+ * `Color.Red`), as {@link writeMemberPath} writes them.
  *
  * @param surface - the extracted model.
  * @returns the paths.
@@ -178,8 +220,8 @@ function listStaticPaths(surface: ISdkSurface): Set<string> {
   return new Set(
     surface.exports.flatMap((entry) =>
       entry.members
-        .filter((member) => member.isStatic)
-        .map((member) => `${entry.path}.${member.name}`),
+        .filter(isReachedThroughOwner)
+        .map((member) => writeMemberPath(entry.path, member)),
     ),
   );
 }
@@ -221,16 +263,44 @@ function toSymbols(surface: ISdkSurface): ISurfaceSymbol[] {
 }
 
 /**
- * Finds an SDK's entry module (see {@link entryCandidates}).
+ * Reads the declaration entry an SDK's `package.json` names: `types`, else `typings`.
  *
  * @param sdkDirectory - the SDK's root directory.
- * @returns the entry's path.
- * @throws SurfaceExtractionException when the directory holds none of the candidates.
+ * @returns the entry's path, or `undefined` when there is no `package.json` or it names none.
+ * @throws SurfaceExtractionException when the `package.json` is not valid JSON.
+ */
+function readDeclaredEntryPath(sdkDirectory: string): string | undefined {
+  const manifestPath = join(sdkDirectory, 'package.json');
+  if (!existsSync(manifestPath)) {
+    return undefined;
+  }
+  let manifest: IPackageManifest;
+  try {
+    // `JSON.parse` gives `any`; only the two string fields are read, each checked below.
+    manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as IPackageManifest;
+  } catch {
+    throw new SurfaceExtractionException(`${manifestPath} is not valid JSON.`, [manifestPath]);
+  }
+  const declared = [manifest.types, manifest.typings].find((field) => typeof field === 'string');
+  return declared === undefined ? undefined : join(sdkDirectory, declared);
+}
+
+/**
+ * Finds an SDK's entry module: the declaration entry its `package.json` names, which is what a
+ * consumer compiles against, else the first of {@link entryCandidates} that exists.
+ *
+ * @param sdkDirectory - the SDK's root directory.
+ * @returns the entry's path. A named entry is returned even when it is missing, so the extractor
+ *   reports it rather than another file being read in its place.
+ * @throws SurfaceExtractionException when nothing names an entry and the directory holds none of the
+ *   candidates.
  */
 function requireEntryPath(sdkDirectory: string): string {
-  const entryPath = entryCandidates
-    .map((candidate) => join(sdkDirectory, candidate))
-    .find((candidate) => existsSync(candidate));
+  const entryPath =
+    readDeclaredEntryPath(sdkDirectory) ??
+    entryCandidates
+      .map((candidate) => join(sdkDirectory, candidate))
+      .find((candidate) => existsSync(candidate));
   if (entryPath === undefined) {
     throw new SurfaceExtractionException(
       `${sdkDirectory} holds no SDK entry: none of ${entryCandidates.join(', ')}.`,
@@ -246,7 +316,8 @@ function requireEntryPath(sdkDirectory: string): string {
  *
  * @remarks
  * Every export is a symbol at its export path (`Client`, `Client.Items.Item`), and every member of a
- * class, interface or object type alias one below it (`Message#role`, `Client.constructor`). The
+ * class, interface, object type alias or enum one below it (`Message#role`, `Client.constructor`,
+ * `Color.Red`). The
  * default-exported client's resource methods are methods at `Client.messages.create`. A merged
  * declaration takes one kind, namespace last. A callable's type text is its overloads' text, and its
  * parameters are `positional`, a rest parameter `rest`.

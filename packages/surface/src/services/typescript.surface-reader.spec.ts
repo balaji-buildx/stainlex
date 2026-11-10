@@ -20,7 +20,21 @@ const sdkDirectory = join(
   'parity-surface-ts',
 );
 
+/** The reader's own fixtures, one small SDK per case. */
+const readerFixtures = join(sdkDirectory, '..', 'surface-reader');
+
 const reader = new TypeScriptSurfaceReader();
+
+/**
+ * Reads one of the reader's fixtures and lists its symbols' paths.
+ *
+ * @param fixture - the fixture's directory name.
+ * @returns the paths, in the reader's order.
+ */
+async function readPaths(fixture: string): Promise<string[]> {
+  const surface = await reader.read(join(readerFixtures, fixture));
+  return surface.symbols.map((symbol) => symbol.path);
+}
 
 describe('TypeScriptSurfaceReader', () => {
   it('reads a resource method at the client path, by position', async () => {
@@ -52,6 +66,7 @@ describe('TypeScriptSurfaceReader', () => {
       parameters: [],
     });
     expect(surface.symbols.find((symbol) => symbol.path === 'ClientOptions#apiKey')).toMatchObject({
+      typeText: 'string | null',
       isOptional: true,
       isNullable: true,
     });
@@ -74,7 +89,8 @@ describe('TypeScriptSurfaceReader', () => {
       SurfaceSymbolKind.class,
     );
     expect(surface.symbols.find((symbol) => symbol.path === 'Items#stream')).toMatchObject({
-      typeText: '(string) => Promise<Item> & (string, ...Array<string>) => Promise<Array<Item>>',
+      typeText:
+        '((string) => Promise<Item>) & ((string, ...Array<string>) => Promise<Array<Item>>)',
       parameters: [
         { name: 'itemID', passing: ParameterPassing.positional, isOptional: false },
         { name: 'flags', passing: ParameterPassing.rest, isOptional: true },
@@ -99,6 +115,64 @@ describe('TypeScriptSurfaceReader', () => {
   it('rejects a directory that holds no entry module', async () => {
     await expect(reader.read(join(sdkDirectory, 'absent'))).rejects.toThrow(
       SurfaceExtractionException,
+    );
+  });
+});
+
+describe('TypeScriptSurfaceReader: the entry and the symbols beside the members', () => {
+  it('reads the entry package.json names, then index.d.ts, before src/index.ts', async () => {
+    expect(await readPaths('published')).toEqual(['fromTypes']);
+    expect(await readPaths('typings')).toEqual(['fromTypings']);
+    expect(await readPaths('unnamed')).toEqual(['fromRoot']);
+  });
+
+  it('keeps a top-level null and undefined apart in the type text', async () => {
+    const surface = await reader.read(join(readerFixtures, 'nullability'));
+
+    expect(
+      surface.symbols
+        .filter((symbol) => symbol.path.startsWith('Nullability#'))
+        .map((symbol) => [symbol.path, symbol.typeText, symbol.isOptional, symbol.isNullable]),
+    ).toEqual([
+      ['Nullability#nullable', 'string | null', false, true],
+      ['Nullability#optional', 'string', true, false],
+      ['Nullability#undefinable', 'string | undefined', false, false],
+    ]);
+  });
+
+  it('lists enum members as constants whose type text is their value', async () => {
+    const surface = await reader.read(join(readerFixtures, 'enums'));
+
+    expect(surface.symbols.map((symbol) => [symbol.path, symbol.kind, symbol.typeText])).toEqual([
+      ['Color', SurfaceSymbolKind.enum, ''],
+      ['Color.Blue', SurfaceSymbolKind.constant, '"blue"'],
+      ['Color.Red', SurfaceSymbolKind.constant, '"red"'],
+      ['Level', SurfaceSymbolKind.enum, ''],
+      ['Level.High', SurfaceSymbolKind.constant, '1'],
+      ['Level.Low', SurfaceSymbolKind.constant, '0'],
+    ]);
+  });
+
+  it('gives a path a static member shares with a type-only export to the static member', async () => {
+    const surface = await reader.read(join(readerFixtures, 'collisions'));
+
+    expect(surface.symbols.filter((symbol) => symbol.path.startsWith('Client.'))).toEqual([
+      {
+        path: 'Client.NotFoundError',
+        kind: SurfaceSymbolKind.property,
+        typeText: 'typeof NotFoundErrorClass',
+        isOptional: false,
+        isNullable: false,
+        parameters: [],
+      },
+      expect.objectContaining({ path: 'Client.NotFoundError#type' }),
+      expect.objectContaining({ path: 'Client.constructor' }),
+    ]);
+  });
+
+  it('rejects two symbols that share a path any other way', async () => {
+    await expect(reader.read(join(readerFixtures, 'duplicate'))).rejects.toThrow(
+      'Two public symbols share the path Client.items.retrieve.',
     );
   });
 });
