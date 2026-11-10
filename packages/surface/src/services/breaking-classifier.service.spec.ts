@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { CompatibilityVerdict } from '../enums/compatibility-verdict.enum.js';
+import { SurfaceChangeKind } from '../enums/surface-change-kind.enum.js';
 import { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
 import { SurfaceClassificationException } from '../exceptions/surface-classification.exception.js';
 import type { IPublicSurface } from '../interfaces/i-public-surface.js';
@@ -36,6 +37,16 @@ function property(path: string, typeText = 'string'): ISurfaceSymbol {
 }
 
 /**
+ * Builds an optional property symbol.
+ *
+ * @param path - its path.
+ * @returns the symbol.
+ */
+function optionalProperty(path: string): ISurfaceSymbol {
+  return { ...property(path), isOptional: true };
+}
+
+/**
  * Builds a surface.
  *
  * @param target - its target.
@@ -59,14 +70,38 @@ describe('BreakingClassifierService', () => {
 
     expect(classification.changes.map(({ change, verdict }) => [change.path, verdict])).toEqual([
       ['Message#role', CompatibilityVerdict.breaking],
-      ['Message#type', CompatibilityVerdict.additive],
+      ['Message#type', CompatibilityVerdict.breaking],
+    ]);
+    expect(classification.isBreaking).toBe(true);
+  });
+
+  it('judges a removal inside an owner move breaking, and the move itself neutral', () => {
+    const declaration = 'resources/messages:Message';
+    const member = (owner: string, name: string): ISurfaceSymbol => ({
+      ...property(`${owner}#${name}`),
+      owner: { declaration, path: owner },
+    });
+    const base = surfaceOf(
+      'typescript',
+      member('Anthropic.Messages.Message', 'id'),
+      member('Anthropic.Messages.Message', 'role'),
+    );
+    const head = surfaceOf('typescript', member('Anthropic.Message', 'role'));
+
+    const classification = classifier.classify(base, head);
+
+    expect(
+      classification.changes.map(({ change, verdict }) => [change.kind, change.path, verdict]),
+    ).toEqual([
+      [SurfaceChangeKind.ownerMoved, 'Anthropic.Message', CompatibilityVerdict.neutral],
+      [SurfaceChangeKind.removed, 'Anthropic.Messages.Message#id', CompatibilityVerdict.breaking],
     ]);
     expect(classification.isBreaking).toBe(true);
   });
 
   it('is not breaking when every change is additive or neutral', () => {
     const base = surfaceOf('typescript', property('Message#id'));
-    const head = surfaceOf('typescript', property('Message#id'), property('Message#type'));
+    const head = surfaceOf('typescript', property('Message#id'), optionalProperty('Message#type'));
 
     expect(classifier.classify(base, head).isBreaking).toBe(false);
     expect(classifier.classify(base, base)).toEqual({ changes: [], isBreaking: false });

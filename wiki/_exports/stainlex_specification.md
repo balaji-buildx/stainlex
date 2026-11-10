@@ -8376,6 +8376,23 @@ change ([P2](../01-principles/principles.md)).
 4. Detection runs offline with `stainlex diff --breaking` and gives the same result as in CI.
 5. An acknowledged break no longer fails the check and appears in the release notes with its reason.
 
+### Dated notes
+
+**2026-11-11, the surface diff leans toward breaking (controller ruling ON-29).** The neutral surface
+model records no input or output direction: it cannot tell a request type from a response type. The
+TypeScript compatibility rules (task 536) therefore err toward `breaking`, because a missed break costs
+users and a false positive costs one acknowledgement. The three leans are:
+
+- **A new required property is `breaking`.** A request type breaks callers when it gains one; a response
+  type may gain one harmlessly.
+- **A widened type is `breaking`.** A request type may gain a union member harmlessly; a response type
+  may not.
+- **A required property made optional is `breaking`.** A reader may now see `undefined`.
+
+Each lean is stainlex-own and UNCONFIRMED against Stainless, whose own check compiles the old
+public-API tests and sees only what those tests use. A new optional property, a new method and a new
+optional parameter stay additive; a renamed parameter stays neutral.
+
 ---
 
 **Depends on:** [F20](f20-target-contract.md), [F35](f35-tests-and-mock-server.md)

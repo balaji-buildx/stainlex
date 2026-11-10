@@ -192,10 +192,40 @@ describe('TypeScriptCompatibilityRules: symbols', () => {
     expect(judgeOne(required, optional)).toBe(CompatibilityVerdict.breaking);
   });
 
-  it('judges a narrowed type and another kind breaking', () => {
+  it('judges a new required property breaking and a new optional one additive', () => {
+    const none: ISurfaceSymbol[] = [];
+    const judgeAdded = (symbol: ISurfaceSymbol): CompatibilityVerdict[] =>
+      diffService
+        .diff({ target: 'typescript', symbols: none }, { target: 'typescript', symbols: [symbol] })
+        .map((change) => rules.judge(change));
+
+    expect(judgeAdded(property('Message#type'))).toEqual([CompatibilityVerdict.breaking]);
+    expect(judgeAdded(property('Message#type', 'string', true))).toEqual([
+      CompatibilityVerdict.additive,
+    ]);
+  });
+
+  it('judges a renamed type, with its members absorbed, breaking', () => {
+    const declared = (name: string): ISurfaceSymbol[] => [
+      { ...property(name, ''), kind: SurfaceSymbolKind.interface },
+      property(`${name}#id`),
+    ];
+
+    const changes = diffService.diff(
+      { target: 'typescript', symbols: declared('Message') },
+      { target: 'typescript', symbols: declared('Reply') },
+    );
+
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ kind: SurfaceChangeKind.renamed, renamedFrom: 'Message' });
+    expect(changes[0] && rules.judge(changes[0])).toBe(CompatibilityVerdict.breaking);
+  });
+
+  it('judges a narrowed type, a widened type and another kind breaking', () => {
     const wide = property('Message#role', "'user' | 'assistant'");
 
     expect(judgeOne(wide, property('Message#role', "'user'"))).toBe(CompatibilityVerdict.breaking);
+    expect(judgeOne(property('Message#role', "'user'"), wide)).toBe(CompatibilityVerdict.breaking);
     expect(judgeOne(wide, { ...wide, kind: SurfaceSymbolKind.constant })).toBe(
       CompatibilityVerdict.breaking,
     );

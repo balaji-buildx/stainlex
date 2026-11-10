@@ -1,6 +1,7 @@
 import { CompatibilityVerdict } from '../enums/compatibility-verdict.enum.js';
 import { ParameterPassing } from '../enums/parameter-passing.enum.js';
 import { SurfaceChangeKind } from '../enums/surface-change-kind.enum.js';
+import { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
 import type { ISurfaceChange } from '../interfaces/i-surface-change.js';
 import type { ISurfaceParameter } from '../interfaces/i-surface-parameter.js';
 import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
@@ -131,11 +132,23 @@ function judgeChanged(before: ISurfaceSymbol, after: ISurfaceSymbol): Compatibil
 }
 
 /**
+ * Judges a symbol the head added. A required property breaks callers when it sits on a request type,
+ * and the model cannot tell a request type from a response type, so it is `breaking` (ON-29).
+ *
+ * @param added - the added symbol.
+ * @returns `breaking` for a required property, else `additive`.
+ */
+function judgeAdded(added: ISurfaceSymbol | null): CompatibilityVerdict {
+  const isRequiredProperty = added?.kind === SurfaceSymbolKind.property && !added.isOptional;
+  return isRequiredProperty ? CompatibilityVerdict.breaking : CompatibilityVerdict.additive;
+}
+
+/**
  * The compatibility rules of the TypeScript target (F41, design section 3.1.3). Callers pass
  * arguments by position, and a compile check of their old code is what Stainless calls breaking.
  *
  * @remarks
- * - `added` is `additive`; an `ownerMoved` is `neutral`, since a name that only moves its member
+ * - `added` is `additive`, except a required property, which is `breaking`; an `ownerMoved` is `neutral`, since a name that only moves its member
  *   listing keeps every member reachable; `removed` and `renamed` are `breaking`.
  * - `changed` is `breaking` for another kind, another type text, an optional flag that flipped (either
  *   way), a type-only or protected flag set, a parameter dropped, retyped or made required, a new
@@ -143,10 +156,13 @@ function judgeChanged(before: ISurfaceSymbol, after: ISurfaceSymbol): Compatibil
  *   parameter, a required parameter made optional, or a flag cleared, and `neutral` for a renamed
  *   parameter.
  *
- * UNCONFIRMED against Stainless, and stainlex-own: the model records no input or output direction, so
- * a widened type and a required property made optional read as `breaking`, while a new required
- * property (which a response type may gain without breaking anyone, and a request type may not) reads
- * as `additive`. Which way each rule leans is a choice to confirm with the owner.
+ * Stainlex-own and UNCONFIRMED against Stainless (controller ruling ON-29): the model records no input
+ * or output direction, so each of these leans toward `breaking`, because a missed break costs users
+ * and a false positive costs one acknowledgement:
+ * - a widened type is `breaking` (a request type may gain a member harmlessly, a response type not);
+ * - a required property made optional is `breaking` (a reader may now see `undefined`);
+ * - a new required property is `breaking` (a request type breaks callers, though a response type may
+ *   gain one harmlessly).
  */
 export class TypeScriptCompatibilityRules implements ICompatibilityRules {
   readonly target = 'typescript';
@@ -159,7 +175,7 @@ export class TypeScriptCompatibilityRules implements ICompatibilityRules {
    */
   judge(change: ISurfaceChange): CompatibilityVerdict {
     if (change.kind === SurfaceChangeKind.added) {
-      return CompatibilityVerdict.additive;
+      return judgeAdded(change.head);
     }
     if (change.kind === SurfaceChangeKind.ownerMoved) {
       return CompatibilityVerdict.neutral;

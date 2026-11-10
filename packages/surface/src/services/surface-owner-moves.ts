@@ -106,6 +106,39 @@ export function relocateMembers(
 }
 
 /**
+ * Gives the changes of a diff over relocated members their base symbols back: a relocated base member
+ * is reported as the symbol the base surface has, at the path it has there, so a `removed` change
+ * names a path the base really held (the `ISurfaceChange.path` contract).
+ *
+ * @param changes - the changes of a diff whose base was {@link relocateMembers}.
+ * @param base - the base surface's symbols, as the surface holds them.
+ * @param relocated - the same symbols after {@link relocateMembers}, in the same order.
+ * @returns the changes; a `removed` change takes its base path, a `renamed` one its `renamedFrom`.
+ */
+export function restoreBaseSymbols(
+  changes: readonly ISurfaceChange[],
+  base: readonly ISurfaceSymbol[],
+  relocated: readonly ISurfaceSymbol[],
+): ISurfaceChange[] {
+  const originalByRelocatedPath = new Map(
+    base.map((symbol, index) => [relocated[index]?.path ?? symbol.path, symbol]),
+  );
+  return changes.map((change) => {
+    const original =
+      change.base === null ? undefined : originalByRelocatedPath.get(change.base.path);
+    if (original === undefined) {
+      return change;
+    }
+    return {
+      ...change,
+      base: original,
+      path: change.kind === SurfaceChangeKind.removed ? original.path : change.path,
+      renamedFrom: change.kind === SurfaceChangeKind.renamed ? original.path : change.renamedFrom,
+    };
+  });
+}
+
+/**
  * Reports each owner move as one change.
  *
  * @param moves - the moves.

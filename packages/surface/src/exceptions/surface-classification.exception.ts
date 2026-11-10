@@ -6,13 +6,15 @@ import { DomainException } from '@stainlex/diagnostics';
  * rules.
  *
  * @remarks
- * Exit `1`, because it is a failed step the caller can act on (compare two SDKs of one target), not a
- * stainlex fault.
+ * Exit `2`, invalid usage, as for a target with no conformance driver (`ConformanceDriverMissing`):
+ * what the caller named cannot be classified, and nothing was compared. `DomainException` allows only
+ * `1` (a failed step) and `2` (invalid usage); a stainlex bug is any other error and exits `3`, which
+ * a missing registration is not, since a target gains its rules with its task.
  */
 export class SurfaceClassificationException extends DomainException {
   readonly code = 'surfaceClassificationFailed';
 
-  readonly exitCode = 1;
+  readonly exitCode = 2;
 
   /**
    * @param message - what could not be classified, naming the target.

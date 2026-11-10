@@ -25,25 +25,31 @@ export interface ISurfaceSymbol {
   typeText: string;
   /** Whether a caller may leave the symbol out, as with an optional property. */
   isOptional: boolean;
-  /** Whether the symbol's value may be null (`null`, `None`, or a nil-able Go type). */
+  /**
+   * Whether the symbol's value may be null (`null`, `None`, or a nil-able Go type). A reader whose
+   * {@link ISurfaceSymbol.typeText} does not already show nullability relies on its target's rules
+   * judging this flag.
+   */
   isNullable: boolean;
   /** A callable's parameters in declaration order; empty for a symbol that is not callable. */
   parameters: ISurfaceParameter[];
   /**
    * The return type text of a callable that has one signature, so a rule can compare the return type
    * apart from the parameters; `null` for an overloaded callable and for a symbol that is not callable
-   * (their whole signature text is {@link ISurfaceSymbol.typeText}).
+   * (their whole signature text is {@link ISurfaceSymbol.typeText}). A callable with several return
+   * values (Go's `(T, error)`) writes them as one text.
    */
   returnTypeText: string | null;
   /**
-   * Whether the name gives a type only, so a caller cannot use it as a value: a TypeScript
-   * `export type { Client }`, or an interface. Turning a value export into a type-only one breaks
-   * callers that use it as a value.
+   * Whether the name gives a type only, so a caller cannot use it as a value (a TypeScript
+   * `export type { Client }`, or an interface). Turning a value export into a type-only one breaks
+   * callers that use it as a value. A reader sets `false` for a target with no such notion.
    */
   isTypeOnly: boolean;
   /**
    * Whether only a subclass reaches the symbol (a TypeScript `protected` member). It is subclass
-   * surface rather than caller surface, but a subclass written against it breaks when it goes.
+   * surface rather than caller surface, but a subclass written against it breaks when it goes. A
+   * reader sets `false` for a target with no such notion.
    */
   isProtected: boolean;
   /**

@@ -340,9 +340,10 @@ describe('SurfaceDiffService: a declaration whose members change owner path', ()
 
     expect(changes.map((change) => [change.kind, change.path])).toEqual([
       [SurfaceChangeKind.ownerMoved, 'Anthropic.Message'],
-      [SurfaceChangeKind.removed, 'Anthropic.Message#id'],
       [SurfaceChangeKind.changed, 'Anthropic.Message#role'],
+      [SurfaceChangeKind.removed, 'Anthropic.Messages.Message#id'],
     ]);
+    expect(changes[2]?.base).toEqual(member('Anthropic.Messages.Message', 'id'));
   });
 
   it('reports no move for a declaration listed under two owner paths', () => {

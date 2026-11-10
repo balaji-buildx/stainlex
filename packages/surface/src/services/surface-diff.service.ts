@@ -4,7 +4,12 @@ import type { IPublicSurface } from '../interfaces/i-public-surface.js';
 import type { IRenameCandidates } from '../interfaces/i-rename-candidates.js';
 import type { ISurfaceChange } from '../interfaces/i-surface-change.js';
 import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
-import { listOwnerMoves, relocateMembers, toOwnerMoveChanges } from './surface-owner-moves.js';
+import {
+  listOwnerMoves,
+  relocateMembers,
+  restoreBaseSymbols,
+  toOwnerMoveChanges,
+} from './surface-owner-moves.js';
 import { compareOrdinal } from './surface-type-text.js';
 
 /** The separators a path joins its segments with: `.` for a static member, `#` for an instance one. */
@@ -216,7 +221,8 @@ function listUnpaired(candidates: IRenameCandidates, kind: SurfaceChangeKind): I
  * @remarks
  * First, a declaration whose members are listed under another owner path in the head (a same-name
  * re-export at a shallower path took over the listing) is one `ownerMoved` change, and its members
- * are compared at their head paths, so a move is never every member removed and added.
+ * are compared at their head paths, so a move is never every member removed and added. A member that
+ * went missing in the move is still `removed`, at the path the base held.
  *
  * Symbols are matched by path. A path on both sides whose fields differ is `changed`. A path on one
  * side only is `removed` or `added`, unless it pairs as `renamed`: a removed and an added symbol under
@@ -240,7 +246,8 @@ export class SurfaceDiffService {
    */
   diff(base: IPublicSurface, head: IPublicSurface): ISurfaceChange[] {
     const moves = listOwnerMoves(base.symbols, head.symbols);
-    const aligned = { ...base, symbols: relocateMembers(base.symbols, moves) };
+    const relocated = relocateMembers(base.symbols, moves);
+    const aligned = { ...base, symbols: relocated };
     const pairs = pairByKey(aligned.symbols, head.symbols, (symbol) => symbol.path);
     const changes = pairs.flatMap(({ key, base: before, head: after }): ISurfaceChange[] => {
       const isChanged =
@@ -272,12 +279,15 @@ export class SurfaceDiffService {
       head,
     );
     const renames = pairRenames(removed, added);
-    return [
+    const alignedChanges = [
       ...changes,
-      ...toOwnerMoveChanges(moves, base.symbols, head.symbols),
       ...renames,
       ...listUnpaired(removed, SurfaceChangeKind.removed),
       ...listUnpaired(added, SurfaceChangeKind.added),
+    ];
+    return [
+      ...toOwnerMoveChanges(moves, base.symbols, head.symbols),
+      ...restoreBaseSymbols(alignedChanges, base.symbols, relocated),
     ].sort((left, right) => compareOrdinal(left.path, right.path));
   }
 }
