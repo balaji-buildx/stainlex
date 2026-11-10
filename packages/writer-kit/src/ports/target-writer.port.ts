@@ -4,6 +4,7 @@ import type { IOutputFile } from '../interfaces/i-output-file.js';
 import type { ITargetCheckCommand } from '../interfaces/i-target-check-command.js';
 import type { ITargetInspection } from '../interfaces/i-target-inspection.js';
 import type { ITargetWriterContext } from '../interfaces/i-target-writer-context.js';
+import type { ILanguageProfile } from './language-profile.port.js';
 
 /**
  * Turns the SDK model into the files of one target language's SDK.
@@ -28,6 +29,11 @@ export interface ITargetWriter {
   readonly reservedTypeNames: readonly string[];
   /** The commands that lint and test this target's output, run by the check runner in order. */
   readonly checkCommands: readonly ITargetCheckCommand[];
+  /**
+   * The target's naming, literal, layout and file-header rules, which the README, `api.md` and the
+   * package files read so they match what this writer writes.
+   */
+  readonly languageProfile: ILanguageProfile;
   /**
    * Inspects the SDK model in one pass: the shapes this writer cannot write yet, and the Warnings
    * it raises about what it writes. Core reports both at the SDK-model stage, in `lint` and `build`

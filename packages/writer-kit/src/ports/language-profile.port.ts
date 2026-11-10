@@ -1,0 +1,197 @@
+import type {
+  ICasingModel,
+  IMethodModel,
+  IMethodStreamingModel,
+  IModelDefinition,
+  IResourceModel,
+  ISdkModel,
+  IWebhookUnwrapMethodModel,
+  ResponseKind,
+} from '@stainlex/sdk-model';
+
+import type { IWrittenResource } from '../interfaces/i-written-resource.js';
+
+/**
+ * What the files beside an SDK's source (the README, `api.md`, the package files) need to know of
+ * one target's language: how it names things, how it writes a literal, what it writes and where,
+ * and how it comments a file header.
+ *
+ * @remarks
+ * Each target writer provides one (`ITargetWriter.languageProfile`), so the artefacts read a
+ * target's rules through this port and never import a target package. Every answer is the one the
+ * target's own writer gives, so a README or `api.md` line never names a member the SDK lacks.
+ */
+export interface ILanguageProfile {
+  /** The target this profile describes, e.g. `typescript`; the same as its writer's. */
+  readonly target: string;
+  /** What opens a comment line in the target's source files, e.g. `//`. */
+  readonly sourceCommentMarker: string;
+  /** The source file that holds the methods declared on the client itself, e.g. `src/resources/top-level.ts`. */
+  readonly clientMethodsFilePath: string;
+  /**
+   * Names a member reached through the client: a resource's property or a method, e.g.
+   * `client.accounts.create`.
+   *
+   * @param name - the snake_case name from the config.
+   * @param casing - the SDK model's casing.
+   * @returns the member's name in the target.
+   */
+  toMemberName(name: string, casing: ICasingModel): string;
+  /**
+   * Names a method's positional argument, as its signature declares it.
+   *
+   * @param name - the parameter's name in the SDK model.
+   * @param casing - the SDK model's casing.
+   * @returns the argument's name in the target.
+   */
+  toArgumentName(name: string, casing: ICasingModel): string;
+  /**
+   * Names a client option, as the client's constructor takes it.
+   *
+   * @param name - the option's name in the config.
+   * @param casing - the SDK model's casing.
+   * @returns the option's name in the target.
+   */
+  toClientOptionName(name: string, casing: ICasingModel): string;
+  /**
+   * Writes the key of a field in an object literal: as written when it is an identifier, quoted
+   * otherwise.
+   *
+   * @param name - the field's name.
+   * @returns the key, as source text.
+   */
+  toPropertyKey(name: string): string;
+  /**
+   * Names a type or a class, e.g. a page class or a models-only resource's title.
+   *
+   * @param name - the snake_case name.
+   * @param casing - the SDK model's casing.
+   * @returns the type's name in the target.
+   */
+  toTypeName(name: string, casing: ICasingModel): string;
+  /**
+   * Writes a name as capitalised words, as the README's placeholder values read, e.g. `Api Key`.
+   *
+   * @param name - the snake_case name.
+   * @param casing - the SDK model's casing.
+   * @returns the words.
+   */
+  toTitleWords(name: string, casing: ICasingModel): string;
+  /**
+   * Names the alias of a paginated method's page, declared beside its models (F13).
+   *
+   * @param itemModelName - the page item's model name.
+   * @param casing - the SDK model's casing.
+   * @returns the alias's name, e.g. `CardsPage`.
+   */
+  toPageAliasName(itemModelName: string, casing: ICasingModel): string;
+  /**
+   * Names the event union a webhook-unwrap method returns (F17).
+   *
+   * @param resourceClassName - the resource's class name, as `IWrittenResource.className` gives it.
+   * @param method - the webhook-unwrap method.
+   * @param casing - the SDK model's casing.
+   * @returns the union's name.
+   */
+  toWebhookEventTypeName(
+    resourceClassName: string,
+    method: IWebhookUnwrapMethodModel,
+    casing: ICasingModel,
+  ): string;
+  /**
+   * Writes a scalar as a literal, escaped as the writer's own literals are.
+   *
+   * @param value - the value.
+   * @returns the literal, as source text.
+   */
+  toLiteral(value: string | number | boolean): string;
+  /**
+   * Finds how the target streams one method (F14).
+   *
+   * @param method - a method the SDK writes.
+   * @returns its streaming model, or `null` when it does not stream in this target.
+   */
+  findWrittenStreaming(method: IMethodModel): IMethodStreamingModel | null;
+  /**
+   * Lists the resources the target writes, with where each goes.
+   *
+   * @param model - the SDK model.
+   * @returns the resources, depth first, in the order the writer writes them.
+   */
+  listWrittenResources(model: ISdkModel): IWrittenResource[];
+  /**
+   * Lists the methods the target writes.
+   *
+   * @param methods - a resource's or the client's methods.
+   * @returns those not excluded from the target, in order.
+   */
+  listWrittenMethods(methods: readonly IMethodModel[]): IMethodModel[];
+  /**
+   * Lists the webhook-unwrap methods the target writes for one resource (F17).
+   *
+   * @param resource - a resource the target writes.
+   * @returns its webhook-unwrap methods not excluded from the target, in config order.
+   */
+  listWrittenWebhookMethods(resource: IResourceModel): IWebhookUnwrapMethodModel[];
+  /**
+   * Lists the models a resource declares that the target writes.
+   *
+   * @param resourcePath - the declaring resource's snake_case names from the top.
+   * @param model - the SDK model.
+   * @returns the models, in the SDK model's order.
+   */
+  listWrittenModels(resourcePath: readonly string[], model: ISdkModel): IModelDefinition[];
+  /**
+   * Lists the resources that declare written models but are not written resources, such as
+   * `$shared`.
+   *
+   * @param model - the SDK model.
+   * @returns their resource paths, in the order their first model comes.
+   */
+  listModelOnlyResourcePaths(model: ISdkModel): Array<readonly string[]>;
+  /**
+   * Names the file a models-only resource's models are written to.
+   *
+   * @param resourcePath - the resource's snake_case names from the top.
+   * @returns the file's path, relative to the SDK's root.
+   */
+  toModelOnlyFilePath(resourcePath: readonly string[]): string;
+  /**
+   * Whether a method of this response kind is read as a stream, so declares no response type.
+   *
+   * @param responseKind - the method's response kind.
+   * @returns `true` for a streamed kind.
+   */
+  isStreamedResponseKind(responseKind: ResponseKind): boolean;
+  /**
+   * Names the type a method resolves to when its body is not read as a model, e.g. a binary body.
+   *
+   * @param responseKind - the method's response kind.
+   * @returns the type's name, or `null` when the kind resolves to the method's response type.
+   */
+  findResponseBodyTypeName(responseKind: ResponseKind): string | null;
+  /**
+   * Whether the target writes a webhook-unwrap method that verifies a signature, which needs the
+   * SDK's webhook dependencies.
+   *
+   * @param model - the SDK model.
+   * @returns `true` when one is written.
+   */
+  hasWrittenVerifiedWebhookMethod(model: ISdkModel): boolean;
+  /**
+   * Whether the target writes a WebSocket method, which needs the SDK's WebSocket dependencies.
+   *
+   * @param model - the SDK model.
+   * @returns `true` when one is written.
+   */
+  hasWrittenWebSocketMethod(model: ISdkModel): boolean;
+  /**
+   * Builds `settings.file_header` as the comment block at the top of a file (F34).
+   *
+   * @param fileHeader - `settings.file_header` as written, or `null` when the config sets none.
+   * @param commentMarker - what opens a comment line in that file: `sourceCommentMarker` for a
+   *   source file, `#` for a shell script.
+   * @returns the block with one final newline, or `''` when there is no header.
+   */
+  buildFileHeaderBlock(fileHeader: string | null, commentMarker: string): string;
+}

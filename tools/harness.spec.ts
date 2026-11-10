@@ -107,6 +107,7 @@ describe('check-file-placement', () => {
     'node.scripted-server.ts',
     'typescript.conformance-driver.ts',
     'child-process.driver-runner.ts',
+    'typescript.language-profile.ts',
     'acme-fixture.spec-support.ts',
   ])('accepts %s in services/ and flags it anywhere else', async (fileName) => {
     const placed = await createRepositoryWith(

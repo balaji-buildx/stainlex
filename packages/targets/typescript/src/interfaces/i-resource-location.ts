@@ -1,23 +1,11 @@
-import type { IResourceModel } from '@stainlex/sdk-model';
+import type { IWrittenResource } from '@stainlex/writer-kit';
 
 /**
  * Where one written resource's files go in the TypeScript SDK, in the layout of a Stainless SDK
- * (`src/resources/messages/batches.ts`).
+ * (`src/resources/messages/batches.ts`). Its class name is PascalCase (`Cards`) and its property
+ * path camelCase (`client.accounts.cards`).
  */
-export interface IResourceLocation {
-  /** The resource. */
-  resource: IResourceModel;
-  /** The snake_case names from the top-level resource down to this one, for example `accounts`, `cards`. */
-  names: readonly string[];
-  /** Its class name, PascalCase, for example `Cards`. */
-  className: string;
-  /**
-   * The client properties that reach it, camelCase, from the top-level resource down, for example
-   * `accounts`, `cards` for `client.accounts.cards`.
-   */
-  propertyPath: readonly string[];
-  /** The source file of its class and types, for example `src/resources/accounts/cards.ts`. */
-  filePath: string;
+export interface IResourceLocation extends IWrittenResource {
   /**
    * Its endpoint test file, for example `tests/api-resources/accounts/cards.test.ts`, or `null` when
    * it has no written method, so no test file is empty (P6).

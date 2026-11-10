@@ -2,6 +2,7 @@ import { availableParallelism } from 'node:os';
 
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
+  type ILanguageProfile,
   type IOutputFile,
   type ITargetCheckCommand,
   type ITargetWriter,
@@ -71,8 +72,13 @@ export class TypeScriptWriter implements ITargetWriter {
 
   /**
    * @param parts - the file builders, the renderer and the formatter.
+   * @param languageProfile - the TypeScript language profile, built from the same services as
+   *   `parts`, so the files beside the source name and place what this writer writes.
    */
-  constructor(private readonly parts: ITypeScriptWriterParts) {}
+  constructor(
+    private readonly parts: ITypeScriptWriterParts,
+    readonly languageProfile: ILanguageProfile,
+  ) {}
 
   /** {@inheritDoc ITargetWriter.inspect} */
   inspect(model: ISdkModel): ITargetInspection {

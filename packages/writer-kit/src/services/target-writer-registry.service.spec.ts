@@ -4,8 +4,37 @@ import { describe, expect, it } from 'vitest';
 import { DuplicateTargetWriterException } from '../exceptions/duplicate-target-writer.exception.js';
 import { TargetCheckStep } from '../enums/target-check-step.enum.js';
 import { ToolchainKind } from '../enums/toolchain-kind.enum.js';
+import type { ILanguageProfile } from '../ports/language-profile.port.js';
 import type { ITargetWriter } from '../ports/target-writer.port.js';
 import { TargetWriterRegistryService } from './target-writer-registry.service.js';
+
+/** A profile the registry never reads: it only holds the writer. */
+const languageProfile: ILanguageProfile = {
+  target: 'typescript',
+  sourceCommentMarker: '//',
+  clientMethodsFilePath: 'src/resources/top-level.ts',
+  toMemberName: (name) => name,
+  toArgumentName: (name) => name,
+  toClientOptionName: (name) => name,
+  toPropertyKey: (name) => name,
+  toTypeName: (name) => name,
+  toTitleWords: (name) => name,
+  toPageAliasName: (itemModelName) => `${itemModelName}sPage`,
+  toWebhookEventTypeName: (resourceClassName) => `${resourceClassName}Event`,
+  toLiteral: (value) => String(value),
+  findWrittenStreaming: ({ streaming }) => streaming,
+  listWrittenResources: () => [],
+  listWrittenMethods: (methods) => [...methods],
+  listWrittenWebhookMethods: ({ webhookUnwrapMethods }) => [...webhookUnwrapMethods],
+  listWrittenModels: () => [],
+  listModelOnlyResourcePaths: () => [],
+  toModelOnlyFilePath: (resourcePath) => resourcePath.join('/'),
+  isStreamedResponseKind: () => false,
+  findResponseBodyTypeName: () => null,
+  hasWrittenVerifiedWebhookMethod: () => false,
+  hasWrittenWebSocketMethod: () => false,
+  buildFileHeaderBlock: () => '',
+};
 
 const typescriptWriter: ITargetWriter = {
   target: 'typescript',
@@ -19,6 +48,7 @@ const typescriptWriter: ITargetWriter = {
     },
     { step: TargetCheckStep.test, command: 'jest', toolchain: ToolchainKind.nodePackage, args: [] },
   ],
+  languageProfile,
   inspect: () => ({ shapes: [], warnings: [] }),
   write: () => Promise.resolve([]),
 };

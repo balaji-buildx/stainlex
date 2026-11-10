@@ -39,6 +39,7 @@ import { SourceFileRendererService } from './services/source-file-renderer.servi
 import { TypeScriptNamingService } from './services/typescript-naming.service.js';
 import type { TypeShapeService } from './services/type-shape.service.js';
 import { TypeScriptConformanceDriver } from './services/typescript.conformance-driver.js';
+import { TypeScriptLanguageProfile } from './services/typescript.language-profile.js';
 import { TypeScriptWriter } from './services/typescript.writer.js';
 import { UnwritableShapeFinderService } from './services/unwritable-shape-finder.service.js';
 import { createResourceServices } from './typescript-resource.module.js';
@@ -73,7 +74,16 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
     sourceFileRendererService,
     typeServices,
   );
-  const typeScriptWriter = new TypeScriptWriter({ ...writerParts, formatter: prettierFormatter });
+  const typeScriptLanguageProfile = new TypeScriptLanguageProfile(
+    typeScriptNamingService,
+    writerParts.resourceLayoutService,
+    new LiteralTypeService(),
+    writerParts.fileHeaderService,
+  );
+  const typeScriptWriter = new TypeScriptWriter(
+    { ...writerParts, formatter: prettierFormatter },
+    typeScriptLanguageProfile,
+  );
   const typeScriptConformanceDriver = new TypeScriptConformanceDriver(
     typeScriptNamingService,
     writerParts.resourceLayoutService,

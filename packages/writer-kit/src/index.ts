@@ -20,10 +20,12 @@ export type { ITargetWriterContext } from './interfaces/i-target-writer-context.
 export type { IToolCommand } from './interfaces/i-tool-command.js';
 export type { IUnwritableShape } from './interfaces/i-unwritable-shape.js';
 export type { IWriterKitModule } from './interfaces/i-writer-kit-module.js';
+export type { IWrittenResource } from './interfaces/i-written-resource.js';
 export type { IClock } from './ports/clock.port.js';
 export type { IConformanceDriver } from './ports/conformance-driver.port.js';
 export type { IFileSystem } from './ports/file-system.port.js';
 export type { IFormatter } from './ports/formatter.port.js';
+export type { ILanguageProfile } from './ports/language-profile.port.js';
 export type { IRandom } from './ports/random.port.js';
 export type { ITargetWriter } from './ports/target-writer.port.js';
 export type { IToolchain } from './ports/toolchain.port.js';
