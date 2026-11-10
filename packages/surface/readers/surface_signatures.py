@@ -35,9 +35,11 @@ def signature_text(fn, entries):
     return ("async " if isinstance(fn, ast.AsyncFunctionDef) else "") + "(" + ", ".join(texts) + ")" + returns
 
 
-def make_symbol(path, kind, text="", optional=False, nullable=False, parameters=()):
+def make_symbol(path, kind, text="", optional=False, nullable=False, parameters=(), return_text=None):
+    """A symbol of the neutral model. Python has no type-only or protected names, and a member's owner is set later."""
     return {"path": path, "kind": kind, "typeText": text, "isOptional": optional, "isNullable": nullable,
-            "parameters": list(parameters)}
+            "parameters": list(parameters), "returnTypeText": return_text, "isTypeOnly": False, "isProtected": False,
+            "owner": None}
 
 
 def callable_symbol(path, kind, defs, drops_receiver):
@@ -46,12 +48,14 @@ def callable_symbol(path, kind, defs, drops_receiver):
     merged = {}
     for entries in all_entries:
         for arg, section, is_defaulted in entries:
-            known = merged.setdefault(arg.arg, [SECTION_PASSING[section], is_defaulted])
+            known = merged.setdefault(arg.arg, [SECTION_PASSING[section], is_defaulted, inner_text(arg.annotation) if arg.annotation else ""])
             known[1] = known[1] or is_defaulted
             known[0] = "keyword" if "keyword" in (known[0], SECTION_PASSING[section]) else known[0]
     for name, known in merged.items():
         known[1] = known[1] or any(name not in {e[0].arg for e in entries} for entries in all_entries)
     texts = [signature_text(fn, entries) for fn, entries in zip(defs, all_entries)]
     text = " & ".join(f"({t})" for t in texts) if len(texts) > 1 else texts[0]
-    parameters = [{"name": n, "passing": passing, "isOptional": optional} for n, (passing, optional) in merged.items()]
-    return make_symbol(path, kind, text, parameters=parameters)
+    parameters = [{"name": n, "passing": passing, "typeText": annotation, "isOptional": optional}
+                  for n, (passing, optional, annotation) in merged.items()]
+    returns = (inner_text(defs[0].returns) if defs[0].returns else "") if len(defs) == 1 else None
+    return make_symbol(path, kind, text, parameters=parameters, return_text=returns)

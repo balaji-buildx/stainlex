@@ -111,18 +111,20 @@ def resource_symbols(package, prefix, member, stack):
 
 
 def member_symbols(package, path, decl):
-    symbols = []
+    """The class's members, each owned by the declaration and the path they are listed under, then its resource methods."""
+    members, resources = [], []
     for name, member in sorted(collect_members(package, decl).items()):
         if member.kind == "method":
             member_path = f"{path}.constructor" if name == "__init__" else f"{path}{'.' if member.static else '#'}{name}"
-            symbols.append(callable_symbol(member_path, "method", member.nodes, not member.static))
+            members.append(callable_symbol(member_path, "method", member.nodes, not member.static))
         elif member.kind == "enum":
-            symbols.append(make_symbol(f"{path}.{name}", "constant", literal_text(member.annotation)))
+            members.append(make_symbol(f"{path}.{name}", "constant", literal_text(member.annotation)))
         else:
             text, nullable, _ = describe_type(member.annotation) if member.annotation else ("", False, None)
             join = "." if member.static else "#"
-            symbols.append(make_symbol(f"{path}{join}{name}", "property", render_type(text, nullable),
+            members.append(make_symbol(f"{path}{join}{name}", "property", render_type(text, nullable),
                                        member.optional, nullable))
             if member.kind == "prop":
-                symbols += resource_symbols(package, f"{path}.{name}", member, (decl.identity(),))
-    return symbols
+                resources += resource_symbols(package, f"{path}.{name}", member, (decl.identity(),))
+    owner = {"declaration": decl.identity(), "path": path}
+    return [{**symbol, "owner": owner} for symbol in members] + resources

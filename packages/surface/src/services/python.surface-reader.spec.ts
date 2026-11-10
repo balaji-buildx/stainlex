@@ -12,11 +12,14 @@ import type {
 import { describe, expect, it } from 'vitest';
 
 import { ParameterPassing } from '../enums/parameter-passing.enum.js';
+import { SurfaceChangeKind } from '../enums/surface-change-kind.enum.js';
 import { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
 import { SurfaceExtractionException } from '../exceptions/surface-extraction.exception.js';
 import type { IPublicSurface } from '../interfaces/i-public-surface.js';
+import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
 import { pythonGoldenInterpreterVersion } from '../constants/python-golden-interpreter.constant.js';
 import { PythonSurfaceReader } from './python.surface-reader.js';
+import { SurfaceDiffService } from './surface-diff.service.js';
 import { compareOrdinal } from './surface-type-text.js';
 
 const repositoryRoot = join(import.meta.dirname, '..', '..', '..', '..');
@@ -128,6 +131,7 @@ describe('PythonSurfaceReader on the pinned reference SDKs', () => {
     expect(create?.parameters.find((parameter) => parameter.name === 'max_tokens')).toEqual({
       name: 'max_tokens',
       passing: ParameterPassing.keyword,
+      typeText: 'int',
       isOptional: false,
     });
     expect(create?.parameters.find((parameter) => parameter.name === 'stream')?.isOptional).toBe(
@@ -168,9 +172,14 @@ describe('PythonSurfaceReader on the fixture SDKs', () => {
     const helper = surface.symbols.find((symbol) => symbol.path === 'helper');
 
     expect(create?.parameters).toEqual([
-      { name: 'name', passing: ParameterPassing.keyword, isOptional: false },
-      { name: 'stream', passing: ParameterPassing.keyword, isOptional: true },
-      { name: 'retries', passing: ParameterPassing.keyword, isOptional: true },
+      { name: 'name', passing: ParameterPassing.keyword, typeText: 'str', isOptional: false },
+      {
+        name: 'stream',
+        passing: ParameterPassing.keyword,
+        typeText: 'Literal[False]',
+        isOptional: true,
+      },
+      { name: 'retries', passing: ParameterPassing.keyword, typeText: 'int', isOptional: true },
     ]);
     expect(create?.typeText).toBe(
       '((*, name: str, stream: Literal[False] = ...) -> Message) & ' +
@@ -178,9 +187,9 @@ describe('PythonSurfaceReader on the fixture SDKs', () => {
     );
     expect(helper?.typeText).toBe('(value: int, /, scale: float = ..., *, label: str) -> str');
     expect(helper?.parameters).toEqual([
-      { name: 'value', passing: ParameterPassing.positional, isOptional: false },
-      { name: 'scale', passing: ParameterPassing.keyword, isOptional: true },
-      { name: 'label', passing: ParameterPassing.keyword, isOptional: false },
+      { name: 'value', passing: ParameterPassing.positional, typeText: 'int', isOptional: false },
+      { name: 'scale', passing: ParameterPassing.keyword, typeText: 'float', isOptional: true },
+      { name: 'label', passing: ParameterPassing.keyword, typeText: 'str', isOptional: false },
     ]);
   });
 
@@ -303,7 +312,39 @@ describe('PythonSurfaceReader on the fixture SDKs', () => {
     const parameters = surface.symbols.find((symbol) => symbol.path === 'f')?.parameters;
 
     expect(parameters).toEqual([
-      { name: 'a', passing: ParameterPassing.keyword, isOptional: false },
+      { name: 'a', passing: ParameterPassing.keyword, typeText: 'int', isOptional: false },
     ]);
+  });
+
+  it('fills the classifier fields: parameter and return types, owner, never type-only or protected', async () => {
+    const surface = await readFixture('shapes');
+    const find = (path: string): ISurfaceSymbol | undefined =>
+      surface.symbols.find((symbol) => symbol.path === path);
+
+    expect(find('helper')).toMatchObject({
+      returnTypeText: 'str',
+      owner: null,
+      parameters: [{ typeText: 'int' }, { typeText: 'float' }, { typeText: 'str' }],
+    });
+    expect(find('DemoClient.items.create')?.returnTypeText).toBeNull();
+    expect(find('DemoClient.items.create')?.owner).toBeNull();
+    expect(find('Message#id')).toMatchObject({
+      returnTypeText: null,
+      owner: { declaration: 'demo.models:Message', path: 'Message' },
+    });
+    expect(surface.symbols.some((symbol) => symbol.isTypeOnly || symbol.isProtected)).toBe(false);
+  });
+
+  it('reports a Python owner move as one ownerMoved, not every member removed and added', async () => {
+    const changes = new SurfaceDiffService().diff(
+      await readFixture('owner-base'),
+      await readFixture('owner-head'),
+    );
+
+    expect(changes.filter((change) => change.kind === SurfaceChangeKind.ownerMoved)).toEqual([
+      expect.objectContaining({ path: 'Message', renamedFrom: 'models.Message' }),
+    ]);
+    expect(changes.some((change) => change.kind === SurfaceChangeKind.removed)).toBe(false);
+    expect(changes.some((change) => change.path.includes('#'))).toBe(false);
   });
 });
