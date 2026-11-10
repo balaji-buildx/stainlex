@@ -21,8 +21,6 @@ import {
 } from '../constants/params-argument.constant.js';
 import { paramDocPrefixByLocation } from '../constants/params-argument-names.constant.js';
 import {
-  addModeAliases,
-  buildModeInterface,
   findWrittenDiscriminator,
   findWrittenStreaming,
   resolveSplitParamsBase,
@@ -190,10 +188,29 @@ export class MethodTypeDeclarationService {
       return [declare(paramsTypeName), ...nested];
     }
     const key = this.typeScriptNamingService.toPropertyKey(discriminator.name);
+    return [declare(`${base}Base`), ...this.buildModeDeclarations(base, key, nested, moduleAlias)];
+  }
+
+  /**
+   * Declares what a dual-mode method adds after `<Base>Base` (AN-M2b 10): `<Base>NonStreaming` and
+   * `<Base>Streaming`, their union `<Base>`, and the nested-type namespaces with the two mode aliases.
+   *
+   * @param base - the split params types' base name.
+   * @param key - the discriminator's property key.
+   * @param nested - the params type's nested-type namespaces.
+   * @param moduleAlias - the name the file imports itself as.
+   * @returns the declarations, in order.
+   */
+  private buildModeDeclarations(
+    base: string,
+    key: string,
+    nested: readonly ITypeScriptDeclaration[],
+    moduleAlias: string,
+  ): ITypeScriptDeclaration[] {
+    const { typeDeclarationService } = this;
     return [
-      declare(`${base}Base`),
-      buildModeInterface(`${base}NonStreaming`, base, `${key}?: false;`),
-      buildModeInterface(`${base}Streaming`, base, `${key}: true;`),
+      typeDeclarationService.buildModeInterface(`${base}NonStreaming`, base, `${key}?: false;`),
+      typeDeclarationService.buildModeInterface(`${base}Streaming`, base, `${key}: true;`),
       {
         kind: TypeScriptDeclarationKind.typeAlias,
         name: base,
@@ -203,7 +220,7 @@ export class MethodTypeDeclarationService {
         members: [],
         initializer: `${base}NonStreaming | ${base}Streaming`,
       },
-      ...addModeAliases(base, nested, moduleAlias),
+      ...typeDeclarationService.addModeAliases(base, nested, moduleAlias),
     ];
   }
 
