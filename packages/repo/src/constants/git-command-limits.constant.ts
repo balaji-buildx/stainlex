@@ -1,0 +1,15 @@
+/**
+ * How long one git command may run before it is killed and reported as failed: two minutes.
+ *
+ * @remarks
+ * A bound far above what a local read needs, even checking out a large SDK's tree, whose only job
+ * is to turn a hung git (a lock held by another process, a credential prompt) into a failure
+ * instead of a run that never ends.
+ */
+export const gitCommandTimeoutMs = 120_000;
+
+/**
+ * The most characters kept of a git command's output. A revision is forty or sixty-four
+ * characters, and a failure's message is a few lines, so this keeps enough to read either.
+ */
+export const gitOutputLimitChars = 20_000;

@@ -6,6 +6,8 @@ export { DuplicateTargetWriterException } from './exceptions/duplicate-target-wr
 export { OutputPathNotOwnedException } from './exceptions/output-path-not-owned.exception.js';
 export { OutputWriteFailedException } from './exceptions/output-write-failed.exception.js';
 export { UnwritableSdkModelException } from './exceptions/unwritable-sdk-model.exception.js';
+export type { IChildProcessOutcome } from './interfaces/i-child-process-outcome.js';
+export type { IChildProcessRequest } from './interfaces/i-child-process-request.js';
 export type { IConformanceMethodName } from './interfaces/i-conformance-method-name.js';
 export type { IConformanceNameMap } from './interfaces/i-conformance-name-map.js';
 export type { IConformanceNamePair } from './interfaces/i-conformance-name-pair.js';
@@ -26,6 +28,7 @@ export type { IConformanceDriver } from './ports/conformance-driver.port.js';
 export type { IFileSystem } from './ports/file-system.port.js';
 export type { IFormatter } from './ports/formatter.port.js';
 export type { ILanguageProfile } from './ports/language-profile.port.js';
+export type { IProcessRunner } from './ports/process-runner.port.js';
 export type { IRandom } from './ports/random.port.js';
 export type { ITargetWriter } from './ports/target-writer.port.js';
 export type { IToolchain } from './ports/toolchain.port.js';

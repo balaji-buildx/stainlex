@@ -56,7 +56,7 @@ import { WorkspaceService } from './services/workspace.service.js';
  * @returns the pipeline every front end calls.
  * @remarks
  * - Every child process (the check commands, Prism, and each conformance driver and its compile)
- *   goes through one `ChildProcessService`, which `IProcessLauncher` is bound to (G47-I6), and
+ *   goes through one `ChildProcessService`, which `IProcessLauncher` and `IProcessRunner` are bound to (G47-I6), and
  *   `IDriverRunner` through `ChildProcessDriverRunner` (no third spawn path). `stop` tree-kills the test command and the mock
  *   server together; the check's `finally` stop then finds the mock server already exited. `kill`
  *   reaches every tree at once, a Prism still starting too.

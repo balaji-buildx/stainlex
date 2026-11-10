@@ -1,13 +1,15 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { ToolchainKind } from '@stainlex/writer-kit';
+import {
+  type IChildProcessOutcome,
+  type IChildProcessRequest,
+  ToolchainKind,
+} from '@stainlex/writer-kit';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { IDriverRunRequest } from '@stainlex/conformance';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
-import type { IChildProcessRequest } from '../interfaces/i-child-process-request.js';
 import { ChildProcessDriverRunner } from './child-process.driver-runner.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';

@@ -7,12 +7,14 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { SpecPointerService } from '@stainlex/openapi';
 import { ModelNamingService } from '@stainlex/sdk-model';
 import { createTypescriptModule } from '@stainlex/target-typescript';
-import { TargetWriterRegistryService } from '@stainlex/writer-kit';
+import {
+  type IChildProcessOutcome,
+  type IChildProcessRequest,
+  TargetWriterRegistryService,
+} from '@stainlex/writer-kit';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ReadmeBlockCheckOutputException } from '../exceptions/readme-block-check-output.exception.js';
-import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
-import type { IChildProcessRequest } from '../interfaces/i-child-process-request.js';
 import { buildAcmeSdkModel } from './acme-model.spec-support.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';

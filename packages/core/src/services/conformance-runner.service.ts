@@ -21,7 +21,6 @@ import { ConformanceRuntimeInvalidException } from '../exceptions/conformance-ru
 import { ConformanceStoppedException } from '../exceptions/conformance-stopped.exception.js';
 import { ScenarioPatternUnmatchedException } from '../exceptions/scenario-pattern-unmatched.exception.js';
 import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
-import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
 import type { IConformanceReport } from '../interfaces/i-conformance-report.js';
 import type { IConformanceRequest } from '../interfaces/i-conformance-request.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
@@ -38,9 +37,6 @@ const recreatedDirectoryNames: readonly string[] = ['conformance', 'build', runs
  * in order, so the first ones explain the failure.
  */
 const compileOutputLimitChars = 2000;
-
-/** What follows a quoted compile output that was cut. */
-const cutOutputMarker = '\n…';
 
 /** The start of an isolated run's own directory name under the built fixtures directory (OD-68(b)). */
 const isolatedRunDirectoryPrefix = 'run-';
@@ -429,7 +425,7 @@ export class ConformanceRunnerService {
       throw new ConformanceStoppedException(fixture);
     }
     if (outcome.timedOut || outcome.exitCode !== 0) {
-      throw new ConformanceFixtureBuildException(fixture, this.describeCompileFailure(outcome));
+      throw ConformanceFixtureBuildException.fromCompileOutcome(fixture, outcome);
     }
   }
 
@@ -480,25 +476,5 @@ export class ConformanceRunnerService {
       return `${firstError.code}: ${firstError.message}`;
     }
     return outcome.error?.message ?? 'the build stopped before the SDK model was built';
-  }
-
-  /**
-   * How the driver's compile ended, with the start of what it printed (marked `…` when cut), or why
-   * it did not start.
-   */
-  private describeCompileFailure(outcome: IChildProcessOutcome): string {
-    if (outcome.spawnError !== null) {
-      return `the driver compile did not start: ${outcome.spawnError}`;
-    }
-    let ending: string;
-    if (outcome.timedOut) {
-      ending = 'timed out';
-    } else if (outcome.exitCode === null) {
-      ending = `was killed by ${outcome.signal ?? 'a signal'}`;
-    } else {
-      ending = `exited with code ${outcome.exitCode}`;
-    }
-    const marker = outcome.isOutputCut ? cutOutputMarker : '';
-    return `the driver compile ${ending}: ${outcome.outputHead.trim()}${marker}`;
   }
 }

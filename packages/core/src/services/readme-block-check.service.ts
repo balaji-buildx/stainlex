@@ -14,10 +14,10 @@ import {
   type IDiagnostic,
 } from '@stainlex/diagnostics';
 import { typescriptCompilerCommand } from '@stainlex/target-typescript';
+import type { IChildProcessOutcome } from '@stainlex/writer-kit';
 
 import { readmeTypeCheckFailedCode } from '../constants/target-check-codes.constant.js';
 import { ReadmeBlockCheckOutputException } from '../exceptions/readme-block-check-output.exception.js';
-import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
 import type { IReadmeBlockCheckRequest } from '../interfaces/i-readme-block-check-request.js';
 import type { IReadmeBlockError } from '../interfaces/i-readme-block-error.js';
 import type { CheckCommandRunnerService } from './check-command-runner.service.js';

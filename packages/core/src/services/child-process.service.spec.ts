@@ -6,8 +6,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ILaunchRequest } from '@stainlex/mock-server';
+import type { IChildProcessRequest } from '@stainlex/writer-kit';
 
-import type { IChildProcessRequest } from '../interfaces/i-child-process-request.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
 

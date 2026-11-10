@@ -3,11 +3,14 @@ import type { Readable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import type { ILaunchedProcess, ILaunchRequest, IProcessLauncher } from '@stainlex/mock-server';
+import type {
+  IChildProcessOutcome,
+  IChildProcessRequest,
+  IProcessRunner,
+} from '@stainlex/writer-kit';
 
 import { childProcessStoppingRefusal } from '../constants/child-process-stopping-refusal.constant.js';
 import type { IActiveChildProcess } from '../interfaces/i-active-child-process.js';
-import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
-import type { IChildProcessRequest } from '../interfaces/i-child-process-request.js';
 import type { EnvService } from './env.service.js';
 
 /** Windows has no process groups to signal, so its process tree is killed with `taskkill /T`. */
@@ -37,7 +40,7 @@ const leadingLowSurrogatePattern = /^[\uDC00-\uDFFF]/;
  *   the process (the CLI) must call {@link stopAll} when it is interrupted, and {@link killAllNow}
  *   when it is interrupted again and about to exit, so no child outlives stainlex.
  */
-export class ChildProcessService implements IProcessLauncher {
+export class ChildProcessService implements IProcessLauncher, IProcessRunner {
   private readonly activeChildren = new Set<IActiveChildProcess>();
 
   private isStopping = false;

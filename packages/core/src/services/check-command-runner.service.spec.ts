@@ -11,6 +11,7 @@ import {
 import { ModelNamingService } from '@stainlex/sdk-model';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
+  type IChildProcessOutcome,
   type ITargetWriter,
   TargetCheckStep,
   TargetWriterRegistryService,
@@ -20,7 +21,6 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { CheckCommandUnavailableException } from '../exceptions/check-command-unavailable.exception.js';
 import { MissingTargetWriterException } from '../exceptions/missing-target-writer.exception.js';
-import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';

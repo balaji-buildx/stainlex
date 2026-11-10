@@ -10,6 +10,7 @@ import {
 } from '@stainlex/conformance';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
+  type IChildProcessRequest,
   type IConformanceDriver,
   type IToolchain,
   type IToolCommand,
@@ -21,7 +22,6 @@ import { externalToolchains } from '../constants/external-toolchains.constant.js
 import { ConformanceRuntimeInvalidException } from '../exceptions/conformance-runtime-invalid.exception.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
-import type { IChildProcessRequest } from '../interfaces/i-child-process-request.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
 import { buildAcmeSdkModel } from './acme-model.spec-support.js';
 import { ConformanceRunnerService } from './conformance-runner.service.js';

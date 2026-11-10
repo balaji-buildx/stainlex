@@ -265,6 +265,15 @@ importers:
         specifier: 12.1.3
         version: 12.1.3
 
+  packages/repo:
+    dependencies:
+      '@stainlex/diagnostics':
+        specifier: workspace:*
+        version: link:../diagnostics
+      '@stainlex/writer-kit':
+        specifier: workspace:*
+        version: link:../writer-kit
+
   packages/sdk-model:
     dependencies:
       '@stainlex/config':

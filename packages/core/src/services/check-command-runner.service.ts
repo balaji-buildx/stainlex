@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { DiagnosticSeverity, type DiagnosticCollector } from '@stainlex/diagnostics';
 import {
+  type IChildProcessOutcome,
   type IToolchain,
   type IToolCommand,
   TargetCheckStep,
@@ -16,7 +17,6 @@ import { MissingTargetWriterException } from '../exceptions/missing-target-write
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
 import type { ICheckCommandOutcome } from '../interfaces/i-check-command-outcome.js';
 import type { ICheckCommandRequest } from '../interfaces/i-check-command-request.js';
-import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
 import type { IToolInvocation } from '../interfaces/i-tool-invocation.js';
 import type { ChildProcessService } from './child-process.service.js';
 

@@ -18,14 +18,14 @@ export { SpecFileNotFoundException } from '@stainlex/config';
 export { ContractRow, type IScenarioResult, ScenarioInvalidException } from '@stainlex/conformance';
 // `ChildProcessService.launch()` takes and returns these, so its callers need not import mock-server.
 export type { ILaunchedProcess, ILaunchRequest } from '@stainlex/mock-server';
+// `ChildProcessService.run()` takes and returns these, so its callers need not import writer-kit.
+export type { IChildProcessOutcome, IChildProcessRequest } from '@stainlex/writer-kit';
 export type { IBuildOutcome } from './interfaces/i-build-outcome.js';
 export type { IBuildRequest } from './interfaces/i-build-request.js';
 export type { ICheckCommandOutcome } from './interfaces/i-check-command-outcome.js';
 export type { ICheckCommandRequest } from './interfaces/i-check-command-request.js';
 export type { IConformanceReport } from './interfaces/i-conformance-report.js';
 export type { IConformanceRequest } from './interfaces/i-conformance-request.js';
-export type { IChildProcessOutcome } from './interfaces/i-child-process-outcome.js';
-export type { IChildProcessRequest } from './interfaces/i-child-process-request.js';
 export type { ICoreOptions } from './interfaces/i-core-options.js';
 export type { IRelativeWorkspace } from './interfaces/i-relative-workspace.js';
 export type { ISpecOutcome } from './interfaces/i-spec-outcome.js';
