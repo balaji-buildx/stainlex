@@ -309,3 +309,11 @@ Why: the gate's meaning is "0 unexplained differences"; a glob would hide real m
 misclassed as config input — the reviewer samples each widened rule against its rows.
 Names awaiting review: `claimedTypeNamesByFamily`, `ISharedTypeRegistry.typeNames`, `resolveTypeNameFamilies`,
 `isInferredTypeNameTaken`, `multi-cause-signature`.
+
+## ON-29 — F41 errs toward "breaking" where the surface model cannot tell direction
+
+The neutral surface model (Task 536) does not know whether a type is used as input or output. Ruling: where the
+direction would decide the class, F41 classes the change as breaking — a new required property, a widened type, and a
+required property made optional all read as breaking. Each rule is labelled stainlex-own and UNCONFIRMED. Why: F41
+exists to stop a break from shipping unnoticed; a false positive costs one acknowledgement (F41 acceptance 5), a false
+negative costs users. Cost if wrong: extra acknowledgements until a later task adds input/output direction to the model.
