@@ -18,6 +18,7 @@ import { GitCommandFailedException } from '../exceptions/git-command-failed.exce
 import { PushRejectedException } from '../exceptions/push-rejected.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
 import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
+import type { IGitTrailer } from '../interfaces/i-git-trailer.js';
 
 /** Set before every subcommand, so a user's or system `core.autocrlf=true` never rewrites bytes. */
 const lineEndingOverride: readonly string[] = ['-c', 'core.autocrlf=false'];
@@ -201,6 +202,32 @@ export class GitRepositoryService {
     } finally {
       await this.removeScratchWorktree(repositoryPath, scratchRoot);
     }
+  }
+
+  /**
+   * Reads the trailers that end a commit's message.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param revision - the commit, branch or other revision to read.
+   * @returns its trailers in message order (continuation lines unfolded), empty when it has none.
+   * @throws RevisionNotFoundException when the repository has no such commit.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  async readTrailers(repositoryPath: string, revision: string): Promise<readonly IGitTrailer[]> {
+    const commit = await this.resolveRevision(repositoryPath, revision);
+    const printed = await this.readSucceeding(repositoryPath, [
+      'log',
+      '-1',
+      '--format=%(trailers:only,unfold)',
+      commit,
+    ]);
+    return printed
+      .split(/\r?\n/)
+      .filter((line) => line.includes(':'))
+      .map((line) => {
+        const separator = line.indexOf(':');
+        return { key: line.slice(0, separator), value: line.slice(separator + 1).trim() };
+      });
   }
 
   /**
