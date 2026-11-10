@@ -8,6 +8,7 @@ import type { IChildProcessOutcome, IProcessRunner, IToolchain } from '@stainlex
 
 import { BaselineCheckUnavailableException } from '../exceptions/baseline-check-unavailable.exception.js';
 import type { IBaselineCheckLimits } from '../interfaces/i-baseline-check-limits.js';
+import type { IBaselineCheckRequest } from '../interfaces/i-baseline-check-request.js';
 import type { IBaselineCompileOutcome } from '../interfaces/i-baseline-compile-outcome.js';
 import type { IBaselineCompileRequest } from '../interfaces/i-baseline-compile-request.js';
 import type { IBaselineTestFailure } from '../interfaces/i-baseline-test-failure.js';
@@ -107,28 +108,49 @@ export class BaselineCompileCheckService {
     const baselineDirectory = await mkdtemp(join(tmpdir(), 'stainlex-baseline-tree-'));
     try {
       await this.git.archiveRevision(request.repositoryPath, baselineRevision, baselineDirectory);
-      const files = await readBaselineTestFiles(baselineDirectory, request.reader.baselineTests);
-      const checkedFiles = files.map((file) => file.path);
-      const run = await this.runInScratch({
-        seedDirectory: request.newOutputDirectory,
-        files,
-        commands: request.checkCommands,
-      });
-      const failures = this.listFailures(request, run, new Set(checkedFiles));
-      for (const failure of failures) {
-        collector.add({
-          code: 'Breaking/BaselineTestFailed',
-          severity: DiagnosticSeverity.error,
-          message: this.describeFailure(failure),
-          location: { spec: null, config: null, surface: null },
-          target: request.target,
-          fix: null,
-        });
-      }
-      return { baselineRevision, checkedFiles, failures };
+      const outcome = await this.checkDirectory(request, baselineDirectory, collector);
+      return { ...outcome, baselineRevision };
     } finally {
       await rm(baselineDirectory, { recursive: true, force: true });
     }
+  }
+
+  /**
+   * Checks a target's baseline tests, read from a directory, against a new build's output. The
+   * directory is only read: it may be an earlier build's output, so no repository is needed.
+   *
+   * @param request - the target, its reader, the new output and the commands.
+   * @param baselineDirectory - the directory holding the baseline's tree.
+   * @param collector - receives one `Breaking/BaselineTestFailed` (an Error) per failing test.
+   * @returns what was checked and what failed; `baselineRevision` is `null`.
+   * @throws BaselineCheckUnavailableException when a command cannot start or runs past its limit.
+   * @throws ToolchainNotFoundException when a command's toolchain is not on the machine.
+   * @throws BaselineCheckOutputUnreadableException when the reader cannot read a tool's output.
+   */
+  async checkDirectory(
+    request: IBaselineCheckRequest,
+    baselineDirectory: string,
+    collector: DiagnosticCollector,
+  ): Promise<IBaselineCompileOutcome> {
+    const files = await readBaselineTestFiles(baselineDirectory, request.reader.baselineTests);
+    const checkedFiles = files.map((file) => file.path);
+    const run = await this.runInScratch({
+      seedDirectory: request.newOutputDirectory,
+      files,
+      commands: request.checkCommands,
+    });
+    const failures = this.listFailures(request, run, new Set(checkedFiles));
+    for (const failure of failures) {
+      collector.add({
+        code: 'Breaking/BaselineTestFailed',
+        severity: DiagnosticSeverity.error,
+        message: this.describeFailure(failure),
+        location: { spec: null, config: null, surface: null },
+        target: request.target,
+        fix: null,
+      });
+    }
+    return { baselineRevision: null, checkedFiles, failures };
   }
 
   /**
@@ -181,7 +203,7 @@ export class BaselineCompileCheckService {
    * @throws BaselineCheckUnavailableException when a command did not start or timed out.
    */
   private listFailures(
-    request: IBaselineCompileRequest,
+    request: IBaselineCheckRequest,
     run: IScratchCheckRun,
     testFiles: ReadonlySet<string>,
   ): IBaselineTestFailure[] {

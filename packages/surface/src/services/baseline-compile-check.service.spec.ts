@@ -373,4 +373,30 @@ describe('BaselineCompileCheckService', () => {
       },
     ]);
   }, 120_000);
+
+  it('checks the tests of a plain directory, with no repository, and reports no baseline revision', async () => {
+    const directories = setUpCase(null, typeScriptFiles('send'));
+    const baselineDirectory = join(root, `plain-baseline-${String(caseNumber)}`);
+    writeTextFiles(baselineDirectory, {
+      'tests/api-resources/messages.test.ts': messagesTest,
+    });
+    const { service, collector } = createService();
+
+    const outcome = await service.checkDirectory(
+      {
+        newOutputDirectory: directories.newOutputDirectory,
+        target: 'typescript',
+        reader: new TypeScriptSurfaceReader(),
+        checkCommands: [tscCommand],
+      },
+      baselineDirectory,
+      collector,
+    );
+
+    expect(outcome.baselineRevision).toBeNull();
+    expect(outcome.failures.map((failure) => failure.symbol)).toEqual(['create']);
+    expect(collector.list().map((diagnostic) => diagnostic.code)).toEqual([
+      'Breaking/BaselineTestFailed',
+    ]);
+  });
 });
