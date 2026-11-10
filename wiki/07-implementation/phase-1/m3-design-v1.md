@@ -188,3 +188,50 @@ review loop, gates and decision log. W1 and W3/W4 code tasks run locally; W2 nee
 iterate CI. Order: the page splits and the gate script first; W1, W2 and W3 in parallel; triage and status
 flips last; then the phase 1 sign-off. Estimate: about 3 to 4 days agentic, against roughly 2 to 3
 engineer-months by hand. The unknowns are the parity diff's size and the number of CI iterations.
+
+## 8. M3 proof (2026-11-10)
+
+Draft, for the user's phase 1 sign-off. Each §4 item is given with its evidence. The ledger is
+`.superpowers/sdd/m3-close-plan-v1/progress.md`, kept in the SDD workspace. Nothing here is final until the user
+signs off. The proof is at `m3-close`, after task 216 (OM-15) and before this task's own commit. CI runs on
+Ubuntu only and by hand only ([OM-14](../../06-decisions/decision-log-phase-1-m2.md), draft D87), which amends the
+two-OS wording of §4 as shown below.
+
+| §4 item | Evidence |
+|---|---|
+| The parity report exists, the checklist passes, every difference is classified, no *fix* row remains, `surface.check-2-diff` passes | [M3 parity report](m3-parity-report-v1.md): 1706 rows (1021 config input, 685 phase 2, 0 fix); all six checklist rows hold; `surface.check-2-classed-list` and `surface.check-2-diff` pass. `pnpm test:parity` locally: 9 files, 105 passed, 1 skipped (`wire.models.retrieve.request-id`, needs the real config). The M3 expected failures went from 2 to 1 (`wire.all-33-methods`). CI run 3 (`42805835987`, ubuntu) is green with the parity job |
+| CI green: harness, format, lint, typecheck, build, unit, e2e, verify-wiki, phase gate | CI run 3 (`42805835987`, manual dispatch, commit `a439cf69`): every job green, the first fully green run. Ubuntu only, by OM-14 (the Windows runners were dropped for cost). Windows is covered by the local pre-push hook, which runs the full check on every push: unit 3658, e2e 177 at the last push (push 6) |
+| The determinism compare finds no diverging file | The CI run 3 Linux manifest (`determinism-Linux.json`) against a manifest built locally on Windows from the same generator code (`a439cf69`), compared by `tools/compare-determinism.mjs`: identical over 24 fixtures. The compare is a local step at M3 close, not a CI job, by OM-14. Same-OS determinism was proven three times in task 213 |
+| The runtime matrix ran on Bun, Deno, Node 22 and Node 18, and its results are recorded | **PENDING (controller):** the runtime matrix ran in CI run 3 (results first printed by commit `1b8e38d6`). Replace this line with the record from the final CI run: per runtime, the passed, failed and skipped counts and each recorded gap. The Bun `uploads/f15-acceptance-5` stall (D72) and the F20/F21 matrix gaps are settled against this record |
+| Every M3 row of §3.3 and §3.4 is built or re-owned with a reason | See the table below |
+| `check-phase-gate.py` passes | Not yet. It flags only F15, F20 and F21 (all `in-progress`, no `open_in_later_phase` list). The controller settles those three after the matrix record above, by flipping them `built` or by listing each open criterion with a phase 2 owner |
+| The user signs off phase 1 | Awaiting the user. The draft entry is D96 in [decision log, phase 1, M2](../../06-decisions/decision-log-phase-1-m2.md) |
+
+### 8.1 The M3 rows, by task
+
+| Row | Outcome | Task |
+|---|---|---|
+| Page splits (F14, F21, F35 status notes) | Built | 200 |
+| `tools/check-phase-gate.py`, the `open_in_later_phase` list | Built | 201 |
+| CI workflow, seed cache, determinism, runtime matrix, pinned actions | Built | 210 to 215 |
+| Per-run fixture isolation, OD-68(b) | Built (`conformance --isolated`); parallel e2e not switched on (OM-15) | 216 |
+| Surface extractor, diff, classifier, checklist | Built | 220, 221 |
+| Auth block, OD-59 follow-up | Built, scoped per method (OM-9) | 222 |
+| Generator gaps behind the *fix* rows | Built (re-exports, paging, runtime shape, streaming params namespace, page nullability); the rest re-owned (OM-10 to OM-13) | 223a to 223d |
+| F20 writerless-target typo | Built | 230 |
+| F4 machine-applicable `fix` patch | Built, minimal (OM-4); result schema 2 (OM-5) | 231 |
+| F14 `webSocketTypeNameClash`, `webSocketEventShape` | Event skip built; the clash stays a refusal, F14 (phase 2) (OM-1) | 232 |
+| F34 `response_property`, `streaming.assign_to` | Built | 233 |
+| F3 acceptance 1, F6 heuristic, F13 OD-7 | F3 and F6 tested; F13 spec-schema keys re-owned to F13 (phase 2) | 234 |
+| F8 `x-stainless-param`, F11 per-endpoint refusal (OD-43) | Re-owned to phase 2, with evidence | 235 |
+| F18 deeper redaction, renamed path field | Built (depth 8, OM-3); `renderPath` already correct | 236 |
+| Statuses: F3, F4, F6, F7, F10, F12, F13, F16, F18, F19, F34, F35 `built`; F42 `in-progress` with owned entries | Done (OM-7); `streamingMethodShape` and the WebSocket 401 replay to F14 (phase 2) (OM-6) | 240 |
+| Statuses: F8, F11, F14 `built` | Done (OM-7) | 240b |
+| F15, F20, F21 | Open; settled after the matrix record | 241 |
+| The sign-off records | This section, the [names page](m3-names-to-confirm-v1.md), D87 to D96, pending-work §3 | 241 |
+
+Pages still `in-progress` and why:
+- **F15 (file uploads):** the Bun `uploads/f15-acceptance-5` stall, owner M3 until the matrix record settles it.
+- **F20 (target contract):** the matrix gaps; acceptance 4 is already re-owned to F23 (task 230).
+- **F21 (TypeScript target):** acceptance 1 (Bun, Deno, Node 18 recorded) waits on the matrix record; acceptance 3 is met
+  ([parity report](m3-parity-report-v1.md) §2); acceptance 4 is phase 2 with `stainlex adopt` (D86).

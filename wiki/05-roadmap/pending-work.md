@@ -282,15 +282,18 @@ Moved here from §0 at the M1b final review (row 58). Each names its owner.
 
 ## 3. Phase 1 · M3 — close the phase
 
-- [ ] The first public-surface parity check. Its reference is Anthropic (D27).
-- [ ] The same build byte-identical on Windows and on Linux CI.
+- [x] The first public-surface parity check. Its reference is Anthropic (D27). **Done 2026-11-10 (M3 tasks 220 to 223d):** the [parity report](../07-implementation/phase-1/m3-parity-report-v1.md): 0 *fix* rows, six checklist rows hold, `surface.check-2-diff` passes.
+- [x] The same build byte-identical on Windows and on Linux CI. **Done 2026-11-10 (M3 task 213, OM-14):** CI run 3's Linux manifest equals a local Windows manifest over 24 fixtures.
 - [ ] CI green on both operating systems. Make the phase gate pass, with each built feature at `status: built`.
-- [ ] F4's machine-applicable `fix` patch. It is the only thing holding F4 at `in-progress` (M74).
-- [ ] Mark F3, F6, F7, F8 and F42 `built` once their remaining criteria pass. Each page says what is left.
-- [ ] F13 (OD-7, added 2026-11-07 by M2a task 55): honour `x-stainless-pagination-property` keys other
+  - CI half **done 2026-11-10 (M3 tasks 210 to 215, OM-14):** run 3 is green on ubuntu (Windows by the local pre-push check, by the user's cost decision). Left open: the phase gate, which flags F15, F20 and F21 until the controller settles them after the runtime-matrix record.
+- [x] F4's machine-applicable `fix` patch. It is the only thing holding F4 at `in-progress` (M74). **Done 2026-11-10 (M3 task 231, OM-4, OM-5):** minimal patch built; F4 is `built`.
+- [x] Mark F3, F6, F7, F8 and F42 `built` once their remaining criteria pass. Each page says what is left.
+  **Done 2026-11-10 (M3 tasks 234, 235, 240, 240b):** F3, F6, F7, F8 are `built`; F42 is `in-progress` with its open criteria owned by phase 2 (D95).
+- [x] F13 (OD-7, added 2026-11-07 by M2a task 55): honour `x-stainless-pagination-property` keys other
   than `purpose` (`from_header`, `is_top_level_array`, `required`) on a spec schema. They raise
   `Config/NotYetHonoured` (Note) until then; the design needs a per-method schema overlay and a rule for an
   ambiguous wire-name match.
+  **Done 2026-11-10 (M3 task 234, D86):** closed as config placement only; the spec-schema overlay is re-owned to F13 (phase 2).
 - [x] Parity gate, M2 widening (added 2026-11-07 by M2a task 55 review): parity case `page-result` stays an
   expected failure because the derived parity `stainless.yml` has no `pagination` block, so the generated
   `models.list` returns the plain body where the reference SDK returns a `Page`. Once a scheme is derived,
@@ -302,36 +305,39 @@ Moved here from §0 at the M1b final review (row 58). Each names its owner.
     `page-result` passes at `M2`, `options` included. Prism's example sets `has_more`, so the absent-`has_more`
     difference is not exercised. The parity tally is 49 passed and 3 skipped
     ([parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15).
-- [ ] F6, F21 (added 2026-11-07 by M2a task 56, from M1b Task 40 review minor 4): a renamed path field is
+- [x] F6, F21 (added 2026-11-07 by M2a task 56, from M1b Task 40 review minor 4): a renamed path field is
   untested in `request-entry.service.ts`'s
   `renderPath` value map. A positional path rename in the existing fixture would cover it. Not re-checked
   since the M1b review. Owner: the M3 test-hardening pass. (The F21 `open`, `ping` and `close` row it once shared is done, see above; clause dropped 2026-11-10, task 200.)
+  **Done 2026-11-10 (M3 task 236):** the `archive(id)` test now compiles and runs against the stub server; `renderPath` was correct.
 - [x] Parity gate (added 2026-11-07 by M2a task 56, OD-9): the M2a plan pages said the final tally was
   42 / 3. The run shows 43 passed and 3 skipped, and the pages now carry a dated note
   ([parity gate plan §13](../07-implementation/phase-1/parity-gate-plan-v1.md#13-amendments-during-m2a-2026-11-07)).
   The tally for the M2a to M2b integration is M2b task 86's (§14). Owner: M2b.
   **Done 2026-11-10 (M3 task 200):** the parity gate plan carries a dated tally in §13 (43 passed, 3 skipped), §14
   (M2b close, 39 passed, 3 skipped) and §15 (M2c, 49 passed, 3 skipped). The final M3 tally is recorded at M3 close.
-- [ ] F18 (added 2026-11-07 by M2a task 57, from the client task 34 re-review): log redaction is shallow.
+- [x] F18 (added 2026-11-07 by M2a task 57, from the client task 34 re-review): log redaction is shallow.
   A redacted name nested inside a body object is not walked, and a query value in message text is caught only
   after a literal `?` or `&` (an encoded name is missed). Accepted as low risk. Owner: F18, the M3
   test-hardening pass.
-- [ ] F20 (added 2026-11-07 by M2a task 57, from M2b task 85 concern 2): an enabled target with no writer
+  **Done 2026-11-10 (M3 task 236, OM-3):** nested bodies are walked to depth 8 and encoded names are matched in message text.
+- [x] F20 (added 2026-11-07 by M2a task 57, from M2b task 85 concern 2): an enabled target with no writer
   (for example `python`) raises `Config/NotYetHonoured` for its block and skips it, so a typo inside it
   (`targets.python.optoins`) is not reported (P1). Owner: M3, under F20.
+  **Done 2026-11-10 (M3 task 230):** the block Warning is raised and its children are walked, so a typo raises `Config/UndocumentedKey`; `kotlin-target.yml` stays clean.
 
 - [ ] M2c carry-overs (added 2026-11-08 by task 139, from the controller carry-over and OD-59, OD-68, OD-71, OD-73, OD-74). Owner M3 unless stated:
-  - `f34-acceptance-5` depends on a pre-seeded local pnpm store, on this machine partly seeded by the OD-73 incident fetch. M3 CI must seed the store from the lockfile, and the test should fail with a clear precondition hint when it is missing (task 134 review).
-  - Prism needs Node 24.18.0 or later (OD-73); this machine has 24.16.0. An M3 environment item.
+  - `f34-acceptance-5` depends on a pre-seeded local pnpm store, on this machine partly seeded by the OD-73 incident fetch. M3 CI must seed the store from the lockfile, and the test should fail with a clear precondition hint when it is missing (task 134 review). **Done 2026-11-10 (M3 task 212).**
+  - Prism needs Node 24.18.0 or later (OD-73); this machine has 24.16.0. An M3 environment item. **Done 2026-11-10 (D86):** Node 24.22.2, pinned in `.nvmrc`.
   - OD-71 known gaps: a 3.1 sibling `description` beside a `$ref` to a declared model is dropped, and only the first `$ref` hop is checked. Both are UNCONFIRMED follow-ups with no fixture. Owner: F21 (phase 2) (OD-76).
   - OD-59 follow-up: a header sent through an auth scheme (`x-api-key`) joins the client-managed rule once the derived parity config carries an auth block. M3 parity work.
     - **Done 2026-11-10 (M3 task 222).** The derived Anthropic configs carry a config-only auth block (`security_schemes.ApiKeyAuth`, root `security`, `api_key` bound), and a header an `apiKey` header scheme bound to a client option sends is client-managed. Left open: whether a bound `http` scheme's `Authorization` joins the rule (UNCONFIRMED; owner F11 (phase 2)); the reference's `authToken` option is a surface difference. **2026-11-10, fix round 1 (ruling OM-9):** under per-endpoint security the header is client-managed only on a method whose effective security names the scheme in some alternative; with the switch off it stays build-wide. See the [derivation log](../../test/parity/anthropic-0.85.0/derivation-log.md).
   - `docs.response_property` validation before build (Task 133b `response_property`; OD-74). **Done 2026-11-10 (M3 task 233)**: raises `ReadmeExample/UnknownResponseProperty`.
   - `readme.streaming.assign_to` is honoured (**done 2026-11-10, M3 task 233**). `readme.example_types` stays `Config/NotYetHonoured`, owner F34 (phase 2) (D86): no source shows its rendered section.
-  - OD-68 option (b): a unique fixture build directory per conformance run, which would let e2e files run in parallel again (serial e2e costs 18 to 20 minutes). Changes D78's layout, so M3.
+  - OD-68 option (b): a unique fixture build directory per conformance run, which would let e2e files run in parallel again (serial e2e costs 18 to 20 minutes). Changes D78's layout, so M3. **Done 2026-11-10 (M3 task 216, OM-15):** `conformance --isolated` is built; parallel e2e is not switched on (D88).
   - F20 acceptance 3 and 4: the task 87 report records no evidence for them. An evidence check (F20 page, M2b close part 2).
   - Test-file budgets (added 2026-11-10, task 222 review): `packages/targets/typescript/src/services/option-transports.acceptance.spec.ts` (805 lines) and `packages/sdk-model/src/services/method-parameter.service.spec.ts` (919 lines) are over the 800-line test-file cap. Split each. Owner: phase 2 (test hygiene).
-  - Page budgets: [F21](../02-spec/f21-typescript.md) (393 lines) and [F35](../02-spec/f35-tests-and-mock-server.md) (397) are near the 400-line cap. Split each before the next M3 note.
+  - Page budgets: [F21](../02-spec/f21-typescript.md) (393 lines) and [F35](../02-spec/f35-tests-and-mock-server.md) (397) are near the 400-line cap. Split each before the next M3 note. **Done 2026-11-10 (M3 task 200).**
 
 ---
 

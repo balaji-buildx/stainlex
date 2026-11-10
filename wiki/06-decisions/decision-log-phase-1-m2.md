@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 1, M2
-count: 27
+count: 37
 date: 2026-11-06
 ---
 
@@ -16,6 +16,7 @@ The user approved the [M2 design](../07-implementation/phase-1/m2-design-v1.md) 
 - **D60–D63** are the user's first rulings on the recon (M2-1 to M2-4).
 - **D64–D78** are the answers to the builder check and the design's register (M2-5 to M2-12).
 - **D79–D84** are the answers to the M2a decision batch (groups a, b and c) and the lane ruling, of 2026-11-06.
+- **D85–D86** close M2 and approve the M3 design. **D87–D96** are drafts from the M3 close, awaiting the user's sign-off (the M3 decision log OM-1 to OM-15, and phase 1 closed).
 
 `M2-Q<n>` cites the design's register (appendix §A). A*n* and B*n* are the recon ids it carries.
 
@@ -335,3 +336,61 @@ with its recommended options.
   in place of api-extractor. The parity suite runs in CI on ubuntu.
 - **CI.** Parallel e2e (OD-68 option b) lands after CI is first green. Only the aggregate `ci` job is a
   required check.
+
+### D87 — CI runs on Ubuntu only and by hand only (OM-14)
+
+Draft, awaiting the user's sign-off. Decided by the user on 2026-11-10 (each paid run counts); amends D86 and the M3 design §4.
+- Build and unit, e2e and determinism run on `ubuntu-latest` only. The workflow has only `workflow_dispatch`.
+- "CI green on ubuntu and windows" becomes "CI green on ubuntu, plus the local Windows pre-push check" (unit 3658, e2e 177).
+- "Byte-identical on Windows and Linux" is proved by comparing CI's Linux manifest with a local Windows one (`tools/compare-determinism.mjs`): identical over 24 fixtures.
+
+### D88 — Per-run fixture isolation is built, parallel e2e is not (OM-15)
+
+Draft, awaiting the user's sign-off. Amends D78 and OD-68(b).
+- `stainlex conformance --isolated` builds fixtures in a fresh `.fixtures/run-<suffix>/` inside the workspace (D78's offline resolution holds) and removes it after the run. Generated `scripts/test` runs take turns on Prism's fixed port 4010 through a lock (4011).
+- Removing `singleFork` is not merged: its verification run was killed by memory exhaustion. CI gets its speed from three shards. A per-run mock port is not built (no source for a changed `scripts/test`).
+
+### D89 — The parity classification: build real gaps, measure the naming gap, re-own the rest (OM-10, OM-11, OM-12)
+
+Draft, awaiting the user's sign-off. Applies the phase 1 plan's "measure the gap early" row.
+- The 663 *fix* rows of the first diff are split: generator gaps are built (sub-resource re-exports, paging, runtime shape); the v1 naming gap is measured and its cheap patterns fixed.
+- 284 "undeclared component" rows come from the derived config, not the generator. They are config input, owner the real Stainless config (phase 2, `stainlex adopt`). The free-form-object fix is not built (no evidenced rule).
+- Re-owned to phase 2: per-resource method-name scope (F7; it would change D38 and the benchmark), the `ApiKeySetter` (F11), the `path` tag (F21).
+
+### D90 — `surface.check-2-diff` is a must-pass case, and the last surface rows are re-owned (OM-13)
+
+Draft, awaiting the user's sign-off. Amends the M3 design §3.1.
+- After integration no *fix* row remains (parity report: 1706 rows, 1021 config input, 685 phase 2). The check passes and guards the classified list from now on; the rules are narrowed so a regression cannot be absorbed after a re-baseline.
+- Amendment: page response field nullability was a writer bug (every field forced nullable), so it is fixed in M3, not re-owned.
+
+### D91 — The F4 patch is minimal and the CLI result schema is version 2 (OM-4, OM-5)
+
+Draft, awaiting the user's sign-off. Settles M3 design §6 item 3.
+- Two codes carry a patch (`Config/DefaultApplied`, `Config/FatalNotSuppressible`); values are `{}` only; nothing applies a patch during a run and there is no `--fix` flag (phase 2, F42/F44).
+- The v1 schema is closed, so a result with `patch` needs `cliResultSchemaVersion` 2. `patch` is printed only when non-null.
+
+### D92 — Under per-endpoint security an auth header is client-managed only where the method's security names the scheme (OM-9)
+
+Draft, awaiting the user's sign-off. Refines OD-59's follow-up. A method with `security: []` or another alternative keeps a declared header as a params field, so a required header is never dropped. With the switch off it stays build-wide.
+
+### D93 — Two M3 "build" rows become refusals with a phase 2 owner (OM-1, OM-6)
+
+Draft, awaiting the user's sign-off. Amends M3 design §3.3.
+- `webSocketTypeNameClash` stays a refusal (owner F14), like the rest of its family; no source shows the renaming rule.
+- `streamingMethodShape` and the WebSocket-upgrade OAuth2 401 replay go to F14 (phase 2).
+
+### D94 — Deeper log redaction is a stainlex addition (OM-3)
+
+Draft, awaiting the user's sign-off. Anthropic 0.85.0 redacts header values only; stainlex also redacts query and body names, walks nested objects and arrays to depth 8, and writes a deeper subtree as `***`. Depth 8 is stainlex's choice, recorded on F18 as a divergence.
+
+### D95 — "Built" follows ruling M74 (OM-7)
+
+Draft, awaiting the user's sign-off. Settles M3 design §3.5. A page is `built` when every criterion it owns passes; leftovers owned by phase 2 or another feature do not hold it back. F3, F4, F6, F7, F8, F10 to F14, F16, F18, F19, F34 and F35 are `built`; F42 stays `in-progress` with owned entries.
+
+### D96 — Phase 1 is closed
+
+Draft, awaiting the user's sign-off; to be finalised only when the user signs off phase 1. Proposed text:
+- **Proof.** See the [M3 proof](../07-implementation/phase-1/m3-design-v1.md) (section 8): parity and `surface.check-2-diff` pass; CI run 3 is green on ubuntu; the local Windows check is green; the determinism manifests match over 24 fixtures; the runtime matrix is recorded (record pending the controller); every M3 row is built or re-owned.
+- **Gate.** `tools/check-phase-gate.py` passes once F15, F20 and F21 are settled by the controller. Every phase 1 feature is `built`, or `in-progress` with each open criterion owned by a later phase.
+- **Decisions.** D87 to D95 are confirmed with this entry. Names: [M3 names](../07-implementation/phase-1/m3-names-to-confirm-v1.md).
+- **Not in phase 1.** Everything re-owned to phase 2 (the parity report's phase 2 rows, F15 NDJSON, F14 WebSocket path parameter, F34 `example_types`, F13 spec-schema overlay, F21 acceptance 4 with `stainlex adopt`).
