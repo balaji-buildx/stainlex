@@ -1,0 +1,40 @@
+/**
+ * The target name the Go writer answers to under `targets` in `stainless.yml`, and names in the
+ * findings it raises.
+ */
+export const goTarget = 'go';
+
+/** What opens a comment line in a generated Go file: the marker `settings.file_header` is written behind (F34). */
+export const goCommentMarker = '//';
+
+/** The module path the runtime templates import themselves by, replaced with the SDK's module path. */
+export const runtimeModulePath = 'stainlex.invalid/runtime';
+
+/** The package name the runtime's root-package templates declare, replaced with the SDK's package name. */
+export const runtimePackageName = 'stainlexsdk';
+
+/** The client name the runtime's `User-Agent` names, replaced with the SDK's client name. */
+export const runtimeClientName = 'StainlexClient';
+
+/**
+ * The first line of a file the reference SDK marks as generated, which a runtime template keeps and
+ * the writer replaces with the stainlex header (go-output-observed-v1, "Provenance of a file":
+ * H:client.go:1@8dd4897). A fixed runtime file has no such line and ships as it is.
+ */
+export const referenceBannerLine =
+  '// File generated from our OpenAPI spec by Stainless. See CONTRIBUTING.md for details.';
+
+/** What marks a slot in a runtime template: the whole line, then the slot's name. */
+export const runtimeSlotPrefix = '// stainlex:slot ';
+
+/**
+ * The `go` directive of a new SDK when `options.go_language_version` is not set: F23's stainlex
+ * choice for a new SDK, `1.22` (f23-go.md, "Supported Go"; the Stainless default is UNCONFIRMED).
+ */
+export const defaultGoLanguageVersion = '1.22';
+
+/**
+ * The version a new SDK starts at, written to `internal/version.go` until its releases set their own.
+ * It matches the TypeScript target's first version; the Stainless Go value is UNCONFIRMED.
+ */
+export const newSdkVersion = '0.1.0-alpha.1';

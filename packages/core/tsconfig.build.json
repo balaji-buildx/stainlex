@@ -23,6 +23,7 @@
     { "path": "../sdk-model/tsconfig.build.json" },
     { "path": "../source-positions/tsconfig.build.json" },
     { "path": "../surface/tsconfig.build.json" },
+    { "path": "../targets/go/tsconfig.build.json" },
     { "path": "../targets/python/tsconfig.build.json" },
     { "path": "../targets/typescript/tsconfig.build.json" },
     { "path": "../writer-kit/tsconfig.build.json" }

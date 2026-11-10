@@ -152,4 +152,32 @@ describe('ChildProcessDriverRunner', () => {
       '--first',
     ]);
   });
+
+  it('a built binary is run directly: its arguments, then the two paths, with no script before them', async () => {
+    const requests: IChildProcessRequest[] = [];
+    class RecordingChildProcessService extends ChildProcessService {
+      override run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
+        requests.push(request);
+        return super.run(request);
+      }
+    }
+    const request = prepareRun('built-binary', reportingDriverScript);
+    const binary = join(request.directory, 'build', 'driver.exe');
+
+    await new ChildProcessDriverRunner(
+      new RecordingChildProcessService(new EnvService(), 1_000),
+    ).run({
+      ...request,
+      executable: binary,
+      command: { command: binary, toolchain: ToolchainKind.builtBinary, args: ['--first'] },
+    });
+
+    const runDirectory = join(request.directory, 'runs', 'harness--smoke');
+    expect(requests[0]?.command).toBe(binary);
+    expect(requests[0]?.args).toEqual([
+      '--first',
+      join(runDirectory, 'input.json'),
+      join(runDirectory, 'report.json'),
+    ]);
+  });
 });

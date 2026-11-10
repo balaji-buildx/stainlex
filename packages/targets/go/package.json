@@ -1,0 +1,28 @@
+{
+  "name": "@stainlex/target-go",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --root ../../.. --project unit packages/targets/go/"
+  },
+  "dependencies": {
+    "@stainlex/sdk-model": "workspace:*",
+    "@stainlex/writer-kit": "workspace:*"
+  },
+  "devDependencies": {
+    "@stainlex/config": "workspace:*",
+    "@stainlex/diagnostics": "workspace:*",
+    "@stainlex/openapi": "workspace:*",
+    "@stainlex/source-positions": "workspace:*"
+  }
+}

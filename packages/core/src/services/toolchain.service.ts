@@ -5,6 +5,7 @@ import { type IToolchain, ToolchainKind } from '@stainlex/writer-kit';
 
 import { externalToolchains } from '../constants/external-toolchains.constant.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
+import { UnresolvableToolchainException } from '../exceptions/unresolvable-toolchain.exception.js';
 import type { IExternalToolchain } from '../interfaces/i-external-toolchain.js';
 import type { EnvService } from './env.service.js';
 
@@ -22,6 +23,8 @@ const appExecutionAliasPattern = /[\\/]WindowsApps[\\/]/i;
  *
  * @remarks
  * - `nodePackage` is `process.execPath`: a TypeScript command runs on the Node that runs stainlex.
+ * - `builtBinary` names no toolchain (its command is the program), so asking for it is a wiring
+ *   fault in stainlex: `UnresolvableToolchainException`.
  * - Python, uv and Go come from `STAINLEX_TOOLCHAIN_PYTHON`, `_UV` or `_GO` when set, otherwise the
  *   first match on `PATH`. A variable that is set wins even when it names nothing, so a typo is
  *   reported rather than silently replaced by another install. On Windows the override must carry
@@ -41,6 +44,9 @@ export class ToolchainService implements IToolchain {
   resolve(kind: ToolchainKind): string {
     if (kind === ToolchainKind.nodePackage) {
       return process.execPath;
+    }
+    if (kind === ToolchainKind.builtBinary) {
+      throw new UnresolvableToolchainException(kind);
     }
     const toolchain = externalToolchains[kind];
     const environment = this.envService.resolveChildEnvironment({});

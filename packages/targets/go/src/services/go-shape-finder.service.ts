@@ -1,0 +1,241 @@
+import {
+  type IGoTargetModel,
+  type IMethodModel,
+  type IModelDefinition,
+  type IParameterModel,
+  type IResourceModel,
+  type ISdkModel,
+  isParameterFilledBySdk,
+  ParameterLocation,
+  PrimitiveKind,
+  RequestEncoding,
+  SecuritySchemeKind,
+} from '@stainlex/sdk-model';
+import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
+
+import { goTarget } from '../constants/go-target.constant.js';
+import {
+  goShapeOwner,
+  listWrittenMethods,
+  listWrittenResources,
+  writtenHttpMethods,
+} from '../constants/go-written-scope.constant.js';
+import type { GoTypeService } from './go-type.service.js';
+
+/**
+ * Finds every shape of the SDK model the Go skeleton cannot write yet, so core reports each as
+ * `Unsupported/NotYetWritten` and does not build the target (design §3C): a shape is written or
+ * refused here, never dropped.
+ *
+ * @remarks
+ * The skeleton (M4 task 326) writes top-level resources, their JSON methods with string path
+ * arguments and a JSON body of primitives, declared object models of primitives, models and lists,
+ * string client options and bearer authentication. Everything else is F23's M5 work. Behaviours the
+ * client could carry but the skeleton does not write are Warnings instead
+ * (`GoBehaviourWarningService`), because the SDK they leave out of is still complete.
+ */
+export class GoShapeFinderService {
+  /**
+   * @param goTypeService - says which types the writer can write.
+   */
+  constructor(private readonly goTypeService: GoTypeService) {}
+
+  /**
+   * Lists the shapes in model order: the package, the client, each written resource and its
+   * methods, then each model.
+   *
+   * @param model - the SDK model.
+   * @returns the shapes, each once.
+   */
+  listShapes(model: ISdkModel): IUnwritableShape[] {
+    const resources = listWrittenResources(model.resources);
+    return [
+      ...this.listPackageShapes(model),
+      ...this.listClientShapes(model),
+      ...resources.flatMap((resource) => [
+        ...this.listResourceShapes(resource),
+        ...listWrittenMethods(resource.methods).flatMap((method) =>
+          this.listMethodShapes(resource, method),
+        ),
+      ]),
+      ...model.models
+        .filter(({ excludedTargets }) => !excludedTargets.includes(goTarget))
+        .flatMap((definition) => this.listModelShapes(definition, resources)),
+    ];
+  }
+
+  /** The package name and the module path, which the config must give (F23; no derivation yet). */
+  private listPackageShapes(model: ISdkModel): IUnwritableShape[] {
+    const modulePathShape = this.findModulePathShape(model.goTarget);
+    return [
+      ...(model.goTarget?.packageName === undefined
+        ? [this.toShape('the Go package name', null, 'targets.go.package_name')]
+        : []),
+      ...(modulePathShape === null ? [] : [modulePathShape]),
+    ];
+  }
+
+  /**
+   * The module path's shape: none is set (deriving it from the production repository is not
+   * written yet), or `module_path` and `go_module_path_override` disagree (F23 acceptance 5).
+   */
+  private findModulePathShape(goTargetModel: IGoTargetModel | null): IUnwritableShape | null {
+    const override = goTargetModel?.goModulePathOverride;
+    const modulePath = goTargetModel?.modulePath;
+    if (override === undefined && modulePath === undefined) {
+      return this.toShape(
+        'a module path derived from the production repository',
+        null,
+        'targets.go.options.go_module_path_override',
+      );
+    }
+    const isDisagreeing =
+      override !== undefined && modulePath !== undefined && override !== modulePath;
+    return isDisagreeing
+      ? this.toShape('two module paths that disagree', null, 'targets.go.module_path')
+      : null;
+  }
+
+  /** The client's methods, options, security and first environment. */
+  private listClientShapes(model: ISdkModel): IUnwritableShape[] {
+    const { client } = model;
+    const [firstEnvironment] = client.environments;
+    return [
+      ...listWrittenMethods(client.methods).map((method) =>
+        this.toShape(`client method ${method.name}`, method.specPointer, null),
+      ),
+      ...client.options
+        .filter(({ type }) => type !== PrimitiveKind.string)
+        .map(({ name }) =>
+          this.toShape(`client option ${name} of a non-string type`, null, 'client_settings.opts'),
+        ),
+      ...client.securitySchemes
+        .filter(
+          ({ kind, name }) => kind !== SecuritySchemeKind.bearer || !this.isBound(model, name),
+        )
+        .map(({ name, specPointer }) =>
+          this.toShape(`security scheme ${name}: only a bound bearer token`, specPointer, null),
+        ),
+      ...(client.isPerEndpointSecurity
+        ? [this.toShape('per-endpoint security', null, 'settings.per_endpoint_security')]
+        : []),
+      ...(firstEnvironment === undefined || firstEnvironment.baseUrl.includes('{')
+        ? [this.toShape('a client without a fixed first environment', null, 'environments')]
+        : []),
+    ];
+  }
+
+  /** Whether a client option supplies a security scheme's credential. */
+  private isBound(model: ISdkModel, schemeName: string): boolean {
+    return model.client.options.some(({ securitySchemeName }) => securitySchemeName === schemeName);
+  }
+
+  /** A resource's parts beyond its own methods. */
+  private listResourceShapes(resource: IResourceModel): IUnwritableShape[] {
+    const configKeyPath = `resources.${resource.name}`;
+    const parts = [
+      { isPresent: resource.subresources.length > 0, what: 'sub-resources' },
+      { isPresent: resource.webSocketMethod !== null, what: 'a WebSocket method' },
+      { isPresent: resource.webhookUnwrapMethods.length > 0, what: 'webhook-unwrap methods' },
+      { isPresent: resource.isCustom, what: 'a custom resource' },
+    ];
+    return parts
+      .filter(({ isPresent }) => isPresent)
+      .map(({ what }) => this.toShape(`resource ${resource.name}: ${what}`, null, configKeyPath));
+  }
+
+  /** One method's verb, streaming, pagination, response and parameters. */
+  private listMethodShapes(resource: IResourceModel, method: IMethodModel): IUnwritableShape[] {
+    const subject = `method ${resource.name}.${method.name}`;
+    const problems = [
+      ...(writtenHttpMethods.has(method.httpMethod) ? [] : [`the ${method.httpMethod} verb`]),
+      ...(method.streaming === null ? [] : ['streaming']),
+      ...(method.pagination === null ? [] : ['pagination']),
+      ...(this.goTypeService.toMethodResultType(method) === undefined ? ['its response'] : []),
+      ...(method.bodyParameterName === null ? [] : ['a named whole body']),
+      ...method.parameters
+        .filter((parameter) => !isParameterFilledBySdk(parameter))
+        .filter((parameter) => !this.isWrittenParameter(method, parameter))
+        .map(({ wireName, location }) => `${location} parameter ${wireName}`),
+    ];
+    return problems.map((problem) =>
+      this.toShape(`${subject}: ${problem}`, method.specPointer, null),
+    );
+  }
+
+  /**
+   * Whether the skeleton writes a parameter: a positional string path argument, or a JSON body
+   * field of a primitive type.
+   */
+  private isWrittenParameter(method: IMethodModel, parameter: IParameterModel): boolean {
+    if (parameter.isClientManaged) {
+      return false;
+    }
+    if (parameter.location === ParameterLocation.path) {
+      return (
+        parameter.isPositional &&
+        this.goTypeService.toParamsFieldType(parameter.type, true) === 'string'
+      );
+    }
+    return (
+      parameter.location === ParameterLocation.body &&
+      method.requestEncoding === RequestEncoding.json &&
+      !parameter.isPositional &&
+      this.goTypeService.toParamsFieldType(parameter.type, parameter.isRequired) !== null
+    );
+  }
+
+  /** A model the writer declares: a plain object of written types in a written top-level resource. */
+  private listModelShapes(
+    definition: IModelDefinition,
+    resources: readonly IResourceModel[],
+  ): IUnwritableShape[] {
+    const subject = `model ${definition.name}`;
+    const [resourceName, ...rest] = definition.resourcePath;
+    const isPlacedInWrittenResource =
+      rest.length === 0 && resources.some(({ name }) => name === resourceName);
+    const problems = [
+      ...(isPlacedInWrittenResource ? [] : ['declared outside a written top-level resource']),
+      ...(this.isPlainObject(definition) ? [] : ['not a plain object']),
+      ...definition.properties
+        .filter(({ type }) => this.goTypeService.toResponseType(type) === null)
+        .map(({ wireName }) => `property ${wireName}`),
+    ];
+    return problems.map((problem) =>
+      this.toShape(`${subject}: ${problem}`, definition.specPointer, null),
+    );
+  }
+
+  /** Whether a model is an object with only its own properties. */
+  private isPlainObject(definition: IModelDefinition): boolean {
+    return (
+      definition.composedModels.length === 0 &&
+      definition.unmergedTypes.length === 0 &&
+      definition.additionalProperties === null &&
+      definition.nonObjectType === null &&
+      definition.aliasOf === null
+    );
+  }
+
+  /**
+   * Builds one shape of the kind the skeleton refuses.
+   *
+   * @param description - what it is, naming its subject.
+   * @param specPointer - its spec node, or `null`.
+   * @param configKeyPath - the config key that makes it, or `null`.
+   * @returns the shape, owned by F23 in M5.
+   */
+  private toShape(
+    description: string,
+    specPointer: string | null,
+    configKeyPath: string | null,
+  ): IUnwritableShape {
+    return {
+      kind: UnwritableShapeKind.unwrittenFeature,
+      specPointer,
+      configKeyPath,
+      owner: goShapeOwner,
+      description,
+    };
+  }
+}

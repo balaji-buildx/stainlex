@@ -16,7 +16,7 @@ export interface IDriverRunRequest {
   /**
    * The executable that runs the driver script, as an absolute path to an existing executable file,
    * never a command name: the run command's toolchain resolved through `IToolchain`, or the
-   * `--runtime` for a `nodePackage` driver.
+   * `--runtime` for a `nodePackage` driver, or, for a `builtBinary` run command, that command itself.
    */
   executable: string;
   /** The driver's run command, from `IConformanceDriver.runCommand`. */

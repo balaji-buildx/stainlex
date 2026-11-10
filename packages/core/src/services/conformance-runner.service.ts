@@ -3,7 +3,6 @@ import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 
 import {
-  type ContractRow,
   type ILoadedScenario,
   type IScenarioResult,
   runsDirectoryName,
@@ -13,18 +12,17 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 import { type IConformanceDriver, ToolchainKind } from '@stainlex/writer-kit';
 
 import { childProcessStoppingRefusal } from '../constants/child-process-stopping-refusal.constant.js';
-import { auditedContractRows } from '../constants/audited-contract-rows.constant.js';
 import { resolveConformanceConcurrency } from '../constants/conformance-concurrency.constant.js';
 import { ConformanceDriverMissingException } from '../exceptions/conformance-driver-missing.exception.js';
 import { ConformanceFixtureBuildException } from '../exceptions/conformance-fixture-build.exception.js';
 import { ConformanceRuntimeInvalidException } from '../exceptions/conformance-runtime-invalid.exception.js';
 import { ConformanceStoppedException } from '../exceptions/conformance-stopped.exception.js';
-import { ScenarioPatternUnmatchedException } from '../exceptions/scenario-pattern-unmatched.exception.js';
 import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IConformanceReport } from '../interfaces/i-conformance-report.js';
 import type { IConformanceRequest } from '../interfaces/i-conformance-request.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
 import type { IFixtureDirectories } from '../interfaces/i-fixture-directories.js';
+import { ScenarioSelectionService } from './scenario-selection.service.js';
 
 /**
  * The folders under a built fixture root that a run recreates. `sdk/` is not among them: the build's
@@ -53,9 +51,6 @@ const isolatedBuiltFixturesDirectoryName = '.fixtures';
 /** The Windows script extensions that cannot be spawned without a shell, so are refused as a runtime. */
 const shimExtensions: ReadonlySet<string> = new Set(['.cmd', '.bat']);
 
-/** Every character a regular expression gives a meaning to, which a scenario pattern escapes. */
-const regExpSyntaxCharacters = /[.*+?^${}()|[\]\\]/g;
-
 /**
  * Runs the conformance scenarios against one target's driver (F20, D70, D78).
  *
@@ -63,7 +58,8 @@ const regExpSyntaxCharacters = /[.*+?^${}()|[\]\\]/g;
  * 1. The target's driver is found, or `ConformanceDriverMissingException` is thrown. The executable
  *    its run command's toolchain runs on is resolved through `IToolchain`, before anything is built,
  *    so a missing Python or Go is a `ToolchainNotFoundException` (`Toolchain/NotFound`), never a
- *    spawn's `ENOENT`. A `--runtime` replaces it for a `nodePackage` driver only, and is refused for
+ *    spawn's `ENOENT`. A `builtBinary` run command (ON-11) needs no executable: its compile command's
+ *    toolchain is resolved instead, and each scenario runs the binary its fixture's compile built. A `--runtime` replaces it for a `nodePackage` driver only, and is refused for
  *    any other; its file must exist and answer `--version`, or `ConformanceRuntimeInvalidException`
  *    is thrown; the report's `runtime` is its name and version.
  * 2. The scenarios are loaded and filtered by `scenarioPatterns` (MB-14): each pattern is matched
@@ -88,8 +84,12 @@ export class ConformanceRunnerService {
   /**
    * @param parts - the build, the scenario loader and runner, the child-process runner, the
    *   drivers, the directories and the limits.
+   * @param scenarioSelectionService - filters the scenarios by pattern and audits the rows.
    */
-  constructor(private readonly parts: IConformanceRunnerParts) {}
+  constructor(
+    private readonly parts: IConformanceRunnerParts,
+    private readonly scenarioSelectionService: ScenarioSelectionService = new ScenarioSelectionService(),
+  ) {}
 
   /**
    * Runs the requested scenarios against the requested target.
@@ -115,11 +115,14 @@ export class ConformanceRunnerService {
     const runtime = runtimePath === null ? null : await this.describeRuntime(runtimePath);
     const scenarios = await this.parts.loadScenarios();
     const selectedScenarios =
-      scenarioPatterns === null ? scenarios : this.selectScenarios(scenarios, scenarioPatterns);
+      scenarioPatterns === null
+        ? scenarios
+        : this.scenarioSelectionService.selectScenarios(scenarios, scenarioPatterns);
     const results = request.isIsolated
       ? await this.runIsolated(driver, selectedScenarios, executable)
       : await this.prepareAndRun(driver, selectedScenarios, executable, this.parts);
-    const uncoveredRows = scenarioPatterns === null ? this.listUncoveredRows(results) : [];
+    const uncoveredRows =
+      scenarioPatterns === null ? this.scenarioSelectionService.listUncoveredRows(results) : [];
     const isFailing = results.some((result) => !result.isPassed) || uncoveredRows.length > 0;
     return { target, runtime, results, uncoveredRows, isFailing };
   }
@@ -130,7 +133,9 @@ export class ConformanceRunnerService {
    *
    * @param driver - the target's driver.
    * @param runtimeExecutable - the absolute `--runtime` path, or `null` when none was given.
-   * @returns the absolute path of the executable.
+   * @returns the absolute path of the executable, or `null` for a `builtBinary` driver, whose
+   *   compile command's toolchain is resolved here instead, so a missing Go still fails before any
+   *   fixture is built.
    * @throws ToolchainNotFoundException when the toolchain is not installed.
    * @throws ConformanceRuntimeInvalidException when `--runtime` is given for a driver that does not
    *   run on Node: the matrix of JS runtimes means nothing to it, and is never silently ignored (P1).
@@ -141,13 +146,22 @@ export class ConformanceRunnerService {
   private resolveRunExecutable(
     driver: IConformanceDriver,
     runtimeExecutable: string | null,
-  ): string {
+  ): string | null {
     const { toolchain } = driver.runCommand(this.parts.builtFixturesDirectory);
     if (runtimeExecutable !== null && toolchain !== ToolchainKind.nodePackage) {
       throw new ConformanceRuntimeInvalidException(
         runtimeExecutable,
         `--runtime applies only to a driver that runs on Node, and the ${driver.target} driver runs on ${toolchain}`,
       );
+    }
+    if (toolchain === ToolchainKind.builtBinary) {
+      const compileCommand = driver.compileCommand((specifier) =>
+        this.parts.resolveInstalledPath(driver.target, specifier),
+      );
+      if (compileCommand !== null) {
+        this.parts.toolchain.resolve(compileCommand.toolchain);
+      }
+      return null;
     }
     return runtimeExecutable ?? this.parts.toolchain.resolve(toolchain);
   }
@@ -157,14 +171,14 @@ export class ConformanceRunnerService {
    *
    * @param driver - the target's driver.
    * @param selectedScenarios - the scenarios to run, in path order.
-   * @param executable - the runtime that runs the drivers.
+   * @param executable - the runtime that runs the drivers, or `null` for a built binary.
    * @param directories - where the fixtures are built from and into.
    * @returns the results in the scenarios' order.
    */
   private async prepareAndRun(
     driver: IConformanceDriver,
     selectedScenarios: readonly ILoadedScenario[],
-    executable: string,
+    executable: string | null,
     directories: IFixtureDirectories,
   ): Promise<IScenarioResult[]> {
     for (const fixture of this.listFixtures(selectedScenarios)) {
@@ -184,7 +198,7 @@ export class ConformanceRunnerService {
    *
    * @param driver - the target's driver.
    * @param selectedScenarios - the scenarios to run, in path order.
-   * @param executable - the runtime that runs the drivers.
+   * @param executable - the runtime that runs the drivers, or `null` for a built binary.
    * @returns the results in the scenarios' order.
    * @remarks
    * The directory is under the built fixtures directory, never the system temp directory, so the
@@ -194,7 +208,7 @@ export class ConformanceRunnerService {
   private async runIsolated(
     driver: IConformanceDriver,
     selectedScenarios: readonly ILoadedScenario[],
-    executable: string,
+    executable: string | null,
   ): Promise<IScenarioResult[]> {
     const { fixturesDirectory, builtFixturesDirectory } = this.parts;
     await mkdir(builtFixturesDirectory, { recursive: true });
@@ -262,59 +276,6 @@ export class ConformanceRunnerService {
       );
     }
     return `${basename(executable, extname(executable))} ${version}`;
-  }
-
-  /**
-   * The scenarios any pattern matches, in their path order (MB-14).
-   *
-   * @param scenarios - every loaded scenario.
-   * @param scenarioPatterns - the `--scenario` patterns.
-   * @returns the matched scenarios, each once.
-   * @throws ScenarioPatternUnmatchedException naming every pattern that matched nothing, each once,
-   *   in the order given.
-   */
-  private selectScenarios(
-    scenarios: readonly ILoadedScenario[],
-    scenarioPatterns: readonly string[],
-  ): ILoadedScenario[] {
-    // Keyed by pattern in the order given, so a repeated pattern is matched and reported once.
-    const expressionsByPattern = new Map(
-      scenarioPatterns.map((pattern): [string, RegExp] => [
-        pattern,
-        this.toPatternExpression(pattern),
-      ]),
-    );
-    const isMatched = (expression: RegExp, loaded: ILoadedScenario): boolean =>
-      expression.test(`${loaded.row}/${loaded.id}`) || expression.test(loaded.id);
-    const unmatchedPatterns = [...expressionsByPattern]
-      .filter(([, expression]) => !scenarios.some((loaded) => isMatched(expression, loaded)))
-      .map(([pattern]) => pattern);
-    if (unmatchedPatterns.length > 0) {
-      throw new ScenarioPatternUnmatchedException(unmatchedPatterns);
-    }
-    const expressions = [...expressionsByPattern.values()];
-    return scenarios.filter((loaded) =>
-      expressions.some((expression) => isMatched(expression, loaded)),
-    );
-  }
-
-  /**
-   * The whole-string expression of one pattern: every character literal except `*`, which matches
-   * any run of characters except `/`.
-   */
-  private toPatternExpression(pattern: string): RegExp {
-    const literalParts = pattern
-      .split('*')
-      .map((part) => part.replace(regExpSyntaxCharacters, '\\$&'));
-    return new RegExp(`^${literalParts.join('[^/]*')}$`);
-  }
-
-  /**
-   * The audited rows with no passing result, in `ContractRow` order (MB-14).
-   */
-  private listUncoveredRows(results: readonly IScenarioResult[]): ContractRow[] {
-    const coveredRows = new Set(results.filter(({ isPassed }) => isPassed).map(({ row }) => row));
-    return auditedContractRows.filter((row) => !coveredRows.has(row));
   }
 
   /**
@@ -435,13 +396,15 @@ export class ConformanceRunnerService {
    * Runs the scenarios, at most `resolveConformanceConcurrency(cpuCount)` at once, each against its
    * built fixture.
    *
+   * @param executable - the runtime that runs the drivers, or `null` for a built binary, which each
+   *   scenario runs from its own fixture.
    * @param builtFixturesDirectory - where the scenarios' fixtures were built.
    * @returns the results in the scenarios' order.
    */
   private async runScenarios(
     driver: IConformanceDriver,
     selectedScenarios: readonly ILoadedScenario[],
-    executable: string,
+    executable: string | null,
     builtFixturesDirectory: string,
   ): Promise<IScenarioResult[]> {
     const results: IScenarioResult[] = [];
@@ -449,11 +412,13 @@ export class ConformanceRunnerService {
     const runFromQueue = async (): Promise<void> => {
       for (const [index, loaded] of queue) {
         const fixtureDirectory = join(builtFixturesDirectory, loaded.scenario.fixture);
+        const runCommand = driver.runCommand(fixtureDirectory);
+        // A built binary is its own executable: the program its fixture's compile wrote (ON-11).
         results[index] = await this.parts.runScenario(loaded, {
           target: driver.target,
           fixtureDirectory,
-          executable,
-          runCommand: driver.runCommand(fixtureDirectory),
+          executable: executable ?? runCommand.command,
+          runCommand,
         });
       }
     };

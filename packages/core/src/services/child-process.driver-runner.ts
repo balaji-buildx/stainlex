@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { ToolchainKind } from '@stainlex/writer-kit';
 import {
   type IDriverRunner,
   type IDriverRunOutcome,
@@ -26,6 +27,8 @@ const driverOutputLimitChars = 2000;
  * - Per run, it writes `<directory>/runs/<runKey>/input.json`, then runs `request.executable` with its
  *   launch arguments (Deno's `run` and scoped permissions; none for Node and Bun), the driver's
  *   script, its arguments, and the input and report paths, in the fixture root.
+ * - A `builtBinary` command is the executable itself (ON-11): no launch arguments and no script
+ *   precede its arguments and the two paths.
  * - The child is isolated: its environment is the scenario's `client.env` plus only what Node needs
  *   to start (D70 layer 4), so no proxy or `NODE_OPTIONS` of stainlex's reaches it.
  * - It is no third spawn path: the run goes through `ChildProcessService.run()`, so `stop` and `kill`
@@ -49,15 +52,13 @@ export class ChildProcessDriverRunner implements IDriverRunner {
     await mkdir(runDirectory, { recursive: true });
     await writeFile(inputPath, `${JSON.stringify(request.input, null, 2)}\n`, 'utf8');
     const { command } = request;
+    const launchPrefix =
+      command.toolchain === ToolchainKind.builtBinary
+        ? []
+        : [...resolveRuntimeLaunchArguments(request, runDirectory), command.command];
     const outcome = await this.childProcessService.run({
       command: request.executable,
-      args: [
-        ...resolveRuntimeLaunchArguments(request, runDirectory),
-        command.command,
-        ...command.args,
-        inputPath,
-        reportPath,
-      ],
+      args: [...launchPrefix, ...command.args, inputPath, reportPath],
       cwd: request.directory,
       environment: request.environment,
       timeoutMs: request.timeoutMs,

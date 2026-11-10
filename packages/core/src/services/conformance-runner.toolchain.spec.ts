@@ -21,6 +21,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { externalToolchains } from '../constants/external-toolchains.constant.js';
 import { ConformanceRuntimeInvalidException } from '../exceptions/conformance-runtime-invalid.exception.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
+import { UnresolvableToolchainException } from '../exceptions/unresolvable-toolchain.exception.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
 import { buildAcmeSdkModel } from './acme-model.spec-support.js';
@@ -38,6 +39,9 @@ const pythonToolchain: IToolchain = {
     if (kind === ToolchainKind.python) {
       return stubPythonExecutable;
     }
+    if (kind === ToolchainKind.builtBinary) {
+      throw new UnresolvableToolchainException(kind);
+    }
     throw new ToolchainNotFoundException(externalToolchains[kind]);
   },
 };
@@ -47,6 +51,9 @@ const nodeOnlyToolchain: IToolchain = {
   resolve: (kind) => {
     if (kind === ToolchainKind.nodePackage) {
       return process.execPath;
+    }
+    if (kind === ToolchainKind.builtBinary) {
+      throw new UnresolvableToolchainException(kind);
     }
     throw new ToolchainNotFoundException(externalToolchains[kind]);
   },
@@ -67,6 +74,44 @@ const pythonDriver: IConformanceDriver = {
   runCommand: (directory) => ({
     command: join(directory, 'conformance', 'driver.py'),
     toolchain: ToolchainKind.python,
+    args: [],
+  }),
+};
+
+/** The stub Go executable a toolchain with Go installed resolves to. */
+const stubGoExecutable = join('/toolchains', 'go');
+
+/** A toolchain with stainlex's own Node and a stub Go. */
+const goToolchain: IToolchain = {
+  resolve: (kind) => {
+    if (kind === ToolchainKind.nodePackage) {
+      return process.execPath;
+    }
+    if (kind === ToolchainKind.go) {
+      return stubGoExecutable;
+    }
+    if (kind === ToolchainKind.builtBinary) {
+      throw new UnresolvableToolchainException(kind);
+    }
+    throw new ToolchainNotFoundException(externalToolchains[kind]);
+  },
+};
+
+/** The stub Go driver's compile command: builds the driver once into `build/`. */
+const goCompileCommand: IToolCommand = {
+  command: 'go',
+  toolchain: ToolchainKind.go,
+  args: ['-C', 'conformance', 'build', '-o', '../build/driver', '.'],
+};
+
+/** A stub `go` driver: compiled once on Go, then run as the built binary (ON-11). */
+const builtBinaryDriver: IConformanceDriver = {
+  target: 'go',
+  compileCommand: () => goCompileCommand,
+  files: () => [{ path: 'conformance/main.go', content: 'package main\n' }],
+  runCommand: (directory) => ({
+    command: join(directory, 'build', 'driver'),
+    toolchain: ToolchainKind.builtBinary,
     args: [],
   }),
 };
@@ -173,7 +218,7 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
       },
       resolveInstalledPath: (_target, specifier) => join('/installed', specifier),
       toolchain,
-      drivers: [pythonDriver],
+      drivers: [pythonDriver, builtBinaryDriver],
       fixturesDirectory: join(temporaryRoot, `run-${counter}`, 'fixtures'),
       builtFixturesDirectory: join(temporaryRoot, `run-${counter}`, '.fixtures'),
       cpuCount: 2,
@@ -242,5 +287,47 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
       '--runtime applies only to a driver that runs on Node, and the python driver runs on python',
     );
     expect(recorded.builds).toEqual([]);
+  });
+
+  it('a built-binary driver compiles on Go once, then each scenario runs the binary of its fixture', async () => {
+    const { parts, recorded } = createParts(goToolchain);
+
+    const report = await new ConformanceRunnerService(parts).run({
+      target: 'go',
+      scenarioPatterns: ['smoke'],
+      runtime: null,
+      isIsolated: false,
+    });
+
+    const fixtureRoot = join(parts.builtFixturesDirectory, 'basic');
+    expect(report.isFailing).toBe(false);
+    expect(recorded.builds.map(({ previewTargets }) => previewTargets)).toEqual([['go']]);
+    expect(recorded.compiles.map(({ command, args, cwd }) => ({ command, args, cwd }))).toEqual([
+      { command: stubGoExecutable, args: goCompileCommand.args, cwd: fixtureRoot },
+    ]);
+    expect(recorded.contexts).toEqual([
+      {
+        target: 'go',
+        fixtureDirectory: fixtureRoot,
+        executable: join(fixtureRoot, 'build', 'driver'),
+        runCommand: builtBinaryDriver.runCommand(fixtureRoot),
+      },
+    ]);
+  });
+
+  it('a built-binary driver whose Go is not installed is Toolchain/NotFound before any build', async () => {
+    const { parts, recorded } = createParts(nodeOnlyToolchain);
+
+    const running = new ConformanceRunnerService(parts).run({
+      target: 'go',
+      scenarioPatterns: null,
+      runtime: null,
+      isIsolated: false,
+    });
+
+    await expect(running).rejects.toThrow(ToolchainNotFoundException);
+    await expect(running).rejects.toThrow('STAINLEX_TOOLCHAIN_GO');
+    expect(recorded.builds).toEqual([]);
+    expect(recorded.compiles).toEqual([]);
   });
 });

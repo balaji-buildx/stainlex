@@ -14,6 +14,7 @@ const processSpecs = [
   'packages/core/src/services/driver-compile.acceptance.spec.ts',
   'packages/core/src/services/prism-launch.acceptance.spec.ts',
   'packages/core/src/services/conformance-runner.acceptance.spec.ts',
+  'packages/core/src/services/preview-target.acceptance.spec.ts',
   'apps/cli/src/services/cli-program.service.spec.ts',
   'apps/cli/src/services/cli-program.acceptance.spec.ts',
   'apps/cli/src/services/cli-program.diff.spec.ts',

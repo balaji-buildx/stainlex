@@ -43,6 +43,12 @@
  * the import package, the distribution name (`package_name` when unset) and `requires-python`
  * (`>= 3.9` when unset). Every other Python key still reports.
  *
+ * `targets.go.package_name`, `targets.go.module_path`, `targets.go.options.go_module_path_override`
+ * and `targets.go.options.go_language_version` are F23's, written by the Go walking skeleton (M4
+ * task 326): the root package's name, the module path (the override first; a module path derived
+ * from the production repository is not written yet, so one of the two must be set) and the `go`
+ * directive. Every other `targets.go` key still reports.
+ *
  * `targets.node` and `targets.node.package_name` are F21's (M2c task 103): the deprecated `node`
  * target is read as `typescript` (`Migration/DeprecatedTarget`), so its `package_name` names the
  * TypeScript package. Its other keys keep their owners' findings, judged as their `targets.typescript`
@@ -415,6 +421,10 @@ export const honouredKeys: readonly string[] = [
   'targets.typescript.options.node_migration.previous_version',
   'targets.typescript.options.node_migration.migrated_version',
   'targets.node.options.browser.state',
+  'targets.go.package_name',
+  'targets.go.module_path',
+  'targets.go.options.go_module_path_override',
+  'targets.go.options.go_language_version',
   'diagnostics',
   'diagnostics.ignored',
   'diagnostics.ignored.*',

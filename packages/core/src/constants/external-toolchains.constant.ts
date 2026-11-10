@@ -2,8 +2,14 @@ import type { ToolchainKind } from '@stainlex/writer-kit';
 
 import type { IExternalToolchain } from '../interfaces/i-external-toolchain.js';
 
-/** The toolchains resolved from the user's machine; `nodePackage` is stainlex's own Node and is not one. */
-export type ExternalToolchainKind = Exclude<ToolchainKind, ToolchainKind.nodePackage>;
+/**
+ * The toolchains resolved from the user's machine; `nodePackage` is stainlex's own Node and
+ * `builtBinary` a program a driver compile wrote, so neither is one.
+ */
+export type ExternalToolchainKind = Exclude<
+  ToolchainKind,
+  ToolchainKind.nodePackage | ToolchainKind.builtBinary
+>;
 
 /**
  * Where each external toolchain comes from and how to install it. Python is installed through uv,

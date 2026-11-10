@@ -28,6 +28,7 @@
     "@stainlex/sdk-model": "workspace:*",
     "@stainlex/source-positions": "workspace:*",
     "@stainlex/surface": "workspace:*",
+    "@stainlex/target-go": "workspace:*",
     "@stainlex/target-python": "workspace:*",
     "@stainlex/target-typescript": "workspace:*",
     "@stainlex/writer-kit": "workspace:*",

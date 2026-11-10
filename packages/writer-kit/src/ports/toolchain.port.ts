@@ -13,6 +13,8 @@ export interface IToolchain {
    *   program the user has installed.
    * @throws ToolchainNotFoundException when the program is neither named by its environment variable
    *   nor on `PATH`.
+   * @throws UnresolvableToolchainException for `builtBinary`, which names no toolchain: its command
+   *   is the program, run directly.
    */
   resolve(kind: ToolchainKind): string;
 }
