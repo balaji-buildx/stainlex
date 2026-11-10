@@ -317,8 +317,9 @@ export class TargetBuildService {
 
   /**
    * Builds the files beside the target's source: README, `api.md`, `.stats.yml`, `LICENSE`, the
-   * organisation files (`CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`) and, when `node_migration`
-   * is set, `MIGRATION.md`.
+   * organisation files (`CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`), when `node_migration`
+   * is set `MIGRATION.md`, and, when `codeflow.detect_breaking_changes` is on, the breaking-change
+   * workflow and script.
    *
    * @param artefactsModule - the artefacts built from the target writer's language profile, so
    *   every target gets them alike, each in its own language.
@@ -335,6 +336,7 @@ export class TargetBuildService {
   ): readonly IOutputFile[] {
     const {
       apiMdFileService,
+      breakingChangeWorkflowService,
       organisationFilesService,
       licenseFileService,
       migrationFileService,
@@ -349,6 +351,7 @@ export class TargetBuildService {
       readmeFileService.build(inputs.model),
       apiMdFileService.build(inputs.model),
       statsFileService.build(inputs.model),
+      ...breakingChangeWorkflowService.build(inputs.model, inputs.config),
     ];
   }
 }

@@ -3,6 +3,7 @@ export { readmeFilePath } from './constants/readme-check.constant.js';
 export type { IArtefactsModule } from './interfaces/i-artefacts-module.js';
 export type { IReadmeBlockUnit } from './interfaces/i-readme-block-unit.js';
 export type { IReadmeExampleCall } from './interfaces/i-readme-example-call.js';
+export { BreakingChangeWorkflowService } from './services/breaking-change-workflow.service.js';
 export { LicenseFileService } from './services/license-file.service.js';
 export { ApiMdFileService } from './services/api-md-file.service.js';
 export { MockSpecFileService } from './services/mock-spec-file.service.js';

@@ -131,6 +131,16 @@ any other struct, since a response struct carries plain `json` tags and would ot
 supersedes the task brief's "a new struct field is additive" for required fields on params structs. Residual cost: a
 params struct with no wrapper or optional field at all is judged as a response struct. Stainlex-own and UNCONFIRMED
 against Stainless. A new optional field stays additive on every struct.
+**Note, 2026-11-11 (M6 task 545).** `codeflow.detect_breaking_changes: true` writes `.github/workflows/detect-breaking-changes.yml`
+and `scripts/detect-breaking-changes` into each TypeScript, Python and Go SDK, from the shape observed in three Stainless
+SDKs ([breaking-change-observed-v1](../03-stainless-reference/breaking-change-observed-v1.md) sections 2, 3 and 8): one
+job on pull requests into `main` or `next`, fetch depth of the commit count plus one, the base SHA as the argument, the
+base's own copy of the script, and a script that restores the base's public-API tests and compiles them without running
+them. The actions carry the tags observed (`checkout@v6`, `setup-node@v3` with Node 20, `setup-uv@v5` with uv 0.10.2,
+`setup-go@v5` with `go-version-file`); those files carry no SHA, so none is pinned. Stainlex-own, UNCONFIRMED: the fork
+guard, the argument guard, the pyright-only Python check, `go vet` in the Go check, the package manager's own setup for
+TypeScript, and no Python public-symbol script (`stainlex diff`, task 544, takes that job). A target with no compile check
+yet (Java, Kotlin, Ruby, PHP, C#) writes neither file.
 
 ---
 

@@ -1,3 +1,4 @@
+import type { BreakingChangeWorkflowService } from '../services/breaking-change-workflow.service.js';
 import type { LicenseFileService } from '../services/license-file.service.js';
 import type { ApiMdFileService } from '../services/api-md-file.service.js';
 import type { MigrationFileService } from '../services/migration-file.service.js';
@@ -11,6 +12,8 @@ import type { StatsFileService } from '../services/stats-file.service.js';
  * The services the artefacts package wires up, handed to the composition root.
  */
 export interface IArtefactsModule {
+  /** Writes the SDK's `detect-breaking-changes` workflow and script (F41). */
+  breakingChangeWorkflowService: BreakingChangeWorkflowService;
   /** Writes the SDK's `LICENSE` from `settings.license`. */
   licenseFileService: LicenseFileService;
   /** Writes the SDK's `api.md`. */

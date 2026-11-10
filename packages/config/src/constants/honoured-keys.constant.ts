@@ -182,6 +182,7 @@ export const honouredKeys: readonly string[] = [
   'organization.security_policy_url',
   'organization.security_policy_terms',
   'codeflow.code_owners',
+  'codeflow.detect_breaking_changes',
   'environments',
   'environments.*',
   'client_settings.opts.*.type',

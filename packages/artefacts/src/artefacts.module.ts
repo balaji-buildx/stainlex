@@ -4,6 +4,7 @@ import type { ILanguageProfile } from '@stainlex/writer-kit';
 import type { IArtefactsModule } from './interfaces/i-artefacts-module.js';
 import { ApiMdFileService } from './services/api-md-file.service.js';
 import { ApiMdMethodLineService } from './services/api-md-method-line.service.js';
+import { BreakingChangeWorkflowService } from './services/breaking-change-workflow.service.js';
 import { LicenseFileService } from './services/license-file.service.js';
 import { MigrationFileService } from './services/migration-file.service.js';
 import { MockSpecFileService } from './services/mock-spec-file.service.js';
@@ -41,6 +42,7 @@ export function createArtefactsModule(
   );
   return {
     apiMdFileService,
+    breakingChangeWorkflowService: new BreakingChangeWorkflowService(languageProfile),
     licenseFileService: new LicenseFileService(),
     migrationFileService: new MigrationFileService(languageProfile),
     mockSpecFileService: new MockSpecFileService(specPointerService),
