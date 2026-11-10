@@ -1,9 +1,9 @@
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { IToolchain } from '@stainlex/writer-kit';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { CompatibilityVerdict } from '../enums/compatibility-verdict.enum.js';
 import { SurfaceChangeKind } from '../enums/surface-change-kind.enum.js';
@@ -123,8 +123,14 @@ interface IAddedFieldCase {
   fieldLine: string;
 }
 
-/** How many changes each SDK showed against itself, one entry per classification. */
-const selfChanges: number[] = [];
+/** The temporary directories holding the SDK copies, removed after the run. */
+const copyRoots: string[] = [];
+
+afterAll(() => {
+  for (const root of copyRoots) {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 /**
  * Copies a pinned SDK and inserts one field as the first of a struct, the way a regeneration adds one.
@@ -133,7 +139,9 @@ const selfChanges: number[] = [];
  * @returns the copy's directory.
  */
 function copyWithField(added: IAddedFieldCase): string {
-  const copy = join(mkdtempSync(join(tmpdir(), 'stainlex-go-rules-')), 'sdk');
+  const root = mkdtempSync(join(tmpdir(), 'stainlex-go-rules-'));
+  copyRoots.push(root);
+  const copy = join(root, 'sdk');
   cpSync(join(referenceCache, added.cacheDirectory), copy, { recursive: true });
   const path = join(copy, added.file);
   const header = `type ${added.structName} struct {\n`;
@@ -143,7 +151,7 @@ function copyWithField(added: IAddedFieldCase): string {
 }
 
 /**
- * Classifies a pinned SDK against a copy of it with one field added, and records its self-classification.
+ * Classifies a pinned SDK against a copy of it with one field added,.
  *
  * @param added - the field and where it goes.
  * @returns the verdict of the added field.
@@ -153,7 +161,6 @@ async function classifyAddedField(
 ): Promise<CompatibilityVerdict | undefined> {
   const base = await reader.read(join(referenceCache, added.cacheDirectory));
   const head = await reader.read(copyWithField(added));
-  selfChanges.push(classifier.classify(base, base).changes.length);
   const fieldPath = `${added.structName}#${added.fieldLine.split(' ')[0]}`;
   return classifier.classify(base, head).changes.find(({ change }) => change.path === fieldPath)
     ?.verdict;
@@ -212,8 +219,13 @@ describe('GoCompatibilityRules on the pinned reference SDKs with one field appen
     ]);
   }, 600_000);
 
-  it('finds no change when an SDK is classified against itself', () => {
-    expect(selfChanges.length).toBeGreaterThan(0);
-    expect(selfChanges.every((count) => count === 0)).toBe(true);
-  });
+  it.each([knock, hypeman])(
+    'finds no change when %s is classified against itself',
+    async (cache) => {
+      const surface = await reader.read(join(referenceCache, cache));
+
+      expect(classifier.classify(surface, surface).changes).toEqual([]);
+    },
+    600_000,
+  );
 });
