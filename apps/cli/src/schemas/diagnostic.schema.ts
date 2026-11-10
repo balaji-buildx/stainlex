@@ -16,9 +16,9 @@ export const nullValueSchema = { type: 'null', nullable: true } as const;
  *
  * @remarks
  * - Closed, every key required, because the reporter always writes every key, `null` included.
- * - Except `patch` (F4, added within schema v1): the reporter always writes it, but it is optional
- *   here so a v1 result printed before it existed still validates. An operation's `value` is the
- *   empty mapping a `set` writes, or `null` for a `remove`.
+ * - Except `patch` (F4, result schema v2): the reporter writes it only when the diagnostic has one,
+ *   so it is optional. An operation's `value` is the empty mapping a `set` writes, or `null` for a
+ *   `remove`.
  */
 export const diagnosticSchema: JSONSchemaType<IDiagnostic> = {
   type: 'object',

@@ -20,8 +20,9 @@ export interface IDiagnostic {
   /** A suggested edit, when there is one. */
   fix: string | null;
   /**
-   * The `fix` as config edits a tool can apply, when the edit is mechanical; absent or `null`
-   * otherwise. Set only on a diagnostic with a config location: its operations edit that file.
+   * The `fix` as config edits a tool can apply, when the edit is mechanical; absent otherwise, and
+   * then left out of the JSON too. Set only on a diagnostic with a config location: its operations
+   * edit that file.
    */
-  patch?: IFixPatch | null;
+  patch?: IFixPatch;
 }

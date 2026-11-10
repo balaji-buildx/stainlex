@@ -42,7 +42,6 @@ describe('DiagnosticJsonService', () => {
       'location',
       'target',
       'fix',
-      'patch',
     ]);
     expect(Object.keys(written?.location ?? {})).toEqual(['spec', 'config']);
     expect(Object.keys(written?.location.spec ?? {})).toEqual([
@@ -60,7 +59,7 @@ describe('DiagnosticJsonService', () => {
     expect(json.startsWith('[\n  {\n    "code"')).toBe(true);
   });
 
-  it('keeps the input order and writes null for absent locations', () => {
+  it('keeps the input order, writes null for absent locations and leaves out an absent patch', () => {
     const bare: IDiagnostic = {
       ...scrambledDiagnostic,
       location: { spec: null, config: null },
@@ -80,8 +79,7 @@ describe('DiagnosticJsonService', () => {
         '      "config": null',
         '    },',
         '    "target": null,',
-        '    "fix": null,',
-        '    "patch": null',
+        '    "fix": null',
         '  }',
         ']',
         '',
@@ -102,6 +100,7 @@ describe('DiagnosticJsonService', () => {
 
     const written = (JSON.parse(service.toJson([patched])) as IDiagnostic[])[0];
 
+    expect(Object.keys(written ?? {}).at(-1)).toBe('patch');
     expect(written?.patch?.operations.map((operation) => Object.keys(operation))).toEqual([
       ['kind', 'keyPath', 'value'],
       ['kind', 'keyPath', 'value'],

@@ -148,7 +148,7 @@ describe('stainlex CLI acceptance', () => {
     const isValid = validate(report);
     expect(validate.errors ?? []).toEqual([]);
     expect(isValid).toBe(true);
-    expect(report).toMatchObject({ schemaVersion: 1, isFailing: true });
+    expect(report).toMatchObject({ schemaVersion: 2, isFailing: true });
   });
 
   it('f42-acceptance-5: a diagnostic carrying a fix patch validates against schema --result', async () => {

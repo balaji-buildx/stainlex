@@ -293,9 +293,11 @@ export class ConfigDiagnosticService {
         `${code} is a Fatal and cannot be suppressed, so its diagnostics.ignored entry is dropped.`,
       ),
       fix: `Remove ${code} from diagnostics.ignored.`,
-      patch: location && {
-        operations: [{ kind: FixOperationKind.remove, keyPath: location.keyPath, value: null }],
-      },
+      ...(location && {
+        patch: {
+          operations: [{ kind: FixOperationKind.remove, keyPath: location.keyPath, value: null }],
+        },
+      }),
     });
   }
 
