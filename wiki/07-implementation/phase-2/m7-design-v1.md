@@ -25,7 +25,7 @@ yet, so each interface is named "from M6, to be confirmed against the M6 design"
 - `ISurfaceReader` with the surface diff and classifier (`packages/surface`), and `ICompileCheck` (`tsc`, pyright,
   `go vet` plus `go test -run '^$'`);
 - `IGitHost` (local git with `core.autocrlf=false`, GitHub REST, GitLab template), `IMergeChain` (F37: cherry-pick,
-  AST merge, conflict PR), `IReleaseState` (F38: release-please manifest and config) and `IWorkflowWriter` (F39, F40);
+  AST merge, conflict PR), `IReleaseState` (F38: release-please manifest and config) and `IRegistryPublisher` (F39, as architecture v2 names it; the F40 workflow writer is whatever M6 names);
 - the local fakes: a scripted GitHub API, local npm and PyPI registries, a file `GOPROXY`, and the workflow harness.
 
 Today these exist only as `test/parity/surface-*.ts`, `compile-runner.ts`, `wire-runner.ts` and `recording-proxy.ts`.
@@ -90,7 +90,7 @@ environment variable reaches the output. One YAML emitter with fixed options: 2-
 | Models | The `$ref` item schema returned by `retrieve`, else by `create`, becomes `<resource>.models.<component snake_case>`. Any component referenced from three or more distinct JSON-pointer locations is also declared. A component used by two or more resources goes to `$shared`. Inline schemas get no model; `Model/Recommended` reports them |
 | Pagination | Only `list` methods. A response shape is matched against `offset`, `cursor`, `cursor_id`, `cursor_url` and `page_number` by the field- and parameter-name table in the constants file. That table is stainlex's own, because Stainless published no matcher. `fake_page` is never proposed, since its behaviour is UNCONFIRMED (F13). There is one named scheme per distinct shape, with its purposes filled. A shape that matches nothing gets no scheme, and the diagnostic pass reports it as `Method/PaginatedWithoutMatchingScheme` |
 | Auth | Each `securitySchemes` entry becomes a client option with `auth.security_scheme`. Basic gets the `username`/`password` roles. OAuth2 client credentials gets `client_id`/`client_secret`. `read_env` is `<ORG>_<NAME>` |
-| `<ORG>` | `--org`, else the first word of `info.title`, upper snake case, alphanumerics only *(stainlex choice; §6, decision 10)* |
+| `<ORG>` | `--org`, else the whole `info.title` in upper snake case, alphanumerics only (`Swagger Petstore` → `SWAGGER_PETSTORE`) *(stainlex choice; §6, decision 10)* |
 | Environments | One entry per `servers[]` URL, named from its `description` (snake_cased), else `environment_<n>`. The first server is the default |
 | Editions | The newest top-level edition, and the newest edition of each enabled target, from the edition registry |
 
@@ -160,7 +160,7 @@ and every rung tried is reported.
 | 4 | stlc, no hashes: `--config-repo <path>` | The candidate is the last config-repo commit at or before G0's committer time that changes the workspace's `stainless_config` or `openapi_spec`. Exactly one such commit is allowed between the generated commit before G0 and G0 itself; otherwise the result is `Adoption/InputsUnpinned`. Rung 3 must pass. The result is **date-paired**: `Adoption/InputsUnpinned` (Error) stays raised until it is suppressed with a `reason` (repo adoption §3, P6) |
 | 5 | Exported transformed spec (X3), where present | stainlex's transformed S must equal it semantically. Otherwise `Adoption/InputHashMismatch` |
 
-With no candidate at all, adopt raises `Adoption/InputsUnpinned`. The ladder is pure: the same repo and flags give the
+With no candidate at all, adopt raises `Adoption/InputsUnpinned`. So does a hash-less repo where only rung 1 and rung 3 pass (explicit flags, no config repo): repo adoption §3 requires a reasoned suppression whenever the endpoint count is the only evidence. The ladder is pure: the same repo and flags give the
 same rung trace.
 
 **Step 3 — regenerate, then step 4 — classify the drift D = diff(G0, T1).**
@@ -231,11 +231,11 @@ once, a scripted `.castiron.stats.yml` refusal, and every rollback path (appendi
 | Tier | Meaning | Fixtures (today) | Checks | Counts toward "≥3 per language" |
 |---|---|---|---|---|
 | A | Spec **and** config hash-verified | isaacus-python, hypeman-go | 1, 2, 3; adopt; M5 | Yes |
-| B | Spec hash-verified, config derived by stainlex | anthropic TS 0.85.0, Python v0.90.0, Go v1.31.0 | 1, 2, 3; no adopt (D86) | Yes, labelled "derived config" |
+| B | Spec hash-verified, config derived by stainlex | anthropic TS 0.85.0, Python v0.90.0, Go v1.31.0 | 1, 2, 3 run; no adopt (D86). Checks 2 and 3 are measurements, not zero-failure claims (M3 found 1706 classed TS differences) | Toward success metric M4 only, and only if **check 1** passes (the success metric's own definition); labelled "derived config". Never toward F46 acceptance 3 |
 | C | Date-paired (UNCONFIRMED) | OneBusAway Python v1.31.0, Go v1.16.0 | 1, 2; adopt with a reasoned `InputsUnpinned`; M5. **No check 3** (D103 item 1) | No |
 | D | Config verified, spec UNCONFIRMED | knock-go | None. Surface reference only (F23 acceptance 2, M5b) | No |
 
-**The shortfall.** Today's qualifying counts are **TS 1, Python 2, Go 2**: below three in every language. Task 600
+**The shortfall.** Today's *eligible* counts (none has passed yet) are **TS 1, Python 2, Go 2**: below three in every language, so decision 1 currently means stop and ask in all three until task 600 lands. Task 600
 pins more under D97 with the same hash rules: the TS SDKs of the verified configs (isaacus, kernel/hypeman, knock),
 the lightspark grid JS SDK, and the unexplored real configs (lightswitch, three Hexlet, inbound, tambo). All are
 UNCONFIRMED until hashed. If any language is still below three, M7 **stops and asks** (plan §10). It never redefines
@@ -253,8 +253,9 @@ edited); a shim through config; a shim through custom code; never a forced major
 - No real Anthropic config is public, so those rows **cannot be closed on Anthropic**. Their owner, "the real
   Stainless config (phase 2, `stainlex adopt`)", is re-owned to "closed: no real config exists; measured instead on
   the real-config fixtures".
+- The M3 classifier rules read TypeScript surfaces, so task 640 needs a **TS tier A pin from task 600**. With none, the rows stay open and M7 stops and asks.
 - Task 640 runs the same rule set from `surface-classification.ts` (`api-md-name-without-component`,
-  `undeclared-component-*`, `auth-headers` and the others) over every tier A fixture and every new TS pin, with
+  `undeclared-component-*`, `auth-headers` and the others) over the new TS tier A pins, with
   their real config.
 - **Pass:** each config-input rule matches 0 rows there. A rule still matching becomes a *fix* row.
 - The Anthropic Python and Go runs on the derived config are recorded as measurements. Their config-input rows are
@@ -321,11 +322,11 @@ The step that raises each of the nine `Adoption/*` codes is in the [appendix](m7
 | F9 acceptance 2: `accounts` list, retrieve, create and model; acceptance 3: the `cursor` scheme; acceptance 4: no overwrite | Inline specs, task 610 |
 | F46 acceptance 1 | All 17 real configs (task 616) |
 | F46 acceptance 2: the custom-code interdiff | Scripted repos (task 628), plus every adoption fixture (task 641) |
-| F46 acceptance 3: zero public-API test failures | Checks 1–3 on every tier A and tier B fixture, and on the new pins (tasks 633–635) |
+| F46 acceptance 3: zero public-API test failures | Checks 1–3 on every tier A fixture and every new tier A pin (tasks 633–635). Tier B is measured, not claimed |
 | F46 acceptance 4: the release continues from the manifest | Tasks 628 and 642 |
 | F46 acceptance 5: no hosted reference in workflows | Step 8 scan (tasks 625 and 628) |
 | F21 acceptance 4; F22 and F23 acceptance 3 (output parity against the last Stainless build of a migrated SDK) | One **adopted** tier A fixture per language passing checks 1–3. TS depends on task 600 |
-| Success metric M4 | ≥3 qualifying fixtures per language at 0 failures, or stop and ask (§6, decision 1) |
+| Success metric M4 | ≥3 qualifying fixtures per language with check 1 at 0 failures (tier A also checks 2 and 3), or stop and ask (§6, decision 1) |
 | Success metric M5 | 10 regenerations, 0 lines lost, every conflict a PR (task 641) |
 | Success criterion 7, against the fakes | Task 644 |
 | repo-adoption §8 | "Foreign generator refused" and "next release not a major" pass on scripted repos. The "Lithic baseline" bullet is re-owned (§5) |
@@ -355,8 +356,8 @@ snapshot meaning, the `openapi_spec_url` SHA-256 rule, and checking the App's wr
 
 | # | Decision | Options | Recommendation | Cost if wrong |
 |---|---|---|---|---|
-| 1 | What counts as "≥3 per language" while pairings are UNCONFIRMED | (a) hash-verified spec and config only: Python 1, Go 1, TS 0, so the gate fails now; (b) tiers A and B count, labelled; tier C never counts (D103 item 1); (c) also count a tier C fixture that passes the pre-registered probe | **(b) plus task 600's new pins. If any language is still under three, stop and ask** (plan §10). Offer (c) to the user as the fallback, never take it silently | Under (b), a tier B pass rests on a stainlex-authored config. It proves the generator can reproduce the surface, not that a customer config migrates. That gap is covered by requiring one adopted tier A fixture per language for F21, F22 and F23 |
-| 2 | Does `adopt` mutate the real clone or a scratch copy? | (a) the user's clone, adding branches only; (b) a scratch clone under `.stainlex/adopt/`, with `--push` to publish; (c) report-only, with no commits | **(b)**. Rollback before a push is deleting a directory, and the user's clone can never be half-adopted | Low. Disk use for large repos. A `--in-place` flag can be added later without changing the algorithm |
+| 1 | What counts as "≥3 per language" while pairings are UNCONFIRMED | (a) hash-verified spec and config only: Python 1, Go 1, TS 0, so the gate fails now; (b) tiers A and B count, labelled, tier B on check 1 only; tier C never counts (D103 item 1); (c) also count a tier C fixture that passes the pre-registered probe | **(b) plus task 600's new pins. If any language is still under three, stop and ask** (plan §10). Offer (c) to the user as the fallback, never take it silently | Under (b), a tier B pass rests on a stainlex-authored config. It proves the generator can reproduce the surface, not that a customer config migrates. That gap is covered by requiring one adopted tier A fixture per language for F21, F22 and F23 |
+| 2 | Does `adopt` mutate the real clone or a scratch copy? | (a) the user's clone, adding branches only; (b) a scratch clone under `.stainlex/adopt/`, with `--push` to publish; (c) report-only, with no commits | **(b)**. Rollback before a push is deleting a directory, and the user's clone can never be half-adopted | Low: disk use, and a later `--in-place` flag. **A deviation to accept:** `--push` writes G1 to `generated` directly (a fast-forward, as the bot did), not as a PR, because a PR merge would break "G1 is a child of G0"; only N1 is proposed as a PR. If F46's "proposed as a pull request" must cover `generated` too, G1 goes up as a PR merged by fast-forward from the command line, at the cost of a manual step |
 | 3 | An adoption fixture with no public `generated`/`next` branches | (a) use only repos with public branches, possibly none; (b) a *constructed* layout: `generated` = the banner-carrying files plus the identical fixed runtime (the provenance rule), `next` = the full pinned tree; (c) drop M5 for that fixture | **(b), labelled.** The real-history checks (`git cherry`, the freeze, force-push) are proven on scripted repos | A constructed `generated` may misplace a bannerless generated file into custom code. That shows up as non-empty C0 noise and never as a pass |
 | 4 | Where the 10 regenerations come from | Real revisions only; synthetic only; real where pinned, else synthetic | **Real where pinned (hypeman), synthetic elsewhere, each labelled** | Synthetic patches may miss real conflict shapes. hypeman's real revisions cover one language |
 | 5 | F9 says a collision is a Note; F4 lists `Name/Collision` as a Warning | (a) a new stainlex Note code; (b) reuse `Name/Collision` at Stainless's Warning and amend F9 | **(b)**. A Stainless code keeps its Stainless severity | Trivial: one line in F9 |

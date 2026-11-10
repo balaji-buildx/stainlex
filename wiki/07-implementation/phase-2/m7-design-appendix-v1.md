@@ -34,19 +34,19 @@ checks it. Where it is not, the layout is *constructed* (design §6, decision 3)
 
 | Fixture | Language and surface | Tier | Check 1 | Check 2 | Check 3 (wire) | Adopt | M5 (10 regenerations) | Counts toward ≥3 |
 |---|---|---|---|---|---|---|---|---|
-| anthropic-sdk-typescript 0.85.0 | TS | B | yes | yes (M3 classifier) | yes | no (D86) | no | yes, labelled |
-| anthropic-sdk-python v0.90.0 | Python, uv | B | yes | yes | yes | no | no | yes, labelled |
+| anthropic-sdk-typescript 0.85.0 | TS | B | yes | measured (M3 classifier) | measured | no (D86) | no | M4 only, on check 1, labelled |
+| anthropic-sdk-python v0.90.0 | Python, uv | B | yes | measured | measured | no | no | M4 only, on check 1, labelled |
 | isaacus-python `12b6674c` | Python, Rye | A | yes | yes | yes | yes | yes. Synthetic regenerations; C0 real if non-empty, else overlay | yes |
 | OneBusAway python-sdk v1.31.0 | Python, Rye | C | after the probe | after the probe | **no** (D103 item 1) | yes, with a reasoned `InputsUnpinned` | yes, synthetic | no |
 | openai-python v2.54.0 | Python | surface only | no | read only | no | no | no | no |
-| anthropic-sdk-go v1.31.0 | Go v2 | B | yes | yes | yes | no | no | yes, labelled |
+| anthropic-sdk-go v1.31.0 | Go v2 | B | yes | measured | measured | no | no | M4 only, on check 1, labelled |
 | hypeman-go v0.21.0 | Go v2 | A | yes | yes | yes | yes | yes. **Real** `kernel/hypeman` revisions after `ebac6953`, and real `lib/` | yes |
 | OneBusAway go-sdk v1.16.0 | Go v1 | C | after the probe | after the probe | **no** | yes, with a reason | yes, synthetic | no |
 | knock-go v1.5.0 | Go v1 | D | no (no spec) | no | no | no | no | no |
 | New TS pins (task 600) | TS | A if hashed | yes | yes | yes | yes | yes | yes if tier A |
 | New Python and Go pins (task 600) | — | A if hashed | yes | yes | yes | yes | yes | yes if tier A |
 
-**The counts today:**
+**The eligible counts today** (none has passed yet):
 
 | Language | Qualifying fixtures | Count |
 |---|---|---|
@@ -217,7 +217,7 @@ The sizes are calibrated on M4:
 | 634 | Python parity proof: anthropic, isaacus, OneBusAway (checks 1–2) and the new pin | L | 631, 632, 629 |
 | 635 | Go parity proof: anthropic-go, hypeman, OneBusAway go (checks 1–2) and the new pin | L | 631, 632, 629 |
 | 636–639 | Fix rounds, following the output parity §7 ladder (four budgeted, used as needed) | L each (two expected) | 633–635 |
-| 640 | Config-input rules re-measured on the real-config fixtures | M | 633–635 |
+| 640 | Config-input rules re-measured on the TS tier A pins (none from task 600: stop and ask) | M | 600, 633 |
 | 641 | Adopt plus 10 regenerations on each adoption fixture (M5, F46 acceptance 2) | L | 628, 600 |
 | 642 | Release continuation on the adopted fixtures (F46 acceptance 4, F38 acceptance 3) | M | 641 |
 | 643 | The D15 measurement table | S | 641 |
