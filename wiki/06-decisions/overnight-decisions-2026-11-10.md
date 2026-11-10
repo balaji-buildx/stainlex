@@ -157,6 +157,46 @@ Work is committed locally on `p2-integration` (worktree `lane-h`). The task-leve
   reported it. That was fixed in `1e061066`.
 - **Cost.** A few minutes per task.
 
+### ON-15 — The M6 design's twelve decisions are accepted
+
+[M6 design](../07-implementation/phase-2/m6-design-v1.md) §6, accepted as recommended. Two of them depart from phase 2
+plan §9:
+- **release-please is reimplemented, not embedded.** Only the subset Stainless repos use is built, with release-please
+  17.11.2 kept as a test oracle. Any other config field raises `Release/UnsupportedOption`.
+  - Why: the library's offline use is unconfirmed, and it is coupled to the GitHub API.
+  - Cost if wrong: release-please edge cases diverge.
+  - Reversal: embed it behind the same port.
+- **The Go surface reader is a stdlib `go/ast` program, not `apidiff`.** The compile check is the backstop.
+  - Why: no network, and no extra module.
+
+The rest:
+- **AST merge:** a tree-sitter 3-way merge per declaration, re-parse or conflict PR. mergiraf is GPL and is not bundled.
+- **Forges:** GitHub in full; GitLab only for an API repo hosted there.
+- **Trailers:** `Stainlex-Generator`, `-Spec-Hash`, `-Config-Hash`, `-Generated-Commit`.
+- **Packages:** `@stainlex/surface`, `@stainlex/repo` (it holds the hosted-identifiers constant), `@stainlex/release`,
+  `apps/action`.
+- **Acknowledging a break:** through an F4 ignore entry with a required reason.
+- **Conflict PRs:** an `-s ours` base.
+- **rerere:** retrained from resolution merges each run, with no stored state.
+- **F42:** keep D36 (no default output path) and amend F42.
+- **Registry fakes:** in-process npm and PyPI fakes, unless verdaccio passes its spike.
+
+### ON-16 — The M5 design's twelve decisions are accepted
+
+[M5 design](../07-implementation/phase-2/m5-design-v1.md) §6, accepted as recommended:
+- **Go v1 is built from the OneBusAway go-sdk v1.16.0 vintage.**
+  - Why: after normalising package names, `field.go` and `internal/param` are identical between knock-go and
+    OneBusAway. The other differences are vintage refactors of the kind also seen between the two v2 SDKs. This
+    corrects the Go observed page's UNCONFIRMED item 13.
+- **`enable_v2` selects the Go surface, and the default is v1.**
+- **Go's uncapped `Retry-After` is declared an F20 divergence.**
+- **mypy becomes required** (S11 had it optional).
+- **Go 1.24.0's `encoding/json` is vendored** with Go's licence.
+- **No lock files are emitted.**
+- **Conformance floors** if every evidence task comes back negative: Python ≥ 101/120 per sync and async variant, Go v2
+  ≥ 101, Go v1 ≥ 92.
+- **Cost if wrong:** per item, in the M5 design §6.
+
 ---
 
 ## Names awaiting the user (suggest-and-confirm)
