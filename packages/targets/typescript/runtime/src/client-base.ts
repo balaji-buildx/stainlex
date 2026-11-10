@@ -220,7 +220,7 @@ export class BaseStainlexClient {
   static DEFAULT_TIMEOUT = /* @stainlex-slot defaultTimeout */ 60000;
 
   /** Builds a `File` to upload from bytes, a `Blob`, a `Response` or a stream (see `toFile`). */
-  static toFile = toFile;
+  static toFile: typeof toFile = toFile;
 
   // @stainlex-slot optionFields
   apiKey: string | null;
