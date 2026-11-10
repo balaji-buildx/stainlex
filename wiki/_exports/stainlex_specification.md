@@ -6956,6 +6956,15 @@ the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15
 - `readme.example_types` stays `Config/NotYetHonoured` and is **re-owned to phase 2** (D86): no source shows the rendered types
   section or what an unresolved `model` path should raise, so building it would invent README prose.
 
+*Added 2026-11-10 (task 233, fix round 1).*
+- A `response_property` a slot inherits from `default` is reported once, at `default`'s key, where it was written; a slot's own
+  is reported at the slot's key.
+- Only methods under `resources` are validated: WebSocket and webhook-unwrap methods are not.
+- `assign_to` is not checked as an identifier. No catalogued diagnostic fits an invalid variable name (`ReadmeExample/InvalidParameter`
+  is about an example's param values), and a new code is not invented, so a name such as `my-stream` is kept as written and
+  fails late as `ReadmeExample/TypeCheckFailed`. **UNCONFIRMED** whether Stainless validates it; the same holds for the
+  `pagination` and `errors` slots' `assign_to`.
+
 <!-- source: 02-spec/f35-tests-and-mock-server-status.md -->
 
 ## Generated tests and mock server status notes

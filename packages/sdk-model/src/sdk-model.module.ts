@@ -318,10 +318,9 @@ function createSpecBindingParts(
  * @returns the README example service.
  */
 function createReadmeExampleService(keyPathService: KeyPathService): ReadmeExampleService {
-  const readmeExampleFitService = new ReadmeExampleFitService(keyPathService);
   return new ReadmeExampleService(
     new ReadmeReadOnlyService(),
-    readmeExampleFitService,
-    new ResponsePropertyService(keyPathService, readmeExampleFitService),
+    new ReadmeExampleFitService(keyPathService),
+    new ResponsePropertyService(keyPathService),
   );
 }

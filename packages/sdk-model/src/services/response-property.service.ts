@@ -16,7 +16,6 @@ import type { IReadmeExampleSource } from '../interfaces/i-readme-example-source
 import type { IResourceModel } from '../interfaces/i-resource-model.js';
 import type { IResponsePropertyNames } from '../interfaces/i-response-property-names.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
-import type { ReadmeExampleFitService } from './readme-example-fit.service.js';
 
 /** The diagnostic raised for a response property the response does not have (F34). */
 const unknownResponsePropertyCode = 'ReadmeExample/UnknownResponseProperty';
@@ -44,30 +43,9 @@ const anyNames = (): IResponsePropertyNames => ({ names: new Set(), isOpen: true
  */
 export class ResponsePropertyService {
   /**
-   * @param keyPathService - locates the config key a method finding is reported at.
-   * @param readmeExampleFitService - reports a README slot's finding at its config key.
+   * @param keyPathService - locates the config key a finding is reported at.
    */
-  constructor(
-    private readonly keyPathService: KeyPathService,
-    private readonly readmeExampleFitService: ReadmeExampleFitService,
-  ) {}
-
-  /**
-   * Whether a method's response has a property.
-   *
-   * @param method - the method whose response is checked.
-   * @param property - the property's wire name.
-   * @param models - every declared model.
-   * @returns `true` when the response declares it, or may carry any property.
-   */
-  hasResponseProperty(
-    method: IMethodModel,
-    property: string,
-    models: readonly IModelDefinition[],
-  ): boolean {
-    const { names, isOpen } = this.listPropertyNames(method.responseType, models, new Set());
-    return isOpen || names.has(property);
-  }
+  constructor(private readonly keyPathService: KeyPathService) {}
 
   /**
    * Resolves the response property a README example logs: the slot's own `response_property`, else
@@ -75,9 +53,10 @@ export class ResponsePropertyService {
    * method's to is undocumented).
    *
    * @remarks
-   * A slot's own name that is not on the method's response is
-   * `ReadmeExample/UnknownResponseProperty` (Note) at the slot's key, and dropped, so the example
-   * logs the whole response and still compiles. A method's own is reported by
+   * A slot's name that is not on the method's response is `ReadmeExample/UnknownResponseProperty`
+   * (Note), and dropped, so the example logs the whole response and still compiles. It is reported
+   * at the key where the value was written: the slot's own, or `default`'s when the slot inherits
+   * it, once however many slots inherit it. A method's own value is reported by
    * {@link reportUnknownDocsProperties}, once. `false` logs the whole response.
    *
    * @param slot - the example's slot.
@@ -94,33 +73,16 @@ export class ResponsePropertyService {
   ): string | null {
     const written = request.response_property;
     const property = written ?? method.docsResponseProperty;
-    if (typeof property !== 'string' || this.hasResponseProperty(method, property, scope.models)) {
-      return typeof property === 'string' ? property : null;
+    if (typeof property !== 'string') {
+      return null;
+    }
+    if (this.hasResponseProperty(method, property, scope.models)) {
+      return property;
     }
     if (written !== undefined) {
-      this.readmeExampleFitService.report(
-        scope.context,
-        unknownResponsePropertyCode,
-        [slot, 'response_property'],
-        {
-          severity: DiagnosticSeverity.note,
-          message: this.describeUnknownProperty(property, method),
-          fix: 'Name a property of the response, or remove response_property to log the whole response.',
-          target: null,
-        },
-      );
+      this.reportUnknownSlotProperty(slot, method, property, scope.context);
     }
     return null;
-  }
-
-  /**
-   * Writes the message of a response property the response does not have.
-   *
-   * @param property - the property written.
-   * @param method - the method whose response lacks it.
-   */
-  describeUnknownProperty(property: string, method: IMethodModel): string {
-    return `The response property '${property}' is not on the response of ${method.name}, so it is left out and the example logs the whole response.`;
   }
 
   /**
@@ -134,7 +96,7 @@ export class ResponsePropertyService {
     source: IReadmeExampleSource,
     context: IModelDeclarationContext,
   ): void {
-    this.reportResources(source.resources, [], source, context);
+    this.reportResources(source.resources, ['resources'], source, context);
   }
 
   /** Walks the resources depth first, each resource's methods before its sub-resources'. */
@@ -145,11 +107,11 @@ export class ResponsePropertyService {
     context: IModelDeclarationContext,
   ): void {
     for (const resource of resources) {
-      const tokens = [...parentTokens, 'resources', resource.name];
+      const tokens = [...parentTokens, resource.name];
       for (const method of resource.methods) {
         this.reportMethod(method, [...tokens, 'methods', method.name], source, context);
       }
-      this.reportResources(resource.subresources, tokens, source, context);
+      this.reportResources(resource.subresources, [...tokens, 'subresources'], source, context);
     }
   }
 
@@ -167,17 +129,78 @@ export class ResponsePropertyService {
     ) {
       return;
     }
+    this.reportUnknownProperty(
+      context,
+      [...methodTokens, 'docs', 'response_property'],
+      method,
+      docsResponseProperty,
+    );
+  }
+
+  /**
+   * Reports a slot's response property the response does not have, at the key where it was
+   * written: the slot's own, or `default`'s when the slot inherits it.
+   */
+  private reportUnknownSlotProperty(
+    slot: ReadmeExampleSlotName,
+    method: IMethodModel,
+    property: string,
+    context: IModelDeclarationContext,
+  ): void {
+    const ownProperty = context.config.readme?.example_requests?.[slot]?.response_property;
+    const owner = ownProperty === undefined ? 'default' : slot;
+    this.reportUnknownProperty(
+      context,
+      ['readme', 'example_requests', owner, 'response_property'],
+      method,
+      property,
+    );
+  }
+
+  /**
+   * Whether a method's response has a property.
+   *
+   * @param method - the method whose response is checked.
+   * @param property - the property's wire name.
+   * @param models - every declared model.
+   * @returns `true` when the response declares it, or may carry any property.
+   */
+  private hasResponseProperty(
+    method: IMethodModel,
+    property: string,
+    models: readonly IModelDefinition[],
+  ): boolean {
+    const { names, isOpen } = this.listPropertyNames(method.responseType, models, new Set());
+    return isOpen || names.has(property);
+  }
+
+  /**
+   * Reports a response property the response does not have, once for each key and message.
+   *
+   * @param context - the config and the collector.
+   * @param keyTokens - the config key the value was written at.
+   * @param method - the method whose response lacks the property.
+   * @param property - the property written.
+   */
+  private reportUnknownProperty(
+    context: IModelDeclarationContext,
+    keyTokens: readonly string[],
+    method: IMethodModel,
+    property: string,
+  ): void {
+    const message = `The response property '${property}' is not on the response of ${method.name}, so it is left out and the example logs the whole response.`;
+    const findingKey = `${unknownResponsePropertyCode}|${keyTokens.join('.')}|${message}`;
+    if (context.reportedSchemaFindings.has(findingKey)) {
+      return;
+    }
+    context.reportedSchemaFindings.add(findingKey);
     context.collector.add({
       code: unknownResponsePropertyCode,
       severity: DiagnosticSeverity.note,
-      message: this.describeUnknownProperty(docsResponseProperty, method),
-      fix: 'Name a property of the response, or set docs.response_property to false to log the whole response.',
+      message,
+      fix: 'Name a property of the response, or remove it to log the whole response (docs.response_property takes false for the same).',
       target: null,
-      location: this.keyPathService.locateConfigKey(context.configDocument, [
-        ...methodTokens,
-        'docs',
-        'response_property',
-      ]),
+      location: this.keyPathService.locateConfigKey(context.configDocument, keyTokens),
     });
   }
 

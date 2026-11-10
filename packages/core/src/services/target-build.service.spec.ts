@@ -454,7 +454,8 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
  * SDK, one unit per block in the check directory, by one real tsc. One build turns on every section
  * Tasks 132 and 133a added; lint and test are faked so only the README tsc starts. The `headline` slot's
  * `response_property` names a property the response does not have: it is dropped with a Note before
- * the check, so the usage block logs the whole response and every block compiles.
+ * the check, so the usage block logs the whole response. The `errors` slot passes a number for a
+ * string path param, the one block that genuinely does not compile, so real tsc must fail it.
  */
 describe('TargetBuildService: README blocks type-check against the built SDK (F34, Gate TS-6)', () => {
   const core = createStainlexCore({
@@ -594,7 +595,7 @@ describe('TargetBuildService: README blocks type-check against the built SDK (F3
     '  example_requests:',
     "    headline: { endpoint: 'get /cards/{card_id}', params: { card_id: c1 }, response_property: nope }",
     "    default: { endpoint: 'put /cards/{card_id}', params: { card_id: c1, card: { id: c1, label: Gold } } }",
-    "    errors: { endpoint: 'get /cards/{card_id}', params: { card_id: c1 } }",
+    "    errors: { endpoint: 'get /cards/{card_id}', params: { card_id: 5 } }",
     "    raw_response: { endpoint: 'get /cards/{card_id}', params: { card_id: c1 } }",
     "    default_headers: { endpoint: 'get /cards/{card_id}', params: { card_id: c1 } }",
     "    http_agent: { endpoint: 'get /cards/{card_id}', params: { card_id: c1 } }",
@@ -663,8 +664,12 @@ describe('TargetBuildService: README blocks type-check against the built SDK (F3
     expect(readme).toContain("file: fs.createReadStream('my/file.txt'), purpose: 'fine-tune'");
   });
 
-  it('type-checks every block of every section: none fails, because the unknown response_property is dropped before the check', () => {
-    expect(typeCheckFailures()).toEqual([]);
+  it('type-checks every block of every section: the errors block passing a number for a string path param is the only failure', () => {
+    expect(typeCheckFailures().map(({ message }) => message)).toEqual([
+      expect.stringMatching(
+        /^README block \d+ \(Handling errors\) does not type-check: README\.md:\d+:\d+ TS2345 Argument of type 'number' is not assignable to parameter of type 'string'\.$/,
+      ),
+    ]);
     expect(readme).toContain('  console.log(response);');
     expect(readme).not.toContain('response.nope');
   });
@@ -692,7 +697,20 @@ describe('TargetBuildService: README blocks type-check against the built SDK (F3
       severity: 'note',
       location: { config: { keyPath: 'readme.example_requests.headline.response_property' } },
     });
-    expect(outcome).toMatchObject({ error: null, failedTargets: [], isFailing: false });
+    expect(readme).toContain('  console.log(response);');
+  });
+
+  it('a block that does not compile raises ReadmeExample/TypeCheckFailed at its README line and fails the build, which still writes the README', () => {
+    const readmeLine = readme.split('\n').findIndex((line) => line.includes('retrieve(5')) + 1;
+
+    expect(readmeLine).toBeGreaterThan(0);
+    expect(typeCheckFailures()[0]).toMatchObject({
+      severity: 'error',
+      target: 'typescript',
+      location: { spec: null, config: null },
+    });
+    expect(typeCheckFailures()[0]?.message).toContain(`README.md:${readmeLine}:`);
+    expect(outcome).toMatchObject({ error: null, failedTargets: [], isFailing: true });
     expect(outcome.writtenTargets.map(({ target }) => target)).toEqual(['typescript']);
     expect(existsSync(join(directory, 'out/typescript/README.md'))).toBe(true);
     // The units live only in the check-only directory: the shipped SDK has none (OD-61).
