@@ -379,20 +379,21 @@ function readDeclaredEntryPath(sdkDirectory: string): string | undefined {
 
 /**
  * Finds an SDK's entry module: the declaration entry its `package.json` names, which is what a
- * consumer compiles against, else the first of {@link entryCandidates} that exists.
+ * consumer compiles against, else the first of {@link entryCandidates} that exists. A generated SDK
+ * that is not built yet names `dist/index.d.ts`, which does not exist; its source entry is read then.
  *
  * @param sdkDirectory - the SDK's root directory.
- * @returns the entry's path. A named entry is returned even when it is missing, so the extractor
- *   reports it rather than another file being read in its place.
+ * @returns the entry's path. A named entry that exists wins; a named entry that is missing is
+ *   returned only when no candidate exists, so the extractor reports it.
  * @throws SurfaceExtractionException when nothing names an entry and the directory holds none of the
  *   candidates.
  */
 function requireEntryPath(sdkDirectory: string): string {
+  const declaredPath = readDeclaredEntryPath(sdkDirectory);
   const entryPath =
-    readDeclaredEntryPath(sdkDirectory) ??
-    entryCandidates
-      .map((candidate) => join(sdkDirectory, candidate))
-      .find((candidate) => existsSync(candidate));
+    [declaredPath, ...entryCandidates.map((candidate) => join(sdkDirectory, candidate))].find(
+      (candidate) => candidate !== undefined && existsSync(candidate),
+    ) ?? declaredPath;
   if (entryPath === undefined) {
     throw new SurfaceExtractionException(
       `${sdkDirectory} holds no SDK entry: none of ${entryCandidates.join(', ')}.`,

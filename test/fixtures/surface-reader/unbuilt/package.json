@@ -1,0 +1,4 @@
+{
+  "name": "unbuilt-fixture",
+  "types": "dist/index.d.ts"
+}

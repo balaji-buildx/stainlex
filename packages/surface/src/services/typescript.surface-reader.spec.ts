@@ -146,6 +146,10 @@ describe('TypeScriptSurfaceReader: the entry and the symbols beside the members'
     expect(await readPaths('unnamed')).toEqual(['fromRoot']);
   });
 
+  it('reads the source entry of an SDK that is not built, whose named entry is missing', async () => {
+    expect(await readPaths('unbuilt')).toEqual(['fromSource']);
+  });
+
   it('treats an empty types field as absent and refuses a manifest that is no object', async () => {
     expect(await readPaths('empty-types')).toEqual(['fromRoot']);
     await expect(reader.read(join(readerFixtures, 'null-manifest'))).rejects.toThrow(
