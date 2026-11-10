@@ -58,3 +58,4 @@ export { extractSurface } from './services/surface-extractor.js';
 export { compareOrdinal, describeTypeText } from './services/surface-type-text.js';
 export { TypeScriptCompatibilityRules } from './services/typescript.compatibility-rules.js';
 export { TypeScriptSurfaceReader } from './services/typescript.surface-reader.js';
+export { PythonCompatibilityRules } from './services/python.compatibility-rules.js';

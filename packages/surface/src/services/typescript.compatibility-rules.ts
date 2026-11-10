@@ -1,29 +1,11 @@
 import { CompatibilityVerdict } from '../enums/compatibility-verdict.enum.js';
 import { ParameterPassing } from '../enums/parameter-passing.enum.js';
 import { SurfaceChangeKind } from '../enums/surface-change-kind.enum.js';
-import { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
 import type { ISurfaceChange } from '../interfaces/i-surface-change.js';
 import type { ISurfaceParameter } from '../interfaces/i-surface-parameter.js';
 import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
 import type { ICompatibilityRules } from '../ports/compatibility-rules.port.js';
-
-/** The verdicts from the mildest to the worst; a change with several facts takes the worst. */
-const verdictsByRank = [
-  CompatibilityVerdict.neutral,
-  CompatibilityVerdict.additive,
-  CompatibilityVerdict.breaking,
-];
-
-/**
- * Takes the worst of several verdicts.
- *
- * @param verdicts - the verdicts of one change's facts.
- * @returns the worst; `neutral` for none.
- */
-function takeWorst(verdicts: readonly CompatibilityVerdict[]): CompatibilityVerdict {
-  const worstRank = Math.max(0, ...verdicts.map((verdict) => verdictsByRank.indexOf(verdict)));
-  return verdictsByRank[worstRank] ?? CompatibilityVerdict.breaking;
-}
+import { judgeAddedSymbol, takeWorst } from './compatibility-verdicts.js';
 
 /**
  * Judges a flag that makes a symbol less reachable when set (type-only, protected).
@@ -132,18 +114,6 @@ function judgeChanged(before: ISurfaceSymbol, after: ISurfaceSymbol): Compatibil
 }
 
 /**
- * Judges a symbol the head added. A required property breaks callers when it sits on a request type,
- * and the model cannot tell a request type from a response type, so it is `breaking` (ON-29).
- *
- * @param added - the added symbol.
- * @returns `breaking` for a required property, else `additive`.
- */
-function judgeAdded(added: ISurfaceSymbol | null): CompatibilityVerdict {
-  const isRequiredProperty = added?.kind === SurfaceSymbolKind.property && !added.isOptional;
-  return isRequiredProperty ? CompatibilityVerdict.breaking : CompatibilityVerdict.additive;
-}
-
-/**
  * The compatibility rules of the TypeScript target (F41, design section 3.1.3). Callers pass
  * arguments by position, and a compile check of their old code is what Stainless calls breaking.
  *
@@ -177,7 +147,7 @@ export class TypeScriptCompatibilityRules implements ICompatibilityRules {
    */
   judge(change: ISurfaceChange): CompatibilityVerdict {
     if (change.kind === SurfaceChangeKind.added) {
-      return judgeAdded(change.head);
+      return judgeAddedSymbol(change.head);
     }
     if (change.kind === SurfaceChangeKind.ownerMoved) {
       return CompatibilityVerdict.neutral;

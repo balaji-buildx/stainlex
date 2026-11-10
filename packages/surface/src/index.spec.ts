@@ -72,6 +72,7 @@ describe('@stainlex/surface', () => {
       'CompatibilityVerdict',
       'GoSurfaceReader',
       'ParameterPassing',
+      'PythonCompatibilityRules',
       'PythonSurfaceReader',
       'SurfaceChangeKind',
       'SurfaceClassificationException',
