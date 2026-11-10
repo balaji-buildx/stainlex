@@ -85,23 +85,6 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     isApiMdNameWithoutComponent: true,
   },
   {
-    id: 'sub-resource-namespaces',
-    differenceClass: SurfaceDifferenceClass.fix,
-    reason:
-      'A resource namespace does not re-export its sub-resources (Beta.Messages, Beta.Models, Beta.Files, Beta.Skills, Messages.Batches) or their types, so none of their names is reachable from the client namespace, and references to the namespaces read differently.',
-    owner: 'Task 223',
-    modulePattern: /^resources\/(beta\/(messages|models|files|skills)|messages\/batches)/,
-  },
-  {
-    id: 'sub-resource-properties',
-    differenceClass: SurfaceDifferenceClass.fix,
-    reason:
-      'A client or resource property holding a sub-resource reads differently because the sub-resource namespace is not re-exported (see sub-resource-namespaces).',
-    owner: 'Task 223',
-    aspects: [SurfaceDifferenceAspect.memberType],
-    symbolPattern: /#(messages|models|batches|files|skills|versions)$/,
-  },
-  {
     id: 'pagination-exports',
     differenceClass: SurfaceDifferenceClass.fix,
     reason:
