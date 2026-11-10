@@ -8,22 +8,19 @@ name: CI
 # Work that is independent runs in parallel *within* a stage; work that would be wasted runs after.
 #
 # Stage 1: `precheck`, `lint`, `typecheck`, all on ubuntu.
-# Stage 2: `build-and-unit` on ubuntu and windows. Stage 3: `e2e`, three shards, each on both systems,
-# and `determinism` (a build manifest per system) with `determinism-compare`.
+# Stage 2: `build-and-unit`. Stage 3: `e2e` in three shards, and `determinism` (the Linux build
+# manifest). All on ubuntu: no Windows runners (user, 2026-11-10).
 
+# Run by hand only (user, 2026-11-10: each paid run counts). The local pre-push hook runs the full
+# check on every push; trigger CI at checkpoints with `gh workflow run CI --ref <branch>`.
 on:
-  pull_request:
-  push:
-    branches: [main]
   # Run the whole pipeline against any branch on demand.
   workflow_dispatch:
 
-# Superseded pull-request runs are cancelled. Pushes to `main` are deliberately *not*: a default-branch
-# run is the only run whose caches every other run can restore from (a pull request's cache is scoped to
-# its own merge ref), so cancelling one costs every branch a cold install.
+# A newer manual run on the same ref cancels the older one.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 # Least privilege at the workflow level; no job here writes anything back to the repository.
 permissions:
@@ -82,8 +79,7 @@ jobs:
   # Stage 2 - build and unit specs, on both operating systems.
   # ---------------------------------------------------------------------------
 
-  # `fail-fast: false`: a Linux-only red must not hide a Windows result, nor the reverse; the point of
-  # the matrix is to see both. `pnpm test` is the `unit` project, then the serial `unit-process` project
+  # `pnpm test` is the `unit` project, then the serial `unit-process` project
   # (the specs that start real processes and race a clock), exactly as `pnpm check` runs it.
   build-and-unit:
     name: Build and unit
@@ -112,12 +108,11 @@ jobs:
   #   2. `m2a-conformance`: every conformance scenario against the TypeScript target.
   #   3. The other four files (M0, M1a, M1b, README scaffolding).
   e2e:
-    name: E2E ${{ matrix.shard.name }} (${{ matrix.os }})
+    name: E2E ${{ matrix.shard.name }}
     needs: build-and-unit
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
         shard:
           - name: typescript-target
             files: m2-typescript-target
@@ -125,13 +120,9 @@ jobs:
             files: m2a-conformance
           - name: rest
             files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - name: Allow long paths
-        if: runner.os == 'Windows'
-        shell: bash
-        run: git config --global core.longpaths true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -170,19 +161,15 @@ jobs:
   # Builds the fixture list with the built CLI and uploads `determinism-<os>.json` (tree hash and a
   # POSIX path -> SHA-256 map per fixture; nothing machine-specific). Independent of `e2e`.
   determinism:
-    name: Determinism manifest (${{ matrix.os }})
+    name: Determinism manifest
     needs: build-and-unit
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    # Linux only in CI (user, 2026-11-10: no Windows runners). The Windows half of the two-OS check is
+    # a local manifest, compared with this job's artifact at M3 close:
+    #   node tools/hash-build-output.mjs --out determinism --os Windows
+    #   node tools/compare-determinism.mjs <downloaded determinism-Linux.json> determinism/determinism-Windows.json
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Allow long paths
-        if: runner.os == 'Windows'
-        shell: bash
-        run: git config --global core.longpaths true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -196,30 +183,6 @@ jobs:
           name: determinism-${{ runner.os }}
           path: determinism/determinism-${{ runner.os }}.json
           if-no-files-found: error
-
-  # A divergence is a writer bug (Linux-only separators, sort order, line endings): fix the writer,
-  # never exclude the file from the manifest.
-  determinism-compare:
-    name: Determinism compare
-    needs: determinism
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # The compare tool imports `.mts` files, which needs Node type stripping: pin Node from `.nvmrc`.
-      # No install is needed; the tool uses only Node built-ins and the repository's own files.
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: .nvmrc
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
-          pattern: determinism-*
-          path: determinism
-          merge-multiple: true
-      - name: Compare the manifests
-        run: node tools/compare-determinism.mjs determinism/determinism-Linux.json determinism/determinism-Windows.json
 
   # ---------------------------------------------------------------------------
   # Parity - the Stainless-generated reference SDKs against stainlex's output.
@@ -303,8 +266,7 @@ jobs:
   # events); `failure` and `cancelled` do not, so a run killed part-way cannot be mistaken for a pass.
   ci:
     name: CI
-    needs:
-      [precheck, lint, typecheck, build-and-unit, e2e, determinism, determinism-compare, parity]
+    needs: [precheck, lint, typecheck, build-and-unit, e2e, determinism, parity]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
