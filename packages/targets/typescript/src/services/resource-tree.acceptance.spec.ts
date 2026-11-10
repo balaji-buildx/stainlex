@@ -23,6 +23,7 @@ import { type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createTypescriptModule } from '../typescript.module.js';
+import { importGeneratedClient } from './stub-server.spec-support.js';
 import { compileStrictly } from './typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
@@ -515,6 +516,13 @@ describe('the resource tree in TypeScript (F6)', () => {
   });
 });
 
+/** The generated client module, as the sub-resource runtime check reads it. */
+interface ISubresourceClientModule {
+  Acme: (new (options: Record<string, unknown>) => { accounts: { cards: object } }) & {
+    Accounts: { Cards: new (...args: never[]) => object };
+  };
+}
+
 describe('a resource namespace re-exports its sub-resources, as the reference SDK does', () => {
   it('Accounts.Cards is the Cards class: assigned after the class and exported from the namespace with its types', async () => {
     const files = await typeScriptWriter.write((await buildModel()).model, context);
@@ -547,5 +555,17 @@ describe('a resource namespace re-exports its sub-resources, as the reference SD
       status: 0,
       output: '',
     });
+  });
+
+  it('at runtime Acme.Accounts.Cards is the class client.accounts.cards is built from', async () => {
+    const files = await typeScriptWriter.write((await buildModel()).model, context);
+    const { Acme } = await importGeneratedClient<ISubresourceClientModule>(
+      files,
+      temporaryDirectory,
+    );
+    const client = new Acme({ apiKey: 'key', baseURL: 'http://127.0.0.1:1' });
+
+    expect(typeof Acme.Accounts.Cards).toBe('function');
+    expect(client.accounts.cards).toBeInstanceOf(Acme.Accounts.Cards);
   });
 });
