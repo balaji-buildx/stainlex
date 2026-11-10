@@ -1,7 +1,7 @@
 ---
 title: M4 design (v1) — evidence and seams
 version: 1
-status: proposed 2026-11-10, awaiting the user's approval
+status: approved 2026-11-10 (D103)
 milestone: M4
 ---
 

@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 2
-count: 5
+count: 7
 date: 2026-11-10
 ---
 
@@ -12,6 +12,7 @@ the numbering of [decision log — phase 1, M2](decision-log-phase-1-m2.md), whi
 
 - **D97–D100** are the user's answers to the four questions asked while planning phase 2 (2026-11-10).
 - **D101** approves the [phase 2 plan](../07-implementation/phase-2-plan-v1.md).
+- **D102** records the phase 2 build vs buy re-check, and **D103** approves the [M4 design](../07-implementation/phase-2/m4-design-v1.md).
 
 ---
 
@@ -53,3 +54,39 @@ Approved by the user on 2026-11-10: [phase 2 plan v1](../07-implementation/phase
 - The user asked for fewer milestones than the six (M5 to M10) first proposed, so lanes replace separate milestones.
 - The integration branch is `p2-integration`, cut from `origin/main` at `479fd2f7`. Task numbers continue from 300.
 - Nothing is coded until each milestone's design is approved. M4 comes first.
+
+### D102 — Build vs buy re-checked at the start of phase 2: D8 stands
+
+Recorded 2026-11-10, from the [M4 design](../07-implementation/phase-2/m4-design-v1.md) §3.1 (recon R3).
+- None of the three triggers fires: stainful has no adoption and is dormant; Forge reads no `stainless.yml` and ships
+  no SDK; Stainless is not open-sourced.
+- The [build vs buy](build-vs-buy.md) page is corrected in M4:
+  - stainful now emits TypeScript too;
+  - Speakeasy's generator is open source under AGPL-3.0 (a reference-only watch item);
+  - Ferrule is new;
+  - Fern and liblab were acquired by Postman;
+  - a fourth trigger is added: a vendor ships a `stainless.yml` importer with repo adoption.
+- Re-check again at the start of phase 3.
+
+### D103 — The M4 design is approved
+
+Approved by the user on 2026-11-10, with every proposed decision as written ([M4 design](../07-implementation/phase-2/m4-design-v1.md) §6):
+1. **Fixtures.** Seven reference fixtures: the anthropic Python and Go releases that share the TypeScript parity
+   spec, isaacus, OneBusAway, hypeman-go and knock-go. openai-python v2.54.0 is a surface-only reference.
+2. **Provenance.** A file counts as Stainless evidence only by the generated-file banner (Python, TS), the fixed-runtime
+   rule (Go), or a codegen commit for a single line. Castiron output never counts.
+3. **Formatters.** Ruff is bundled as pinned WASM. The Go writer emits gofmt-canonical source, checked by the pinned
+   gofmt.
+4. **Unsourced items** are owned by "phase 3, re-check on new evidence", and their diagnostics stay.
+5. **Method names** are scoped per resource, amending D38, with its own mini-design in M5c.
+6. **CI.** Python and Go jobs join the manual run. If a run costs more than about $1.50, the full matrices run only
+   locally.
+7. **Vintage.** stainlex reproduces the newest observed Stainless vintage for the newest edition, and an older vintage
+   only where a pinned SDK shows it.
+8. **Mock server.** Generated `scripts/mock` uses the vintage's mock server (Steady for current output). stainlex's own
+   tests keep Prism.
+9. **Names** as proposed: `IToolchain`, `ToolchainKind`, `ILanguageProfile`, `Toolchain/NotFound`,
+   `reference-sdks-v1.md`, the two seed tools, `hosted-stainless-identifiers.constant.ts`, `check:matrix`,
+   `test/reference/`.
+10. **Toolchains are required.** `pnpm check` and the pre-push hook need uv, Python and Go, and fail with
+    `Toolchain/NotFound` and an install hint.
