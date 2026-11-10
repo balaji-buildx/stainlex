@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -55,7 +55,9 @@ function inRepository(...parts: string[]): string {
 }
 
 describe('ReferenceBoundaryService link walk (D51)', () => {
-  const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-reference-links-'));
+  const scratchDirectory = realpathSync.native(
+    mkdtempSync(join(tmpdir(), 'stainlex-reference-links-')),
+  );
 
   afterAll(() => {
     rmSync(scratchDirectory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
@@ -90,6 +92,42 @@ describe('ReferenceBoundaryService link walk (D51)', () => {
     ).toBe(false);
   });
 
+  it('walks .. physically through a link, so a link that climbs more than it descended is refused', () => {
+    const fileSystem = new StubFileSystem(
+      new Map([
+        [inRepository('a'), 'sub/deep'],
+        [inRepository('b'), 'a/../..'],
+        [inRepository('c'), 'a/../../..'],
+      ]),
+    );
+    const service = new ReferenceBoundaryService(fileSystem);
+
+    expect(service.contains(boundary, inRepository('b', 'x.yml'))).toBe(true);
+    expect(service.contains(boundary, inRepository('c', 'x.yml'))).toBe(false);
+  });
+
+  it('follows an absolute link target spelled through the lexical alias of the boundary', () => {
+    const alias: IReferenceBoundary = {
+      directory: repository,
+      lexicalDirectory: isWindows ? 'c:\\alias' : '/alias',
+      isRepository: true,
+    };
+    const fileSystem = new StubFileSystem(
+      new Map([[inRepository('l'), isWindows ? 'c:\\alias\\sub' : '/alias/sub']]),
+    );
+    const service = new ReferenceBoundaryService(fileSystem);
+
+    expect(service.contains(alias, inRepository('l', 'x.yml'))).toBe(true);
+  });
+
+  it.runIf(isWindows)('refuses a drive-relative link target', () => {
+    const fileSystem = new StubFileSystem(new Map([[inRepository('l'), 'c:foo']]));
+
+    expect(
+      new ReferenceBoundaryService(fileSystem).contains(boundary, inRepository('l', 'x.yml')),
+    ).toBe(false);
+  });
+
   it('refuses a chain of links that loops', () => {
     const fileSystem = new StubFileSystem(
       new Map([
@@ -111,7 +149,6 @@ describe('ReferenceBoundaryService link walk (D51)', () => {
 
     expect(service.contains(boundary, inRepository('a', 'x.yml'))).toBe(true);
     expect(service.contains(boundary, inRepository('a', 'nothing.yml'))).toBe(true);
-    expect(service.contains(boundary, inRepository('a', '..', '..', 'x.yml'))).toBe(false);
   });
 
   it('refuses an absolute link target that climbs with .. even if it ends inside', () => {

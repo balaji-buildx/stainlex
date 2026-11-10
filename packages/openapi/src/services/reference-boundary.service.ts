@@ -166,25 +166,41 @@ export class ReferenceBoundaryService {
    * @param boundary - the root spec's boundary.
    * @param linkPath - a link, at a real path inside the boundary.
    * @returns where the walk continues, or `null` for a target that leaves the boundary: a UNC or
-   *   `\\?\` path, another drive, a path elsewhere, or an absolute path that climbs with `..`
-   *   (which a lexical reading cannot place).
+   *   `\\?\` path, another drive, a drive-relative path, a path elsewhere, or an absolute path
+   *   that climbs with `..` (which a lexical reading cannot place).
    */
   private redirectLink(
     boundary: IReferenceBoundary,
     linkPath: string,
   ): IReferenceLinkRedirect | null {
     const linkTarget = this.fileSystem.readLink(linkPath);
+    if (sep === '\\' && /^[a-z]:(?![\\/])/i.test(linkTarget)) {
+      // A drive-relative target (`C:foo`) resolves against the process's directory on that drive.
+      return null;
+    }
     if (parse(linkTarget).root === '') {
       return { directory: dirname(linkPath), components: splitComponents(linkTarget) };
     }
+    return this.redirectAbsoluteLink(boundary, linkTarget);
+  }
+
+  /**
+   * Judges an absolute link target against the boundary as spelled lexically and as resolved, so a
+   * link written through an alias of the repository (a symlinked workspace, `/var` for
+   * `/private/var`, a Windows short name) is followed, and one that leaves it is not.
+   */
+  private redirectAbsoluteLink(
+    boundary: IReferenceBoundary,
+    linkTarget: string,
+  ): IReferenceLinkRedirect | null {
     const target = this.toComparablePath(resolve(linkTarget));
-    if (splitComponents(linkTarget).includes('..') || !this.isWithin(boundary.directory, target)) {
+    const base = [boundary.lexicalDirectory, boundary.directory].find((directory) =>
+      this.isWithin(directory, target),
+    );
+    if (base === undefined || splitComponents(linkTarget).includes('..')) {
       return null;
     }
-    return {
-      directory: boundary.directory,
-      components: splitComponents(relative(boundary.directory, target)),
-    };
+    return { directory: boundary.directory, components: splitComponents(relative(base, target)) };
   }
 
   /**
