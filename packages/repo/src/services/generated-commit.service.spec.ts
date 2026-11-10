@@ -188,12 +188,61 @@ describe('GeneratedCommitService', () => {
     expect(messages).toHaveLength(2);
   });
 
-  it('rejects a keep_files path that escapes the repository, committing nothing', async () => {
+  it('raises no note for a kept path the generator wrote identically, examples/ included', async () => {
+    git(repositoryPath, ['checkout', '--quiet', '-b', 'scratch']);
+    commitFiles(
+      repositoryPath,
+      [
+        ['keep.txt', 'same\n'],
+        ['examples/foo.ts', 'same\n'],
+        ['dir/x.txt', 'x\n'],
+      ],
+      'add kept',
+    );
+    git(repositoryPath, ['branch', '--force', 'generated', 'scratch']);
+    git(repositoryPath, ['checkout', '--quiet', 'main']);
+    const tree = writeTree('out', [
+      ['keep.txt', 'same\n'],
+      ['examples/foo.ts', 'same\n'],
+      ['dir/x.txt', 'x\n'],
+      ['src/a.ts', 'a\n'],
+    ]);
+
+    await service.commit(requestFor(tree, { keepFiles: ['keep.txt', 'dir'] }), collector);
+
+    expect(collector.list()).toHaveLength(0);
+  });
+
+  it('raises a note for a kept directory the generator changed', async () => {
+    git(repositoryPath, ['checkout', '--quiet', '-b', 'scratch']);
+    commitFiles(repositoryPath, [['dir/x.txt', 'x\n']], 'add kept');
+    git(repositoryPath, ['branch', '--force', 'generated', 'scratch']);
+    git(repositoryPath, ['checkout', '--quiet', 'main']);
+    const tree = writeTree('out', [['dir/x.txt', 'changed\n']]);
+
+    await service.commit(requestFor(tree, { keepFiles: ['dir'] }), collector);
+
+    expect(collector.list().map((d) => d.code)).toEqual(['Repo/KeepFileKept']);
+    expect(readBlob('generated:dir/x.txt')).toBe('x\n');
+  });
+
+  it.each([
+    '../outside',
+    '/abs',
+    '\\\\server\\share\\x',
+    'C:\\x',
+    'C:x',
+    'a\\..\\..\\x',
+    '.git/config',
+    '.GIT/config',
+    '.Git',
+    '.',
+  ])('rejects the keep_files path %s, committing nothing', async (keepFile) => {
     const tree = writeTree('out', [['src/a.ts', 'a\n']]);
     const tipBefore = git(repositoryPath, ['rev-parse', 'generated']);
 
     const failure = await service
-      .commit(requestFor(tree, { keepFiles: ['../outside'] }), collector)
+      .commit(requestFor(tree, { keepFiles: [keepFile] }), collector)
       .catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(KeepFilePathInvalidException);

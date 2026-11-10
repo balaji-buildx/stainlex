@@ -1,4 +1,5 @@
-import { cp, mkdtemp, rm, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { cp, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 
@@ -30,9 +31,11 @@ export class GeneratedCommitService {
    * Commits one build's output on the generated branch.
    *
    * @param request - the branch, the output, the keep_files and the trailer values.
-   * @param collector - receives one `Repo/KeepFileKept` note per path carried forward.
+   * @param collector - receives one `Repo/KeepFileKept` note per kept path the generator would have deleted or overwritten.
    * @returns the new commit, or `null` when the branch's tip already records the same spec hash,
-   *   config hash and generator version (nothing is committed and no note is raised).
+   *   config hash and generator version (nothing is committed and no note is raised), or when the
+   *   staged tree equals the tip's. The second is a documented no-op, not an empty commit: the tree's
+   *   `.stats.yml` carries the hashes (D24), so changed hashes change the tree.
    * @throws KeepFilePathInvalidException when a `keep_files` path is absolute, climbs out with `..`
    *   or is inside `.git`.
    * @throws RevisionNotFoundException when the repository has no such branch.
@@ -113,7 +116,7 @@ export class GeneratedCommitService {
         path.startsWith('/') ||
         /^[A-Za-z]:/.test(path) ||
         isEscaping ||
-        firstSegment === '.git'
+        firstSegment?.toLowerCase() === '.git'
       ) {
         throw new KeepFilePathInvalidException(keepFile);
       }
@@ -158,7 +161,9 @@ export class GeneratedCommitService {
    * @param previousTree - the branch's previous tree.
    * @param stagedTree - the generator's output, which becomes the commit's tree.
    * @param path - the protected path, a file or a directory.
-   * @returns whether the previous tree had it, and so it was carried forward.
+   * @returns whether the previous tree had it and the generator's output was missing or different,
+   *   so keeping it went against what the generator would have written (F4: would have deleted or
+   *   overwritten). `false` when the previous tree lacks it or the generator wrote the same bytes.
    */
   private async carryForward(
     previousTree: string,
@@ -166,13 +171,38 @@ export class GeneratedCommitService {
     path: string,
   ): Promise<boolean> {
     const previousPath = join(previousTree, path);
-    if ((await stat(previousPath).catch(() => null)) === null) {
+    const previousDigest = await this.digestPath(previousPath);
+    if (previousDigest === null) {
       return false;
     }
     const stagedPath = join(stagedTree, path);
+    const stagedDigest = await this.digestPath(stagedPath);
     await rm(stagedPath, { recursive: true, force: true });
     await cp(previousPath, stagedPath, { recursive: true });
-    return true;
+    return stagedDigest !== previousDigest;
+  }
+
+  /**
+   * Digests a file or a directory by its names and bytes.
+   *
+   * @param path - the file or directory.
+   * @returns a digest that equals another's only when names and bytes equal, or `null` when
+   *   nothing exists at the path.
+   */
+  private async digestPath(path: string): Promise<string | null> {
+    const entry = await stat(path).catch(() => null);
+    if (entry === null) {
+      return null;
+    }
+    if (!entry.isDirectory()) {
+      return createHash('sha256')
+        .update(await readFile(path))
+        .digest('hex');
+    }
+    const names = (await readdir(path)).sort();
+    const digests = await Promise.all(names.map((name) => this.digestPath(join(path, name))));
+    const pairs = names.map((name, index) => [name, digests[index]]);
+    return createHash('sha256').update(JSON.stringify(pairs)).digest('hex');
   }
 
   /**
