@@ -1,15 +1,11 @@
 ---
 id: F42
 title: stainlex CLI
-status: in-progress
+status: built
 area: platform
 phase: 1
 depends_on: [F1, F2, F3, F4, F20]
 stainless_keys: []
-open_in_later_phase:
-  - criterion: Acceptance 1, build in a directory with only openapi.yml and stainless.yml
-    owner: phase 2
-    reason: it needs a default output path and none is invented (D36, G35); phase 1 stops with missingOutputPath, exit 2; re-owned by D86
 ---
 
 # F42 — `stainlex` CLI
@@ -101,6 +97,9 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 **Acceptance**
 1. In a directory containing only `openapi.yml` and an unchanged `stainless.yml`, `stainlex build` with
    networking disabled produces every target that has shipped. In phase 1 that is TypeScript only.
+   *Amended 2026-11-10 (task 503): there is no default output path (D36), so the directory also names an
+   `output_path` for each target, in a workspace file; a target without one is refused with
+   `missingOutputPath` and exit `2`. See the note at the end of this page.*
 2. A workspace file with `project: acme` and per-target `output_path`s builds into those paths and
    prints one Note about `project`.
 3. `stainlex lint --fail-on warning` exits `1` when a Warning is present and `0` with `--fail-on error`.
@@ -274,3 +273,9 @@ first release.
 **Applies:** [P1, P3, P6, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
 **2026-11-10 (M3 task 240, D86): status stays `in-progress`.** Acceptance 2 to 5 pass (`f42-acceptance-2` to `-5`, `cli-program.acceptance.spec.ts` and the M1a end-to-end test; result schema v2 per OM-5). Acceptance 1 is re-owned to phase 2 (D86) and listed in the front-matter `open_in_later_phase` with `lint --watch --format jsonl` (OD-76); the commands that land in later phases do not hold F42 (ruling M74).
+
+**Note, 2026-11-10 (M5 task 503, ON-15, M5 design decision 9): F42 acceptance 1 keeps D36.** No default
+output path is invented: a target without `output_path` is refused with `missingOutputPath` and exit `2`
+([D36](../06-decisions/decision-log-phase-1.md), [open questions](../06-decisions/open-questions.md)).
+Acceptance 1 is amended as above and is no longer open, so it leaves `open_in_later_phase`; F42 is `built`.
+Commands that land in later phases do not hold F42 (ruling M74).
