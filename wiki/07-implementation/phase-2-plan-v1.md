@@ -390,12 +390,10 @@ evidence shows. Each gets a full design, for approval, once M4 closes.
 
 ## Appendix A (2026-11-10): the evidence provenance rule
 
-An addition to §7 (engineering standards), appended because versioned pages are never overwritten: [M4 design](phase-2/m4-design-v1.md) §3.4,
-[D103](../06-decisions/decision-log-phase-2.md) item 2. A file or line counts as Stainless evidence only when it comes
-from a release made before any generator switch, and: Python and TypeScript files carry the generated-file banner
-(commit author is not enough, because Stainless re-commits human patches as the bot) or, for the fixed runtime files,
-are identical across two independent same-vintage SDKs, as for Go (controller ruling 2026-11-10, task 305; to be
-confirmed with the M4 sign-off); Go files carry either the banner,
-or membership of the fixed runtime set (design §3.3.1) identical across two independent same-vintage SDKs; a single
-line inside a generated file arrived in a `stainless-app[bot]` codegen commit, not a human PR (R4's method), per
-`git log -S`. Castiron files (OpenAI since 2026-08-12) never count.
+An addition to §7, appended because versioned pages are never overwritten: [M4 design](phase-2/m4-design-v1.md) §3.4,
+[D103](../06-decisions/decision-log-phase-2.md) item 2. A file or line counts as Stainless evidence only when it comes from a release made before any
+generator switch, and: Python and TypeScript files carry the generated-file banner (commit author is not enough, because Stainless re-commits human
+patches as the bot) or, for the fixed runtime files, are identical across two independent same-vintage SDKs, as for Go (controller ruling 2026-11-10,
+task 305; to be confirmed with the M4 sign-off); Go files carry either the banner, or membership of the fixed runtime set (design §3.3.1) identical
+across two independent same-vintage SDKs; a single line inside a generated file arrived in a `stainless-app[bot]` codegen commit, not a human PR (R4's
+method), per `git log -S`. Castiron files (OpenAI since 2026-08-12) never count.
