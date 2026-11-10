@@ -10,6 +10,8 @@ import {
   StreamFormat,
 } from '@stainlex/sdk-model';
 
+import { TypeScriptDeclarationKind } from '../enums/typescript-declaration-kind.enum.js';
+import type { ITypeScriptDeclaration } from '../interfaces/i-typescript-declaration.js';
 import { typescriptTarget } from './typescript-target.constant.js';
 
 /**
@@ -130,3 +132,60 @@ export const findWrittenDiscriminator = (method: IMethodModel): IParameterModel 
  */
 export const isStreamRead = ({ responseKind }: IMethodModel): boolean =>
   responseKind === ResponseKind.sse || responseKind === ResponseKind.jsonl;
+
+/**
+ * Declares `<Base>NonStreaming` or `<Base>Streaming`: `<Base>Base` with the discriminator fixed
+ * (AN-M2b 10).
+ *
+ * @param name - the mode interface's name.
+ * @param base - the split params types' base name.
+ * @param member - the discriminator member, `stream?: false;` or `stream: true;`.
+ * @returns the interface declaration.
+ */
+export const buildModeInterface = (
+  name: string,
+  base: string,
+  member: string,
+): ITypeScriptDeclaration => ({
+  kind: TypeScriptDeclarationKind.interface,
+  name,
+  isExported: true,
+  docComment: null,
+  heritage: `${base}Base`,
+  members: [{ docComment: null, code: member }],
+  initializer: null,
+});
+
+/**
+ * Re-declares `<Base>NonStreaming` and `<Base>Streaming` in namespace `<Base>` through the file's
+ * own module, as AN does for `MessageCreateParams` and Beta's (AN-M2b 10): first in the nested
+ * types' namespace when it is `<Base>`, else in a namespace of their own, placed first.
+ *
+ * @param base - the split params types' base name.
+ * @param nested - the params type's nested-type namespaces.
+ * @param moduleAlias - the name the file imports itself as.
+ * @returns the namespaces, with the two aliases.
+ */
+export const addModeAliases = (
+  base: string,
+  nested: readonly ITypeScriptDeclaration[],
+  moduleAlias: string,
+): ITypeScriptDeclaration[] => {
+  const aliases = ['NonStreaming', 'Streaming'].map((mode) => ({
+    docComment: null,
+    code: `export type ${base}${mode} = ${moduleAlias}.${base}${mode};`,
+  }));
+  const holder = nested.find(({ name }) => name === base) ?? {
+    kind: TypeScriptDeclarationKind.typeNamespace,
+    name: base,
+    isExported: true,
+    docComment: null,
+    heritage: null,
+    members: [],
+    initializer: null,
+  };
+  return [
+    { ...holder, members: [...aliases, ...holder.members] },
+    ...nested.filter((declaration) => declaration !== holder),
+  ];
+};

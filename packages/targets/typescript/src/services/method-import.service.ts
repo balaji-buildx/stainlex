@@ -8,6 +8,7 @@ import {
 
 import { resolveAcceptMediaType } from '../constants/accept-media-type.constant.js';
 import { resolveContentTypeMediaType } from '../constants/content-type-media-type.constant.js';
+import { hasModeAliases } from '../constants/params-argument.constant.js';
 import { findPathTransportOption } from '../constants/path-transport.constant.js';
 import { isStreamReturned } from '../constants/streaming-method.constant.js';
 import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
@@ -106,6 +107,26 @@ export class MethodImportService {
         ? [this.importFrom(fromPath, 'src/internal/decoders/jsonl.ts', ['JSONLDecoder'])]
         : []),
     ];
+  }
+
+  /**
+   * Imports a file as a namespace into itself when one of its methods re-declares its mode types
+   * through it, as AN's `messages.ts` imports `* as MessagesAPI from './messages'` (AN-M2b 10).
+   *
+   * @param filePath - the file.
+   * @param moduleAlias - the namespace name, for example `MessagesAPI`.
+   * @param methods - the file's written methods.
+   * @returns the import, or none when no method is dual-mode (`hasModeAliases`).
+   */
+  buildSelfImport(
+    filePath: string,
+    moduleAlias: string,
+    methods: readonly IMethodModel[],
+  ): ITypeScriptImport[] {
+    const specifier = this.resourceLayoutService.toModuleSpecifier(filePath, filePath);
+    return methods.some(hasModeAliases)
+      ? [this.sourceFileRendererService.buildNamespaceImport(specifier, moduleAlias)]
+      : [];
   }
 
   /** Imports the runtime's `Uploadable` type, which a file parameter is written as (F15). */

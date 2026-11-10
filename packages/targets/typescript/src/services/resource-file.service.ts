@@ -13,6 +13,12 @@ import { isFileArgumentSent, isFileSent } from '../constants/upload-writing.cons
 const clientFilePath = 'src/client.ts';
 
 /**
+ * The name `top-level.ts` imports itself as for a dual-mode client method's mode aliases, by AN's
+ * `<Resource>API` form (`MessagesAPI`); UNCONFIRMED, no Stainless SDK shows a dual-mode client method.
+ */
+const topLevelModuleAlias = 'TopLevelAPI';
+
+/**
  * Builds each written resource's file, the models-only files and `src/resources/top-level.ts`, in
  * the layout of a Stainless SDK (`ResourceLayoutService` places them).
  *
@@ -60,7 +66,11 @@ export class ResourceFileService {
     const children = this.parts.resourceLayoutService.listChildren(location, locations);
     const typeDeclarations = [
       ...this.parts.resourceTypeDeclarationService.buildModelDeclarations(location.names, model),
-      ...this.parts.resourceTypeDeclarationService.buildMethodTypeDeclarations(methods, model),
+      ...this.parts.resourceTypeDeclarationService.buildMethodTypeDeclarations(
+        methods,
+        model,
+        `${location.className}API`,
+      ),
       ...this.parts.methodOwnedTypeService.buildMethodOwnedTypeDeclarations(location, model),
     ];
     return {
@@ -87,6 +97,7 @@ export class ResourceFileService {
             `${child.className}API`,
           ),
         ),
+        ...methodImportService.buildSelfImport(filePath, `${location.className}API`, methods),
         ...this.buildUsedModelImports(location, methods, model),
       ],
       declarations: [
@@ -95,16 +106,7 @@ export class ResourceFileService {
         ...this.parts.resourceNamespaceService.buildSubresourceAssignments(location, children),
         this.parts.resourceNamespaceService.buildNamespaceDeclaration(
           location,
-          typeDeclarations
-            // No namespace is re-exported: neither a nested-type one nor the `declare namespace` of
-            // a spread body's variants (`MethodTypeDeclarationService.buildSpreadParams`), whose
-            // type alias of the same name is.
-            .filter(
-              ({ kind }) =>
-                kind !== TypeScriptDeclarationKind.typeNamespace &&
-                kind !== TypeScriptDeclarationKind.namespace,
-            )
-            .map((declaration) => declaration.name),
+          typeDeclarations,
           children,
           model,
         ),
@@ -187,6 +189,7 @@ export class ResourceFileService {
     const declarations = this.parts.resourceTypeDeclarationService.buildMethodTypeDeclarations(
       methods,
       model,
+      topLevelModuleAlias,
     );
     if (declarations.length === 0) {
       return { path: topLevelFilePath, imports: [], declarations: [] };
@@ -198,6 +201,11 @@ export class ResourceFileService {
           ? [this.parts.methodImportService.importUploadable(topLevelFilePath)]
           : []),
         ...this.buildPageClassImports(topLevelFilePath, methods, model),
+        ...this.parts.methodImportService.buildSelfImport(
+          topLevelFilePath,
+          topLevelModuleAlias,
+          methods,
+        ),
         ...this.buildModelImports(
           topLevelFilePath,
           this.parts.resourceTypeDeclarationService.listUsedModelNames(null, methods, model),

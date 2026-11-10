@@ -21,6 +21,8 @@ import {
 } from '../constants/params-argument.constant.js';
 import { paramDocPrefixByLocation } from '../constants/params-argument-names.constant.js';
 import {
+  addModeAliases,
+  buildModeInterface,
   findWrittenDiscriminator,
   findWrittenStreaming,
   resolveSplitParamsBase,
@@ -142,12 +144,15 @@ export class MethodTypeDeclarationService {
    * @param requestScope - a request scope.
    * @param pageParams - the page params the params type extends, from
    *   `PageParamsService.resolvePageParamsBase`, or `null`.
+   * @param moduleAlias - the name the declaring file imports itself as (`MessagesAPI`), through
+   *   which namespace `<Base>` re-declares a dual-mode method's two mode types (`hasModeAliases`).
    * @returns the declarations; none when the method has no params type.
    */
   buildParamsDeclarations(
     method: IMethodModel,
     requestScope: ITypeScope,
     pageParams: IPageParamsBase | null,
+    moduleAlias: string,
   ): ITypeScriptDeclaration[] {
     const { paramsTypeName, parameters, paramsComposedModels } = method;
     if (paramsTypeName === null) {
@@ -187,8 +192,8 @@ export class MethodTypeDeclarationService {
     const key = this.typeScriptNamingService.toPropertyKey(discriminator.name);
     return [
       declare(`${base}Base`),
-      this.buildModeInterface(`${base}NonStreaming`, base, `${key}?: false;`),
-      this.buildModeInterface(`${base}Streaming`, base, `${key}: true;`),
+      buildModeInterface(`${base}NonStreaming`, base, `${key}?: false;`),
+      buildModeInterface(`${base}Streaming`, base, `${key}: true;`),
       {
         kind: TypeScriptDeclarationKind.typeAlias,
         name: base,
@@ -198,7 +203,7 @@ export class MethodTypeDeclarationService {
         members: [],
         initializer: `${base}NonStreaming | ${base}Streaming`,
       },
-      ...nested,
+      ...addModeAliases(base, nested, moduleAlias),
     ];
   }
 
@@ -431,18 +436,5 @@ export class MethodTypeDeclarationService {
         responseScope,
       ),
     ];
-  }
-
-  /** Declares `<Base>NonStreaming` or `<Base>Streaming`: `<Base>Base` with the discriminator fixed. */
-  private buildModeInterface(name: string, base: string, member: string): ITypeScriptDeclaration {
-    return {
-      kind: TypeScriptDeclarationKind.interface,
-      name,
-      isExported: true,
-      docComment: null,
-      heritage: `${base}Base`,
-      members: [{ docComment: null, code: member }],
-      initializer: null,
-    };
   }
 }

@@ -100,21 +100,33 @@ export class ResourceNamespaceService {
   /**
    * Declares the namespace that re-exports the resource's types under its class name, so
    * `Accounts.Account` names the same type as `Account`, then each sub-resource with its types, so
-   * `Accounts.Cards` is the `Cards` class and `Accounts.Card` its type.
+   * `Accounts.Cards` is the `Cards` class and `Accounts.Card` its type. No namespace is
+   * re-exported: neither a nested-type one nor the `declare namespace` of a spread body's variants
+   * (`MethodTypeDeclarationService.buildSpreadParams`), whose type alias of the same name is. A type
+   * only its file exports (`listFileOnlyTypeNames`) is left out of both.
    *
    * @param location - the resource.
-   * @param typeNames - the types its file declares that the namespace re-exports.
+   * @param typeDeclarations - the types its file declares.
    * @param children - its written sub-resources.
    * @param model - the SDK model, for the sub-resources' types.
    * @returns the namespace declaration.
    */
   buildNamespaceDeclaration(
     location: IResourceLocation,
-    typeNames: readonly string[],
+    typeDeclarations: readonly ITypeScriptDeclaration[],
     children: readonly IResourceLocation[],
     model: ISdkModel,
   ): ITypeScriptDeclaration {
-    const exported = typeNames.map((typeName) => `type ${typeName} as ${typeName}`).join(', ');
+    const fileOnlyTypeNames = this.listFileOnlyTypeNames(location);
+    const exported = typeDeclarations
+      .filter(
+        ({ kind, name }) =>
+          kind !== TypeScriptDeclarationKind.typeNamespace &&
+          kind !== TypeScriptDeclarationKind.namespace &&
+          !fileOnlyTypeNames.includes(name),
+      )
+      .map(({ name }) => `type ${name} as ${name}`)
+      .join(', ');
     return {
       kind: TypeScriptDeclarationKind.namespace,
       name: location.className,
@@ -133,14 +145,29 @@ export class ResourceNamespaceService {
   private buildSubresourceExports(child: IResourceLocation, model: ISdkModel): ITypeScriptMember {
     const { className } = child;
     const importName = `${className}API`;
+    const fileOnlyTypeNames = this.listFileOnlyTypeNames(child);
     return {
       docComment: null,
       code: [
         `export import ${className} = ${importName}.${className};`,
-        ...this.listExportedTypeNames(child, model).map(
-          (typeName) => `export type ${typeName} = ${importName}.${typeName};`,
-        ),
+        ...this.listExportedTypeNames(child, model)
+          .filter((typeName) => !fileOnlyTypeNames.includes(typeName))
+          .map((typeName) => `export type ${typeName} = ${importName}.${typeName};`),
       ].join('\n'),
     };
+  }
+
+  /**
+   * Names the types a resource's file exports that no namespace re-exports: each dual-mode method's
+   * `<Base>Base` (`ResourceTypeDeclarationService.listFileOnlyTypeNames`). The reference SDK leaves
+   * `MessageCreateParamsBase` out of both its `Messages` and its `Beta` namespace (AN-M2b 10).
+   *
+   * @param location - the resource.
+   * @returns the file-only type names.
+   */
+  private listFileOnlyTypeNames(location: IResourceLocation): string[] {
+    return this.resourceTypeDeclarationService.listFileOnlyTypeNames(
+      this.resourceLayoutService.listWrittenMethods(location.resource.methods),
+    );
   }
 }

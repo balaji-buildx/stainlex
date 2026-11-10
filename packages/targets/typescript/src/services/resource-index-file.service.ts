@@ -53,10 +53,12 @@ export class ResourceIndexFileService {
             .map((name) => `type ${name}`),
         ),
       );
-    const topLevelTypeNames = this.parts.resourceTypeDeclarationService.listMethodTypeNames(
-      resourceLayoutService.listWrittenMethods(model.client.methods),
-      model,
-    );
+    const clientMethods = resourceLayoutService.listWrittenMethods(model.client.methods);
+    const fileOnlyTypeNames =
+      this.parts.resourceTypeDeclarationService.listFileOnlyTypeNames(clientMethods);
+    const topLevelTypeNames = this.parts.resourceTypeDeclarationService
+      .listMethodTypeNames(clientMethods, model)
+      .filter((name) => !fileOnlyTypeNames.includes(name));
     return {
       path: resourceIndexFilePath,
       imports: [
@@ -164,7 +166,15 @@ export class ResourceIndexFileService {
     location: IResourceLocation,
     model: ISdkModel,
   ): ITypeScriptImport {
-    const typeNames = this.parts.resourceNamespaceService.listExportedTypeNames(location, model);
+    const methods = this.parts.resourceLayoutService.listWrittenMethods(location.resource.methods);
+    // `resources/index.ts` leaves out the types only their file exports; a directory index keeps them.
+    const omittedTypeNames =
+      fromPath === resourceIndexFilePath
+        ? this.parts.resourceTypeDeclarationService.listFileOnlyTypeNames(methods)
+        : [];
+    const typeNames = this.parts.resourceNamespaceService
+      .listExportedTypeNames(location, model)
+      .filter((name) => !omittedTypeNames.includes(name));
     return this.buildReExport(fromPath, location.filePath, [
       location.className,
       ...typeNames.map((typeName) => `type ${typeName}`),

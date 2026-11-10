@@ -246,6 +246,46 @@ describe('streaming methods in TypeScript (F14, AN-M2b 9-10)', () => {
     expect(resource).toContain("import { Stream } from '../core/streaming';");
   });
 
+  it('re-declares the two mode types in the params namespace through the file itself (AN-M2b 10)', async () => {
+    const resource = await writeResource(writtenMethods);
+
+    expect(resource).toContain("import * as MessagesAPI from './messages';");
+    expect(resource).toContain(
+      'export namespace MessageCreateParams { export type MessageCreateParamsNonStreaming = MessagesAPI.MessageCreateParamsNonStreaming; export type MessageCreateParamsStreaming = MessagesAPI.MessageCreateParamsStreaming; }',
+    );
+  });
+
+  it('re-exports <Base>Base from neither the resource namespace, the resources index nor the client namespace (AN-M2b 10)', async () => {
+    const files = await typeScriptWriter.write(await buildModel(writtenMethods), context);
+    const resource = squash(contentOf(files, resourcePath));
+    const namespace = resource.slice(resource.indexOf('export declare namespace Messages'));
+
+    expect(resource).toContain('export interface MessageCreateParamsBase {');
+    expect(namespace).toContain(
+      'type MessageCreateParamsNonStreaming as MessageCreateParamsNonStreaming',
+    );
+    expect(namespace).not.toContain('MessageCreateParamsBase');
+    expect(contentOf(files, 'src/resources/index.ts')).not.toContain('MessageCreateParamsBase');
+    expect(contentOf(files, 'src/client.ts')).not.toContain('MessageCreateParamsBase');
+  });
+
+  it('a dual-mode $client method aliases its mode types through top-level.ts and compiles under strict', async () => {
+    const model = await buildModel(writtenMethods, [
+      '  $client:',
+      '    methods:',
+      '      draft: { endpoint: post /drafts, streaming: { param_discriminator: stream } }',
+    ]);
+    const files = await typeScriptWriter.write(model, context);
+
+    expect(squash(contentOf(files, 'src/resources/top-level.ts'))).toContain(
+      'export namespace DraftParams { export type DraftParamsNonStreaming = TopLevelAPI.DraftParamsNonStreaming;',
+    );
+    expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
   it('an always-streaming method returns APIPromise<Stream<E>>', async () => {
     const resource = await writeResource(writtenMethods);
 
