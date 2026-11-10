@@ -44,6 +44,7 @@ import { NodeFileWatcher } from './services/node.file-watcher.js';
 import { ReadmeBlockCheckService } from './services/readme-block-check.service.js';
 import { TargetBuildService } from './services/target-build.service.js';
 import { TargetCheckService } from './services/target-check.service.js';
+import { ToolchainService } from './services/toolchain.service.js';
 import { WorkspaceRelativePathService } from './services/workspace-relative-path.service.js';
 import { WorkspaceService } from './services/workspace.service.js';
 
@@ -85,6 +86,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   const checkCommandRunnerService = new CheckCommandRunnerService(
     writerKitModule.targetWriterRegistryService,
     childProcessService,
+    new ToolchainService(new EnvService()),
     checkCommandTimeoutMs,
   );
   const targetBuildService = createTargetBuildService(

@@ -3,13 +3,21 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 import { DiagnosticSeverity, type DiagnosticCollector } from '@stainlex/diagnostics';
-import { TargetCheckStep, type TargetWriterRegistryService } from '@stainlex/writer-kit';
+import {
+  type IToolchain,
+  type IToolCommand,
+  TargetCheckStep,
+  type TargetWriterRegistryService,
+  ToolchainKind,
+} from '@stainlex/writer-kit';
 
 import { CheckCommandUnavailableException } from '../exceptions/check-command-unavailable.exception.js';
 import { MissingTargetWriterException } from '../exceptions/missing-target-writer.exception.js';
+import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
 import type { ICheckCommandOutcome } from '../interfaces/i-check-command-outcome.js';
 import type { ICheckCommandRequest } from '../interfaces/i-check-command-request.js';
 import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome.js';
+import type { IToolInvocation } from '../interfaces/i-tool-invocation.js';
 import type { ChildProcessService } from './child-process.service.js';
 
 /**
@@ -45,9 +53,10 @@ const plainOutputEnvironment: Readonly<Record<string, string>> = {
  * diagnostic (F35).
  *
  * @remarks
- * Each command is a package bin specifier such as `typescript/bin/tsc`, declared by the target
- * writer. It is resolved from stainlex's own installation and run with `process.execPath`, never
- * through a shell, so the same code runs on Windows and Linux and paths may contain spaces. The
+ * Each command names its toolchain. A `nodePackage` command is a package bin specifier such as
+ * `typescript/bin/tsc`, resolved from stainlex's own installation and run with Node; any other
+ * kind runs the executable the `IToolchain` resolves, with the command's arguments as they are. A
+ * command is never run through a shell, so the same code runs on Windows and Linux and paths may contain spaces. The
  * working directory is the request's, and the environment is stainlex's own plus the request's
  * variables, with colour turned off.
  *
@@ -60,11 +69,13 @@ export class CheckCommandRunnerService {
   /**
    * @param targetWriterRegistryService - finds the target writer that declares the commands.
    * @param childProcessService - runs each command within the time limit.
+   * @param toolchain - resolves the executable of each command's toolchain.
    * @param timeoutMs - how long one command may run.
    */
   constructor(
     private readonly targetWriterRegistryService: TargetWriterRegistryService,
     private readonly childProcessService: ChildProcessService,
+    private readonly toolchain: IToolchain,
     private readonly timeoutMs: number,
   ) {}
 
@@ -80,6 +91,9 @@ export class CheckCommandRunnerService {
    *   fault (exit `3`).
    * @throws CheckCommandUnavailableException when the command's package is not installed with
    *   stainlex (exit `1`, ruling F-1).
+   * @remarks
+   * A toolchain that is not installed (`ToolchainNotFoundException`) is reported as a
+   * `Toolchain/NotFound` diagnostic and the step fails, never a raw `ENOENT`.
    */
   async run(request: ICheckCommandRequest, collector: DiagnosticCollector): Promise<boolean> {
     const { target, step } = request;
@@ -91,10 +105,13 @@ export class CheckCommandRunnerService {
     if (checkCommand === undefined) {
       return true;
     }
+    const invocation = this.resolveInvocationOrReport(request, checkCommand, collector);
+    if (invocation === null) {
+      return false;
+    }
     const outcome = this.toCheckCommandOutcome(
       await this.childProcessService.run({
-        command: process.execPath,
-        args: [this.resolveInstalledPath(target, checkCommand.command), ...checkCommand.args],
+        ...invocation,
         cwd: request.workingDirectory,
         environment: { ...plainOutputEnvironment, ...request.environment },
         timeoutMs: this.timeoutMs,
@@ -114,6 +131,53 @@ export class CheckCommandRunnerService {
       fix: null,
     });
     return false;
+  }
+
+  /**
+   * Resolves a command's invocation, turning a missing toolchain into a `Toolchain/NotFound`
+   * diagnostic instead of letting the exception escape.
+   *
+   * @returns the invocation, or `null` when the toolchain is not on the machine.
+   */
+  private resolveInvocationOrReport(
+    request: ICheckCommandRequest,
+    checkCommand: IToolCommand,
+    collector: DiagnosticCollector,
+  ): IToolInvocation | null {
+    try {
+      return this.resolveInvocation(request.target, checkCommand);
+    } catch (error) {
+      if (!(error instanceof ToolchainNotFoundException)) {
+        throw error;
+      }
+      collector.add({
+        code: error.diagnosticCode,
+        severity: DiagnosticSeverity.error,
+        message: `The ${request.target} ${request.step} step could not run: ${error.message}`,
+        location: { spec: null, config: null },
+        target: request.target,
+        fix: null,
+      });
+      return null;
+    }
+  }
+
+  /**
+   * Works out what to start for a command: Node with the installed bin for a `nodePackage`
+   * command, the toolchain's own executable with the command's arguments for any other kind.
+   *
+   * @throws ToolchainNotFoundException when the command's toolchain is not on the machine.
+   * @throws CheckCommandUnavailableException when a `nodePackage` command is not installed.
+   */
+  private resolveInvocation(target: string, checkCommand: IToolCommand): IToolInvocation {
+    const executable = this.toolchain.resolve(checkCommand.toolchain);
+    if (checkCommand.toolchain === ToolchainKind.nodePackage) {
+      return {
+        command: executable,
+        args: [this.resolveInstalledPath(target, checkCommand.command), ...checkCommand.args],
+      };
+    }
+    return { command: executable, args: checkCommand.args };
   }
 
   /**

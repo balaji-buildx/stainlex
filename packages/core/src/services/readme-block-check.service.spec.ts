@@ -17,6 +17,7 @@ import { buildAcmeSdkModel } from './acme-model.spec-support.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
+import { ToolchainService } from './toolchain.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 
 const model = await buildAcmeSdkModel();
@@ -68,9 +69,11 @@ describe('ReadmeBlockCheckService (F34, Gate TS-6, OD-61)', () => {
     new ModelNamingService(),
   );
   const childProcessService = new ChildProcessService(new EnvService(), 1_000);
+  const toolchainService = new ToolchainService(new EnvService());
   const checkCommandRunnerService = new CheckCommandRunnerService(
     new TargetWriterRegistryService([typeScriptWriter]),
     childProcessService,
+    toolchainService,
     1_000,
   );
   const service = new ReadmeBlockCheckService(

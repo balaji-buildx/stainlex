@@ -24,6 +24,7 @@ import type { IChildProcessOutcome } from '../interfaces/i-child-process-outcome
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
+import { ToolchainService } from './toolchain.service.js';
 
 /** tsc and Jest each start a toolchain, which takes a few seconds on a cold machine. */
 const toolchainTimeoutMs = 60_000;
@@ -32,12 +33,14 @@ const toolchainTimeoutMs = 60_000;
 const commandTimeoutMs = 45_000;
 
 const childProcessService = new ChildProcessService(new EnvService(), 1_000);
+const toolchainService = new ToolchainService(new EnvService());
 
 describe('CheckCommandRunnerService', () => {
   const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
   const runner = new CheckCommandRunnerService(
     new TargetWriterRegistryService([typeScriptWriter]),
     childProcessService,
+    toolchainService,
     commandTimeoutMs,
   );
   const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-check-runner-'));
@@ -242,6 +245,7 @@ describe('CheckCommandRunnerService', () => {
       const noisyRunner = new CheckCommandRunnerService(
         new TargetWriterRegistryService([noisyWriter]),
         childProcessService,
+        toolchainService,
         commandTimeoutMs,
       );
       const lines = Array.from(
@@ -305,6 +309,7 @@ describe('CheckCommandRunnerService', () => {
     const fixedRunner = new CheckCommandRunnerService(
       new TargetWriterRegistryService([typeScriptWriter]),
       new FixedOutcomeChildProcessService(new EnvService(), 1_000),
+      toolchainService,
       commandTimeoutMs,
     );
 
@@ -345,6 +350,7 @@ describe('CheckCommandRunnerService', () => {
       const impatientRunner = new CheckCommandRunnerService(
         new TargetWriterRegistryService([watchingWriter]),
         childProcessService,
+        toolchainService,
         3_000,
       );
       writeTypeScriptProject('export const total: number = 1;\n');
@@ -422,6 +428,7 @@ describe('CheckCommandRunnerService', () => {
     const lintOnlyRunner = new CheckCommandRunnerService(
       new TargetWriterRegistryService([lintOnlyWriter]),
       childProcessService,
+      toolchainService,
       commandTimeoutMs,
     );
 
@@ -457,6 +464,7 @@ describe('CheckCommandRunnerService', () => {
     const missingTscRunner = new CheckCommandRunnerService(
       new TargetWriterRegistryService([missingTscWriter]),
       childProcessService,
+      toolchainService,
       commandTimeoutMs,
     );
 

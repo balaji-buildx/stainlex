@@ -18,6 +18,7 @@ import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { ConformanceRunnerService } from './conformance-runner.service.js';
 import { EnvService } from './env.service.js';
+import { ToolchainService } from './toolchain.service.js';
 
 /**
  * The smallest SDK the driver compiles beside: a tsconfig that, like the generated one, sets no
@@ -68,9 +69,11 @@ describe('the TypeScript conformance driver compile', () => {
     const { modelNamingService } = createSdkModelModule(openapiModule, configModule);
     const { typeScriptConformanceDriver } = createTypescriptModule(modelNamingService);
     const childProcessService = new ChildProcessService(new EnvService(), 1_000);
+    const toolchainService = new ToolchainService(new EnvService());
     const checkCommandRunnerService = new CheckCommandRunnerService(
       createWriterKitModule([], { nextFloat: () => 0.5 }).targetWriterRegistryService,
       childProcessService,
+      toolchainService,
       checkCommandTimeoutMs,
     );
     const builtFixturesDirectory = join(temporaryRoot, '.fixtures');
