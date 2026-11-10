@@ -14,6 +14,7 @@ import type { ParameterSerialisationService } from '../services/parameter-serial
 import type { ReadmeExampleService } from '../services/readme-example.service.js';
 import type { ReadmeModelService } from '../services/readme-model.service.js';
 import type { ResourceTreeService } from '../services/resource-tree.service.js';
+import type { SecuritySchemeSourceService } from '../services/security-scheme-source.service.js';
 import type { SpecBindingService } from '../services/spec-binding.service.js';
 import type { StreamingHandlerService } from '../services/streaming-handler.service.js';
 import type { TestSettingsService } from '../services/test-settings.service.js';
@@ -69,4 +70,6 @@ export interface ISdkModelBuilderParts extends IModelBuilderParts {
   streamingHandlerService: StreamingHandlerService;
   /** Reads the generated tests' settings and notes the substituted mock server (F35). */
   testSettingsService: TestSettingsService;
+  /** Lists the headers the client sends through an auth scheme, once per build (OD-59). */
+  securitySchemeSourceService: SecuritySchemeSourceService;
 }

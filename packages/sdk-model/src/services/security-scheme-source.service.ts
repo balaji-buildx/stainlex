@@ -63,6 +63,31 @@ export class SecuritySchemeSourceService {
   }
 
   /**
+   * Lists the headers the client sends through an auth scheme: the `name` of each valid `apiKey`
+   * scheme sent in a header that a client option binds by `auth.security_scheme` (F11). A header
+   * parameter of such a name is client-managed, as a `default_headers` key is (OD-59 follow-up).
+   *
+   * @remarks
+   * - A scheme no option binds is never sent by the client, so its header stays the caller's.
+   * - Only an `apiKey` header counts, as the OD-59 follow-up names it. An `http` scheme's
+   *   `Authorization` is not listed, so a spec `Authorization` header stays a params field (open,
+   *   UNCONFIRMED against Stainless).
+   * - Under per-endpoint security the client sends the header only on an operation whose security
+   *   picks the scheme. The header is still client-managed on every method (UNCONFIRMED).
+   *
+   * @param context - the config, the spec and the collector.
+   * @returns the header names, in the config's option order.
+   */
+  listClientAuthHeaderNames(context: IModelDeclarationContext): string[] {
+    const { schemes } = this.resolveOncePerBuild(context);
+    return Object.values(context.config.client_settings?.opts ?? {}).flatMap(({ auth }) => {
+      const scheme =
+        auth?.security_scheme === undefined ? undefined : schemes.get(auth.security_scheme);
+      return scheme?.type === 'apiKey' && scheme.in === 'header' ? [scheme.name ?? ''] : [];
+    });
+  }
+
+  /**
    * Describes why a name that no valid scheme carries is unusable: written but not valid, so
    * skipped, or defined by neither the spec nor the config.
    *

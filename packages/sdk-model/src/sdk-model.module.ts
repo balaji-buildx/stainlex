@@ -265,20 +265,24 @@ function createModelParts(
 
 /**
  * Wires the config-versus-spec resolution (F8) and the client, which reads each security scheme's
- * `x-stainless-auth` through it.
+ * `x-stainless-auth` through it, and hands on the security scheme source, which lists the headers
+ * the client sends through an auth scheme (OD-59 follow-up).
  *
  * @param configModule - the key-ownership registry, which names the owner of a method key an
  *   `x-stainless-method` sets but the SDK model does not read.
  * @param shared - the shared services.
  * @param clientOptionModelService - builds the client options and default headers; the one instance
  *   the resource tree also uses.
- * @returns the builder's spec-binding and client parts.
+ * @returns the builder's spec-binding, client and security-scheme-source parts.
  */
 function createSpecBindingParts(
   configModule: IConfigModule,
   shared: ISdkModelSharedServices,
   clientOptionModelService: ClientOptionModelService,
-): Pick<ISdkModelBuilderParts, 'specBindingService' | 'clientModelService'> {
+): Pick<
+  ISdkModelBuilderParts,
+  'specBindingService' | 'clientModelService' | 'securitySchemeSourceService'
+> {
   const { schemaDiagnosticService, keyPathService, specPointerService } = shared;
   return {
     specBindingService: new SpecBindingService(
@@ -308,6 +312,7 @@ function createSpecBindingParts(
       specPointerService,
       durationService: shared.durationService,
     }),
+    securitySchemeSourceService: shared.securitySchemeSourceService,
   };
 }
 

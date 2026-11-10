@@ -319,7 +319,7 @@ export class MethodParameterService {
         isRequired: location === ParameterLocation.path || parameter.required === true,
         isPositional: false,
         isSoftRequired: parameter['x-stainless-soft-required'] === true,
-        isClientManaged: isClientManagedParameter(location, parameter.name, context.config),
+        isClientManaged: isClientManagedParameter(location, parameter.name, context),
         ...extensions,
         defaultValue: this.checkSentDefault(
           type,

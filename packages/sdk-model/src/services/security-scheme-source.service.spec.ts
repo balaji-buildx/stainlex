@@ -30,6 +30,8 @@ interface ISecurityVariant {
   configLines?: readonly string[];
   /** The `client_settings.opts` entries, each indented four spaces. */
   options?: readonly string[];
+  /** The first operation's parameters, YAML flow mappings, or `undefined` for none. */
+  firstOperationParameters?: readonly string[];
 }
 
 /**
@@ -51,6 +53,12 @@ async function buildVariant(
     'paths:',
     '  /first:',
     '    get:',
+    ...(variant.firstOperationParameters === undefined
+      ? []
+      : [
+          '      parameters:',
+          ...variant.firstOperationParameters.map((parameter) => `        - ${parameter}`),
+        ]),
     '      responses: { "204": { description: Pong. } }',
     '  /second:',
     '    get:',
@@ -480,5 +488,82 @@ describe('SecuritySchemeSourceService', () => {
     rmSync(directory, { recursive: true, force: true });
 
     expect(listFindings(collector.list(), 'Config/NotYetHonoured')).toEqual([]);
+  });
+});
+
+describe('a header an auth scheme sends is client-managed (OD-59 follow-up)', () => {
+  /** A header and a query parameter both named `x-api-key`, as the Anthropic spec declares the header. */
+  const apiKeyParameters = [
+    '{ name: x-api-key, in: header, schema: { type: string } }',
+    '{ name: x-api-key, in: query, schema: { type: string } }',
+  ];
+
+  /** Each parameter of `pings.first` as its location, wire name and whether the client sends it. */
+  function listClientManaged(model: ISdkModel): Array<[ParameterLocation, string, boolean]> {
+    return findMethod(model, 'first').parameters.map(({ location, wireName, isClientManaged }) => [
+      location,
+      wireName,
+      isClientManaged,
+    ]);
+  }
+
+  it('a config-only apiKey scheme that an option binds makes the header, in any case, client-managed, and not the query parameter', async () => {
+    const { model, diagnostics } = await buildVariant({
+      schemes: [bearerScheme],
+      options: ['    api_key: { type: string, auth: { security_scheme: ApiKeyAuth } }'],
+      configLines: [
+        'security: [{ ApiKeyAuth: [] }]',
+        'security_schemes:',
+        '  ApiKeyAuth: { type: apiKey, in: header, name: X-Api-Key }',
+      ],
+      firstOperationParameters: apiKeyParameters,
+    });
+
+    expect(listClientManaged(model)).toEqual([
+      [ParameterLocation.header, 'x-api-key', true],
+      [ParameterLocation.query, 'x-api-key', false],
+    ]);
+    expect(listFindings(diagnostics, 'Security/SchemeNotFound')).toEqual([]);
+  });
+
+  it('a spec apiKey header scheme that an option binds makes the header client-managed', async () => {
+    const { model } = await buildVariant({
+      schemes: ['    ApiKeyAuth: { type: apiKey, in: header, name: x-api-key }'],
+      rootSecurity: '[{ ApiKeyAuth: [] }]',
+      options: ['    api_key: { type: string, auth: { security_scheme: ApiKeyAuth } }'],
+      firstOperationParameters: apiKeyParameters.slice(0, 1),
+    });
+
+    expect(listClientManaged(model)).toEqual([[ParameterLocation.header, 'x-api-key', true]]);
+  });
+
+  it('an apiKey header scheme no option binds leaves the header a params field: the client never sends it', async () => {
+    const { model } = await buildVariant({
+      schemes: ['    ApiKeyAuth: { type: apiKey, in: header, name: x-api-key }'],
+      options: ['    api_key: { type: string }'],
+      firstOperationParameters: apiKeyParameters.slice(0, 1),
+    });
+
+    expect(listClientManaged(model)).toEqual([[ParameterLocation.header, 'x-api-key', false]]);
+  });
+
+  it('a bound apiKey scheme in the query, and a bound bearer scheme, leave every header a params field', async () => {
+    const { model } = await buildVariant({
+      schemes: [bearerScheme, '    QueryKey: { type: apiKey, in: query, name: x-api-key }'],
+      rootSecurity: '[{ BearerAuth: [], QueryKey: [] }]',
+      options: [
+        bearerOption,
+        '    query_key: { type: string, auth: { security_scheme: QueryKey } }',
+      ],
+      firstOperationParameters: [
+        apiKeyParameters[0] ?? '',
+        '{ name: Authorization, in: header, schema: { type: string } }',
+      ],
+    });
+
+    expect(listClientManaged(model)).toEqual([
+      [ParameterLocation.header, 'x-api-key', false],
+      [ParameterLocation.header, 'Authorization', false],
+    ]);
   });
 });

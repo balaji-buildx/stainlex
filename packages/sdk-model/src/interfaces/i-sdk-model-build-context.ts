@@ -60,4 +60,10 @@ export interface ISdkModelBuildContext extends ISchemaContext {
    * its bracketed name are checked against (F19).
    */
   querySettings: IQuerySettingsModel;
+  /**
+   * The headers the client sends through an auth scheme a client option binds, resolved once per
+   * build (`SecuritySchemeSourceService.listClientAuthHeaderNames`): a header parameter of such a
+   * name is client-managed (OD-59 follow-up).
+   */
+  clientAuthHeaderNames: readonly string[];
 }
