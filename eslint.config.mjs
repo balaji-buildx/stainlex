@@ -299,6 +299,13 @@ export default tseslint.config(
     rules: { 'no-restricted-properties': ['error', ...processStreamRestrictions] },
   },
 
+  // The surface specs' process runner stands in for core's ChildProcessService (surface cannot import
+  // core), which adds a request's variables on top of the process environment, so it reads it too.
+  {
+    files: ['packages/surface/src/services/recording-process-runner.spec-support.ts'],
+    rules: { 'no-restricted-properties': ['error', ...processStreamRestrictions] },
+  },
+
   // SDK runtime files — see code-conventions-v1.md §0. They ship verbatim into customers' SDKs and
   // follow the shape of Stainless's published SDKs, so renaming `ClientOptions` to `IClientOptions`
   // or splitting `core/` to meet a file cap would break a public surface. Correctness stays on:

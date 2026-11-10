@@ -53,6 +53,7 @@ describe('@stainlex/surface', () => {
     expect(Object.keys(surfaceModule).sort()).toEqual([
       'BreakingClassifierService',
       'CompatibilityVerdict',
+      'GoSurfaceReader',
       'ParameterPassing',
       'PythonSurfaceReader',
       'SurfaceChangeKind',
@@ -67,6 +68,7 @@ describe('@stainlex/surface', () => {
       'compareOrdinal',
       'describeTypeText',
       'extractSurface',
+      'goGoldenToolchainVersion',
       'identifyDeclaration',
       'pairByKey',
       'pythonGoldenInterpreterVersion',

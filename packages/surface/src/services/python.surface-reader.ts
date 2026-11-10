@@ -9,8 +9,8 @@ import {
 
 import { SurfaceExtractionException } from '../exceptions/surface-extraction.exception.js';
 import type { IPublicSurface } from '../interfaces/i-public-surface.js';
-import type { ISurfaceScriptFailure } from '../interfaces/i-surface-script-failure.js';
 import type { ISurfaceReader } from '../ports/surface-reader.port.js';
+import { parseFailure } from './surface-script-failure.js';
 
 /** The `ast` script, which ships beside `src/` and `dist/`, so both reach it the same way. */
 const scriptPath = join(import.meta.dirname, '..', '..', 'readers', 'read_surface.py');
@@ -23,25 +23,6 @@ const outputLimitChars = 256 * 1024 * 1024;
 
 /** The exit code the script gives a file it cannot read, with an {@link ISurfaceScriptFailure} on stderr. */
 const unreadableExitCode = 1;
-
-/**
- * Reads the last line of the script's stderr as its failure report.
- *
- * @param stderr - what the script wrote to stderr.
- * @returns the report, or `undefined` when the last line is not one (a traceback, for instance).
- */
-function parseFailure(stderr: string): ISurfaceScriptFailure | undefined {
-  const lastLine = stderr.trim().split('\n').at(-1) ?? '';
-  try {
-    // The `any` from `JSON.parse` is checked below: a line that is not a report has no string message.
-    const failure = JSON.parse(lastLine) as ISurfaceScriptFailure;
-    return typeof failure.message === 'string' && typeof failure.path === 'string'
-      ? failure
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * Reads a Python SDK's public surface with a pinned, dependency-free `ast` script (design §3.1.2),

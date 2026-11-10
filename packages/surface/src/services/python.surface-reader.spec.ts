@@ -3,12 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type {
-  IChildProcessOutcome,
-  IChildProcessRequest,
-  IProcessRunner,
-  IToolchain,
-} from '@stainlex/writer-kit';
+import type { IToolchain } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
 import { ParameterPassing } from '../enums/parameter-passing.enum.js';
@@ -20,40 +15,12 @@ import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
 import { pythonGoldenInterpreterVersion } from '../constants/python-golden-interpreter.constant.js';
 import { PythonSurfaceReader } from './python.surface-reader.js';
 import { SurfaceDiffService } from './surface-diff.service.js';
+import { RecordingProcessRunner } from './recording-process-runner.spec-support.js';
 import { compareOrdinal } from './surface-type-text.js';
 
 const repositoryRoot = join(import.meta.dirname, '..', '..', '..', '..');
 const fixtures = join(repositoryRoot, 'test', 'fixtures', 'surface', 'python');
 const referenceCache = join(repositoryRoot, 'test', 'reference', '.cache');
-
-/**
- * Runs each request with `spawnSync` and records it. Core's `ChildProcessService` is the production
- * runner; surface cannot import core, as repo cannot.
- */
-class RecordingProcessRunner implements IProcessRunner {
-  readonly requests: IChildProcessRequest[] = [];
-
-  run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
-    this.requests.push(request);
-    const child = spawnSync(request.command, request.args, {
-      cwd: request.cwd,
-      encoding: 'utf8',
-      maxBuffer: request.outputLimitChars,
-    });
-    return Promise.resolve({
-      exitCode: child.status,
-      signal: child.signal,
-      timedOut: false,
-      spawnError: child.error?.message ?? null,
-      stdout: child.stdout,
-      stderr: child.stderr,
-      output: child.stdout + child.stderr,
-      outputHead: child.stdout + child.stderr,
-      outputChars: child.stdout.length + child.stderr.length,
-      isOutputCut: false,
-    });
-  }
-}
 
 /**
  * Finds the uv-managed CPython the goldens are generated with, standing in for the toolchain seam.

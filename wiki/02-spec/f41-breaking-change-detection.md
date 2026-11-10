@@ -108,6 +108,14 @@ therefore generated and checked with one interpreter: the uv-managed CPython 3.1
 command, when it is absent. One run reads a base and a head with a single interpreter, so a diff never mixes versions.
 The 3.9 and 3.14 pair is the M5a runtime matrix for generated SDKs, not the reader's interpreter.
 
+**Note, 2026-11-11 (M6 task 539).** The Go surface reader writes type text with `go/printer`, whose output can differ
+between Go releases. Its golden hashes (`test/fixtures/surface/go/*.surface.sha256`) are therefore generated and
+checked with Go 1.27.3 (`goGoldenToolchainVersion`, next to the reader). The golden test fails, naming the installed
+and the pinned version, when `go` on the path differs. The reader is a standard-library-only program run with
+`go run` and `GOPROXY=off`, so it downloads no module; one run reads a base and a head with a single toolchain. It
+reads syntax only (`go/ast`), so an interface is sealed when it has an unexported method of its own or of an embedded
+interface of its package, which is what the "sealed interface" additive rule needs.
+
 ---
 
 **Depends on:** [F20](f20-target-contract.md), [F35](f35-tests-and-mock-server.md)
