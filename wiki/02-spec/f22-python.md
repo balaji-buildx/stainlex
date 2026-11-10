@@ -144,9 +144,9 @@ left as written; this section supersedes it where they differ.
   (`A resources/messages/messages.py:1031@40155da`, over tier-3 `lib/`), so it is not generated shape.
   [targets/python.md](../03-stainless-reference/targets/python.md) is corrected to match.
 - **`python_version_range` default.** `requires-python` is `>= 3.9` in all three SDKs, with classifiers 3.9 to 3.14
-  ([part 1](../03-stainless-reference/python-output-observed-v1.md), topic 2, `A pyproject.toml@40155da`, same in I and O). The stainlex default for a new SDK is
-  `>=3.9`. Whether Stainless documents this as the option's default stays UNCONFIRMED (no pinned config shows the
-  key unset).
+  ([part 1](../03-stainless-reference/python-output-observed-v1.md), topic 2, `A pyproject.toml@40155da`, same in I and O). The documented schema default is `>= 3.9`
+  ([targets/python.md](../03-stainless-reference/targets/python.md) line 129, `[SCH]`), and the observed value agrees,
+  so the stainlex default for a new SDK is `>=3.9`. Not observed: a pinned config with the key unset.
 - **Retry values.** Defaults are 2 retries, a 0.5 s first delay and an 8 s cap
   (`A _constants.py:10,13-14@40155da`, equal in I; bannered). The delay is `min(0.5 * 2**n, 8.0)` times
   `1 - 0.25 * random()`, so jitter only shortens it. `retry-after-ms` is read first, then `retry-after` (seconds or
@@ -159,12 +159,13 @@ left as written; this section supersedes it where they differ.
   (`A _constants.py:8-11@40155da`). The README text reads the constant.
 - **Idempotency header: generated, never sent.** A key `stainless-python-retry-<uuid>` is generated once per non-GET
   request, and it is sent only when `_idempotency_header` is set. That attribute is `None` in all three SDKs
-  (`A _base_client.py:396,456,839@40155da`, `I _base_client.py:391@12b6674`). So no stock SDK sends an idempotency
+  (`A _base_client.py:396,456,839@40155da`, `I _base_client.py:391@12b6674`, `O _base_client.py:391@b90fe1f`). So no stock SDK sends an idempotency
   header. How the header name is configured stays UNCONFIRMED.
 - **Query default.** The runtime `Querystring` defaults to `array_format="repeat"` and `nested_format="brackets"`
-  (`A _qs.py:23-31@40155da`; [part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 11). This contradicts the docs' comma default. An API can override
-  it in the client: A emits `comma` (`A _client.py:152-153@40155da`; bannered), and O's mock script uses `repeat`
-  (`O scripts/mock:35@b90fe1f`). `indices` is implemented in A and O and raises `NotImplementedError` in I
+  (`I _qs.py:30-31@12b6674`, `O _qs.py:26-27@b90fe1f`, and `A _qs.py:23-31@40155da`; the three agree, so the bannerless file passes the I-and-O test; [part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 11). This contradicts the docs' comma default. An API can override
+  it in the client: the client's `qs` property sets it: I and A emit `comma`
+  (`I _client.py:139-140@12b6674`, `A _client.py:152-153@40155da`; bannered) and O emits `repeat`
+  (`O _client.py:362-363@b90fe1f`; bannered). `indices` is implemented in A and O and raises `NotImplementedError` in I
   (`I _qs.py:103-104@12b6674`), so it is a newer-vintage feature and stainlex implements it.
 
 **Checked and unchanged: the Rye or uv edition rule.** The rule above is Rye under `python.2025-10-08` and uv from
@@ -177,11 +178,10 @@ unknown. The rule is therefore not corrected and not confirmed by a fixture.
 **Still UNCONFIRMED**
 1. What a fixture's config sets for edition or `use_uv`. Needs the isaacus config (pinned, task 303) read against I's
    Rye output.
-2. Whether `python_version_range` `>=3.9` is the documented default or only the value those three configs chose.
-3. How the idempotency header name is configured.
-4. Webhooks, WebSockets and generated `environments`: no observed SDK has any ([part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 10).
-5. Offset and limit pagination classes, and what triggers the JSONL decoder (A only).
-6. What config decides the `Resource` class-name suffix (I and O have it, A does not).
+2. How the idempotency header name is configured.
+3. Webhooks, WebSockets and generated `environments`: no observed SDK has any ([part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 10).
+4. Offset and limit pagination classes, and what triggers the JSONL decoder (A only).
+5. What config decides the `Resource` class-name suffix (I and O have it, A does not).
 
 ---
 

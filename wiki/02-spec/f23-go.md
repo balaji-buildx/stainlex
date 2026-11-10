@@ -155,12 +155,13 @@ The text above is left as written; this section supersedes it where they differ.
   "Module and dependencies"). The values follow generator vintage or the SDK's own setting, so there is no single
   observed default. The "`1.22` for a new SDK" above is kept only as the stainlex choice, and the Stainless default
   stays UNCONFIRMED. A migrated SDK keeps the version it declares.
-- **Query format is set per SDK, not by one default.** `apiquery.QuerySettings{ArrayFormat, NestedFormat}` is set on
-  each params struct. Counts and values: K brackets and brackets (33 uses), O repeat and brackets (17), A comma and
-  brackets (7), H comma and brackets (12) (`internal/apiquery/encoder.go:204-310@4b86a0d`). The observed page calls
-  this spec-driven. Stainlex therefore takes the format from its inputs and has no fixed Go default. Whether the
-  input is the `stainless.yml` or the OpenAPI `style` and `explode` is not distinguishable here and stays
-  UNCONFIRMED.
+- **Query format is set per params struct, not by one default.** Each params struct's `URLQuery()` passes its own
+  `apiquery.QuerySettings{ArrayFormat, NestedFormat}` to the encoder. Observed in each SDK's own root files (bannered):
+  K brackets and brackets (`K message.go:1407-1409@4b86a0d`), O repeat and brackets
+  (`O arrivalanddeparture.go:767-769@f279718`), H comma and brackets (`H build.go:305-307@8dd4897`). The observed
+  page counts A as comma and brackets (7 uses); that was not re-read here. So Stainlex has no fixed Go default and
+  takes the format per params struct. Which input drives it (the `stainless.yml` or the OpenAPI `style` and
+  `explode`) is UNCONFIRMED.
 
 **Still UNCONFIRMED**
 1. The `enable_v2` and `code_style` to shape mapping (no config is in the evidence).
