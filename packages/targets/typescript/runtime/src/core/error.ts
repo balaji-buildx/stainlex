@@ -111,7 +111,7 @@ export class APIError<
 }
 
 export class APIUserAbortError extends APIError<undefined, undefined, undefined> {
-  constructor({ message }: { message?: string | undefined } = {}) {
+  constructor({ message }: { message?: string } = {}) {
     super(undefined, undefined, message ?? 'Request was aborted.', undefined);
   }
 }
@@ -128,7 +128,7 @@ export class APIConnectionError extends APIError<undefined, undefined, undefined
 }
 
 export class APIConnectionTimeoutError extends APIConnectionError {
-  constructor({ message }: { message?: string | undefined } = {}) {
+  constructor({ message }: { message?: string } = {}) {
     super({ message: message ?? 'Request timed out.' });
   }
 }

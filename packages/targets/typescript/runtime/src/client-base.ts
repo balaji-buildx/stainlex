@@ -1,19 +1,17 @@
 import * as Errors from './core/error';
 import { APIPromise } from './core/api-promise';
 import { PagePromise, type AbstractPage, type PageConstructor } from './core/pagination';
-import type { Fetch } from './internal/builtin-types';
+import type { Fetch, RequestInfo } from './internal/builtin-types';
 import { castToError, isAbortError } from './internal/errors';
 import { buildHeaders, type HeadersLike, type NullableHeaders } from './internal/headers';
 import type { APIResponseProps } from './internal/parse';
 import type { FinalRequestOptions, RequestOptions } from './internal/request-options';
 import type {
   EncodedBody,
-  FinalizedRequest,
   FinalizedRequestInit,
   HTTPMethod,
   MergedRequestInit,
   PromiseOrValue,
-  RequestTarget,
 } from './internal/types';
 import { toFile } from './internal/to-file';
 import { isAsyncIterable, isBlobShaped, isResponseShaped } from './internal/uploads';
@@ -220,6 +218,9 @@ export class BaseStainlexClient {
   static APIError = Errors.APIError;
   // @stainlex-slot-end
   static DEFAULT_TIMEOUT = /* @stainlex-slot defaultTimeout */ 60000;
+
+  /** Builds a `File` to upload from bytes, a `Blob`, a `Response` or a stream (see `toFile`). */
+  static toFile = toFile;
 
   // @stainlex-slot optionFields
   apiKey: string | null;
@@ -538,7 +539,7 @@ export class BaseStainlexClient {
   /**
    * Encodes a request's query string. Override it to encode a query another way.
    */
-  protected stringifyQuery(query: object): string {
+  protected stringifyQuery(query: object | Record<string, unknown>): string {
     return stringifyQuery(query, queryFormat);
   }
 
@@ -583,7 +584,10 @@ export class BaseStainlexClient {
    * Runs on each built attempt before it is sent, and may change it, for example to add a header that
    * depends on the method or URL. It does nothing unless overridden.
    */
-  protected prepareRequest(_request: RequestInit, _target: RequestTarget): Promise<void> {
+  protected prepareRequest(
+    _request: RequestInit,
+    _target: { url: string; options: FinalRequestOptions },
+  ): Promise<void> {
     return Promise.resolve();
   }
 
@@ -756,7 +760,7 @@ export class BaseStainlexClient {
    * it is unlinked, since nothing more will be read.
    */
   async fetchWithTimeout(
-    url: string,
+    url: RequestInfo,
     init: RequestInit | undefined,
     ms: number,
     controller: AbortController,
@@ -842,7 +846,7 @@ export class BaseStainlexClient {
   async buildRequest(
     options: FinalRequestOptions,
     { retryCount = 0 }: { retryCount?: number } = {},
-  ): Promise<FinalizedRequest> {
+  ): Promise<{ req: FinalizedRequestInit; url: string; timeout: number }> {
     const url = this.buildURL(
       options.path,
       // @stainlex-slot authQuery

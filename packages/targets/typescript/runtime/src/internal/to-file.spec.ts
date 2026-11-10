@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { BaseStainlexClient } from '../client-base';
 import { toFile, type ToFileInput } from './to-file';
 import type { BlobShaped } from './uploads';
 
@@ -139,5 +140,11 @@ describe('toFile (AN-M2b 3)', () => {
     const unreadable: unknown = 42;
 
     await expect(toFile(unreadable as Blob)).rejects.toBeInstanceOf(TypeError);
+  });
+});
+
+describe('the client static toFile', () => {
+  it('is toFile itself, so Client.toFile(...) works as in the published SDK', () => {
+    expect(BaseStainlexClient.toFile).toBe(toFile);
   });
 });
