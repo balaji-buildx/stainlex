@@ -37,10 +37,16 @@ export class YamlEditService {
    * @param segments - the key, from the root.
    * @returns the edited document. A mapping left without keys prints as `{}`, so it stays a
    *   mapping rather than becoming `null`. Removing an absent key changes nothing.
+   * @remarks
+   * A key repeated in its mapping (kept by `uniqueKeys: false`) is removed every time it appears:
+   * the parser's `deleteIn` takes only the first, but the copy the config was read from may be any.
+   * Each pass removes one pair, so the loop ends.
    */
   removeIn(text: string, segments: readonly string[]): string {
     const document = this.parse(text);
-    document.deleteIn(segments);
+    while (document.hasIn(segments)) {
+      document.deleteIn(segments);
+    }
     return this.print(document);
   }
 

@@ -24,8 +24,11 @@ export class ConfigFixPatchService {
    * @param patch - the diagnostic's patch.
    * @returns the edited text, or `text` itself when the patch has no operations.
    * @remarks
-   * Each `keyPath` is read with the config's own key-path syntax, so a quoted name
-   * (`["Config/Odd.Code"]`) or a sequence index (`[0]`) addresses what it addresses in a location.
+   * - Each `keyPath` is read with the config's own key-path syntax, so a quoted name
+   *   (`["Config/Odd.Code"]`) or a sequence index (`[0]`) addresses what it addresses in a location.
+   * - One ambiguity: `KeyPathService.parse` returns an unquoted name bare, so a quoted key whose
+   *   name is itself `[n]` (`["[0]"]`) reads as the sequence index `n`. No Stainless key or
+   *   diagnostic code has such a name, and no patch built today writes one.
    */
   applyFixPatch(text: string, patch: IFixPatch): string {
     return patch.operations.reduce((current, operation) => {

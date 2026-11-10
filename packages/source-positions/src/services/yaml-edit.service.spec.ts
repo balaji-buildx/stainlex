@@ -41,4 +41,35 @@ describe('YamlEditService', () => {
     expect(service.removeIn(source, ['diagnostics', 'ignored', 'Absent'])).toBe(source);
     expect(service.setIn(withReadme, ['readme'], {})).toBe(withReadme);
   });
+
+  it('adds the missing parents of an absent nested key', () => {
+    expect(service.setIn('name: acme\n', ['readme', 'example_requests'], {})).toBe(
+      'name: acme\nreadme:\n  example_requests: {}\n',
+    );
+  });
+
+  it('addresses a sequence item by its index as a string segment', () => {
+    const text = 'pagination:\n  - name: page # first\n  - name: cursor\n';
+
+    expect(service.removeIn(text, ['pagination', '0', 'name'])).toBe(
+      'pagination:\n  - {}\n  - name: cursor\n',
+    );
+    expect(service.setIn(text, ['pagination', '1', 'extra'], {})).toBe(
+      'pagination:\n  - name: page # first\n  - name: cursor\n    extra: {}\n',
+    );
+  });
+
+  it('treats a key with a dot as one name', () => {
+    const text = 'ignored:\n  Config/Odd.Code: true\n  Odd: { Code: true }\n';
+
+    expect(service.removeIn(text, ['ignored', 'Config/Odd.Code'])).toBe(
+      'ignored:\n  Odd: { Code: true }\n',
+    );
+  });
+
+  it('removes every copy of a repeated key, so whichever copy was read is gone', () => {
+    const text = 'ignored:\n  FatalError: true\n  Kept: true\n  FatalError: true\n';
+
+    expect(service.removeIn(text, ['ignored', 'FatalError'])).toBe('ignored:\n  Kept: true\n');
+  });
 });
