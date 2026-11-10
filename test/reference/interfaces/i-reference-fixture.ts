@@ -9,12 +9,16 @@ import type { IPinnedSource } from '../../parity/interfaces/i-pinned-source.js';
  * or executed. The `tests` source's `cacheDirectory` is a path below `test/reference/.cache/`.
  */
 export interface IReferenceFixture {
-  /** Where the OpenAPI spec is downloaded from (a pinned archive URL when the live one is gone). */
-  specUrl: string;
+  /**
+   * Where the OpenAPI spec is downloaded from (a pinned archive URL when the live one is gone). The
+   * three spec fields are all present or all absent: a fixture whose spec cannot be recovered
+   * (openai-python, knock-go) is pinned for its source tree alone.
+   */
+  specUrl?: string;
   /** The SHA-256 of the spec after any gzip decoding, as lower-case hex. */
-  specSha256: string;
+  specSha256?: string;
   /** The spec's file name below `test/reference/.cache/`. */
-  specCacheFile: string;
+  specCacheFile?: string;
   /** The reference repository: its commit, the include rules and the pinned files. */
   tests: IPinnedSource;
 }

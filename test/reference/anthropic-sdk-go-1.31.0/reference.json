@@ -1,0 +1,489 @@
+{
+  "specUrl": "https://web.archive.org/web/2026id_/https://storage.googleapis.com/stainless-sdk-openapi-specs/anthropic/anthropic-04225437444990f383d0581df2f07022baab6ad510de0f3a8bd6b07c38d83cc9.yml",
+  "specSha256": "04225437444990f383d0581df2f07022baab6ad510de0f3a8bd6b07c38d83cc9",
+  "specCacheFile": "anthropic-04225437-openapi.yml",
+  "tests": {
+    "repository": "anthropics/anthropic-sdk-go",
+    "commit": "80df704eaf3b37a240e52bd22a46096637c6e2d7",
+    "cacheDirectory": "anthropic-sdk-go-1.31.0-source",
+    "include": [
+      "^(?!examples/).+[.]go$",
+      "^(internal|packages|lib|tests|scripts)/",
+      "^go[.]mod$",
+      "^go[.]sum$",
+      "^[.]stats[.]yml$",
+      "^README[.]md$",
+      "^api[.]md$"
+    ],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "99956bb390867ec2e724525559e482e556d98eb34533e75a05077554b1aa57ce"
+      },
+      {
+        "path": "README.md",
+        "sha256": "360b099ce1af7802ff43ed994f843acec09f6542fed08c793882abe7134b5894"
+      },
+      {
+        "path": "aliases.go",
+        "sha256": "fb4bc933640409fe04275281c25e4d212f8cd8f04f7786bcb0481101e5c3b3b2"
+      },
+      {
+        "path": "api.md",
+        "sha256": "02398d745ed547344af3bbb0887a8b6c626d94feebc0752ab766ec006cea2a50"
+      },
+      {
+        "path": "aws/aws.go",
+        "sha256": "2c1e795232a575b60e19b567ea3ed5979a95316f95da8b800e64372f9dbcea7a"
+      },
+      {
+        "path": "aws/aws_live_test.go",
+        "sha256": "2b801c04f1cb808c7488a9b4ad143bd90e85b50a04c7878890df5af1701056d6"
+      },
+      {
+        "path": "aws/aws_test.go",
+        "sha256": "3ed60575f7d9d3444e52a8ff6d1e32bc094be2db57fb6ef462eb183b6bb1613f"
+      },
+      {
+        "path": "bedrock/bedrock.go",
+        "sha256": "98f10929af439ea4c5d5b64f5890b1dd84375e52e5bc5550d4ab2a28017461c4"
+      },
+      {
+        "path": "bedrock/bedrock_test.go",
+        "sha256": "002a559a8f7d3f492a3a8c5d56b571f9f65fb0442cd4ec7bc6ef11d621acd136"
+      },
+      {
+        "path": "beta.go",
+        "sha256": "b469770e6e4e85cbe5a70cf14493aacf02b07d605893044d8f33d1302377aa6e"
+      },
+      {
+        "path": "betafile.go",
+        "sha256": "a0c32b5d8a677f678cd08b1e2bf0d0a4c582868d59222f483602b60c6c36f5f0"
+      },
+      {
+        "path": "betafile_test.go",
+        "sha256": "b4ea95b3c0b06a2d5c8f7b1962aa8d6ae0010b876e65633963f2922f675741d2"
+      },
+      {
+        "path": "betamessage.go",
+        "sha256": "9fb9449938c5fc7d05c775308ba5b89a2775d09b8547807a7ebece2687e27407"
+      },
+      {
+        "path": "betamessage_test.go",
+        "sha256": "ed8dc7d3d25940bc0ed62c225989e0f555ca8d5134f54cd0b2c4477e1188b685"
+      },
+      {
+        "path": "betamessagebatch.go",
+        "sha256": "9df940d9a5ba49ff39ca0eaf7f8b5e1b95236e8f52bcaa7e983a18c6c43ffc37"
+      },
+      {
+        "path": "betamessagebatch_test.go",
+        "sha256": "bdf14d1f773e4bc9a2311e5526175f481923bf9f32a374d7017ffb475dbd2f01"
+      },
+      {
+        "path": "betamessageutil.go",
+        "sha256": "83e8e136592a48cc862b68dd45611f604df007d86c46ebc27ccf3ae4907b00a1"
+      },
+      {
+        "path": "betamodel.go",
+        "sha256": "242a4e36472481cb4612cd5cefe72f19d976374192328b2e674dfa3c3b34da87"
+      },
+      {
+        "path": "betamodel_test.go",
+        "sha256": "7c342f13e9b64aa0569c3ed64b7163459cbe9dcd3140c6347962edbbba7d02da"
+      },
+      {
+        "path": "betaskill.go",
+        "sha256": "c97adb235f706544e91a17d38cee7dcf06b9eface288a59cd23c3ff7c9203d8d"
+      },
+      {
+        "path": "betaskill_test.go",
+        "sha256": "4ab3574d661ac09922dad83b5dc5b2c46560fe82a99addcbd6ff3b04bab50a22"
+      },
+      {
+        "path": "betaskillversion.go",
+        "sha256": "f55569d5aed34b92890ab65ce9f9041759a3fc536739d1ea0713a7072b2a5976"
+      },
+      {
+        "path": "betaskillversion_test.go",
+        "sha256": "f6e6af1eaebf7e703561395fc091c1ca4eee663889d98fe1a9180648191e7883"
+      },
+      {
+        "path": "betatoolrunner.go",
+        "sha256": "b3abcd3d715507158870b95c69d6b5e969f2c3bb5f464b0fed993e798e6da125"
+      },
+      {
+        "path": "client.go",
+        "sha256": "987ece30b45c0901f3156eb24edb6e17cb4fafa1121daecadb81cae6a19a722f"
+      },
+      {
+        "path": "client_test.go",
+        "sha256": "d189be082c403ce0eb98b91eacda0422e7696082e93db3a0ee01cb090017486e"
+      },
+      {
+        "path": "completion.go",
+        "sha256": "fa0fca494d288ef0c418c94ebf9b5866cf09c1e40a65253be0f692415fabc184"
+      },
+      {
+        "path": "completion_test.go",
+        "sha256": "7f53d48a31cbbf928d2c81b9ceecc925c358d8dd5fbe645eadca20c639db266c"
+      },
+      {
+        "path": "field.go",
+        "sha256": "ce0ae459913b512139ed27fd57c73f835c443eaee6e6e698e9fb4bb214457998"
+      },
+      {
+        "path": "go.mod",
+        "sha256": "951e0a966b9477ac2acf17ad28714d78fbd361078dd286dac79f3c56c9548976"
+      },
+      {
+        "path": "go.sum",
+        "sha256": "fd3016c3e8568f6113a2a590ed8d5f81b2d67d924d9a4070ff462539cf1bafdc"
+      },
+      {
+        "path": "internal/apierror/apierror.go",
+        "sha256": "778ae3e0195e16becd10d96ebb878ac42fabc70dac5a4b9fe45a28f95a237dba"
+      },
+      {
+        "path": "internal/apiform/encoder.go",
+        "sha256": "20b13bef828d5c843d899df4bb4958ad9370caa20393491ffdd9bd52060e0979"
+      },
+      {
+        "path": "internal/apiform/form.go",
+        "sha256": "d8df59678efd73c3a8c84a29ede11808fb77768d98e5ab5c28dda16cd717a936"
+      },
+      {
+        "path": "internal/apiform/form_test.go",
+        "sha256": "c1f7dbe26c94cbbba3806568c2a1530b61d66ae26eae7df14dcf35ba02704667"
+      },
+      {
+        "path": "internal/apiform/richparam.go",
+        "sha256": "66f5f9d2ce581f36c86449a0fdd24e15ef4c439e7a8412bc485c3854091e951b"
+      },
+      {
+        "path": "internal/apiform/tag.go",
+        "sha256": "73f61871e54151df0886972c6bca8ad4c2876aefff73336ed6f03be7935e7361"
+      },
+      {
+        "path": "internal/apijson/decodeparam_test.go",
+        "sha256": "0a4bb5dacb9f52ff8c7a3352a8150bc3d7450365d52b65bed9e57cc4d47f82f1"
+      },
+      {
+        "path": "internal/apijson/decoder.go",
+        "sha256": "bbb0f19994c728ead36f522b8ad9cc6bbd74097cbba5ece24c731f2d5ab9f5f2"
+      },
+      {
+        "path": "internal/apijson/decoderesp_test.go",
+        "sha256": "933a5301ef95fe63a7579e5d501b5b30b214797261072464c5da496372475e32"
+      },
+      {
+        "path": "internal/apijson/encoder.go",
+        "sha256": "b2d755788ed6f712d4b7b5bfb2f3056ec5725be7aadaa45e3dc2a80aea0f5332"
+      },
+      {
+        "path": "internal/apijson/enum.go",
+        "sha256": "1f1fef8e904a1b3f5e9d98d1222cc7b172046ebd54b3c2ae5ec6a4e43c2b2ff8"
+      },
+      {
+        "path": "internal/apijson/enum_test.go",
+        "sha256": "f4e7ce9072b569c61183b3b47aae59a30293051aa8346f0012be7bb917ed7656"
+      },
+      {
+        "path": "internal/apijson/field.go",
+        "sha256": "b0edffcf494c39af394bfb39afd1f0e45c1ce906a4e219f94fad9274d9067d67"
+      },
+      {
+        "path": "internal/apijson/json_test.go",
+        "sha256": "bc41e43e99f0f43e5fcf3ec824dc9155564ab382d1549e063dde716279bd003b"
+      },
+      {
+        "path": "internal/apijson/port.go",
+        "sha256": "c203671f2205233b895ca1894e47f43dad7135702ac7110928d0adcb55ccbf42"
+      },
+      {
+        "path": "internal/apijson/port_test.go",
+        "sha256": "140a9592cf47f001833f97ae63cfa85d23b9fb992a81458e6e5f8f911df5bc9f"
+      },
+      {
+        "path": "internal/apijson/registry.go",
+        "sha256": "f3d0798b45972f98f8eca93d4f2c7a6ee61fede9282082d2688351bbe6f492f2"
+      },
+      {
+        "path": "internal/apijson/subfield.go",
+        "sha256": "57d591472c8777c44b7a8d816a4b0f0759d2a00ba2fe67393fd600b6453d936d"
+      },
+      {
+        "path": "internal/apijson/tag.go",
+        "sha256": "28b6e2652eaaaf8d18307280b70d1420cbba194534814ab29f1bcebdf01b4d6c"
+      },
+      {
+        "path": "internal/apijson/union.go",
+        "sha256": "ea036151aaa998b332103307b07f0bd41c2ad1a4151f082956b04cf26b6a0e3f"
+      },
+      {
+        "path": "internal/apiquery/encoder.go",
+        "sha256": "158e049fefd686c077225a074a761865a52cf8411bfc41bea0944bd4f719b665"
+      },
+      {
+        "path": "internal/apiquery/query.go",
+        "sha256": "017244d5893a943a8096f86eb37a634407b88954c5d2eccc543f70285ec809dc"
+      },
+      {
+        "path": "internal/apiquery/query_test.go",
+        "sha256": "b59baaea230357859f4965a4c4c2a29763b90fb004b3ffdb87a52a007ba89fcd"
+      },
+      {
+        "path": "internal/apiquery/richparam.go",
+        "sha256": "2c8aabc69f45d496e52f0673228e67cdb603bd4a05eae215cc0be75fdb5f9aba"
+      },
+      {
+        "path": "internal/apiquery/tag.go",
+        "sha256": "4e3c99ec98f0369d4e7c0bf516550f3b0373b2d29d0dca59f4def4e2b0d020fb"
+      },
+      {
+        "path": "internal/awsauth/awsauth.go",
+        "sha256": "d96a1376b2e57734a6dc2a5f8c141962b15f2f36897f5bf8585353df0ed6ee48"
+      },
+      {
+        "path": "internal/encoding/json/decode.go",
+        "sha256": "9e7e9b61fd408cf5e404fdee9fd55785ad76063354a0cc7ec3cb5714e603b567"
+      },
+      {
+        "path": "internal/encoding/json/encode.go",
+        "sha256": "86a6d74c4fdd1ccba0368241ea3c6adc65d4eea8123ad677226e34c392d24ec7"
+      },
+      {
+        "path": "internal/encoding/json/fold.go",
+        "sha256": "7ca6076cfecf7104b9a5f319bdc052e3a6d56e1a03f2b39dfa167aafc3a180fc"
+      },
+      {
+        "path": "internal/encoding/json/indent.go",
+        "sha256": "e69f6c21c4af5ccab963f7bff9880455222c5dbf8d130fbeb66a157e9e696532"
+      },
+      {
+        "path": "internal/encoding/json/scanner.go",
+        "sha256": "84600d4b3ce5ecdd4bd0c7711cad75fc8070f35918faa0a804fb8eeb87edc54f"
+      },
+      {
+        "path": "internal/encoding/json/sentinel/null.go",
+        "sha256": "ba38911a8be265caaf95ef7149e2d628ab5b53c0220eeafb01822c230cd1783f"
+      },
+      {
+        "path": "internal/encoding/json/sentinel/sentinel_test.go",
+        "sha256": "ad9848d10968f9957d5027f4b947ea91c952de37e1c9e4de6fcdc23d98d266ff"
+      },
+      {
+        "path": "internal/encoding/json/shims/shims.go",
+        "sha256": "3237c6f6852b22fcef6d0f7ffb5f3fb74629e5664d86799a9cc0742125958be2"
+      },
+      {
+        "path": "internal/encoding/json/stream.go",
+        "sha256": "d1e4815552e7b3dda7a51ce548cccda19ca4664f5adea4684502c08e6d409ef6"
+      },
+      {
+        "path": "internal/encoding/json/tables.go",
+        "sha256": "956ab0cb472d0622b1a7242362379430f7137ad6887fb8dd009b4d156d5307ee"
+      },
+      {
+        "path": "internal/encoding/json/tags.go",
+        "sha256": "02674ba6e2558244d4296f61dd844e3cbf6b42408ae1512df28522d850567bbe"
+      },
+      {
+        "path": "internal/encoding/json/time.go",
+        "sha256": "f9504e82e29fd8e608e3ed9e103f144912cd58726e389ab040eaaccfca866308"
+      },
+      {
+        "path": "internal/paramutil/field.go",
+        "sha256": "32200c3d6d7c3085a6054c727296ec7b98489eba0ef57e8e116a124e11ea37a1"
+      },
+      {
+        "path": "internal/paramutil/union.go",
+        "sha256": "150c981a58d3a979f99900be5d9b0d2b979307b72b5df6d804110062dababb9a"
+      },
+      {
+        "path": "internal/requestconfig/requestconfig.go",
+        "sha256": "bf00ebdeb4d17e18fc37f72756082c0f9d39701c7e234127db8bcd0373434670"
+      },
+      {
+        "path": "internal/requestconfig/requestconfig_test.go",
+        "sha256": "fb3dc6b7d921c7a0f4fd4937921beab060c35de6cf6b03866f91807b3eca574e"
+      },
+      {
+        "path": "internal/testutil/golden.go",
+        "sha256": "4a94195cc33dab6d45f16a7b176f3ea4068d732cc623e183cdc207fab826b3c1"
+      },
+      {
+        "path": "internal/testutil/testutil.go",
+        "sha256": "3ea598e0fd721595bc96a22927eb71bd68912d919bfbfeaed88a1167e85bd76c"
+      },
+      {
+        "path": "internal/testutil/vcr.go",
+        "sha256": "205f4e474ac4b6b871b0466c054b4aedd1e94d754f0090b90474b0f7e479b83c"
+      },
+      {
+        "path": "internal/version.go",
+        "sha256": "e055f71d86a10c1362f89ad7f66bc77dcd2f1425062641b32de7d363c88c0759"
+      },
+      {
+        "path": "lib/.keep",
+        "sha256": "c2e36bcfee525e8de325a24e260cf8bc51cce35607fe0db4179711428d2f2deb"
+      },
+      {
+        "path": "message.go",
+        "sha256": "edc738734afce1ed67519713349855e27ee5cbe3c2ab787220e3eb16d997c386"
+      },
+      {
+        "path": "message_test.go",
+        "sha256": "eda0df8d79b3537c580c464b09d96583d971938cf8e619dcb12bdf2ad10b3271"
+      },
+      {
+        "path": "messagebatch.go",
+        "sha256": "38893bcd4ea2c976ae329eb64e1955ca93267ec99d138921d80b364548cf72c4"
+      },
+      {
+        "path": "messagebatch_test.go",
+        "sha256": "06cfcd42a2bf168837470360d3262d7cd52de24d9d9525559edc45dabc5c65f0"
+      },
+      {
+        "path": "messageutil.go",
+        "sha256": "2b5a7a11e165b00b8a9eb043f73f7ab07cec9f0b6dd377064b90426cfc3170fb"
+      },
+      {
+        "path": "messageutil_test.go",
+        "sha256": "0c2c9a5d54df779be1d4dfbffc2f260a3718ce5dc65d2fcd86350301905a6a03"
+      },
+      {
+        "path": "model.go",
+        "sha256": "bb773ce3e08a4c2a4428eac48eb5ad291be073aa3fce2477f7a989d069b848e9"
+      },
+      {
+        "path": "model_test.go",
+        "sha256": "cb1d9777358793a687b8272a269cac802dcb54dd5e504a5a3717e4a19fff8b00"
+      },
+      {
+        "path": "option/middleware.go",
+        "sha256": "2287610e19174d75a683a0d700c07e1a87aa1e3de1d8c7296f8ce14cce11525f"
+      },
+      {
+        "path": "option/requestoption.go",
+        "sha256": "861d121396dd2ee6ad074c016f40efbff0860f5996e35068740ce21f07e0ca55"
+      },
+      {
+        "path": "packages/jsonl/jsonl.go",
+        "sha256": "9ba06235a79575479d50cfc141e39b0d58721aedd011f89ed642cf810f5a5db6"
+      },
+      {
+        "path": "packages/pagination/pagination.go",
+        "sha256": "7548ac79845b69bb09a810540f736c38d06884fba72366932b3c9145bf9ff1ad"
+      },
+      {
+        "path": "packages/param/encoder.go",
+        "sha256": "483b1a87852053a358b30810c45480349d9f2411fc50ef1ad89c0c58daefcb10"
+      },
+      {
+        "path": "packages/param/encoder_test.go",
+        "sha256": "6b646783cec3dfca14a48c0ed1b33eb4c8fad65c498ecdf01a23063bf4f9548a"
+      },
+      {
+        "path": "packages/param/null.go",
+        "sha256": "8e8b6d894e629256f7d2f7b48b27f14e763fb2c1d6453c2b6060c5130007bda8"
+      },
+      {
+        "path": "packages/param/null_test.go",
+        "sha256": "35777d111b18134ddfef22f174427cb39ecbae8dc79c8c062788ca6b789fe8f9"
+      },
+      {
+        "path": "packages/param/option.go",
+        "sha256": "72e5db964eca65ca86cdd8b0209e7c4a638ed8d7400999ad4337be288e4803b0"
+      },
+      {
+        "path": "packages/param/param.go",
+        "sha256": "dcbc8ce62b31c7a3ebf0657b4d2c55b2b1d31a57205d21761a7401790b14e888"
+      },
+      {
+        "path": "packages/respjson/decoder_test.go",
+        "sha256": "26ea4a407feb0163d4d133f9431a8d8b4a1f390d6858c3afc7f4ba95e68dfbde"
+      },
+      {
+        "path": "packages/respjson/respjson.go",
+        "sha256": "5c4ab15c317fa407ac742e64152cbd186f96a2c328ebaf4fccad188c6b5dca06"
+      },
+      {
+        "path": "packages/ssestream/ssestream.go",
+        "sha256": "fa7d9b7d51bd5a634097b057ee24d4e19ee0c9c58136494d732567d97b75a7aa"
+      },
+      {
+        "path": "paginationauto_test.go",
+        "sha256": "a9140ec0bb7cd954a139124117839c437e0ec204436478b4801fa6247ee82593"
+      },
+      {
+        "path": "paginationmanual_test.go",
+        "sha256": "e8045585b30e403a36f1b7662fbca6c3803cc3599281ee953ff7619b3738a17c"
+      },
+      {
+        "path": "schemautil.go",
+        "sha256": "60eaee9a391fe8c325e943239c39fbb4a95da4b1a4a4b04a5b54b893bb0f59ee"
+      },
+      {
+        "path": "schemautil_test.go",
+        "sha256": "4031654b241a2ca91bb4bcd9854859029a693c9d9f0649363a5ccc8478268e01"
+      },
+      {
+        "path": "scripts/bootstrap",
+        "sha256": "68d5f3cc2ed55cca9ef491bbe297c2ab95fc347dc2d8435d2e3d7586b90845ae"
+      },
+      {
+        "path": "scripts/detect-breaking-changes",
+        "sha256": "fa349402a113c346054a5908301725af301878fa440510a5d2b1f59b8cf92bdd"
+      },
+      {
+        "path": "scripts/format",
+        "sha256": "35728cb37259dcf5b62bfca3a4df2e6cda353232ebac6591776158db6536c424"
+      },
+      {
+        "path": "scripts/lint",
+        "sha256": "dc2e57d7c850b21902076200db15c598cbbf4c385e0d14e9c1832e17c587df64"
+      },
+      {
+        "path": "scripts/mock",
+        "sha256": "6e6538c6d7b532df2b84043d7f4016af2998d684c4359ca89a298aacdc0808ec"
+      },
+      {
+        "path": "scripts/test",
+        "sha256": "a6e12f045beecf2bb7497a80e6016be8c7c9c22dda71fbe80922bf2e4645c1ff"
+      },
+      {
+        "path": "scripts/utils/upload-artifact.sh",
+        "sha256": "4141e54ec8ec7c56d713d9ce4ef45decd636361d42e62e8269335724c68157ec"
+      },
+      {
+        "path": "shared/constant/constants.go",
+        "sha256": "e28e7e16bf816dfd37b7a5fd9402eebb78f48d5b06da375a739b60bb59d1ec8e"
+      },
+      {
+        "path": "shared/shared.go",
+        "sha256": "f47573bf3050a04814690458ce178d239170d8e015772e1d27f85240659730da"
+      },
+      {
+        "path": "toolrunner/runner_test.go",
+        "sha256": "12022b4b3d5418574e1b3ee4f2813cd0d299841ebc68acf5f2e355ea66f9db8c"
+      },
+      {
+        "path": "toolrunner/tool.go",
+        "sha256": "ec498d1f1be157731ff2896b1d3cb0ffa3fdb4eb709de5a27b99811017e262c8"
+      },
+      {
+        "path": "usage_test.go",
+        "sha256": "59b02e26fc9dfbf91f67a8f1f50dca55b09933136061362e5176970b10377519"
+      },
+      {
+        "path": "vertex/vertex.go",
+        "sha256": "0366e63779fd61ba73d3b2cbb426f7c5f197efe5f72bfadd223dc82107b4d865"
+      },
+      {
+        "path": "vertex/vertex_test.go",
+        "sha256": "86749af641cce774ee3b56932553b95d98338d2ac07c2dfb21671e99b604ea96"
+      }
+    ]
+  }
+}

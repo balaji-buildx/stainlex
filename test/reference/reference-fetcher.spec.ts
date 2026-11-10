@@ -79,6 +79,16 @@ describe('reference fetcher: pinned downloads of a reference fixture', () => {
     expect(existsSync(`${cachePath}.partial`)).toBe(false);
   });
 
+  it('stores an empty file without downloading it, because the host answers 501 for one', async () => {
+    const { fetchFunction, calls } = stubFetch(content);
+    const cachePath = join(cacheRoot, 'py.typed');
+
+    await fetchPinnedFile(specUrl, toSha256(new Uint8Array()), cachePath, fetchFunction);
+
+    expect(calls()).toBe(0);
+    expect(readFileSync(cachePath).byteLength).toBe(0);
+  });
+
   it('refuses a SHA mismatch naming the expected and actual hashes, and caches nothing', async () => {
     const { fetchFunction } = stubFetch(content);
     const cachePath = join(cacheRoot, 'spec.yml');
@@ -116,6 +126,24 @@ describe('reference fetcher: pinned downloads of a reference fixture', () => {
     expect(calls()).toBe(2);
     expect(existsSync(join(cacheRoot, 'example-spec.yml'))).toBe(true);
     expect(existsSync(join(cacheRoot, 'example-tests', 'tests', 'a b.py'))).toBe(true);
+  });
+
+  it('fetches only the pinned files of a fixture that has no spec', async () => {
+    const fixture: IReferenceFixture = {
+      tests: {
+        repository: 'example/sdk',
+        commit: 'a'.repeat(40),
+        cacheDirectory: 'example-tests',
+        include: ['^tests/'],
+        files: [{ path: 'tests/a.py', sha256: contentSha256 }],
+      },
+    };
+    const { fetchFunction, calls } = stubFetch(content);
+
+    await fetchFixture(fixture, cacheRoot, fetchFunction);
+
+    expect(calls()).toBe(1);
+    expect(existsSync(join(cacheRoot, 'example-tests', 'tests', 'a.py'))).toBe(true);
   });
 
   describe('pinning a source that has no pinned files', () => {
@@ -157,6 +185,23 @@ describe('reference fetcher: pinned downloads of a reference fixture', () => {
       expect(downloads.map(({ path, sha256 }) => [path, sha256])).toEqual([
         ['tests/a.py', contentSha256],
         ['tests/b.py', contentSha256],
+      ]);
+    });
+
+    it('pins an empty blob without downloading it', async () => {
+      const emptyListing: IGitTree = {
+        ...tree,
+        tree: [{ path: 'tests/__init__.py', type: 'blob', sha: toGitBlobSha1(new Uint8Array()) }],
+      };
+      const failingFetch: FetchFunction = (url) =>
+        url === treeUrl(unpinnedSource)
+          ? Promise.resolve(new Response(JSON.stringify(emptyListing)))
+          : Promise.resolve(new Response(null, { status: 501 }));
+
+      const { downloads } = await pinSourceFiles(unpinnedSource, failingFetch);
+
+      expect(downloads.map(({ path, sha256 }) => [path, sha256])).toEqual([
+        ['tests/__init__.py', toSha256(new Uint8Array())],
       ]);
     });
 
@@ -255,6 +300,10 @@ describe('isReferenceFixture', () => {
 
   it('accepts a fixture and tolerates extra keys', () => {
     expect(isReferenceFixture({ ...valid, apiMdUrl: 'x' })).toBe(true);
+  });
+
+  it('accepts a fixture with no spec at all', () => {
+    expect(isReferenceFixture({ tests: { files: [] } })).toBe(true);
   });
 
   it.each([

@@ -1,0 +1,425 @@
+{
+  "specUrl": "https://raw.githubusercontent.com/OneBusAway/sdk-config/c42d3d0ae390ee3c08d2b8d2051a9ca2f180ab6b/stainless/openapi.yml",
+  "specSha256": "977d906002b853801259f210ac4dae12f1b42f873f51f53c1e43ba19add0ea15",
+  "specCacheFile": "onebusaway-c42d3d0a-openapi.yml",
+  "tests": {
+    "repository": "OneBusAway/go-sdk",
+    "commit": "f279718bf2808d8b49ca2d25869fc4aa97094c5a",
+    "cacheDirectory": "onebusaway-go-1.16.0-source",
+    "include": [
+      "^(?!examples/).+[.]go$",
+      "^(internal|packages|lib|tests|scripts)/",
+      "^go[.]mod$",
+      "^go[.]sum$",
+      "^[.]stats[.]yml$",
+      "^README[.]md$",
+      "^api[.]md$"
+    ],
+    "files": [
+      {
+        "path": ".stats.yml",
+        "sha256": "9a68e9692aa52138b0d1dfd57041b92c6aa627369e2ce7f0dca39745b835d9c8"
+      },
+      {
+        "path": "README.md",
+        "sha256": "e1d9227432bb3a3d7668b5cb4fe817b5e006c5a1c3adb92f55b51c139a0d4337"
+      },
+      {
+        "path": "agencieswithcoverage.go",
+        "sha256": "abd727759fdc30f6f35f419e84c73e59af36f705c291faa6c88c727914187cbd"
+      },
+      {
+        "path": "agencieswithcoverage_test.go",
+        "sha256": "196cc94c9cb39e706f249e6ad26ddd71cb8517b79fa81569dac8c4c79df601e5"
+      },
+      {
+        "path": "agency.go",
+        "sha256": "9c384ab800b5af0696d8b03c2845c51f944ba6493c0beda77001bbe953e98f8f"
+      },
+      {
+        "path": "agency_test.go",
+        "sha256": "f97336cde0079e2992c331434f902609f6dea05c1bee3a9f80650bc0093f2e18"
+      },
+      {
+        "path": "aliases.go",
+        "sha256": "9944f37e6b79ec42c94a12321c99f3e57d5b8220c25ada45659da2fcc391214a"
+      },
+      {
+        "path": "api.md",
+        "sha256": "241a3854ef7cc50f86ff4149b2fd88d52ea545891e611f7dbd04fa29c2cb3fab"
+      },
+      {
+        "path": "arrivalanddeparture.go",
+        "sha256": "a9e2c8256c564105f5191d2bf2f21c587b4863b5b4551afe1bccda6846e4a9e1"
+      },
+      {
+        "path": "arrivalanddeparture_test.go",
+        "sha256": "f28e00474e3e5ec9e0bd02184141207f720193952e29b493c44b802a3a832212"
+      },
+      {
+        "path": "arrivalsanddeparturesforlocation.go",
+        "sha256": "1ac31fb5a3e872c63c058e5a2ef15a6c47e1b3dfa914588d9c868af72fec47a6"
+      },
+      {
+        "path": "arrivalsanddeparturesforlocation_test.go",
+        "sha256": "07663f27a9261cd88b3d5580518f1fbd1ba20cf84e8b1a4df1b1526d4bddc5af"
+      },
+      {
+        "path": "block.go",
+        "sha256": "d6634e3b58f467e0467d00bdeda3c8888c87f626d995f6abd2332497097f6060"
+      },
+      {
+        "path": "block_test.go",
+        "sha256": "22efbfe6eea7b207d1ee88658018ddf2fd4d8eceace26610d401e6def8e54793"
+      },
+      {
+        "path": "client.go",
+        "sha256": "c596068db0d6d46bbb6b206ad574dd0654e1feffd3f4837cd11fec07a8b52c13"
+      },
+      {
+        "path": "client_test.go",
+        "sha256": "f3c4d1e671d00feb1b492846d901c767d2d8c0f26b687706b29d970a8bf8ca51"
+      },
+      {
+        "path": "config.go",
+        "sha256": "37c5f9e8aef55759598f59f3732e72c44e7521dba979245844fe35ea28754226"
+      },
+      {
+        "path": "config_test.go",
+        "sha256": "91c1e9d3f903eac8a87c16b8243499967bc5e6eb2840bcb7aac5549d873c985c"
+      },
+      {
+        "path": "currenttime.go",
+        "sha256": "8937a77839eb514b76808966424fe2a125e96640d74fcf72ef7218ad59b31def"
+      },
+      {
+        "path": "currenttime_test.go",
+        "sha256": "781f2358c2aaf5972b8bc147691ee036246dd6c9ef49c49555773b31087b5603"
+      },
+      {
+        "path": "default_http_client.go",
+        "sha256": "a573b110471a2925669a8d7c1e587f4336f476c78c475473a49e23071f0fb7d0"
+      },
+      {
+        "path": "field.go",
+        "sha256": "75d936bde3c5d3535c36dbc105b7191bf2aa199491cf9dc6d64f2ea7b8bf5e54"
+      },
+      {
+        "path": "go.mod",
+        "sha256": "0eb0fd5c4a0b4d8f065c79e115f6af9fca2a73362068677a3a69b75f59d493a7"
+      },
+      {
+        "path": "go.sum",
+        "sha256": "927d2a8e385fbeb21f0c1109c622fb166f82557187bdabbc3ab6f80f7716e412"
+      },
+      {
+        "path": "internal/apierror/apierror.go",
+        "sha256": "35b79f96e25901eb09ff752f029df76f6ae63db0e23927a0b1c9331368a30de9"
+      },
+      {
+        "path": "internal/apiform/encoder.go",
+        "sha256": "e2ee4221a667ae6347e7cb3d2ca46f82257415630143deb018c5f73639689d8e"
+      },
+      {
+        "path": "internal/apiform/form.go",
+        "sha256": "d8df59678efd73c3a8c84a29ede11808fb77768d98e5ab5c28dda16cd717a936"
+      },
+      {
+        "path": "internal/apiform/form_test.go",
+        "sha256": "caafbf9f9e58eb307998400a4e61e9f893c889f8437577a413752842da3f0b39"
+      },
+      {
+        "path": "internal/apiform/tag.go",
+        "sha256": "49daa4b0fbe445ede35adab06de34411f58d2265334e4fe6a80b96160a7ad626"
+      },
+      {
+        "path": "internal/apijson/decoder.go",
+        "sha256": "e3b536993f6b23191ed3266a22c5c34869ad951c9b20dfaca90ae541f638ee07"
+      },
+      {
+        "path": "internal/apijson/encoder.go",
+        "sha256": "4a4b762f98f2b9b32efa280a4a3513d6714c2ce687c9995d5dc88d99387d4c67"
+      },
+      {
+        "path": "internal/apijson/field.go",
+        "sha256": "fa95b6ecb0fca81f2b75630c045ae39863170af8cc28a5b263700b3773dc3046"
+      },
+      {
+        "path": "internal/apijson/field_test.go",
+        "sha256": "d720d19f51f808d8b0f4b1b5bc4170eed8a21c74edbd285fefe416c6f9814283"
+      },
+      {
+        "path": "internal/apijson/json_test.go",
+        "sha256": "403c1f1ae164e314e17e968e903119779b7536e63b982dca7234bdf1d15e8d4c"
+      },
+      {
+        "path": "internal/apijson/port.go",
+        "sha256": "561cf95f470032cfcc02b077784a05c97044e2bd4fe88c416a0734a805f32c21"
+      },
+      {
+        "path": "internal/apijson/port_test.go",
+        "sha256": "652f8d7db6cf59a3b51ecbbe47d79e229d45a8c2c57b10cff37e469ca9dc2551"
+      },
+      {
+        "path": "internal/apijson/registry.go",
+        "sha256": "0437fffd95db4c8cc6aa3f78036c1c68b960dd84da18fbef0553aaa01f7482d7"
+      },
+      {
+        "path": "internal/apijson/tag.go",
+        "sha256": "c8a80dda25190e5b2e0a7fde99cc8a07eea211eca992067d4746c448c27ce57a"
+      },
+      {
+        "path": "internal/apiquery/encoder.go",
+        "sha256": "32bfc1db2c53ee5dd84abcfdbd1525f83e0ed9e04da52bdd9e10a19f6f29b7fc"
+      },
+      {
+        "path": "internal/apiquery/query.go",
+        "sha256": "dc6681145e40549e4875b2941a55dad4963c68f5c094949b2170fd669e3b3c3f"
+      },
+      {
+        "path": "internal/apiquery/query_test.go",
+        "sha256": "2485fea397665b5d6967b19a899939ab03055641e83742d42e7202ea58a75d21"
+      },
+      {
+        "path": "internal/apiquery/tag.go",
+        "sha256": "30a0eba31987fcc38f71ee7ae802531e94b5e5bf2a747a4437c2879b366ca57e"
+      },
+      {
+        "path": "internal/param/field.go",
+        "sha256": "70d804e3400eb3d7ad5edccfbf400dec9b9ee379239903044ffcf44911eaba06"
+      },
+      {
+        "path": "internal/requestconfig/requestconfig.go",
+        "sha256": "e012f18d481d2655adb19b0a093e3804a4d7db62cfc6643f19b4da62097d0bf5"
+      },
+      {
+        "path": "internal/testutil/testutil.go",
+        "sha256": "3ea598e0fd721595bc96a22927eb71bd68912d919bfbfeaed88a1167e85bd76c"
+      },
+      {
+        "path": "internal/version.go",
+        "sha256": "53f8ece66093e2d8ae90913f4191ecfe830d9d1f8db11beaa3bf97161a7eb9b3"
+      },
+      {
+        "path": "lib/.keep",
+        "sha256": "c2e36bcfee525e8de325a24e260cf8bc51cce35607fe0db4179711428d2f2deb"
+      },
+      {
+        "path": "option/middleware.go",
+        "sha256": "27e72905f5a5edc1eb834d202d3b8e4da2a5a8d17d097a4c137a602f9fd4728a"
+      },
+      {
+        "path": "option/requestoption.go",
+        "sha256": "c9fef58490a173ba5081c0b54d036a0b51866a96855245c51b1026f7a9fed773"
+      },
+      {
+        "path": "reportproblemwithstop.go",
+        "sha256": "b250853abc7d0af04d0cd75e851cdb9abd53ea02b88a792f4476031a45186300"
+      },
+      {
+        "path": "reportproblemwithstop_test.go",
+        "sha256": "1642ca0371e3ec221ee5dc4dac5385e2776cd6c3acbb8c9623832fac72ddb97a"
+      },
+      {
+        "path": "reportproblemwithtrip.go",
+        "sha256": "d9f326aab43e8fc2f4e01e4a0fa14d28b1797fa6b341567f334e5ece4bd87211"
+      },
+      {
+        "path": "reportproblemwithtrip_test.go",
+        "sha256": "f24b93a70e0e6562b85d4c6f310ce6f8139e0db702b3c4b83927bad854de899b"
+      },
+      {
+        "path": "route.go",
+        "sha256": "aaf397093293034307dee929ef7501d0fb7425441a62f34dcc87c2d58775e70b"
+      },
+      {
+        "path": "route_test.go",
+        "sha256": "486fa7970cc14c60694c5714a4827af5fb1a056a7294d7fffc6e5425c36a9a63"
+      },
+      {
+        "path": "routeidsforagency.go",
+        "sha256": "81449124d7c1d334d6c57b4ed6e2a623afdedcf5888b038095022b3747850b87"
+      },
+      {
+        "path": "routeidsforagency_test.go",
+        "sha256": "97f6f6e30841740977976e06c93e8b640cbd26d68e1d8d045d9f937a687f21ed"
+      },
+      {
+        "path": "routesforagency.go",
+        "sha256": "4d50a7e9bea8684712f93ff9b91190cc3ab61b25bac84b3ddedf296798d7e86d"
+      },
+      {
+        "path": "routesforagency_test.go",
+        "sha256": "44063f87c404740a9ac792bd584446d7bf13bb55b7d828f81ad1bb78cae8a806"
+      },
+      {
+        "path": "routesforlocation.go",
+        "sha256": "f96ed5be57d34420342b5a1db734aa25ca1dee17e2de08ef376a1b38e129afe8"
+      },
+      {
+        "path": "routesforlocation_test.go",
+        "sha256": "6f1bf40f1c405bcaad53cfc6279fc86d085cfd26e493e89e43f514e251c09252"
+      },
+      {
+        "path": "scheduleforroute.go",
+        "sha256": "e9f85fa7fa434acdc1d0b32a3e9eb027c3f0e9944298cf0058a086d9cba2463b"
+      },
+      {
+        "path": "scheduleforroute_test.go",
+        "sha256": "c05827f2fc689cc845a296d910424cf3cd80923cd193d14d47d09e70abc3c769"
+      },
+      {
+        "path": "scheduleforstop.go",
+        "sha256": "620f866b583d7743d3a73fc3481e6100aeee1bdf14862efee65ad49a50587de5"
+      },
+      {
+        "path": "scheduleforstop_test.go",
+        "sha256": "5f6028537283b97da399a27e7d016a864f36f629d6b490c3181e5f6f5060cf6b"
+      },
+      {
+        "path": "scripts/bootstrap",
+        "sha256": "c9874984f1de613bc4005bf4d52db78bc6bd86f1d167b8b41baa99631d88dfe5"
+      },
+      {
+        "path": "scripts/format",
+        "sha256": "35728cb37259dcf5b62bfca3a4df2e6cda353232ebac6591776158db6536c424"
+      },
+      {
+        "path": "scripts/lint",
+        "sha256": "76fcefa0934fcb53c58ea5b4271d4a0e323b41f75b02bc47c321769bf32db503"
+      },
+      {
+        "path": "scripts/mock",
+        "sha256": "0e27ba555d51426cab806f1802a122b1c98de8acd0901ba65e88b1c185babe15"
+      },
+      {
+        "path": "scripts/test",
+        "sha256": "1c08c4e08feaf8702d6b73a851b8731e7ed2651b33fc5bc7cc824bd14400ba27"
+      },
+      {
+        "path": "scripts/utils/upload-artifact.sh",
+        "sha256": "9cf6798c5b8df4998c7b5b19bbf4022041b152d69b5259aeb68977944e583fab"
+      },
+      {
+        "path": "searchforroute.go",
+        "sha256": "3b50736ebe649c5f30148c27dab3b4428367f20ecf2016cf425c64610a394b9e"
+      },
+      {
+        "path": "searchforroute_test.go",
+        "sha256": "200b03516913119bafcf86875dc9d790c0c69ce61bf709c994cfeb1d6de4385d"
+      },
+      {
+        "path": "searchforstop.go",
+        "sha256": "844c639b7917d1d4d525c8888d92c285ad02008284b7d302d130b6a4bcb243ef"
+      },
+      {
+        "path": "searchforstop_test.go",
+        "sha256": "cc149b19dfe8310411d9739bddbe3dbe2b993e7b1fabea9862e949665005ed44"
+      },
+      {
+        "path": "shape.go",
+        "sha256": "0d714f65369b207de70c48d46ba5799b2466c66f410bf22d4fa3dea6705f4772"
+      },
+      {
+        "path": "shape_test.go",
+        "sha256": "e2623c18a8b0770ac6ddce7d83f9bb56c2fda9af211460521dd7512389c4c832"
+      },
+      {
+        "path": "shared/shared.go",
+        "sha256": "ffbc2984007eaa494f04e4a624e8f8c18f8f0324598bbcd96bcb5f18689a170d"
+      },
+      {
+        "path": "stop.go",
+        "sha256": "c513d8119828443bd188e26443e4a573971ac683f7ab9f6e0a678a412ef8901c"
+      },
+      {
+        "path": "stop_test.go",
+        "sha256": "4a2058f5595ad3603762a8edc8db2aebe0c6d6d0551fdf82a58b3048185a907f"
+      },
+      {
+        "path": "stopidsforagency.go",
+        "sha256": "db6058e2b9ba29276848aefad59fddea1364fd9b1d3c4b7e41a7c2752a040a82"
+      },
+      {
+        "path": "stopidsforagency_test.go",
+        "sha256": "656a533fc79d6101ef4117bd1b6149cc61158ade47de0af41c55632214ee9c1a"
+      },
+      {
+        "path": "stopsforagency.go",
+        "sha256": "a218520d7556fa2db3cd0c78ef0a131abd8e9b6c583834e932717b5523b8655a"
+      },
+      {
+        "path": "stopsforagency_test.go",
+        "sha256": "80f3b514c20bfa0d40dc21b48473d0a3724f942da25d86ebfce352b0a572c980"
+      },
+      {
+        "path": "stopsforlocation.go",
+        "sha256": "443172d13e5f3d3bc5b74ee44b79066f18b2452169014b5a427604ecf5dcf351"
+      },
+      {
+        "path": "stopsforlocation_test.go",
+        "sha256": "da988031c24c9bc1daf667cad296b2f0a471f4391101e3db93f308f8548b5fde"
+      },
+      {
+        "path": "stopsforroute.go",
+        "sha256": "a591a107efc5655b65bef4887ceef5267f2c15e99b8c640c75be4f43ccce8bbd"
+      },
+      {
+        "path": "stopsforroute_test.go",
+        "sha256": "8a80992bb1afffa70c667142bc18d401a133f1c766fdf02e40d68baf8faa8e34"
+      },
+      {
+        "path": "trip.go",
+        "sha256": "f2b4bdb991d568eaf0c863158b7c47595cfa795d43362f113aa635e90bff65be"
+      },
+      {
+        "path": "trip_test.go",
+        "sha256": "3b12c370d4beb24c5bb90d14e3740c1d4355351b87e5ee411b726d3a8ed8aeea"
+      },
+      {
+        "path": "tripdetail.go",
+        "sha256": "7edb02087bb00831ba58e87accad1ae211f6a51f468cae51e78d7f9f6431f8b8"
+      },
+      {
+        "path": "tripdetail_test.go",
+        "sha256": "abd87b714d715f26e8daa91868b1d0859c93ae2b82d516d3bbdaa950aacb1f78"
+      },
+      {
+        "path": "tripforvehicle.go",
+        "sha256": "b34c39b0f99231754352bad77c1b3b70403e5beda95a6c6a2109751c396c7de7"
+      },
+      {
+        "path": "tripforvehicle_test.go",
+        "sha256": "45d255824e87754d683cc28e98ce212b4d09fb2c1bd074fd71ceb3cd41bb940e"
+      },
+      {
+        "path": "tripsforlocation.go",
+        "sha256": "0eefc3fa1ac0acab5744dcecd3eba601128670564eb803591048dc8b50fc799f"
+      },
+      {
+        "path": "tripsforlocation_test.go",
+        "sha256": "2937b09c5dd1325104b8b464139fa9254d6a372042f6f09dd030d4ebcf038cf5"
+      },
+      {
+        "path": "tripsforroute.go",
+        "sha256": "0930ea6ef14913cc7e92765237b4312eee7f7e5eac2e71ddac5fc32c515674f4"
+      },
+      {
+        "path": "tripsforroute_test.go",
+        "sha256": "08a4a434450c4e2c73b20eaab6819f75d46d42584aede2b7171c7ad4b27a5771"
+      },
+      {
+        "path": "usage_test.go",
+        "sha256": "c946beb42d218f54ef4d1f35a35473b375c221535394e13cd3dc67dd38a2239b"
+      },
+      {
+        "path": "vehiclesforagency.go",
+        "sha256": "31d533e6a7fd159aca1982fc2a822f289b6545ba6ed06de3235ae9fabc5bd9c8"
+      },
+      {
+        "path": "vehiclesforagency_test.go",
+        "sha256": "5590a35b2ca50d85d1caa846cb142d2617028cf8728877dff9344faaa6a10941"
+      }
+    ]
+  }
+}

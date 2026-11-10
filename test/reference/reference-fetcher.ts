@@ -13,6 +13,7 @@ import type { IPinnedFile } from '../parity/interfaces/i-pinned-file.js';
 import type { IPinnedSource } from '../parity/interfaces/i-pinned-source.js';
 import {
   downloadPinnedEntries,
+  emptyBytes,
   isGitTree,
   rawFileUrl,
   toSha256,
@@ -79,7 +80,8 @@ export function storeCacheFile(cachePath: string, bytes: Uint8Array): void {
  * Fetches one pinned file into the cache unless it is already cached with its SHA-256.
  *
  * @remarks
- * A mismatching download is never written.
+ * A mismatching download is never written. An empty file is never downloaded (the host refuses to serve
+ * one): it is stored when its pinned SHA-256 is the empty file's.
  *
  * @param url - where to download it from.
  * @param pinnedSha256 - the SHA-256 the decoded bytes must have.
@@ -97,7 +99,8 @@ export async function fetchPinnedFile(
   if (existsSync(cachePath) && toSha256(readFileSync(cachePath)) === pinnedSha256) {
     return false;
   }
-  const bytes = await downloadBytes(url, fetchFunction);
+  const bytes =
+    pinnedSha256 === toSha256(emptyBytes) ? emptyBytes : await downloadBytes(url, fetchFunction);
   const sha256 = toSha256(bytes);
   if (sha256 !== pinnedSha256) {
     throw new ReferenceHashMismatchException(url, pinnedSha256, sha256);
@@ -146,12 +149,10 @@ export async function fetchFixture(
   cacheRoot: string,
   fetchFunction: FetchFunction,
 ): Promise<void> {
-  await fetchPinnedFile(
-    fixture.specUrl,
-    fixture.specSha256,
-    join(cacheRoot, fixture.specCacheFile),
-    fetchFunction,
-  );
+  const { specUrl, specSha256, specCacheFile } = fixture;
+  if (specUrl !== undefined && specSha256 !== undefined && specCacheFile !== undefined) {
+    await fetchPinnedFile(specUrl, specSha256, join(cacheRoot, specCacheFile), fetchFunction);
+  }
   await fetchPinnedSource(fixture.tests, cacheRoot, fetchFunction);
 }
 
@@ -196,11 +197,25 @@ function hasString(value: object, key: string): boolean {
 }
 
 /**
+ * Says whether parsed JSON names its spec completely or not at all: a fixture with some of the three
+ * spec fields could not be fetched.
+ *
+ * @param value - the parsed object.
+ * @returns `true` when all three spec fields are strings, or none is.
+ */
+function hasAllOrNoSpecFields(value: object): boolean {
+  const specKeys = ['specUrl', 'specSha256', 'specCacheFile'];
+  const specFieldCount = specKeys.filter((key) => hasString(value, key)).length;
+  return specFieldCount === 0 || specFieldCount === specKeys.length;
+}
+
+/**
  * Says whether parsed JSON is a reference fixture, so a malformed `reference.json` fails by name
  * instead of as a missing property deep in a fetch.
  *
  * @param value - the parsed `reference.json`.
- * @returns `true` when it has the spec fields and a `tests` source with a `files` array.
+ * @returns `true` when it has the spec fields (all three, or none) and a `tests` source with a `files`
+ *   array.
  */
 export function isReferenceFixture(value: unknown): value is IReferenceFixture {
   if (typeof value !== 'object' || value === null || !('tests' in value)) {
@@ -208,7 +223,7 @@ export function isReferenceFixture(value: unknown): value is IReferenceFixture {
   }
   const { tests } = value;
   return (
-    ['specUrl', 'specSha256', 'specCacheFile'].every((key) => hasString(value, key)) &&
+    hasAllOrNoSpecFields(value) &&
     typeof tests === 'object' &&
     tests !== null &&
     'files' in tests &&
