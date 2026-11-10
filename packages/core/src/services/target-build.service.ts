@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { readmeFilePath } from '@stainlex/artefacts';
+import { type IArtefactsModule, readmeFilePath } from '@stainlex/artefacts';
 import {
   type DiagnosticCollector,
   DiagnosticSeverity,
@@ -81,7 +81,8 @@ export class TargetBuildService {
     sources: IBuildSources,
     collector: DiagnosticCollector,
   ): readonly string[] {
-    return this.parts.writers
+    return this.parts.writerArtefacts
+      .map(({ writer }) => writer)
       .filter((writer) => sources.enabledTargets.includes(writer.target))
       .filter((writer) => {
         const { shapes, warnings, unemittedConstants = [] } = writer.inspect(model);
@@ -223,16 +224,17 @@ export class TargetBuildService {
    * Picks the targets to build, in registry order, and resolves each one's output path.
    */
   private selectTargets(inputs: ITargetBuildInputs): readonly ISelectedTarget[] {
-    return this.parts.writers
-      .filter((writer) => inputs.enabledTargets.includes(writer.target))
-      .map((writer) => {
+    return this.parts.writerArtefacts
+      .filter(({ writer }) => inputs.enabledTargets.includes(writer.target))
+      .map((writerArtefacts) => {
+        const { target } = writerArtefacts.writer;
         const targetOutputPath = inputs.targetOutputPaths.find(
-          (candidate) => candidate.target === writer.target,
+          (candidate) => candidate.target === target,
         );
         if (targetOutputPath === undefined) {
-          throw new MissingOutputPathException(writer.target);
+          throw new MissingOutputPathException(target);
         }
-        return { writer, outputPath: targetOutputPath.outputPath };
+        return { ...writerArtefacts, outputPath: targetOutputPath.outputPath };
       });
   }
 
@@ -246,13 +248,13 @@ export class TargetBuildService {
     inputs: ITargetBuildInputs,
     collector: DiagnosticCollector,
   ): Promise<IWrittenTarget | null> {
-    const { writer, outputPath } = selectedTarget;
+    const { writer, outputPath, artefactsModule } = selectedTarget;
     const { outputFileWriterService } = this.parts;
     const sourceFiles = await writer.write(inputs.model, {
       generatorVersion: this.parts.generatorVersion,
     });
-    const mockSpecFile = this.parts.artefactsModule.mockSpecFileService.build(inputs.spec);
-    const artefactFiles = this.buildArtefactFiles(selectedTarget, inputs);
+    const mockSpecFile = artefactsModule.mockSpecFileService.build(inputs.spec);
+    const artefactFiles = this.buildArtefactFiles(artefactsModule, inputs);
     const prepared = await outputFileWriterService.prepare(outputPath, [
       ...sourceFiles,
       ...artefactFiles,
@@ -313,20 +315,19 @@ export class TargetBuildService {
    * organisation files (`CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`) and, when `node_migration`
    * is set, `MIGRATION.md`.
    *
+   * @param artefactsModule - the artefacts built from the target writer's language profile, so
+   *   every target gets them alike, each in its own language.
+   * @param inputs - the SDK model and the config.
    * @remarks
-   * M0 has artefacts for TypeScript only (F34), so any other target gets none. The artefacts read
-   * the SDK model alone: its package name, from `targets.typescript.package_name`, which config
-   * validation requires of an enabled TypeScript target (D21) and the artefacts still guard with
-   * `MissingPackageNameException`. The package files (`package.json` and the rest) are the
-   * writer's own, from its `write`.
+   * The artefacts read the SDK model alone: the package name, from
+   * `targets.<target>.package_name`, which config validation requires of an enabled target (D21)
+   * and the artefacts still guard with `MissingPackageNameException`. The package files
+   * (`package.json` and the rest for TypeScript) are the writer's own, from its `write`.
    */
   private buildArtefactFiles(
-    selectedTarget: ISelectedTarget,
+    artefactsModule: IArtefactsModule,
     inputs: ITargetBuildInputs,
   ): readonly IOutputFile[] {
-    if (selectedTarget.writer.target !== this.parts.typeScriptWriter.target) {
-      return [];
-    }
     const {
       apiMdFileService,
       organisationFilesService,
@@ -334,7 +335,7 @@ export class TargetBuildService {
       migrationFileService,
       readmeFileService,
       statsFileService,
-    } = this.parts.artefactsModule;
+    } = artefactsModule;
     const migrationFile = migrationFileService.build(inputs.model, inputs.config);
     return [
       ...organisationFilesService.build(inputs.model, inputs.config),

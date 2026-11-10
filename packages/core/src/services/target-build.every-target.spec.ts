@@ -1,0 +1,163 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefacts';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import { createMockServerModule } from '@stainlex/mock-server';
+import { SpecPointerService } from '@stainlex/openapi';
+import { ModelNamingService } from '@stainlex/sdk-model';
+import { createTypescriptModule } from '@stainlex/target-typescript';
+import { createWriterKitModule, type ITargetWriter } from '@stainlex/writer-kit';
+import { afterAll, beforeAll, describe, expect, it, type MockInstance, vi } from 'vitest';
+
+import { createStubLanguageProfile } from '../../../writer-kit/src/services/language-profile.spec-support.js';
+import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
+import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
+import { buildAcmeTargetInputs } from './acme-model.spec-support.js';
+import { CheckCommandRunnerService } from './check-command-runner.service.js';
+import { ChildProcessService } from './child-process.service.js';
+import { EnvService } from './env.service.js';
+import { ReadmeBlockCheckService } from './readme-block-check.service.js';
+import { TargetBuildService } from './target-build.service.js';
+import { TargetCheckService } from './target-check.service.js';
+import { ToolchainService } from './toolchain.service.js';
+
+/** A second writer beside TypeScript: one source file, no checks, no README check, no package files. */
+const stubWriter: ITargetWriter = {
+  target: 'stub',
+  reservedTypeNames: [],
+  checkCommands: [],
+  readmeCheckCommand: null,
+  languageProfile: createStubLanguageProfile('stub'),
+  inspect: () => ({ shapes: [], warnings: [] }),
+  write: () => Promise.resolve([{ path: 'client.stub', content: 'stub\n' }]),
+  buildCheckConfigFiles: () => [],
+};
+
+/**
+ * Core builds and checks every target alike (M4 task 319): each writer's README, `api.md` and the
+ * other artefacts come from its own language profile, and its package files from its own `write`.
+ * The checks are spied on, so no toolchain runs.
+ */
+describe('TargetBuildService builds every target alike (M4 task 319)', () => {
+  const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-every-target-'));
+  const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
+  const writers = [typeScriptWriter, stubWriter];
+  const childProcessService = new ChildProcessService(new EnvService(), 1_000);
+  const writerKitModule = createWriterKitModule(writers, { nextFloat: () => 0.5 });
+  const checkCommandRunnerService = new CheckCommandRunnerService(
+    writerKitModule.targetWriterRegistryService,
+    childProcessService,
+    new ToolchainService(new EnvService()),
+    1_000,
+  );
+  const targetCheckService = new TargetCheckService({
+    checkCommandRunnerService,
+    readmeBlockCheckService: new ReadmeBlockCheckService(
+      new ReadmeBlockUnitService(),
+      childProcessService,
+      checkCommandRunnerService,
+      1_000,
+    ),
+    mockServer: createMockServerModule(childProcessService).mockServer,
+  });
+  const targetBuildService = new TargetBuildService({
+    writerArtefacts: writers.map((writer) => ({
+      writer,
+      artefactsModule: createArtefactsModule(writer.languageProfile, new SpecPointerService()),
+    })),
+    outputFileWriterService: writerKitModule.outputFileWriterService,
+    targetCheckService,
+    generatorVersion: '0.0.0-test',
+    specPointerService: new SpecPointerService(),
+  });
+  let check: MockInstance<TargetCheckService['check']>;
+  let outcome: ITargetsOutcome;
+
+  beforeAll(async () => {
+    const acmeInputs = await buildAcmeTargetInputs();
+    const inputs: ITargetBuildInputs = {
+      ...acmeInputs,
+      model: {
+        ...acmeInputs.model,
+        targetPackages: [
+          ...acmeInputs.model.targetPackages,
+          { target: 'stub', packageName: 'acme-stub' },
+        ],
+      },
+      enabledTargets: ['typescript', 'stub'],
+      blockedTargets: [],
+      targetOutputPaths: writers.map(({ target }) => ({
+        target,
+        outputPath: join(temporaryRoot, target),
+      })),
+    };
+    check = vi.spyOn(targetCheckService, 'check').mockResolvedValue(true);
+    outcome = await targetBuildService.buildTargets(
+      inputs,
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
+  });
+
+  afterAll(() => {
+    vi.restoreAllMocks();
+    rmSync(temporaryRoot, { recursive: true, force: true });
+  });
+
+  /** Reads one written file of a target. */
+  function readWritten(target: string, path: string): string {
+    return readFileSync(join(temporaryRoot, target, path), 'utf8');
+  }
+
+  it('writes both targets, in registry order', () => {
+    expect(outcome.error).toBeNull();
+    expect(outcome.writtenTargets.map(({ target }) => target)).toEqual(['typescript', 'stub']);
+  });
+
+  it('gives the stub writer a README naming its own package, an api.md and a .stats.yml', () => {
+    expect(readWritten('stub', 'README.md')).toContain('acme-stub');
+    expect(readWritten('stub', 'README.md')).not.toContain("from 'acme'");
+    expect(existsSync(join(temporaryRoot, 'stub', 'api.md'))).toBe(true);
+    expect(existsSync(join(temporaryRoot, 'stub', '.stats.yml'))).toBe(true);
+    expect(readWritten('stub', 'client.stub')).toBe('stub\n');
+  });
+
+  it('writes no package files for the stub writer: they are each writer’s own, from its write', () => {
+    expect(existsSync(join(temporaryRoot, 'stub', 'package.json'))).toBe(false);
+    expect(existsSync(join(temporaryRoot, 'stub', 'tsconfig.json'))).toBe(false);
+    expect(existsSync(join(temporaryRoot, 'typescript', 'package.json'))).toBe(true);
+    expect(readWritten('typescript', 'README.md')).toContain("from 'acme'");
+  });
+
+  it('checks both targets the same way, each with its own README', () => {
+    expect(check.mock.calls.map(([request]) => request.selectedTarget.writer.target)).toEqual([
+      'typescript',
+      'stub',
+    ]);
+    for (const [request] of check.mock.calls) {
+      expect(request.readmeContent).toBe(
+        readWritten(request.selectedTarget.writer.target, 'README.md'),
+      );
+    }
+  });
+
+  it('asks the stub writer for its check-only configs, and checks no README of a writer that declares no README check', async () => {
+    const [, stubRequest] = check.mock.calls.map(([request]) => request);
+    if (stubRequest === undefined) {
+      throw new Error('the stub target was not checked');
+    }
+    const buildCheckConfigFiles = vi.spyOn(stubWriter, 'buildCheckConfigFiles');
+    const readmeCheck = vi.spyOn(ReadmeBlockCheckService.prototype, 'check');
+    check.mockRestore();
+
+    const passed = await targetCheckService.check(
+      { ...stubRequest, sdkPath: join(temporaryRoot, 'stub') },
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
+
+    expect(passed).toBe(true);
+    expect(buildCheckConfigFiles).toHaveBeenCalledTimes(1);
+    expect(readmeCheck).not.toHaveBeenCalled();
+  });
+});

@@ -86,7 +86,11 @@ export class ReadmeBlockCheckService {
    */
   async check(request: IReadmeBlockCheckRequest, collector: DiagnosticCollector): Promise<void> {
     const { target, workingDirectory, command } = request;
-    const units = this.readmeBlockUnitService.buildUnits(request.model, request.readmeContent);
+    const units = this.readmeBlockUnitService.buildUnits(
+      request.model,
+      request.readmeContent,
+      target,
+    );
     if (units.length === 0) {
       return;
     }

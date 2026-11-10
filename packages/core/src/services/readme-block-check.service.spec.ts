@@ -2,9 +2,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { createArtefactsModule } from '@stainlex/artefacts';
+import { ReadmeBlockUnitService } from '@stainlex/artefacts';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
-import { SpecPointerService } from '@stainlex/openapi';
 import { ModelNamingService } from '@stainlex/sdk-model';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
@@ -77,8 +76,7 @@ describe('ReadmeBlockCheckService (F34, Gate TS-6, OD-61)', () => {
     1_000,
   );
   const service = new ReadmeBlockCheckService(
-    createArtefactsModule(typeScriptWriter.languageProfile, new SpecPointerService())
-      .readmeBlockUnitService,
+    new ReadmeBlockUnitService(),
     childProcessService,
     checkCommandRunnerService,
     1_000,

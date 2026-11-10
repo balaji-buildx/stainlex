@@ -1,7 +1,7 @@
 import { type FSWatcher, readFileSync, type Stats, statSync, watch } from 'node:fs';
 import { availableParallelism } from 'node:os';
 
-import { createArtefactsModule } from '@stainlex/artefacts';
+import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefacts';
 import { createConfigModule, type IConfigModule, stainlessConfigSchema } from '@stainlex/config';
 import { createConformanceModule, defaultConformanceDirectories } from '@stainlex/conformance';
 import { createDiagnosticsModule, type IDiagnosticsModule } from '@stainlex/diagnostics';
@@ -90,9 +90,8 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     checkCommandTimeoutMs,
   );
   const targetBuildService = createTargetBuildService(
+    writers,
     {
-      writers,
-      typeScriptWriter: typescriptModule.typeScriptWriter,
       generatorVersion: version,
       specPointerService: openapiModule.specPointerService,
     },
@@ -132,7 +131,9 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
 /**
  * Wires the target builds: the writers, the artefacts, the output writer and the target checks.
  *
- * @param targetParts - the writers, the version and the spec pointer service.
+ * @param writers - the registered writers, in registry order. Each gets the artefacts built from
+ *   its own language profile, so every target's README and `api.md` are written alike.
+ * @param targetParts - the version and the spec pointer service.
  * @param writerKitModule - the output file writer.
  * @param checkWiring - the check runner and the child-process service: every check command, the
  *   README block check's compiler and the mock server run through the one child-process service,
@@ -140,26 +141,26 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
  * @returns the target build service.
  */
 function createTargetBuildService(
-  targetParts: Pick<
-    ITargetBuildParts,
-    'writers' | 'typeScriptWriter' | 'generatorVersion' | 'specPointerService'
-  >,
+  writers: readonly ITargetWriter[],
+  targetParts: Pick<ITargetBuildParts, 'generatorVersion' | 'specPointerService'>,
   writerKitModule: IWriterKitModule,
   checkWiring: ITargetCheckWiring,
 ): TargetBuildService {
-  const artefactsModule = createArtefactsModule(
-    targetParts.typeScriptWriter.languageProfile,
-    targetParts.specPointerService,
-  );
   const { checkCommandRunnerService, childProcessService } = checkWiring;
   return new TargetBuildService({
     ...targetParts,
-    artefactsModule,
+    writerArtefacts: writers.map((writer) => ({
+      writer,
+      artefactsModule: createArtefactsModule(
+        writer.languageProfile,
+        targetParts.specPointerService,
+      ),
+    })),
     outputFileWriterService: writerKitModule.outputFileWriterService,
     targetCheckService: new TargetCheckService({
       checkCommandRunnerService,
       readmeBlockCheckService: new ReadmeBlockCheckService(
-        artefactsModule.readmeBlockUnitService,
+        new ReadmeBlockUnitService(),
         childProcessService,
         checkCommandRunnerService,
         checkCommandTimeoutMs,

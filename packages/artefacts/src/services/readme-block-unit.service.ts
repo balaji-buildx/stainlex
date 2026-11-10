@@ -1,9 +1,5 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
-import {
-  type ILanguageProfile,
-  readmeUnitDirectory,
-  requirePackageName,
-} from '@stainlex/writer-kit';
+import { readmeUnitDirectory, requirePackageName } from '@stainlex/writer-kit';
 
 import { closingFence, typeScriptFence } from '../constants/readme-fence.constant.js';
 import type { IReadmeBlockUnit } from '../interfaces/i-readme-block-unit.js';
@@ -30,12 +26,6 @@ const moduleMarker = 'export {};';
  *   `declare const <client>: <Class>;` when the block does not create the client itself.
  */
 export class ReadmeBlockUnitService {
-  /**
-   * @param languageProfile - the writer's profile, whose target names the package the preamble
-   *   imports.
-   */
-  constructor(private readonly languageProfile: ILanguageProfile) {}
-
   /**
    * Finds every TypeScript block of a README, in order.
    *
@@ -74,11 +64,12 @@ export class ReadmeBlockUnitService {
    *
    * @param model - the SDK model: the client's class and variable names, and the package name.
    * @param readme - the README's text, LF only.
+   * @param target - the target the README belongs to, whose package the preamble imports.
    * @returns the units, in block order, at `readme/<n>.ts`.
-   * @throws MissingPackageNameException when the model names no package for the profile's target.
+   * @throws MissingPackageNameException when the model names no package for the target.
    */
-  buildUnits(model: ISdkModel, readme: string): readonly IReadmeBlockUnit[] {
-    const packageName = requirePackageName(model, this.languageProfile.target);
+  buildUnits(model: ISdkModel, readme: string, target: string): readonly IReadmeBlockUnit[] {
+    const packageName = requirePackageName(model, target);
     const { className } = model.client;
     const variable = model.readme.clientVariableName;
     return this.extractBlocks(readme).map((block) => {
