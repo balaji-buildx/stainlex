@@ -1253,6 +1253,34 @@ key still applies to every other method, so the run is not failed, which an Erro
 D49's; the Warning severity is stainlex's own choice and awaits the user's confirmation
 ([F10](f10-client-and-environments.md) note of the same date).
 
+**Note, 2026-11-10 (M3 task 231, D86: the machine-applicable patch).** The gap named in the M1a status
+below is built, minimally. Stainlex-only (Beyond Stainless): Stainless documents no patch format (it
+names only the language server's quick fixes, [raw 03 §1](../99-method/raw/03-platform-and-workflow.md)),
+so the shape is stainlex's own and is never claimed as parity. Names are provisional, pending the
+user's confirmation.
+- **Shape.** Beside `fix` (unchanged, the human text), a diagnostic carries `patch`: `null`, or
+  `{ operations }`, each operation `{ kind, keyPath, value }`. `kind` is `set` (write `value`, adding
+  the key when absent) or `remove` (delete the key); `keyPath` uses the config location's key-path
+  syntax; `value` is the empty mapping `{}` for a `set` and `null` for a `remove`, the only values any
+  fix writes so far. A patch edits the file of the diagnostic's config location, so only a diagnostic
+  with one carries a patch. Every operation is idempotent. In `--format json` the key is always printed
+  and is additive within result schema v1 ([F42](f42-stainlex-cli.md) note of the same date).
+- **Filled only where the edit is mechanical.** Two codes so far: `Config/DefaultApplied` (`set` the
+  section to `{}`) and `Config/FatalNotSuppressible` (`remove` the `diagnostics.ignored` entry). Every
+  other code prints `"patch": null`. Renames and moves (`Config/Deprecated`, `Migration/DeprecatedTarget`,
+  a single-candidate `Did you mean X?`) and spec-file edits need an operation beyond `set` and `remove`,
+  and are left for later.
+- **Applying.** Nothing in a run applies a patch, and there is no `--fix` flag; the language server
+  ([F44](f44-language-server.md), phase 3) and the tests apply one through the config package, which
+  edits through the `yaml` document model so comments and key order survive. The printer still
+  normalises some formatting away from the edit (a multi-line flow mapping is joined onto one line,
+  a flow sequence gains inner spaces, some blank lines between sections go): 11 of the repository's 94
+  config files are affected this way; the rest round-trip byte for byte.
+- **Acceptance 6** (proposed). For each code that carries a patch, applying it to the config and
+  linting again removes exactly that finding and leaves every other diagnostic and every other line of
+  the config unchanged: `f4-acceptance-6` in `packages/core/src/fix-patch.acceptance.spec.ts`. With it,
+  every F4 criterion passes and the row is ready to flip to `built` at the M3 close.
+
 **M1a status** (2026-11-02, `in-progress`). Every acceptance criterion passes as a test named
 `f4-acceptance-N`: config plan task 5 built the ignore rules (the three `location` forms, stale-ignore
 Notes, refusing to ignore a Fatal), and task 1 the catalogue generated from this page. F4 stays
@@ -8164,6 +8192,12 @@ longer answers "lands in phase N".
   (`conformance-result.schema.ts`), each without its own `$schema` and `title`. Every build and lint
   result that validated before still validates, so the result schema stays at version `1`. The form is
   UNCONFIRMED: the plan says only that the conformance schema is registered for `schema --result`.
+
+**Note, 2026-11-10 (M3 task 231, D86).** Each diagnostic in a `--format json` result gains a seventh key,
+`patch`, after `fix`: `null`, or [F4](f04-diagnostics.md)'s machine-applicable patch
+`{ operations: [{ kind, keyPath, value }] }`. The key is always printed, but the result schema lists it as
+optional, so a v1 result printed before it existed still validates and the schema stays at version `1`.
+The diagnostic keys row in the table above is read with this key added. Stainlex-only (Beyond Stainless).
 
 ---
 

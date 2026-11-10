@@ -245,6 +245,12 @@ longer answers "lands in phase N".
   result that validated before still validates, so the result schema stays at version `1`. The form is
   UNCONFIRMED: the plan says only that the conformance schema is registered for `schema --result`.
 
+**Note, 2026-11-10 (M3 task 231, D86).** Each diagnostic in a `--format json` result gains a seventh key,
+`patch`, after `fix`: `null`, or [F4](f04-diagnostics.md)'s machine-applicable patch
+`{ operations: [{ kind, keyPath, value }] }`. The key is always printed, but the result schema lists it as
+optional, so a v1 result printed before it existed still validates and the schema stays at version `1`.
+The diagnostic keys row in the table above is read with this key added. Stainlex-only (Beyond Stainless).
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F2](f02-config-file.md), [F3](f03-editions.md),
