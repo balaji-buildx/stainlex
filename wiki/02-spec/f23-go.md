@@ -119,6 +119,61 @@ It is one of the three v1 SDK targets ([D3](../06-decisions/decision-log.md)), a
 5. Setting `module_path` and `go_module_path_override` to different values fails with an Error naming
    both keys.
 
+## Update, 2026-11-10: settled from the observed output
+
+Source: the observed Go SDKs (A anthropic-sdk-go `80df704`, H hypeman-go `8dd4897`, K knock-go `4b86a0d`, O OneBusAway
+go-sdk `f279718`), as recorded in [Go output observed](../03-stainless-reference/go-output-observed-v1.md), retrieved 2026-11-10. Only bannered files
+(`internal/requestconfig`, `client.go`, `option/`), `go.mod` and `.stats.yml` are cited, plus the README where named.
+The v1 fixed runtime is **not** used: K and O are different generator vintages, and only `internal/param` is shown
+identical, so the rest of it is not admissible yet ([design §3.4](../07-implementation/phase-2/m4-design-v1.md)).
+The text above is left as written; this section supersedes it where they differ.
+
+**Settled**
+- **v1 and v2 are told apart by shape only.** No `.stats.yml` or README in any of the four carries an edition or
+  version key, and the `X-Stainless-*` headers are identical across editions (`go-output-observed-v1`, "What decides
+  v1 against v2"). The tell is the shape: v1 is `param.Field[T]` from `internal/param` with no `packages/param`, and
+  v2 is `param.Opt[T]` from `packages/param` and `packages/respjson`. The `/vN` suffix does not predict it (next
+  item). The mapping from `options.enable_v2` and `options.code_style` to a shape is still not observed.
+- **No default timeout.** The README says requests do not time out and points callers at a context
+  (`K README.md:226-228@4b86a0d`). `option.WithRequestTimeout` applies per attempt and only when earlier than the
+  context deadline. The `X-Stainless-Timeout` header is deleted when no timeout is set.
+- **Retry values.** `MaxRetries` defaults to 2 (`K internal/requestconfig/requestconfig.go:162@4b86a0d`). A request
+  is not retried when its body cannot be replayed. It is retried on a transport error, on `x-should-retry` true, and
+  on 408, 409, 429 and 5xx, and `x-should-retry` false stops it
+  (`A internal/requestconfig/requestconfig.go:247-270@80df704`). The delay is `Retry-After-Ms`, then `Retry-After`
+  (seconds or an HTTP date), else `0.5 s * 2^n` capped at 8 s, minus a random jitter of up to a quarter
+  (`A requestconfig.go:364-376@80df704`). `WithMaxRetries` panics below zero. The `Retry-After` cap is by vintage:
+  K honours a value only in 0 to below one minute with `time.Sleep` (`K requestconfig.go:363@4b86a0d`), and O honours
+  any value floored at 0 with a context-aware sleep and the body closed first
+  (`O requestconfig.go:369-370@f279718`). A parity fixture pins the vintage it came from.
+- **Module path.** None of the four has a `/vN` suffix, including A at v1.31.0, which is already the v2 surface
+  (`A go.mod:1@80df704`; its changelog puts "migrate to v2" at 0.2.0-beta.1, `A CHANGELOG.md:727@80df704`). All four
+  are `github.com/<org>/<repo>`. The docs' rule that `/vN` is appended from major version 2 is neither confirmed nor
+  contradicted: no observed SDK is at v2.x. The rule above stays as the documented behaviour, labelled UNCONFIRMED
+  by observation.
+- **`go` directive per fixture.** K 1.21, O 1.22, A 1.23.0 with a `toolchain` line, H 1.24.0 (`go.mod` in each; page
+  "Module and dependencies"). The values follow generator vintage or the SDK's own setting, so there is no single
+  observed default. The "`1.22` for a new SDK" above is kept only as the stainlex choice, and the Stainless default
+  stays UNCONFIRMED. A migrated SDK keeps the version it declares.
+- **Query format is set per SDK, not by one default.** `apiquery.QuerySettings{ArrayFormat, NestedFormat}` is set on
+  each params struct. Counts and values: K brackets and brackets (33 uses), O repeat and brackets (17), A comma and
+  brackets (7), H comma and brackets (12) (`internal/apiquery/encoder.go:204-310@4b86a0d`). The observed page calls
+  this spec-driven. Stainlex therefore takes the format from its inputs and has no fixed Go default. Whether the
+  input is the `stainless.yml` or the OpenAPI `style` and `explode` is not distinguishable here and stays
+  UNCONFIRMED.
+
+**Still UNCONFIRMED**
+1. The `enable_v2` and `code_style` to shape mapping (no config is in the evidence).
+2. The Stainless default `go` directive for a new SDK, and what `go.2026-2-3` and `go.2026-03-10` change.
+3. Whether `/vN` is appended at major version 2 (no v2.x module observed).
+4. The newer template's 10-minute `ResponseHeaderTimeout` on a cloned default transport
+   (`H default_http_client.go:7-30@8dd4897`, also in O). It is a bannerless file in a v2 and a v1 SDK, so its
+   admissibility is not shown. It does not change "no default request timeout".
+5. The v1 fixed runtime shape (`field.go`, `apijson`, `apiquery`, `apiform`, `testutil`): not identical across K and
+   O, so no shape item is settled from a single SDK.
+6. The v1 streaming shape (K and O have none), `remove_params_suffix` in Go, path-parameter escaping, and the
+   pagination type naming rule.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),

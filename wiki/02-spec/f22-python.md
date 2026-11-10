@@ -125,6 +125,63 @@ reads openai-python (surface only, provenance rule applied). It settles part of 
   library in a feature-named extra. No evidence for reconnect behaviour or for a path-parameter WebSocket.
 - **Environments.** No evidence for named environments in any of four Python references. The `environment="sandbox"`
   argument in the table above rests on the config docs alone.
+## Update, 2026-11-10: settled from the observed output
+
+Source: the observed Python SDKs (A anthropic-sdk-python `40155da`, I isaacus-python `12b6674`, O OneBusAway
+python-sdk `b90fe1f`), as recorded in [part 1](../03-stainless-reference/python-output-observed-v1.md) and [part 2](../03-stainless-reference/python-output-observed-v1-2.md), retrieved 2026-11-10. A bannered file
+counts directly. A bannerless runtime file counts only where I and O agree
+([design §3.4](../07-implementation/phase-2/m4-design-v1.md), controller note of 2026-11-10). The text above is
+left as written; this section supersedes it where they differ.
+
+**Settled**
+- **Streaming is `stream=True` overloads, not separate methods.** One method carries three `@overload` signatures
+  (`stream: Literal[False] | Omit` returning the model, `Literal[True]` returning `Stream[...]`, `bool` returning the
+  union) and one implementation, in the sync class and again in the async class, with `AsyncStream` on the async side
+  ([part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 7, `A resources/completions.py:48,154,260,366@40155da`; bannered). The params file splits into
+  a base type, `...NonStreaming`, `...Streaming` and their union (`A types/completion_create_params.py:26-136@40155da`).
+  The runtime tail of the [F14](f14-streaming-and-websockets.md) row above, "separate streaming methods where the
+  endpoint always streams", is withdrawn. A's `messages.stream()` helper is hand-written
+  (`A resources/messages/messages.py:1031@40155da`, over tier-3 `lib/`), so it is not generated shape.
+  [targets/python.md](../03-stainless-reference/targets/python.md) is corrected to match.
+- **`python_version_range` default.** `requires-python` is `>= 3.9` in all three SDKs, with classifiers 3.9 to 3.14
+  ([part 1](../03-stainless-reference/python-output-observed-v1.md), topic 2, `A pyproject.toml@40155da`, same in I and O). The stainlex default for a new SDK is
+  `>=3.9`. Whether Stainless documents this as the option's default stays UNCONFIRMED (no pinned config shows the
+  key unset).
+- **Retry values.** Defaults are 2 retries, a 0.5 s first delay and an 8 s cap
+  (`A _constants.py:10,13-14@40155da`, equal in I; bannered). The delay is `min(0.5 * 2**n, 8.0)` times
+  `1 - 0.25 * random()`, so jitter only shortens it. `retry-after-ms` is read first, then `retry-after` (seconds or
+  an HTTP date), and a value above 0 and up to 60 s is used as is. A request retries on a timeout, a transport error,
+  `x-should-retry`, 408, 409, 429 and 5xx. The loop is `max_retries + 1` attempts. I and O have the same logic
+  (`I _base_client.py:725,767,771,984@12b6674`, `O _base_client.py:729,771,775,988@b90fe1f`), so this passes the
+  I-and-O test ([part 1](../03-stainless-reference/python-output-observed-v1.md), topic 4). It agrees with [F12](f12-retries-timeouts-idempotency.md).
+- **Timeout values.** Stock default is 60 s with a 5 s connect timeout, and a pool of 100 connections with 20 kept
+  alive (`I _constants.py:6-11@12b6674`; bannered). A's 600 s, 1000 and 100 are customer-tuned
+  (`A _constants.py:8-11@40155da`). The README text reads the constant.
+- **Idempotency header: generated, never sent.** A key `stainless-python-retry-<uuid>` is generated once per non-GET
+  request, and it is sent only when `_idempotency_header` is set. That attribute is `None` in all three SDKs
+  (`A _base_client.py:396,456,839@40155da`, `I _base_client.py:391@12b6674`). So no stock SDK sends an idempotency
+  header. How the header name is configured stays UNCONFIRMED.
+- **Query default.** The runtime `Querystring` defaults to `array_format="repeat"` and `nested_format="brackets"`
+  (`A _qs.py:23-31@40155da`; [part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 11). This contradicts the docs' comma default. An API can override
+  it in the client: A emits `comma` (`A _client.py:152-153@40155da`; bannered), and O's mock script uses `repeat`
+  (`O scripts/mock:35@b90fe1f`). `indices` is implemented in A and O and raises `NotImplementedError` in I
+  (`I _qs.py:103-104@12b6674`), so it is a newer-vintage feature and stainlex implements it.
+
+**Checked and unchanged: the Rye or uv edition rule.** The rule above is Rye under `python.2025-10-08` and uv from
+`python.2025-11-20`. No fixture names an edition: `.stats.yml` carries no edition key in A and I and only the endpoint
+count in O ([part 1](../03-stainless-reference/python-output-observed-v1.md), drift row 8), and the configs are not in the evidence. The observations do not contradict
+the rule. I and O (Feb and Aug 2026) use Rye and A uses uv (switched at 0.52.2, `A CHANGELOG.md:829@40155da`). This is
+consistent with "no edition and no `use_uv` gives Rye", provided A's config sets an edition or `use_uv`, which is
+unknown. The rule is therefore not corrected and not confirmed by a fixture.
+
+**Still UNCONFIRMED**
+1. What a fixture's config sets for edition or `use_uv`. Needs the isaacus config (pinned, task 303) read against I's
+   Rye output.
+2. Whether `python_version_range` `>=3.9` is the documented default or only the value those three configs chose.
+3. How the idempotency header name is configured.
+4. Webhooks, WebSockets and generated `environments`: no observed SDK has any ([part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 10).
+5. Offset and limit pagination classes, and what triggers the JSONL decoder (A only).
+6. What config decides the `Resource` class-name suffix (I and O have it, A does not).
 
 ---
 

@@ -5874,6 +5874,63 @@ reads openai-python (surface only, provenance rule applied). It settles part of 
   library in a feature-named extra. No evidence for reconnect behaviour or for a path-parameter WebSocket.
 - **Environments.** No evidence for named environments in any of four Python references. The `environment="sandbox"`
   argument in the table above rests on the config docs alone.
+### Update, 2026-11-10: settled from the observed output
+
+Source: the observed Python SDKs (A anthropic-sdk-python `40155da`, I isaacus-python `12b6674`, O OneBusAway
+python-sdk `b90fe1f`), as recorded in [part 1](../03-stainless-reference/python-output-observed-v1.md) and [part 2](../03-stainless-reference/python-output-observed-v1-2.md), retrieved 2026-11-10. A bannered file
+counts directly. A bannerless runtime file counts only where I and O agree
+([design §3.4](../07-implementation/phase-2/m4-design-v1.md), controller note of 2026-11-10). The text above is
+left as written; this section supersedes it where they differ.
+
+**Settled**
+- **Streaming is `stream=True` overloads, not separate methods.** One method carries three `@overload` signatures
+  (`stream: Literal[False] | Omit` returning the model, `Literal[True]` returning `Stream[...]`, `bool` returning the
+  union) and one implementation, in the sync class and again in the async class, with `AsyncStream` on the async side
+  ([part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 7, `A resources/completions.py:48,154,260,366@40155da`; bannered). The params file splits into
+  a base type, `...NonStreaming`, `...Streaming` and their union (`A types/completion_create_params.py:26-136@40155da`).
+  The runtime tail of the [F14](f14-streaming-and-websockets.md) row above, "separate streaming methods where the
+  endpoint always streams", is withdrawn. A's `messages.stream()` helper is hand-written
+  (`A resources/messages/messages.py:1031@40155da`, over tier-3 `lib/`), so it is not generated shape.
+  [targets/python.md](../03-stainless-reference/targets/python.md) is corrected to match.
+- **`python_version_range` default.** `requires-python` is `>= 3.9` in all three SDKs, with classifiers 3.9 to 3.14
+  ([part 1](../03-stainless-reference/python-output-observed-v1.md), topic 2, `A pyproject.toml@40155da`, same in I and O). The stainlex default for a new SDK is
+  `>=3.9`. Whether Stainless documents this as the option's default stays UNCONFIRMED (no pinned config shows the
+  key unset).
+- **Retry values.** Defaults are 2 retries, a 0.5 s first delay and an 8 s cap
+  (`A _constants.py:10,13-14@40155da`, equal in I; bannered). The delay is `min(0.5 * 2**n, 8.0)` times
+  `1 - 0.25 * random()`, so jitter only shortens it. `retry-after-ms` is read first, then `retry-after` (seconds or
+  an HTTP date), and a value above 0 and up to 60 s is used as is. A request retries on a timeout, a transport error,
+  `x-should-retry`, 408, 409, 429 and 5xx. The loop is `max_retries + 1` attempts. I and O have the same logic
+  (`I _base_client.py:725,767,771,984@12b6674`, `O _base_client.py:729,771,775,988@b90fe1f`), so this passes the
+  I-and-O test ([part 1](../03-stainless-reference/python-output-observed-v1.md), topic 4). It agrees with [F12](f12-retries-timeouts-idempotency.md).
+- **Timeout values.** Stock default is 60 s with a 5 s connect timeout, and a pool of 100 connections with 20 kept
+  alive (`I _constants.py:6-11@12b6674`; bannered). A's 600 s, 1000 and 100 are customer-tuned
+  (`A _constants.py:8-11@40155da`). The README text reads the constant.
+- **Idempotency header: generated, never sent.** A key `stainless-python-retry-<uuid>` is generated once per non-GET
+  request, and it is sent only when `_idempotency_header` is set. That attribute is `None` in all three SDKs
+  (`A _base_client.py:396,456,839@40155da`, `I _base_client.py:391@12b6674`). So no stock SDK sends an idempotency
+  header. How the header name is configured stays UNCONFIRMED.
+- **Query default.** The runtime `Querystring` defaults to `array_format="repeat"` and `nested_format="brackets"`
+  (`A _qs.py:23-31@40155da`; [part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 11). This contradicts the docs' comma default. An API can override
+  it in the client: A emits `comma` (`A _client.py:152-153@40155da`; bannered), and O's mock script uses `repeat`
+  (`O scripts/mock:35@b90fe1f`). `indices` is implemented in A and O and raises `NotImplementedError` in I
+  (`I _qs.py:103-104@12b6674`), so it is a newer-vintage feature and stainlex implements it.
+
+**Checked and unchanged: the Rye or uv edition rule.** The rule above is Rye under `python.2025-10-08` and uv from
+`python.2025-11-20`. No fixture names an edition: `.stats.yml` carries no edition key in A and I and only the endpoint
+count in O ([part 1](../03-stainless-reference/python-output-observed-v1.md), drift row 8), and the configs are not in the evidence. The observations do not contradict
+the rule. I and O (Feb and Aug 2026) use Rye and A uses uv (switched at 0.52.2, `A CHANGELOG.md:829@40155da`). This is
+consistent with "no edition and no `use_uv` gives Rye", provided A's config sets an edition or `use_uv`, which is
+unknown. The rule is therefore not corrected and not confirmed by a fixture.
+
+**Still UNCONFIRMED**
+1. What a fixture's config sets for edition or `use_uv`. Needs the isaacus config (pinned, task 303) read against I's
+   Rye output.
+2. Whether `python_version_range` `>=3.9` is the documented default or only the value those three configs chose.
+3. How the idempotency header name is configured.
+4. Webhooks, WebSockets and generated `environments`: no observed SDK has any ([part 2](../03-stainless-reference/python-output-observed-v1-2.md), topic 10).
+5. Offset and limit pagination classes, and what triggers the JSONL decoder (A only).
+6. What config decides the `Resource` class-name suffix (I and O have it, A does not).
 
 ---
 
@@ -5997,6 +6054,61 @@ It is one of the three v1 SDK targets ([D3](../06-decisions/decision-log.md)), a
 4. `go vet ./...` and `go build ./...` succeed with no warnings.
 5. Setting `module_path` and `go_module_path_override` to different values fails with an Error naming
    both keys.
+
+### Update, 2026-11-10: settled from the observed output
+
+Source: the observed Go SDKs (A anthropic-sdk-go `80df704`, H hypeman-go `8dd4897`, K knock-go `4b86a0d`, O OneBusAway
+go-sdk `f279718`), as recorded in [Go output observed](../03-stainless-reference/go-output-observed-v1.md), retrieved 2026-11-10. Only bannered files
+(`internal/requestconfig`, `client.go`, `option/`), `go.mod` and `.stats.yml` are cited, plus the README where named.
+The v1 fixed runtime is **not** used: K and O are different generator vintages, and only `internal/param` is shown
+identical, so the rest of it is not admissible yet ([design §3.4](../07-implementation/phase-2/m4-design-v1.md)).
+The text above is left as written; this section supersedes it where they differ.
+
+**Settled**
+- **v1 and v2 are told apart by shape only.** No `.stats.yml` or README in any of the four carries an edition or
+  version key, and the `X-Stainless-*` headers are identical across editions (`go-output-observed-v1`, "What decides
+  v1 against v2"). The tell is the shape: v1 is `param.Field[T]` from `internal/param` with no `packages/param`, and
+  v2 is `param.Opt[T]` from `packages/param` and `packages/respjson`. The `/vN` suffix does not predict it (next
+  item). The mapping from `options.enable_v2` and `options.code_style` to a shape is still not observed.
+- **No default timeout.** The README says requests do not time out and points callers at a context
+  (`K README.md:226-228@4b86a0d`). `option.WithRequestTimeout` applies per attempt and only when earlier than the
+  context deadline. The `X-Stainless-Timeout` header is deleted when no timeout is set.
+- **Retry values.** `MaxRetries` defaults to 2 (`K internal/requestconfig/requestconfig.go:162@4b86a0d`). A request
+  is not retried when its body cannot be replayed. It is retried on a transport error, on `x-should-retry` true, and
+  on 408, 409, 429 and 5xx, and `x-should-retry` false stops it
+  (`A internal/requestconfig/requestconfig.go:247-270@80df704`). The delay is `Retry-After-Ms`, then `Retry-After`
+  (seconds or an HTTP date), else `0.5 s * 2^n` capped at 8 s, minus a random jitter of up to a quarter
+  (`A requestconfig.go:364-376@80df704`). `WithMaxRetries` panics below zero. The `Retry-After` cap is by vintage:
+  K honours a value only in 0 to below one minute with `time.Sleep` (`K requestconfig.go:363@4b86a0d`), and O honours
+  any value floored at 0 with a context-aware sleep and the body closed first
+  (`O requestconfig.go:369-370@f279718`). A parity fixture pins the vintage it came from.
+- **Module path.** None of the four has a `/vN` suffix, including A at v1.31.0, which is already the v2 surface
+  (`A go.mod:1@80df704`; its changelog puts "migrate to v2" at 0.2.0-beta.1, `A CHANGELOG.md:727@80df704`). All four
+  are `github.com/<org>/<repo>`. The docs' rule that `/vN` is appended from major version 2 is neither confirmed nor
+  contradicted: no observed SDK is at v2.x. The rule above stays as the documented behaviour, labelled UNCONFIRMED
+  by observation.
+- **`go` directive per fixture.** K 1.21, O 1.22, A 1.23.0 with a `toolchain` line, H 1.24.0 (`go.mod` in each; page
+  "Module and dependencies"). The values follow generator vintage or the SDK's own setting, so there is no single
+  observed default. The "`1.22` for a new SDK" above is kept only as the stainlex choice, and the Stainless default
+  stays UNCONFIRMED. A migrated SDK keeps the version it declares.
+- **Query format is set per SDK, not by one default.** `apiquery.QuerySettings{ArrayFormat, NestedFormat}` is set on
+  each params struct. Counts and values: K brackets and brackets (33 uses), O repeat and brackets (17), A comma and
+  brackets (7), H comma and brackets (12) (`internal/apiquery/encoder.go:204-310@4b86a0d`). The observed page calls
+  this spec-driven. Stainlex therefore takes the format from its inputs and has no fixed Go default. Whether the
+  input is the `stainless.yml` or the OpenAPI `style` and `explode` is not distinguishable here and stays
+  UNCONFIRMED.
+
+**Still UNCONFIRMED**
+1. The `enable_v2` and `code_style` to shape mapping (no config is in the evidence).
+2. The Stainless default `go` directive for a new SDK, and what `go.2026-2-3` and `go.2026-03-10` change.
+3. Whether `/vN` is appended at major version 2 (no v2.x module observed).
+4. The newer template's 10-minute `ResponseHeaderTimeout` on a cloned default transport
+   (`H default_http_client.go:7-30@8dd4897`, also in O). It is a bannerless file in a v2 and a v1 SDK, so its
+   admissibility is not shown. It does not change "no default request timeout".
+5. The v1 fixed runtime shape (`field.go`, `apijson`, `apiquery`, `apiform`, `testutil`): not identical across K and
+   O, so no shape item is settled from a single SDK.
+6. The v1 streaming shape (K and O have none), `remove_params_suffix` in Go, path-parameter escaping, and the
+   pagination type naming rule.
 
 ---
 

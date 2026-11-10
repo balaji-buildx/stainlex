@@ -5406,8 +5406,11 @@ Archive copies are at `https://web.archive.org/web/2026*/<url>`.
   `httpx.Timeout`; per-call overrides via `with_options()` [LP].
 - **Pagination.** List methods auto-iterate; manual control through `has_next_page()`,
   `next_page_info()`, `get_next_page()` [LP].
-- **Streaming.** Separate streaming methods (not a `stream=True` overload alone): the docs show a
-  `.stream(...)` context manager for sync and async iteration [S], [raw 02].
+- **Streaming.** `stream=True` on the same method, as three `@overload` signatures plus one implementation, in
+  both the sync and the async class; the docs show a `.stream(...)` context manager for sync and async iteration
+  [S], [raw 02]. Corrected 2026-11-10: this page said "separate streaming methods". The generated code is
+  overloads, and the `.stream()` helper seen in anthropic-sdk-python is hand-written
+  ([Python output observed, part 2](../python-output-observed-v1-2.md), topic 7).
 - **WebSockets** (early access, TypeScript and Python only): `connect()` returns a sync or async context
   manager supporting pull iteration or `@connection.on(...)` handlers with `dispatch_events()`; with
   `event_name_separator` set, nested helpers such as `connection.room.send_message(...)` are generated.
