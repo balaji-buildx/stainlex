@@ -9,6 +9,9 @@ export const pinFile: string;
 /** Writes the `go.mod` of the scratch module that requires every pin. */
 export function renderScratchGoMod(pins: readonly string[]): string;
 
+/** Lists the distinct `module@version` entries of `go mod graph` output. */
+export function parseModuleGraph(graphText: string): string[];
+
 /** Plans the seed without running it. */
 export function planGoSeed(repositoryRoot: string): IGoSeedPlan;
 

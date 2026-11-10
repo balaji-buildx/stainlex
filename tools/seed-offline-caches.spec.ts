@@ -6,13 +6,16 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { computeCacheKey, markSeeded, parsePins, requireSeeded } from './lib/seed-cache.mjs';
 import {
+  parseModuleGraph,
   planGoSeed,
   renderScratchGoMod,
   requireGoModuleCache,
   seedCommand as goSeedCommand,
 } from './seed-go-modules.mjs';
 import {
+  computePythonCacheKey,
   planPythonSeed,
+  renderInstallRequirements,
   requirePythonWheelhouse,
   seedCommand as pythonSeedCommand,
 } from './seed-python-wheelhouse.mjs';
@@ -33,24 +36,54 @@ describe('parsePins and computeCacheKey', () => {
 });
 
 describe('planPythonSeed', () => {
-  const plan = planPythonSeed(repositoryRoot);
+  const scratch = join(repositoryRoot, '..', 'scratch-py');
+  const plan = planPythonSeed(repositoryRoot, scratch);
 
   it('pins pydantic v1 and v2 separately, downloading each pin on its own', () => {
-    const pins = plan.downloadCommands.map((step) => step.args.at(-1));
-    expect(pins).toContain('pydantic==2.12.5');
-    expect(pins).toContain('pydantic==1.10.26');
+    const pins = plan.requirementFiles.map((file) => file.content);
+    expect(pins.some((pin) => pin.startsWith('pydantic==2.12.5 --hash=sha256:'))).toBe(true);
+    expect(pins.some((pin) => pin.startsWith('pydantic==1.10.26 --hash=sha256:'))).toBe(true);
+    expect(plan.downloadCommands).toHaveLength(plan.requirementFiles.length);
     expect(plan.downloadCommands.every((step) => step.args.includes('--no-deps'))).toBe(true);
   });
 
-  it('downloads into .cache/wheelhouse and installs offline from it', () => {
+  it('hash-checks every pin and pins pip itself exactly', () => {
+    expect(
+      plan.requirementFiles.every((file) => /--hash=sha256:[0-9a-f]{64}/u.test(file.content)),
+    ).toBe(true);
+    expect(plan.downloadCommands.every((step) => step.args.includes('--require-hashes'))).toBe(
+      true,
+    );
+    expect(plan.downloadCommands[0]?.args).toContain('pip==24.3.1');
+  });
+
+  it('downloads into .cache/wheelhouse and installs offline, hash-checked, from it', () => {
     expect(plan.wheelhouseDirectory).toBe(join(repositoryRoot, '.cache/wheelhouse'));
     expect(plan.installFlags).toEqual([
       '--offline',
       '--no-index',
+      '--require-hashes',
       '--find-links',
       plan.wheelhouseDirectory,
     ]);
     expect(plan.cacheKey).toMatch(/^[0-9a-f]{64}$/u);
+  });
+
+  it('gives a different cache key per platform and per architecture', () => {
+    const windows = computePythonCacheKey(repositoryRoot, { platform: 'win32', arch: 'x64' });
+    const linux = computePythonCacheKey(repositoryRoot, { platform: 'linux', arch: 'x64' });
+    const linuxArm = computePythonCacheKey(repositoryRoot, { platform: 'linux', arch: 'arm64' });
+    expect(new Set([windows, linux, linuxArm]).size).toBe(3);
+    expect(computePythonCacheKey(repositoryRoot, { platform: 'linux', arch: 'x64' })).toBe(linux);
+  });
+
+  it('renders install requirements without the other Pydantic major', () => {
+    const v2 = renderInstallRequirements(repositoryRoot, 2);
+    const v1 = renderInstallRequirements(repositoryRoot, 1);
+    expect(v2).toMatch(/^pydantic==2\.12\.5 /mu);
+    expect(v2).not.toMatch(/^pydantic==1\./mu);
+    expect(v1).toMatch(/^pydantic==1\.10\.26 /mu);
+    expect(v1).not.toMatch(/^pydantic(-core)?==2\./mu);
   });
 });
 
@@ -71,7 +104,13 @@ describe('planGoSeed', () => {
       GOMODCACHE: join(repositoryRoot, '.cache/gomod'),
       GOSUMDB: 'off',
       GOFLAGS: '-mod=mod',
+      GOTOOLCHAIN: 'local',
     });
+  });
+
+  it('lists every module@version of the graph, and skips the main module and go', () => {
+    const graph = ['main a@v1', 'a@v1 b@v1.2.0', 'a@v1 go@1.24.0', 'b@v1.2.0 c@v0.1.0'].join('\n');
+    expect(parseModuleGraph(graph)).toEqual(['a@v1', 'b@v1.2.0', 'c@v0.1.0']);
   });
 });
 
@@ -99,7 +138,7 @@ describe('an offline miss', () => {
     expect(() => requireSeeded(cacheDirectory, 'key-a', 'pnpm seed:x')).not.toThrow();
   });
 
-  it('is what the Python and Go requirers raise, without any network call', () => {
+  it('is what the Python and Go requirers raise for an unseeded cache', () => {
     const emptyRoot = join(cacheDirectory, 'repo');
     mkdirSync(join(emptyRoot, 'tools/seeds'), { recursive: true });
     writeFileSync(join(emptyRoot, 'tools/seeds/python-wheels.txt'), 'httpx==0.28.1\n');

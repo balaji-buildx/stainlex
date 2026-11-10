@@ -24,15 +24,18 @@ export function parsePins(text) {
 }
 
 /**
- * Hashes a pin list into the cache key. The key is the SHA-256 of the sorted pins, so reordering or
- * re-commenting the file does not change it and any added, removed or re-versioned pin does.
+ * Hashes a pin list into the cache key. The key is the SHA-256 of the sorted pins followed by the
+ * environment lines, so reordering or re-commenting the file does not change it and any added,
+ * removed or re-versioned pin does. A cache of platform-specific binaries passes the platform it was
+ * built for as environment lines, so a cache restored on another platform misses.
  *
  * @param {readonly string[]} pins - the pins.
+ * @param {readonly string[]} [environment] - what else decides the cache's content, in order.
  * @returns {string} the 64-character hex key.
  */
-export function computeCacheKey(pins) {
+export function computeCacheKey(pins, environment = []) {
   return createHash('sha256')
-    .update([...pins].sort().join('\n'))
+    .update([...[...pins].sort(), '--', ...environment].join('\n'))
     .digest('hex');
 }
 
@@ -40,11 +43,12 @@ export function computeCacheKey(pins) {
  * Reads a pinned input list from disk and returns its pins and cache key.
  *
  * @param {string} pinFilePath - the pin list.
+ * @param {readonly string[]} [environment] - what else decides the cache's content.
  * @returns {{ pins: string[], cacheKey: string }} the pins and their key.
  */
-export function loadPins(pinFilePath) {
+export function loadPins(pinFilePath, environment = []) {
   const pins = parsePins(readFileSync(pinFilePath, 'utf8'));
-  return { pins, cacheKey: computeCacheKey(pins) };
+  return { pins, cacheKey: computeCacheKey(pins, environment) };
 }
 
 /**
@@ -89,19 +93,45 @@ export function markSeeded(cacheDirectory, cacheKey) {
 }
 
 /**
- * Runs one planned command, inheriting this process's output.
+ * Spawns one planned command with the given standard streams.
  *
  * @param {import('../interfaces/seed-plan.interface.ts').ISeedCommand} step - the command, with the
  *   environment variables to add to this process's.
+ * @param {import('node:child_process').StdioOptions} stdio - what to do with its streams.
+ * @returns {string} its standard output, when piped.
  * @throws {Error} when it does not exit 0.
  */
-export function runStep({ command, args, cwd, env }) {
+function spawnStep({ command, args, cwd, env }, stdio) {
   const outcome = spawnSync(command, args, {
     cwd,
-    stdio: 'inherit',
+    stdio,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
     env: { ...process.env, ...env },
   });
   if (outcome.status !== 0) {
     throw new Error(`seed step failed (${String(outcome.status)}): ${command} ${args.join(' ')}`);
   }
+  return outcome.stdout;
+}
+
+/**
+ * Runs one planned command, inheriting this process's output.
+ *
+ * @param {import('../interfaces/seed-plan.interface.ts').ISeedCommand} step - the command.
+ * @throws {Error} when it does not exit 0.
+ */
+export function runStep(step) {
+  spawnStep(step, 'inherit');
+}
+
+/**
+ * Runs one planned command and returns what it printed.
+ *
+ * @param {import('../interfaces/seed-plan.interface.ts').ISeedCommand} step - the command.
+ * @returns {string} its standard output.
+ * @throws {Error} when it does not exit 0.
+ */
+export function captureStep(step) {
+  return spawnStep(step, ['ignore', 'pipe', 'inherit']);
 }

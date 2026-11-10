@@ -35,15 +35,33 @@ export interface ISeedPins {
   readonly cacheKey: string;
 }
 
+/** The machine a platform-specific seed runs on; the Node `process` values. */
+export interface ISeedHost {
+  /** The operating system, such as `win32` or `linux`. */
+  readonly platform: string;
+  /** The CPU architecture, such as `x64` or `arm64`. */
+  readonly arch: string;
+}
+
+/** A file the seed writes before it runs its commands. */
+export interface ISeedFile {
+  /** Where it is written. */
+  readonly path: string;
+  /** What it holds. */
+  readonly content: string;
+}
+
 /** What `tools/seed-python-wheelhouse.mjs` will do, decided without running anything. */
 export interface IPythonSeedPlan {
   /** The wheelhouse, `.cache/wheelhouse/`. */
   readonly wheelhouseDirectory: string;
   /** The hash of the pin list; the wheelhouse is current when its marker holds this. */
   readonly cacheKey: string;
-  /** One pip download per pin, online. */
+  /** One single-pin requirements file per pin, written before the downloads. */
+  readonly requirementFiles: readonly ISeedFile[];
+  /** One hash-checked pip download per pin, online. */
   readonly downloadCommands: readonly ISeedCommand[];
-  /** The flags every offline `uv pip install` adds to resolve from the wheelhouse only. */
+  /** The flags every offline `uv pip install` adds: wheelhouse only, hashes required. */
   readonly installFlags: readonly string[];
 }
 

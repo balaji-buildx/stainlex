@@ -9,6 +9,16 @@
 //   GOMODCACHE=<repo>/.cache/gomod  GOPROXY=file:///<abs>/.cache/gomod/cache/download
 //   GOSUMDB=off  GOFLAGS=-mod=mod
 //
+// Go selects, for each module, the highest version any requirement asks for, so a consumer's build may
+// need a lower version's zip than the one the scratch module selects (gjson 1.18.0 asks for
+// tidwall/pretty v1.2.0 while the pins hold v1.2.1). The seed therefore also downloads every
+// module@version in the pinned modules' whole graph (`go mod graph`), so any consumer go.mod that
+// requires only these modules, direct or indirect, builds offline. `GOTOOLCHAIN=local` stops Go
+// fetching a toolchain, which is a network read too.
+//
+// The cache key is the pins alone: the cache holds source modules, which are the same on every
+// platform, so a Go cache restored on another operating system is valid.
+//
 // `file:///C:/...` is the Windows form of that URL; it is built with `pathToFileURL`. `GOSUMDB=off` is
 // needed because the checksum database is unreachable offline.
 //
@@ -20,12 +30,12 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { loadPins, markSeeded, requireSeeded, runStep } from './lib/seed-cache.mjs';
+import { captureStep, loadPins, markSeeded, requireSeeded, runStep } from './lib/seed-cache.mjs';
 
 /** The pnpm script that seeds this cache, named in the failure on a miss. */
 export const seedCommand = 'pnpm seed:go';
 
-/** The pin list, relative to the repository root. CI hashes this file for its cache key. */
+/** The pin list, relative to the repository root. */
 export const pinFile = 'tools/seeds/go-modules.txt';
 
 /**
@@ -49,6 +59,22 @@ export function renderScratchGoMod(pins) {
 }
 
 /**
+ * Lists the distinct `module@version` entries of `go mod graph` output. The main module (which has no
+ * version) and the `go` and `toolchain` pseudo-modules are not downloadable and are skipped.
+ *
+ * @param {string} graphText - the output of `go mod graph`.
+ * @returns {string[]} the sorted, distinct `module@version` entries.
+ */
+export function parseModuleGraph(graphText) {
+  const entries = graphText
+    .split(/\r?\n/u)
+    .flatMap((line) => line.split(' '))
+    .filter((entry) => entry.includes('@'))
+    .filter((entry) => !/^(go|toolchain)@/u.test(entry));
+  return [...new Set(entries)].sort();
+}
+
+/**
  * Plans the seed without running it.
  *
  * @param {string} repositoryRoot - the stainlex checkout.
@@ -62,12 +88,13 @@ export function planGoSeed(repositoryRoot) {
     moduleCacheDirectory,
     cacheKey,
     scratchGoMod: renderScratchGoMod(pins),
-    downloadEnv: { GOMODCACHE: moduleCacheDirectory, GOFLAGS: '-mod=mod' },
+    downloadEnv: { GOMODCACHE: moduleCacheDirectory, GOFLAGS: '-mod=mod', GOTOOLCHAIN: 'local' },
     offlineEnv: {
       GOMODCACHE: moduleCacheDirectory,
       GOPROXY: pathToFileURL(join(moduleCacheDirectory, 'cache/download')).href,
       GOSUMDB: 'off',
       GOFLAGS: '-mod=mod',
+      GOTOOLCHAIN: 'local',
     },
   };
 }
@@ -84,7 +111,7 @@ export function requireGoModuleCache(repositoryRoot) {
 }
 
 /**
- * Downloads every pinned module and its module graph into the cache, online, and records the key.
+ * Downloads every pinned module and every version in its module graph into the cache, online, and records the key.
  *
  * @param {string} repositoryRoot - the stainlex checkout.
  */
@@ -94,12 +121,10 @@ export function seedGoModules(repositoryRoot) {
   const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-seed-go-'));
   try {
     writeFileSync(join(scratchDirectory, 'go.mod'), plan.scratchGoMod);
-    runStep({
-      command: 'go',
-      args: ['mod', 'download'],
-      cwd: scratchDirectory,
-      env: plan.downloadEnv,
-    });
+    const goStep = { command: 'go', cwd: scratchDirectory, env: plan.downloadEnv };
+    runStep({ ...goStep, args: ['mod', 'download'] });
+    const graph = captureStep({ ...goStep, args: ['mod', 'graph'] });
+    runStep({ ...goStep, args: ['mod', 'download', ...parseModuleGraph(graph)] });
   } finally {
     rmSync(scratchDirectory, { recursive: true, force: true });
   }
