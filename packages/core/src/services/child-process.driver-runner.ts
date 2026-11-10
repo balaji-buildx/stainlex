@@ -24,7 +24,7 @@ const driverOutputLimitChars = 2000;
  *
  * @remarks
  * - Per run, it writes `<directory>/runs/<runKey>/input.json`, then runs `request.executable` with its
- *   launch arguments (Deno's `run --allow-all`; none for Node and Bun), the driver's
+ *   launch arguments (Deno's `run` and scoped permissions; none for Node and Bun), the driver's
  *   script, its arguments, and the input and report paths, in the fixture root.
  * - The child is isolated: its environment is the scenario's `client.env` plus only what Node needs
  *   to start (D70 layer 4), so no proxy or `NODE_OPTIONS` of stainlex's reaches it.
@@ -52,7 +52,7 @@ export class ChildProcessDriverRunner implements IDriverRunner {
     const outcome = await this.childProcessService.run({
       command: request.executable,
       args: [
-        ...resolveRuntimeLaunchArguments(request.executable),
+        ...resolveRuntimeLaunchArguments(request, runDirectory),
         command.command,
         ...command.args,
         inputPath,
