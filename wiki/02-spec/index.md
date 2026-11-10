@@ -81,7 +81,7 @@ conformance 117 passed, 0 failed, rows covered 12/12; parity 39 passed, 3 skippe
 - **F20 stays `in-progress`.** Checked: its page carries no M2c evidence for acceptance 3 and 4, so nothing changed.
 - The F6 note (task 115) and the F7 note (task 116) were checked and are present.
 
-**M3 close, status flips (2026-11-10, task 240, D86).** F3, F4, F6, F7, F10, F12, F13, F16, F18, F19, F34 and F35 are `built`: every acceptance criterion passes and what each still lists is owned by phase 2 or another feature (ruling M74). F42 stays `in-progress` with Acceptance 1 and `lint --watch --format jsonl` in its `open_in_later_phase`. F8, F11, F14, F15, F20 and F21 wait on in-flight M3 tasks and are unchanged. `python tools/check-phase-gate.py` lists them until they are settled.
+**M3 close, status flips (2026-11-10, task 240, D86).** F3, F4, F6, F7, F10, F12, F13, F16, F18, F19, F34 and F35 are `built`: every acceptance criterion passes and what each still lists is owned by phase 2 or another feature (ruling M74). F42 stays `in-progress` with Acceptance 1 and `lint --watch --format jsonl` in its `open_in_later_phase`. F15, F20 and F21 wait on the CI runtime-matrix record and are unchanged. `python tools/check-phase-gate.py` lists them until they are settled.
 
 The proof run and the benchmark are recorded in the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md)
 §15 and the [M1b benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md). The open items are collected in
@@ -107,13 +107,13 @@ documented key at exactly one owning feature.
 | **F5** | [OpenAPI transforms](f05-openapi-transforms.md) | core | 1 | built |
 | **F6** | [Resources and methods](f06-resources-and-methods.md) | core | 1 | built |
 | **F7** | [Models, naming and normalisation](f07-models-and-naming.md) | core | 1 | built |
-| **F8** | [`x-stainless-*` OpenAPI extensions](f08-openapi-extensions.md) | core | 1 | in-progress |
+| **F8** | [`x-stainless-*` OpenAPI extensions](f08-openapi-extensions.md) | core | 1 | built |
 | **F9** | [Config bootstrap (`stainlex init`)](f09-config-bootstrap.md) | core | 2 | specified |
 | **F10** | [Client options and environments](f10-client-and-environments.md) | runtime | 1 | built |
-| **F11** | [Authentication](f11-authentication.md) | runtime | 1 | in-progress |
+| **F11** | [Authentication](f11-authentication.md) | runtime | 1 | built |
 | **F12** | [Retries, timeouts and idempotency](f12-retries-timeouts-idempotency.md) | runtime | 1 | built |
 | **F13** | [Pagination](f13-pagination.md) | runtime | 1 | built |
-| **F14** | [Streaming (SSE / JSONL) and WebSockets](f14-streaming-and-websockets.md) | runtime | 1 | in-progress |
+| **F14** | [Streaming (SSE / JSONL) and WebSockets](f14-streaming-and-websockets.md) | runtime | 1 | built |
 | **F15** | [File uploads, multipart and binary responses](f15-file-uploads.md) | runtime | 1 | in-progress |
 | **F16** | [Error hierarchy](f16-errors.md) | runtime | 1 | built |
 | **F17** | [Webhook verification and unwrap](f17-webhooks.md) | runtime | 1 | built |
@@ -193,3 +193,5 @@ Status-note companion pages (dated notes split from the feature page, no status 
 | artefact | F34–F36 |
 | workflow | F37–F41 |
 | platform | F42–F46 |
+
+**M3 close, status flips round 3 (2026-11-10, task 240, D86).** F8, F11 and F14 are `built` under ruling M74: every acceptance criterion passes and what each still lists is owned by phase 2 (F8: carried-only output on Go, Terraform, snippets and examples, `x-stainless-param`; F11: OD-43 `duplicateAuthHeader` lift; F14: `streamingMethodShape`, WebSocket kinds, the 401 replay, and `stream_event_model` as a config input for `stainlex adopt`). F15, F20 and F21 still wait on the CI runtime-matrix record.

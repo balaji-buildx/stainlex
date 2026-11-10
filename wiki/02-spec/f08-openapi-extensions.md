@@ -1,7 +1,7 @@
 ---
 id: F8
 title: x-stainless-* OpenAPI extensions
-status: in-progress
+status: built
 area: core
 phase: 1
 depends_on: [F1, F6, F7]
@@ -268,3 +268,8 @@ which is left as first written. The code already names that owner (`honoured-ext
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md)
 **Applies:** [P1, P6](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, round 3, D86, ruling M74): status `built`.** Every criterion the page owns passes.
+- Acceptance 1: `f8-acceptance-1` (`every-extension.acceptance.spec.ts`, the aggregate test and one per extension field): every catalogue extension at its placement gives no extension diagnostics and sets its model field. The TypeScript output half is built for the extensions whose owners landed in M1b (the M1b status note above).
+- Acceptance 2: `f8-acceptance-2`. Acceptance 3: `f8-acceptance-3`. Acceptance 4: `f8-acceptance-4`, at the SDK-model level, the D31 standard; it is re-checked on Go output with F23 (phase 2), as F6 acceptance 4 is.
+- Owned by phase 2 or by another feature, and not holding the page: the output half of the carried-only extensions on Go, Terraform, snippets and examples ([F23](f23-go.md), [F29](f29-terraform.md), [F36](f36-code-samples.md), [F45](f45-docs-site.md)); `x-stainless-param: false` and a string `x-stainless-param` that names nothing, F8 (phase 2, task 235 note above); the TypeScript naming overrides other than a declared model's `type_name`, F7 (phase 2); the Go rename, the array suffix on a declared model and the model extensions on a schema that is no declared model; `x-stainless-pagination-property` keys other than `purpose` (F13, phase 2, D86); request-body Terraform attributes (F29).

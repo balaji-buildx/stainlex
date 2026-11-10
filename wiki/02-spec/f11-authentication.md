@@ -1,7 +1,7 @@
 ---
 id: F11
 title: Authentication
-status: in-progress
+status: built
 area: runtime
 phase: 1
 depends_on: [F3, F10, F12]
@@ -337,3 +337,9 @@ source supports one (UNCONFIRMED).
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md)
 **Applies:** [P6, P7, P9, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, round 3, D86, ruling M74): status `built`.** Acceptance 1 to 5 pass in TypeScript, the only phase 1 target, as the scenarios `f11-acceptance-1`, `-2-a`, `-2-b`, `-3`, `-4` and `-5` (`authentication` row). Owned by phase 2 and not holding the page:
+- lifting `duplicateAuthHeader` under per-endpoint security (OD-43): F11 (phase 2), task 235 note above;
+- an `http` scheme's `Authorization` as a client-managed header parameter (task 222 note above), the async `ApiKeySetter` (OM-12), an API key in a cookie, `missingCredentialOption`, `misplacedAuthKey`, `authBoundTransport`, non-Latin-1 basic credentials and `disable_base64`: F11 (phase 2);
+- the WebSocket upgrade 401 replay under OAuth2: F14 (phase 2, OM-6);
+- the derived Anthropic parity config holds the API key scheme only; the bearer scheme and `authToken` rows are config input, owned by the real Stainless config (phase 2, `stainlex adopt`, OM-13).

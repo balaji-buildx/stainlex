@@ -514,7 +514,7 @@ conformance 117 passed, 0 failed, rows covered 12/12; parity 39 passed, 3 skippe
 - **F20 stays `in-progress`.** Checked: its page carries no M2c evidence for acceptance 3 and 4, so nothing changed.
 - The F6 note (task 115) and the F7 note (task 116) were checked and are present.
 
-**M3 close, status flips (2026-11-10, task 240, D86).** F3, F4, F6, F7, F10, F12, F13, F16, F18, F19, F34 and F35 are `built`: every acceptance criterion passes and what each still lists is owned by phase 2 or another feature (ruling M74). F42 stays `in-progress` with Acceptance 1 and `lint --watch --format jsonl` in its `open_in_later_phase`. F8, F11, F14, F15, F20 and F21 wait on in-flight M3 tasks and are unchanged. `python tools/check-phase-gate.py` lists them until they are settled.
+**M3 close, status flips (2026-11-10, task 240, D86).** F3, F4, F6, F7, F10, F12, F13, F16, F18, F19, F34 and F35 are `built`: every acceptance criterion passes and what each still lists is owned by phase 2 or another feature (ruling M74). F42 stays `in-progress` with Acceptance 1 and `lint --watch --format jsonl` in its `open_in_later_phase`. F15, F20 and F21 wait on the CI runtime-matrix record and are unchanged. `python tools/check-phase-gate.py` lists them until they are settled.
 
 The proof run and the benchmark are recorded in the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md)
 §15 and the [M1b benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md). The open items are collected in
@@ -540,13 +540,13 @@ documented key at exactly one owning feature.
 | **F5** | [OpenAPI transforms](f05-openapi-transforms.md) | core | 1 | built |
 | **F6** | [Resources and methods](f06-resources-and-methods.md) | core | 1 | built |
 | **F7** | [Models, naming and normalisation](f07-models-and-naming.md) | core | 1 | built |
-| **F8** | [`x-stainless-*` OpenAPI extensions](f08-openapi-extensions.md) | core | 1 | in-progress |
+| **F8** | [`x-stainless-*` OpenAPI extensions](f08-openapi-extensions.md) | core | 1 | built |
 | **F9** | [Config bootstrap (`stainlex init`)](f09-config-bootstrap.md) | core | 2 | specified |
 | **F10** | [Client options and environments](f10-client-and-environments.md) | runtime | 1 | built |
-| **F11** | [Authentication](f11-authentication.md) | runtime | 1 | in-progress |
+| **F11** | [Authentication](f11-authentication.md) | runtime | 1 | built |
 | **F12** | [Retries, timeouts and idempotency](f12-retries-timeouts-idempotency.md) | runtime | 1 | built |
 | **F13** | [Pagination](f13-pagination.md) | runtime | 1 | built |
-| **F14** | [Streaming (SSE / JSONL) and WebSockets](f14-streaming-and-websockets.md) | runtime | 1 | in-progress |
+| **F14** | [Streaming (SSE / JSONL) and WebSockets](f14-streaming-and-websockets.md) | runtime | 1 | built |
 | **F15** | [File uploads, multipart and binary responses](f15-file-uploads.md) | runtime | 1 | in-progress |
 | **F16** | [Error hierarchy](f16-errors.md) | runtime | 1 | built |
 | **F17** | [Webhook verification and unwrap](f17-webhooks.md) | runtime | 1 | built |
@@ -626,6 +626,8 @@ Status-note companion pages (dated notes split from the feature page, no status 
 | artefact | F34–F36 |
 | workflow | F37–F41 |
 | platform | F42–F46 |
+
+**M3 close, status flips round 3 (2026-11-10, task 240, D86).** F8, F11 and F14 are `built` under ruling M74: every acceptance criterion passes and what each still lists is owned by phase 2 (F8: carried-only output on Go, Terraform, snippets and examples, `x-stainless-param`; F11: OD-43 `duplicateAuthHeader` lift; F14: `streamingMethodShape`, WebSocket kinds, the 401 replay, and `stream_event_model` as a config input for `stainlex adopt`). F15, F20 and F21 still wait on the CI runtime-matrix record.
 
 <!-- source: 02-spec/f01-openapi-ingestion.md -->
 
@@ -2304,6 +2306,11 @@ which is left as first written. The code already names that owner (`honoured-ext
 **Depends on:** [F1](f01-openapi-ingestion.md), [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md)
 **Applies:** [P1, P6](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
+**2026-11-10 (M3 task 240, round 3, D86, ruling M74): status `built`.** Every criterion the page owns passes.
+- Acceptance 1: `f8-acceptance-1` (`every-extension.acceptance.spec.ts`, the aggregate test and one per extension field): every catalogue extension at its placement gives no extension diagnostics and sets its model field. The TypeScript output half is built for the extensions whose owners landed in M1b (the M1b status note above).
+- Acceptance 2: `f8-acceptance-2`. Acceptance 3: `f8-acceptance-3`. Acceptance 4: `f8-acceptance-4`, at the SDK-model level, the D31 standard; it is re-checked on Go output with F23 (phase 2), as F6 acceptance 4 is.
+- Owned by phase 2 or by another feature, and not holding the page: the output half of the carried-only extensions on Go, Terraform, snippets and examples ([F23](f23-go.md), [F29](f29-terraform.md), [F36](f36-code-samples.md), [F45](f45-docs-site.md)); `x-stainless-param: false` and a string `x-stainless-param` that names nothing, F8 (phase 2, task 235 note above); the TypeScript naming overrides other than a declared model's `type_name`, F7 (phase 2); the Go rename, the array suffix on a declared model and the model extensions on a schema that is no declared model; `x-stainless-pagination-property` keys other than `purpose` (F13, phase 2, D86); request-body Terraform attributes (F29).
+
 <!-- source: 02-spec/f09-config-bootstrap.md -->
 
 ## F9 — Config bootstrap (`stainlex init`)
@@ -2990,6 +2997,12 @@ source supports one (UNCONFIRMED).
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md)
 **Applies:** [P6, P7, P9, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
+**2026-11-10 (M3 task 240, round 3, D86, ruling M74): status `built`.** Acceptance 1 to 5 pass in TypeScript, the only phase 1 target, as the scenarios `f11-acceptance-1`, `-2-a`, `-2-b`, `-3`, `-4` and `-5` (`authentication` row). Owned by phase 2 and not holding the page:
+- lifting `duplicateAuthHeader` under per-endpoint security (OD-43): F11 (phase 2), task 235 note above;
+- an `http` scheme's `Authorization` as a client-managed header parameter (task 222 note above), the async `ApiKeySetter` (OM-12), an API key in a cookie, `missingCredentialOption`, `misplacedAuthKey`, `authBoundTransport`, non-Latin-1 basic credentials and `disable_base64`: F11 (phase 2);
+- the WebSocket upgrade 401 replay under OAuth2: F14 (phase 2, OM-6);
+- the derived Anthropic parity config holds the API key scheme only; the bearer scheme and `authToken` rows are config input, owned by the real Stainless config (phase 2, `stainlex adopt`, OM-13).
+
 <!-- source: 02-spec/f12-retries-timeouts-idempotency.md -->
 
 ## F12 — Retries, timeouts and idempotency
@@ -3658,6 +3671,8 @@ Acceptance 1 to 5 each have a passing scenario; acceptance 2 was met after the M
 - **A WebSocket upgrade rejected with 401 under OAuth2, owner F14 (phase 2).** The token is not invalidated or replayed on the upgrade; M2a's replay lives only in `makeRequest`. No source shows Stainless's WebSocket auth replay. Untested, as before.
 - Still open for M3 and unchanged: `stream_event_model`, waiting on the parity classification (task 221). The index status is unchanged.
 
+**Status note, 2026-11-10 (M3 task 240, round 3): `stream_event_model` settled, index status `built`.** The parity event type (`Stream<Message>` where the reference has `Stream<RawMessageStreamEvent>`) is a config input: the derived parity config sets no `stream_event_model`, so the documented default (the response schema) applies, and the reference's `RawMessageStreamEvent` is no component of the spec (task 223b; parity row `messages-create-overloads`). Owner: the real Stainless config (phase 2, `stainlex adopt`). No M3 task builds more here. Supersedes "Still open for M3" in the previous note. The three owed items are now all phase 2 (OM-1, OM-6); the page is `built` under ruling M74.
+
 <!-- source: 02-spec/f14-streaming-and-websockets.md -->
 
 ## F14 — Streaming (SSE / JSONL) and WebSockets
@@ -3812,6 +3827,12 @@ rule) decides what each SSE event means.
 **Depends on:** [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md),
 [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md), [F16](f16-errors.md)
 **Applies:** [P1, P6, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, round 3, D86, ruling M74): status `built`.** Acceptance 1 to 5 pass in TypeScript as the scenarios `f14-acceptance-1` to `-5` (`streaming` row). Owned by phase 2 and not holding the page, with the notes in the [status page](f14-streaming-and-websockets-status.md):
+- `streamingMethodShape` refusals: F14 (phase 2, OM-6);
+- the WebSocket kinds `webSocketEventShape`, `webSocketTypeNameClash` and `webSocketPathParameter`: F14 (phase 2, OM-1);
+- the WebSocket upgrade 401 replay under OAuth2: F14 (phase 2, OM-6);
+- `stream_event_model` is built (the key resolves a model of the method's own resource). The parity row `messages-create-overloads`, `Stream<Message>` against `Stream<RawMessageStreamEvent>`, is a config input, not a stainlex gap: the derived parity config gives no `stream_event_model` and `RawMessageStreamEvent` has no spec component (task 223b; [parity report](../07-implementation/phase-1/m3-parity-report-v1.md)). Owner: the real Stainless config (phase 2, `stainlex adopt`).
 
 <!-- source: 02-spec/f15-file-uploads.md -->
 

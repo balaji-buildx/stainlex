@@ -1,7 +1,7 @@
 ---
 id: F14
 title: Streaming (SSE / JSONL) and WebSockets
-status: in-progress
+status: built
 area: runtime
 phase: 1
 depends_on: [F6, F7, F10, F12, F16]
@@ -160,3 +160,9 @@ rule) decides what each SSE event means.
 **Depends on:** [F6](f06-resources-and-methods.md), [F7](f07-models-and-naming.md),
 [F10](f10-client-and-environments.md), [F12](f12-retries-timeouts-idempotency.md), [F16](f16-errors.md)
 **Applies:** [P1, P6, P7](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-11-10 (M3 task 240, round 3, D86, ruling M74): status `built`.** Acceptance 1 to 5 pass in TypeScript as the scenarios `f14-acceptance-1` to `-5` (`streaming` row). Owned by phase 2 and not holding the page, with the notes in the [status page](f14-streaming-and-websockets-status.md):
+- `streamingMethodShape` refusals: F14 (phase 2, OM-6);
+- the WebSocket kinds `webSocketEventShape`, `webSocketTypeNameClash` and `webSocketPathParameter`: F14 (phase 2, OM-1);
+- the WebSocket upgrade 401 replay under OAuth2: F14 (phase 2, OM-6);
+- `stream_event_model` is built (the key resolves a model of the method's own resource). The parity row `messages-create-overloads`, `Stream<Message>` against `Stream<RawMessageStreamEvent>`, is a config input, not a stainlex gap: the derived parity config gives no `stream_event_model` and `RawMessageStreamEvent` has no spec component (task 223b; [parity report](../07-implementation/phase-1/m3-parity-report-v1.md)). Owner: the real Stainless config (phase 2, `stainlex adopt`).
