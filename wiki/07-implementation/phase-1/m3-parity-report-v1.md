@@ -27,7 +27,7 @@ naming measurement and the streaming params namespace) on top of `m3-close`.
 | `surface.check-2-classed-list` | passes: no row is unclassed, and the list equals the committed one |
 | `surface.check-2-diff` | **passes**: 0 *fix* rows and all six checklist rows hold. Promoted from M3 to M2 |
 | Rows | 1719: 1021 config input, 698 phase 2, **0 fix** |
-| `pnpm test:parity` | 9 files, 95 passed, 1 skipped (`wire.models.retrieve.request-id`, needs the real config) |
+| `pnpm test:parity` | 9 files, 96 passed, 1 skipped (`wire.models.retrieve.request-id`, needs the real config) |
 | M3 expected failures | 2 → **1**: only `wire.all-33-methods` is left |
 
 The 1719 rows break down as follows.
