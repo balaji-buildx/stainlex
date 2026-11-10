@@ -157,11 +157,15 @@ export function discoverRuntimes(): IRuntimeCandidate[] {
 }
 
 /**
- * Runs `stainlex conformance` through the built CLI under the matrix's own timeout.
+ * Runs `stainlex conformance --isolated` through the built CLI under the matrix's own timeout.
  *
- * @param args - the arguments after `conformance --target typescript`.
+ * @param args - the arguments after `conformance --target typescript --isolated`.
  * @param cwd - where the CLI runs.
  * @returns how the child ended and what it printed.
+ * @remarks
+ * `--isolated` gives every run its own built fixtures, removed when it ends (OD-68(b)), so the
+ * matrix never shares `packages/conformance/.fixtures/` with the M2a conformance file running at the
+ * same time.
  */
 export function runConformanceCli(
   cwd: string,
@@ -169,7 +173,7 @@ export function runConformanceCli(
 ): Promise<IChildProcessOutcome> {
   return runCli(
     cwd,
-    ['conformance', '--target', 'typescript', ...args, '--format', 'json'],
+    ['conformance', '--target', 'typescript', '--isolated', ...args, '--format', 'json'],
     conformanceRunTimeoutMs,
   );
 }
@@ -193,7 +197,7 @@ interface IConformanceAttempt {
  * Runs one conformance child and reads its report.
  *
  * @param invoke - runs the CLI.
- * @param args - the arguments after `conformance --target typescript`.
+ * @param args - the arguments after `conformance --target typescript --isolated`.
  * @returns the report's facts, or `error` set when the child timed out, exited other than `0` or
  *   `1`, or printed something that is not a conformance result. Never throws for those.
  */
