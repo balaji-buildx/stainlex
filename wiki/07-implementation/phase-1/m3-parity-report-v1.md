@@ -270,3 +270,57 @@ Acceptance 4 asks for "the last Stainless build of a migrated SDK". Anthropic's 
 derived config is not a migration. D86 therefore re-owns acceptance 4, read against a migrated SDK, to
 phase 2 with `stainlex adopt`. M3 delivers the surface comparison itself: the extractor, the diff, the
 classifier and the two cases. Phase 2 can run them against a migrated SDK's last build.
+
+## 9. Re-measured after the per-resource method-name scope (2026-11-11, M5 task 492)
+
+M5 task 492 built the per-resource method-name scope ([M5c design](../phase-2/m5c-method-scope-design-v1.md);
+rulings ON-24, ON-28, ON-30 and ON-32). It was measured on `p2-lane-a` rebased onto `p2-integration`
+`d6a3bc48`, which already holds Task 493's paginated response naming. The baseline is the list that Task
+493 re-baselined: 1666 rows, 1024 config input and 642 phase 2.
+
+**Result.**
+- **The list.** 1628 rows: 1366 config input, 262 phase 2 and **0 fix**.
+- **The parity run.** Every case passes, `surface.check-2-diff` included.
+- **The committed list.** `surface-differences.json` was regenerated from the run, not edited by hand.
+
+**What became of the 384 OM-12 rows** (traced by symbol, with the `Params2`/`Response2` digit removed):
+
+| Where the rows went | Rows | Why |
+|---|---|---|
+| Vanished | 57 | Both sides now have one unnumbered name |
+| `undeclared-component-nested-types` (config input) | 311 | Beta's inline copies of the components the derived config declares no model for (OM-11). They are found by cause: a holder member names a copy exactly where the reference names a type only the real config declares (`listUndeclaredComponentCopies`; ON-28) |
+| `undeclared-component-types` (config input) | 6 | The Beta twin of a measured non-Beta row (ON-30) |
+| `multi-cause-difference` (config input) | 8 | A signature whose every difference is path reading, the stream event model or a config-only response name (ON-28) |
+| `response-model-name-uses` (config input) | 2 | The Beta twin (ON-30) |
+
+The 19 newly aligned Beta rows went to:
+
+| Rule | Rows | How |
+|---|---|---|
+| `undeclared-component-holders` | 14 | By cause |
+| `param-form-of-both-sided-model` | 4 | Three by the Beta twin, and `Beta.Messages.BatchCreateParams.Request.Params#model` by the reused type's member (ON-32) |
+| `multi-cause-difference` | 1 | `Request#params`, path reading only |
+
+**What did not move.** No row outside OM-12 changed rule or class. Four rows kept their rule, and their
+text changed only by losing a number.
+
+**Rule changes.**
+- **Deleted:** the four OM-12 rules, the `numberedNames` rewrite and the `hasNumberedTwin` condition.
+- **Added:** the `multi-cause-difference` rule, and three conditions: undeclared-component copies and
+  holders, the segment twin, and the reused-type member.
+- **Unchanged:** no measured symbol pattern was widened. Each new condition is its own alternative beside
+  the measured one.
+
+**Per rule.**
+
+| Rule | Before | After |
+|---|---|---|
+| The four OM-12 rules | 384 | 0 |
+| `undeclared-component-nested-types` | 89 | 400 |
+| `undeclared-component-types` | 285 | 291 |
+| `undeclared-component-holders` | 42 | 56 |
+| `param-form-of-both-sided-model` | 26 | 30 |
+| `response-model-name-uses` | 20 | 22 |
+| `multi-cause-difference` | 0 | 9 |
+
+§7's F7 row loses the 388 OM-12 rows. The per-resource scope is built (F7, 2026-11-11 note).
