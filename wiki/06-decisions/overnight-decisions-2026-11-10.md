@@ -368,3 +368,13 @@ environment (never `--no-verify`), and the F37 page says so. Why: the generated 
 and must not depend on the user's local tooling; the user's hooks still run on every commit the user makes. Cost if
 wrong: a team that wants its hooks on generated commits needs an opt-in later. Also: git runs with `LC_ALL=C` so
 stderr parsing is locale-independent.
+
+## ON-36 — new npm dependencies wait for you (spikes 552–554 held)
+
+M6b's spikes need packages the offline pnpm store does not hold: `web-tree-sitter` and the TypeScript, Python and Go
+grammars (552, the AST merge), `release-please` (553, the release oracle) and `verdaccio` (554, the registry fake).
+Installing them adds new dependencies from the network, which is more than D97's "pinned read-only fetches" covers.
+Ruling: hold 552–554 and the tasks that need them (560–563, the AST merge; the release-please and registry-fake
+consumers) until you approve the installs; everything else in M6b proceeds. **Needs you:** approve adding these
+packages (exact pinned versions) to the lockfile. Cost of waiting: the AST-merge and release lanes start a few hours
+later.
