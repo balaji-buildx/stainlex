@@ -29,7 +29,7 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
       'messages.stream, messages.parse and beta.messages.toolRunner are custom methods over src/lib (MessageStream, parser, BetaToolRunner); the compile case leaves their tests out for the same reason.',
     owner: 'F37 (phase 2)',
     aspects: [SurfaceDifferenceAspect.member, SurfaceDifferenceAspect.resourceMethod],
-    symbolPattern: /(^|[.#])(stream|parse|toolRunner)$/,
+    symbolPattern: /^(Anthropic(\.Beta)?\.Messages#|(beta\.)?messages\.)(stream|parse|toolRunner)$/,
   },
   {
     id: 'nonstreaming-timeout',
@@ -55,7 +55,8 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
       'The derived config has no auth block, so x-api-key stays an operation parameter and the client has no API key and bearer schemes (OD-59; derivation log). UNCONFIRMED that an auth block also makes apiKey nullable; the key setter type is runtime shape, not this rule.',
     owner: 'Task 222',
     aspects: [SurfaceDifferenceAspect.member, SurfaceDifferenceAspect.memberNullable],
-    symbolPattern: /#(x-api-key|apiKey|authToken|apiKeyAuth|bearerAuth)$/,
+    symbolPattern:
+      /^(Anthropic|BaseAnthropic|ClientOptions)#(apiKey|authToken|apiKeyAuth|bearerAuth)$|#x-api-key$/,
   },
   {
     id: 'auth-header-params',
@@ -70,7 +71,7 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'derived-environments',
     differenceClass: SurfaceDifferenceClass.configInput,
     reason:
-      'The derived config declares environments from the spec servers (derivation log), so the client takes an environment option the reference has none of.',
+      'The derived config declares environments from the spec servers (derivation log), so the client takes an environment option the reference has none of. UNCONFIRMED that the real config declares no environments.',
     owner: 'the real Stainless config (phase 2, stainlex adopt)',
     symbolPattern: /^ClientOptions#environment$/,
   },
@@ -123,7 +124,7 @@ export const surfaceClassificationRules: readonly ISurfaceClassificationRule[] =
     id: 'runtime-shape',
     differenceClass: SurfaceDifferenceClass.fix,
     reason:
-      'The client and runtime files (client, core, internal) differ from the published Stainless 0.85.0 shape that SDK runtime files follow (repo CLAUDE.md): method signatures, error members, static toFile, request options, upload types and the API key setter.',
+      'The client and runtime files (client, core, internal) differ from the published Stainless 0.85.0 shape that SDK runtime files follow (repo CLAUDE.md): method signatures, error members, static toFile, request options, upload types and the API key setter. UNCONFIRMED that each difference is one Stainless output has rather than a hand edit in the reference.',
     owner: 'Task 223',
     modulePattern: /^(client|core\/|internal\/)/,
   },
