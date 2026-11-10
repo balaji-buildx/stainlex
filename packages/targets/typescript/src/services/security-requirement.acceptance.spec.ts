@@ -526,7 +526,9 @@ describe('per-endpoint security in TypeScript (F11 contract 5)', () => {
     );
     expect(client).not.toContain('#selectHelpers');
     expect(client).not.toContain('authQuery');
-    expect(client).toContain('const url = this.buildURL(options.path, options.query);');
+    expect(client).toContain(
+      "options.path,\n      // As the reference SDK does: a call's query is an object of named values.\n      options.query as Record<string, unknown> | null | undefined,\n    );",
+    );
     expect(legacy.files.map(({ content }) => content).join('\n')).not.toContain('__security:');
   });
 
