@@ -8985,15 +8985,15 @@ These rows replace the matching rows in the table above, for anyone reading the 
 | Tool | Licence / model | N1 `stainless.yml` | N2 targets | N3 repo adoption | N5 self-hosted | Notes |
 |---|---|---|---|---|---|---|
 | **stainful** (corrected) | MIT, open source | **Yes** | Python and TypeScript (TypeScript added in v0.5, 2026-05-21; v0.6.0 on 2026-05-22 is the latest). Docs and MCP output too. No Go, Java or the rest | Not described; the README shows generating into a fresh `./sdk` folder, with no adoption flow | Yes (local) | The v1 row said "Python only (v0.4.0)", which is wrong. Dormant: the last commit is the day of v0.6.0, about 170 days before this check. About 90 stars. Its migration guide lists no gaps for config keys, which says nothing about repos |
-| **Speakeasy** (corrected) | Generator open-sourced 2026-09-17 under AGPL-3.0. Output is AGPL-3.0-only, or commercial through a licence token. The CLI repo's licence is not stated by GitHub (UNCONFIRMED) | No (it reads its own `.speakeasy/gen.yaml`) | Many, including Terraform, the CLI and MCP | UNCONFIRMED (the README is silent) | Building from source is possible; normal use is the hosted CLI | The v1 row said the generator is proprietary, which is no longer true. **Reference-only watch item**: AGPL obligations rule out borrowing its code, so we read and never copy. Relevant to N5, but it fails N1 |
+| **Speakeasy** (corrected) | Generator open-sourced 2026-09-17 under AGPL-3.0. Output is AGPL-3.0-only, or commercial through a licence token. The CLI repo's licence is not stated by GitHub (UNCONFIRMED) | No (it reads its own `.speakeasy/gen.yaml`) | Many, including Terraform, the CLI and MCP | UNCONFIRMED (the README is silent) | Building from source is possible; normal use is the hosted CLI; free tier of 1 SDK and 50 methods, plus a trial and an enterprise tier (pricing as R3 records it, vendor-sourced) | The v1 row said the generator is proprietary, which is no longer true. **Reference-only watch item**: AGPL obligations rule out borrowing its code, so we read and never copy. Relevant to N5, but it fails N1 |
 | **Cloudflare Forge** (corrected) | Apache-2.0, open source | **No** (no mention in the repo or the blog; a code search found nothing) | Output today: the Cloudflare CLI, docs and an MCP server target (commit 2026-11-05). The TypeScript, Rust, Python, Go, PHP and Terraform SDKs are still described as upcoming. One secondary source says a TypeScript SDK has shipped (UNCONFIRMED) | Not described | Yes | No semver releases, only rolling tags to 2026-11-10; the repo dates from 2026-09-21 |
 | **Ferrule** (new) | Apache-2.0, open source | **Yes** | Python only | UNCONFIRMED (README not read in full) | Yes | A Python SDK built on Forge from OpenAPI plus `stainless.yml`, with a public-API diff against the last Stainless release. Created 2026-10-22, v0.1.0 on 2026-10-26, one star, one maintainer. It predates the v1 page but was missed. A third-party bridge, not part of Forge |
 
 #### Acquisitions
 
 - **Fern**: Postman acquired it (announced 2026-01-08). The repo is Apache-2.0 and still active. Open generators cover
-  TypeScript, Python, Go, Java, Ruby, C# and PHP; Scalar's write-up says the rest are enterprise-only (competitor
-  source). It does not read `stainless.yml` (assumed, UNCONFIRMED). SDK pricing is unpublished.
+  TypeScript, Python, Go, Java, Ruby, C# and PHP. Scalar says everything except TypeScript and Python is
+  enterprise-only (competitor source); Swift and Rust are reported as coming (press). It does not read `stainless.yml` (assumed, UNCONFIRMED). SDK pricing is unpublished.
 - **liblab**: Postman acquired it (announced 2025-11). Commercial and hosted. No generator releases found on GitHub;
   its org repos are MIT samples. Languages, licence detail and N3 are UNCONFIRMED.
 
@@ -9005,11 +9005,14 @@ Business Wire release; for liblab it rests on a press announcement, so check Pos
 - **Scalar**: imports `stainless.yml` as it stands, and most keys map. GA targets are TypeScript, Python, Go, Java,
   Kotlin, Ruby and a CLI; C#, PHP, Rust, Swift, Dart and C++ are experimental; there is no Terraform. The generator
   is closed, and only the docs and API client repo are MIT, so it fails N5. N3 is UNCONFIRMED. Hosted, with a free
-  tier of 1 SDK and 25 endpoints and paid tiers above it (figures from Scalar, checked by them on 2026-09-26). Most
+  tier of 1 SDK and 25 endpoints, Pro at 150 a month (100 endpoints), Business at 600 a month (250) and a custom
+  Enterprise tier (figures from Scalar, checked by them on 2026-09-26; competitor-sourced). Most
   of this comes from Scalar's own pages, which sell a competing product.
 - **APIMatic**: commercial and hosted, with no open generator repo. Translation from `stainless.yml` is manual,
   through an assessment, so N1 fails. Its migration page claims custom code survives regeneration and offers a
   mapping of Stainless custom code, but documents no mechanism (UNCONFIRMED). Competitor-authored source.
+  Pricing, as the page states it (competitor-sourced): Lite at 10 a month, Basic at 300 a month per language, and
+  50% off the first year for Stainless customers.
 
 #### Triggers: status on 2026-11-10
 
