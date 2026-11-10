@@ -400,3 +400,8 @@ from the reference SDK's `src/client.ts` (`@anthropic-ai/sdk` 0.85.0):
   `items` purpose). The trimmed `stainless.yml` is unchanged, so no M2 case moves.
 - Not derivable: `has_more` stays `boolean | null`, because stainlex writes every response field of a scheme
   nullable. That row stays a *fix* under `page-body-field-nullability`, for a ruling.
+- **Fix round (OM-13 amendment, 2026-11-10).** stainlex no longer writes every page response field nullable:
+  a required field is nullable only when its fragment is. The reference declares the cursors `first_id`,
+  `last_id` and `next_page` `string | null` and `has_more` `boolean`, so the three cursor fragments gain
+  `nullable: true` (the OpenAPI 3.0 form F13's property maps take; task 223a read it for requests) and
+  `has_more` stays non-nullable. The `page-body-field-nullability` rule is gone.
