@@ -23,6 +23,7 @@ export declare namespace Pagination {
     class Page<Item> {
         data: Item[];
         hasNextPage(): boolean;
+        [Symbol.asyncIterator](): AsyncIterator<Item>;
     }
 }
 

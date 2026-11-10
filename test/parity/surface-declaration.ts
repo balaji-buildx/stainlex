@@ -144,6 +144,22 @@ function readWrittenType(declaration: ts.Declaration): ts.TypeNode | undefined {
 }
 
 /**
+ * Reads a member's name. A member keyed by a well-known symbol is named as its source writes it
+ * (`[Symbol.asyncIterator]`), because the compiler's own name for it (`__@asyncIterator@2872`)
+ * carries a symbol id that differs between programs.
+ *
+ * @param member - the member's symbol.
+ * @param declaration - its declaration, if it has one.
+ * @returns the name.
+ */
+function readMemberName(member: ts.Symbol, declaration: ts.Declaration | undefined): string {
+  const name = declaration === undefined ? undefined : ts.getNameOfDeclaration(declaration);
+  return name !== undefined && ts.isComputedPropertyName(name)
+    ? `[${name.expression.getText()}]`
+    : member.name;
+}
+
+/**
  * Describes one visible member of a class, an interface or an object type alias.
  *
  * @param checker - the program's type checker.
@@ -168,7 +184,7 @@ function describeMember(
         : describeTypeNode(writtenType);
   }
   return {
-    name: member.name,
+    name: readMemberName(member, declaration),
     kind: isMethod ? SurfaceMemberKind.method : SurfaceMemberKind.property,
     isStatic,
     isProtected: isProtectedMember(member),

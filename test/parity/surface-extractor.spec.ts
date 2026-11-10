@@ -144,6 +144,15 @@ describe('surface extractor: members', () => {
     expect(memberOf('Client', 'NestedHelper', true)?.type?.text).toBe('typeof BaseClient');
   });
 
+  it('names a member keyed by a well-known symbol as the source writes it', () => {
+    expect(exportAt('Client.Page').members.map((member) => member.name)).toEqual([
+      '[Symbol.asyncIterator]',
+      'constructor',
+      'data',
+      'hasNextPage',
+    ]);
+  });
+
   it('names a destructured constructor parameter by its position', () => {
     expect(memberOf('Client', 'constructor')).toMatchObject({
       kind: SurfaceMemberKind.constructor,
