@@ -30,6 +30,8 @@ Each page maps what it documents onto the stainlex feature that implements it
 | [TypeScript output observed](typescript-output-observed.md) | The TypeScript shapes seen in public Stainless-generated SDKs (Anthropic, OpenAI, Cloudflare, Knock, Isaacus), each with its package, ref and retrieval date. |
 | ↳ [TypeScript output observed, continued](typescript-output-observed-2.md) | AN-M2c rows 11 on: the client namespace, `Logger` and `LogLevel`, and the root re-export modules. |
 | [Go output observed (v1)](go-output-observed-v1.md) | The Go shapes seen in four public Stainless SDKs, both the `param.Field` and `param.Opt` surfaces: the fixed runtime set and its licences, vintage differences, initialisms, and the UNCONFIRMED list. |
+| [Python output observed (v1)](python-output-observed-v1.md) | The Python SDK shape seen in three public Stainless-generated repos (Anthropic, Isaacus, OneBusAway): the banner rule, a vintage drift table, topics 1 to 5, and the UNCONFIRMED list. |
+| ↳ [Python output observed (v1), continued](python-output-observed-v1-2.md) | Topics 6 to 14: resources, streaming, pagination, errors, uploads, query serialisation, tests, scripts and CI, README and `api.md`. |
 | [Targets](targets/index.md) | One page per target: TypeScript, Python, Go, Java, Kotlin, Ruby, PHP, C#, Terraform, CLI, MCP server, OpenAPI, SQL. |
 | [Diagnostics catalogue](diagnostics-catalogue.md) | Severities, the ignore mechanism, and every documented diagnostic code by category. |
 | [Editions](editions.md) | Top-level and per-target editions, what each one changed, defaults and opt-outs. |
