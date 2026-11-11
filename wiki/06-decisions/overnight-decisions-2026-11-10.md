@@ -389,3 +389,13 @@ the two branches share no history. Why: it is git's own answer to "what has the 
 makes the first integration of a new SDK work, and adoption (F46) still sets an explicit base when it writes C0.
 Labelled stainlex-own. Cost if wrong: a first integration replays more generated commits than needed, which the
 custom-code invariant (Task 559) still checks.
+
+## ON-38 — `stainlex diff --breaking` runs where the spec and config live, not in the SDK repo
+
+Task 545 generates a detect-breaking-changes workflow into the SDK repo, following the observed Stainless shape: it
+compiles the previous release's tests against the new code. Task 544's `stainlex diff --breaking` compares two builds
+of the spec and config, which the SDK repo does not hold, so wiring it into that workflow (the earlier 544 plan line)
+would fail in CI. Ruling: two checks, each where its inputs are. The SDK repo keeps 545's baseline compile check. The
+repo that holds `stainless.yml` and the spec runs `stainlex diff --breaking` in its own CI, through the F40 action
+(M6b), and an acknowledged break is listed there with its reason. The 544 plan line is superseded. Cost if wrong: one
+more workflow template in M6b.

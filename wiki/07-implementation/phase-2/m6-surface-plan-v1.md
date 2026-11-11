@@ -305,6 +305,7 @@ Five failure modes the design implies but no acceptance row pins. Each is pinned
   `detect-breaking-changes` workflow and script (`BreakingChangeWorkflowService`, task 545), as the step that replaces
   Stainless's Python `griffe` script (F41, recorded divergence). Test: the generated workflow for each of TypeScript,
   Python and Go holds the `stainlex diff --breaking` step, asserted structurally.
+- **Dated 2026-11-11 (controller, ruling ON-38).** Supersedes the dated line asking 544 to wire `stainlex diff --breaking` into Task 545's SDK-repo workflow: that workflow keeps the baseline compile check, and `stainlex diff --breaking` runs in the config repo's CI through the F40 action (M6b).
 
 ### Task 545: the generated breaking-change workflow (M)
 - **Files.** `packages/artefacts/src/services/breaking-change-workflow.service.ts`; honour
