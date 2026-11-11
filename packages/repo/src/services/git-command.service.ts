@@ -1,0 +1,192 @@
+import { resolve } from 'node:path';
+
+import type { IChildProcessOutcome, IProcessRunner } from '@stainlex/writer-kit';
+
+import {
+  gitCommandTimeoutMs,
+  gitOutputLimitChars,
+} from '../constants/git-command-limits.constant.js';
+import { gitIdentityEnvironment } from '../constants/git-identity.constant.js';
+import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
+
+/** Set before every subcommand, so a user's or system `core.autocrlf=true` never rewrites bytes. */
+const lineEndingOverride: readonly string[] = ['-c', 'core.autocrlf=false'];
+
+/**
+ * Set in every command's environment, so git reads no system gitconfig: its output never depends on
+ * the machine (a system `core.autocrlf`, `core.eol` or filter), only on the repository and the
+ * options set here. With the isolated environment dropping `HOME`, no global config is read either.
+ */
+const noSystemConfigEnvironment: Readonly<Record<string, string>> = { GIT_CONFIG_NOSYSTEM: '1' };
+
+/** Pins git's messages to English, so the stderr that is parsed or reported never depends on the machine (ON-35). */
+const stableLocaleEnvironment: Readonly<Record<string, string>> = { LC_ALL: 'C', LANGUAGE: 'C' };
+
+/** `git rev-parse --verify --quiet` exits `1`, printing nothing, when the revision does not exist. */
+const revisionMissingExitCode = 1;
+
+/**
+ * Runs git commands for `GitRepositoryService`: the one place a git process is started, and the one
+ * place its environment and fixed options are set.
+ *
+ * @remarks
+ * - Every command runs through `IProcessRunner`, the one spawn path, never a spawn of its own.
+ * - Every command runs in an isolated environment, so a `GIT_DIR`, `GIT_INDEX_FILE` or
+ *   `GIT_WORK_TREE` that a git hook exported (the pre-push `pnpm check`) cannot point it at another
+ *   repository. The environment also drops the home directory, so no global config is read.
+ * - Every command runs with `core.autocrlf=false` and {@link gitIdentityEnvironment}, so the bytes it
+ *   writes and the identity it uses are the same on every machine (M6 plan, review focus 3), and
+ *   with `GIT_CONFIG_NOSYSTEM=1`, so no system gitconfig is read.
+ * - Every command passes `-c safe.directory=<the repository's absolute path>`. Git refuses a
+ *   repository owned by another user ("dubious ownership", as in a CI container whose checkout
+ *   belongs to the runner's user) unless `safe.directory` names it, and it honours that key only
+ *   from protected config, which includes the command line. With no global config read, the command
+ *   line is the one place it can come from, and naming the one repository trusts nothing else.
+ */
+export class GitCommandService {
+  /**
+   * @param runner - runs each git command.
+   * @param gitExecutable - the git to run: `git` from `PATH`, or an absolute path.
+   */
+  constructor(
+    private readonly runner: IProcessRunner,
+    private readonly gitExecutable: string,
+  ) {}
+
+  /**
+   * Looks a revision up as a commit.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param revision - the revision to look up. `--end-of-options` keeps one that starts with `-`
+   *   from being read as an option.
+   * @returns the full commit hash, or `null` when the repository has no such commit.
+   * @throws GitCommandFailedException when git fails for any other reason.
+   */
+  async findCommit(repositoryPath: string, revision: string): Promise<string | null> {
+    const gitArguments = [
+      'rev-parse',
+      '--verify',
+      '--quiet',
+      '--end-of-options',
+      `${revision}^{commit}`,
+    ];
+    const outcome = await this.runGit(repositoryPath, gitArguments, {});
+    if (this.isRevisionMissing(outcome)) {
+      return null;
+    }
+    this.assertSucceeded(repositoryPath, gitArguments, outcome);
+    return outcome.stdout.trim();
+  }
+
+  /**
+   * Runs one git command and fails unless it exits `0`.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param gitArguments - the subcommand and its arguments.
+   * @param environment - variables the command needs on top of the fixed identity.
+   * @returns once the command has succeeded.
+   * @throws GitCommandFailedException when it does not.
+   */
+  async runSucceeding(
+    repositoryPath: string,
+    gitArguments: readonly string[],
+    environment: Readonly<Record<string, string>>,
+  ): Promise<void> {
+    const outcome = await this.runGit(repositoryPath, gitArguments, environment);
+    this.assertSucceeded(repositoryPath, gitArguments, outcome);
+  }
+
+  /**
+   * Runs one git command, fails unless it exits `0`, and returns what it printed.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param gitArguments - the subcommand and its arguments.
+   * @returns stdout, trimmed.
+   * @throws GitCommandFailedException when the command does not succeed.
+   */
+  async readSucceeding(repositoryPath: string, gitArguments: readonly string[]): Promise<string> {
+    const outcome = await this.runGit(repositoryPath, gitArguments, {});
+    this.assertSucceeded(repositoryPath, gitArguments, outcome);
+    return outcome.stdout.trim();
+  }
+
+  /**
+   * Runs one git command in the repository, isolated, with no system config, `core.autocrlf=false`,
+   * the repository marked safe, and the fixed identity.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param gitArguments - the subcommand and its arguments.
+   * @param environment - variables the command needs on top of the fixed identity.
+   * @returns how the command ended.
+   */
+  runGit(
+    repositoryPath: string,
+    gitArguments: readonly string[],
+    environment: Readonly<Record<string, string>>,
+  ): Promise<IChildProcessOutcome> {
+    return this.runner.run({
+      command: this.gitExecutable,
+      args: [
+        ...lineEndingOverride,
+        '-c',
+        `safe.directory=${resolve(repositoryPath).replaceAll('\\', '/')}`,
+        ...gitArguments,
+      ],
+      cwd: repositoryPath,
+      environment: {
+        ...noSystemConfigEnvironment,
+        ...stableLocaleEnvironment,
+        ...gitIdentityEnvironment,
+        ...environment,
+      },
+      timeoutMs: gitCommandTimeoutMs,
+      outputLimitChars: gitOutputLimitChars,
+      isEnvironmentIsolated: true,
+    });
+  }
+
+  /**
+   * Fails unless a git command started and exited `0`.
+   *
+   * @param repositoryPath - the repository it ran in.
+   * @param gitArguments - the subcommand and its arguments, for the message.
+   * @param outcome - how it ended.
+   * @throws GitCommandFailedException with the reason, when it did not succeed.
+   */
+  assertSucceeded(
+    repositoryPath: string,
+    gitArguments: readonly string[],
+    outcome: IChildProcessOutcome,
+  ): void {
+    if (outcome.spawnError !== null) {
+      throw new GitCommandFailedException(repositoryPath, gitArguments, outcome.spawnError);
+    }
+    if (outcome.timedOut) {
+      throw new GitCommandFailedException(
+        repositoryPath,
+        gitArguments,
+        `it ran longer than ${gitCommandTimeoutMs} ms`,
+      );
+    }
+    if (outcome.exitCode !== 0) {
+      const detail = outcome.stderr.trim();
+      const reason = detail === '' ? `it exited ${String(outcome.exitCode)}` : detail;
+      throw new GitCommandFailedException(repositoryPath, gitArguments, reason);
+    }
+  }
+
+  /**
+   * Tells a `rev-parse --verify --quiet` that found no such revision from one that failed.
+   *
+   * @param outcome - how the command ended.
+   * @returns whether it ran and exited `1` with nothing on stderr.
+   */
+  private isRevisionMissing(outcome: IChildProcessOutcome): boolean {
+    return (
+      outcome.spawnError === null &&
+      !outcome.timedOut &&
+      outcome.exitCode === revisionMissingExitCode &&
+      outcome.stderr.trim() === ''
+    );
+  }
+}

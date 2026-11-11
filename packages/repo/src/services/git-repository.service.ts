@@ -8,33 +8,13 @@ import {
   breakingChangeBaselineTag,
   releaseBranchRemote,
 } from '../constants/breaking-change-baseline.constant.js';
-import {
-  gitCommandTimeoutMs,
-  gitOutputLimitChars,
-  pushAttemptLimit,
-} from '../constants/git-command-limits.constant.js';
-import { gitIdentityEnvironment } from '../constants/git-identity.constant.js';
+import { pushAttemptLimit } from '../constants/git-command-limits.constant.js';
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import { PushRejectedException } from '../exceptions/push-rejected.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
 import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
 import type { IGitTrailer } from '../interfaces/i-git-trailer.js';
-
-/** Set before every subcommand, so a user's or system `core.autocrlf=true` never rewrites bytes. */
-const lineEndingOverride: readonly string[] = ['-c', 'core.autocrlf=false'];
-
-/**
- * Set in every command's environment, so git reads no system gitconfig: its output never depends on
- * the machine (a system `core.autocrlf`, `core.eol` or filter), only on the repository and the
- * options set here. With the isolated environment dropping `HOME`, no global config is read either.
- */
-const noSystemConfigEnvironment: Readonly<Record<string, string>> = { GIT_CONFIG_NOSYSTEM: '1' };
-
-/** Pins git's messages to English, so the stderr that is parsed or reported never depends on the machine (ON-35). */
-const stableLocaleEnvironment: Readonly<Record<string, string>> = { LC_ALL: 'C', LANGUAGE: 'C' };
-
-/** `git rev-parse --verify --quiet` exits `1`, printing nothing, when the revision does not exist. */
-const revisionMissingExitCode = 1;
+import { GitCommandService } from './git-command.service.js';
 
 /** Printed by `git push` on stderr, in the pinned locale, for a ref the remote refused or turned away. */
 const pushRejectionPattern = /\[(?:remote )?rejected\]/;
@@ -46,28 +26,20 @@ const pushRejectionPattern = /\[(?:remote )?rejected\]/;
  * tip and a push is fast-forward only (F37).
  *
  * @remarks
- * - Every command runs through `IProcessRunner`, the one spawn path, never a spawn of its own.
- * - Every command runs in an isolated environment, so a `GIT_DIR`, `GIT_INDEX_FILE` or
- *   `GIT_WORK_TREE` that a git hook exported (the pre-push `pnpm check`) cannot point it at another
- *   repository. The environment also drops the home directory, so no global config is read.
- * - Every command runs with `core.autocrlf=false` and {@link gitIdentityEnvironment}, so the bytes it
- *   writes and the identity it uses are the same on every machine (M6 plan, review focus 3), and
- *   with `GIT_CONFIG_NOSYSTEM=1`, so no system gitconfig is read.
- * - Every command passes `-c safe.directory=<the repository's absolute path>`. Git refuses a
- *   repository owned by another user ("dubious ownership", as in a CI container whose checkout
- *   belongs to the runner's user) unless `safe.directory` names it, and it honours that key only
- *   from protected config, which includes the command line. With no global config read, the command
- *   line is the one place it can come from, and naming the one repository trusts nothing else.
+ * Every command runs through {@link GitCommandService}, which isolates its environment, pins line
+ * endings, the locale and the identity, and marks the one repository safe.
  */
 export class GitRepositoryService {
+  /** Runs each git command, isolated and with the fixed options. */
+  private readonly commands: GitCommandService;
+
   /**
    * @param runner - runs each git command.
    * @param gitExecutable - the git to run: `git` from `PATH`, or an absolute path.
    */
-  constructor(
-    private readonly runner: IProcessRunner,
-    private readonly gitExecutable: string,
-  ) {}
+  constructor(runner: IProcessRunner, gitExecutable: string) {
+    this.commands = new GitCommandService(runner, gitExecutable);
+  }
 
   /**
    * Resolves a revision to the commit it names.
@@ -79,7 +51,7 @@ export class GitRepositoryService {
    * @throws GitCommandFailedException when git cannot run or `repositoryPath` is not a repository.
    */
   async resolveRevision(repositoryPath: string, revision: string): Promise<string> {
-    const commit = await this.findCommit(repositoryPath, revision);
+    const commit = await this.commands.findCommit(repositoryPath, revision);
     if (commit === null) {
       throw new RevisionNotFoundException(repositoryPath, revision);
     }
@@ -112,8 +84,8 @@ export class GitRepositoryService {
     const indexEnvironment = { GIT_INDEX_FILE: join(indexDirectory, 'index') };
     const prefix = resolve(targetDirectory).replaceAll('\\', '/').replace(/\/?$/, '/');
     try {
-      await this.runSucceeding(repositoryPath, ['read-tree', commit], indexEnvironment);
-      await this.runSucceeding(
+      await this.commands.runSucceeding(repositoryPath, ['read-tree', commit], indexEnvironment);
+      await this.commands.runSucceeding(
         repositoryPath,
         ['checkout-index', '--all', `--prefix=${prefix}`],
         indexEnvironment,
@@ -139,9 +111,12 @@ export class GitRepositoryService {
    */
   async findBaseline(repositoryPath: string, releaseBranch: string): Promise<string | null> {
     const [taggedCommit, localCommit, remoteCommit] = await Promise.all([
-      this.findCommit(repositoryPath, `refs/tags/${breakingChangeBaselineTag}`),
-      this.findCommit(repositoryPath, `refs/heads/${releaseBranch}`),
-      this.findCommit(repositoryPath, `refs/remotes/${releaseBranchRemote}/${releaseBranch}`),
+      this.commands.findCommit(repositoryPath, `refs/tags/${breakingChangeBaselineTag}`),
+      this.commands.findCommit(repositoryPath, `refs/heads/${releaseBranch}`),
+      this.commands.findCommit(
+        repositoryPath,
+        `refs/remotes/${releaseBranchRemote}/${releaseBranch}`,
+      ),
     ]);
     return taggedCommit ?? localCommit ?? remoteCommit;
   }
@@ -155,7 +130,7 @@ export class GitRepositoryService {
    * @throws GitCommandFailedException when git cannot run or the fetch fails.
    */
   async fetch(repositoryPath: string, remote: string): Promise<void> {
-    await this.runSucceeding(repositoryPath, ['fetch', remote], {});
+    await this.commands.runSucceeding(repositoryPath, ['fetch', remote], {});
   }
 
   /**
@@ -192,12 +167,16 @@ export class GitRepositoryService {
       const scratchDirectory = join(scratchRoot, 'worktree');
       const hooksOff = await this.createHooksOffEnvironment(scratchRoot);
       const addArguments = ['worktree', 'add', '--detach', scratchDirectory, tip];
-      await this.runSucceeding(repositoryPath, addArguments, hooksOff);
+      await this.commands.runSucceeding(repositoryPath, addArguments, hooksOff);
       if (!(await this.stageTree(scratchDirectory, treeDirectory))) {
         return null;
       }
       const commit = await this.commitStaged(scratchDirectory, message, hooksOff);
-      await this.runSucceeding(repositoryPath, ['update-ref', branchRef, commit, tip], hooksOff);
+      await this.commands.runSucceeding(
+        repositoryPath,
+        ['update-ref', branchRef, commit, tip],
+        hooksOff,
+      );
       return commit;
     } finally {
       await this.removeScratchWorktree(repositoryPath, scratchRoot);
@@ -215,7 +194,7 @@ export class GitRepositoryService {
    */
   async readTrailers(repositoryPath: string, revision: string): Promise<readonly IGitTrailer[]> {
     const commit = await this.resolveRevision(repositoryPath, revision);
-    const printed = await this.readSucceeding(repositoryPath, [
+    const printed = await this.commands.readSucceeding(repositoryPath, [
       'log',
       '-1',
       '--format=%(trailers:only,unfold)',
@@ -256,9 +235,9 @@ export class GitRepositoryService {
     const refspecs = branches.map((branch) => `refs/heads/${branch}:refs/heads/${branch}`);
     const gitArguments = ['push', remote, ...refspecs];
     for (let attempt = 1; attempt <= pushAttemptLimit; attempt += 1) {
-      const outcome = await this.runGit(repositoryPath, gitArguments, {});
+      const outcome = await this.commands.runGit(repositoryPath, gitArguments, {});
       if (!this.isPushRejected(outcome)) {
-        this.assertSucceeded(repositoryPath, gitArguments, outcome);
+        this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
         return;
       }
       if (attempt < pushAttemptLimit) {
@@ -267,66 +246,6 @@ export class GitRepositoryService {
       }
     }
     throw new PushRejectedException(repositoryPath, remote, branches, pushAttemptLimit);
-  }
-
-  /**
-   * Looks a revision up as a commit.
-   *
-   * @param repositoryPath - the repository's working directory.
-   * @param revision - the revision to look up. `--end-of-options` keeps one that starts with `-`
-   *   from being read as an option.
-   * @returns the full commit hash, or `null` when the repository has no such commit.
-   * @throws GitCommandFailedException when git fails for any other reason.
-   */
-  private async findCommit(repositoryPath: string, revision: string): Promise<string | null> {
-    const gitArguments = [
-      'rev-parse',
-      '--verify',
-      '--quiet',
-      '--end-of-options',
-      `${revision}^{commit}`,
-    ];
-    const outcome = await this.runGit(repositoryPath, gitArguments, {});
-    if (this.isRevisionMissing(outcome)) {
-      return null;
-    }
-    this.assertSucceeded(repositoryPath, gitArguments, outcome);
-    return outcome.stdout.trim();
-  }
-
-  /**
-   * Runs one git command and fails unless it exits `0`.
-   *
-   * @param repositoryPath - the repository's working directory.
-   * @param gitArguments - the subcommand and its arguments.
-   * @param environment - variables the command needs on top of the fixed identity.
-   * @returns once the command has succeeded.
-   * @throws GitCommandFailedException when it does not.
-   */
-  private async runSucceeding(
-    repositoryPath: string,
-    gitArguments: readonly string[],
-    environment: Readonly<Record<string, string>>,
-  ): Promise<void> {
-    const outcome = await this.runGit(repositoryPath, gitArguments, environment);
-    this.assertSucceeded(repositoryPath, gitArguments, outcome);
-  }
-
-  /**
-   * Runs one git command, fails unless it exits `0`, and returns what it printed.
-   *
-   * @param repositoryPath - the repository's working directory.
-   * @param gitArguments - the subcommand and its arguments.
-   * @returns stdout, trimmed.
-   * @throws GitCommandFailedException when the command does not succeed.
-   */
-  private async readSucceeding(
-    repositoryPath: string,
-    gitArguments: readonly string[],
-  ): Promise<string> {
-    const outcome = await this.runGit(repositoryPath, gitArguments, {});
-    this.assertSucceeded(repositoryPath, gitArguments, outcome);
-    return outcome.stdout.trim();
   }
 
   /**
@@ -340,7 +259,7 @@ export class GitRepositoryService {
     repositoryPath: string,
     branchRef: string,
   ): Promise<void> {
-    const worktrees = await this.readSucceeding(repositoryPath, [
+    const worktrees = await this.commands.readSucceeding(repositoryPath, [
       'worktree',
       'list',
       '--porcelain',
@@ -385,8 +304,8 @@ export class GitRepositoryService {
    */
   private async stageTree(worktreeDirectory: string, treeDirectory: string): Promise<boolean> {
     await this.replaceWorktreeFiles(worktreeDirectory, treeDirectory);
-    await this.runSucceeding(worktreeDirectory, ['add', '--all'], {});
-    const stagedFiles = await this.readSucceeding(worktreeDirectory, [
+    await this.commands.runSucceeding(worktreeDirectory, ['add', '--all'], {});
+    const stagedFiles = await this.commands.readSucceeding(worktreeDirectory, [
       'diff',
       '--cached',
       '--name-only',
@@ -409,7 +328,7 @@ export class GitRepositoryService {
   ): Promise<string> {
     const trailerLines = message.trailers.map((trailer) => `${trailer.key}: ${trailer.value}`);
     const fullMessage = [message.text, ...(trailerLines.length === 0 ? [] : ['', ...trailerLines])];
-    await this.runSucceeding(
+    await this.commands.runSucceeding(
       worktreeDirectory,
       ['commit', '--quiet', '-m', fullMessage.join('\n')],
       environment,
@@ -444,9 +363,9 @@ export class GitRepositoryService {
    */
   private async removeScratchWorktree(repositoryPath: string, scratchRoot: string): Promise<void> {
     const removeArguments = ['worktree', 'remove', '--force', join(scratchRoot, 'worktree')];
-    await this.runGit(repositoryPath, removeArguments, {});
+    await this.commands.runGit(repositoryPath, removeArguments, {});
     await rm(scratchRoot, { recursive: true, force: true });
-    await this.runGit(repositoryPath, ['worktree', 'prune'], {});
+    await this.commands.runGit(repositoryPath, ['worktree', 'prune'], {});
   }
 
   /**
@@ -462,85 +381,5 @@ export class GitRepositoryService {
       outcome.exitCode !== 0 &&
       pushRejectionPattern.test(outcome.stderr)
     );
-  }
-
-  /**
-   * Runs one git command in the repository, isolated, with no system config, `core.autocrlf=false`,
-   * the repository marked safe, and the fixed identity.
-   *
-   * @param repositoryPath - the repository's working directory.
-   * @param gitArguments - the subcommand and its arguments.
-   * @param environment - variables the command needs on top of the fixed identity.
-   * @returns how the command ended.
-   */
-  private runGit(
-    repositoryPath: string,
-    gitArguments: readonly string[],
-    environment: Readonly<Record<string, string>>,
-  ): Promise<IChildProcessOutcome> {
-    return this.runner.run({
-      command: this.gitExecutable,
-      args: [
-        ...lineEndingOverride,
-        '-c',
-        `safe.directory=${resolve(repositoryPath).replaceAll('\\', '/')}`,
-        ...gitArguments,
-      ],
-      cwd: repositoryPath,
-      environment: {
-        ...noSystemConfigEnvironment,
-        ...stableLocaleEnvironment,
-        ...gitIdentityEnvironment,
-        ...environment,
-      },
-      timeoutMs: gitCommandTimeoutMs,
-      outputLimitChars: gitOutputLimitChars,
-      isEnvironmentIsolated: true,
-    });
-  }
-
-  /**
-   * Tells a `rev-parse --verify --quiet` that found no such revision from one that failed.
-   *
-   * @param outcome - how the command ended.
-   * @returns whether it ran and exited `1` with nothing on stderr.
-   */
-  private isRevisionMissing(outcome: IChildProcessOutcome): boolean {
-    return (
-      outcome.spawnError === null &&
-      !outcome.timedOut &&
-      outcome.exitCode === revisionMissingExitCode &&
-      outcome.stderr.trim() === ''
-    );
-  }
-
-  /**
-   * Fails unless a git command started and exited `0`.
-   *
-   * @param repositoryPath - the repository it ran in.
-   * @param gitArguments - the subcommand and its arguments, for the message.
-   * @param outcome - how it ended.
-   * @throws GitCommandFailedException with the reason, when it did not succeed.
-   */
-  private assertSucceeded(
-    repositoryPath: string,
-    gitArguments: readonly string[],
-    outcome: IChildProcessOutcome,
-  ): void {
-    if (outcome.spawnError !== null) {
-      throw new GitCommandFailedException(repositoryPath, gitArguments, outcome.spawnError);
-    }
-    if (outcome.timedOut) {
-      throw new GitCommandFailedException(
-        repositoryPath,
-        gitArguments,
-        `it ran longer than ${gitCommandTimeoutMs} ms`,
-      );
-    }
-    if (outcome.exitCode !== 0) {
-      const detail = outcome.stderr.trim();
-      const reason = detail === '' ? `it exited ${String(outcome.exitCode)}` : detail;
-      throw new GitCommandFailedException(repositoryPath, gitArguments, reason);
-    }
   }
 }
