@@ -9,6 +9,7 @@ import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IBuildWithRunState } from '../interfaces/i-build-with-run-state.js';
 import type { ILintWithInputs } from '../interfaces/i-lint-with-inputs.js';
 import type { ISpecOutcome } from '../interfaces/i-spec-outcome.js';
+import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
 
 /**
  * Runs the pipeline stage by stage, in the order of {@link BuildStage} (phase 1 plan, M0 task 11).
@@ -21,6 +22,8 @@ import type { ISpecOutcome } from '../interfaces/i-spec-outcome.js';
  *     which then writes nothing, the run fails whatever `--fail-on` says (ruling G45);
  *   - a Fatal. The stage that finds it throws `PipelineStoppedException`; this service turns that
  *     into a failing outcome holding every finding, the Fatal included, so none is lost.
+ * - `build --integrate` builds each target in a scratch directory and commits it onto its clone's
+ *   `generated` branch through `IntegrationService`, instead of replacing the output path (F37).
  * - A workspace pinned to another `generator_version` is the same kind of stop: an Error, then the
  *   remaining stages report their findings, and nothing is built (F3).
  * - Diagnostics below the Fatal do not stop the build: with `--fail-on warning` a build with one
@@ -193,18 +196,18 @@ export class BuildService {
       return this.parts.buildOutcomeService.toOutcome(request, run, noTargetsOutcome, true);
     }
     run.model = model;
-    const targetsOutcome = await targetBuildService.buildTargets(
-      {
-        model,
-        config: sources.modelSource.config,
-        spec: sources.modelSource.spec,
-        enabledTargets: sources.enabledTargets,
-        blockedTargets,
-        targetOutputPaths: sources.workspace.targetOutputPaths,
-        isTestStepSkipped: request.isTestStepSkipped,
-      },
-      collector,
-    );
+    const targetInputs: ITargetBuildInputs = {
+      model,
+      config: sources.modelSource.config,
+      spec: sources.modelSource.spec,
+      enabledTargets: sources.enabledTargets,
+      blockedTargets,
+      targetOutputPaths: sources.workspace.targetOutputPaths,
+      isTestStepSkipped: request.isTestStepSkipped,
+    };
+    const targetsOutcome = request.isIntegrating
+      ? await this.parts.integrationService.integrate(targetInputs, request.isPushing, collector)
+      : await targetBuildService.buildTargets(targetInputs, collector);
     return this.parts.buildOutcomeService.toOutcome(request, run, targetsOutcome, true);
   }
 }

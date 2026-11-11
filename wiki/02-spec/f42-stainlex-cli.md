@@ -323,3 +323,5 @@ stainlex-only, since Stainless's `stl lint` has no fix flag (UNCONFIRMED in `wik
 
 Every acceptance criterion passes (acceptance 1 as amended by Task 503) and no `open_in_later_phase`
 entry is left, so F42 is `built`; the commands that land in later phases do not hold it (ruling M74).
+
+**Note, 2026-11-11 (M6 task 557): `build --integrate [--push] [--resume]`.** The flags are on the existing `build` command ([F37](f37-custom-code-preservation.md) has the behaviour). Result schema v3 is unchanged: `--integrate` adds no key. `--push` and `--resume` without `--integrate`, and `--resume` at all until the conflict pull request lands, are usage errors (exit `2`), as is an output path that is not a clone of its `production_repo` (`integrateRepoInvalid`). These rules are stainlex's own, UNCONFIRMED.

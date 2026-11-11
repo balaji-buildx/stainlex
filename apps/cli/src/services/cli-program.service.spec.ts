@@ -235,6 +235,8 @@ describe('CliProgramService', () => {
         allowRemoteRefs: false,
         failOn: FailOnThreshold.warning,
         isTestStepSkipped: false,
+        isIntegrating: false,
+        isPushing: false,
       },
     ]);
   });

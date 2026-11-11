@@ -77,6 +77,8 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
       allowRemoteRefs: false,
       failOn: FailOnThreshold.error,
       isTestStepSkipped: false,
+      isIntegrating: false,
+      isPushing: false,
     };
   }
 

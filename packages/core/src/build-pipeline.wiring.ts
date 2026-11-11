@@ -9,6 +9,7 @@ import { BuildOutcomeService } from './services/build-outcome.service.js';
 import { BuildSourceService } from './services/build-source.service.js';
 import { BuildService } from './services/build.service.js';
 import type { WorkspaceRelativePathService } from './services/workspace-relative-path.service.js';
+import { createIntegrationService } from './integration.wiring.js';
 import { createTargetBuildWiring } from './target-build.wiring.js';
 
 /**
@@ -39,6 +40,12 @@ export function createBuildPipeline(
       diagnosticsModule: parts.diagnosticsModule,
       sdkModelBuilderService: parts.sdkModelBuilderService,
       targetBuildService: targetBuildWiring.targetBuildService,
+      integrationService: createIntegrationService({
+        runner: parts.childProcessService,
+        targetBuildService: targetBuildWiring.targetBuildService,
+        shippedTargets: writers.map((writer) => writer.target),
+        generatorVersion,
+      }),
     },
     parts.workspaceRelativePathService,
     writers,
@@ -67,7 +74,8 @@ export function createConformanceBuildServices(
  * Wires the pipeline runner and the source stages it runs first.
  *
  * @param sourceParts - the config and openapi modules and the version.
- * @param buildParts - the collector factory, the SDK-model builder and the target builds.
+ * @param buildParts - the collector factory, the SDK-model builder, the target builds and the
+ *   integration over them (`build --integrate`).
  * @param workspaceRelativePathService - builds each run's path scope; shared with the workspace
  *   commands.
  * @param writers - the registered writers: their targets are the shipped ones, and each reserves
@@ -84,7 +92,7 @@ function createBuildService(
   >,
   buildParts: Pick<
     IBuildParts,
-    'diagnosticsModule' | 'sdkModelBuilderService' | 'targetBuildService'
+    'diagnosticsModule' | 'sdkModelBuilderService' | 'targetBuildService' | 'integrationService'
   >,
   workspaceRelativePathService: WorkspaceRelativePathService,
   writers: readonly ITargetWriter[],

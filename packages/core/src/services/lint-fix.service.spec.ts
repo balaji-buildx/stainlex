@@ -70,6 +70,8 @@ describe('fixLint', () => {
       allowRemoteRefs: false,
       failOn: FailOnThreshold.note,
       isTestStepSkipped: false,
+      isIntegrating: false,
+      isPushing: false,
     };
   }
 
@@ -161,6 +163,8 @@ describe('LintFixService guards', () => {
     allowRemoteRefs: false,
     failOn: FailOnThreshold.note,
     isTestStepSkipped: false,
+    isIntegrating: false,
+    isPushing: false,
   };
 
   afterAll(() => {

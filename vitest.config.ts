@@ -17,6 +17,7 @@ const processSpecs = [
   'apps/cli/src/services/cli-program.service.spec.ts',
   'apps/cli/src/services/cli-program.acceptance.spec.ts',
   'apps/cli/src/services/cli-program.diff.spec.ts',
+  'apps/cli/src/services/build-integrate.acceptance.spec.ts',
 ];
 
 /**

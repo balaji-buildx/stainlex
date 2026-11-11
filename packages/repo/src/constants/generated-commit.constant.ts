@@ -18,3 +18,9 @@ export const generatedCommitText = 'chore: update generated SDK';
  * §3.2.3; the name is a stainlex choice, UNCONFIRMED against Stainless). The queue is read from it.
  */
 export const generatedCommitTrailerKey = 'Stainlex-Generated-Commit';
+
+/** The branch that holds pure generator output and nothing else (F37 branch table). */
+export const generatedBranch = 'generated';
+
+/** The remote that `build --integrate` reads the production repository's address from and pushes to: stainlex's own choice, UNCONFIRMED. */
+export const productionRemote = 'origin';

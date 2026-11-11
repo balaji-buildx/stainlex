@@ -27,6 +27,8 @@ export function createAcmeBuildRequest(startDirectory: string = acmeDirectory): 
     allowRemoteRefs: false,
     failOn: FailOnThreshold.error,
     isTestStepSkipped: true,
+    isIntegrating: false,
+    isPushing: false,
   };
 }
 

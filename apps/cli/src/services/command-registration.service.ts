@@ -25,7 +25,7 @@ import type { ExitCodeService } from './exit-code.service.js';
  *
  * @remarks
  * - `build` and `lint` run the pipeline and print the outcome (`build --skip-tests` skips each
- *   SDK's test step only); `lint --fix` applies F4's config patches first;
+ *   SDK's test step only; `build --integrate [--push]` commits onto the clone's `generated` branch instead); `lint --fix` applies F4's config patches first;
  *   `lint --watch` prints one outcome per run until interrupted; `spec --transformed` prints the spec after `openapi.transforms`;
  *   `schema` prints the config schema and `schema --result` the `--format json` result schema;
  *   `workspace init` writes the workspace file and `workspace status` prints the discovered
@@ -67,19 +67,7 @@ export class CommandRegistrationService {
         });
       }
     });
-    program
-      .command('build')
-      .description('Build every enabled target and run its checks.')
-      .option(
-        '--skip-tests',
-        "skip the SDK's tests after generation (the type-check still runs)",
-        false,
-      )
-      .action((options: IBuildCommandOptions, command: Command) =>
-        this.runPipeline(commandRun, command, (request) =>
-          stainlexCore.build({ ...request, isTestStepSkipped: options.skipTests }),
-        ),
-      );
+    this.addBuildCommand(program, commandRun);
     program
       .command('lint')
       .description('Load the config and spec and print diagnostics only.')
@@ -150,6 +138,71 @@ export class CommandRegistrationService {
         });
         commandRun.exitCode = this.exitCodeService.resolveOutcomeExitCode(outcome);
         this.diagnosticsReporterService.reportInit(outcome, globals.format, commandRun.exitCode);
+      });
+  }
+
+  /**
+   * Refuses `build` flags that make no sense together, before anything runs (stainlex's own rules,
+   * UNCONFIRMED): `--push` and `--resume` belong to `--integrate`, and `--resume` waits for the
+   * conflict pull request (M6 task 564).
+   *
+   * @throws CommanderError, a usage error (exit `2`).
+   */
+  private assertIntegrateFlags(command: Command, options: IBuildCommandOptions): void {
+    if (!options.integrate && (options.push || options.resume)) {
+      command.error('error: --push and --resume need --integrate.', {
+        exitCode: ExitCode.usage,
+        code: 'stainlex.integrateFlag',
+      });
+    }
+    if (options.resume) {
+      command.error('error: --resume lands with the conflict pull request (F37, M6 task 564).', {
+        exitCode: ExitCode.usage,
+        code: 'stainlex.resumeNotYetAvailable',
+      });
+    }
+  }
+
+  /**
+   * Adds `build [--skip-tests] [--integrate [--push]]` (F42, F37): runs the pipeline and prints the
+   * outcome. `--integrate` commits onto the clone's `generated` branch instead of replacing the
+   * output path.
+   */
+  private addBuildCommand(program: Command, commandRun: ICommandRun): void {
+    const { stainlexCore } = commandRun;
+    program
+      .command('build')
+      .description('Build every enabled target and run its checks.')
+      .option(
+        '--skip-tests',
+        "skip the SDK's tests after generation (the type-check still runs)",
+        false,
+      )
+      .option(
+        '--integrate',
+        "build in a scratch directory and commit onto the 'generated' branch of the clone at each target's output_path (which must be a clone of its production_repo)",
+        false,
+      )
+      .option(
+        '--push',
+        "with --integrate, push 'generated' to origin after each commit, fast-forward only",
+        false,
+      )
+      .option(
+        '--resume',
+        'with --integrate, resume after a conflict pull request merges (not available yet)',
+        false,
+      )
+      .action((options: IBuildCommandOptions, command: Command) => {
+        this.assertIntegrateFlags(command, options);
+        return this.runPipeline(commandRun, command, (request) =>
+          stainlexCore.build({
+            ...request,
+            isTestStepSkipped: options.skipTests,
+            isIntegrating: options.integrate,
+            isPushing: options.push,
+          }),
+        );
       });
   }
 
@@ -367,6 +420,8 @@ export class CommandRegistrationService {
       allowRemoteRefs: options.allowRemoteRefs,
       failOn: options.failOn,
       isTestStepSkipped: false,
+      isIntegrating: false,
+      isPushing: false,
     };
   }
 }

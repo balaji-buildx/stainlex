@@ -153,6 +153,24 @@ export class GitRepositoryService {
   }
 
   /**
+   * Reads a remote's configured URL.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param remote - the remote's name.
+   * @returns the URL as configured (no `insteadOf` rewriting), or `null` when there is no such remote.
+   * @throws GitCommandFailedException when git cannot run or `repositoryPath` is not a repository.
+   */
+  async readRemoteUrl(repositoryPath: string, remote: string): Promise<string | null> {
+    const gitArguments = ['config', '--get', `remote.${remote}.url`];
+    const outcome = await this.commands.runGit(repositoryPath, gitArguments, {});
+    if (outcome.spawnError === null && outcome.exitCode === 1) {
+      return null;
+    }
+    this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
+    return outcome.stdout.trim();
+  }
+
+  /**
    * Commits a directory's files on top of a local branch without touching the user's checkout.
    *
    * @param repositoryPath - the repository's working directory.

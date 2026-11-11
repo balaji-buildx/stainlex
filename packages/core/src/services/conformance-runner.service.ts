@@ -356,6 +356,8 @@ export class ConformanceRunnerService {
       allowRemoteRefs: false,
       failOn: FailOnThreshold.error,
       isTestStepSkipped: true,
+      isIntegrating: false,
+      isPushing: false,
     });
     if (outcome.isFailing || model === null) {
       throw new ConformanceFixtureBuildException(fixture, this.describeBuildFailure(outcome));

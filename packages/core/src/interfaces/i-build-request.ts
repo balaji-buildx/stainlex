@@ -28,4 +28,15 @@ export interface IBuildRequest {
    * `diff`, whose builds must never touch an output path (F41; stainlex-own, UNCONFIRMED).
    */
   scratchOutputRoot?: string;
+  /**
+   * Whether `build --integrate` is on: each target is built in a scratch directory and committed
+   * onto its clone's `generated` branch, instead of replacing its output path (F37). Read by the
+   * write-targets stage only; `lint` and every other command pass `false`.
+   */
+  isIntegrating: boolean;
+  /**
+   * Whether `build --integrate --push` is on: `generated` is pushed to `origin` after each commit,
+   * fast-forward only. Meaningful only with `isIntegrating`.
+   */
+  isPushing: boolean;
 }

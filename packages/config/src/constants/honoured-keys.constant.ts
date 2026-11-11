@@ -48,6 +48,10 @@
  * TypeScript package. Its other keys keep their owners' findings, judged as their `targets.typescript`
  * twins'; `targets.node.options.browser.state` joins with the browser guard (task 117).
  *
+ * `targets.*.production_repo` and `targets.*.keep_files` are F37's (M6 task 557): `build --integrate`
+ * checks the output path is a clone of the production repository and commits onto `generated` with
+ * the kept paths carried forward. Plain `build` has nothing to keep and does not read them.
+ *
  * `settings.license` (both forms, with `name`, `contents` and `extension`) and `settings.file_header`
  * are F34's (M2c task 130): the licence file and the comment at the top of every generated source file.
  *
@@ -396,6 +400,8 @@ export const honouredKeys: readonly string[] = [
   'edition',
   'targets.*.edition',
   'targets.*.skip',
+  'targets.*.production_repo',
+  'targets.*.keep_files',
   'settings.per_endpoint_security',
   'settings.normalizer',
   'prefer_title_over_refnames',

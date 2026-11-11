@@ -67,6 +67,8 @@ describe('createStainlexCore', () => {
       allowRemoteRefs: false,
       failOn,
       isTestStepSkipped: false,
+      isIntegrating: false,
+      isPushing: false,
     };
   }
 

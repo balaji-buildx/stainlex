@@ -4,6 +4,7 @@ import type { SdkModelBuilderService } from '@stainlex/sdk-model';
 import type { BuildInputService } from '../services/build-input.service.js';
 import type { BuildOutcomeService } from '../services/build-outcome.service.js';
 import type { BuildSourceService } from '../services/build-source.service.js';
+import type { IntegrationService } from '../services/integration.service.js';
 import type { TargetBuildService } from '../services/target-build.service.js';
 import type { WorkspaceRelativePathService } from '../services/workspace-relative-path.service.js';
 
@@ -15,6 +16,8 @@ export interface IBuildParts {
   diagnosticsModule: IDiagnosticsModule;
   /** Runs the stages before the SDK model: workspace, config, editions, spec and key reports. */
   buildSourceService: BuildSourceService;
+  /** Builds each target in a scratch directory and commits it onto `generated` (`build --integrate`). */
+  integrationService: IntegrationService;
   /** Builds the SDK model. */
   sdkModelBuilderService: SdkModelBuilderService;
   /** Writes and checks each target. */

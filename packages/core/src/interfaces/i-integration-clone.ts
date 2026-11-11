@@ -1,0 +1,16 @@
+/**
+ * One target of an `--integrate` build: the clone it commits onto and the scratch directory it is
+ * built in.
+ */
+export interface IIntegrationClone {
+  /** The target name, for example `typescript`. */
+  readonly target: string;
+  /** The clone, from the workspace file: absolute and POSIX. */
+  readonly outputPath: string;
+  /** Where the target is built before it is committed: absolute and POSIX, under the run's scratch root. */
+  readonly scratchPath: string;
+  /** `targets.<target>.production_repo`, `org/repo[#branch]`, or `null` when unset. */
+  readonly productionRepo: string | null;
+  /** `targets.<target>.keep_files`; empty when unset. */
+  readonly keepFiles: readonly string[];
+}

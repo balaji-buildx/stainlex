@@ -4,4 +4,13 @@
 export interface IBuildCommandOptions {
   /** `--skip-tests`: skip each SDK's test step after generation; the type-check still runs. */
   skipTests: boolean;
+  /**
+   * `--integrate`: build each target in a scratch directory and commit it onto the `generated`
+   * branch of the clone at its output path, instead of replacing the output path (F37).
+   */
+  integrate: boolean;
+  /** `--push`: with `--integrate`, push `generated` to `origin` after each commit, fast-forward only. */
+  push: boolean;
+  /** `--resume`: with `--integrate`, resume after a conflict pull request merges. Not available yet. */
+  resume: boolean;
 }

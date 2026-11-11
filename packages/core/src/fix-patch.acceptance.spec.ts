@@ -83,6 +83,8 @@ describe('fix patch round trip', () => {
       allowRemoteRefs: false,
       failOn: FailOnThreshold.note,
       isTestStepSkipped: false,
+      isIntegrating: false,
+      isPushing: false,
     };
   }
 
