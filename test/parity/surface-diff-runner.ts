@@ -15,7 +15,11 @@ import type { ISurfaceDiffCase } from './interfaces/i-surface-diff-case.js';
 import type { ISurfaceDiffOutcome } from './interfaces/i-surface-diff-outcome.js';
 import type { ParityWorkspace } from './parity-workspace.js';
 import { checkStructuralChecklist } from './surface-checklist.ts';
-import { classifySurfaceDifferences, listExportedNames } from './surface-classifier.ts';
+import {
+  classifySurfaceDifferences,
+  indexDeclarationsByPath,
+  listExportedNames,
+} from './surface-classifier.ts';
 import { diffSurfaces } from './surface-diff.ts';
 import type { SurfaceRunner } from './surface-runner.js';
 import { listUndeclaredComponentCopies } from './undeclared-component-copies.ts';
@@ -198,6 +202,10 @@ export class SurfaceDiffRunner {
       namesWithoutComponent,
       generatedNames: listExportedNames(generated),
       undeclaredComponentCopies: listUndeclaredComponentCopies(unclassed, namesWithoutComponent),
+      declarationsByPath: {
+        reference: indexDeclarationsByPath(reference),
+        generated: indexDeclarationsByPath(generated),
+      },
     });
     const checklist = checkStructuralChecklist(reference, generated, differences);
     this.workspace.writeScratchFile(actualDifferencesFile, formatDifferences(differences));

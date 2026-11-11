@@ -1,5 +1,6 @@
 import { SurfaceDifferenceAspect } from './enums/surface-difference-aspect.enum.js';
 import type { IClassifiedSurfaceDifference } from './interfaces/i-classified-surface-difference.js';
+import type { ISurfaceDeclarationIndex } from './interfaces/i-surface-declaration-index.js';
 import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';
 import type { ISurfaceReusedTypeTwin } from './interfaces/i-surface-reused-type-twin.js';
 import type { ISurfaceTextRewrite } from './interfaces/i-surface-text-rewrite.js';
@@ -143,15 +144,65 @@ function isInRowScope(qualifier: string, symbol: string): boolean {
 }
 
 /**
+ * Lists the namespaces a bare name is looked up in from a row, nearest first: the row's own
+ * namespace, then each ancestor up to the client namespace (`Anthropic.Beta.Messages`,
+ * `Anthropic.Beta`, `Anthropic` for `Anthropic.Beta.Messages#create` and `beta.messages.create`).
+ *
+ * @param clientNamespace - the client namespace, the qualifier's first segment.
+ * @param symbol - the row's symbol.
+ * @returns the namespaces, lower-cased.
+ */
+function listScopeNamespaces(clientNamespace: string, symbol: string): string[] {
+  const isExportPath = /^[A-Z]/.test(symbol);
+  const scopePath = isExportPath
+    ? (symbol.split('#')[0] ?? symbol).split('.').slice(1)
+    : symbol.split('.');
+  return scopePath
+    .map((_segment, index) => [clientNamespace, ...scopePath.slice(0, scopePath.length - index)])
+    .concat([[clientNamespace]])
+    .map((segments) => segments.join('.').toLowerCase());
+}
+
+/**
+ * Says whether a qualified name is the declaration a bare name reads from the row: the nearest
+ * namespace of the row's scope that exports the name exports this same declaration, so no nearer
+ * namespace's own declaration of the name shadows it (review R1).
+ *
+ * @param qualifiedName - the qualified name.
+ * @param symbol - the row's symbol.
+ * @param declarations - the side's export paths, lower-cased, and the declarations they reach.
+ * @returns `true` when the bare name reads this declaration.
+ */
+function isNearestDeclaration(
+  qualifiedName: string,
+  symbol: string,
+  declarations: ReadonlyMap<string, string>,
+): boolean {
+  const [clientNamespace = ''] = qualifiedName.split('.');
+  const bareName = qualifiedName.slice(qualifiedName.lastIndexOf('.') + 1).toLowerCase();
+  const nearest = listScopeNamespaces(clientNamespace, symbol)
+    .map((namespace) => declarations.get(`${namespace}.${bareName}`))
+    .find((declaration) => declaration !== undefined);
+  return nearest !== undefined && nearest === declarations.get(qualifiedName.toLowerCase());
+}
+
+/**
  * Reads each qualified name of a text bare where it is the same declaration as the other side's
- * bare name: the other text reads the name bare, and the qualifier is in the row's scope.
+ * bare name: the other text reads the name bare, the qualifier is in the row's scope, and the
+ * name is the declaration the bare name reads there, not one a nearer namespace shadows.
  *
  * @param text - one side's text.
  * @param otherText - the other side's text.
  * @param symbol - the row's symbol.
+ * @param declarations - the side's export paths, lower-cased, and the declarations they reach.
  * @returns the text, those names read bare.
  */
-function readPathsInScope(text: string, otherText: string, symbol: string): string {
+function readPathsInScope(
+  text: string,
+  otherText: string,
+  symbol: string,
+  declarations: ReadonlyMap<string, string>,
+): string {
   const otherBareNames = new Set(
     [...otherText.matchAll(qualifiedNamePattern)]
       .map(([name]) => name)
@@ -161,7 +212,10 @@ function readPathsInScope(text: string, otherText: string, symbol: string): stri
     const lastDot = name.lastIndexOf('.');
     const bareName = name.slice(lastDot + 1);
     const isSameDeclaration =
-      lastDot > 0 && otherBareNames.has(bareName) && isInRowScope(name.slice(0, lastDot), symbol);
+      lastDot > 0 &&
+      otherBareNames.has(bareName) &&
+      isInRowScope(name.slice(0, lastDot), symbol) &&
+      isNearestDeclaration(name, symbol, declarations);
     return isSameDeclaration ? bareName : name;
   });
 }
@@ -173,11 +227,13 @@ function readPathsInScope(text: string, otherText: string, symbol: string): stri
  *
  * @param difference - the difference.
  * @param rewrites - the rewrites that remove the cause's other parts.
+ * @param declarationsByPath - each SDK's export paths and the declarations they reach.
  * @returns `true` when nothing but the cause differs.
  */
 export function isSameOnceRewrittenInScope(
   difference: ISurfaceDifference,
   rewrites: readonly ISurfaceTextRewrite[],
+  declarationsByPath: ISurfaceDeclarationIndex,
 ): boolean {
   if (difference.reference === null || difference.generated === null) {
     return false;
@@ -185,8 +241,8 @@ export function isSameOnceRewrittenInScope(
   const reference = rewrite(difference.reference, rewrites);
   const generated = rewrite(difference.generated, rewrites);
   return (
-    readPathsInScope(reference, generated, difference.symbol) ===
-    readPathsInScope(generated, reference, difference.symbol)
+    readPathsInScope(reference, generated, difference.symbol, declarationsByPath.reference) ===
+    readPathsInScope(generated, reference, difference.symbol, declarationsByPath.generated)
   );
 }
 

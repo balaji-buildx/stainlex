@@ -7,6 +7,7 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 import { SurfaceDifferenceAspect } from '../enums/surface-difference-aspect.enum.js';
+import type { ISurfaceDeclarationIndex } from '../interfaces/i-surface-declaration-index.js';
 import type { ISurfaceDifference } from '../interfaces/i-surface-difference.js';
 import { classifySurfaceDifferences } from '../surface-classifier.ts';
 import { surfaceClassificationRules } from './surface-classification.ts';
@@ -18,6 +19,48 @@ const runtimeRequestOptionsPath = fileURLToPath(
     import.meta.url,
   ),
 );
+
+/**
+ * The export paths the path-reading specs read, lower-cased, with the declarations they reach, as
+ * the Anthropic run indexes them: re-exports of one declaration share it.
+ */
+const anthropicDeclarations: ISurfaceDeclarationIndex = {
+  reference: new Map([
+    ['anthropic.modelretrieveparams', 'resources/models#ModelRetrieveParams'],
+    ['anthropic.models.modelretrieveparams', 'resources/models#ModelRetrieveParams'],
+  ]),
+  generated: new Map([
+    [
+      'anthropic.beta.messages.batchdeleteresponse',
+      'resources/beta/messages/batches#BatchDeleteResponse',
+    ],
+    [
+      'anthropic.beta.messages.batches.batchdeleteresponse',
+      'resources/beta/messages/batches#BatchDeleteResponse',
+    ],
+    [
+      'anthropic.beta.messagecounttokensresponse',
+      'resources/beta/messages/messages#MessageCountTokensResponse',
+    ],
+    [
+      'anthropic.beta.messages.messagecounttokensresponse',
+      'resources/beta/messages/messages#MessageCountTokensResponse',
+    ],
+    [
+      'anthropic.beta.messages.batchcreateparams.request.params',
+      'resources/beta/messages/batches#Params',
+    ],
+    ['anthropic.beta.messages.x', 'resources/beta/messages/messages#X'],
+    ['anthropic.messages.x', 'resources/messages/messages#X'],
+    ['anthropic.messagecreateparams', 'resources/messages/messages#MessageCreateParams'],
+    ['anthropic.messages.messagecreateparams', 'resources/messages/messages#MessageCreateParams'],
+    ['anthropic.beta.messagecreateparams', 'resources/beta/messages/messages#MessageCreateParams'],
+    [
+      'anthropic.beta.messages.messagecreateparams',
+      'resources/beta/messages/messages#MessageCreateParams',
+    ],
+  ]),
+};
 
 /** Builds one difference row. */
 function toRow(
@@ -45,6 +88,7 @@ function classify(row: ISurfaceDifference): string | null {
     namesWithoutComponent: new Set(),
     generatedNames: new Set(),
     undeclaredComponentCopies: { roots: new Set(), holders: new Set() },
+    declarationsByPath: anthropicDeclarations,
   });
   return classified?.ruleId ?? null;
 }
@@ -61,6 +105,7 @@ function classifyRows(rows: readonly ISurfaceDifference[]): Array<string | null>
     namesWithoutComponent: new Set(),
     generatedNames: new Set(),
     undeclaredComponentCopies: { roots: new Set(), holders: new Set() },
+    declarationsByPath: anthropicDeclarations,
   }).map(({ ruleId }) => ruleId);
 }
 
@@ -468,6 +513,7 @@ describe('the Anthropic 0.85.0 classification rules of Task 492 (ruling ON-28)',
         namesWithoutComponent: new Set(),
         generatedNames: new Set(),
         undeclaredComponentCopies: { roots: new Set(roots), holders: new Set(holders) },
+        declarationsByPath: anthropicDeclarations,
       }).map(({ ruleId }) => ruleId);
 
     expect(
@@ -608,6 +654,31 @@ describe('the Anthropic 0.85.0 classification rules of Task 492 (review I2)', ()
           memberSignatures,
           '(string, ?RequestOptions) => APIPromise<X>',
           '(string, ?RequestOptions) => APIPromise<Anthropic.Beta.Messages.X>',
+        ),
+      ),
+    ).toBe('multi-cause-difference');
+  });
+});
+
+describe('the Anthropic 0.85.0 classification rules of Task 492 (review R1)', () => {
+  it('do not read an ancestor-qualified name bare where a nearer namespace declares the bare name', () => {
+    const params = '(MessageCreateParams, ?RequestOptions) => APIPromise<BetaMessage>';
+    const rootParams =
+      '(Anthropic.MessageCreateParams, ?RequestOptions) => APIPromise<BetaMessage>';
+
+    expect(
+      classify(toRow('Anthropic.Beta.Messages#create', memberSignatures, params, rootParams)),
+    ).not.toBe('multi-cause-difference');
+    expect(
+      classify(toRow('beta.messages.create', resourceSignatures, params, rootParams)),
+    ).not.toBe('multi-cause-difference');
+    expect(
+      classify(
+        toRow(
+          'Anthropic.Beta.Messages#create',
+          memberSignatures,
+          params,
+          '(Anthropic.Beta.MessageCreateParams, ?RequestOptions) => APIPromise<BetaMessage>',
         ),
       ),
     ).toBe('multi-cause-difference');

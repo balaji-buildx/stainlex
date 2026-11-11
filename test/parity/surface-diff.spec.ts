@@ -11,6 +11,7 @@ import { SurfaceDifferenceSide } from './enums/surface-difference-side.enum.js';
 import type { IClassifiedSurfaceDifference } from './interfaces/i-classified-surface-difference.js';
 import type { ISurfaceChecklistRow } from './interfaces/i-surface-checklist-row.js';
 import type { ISurfaceClassificationRule } from './interfaces/i-surface-classification-rule.js';
+import type { ISurfaceDeclarationIndex } from './interfaces/i-surface-declaration-index.js';
 import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';
 import type { IUndeclaredComponentCopies } from './interfaces/i-undeclared-component-copies.js';
 import { checkStructuralChecklist } from './surface-checklist.ts';
@@ -29,6 +30,9 @@ const generated: ISdkSurface = extractSurface(join(fixtureDirectory, 'generated'
 
 /** No undeclared-component copies, for the rows that do not test them. */
 const noCopies: IUndeclaredComponentCopies = { roots: new Set(), holders: new Set() };
+
+/** No export paths, for the rows that do not read declarations. */
+const noDeclarations: ISurfaceDeclarationIndex = { reference: new Map(), generated: new Map() };
 
 /**
  * Builds a difference row for a rule to match.
@@ -173,6 +177,7 @@ describe('surface classifier', () => {
         namesWithoutComponent: new Set(['MessageParam']),
         generatedNames: new Set(),
         undeclaredComponentCopies: noCopies,
+        declarationsByPath: noDeclarations,
       },
     );
     expect(rows.map((row) => [row.symbol, row.ruleId, row.differenceClass])).toEqual([
@@ -202,6 +207,7 @@ describe('surface classifier', () => {
       namesWithoutComponent: new Set(['Tool']),
       generatedNames: new Set(['Tool']),
       undeclaredComponentCopies: noCopies,
+      declarationsByPath: noDeclarations,
     });
     expect(rows.map((row) => row.ruleId)).toEqual([null, null]);
   });
@@ -240,6 +246,7 @@ describe('surface classification by side', () => {
         namesWithoutComponent: new Set(),
         generatedNames: new Set(),
         undeclaredComponentCopies: noCopies,
+        declarationsByPath: noDeclarations,
       },
     );
     expect(rows.map((row) => [row.symbol, row.ruleId])).toEqual([
@@ -262,6 +269,7 @@ describe('surface classification by whole cause (223d fix round)', () => {
     namesWithoutComponent: new Set<string>(),
     generatedNames: new Set<string>(),
     undeclaredComponentCopies: noCopies,
+    declarationsByPath: noDeclarations,
   };
   const toRow = (
     symbol: string,

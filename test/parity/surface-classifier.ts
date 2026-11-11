@@ -1,6 +1,7 @@
 import type { ISdkSurface } from '@stainlex/surface';
 
 import { SurfaceDifferenceSide } from './enums/surface-difference-side.enum.js';
+import { SurfaceClassesUnsettledException } from './exceptions/surface-classes-unsettled.exception.js';
 import type { IClassifiedSurfaceDifference } from './interfaces/i-classified-surface-difference.js';
 import type { IRuleCondition } from './interfaces/i-rule-condition.js';
 import type { ISurfaceClassificationContext } from './interfaces/i-surface-classification-context.js';
@@ -18,6 +19,22 @@ import {
   isUndeclaredComponentCopy,
   isUndeclaredComponentHolder,
 } from './undeclared-component-copies.ts';
+
+/**
+ * Indexes a surface's export paths, lower-cased, by the declaration each reaches, so re-exports of
+ * one declaration read alike (review R1).
+ *
+ * @param surface - the surface.
+ * @returns each lower-cased export path's `<declaredIn>#<declaredName>`.
+ */
+export function indexDeclarationsByPath(surface: ISdkSurface): ReadonlyMap<string, string> {
+  return new Map(
+    surface.exports.map((entry) => [
+      entry.path.toLowerCase(),
+      `${entry.declaredIn ?? ''}#${entry.declaredName}`,
+    ]),
+  );
+}
 
 /**
  * Gives the last name of a symbol: `Anthropic.Messages.MessageParam#role` gives `MessageParam`.
@@ -128,7 +145,12 @@ function evaluateConditions(
     },
     {
       isGiven: rule.isPathReadingScoped === true,
-      holds: (): boolean => isSameOnceRewrittenInScope(difference, rule.causeRewrites ?? []),
+      holds: (): boolean =>
+        isSameOnceRewrittenInScope(
+          difference,
+          rule.causeRewrites ?? [],
+          context.declarationsByPath,
+        ),
     },
     {
       isGiven: rule.hasEqualVariantCount === true,
@@ -216,6 +238,7 @@ function isMatchedBy(
  * Passes repeat until no row's class changes: the first classes every row with no twin condition
  * holding, and each later pass reads a twin's class from the pass before, so a row borrows its
  * twin's final class and never its own (review M1). The passes are bounded by the rule count.
+ * @throws SurfaceClassesUnsettledException when a class still changes at the bound (review R3).
  */
 export function classifySurfaceDifferences(
   differences: readonly ISurfaceDifference[],
@@ -238,10 +261,16 @@ export function classifySurfaceDifferences(
   let classed = classify(new Map());
   for (let pass = 1; pass <= rules.length; pass += 1) {
     const next = classify(new Map(classed.map((row) => [toRowKey(row.symbol, row.aspect), row])));
-    const isSettled = next.every((row, index) => row.ruleId === classed[index]?.ruleId);
+    const unsettled = next.filter((row, index) => row.ruleId !== classed[index]?.ruleId);
     classed = next;
-    if (isSettled) {
-      break;
+    if (unsettled.length === 0) {
+      return classed;
+    }
+    if (pass === rules.length) {
+      throw new SurfaceClassesUnsettledException(
+        pass + 1,
+        unsettled.map(({ symbol }) => symbol),
+      );
     }
   }
   return classed;

@@ -1,4 +1,4 @@
-import { compareOrdinal } from '@stainlex/surface';
+import { compareOrdinal, SurfaceDeclarationKind } from '@stainlex/surface';
 
 import { SurfaceDifferenceAspect } from './enums/surface-difference-aspect.enum.js';
 import type { ISurfaceDifference } from './interfaces/i-surface-difference.js';
@@ -6,6 +6,12 @@ import type { IUndeclaredComponentCopies } from './interfaces/i-undeclared-compo
 
 /** What a name the alignment pairs across the two sides becomes in either text. */
 const pairedName = '§';
+
+/**
+ * What a config-only union alias of the reference (`BetaToolUnion`, a reference-only type alias)
+ * becomes: the one name a whole generated union may stand for (review R2).
+ */
+const pairedAliasName = '¤';
 
 /** A type name, maybe qualified by its namespace path (`Anthropic.Beta.MessageCreateParams.Message`). */
 const typeNamePattern = /[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/g;
@@ -42,18 +48,30 @@ function toPairedText(text: string, toName: (name: string) => string): string {
 }
 
 /**
- * Writes each named union of a paired text that holds a paired name as that one paired name: the
+ * Writes each named union of a paired text that holds a paired name as one paired alias name: the
  * real config may name such a union once (`ToolUnion`), where the derived config's SDK lists its
  * members inline. It is compared only with the other side as written, so the other side must read
- * one paired name at that place.
+ * a config-only union alias at that place, never a config-only interface (review R2).
  *
  * @param pairedText - a text from {@link toPairedText}.
  * @returns the text with each such union collapsed.
  */
 function collapsePairedUnions(pairedText: string): string {
   return pairedText.replace(namedUnionPattern, (union) =>
-    union.split(' | ').includes(pairedName) ? pairedName : union,
+    union.split(' | ').includes(pairedName) ? pairedAliasName : union,
   );
+}
+
+/**
+ * Gives the paired name a config-only reference name becomes: the alias name for a reference-only
+ * type alias, which a whole generated union may stand for, else the paired name.
+ *
+ * @param name - the config-only name.
+ * @param aliasNames - the names of the reference-only type aliases.
+ * @returns {@link pairedAliasName} or {@link pairedName}.
+ */
+function toPairedReferenceName(name: string, aliasNames: ReadonlySet<string>): string {
+  return aliasNames.has(name) ? pairedAliasName : pairedName;
 }
 
 /**
@@ -67,12 +85,14 @@ function collapsePairedUnions(pairedText: string): string {
  * @param holder - a member row with both sides.
  * @param copyPaths - the generated-only export paths.
  * @param namesWithoutComponent - the reference's `api.md` names that no spec component names.
+ * @param aliasNames - the names of the reference-only type aliases among them.
  * @returns the copies' export paths, or none when anything else differs.
  */
 function listHeldCopies(
   holder: ISurfaceDifference,
   copyPaths: ReadonlySet<string>,
   namesWithoutComponent: ReadonlySet<string>,
+  aliasNames: ReadonlySet<string>,
 ): string[] {
   const { reference, generated } = holder;
   if (reference === null || generated === null) {
@@ -91,7 +111,7 @@ function listHeldCopies(
       : readLastSegment(name);
   const toReferenceName = (name: string): string =>
     isConfigOnly(name) && !generatedLastNames.has(readLastSegment(name))
-      ? pairedName
+      ? toPairedReferenceName(readLastSegment(name), aliasNames)
       : readLastSegment(name);
   const generatedText = toPairedText(generated, toGeneratedName);
   const referenceText = toPairedText(reference, toReferenceName);
@@ -122,11 +142,21 @@ export function listUndeclaredComponentCopies(
       )
       .map(({ symbol }) => symbol),
   );
+  const aliasNames = new Set(
+    differences
+      .filter(
+        ({ aspect, reference, generated }) =>
+          aspect === SurfaceDifferenceAspect.export &&
+          generated === null &&
+          reference === SurfaceDeclarationKind.typeAlias,
+      )
+      .map(({ symbol }) => readLastSegment(symbol)),
+  );
   const heldCopies = differences
     .filter(({ aspect }) => aspect === SurfaceDifferenceAspect.memberType)
     .map((holder) => ({
       holder,
-      copies: listHeldCopies(holder, copyPaths, namesWithoutComponent),
+      copies: listHeldCopies(holder, copyPaths, namesWithoutComponent, aliasNames),
     }))
     .filter(({ copies }) => copies.length > 0);
   return {

@@ -19,6 +19,9 @@ const copyExports = ['P.Message', 'P.BashTool', 'P.WebTool', 'P.ToolWeb'].map((s
   toRow(symbol, SurfaceDifferenceAspect.export, null, 'interface'),
 );
 
+/** `ToolUnion`, a reference-only type alias: the one config-only name a whole union may stand for. */
+const toolUnionAlias = toRow('ToolUnion', SurfaceDifferenceAspect.export, 'typeAlias', null);
+
 /** The names only the real config declares. */
 const configOnlyNames = new Set(['MessageParam', 'ToolBash', 'ToolWeb', 'ToolUnion']);
 
@@ -32,7 +35,7 @@ const configOnlyNames = new Set(['MessageParam', 'ToolBash', 'ToolWeb', 'ToolUni
 function listCopies(reference: string, generated: string): string[][] {
   const holder = toRow('P#m', SurfaceDifferenceAspect.memberType, reference, generated);
   const { roots, holders } = listUndeclaredComponentCopies(
-    [...copyExports, holder],
+    [...copyExports, toolUnionAlias, holder],
     configOnlyNames,
   );
   return [[...roots].sort(), [...holders]];
@@ -75,5 +78,9 @@ describe('listUndeclaredComponentCopies (ruling OM-11, Task 492)', () => {
       [],
     ]);
     expect(listCopies('Array<Foo | ToolBash>', 'Array<P.BashTool | Bar>')).toEqual([[], []]);
+  });
+
+  it('collapses a union only for a reference-only type alias, never for a config-only interface (review R2)', () => {
+    expect(listCopies('Array<MessageParam>', 'Array<P.Message | Extra>')).toEqual([[], []]);
   });
 });
