@@ -64,6 +64,19 @@ function parseTrailers(revision: string): string {
 }
 
 /**
+ * Reads a blob's raw bytes as a string.
+ *
+ * @param revisionPath - `<revision>:<path>`.
+ * @returns its content, not trimmed.
+ */
+function readBlob(revisionPath: string): string {
+  return spawnSync(gitExecutable, ['show', revisionPath], {
+    cwd: repositoryPath,
+    encoding: 'utf8',
+  }).stdout;
+}
+
+/**
  * Counts the working trees the repository records, its own included.
  *
  * @returns how many `worktree` entries `git worktree list --porcelain` prints.
@@ -124,7 +137,7 @@ describe('MergeChainService', () => {
     expect(countWorktrees()).toBe(1);
   });
 
-  it('queues two generated commits after the last integrated one, in order, and dequeues them', async () => {
+  it('queues two generated commits in order, dequeues them, and keeps the custom commit intact', async () => {
     const first = commitOn('generated', [['src/client.ts', 'v2\n']], generatedMessage);
     const second = commitOn('generated', [['src/client.ts', 'v3\n']], generatedMessage);
 
@@ -132,10 +145,15 @@ describe('MergeChainService', () => {
       first,
       second,
     ]);
-    await service.integrate(repositoryPath, 'next', first);
+    const firstOutcome = await service.integrate(repositoryPath, 'next', first);
     await expect(service.listQueue(repositoryPath, 'next', 'generated')).resolves.toEqual([second]);
-    await service.integrate(repositoryPath, 'next', second);
+    const secondOutcome = await service.integrate(repositoryPath, 'next', second);
     await expect(service.listQueue(repositoryPath, 'next', 'generated')).resolves.toEqual([]);
+
+    expect(firstOutcome.conflictingPaths).toEqual([]);
+    expect(secondOutcome.conflictingPaths).toEqual([]);
+    expect(readBlob('next:src/lib/custom.ts')).toBe('export const custom = true;\n');
+    expect(readBlob('next:src/client.ts')).toBe('v3\n');
   });
 
   it('dequeues by trailer after a resolution that changed the patch, on the first-parent chain only', async () => {
@@ -158,11 +176,20 @@ describe('MergeChainService', () => {
   it('reports a conflicting file and leaves the integrated branch and the worktrees as they were', async () => {
     commitOn('next', [['src/client.ts', 'export const version = 1; // custom\n']], 'edit');
     const integratedTip = git(repositoryPath, ['rev-parse', 'next']);
-    commitOn('generated', [['src/client.ts', 'export const version = 2;\n']], generatedMessage);
+    const conflicting = commitOn(
+      'generated',
+      [['src/client.ts', 'export const version = 2;\n']],
+      generatedMessage,
+    );
+    const later = commitOn('generated', [['src/later.ts', 'later\n']], generatedMessage);
 
-    const outcome = await service.integrate(repositoryPath, 'next', 'generated');
+    const outcome = await service.integrate(repositoryPath, 'next', conflicting);
 
     expect(outcome).toEqual({ commit: null, conflictingPaths: ['src/client.ts'] });
+    await expect(service.listQueue(repositoryPath, 'next', 'generated')).resolves.toEqual([
+      conflicting,
+      later,
+    ]);
     expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(integratedTip);
     expect(countWorktrees()).toBe(1);
     expect(git(repositoryPath, ['status', '--porcelain'])).toBe('');
@@ -178,18 +205,43 @@ describe('MergeChainService', () => {
 
     const outcome = await service.integrate(repositoryPath, 'next', generatedCommit);
 
-    expect(outcome.commit).toBe(git(repositoryPath, ['rev-parse', 'next']));
+    expect(outcome).toEqual({
+      commit: git(repositoryPath, ['rev-parse', 'next']),
+      conflictingPaths: [],
+    });
+    expect(git(repositoryPath, ['rev-parse', 'next^{tree}'])).toBe(
+      git(repositoryPath, ['rev-parse', 'next~1^{tree}']),
+    );
     expect(parseTrailers('next')).toContain(`Stainlex-Generated-Commit: ${generatedCommit}`);
     await expect(service.listQueue(repositoryPath, 'next', 'generated')).resolves.toEqual([]);
   });
 
-  it('refuses to list a queue when the integrated branch names no generated commit', async () => {
-    git(repositoryPath, ['branch', 'bare-next', rootCommit]);
+  it('starts a new SDK with no trailer from the merge base, then from its own trailer (ON-37)', async () => {
+    git(repositoryPath, ['branch', 'new-next', rootCommit]);
+    commitOn('new-next', [['src/lib/custom.ts', 'mine\n']], 'custom code');
+    const first = commitOn('generated', [['src/client.ts', 'v2\n']], generatedMessage);
+    const second = commitOn('generated', [['src/client.ts', 'v3\n']], generatedMessage);
+
+    await expect(service.listQueue(repositoryPath, 'new-next', 'generated')).resolves.toEqual([
+      first,
+      second,
+    ]);
+    await service.integrate(repositoryPath, 'new-next', first);
+    await expect(service.listQueue(repositoryPath, 'new-next', 'generated')).resolves.toEqual([
+      second,
+    ]);
+  });
+
+  it('refuses a queue when the integrated branch has no trailer and shares no history (ON-37)', async () => {
+    git(repositoryPath, ['checkout', '--quiet', '--orphan', 'unrelated']);
+    commitFiles(repositoryPath, [['other.txt', 'other\n']], 'unrelated root');
+    git(repositoryPath, ['checkout', '--quiet', '--force', 'main']);
 
     const failure = await service
-      .listQueue(repositoryPath, 'bare-next', 'generated')
+      .listQueue(repositoryPath, 'unrelated', 'generated')
       .catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(IntegrationBaseNotFoundException);
+    expect(failure).toMatchObject({ code: 'integrationBaseNotFound', exitCode: 1 });
   });
 });

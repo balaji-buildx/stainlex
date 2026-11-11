@@ -52,11 +52,13 @@ export class MergeChainService {
    * @param repositoryPath - the SDK repository's working directory.
    * @param integratedBranch - the integrated branch, by name.
    * @param generatedBranch - the generated branch, by name.
-   * @returns every commit on the generated branch's first-parent chain after the one named by the
-   *   newest `Stainlex-Generated-Commit` on the integrated branch's first-parent chain, oldest first.
-   * @throws IntegrationBaseNotFoundException when no first-parent commit of the integrated branch
-   *   carries the trailer (a stainlex choice, UNCONFIRMED: the whole generated history is never
-   *   replayed on a guess).
+   * @returns every commit on the generated branch's first-parent chain after the base, oldest
+   *   first. The base is the commit named by the newest `Stainlex-Generated-Commit` on the integrated
+   *   branch's first-parent chain; with no such trailer (a new SDK), it is
+   *   `git merge-base <integrated> <generated>` (ON-37, a stainlex choice). A newest `--grep` hit
+   *   whose line is not a real trailer reads as no trailer, so it also falls back to the merge base.
+   * @throws IntegrationBaseNotFoundException when there is no trailer and the two branches share no
+   *   history (ON-37).
    * @throws RevisionNotFoundException when a branch, or the commit the trailer names, is missing.
    * @throws GitCommandFailedException when git cannot run or the queue is too long to list whole.
    */
@@ -70,13 +72,17 @@ export class MergeChainService {
       `refs/heads/${integratedBranch}`,
       generatedCommitTrailerKey,
     );
-    if (lastIntegrated === null) {
-      throw new IntegrationBaseNotFoundException(repositoryPath, integratedBranch);
+    const generatedRef = `refs/heads/${generatedBranch}`;
+    const base =
+      lastIntegrated ??
+      (await this.git.findMergeBase(
+        repositoryPath,
+        `refs/heads/${integratedBranch}`,
+        generatedRef,
+      ));
+    if (base === null) {
+      throw new IntegrationBaseNotFoundException(repositoryPath, integratedBranch, generatedBranch);
     }
-    return this.git.listCommitsAfter(
-      repositoryPath,
-      `refs/heads/${generatedBranch}`,
-      lastIntegrated,
-    );
+    return this.git.listCommitsAfter(repositoryPath, generatedRef, base);
   }
 }

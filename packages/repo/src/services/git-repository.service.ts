@@ -194,7 +194,9 @@ export class GitRepositoryService {
    * with `rerere.enabled=true` (M6 design §3.2.3), so a resolution recorded earlier can replay and a
    * new conflict is recorded. The commit reuses the picked commit's message and author (`-C`), so the
    * generated commit's trailers carry over. A pick that changes nothing still commits, empty, so the
-   * trailer records that the generated commit was integrated (a stainlex choice).
+   * trailer records that the generated commit was integrated (a stainlex choice). Only
+   * `rerere.enabled` is set, not `rerere.autoUpdate`, so a resolution rerere replays stays unmerged
+   * and is still reported as a conflict until task 565 retrains rerere.
    */
   async cherryPick(
     repositoryPath: string,
@@ -255,6 +257,36 @@ export class GitRepositoryService {
     ]);
     const [value = ''] = printed.split(/\r?\n/);
     return value === '' ? null : value;
+  }
+
+  /**
+   * Finds the best common ancestor of two revisions.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param revision - one revision.
+   * @param otherRevision - the other revision.
+   * @returns the merge base's full hash, or `null` when the two share no history.
+   * @throws RevisionNotFoundException when the repository has no such commit.
+   * @throws GitCommandFailedException when git fails for any other reason.
+   */
+  async findMergeBase(
+    repositoryPath: string,
+    revision: string,
+    otherRevision: string,
+  ): Promise<string | null> {
+    const commits = await Promise.all([
+      this.resolveRevision(repositoryPath, revision),
+      this.resolveRevision(repositoryPath, otherRevision),
+    ]);
+    const gitArguments = ['merge-base', ...commits];
+    const outcome = await this.commands.runGit(repositoryPath, gitArguments, {});
+    const isUnrelated =
+      outcome.exitCode === 1 && `${outcome.stdout}${outcome.stderr}`.trim() === '';
+    if (isUnrelated && outcome.spawnError === null && !outcome.timedOut) {
+      return null;
+    }
+    this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
+    return outcome.stdout.trim();
   }
 
   /**
