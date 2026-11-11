@@ -1,0 +1,52 @@
+---
+title: Overnight decisions, part 2 (2026-11-11) — phase 2 build (for the user's morning review)
+date: 2026-11-11
+status: open for the user's review
+---
+
+# Overnight decisions, part 2
+
+This page continues [overnight decisions, 2026-11-10](overnight-decisions-2026-11-10.md), which reached its page
+budget. The same rules apply: each ruling is the controller's, taken on the user's overnight delegation, with why and
+cost if wrong, and is open for the user's review.
+
+## ON-35 — stainlex's own commits run without the user's git hooks
+
+F37 commits the generated output in a scratch worktree of the user's repo. The F37 page and the M6 design are silent on
+the user's git hooks, which would run there (a pre-commit linter can rewrite or block the commit). Ruling: the tool's
+own commits on its branches run with hooks suppressed through an empty `core.hooksPath` in the isolated git
+environment (never `--no-verify`), and the F37 page says so. Why: the generated commit must be byte-deterministic (P3)
+and must not depend on the user's local tooling; the user's hooks still run on every commit the user makes. Cost if
+wrong: a team that wants its hooks on generated commits needs an opt-in later. Also: git runs with `LC_ALL=C` so
+stderr parsing is locale-independent.
+
+## ON-36 — new npm dependencies wait for you (spikes 552–554 held)
+
+M6b's spikes need packages the offline pnpm store does not hold: `web-tree-sitter` and the TypeScript, Python and Go
+grammars (552, the AST merge), `release-please` (553, the release oracle) and `verdaccio` (554, the registry fake).
+Installing them adds new dependencies from the network, which is more than D97's "pinned read-only fetches" covers.
+Ruling: hold 552–554 and the tasks that need them (560–563, the AST merge; the release-please and registry-fake
+consumers) until you approve the installs; everything else in M6b proceeds. **Needs you:** approve adding these
+packages (exact pinned versions) to the lockfile. Cost of waiting: the AST-merge and release lanes start a few hours
+later.
+
+## ON-37 — with no integration trailer yet, integration starts from the merge base
+
+Task 558 finds where cherry-pick integration resumes by the last commit on the integrated branch's first-parent chain
+that carries the `Stainlex-Generated-Commit` trailer. A brand-new SDK has no such commit, so the first draft refused
+(`IntegrationBaseNotFoundException`) and a new SDK could never integrate. Ruling: with no trailer, the base is
+`git merge-base <integrated> generated`, the point the integrated branch last shared with `generated`; refuse only when
+the two branches share no history. Why: it is git's own answer to "what has the integrated branch already taken", it
+makes the first integration of a new SDK work, and adoption (F46) still sets an explicit base when it writes C0.
+Labelled stainlex-own. Cost if wrong: a first integration replays more generated commits than needed, which the
+custom-code invariant (Task 559) still checks.
+
+## ON-38 — `stainlex diff --breaking` runs where the spec and config live, not in the SDK repo
+
+Task 545 generates a detect-breaking-changes workflow into the SDK repo, following the observed Stainless shape: it
+compiles the previous release's tests against the new code. Task 544's `stainlex diff --breaking` compares two builds
+of the spec and config, which the SDK repo does not hold, so wiring it into that workflow (the earlier 544 plan line)
+would fail in CI. Ruling: two checks, each where its inputs are. The SDK repo keeps 545's baseline compile check. The
+repo that holds `stainless.yml` and the spec runs `stainlex diff --breaking` in its own CI, through the F40 action
+(M6b), and an acknowledged break is listed there with its reason. The 544 plan line is superseded. Cost if wrong: one
+more workflow template in M6b.
