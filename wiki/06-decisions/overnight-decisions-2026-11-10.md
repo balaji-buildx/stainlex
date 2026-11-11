@@ -378,3 +378,14 @@ Ruling: hold 552–554 and the tasks that need them (560–563, the AST merge; t
 consumers) until you approve the installs; everything else in M6b proceeds. **Needs you:** approve adding these
 packages (exact pinned versions) to the lockfile. Cost of waiting: the AST-merge and release lanes start a few hours
 later.
+
+## ON-37 — with no integration trailer yet, integration starts from the merge base
+
+Task 558 finds where cherry-pick integration resumes by the last commit on the integrated branch's first-parent chain
+that carries the `Stainlex-Generated-Commit` trailer. A brand-new SDK has no such commit, so the first draft refused
+(`IntegrationBaseNotFoundException`) and a new SDK could never integrate. Ruling: with no trailer, the base is
+`git merge-base <integrated> generated`, the point the integrated branch last shared with `generated`; refuse only when
+the two branches share no history. Why: it is git's own answer to "what has the integrated branch already taken", it
+makes the first integration of a new SDK work, and adoption (F46) still sets an explicit base when it writes C0.
+Labelled stainlex-own. Cost if wrong: a first integration replays more generated commits than needed, which the
+custom-code invariant (Task 559) still checks.
