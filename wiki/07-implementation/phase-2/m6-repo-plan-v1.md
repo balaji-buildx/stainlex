@@ -240,6 +240,7 @@ step). In M6a, 547 ← 531.
 - **Tests.** On a bare remote with `LocalGitHost`: the PR's merge base is the previous generated commit; two later
   builds queue; after the merge both land in order; **`the resolution merge's first parent is the integrated tip`**.
 - **Commit:** `feat(repo): the conflict PR, the pause and resume`. **Depends on:** 558, 566.
+- **Dated 2026-11-11 (controller, after the Task 558 review).** When a conflict PR is merged on the forge, the `-s ours` merge commit S that closes it carries the `Stainlex-Generated-Commit` trailer naming the resolved generated commit, so the 558 queue resumes after it and never re-picks the resolved commit. Test: after a conflict PR merge, the next integration does not reopen the same conflict.
 
 ### Task 565: rerere retraining (M)
 - **Files.** `packages/repo/src/services/rerere-training.service.ts`.
