@@ -108,7 +108,7 @@ documented key at exactly one owning feature.
 | **F6** | [Resources and methods](f06-resources-and-methods.md) | core | 1 | built |
 | **F7** | [Models, naming and normalisation](f07-models-and-naming.md) | core | 1 | built |
 | **F8** | [`x-stainless-*` OpenAPI extensions](f08-openapi-extensions.md) | core | 1 | built |
-| **F9** | [Config bootstrap (`stainlex init`)](f09-config-bootstrap.md) | core | 2 | specified |
+| **F9** | [Config bootstrap (`stainlex init`)](f09-config-bootstrap.md) | core | 2 | built |
 | **F10** | [Client options and environments](f10-client-and-environments.md) | runtime | 1 | built |
 | **F11** | [Authentication](f11-authentication.md) | runtime | 1 | built |
 | **F12** | [Retries, timeouts and idempotency](f12-retries-timeouts-idempotency.md) | runtime | 1 | built |
