@@ -22,4 +22,10 @@ export interface IBuildRequest {
    * the write-targets stage only; `lint` and every other command pass `false`.
    */
   isTestStepSkipped: boolean;
+  /**
+   * A directory every enabled target is written under, as `<scratchOutputRoot>/<target>`, instead of
+   * its workspace output path; absent for a run that writes where the workspace says. Set only by
+   * `diff`, whose builds must never touch an output path (F41; stainlex-own, UNCONFIRMED).
+   */
+  scratchOutputRoot?: string;
 }

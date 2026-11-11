@@ -414,10 +414,10 @@ describe('CliProgramService', () => {
   });
 
   it('answers a later-phase command with "lands in phase N" and exit 2', async () => {
-    const { exitCode, reporter } = await runCli(['diff', 'main', '--breaking']);
+    const { exitCode, reporter } = await runCli(['release']);
 
     expect(exitCode).toBe(ExitCode.usage);
-    expect(reporter.stderr).toBe('error: stainlex diff lands in phase 2 (F41).\n');
+    expect(reporter.stderr).toBe('error: stainlex release lands in phase 2 (F38).\n');
   });
 
   it('prints the version and exits 0', async () => {

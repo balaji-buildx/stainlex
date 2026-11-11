@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+
 import {
   type IConfigDocument,
   type IResolvedEditions,
@@ -5,6 +7,7 @@ import {
   type IStainlessConfig,
   type IWorkspace,
   SpecFileNotFoundException,
+  toPosixPath,
 } from '@stainlex/config';
 import {
   DiagnosticSeverity,
@@ -67,9 +70,33 @@ export class BuildSourceService {
       return null;
     }
     return {
-      workspace,
+      workspace: this.redirectOutputPaths(workspace, request, config),
       enabledTargets: this.listEnabledTargets(config),
       modelSource: this.toModelSource(spec, configDocument, config, editions),
+    };
+  }
+
+  /**
+   * Points every enabled target at its own directory under the request's scratch output root, when
+   * it has one, so the run never writes a workspace output path.
+   *
+   * @returns the workspace, with its output paths replaced when the request has a scratch root.
+   */
+  private redirectOutputPaths(
+    workspace: IWorkspace,
+    request: IBuildRequest,
+    config: IStainlessConfig,
+  ): IWorkspace {
+    const { scratchOutputRoot } = request;
+    if (scratchOutputRoot === undefined) {
+      return workspace;
+    }
+    return {
+      ...workspace,
+      targetOutputPaths: this.listEnabledTargets(config).map((target) => ({
+        target,
+        outputPath: toPosixPath(join(scratchOutputRoot, target)),
+      })),
     };
   }
 

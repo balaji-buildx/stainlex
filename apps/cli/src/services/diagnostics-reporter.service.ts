@@ -4,6 +4,7 @@ import {
   type IBuildOutcome,
   type IConformanceReport,
   type IInitOutcome,
+  type IDiffOutcome,
   type IScenarioResult,
   type ISpecOutcome,
   type IWorkspaceStatus,
@@ -24,6 +25,7 @@ import { cliResultSchemaVersion } from '../constants/cli-result-schema-version.c
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import type { IConformanceJsonReport } from '../interfaces/i-conformance-json-report.js';
+import type { IDiffJsonReport } from '../interfaces/i-diff-json-report.js';
 import type { IJsonReport } from '../interfaces/i-json-report.js';
 import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-report.js';
 
@@ -174,6 +176,51 @@ export class DiagnosticsReporterService {
   }
 
   /**
+   * Prints a finished `stainlex diff` run on stdout (F41).
+   *
+   * @param outcome - the changes, the findings and the acknowledged breaks.
+   * @param format - `--format`.
+   * @param exitCode - the exit code the run ends with; the JSON result's `isFailing` is whether it
+   *   is `1`.
+   * @remarks
+   * Under `pretty` it prints a line per change (`<verdict> <kind> <target>:<path>`), a line per
+   * baseline check, each finding, a line per acknowledged break with its reason, and a summary.
+   */
+  reportDiff(outcome: IDiffOutcome, format: OutputFormat, exitCode: ExitCode): void {
+    if (format === OutputFormat.json) {
+      const report: IDiffJsonReport = {
+        schemaVersion: cliResultSchemaVersion,
+        isFailing: exitCode === ExitCode.failed,
+        base: outcome.base,
+        head: outcome.head,
+        targets: outcome.targets,
+        modelDiff: outcome.modelDiff,
+        baselines: outcome.baselines,
+        diagnostics: this.diagnosticJsonService.toOrderedDiagnostics(outcome.diagnostics),
+        acknowledged: outcome.acknowledged,
+      };
+      this.writeJson(report);
+      return;
+    }
+    const lines = [
+      ...outcome.targets.flatMap(({ target, changes }) =>
+        changes.map((change) => `${change.verdict} ${change.kind} ${target}:${change.path}`),
+      ),
+      ...outcome.baselines.map(
+        ({ target, checkedFiles }) =>
+          `Checked ${checkedFiles.length} baseline test file(s) of ${target}.`,
+      ),
+      ...outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic)),
+      ...outcome.acknowledged.map(
+        ({ diagnostic, reason }) =>
+          `acknowledged ${diagnostic.code} ${diagnostic.location.surface?.target ?? ''}:${diagnostic.location.surface?.symbol ?? ''} (${reason ?? 'no reason given'})`,
+      ),
+      `${outcome.diagnostics.length} diagnostic(s), ${outcome.acknowledged.length} acknowledged; the run ${outcome.isFailing ? 'failed' : 'succeeded'}.`,
+    ];
+    this.writeOut(`${lines.join('\n')}\n`);
+  }
+
+  /**
    * Prints a JSON schema: the config schema for `schema`, the result schema for `schema --result`.
    *
    * @param schema - the schema.
@@ -279,7 +326,12 @@ export class DiagnosticsReporterService {
    */
   private writeJson(
     document:
-      IJsonReport | IConformanceJsonReport | IWorkspaceStatusReport | SchemaObject | IJsonObject,
+      | IJsonReport
+      | IConformanceJsonReport
+      | IDiffJsonReport
+      | IWorkspaceStatusReport
+      | SchemaObject
+      | IJsonObject,
   ): void {
     this.writeOut(`${JSON.stringify(document, null, 2)}\n`);
   }

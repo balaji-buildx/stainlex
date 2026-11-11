@@ -2,6 +2,7 @@ import type { SchemaObject } from 'ajv';
 
 import { cliResultSchema } from './cli-result.schema.js';
 import { conformanceResultSchema } from './conformance-result.schema.js';
+import { diffResultSchema } from './diff-result.schema.js';
 
 /**
  * What `stainlex schema --result` prints: every `--format json` result a command prints, as one
@@ -10,7 +11,7 @@ import { conformanceResultSchema } from './conformance-result.schema.js';
  * @remarks
  * - An `anyOf` of the closed result schemas, so a consumer validates any result against the one
  *   published schema: the build and lint result (`cliResultSchema`) and the conformance result
- *   (`conformanceResultSchema`). The two are disjoint, since each is closed and requires keys the
+ *   (`conformanceResultSchema`). They are disjoint, since each is closed and requires keys the
  *   other lacks.
  * - Every member carries `schemaVersion` as the constant `cliResultSchemaVersion`, so the
  *   published schema has one version.
@@ -23,7 +24,7 @@ import { conformanceResultSchema } from './conformance-result.schema.js';
 export const resultSchema: SchemaObject = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'stainlex --format json results',
-  anyOf: [cliResultSchema, conformanceResultSchema].map(
+  anyOf: [cliResultSchema, conformanceResultSchema, diffResultSchema].map(
     ({ $schema: _rootOnlySchema, title: _memberTitle, ...member }) => member,
   ),
 };

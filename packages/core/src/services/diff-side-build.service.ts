@@ -1,0 +1,111 @@
+import { mkdir, realpath } from 'node:fs/promises';
+import { join, relative, resolve } from 'node:path';
+
+import { DiagnosticSeverity, FailOnThreshold } from '@stainlex/diagnostics';
+import type { GitRepositoryService } from '@stainlex/repo';
+
+import { DiffBuildFailedException } from '../exceptions/diff-build-failed.exception.js';
+import type { IBuildRequest } from '../interfaces/i-build-request.js';
+import type { IDiffRequest } from '../interfaces/i-diff-request.js';
+import type { IDiffSide } from '../interfaces/i-diff-side.js';
+import type { BuildService } from './build.service.js';
+
+/**
+ * Builds one side of a diff into a scratch directory (F41, M6 design §3.1 item 6).
+ *
+ * @remarks
+ * - A revision's spec and config are read from a copy of its tree written into the scratch root
+ *   (`GitRepositoryService.archiveRevision`), started at the same place in the copy as stainlex was
+ *   started in the repository. The working tree is read where it is.
+ * - Every target is written under the scratch root, never to a workspace output path, and its test
+ *   step is skipped: the diff reads the surface, and the compile check reads the generated tests.
+ *   Skipping the test step is stainlex's own choice, UNCONFIRMED against Stainless.
+ * - The build runs with `--fail-on never`: only a failed build, not a finding, stops the diff. Its
+ *   own diagnostics are not the diff's findings and are left out; `lint` and `build` report them.
+ */
+export class DiffSideBuildService {
+  /**
+   * @param buildService - runs the pipeline.
+   * @param git - writes a revision's tree.
+   */
+  constructor(
+    private readonly buildService: BuildService,
+    private readonly git: GitRepositoryService,
+  ) {}
+
+  /**
+   * Builds a side.
+   *
+   * @param request - the diff's request.
+   * @param side - `base` or `head`; names the side's scratch directories.
+   * @param scratchRoot - the diff's scratch directory.
+   * @returns the side's model, targets, ignore rules and path scope.
+   * @throws DiffBuildFailedException when the side does not build into an SDK.
+   * @throws DomainException the build raised deliberately, such as a missing spec; passed through.
+   */
+  async build(
+    request: IDiffRequest,
+    side: 'base' | 'head',
+    scratchRoot: string,
+  ): Promise<IDiffSide> {
+    const revision = side === 'base' ? request.base : request.head;
+    const outputRoot = join(scratchRoot, `${side}-output`);
+    const buildRequest: IBuildRequest = {
+      ...request,
+      startDirectory: await this.resolveStartDirectory(request, revision, join(scratchRoot, side)),
+      failOn: FailOnThreshold.never,
+      isTestStepSkipped: true,
+      scratchOutputRoot: outputRoot,
+    };
+    const { outcome, model, suppressionRules, pathScope } =
+      await this.buildService.buildWithModel(buildRequest);
+    if (outcome.error !== null) {
+      throw outcome.error;
+    }
+    if (outcome.isFailing || model === null) {
+      throw new DiffBuildFailedException(
+        side,
+        revision,
+        outcome.diagnostics
+          .filter(
+            ({ severity }) =>
+              severity === DiagnosticSeverity.error || severity === DiagnosticSeverity.fatal,
+          )
+          .map(({ message }) => message),
+      );
+    }
+    return {
+      outputRoot,
+      model,
+      writtenTargets: outcome.writtenTargets.map(({ target }) => target).sort(),
+      suppressionRules,
+      pathScope,
+    };
+  }
+
+  /**
+   * Finds where the build starts: the request's own directory for the working tree, else the same
+   * place inside a copy of the revision's tree.
+   *
+   * @param request - the diff's request.
+   * @param revision - the revision, or `null` for the working tree.
+   * @param treeDirectory - where the revision's tree is written.
+   * @returns the start directory.
+   */
+  private async resolveStartDirectory(
+    request: IDiffRequest,
+    revision: string | null,
+    treeDirectory: string,
+  ): Promise<string> {
+    if (revision === null) {
+      return request.startDirectory;
+    }
+    const repositoryRoot = await realpath(await this.git.resolveTopLevel(request.startDirectory));
+    await mkdir(treeDirectory, { recursive: true });
+    await this.git.archiveRevision(repositoryRoot, revision, treeDirectory);
+    return join(
+      treeDirectory,
+      relative(repositoryRoot, await realpath(resolve(request.startDirectory))),
+    );
+  }
+}

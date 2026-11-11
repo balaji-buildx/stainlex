@@ -7,6 +7,8 @@ import type { IConformanceReport } from './i-conformance-report.js';
 import type { IConformanceRequest } from './i-conformance-request.js';
 import type { IInitOutcome } from './i-init-outcome.js';
 import type { IInitRequest } from './i-init-request.js';
+import type { IDiffOutcome } from './i-diff-outcome.js';
+import type { IDiffRequest } from './i-diff-request.js';
 import type { IRelativeWorkspace } from './i-relative-workspace.js';
 import type { ISpecOutcome } from './i-spec-outcome.js';
 import type { IWorkspaceStatus } from './i-workspace-status.js';
@@ -143,6 +145,19 @@ export interface IStainlexCore {
    * @throws ScenarioInvalidException when a scenario file breaks a rule.
    */
   runConformance(request: IConformanceRequest): Promise<IConformanceReport>;
+
+  /**
+   * Builds two revisions into scratch directories and compares their public surfaces and SDK models;
+   * with `--breaking` it also raises `Breaking/*` diagnostics and runs the baseline compile check
+   * (F41, F42 `diff`).
+   *
+   * @param request - the revisions, the flags and the run's inputs and threshold.
+   * @returns the changes per target, the model diff, the findings, the acknowledged breaks and
+   *   whether the run failed.
+   * @throws DiffBuildFailedException when a side does not build into an SDK (exit `1`).
+   * @throws DomainException for a deliberate failure, such as a missing spec or an unknown revision.
+   */
+  diff(request: IDiffRequest): Promise<IDiffOutcome>;
 
   /**
    * Kills every child process the pipeline is running, with its whole process tree, and refuses to

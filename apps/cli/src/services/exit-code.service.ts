@@ -1,4 +1,4 @@
-import type { IBuildOutcome, IConformanceReport } from '@stainlex/core';
+import type { IBuildOutcome, IConformanceReport, IDiffOutcome } from '@stainlex/core';
 import { DomainException } from '@stainlex/diagnostics';
 import { CommanderError } from 'commander';
 
@@ -32,6 +32,19 @@ export class ExitCodeService {
    */
   resolveConformanceExitCode(report: IConformanceReport): ExitCode {
     return report.isFailing ? ExitCode.failed : ExitCode.success;
+  }
+
+  /**
+   * The exit code of a `stainlex diff` run that finished (F41).
+   *
+   * @param outcome - the run's outcome.
+   * @returns `1` when a kept diagnostic is at or above `--fail-on` (the outcome's `isFailing`), else
+   *   `0`. An unacknowledged break is an Error, so it exits `1`; an acknowledged one does not. A
+   *   side that does not build, an unknown revision or a missing toolchain throws instead, and exits
+   *   through {@link resolveErrorExitCode}.
+   */
+  resolveDiffExitCode(outcome: IDiffOutcome): ExitCode {
+    return outcome.isFailing ? ExitCode.failed : ExitCode.success;
   }
 
   /**

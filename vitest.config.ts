@@ -16,6 +16,7 @@ const processSpecs = [
   'packages/core/src/services/conformance-runner.acceptance.spec.ts',
   'apps/cli/src/services/cli-program.service.spec.ts',
   'apps/cli/src/services/cli-program.acceptance.spec.ts',
+  'apps/cli/src/services/cli-program.diff.spec.ts',
 ];
 
 /**

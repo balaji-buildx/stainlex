@@ -11,6 +11,7 @@ import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IConformanceCommandOptions } from '../interfaces/i-conformance-command-options.js';
 import type { IInitCommandOptions } from '../interfaces/i-init-command-options.js';
+import type { IDiffCommandOptions } from '../interfaces/i-diff-command-options.js';
 import type { ILintCommandOptions } from '../interfaces/i-lint-command-options.js';
 import type { ISchemaCommandOptions } from '../interfaces/i-schema-command-options.js';
 import type { IWorkspaceInitCommandOptions } from '../interfaces/i-workspace-init-command-options.js';
@@ -106,6 +107,7 @@ export class CommandRegistrationService {
       .requiredOption('--transformed', 'print the spec after openapi.transforms')
       .action((_options, command: Command) => this.runSpecTransform(commandRun, command));
     this.addInitCommand(program, commandRun);
+    this.addDiffCommand(program, commandRun);
     this.addConformanceCommand(program, commandRun);
     this.addWorkspaceCommands(program, commandRun);
     this.addLaterPhaseCommands(program);
@@ -138,6 +140,61 @@ export class CommandRegistrationService {
         commandRun.exitCode = this.exitCodeService.resolveOutcomeExitCode(outcome);
         this.diagnosticsReporterService.reportInit(outcome, globals.format, commandRun.exitCode);
       });
+  }
+
+  /**
+   * Adds `diff <base> [head] [--breaking] [--sdk-repo <dir>]` (F41, F42): builds both revisions of
+   * the repository holding the spec and config into scratch directories (`head` defaults to the
+   * working tree), prints the surface and SDK-model changes and, with `--breaking`, the breaks and
+   * the baseline compile check, then records its exit code.
+   */
+  private addDiffCommand(program: Command, commandRun: ICommandRun): void {
+    program
+      .command('diff')
+      .description('Diff the SDK public surface between two revisions of the spec and config.')
+      .argument('<base>', 'the revision built as the baseline')
+      .argument('[head]', 'the revision built as the new side (default: the working tree)')
+      .option(
+        '--breaking',
+        'raise Breaking/* diagnostics and run the baseline compile check',
+        false,
+      )
+      .option(
+        '--sdk-repo <dir>',
+        "the SDK repository whose baseline tests the compile check uses (default: the base build's own tests)",
+      )
+      .action(
+        async (
+          base: string,
+          head: string | undefined,
+          options: IDiffCommandOptions,
+          command: Command,
+        ) => {
+          const globals = command.optsWithGlobals<ICliOptions>();
+          const {
+            startDirectory,
+            configOverride,
+            specOverrides,
+            isVerbose,
+            allowRemoteRefs,
+            failOn,
+          } = this.toBuildRequest(globals, commandRun.startDirectory);
+          const outcome = await commandRun.stainlexCore.diff({
+            startDirectory,
+            configOverride,
+            specOverrides,
+            isVerbose,
+            allowRemoteRefs,
+            failOn,
+            base,
+            head: head ?? null,
+            isBreaking: options.breaking,
+            sdkRepository: options.sdkRepo ?? null,
+          });
+          commandRun.exitCode = this.exitCodeService.resolveDiffExitCode(outcome);
+          this.diagnosticsReporterService.reportDiff(outcome, globals.format, commandRun.exitCode);
+        },
+      );
   }
 
   /**

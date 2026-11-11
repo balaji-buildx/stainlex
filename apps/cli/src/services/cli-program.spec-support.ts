@@ -52,6 +52,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   | 'watchLint'
   | 'watchFixLint'
   | 'runConformance'
+  | 'diff'
 > = {
   init: failUncalled,
   initWorkspace: failUncalled,
@@ -60,4 +61,5 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   watchLint: failUncalled,
   watchFixLint: failUncalled,
   runConformance: failUncalled,
+  diff: failUncalled,
 };

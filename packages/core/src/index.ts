@@ -10,6 +10,7 @@ export { ConformanceStoppedException } from './exceptions/conformance-stopped.ex
 export { CheckCommandUnavailableException } from './exceptions/check-command-unavailable.exception.js';
 export { InitConfigExistsException } from './exceptions/init-config-exists.exception.js';
 export { InitConfigInvalidException } from './exceptions/init-config-invalid.exception.js';
+export { DiffBuildFailedException } from './exceptions/diff-build-failed.exception.js';
 export { LintFixConfigIoException } from './exceptions/lint-fix-config-io.exception.js';
 export { LintFixNotConvergingException } from './exceptions/lint-fix-not-converging.exception.js';
 export { LintFixTargetNotConfigException } from './exceptions/lint-fix-target-not-config.exception.js';
@@ -25,12 +26,21 @@ export { ContractRow, type IScenarioResult, ScenarioInvalidException } from '@st
 export type { ILaunchedProcess, ILaunchRequest } from '@stainlex/mock-server';
 // `ChildProcessService.run()` takes and returns these, so its callers need not import writer-kit.
 export type { IChildProcessOutcome, IChildProcessRequest } from '@stainlex/writer-kit';
+// `diff`'s outcome carries these, so its callers need not import surface or sdk-model.
+export { CompatibilityVerdict, SurfaceChangeKind } from '@stainlex/surface';
+export type { ISdkModelDiff } from '@stainlex/sdk-model';
 export type { IBuildOutcome } from './interfaces/i-build-outcome.js';
 export type { IBuildRequest } from './interfaces/i-build-request.js';
 export type { ICheckCommandOutcome } from './interfaces/i-check-command-outcome.js';
 export type { ICheckCommandRequest } from './interfaces/i-check-command-request.js';
+export type { IAcknowledgedBreak } from './interfaces/i-acknowledged-break.js';
 export type { IConformanceReport } from './interfaces/i-conformance-report.js';
 export type { IConformanceRequest } from './interfaces/i-conformance-request.js';
+export type { IDiffBaseline } from './interfaces/i-diff-baseline.js';
+export type { IDiffChange } from './interfaces/i-diff-change.js';
+export type { IDiffOutcome } from './interfaces/i-diff-outcome.js';
+export type { IDiffRequest } from './interfaces/i-diff-request.js';
+export type { IDiffTargetChanges } from './interfaces/i-diff-target-changes.js';
 export type { ICoreOptions } from './interfaces/i-core-options.js';
 export type { IInitOutcome } from './interfaces/i-init-outcome.js';
 export type { IInitRequest } from './interfaces/i-init-request.js';

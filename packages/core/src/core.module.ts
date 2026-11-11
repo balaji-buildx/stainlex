@@ -18,6 +18,7 @@ import { createWriterKitModule, type ITargetWriter } from '@stainlex/writer-kit'
 
 import { createInitMethod } from './init.wiring.js';
 import { createTargetBuildWiring } from './target-build.wiring.js';
+import { createDiffMethod } from './diff.wiring.js';
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 import { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
 import { watchDebounceMs } from './constants/watch-debounce.constant.js';
@@ -119,6 +120,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       drivers: [typescriptModule.typeScriptConformanceDriver],
       directories: options.conformanceDirectories ?? defaultConformanceDirectories,
     }),
+    ...createDiffMethod({ buildService, childProcessService, checkCommandRunnerService, writers }),
     ...createProcessControls(childProcessService),
   };
 }

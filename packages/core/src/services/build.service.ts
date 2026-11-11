@@ -6,7 +6,7 @@ import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IBuildRun } from '../interfaces/i-build-run.js';
 import type { IBuildParts } from '../interfaces/i-build-parts.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
-import type { IBuildWithModel } from '../interfaces/i-build-with-model.js';
+import type { IBuildWithRunState } from '../interfaces/i-build-with-run-state.js';
 import type { ILintWithInputs } from '../interfaces/i-lint-with-inputs.js';
 import type { ISpecOutcome } from '../interfaces/i-spec-outcome.js';
 
@@ -80,13 +80,18 @@ export class BuildService {
    * writes each fixture's driver from it (F20).
    *
    * @param request - the run's inputs and threshold.
-   * @returns the outcome, and the model the write-targets stage was given, or `null` when the run
-   *   stopped before that stage.
+   * @returns the outcome, the model the write-targets stage was given, or `null` when the run
+   *   stopped before that stage, and the ignore rules and path scope the run ended with.
    */
-  async buildWithModel(request: IBuildRequest): Promise<IBuildWithModel> {
+  async buildWithModel(request: IBuildRequest): Promise<IBuildWithRunState> {
     const run = this.createRun(request, BuildStage.writeTargets);
     const outcome = await this.run(request, run);
-    return { outcome, model: run.model };
+    return {
+      outcome,
+      model: run.model,
+      suppressionRules: run.suppressionRules,
+      pathScope: run.pathScope,
+    };
   }
 
   /**
