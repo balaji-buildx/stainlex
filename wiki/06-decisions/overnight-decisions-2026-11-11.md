@@ -50,3 +50,12 @@ would fail in CI. Ruling: two checks, each where its inputs are. The SDK repo ke
 repo that holds `stainless.yml` and the spec runs `stainlex diff --breaking` in its own CI, through the F40 action
 (M6b), and an acknowledged break is listed there with its reason. The 544 plan line is superseded. Cost if wrong: one
 more workflow template in M6b.
+
+## ON-39 — `build --integrate` bootstraps the `generated` branch
+
+Task 557 refused a clone with no local `generated` branch, and no task creates one, so a fresh clone could never
+integrate. Ruling: when the clone has no local `generated` but `origin/generated` exists, `--integrate` creates the
+local branch from it; when neither exists (a brand-new SDK), the first generated commit becomes the root of a new
+`generated` branch. Adoption (F46, M7) still writes its own C0 for an existing Stainless repo. Never forced, never on
+the integrated branch. Labelled stainlex-own. Cost if wrong: a user who wants `generated` elsewhere must create it
+first, which `--integrate` then respects.
