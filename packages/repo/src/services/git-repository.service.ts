@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 
@@ -12,18 +12,21 @@ import { pushAttemptLimit } from '../constants/git-command-limits.constant.js';
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import { PushRejectedException } from '../exceptions/push-rejected.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
+import type { ICherryPickOutcome } from '../interfaces/i-cherry-pick-outcome.js';
 import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
 import type { IGitTrailer } from '../interfaces/i-git-trailer.js';
 import { GitCommandService } from './git-command.service.js';
+import { ScratchWorktreeService } from './scratch-worktree.service.js';
 
 /** Printed by `git push` on stderr, in the pinned locale, for a ref the remote refused or turned away. */
 const pushRejectionPattern = /\[(?:remote )?rejected\]/;
 
 /**
- * Reads a git repository: resolves revisions, finds the breaking-change baseline and writes a
- * revision's tree to a directory. It writes to the repository only through `commitTree`, `fetch` and
- * `pushFastForward`, and none of them can rewrite history: a commit is added on top of a branch's
- * tip and a push is fast-forward only (F37).
+ * Reads a git repository: resolves revisions, finds the breaking-change baseline, writes a
+ * revision's tree to a directory, and reads trailers and first-parent history
+ * (`findNewestTrailerValue`, `listCommitsAfter`). It writes to the repository only through
+ * `commitTree`, `cherryPick`, `fetch` and `pushFastForward`, and none of them can rewrite history: a
+ * commit is added on top of a branch's tip and a push is fast-forward only (F37).
  *
  * @remarks
  * Every command runs through {@link GitCommandService}, which isolates its environment, pins line
@@ -33,12 +36,16 @@ export class GitRepositoryService {
   /** Runs each git command, isolated and with the fixed options. */
   private readonly commands: GitCommandService;
 
+  /** Makes the scratch worktree each branch write happens in. */
+  private readonly scratchWorktrees: ScratchWorktreeService;
+
   /**
    * @param runner - runs each git command.
    * @param gitExecutable - the git to run: `git` from `PATH`, or an absolute path.
    */
   constructor(runner: IProcessRunner, gitExecutable: string) {
     this.commands = new GitCommandService(runner, gitExecutable);
+    this.scratchWorktrees = new ScratchWorktreeService(this.commands);
   }
 
   /**
@@ -159,28 +166,128 @@ export class GitRepositoryService {
     treeDirectory: string,
     message: IGitCommitMessage,
   ): Promise<string | null> {
-    const branchRef = `refs/heads/${branch}`;
-    const tip = await this.resolveRevision(repositoryPath, branchRef);
-    await this.assertBranchNotCheckedOut(repositoryPath, branchRef);
-    const scratchRoot = await mkdtemp(join(tmpdir(), 'stainlex-git-worktree-'));
-    try {
-      const scratchDirectory = join(scratchRoot, 'worktree');
-      const hooksOff = await this.createHooksOffEnvironment(scratchRoot);
-      const addArguments = ['worktree', 'add', '--detach', scratchDirectory, tip];
-      await this.commands.runSucceeding(repositoryPath, addArguments, hooksOff);
-      if (!(await this.stageTree(scratchDirectory, treeDirectory))) {
+    return this.scratchWorktrees.run(repositoryPath, branch, async (scratch) => {
+      if (!(await this.stageTree(scratch.directory, treeDirectory))) {
         return null;
       }
-      const commit = await this.commitStaged(scratchDirectory, message, hooksOff);
-      await this.commands.runSucceeding(
-        repositoryPath,
-        ['update-ref', branchRef, commit, tip],
-        hooksOff,
-      );
+      const commit = await this.commitStaged(scratch.directory, message, scratch.hooksOff);
+      await this.scratchWorktrees.moveBranch(repositoryPath, scratch, commit);
       return commit;
-    } finally {
-      await this.removeScratchWorktree(repositoryPath, scratchRoot);
+    });
+  }
+
+  /**
+   * Cherry-picks a commit onto a local branch without touching the user's checkout, adding a
+   * trailer to the picked commit's message.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param branch - the local branch that receives the commit, by name (no `refs/heads/`).
+   * @param commit - the commit to pick, as a full hash.
+   * @param trailer - appended to the picked message's trailer block.
+   * @returns the new commit and no paths; or, when git's 3-way merge leaves files unmerged, a `null`
+   *   commit and those paths, with the branch not moved.
+   * @throws RevisionNotFoundException when the repository has no such local branch.
+   * @throws GitCommandFailedException when the branch is checked out in any working tree, the pick
+   *   fails for a reason other than a conflict (a merge commit, an unknown commit), or git cannot run.
+   * @remarks
+   * Made in a scratch worktree with the user's hooks suppressed, as `commitTree` is. The pick runs
+   * with `rerere.enabled=true` (M6 design §3.2.3), so a resolution recorded earlier can replay and a
+   * new conflict is recorded. The commit reuses the picked commit's message and author (`-C`), so the
+   * generated commit's trailers carry over. A pick that changes nothing still commits, empty, so the
+   * trailer records that the generated commit was integrated (a stainlex choice).
+   */
+  async cherryPick(
+    repositoryPath: string,
+    branch: string,
+    commit: string,
+    trailer: IGitTrailer,
+  ): Promise<ICherryPickOutcome> {
+    return this.scratchWorktrees.run(repositoryPath, branch, async (scratch) => {
+      const pickArguments = ['-c', 'rerere.enabled=true', 'cherry-pick', '--no-commit', commit];
+      const outcome = await this.commands.runGit(
+        scratch.directory,
+        pickArguments,
+        scratch.hooksOff,
+      );
+      const conflictingPaths = await this.listUnmergedPaths(scratch.directory);
+      if (conflictingPaths.length > 0) {
+        return { commit: null, conflictingPaths };
+      }
+      this.commands.assertSucceeded(scratch.directory, pickArguments, outcome);
+      const trailerArgument = `${trailer.key}: ${trailer.value}`;
+      const commitArguments = ['commit', '--quiet', '--allow-empty', '-C', commit];
+      await this.commands.runSucceeding(
+        scratch.directory,
+        [...commitArguments, '--trailer', trailerArgument],
+        scratch.hooksOff,
+      );
+      const picked = await this.resolveRevision(scratch.directory, 'HEAD');
+      await this.scratchWorktrees.moveBranch(repositoryPath, scratch, picked);
+      return { commit: picked, conflictingPaths: [] };
+    });
+  }
+
+  /**
+   * Finds the newest value of a trailer on a revision's first-parent chain.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param revision - where the walk starts.
+   * @param trailerKey - the trailer's key; it must hold no regular-expression character but `-`.
+   * @returns the trailer's value on the newest first-parent commit whose message has a line starting
+   *   `<key>: `, or `null` when none has. Commits reached only through a merge's second parent are
+   *   never read.
+   * @throws RevisionNotFoundException when the repository has no such commit.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  async findNewestTrailerValue(
+    repositoryPath: string,
+    revision: string,
+    trailerKey: string,
+  ): Promise<string | null> {
+    const tip = await this.resolveRevision(repositoryPath, revision);
+    const printed = await this.commands.readSucceeding(repositoryPath, [
+      'log',
+      '--first-parent',
+      '--max-count=1',
+      `--grep=^${trailerKey}: `,
+      `--format=%(trailers:key=${trailerKey},valueonly)`,
+      tip,
+    ]);
+    const [value = ''] = printed.split(/\r?\n/);
+    return value === '' ? null : value;
+  }
+
+  /**
+   * Lists the commits on a revision's first-parent chain that come after a base, oldest first.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param revision - the newest end of the chain.
+   * @param base - the commit the list starts after; it and its ancestors are left out.
+   * @returns the full hashes, oldest first; empty when `revision` is `base` or behind it.
+   * @throws RevisionNotFoundException when the repository has no such commit.
+   * @throws GitCommandFailedException when git cannot run, or when the list is longer than the kept
+   *   output: a cut list would drop its oldest commits, the ones that apply first.
+   */
+  async listCommitsAfter(
+    repositoryPath: string,
+    revision: string,
+    base: string,
+  ): Promise<readonly string[]> {
+    const [tip, baseCommit] = await Promise.all([
+      this.resolveRevision(repositoryPath, revision),
+      this.resolveRevision(repositoryPath, base),
+    ]);
+    const gitArguments = ['rev-list', '--reverse', '--first-parent', tip, `^${baseCommit}`];
+    const outcome = await this.commands.runGit(repositoryPath, gitArguments, {});
+    this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
+    if (outcome.isOutputCut) {
+      throw new GitCommandFailedException(
+        repositoryPath,
+        gitArguments,
+        'it listed too many commits',
+      );
     }
+    return outcome.stdout.split(/\r?\n/).filter((line) => line !== '');
   }
 
   /**
@@ -249,28 +356,22 @@ export class GitRepositoryService {
   }
 
   /**
-   * Fails when a branch is checked out in the repository's main or any linked working tree.
+   * Lists the files a merge left unmerged in a worktree.
    *
-   * @param repositoryPath - the repository's working directory.
-   * @param branchRef - the full ref, `refs/heads/<branch>`.
-   * @throws GitCommandFailedException when it is checked out: moving it would desync that checkout.
+   * @param worktreeDirectory - the worktree.
+   * @returns their repo-relative paths, sorted; empty when there is none.
    */
-  private async assertBranchNotCheckedOut(
-    repositoryPath: string,
-    branchRef: string,
-  ): Promise<void> {
-    const worktrees = await this.commands.readSucceeding(repositoryPath, [
-      'worktree',
-      'list',
-      '--porcelain',
+  private async listUnmergedPaths(worktreeDirectory: string): Promise<readonly string[]> {
+    const printed = await this.commands.readSucceeding(worktreeDirectory, [
+      'diff',
+      '--name-only',
+      '--diff-filter=U',
+      '-z',
     ]);
-    if (worktrees.split(/\r?\n/).includes(`branch ${branchRef}`)) {
-      throw new GitCommandFailedException(
-        repositoryPath,
-        ['update-ref', branchRef],
-        `${branchRef} is checked out in a working tree, and moving it would desync that checkout`,
-      );
-    }
+    return printed
+      .split('\0')
+      .filter((path) => path !== '')
+      .sort();
   }
 
   /**
@@ -334,38 +435,6 @@ export class GitRepositoryService {
       environment,
     );
     return this.resolveRevision(worktreeDirectory, 'HEAD');
-  }
-
-  /**
-   * Creates an empty hooks directory and the environment that makes git use it as `core.hooksPath`.
-   *
-   * @param scratchRoot - the scratch directory that will hold the hooks directory.
-   * @returns the variables to run a command with, so none of the user's hooks run (ON-35).
-   */
-  private async createHooksOffEnvironment(
-    scratchRoot: string,
-  ): Promise<Readonly<Record<string, string>>> {
-    const hooksDirectory = join(scratchRoot, 'no-hooks');
-    await mkdir(hooksDirectory);
-    return {
-      GIT_CONFIG_COUNT: '1',
-      GIT_CONFIG_KEY_0: 'core.hooksPath',
-      GIT_CONFIG_VALUE_0: hooksDirectory,
-    };
-  }
-
-  /**
-   * Removes a scratch worktree and its directory, whether or not the commit succeeded.
-   *
-   * @param repositoryPath - the repository that owns the worktree.
-   * @param scratchRoot - the scratch directory holding the `worktree` directory.
-   * @returns once the directory and the repository's record of the worktree are gone.
-   */
-  private async removeScratchWorktree(repositoryPath: string, scratchRoot: string): Promise<void> {
-    const removeArguments = ['worktree', 'remove', '--force', join(scratchRoot, 'worktree')];
-    await this.commands.runGit(repositoryPath, removeArguments, {});
-    await rm(scratchRoot, { recursive: true, force: true });
-    await this.commands.runGit(repositoryPath, ['worktree', 'prune'], {});
   }
 
   /**

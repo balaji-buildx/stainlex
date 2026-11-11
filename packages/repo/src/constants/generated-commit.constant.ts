@@ -12,3 +12,9 @@ export const configHashTrailerKey = 'Stainlex-Config-Hash';
 
 /** The generated commit's subject and body: stainlex's own wording (UNCONFIRMED against Stainless), fixed so the commit is deterministic. */
 export const generatedCommitText = 'chore: update generated SDK';
+
+/**
+ * The trailer an integrated commit carries, naming the generated commit it brings in (M6 design
+ * §3.2.3; the name is a stainlex choice, UNCONFIRMED against Stainless). The queue is read from it.
+ */
+export const generatedCommitTrailerKey = 'Stainlex-Generated-Commit';

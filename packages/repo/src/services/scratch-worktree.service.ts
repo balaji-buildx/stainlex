@@ -1,0 +1,133 @@
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
+import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
+import type { IScratchWorktree } from '../interfaces/i-scratch-worktree.js';
+import type { GitCommandService } from './git-command.service.js';
+
+/**
+ * Makes the scratch `git worktree` that `GitRepositoryService` writes a branch in, so the user's
+ * own checkout, index and hooks are never involved, and moves the branch afterwards without ever
+ * overwriting a tip that moved meanwhile.
+ */
+export class ScratchWorktreeService {
+  /**
+   * @param commands - runs each git command.
+   */
+  constructor(private readonly commands: GitCommandService) {}
+
+  /**
+   * Runs a write in a scratch worktree detached at a local branch's tip, then removes the worktree,
+   * also when the write fails.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param branch - the local branch, by name (no `refs/heads/`).
+   * @param write - the write, given the worktree.
+   * @returns what the write returns.
+   * @throws RevisionNotFoundException when the repository has no such local branch.
+   * @throws GitCommandFailedException when the branch is checked out in any working tree.
+   */
+  async run<T>(
+    repositoryPath: string,
+    branch: string,
+    write: (scratch: IScratchWorktree) => Promise<T>,
+  ): Promise<T> {
+    const branchRef = `refs/heads/${branch}`;
+    const tip = await this.commands.findCommit(repositoryPath, branchRef);
+    if (tip === null) {
+      throw new RevisionNotFoundException(repositoryPath, branchRef);
+    }
+    await this.assertBranchNotCheckedOut(repositoryPath, branchRef);
+    const scratchRoot = await mkdtemp(join(tmpdir(), 'stainlex-git-worktree-'));
+    try {
+      const directory = join(scratchRoot, 'worktree');
+      const hooksOff = await this.createHooksOffEnvironment(scratchRoot);
+      const addArguments = ['worktree', 'add', '--detach', directory, tip];
+      await this.commands.runSucceeding(repositoryPath, addArguments, hooksOff);
+      return await write({ directory, branchRef, tip, hooksOff });
+    } finally {
+      await this.removeScratchWorktree(repositoryPath, scratchRoot);
+    }
+  }
+
+  /**
+   * Moves a branch from the scratch worktree's tip to a new commit with
+   * `update-ref <ref> <new> <tip>`, which fails when the branch moved meanwhile instead of
+   * overwriting it.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param scratch - the worktree the commit was made in.
+   * @param commit - the branch's new tip.
+   * @returns once the branch points at `commit`.
+   */
+  async moveBranch(
+    repositoryPath: string,
+    scratch: IScratchWorktree,
+    commit: string,
+  ): Promise<void> {
+    await this.commands.runSucceeding(
+      repositoryPath,
+      ['update-ref', scratch.branchRef, commit, scratch.tip],
+      scratch.hooksOff,
+    );
+  }
+
+  /**
+   * Fails when a branch is checked out in the repository's main or any linked working tree.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param branchRef - the full ref, `refs/heads/<branch>`.
+   * @throws GitCommandFailedException when it is checked out: moving it would desync that checkout.
+   */
+  private async assertBranchNotCheckedOut(
+    repositoryPath: string,
+    branchRef: string,
+  ): Promise<void> {
+    const worktrees = await this.commands.readSucceeding(repositoryPath, [
+      'worktree',
+      'list',
+      '--porcelain',
+    ]);
+    if (worktrees.split(/\r?\n/).includes(`branch ${branchRef}`)) {
+      throw new GitCommandFailedException(
+        repositoryPath,
+        ['update-ref', branchRef],
+        `${branchRef} is checked out in a working tree, and moving it would desync that checkout`,
+      );
+    }
+  }
+
+  /**
+   * Creates an empty hooks directory and the environment that makes git use it as `core.hooksPath`.
+   *
+   * @param scratchRoot - the scratch directory that will hold the hooks directory.
+   * @returns the variables to run a command with, so none of the user's hooks run (ON-35).
+   */
+  private async createHooksOffEnvironment(
+    scratchRoot: string,
+  ): Promise<Readonly<Record<string, string>>> {
+    const hooksDirectory = join(scratchRoot, 'no-hooks');
+    await mkdir(hooksDirectory);
+    return {
+      GIT_CONFIG_COUNT: '1',
+      GIT_CONFIG_KEY_0: 'core.hooksPath',
+      GIT_CONFIG_VALUE_0: hooksDirectory,
+    };
+  }
+
+  /**
+   * Removes a scratch worktree and its directory, whether or not the commit succeeded.
+   *
+   * @param repositoryPath - the repository that owns the worktree.
+   * @param scratchRoot - the scratch directory holding the `worktree` directory.
+   * @returns once the directory and the repository's record of the worktree are gone.
+   */
+  private async removeScratchWorktree(repositoryPath: string, scratchRoot: string): Promise<void> {
+    const removeArguments = ['worktree', 'remove', '--force', join(scratchRoot, 'worktree')];
+    await this.commands.runGit(repositoryPath, removeArguments, {});
+    await rm(scratchRoot, { recursive: true, force: true });
+    await this.commands.runGit(repositoryPath, ['worktree', 'prune'], {});
+  }
+}
