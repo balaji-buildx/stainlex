@@ -118,6 +118,21 @@ describe('WorkspaceRelativePathService', () => {
     expect(diagnostic?.fix).toBe('Check specs/openapi.yml.');
   });
 
+  it('keeps a surface location, which holds no path', () => {
+    const surface = { target: 'typescript', symbol: 'Client.messages.create' };
+    const [diagnostic] = service.toRelativeDiagnostics(
+      [
+        {
+          ...diagnosticAt('openapi.yml', 'A break.'),
+          location: { spec: null, config: null, surface },
+        },
+      ],
+      scope,
+    );
+
+    expect(diagnostic?.location.surface).toEqual(surface);
+  });
+
   it('makes a location file outside the root relative with .., in its message too', () => {
     const [diagnostic] = service.toRelativeDiagnostics(
       [
