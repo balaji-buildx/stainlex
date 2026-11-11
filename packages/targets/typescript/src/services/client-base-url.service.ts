@@ -53,8 +53,8 @@ export class ClientBaseUrlService implements IClientBaseSlotWriter {
   /**
    * Writes the body of `#baseURLOverridden`, which decides whether a call's `defaultBaseURL` may
    * replace the client's base URL: the base URL is not the selected environment's, as LI `a443d3c3`
-   * `client.ts:607-609` writes it for the one `production` environment, here against the first
-   * environment when none is chosen. A client with no environments always got its base URL from
+   * `client.ts:607-609` writes it, with `||` as there and in the constructor's `baseUrl` fill, for the
+   * one `production` environment, here against the first environment when none is chosen. A client with no environments always got its base URL from
    * `baseURL`, so it is always overridden. With server variables the environment's URL is unfilled,
    * so the base URL never equals it: UNCONFIRMED, as no pinned SDK has both a variable and
    * `defaultBaseURL`.
@@ -66,7 +66,7 @@ export class ClientBaseUrlService implements IClientBaseSlotWriter {
     const [defaultEnvironment] = client.environments;
     return defaultEnvironment === undefined
       ? 'return true;'
-      : `return this.baseURL !== environments[this._options.environment ?? ${JSON.stringify(defaultEnvironment.name)}];`;
+      : `return this.baseURL !== environments[this._options.environment || ${JSON.stringify(defaultEnvironment.name)}];`;
   }
 
   /**

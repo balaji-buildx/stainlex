@@ -562,6 +562,16 @@ describe('environments, server variables and withOptions in TypeScript (F10 cont
     expect(new Acme({}).baseURL).toBe('https://env.acme.example');
   });
 
+  it('#baseURLOverridden compares with the first environment (LI a443d3c3 client.ts:607-609), and is true with none', async () => {
+    const none = await buildSdk(acmeNameSetting, []);
+    const two = await buildSdk(acmeNameSetting, twoEnvironments);
+
+    expect(readClientFile(none.files)).toContain('return true;');
+    expect(readClientFile(two.files)).toContain(
+      "return this.baseURL !== environments[this._options.environment || 'production'];",
+    );
+  });
+
   it('withOptions on a sandbox client keeps sandbox and does not throw', async () => {
     const { files } = await buildSdk(acmeNameSetting, twoEnvironments);
 
