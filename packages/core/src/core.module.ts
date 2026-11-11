@@ -13,10 +13,11 @@ import { createDiagnosticsModule, type IDiagnosticsModule } from '@stainlex/diag
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule } from '@stainlex/sdk-model';
 import { createSourcePositionsModule, YamlEditService } from '@stainlex/source-positions';
-import { createWriterKitModule, type ITargetWriter } from '@stainlex/writer-kit';
+import { createWriterKitModule } from '@stainlex/writer-kit';
 
 import { createInitMethod } from './init.wiring.js';
-import { createTargetBuildWiring, createTargetModules } from './target-build.wiring.js';
+import { createBuildPipeline, createConformanceBuildServices } from './build-pipeline.wiring.js';
+import { createTargetModules } from './target-build.wiring.js';
 import { createDiffMethod } from './diff.wiring.js';
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 import { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
@@ -30,10 +31,7 @@ import type { ILintWithInputs } from './interfaces/i-lint-with-inputs.js';
 import type { IPackageManifest } from './interfaces/i-package-manifest.js';
 import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
-import { BuildInputService } from './services/build-input.service.js';
-import { BuildOutcomeService } from './services/build-outcome.service.js';
-import { BuildSourceService } from './services/build-source.service.js';
-import { BuildService } from './services/build.service.js';
+import type { BuildService } from './services/build.service.js';
 import { ChildProcessDriverRunner } from './services/child-process.driver-runner.js';
 import { ChildProcessService } from './services/child-process.service.js';
 import { ConformanceRunnerService } from './services/conformance-runner.service.js';
@@ -78,27 +76,29 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     openapiModule,
     configModule,
   );
-  const { writers, drivers } = createTargetModules(modelNamingService);
+  const { writers, shippedWriters, drivers } = createTargetModules(modelNamingService);
   const writerKitModule = createWriterKitModule(writers, options.random);
   const version = readGeneratorVersion();
   const childProcessService = new ChildProcessService(new EnvService(), childProcessKillGraceMs);
-  const { checkCommandRunnerService, targetBuildService } = createTargetBuildWiring(
-    writers,
+  const pipelineParts: IPipelineParts = {
+    configModule,
+    openapiModule,
+    diagnosticsModule,
+    sdkModelBuilderService,
     writerKitModule,
-    { generatorVersion: version, specPointerService: openapiModule.specPointerService },
     childProcessService,
+    workspaceRelativePathService: new WorkspaceRelativePathService(),
+    generatorVersion: version,
+  };
+  const { buildService, checkCommandRunnerService } = createBuildPipeline(
+    pipelineParts,
+    shippedWriters,
   );
-  const workspaceRelativePathService = new WorkspaceRelativePathService();
-  const buildService = createBuildService(
-    { configModule, openapiModule, generatorVersion: version },
-    { diagnosticsModule, sdkModelBuilderService, targetBuildService },
-    workspaceRelativePathService,
-    writers,
-  );
+  const { workspaceRelativePathService } = pipelineParts;
   return {
     version,
     configSchema: stainlessConfigSchema,
-    ...createInitMethod(options, writers, {
+    ...createInitMethod(options, shippedWriters, {
       configModule,
       openapiModule,
       diagnosticsModule,
@@ -110,12 +110,10 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       buildService,
       configModule,
       diagnosticsModule,
-      pipelineParts.workspaceRelativePathService,
+      workspaceRelativePathService,
     ),
     ...createConformanceMethod({
-      buildServicesByTarget: new Map(
-        writers.map((writer) => [writer.target, createBuildPipeline(pipelineParts, [writer])]),
-      ),
+      buildServicesByTarget: createConformanceBuildServices(pipelineParts, writers),
       checkCommandRunnerService,
       childProcessService,
       yamlSourceService,

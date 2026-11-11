@@ -4,12 +4,12 @@ import type { IOpenapiModule } from '@stainlex/openapi';
 import type { SdkModelBuilderService } from '@stainlex/sdk-model';
 import type { IWriterKitModule } from '@stainlex/writer-kit';
 
+import type { ChildProcessService } from '../services/child-process.service.js';
 import type { WorkspaceRelativePathService } from '../services/workspace-relative-path.service.js';
-import type { ITargetCheckWiring } from './i-target-check-wiring.js';
 
 /**
  * What every build pipeline shares, whichever writers it builds (ruling ON-22): the source modules,
- * the output writer, the check wiring and the version.
+ * the output writer, the child-process service and the version.
  * Unconfirmed name.
  */
 export interface IPipelineParts {
@@ -23,8 +23,8 @@ export interface IPipelineParts {
   sdkModelBuilderService: SdkModelBuilderService;
   /** Writes and commits the output files. */
   writerKitModule: IWriterKitModule;
-  /** Runs the check commands and every child process. */
-  checkWiring: ITargetCheckWiring;
+  /** Runs every check command and child process, so `stop` can kill them. */
+  childProcessService: ChildProcessService;
   /** Builds each run's path scope; shared with the workspace commands. */
   workspaceRelativePathService: WorkspaceRelativePathService;
   /** The stainlex version stamped into the output. */

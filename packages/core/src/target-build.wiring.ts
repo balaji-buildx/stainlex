@@ -3,7 +3,11 @@ import { createMockServerModule } from '@stainlex/mock-server';
 import type { ModelNamingService } from '@stainlex/sdk-model';
 import { createPythonModule } from '@stainlex/target-python';
 import { createTypescriptModule } from '@stainlex/target-typescript';
-import type { ITargetWriter, IWriterKitModule } from '@stainlex/writer-kit';
+import {
+  type ITargetWriter,
+  type IWriterKitModule,
+  TargetReleaseState,
+} from '@stainlex/writer-kit';
 
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 import type { ITargetBuildParts } from './interfaces/i-target-build-parts.js';
@@ -22,15 +26,18 @@ import { ToolchainService } from './services/toolchain.service.js';
  * Creates the target packages and lists what the core registers of them.
  *
  * @param modelNamingService - the one model naming service, which every target cases names with.
- * @returns the TypeScript module, and the writers and conformance drivers in registry order:
+ * @returns the writers, the shipped ones among them, and the conformance drivers, in registry order:
  *   TypeScript, then the Python walking skeleton (M4 task 325).
  */
 export function createTargetModules(modelNamingService: ModelNamingService): ITargetModules {
   const typescriptModule = createTypescriptModule(modelNamingService);
   const pythonModule = createPythonModule(modelNamingService);
+  const writers = [typescriptModule.typeScriptWriter, pythonModule.pythonWriter];
   return {
-    typescriptModule,
-    writers: [typescriptModule.typeScriptWriter, pythonModule.pythonWriter],
+    writers,
+    shippedWriters: writers.filter(
+      ({ releaseState }) => releaseState === TargetReleaseState.shipped,
+    ),
     drivers: [typescriptModule.typeScriptConformanceDriver, pythonModule.pythonConformanceDriver],
   };
 }
@@ -69,7 +76,8 @@ export function createTargetBuildWiring(
  * Wires the target builds: the writers, the artefacts, the output writer and the target checks.
  *
  * @param writers - the registered writers, in registry order. Each gets the artefacts built from
- *   its own language profile, so every target's README and `api.md` are written alike.
+ *   its own language profile, so each target gets exactly the artefacts its profile provides, in its
+ *   own language (ruling ON-25).
  * @param targetParts - the version and the spec pointer service.
  * @param writerKitModule - the output file writer.
  * @param checkWiring - the check runner and the child-process service: every check command, the

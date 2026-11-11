@@ -23,3 +23,15 @@ export const builtInRequestOptionNames: readonly IConformanceNamePair[] = [
   { neutral: 'body', target: 'extra_body' },
   { neutral: 'timeout', target: 'timeout' },
 ];
+
+/**
+ * The names the skeleton's client already has, which no client option may take: its constructor's
+ * built-in arguments and the members of the client and its base (`_client.py`, `_base_client.py`).
+ */
+export const takenClientMemberNames: readonly string[] = [
+  ...builtInClientOptionNames.map(({ target }) => target),
+  'http_client',
+  'auth_headers',
+  'get',
+  'request',
+];

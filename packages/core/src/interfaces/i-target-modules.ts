@@ -6,6 +6,11 @@ import type { IConformanceDriver, ITargetWriter } from '@stainlex/writer-kit';
 export interface ITargetModules {
   /** Every target writer, in registry order: TypeScript, then Python. */
   writers: ITargetWriter[];
+  /**
+   * The shipped writers (ruling ON-22): what `init`, `build`, `lint` and `watch` write. A preview
+   * writer is left out of them and built only by its own conformance run.
+   */
+  shippedWriters: ITargetWriter[];
   /** Every conformance driver, in the same order. */
   drivers: IConformanceDriver[];
 }

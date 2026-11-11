@@ -16,7 +16,9 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
+import { isWritablePythonName } from '../constants/python-identifier.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
+import { takenClientMemberNames } from '../constants/conformance-option-names.constant.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 
 /**
@@ -77,6 +79,20 @@ export class PythonLanguageProfile implements ILanguageProfile {
   /** A client option: its snake_case config name. */
   toClientOptionName(name: string): string {
     return name;
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.isClientOptionNameFree}
+   *
+   * @remarks
+   * Python: the option is written as it is named, so the name must be a writable identifier and not
+   * one the skeleton's client already has: a constructor argument it takes (`base_url`, `timeout`,
+   * `max_retries`, `default_headers`, `default_query`, `http_client`) or a member of the client and
+   * its base (`auth_headers`, `get`, `request`). The skeleton writes no scheme helper, so the scheme
+   * names take nothing.
+   */
+  isClientOptionNameFree(optionName: string): boolean {
+    return isWritablePythonName(optionName) && !takenClientMemberNames.includes(optionName);
   }
 
   /** A dict key: always a string literal. */
