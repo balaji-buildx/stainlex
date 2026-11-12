@@ -59,3 +59,15 @@ local branch from it; when neither exists (a brand-new SDK), the first generated
 `generated` branch. Adoption (F46, M7) still writes its own C0 for an existing Stainless repo. Never forced, never on
 the integrated branch. Labelled stainlex-own. Cost if wrong: a user who wants `generated` elsewhere must create it
 first, which `--integrate` then respects.
+
+## ON-40 — the custom-code invariant exempts hunks, not whole files
+
+Task 559's first draft exempted every custom hunk in a file the conflict path had resolved, so a custom hunk far from
+the conflict, or anything the future AST merge (560–563) wrote, went unchecked. Ruling: a custom hunk on a resolved
+path is exempt only when it overlaps a hunk of `diff(G_prev, G_new)` on that path, which is data the service already
+has; every other custom hunk is checked. And a custom hunk that is missing after integration because the generator
+now produces the same change (the same patch-id appears in `diff(G_prev, G_new)`) is *absorbed*, listed, and not a
+`Repo/CustomCodeChanged` Fatal, so a generator that adopts a custom edit never locks the repo in a permanent Fatal.
+Why: P5 promises custom code is never lost; a per-file exemption hides real losses, and a Fatal on absorbed edits
+blocks every later build. Cost if wrong: a few custom hunks near a conflict are checked when a human meant to drop
+them, which the conflict PR (564) already lets the user resolve.
