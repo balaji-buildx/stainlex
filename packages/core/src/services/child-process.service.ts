@@ -1,5 +1,5 @@
 import { type ChildProcessByStdio, spawn, spawnSync } from 'node:child_process';
-import type { Readable } from 'node:stream';
+import type { Readable, Writable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import type { ILaunchedProcess, ILaunchRequest, IProcessLauncher } from '@stainlex/mock-server';
@@ -82,7 +82,7 @@ export class ChildProcessService implements IProcessLauncher, IProcessRunner {
     const environment = request.isEnvironmentIsolated
       ? envService.resolveIsolatedEnvironment(request.environment)
       : envService.resolveChildEnvironment(request.environment);
-    const child = this.spawnChild(request, environment);
+    const child = this.spawnChild(request, environment, request.stdin);
     this.captureOutputTails(child, outcome, request.outputLimitChars);
     const ended = new Promise<IChildProcessOutcome>((resolve) => {
       child.once('error', (error: Error) => resolve({ ...outcome, spawnError: error.message }));
@@ -128,6 +128,7 @@ export class ChildProcessService implements IProcessLauncher, IProcessRunner {
     const child = this.spawnChild(
       request,
       this.envService.resolveChildEnvironment(request.environment),
+      undefined,
     );
     const listeners: Array<(chunk: string) => void> = [];
     const forward = (chunk: string): void => {
@@ -168,18 +169,25 @@ export class ChildProcessService implements IProcessLauncher, IProcessRunner {
    * @param request - the executable, its arguments and its directory.
    * @param environment - the child's whole environment: inherited for a launch, inherited or
    *   isolated for a run, as its request says.
+   * @param stdin - the text written to the child's standard input, which is then closed; `undefined`
+   *   closes it at once, so a child that reads it sees an empty input.
    */
   private spawnChild(
     request: ILaunchRequest,
     environment: NodeJS.ProcessEnv,
-  ): ChildProcessByStdio<null, Readable, Readable> {
-    return spawn(request.command, [...request.args], {
+    stdin: string | undefined,
+  ): ChildProcessByStdio<Writable, Readable, Readable> {
+    const child = spawn(request.command, [...request.args], {
       cwd: request.cwd,
       env: environment,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
       detached: !isWindows,
     });
+    // A child that exits before reading all of its input is not a failure of this write.
+    child.stdin.on('error', () => undefined);
+    child.stdin.end(stdin);
+    return child;
   }
 
   /**
@@ -188,7 +196,7 @@ export class ChildProcessService implements IProcessLauncher, IProcessRunner {
    * a character split across chunks arrives whole.
    */
   private captureOutputTails(
-    child: ChildProcessByStdio<null, Readable, Readable>,
+    child: ChildProcessByStdio<Writable, Readable, Readable>,
     outcome: IChildProcessOutcome,
     limitChars: number,
   ): void {

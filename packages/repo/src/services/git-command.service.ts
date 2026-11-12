@@ -129,12 +129,14 @@ export class GitCommandService {
    * @param repositoryPath - the repository's working directory.
    * @param gitArguments - the subcommand and its arguments.
    * @param environment - variables the command needs on top of the fixed identity.
+   * @param stdin - text written to the command's standard input; absent when it reads none.
    * @returns how the command ended.
    */
   runGit(
     repositoryPath: string,
     gitArguments: readonly string[],
     environment: Readonly<Record<string, string>>,
+    stdin?: string,
   ): Promise<IChildProcessOutcome> {
     return this.runner.run({
       command: this.gitExecutable,
@@ -154,6 +156,7 @@ export class GitCommandService {
       timeoutMs: gitCommandTimeoutMs,
       outputLimitChars: gitOutputLimitChars,
       isEnvironmentIsolated: true,
+      stdin,
     });
   }
 

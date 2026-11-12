@@ -39,6 +39,7 @@ export class RecordingProcessRunner implements IProcessRunner {
     const child = spawnSync(request.command, request.args, {
       cwd: request.cwd,
       env: { ...request.environment, ...this.extraEnvironment },
+      input: request.stdin,
       encoding: 'utf8',
     });
     return Promise.resolve({

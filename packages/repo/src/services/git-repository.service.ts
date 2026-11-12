@@ -13,9 +13,11 @@ import { GitCommandFailedException } from '../exceptions/git-command-failed.exce
 import { PushRejectedException } from '../exceptions/push-rejected.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
 import type { ICherryPickOutcome } from '../interfaces/i-cherry-pick-outcome.js';
+import type { IHunkFingerprint } from '../interfaces/i-hunk-fingerprint.js';
 import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
 import type { IGitTrailer } from '../interfaces/i-git-trailer.js';
 import { GitCommandService } from './git-command.service.js';
+import { GitPatchService } from './git-patch.service.js';
 import { ScratchWorktreeService } from './scratch-worktree.service.js';
 
 /** Printed by `git push` on stderr, in the pinned locale, for a ref the remote refused or turned away. */
@@ -36,6 +38,9 @@ export class GitRepositoryService {
   /** Runs each git command, isolated and with the fixed options. */
   private readonly commands: GitCommandService;
 
+  /** Fingerprints the hunks of a diff. */
+  private readonly patches: GitPatchService;
+
   /** Makes the scratch worktree each branch write happens in. */
   private readonly scratchWorktrees: ScratchWorktreeService;
 
@@ -46,6 +51,7 @@ export class GitRepositoryService {
   constructor(runner: IProcessRunner, gitExecutable: string) {
     this.commands = new GitCommandService(runner, gitExecutable);
     this.scratchWorktrees = new ScratchWorktreeService(this.commands);
+    this.patches = new GitPatchService(this.commands);
   }
 
   /**
@@ -415,6 +421,46 @@ export class GitRepositoryService {
       }
     }
     throw new PushRejectedException(repositoryPath, remote, branches, pushAttemptLimit);
+  }
+
+  /**
+   * Fingerprints every hunk of the diff between two commits (see {@link GitPatchService}).
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param from - the older commit.
+   * @param to - the newer commit.
+   * @param excludedPaths - repo-relative paths left out of the diff.
+   * @returns one fingerprint per hunk.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  fingerprintHunks(
+    repositoryPath: string,
+    from: string,
+    to: string,
+    excludedPaths: readonly string[],
+  ): Promise<readonly IHunkFingerprint[]> {
+    return this.patches.fingerprintHunks(repositoryPath, from, to, excludedPaths);
+  }
+
+  /**
+   * Sets a local branch back to an earlier commit with `update-ref <ref> <target> <expected>`,
+   * which fails when the branch is no longer at `expected` instead of overwriting it. It is the one
+   * local rewind (the custom-code invariant's reset); nothing is pushed.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param branch - the local branch, by name.
+   * @param expectedTip - the commit the branch must be at now.
+   * @param target - the commit it is set to.
+   * @returns once the branch points at `target`.
+   * @throws GitCommandFailedException when the branch is checked out or has moved.
+   */
+  resetBranch(
+    repositoryPath: string,
+    branch: string,
+    expectedTip: string,
+    target: string,
+  ): Promise<void> {
+    return this.scratchWorktrees.resetBranch(repositoryPath, branch, expectedTip, target);
   }
 
   /**

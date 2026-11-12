@@ -27,4 +27,9 @@ export interface IChildProcessRequest {
    * isolated; a check command is not.
    */
   isEnvironmentIsolated: boolean;
+  /**
+   * Text written to the child's standard input before it is closed, for a command that reads a
+   * patch or a list from it. Absent when the child reads nothing: its input is then closed at once.
+   */
+  stdin?: string;
 }

@@ -6,10 +6,13 @@ export { GitCommandFailedException } from './exceptions/git-command-failed.excep
 export { PushRejectedException } from './exceptions/push-rejected.exception.js';
 export { RevisionNotFoundException } from './exceptions/revision-not-found.exception.js';
 export type { ICherryPickOutcome } from './interfaces/i-cherry-pick-outcome.js';
+export type { ICustomCodeInvariantOutcome } from './interfaces/i-custom-code-invariant-outcome.js';
+export type { ICustomCodeInvariantRequest } from './interfaces/i-custom-code-invariant-request.js';
 export type { IGeneratedCommitRequest } from './interfaces/i-generated-commit-request.js';
 export type { IGitCommitMessage } from './interfaces/i-git-commit-message.js';
 export type { IGitTrailer } from './interfaces/i-git-trailer.js';
 export type { IProductionCloneRequest } from './interfaces/i-production-clone-request.js';
+export { CustomCodeInvariantService } from './services/custom-code-invariant.service.js';
 export { GitRepositoryService } from './services/git-repository.service.js';
 export { GeneratedBranchService } from './services/generated-branch.service.js';
 export { GeneratedCommitService } from './services/generated-commit.service.js';

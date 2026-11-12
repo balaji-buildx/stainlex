@@ -75,6 +75,38 @@ export class ScratchWorktreeService {
   }
 
   /**
+   * Sets a local branch back to an earlier commit with `update-ref <ref> <target> <expected>`,
+   * which fails when the branch is no longer at `expected` instead of overwriting it.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param branch - the local branch, by name.
+   * @param expectedTip - the commit the branch must be at now.
+   * @param target - the commit it is set to.
+   * @returns once the branch points at `target`.
+   * @throws GitCommandFailedException when the branch is checked out or has moved.
+   */
+  async resetBranch(
+    repositoryPath: string,
+    branch: string,
+    expectedTip: string,
+    target: string,
+  ): Promise<void> {
+    const branchRef = `refs/heads/${branch}`;
+    if (await this.isBranchCheckedOut(repositoryPath, branchRef)) {
+      throw new GitCommandFailedException(
+        repositoryPath,
+        ['update-ref', branchRef],
+        `${branchRef} is checked out in a working tree, and resetting it would desync that checkout`,
+      );
+    }
+    await this.commands.runSucceeding(
+      repositoryPath,
+      ['update-ref', branchRef, target, expectedTip],
+      {},
+    );
+  }
+
+  /**
    * Tells whether a branch is checked out in the repository's main or any linked working tree.
    *
    * @param repositoryPath - the repository's working directory.

@@ -116,6 +116,18 @@ describe('ChildProcessService', () => {
     expect(outcome.outputChars).toBe(length);
   });
 
+  it('writes the request stdin to the child and closes it, and gives a child with none an empty input', async () => {
+    const service = new ChildProcessService(new EnvService(), 1_000);
+    const script =
+      "let text = ''; process.stdin.on('data', (chunk) => { text += chunk; }).on('end', () => process.stdout.write('[' + text + ']'));";
+
+    const fed = await service.run(nodeScript(script, '', { stdin: 'a\r\nb' }));
+    const unfed = await service.run(nodeScript(script, ''));
+
+    expect(fed.stdout).toBe('[a\r\nb]');
+    expect(unfed.stdout).toBe('[]');
+  });
+
   it("an isolated child does not see a parent's HTTP_PROXY", async () => {
     vi.stubEnv('HTTP_PROXY', 'http://proxy.invalid:8080');
     const service = new ChildProcessService(new EnvService(), 1_000);
