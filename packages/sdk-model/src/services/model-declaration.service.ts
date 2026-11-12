@@ -271,6 +271,7 @@ export class ModelDeclarationService {
    * TypeScript parent namespace and index export both, so the build would fail at `tsc` (M5c task
    * 494). The model takes the next free `<name><n>` from 2 and raises `Name/Collision` (Warning),
    * as a nested type does; the class keeps its name, which the config's resource key gives.
+   * Renaming the model, not the class, is stainlex-own: UNCONFIRMED (D38).
    *
    * @param models - the declared models, in source order.
    * @param context - the declaration context.

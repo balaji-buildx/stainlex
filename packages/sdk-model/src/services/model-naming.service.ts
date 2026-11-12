@@ -268,6 +268,7 @@ export class ModelNamingService {
    * Lists the class name of every resource in the config, by family: the class of a resource is in
    * the family of its parent (F7, M5c task 494), because a TypeScript parent namespace and a
    * Python types package export their direct children's classes.
+   * This family scope is stainlex-own: UNCONFIRMED (D38).
    *
    * @param keyOrder - the config's key order, which lists the resources and their sub-resources.
    * @param casing - the SDK's casing, which cases each resource name as a class name.
