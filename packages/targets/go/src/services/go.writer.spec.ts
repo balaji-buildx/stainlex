@@ -285,7 +285,7 @@ describe('GoWriter on client-core (M4 task 326)', () => {
     const { shapes } = goWriter.inspect(refusedModel);
 
     expect(shapes.map(({ kind }) => kind)).toEqual(
-      shapes.map(() => UnwritableShapeKind.unwrittenFeature),
+      shapes.map(() => UnwritableShapeKind.outsideSkeleton),
     );
     expect(shapes.map(({ description }) => description)).toEqual([
       'a module path derived from the production repository',

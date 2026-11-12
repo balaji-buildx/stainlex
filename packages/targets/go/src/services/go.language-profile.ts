@@ -5,21 +5,28 @@ import {
   type IModelDefinition,
   type ISdkModel,
   type IWebhookUnwrapMethodModel,
+  defaultInitialisms,
   ResponseKind,
 } from '@stainlex/sdk-model';
 import {
+  ArtefactKind,
+  type IArtefactSupport,
   type ILanguageProfile,
   type IWrittenResource,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
-import { goCommentMarker, goTarget } from '../constants/go-target.constant.js';
+import { goTarget } from '../constants/go-target.constant.js';
 import {
+  requestConfigFieldNames,
+  runtimeOptionFunctionNames,
+} from '../constants/go-taken-option-names.constant.js';
+import {
+  goShapeOwner,
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
 import type { GoNamingService } from './go-naming.service.js';
-import type { GoSourceService } from './go-source.service.js';
 
 /** A field name a Go composite literal writes unquoted. */
 const goIdentifierPattern = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -42,18 +49,40 @@ const streamedResponseKinds: ReadonlySet<ResponseKind> = new Set([
 export class GoLanguageProfile implements ILanguageProfile {
   readonly target = goTarget;
 
-  readonly sourceCommentMarker = goCommentMarker;
-
   readonly clientMethodsFilePath = 'client.go';
 
   /**
-   * @param goNamingService - names everything as the writer does.
-   * @param goSourceService - writes the file header block.
+   * The skeleton is given only the artefacts whose text does not depend on the language, the licence
+   * and `.stats.yml`; every other artefact raises its `Unsupported/BehaviourNotWritten` Warning,
+   * owned by F23's M5 lane (ruling ON-25).
    */
-  constructor(
-    private readonly goNamingService: GoNamingService,
-    private readonly goSourceService: GoSourceService,
-  ) {}
+  readonly artefactSupport: IArtefactSupport = {
+    writtenArtefacts: [ArtefactKind.license, ArtefactKind.stats],
+    owner: goShapeOwner,
+  };
+
+  /**
+   * @param goNamingService - names everything as the writer does.
+   */
+  constructor(private readonly goNamingService: GoNamingService) {}
+
+  /**
+   * {@inheritDoc ILanguageProfile.isClientOptionNameFree}
+   *
+   * @remarks
+   * Go: an option is written as `With<Option>` in `option/` and as the field `<Option>` of
+   * `RequestConfig`, so its PascalCase name (with the default casing) must not be one of the
+   * runtime's own option functions or `RequestConfig` fields. The skeleton writes no scheme helper,
+   * so the scheme names take nothing.
+   */
+  isClientOptionNameFree(optionName: string): boolean {
+    const casing: ICasingModel = { initialisms: defaultInitialisms, overrides: [] };
+    const fieldName = this.goNamingService.toExportedName(optionName, casing);
+    return (
+      !requestConfigFieldNames.includes(fieldName) &&
+      !runtimeOptionFunctionNames.includes(`With${fieldName}`)
+    );
+  }
 
   /** {@inheritDoc ILanguageProfile.toMemberName} */
   toMemberName(name: string, casing: ICasingModel): string {
@@ -86,8 +115,8 @@ export class GoLanguageProfile implements ILanguageProfile {
   }
 
   /** {@inheritDoc ILanguageProfile.toPageAliasName} */
-  toPageAliasName(itemModelName: string): string {
-    throw new UnwritableSdkModelException(goTarget, `a page of ${itemModelName}`, 'pagination');
+  toPageAliasName(itemName: string): string {
+    throw new UnwritableSdkModelException(goTarget, `a page of ${itemName}`, 'pagination');
   }
 
   /** {@inheritDoc ILanguageProfile.toWebhookEventTypeName} */
@@ -162,20 +191,5 @@ export class GoLanguageProfile implements ILanguageProfile {
   /** {@inheritDoc ILanguageProfile.findResponseBodyTypeName} */
   findResponseBodyTypeName(): string | null {
     return null;
-  }
-
-  /** {@inheritDoc ILanguageProfile.hasWrittenVerifiedWebhookMethod} */
-  hasWrittenVerifiedWebhookMethod(): boolean {
-    return false;
-  }
-
-  /** {@inheritDoc ILanguageProfile.hasWrittenWebSocketMethod} */
-  hasWrittenWebSocketMethod(): boolean {
-    return false;
-  }
-
-  /** {@inheritDoc ILanguageProfile.buildFileHeaderBlock} */
-  buildFileHeaderBlock(fileHeader: string | null, commentMarker: string): string {
-    return this.goSourceService.buildCommentBlock(fileHeader, commentMarker);
   }
 }

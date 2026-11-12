@@ -3,25 +3,36 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { env } from 'node:process';
 
-import type {
-  IChildProcessOutcome,
-  IChildProcessRequest,
-  IProcessRunner,
-  IToolchain,
+import {
+  type IChildProcessOutcome,
+  type IChildProcessRequest,
+  type IProcessRunner,
+  type IToolchain,
   ToolchainKind,
 } from '@stainlex/writer-kit';
 
 /** The tool a toolchain kind runs on; `nodePackage` runs on this process's own Node. */
-const executableByKind: Readonly<Record<ToolchainKind, string>> = {
+const executableByKind: Readonly<
+  Record<Exclude<ToolchainKind, ToolchainKind.builtBinary>, string>
+> = {
   nodePackage: process.execPath,
   python: 'python',
   uv: 'uv',
   go: env.STAINLEX_TOOLCHAIN_GO ?? 'go',
 };
 
-/** Resolves each toolchain to the program a developer machine has, by name or `process.execPath`. */
+/**
+ * Resolves each toolchain to the program a developer machine has, by name or `process.execPath`; a
+ * `builtBinary` command names no toolchain.
+ */
 export const machineToolchain: IToolchain = {
-  resolve: (kind) => executableByKind[kind],
+  resolve: (kind) => {
+    // A built binary is its own command and is never resolved (ON-11).
+    if (kind === ToolchainKind.builtBinary) {
+      throw new Error('a builtBinary command names no toolchain to resolve');
+    }
+    return executableByKind[kind];
+  },
 };
 
 /**

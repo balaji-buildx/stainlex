@@ -64,4 +64,33 @@ describe('a preview target in build', () => {
     );
     expect(outcome.isFailing).toBe(false);
   });
+
+  it('writes TypeScript, skips Go with its Warning, and raises no Error (M4 task 326)', async () => {
+    const goDirectory = join(directory, 'go');
+    cpSync(fixtureDirectory, goDirectory, { recursive: true });
+    const configPath = join(goDirectory, 'stainless.yml');
+    writeFileSync(
+      configPath,
+      `${readFileSync(configPath, 'utf8').trimEnd()}\n  go: { package_name: acme, options: { go_module_path_override: example.invalid/acme-go } }\n`,
+    );
+
+    const outcome = await core.build({
+      startDirectory: goDirectory,
+      configOverride: null,
+      specOverrides: [],
+      isVerbose: false,
+      allowRemoteRefs: false,
+      failOn: FailOnThreshold.error,
+      isTestStepSkipped: true,
+    });
+
+    expect(outcome.writtenTargets.map(({ target }) => target)).toEqual(['typescript']);
+    expect(
+      outcome.diagnostics.filter(({ severity }) => severity === DiagnosticSeverity.error),
+    ).toEqual([]);
+    expect(
+      outcome.diagnostics.filter(({ target }) => target === 'go').map(({ code }) => code),
+    ).toEqual(['Config/NotYetHonoured']);
+    expect(outcome.isFailing).toBe(false);
+  });
 });

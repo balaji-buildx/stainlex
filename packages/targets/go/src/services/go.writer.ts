@@ -1,16 +1,18 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
+  buildSourceFileHeader,
   type ILanguageProfile,
   type IOutputFile,
   type ITargetCheckCommand,
   type ITargetInspection,
   type ITargetWriter,
   type ITargetWriterContext,
+  type IToolCommand,
   TargetReleaseState,
 } from '@stainlex/writer-kit';
 
 import { requireGoModuleIdentity } from '../constants/go-module-identity.constant.js';
-import { goTarget } from '../constants/go-target.constant.js';
+import { goCommentMarker, goTarget } from '../constants/go-target.constant.js';
 import { listWrittenResources } from '../constants/go-written-scope.constant.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoWriterParts } from '../interfaces/i-go-writer-parts.js';
@@ -44,6 +46,9 @@ export class GoWriter implements ITargetWriter {
   readonly reservedTypeNames: readonly string[] = [];
 
   readonly checkCommands: readonly ITargetCheckCommand[] = [];
+
+  /** The skeleton writes no README, so there are no README code blocks to check. */
+  readonly readmeCheckCommand: IToolCommand | null = null;
 
   /**
    * @param parts - the writer's services and its language profile.
@@ -84,6 +89,16 @@ export class GoWriter implements ITargetWriter {
   }
 
   /**
+   * {@inheritDoc ITargetWriter.buildCheckConfigFiles}
+   *
+   * @remarks
+   * Go: none, because the skeleton has no check commands.
+   */
+  buildCheckConfigFiles(): readonly IOutputFile[] {
+    return [];
+  }
+
+  /**
    * Resolves what every file of the SDK is written from.
    *
    * @param model - the SDK model.
@@ -95,7 +110,7 @@ export class GoWriter implements ITargetWriter {
     return {
       model,
       ...requireGoModuleIdentity(model),
-      header: this.parts.goSourceService.buildFileHeader(model.client.fileHeader, generatorVersion),
+      header: buildSourceFileHeader(model.client.fileHeader, generatorVersion, goCommentMarker),
     };
   }
 }

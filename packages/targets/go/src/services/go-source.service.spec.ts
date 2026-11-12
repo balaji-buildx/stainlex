@@ -67,13 +67,4 @@ describe('GoSourceService', () => {
       UnfilledTemplateSlotException,
     );
   });
-
-  it('writes the configured header, then the generated line', () => {
-    expect(goSourceService.buildFileHeader('Copyright Acme', '1.2.3')).toBe(
-      '// Copyright Acme\n\n// File generated from our OpenAPI spec by stainlex 1.2.3.\n\n',
-    );
-    expect(goSourceService.buildFileHeader(null, '1.2.3')).toBe(
-      '// File generated from our OpenAPI spec by stainlex 1.2.3.\n\n',
-    );
-  });
 });

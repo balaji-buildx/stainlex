@@ -5,7 +5,6 @@ import type { GoClientFileService } from '../services/go-client-file.service.js'
 import type { GoResourceFileService } from '../services/go-resource-file.service.js';
 import type { GoRuntimeFilesService } from '../services/go-runtime-files.service.js';
 import type { GoShapeFinderService } from '../services/go-shape-finder.service.js';
-import type { GoSourceService } from '../services/go-source.service.js';
 
 /**
  * The services the Go writer composes.
@@ -21,8 +20,6 @@ export interface IGoWriterParts {
   goResourceFileService: GoResourceFileService;
   /** Ships the runtime. */
   goRuntimeFilesService: GoRuntimeFilesService;
-  /** Builds the file header. */
-  goSourceService: GoSourceService;
   /** The target's language profile. */
   goLanguageProfile: ILanguageProfile;
 }

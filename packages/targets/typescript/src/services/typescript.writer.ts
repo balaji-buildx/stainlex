@@ -13,7 +13,6 @@ import {
   type IToolCommand,
   type IUnwritableShape,
   TargetCheckStep,
-  TargetReleaseState,
   ToolchainKind,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
@@ -60,8 +59,6 @@ export class TypeScriptWriter implements ITargetWriter {
   readonly releaseState = TargetReleaseState.shipped;
 
   readonly target = typescriptTarget;
-
-  readonly releaseState = TargetReleaseState.shipped;
 
   readonly reservedTypeNames = reservedTypeNames;
 

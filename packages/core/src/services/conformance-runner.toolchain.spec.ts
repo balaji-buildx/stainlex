@@ -302,7 +302,6 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
 
     const fixtureRoot = join(parts.builtFixturesDirectory, 'basic');
     expect(report.isFailing).toBe(false);
-    expect(recorded.builds.map(({ previewTargets }) => previewTargets)).toEqual([['go']]);
     expect(recorded.compiles.map(({ command, args, cwd }) => ({ command, args, cwd }))).toEqual([
       { command: stubGoExecutable, args: goCompileCommand.args, cwd: fixtureRoot },
     ]);

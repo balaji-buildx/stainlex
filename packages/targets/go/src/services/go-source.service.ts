@@ -1,4 +1,4 @@
-import { goCommentMarker, templateSlotLinePattern } from '../constants/go-target.constant.js';
+import { templateSlotLinePattern } from '../constants/go-target.constant.js';
 import { UnfilledTemplateSlotException } from '../exceptions/unfilled-template-slot.exception.js';
 
 /** One import line's path: the quoted string, after an optional local name. */
@@ -16,7 +16,7 @@ const standardLibraryPattern = /^[^./]+(?:\/|$)/;
  *
  * @remarks
  * Only the layouts the writer produces are covered: aligned columns, sorted import groups, wrapped
- * comments and the file header. Each follows what `gofmt` does, not a style of stainlex's own.
+ * comments and template slots. The file header is writer-kit's `buildSourceFileHeader`. Each follows what `gofmt` does, not a style of stainlex's own.
  */
 export class GoSourceService {
   /**
@@ -128,45 +128,6 @@ export class GoSourceService {
       );
       return `import (\n${groups.join('\n\n')}\n)`;
     });
-  }
-
-  /**
-   * Builds `settings.file_header` as a comment block (F34): each line behind `//`, or the text as
-   * written when every non-blank line already starts with `//`.
-   *
-   * @param fileHeader - `settings.file_header` as written, or `null` when the config sets none.
-   * @param commentMarker - what opens a comment line in the file.
-   * @returns the block with one final newline, or `''` when there is no header. LF only (P3).
-   * @remarks
-   * The same rule as the TypeScript target's `FileHeaderService`; whether Stainless wraps the text is
-   * UNCONFIRMED (M2-Q32).
-   */
-  buildCommentBlock(fileHeader: string | null, commentMarker: string): string {
-    if (fileHeader === null || fileHeader.trim() === '') {
-      return '';
-    }
-    const lines = fileHeader.trimEnd().split(/\r?\n/);
-    const isCommented = lines
-      .filter((line) => line.trim() !== '')
-      .every((line) => line.startsWith(commentMarker));
-    const keptLines = isCommented
-      ? lines.map((line) => (line.trim() === '' ? commentMarker : line.trimEnd()))
-      : lines.map((line) => `${commentMarker} ${line}`.trimEnd());
-    return `${keptLines.join('\n')}\n`;
-  }
-
-  /**
-   * Builds the header of a generated Go file: the configured comment, then the generated-file line,
-   * in the place the reference SDK's banner takes (H:client.go:1@8dd4897).
-   *
-   * @param fileHeader - `settings.file_header` as written, or `null`.
-   * @param generatorVersion - the stainlex version generating the SDK.
-   * @returns the block, a blank line, the generated-file line and a blank line.
-   */
-  buildFileHeader(fileHeader: string | null, generatorVersion: string): string {
-    const configuredBlock = this.buildCommentBlock(fileHeader, goCommentMarker);
-    const generatedLine = `// File generated from our OpenAPI spec by stainlex ${generatorVersion}.\n\n`;
-    return configuredBlock === '' ? generatedLine : `${configuredBlock}\n${generatedLine}`;
   }
 
   /**

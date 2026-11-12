@@ -36,8 +36,7 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
       goSourceService,
     ),
     goRuntimeFilesService: new GoRuntimeFilesService(goSourceService),
-    goSourceService,
-    goLanguageProfile: new GoLanguageProfile(goNamingService, goSourceService),
+    goLanguageProfile: new GoLanguageProfile(goNamingService),
   });
   return {
     goWriter,

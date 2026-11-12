@@ -99,7 +99,6 @@ describe('BuildSourceService reserved type names', () => {
     buildInputService: new BuildInputService(),
     generatorVersion: '0.0.0-test',
     shippedTargets: ['typescript', 'python'],
-    previewTargets: [],
     reservedTypeNamesByTarget: new Map([
       ['typescript', ['Array', 'Record']],
       ['python', ['dict', 'Array']],

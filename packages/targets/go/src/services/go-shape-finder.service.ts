@@ -231,7 +231,7 @@ export class GoShapeFinderService {
     configKeyPath: string | null,
   ): IUnwritableShape {
     return {
-      kind: UnwritableShapeKind.unwrittenFeature,
+      kind: UnwritableShapeKind.outsideSkeleton,
       specPointer,
       configKeyPath,
       owner: goShapeOwner,

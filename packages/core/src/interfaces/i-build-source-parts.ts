@@ -19,13 +19,8 @@ export interface IBuildSourceParts {
   buildInputService: BuildInputService;
   /** Stainlex's version, which a workspace's `generator_version` pin is checked against (F3). */
   generatorVersion: string;
-  /**
-   * The targets of the shipped writers, which set the severity of an unhonoured key (F2). A preview
-   * writer's target is not one, unless a run names it (`IBuildRequest.previewTargets`, ON-22).
-   */
+  /** The targets stainlex can write, which set the severity of an unhonoured key (F2). */
   shippedTargets: readonly string[];
-  /** The targets of the preview writers, built only by a run that names them (ON-22). */
-  previewTargets: readonly string[];
   /**
    * Each shipped writer's reserved type names (`ITargetWriter.reservedTypeNames`), by target, so
    * the SDK model is built against those of the targets that will be generated (D46).

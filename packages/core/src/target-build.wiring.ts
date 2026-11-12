@@ -1,6 +1,7 @@
 import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefacts';
 import { createMockServerModule } from '@stainlex/mock-server';
 import type { ModelNamingService } from '@stainlex/sdk-model';
+import { createGoModule } from '@stainlex/target-go';
 import { createPythonModule } from '@stainlex/target-python';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
@@ -27,18 +28,23 @@ import { ToolchainService } from './services/toolchain.service.js';
  *
  * @param modelNamingService - the one model naming service, which every target cases names with.
  * @returns the writers, the shipped ones among them, and the conformance drivers, in registry order:
- *   TypeScript, then the Python walking skeleton (M4 task 325).
+ *   TypeScript, then the Python (M4 task 325) and Go (M4 task 326) walking skeletons, both preview.
  */
 export function createTargetModules(modelNamingService: ModelNamingService): ITargetModules {
   const typescriptModule = createTypescriptModule(modelNamingService);
   const pythonModule = createPythonModule(modelNamingService);
-  const writers = [typescriptModule.typeScriptWriter, pythonModule.pythonWriter];
+  const goModule = createGoModule(modelNamingService);
+  const writers = [typescriptModule.typeScriptWriter, pythonModule.pythonWriter, goModule.goWriter];
   return {
     writers,
     shippedWriters: writers.filter(
       ({ releaseState }) => releaseState === TargetReleaseState.shipped,
     ),
-    drivers: [typescriptModule.typeScriptConformanceDriver, pythonModule.pythonConformanceDriver],
+    drivers: [
+      typescriptModule.typeScriptConformanceDriver,
+      pythonModule.pythonConformanceDriver,
+      goModule.goConformanceDriver,
+    ],
   };
 }
 
