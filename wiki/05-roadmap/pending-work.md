@@ -117,7 +117,7 @@ open names its owner outside M2 here:
 | The composition-root duplicates | M3, close-the-phase cleanup | OD-76 |
 | The OD-71 known gaps | F21 (phase 2); task 490: owner phase 3, re-check on new evidence (M5c task 490, 2026-11-10; [pool](../07-implementation/phase-2/m5-typescript-pool-v1.md)); `enable_treeshaking` is built in M5c task 507 | OD-76 |
 | F15 `nonJsonRequestBody`: NDJSON and JSONL request bodies (5 Cloudflare methods at the M2c benchmark re-run; added 2026-11-08) | F15 (phase 2) | M2-Q22; M1b benchmark page; re-owned to phase 2 by D86 (2026-11-10) |
-| F7 a declared model named like a sub-resource class (a model `Cards` beside `accounts.cards`): the build fails at `tsc` with no diagnostic, because resource class names are not in `claimedTypeNames`. Not new, but M3 task 223a's sub-resource re-exports (`Accounts.Cards = CardsAPI.Cards;`, `export import Cards = …` in the parent namespace) add break sites. A fixture is in the task 223a review, item I-3 (added 2026-11-10) | F7 (phase 2) | D38; M3 task 223a review I-3 |
+| **Done 2026-11-12 (M5c task 494).** F7 a declared model named like a sub-resource class (a model `Cards` beside `accounts.cards`): the build failed at `tsc` with no diagnostic, because resource class names are not in `claimedTypeNames`. Not new, but M3 task 223a's sub-resource re-exports (`Accounts.Cards = CardsAPI.Cards;`, `export import Cards = …` in the parent namespace) add break sites. A fixture is in the task 223a review, item I-3 (added 2026-11-10) | F7 (phase 2) | D38; M3 task 223a review I-3 |
 
 - [x] F19 (moved from M1b): `readOnly`/`writeOnly` are left out of inline request and response types
   (ruling F-d), but not inside a declared model used in a request, nor consistently inside a
@@ -222,9 +222,9 @@ open names its owner outside M2 here:
   `IProcessLauncher`, which is bound to `ChildProcessService`, so `stop` and `kill` tree-kill it.
 - [ ] `lint --watch --format jsonl`. Today `--watch --format json` is a usage error.
 - [ ] `Unsupported/ConstantNotEmitted` is reserved. Raise it once a target lacks `constants.package`.
-- [ ] F7 (M1b final review, row 16): a union normalizer V1 merges in one place may carry its overrides
+- [x] F7 (M1b final review, row 16): a union normalizer V1 merges in one place may carry its overrides
   at a direct use elsewhere, so the merge's report says nothing carries them; for a `go`-only entry
-  that is a harmless false Note (Task 33 re-review).
+  that is a harmless false Note (Task 33 re-review). **Done 2026-11-12 (M5c task 494).**
 - [ ] F11 (row 21): the refusal of a misplaced `x-stainless-auth` key gives one generic message for
   `scheme_keyword` and `disable_base64`; name the key that is misplaced (Task 42).
 - [ ] F6/F7 (row 25): a parameter's own `x-stainless-skip` is reported `Config/NotYetHonoured` rather

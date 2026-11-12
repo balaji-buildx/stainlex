@@ -2,6 +2,7 @@ import type { IResourceConfig } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiSchema } from '@stainlex/openapi';
 
+import { firstFallbackSuffix } from '../constants/name-fallback.constant.js';
 import { reservedNamePrefix } from '../constants/reserved-resource-names.constant.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
@@ -49,7 +50,10 @@ export class ModelDeclarationService {
     const specModels = this.parts.modelExtensionService
       .listSpecDeclarations(context, configModels)
       .flatMap((source) => this.declare(source, context));
-    return this.dropDuplicates([...configModels, ...specModels], context);
+    return this.renameClassClashes(
+      this.dropDuplicates([...configModels, ...specModels], context),
+      context,
+    );
   }
 
   /**
@@ -66,6 +70,22 @@ export class ModelDeclarationService {
         [...(reference === null || schema === null ? [] : [reference]), ...duplicateReferences].map(
           (covered) => [covered, name],
         ),
+    );
+  }
+
+  /**
+   * Lists the dotted link of every declared model that is not an alias, with its type name, in
+   * source order: what an alias's `to`, a `param_model` and an `x-stainless-model` path look up.
+   *
+   * @param declaredModels - the declared models, in source order.
+   * @returns each link paired with the name of the model it links to.
+   */
+  listModelLinks(declaredModels: readonly IDeclaredModel[]): Array<[string, string]> {
+    return declaredModels.flatMap(
+      ({ name, resourcePath, configName, aliasTarget }): Array<[string, string]> =>
+        aliasTarget === null
+          ? [[this.parts.modelNamingService.formatModelLink(resourcePath, configName), name]]
+          : [],
     );
   }
 
@@ -243,6 +263,59 @@ export class ModelDeclarationService {
       }
     }
     return kept;
+  }
+
+  /**
+   * Renames a model whose name is the class of a resource in one of its two families (its
+   * resource's parent's and its resource's own, `ModelNamingService.resolveTypeNameFamilies`): a
+   * TypeScript parent namespace and index export both, so the build would fail at `tsc` (M5c task
+   * 494). The model takes the next free `<name><n>` from 2 and raises `Name/Collision` (Warning),
+   * as a nested type does; the class keeps its name, which the config's resource key gives.
+   *
+   * @param models - the declared models, in source order.
+   * @param context - the declaration context.
+   * @returns the models, a clashing one renamed.
+   */
+  private renameClassClashes(
+    models: readonly IDeclaredModel[],
+    context: IModelDeclarationContext,
+  ): IDeclaredModel[] {
+    const { modelNamingService } = this.parts;
+    const classNames = modelNamingService.listResourceClassNames(context.keyOrder, context.casing);
+    const takenNames = new Set(models.map(({ name }) => name));
+    return models.map((model) => {
+      const families = modelNamingService.resolveTypeNameFamilies(
+        model.resourcePath.flatMap((name, index) => [
+          index === 0 ? 'resources' : 'subresources',
+          name,
+        ]),
+      );
+      const findClassFamily = (name: string): string | undefined =>
+        families.find((family) => classNames.get(family)?.has(name) === true);
+      const clashFamily = findClassFamily(model.name);
+      if (clashFamily === undefined) {
+        return model;
+      }
+      let name = model.name;
+      for (
+        let suffix = firstFallbackSuffix;
+        findClassFamily(name) !== undefined || takenNames.has(name);
+        suffix += 1
+      ) {
+        name = `${model.name}${String(suffix)}`;
+      }
+      takenNames.add(name);
+      const scope = clashFamily === '' ? 'at the top level' : `under ${clashFamily}`;
+      context.collector.add({
+        code: 'Name/Collision',
+        severity: DiagnosticSeverity.warning,
+        message: `The model ${modelNamingService.formatModelLink(model.resourcePath, model.configName)} would be named ${model.name}, which is also the class name of a resource ${scope}, so it is named ${name}.`,
+        location: model.location,
+        target: null,
+        fix: 'Give the model another name, or rename the resource.',
+      });
+      return { ...model, name };
+    });
   }
 
   /**

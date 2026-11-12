@@ -1,7 +1,10 @@
 import type { ICasingConfig, ICustomCasingConfig, IStainlessConfig } from '@stainlex/config';
 
 import { defaultInitialisms } from '../constants/default-initialisms.constant.js';
-import { clientResourceName } from '../constants/reserved-resource-names.constant.js';
+import {
+  clientResourceName,
+  reservedNamePrefix,
+} from '../constants/reserved-resource-names.constant.js';
 import type { ICasingModel } from '../interfaces/i-casing-model.js';
 import type { IConfigKeyOrder } from '../interfaces/i-config-key-order.js';
 import type { ICustomCasingModel } from '../interfaces/i-custom-casing-model.js';
@@ -259,6 +262,38 @@ export class ModelNamingService {
       return [''];
     }
     return [resourceNames.slice(0, -1).join('.'), resourceNames.join('.')];
+  }
+
+  /**
+   * Lists the class name of every resource in the config, by family: the class of a resource is in
+   * the family of its parent (F7, M5c task 494), because a TypeScript parent namespace and a
+   * Python types package export their direct children's classes.
+   *
+   * @param keyOrder - the config's key order, which lists the resources and their sub-resources.
+   * @param casing - the SDK's casing, which cases each resource name as a class name.
+   * @returns each family's class names, keyed as {@link resolveTypeNameFamilies} keys it: the
+   *   parent resource's dotted path, `''` for the top-level resources. `$client` and `$shared` have
+   *   no class. Every resource in the config is listed, whatever targets it is excluded from.
+   */
+  listResourceClassNames(
+    keyOrder: IConfigKeyOrder,
+    casing: ICasingModel,
+  ): Map<string, Set<string>> {
+    const classNames = new Map<string, Set<string>>();
+    const addFamily = (keyTokens: readonly string[], familyKey: string): void => {
+      const names = keyOrder
+        .listChildNames(keyTokens)
+        .filter((name) => !name.startsWith(reservedNamePrefix));
+      classNames.set(familyKey, new Set(names.map((name) => this.toPascalCase(name, casing))));
+      for (const name of names) {
+        addFamily(
+          [...keyTokens, name, 'subresources'],
+          familyKey === '' ? name : `${familyKey}.${name}`,
+        );
+      }
+    };
+    addFamily(['resources'], '');
+    return classNames;
   }
 
   /**

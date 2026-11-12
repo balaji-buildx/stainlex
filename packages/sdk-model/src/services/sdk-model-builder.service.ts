@@ -158,6 +158,7 @@ export class SdkModelBuilderService {
       models,
       context,
     );
+    this.parts.namingOverrideExtensionService.reportUncarriedMergedOverrides(context);
     return { models, client: { ...client, methods: clientMethods }, resources, paginationSchemes };
   }
 
@@ -246,16 +247,11 @@ export class SdkModelBuilderService {
           }
         : null,
       endpointsByKey: new Map(endpoints.map((endpoint) => [endpoint.key, endpoint])),
-      modelNamesByLink: new Map(
-        declaredModels.flatMap(({ name, resourcePath, configName, aliasTarget }) =>
-          aliasTarget === null
-            ? [[this.parts.modelNamingService.formatModelLink(resourcePath, configName), name]]
-            : [],
-        ),
-      ),
+      modelNamesByLink: new Map(this.parts.modelDeclarationService.listModelLinks(declaredModels)),
       declaredModelNames,
       claimedTypeNames,
       claimedTypeNamesByFamily: new Map(),
+      namingOverrideCarriers: new Map(),
       leftOutEndpointKeys: new Set<string>(),
       reservedTypeNames: source.reservedTypeNames,
       generatedTargets: source.extensionScanTargets.generatedTargets,
@@ -351,7 +347,7 @@ export class SdkModelBuilderService {
     const client = this.parts.clientModelService.buildClient(
       context,
       tree.clientMethods,
-      this.listWrittenMethods(tree.resources, tree.clientMethods),
+      this.parts.resourceTreeService.listMethods(tree.resources, tree.clientMethods),
       {
         isPerEndpointSecurity: isSwitchOn(EditionSwitch.perEndpointSecurity),
         isPnpmDefault: isSwitchOn(EditionSwitch.typescriptPnpm, 'typescript'),
@@ -359,22 +355,6 @@ export class SdkModelBuilderService {
     );
     this.parts.webSocketMethodService.reportUnusedDependencies(client, tree.resources, context);
     return client;
-  }
-
-  /**
-   * Lists every method of the tree in source order: the given methods, then each resource's own and
-   * its sub-resources'.
-   */
-  private listWrittenMethods(
-    resources: readonly IResourceModel[],
-    methods: readonly IMethodModel[],
-  ): IMethodModel[] {
-    return [
-      ...methods,
-      ...resources.flatMap((resource) =>
-        this.listWrittenMethods(resource.subresources, resource.methods),
-      ),
-    ];
   }
 
   /**

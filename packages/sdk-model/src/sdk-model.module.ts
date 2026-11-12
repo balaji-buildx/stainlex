@@ -261,6 +261,7 @@ function createModelParts(
       specPointerService,
     ),
     modelWireUseService: new ModelWireUseService(),
+    namingOverrideExtensionService: shared.namingOverrideExtensionService,
   };
 }
 

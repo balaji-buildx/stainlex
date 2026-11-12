@@ -61,6 +61,7 @@ async function typeSchema(schema: IOpenApiSchema): Promise<ITypedSchema> {
     modelNamesByReference: new Map(),
     modelNamesByDuplicatePointer: new Map(),
     isVariantTitleFirst: true,
+    namingOverrideCarriers: new Map(),
     sharedTypes: null,
     ownModelPointer: null,
     direction: null,

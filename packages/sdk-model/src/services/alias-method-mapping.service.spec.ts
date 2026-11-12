@@ -94,6 +94,7 @@ async function loadFixture(): Promise<IFixtureBuild> {
     modelNamesByLink: new Map(),
     modelNamesByDuplicatePointer: new Map(),
     isVariantTitleFirst: false,
+    namingOverrideCarriers: new Map(),
     sharedTypes: null,
     ownModelPointer: null,
     direction: null,

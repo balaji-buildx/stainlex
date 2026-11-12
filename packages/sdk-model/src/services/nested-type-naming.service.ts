@@ -1,5 +1,6 @@
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 
+import { firstFallbackSuffix } from '../constants/name-fallback.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { INestedNameSource } from '../interfaces/i-nested-name-source.js';
 import type { INestedNamingScope } from '../interfaces/i-nested-naming-scope.js';
@@ -8,9 +9,6 @@ import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { IUnionVariantModel } from '../interfaces/i-union-variant-model.js';
 import type { ModelNamingService } from './model-naming.service.js';
-
-/** The first suffix a clashing nested name gets: `Scope2` (UNCONFIRMED, D38). */
-const firstFallbackSuffix = 2;
 
 /** A name that can start a type: a letter, `_` or `$` first. */
 const typeStartPattern = /^[A-Za-z_$]/;

@@ -1,5 +1,6 @@
 import type { SchemaDirection } from '../enums/schema-direction.enum.js';
 import type { ICasingModel } from './i-casing-model.js';
+import type { INamingOverrideCarrier } from './i-naming-override-carrier.js';
 import type { ISharedTypeRegistry } from './i-shared-type-registry.js';
 import type { ISpecContext } from './i-spec-context.js';
 
@@ -65,4 +66,15 @@ export interface ISchemaContext extends ISpecContext {
    * `settings.normalizer`; F3, F7, D34, D42).
    */
   sharedTypes: ISharedTypeRegistry | null;
+  /**
+   * Where each schema's `x-stainless-naming` has been carried, by the schema's JSON pointer, so a
+   * union normalizer V1 merges away is reported only when no direct use carries its overrides,
+   * whichever the build reaches first (F7).
+   *
+   * @remarks
+   * Mutated as the build walks, in the config's source order, and read once at the build's end
+   * (`NamingOverrideExtensionService.reportUncarriedMergedOverrides`); never iterated into output
+   * order (P3), because the findings it yields are sorted by the collector.
+   */
+  namingOverrideCarriers: Map<string, INamingOverrideCarrier>;
 }

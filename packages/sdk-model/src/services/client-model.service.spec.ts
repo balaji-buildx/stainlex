@@ -153,6 +153,7 @@ async function buildClient(
       modelNamesByLink: new Map(),
       modelNamesByDuplicatePointer: new Map(),
       isVariantTitleFirst: false,
+      namingOverrideCarriers: new Map(),
       sharedTypes: null,
       ownModelPointer: null,
       direction: null,

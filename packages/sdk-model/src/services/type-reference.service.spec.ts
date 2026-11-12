@@ -85,6 +85,7 @@ async function loadContext(
     modelNamesByReference,
     modelNamesByDuplicatePointer: new Map(),
     isVariantTitleFirst: false,
+    namingOverrideCarriers: new Map(),
     sharedTypes: null,
     ownModelPointer: null,
     direction: null,

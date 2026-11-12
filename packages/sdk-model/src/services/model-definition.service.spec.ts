@@ -142,6 +142,7 @@ async function resolveModels(
     modelNamesByReference: new Map<string, string>(),
     modelNamesByDuplicatePointer: new Map<string, string>(),
     isVariantTitleFirst: false,
+    namingOverrideCarriers: new Map(),
     sharedTypes: null,
     ownModelPointer: null,
     direction: null,

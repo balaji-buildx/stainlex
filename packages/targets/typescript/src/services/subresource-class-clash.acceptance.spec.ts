@@ -1,0 +1,137 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { createConfigModule } from '@stainlex/config';
+import { DiagnosticCollector, diagnosticCatalogue, type IDiagnostic } from '@stainlex/diagnostics';
+import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
+import { createSdkModelModule } from '@stainlex/sdk-model';
+import { createSourcePositionsModule } from '@stainlex/source-positions';
+import type { IOutputFile } from '@stainlex/writer-kit';
+import { afterAll, describe, expect, it } from 'vitest';
+
+import { createTypescriptModule } from '../typescript.module.js';
+import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';
+
+const fixtureDirectory = fileURLToPath(
+  new URL('../../../../../test/fixtures/acme/m1/', import.meta.url),
+);
+/**
+ * The acme config with a model `cards` declared in `accounts`, beside the sub-resource `accounts.cards`
+ * whose class is `Cards` (M3 task 223a review I-3).
+ */
+const clashConfig = `organization: { name: acme, docs: https://docs.acme.example, contact: dev@acme.example }
+environments: { production: https://api.acme.example }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+resources:
+  accounts:
+    models: { cards: BankAccount }
+    methods:
+      retrieve: get /accounts/{account_id}
+    subresources:
+      cards:
+        methods:
+          retrieve: get /cards/{card_id}
+targets:
+  typescript: { package_name: acme }
+`;
+const context = { generatorVersion: '0.0.0-test' };
+const { yamlSourceService } = createSourcePositionsModule();
+const configModule = createConfigModule(yamlSourceService);
+const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
+const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
+  openapiModule,
+  configModule,
+);
+const { typeScriptWriter } = createTypescriptModule(modelNamingService);
+const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-class-clash-'));
+
+afterAll(() => {
+  rmSync(temporaryDirectory, { recursive: true, force: true });
+});
+
+/** One build of the clash fixture: its written files and findings. */
+interface IClashBuild {
+  files: readonly IOutputFile[];
+  diagnostics: readonly IDiagnostic[];
+}
+
+/**
+ * Builds the clash fixture through the real pipeline and writes its TypeScript SDK.
+ *
+ * @returns the written files and the findings.
+ */
+async function buildFixture(): Promise<IClashBuild> {
+  const configPath = join(temporaryDirectory, 'stainless.yml');
+  writeFileSync(configPath, clashConfig);
+  const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const configDocument = configModule.configLoaderService.load(configPath, collector);
+  const config = configModule.configValidationService.validate(configDocument, collector);
+  const spec = await openapiModule.specLoaderService.load(
+    {
+      specPaths: [join(fixtureDirectory, 'openapi/models.yaml')],
+      allowRemoteRefs: false,
+      readPaths: [],
+      transforms: [],
+      configPositions: null,
+    },
+    collector,
+  );
+  if (config === null || spec === null) {
+    throw new Error('the class clash fixture did not load');
+  }
+  const model = sdkModelBuilderService.build(
+    {
+      spec,
+      configDocument,
+      config,
+      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
+      extensionScanTargets: { enabledTargets: ['typescript'], generatedTargets: ['typescript'] },
+      reservedTypeNames: ['Array', 'Record'],
+    },
+    collector,
+  );
+  return { files: await typeScriptWriter.write(model, context), diagnostics: collector.list() };
+}
+
+/**
+ * Finds one output file by path.
+ *
+ * @param files - the writer's output.
+ * @param path - the POSIX path to find.
+ * @returns the file's content.
+ */
+function contentOf(files: readonly IOutputFile[], path: string): string {
+  const file = files.find((candidate) => candidate.path === path);
+  if (file === undefined) {
+    throw new Error(`${path} was not written`);
+  }
+  return file.content;
+}
+
+describe('a declared model named like a sub-resource class (F7, M5c task 494)', () => {
+  it('takes the Name/Collision fallback, which names the model and the class, instead of failing tsc', async () => {
+    const { files, diagnostics } = await buildFixture();
+
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'Name/Collision')
+        .map(({ severity, message }) => [severity, message]),
+    ).toEqual([
+      [
+        'warning',
+        'The model accounts.cards would be named Cards, which is also the class name of a resource under accounts, so it is named Cards2.',
+      ],
+    ]);
+    expect(contentOf(files, 'src/resources/accounts/accounts.ts')).toMatch(
+      /export interface Cards2 \{/,
+    );
+    expect(contentOf(files, 'src/resources/accounts/cards.ts')).toMatch(
+      /export class Cards extends/,
+    );
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+});

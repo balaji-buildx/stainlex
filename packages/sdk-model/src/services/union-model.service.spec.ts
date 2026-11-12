@@ -66,6 +66,7 @@ async function typeUnion(
     modelNamesByReference,
     modelNamesByDuplicatePointer: new Map(),
     isVariantTitleFirst: true,
+    namingOverrideCarriers: new Map(),
     sharedTypes: null,
     ownModelPointer: null,
     direction: null,

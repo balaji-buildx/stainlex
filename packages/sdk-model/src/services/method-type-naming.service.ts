@@ -2,6 +2,7 @@ import type { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, SpecPointerService } from '@stainlex/openapi';
 
+import { firstFallbackSuffix } from '../constants/name-fallback.constant.js';
 import { isParamsField } from '../constants/parameter-presence.constant.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
@@ -11,9 +12,6 @@ import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-cont
 import type { TypeReference } from '../interfaces/i-type-reference.js';
 import type { ModelNamingService } from './model-naming.service.js';
 import type { NestedTypeNamingService } from './nested-type-naming.service.js';
-
-/** The first suffix a colliding inferred name gets: `AccountCreateParams2` (UNCONFIRMED, D38). */
-const firstFallbackSuffix = 2;
 
 /** What an inline stream event adds to its method's name: `MessageCreateStreamEvent` (UNCONFIRMED). */
 const streamEventSuffix = 'StreamEvent';

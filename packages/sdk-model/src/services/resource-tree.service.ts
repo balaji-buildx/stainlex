@@ -55,6 +55,7 @@ export class ResourceTreeService {
    * @returns the resources and the client's methods, in the config's source order.
    */
   buildTree(context: ISdkModelBuildContext): IResourceTree {
+    this.claimResourceClassNames(context);
     const names = context.keyOrder.listChildNames(['resources']);
     this.parts.resourceTreeReportService.reportReservedResources(context);
     const resourceNames = names.filter(
@@ -75,6 +76,41 @@ export class ResourceTreeService {
           ? this.mapClientMethods(conflictingNames, context)
           : [],
     };
+  }
+
+  /**
+   * Lists every method of a tree in source order: the given methods, then each resource's own and
+   * its sub-resources'.
+   *
+   * @param resources - the resources.
+   * @param methods - the methods of the level above them: the client's, at the top.
+   * @returns the methods, parents before children.
+   */
+  listMethods(
+    resources: readonly IResourceModel[],
+    methods: readonly IMethodModel[],
+  ): IMethodModel[] {
+    return [
+      ...methods,
+      ...resources.flatMap((resource) => this.listMethods(resource.subresources, resource.methods)),
+    ];
+  }
+
+  /**
+   * Claims every resource's class name before any method is mapped (F7, M5c task 494), each in its
+   * parent's family and in the SDK-wide set, so an inferred method type name or a normalizer V2
+   * shared name that equals one is numbered with `Name/Collision`. A declared model with such a
+   * name was renamed when the models were declared (`ModelDeclarationService`).
+   */
+  private claimResourceClassNames(context: ISdkModelBuildContext): void {
+    const classNames = this.parts.modelNamingService.listResourceClassNames(
+      context.keyOrder,
+      context.casing,
+    );
+    for (const [family, names] of classNames) {
+      context.claimedTypeNamesByFamily.set(family, names);
+      names.forEach((name) => context.claimedTypeNames.add(name));
+    }
   }
 
   /**

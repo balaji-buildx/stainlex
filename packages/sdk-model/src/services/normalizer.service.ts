@@ -3,6 +3,7 @@ import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, OpenApiSchemaNode } from '@stainlex/openapi';
 
 import { isNullSchema } from '../constants/null-schema.constant.js';
+import { firstFallbackSuffix } from '../constants/name-fallback.constant.js';
 import { normalizerDifferences } from '../constants/normalizer-differences.constant.js';
 import {
   onlyExtensionName,
@@ -23,9 +24,6 @@ import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 
 /** The pointer segments before a component schema's name: `#/components/schemas/<name>`. */
 const componentSchemaSegments = ['components', 'schemas'];
-
-/** The first suffix a clashing shared name gets: `Address2` (UNCONFIRMED, D38). */
-const firstFallbackSuffix = 2;
 
 /** A name that can start a type: a letter, `_` or `$` first. */
 const typeStartPattern = /^[A-Za-z_$]/;
@@ -190,8 +188,8 @@ export class NormalizerService {
 
   /**
    * Reports the naming overrides a merge leaves with no carrier (P1): the referenced union's own, at
-   * its schema, and the variant's (beside its `$ref`), at its entry, so each finding keeps its own
-   * pointer and severity.
+   * its schema, unless a direct use carries them (reported at the build's end), and the variant's
+   * (beside its `$ref`), at its entry, so each finding keeps its own pointer and severity.
    */
   private reportMergedNamingOverrides(
     variant: IReferencedUnionVariant,
@@ -199,7 +197,7 @@ export class NormalizerService {
     context: ISchemaContext,
   ): void {
     const { namingOverrideExtensionService, schemaDiagnosticService } = this.parts;
-    namingOverrideExtensionService.reportUncarried(
+    namingOverrideExtensionService.withdrawMergedOverrides(
       variant.type.namingOverrides,
       schemaDiagnosticService.toSchemaPointer(variant.reference),
       context,
