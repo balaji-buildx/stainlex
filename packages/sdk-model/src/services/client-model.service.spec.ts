@@ -256,6 +256,7 @@ describe('ClientModelService', () => {
       retryPolicy: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 8000 },
       idempotencyHeader: null,
       isStainlessHeadersOmitted: false,
+      isTreeShakable: false,
       browser: { state: BrowserState.disallow, message: null, headers: [] },
       packageManager: PackageManager.yarn,
       timeoutMs: 60000,
@@ -337,6 +338,34 @@ describe('ClientModelService', () => {
         .isStainlessHeadersOmitted,
     ).toBe(false);
     expect((await buildClient(writeOmitConfig([]))).isStainlessHeadersOmitted).toBe(false);
+  });
+
+  it('options.enable_treeshaking true is isTreeShakable under either target spelling, and false or unset is not (F21, M5c task 507)', async () => {
+    const writeTargetConfig = (targetName: string, options: string): string => {
+      const configPath = join(temporaryDirectory, `tree-shaking-${targetName}.yml`);
+      writeFileSync(
+        configPath,
+        [
+          'organization: { name: acme }',
+          'targets:',
+          `  ${targetName}: { package_name: acme${options} }`,
+          '',
+        ].join('\n'),
+      );
+      return configPath;
+    };
+    const enabled = ', options: { enable_treeshaking: true }';
+
+    expect((await buildClient(writeTargetConfig('typescript', enabled))).isTreeShakable).toBe(true);
+    expect((await buildClient(writeTargetConfig('node', enabled))).isTreeShakable).toBe(true);
+    expect(
+      (
+        await buildClient(
+          writeTargetConfig('typescript', ', options: { enable_treeshaking: false }'),
+        )
+      ).isTreeShakable,
+    ).toBe(false);
+    expect((await buildClient(writeTargetConfig('typescript', ''))).isTreeShakable).toBe(false);
   });
 
   it('targets.node.options.browser builds the browser exactly as the targets.typescript spelling does, header order included (F21, M2c task 117 with task 103)', async () => {

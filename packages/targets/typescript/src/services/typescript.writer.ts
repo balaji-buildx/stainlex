@@ -246,7 +246,7 @@ export class TypeScriptWriter implements ITargetWriter {
 
   /**
    * Reads the runtime files the SDK ships and fills their templates from the model: the query
-   * format (F19), the streaming handlers (F14) and the multipart array format (F15).
+   * format (F19), the streaming handlers (F14), the multipart array format (F15) and tree shaking (F21).
    *
    * @param model - the SDK model, as the writer writes it.
    * @returns the runtime files, filled; the WebSocket runtime only for an SDK with a written
@@ -267,7 +267,13 @@ export class TypeScriptWriter implements ITargetWriter {
         model,
         clientBaseTemplateService.fillRequestOptions(
           isSecurityOptionSent,
-          clientBaseTemplateService.fillQueryFormat(model.querySettings, runtimeTemplates),
+          clientBaseTemplateService.fillQueryFormat(
+            model.querySettings,
+            clientBaseTemplateService.fillTreeShaking(
+              model.client.isTreeShakable,
+              runtimeTemplates,
+            ),
+          ),
         ),
       ),
     );
@@ -297,16 +303,17 @@ export class TypeScriptWriter implements ITargetWriter {
     const { endpointTestFileService, resourceLayoutService } = this.parts;
     const clientMethods = resourceLayoutService.listWrittenMethods(model.client.methods);
     return [
-      ...locations.flatMap(({ testFilePath, propertyPath, resource }) =>
-        testFilePath === null
+      ...locations.flatMap((location) =>
+        location.testFilePath === null
           ? []
           : [
               endpointTestFileService.buildTestFile(
                 {
-                  path: testFilePath,
-                  receiver: ['client', ...propertyPath].join('.'),
-                  title: `resource ${resource.name}`,
-                  methods: resourceLayoutService.listWrittenMethods(resource.methods),
+                  path: location.testFilePath,
+                  receiver: ['client', ...location.propertyPath].join('.'),
+                  title: `resource ${location.resource.name}`,
+                  methods: resourceLayoutService.listWrittenMethods(location.resource.methods),
+                  ...(model.client.isTreeShakable ? { treeShakableResource: location } : {}),
                 },
                 model,
               ),

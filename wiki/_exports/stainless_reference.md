@@ -6964,6 +6964,9 @@ Archive copies are at `https://web.archive.org/web/2026*/<url>`.
 - **Tree shaking** (`options.enable_treeshaking: true`): the package ships both ESM (`.mjs`) and CJS
   output, a lightweight base class per resource, and a `tree-shakable` entry point exporting
   `createClient(...).withResources({...})` so bundlers can drop unused resources [TS].
+  **Correction, 2026-11-12 (M5c task 507):** the pinned believe-typescript SDK has no `withResources`; the call is
+  `createClient({ resources: [Characters, BaseLogo] })` (believe-typescript `src/tree-shakable.ts:29-31@e335bef`,
+  [F21 status note](../../02-spec/f21-typescript-status.md)).
 - **MCP server.** `options.mcp_server` adds a `packages/mcp-server` subpackage; see [MCP server](mcp.md) [R].
 - Shared behaviour (retries, timeouts, errors, pagination, headers) is documented once in
   [SDK runtime features](../sdk-runtime-features.md).

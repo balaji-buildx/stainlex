@@ -13,9 +13,6 @@ open_in_later_phase:
   - criterion: Acceptance 4, output parity against the last Stainless build of a migrated SDK
     owner: phase 2
     reason: it needs a migrated SDK and stainlex adopt (F46); re-owned by D86
-  - criterion: Must-do, options.enable_treeshaking
-    owner: phase 2
-    reason: the key is accepted but no writer emits subpath imports or src/tree-shakable.ts; owner confirmed with the phase 1 sign-off (D96)
   - criterion: Must-do, NDJSON request bodies
     owner: phase 2
     reason: re-owned to phase 2 by D86 (F15 nonJsonRequestBody); evidence found (R5 §1), so it is the M5c TypeScript build row (M4 task 308)
@@ -64,8 +61,10 @@ implementation of the [target contract](f20-target-contract.md).
   a browser. `dangerous_allow` requires the caller to pass `dangerouslyAllowBrowser: true`. `allow`
   permits it. `options.browser.message` customises the error text and `options.browser.headers` adds
   headers to browser requests.
-- **Tree-shaking.** `options.enable_treeshaking: true` adds per-resource subpath imports and a
-  `src/tree-shakable.ts` entry point. It is off unless set.
+- **Tree-shaking.** `options.enable_treeshaking: true` writes a base class per resource (`BaseCharacters`,
+  with a `_key`), `BaseX` exports beside each class, `src/tree-shakable.ts` with `createClient({ resources })`,
+  a README section and generated tests that also run against the base classes (M5c task 507; [status
+  note](f21-typescript-status.md)). It is off unless set, and then the output is what it was before the option.
 - **Package manager.** `options.package_manager` selects pnpm or yarn for the repo scripts. The default
   is yarn under `typescript.2025-10-08` and pnpm from `typescript.2025-10-10`
   ([F3](f03-editions.md)).

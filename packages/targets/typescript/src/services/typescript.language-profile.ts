@@ -18,6 +18,7 @@ import {
 } from '../constants/client-member-names.constant.js';
 import { topLevelFilePath } from '../constants/resource-file-paths.constant.js';
 import { findWrittenStreaming } from '../constants/streaming-method.constant.js';
+import { toBaseClassName } from '../constants/tree-shaking.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { listWrittenWebhookMethods } from '../constants/webhook-method.constant.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
@@ -46,6 +47,9 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
     writtenArtefacts: Object.values(ArtefactKind),
     owner: 'F34',
   };
+
+  /** {@inheritDoc ILanguageProfile.toBaseClassName} TypeScript: `BaseCharacters` (F21, M5c task 507). */
+  readonly toBaseClassName = toBaseClassName;
 
   /**
    * @param typeScriptNamingService - cases every name the way the writer does.

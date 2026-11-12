@@ -142,6 +142,11 @@
  * 103); the SDK model reads only `targets.typescript`. A browser header whose value is not a string
  * is `Config/NotYetHonoured`, as a default header's is.
  *
+ * `targets.typescript.options.enable_treeshaking` and its `targets.node` twin are F21's (M5c task 507):
+ * `true` writes the base resource classes, `src/tree-shakable.ts` and the doubled generated tests; unset or
+ * `false` writes what the target wrote before the option. The node key is read through its
+ * `targets.typescript` twin once the node target is renamed (task 103).
+ *
  * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38; M2a
  * tasks 47 and 48, which supersede ruling R22): every value is honoured, carried in the SDK model's
  * `querySettings` and sent by the runtime's query encoder.
@@ -425,6 +430,8 @@ export const honouredKeys: readonly string[] = [
   'targets.go.module_path',
   'targets.go.options.go_module_path_override',
   'targets.go.options.go_language_version',
+  'targets.typescript.options.enable_treeshaking',
+  'targets.node.options.enable_treeshaking',
   'diagnostics',
   'diagnostics.ignored',
   'diagnostics.ignored.*',

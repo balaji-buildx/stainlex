@@ -11,6 +11,7 @@ import {
   resourceIndexFilePath,
   topLevelFilePath,
 } from '../constants/resource-file-paths.constant.js';
+import { toBaseClassName } from '../constants/tree-shaking.constant.js';
 
 /**
  * Builds the files that only re-export: `src/resources/index.ts`, and for each resource with
@@ -158,8 +159,9 @@ export class ResourceIndexFileService {
   }
 
   /**
-   * Re-exports a resource's class and types from the file that declares them, or, for a resource
-   * with sub-resources, from its directory's index, which holds theirs too.
+   * Re-exports a resource's class, with its base class under `enable_treeshaking`, and its types from
+   * the file that declares them, or, for a resource with sub-resources, from its directory's index,
+   * which holds theirs too.
    */
   private buildLocationExport(
     fromPath: string,
@@ -178,6 +180,7 @@ export class ResourceIndexFileService {
       .filter((name) => !omittedTypeNames.includes(name));
     return this.buildReExport(fromPath, location.filePath, [
       location.className,
+      ...(model.client.isTreeShakable ? [toBaseClassName(location.className)] : []),
       ...typeNames.map((typeName) => `type ${typeName}`),
     ]);
   }

@@ -79,6 +79,7 @@ export class ReadmeFileService {
       sections.buildTimeouts(context),
       sections.buildPagination(context),
       advancedUsageHeading,
+      advanced.buildTreeShaking(context),
       advanced.buildRawResponses(context),
       advanced.buildLogging(context),
       advanced.buildUndocumentedRequests(context),

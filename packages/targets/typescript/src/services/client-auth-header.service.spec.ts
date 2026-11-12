@@ -121,6 +121,7 @@ function buildModel(
     fileHeader: null,
     idempotencyHeader: null,
     isStainlessHeadersOmitted: false,
+    isTreeShakable: false,
     browser: { state: BrowserState.allow, message: null, headers: [] },
     packageManager: PackageManager.pnpm,
     timeoutMs: 60000,

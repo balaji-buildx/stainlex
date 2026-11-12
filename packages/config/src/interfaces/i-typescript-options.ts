@@ -12,4 +12,6 @@ export interface ITypeScriptOptions {
   readonly browser?: IBrowserConfig;
   /** The versions the `node` to `typescript` migration guide names (F21, M2c task 106). */
   readonly node_migration?: INodeMigrationConfig;
+  /** Whether the SDK lets users import a subset of its resources, `createClient` (F21, M5c task 507). */
+  readonly enable_treeshaking?: boolean;
 }

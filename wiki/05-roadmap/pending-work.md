@@ -115,7 +115,7 @@ open names its owner outside M2 here:
 | `lint --watch --format jsonl` | F42 (phase 2) | OD-76 |
 | `Unsupported/ConstantNotEmitted` | F8 (phase 2) | OD-76 |
 | The composition-root duplicates | M3, close-the-phase cleanup | OD-76 |
-| The OD-71 known gaps | F21 (phase 2); task 490: owner phase 3, re-check on new evidence (M5c task 490, 2026-11-10; [pool](../07-implementation/phase-2/m5-typescript-pool-v1.md)); `enable_treeshaking` is built in M5c task 507 | OD-76 |
+| The OD-71 known gaps | F21 (phase 2); task 490: owner phase 3, re-check on new evidence (M5c task 490, 2026-11-10; [pool](../07-implementation/phase-2/m5-typescript-pool-v1.md)); `enable_treeshaking` was built in M5c task 507 (done 2026-11-12) | OD-76 |
 | F15 `nonJsonRequestBody`: NDJSON and JSONL request bodies (5 Cloudflare methods at the M2c benchmark re-run; added 2026-11-08) | F15 (phase 2) | M2-Q22; M1b benchmark page; re-owned to phase 2 by D86 (2026-11-10) |
 | **Done 2026-11-12 (M5c task 494).** F7 a declared model named like a sub-resource class (a model `Cards` beside `accounts.cards`): the build failed at `tsc` with no diagnostic, because resource class names are not in `claimedTypeNames`. Not new, but M3 task 223a's sub-resource re-exports (`Accounts.Cards = CardsAPI.Cards;`, `export import Cards = …` in the parent namespace) add break sites. A fixture is in the task 223a review, item I-3 (added 2026-11-10) | F7 (phase 2) | D38; M3 task 223a review I-3 |
 

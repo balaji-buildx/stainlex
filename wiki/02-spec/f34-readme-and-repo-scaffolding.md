@@ -237,7 +237,7 @@ the [parity gate plan](../07-implementation/phase-1/parity-gate-plan-v1.md) §15
 - Declining `@scarf/scarf`'s build script is stainlex's own choice for the generated SDK (OD-73); no Stainless source.
 
 **Re-owned past M2.** OD-60 and OD-62 name no F34 kind. Task 104 deleted the `noPackageName` kind and its F34 owner entry
-(F21 note above). Not in M2c: `enable_treeshaking` (M2-Q28) (task-140-brief).
+(F21 note above). Not in M2c: `enable_treeshaking` (M2-Q28) (task-140-brief); built in M5c task 507 (2026-11-12): with the option on, the README gets a `### Tree shaking` section first under Advanced usage ([F21 status note](f21-typescript-status.md)).
 
 **Open, with owners**
 - `readme.example_types` and its dotted-path resolver (OD-61, the part called 133a2) still raise `Config/NotYetHonoured`

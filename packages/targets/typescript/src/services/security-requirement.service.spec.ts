@@ -35,6 +35,7 @@ function buildClient(isPerEndpointSecurity: boolean): IClientModel {
     license: { name: 'Apache-2.0', contents: null, extension: '' },
     fileHeader: null,
     isStainlessHeadersOmitted: false,
+    isTreeShakable: false,
     browser: { state: BrowserState.allow, message: null, headers: [] },
     packageManager: PackageManager.pnpm,
     timeoutMs: 60000,

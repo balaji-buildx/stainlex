@@ -1,5 +1,6 @@
 import type { ReadmeExampleSlotName } from '@stainlex/config';
 import { BrowserState } from '@stainlex/sdk-model';
+import type { ILanguageProfile } from '@stainlex/writer-kit';
 
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
 import type { IReadmeSlotSectionText } from '../interfaces/i-readme-slot-section-text.js';
@@ -18,8 +19,70 @@ import type { ReadmeSnippetService } from './readme-snippet.service.js';
 export class ReadmeAdvancedSectionService {
   /**
    * @param readmeSnippetService - builds the code, client construction and calls the sections hold.
+   * @param languageProfile - lists the written resources and names their base classes, for the
+   *   tree-shaking section.
    */
-  constructor(private readonly readmeSnippetService: ReadmeSnippetService) {}
+  constructor(
+    private readonly readmeSnippetService: ReadmeSnippetService,
+    private readonly languageProfile: ILanguageProfile,
+  ) {}
+
+  /**
+   * Writes the tree-shaking section: `createClient` with the SDK's first top-level resource and its
+   * first sub-resource, both read from the SDK model (F21, M5c task 507). It covers what the section
+   * of a Stainless README covers (`README.md:199-275@e335bef`), in stainlex's own words, and shows a
+   * method call only when the `default` README example calls the first resource, so no call is
+   * invented.
+   *
+   * @param context - the section context.
+   * @returns the section, or `null` when `enable_treeshaking` is off, the target has no base
+   *   classes, or the SDK writes no top-level resource.
+   */
+  buildTreeShaking(context: IReadmeSectionContext): string | null {
+    const resources = this.languageProfile.listWrittenResources(context.model);
+    const firstResource = resources.find(({ names }) => names.length === 1);
+    if (
+      !context.model.client.isTreeShakable ||
+      this.languageProfile.toBaseClassName === undefined ||
+      firstResource === undefined
+    ) {
+      return null;
+    }
+    const firstSubresource = resources.find(({ names }) => names.length > 1);
+    const imports = [
+      { name: firstResource.className, resource: firstResource },
+      ...(firstSubresource === undefined
+        ? []
+        : [
+            {
+              name: this.languageProfile.toBaseClassName(firstSubresource.className),
+              resource: firstSubresource,
+            },
+          ]),
+    ].map(
+      ({ name, resource }) =>
+        `import { ${name} } from '${context.packageName}/${resource.filePath.replace(/^src\//, '').replace(/\.ts$/, '')}';`,
+    );
+    const slotCall = this.readmeSnippetService.findSlotCall(context, 'default');
+    const callLines =
+      slotCall?.call.callee.startsWith(`client.${firstResource.propertyPath.join('.')}.`) === true
+        ? ['', `await ${this.readmeSnippetService.renderCall(slotCall.call)};`]
+        : [];
+    return [
+      '### Tree shaking',
+      `Instead of the full client, \`createClient\` builds one with only the resources you name, so a bundler can leave out the rest. Each resource has two classes: the full one (\`${firstResource.className}\`), which brings its sub-resources, and a base one (\`${this.languageProfile.toBaseClassName(firstResource.className)}\`), which does not.`,
+      this.readmeSnippetService.fence([
+        `import { createClient } from '${context.packageName}/tree-shakable';`,
+        ...imports,
+        '',
+        'const client = createClient({',
+        `  resources: [${[firstResource.className, ...(firstSubresource === undefined ? [] : [this.languageProfile.toBaseClassName(firstSubresource.className)])].join(', ')}],`,
+        '});',
+        ...callLines,
+      ]),
+      `The client is typed from the resources you pass, so TypeScript rejects a resource you left out. \`Partial${context.model.client.className}\` names that type when you need to write it.`,
+    ].join('\n\n');
+  }
 
   /**
    * Writes the raw-response section from the `raw_response` slot's call: `asResponse()` and

@@ -11,6 +11,7 @@ import {
   toModuleAlias,
   topLevelFilePath,
 } from '../constants/resource-file-paths.constant.js';
+import { splitResourceClass } from '../constants/tree-shaking.constant.js';
 import { isFileArgumentSent, isFileSent } from '../constants/upload-writing.constant.js';
 
 /** The client file, which imports the types of the methods that sit on the client. */
@@ -99,9 +100,13 @@ export class ResourceFileService {
         ...this.buildUsedModelImports(location, methods, model),
       ],
       declarations: [
-        this.buildClassDeclaration(location, children, methods, model),
+        ...this.buildClassDeclarations(location, children, methods, model),
         ...typeDeclarations,
-        ...this.parts.resourceNamespaceService.buildSubresourceAssignments(location, children),
+        ...this.parts.resourceNamespaceService.buildSubresourceAssignments(
+          location,
+          children,
+          model,
+        ),
         this.parts.resourceNamespaceService.buildNamespaceDeclaration(
           location,
           typeDeclarations,
@@ -342,16 +347,17 @@ export class ResourceFileService {
 
   /**
    * Declares the resource class: one property per written sub-resource, then one method member per
-   * written SDK method, then one per written webhook-unwrap method.
+   * written SDK method, then one per written webhook-unwrap method. With `enable_treeshaking` it is
+   * two declarations, a base class and the class that extends it (`splitResourceClass`).
    */
-  private buildClassDeclaration(
+  private buildClassDeclarations(
     location: IResourceLocation,
     children: readonly IResourceLocation[],
     methods: readonly IMethodModel[],
     model: ISdkModel,
-  ): ITypeScriptDeclaration {
+  ): ITypeScriptDeclaration[] {
     const { resource } = location;
-    return {
+    const declaration: ITypeScriptDeclaration = {
       kind: TypeScriptDeclarationKind.class,
       name: location.className,
       isExported: true,
@@ -380,5 +386,8 @@ export class ResourceFileService {
       ],
       initializer: null,
     };
+    return model.client.isTreeShakable
+      ? splitResourceClass(declaration, location, children.length)
+      : [declaration];
   }
 }

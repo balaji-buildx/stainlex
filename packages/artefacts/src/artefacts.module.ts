@@ -57,7 +57,7 @@ export function createArtefactsModule(
           readmeExampleCallService,
           languageProfile,
         ),
-        advanced: new ReadmeAdvancedSectionService(readmeSnippetService),
+        advanced: new ReadmeAdvancedSectionService(readmeSnippetService, languageProfile),
       },
       languageProfile,
     ),

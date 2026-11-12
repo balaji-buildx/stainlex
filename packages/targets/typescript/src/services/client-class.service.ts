@@ -111,7 +111,10 @@ export class ClientClassService implements IClientBaseSlotWriter {
       { slot: ClientBaseSlot.maxRetryDelay, code: String(maxDelayMs / millisecondsPerSecond) },
       { slot: ClientBaseSlot.logEnvName, code: `'${client.environmentVariablePrefix}_LOG'` },
       { slot: ClientBaseSlot.browserGuard, code: this.renderBrowserGuard(client) },
-      { slot: ClientBaseSlot.statics, code: this.renderStatics(client) },
+      {
+        slot: ClientBaseSlot.statics,
+        code: client.isTreeShakable ? '' : this.renderStatics(client),
+      },
     ];
   }
 
@@ -119,8 +122,9 @@ export class ClientClassService implements IClientBaseSlotWriter {
    * Declares the client class, which extends the filled client base.
    *
    * @param model - the SDK model.
-   * @returns the exported class declaration: one property per written top-level resource, then the
-   *   client's own written methods.
+   * @returns the exported class declaration: with `enable_treeshaking` the statics first, which then
+   *   sit on this class and not on the base (`src/client.ts:875-882@e335bef`); one property per
+   *   written top-level resource; then the client's own written methods.
    */
   buildClientClassDeclaration(model: ISdkModel): ITypeScriptDeclaration {
     const { client } = model;
@@ -131,6 +135,7 @@ export class ClientClassService implements IClientBaseSlotWriter {
       docComment: this.buildClassDocComment(client),
       heritage: `${clientBaseClassPrefix}${client.className}`,
       members: [
+        ...(client.isTreeShakable ? [{ docComment: null, code: this.renderStatics(client) }] : []),
         ...this.parts.resourceLayoutService
           .listWrittenResources(model)
           .filter(({ names }) => names.length === 1)

@@ -13,6 +13,7 @@ import {
   streamTypeName,
   versionConstantName,
 } from '../constants/reserved-type-names.constant.js';
+import { toBaseClassName } from '../constants/tree-shaking.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -41,6 +42,9 @@ const runtimeExportNames: readonly string[] = [
 /** Ends the description of a model or resource named like a fixed namespace member. */
 const toNamespaceCollisionText = (name: string): string =>
   runtimeExportNames.includes(name) ? runtimeExportCollisionText : namespaceCollisionText;
+
+/** The end of the description of a name that is another resource's base class under tree shaking. */
+const baseClassCollisionText = 'is the base class `enable_treeshaking` writes for another resource';
 
 /** The end of the description of an option named like one the constructor already takes. */
 const constructorCollisionText = 'is already taken by the client constructor';
@@ -82,7 +86,47 @@ export class ClientMemberShapeService {
       ...this.listResourceShapes(model, baseMemberNames),
       ...this.listMethodShapes(model, baseMemberNames),
       ...this.listNamespaceShapes(model),
+      ...this.listBaseClassShapes(model),
     ];
+  }
+
+  /**
+   * With `enable_treeshaking`, lists each resource or model named like another resource's base class
+   * (`Base<Resource>`), which the resource index and the client namespace would export twice. Raised
+   * as `clientMemberCollision`, a name the client's namespace already holds; a resource named
+   * `Base` and another resource's name is refused, UNCONFIRMED: no source shows what Stainless does
+   * (F21, M5c task 507).
+   */
+  private listBaseClassShapes(model: ISdkModel): IUnwritableShape[] {
+    if (!model.client.isTreeShakable) {
+      return [];
+    }
+    const locations = this.resourceLayoutService.listWrittenResources(model);
+    const baseClassNames = locations.map(({ className }) => toBaseClassName(className));
+    const resourceShapes = locations
+      .filter(({ className }) => baseClassNames.includes(className))
+      .map(({ names, className }) =>
+        toUnwritableShape(
+          UnwritableShapeKind.clientMemberCollision,
+          null,
+          `resource ${names.join('.')}: ${className} ${baseClassCollisionText}`,
+          `resources.${names.join('.')}`,
+        ),
+      );
+    const modelShapes = [
+      ...locations.map(({ names }) => names),
+      ...this.resourceLayoutService.listModelOnlyResourcePaths(model),
+    ]
+      .flatMap((resourcePath) => this.resourceLayoutService.listWrittenModels(resourcePath, model))
+      .filter(({ name }) => baseClassNames.includes(name))
+      .map(({ name, specPointer }) =>
+        toUnwritableShape(
+          UnwritableShapeKind.clientMemberCollision,
+          specPointer,
+          `model ${name}: ${name} ${baseClassCollisionText}`,
+        ),
+      );
+    return [...resourceShapes, ...modelShapes];
   }
 
   /**

@@ -24,6 +24,7 @@ import {
   toCallArguments,
 } from '../constants/params-argument.constant.js';
 import { isFileSent } from '../constants/upload-writing.constant.js';
+import { renderTestFile } from '../constants/test-file-frame.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IEndpointTestFileParts } from '../interfaces/i-endpoint-test-file-parts.js';
@@ -99,18 +100,15 @@ export class EndpointTestFileService {
     }
     return {
       path: scope.path,
-      content: [
-        isFileSent(scope.methods)
-          ? `import ${className}, { toFile } from '${packageName}';`
-          : `import ${className} from '${packageName}';`,
-        '',
-        this.buildClientConstant(model),
-        '',
-        `describe('${scope.title}', () => {`,
-        tests.join('\n\n'),
-        '});',
-        '',
-      ].join('\n'),
+      content: renderTestFile({
+        packageName,
+        className,
+        isToFileImported: isFileSent(scope.methods),
+        optionLines: this.buildClientOptionLines(model),
+        title: scope.title,
+        tests: tests.join('\n\n'),
+        treeShakableResource: scope.treeShakableResource ?? null,
+      }),
     };
   }
 
@@ -174,13 +172,13 @@ export class EndpointTestFileService {
   }
 
   /**
-   * Writes the client every test shares: the required options, the `required_in_tests` options and
-   * the credential options of the test alternative (`IClientModel.testCredentialOptionNames`, P12-c)
-   * with placeholder values, pointed at the mock server unless `TEST_API_BASE_URL` names another.
-   * Which security alternative Stainless fills in its own tests, and the rule for choosing it, are
-   * UNCONFIRMED (D38).
+   * Writes the options of the client every test shares: the required options, the
+   * `required_in_tests` options and the credential options of the test alternative
+   * (`IClientModel.testCredentialOptionNames`, P12-c) with placeholder values, pointed at the mock
+   * server unless `TEST_API_BASE_URL` names another. Which security alternative Stainless fills in
+   * its own tests, and the rule for choosing it, are UNCONFIRMED (D38).
    */
-  private buildClientConstant(model: ISdkModel): string {
+  private buildClientOptionLines(model: ISdkModel): string[] {
     const options = model.client.options
       .filter(({ isSetInTestClient }) => isSetInTestClient)
       .map(
@@ -188,11 +186,9 @@ export class EndpointTestFileService {
           `${this.parts.typeScriptNamingService.toCamelCase(option.name, model.casing)}: ${this.parts.testValueService.renderOptionValue(option, model)},`,
       );
     return [
-      `const client = new ${model.client.className}({`,
       ...options,
       `baseURL: process.env['${testBaseUrlVariable}'] ?? '${mockServerBaseUrl}',`,
-      '});',
-    ].join('\n');
+    ];
   }
 
   /**

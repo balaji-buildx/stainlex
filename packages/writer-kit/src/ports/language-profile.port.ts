@@ -193,6 +193,14 @@ export interface ILanguageProfile {
    */
   readonly codeFenceLanguage?: string;
   /**
+   * Names the base class a resource has when the target writes tree-shakable clients, so the README
+   * can import it. Left out by a target that has none (F21, M5c task 507).
+   *
+   * @param className - the resource's class name.
+   * @returns the base class's name.
+   */
+  toBaseClassName?(className: string): string;
+  /**
    * Renders the construction of the client, as an example's first statement (ON-7).
    *
    * @param variableName - the name the client is assigned to.

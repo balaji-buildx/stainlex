@@ -122,6 +122,47 @@ describe('ReadmeFileService', () => {
     );
   });
 
+  describe('the tree-shaking section (F21, M5c task 507)', () => {
+    const treeShakableModel: ISdkModel = {
+      ...model,
+      client: { ...model.client, isTreeShakable: true },
+    };
+    const treeShaking = readmeFileService
+      .build(treeShakableModel)
+      .content.split('### Tree shaking')[1]
+      ?.split('###')[0];
+
+    it('is left out unless enable_treeshaking is on', () => {
+      expect(readme.content).not.toContain('Tree shaking');
+    });
+
+    it('comes first under Advanced usage and imports the first resource from the package', () => {
+      const content = readmeFileService.build(treeShakableModel).content;
+
+      expect(content.indexOf('## Advanced usage')).toBeLessThan(
+        content.indexOf('### Tree shaking'),
+      );
+      expect(treeShaking).toContain("import { createClient } from 'acme/tree-shakable';");
+      expect(treeShaking).toContain("import { Accounts } from 'acme/resources/accounts';");
+      expect(treeShaking).toContain('resources: [Accounts],');
+      expect(treeShaking).toContain('`BaseAccounts`');
+      expect(treeShaking).toContain('`PartialAcme`');
+    });
+
+    it("shows the README example's call, since it calls the first resource", () => {
+      expect(treeShaking).toContain("await client.accounts.create({ name: 'Jane' });");
+    });
+
+    it('shows no call when no README example is configured', () => {
+      const withoutExample = readmeFileService
+        .build({ ...treeShakableModel, readmeExamples: [] })
+        .content.split('### Tree shaking')[1]
+        ?.split('###')[0];
+
+      expect(withoutExample).not.toContain('await client.');
+    });
+  });
+
   it('fails clearly when the SDK model names no package for the typescript target', () => {
     expect(() => readmeFileService.build({ ...model, targetPackages: [] })).toThrow(
       MissingPackageNameException,

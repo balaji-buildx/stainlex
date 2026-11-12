@@ -172,6 +172,7 @@ export class ClientModelService {
       isStainlessHeadersOmitted: clientSettings?.omit_stainless_headers === true,
       browser: this.buildBrowser(context),
       packageManager: this.resolvePackageManager(context, editionSwitches.isPnpmDefault),
+      isTreeShakable: this.isTreeShakingEnabled(context),
       methods,
     };
   }
@@ -291,6 +292,17 @@ export class ClientModelService {
       return packageManagerByConfig[configured];
     }
     return isPnpmDefault ? PackageManager.pnpm : PackageManager.yarn;
+  }
+
+  /**
+   * Reads `targets.typescript.options.enable_treeshaking`, which a config that writes `targets.node`
+   * reaches through the rename config validation makes (task 103).
+   *
+   * @param context - the validated config.
+   * @returns `true` only when the option is `true` (F21, M5c task 507).
+   */
+  private isTreeShakingEnabled(context: ISdkModelBuildContext): boolean {
+    return context.config.targets?.typescript?.options?.enable_treeshaking === true;
   }
 
   /**
