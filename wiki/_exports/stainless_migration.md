@@ -1387,6 +1387,12 @@ replace them with an SDK-model-level surface diff. Each surface diff is classifi
 breaking, and is reported against the key or extension that produced the item. That way a failure points
 straight at its cause.
 
+**Note, 2026-11-12 (M6a close, task 548).** Stainlex took the replacement this section allowed. The surface diff is
+[F41](../02-spec/f41-breaking-change-detection.md)'s, on the surface read from emitted code, so the Python row's
+extraction is the stdlib `ast` module (a script on the pinned CPython 3.13.5), not griffe, and the diff is stainlex's own
+classifier, not `griffe check`. Go is read with `go/ast`, not `apidiff`, and TypeScript through the compiler API on the
+emitted declarations. The griffe divergence is recorded in F41.
+
 ---
 
 ### 5. Check 3: wire recording

@@ -1,11 +1,21 @@
 ---
 id: F41
 title: Breaking-change detection
-status: specified
+status: in-progress
 area: workflow
 phase: 2
 depends_on: [F20, F35]
 stainless_keys: [codeflow.detect_breaking_changes]
+open_in_later_phase:
+  - criterion: Acceptance 3, a detected break turns the release PR into the next major
+    owner: F38, phase 2
+    reason: the release PR and version bump are M6b (repo plan); M6a built detection and the acknowledged-break footer input only
+  - criterion: Where results go, the preview PR comment and the Studio build view
+    owner: F40, F43
+    reason: the F40 action (M6b) and the Studio (F43) consume `stainlex diff --breaking`; neither is built
+  - criterion: The compile check for Java, Kotlin, Ruby, PHP and C#
+    owner: F24, F25, F26, F27, F28
+    reason: each needs its target writer; the key raises Config/NotYetHonoured for them until then
 ---
 
 # F41 — Breaking-change detection
@@ -159,6 +169,24 @@ on real SDKs, which needs pyright (Python) and the dependency module cache of th
 missing one fail the suite, naming the fix (a pyright install for the golden CPython, or `go mod download` / the M5b Go seed).
 Without it the two cases skip, and the skip title names the blocker and its owner (pyright pending the user's toolchain install,
 M5a; the Go module cache, the M5b seed). Stainlex-own test policy, not a Stainless behaviour.
+
+**Note, 2026-11-12 (M6a close, task 548): status and open items.** M6a built the surface diff, the baseline compile check,
+acknowledgement and `stainlex diff --breaking` ([F42](f42-stainlex-cli.md)) for TypeScript, Python and Go, with the
+generated workflow and the acceptance specs of tasks 546 and 547. Acceptance 1, 2, 4 and 5 hold on those three
+targets (acceptance 5 up to the release-note input: an acknowledged break is listed with its reason in `diff --breaking`
+and feeds the `BREAKING CHANGE` footer). The page is `in-progress`, not `built`, because acceptance 3 (the release PR bump,
+M6b through [F38](f38-versioning-and-release.md)), the preview PR comment and Studio view of "where results go" (F40, F43)
+and the compile check for the five targets with no writer are open; they are the `open_in_later_phase` entries above.
+Per ON-38, `stainlex diff --breaking` runs in the config repo's CI through the F40 action, while the generated SDK-repo
+workflow keeps only the baseline compile check.
+
+**Note, 2026-11-12 (M6a close, task 548): the surface is read from emitted code.** This supersedes the "SDK model public
+surface" wording in the *Beyond Stainless* bullet above. The `@stainlex/surface` package reads each target's public
+surface from the code stainlex emits, not from the SDK model: TypeScript through the compiler API, Python through a
+stdlib `ast` script on the pinned CPython 3.13.5 (ON-31), Go through a `go/ast` program on Go 1.27.3. What users compile
+against is the emitted code, so the diff sees renames and signature changes the model cannot. The SDK model is still
+diffed separately (task 542) to name the config-level cause. Alias handling and the per-language compatibility rules are
+in the ON-29 and ON-34 notes above.
 
 ---
 

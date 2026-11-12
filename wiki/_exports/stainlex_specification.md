@@ -573,7 +573,7 @@ documented key at exactly one owning feature.
 | **F38** | [Versioning, changelog and release PRs](f38-versioning-and-release.md) | workflow | 2 | specified |
 | **F39** | [Publishing to registries](f39-publishing.md) | workflow | 2 | specified |
 | **F40** | [Preview builds, config branches and CI](f40-preview-builds-and-ci.md) | workflow | 2 | specified |
-| **F41** | [Breaking-change detection](f41-breaking-change-detection.md) | workflow | 2 | specified |
+| **F41** | [Breaking-change detection](f41-breaking-change-detection.md) | workflow | 2 | in-progress |
 | **F42** | [`stainlex` CLI](f42-stainlex-cli.md) | platform | 1 | built |
 | **F43** | [Studio (self-hosted)](f43-studio.md) | platform | 3 | specified |
 | **F44** | [Language server](f44-language-server.md) | platform | 3 | specified |
@@ -8593,6 +8593,24 @@ missing one fail the suite, naming the fix (a pyright install for the golden CPy
 Without it the two cases skip, and the skip title names the blocker and its owner (pyright pending the user's toolchain install,
 M5a; the Go module cache, the M5b seed). Stainlex-own test policy, not a Stainless behaviour.
 
+**Note, 2026-11-12 (M6a close, task 548): status and open items.** M6a built the surface diff, the baseline compile check,
+acknowledgement and `stainlex diff --breaking` ([F42](f42-stainlex-cli.md)) for TypeScript, Python and Go, with the
+generated workflow and the acceptance specs of tasks 546 and 547. Acceptance 1, 2, 4 and 5 hold on those three
+targets (acceptance 5 up to the release-note input: an acknowledged break is listed with its reason in `diff --breaking`
+and feeds the `BREAKING CHANGE` footer). The page is `in-progress`, not `built`, because acceptance 3 (the release PR bump,
+M6b through [F38](f38-versioning-and-release.md)), the preview PR comment and Studio view of "where results go" (F40, F43)
+and the compile check for the five targets with no writer are open; they are the `open_in_later_phase` entries above.
+Per ON-38, `stainlex diff --breaking` runs in the config repo's CI through the F40 action, while the generated SDK-repo
+workflow keeps only the baseline compile check.
+
+**Note, 2026-11-12 (M6a close, task 548): the surface is read from emitted code.** This supersedes the "SDK model public
+surface" wording in the *Beyond Stainless* bullet above. The `@stainlex/surface` package reads each target's public
+surface from the code stainlex emits, not from the SDK model: TypeScript through the compiler API, Python through a
+stdlib `ast` script on the pinned CPython 3.13.5 (ON-31), Go through a `go/ast` program on Go 1.27.3. What users compile
+against is the emitted code, so the diff sees renames and signature changes the model cannot. The SDK model is still
+diffed separately (task 542) to name the config-level cause. Alias handling and the per-language compatibility rules are
+in the ON-29 and ON-34 notes above.
+
 ---
 
 **Depends on:** [F20](f20-target-contract.md), [F35](f35-tests-and-mock-server.md)
@@ -8919,6 +8937,8 @@ entry is left, so F42 is `built`; the commands that land in later phases do not 
 **Note, 2026-11-11 (M6 task 557): `build --integrate [--push] [--resume]`.** The flags are on the existing `build` command ([F37](f37-custom-code-preservation.md) has the behaviour). Result schema v3 is unchanged: `--integrate` adds no key. `--push` and `--resume` without `--integrate`, and `--resume` at all until the conflict pull request lands, are usage errors (exit `2`), as is an output path that is not a clone of its `production_repo` (`integrateRepoInvalid`). These rules are stainlex's own, UNCONFIRMED.
 
 **Note, 2026-11-12 (M6 task 557, fix round): `--integrate` needs `production_repo` on every enabled target.** Every enabled target that has a writer must set `targets.<target>.production_repo` (`org/repo[#branch]`) and have an `output_path` that is a clone of it; one that does not stops the whole run before anything is built, with `integrateRepoInvalid` (exit `2`). Stainlex's own rule, UNCONFIRMED. A written target is printed as committed to the clone's `generated` branch, with the working tree untouched.
+
+**Note, 2026-11-12 (M6 task 544, close task 548): the `diff` row is built.** `stainlex diff <base> [<head>]` builds the base and head revisions into scratch directories (never an output path; `head` defaults to the working tree), reads both surfaces from emitted code, and prints the classified surface changes and the SDK-model diff in result schema v3. `--breaking` adds `Breaking/*` diagnostics and the baseline compile check, using the base build's own tests or, with `--sdk-repo <dir>`, that repository's baseline; an acknowledged break is listed with its reason and does not fail the run ([F41](f41-breaking-change-detection.md)). `diff` is no longer a later-phase stub. Running it in CI is the F40 action (M6b), per ON-38.
 
 <!-- source: 02-spec/f43-studio.md -->
 
