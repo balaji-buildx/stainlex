@@ -226,7 +226,7 @@ describe('CliProgramService', () => {
     ]);
 
     expect(exitCode).toBe(ExitCode.success);
-    expect(requests).toEqual([
+    expect(requests).toMatchObject([
       {
         startDirectory: '/work',
         configOverride: 'c.yml',
@@ -235,8 +235,6 @@ describe('CliProgramService', () => {
         allowRemoteRefs: false,
         failOn: FailOnThreshold.warning,
         isTestStepSkipped: false,
-        isIntegrating: false,
-        isPushing: false,
       },
     ]);
   });

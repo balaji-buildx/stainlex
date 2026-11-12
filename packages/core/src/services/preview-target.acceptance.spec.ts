@@ -45,6 +45,8 @@ describe('a preview target in build', () => {
       allowRemoteRefs: false,
       failOn: FailOnThreshold.error,
       isTestStepSkipped: true,
+      isIntegrating: false,
+      isPushing: false,
     });
 
     expect(outcome.writtenTargets.map(({ target }) => target)).toEqual(['typescript']);
