@@ -253,6 +253,7 @@ step). In M6a, 547 ← 531.
 ---
 
 ## The forge ports
+- **Dated 2026-11-12 (controller, after the Task 558 review).** Task 558 turns `rerere.enabled` on but not `rerere.autoUpdate`, so a resolution rerere replays is still reported as a conflict. This task decides `rerere.autoUpdate` and tests that a replayed resolution integrates without reopening the conflict.
 
 ### Task 566: `IGitHost` and `LocalGitHost` (M)
 - **Files.** `packages/repo/src/ports/review-request-host.port.ts`, `release-host.port.ts`, `git-host.port.ts`;
