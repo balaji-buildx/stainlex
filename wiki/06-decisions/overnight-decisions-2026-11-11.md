@@ -81,3 +81,13 @@ hash-checked `reference:fetch` mechanism (a pinned read-only fetch, as D97 allow
 the fake needs, and add a spec that checks every route and payload the fake serves against the pinned schemas. Where
 the fake departs on purpose (one origin for asset uploads, auth recorded but not enforced), the departure is named in
 its JSDoc and the spec. Cost if wrong: one pinned file in the reference cache, re-pinned when GitHub's API changes.
+
+## ON-42 — the first `build --integrate` of a new SDK starts the integrated branch from `generated`
+
+Task 564 wired the merge chain into `build --integrate`. A brand-new SDK whose `generated` branch starts as a root
+commit (ON-39) shares no history with anything, so every build refused with `integrationBaseNotFound` (ON-37). Ruling:
+when the integrated branch does not exist yet, the first build creates it at the new `generated` commit and skips the
+chain with a Note; there is no custom code to carry. When the integrated branch exists but shares no history with
+`generated`, the build still refuses, and the message names `stainlex adopt` (F46), which is how an existing repo
+joins. Refusing while the integrated branch is checked out stays (P5: the working tree is never overwritten). Cost if
+wrong: a user with an unrelated `main` must run `adopt` first, which is the documented path anyway.
