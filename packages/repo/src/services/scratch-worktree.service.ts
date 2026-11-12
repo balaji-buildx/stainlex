@@ -75,6 +75,23 @@ export class ScratchWorktreeService {
   }
 
   /**
+   * Tells whether a branch is checked out in the repository's main or any linked working tree.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param branchRef - the full ref, `refs/heads/<branch>`.
+   * @returns whether a working tree has it checked out.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  async isBranchCheckedOut(repositoryPath: string, branchRef: string): Promise<boolean> {
+    const worktrees = await this.commands.readSucceeding(repositoryPath, [
+      'worktree',
+      'list',
+      '--porcelain',
+    ]);
+    return worktrees.split(/\r?\n/).includes(`branch ${branchRef}`);
+  }
+
+  /**
    * Fails when a branch is checked out in the repository's main or any linked working tree.
    *
    * @param repositoryPath - the repository's working directory.
@@ -85,12 +102,7 @@ export class ScratchWorktreeService {
     repositoryPath: string,
     branchRef: string,
   ): Promise<void> {
-    const worktrees = await this.commands.readSucceeding(repositoryPath, [
-      'worktree',
-      'list',
-      '--porcelain',
-    ]);
-    if (worktrees.split(/\r?\n/).includes(`branch ${branchRef}`)) {
+    if (await this.isBranchCheckedOut(repositoryPath, branchRef)) {
       throw new GitCommandFailedException(
         repositoryPath,
         ['update-ref', branchRef],

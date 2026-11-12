@@ -3,7 +3,7 @@ import { DomainException } from '@stainlex/diagnostics';
 /**
  * Raised when `build --integrate` is given an output path that is not a clone of the target's
  * `production_repo` it can commit onto: no `production_repo`, a path that is not the top of a Git
- * repository, an `origin` that is not that repository, or no local `generated` branch.
+ * repository, an `origin` that is not that repository, or a `generated` branch that is checked out.
  *
  * @remarks
  * Exit `2`, invalid usage: the workspace file or the config points the integration at the wrong

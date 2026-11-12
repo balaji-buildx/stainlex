@@ -10,11 +10,14 @@ import {
   examplesDirectory,
   generatedCommitText,
   generatorTrailerKey,
+  productionRemote,
   specHashTrailerKey,
 } from '../constants/generated-commit.constant.js';
 import { KeepFilePathInvalidException } from '../exceptions/keep-file-path-invalid.exception.js';
 import type { IGeneratedCommitRequest } from '../interfaces/i-generated-commit-request.js';
+import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
 import type { IGitTrailer } from '../interfaces/i-git-trailer.js';
+import type { GeneratedBranchService } from './generated-branch.service.js';
 import type { GitRepositoryService } from './git-repository.service.js';
 
 /**
@@ -24,8 +27,12 @@ import type { GitRepositoryService } from './git-repository.service.js';
 export class GeneratedCommitService {
   /**
    * @param git - reads the branch and makes the commit.
+   * @param generatedBranchService - creates the branch from the remote's copy, or starts it.
    */
-  constructor(private readonly git: GitRepositoryService) {}
+  constructor(
+    private readonly git: GitRepositoryService,
+    private readonly generatedBranchService: GeneratedBranchService,
+  ) {}
 
   /**
    * Commits one build's output on the generated branch.
@@ -38,9 +45,11 @@ export class GeneratedCommitService {
    *   `.stats.yml` carries the hashes (D24), so changed hashes change the tree.
    * @throws KeepFilePathInvalidException when a `keep_files` path is absolute, climbs out with `..`
    *   or is inside `.git`.
-   * @throws RevisionNotFoundException when the repository has no such branch.
    * @throws GitCommandFailedException when the branch is checked out or git cannot run.
    * @remarks
+   * A branch that does not exist locally is first created from `origin`'s copy when there is one
+   * (never moving an existing local branch, ON-39). With neither, this commit is the root of a new
+   * branch: no previous tree, so nothing is carried forward, and nothing is compared with a tip.
    * Trailer values come only from the request, never from the clock (P3), so the same inputs give
    * the same commit. `examples/` is protected like a `keep_files` path (F37). A protected path that
    * the previous tree lacks is not invented: the generator's own output for it stays.
@@ -51,27 +60,73 @@ export class GeneratedCommitService {
   ): Promise<string | null> {
     const protectedPaths = this.resolveProtectedPaths(request.keepFiles);
     const trailers = this.buildTrailers(request);
-    const tipRevision = `refs/heads/${request.branch}`;
-    const tipTrailers = await this.git.readTrailers(request.repositoryPath, tipRevision);
-    if (this.recordsSameInputs(tipTrailers, trailers)) {
+    const { repositoryPath, branch } = request;
+    const hasBranch = await this.generatedBranchService.ensureLocalBranch(
+      repositoryPath,
+      branch,
+      productionRemote,
+    );
+    if (hasBranch && (await this.tipRecordsSameInputs(request, trailers))) {
       return null;
     }
     const scratchRoot = await mkdtemp(join(tmpdir(), 'stainlex-generated-commit-'));
     try {
-      const stagedTree = join(scratchRoot, 'staged');
+      if (hasBranch) {
+        const tipRevision = `refs/heads/${branch}`;
+        await this.git.archiveRevision(repositoryPath, tipRevision, join(scratchRoot, 'previous'));
+      }
       await this.stageTree(request, protectedPaths, scratchRoot, collector);
-      return await this.git.commitTree(request.repositoryPath, request.branch, stagedTree, {
-        text: generatedCommitText,
-        trailers,
-      });
+      const message = { text: generatedCommitText, trailers };
+      return await this.commitStagedTree(request, message, hasBranch, join(scratchRoot, 'staged'));
     } finally {
       await rm(scratchRoot, { recursive: true, force: true });
     }
   }
 
   /**
+   * Commits the staged tree: on top of the branch's tip, or, when the branch does not exist, as the
+   * root of a new one.
+   *
+   * @param request - names the repository and the branch.
+   * @param message - the commit message and its trailers.
+   * @param hasBranch - whether the branch exists.
+   * @param stagedTree - the directory that becomes the commit's tree.
+   * @returns the new commit, or `null` when the tree equals the tip's.
+   */
+  private async commitStagedTree(
+    request: IGeneratedCommitRequest,
+    message: IGitCommitMessage,
+    hasBranch: boolean,
+    stagedTree: string,
+  ): Promise<string | null> {
+    const { repositoryPath, branch } = request;
+    return hasBranch
+      ? this.git.commitTree(repositoryPath, branch, stagedTree, message)
+      : this.generatedBranchService.commitRootTree(repositoryPath, branch, stagedTree, message);
+  }
+
+  /**
+   * Tells whether the branch's tip already records exactly these three values.
+   *
+   * @param request - names the repository and the branch.
+   * @param trailers - the trailers this build would write.
+   * @returns whether every wanted trailer is on the tip with the same value.
+   */
+  private async tipRecordsSameInputs(
+    request: IGeneratedCommitRequest,
+    trailers: readonly IGitTrailer[],
+  ): Promise<boolean> {
+    const tipTrailers = await this.git.readTrailers(
+      request.repositoryPath,
+      `refs/heads/${request.branch}`,
+    );
+    return this.recordsSameInputs(tipTrailers, trailers);
+  }
+
+  /**
    * Copies the generator's output to `<scratchRoot>/staged`, then carries the protected paths
-   * forward from the branch's previous tree, read into `<scratchRoot>/previous`.
+   * forward from the branch's previous tree, which the caller read into `<scratchRoot>/previous`
+   * (absent for a new branch, so nothing is carried).
    *
    * @param request - the build's request.
    * @param protectedPaths - the validated keep_files and `examples/`.
@@ -87,11 +142,6 @@ export class GeneratedCommitService {
   ): Promise<void> {
     const previousTree = join(scratchRoot, 'previous');
     const stagedTree = join(scratchRoot, 'staged');
-    await this.git.archiveRevision(
-      request.repositoryPath,
-      `refs/heads/${request.branch}`,
-      previousTree,
-    );
     await cp(request.treeDirectory, stagedTree, { recursive: true });
     for (const path of protectedPaths) {
       if (await this.carryForward(previousTree, stagedTree, path)) {

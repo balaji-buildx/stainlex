@@ -65,8 +65,15 @@ export class DiagnosticsReporterService {
    * @param format - `--format`.
    * @param exitCode - the exit code the run ends with; the JSON result's `isFailing` is whether it
    *   is `1`.
+   * @param isIntegrating - `build --integrate` ran: a written target was committed onto the clone's
+   *   `generated` branch, not written to its output path, and `pretty` says so.
    */
-  reportOutcome(outcome: IBuildOutcome, format: OutputFormat, exitCode: ExitCode): void {
+  reportOutcome(
+    outcome: IBuildOutcome,
+    format: OutputFormat,
+    exitCode: ExitCode,
+    isIntegrating = false,
+  ): void {
     if (format === OutputFormat.json) {
       this.writeJson(this.toJsonReport(outcome, exitCode === ExitCode.failed));
       return;
@@ -78,7 +85,9 @@ export class DiagnosticsReporterService {
     }
     const lines = [
       ...outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic)),
-      ...outcome.writtenTargets.map((writtenTarget) => this.renderWrittenTarget(writtenTarget)),
+      ...outcome.writtenTargets.map((writtenTarget) =>
+        this.renderWrittenTarget(writtenTarget, isIntegrating),
+      ),
       ...outcome.failedTargets.map(
         (target) =>
           `Did not write ${target}: it has a shape it cannot write yet (Unsupported/NotYetWritten) or a failed lint or test step, so its output path is unchanged.`,
@@ -392,10 +401,13 @@ export class DiagnosticsReporterService {
    * One written target. Only a target whose lint and test steps passed is written; a target whose
    * writer declares no check command says that none ran, never that they passed.
    */
-  private renderWrittenTarget(writtenTarget: IWrittenTarget): string {
+  private renderWrittenTarget(writtenTarget: IWrittenTarget, isIntegrating: boolean): string {
     const checks = writtenTarget.hasCheckCommands
       ? 'lint and tests passed'
       : 'no lint or test command was run for this target';
+    if (isIntegrating) {
+      return `Committed ${writtenTarget.target} to the 'generated' branch of ${writtenTarget.outputPath} (${writtenTarget.fileCount} files; nothing is committed when it already matches the branch tip); the working tree is untouched; ${checks}.`;
+    }
     return `Wrote ${writtenTarget.target} to ${writtenTarget.outputPath} (${writtenTarget.fileCount} files); ${checks}.`;
   }
 

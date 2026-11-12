@@ -489,11 +489,9 @@ export class GitRepositoryService {
     message: IGitCommitMessage,
     environment: Readonly<Record<string, string>>,
   ): Promise<string> {
-    const trailerLines = message.trailers.map((trailer) => `${trailer.key}: ${trailer.value}`);
-    const fullMessage = [message.text, ...(trailerLines.length === 0 ? [] : ['', ...trailerLines])];
     await this.commands.runSucceeding(
       worktreeDirectory,
-      ['commit', '--quiet', '-m', fullMessage.join('\n')],
+      ['commit', '--quiet', '-m', this.commands.formatCommitMessage(message)],
       environment,
     );
     return this.resolveRevision(worktreeDirectory, 'HEAD');

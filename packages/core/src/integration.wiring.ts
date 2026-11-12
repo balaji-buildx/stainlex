@@ -1,4 +1,5 @@
 import {
+  GeneratedBranchService,
   GeneratedCommitService,
   GitRepositoryService,
   ProductionCloneService,
@@ -17,10 +18,17 @@ import { IntegrationService } from './services/integration.service.js';
  */
 export function createIntegrationService(wiring: IIntegrationWiring): IntegrationService {
   const gitRepositoryService = new GitRepositoryService(wiring.runner, gitExecutable);
+  const generatedBranchService = new GeneratedBranchService(wiring.runner, gitExecutable);
   return new IntegrationService({
     targetBuildService: wiring.targetBuildService,
-    productionCloneService: new ProductionCloneService(gitRepositoryService),
-    generatedCommitService: new GeneratedCommitService(gitRepositoryService),
+    productionCloneService: new ProductionCloneService(
+      gitRepositoryService,
+      generatedBranchService,
+    ),
+    generatedCommitService: new GeneratedCommitService(
+      gitRepositoryService,
+      generatedBranchService,
+    ),
     gitRepositoryService,
     shippedTargets: wiring.shippedTargets,
     generatorVersion: wiring.generatorVersion,

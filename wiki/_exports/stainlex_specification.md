@@ -8111,6 +8111,8 @@ AST-aware merge, then a conflict pull request for a human. Custom code is never 
 - **Flags.** `--push` pushes `generated` to `origin` after each commit, fast-forward only (never forced). `--push` and `--resume` without `--integrate` are usage errors (exit 2); `--resume` is a usage error with it too until the conflict pull request lands (task 564). The cherry-pick onto the integrated branch is task 558.
 - **Keys honoured.** `targets.*.production_repo` and `targets.*.keep_files`; a plain `build` has nothing to keep and does not read them. The JSON result is unchanged (schema v3 stays): a written target is reported at its clone's path, and a build identical to `generated`'s tip counts as written and commits nothing.
 
+**2026-11-12 (M6 task 557, fix round, ON-39): the `generated` branch is bootstrapped.** This replaces the "No `generated` branch yet" bullet of the 2026-11-11 note. When the clone has no local `generated`, `build --integrate` creates it from `origin/generated` when that remote-tracking branch exists, and otherwise the first generated commit is the parentless root of a new `generated` branch (ADR ON-39; adoption still writes its own first commit for an existing Stainless repo). An existing local `generated` is never moved or reset, nothing is forced (a root commit is recorded with `update-ref <ref> <new> ""`, which fails when the ref exists), and the integrated branch is never written. A clone whose `generated` is checked out is refused with `IntegrateRepoInvalid` (exit 2), because committing onto a checked-out branch would desync it. Stainlex-own, UNCONFIRMED. Under `--integrate`, the pretty output now says `Committed <target> to the 'generated' branch of <clone> ... the working tree is untouched`, instead of the plain build's "Wrote ... to <path>"; the JSON result is unchanged.
+
 <!-- source: 02-spec/f38-versioning-and-release.md -->
 
 ## F38 — Versioning, changelog and release PRs
@@ -8893,6 +8895,8 @@ Every acceptance criterion passes (acceptance 1 as amended by Task 503) and no `
 entry is left, so F42 is `built`; the commands that land in later phases do not hold it (ruling M74).
 
 **Note, 2026-11-11 (M6 task 557): `build --integrate [--push] [--resume]`.** The flags are on the existing `build` command ([F37](f37-custom-code-preservation.md) has the behaviour). Result schema v3 is unchanged: `--integrate` adds no key. `--push` and `--resume` without `--integrate`, and `--resume` at all until the conflict pull request lands, are usage errors (exit `2`), as is an output path that is not a clone of its `production_repo` (`integrateRepoInvalid`). These rules are stainlex's own, UNCONFIRMED.
+
+**Note, 2026-11-12 (M6 task 557, fix round): `--integrate` needs `production_repo` on every enabled target.** Every enabled target that has a writer must set `targets.<target>.production_repo` (`org/repo[#branch]`) and have an `output_path` that is a clone of it; one that does not stops the whole run before anything is built, with `integrateRepoInvalid` (exit `2`). Stainlex's own rule, UNCONFIRMED. A written target is printed as committed to the clone's `generated` branch, with the working tree untouched.
 
 <!-- source: 02-spec/f43-studio.md -->
 

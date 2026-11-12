@@ -3,8 +3,8 @@ import { join } from 'node:path';
 
 import { generatedBranch, productionRemote } from '../constants/generated-commit.constant.js';
 import { IntegrateRepoInvalidException } from '../exceptions/integrate-repo-invalid.exception.js';
-import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
 import type { IProductionCloneRequest } from '../interfaces/i-production-clone-request.js';
+import type { GeneratedBranchService } from './generated-branch.service.js';
 import type { GitRepositoryService } from './git-repository.service.js';
 
 /** `org/repo`: two plain names, each without `/`, `\`, `:`, `#` or white space. */
@@ -19,7 +19,8 @@ const repositorySlugPattern = /^[^/\\:#\s]+\/[^/\\:#\s]+$/;
  * - its `origin` URL ends in the target's `production_repo` as `org/repo`: an optional `.git` and
  *   trailing `/` are ignored, upper and lower case are treated alike, and whatever comes before is
  *   free (a host, `host:` or a directory);
- * - it has a local `generated` branch. Creating one is not part of integration yet.
+ * - its `generated` branch, if it has one locally, is not checked out. A missing one is not a
+ *   refusal: the commit creates it from `origin/generated`, or starts it (ON-39).
  *
  * `production_repo` is `org/repo[#branch]` (F37); the `#branch` names the release branch and does
  * not matter here. A bare `repo` is refused: its organisation would come from
@@ -27,17 +28,21 @@ const repositorySlugPattern = /^[^/\\:#\s]+\/[^/\\:#\s]+$/;
  */
 export class ProductionCloneService {
   /**
-   * @param git - reads the clone's origin and branches.
+   * @param git - reads the clone's origin.
+   * @param generatedBranchService - tells whether `generated` is checked out.
    */
-  constructor(private readonly git: GitRepositoryService) {}
+  constructor(
+    private readonly git: GitRepositoryService,
+    private readonly generatedBranchService: GeneratedBranchService,
+  ) {}
 
   /**
    * Refuses a directory that is not a clone of the target's production repository.
    *
    * @param request - the target, its output path and its `production_repo`.
    * @throws IntegrateRepoInvalidException when `production_repo` is unset or not `org/repo`, the
-   *   path holds no `.git`, `origin` is missing or another repository, or there is no local
-   *   `generated` branch.
+   *   path holds no `.git`, `origin` is missing or another repository, or `generated` is checked
+   *   out.
    * @throws GitCommandFailedException when git cannot run in a directory that holds a `.git`.
    */
   async assertClone(request: IProductionCloneRequest): Promise<void> {
@@ -65,17 +70,12 @@ export class ProductionCloneService {
         `its '${productionRemote}' is ${originUrl}, not ${slug}`,
       );
     }
-    try {
-      await this.git.resolveRevision(outputPath, `refs/heads/${generatedBranch}`);
-    } catch (error) {
-      if (error instanceof RevisionNotFoundException) {
-        throw new IntegrateRepoInvalidException(
-          target,
-          outputPath,
-          `it has no local '${generatedBranch}' branch`,
-        );
-      }
-      throw error;
+    if (await this.generatedBranchService.isBranchCheckedOut(outputPath, generatedBranch)) {
+      throw new IntegrateRepoInvalidException(
+        target,
+        outputPath,
+        `its '${generatedBranch}' branch is checked out, and committing onto it would desync that checkout`,
+      );
     }
   }
 

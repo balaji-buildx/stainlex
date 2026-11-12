@@ -11,6 +11,7 @@ export type { IGitCommitMessage } from './interfaces/i-git-commit-message.js';
 export type { IGitTrailer } from './interfaces/i-git-trailer.js';
 export type { IProductionCloneRequest } from './interfaces/i-production-clone-request.js';
 export { GitRepositoryService } from './services/git-repository.service.js';
+export { GeneratedBranchService } from './services/generated-branch.service.js';
 export { GeneratedCommitService } from './services/generated-commit.service.js';
 export { MergeChainService } from './services/merge-chain.service.js';
 

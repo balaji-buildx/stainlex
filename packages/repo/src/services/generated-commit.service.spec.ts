@@ -16,6 +16,7 @@ import {
   gitExecutable,
   RecordingProcessRunner,
 } from './git-fixture.spec-support.js';
+import { GeneratedBranchService } from './generated-branch.service.js';
 import { GitRepositoryService } from './git-repository.service.js';
 
 const specHash = '0123456789abcdef0123456789abcdef';
@@ -99,8 +100,10 @@ describe('GeneratedCommitService', () => {
     scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-generated-commit-spec-'));
     repositoryPath = createRepository(scratchDirectory, 'repo', 'main', [['seed.txt', 's\n']]);
     git(repositoryPath, ['branch', 'generated']);
+    const runner = new RecordingProcessRunner();
     service = new GeneratedCommitService(
-      new GitRepositoryService(new RecordingProcessRunner(), gitExecutable),
+      new GitRepositoryService(runner, gitExecutable),
+      new GeneratedBranchService(runner, gitExecutable),
     );
     collector = new DiagnosticCollector(diagnosticCatalogue);
   });
@@ -224,6 +227,69 @@ describe('GeneratedCommitService', () => {
 
     expect(collector.list().map((d) => d.code)).toEqual(['Repo/KeepFileKept']);
     expect(readBlob('generated:dir/x.txt')).toBe('x\n');
+  });
+
+  /**
+   * Adds a bare `origin` that holds a `generated` branch with one commit of its own, and removes
+   * the local `generated` branch, so only `origin/generated` is left.
+   *
+   * @returns the commit `origin/generated` points at.
+   */
+  function leaveOnlyOriginGenerated(): string {
+    const originPath = join(scratchDirectory, 'origin.git');
+    mkdirSync(originPath);
+    git(originPath, ['init', '--quiet', '--bare', '--initial-branch=main']);
+    git(repositoryPath, ['remote', 'add', 'origin', originPath]);
+    git(repositoryPath, ['switch', '--quiet', '--create', 'work', 'generated']);
+    commitFiles(repositoryPath, [['from-origin.txt', 'o\n']], 'remote generated');
+    git(repositoryPath, ['push', '--quiet', 'origin', 'work:generated']);
+    git(repositoryPath, ['switch', '--quiet', 'main']);
+    git(repositoryPath, ['branch', '--delete', '--force', 'generated', 'work']);
+    return git(repositoryPath, ['rev-parse', 'refs/remotes/origin/generated']);
+  }
+
+  it('creates a missing local generated branch from origin/generated and commits on top of it (ON-39)', async () => {
+    const originTip = leaveOnlyOriginGenerated();
+    const tree = writeTree('out', [['src/a.ts', 'a\n']]);
+
+    const commit = await service.commit(requestFor(tree), collector);
+
+    expect(commit).toBe(git(repositoryPath, ['rev-parse', 'generated']));
+    expect(git(repositoryPath, ['rev-parse', 'generated~1'])).toBe(originTip);
+    expect(git(repositoryPath, ['rev-parse', 'refs/remotes/origin/generated'])).toBe(originTip);
+  });
+
+  it('starts generated with a parentless root commit when neither branch exists (ON-39)', async () => {
+    git(repositoryPath, ['branch', '--delete', '--force', 'generated']);
+    const mainTip = git(repositoryPath, ['rev-parse', 'main']);
+    const tree = writeTree('out', [['src/a.ts', 'a\n']]);
+
+    const commit = await service.commit(requestFor(tree), collector);
+    const again = await service.commit(requestFor(tree), collector);
+
+    expect(commit).toBe(git(repositoryPath, ['rev-parse', 'generated']));
+    expect(git(repositoryPath, ['rev-list', '--parents', '-n1', 'generated'])).toBe(commit);
+    expect(git(repositoryPath, ['rev-list', '--count', 'generated'])).toBe('1');
+    expect(git(repositoryPath, ['ls-tree', '-r', '--name-only', 'generated'])).toBe('src/a.ts');
+    expect(parseTrailers(git(repositoryPath, ['log', '-1', '--format=%B', 'generated']))).toContain(
+      `Stainlex-Spec-Hash: ${specHash}`,
+    );
+    expect(again).toBeNull();
+    expect(git(repositoryPath, ['rev-parse', 'main'])).toBe(mainTip);
+  });
+
+  it('never resets a local generated branch that is ahead of origin/generated', async () => {
+    const originTip = leaveOnlyOriginGenerated();
+    git(repositoryPath, ['branch', 'generated', originTip]);
+    git(repositoryPath, ['switch', '--quiet', 'generated']);
+    const localTip = commitFiles(repositoryPath, [['local.txt', 'l\n']], 'local generated');
+    git(repositoryPath, ['switch', '--quiet', 'main']);
+    const tree = writeTree('out', [['src/a.ts', 'a\n']]);
+
+    await service.commit(requestFor(tree), collector);
+
+    expect(git(repositoryPath, ['rev-parse', 'generated~1'])).toBe(localTip);
+    expect(git(repositoryPath, ['rev-parse', 'refs/remotes/origin/generated'])).toBe(originTip);
   });
 
   it.each([

@@ -11,6 +11,7 @@ import {
   gitExecutable,
   RecordingProcessRunner,
 } from './git-fixture.spec-support.js';
+import { GeneratedBranchService } from './generated-branch.service.js';
 import { GitRepositoryService } from './git-repository.service.js';
 import { ProductionCloneService } from './production-clone.service.js';
 
@@ -55,8 +56,10 @@ describe('ProductionCloneService', () => {
     clonePath = createRepository(scratchDirectory, 'clone', 'main', [['seed.txt', 's\n']]);
     git(clonePath, ['remote', 'add', 'origin', remotePath]);
     git(clonePath, ['branch', 'generated']);
+    const runner = new RecordingProcessRunner();
     service = new ProductionCloneService(
-      new GitRepositoryService(new RecordingProcessRunner(), gitExecutable),
+      new GitRepositoryService(runner, gitExecutable),
+      new GeneratedBranchService(runner, gitExecutable),
     );
   });
 
@@ -105,13 +108,19 @@ describe('ProductionCloneService', () => {
     expect(await check(plain, 'acme/sdk')).toBeInstanceOf(IntegrateRepoInvalidException);
   });
 
-  it('refuses a clone with no origin and one with no local generated branch', async () => {
-    git(clonePath, ['branch', '--delete', 'generated']);
-    const noGenerated = await check(clonePath, 'acme/sdk');
+  it('refuses a clone with no origin', async () => {
     git(clonePath, ['remote', 'remove', 'origin']);
-    const noOrigin = await check(clonePath, 'acme/sdk');
 
-    expectInvalid(noGenerated, "no local 'generated'");
-    expectInvalid(noOrigin, "no 'origin' remote");
+    expectInvalid(await check(clonePath, 'acme/sdk'), "no 'origin' remote");
+  });
+
+  it('accepts a clone with no generated branch (the commit creates it) and refuses one with generated checked out', async () => {
+    git(clonePath, ['branch', '--delete', 'generated']);
+    const missing = await check(clonePath, 'acme/sdk');
+    git(clonePath, ['switch', '--quiet', '--create', 'generated']);
+    const checkedOut = await check(clonePath, 'acme/sdk');
+
+    expect(missing).toBeNull();
+    expectInvalid(checkedOut, "'generated' branch is checked out");
   });
 });

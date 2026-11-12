@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createStainlexCore, EnvService } from '@stainlex/core';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { replaceOnce } from '../../../../test/support/replace-once.mjs';
 import { ExitCode } from '../enums/exit-code.enum.js';
@@ -25,9 +25,6 @@ import { ExitCodeService } from './exit-code.service.js';
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
 );
-
-/** The scratch directories `build --integrate` builds in start with this. */
-const scratchPrefix = 'stainlex-integrate-';
 
 /** The sentinel's text: the spec checks the clone's working tree keeps it byte for byte. */
 const sentinelText = 'hand-written notes\n';
@@ -72,17 +69,13 @@ describe('stainlex build --integrate', () => {
     return child.stdout.trim();
   }
 
-  /** Lists the scratch directories `--integrate` has in the OS temp directory right now. */
-  function listScratchDirectories(): string[] {
-    return readdirSync(tmpdir()).filter((name) => name.startsWith(scratchPrefix));
-  }
-
   /**
    * Runs the CLI in the workspace.
    *
    * @param args - the arguments after `stainlex`.
+   * @param format - `--format`.
    */
-  async function runCli(args: readonly string[]): Promise<IIntegrateRun> {
+  async function runCli(args: readonly string[], format = 'json'): Promise<IIntegrateRun> {
     const reporter = new CapturingReporter();
     const exitCode = await new CliProgramService(
       () =>
@@ -90,7 +83,7 @@ describe('stainlex build --integrate', () => {
       reporter,
       new ExitCodeService(),
       new FakeHostProcess(),
-    ).run(['node', 'stainlex', ...args, '--format', 'json'], workspace);
+    ).run(['node', 'stainlex', ...args, '--format', format], workspace);
     return { exitCode, stdout: reporter.stdout };
   }
 
@@ -124,13 +117,18 @@ describe('stainlex build --integrate', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     rmSync(root, { recursive: true, force: true });
   });
 
   it('commits the build onto generated and leaves the clone, its branches and its working tree alone', async () => {
     const mainBefore = git(clone, ['rev-parse', 'main']);
     const generatedBefore = git(clone, ['rev-parse', 'generated']);
-    const scratchBefore = listScratchDirectories();
+    const temporaryRoot = join(root, 'tmp');
+    mkdirSync(temporaryRoot);
+    for (const name of ['TMPDIR', 'TEMP', 'TMP']) {
+      vi.stubEnv(name, temporaryRoot);
+    }
 
     const run = await runCli(['build', '--integrate', '--skip-tests']);
 
@@ -150,19 +148,52 @@ describe('stainlex build --integrate', () => {
     expect(git(clone, ['status', '--porcelain'])).toBe('?? notes.txt');
     expect(readFileSync(join(clone, 'notes.txt'), 'utf8')).toBe(sentinelText);
     expect(existsSync(join(clone, 'package.json'))).toBe(false);
-    expect(listScratchDirectories()).toEqual(scratchBefore);
+    // Node's own compile cache may live here; stainlex leaves nothing of its own behind.
+    expect(readdirSync(temporaryRoot).filter((name) => name.startsWith('stainlex'))).toEqual([]);
   });
 
   it('commits nothing the second time with the same inputs, and --push sends generated to origin', async () => {
     await runCli(['build', '--integrate', '--skip-tests', '--push']);
     const generated = git(clone, ['rev-parse', 'generated']);
 
-    const again = await runCli(['build', '--integrate', '--skip-tests']);
+    const again = await runCli(['build', '--integrate', '--skip-tests'], 'pretty');
 
     expect(again.exitCode).toBe(ExitCode.success);
+    expect(again.stdout).toContain(
+      "Committed typescript to the 'generated' branch of out/typescript",
+    );
+    expect(again.stdout).toContain('the working tree is untouched');
+    expect(again.stdout).not.toContain('Wrote typescript');
     expect(git(clone, ['rev-parse', 'generated'])).toBe(generated);
     expect(git(remote, ['rev-parse', 'generated'])).toBe(generated);
     expect(git(remote, ['rev-parse', 'main'])).toBe(git(clone, ['rev-parse', 'main']));
+  });
+
+  it('creates a missing local generated branch from origin/generated and commits on top of it (ON-39)', async () => {
+    const originGenerated = git(clone, ['rev-parse', 'refs/remotes/origin/generated']);
+    git(clone, ['branch', '--delete', 'generated']);
+
+    const run = await runCli(['build', '--integrate', '--skip-tests']);
+
+    expect(run.exitCode).toBe(ExitCode.success);
+    expect(git(clone, ['rev-parse', 'generated~1'])).toBe(originGenerated);
+    expect(git(remote, ['rev-parse', 'generated'])).toBe(originGenerated);
+  });
+
+  it('starts generated with a root commit when neither the clone nor origin has one (ON-39)', async () => {
+    const mainBefore = git(clone, ['rev-parse', 'main']);
+    git(clone, ['branch', '--delete', 'generated']);
+    git(clone, ['push', '--quiet', 'origin', '--delete', 'generated']);
+
+    const run = await runCli(['build', '--integrate', '--skip-tests']);
+
+    expect(run.exitCode).toBe(ExitCode.success);
+    expect(git(clone, ['rev-list', '--count', 'generated'])).toBe('1');
+    expect(git(clone, ['ls-tree', '--name-only', 'generated', '--', 'package.json'])).toBe(
+      'package.json',
+    );
+    expect(git(clone, ['ls-tree', '--name-only', 'generated', '--', 'custom.ts'])).toBe('');
+    expect(git(clone, ['rev-parse', 'main'])).toBe(mainBefore);
   });
 
   it('refuses an output path that is not a git repository and writes nothing', async () => {

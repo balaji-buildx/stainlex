@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { ISkippableTargetConfig } from '@stainlex/config';
+import type { ISkippableTargetConfig, ITargetsConfig } from '@stainlex/config';
 import { type DiagnosticCollector, DomainException } from '@stainlex/diagnostics';
 import { generatedBranch, productionRemote } from '@stainlex/repo';
 
@@ -81,12 +81,6 @@ export class IntegrationService {
    *   an output path is left out: the build stage reports it as a missing output path.
    */
   private listClones(inputs: ITargetBuildInputs, scratchRoot: string): IIntegrationClone[] {
-    // `Object.entries` types an interface's values as `any`; every value is a skippable block.
-    const targetBlocks = new Map(
-      Object.entries(inputs.config.targets ?? {}) as Array<
-        [string, ISkippableTargetConfig | undefined]
-      >,
-    );
     return inputs.targetOutputPaths
       .filter(
         ({ target }) =>
@@ -94,13 +88,41 @@ export class IntegrationService {
           this.parts.shippedTargets.includes(target) &&
           !inputs.blockedTargets.includes(target),
       )
-      .map(({ target, outputPath }) => ({
-        target,
-        outputPath,
-        scratchPath: `${scratchRoot}/${target}`,
-        productionRepo: targetBlocks.get(target)?.production_repo ?? null,
-        keepFiles: targetBlocks.get(target)?.keep_files ?? [],
-      }));
+      .map(({ target, outputPath }) => {
+        const targetBlock = this.readTargetBlock(inputs.config.targets ?? {}, target);
+        return {
+          target,
+          outputPath,
+          scratchPath: `${scratchRoot}/${target}`,
+          productionRepo: targetBlock?.production_repo ?? null,
+          keepFiles: targetBlock?.keep_files ?? [],
+        };
+      });
+  }
+
+  /**
+   * Reads one target's block from the config's `targets` section.
+   *
+   * @param targets - the config's `targets` section.
+   * @param target - the target's name.
+   * @returns its block, or `undefined` when the config does not list it.
+   */
+  private readTargetBlock(
+    targets: ITargetsConfig,
+    target: string,
+  ): ISkippableTargetConfig | undefined {
+    return this.isListedTarget(targets, target) ? targets[target] : undefined;
+  }
+
+  /**
+   * Tells whether the `targets` section holds a block under a name.
+   *
+   * @param targets - the config's `targets` section.
+   * @param name - a target name.
+   * @returns whether it is one of the section's keys, which narrows the name to them.
+   */
+  private isListedTarget(targets: ITargetsConfig, name: string): name is keyof ITargetsConfig {
+    return name in targets;
   }
 
   /**

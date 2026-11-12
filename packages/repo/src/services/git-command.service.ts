@@ -8,6 +8,7 @@ import {
 } from '../constants/git-command-limits.constant.js';
 import { gitIdentityEnvironment } from '../constants/git-identity.constant.js';
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
+import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
 
 /** Set before every subcommand, so a user's or system `core.autocrlf=true` never rewrites bytes. */
 const lineEndingOverride: readonly string[] = ['-c', 'core.autocrlf=false'];
@@ -108,6 +109,17 @@ export class GitCommandService {
     const outcome = await this.runGit(repositoryPath, gitArguments, {});
     this.assertSucceeded(repositoryPath, gitArguments, outcome);
     return outcome.stdout.trim();
+  }
+
+  /**
+   * Writes a commit message as git stores it: the text, then a blank line and the trailers.
+   *
+   * @param message - the message's text and trailers.
+   * @returns the full message.
+   */
+  formatCommitMessage(message: IGitCommitMessage): string {
+    const trailerLines = message.trailers.map((trailer) => `${trailer.key}: ${trailer.value}`);
+    return [message.text, ...(trailerLines.length === 0 ? [] : ['', ...trailerLines])].join('\n');
   }
 
   /**
