@@ -15,8 +15,8 @@ export interface IEndpointTestScope {
   /** The methods, in the SDK model's order: only the ones the SDK writes. */
   methods: readonly IMethodModel[];
   /**
-   * The resource the methods belong to, set only when the SDK has `enable_treeshaking`: its tests then
-   * run against the base class too. Left out for the client's own methods.
+   * The resource the methods belong to when the SDK has `enable_treeshaking`: its tests then run
+   * against the base class too. `null` otherwise, and for the client's own methods.
    */
-  treeShakableResource?: IResourceLocation;
+  treeShakableResource: IResourceLocation | null;
 }

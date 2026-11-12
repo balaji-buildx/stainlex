@@ -49,20 +49,17 @@ export class ReadmeAdvancedSectionService {
       return null;
     }
     const firstSubresource = resources.find(({ names }) => names.length > 1);
-    const imports = [
-      { name: firstResource.className, resource: firstResource },
+    const imported = [
+      { name: firstResource.className, filePath: firstResource.filePath },
       ...(firstSubresource === undefined
         ? []
         : [
             {
               name: this.languageProfile.toBaseClassName(firstSubresource.className),
-              resource: firstSubresource,
+              filePath: firstSubresource.filePath,
             },
           ]),
-    ].map(
-      ({ name, resource }) =>
-        `import { ${name} } from '${context.packageName}/${resource.filePath.replace(/^src\//, '').replace(/\.ts$/, '')}';`,
-    );
+    ];
     const slotCall = this.readmeSnippetService.findSlotCall(context, 'default');
     const callLines =
       slotCall?.call.callee.startsWith(`client.${firstResource.propertyPath.join('.')}.`) === true
@@ -73,10 +70,13 @@ export class ReadmeAdvancedSectionService {
       `Instead of the full client, \`createClient\` builds one with only the resources you name, so a bundler can leave out the rest. Each resource has two classes: the full one (\`${firstResource.className}\`), which brings its sub-resources, and a base one (\`${this.languageProfile.toBaseClassName(firstResource.className)}\`), which does not.`,
       this.readmeSnippetService.fence([
         `import { createClient } from '${context.packageName}/tree-shakable';`,
-        ...imports,
+        ...imported.map(
+          ({ name, filePath }) =>
+            `import { ${name} } from '${context.packageName}/${filePath.replace(/^src\//, '').replace(/\.ts$/, '')}';`,
+        ),
         '',
         'const client = createClient({',
-        `  resources: [${[firstResource.className, ...(firstSubresource === undefined ? [] : [this.languageProfile.toBaseClassName(firstSubresource.className)])].join(', ')}],`,
+        `  resources: [${imported.map(({ name }) => name).join(', ')}],`,
         '});',
         ...callLines,
       ]),

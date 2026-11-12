@@ -192,7 +192,10 @@ describe('enable_treeshaking (F21, M5c task 507)', () => {
 
       expect(treeShakable).toContain('export type PartialAcme<');
       expect(treeShakable).toContain('new BaseAcme(options)');
-      expect(treeShakable).not.toContain('Stainlex');
+      // The generator's own file header names stainlex; nothing after it may.
+      expect(treeShakable.split('\n').slice(1).join('\n')).not.toMatch(
+        /stainlex|<package>|\bG20\b|task [0-9]+|e335bef/i,
+      );
       expect(readWritten(files, 'src/core/resource.ts')).toContain(
         'static readonly _key: readonly string[] = [];',
       );
@@ -251,7 +254,7 @@ test('a client built with base resources has them and no others', () => {
   expect(logo).toBeInstanceOf(BaseLogo);
   expect(client.teams).toBeInstanceOf(BaseTeams);
   expect(client.teams.logo).toBe(logo);
-  // @ts-expect-error the client was built without a health check resource
+  // @ts-expect-error the client was built without a resource of that name
   expect(client.nothing).toBeUndefined();
 });
 
@@ -272,6 +275,24 @@ test('a resource given twice is refused', () => {
         status: 0,
         output: '',
       });
+    });
+
+    it('refuses a declared model named like a resource base class', async () => {
+      const config = buildConfig(', options: { enable_treeshaking: true }').replace(
+        '    description: Operations related to characters\n',
+        '    description: Operations related to characters\n    models: { base_characters: Character }\n',
+      );
+
+      expect(
+        typeScriptWriter
+          .findUnwritableShapes(await buildTreeShakingModel(config))
+          .map(({ kind, description }) => [kind, description]),
+      ).toEqual([
+        [
+          UnwritableShapeKind.clientMemberCollision,
+          'model BaseCharacters: BaseCharacters is the base class `enable_treeshaking` writes for another resource',
+        ],
+      ]);
     });
 
     it('refuses a resource named like another resource base class', async () => {

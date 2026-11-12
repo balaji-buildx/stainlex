@@ -4,7 +4,7 @@ import type { IResourceLocation } from './i-resource-location.js';
  * What surrounds the tests in an endpoint test file: the imports, the client, and how the tests are
  * run against it.
  */
-export interface ITestFileFrame {
+export interface IEndpointTestFileLayout {
   /** The package the client is imported from, as a user imports it. */
   packageName: string;
   /** The client class. */

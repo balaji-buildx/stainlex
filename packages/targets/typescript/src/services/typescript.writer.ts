@@ -257,6 +257,7 @@ export class TypeScriptWriter implements ITargetWriter {
       model.client.className,
       hasWrittenWebSocketMethod(model),
       model.client.securitySchemes,
+      model.client.isTreeShakable,
     );
     const { clientBaseTemplateService } = this.parts;
     const isSecurityOptionSent =
@@ -269,7 +270,7 @@ export class TypeScriptWriter implements ITargetWriter {
           isSecurityOptionSent,
           clientBaseTemplateService.fillQueryFormat(
             model.querySettings,
-            clientBaseTemplateService.fillTreeShaking(
+            clientBaseTemplateService.fillResourceTemplate(
               model.client.isTreeShakable,
               runtimeTemplates,
             ),
@@ -313,7 +314,7 @@ export class TypeScriptWriter implements ITargetWriter {
                   receiver: ['client', ...location.propertyPath].join('.'),
                   title: `resource ${location.resource.name}`,
                   methods: resourceLayoutService.listWrittenMethods(location.resource.methods),
-                  ...(model.client.isTreeShakable ? { treeShakableResource: location } : {}),
+                  treeShakableResource: model.client.isTreeShakable ? location : null,
                 },
                 model,
               ),
@@ -328,6 +329,7 @@ export class TypeScriptWriter implements ITargetWriter {
                 receiver: 'client',
                 title: 'top level methods',
                 methods: clientMethods,
+                treeShakableResource: null,
               },
               model,
             ),

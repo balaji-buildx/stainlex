@@ -237,6 +237,7 @@ function toScope(resource: IResourceModel, model: ISdkModel = acme): IEndpointTe
     receiver: ['client', ...location.propertyPath].join('.'),
     title: `resource ${resource.name}`,
     methods: resource.methods,
+    treeShakableResource: null,
   };
 }
 

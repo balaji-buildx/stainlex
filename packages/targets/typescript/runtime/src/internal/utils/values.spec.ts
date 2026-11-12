@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { isAbsoluteURL, isEmptyObj, safeJSON } from './values';
+import { hasOwn, isAbsoluteURL, isEmptyObj, safeJSON } from './values';
+
+describe('hasOwn', () => {
+  it('is true for a property of the object itself and false for an inherited one', () => {
+    const object = { own: 1 };
+
+    expect(hasOwn(object, 'own')).toBe(true);
+    expect(hasOwn(object, 'toString')).toBe(false);
+  });
+});
 
 describe('safeJSON', () => {
   it('is undefined for text that is not JSON: x', () => {

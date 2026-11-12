@@ -40,9 +40,6 @@ const requestOptionsTemplatePath = 'src/internal/request-options.ts';
 /** The runtime file the resource template ships as, whose `_key` is its one slot. */
 const resourceTemplatePath = 'src/core/resource.ts';
 
-/** The runtime file only an SDK with tree shaking on ships. */
-const treeShakableRuntimePath = 'src/tree-shakable.ts';
-
 /** A marker the block and value patterns did not read, and the name it gives if it gives one. */
 const leftoverMarkerPattern = /@stainlex-slot(?:-end)?(?: (\S+))?/;
 
@@ -164,10 +161,9 @@ export class ClientBaseTemplateService {
   }
 
   /**
-   * Applies the SDK's `enable_treeshaking` to the runtime: `APIResource` keeps its `_key` and
-   * `src/tree-shakable.ts` ships when the option is on; with it off the `_key` block is removed and
-   * `src/tree-shakable.ts` is left out, so the SDK is byte for byte what it was before the option
-   * (F21, M5c task 507).
+   * Fills the resource template, `core/resource.ts`: `APIResource` keeps its `_key` when the SDK has
+   * `enable_treeshaking` on, and with it off the block is removed, so the file is what it was before
+   * the option (F21, M5c task 507).
    *
    * @param isTreeShakable - whether `enable_treeshaking` is on.
    * @param runtimeFiles - the runtime files, renamed for the SDK.
@@ -175,21 +171,19 @@ export class ClientBaseTemplateService {
    * @throws {ClientBaseSlotException} when the resource template is not among the runtime files
    *   (`missing`, naming `resourceKey`), or its markers and its slot set differ.
    */
-  fillTreeShaking(isTreeShakable: boolean, runtimeFiles: readonly IOutputFile[]): IOutputFile[] {
+  fillResourceTemplate(
+    isTreeShakable: boolean,
+    runtimeFiles: readonly IOutputFile[],
+  ): IOutputFile[] {
     if (!runtimeFiles.some(({ path }) => path === resourceTemplatePath)) {
       throw new ClientBaseSlotException(ResourceSlot.resourceKey, ClientBaseSlotFault.missing);
     }
     const fills = [{ slot: ResourceSlot.resourceKey, code: isTreeShakable ? null : '' }];
-    return runtimeFiles
-      .filter(({ path }) => isTreeShakable || path !== treeShakableRuntimePath)
-      .map((file) =>
-        file.path === resourceTemplatePath
-          ? {
-              ...file,
-              content: this.fillTemplate(file.content, Object.values(ResourceSlot), fills),
-            }
-          : file,
-      );
+    return runtimeFiles.map((file) =>
+      file.path === resourceTemplatePath
+        ? { ...file, content: this.fillTemplate(file.content, Object.values(ResourceSlot), fills) }
+        : file,
+    );
   }
 
   /**

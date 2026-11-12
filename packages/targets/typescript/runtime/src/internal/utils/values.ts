@@ -25,6 +25,14 @@ export const isEmptyObj = (obj: object | null | undefined): boolean => {
 };
 
 /**
+ * Whether an object has a property of its own, not one it inherits, and so narrows the key to the
+ * object's own keys.
+ */
+export function hasOwn<T extends object = object>(obj: T, key: PropertyKey): key is keyof T {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+/**
  * Parses JSON text, giving `undefined` rather than throwing when the text is not JSON.
  */
 export const safeJSON = (text: string): unknown => {

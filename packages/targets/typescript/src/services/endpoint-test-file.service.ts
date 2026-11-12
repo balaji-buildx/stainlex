@@ -24,7 +24,7 @@ import {
   toCallArguments,
 } from '../constants/params-argument.constant.js';
 import { isFileSent } from '../constants/upload-writing.constant.js';
-import { renderTestFile } from '../constants/test-file-frame.constant.js';
+import { renderEndpointTestFile } from '../constants/endpoint-test-file-layout.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IEndpointTestFileParts } from '../interfaces/i-endpoint-test-file-parts.js';
@@ -100,14 +100,14 @@ export class EndpointTestFileService {
     }
     return {
       path: scope.path,
-      content: renderTestFile({
+      content: renderEndpointTestFile({
         packageName,
         className,
         isToFileImported: isFileSent(scope.methods),
         optionLines: this.buildClientOptionLines(model),
         title: scope.title,
         tests: tests.join('\n\n'),
-        treeShakableResource: scope.treeShakableResource ?? null,
+        treeShakableResource: scope.treeShakableResource,
       }),
     };
   }

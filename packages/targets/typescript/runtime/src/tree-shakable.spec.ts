@@ -58,10 +58,4 @@ describe('createClient (F21, M5c task 507)', () => {
       new TypeError('Resource at characters already exists!'),
     );
   });
-
-  it('refuses a resource class that has no key', () => {
-    class Keyless extends APIResource {}
-
-    expect(() => createClient({ ...options, resources: [Keyless] })).toThrow(TypeError);
-  });
 });

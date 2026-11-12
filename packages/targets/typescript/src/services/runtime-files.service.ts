@@ -38,6 +38,13 @@ const webSocketRuntimeDirectory = 'internal/ws/';
  */
 const oauthTokenManagerPath = 'internal/oauth.ts';
 
+/**
+ * `createClient` (F21, `enable_treeshaking`). It ships only in an SDK with the option on: every other
+ * SDK would carry it as dead code, and its `Partial<Client>` type would be a public name the
+ * reference SDK does not have.
+ */
+const treeShakableRuntimePath = 'tree-shakable.ts';
+
 /** The runtime's own unit tests. They test the runtime here and never ship. */
 const runtimeSpecSuffix = '.spec.ts';
 
@@ -71,6 +78,7 @@ export class RuntimeFilesService {
    *   (`hasWrittenWebSocketMethod`), so `core/websocket.ts` and `internal/ws/` ship too.
    * @param securitySchemes - the client's security schemes: an OAuth2 one with a token URL ships
    *   `internal/oauth.ts`.
+   * @param isTreeShakable - whether the SDK has `enable_treeshaking` on, so `tree-shakable.ts` ships.
    * @returns the files at `src/<path inside runtime/src>`, sorted by path so output order never
    *   depends on the file system (P3).
    */
@@ -78,10 +86,12 @@ export class RuntimeFilesService {
     clientClassName: string,
     shipsWebSocketRuntime: boolean,
     securitySchemes: readonly ISecuritySchemeModel[],
+    isTreeShakable = false,
   ): Promise<IOutputFile[]> {
     const isTokenManagerShipped = securitySchemes.some(isClientCredentialsScheme);
     const relativePaths = (await this.listShippedPaths(shipsWebSocketRuntime))
       .filter((path) => isTokenManagerShipped || path !== oauthTokenManagerPath)
+      .filter((path) => isTreeShakable || path !== treeShakableRuntimePath)
       .sort();
     return Promise.all(
       relativePaths.map(async (relativePath) => {
@@ -95,12 +105,13 @@ export class RuntimeFilesService {
   }
 
   /**
-   * Renames the runtime's three placeholder class names for one SDK, in a runtime file or in the
+   * Renames the runtime's placeholder class names for one SDK, in a runtime file or in the
    * client base template: the one place they are renamed.
    *
    * @param text - the runtime text.
    * @param clientClassName - the SDK's client class, for example `Acme`.
-   * @returns the text with `BaseStainlexClient`, `StainlexClient` and `StainlexError` renamed.
+   * @returns the text with `BaseStainlexClient`, `StainlexClient`, `StainlexError` and
+   *   `PartialStainlexClient` renamed.
    */
   renamePlaceholders(text: string, clientClassName: string): string {
     return runtimePlaceholders.reduce(
