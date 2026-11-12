@@ -55,6 +55,8 @@ export class DiffSideBuildService {
       startDirectory: await this.resolveStartDirectory(request, revision, join(scratchRoot, side)),
       failOn: FailOnThreshold.never,
       isTestStepSkipped: true,
+      isIntegrating: false,
+      isPushing: false,
       scratchOutputRoot: outputRoot,
     };
     const { outcome, model, suppressionRules, pathScope } =

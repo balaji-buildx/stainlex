@@ -122,7 +122,7 @@ export class IntegrationService {
    * @returns whether it is one of the section's keys, which narrows the name to them.
    */
   private isListedTarget(targets: ITargetsConfig, name: string): name is keyof ITargetsConfig {
-    return name in targets;
+    return Object.hasOwn(targets, name);
   }
 
   /**
