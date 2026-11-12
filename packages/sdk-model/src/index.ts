@@ -118,6 +118,7 @@ export type { IValueConstraintsModel } from './interfaces/i-value-constraints-mo
 export type { IUnmodelledShape } from './interfaces/i-unmodelled-shape.js';
 export type { IWebSocketMethodModel } from './interfaces/i-web-socket-method-model.js';
 export { createSdkModelModule } from './sdk-model.module.js';
+export { ExtensionScanService } from './services/extension-scan.service.js';
 export { ModelNamingService } from './services/model-naming.service.js';
 export { SdkModelBuilderService } from './services/sdk-model-builder.service.js';
 export { SdkModelDiffService } from './services/sdk-model-diff.service.js';

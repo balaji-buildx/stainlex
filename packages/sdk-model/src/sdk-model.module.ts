@@ -85,21 +85,16 @@ export function createSdkModelModule(
     endpointShapeService,
   );
   const mapping = createMethodMappingServices(openapiModule, shared, endpointShapeService);
+  const extensionScanService = createExtensionScanService(
+    configModule,
+    shared,
+    specReachabilityService,
+    extensionValueService,
+  );
   const sdkModelBuilderService = new SdkModelBuilderService({
     configKeyOrderService: new ConfigKeyOrderService(keyPathService),
     endpointAccountingService,
-    extensionScanService: new ExtensionScanService(
-      {
-        specPointerService,
-        keyOwnershipRegistryService: configModule.keyOwnershipRegistryService,
-        unhonouredKeyReportService: configModule.unhonouredKeyReportService,
-        specReachabilityService,
-        extensionValueService,
-        extensionScopeService: new ExtensionScopeService(specPointerService, extensionValueService),
-        componentUseService: new ComponentUseService(specPointerService),
-      },
-      honouredExtensions,
-    ),
+    extensionScanService,
     ...createModelParts(shared, specReachabilityService, mapping.modelReferenceService),
     modelNamingService,
     resourceTreeService: createResourceTreeService(
@@ -122,7 +117,38 @@ export function createSdkModelModule(
     testSettingsService: new TestSettingsService(keyPathService),
     targetOptionModelService: new TargetOptionModelService(),
   });
-  return { sdkModelBuilderService, modelNamingService };
+  return { sdkModelBuilderService, modelNamingService, extensionScanService };
+}
+
+/**
+ * Wires the extension scan: it reads the key-ownership registry to suggest a misspelt name and the
+ * unhonoured-key report to decide F2's severity tier, and shares the spec-pointer service.
+ *
+ * @param configModule - the config services the scan reads.
+ * @param shared - the shared services, whose spec-pointer service the scan uses.
+ * @param specReachabilityService - finds the nodes a generated target writes.
+ * @param extensionValueService - reads and checks an extension's value.
+ * @returns the scan, which the SDK-model builder runs and `stainlex migrate` lists names with.
+ */
+function createExtensionScanService(
+  configModule: IConfigModule,
+  shared: ISdkModelSharedServices,
+  specReachabilityService: SpecReachabilityService,
+  extensionValueService: ExtensionValueService,
+): ExtensionScanService {
+  const { specPointerService } = shared;
+  return new ExtensionScanService(
+    {
+      specPointerService,
+      keyOwnershipRegistryService: configModule.keyOwnershipRegistryService,
+      unhonouredKeyReportService: configModule.unhonouredKeyReportService,
+      specReachabilityService,
+      extensionValueService,
+      extensionScopeService: new ExtensionScopeService(specPointerService, extensionValueService),
+      componentUseService: new ComponentUseService(specPointerService),
+    },
+    honouredExtensions,
+  );
 }
 
 /**

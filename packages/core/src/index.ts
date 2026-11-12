@@ -42,6 +42,8 @@ export type { IDiffOutcome } from './interfaces/i-diff-outcome.js';
 export type { IDiffRequest } from './interfaces/i-diff-request.js';
 export type { IDiffTargetChanges } from './interfaces/i-diff-target-changes.js';
 export type { ICoreOptions } from './interfaces/i-core-options.js';
+export type { IMigrateOutcome } from './interfaces/i-migrate-outcome.js';
+export type { IMigrateRequest } from './interfaces/i-migrate-request.js';
 export type { IInitOutcome } from './interfaces/i-init-outcome.js';
 export type { IInitRequest } from './interfaces/i-init-request.js';
 export type { IRelativeWorkspace } from './interfaces/i-relative-workspace.js';
@@ -56,3 +58,14 @@ export { CryptoRandom } from './services/crypto.random.js';
 export { EnvService } from './services/env.service.js';
 export { SystemClock } from './services/system.clock.js';
 export { ToolchainService } from './services/toolchain.service.js';
+// `migrate`'s outcome carries these, so its callers need not import migrate.
+export { MigrationKeyStatus } from '@stainlex/migrate';
+export type {
+  IClassifiedKey,
+  IMigrationFinding,
+  IMigrationInputs,
+  IMigrationReport,
+  IMigrationResult,
+  IMigrationStatusCount,
+  IMigrationSummary,
+} from '@stainlex/migrate';

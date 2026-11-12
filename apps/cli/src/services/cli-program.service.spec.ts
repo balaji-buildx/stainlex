@@ -23,6 +23,7 @@ import {
 import { Ajv, type SchemaObject } from 'ajv';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 
+import { laterPhaseCommands } from '../constants/later-phase-commands.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { cliResultSchema } from '../schemas/cli-result.schema.js';
 import { resultSchema } from '../schemas/result.schema.js';
@@ -316,7 +317,7 @@ describe('CliProgramService', () => {
     const members = printed.anyOf as SchemaObject[];
 
     expect(printed.$schema).toBe('http://json-schema.org/draft-07/schema#');
-    expect(members).toHaveLength(3);
+    expect(members).toHaveLength(4);
     for (const member of members) {
       expect(member).not.toHaveProperty('$schema');
       expect(member).not.toHaveProperty('title');
@@ -664,4 +665,10 @@ describe('CliProgramService', () => {
       expect(hostProcess.listenerCount('SIGINT') + hostProcess.listenerCount('SIGTERM')).toBe(0);
     },
   );
+});
+
+describe('the migrate command', () => {
+  it('no longer lists migrate as a later-phase command', () => {
+    expect(laterPhaseCommands.map(({ name }) => name)).not.toContain('migrate');
+  });
 });

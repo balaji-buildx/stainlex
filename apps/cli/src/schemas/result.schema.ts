@@ -3,6 +3,7 @@ import type { SchemaObject } from 'ajv';
 import { cliResultSchema } from './cli-result.schema.js';
 import { conformanceResultSchema } from './conformance-result.schema.js';
 import { diffResultSchema } from './diff-result.schema.js';
+import { migrateResultSchema } from './migrate-result.schema.js';
 
 /**
  * What `stainlex schema --result` prints: every `--format json` result a command prints, as one
@@ -24,7 +25,7 @@ import { diffResultSchema } from './diff-result.schema.js';
 export const resultSchema: SchemaObject = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'stainlex --format json results',
-  anyOf: [cliResultSchema, conformanceResultSchema, diffResultSchema].map(
+  anyOf: [cliResultSchema, conformanceResultSchema, diffResultSchema, migrateResultSchema].map(
     ({ $schema: _rootOnlySchema, title: _memberTitle, ...member }) => member,
   ),
 };

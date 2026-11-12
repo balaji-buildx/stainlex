@@ -17,6 +17,7 @@ import type { IWorkspaceInitCommandOptions } from '../interfaces/i-workspace-ini
 import { resultSchema } from '../schemas/result.schema.js';
 import { DiffCommandService } from './diff-command.service.js';
 import { BuildCommandRegistrationService } from './build-command-registration.service.js';
+import { MigrateCommandService } from './migrate-command.service.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
 
@@ -100,20 +101,28 @@ export class CommandRegistrationService {
       .requiredOption('--transformed', 'print the spec after openapi.transforms')
       .action((_options, command: Command) => this.runSpecTransform(commandRun, command));
     this.addInitCommand(program, commandRun);
-    this.addDiffCommand(program, commandRun);
+    this.addServiceCommands(program, commandRun);
     this.addConformanceCommand(program, commandRun);
     this.addWorkspaceCommands(program, commandRun);
     this.addLaterPhaseCommands(program);
   }
 
   /**
-   * Adds `diff` (F41, F42), which `DiffCommandService` registers.
+   * Adds `diff` (F41, F42) and `migrate` (F46, F42), which `DiffCommandService` and
+   * `MigrateCommandService` register.
    */
-  private addDiffCommand(program: Command, commandRun: ICommandRun): void {
+  private addServiceCommands(program: Command, commandRun: ICommandRun): void {
+    const toBuildRequest = (globals: ICliOptions): IBuildRequest =>
+      this.toBuildRequest(globals, commandRun.startDirectory);
     new DiffCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
       program,
       commandRun,
-      (globals) => this.toBuildRequest(globals, commandRun.startDirectory),
+      toBuildRequest,
+    );
+    new MigrateCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
+      program,
+      commandRun,
+      toBuildRequest,
     );
   }
 

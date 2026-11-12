@@ -267,6 +267,7 @@ describe('stainlex lint --watch', () => {
       fixLint: unused,
       runConformance: unused,
       diff: unused,
+      migrate: unused,
       watchLint: async (_request, onOutcome, onFault, signal): Promise<void> => {
         watchCalls.push(signal);
         fixFlags.push(false);

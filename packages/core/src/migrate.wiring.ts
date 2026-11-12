@@ -1,0 +1,32 @@
+import type { ExtensionScanService } from '@stainlex/sdk-model';
+import { createMigrateModule } from '@stainlex/migrate';
+
+import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
+import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
+import type { BuildService } from './services/build.service.js';
+import { MigrateCommandService } from './services/migrate-command.service.js';
+
+/**
+ * Binds `migrate` to `MigrateCommandService`, over the migrate module and the build's source
+ * stages.
+ *
+ * @param pipelineParts - the shared config, openapi and diagnostics modules and path service.
+ * @param buildService - runs the source stages the report's findings come from.
+ * @param extensionScanService - lists the extensions a spec uses.
+ * @returns the pipeline method.
+ */
+export function createMigrateMethod(
+  pipelineParts: IPipelineParts,
+  buildService: BuildService,
+  extensionScanService: ExtensionScanService,
+): Pick<IStainlexCore, 'migrate'> {
+  const migrateCommandService = new MigrateCommandService({
+    buildService,
+    migrateModule: createMigrateModule(pipelineParts.configModule),
+    openapiModule: pipelineParts.openapiModule,
+    diagnosticsModule: pipelineParts.diagnosticsModule,
+    extensionScanService,
+    workspaceRelativePathService: pipelineParts.workspaceRelativePathService,
+  });
+  return { migrate: (request) => migrateCommandService.migrate(request) };
+}

@@ -7,6 +7,7 @@ import type { IBuildRun } from '../interfaces/i-build-run.js';
 import type { IBuildParts } from '../interfaces/i-build-parts.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IBuildWithRunState } from '../interfaces/i-build-with-run-state.js';
+import type { IInspectedSources } from '../interfaces/i-inspected-sources.js';
 import type { ILintWithInputs } from '../interfaces/i-lint-with-inputs.js';
 import type { ISpecOutcome } from '../interfaces/i-spec-outcome.js';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
@@ -123,6 +124,40 @@ export class BuildService {
           run,
         );
         return { diagnostics, document: null, isFailing };
+      }
+      if (error instanceof DomainException) {
+        this.parts.workspaceRelativePathService.applyRelativePaths(error, run.pathScope);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Runs the stages up to and including loading the spec and returns what they found, for a command
+   * that reads the inputs without building (F46 `migrate`).
+   *
+   * @param request - the run's inputs; its `failOn` is not read.
+   * @returns the validated inputs, or `null` when they are invalid, with the findings and path scope.
+   * @throws DomainException for a deliberate failure, such as a missing spec.
+   * @remarks
+   * As for `transformSpec`, no ignore rule is reported as stale, since the checks a rule is about
+   * did not all run.
+   */
+  async inspectSources(request: IBuildRequest): Promise<IInspectedSources> {
+    const run = this.createRun(request, BuildStage.loadSpec);
+    try {
+      const sources = await this.parts.buildSourceService.loadSources(request, run);
+      const { diagnostics } = this.parts.buildOutcomeService.toOutcome(
+        request,
+        run,
+        noTargetsOutcome,
+        false,
+      );
+      return { sources, diagnostics, pathScope: run.pathScope };
+    } catch (error) {
+      if (error instanceof PipelineStoppedException) {
+        const { diagnostics } = this.parts.buildOutcomeService.toStoppedOutcome(error, run);
+        return { sources: null, diagnostics, pathScope: run.pathScope };
       }
       if (error instanceof DomainException) {
         this.parts.workspaceRelativePathService.applyRelativePaths(error, run.pathScope);

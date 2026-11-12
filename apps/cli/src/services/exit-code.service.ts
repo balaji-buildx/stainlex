@@ -1,4 +1,9 @@
-import type { IBuildOutcome, IConformanceReport, IDiffOutcome } from '@stainlex/core';
+import type {
+  IBuildOutcome,
+  IConformanceReport,
+  IDiffOutcome,
+  IMigrateOutcome,
+} from '@stainlex/core';
 import { DomainException } from '@stainlex/diagnostics';
 import { CommanderError } from 'commander';
 
@@ -44,6 +49,18 @@ export class ExitCodeService {
    *   through {@link resolveErrorExitCode}.
    */
   resolveDiffExitCode(outcome: IDiffOutcome): ExitCode {
+    return outcome.isFailing ? ExitCode.failed : ExitCode.success;
+  }
+
+  /**
+   * The exit code of a `stainlex migrate` run that finished (F46).
+   *
+   * @param outcome - the run's outcome.
+   * @returns `1` on any unsuppressed Error or Fatal, or when no config or spec could be read (the
+   *   outcome's `isFailing`), else `0`: a Warning or a Note does not fail the command. A missing
+   *   spec throws instead, and exits through {@link resolveErrorExitCode}.
+   */
+  resolveMigrateExitCode(outcome: IMigrateOutcome): ExitCode {
     return outcome.isFailing ? ExitCode.failed : ExitCode.success;
   }
 

@@ -19,6 +19,7 @@ import { createInitMethod } from './init.wiring.js';
 import { createBuildPipeline, createConformanceBuildServices } from './build-pipeline.wiring.js';
 import { createTargetModules } from './target-build.wiring.js';
 import { createDiffMethod } from './diff.wiring.js';
+import { createMigrateMethod } from './migrate.wiring.js';
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 import { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
 import { watchDebounceMs } from './constants/watch-debounce.constant.js';
@@ -72,10 +73,8 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   const diagnosticsModule = createDiagnosticsModule();
   const configModule = createConfigModule(yamlSourceService);
   const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-  const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
-    openapiModule,
-    configModule,
-  );
+  const sdkModelModule = createSdkModelModule(openapiModule, configModule);
+  const { sdkModelBuilderService, modelNamingService } = sdkModelModule;
   const { writers, shippedWriters, drivers } = createTargetModules(modelNamingService);
   const writerKitModule = createWriterKitModule(writers, options.random);
   const version = readGeneratorVersion();
@@ -122,6 +121,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       directories: options.conformanceDirectories ?? defaultConformanceDirectories,
     }),
     ...createDiffMethod({ buildService, childProcessService, checkCommandRunnerService, writers }),
+    ...createMigrateMethod(pipelineParts, buildService, sdkModelModule.extensionScanService),
     ...createProcessControls(childProcessService),
   };
 }

@@ -9,6 +9,8 @@ import type { IInitOutcome } from './i-init-outcome.js';
 import type { IInitRequest } from './i-init-request.js';
 import type { IDiffOutcome } from './i-diff-outcome.js';
 import type { IDiffRequest } from './i-diff-request.js';
+import type { IMigrateOutcome } from './i-migrate-outcome.js';
+import type { IMigrateRequest } from './i-migrate-request.js';
 import type { IRelativeWorkspace } from './i-relative-workspace.js';
 import type { ISpecOutcome } from './i-spec-outcome.js';
 import type { IWorkspaceStatus } from './i-workspace-status.js';
@@ -158,6 +160,16 @@ export interface IStainlexCore {
    * @throws DomainException for a deliberate failure, such as a missing spec or an unknown revision.
    */
   diff(request: IDiffRequest): Promise<IDiffOutcome>;
+
+  /**
+   * Reads the config and the spec, classifies every key and extension, and reports how each is
+   * handled, changing no file (F46 `stainlex migrate`).
+   *
+   * @param request - the run's inputs.
+   * @returns the report, its Markdown and whether the run failed: any unsuppressed Error or Fatal.
+   * @throws DomainException for a deliberate failure, such as a missing spec.
+   */
+  migrate(request: IMigrateRequest): Promise<IMigrateOutcome>;
 
   /**
    * Kills every child process the pipeline is running, with its whole process tree, and refuses to
