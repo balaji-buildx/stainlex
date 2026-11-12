@@ -1,0 +1,51 @@
+import type { IReviewComment } from '../interfaces/i-review-comment.js';
+import type { IReviewRequest } from '../interfaces/i-review-request.js';
+import type { IReviewRequestDraft } from '../interfaces/i-review-request-draft.js';
+
+/**
+ * The part of a forge that holds review requests (pull and merge requests) and their one marked
+ * comment (F37, F40).
+ *
+ * @remarks
+ * Implemented by `LocalGitHost` for a laptop with no forge, by the GitHub adapter, and by the
+ * scripted GitHub fake's client side. No method moves, forces or deletes a branch: the branches are
+ * the caller's, and a host only talks about them.
+ */
+export interface IReviewRequestHost {
+  /**
+   * Finds the open review request from one branch into another.
+   *
+   * @param head - the branch the request brings in.
+   * @param base - the branch the request merges into.
+   * @returns the open request, or `null` when there is none.
+   */
+  findReviewRequest(head: string, base: string): Promise<IReviewRequest | null>;
+
+  /**
+   * Opens a review request.
+   *
+   * @param request - the request to open.
+   * @returns the request as the host now holds it.
+   */
+  openReviewRequest(request: IReviewRequestDraft): Promise<IReviewRequest>;
+
+  /**
+   * Replaces an open request's title and body; its branches do not change.
+   *
+   * @param id - the request's identifier, as `openReviewRequest` returned it.
+   * @param draft - the new title and body (its branches are ignored).
+   * @returns the request after the update.
+   */
+  updateReviewRequest(id: string, draft: IReviewRequestDraft): Promise<IReviewRequest>;
+
+  /**
+   * Creates the comment a marker names, or replaces its body in place, so a request holds one
+   * comment per marker however often this is called.
+   *
+   * @param id - the request's identifier.
+   * @param marker - the text that names the comment across calls.
+   * @param body - the comment's body.
+   * @returns the comment as the host now holds it.
+   */
+  upsertComment(id: string, marker: string, body: string): Promise<IReviewComment>;
+}

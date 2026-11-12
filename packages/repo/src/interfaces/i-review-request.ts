@@ -1,0 +1,11 @@
+import type { IReviewRequestDraft } from './i-review-request-draft.js';
+
+/**
+ * A review request as a host holds it: the draft that opened it, plus the host's handle for it.
+ */
+export interface IReviewRequest extends IReviewRequestDraft {
+  /** The host's identifier for the request, stable for the request's life. */
+  readonly id: string;
+  /** Where a person opens the request, or `null` when the host has no web page (a local host). */
+  readonly url: string | null;
+}

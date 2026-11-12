@@ -52,6 +52,7 @@ Placement follows from the filename. `tools/check-file-placement.mjs` enforces i
 | `*.file-system.ts` | `services/` | an `IFileSystem` adapter, e.g. `node.file-system.ts` |
 | `*.remote-document-fetcher.ts` | `services/` | an `IRemoteDocumentFetcher` adapter, e.g. `node.remote-document-fetcher.ts`: the one networked path, behind `--allow-remote-refs` (D35) |
 | `*.file-watcher.ts` | `services/` | an `IFileWatcher` adapter, e.g. `node.file-watcher.ts`: the file-change events behind `lint --watch` |
+| `*.git-host.ts` | `services/` | an `IGitHost` adapter, e.g. `local.git-host.ts`: the forge for a laptop with no forge, M6b |
 | `*.spec-support.ts` | `services/` | a helper shared by several specs, e.g. `acme-fixture.spec-support.ts` |
 | `*.port.ts` | `ports/` | adapter interfaces. The file name is the interface minus `I`, kebab-cased: `ITargetWriter` → `target-writer.port.ts` |
 | `i-*.ts` | `interfaces/` | `I`-prefixed interfaces |

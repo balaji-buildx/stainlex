@@ -5,6 +5,7 @@ export { IntegrationBaseNotFoundException } from './exceptions/integration-base-
 export { GitCommandFailedException } from './exceptions/git-command-failed.exception.js';
 export { PushRejectedException } from './exceptions/push-rejected.exception.js';
 export { RevisionNotFoundException } from './exceptions/revision-not-found.exception.js';
+export { ReviewRequestNotFoundException } from './exceptions/review-request-not-found.exception.js';
 export type { ICherryPickOutcome } from './interfaces/i-cherry-pick-outcome.js';
 export type { ICustomCodeInvariantOutcome } from './interfaces/i-custom-code-invariant-outcome.js';
 export type { ICustomCodeInvariantRequest } from './interfaces/i-custom-code-invariant-request.js';
@@ -12,10 +13,20 @@ export type { IGeneratedCommitRequest } from './interfaces/i-generated-commit-re
 export type { IGitCommitMessage } from './interfaces/i-git-commit-message.js';
 export type { IGitTrailer } from './interfaces/i-git-trailer.js';
 export type { IProductionCloneRequest } from './interfaces/i-production-clone-request.js';
+export type { IRelease } from './interfaces/i-release.js';
+export type { IReleaseAsset } from './interfaces/i-release-asset.js';
+export type { IReleaseDraft } from './interfaces/i-release-draft.js';
+export type { IReviewComment } from './interfaces/i-review-comment.js';
+export type { IReviewRequest } from './interfaces/i-review-request.js';
+export type { IReviewRequestDraft } from './interfaces/i-review-request-draft.js';
+export type { IGitHost } from './ports/git-host.port.js';
+export type { IReleaseHost } from './ports/release-host.port.js';
+export type { IReviewRequestHost } from './ports/review-request-host.port.js';
 export { CustomCodeInvariantService } from './services/custom-code-invariant.service.js';
 export { GitRepositoryService } from './services/git-repository.service.js';
 export { GeneratedBranchService } from './services/generated-branch.service.js';
 export { GeneratedCommitService } from './services/generated-commit.service.js';
+export { LocalGitHost } from './services/local.git-host.js';
 export { MergeChainService } from './services/merge-chain.service.js';
 
 export { ProductionCloneService } from './services/production-clone.service.js';
