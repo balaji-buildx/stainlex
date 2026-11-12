@@ -109,6 +109,8 @@ function requestFor(directory: string): IInitRequest {
     allowRemoteRefs: false,
     failOn: FailOnThreshold.error,
     isTestStepSkipped: false,
+    isIntegrating: false,
+    isPushing: false,
     org: null,
   };
 }
