@@ -29,6 +29,7 @@ export function createAcmeBuildRequest(startDirectory: string = acmeDirectory): 
     isTestStepSkipped: true,
     isIntegrating: false,
     isPushing: false,
+    isResuming: false,
   };
 }
 

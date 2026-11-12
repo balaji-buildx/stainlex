@@ -79,6 +79,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
       isTestStepSkipped: false,
       isIntegrating: false,
       isPushing: false,
+      isResuming: false,
     };
   }
 

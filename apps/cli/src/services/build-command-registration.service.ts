@@ -12,7 +12,7 @@ import type { PipelineRunner } from '../interfaces/pipeline-runner.js';
  */
 export class BuildCommandRegistrationService {
   /**
-   * Adds `build [--skip-tests] [--integrate [--push]]`.
+   * Adds `build [--skip-tests] [--integrate [--push] [--resume]]`.
    *
    * @param program - the program the command joins.
    * @param commandRun - the run whose pipeline the command calls.
@@ -40,7 +40,7 @@ export class BuildCommandRegistrationService {
       )
       .option(
         '--resume',
-        'with --integrate, resume after a conflict pull request merges (not available yet)',
+        'with --integrate, resume after the conflict review merges, and fail while it is still open (the next build resumes too)',
         false,
       )
       .action((options: IBuildCommandOptions, command: Command) => {
@@ -51,6 +51,7 @@ export class BuildCommandRegistrationService {
             isTestStepSkipped: options.skipTests,
             isIntegrating: options.integrate,
             isPushing: options.push,
+            isResuming: options.resume,
           }),
         );
       });
@@ -58,8 +59,7 @@ export class BuildCommandRegistrationService {
 
   /**
    * Refuses `build` flags that make no sense together, before anything runs (stainlex's own rules,
-   * UNCONFIRMED): `--push` and `--resume` belong to `--integrate`, and `--resume` waits for the
-   * conflict pull request (M6 task 564).
+   * UNCONFIRMED): `--push` and `--resume` belong to `--integrate`.
    *
    * @throws CommanderError, a usage error (exit `2`).
    */
@@ -68,12 +68,6 @@ export class BuildCommandRegistrationService {
       command.error('error: --push and --resume need --integrate.', {
         exitCode: ExitCode.usage,
         code: 'stainlex.integrateFlag',
-      });
-    }
-    if (options.resume) {
-      command.error('error: --resume lands with the conflict pull request (F37, M6 task 564).', {
-        exitCode: ExitCode.usage,
-        code: 'stainlex.resumeNotYetAvailable',
       });
     }
   }

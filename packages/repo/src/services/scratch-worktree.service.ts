@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
 import type { IBranchReset } from '../interfaces/i-branch-reset.js';
+import type { IBranchUpdate } from '../interfaces/i-branch-update.js';
 import type { IScratchWorktree } from '../interfaces/i-scratch-worktree.js';
 import type { GitCommandService } from './git-command.service.js';
 
@@ -85,18 +86,32 @@ export class ScratchWorktreeService {
    * @returns once every branch points at its target.
    * @throws GitCommandFailedException when a branch is checked out, or has moved: none is reset.
    */
-  async resetBranches(repositoryPath: string, resets: readonly IBranchReset[]): Promise<void> {
-    for (const { branch } of resets) {
+  resetBranches(repositoryPath: string, resets: readonly IBranchReset[]): Promise<void> {
+    return this.updateBranches(repositoryPath, resets);
+  }
+
+  /**
+   * Creates, moves and deletes local branches in one `update-ref --stdin` transaction, each
+   * compare-and-swapped from its expected tip (a create only when the branch does not exist), so
+   * either every update happens or none does. Nothing is forced, and the user's hooks are
+   * suppressed (ON-35).
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param updates - each branch, the tip it must be at (`null`: must not exist), and its new tip
+   *   (`null`: deleted).
+   * @returns once every update is made.
+   * @throws GitCommandFailedException when a branch is checked out, exists or has moved: nothing
+   *   changes.
+   */
+  async updateBranches(repositoryPath: string, updates: readonly IBranchUpdate[]): Promise<void> {
+    for (const { branch } of updates) {
       await this.assertBranchNotCheckedOut(repositoryPath, `refs/heads/${branch}`);
     }
     const scratchRoot = await mkdtemp(join(tmpdir(), 'stainlex-git-reset-'));
     try {
       const hooksOff = await this.createHooksOffEnvironment(scratchRoot);
-      const updates = resets.map(
-        ({ branch, expectedTip, target }) =>
-          `update refs/heads/${branch} ${target} ${expectedTip}\n`,
-      );
-      const input = ['start\n', ...updates, 'prepare\n', 'commit\n'].join('');
+      const lines = updates.map((update) => this.toTransactionLine(update));
+      const input = ['start\n', ...lines, 'prepare\n', 'commit\n'].join('');
       const gitArguments = ['update-ref', '--stdin'];
       const outcome = await this.commands.runGit(repositoryPath, gitArguments, hooksOff, input);
       this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
@@ -140,6 +155,22 @@ export class ScratchWorktreeService {
         `${branchRef} is checked out in a working tree, and moving it would desync that checkout`,
       );
     }
+  }
+
+  /**
+   * Writes one branch update as an `update-ref --stdin` command.
+   *
+   * @param update - the branch, its expected tip and its target.
+   * @returns `create`, `delete` or `update`, each with the values that make it compare-and-swap.
+   */
+  private toTransactionLine({ branch, expectedTip, target }: IBranchUpdate): string {
+    const ref = `refs/heads/${branch}`;
+    if (target === null) {
+      return expectedTip === null ? `delete ${ref}\n` : `delete ${ref} ${expectedTip}\n`;
+    }
+    return expectedTip === null
+      ? `create ${ref} ${target}\n`
+      : `update ${ref} ${target} ${expectedTip}\n`;
   }
 
   /**

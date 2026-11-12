@@ -107,6 +107,8 @@ function request(
     integratedBranch: 'next',
     previousGenerated,
     previousIntegrated,
+    newGenerated: tip('generated'),
+    generatedResetTarget: previousGenerated,
     releaseManagedPaths: [],
     resolvedPaths: [],
     ...overrides,

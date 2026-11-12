@@ -1,0 +1,310 @@
+import type { DiagnosticCollector } from '@stainlex/diagnostics';
+
+import {
+  defaultReleaseBranch,
+  generatedConflictBranch,
+  integratedConflictBranch,
+  nextBranch,
+} from '../constants/conflict-review.constant.js';
+import { generatedBranch, productionRemote } from '../constants/generated-commit.constant.js';
+import { ConflictReviewNotResumableException } from '../exceptions/conflict-review-not-resumable.exception.js';
+import { IntegrateRepoInvalidException } from '../exceptions/integrate-repo-invalid.exception.js';
+import type { IConflictReviewState } from '../interfaces/i-conflict-review-state.js';
+import type { IIntegrationBaseline } from '../interfaces/i-integration-baseline.js';
+import type { IIntegrationChainParts } from '../interfaces/i-integration-chain-parts.js';
+import type { IIntegrationChainRequest } from '../interfaces/i-integration-chain-request.js';
+import type { IIntegrationConflict } from '../interfaces/i-integration-conflict.js';
+import type { IProductionCloneRequest } from '../interfaces/i-production-clone-request.js';
+
+/**
+ * Carries a clone's queued generated commits onto its integrated branch after `build --integrate`
+ * commits onto `generated` (F37 merge chain; M6 design §3.2.3–4, §3.2.6): pause, resume, cherry-pick
+ * the queue in order, check the custom-code invariant, open a conflict review, push.
+ *
+ * @remarks
+ * Read from the repository alone, so no CI memory is needed:
+ * - an unmerged conflict review pauses integration: the build reaches `generated` only and raises
+ *   `Repo/IntegrationPaused` (under `--resume`, it fails instead);
+ * - a merged one resumes: the integrated branch fast-forwards to it, and both conflict branches are
+ *   deleted once the invariant holds;
+ * - the queue is then cherry-picked in order; the first conflict stops it and opens a review. The AST
+ *   merge (tasks 560–563, held by ON-36) is not wired yet, so every conflict goes to review;
+ * - the invariant compares the custom code before and after the whole run. On a Fatal both local
+ *   branches are reset, no review is opened, and nothing is pushed.
+ *
+ * Stainlex-own, UNCONFIRMED against Stainless: the integrated branch is `next` when the clone or
+ * `origin` has one, else the release branch (`production_repo`'s `#branch`, else `main`); a review
+ * still open under `--resume` fails the run.
+ */
+export class IntegrationChainService {
+  /**
+   * @param parts - git, the branches, the merge chain, the invariant and the conflict review.
+   */
+  constructor(private readonly parts: IIntegrationChainParts) {}
+
+  /**
+   * Finds the clone's integrated branch before anything is built, creating the local branch from
+   * `origin`'s copy when only that exists.
+   *
+   * @param clone - the target, its clone and its `production_repo`.
+   * @returns the integrated branch's name.
+   * @throws IntegrateRepoInvalidException when neither `next` nor the release branch exists, or the
+   *   one found is checked out: moving it would desync that checkout.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  async prepareIntegratedBranch(clone: IProductionCloneRequest): Promise<string> {
+    const { target, outputPath, productionRepo } = clone;
+    const [, releaseBranch = defaultReleaseBranch] = (productionRepo ?? '').split('#');
+    const branches = this.parts.generatedBranchService;
+    for (const branch of [nextBranch, releaseBranch]) {
+      if (!(await branches.ensureLocalBranch(outputPath, branch, productionRemote))) {
+        continue;
+      }
+      if (await branches.isBranchCheckedOut(outputPath, branch)) {
+        throw new IntegrateRepoInvalidException(
+          target,
+          outputPath,
+          `its integrated branch '${branch}' is checked out, and integrating onto it would desync that checkout`,
+        );
+      }
+      return branch;
+    }
+    throw new IntegrateRepoInvalidException(
+      target,
+      outputPath,
+      `it has neither a '${nextBranch}' nor a '${releaseBranch}' branch to integrate onto`,
+    );
+  }
+
+  /**
+   * Runs the merge chain for one clone, after its build was committed onto `generated`.
+   *
+   * @param request - the clone, its target and integrated branch, what was committed, and the flags.
+   * @param collector - receives `Repo/IntegrationPaused`, `Repo/ConflictPrOpened` and
+   *   `Repo/CustomCodeChanged`.
+   * @returns once the branches are integrated and, under `--push`, pushed; or once a pause or a
+   *   failed invariant left them local.
+   * @throws ConflictReviewNotResumableException under `--resume` with the review unmerged, or when
+   *   the integrated branch cannot fast-forward to the merged review.
+   * @throws IntegrationBaseNotFoundException when the integrated and generated branches share no
+   *   history (ON-37).
+   * @throws PushRejectedException when the remote rejects every push attempt.
+   * @throws GitCommandFailedException when git cannot run, or a branch is checked out or moved.
+   */
+  async integrate(
+    request: IIntegrationChainRequest,
+    collector: DiagnosticCollector,
+  ): Promise<void> {
+    const { repositoryPath, integratedBranch } = request;
+    const review = await this.parts.conflictReview.readState(repositoryPath);
+    const mergedTip = review?.mergedTip ?? null;
+    if (review !== null && mergedTip === null) {
+      await this.pause(request, collector);
+      return;
+    }
+    const before = await this.captureStateAndResume(request, review, mergedTip);
+    const conflict = await this.pickQueue(repositoryPath, integratedBranch);
+    if (!(await this.checkCustomCode(request, before, collector))) {
+      return;
+    }
+    await this.publish(request, review, conflict, collector);
+  }
+
+  /**
+   * Leaves the build on `generated` while the review is open.
+   *
+   * @param request - the clone and the flags.
+   * @param collector - receives `Repo/IntegrationPaused`.
+   * @throws ConflictReviewNotResumableException under `--resume`.
+   */
+  private async pause(
+    request: IIntegrationChainRequest,
+    collector: DiagnosticCollector,
+  ): Promise<void> {
+    if (request.isResuming) {
+      throw new ConflictReviewNotResumableException(
+        request.repositoryPath,
+        `the review from '${generatedConflictBranch}' into '${integratedConflictBranch}' is not merged yet`,
+      );
+    }
+    this.parts.conflictReview.reportPaused(request, collector);
+    if (request.isPushing) {
+      await this.parts.git.pushFastForward(request.repositoryPath, productionRemote, [
+        generatedBranch,
+      ]);
+    }
+  }
+
+  /**
+   * Records what the integrated branch carries before this run, then resumes from a merged review.
+   *
+   * @param request - the clone and its integrated branch.
+   * @param review - the conflict review, or `null` when there is none.
+   * @param mergedTip - the merged review's tip, or `null` when there is nothing to resume.
+   * @returns the integrated tip and the generated commit it carried before the run, and the paths
+   *   the human resolved (empty unless this run resumed).
+   */
+  private async captureStateAndResume(
+    request: IIntegrationChainRequest,
+    review: IConflictReviewState | null,
+    mergedTip: string | null,
+  ): Promise<IIntegrationBaseline> {
+    const { repositoryPath, integratedBranch } = request;
+    const integratedRef = `refs/heads/${integratedBranch}`;
+    const previousIntegrated = await this.parts.git.resolveRevision(repositoryPath, integratedRef);
+    const previousGenerated = await this.parts.mergeChain.findQueueBase(
+      repositoryPath,
+      integratedBranch,
+      generatedBranch,
+    );
+    if (review === null || mergedTip === null) {
+      return { previousGenerated, previousIntegrated, resolvedPaths: [] };
+    }
+    await this.assertReviewNotCheckedOut(repositoryPath, review);
+    const resolvedPaths = await this.parts.conflictReview.resume(
+      repositoryPath,
+      integratedBranch,
+      review,
+      mergedTip,
+    );
+    return { previousGenerated, previousIntegrated, resolvedPaths };
+  }
+
+  /**
+   * Refuses to resume while a conflict branch is checked out, before anything moves: the resume
+   * deletes both, which would leave that checkout on a deleted branch.
+   *
+   * @param repositoryPath - the clone's working directory.
+   * @param review - the merged review, with its local branches.
+   * @throws ConflictReviewNotResumableException when one is checked out.
+   */
+  private async assertReviewNotCheckedOut(
+    repositoryPath: string,
+    review: IConflictReviewState,
+  ): Promise<void> {
+    for (const { branch } of review.localBranches) {
+      if (await this.parts.generatedBranchService.isBranchCheckedOut(repositoryPath, branch)) {
+        throw new ConflictReviewNotResumableException(
+          repositoryPath,
+          `'${branch}' is checked out; switch away from it (for example 'git switch --detach') first`,
+        );
+      }
+    }
+  }
+
+  /**
+   * Cherry-picks the queue onto the integrated branch in order, stopping at the first conflict.
+   *
+   * @param repositoryPath - the clone's working directory.
+   * @param integratedBranch - the integrated branch, by name.
+   * @returns the conflict that stopped the queue, or `null` when every commit landed.
+   */
+  private async pickQueue(
+    repositoryPath: string,
+    integratedBranch: string,
+  ): Promise<IIntegrationConflict | null> {
+    const { mergeChain } = this.parts;
+    const queue = await mergeChain.listQueue(repositoryPath, integratedBranch, generatedBranch);
+    let carried = await mergeChain.findQueueBase(repositoryPath, integratedBranch, generatedBranch);
+    for (const commit of queue) {
+      const outcome = await mergeChain.integrate(repositoryPath, integratedBranch, commit);
+      if (outcome.commit === null) {
+        return {
+          previousGenerated: carried,
+          conflictingCommit: commit,
+          conflictingPaths: outcome.conflictingPaths,
+        };
+      }
+      carried = commit;
+    }
+    return null;
+  }
+
+  /**
+   * Runs the custom-code invariant over the whole run, when the integrated branch moved.
+   *
+   * @param request - the clone and what this build committed.
+   * @param before - the generated commit and tip the integrated branch had, and the resolved paths.
+   * @param collector - receives `Repo/CustomCodeChanged`.
+   * @returns whether the custom code held; when not, both branches were reset.
+   */
+  private async checkCustomCode(
+    request: IIntegrationChainRequest,
+    before: IIntegrationBaseline,
+    collector: DiagnosticCollector,
+  ): Promise<boolean> {
+    const { repositoryPath, integratedBranch, committedGenerated } = request;
+    const { git, branches, mergeChain } = this.parts;
+    const integratedRef = `refs/heads/${integratedBranch}`;
+    if ((await git.resolveRevision(repositoryPath, integratedRef)) === before.previousIntegrated) {
+      return true;
+    }
+    const generatedTip = await git.resolveRevision(repositoryPath, `refs/heads/${generatedBranch}`);
+    const generatedBefore =
+      committedGenerated === null
+        ? null
+        : await branches.findTip(repositoryPath, `${committedGenerated}^`);
+    const outcome = await this.parts.invariant.check(
+      {
+        ...before,
+        repositoryPath,
+        generatedBranch,
+        integratedBranch,
+        newGenerated: await mergeChain.findQueueBase(
+          repositoryPath,
+          integratedBranch,
+          generatedBranch,
+        ),
+        generatedResetTarget: generatedBefore ?? generatedTip,
+        // The configured `extra-files` join here with the release-please config (task 572).
+        releaseManagedPaths: [],
+      },
+      collector,
+    );
+    return outcome.isHeld;
+  }
+
+  /**
+   * Closes a resumed review, opens a new one for a conflict, and pushes under `--push`: the
+   * branches that moved first, then the old review's deletion, then the new review's branches, so a
+   * failed push never leaves `origin` without both the review and its resolution.
+   *
+   * @param request - the clone, its target and the flags.
+   * @param review - the review this run resumed from, or `null`.
+   * @param conflict - the conflict that stopped the queue, or `null`.
+   * @param collector - receives `Repo/ConflictPrOpened`.
+   */
+  private async publish(
+    request: IIntegrationChainRequest,
+    review: IConflictReviewState | null,
+    conflict: IIntegrationConflict | null,
+    collector: DiagnosticCollector,
+  ): Promise<void> {
+    const { repositoryPath, integratedBranch, isPushing } = request;
+    const { git, conflictReview } = this.parts;
+    if (review !== null) {
+      await conflictReview.closeLocally(repositoryPath, review);
+    }
+    if (conflict !== null) {
+      await conflictReview.open(repositoryPath, integratedBranch, conflict);
+    }
+    if (isPushing) {
+      await git.pushFastForward(repositoryPath, productionRemote, [
+        generatedBranch,
+        integratedBranch,
+      ]);
+      if (review !== null) {
+        await conflictReview.closeOnRemote(repositoryPath, review);
+      }
+      if (conflict !== null) {
+        await git.pushFastForward(repositoryPath, productionRemote, [
+          integratedConflictBranch,
+          generatedConflictBranch,
+        ]);
+      }
+    }
+    if (conflict !== null) {
+      await conflictReview.requestReview(request, conflict, collector);
+    }
+  }
+}

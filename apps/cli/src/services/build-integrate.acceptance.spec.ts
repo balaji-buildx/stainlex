@@ -107,12 +107,16 @@ describe('stainlex build --integrate', () => {
     clone = join(workspace, 'out', 'typescript');
     mkdirSync(clone, { recursive: true });
     git(clone, ['init', '--quiet', '--initial-branch=main']);
+    writeFileSync(join(clone, 'README.md'), '# acme\n');
+    git(clone, ['add', '--all']);
+    git(clone, ['commit', '--quiet', '-m', 'first']);
+    git(clone, ['branch', 'generated']);
     writeFileSync(join(clone, 'custom.ts'), 'export const custom = 1;\n');
     git(clone, ['add', '--all']);
     git(clone, ['commit', '--quiet', '-m', 'custom code']);
+    git(clone, ['branch', 'next']);
     git(clone, ['remote', 'add', 'origin', remote]);
-    git(clone, ['branch', 'generated']);
-    git(clone, ['push', '--quiet', 'origin', 'main', 'generated']);
+    git(clone, ['push', '--quiet', 'origin', 'main', 'generated', 'next']);
     writeFileSync(join(clone, 'notes.txt'), sentinelText);
   });
 
@@ -121,7 +125,7 @@ describe('stainlex build --integrate', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it('commits the build onto generated and leaves the clone, its branches and its working tree alone', async () => {
+  it('commits the build onto generated, integrates it onto next, and leaves the checkout and main alone', async () => {
     const mainBefore = git(clone, ['rev-parse', 'main']);
     const generatedBefore = git(clone, ['rev-parse', 'generated']);
     const temporaryRoot = join(root, 'tmp');
@@ -143,6 +147,17 @@ describe('stainlex build --integrate', () => {
     expect(git(clone, ['log', '-1', '--format=%B', 'generated'])).toMatch(
       /Stainlex-Generator: .+\nStainlex-Spec-Hash: [0-9a-f]{32}\nStainlex-Config-Hash: [0-9a-f]{32}/,
     );
+    expect(
+      git(clone, [
+        'log',
+        '-1',
+        '--format=%(trailers:key=Stainlex-Generated-Commit,valueonly)',
+        'next',
+      ]),
+    ).toBe(generatedAfter);
+    expect(git(clone, ['ls-tree', '--name-only', 'next', '--', 'package.json', 'custom.ts'])).toBe(
+      'custom.ts\npackage.json',
+    );
     expect(git(clone, ['rev-parse', 'main'])).toBe(mainBefore);
     expect(git(clone, ['rev-parse', 'HEAD'])).toBe(mainBefore);
     expect(git(clone, ['status', '--porcelain'])).toBe('?? notes.txt');
@@ -152,7 +167,7 @@ describe('stainlex build --integrate', () => {
     expect(readdirSync(temporaryRoot).filter((name) => name.startsWith('stainlex'))).toEqual([]);
   });
 
-  it('commits nothing the second time with the same inputs, and --push sends generated to origin', async () => {
+  it('commits nothing the second time with the same inputs, and --push sends generated and next to origin', async () => {
     await runCli(['build', '--integrate', '--skip-tests', '--push']);
     const generated = git(clone, ['rev-parse', 'generated']);
 
@@ -166,6 +181,7 @@ describe('stainlex build --integrate', () => {
     expect(again.stdout).not.toContain('Wrote typescript');
     expect(git(clone, ['rev-parse', 'generated'])).toBe(generated);
     expect(git(remote, ['rev-parse', 'generated'])).toBe(generated);
+    expect(git(remote, ['rev-parse', 'next'])).toBe(git(clone, ['rev-parse', 'next']));
     expect(git(remote, ['rev-parse', 'main'])).toBe(git(clone, ['rev-parse', 'main']));
   });
 
@@ -180,14 +196,19 @@ describe('stainlex build --integrate', () => {
     expect(git(remote, ['rev-parse', 'generated'])).toBe(originGenerated);
   });
 
-  it('starts generated with a root commit when neither the clone nor origin has one (ON-39)', async () => {
+  it('starts generated with a root commit when neither the clone nor origin has one (ON-39), then refuses to integrate it (ON-37)', async () => {
     const mainBefore = git(clone, ['rev-parse', 'main']);
     git(clone, ['branch', '--delete', 'generated']);
     git(clone, ['push', '--quiet', 'origin', '--delete', 'generated']);
 
+    const nextBefore = git(clone, ['rev-parse', 'next']);
+
     const run = await runCli(['build', '--integrate', '--skip-tests']);
 
-    expect(run.exitCode).toBe(ExitCode.success);
+    // The new root shares no history with next, so the queue has no base (ON-37).
+    expect(run.exitCode).toBe(ExitCode.failed);
+    expect(JSON.parse(run.stdout)).toMatchObject({ error: { code: 'integrationBaseNotFound' } });
+    expect(git(clone, ['rev-parse', 'next'])).toBe(nextBefore);
     expect(git(clone, ['rev-list', '--count', 'generated'])).toBe('1');
     expect(git(clone, ['ls-tree', '--name-only', 'generated', '--', 'package.json'])).toBe(
       'package.json',
@@ -205,7 +226,7 @@ describe('stainlex build --integrate', () => {
     expect(run.exitCode).toBe(ExitCode.usage);
     expect(JSON.parse(run.stdout)).toMatchObject({ error: { code: 'integrateRepoInvalid' } });
     expect(readdirSync(join(workspace, 'out')).sort()).toEqual(listingBefore);
-    expect(readdirSync(clone).sort()).toEqual(['custom.ts', 'notes.txt']);
+    expect(readdirSync(clone).sort()).toEqual(['README.md', 'custom.ts', 'notes.txt']);
   });
 
   it('refuses a clone of another repository', async () => {
@@ -219,14 +240,25 @@ describe('stainlex build --integrate', () => {
     expect(git(clone, ['rev-parse', 'generated'])).toBe(generatedBefore);
   });
 
-  it('refuses --push or --resume without --integrate, and --resume with it, as usage errors', async () => {
+  it('refuses --push or --resume without --integrate as usage errors, and accepts --integrate --resume', async () => {
     const push = await runCli(['build', '--push']);
     const resume = await runCli(['build', '--resume']);
-    const resumeIntegrating = await runCli(['build', '--integrate', '--resume']);
+    const resumeIntegrating = await runCli(['build', '--integrate', '--resume', '--skip-tests']);
 
     expect(push.exitCode).toBe(ExitCode.usage);
     expect(resume.exitCode).toBe(ExitCode.usage);
-    expect(resumeIntegrating.exitCode).toBe(ExitCode.usage);
+    expect(resumeIntegrating.exitCode).toBe(ExitCode.success);
+  });
+
+  it('refuses a clone whose integrated branch is checked out, before anything is built', async () => {
+    git(clone, ['checkout', '--quiet', 'next']);
+    const generatedBefore = git(clone, ['rev-parse', 'generated']);
+
+    const run = await runCli(['build', '--integrate', '--skip-tests']);
+
+    expect(run.exitCode).toBe(ExitCode.usage);
+    expect(JSON.parse(run.stdout)).toMatchObject({ error: { code: 'integrateRepoInvalid' } });
+    expect(git(clone, ['rev-parse', 'generated'])).toBe(generatedBefore);
   });
 
   it('still refuses a plain build into a clone: the .git refusal is unchanged without --integrate', async () => {

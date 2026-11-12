@@ -47,6 +47,7 @@ describe('a preview target in build', () => {
       isTestStepSkipped: true,
       isIntegrating: false,
       isPushing: false,
+      isResuming: false,
     });
 
     expect(outcome.writtenTargets.map(({ target }) => target)).toEqual(['typescript']);

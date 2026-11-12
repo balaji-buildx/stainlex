@@ -206,6 +206,7 @@ function prepareFixture(): IBuildRequest {
     isTestStepSkipped: false,
     isIntegrating: false,
     isPushing: false,
+    isResuming: false,
   };
 }
 

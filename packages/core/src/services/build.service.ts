@@ -241,7 +241,7 @@ export class BuildService {
       isTestStepSkipped: request.isTestStepSkipped,
     };
     const targetsOutcome = request.isIntegrating
-      ? await this.parts.integrationService.integrate(targetInputs, request.isPushing, collector)
+      ? await this.parts.integrationService.integrate(targetInputs, request, collector)
       : await targetBuildService.buildTargets(targetInputs, collector);
     return this.parts.buildOutcomeService.toOutcome(request, run, targetsOutcome, true);
   }

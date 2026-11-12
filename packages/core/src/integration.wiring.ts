@@ -1,7 +1,13 @@
 import {
+  ConflictReviewService,
+  CustomCodeInvariantService,
   GeneratedBranchService,
   GeneratedCommitService,
+  GitBranchService,
   GitRepositoryService,
+  IntegrationChainService,
+  LocalGitHost,
+  MergeChainService,
   ProductionCloneService,
 } from '@stainlex/repo';
 
@@ -11,14 +17,21 @@ import { IntegrationService } from './services/integration.service.js';
 
 /**
  * Wires `build --integrate`: git over the one child-process service, the clone check, the generated
- * commit, and the target build that fills the scratch directory.
+ * commit, the merge chain onto the integrated branch (cherry-pick, the custom-code invariant, the
+ * conflict review), and the target build that fills the scratch directory.
  *
  * @param wiring - the runner, the target build, the shipped targets and the version.
  * @returns the integration service.
+ * @remarks
+ * The review host is `LocalGitHost` until the GitHub adapter lands (task 568). Its printed lines
+ * are dropped, because core writes nothing to stdout (`--format json` must stay parseable): the
+ * branches and the local route reach the user through `Repo/ConflictPrOpened` instead.
  */
 export function createIntegrationService(wiring: IIntegrationWiring): IntegrationService {
   const gitRepositoryService = new GitRepositoryService(wiring.runner, gitExecutable);
   const generatedBranchService = new GeneratedBranchService(wiring.runner, gitExecutable);
+  const gitBranchService = new GitBranchService(wiring.runner, gitExecutable);
+  const reviewHost = new LocalGitHost(() => undefined);
   return new IntegrationService({
     targetBuildService: wiring.targetBuildService,
     productionCloneService: new ProductionCloneService(
@@ -29,7 +42,14 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
       gitRepositoryService,
       generatedBranchService,
     ),
-    gitRepositoryService,
+    integrationChainService: new IntegrationChainService({
+      git: gitRepositoryService,
+      branches: gitBranchService,
+      generatedBranchService,
+      mergeChain: new MergeChainService(gitRepositoryService),
+      invariant: new CustomCodeInvariantService(gitRepositoryService),
+      conflictReview: new ConflictReviewService(gitRepositoryService, gitBranchService, reviewHost),
+    }),
     shippedTargets: wiring.shippedTargets,
     generatorVersion: wiring.generatorVersion,
   });

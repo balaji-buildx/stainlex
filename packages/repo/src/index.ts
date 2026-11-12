@@ -1,4 +1,9 @@
+export {
+  generatedConflictBranch,
+  integratedConflictBranch,
+} from './constants/conflict-review.constant.js';
 export { generatedBranch, productionRemote } from './constants/generated-commit.constant.js';
+export { ConflictReviewNotResumableException } from './exceptions/conflict-review-not-resumable.exception.js';
 export { IntegrateRepoInvalidException } from './exceptions/integrate-repo-invalid.exception.js';
 export { KeepFilePathInvalidException } from './exceptions/keep-file-path-invalid.exception.js';
 export { IntegrationBaseNotFoundException } from './exceptions/integration-base-not-found.exception.js';
@@ -15,6 +20,8 @@ export type { IGithubHostSettings } from './interfaces/i-github-host-settings.js
 export type { IGeneratedCommitRequest } from './interfaces/i-generated-commit-request.js';
 export type { IGitCommitMessage } from './interfaces/i-git-commit-message.js';
 export type { IGitTrailer } from './interfaces/i-git-trailer.js';
+export type { IIntegrationChainParts } from './interfaces/i-integration-chain-parts.js';
+export type { IIntegrationChainRequest } from './interfaces/i-integration-chain-request.js';
 export type { IProductionCloneRequest } from './interfaces/i-production-clone-request.js';
 export type { IRelease } from './interfaces/i-release.js';
 export type { IReleaseAsset } from './interfaces/i-release-asset.js';
@@ -25,12 +32,15 @@ export type { IReviewRequestDraft } from './interfaces/i-review-request-draft.js
 export type { IGitHost } from './ports/git-host.port.js';
 export type { IReleaseHost } from './ports/release-host.port.js';
 export type { IReviewRequestHost } from './ports/review-request-host.port.js';
+export { ConflictReviewService } from './services/conflict-review.service.js';
 export { CustomCodeInvariantService } from './services/custom-code-invariant.service.js';
 export { GitCommitReaderService } from './services/git-commit-reader.service.js';
 export { GitRepositoryService } from './services/git-repository.service.js';
 export { GeneratedBranchService } from './services/generated-branch.service.js';
 export { GeneratedCommitService } from './services/generated-commit.service.js';
+export { GitBranchService } from './services/git-branch.service.js';
 export { GithubGitHost } from './services/github.git-host.js';
+export { IntegrationChainService } from './services/integration-chain.service.js';
 export { LocalGitHost } from './services/local.git-host.js';
 export { MergeChainService } from './services/merge-chain.service.js';
 

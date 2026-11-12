@@ -85,6 +85,7 @@ describe('fix patch round trip', () => {
       isTestStepSkipped: false,
       isIntegrating: false,
       isPushing: false,
+      isResuming: false,
     };
   }
 

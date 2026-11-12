@@ -69,6 +69,7 @@ describe('createStainlexCore', () => {
       isTestStepSkipped: false,
       isIntegrating: false,
       isPushing: false,
+      isResuming: false,
     };
   }
 

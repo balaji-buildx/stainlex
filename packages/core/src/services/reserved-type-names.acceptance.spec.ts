@@ -75,6 +75,7 @@ describe('the reserved type names core passes to the SDK model', () => {
       isTestStepSkipped: false,
       isIntegrating: false,
       isPushing: false,
+      isResuming: false,
     };
   }
 

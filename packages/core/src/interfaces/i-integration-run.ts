@@ -11,8 +11,10 @@ export interface IIntegrationRun {
   readonly inputs: ITargetBuildInputs;
   /** Each built target's clone, in the workspace's order. */
   readonly clones: readonly IIntegrationClone[];
-  /** `--push`: push `generated` to `origin` after each commit. */
+  /** `--push`: push the branches that moved to `origin` after each target, fast-forward only. */
   readonly isPushing: boolean;
-  /** Receives the `Repo/KeepFileKept` notes. */
+  /** `--resume`: a conflict review that is still open fails the run instead of pausing it. */
+  readonly isResuming: boolean;
+  /** Receives the `Repo/KeepFileKept` notes and the merge chain's `Repo/*` diagnostics. */
   readonly collector: DiagnosticCollector;
 }

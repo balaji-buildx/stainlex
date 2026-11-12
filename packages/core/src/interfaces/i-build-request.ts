@@ -39,4 +39,10 @@ export interface IBuildRequest {
    * fast-forward only. Meaningful only with `isIntegrating`.
    */
   isPushing: boolean;
+  /**
+   * Whether `build --integrate --resume` is on: integration resumes from a merged conflict review,
+   * and one still open fails the run instead of pausing it (F37). Meaningful only with
+   * `isIntegrating`.
+   */
+  isResuming: boolean;
 }

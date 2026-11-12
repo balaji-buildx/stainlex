@@ -10,7 +10,7 @@ import type { IBuildRequest } from './i-build-request.js';
  */
 export interface IDiffRequest extends Omit<
   IBuildRequest,
-  'isTestStepSkipped' | 'scratchOutputRoot' | 'isIntegrating' | 'isPushing'
+  'isTestStepSkipped' | 'scratchOutputRoot' | 'isIntegrating' | 'isPushing' | 'isResuming'
 > {
   /** The revision of the repository holding the spec and the config that is built as the baseline side. */
   base: string;

@@ -72,6 +72,7 @@ describe('fixLint', () => {
       isTestStepSkipped: false,
       isIntegrating: false,
       isPushing: false,
+      isResuming: false,
     };
   }
 
@@ -165,6 +166,7 @@ describe('LintFixService guards', () => {
     isTestStepSkipped: false,
     isIntegrating: false,
     isPushing: false,
+    isResuming: false,
   };
 
   afterAll(() => {

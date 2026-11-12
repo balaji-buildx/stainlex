@@ -323,6 +323,7 @@ export class ConformanceRunnerService {
       isTestStepSkipped: true,
       isIntegrating: false,
       isPushing: false,
+      isResuming: false,
     });
     if (outcome.isFailing || model === null) {
       throw new ConformanceFixtureBuildException(fixture, this.describeBuildFailure(outcome));

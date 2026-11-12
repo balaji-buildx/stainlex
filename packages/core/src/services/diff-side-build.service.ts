@@ -57,6 +57,7 @@ export class DiffSideBuildService {
       isTestStepSkipped: true,
       isIntegrating: false,
       isPushing: false,
+      isResuming: false,
       scratchOutputRoot: outputRoot,
     };
     const { outcome, model, suppressionRules, pathScope } =

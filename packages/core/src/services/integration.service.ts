@@ -4,8 +4,9 @@ import { join } from 'node:path';
 
 import type { ISkippableTargetConfig, ITargetsConfig } from '@stainlex/config';
 import { type DiagnosticCollector, DomainException } from '@stainlex/diagnostics';
-import { generatedBranch, productionRemote } from '@stainlex/repo';
+import { generatedBranch, type IProductionCloneRequest } from '@stainlex/repo';
 
+import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IIntegrationClone } from '../interfaces/i-integration-clone.js';
 import type { IIntegrationParts } from '../interfaces/i-integration-parts.js';
 import type { IIntegrationRun } from '../interfaces/i-integration-run.js';
@@ -14,16 +15,19 @@ import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
 import type { IWrittenTarget } from '../interfaces/i-written-target.js';
 
 /**
- * `build --integrate` (F37): builds each target into a scratch directory, then commits the result
- * onto the clone's `generated` branch, and pushes that branch when asked.
+ * `build --integrate` (F37): builds each target into a scratch directory, commits the result onto
+ * the clone's `generated` branch, carries the queued generated commits onto the integrated branch
+ * (`IntegrationChainService`: pause, resume, cherry-pick, the custom-code invariant, the conflict
+ * review), and pushes when asked.
  *
  * @remarks
  * - This is the D37 change in one place. A plain `build` replaces the output path and refuses one
  *   that holds `.git`; with `--integrate` the output path must be a clone of the target's
  *   `production_repo`, and the build never writes there. `generated` moves through a scratch
  *   `git worktree`, so the clone's checkout, index and every other branch stay as they were, and
- *   nothing reaches the integrated or release branch (P5).
- * - Every clone is checked before anything is built, so a wrong one writes nothing.
+ *   the integrated branch only ever receives cherry-picks and fast-forwards (P5).
+ * - Every clone, and its integrated branch, is checked before anything is built, so a wrong one
+ *   writes nothing.
  * - A target whose checks pass is committed even when a later target fails; the failure is
  *   reported beside it, as in a plain build. A commit that fails stops the rest, and the targets
  *   not committed are reported as not written.
@@ -39,8 +43,10 @@ export class IntegrationService {
    * Builds and checks the targets in a scratch directory and commits each onto `generated`.
    *
    * @param inputs - the write-targets stage's inputs, whose output paths are the clones.
-   * @param isPushing - `--push`: push `generated` to `origin` after each commit, fast-forward only.
-   * @param collector - receives the build's findings and one `Repo/KeepFileKept` note per kept path.
+   * @param flags - `--push`: push the branches that moved to `origin` after each target,
+   *   fast-forward only; `--resume`: a conflict review still open fails the run.
+   * @param collector - receives the build's findings, one `Repo/KeepFileKept` note per kept path,
+   *   and the merge chain's `Repo/*` diagnostics.
    * @returns the targets committed, reported at their clone's path; the targets not written; and the
    *   deliberate failure that stopped the run, if any. A target whose output is identical to
    *   `generated`'s tip counts as written and commits nothing.
@@ -48,20 +54,17 @@ export class IntegrationService {
    */
   async integrate(
     inputs: ITargetBuildInputs,
-    isPushing: boolean,
+    flags: Pick<IBuildRequest, 'isPushing' | 'isResuming'>,
     collector: DiagnosticCollector,
   ): Promise<ITargetsOutcome> {
     const scratchRoot = await mkdtemp(join(tmpdir(), 'stainlex-integrate-'));
     try {
-      const clones = this.listClones(inputs, scratchRoot.replaceAll('\\', '/'));
-      for (const { target, outputPath, productionRepo } of clones) {
-        await this.parts.productionCloneService.assertClone({ target, outputPath, productionRepo });
-      }
+      const clones = await this.prepareClones(inputs, scratchRoot.replaceAll('\\', '/'));
       const built = await this.parts.targetBuildService.buildTargets(
         { ...inputs, targetOutputPaths: this.toScratchOutputPaths(inputs, clones) },
         collector,
       );
-      return await this.commitBuilt(built, { inputs, clones, isPushing, collector });
+      return await this.commitBuilt(built, { ...flags, inputs, clones, collector });
     } catch (error) {
       if (error instanceof DomainException) {
         return { writtenTargets: [], failedTargets: [], error };
@@ -73,31 +76,52 @@ export class IntegrationService {
   }
 
   /**
-   * Lists the targets that will be built and have an output path, in the workspace's order.
+   * Checks each clone that will be built, in the workspace's order, and finds its integrated branch.
    *
    * @param inputs - the stage's inputs.
    * @param scratchRoot - the run's scratch root, POSIX.
-   * @returns each one's clone, scratch path, `production_repo` and `keep_files`. A target without
-   *   an output path is left out: the build stage reports it as a missing output path.
+   * @returns each one's clone, scratch path, `production_repo`, `keep_files` and integrated branch.
+   *   A target without an output path is left out: the build stage reports it as a missing output
+   *   path.
+   * @throws IntegrateRepoInvalidException when a clone or its integrated branch is unusable.
    */
-  private listClones(inputs: ITargetBuildInputs, scratchRoot: string): IIntegrationClone[] {
-    return inputs.targetOutputPaths
-      .filter(
-        ({ target }) =>
-          inputs.enabledTargets.includes(target) &&
-          this.parts.shippedTargets.includes(target) &&
-          !inputs.blockedTargets.includes(target),
-      )
-      .map(({ target, outputPath }) => {
-        const targetBlock = this.readTargetBlock(inputs.config.targets ?? {}, target);
-        return {
-          target,
-          outputPath,
-          scratchPath: `${scratchRoot}/${target}`,
-          productionRepo: targetBlock?.production_repo ?? null,
-          keepFiles: targetBlock?.keep_files ?? [],
-        };
+  private async prepareClones(
+    inputs: ITargetBuildInputs,
+    scratchRoot: string,
+  ): Promise<IIntegrationClone[]> {
+    const clones: IIntegrationClone[] = [];
+    for (const { target, outputPath } of this.listTargets(inputs)) {
+      const targetBlock = this.readTargetBlock(inputs.config.targets ?? {}, target);
+      const cloneRequest: IProductionCloneRequest = {
+        target,
+        outputPath,
+        productionRepo: targetBlock?.production_repo ?? null,
+      };
+      await this.parts.productionCloneService.assertClone(cloneRequest);
+      clones.push({
+        ...cloneRequest,
+        scratchPath: `${scratchRoot}/${target}`,
+        keepFiles: targetBlock?.keep_files ?? [],
+        integratedBranch:
+          await this.parts.integrationChainService.prepareIntegratedBranch(cloneRequest),
       });
+    }
+    return clones;
+  }
+
+  /**
+   * Lists the targets that will be built and have an output path, in the workspace's order.
+   *
+   * @param inputs - the stage's inputs.
+   * @returns each one's target and output path.
+   */
+  private listTargets(inputs: ITargetBuildInputs): ITargetBuildInputs['targetOutputPaths'] {
+    return inputs.targetOutputPaths.filter(
+      ({ target }) =>
+        inputs.enabledTargets.includes(target) &&
+        this.parts.shippedTargets.includes(target) &&
+        !inputs.blockedTargets.includes(target),
+    );
   }
 
   /**
@@ -175,13 +199,14 @@ export class IntegrationService {
   }
 
   /**
-   * Commits one built target onto `generated`, and pushes it under `--push`.
+   * Commits one built target onto `generated`, then runs the merge chain onto its integrated
+   * branch, which also pushes under `--push`.
    *
-   * @param clone - the target, its clone and its scratch directory.
-   * @param run - the model's hashes, `--push` and the collector.
+   * @param clone - the target, its clone, its scratch directory and its integrated branch.
+   * @param run - the model's hashes, `--push`, `--resume` and the collector.
    */
   private async commitOne(clone: IIntegrationClone, run: IIntegrationRun): Promise<void> {
-    await this.parts.generatedCommitService.commit(
+    const committedGenerated = await this.parts.generatedCommitService.commit(
       {
         repositoryPath: clone.outputPath,
         branch: generatedBranch,
@@ -194,10 +219,16 @@ export class IntegrationService {
       },
       run.collector,
     );
-    if (run.isPushing) {
-      await this.parts.gitRepositoryService.pushFastForward(clone.outputPath, productionRemote, [
-        generatedBranch,
-      ]);
-    }
+    await this.parts.integrationChainService.integrate(
+      {
+        repositoryPath: clone.outputPath,
+        target: clone.target,
+        integratedBranch: clone.integratedBranch,
+        committedGenerated,
+        isPushing: run.isPushing,
+        isResuming: run.isResuming,
+      },
+      run.collector,
+    );
   }
 }

@@ -13,4 +13,6 @@ export interface IIntegrationClone {
   readonly productionRepo: string | null;
   /** `targets.<target>.keep_files`; empty when unset. */
   readonly keepFiles: readonly string[];
+  /** The clone's integrated branch: `next`, or the release branch before a first release (F37). */
+  readonly integratedBranch: string;
 }

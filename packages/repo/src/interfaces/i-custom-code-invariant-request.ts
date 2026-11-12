@@ -4,14 +4,21 @@
 export interface ICustomCodeInvariantRequest {
   /** The SDK repository's working directory. */
   readonly repositoryPath: string;
-  /** The generated branch, by name; its tip is `G_new`. */
+  /** The generated branch, by name; a failed check sets it back to `generatedResetTarget`. */
   readonly generatedBranch: string;
   /** The integrated branch, by name (`next` or `main`); its tip is `I'`. */
   readonly integratedBranch: string;
-  /** `G_prev`: the generated branch's tip before the integration. */
+  /** `G_prev`: the generated commit the integrated branch carried before the integration. */
   readonly previousGenerated: string;
-  /** `I`: the integrated branch's tip before the integration. */
+  /** `I`: the integrated branch's tip before the integration; a failed check sets it back here. */
   readonly previousIntegrated: string;
+  /**
+   * `G_new`: the generated commit the integrated branch carries after it. It is behind the generated
+   * branch's tip when commits wait in the queue (a pause, or a conflict partway through it).
+   */
+  readonly newGenerated: string;
+  /** Where a failed check sets the generated branch: its tip before this run, so queued commits are never dropped. */
+  readonly generatedResetTarget: string;
   /** The `extra-files` that release-please edits, beyond the always-excluded files; repo-relative. */
   readonly releaseManagedPaths: readonly string[];
   /**

@@ -43,8 +43,8 @@ export class CustomCodeInvariantService {
    * @param collector - receives `Repo/CustomCodeChanged` (Fatal) when custom code was lost, before
    *   the reset is tried, so it is raised even if the reset fails.
    * @returns whether it held, the paths that broke it, and the exempt and absorbed hunks. When it
-   *   did not hold, both local branches are reset to their previous commits in one transaction, and
-   *   nothing was pushed.
+   *   did not hold, both local branches are reset in one transaction (the integrated branch to
+   *   `previousIntegrated`, the generated branch to `generatedResetTarget`), and nothing was pushed.
    * @throws RevisionNotFoundException when a branch or a previous commit is missing.
    * @throws GitCommandFailedException when git cannot run, or a branch to reset is checked out or
    *   moved meanwhile (then neither is reset).
@@ -53,8 +53,8 @@ export class CustomCodeInvariantService {
     request: ICustomCodeInvariantRequest,
     collector: DiagnosticCollector,
   ): Promise<ICustomCodeInvariantOutcome> {
-    const { repositoryPath, generatedBranch, integratedBranch } = request;
-    const [newGenerated, newIntegrated] = await Promise.all([
+    const { repositoryPath, generatedBranch, integratedBranch, newGenerated } = request;
+    const [generatedTip, newIntegrated] = await Promise.all([
       this.git.resolveRevision(repositoryPath, `refs/heads/${generatedBranch}`),
       this.git.resolveRevision(repositoryPath, `refs/heads/${integratedBranch}`),
     ]);
@@ -83,7 +83,11 @@ export class CustomCodeInvariantService {
           expectedTip: newIntegrated,
           target: request.previousIntegrated,
         },
-        { branch: generatedBranch, expectedTip: newGenerated, target: request.previousGenerated },
+        {
+          branch: generatedBranch,
+          expectedTip: generatedTip,
+          target: request.generatedResetTarget,
+        },
       ]);
     }
     return { isHeld: changedPaths.length === 0, changedPaths, exemptHunks, absorbedHunks };

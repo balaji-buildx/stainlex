@@ -67,22 +67,43 @@ export class MergeChainService {
     integratedBranch: string,
     generatedBranch: string,
   ): Promise<readonly string[]> {
+    const base = await this.findQueueBase(repositoryPath, integratedBranch, generatedBranch);
+    return this.git.listCommitsAfter(repositoryPath, `refs/heads/${generatedBranch}`, base);
+  }
+
+  /**
+   * Finds the generated commit the integrated branch carries now: the queue's base.
+   *
+   * @param repositoryPath - the SDK repository's working directory.
+   * @param integratedBranch - the integrated branch, by name.
+   * @param generatedBranch - the generated branch, by name.
+   * @returns the commit named by the newest `Stainlex-Generated-Commit` on the integrated branch's
+   *   first-parent chain, else `git merge-base <integrated> <generated>` (ON-37).
+   * @throws IntegrationBaseNotFoundException when there is no trailer and the two branches share no
+   *   history (ON-37).
+   * @throws RevisionNotFoundException when a branch is missing.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  async findQueueBase(
+    repositoryPath: string,
+    integratedBranch: string,
+    generatedBranch: string,
+  ): Promise<string> {
     const lastIntegrated = await this.git.findNewestTrailerValue(
       repositoryPath,
       `refs/heads/${integratedBranch}`,
       generatedCommitTrailerKey,
     );
-    const generatedRef = `refs/heads/${generatedBranch}`;
     const base =
       lastIntegrated ??
       (await this.git.findMergeBase(
         repositoryPath,
         `refs/heads/${integratedBranch}`,
-        generatedRef,
+        `refs/heads/${generatedBranch}`,
       ));
     if (base === null) {
       throw new IntegrationBaseNotFoundException(repositoryPath, integratedBranch, generatedBranch);
     }
-    return this.git.listCommitsAfter(repositoryPath, generatedRef, base);
+    return base;
   }
 }

@@ -1,6 +1,6 @@
 import type {
   GeneratedCommitService,
-  GitRepositoryService,
+  IntegrationChainService,
   ProductionCloneService,
 } from '@stainlex/repo';
 
@@ -17,8 +17,8 @@ export interface IIntegrationParts {
   productionCloneService: ProductionCloneService;
   /** Commits a built tree onto `generated`. */
   generatedCommitService: GeneratedCommitService;
-  /** Pushes `generated` under `--push`. */
-  gitRepositoryService: GitRepositoryService;
+  /** Finds each clone's integrated branch, and carries the generated commits onto it (F37 merge chain). */
+  integrationChainService: IntegrationChainService;
   /** The registered writers' targets: only these are built, so only these need a clone. */
   shippedTargets: readonly string[];
   /** The generator's version, recorded in each generated commit. */

@@ -1,0 +1,437 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+} from '@stainlex/diagnostics';
+
+import { ConflictReviewNotResumableException } from '../exceptions/conflict-review-not-resumable.exception.js';
+import { IntegrateRepoInvalidException } from '../exceptions/integrate-repo-invalid.exception.js';
+import type { IIntegrationChainRequest } from '../interfaces/i-integration-chain-request.js';
+import { ConflictReviewService } from './conflict-review.service.js';
+import { CustomCodeInvariantService } from './custom-code-invariant.service.js';
+import { GeneratedBranchService } from './generated-branch.service.js';
+import { GitBranchService } from './git-branch.service.js';
+import {
+  commitFiles,
+  createRepository,
+  git,
+  gitExecutable,
+  RecordingProcessRunner,
+} from './git-fixture.spec-support.js';
+import { GitRepositoryService } from './git-repository.service.js';
+import { IntegrationChainService } from './integration-chain.service.js';
+import { LocalGitHost } from './local.git-host.js';
+import { MergeChainService } from './merge-chain.service.js';
+
+/** The custom file, which no generated commit touches. */
+const customFile: [string, string] = ['src/lib/custom.ts', 'export const custom = true;\n'];
+
+/**
+ * The generated file: line 1 is the one the custom code also edits, line 6 is the generator's alone,
+ * and four lines lie between, so git merges an edit of one beside an edit of the other.
+ *
+ * @param firstLine - line 1's marker.
+ * @param lastLine - line 6's marker.
+ * @returns the file's content.
+ */
+function apiFile(firstLine: string, lastLine: string): [string, string] {
+  const filler = [
+    'export const b = 2;',
+    'export const c = 3;',
+    'export const d = 4;',
+    'export const e = 5;',
+  ];
+  return [
+    'src/api.ts',
+    [`export const a = '${firstLine}';`, ...filler, `export const f = '${lastLine}';`, ''].join(
+      '\n',
+    ),
+  ];
+}
+
+let scratchDirectory: string;
+let remotePath: string;
+let repositoryPath: string;
+let firstGenerated: string;
+let printed: string[];
+let runner: RecordingProcessRunner;
+let collector: DiagnosticCollector;
+let service: IntegrationChainService;
+
+/**
+ * Commits files on a branch of the clone, then returns to `main`.
+ *
+ * @param branch - the branch that receives the commit.
+ * @param files - each file's path and content.
+ * @param message - the commit message.
+ * @returns the new commit.
+ */
+function commitOn(branch: string, files: ReadonlyArray<[string, string]>, message: string): string {
+  git(repositoryPath, ['checkout', '--quiet', branch]);
+  const commit = commitFiles(repositoryPath, files, message);
+  git(repositoryPath, ['checkout', '--quiet', 'main']);
+  return commit;
+}
+
+/**
+ * Builds the chain over the real git services and a `LocalGitHost` that records what it prints.
+ *
+ * @returns the service.
+ */
+function createService(): IntegrationChainService {
+  const repositoryService = new GitRepositoryService(runner, gitExecutable);
+  const branches = new GitBranchService(runner, gitExecutable);
+  return new IntegrationChainService({
+    git: repositoryService,
+    branches,
+    generatedBranchService: new GeneratedBranchService(runner, gitExecutable),
+    mergeChain: new MergeChainService(repositoryService),
+    invariant: new CustomCodeInvariantService(repositoryService),
+    conflictReview: new ConflictReviewService(
+      repositoryService,
+      branches,
+      new LocalGitHost((line) => printed.push(line)),
+    ),
+  });
+}
+
+/**
+ * The chain request for one run on `next`, pushing to the bare remote.
+ *
+ * @param overrides - the fields this run changes.
+ * @returns the request.
+ */
+function chainRequest(overrides: Partial<IIntegrationChainRequest> = {}): IIntegrationChainRequest {
+  return {
+    repositoryPath,
+    target: 'typescript',
+    integratedBranch: 'next',
+    committedGenerated: null,
+    isPushing: true,
+    isResuming: false,
+    ...overrides,
+  };
+}
+
+/**
+ * Lands one build: a commit on `generated`, then the chain, as `build --integrate --push` does.
+ *
+ * @param files - the build's changed files.
+ * @param message - its commit message.
+ * @returns the generated commit.
+ */
+async function build(files: ReadonlyArray<[string, string]>, message: string): Promise<string> {
+  const commit = commitOn('generated', files, message);
+  await service.integrate(chainRequest({ committedGenerated: commit }), collector);
+  return commit;
+}
+
+/**
+ * Merges the review on the "forge": a second clone of the remote merges `generated--merge-conflict`
+ * into `integrated--merge-conflict`, resolves with the given files, and pushes; the SDK clone then
+ * fetches.
+ *
+ * @param resolution - the files as the human resolves them.
+ * @param deletedPaths - files the human's resolution deletes.
+ * @returns the merge commit.
+ */
+function mergeReviewOnForge(
+  resolution: ReadonlyArray<[string, string]>,
+  deletedPaths: readonly string[] = [],
+): string {
+  const human = join(scratchDirectory, 'human');
+  git(scratchDirectory, ['clone', '--quiet', remotePath, human]);
+  git(human, ['checkout', '--quiet', 'integrated--merge-conflict']);
+  const merge = spawnSync(gitExecutable, ['merge', '--quiet', 'origin/generated--merge-conflict'], {
+    cwd: human,
+    encoding: 'utf8',
+    env: {
+      GIT_AUTHOR_NAME: 'human',
+      GIT_AUTHOR_EMAIL: 'h@example.invalid',
+      GIT_COMMITTER_NAME: 'human',
+      GIT_COMMITTER_EMAIL: 'h@example.invalid',
+    },
+  });
+  expect(merge.status).toBe(1);
+  for (const [path, content] of resolution) {
+    mkdirSync(dirname(join(human, path)), { recursive: true });
+    writeFileSync(join(human, path), content);
+  }
+  for (const path of deletedPaths) {
+    git(human, ['rm', '--quiet', path]);
+  }
+  git(human, ['add', '--all']);
+  git(human, ['commit', '--quiet', '--no-edit']);
+  git(human, ['push', '--quiet', 'origin', 'integrated--merge-conflict']);
+  git(repositoryPath, ['fetch', '--quiet', 'origin']);
+  return git(human, ['rev-parse', 'HEAD']);
+}
+
+/**
+ * Lists the branches the bare remote holds.
+ *
+ * @returns their names, sorted.
+ */
+function listRemoteBranches(): string[] {
+  return git(remotePath, ['for-each-ref', '--format=%(refname:short)', 'refs/heads'])
+    .split('\n')
+    .sort();
+}
+
+/**
+ * Lists the generated commits `next`'s first-parent chain names, newest first.
+ *
+ * @returns each `Stainlex-Generated-Commit` value in order.
+ */
+function listIntegratedTrailers(): string[] {
+  const printedTrailers = git(repositoryPath, [
+    'log',
+    '--first-parent',
+    '--format=%(trailers:key=Stainlex-Generated-Commit,valueonly)',
+    'next',
+  ]);
+  return printedTrailers.split('\n').filter((line) => line !== '');
+}
+
+/**
+ * Lists the codes the collector holds.
+ *
+ * @returns the codes in the collector's order.
+ */
+function listCodes(): string[] {
+  return collector.list().map(({ code }) => code);
+}
+
+describe('IntegrationChainService', () => {
+  beforeEach(() => {
+    scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-integration-chain-spec-'));
+    remotePath = join(scratchDirectory, 'remote.git');
+    mkdirSync(remotePath);
+    git(remotePath, ['init', '--quiet', '--bare', '--initial-branch=main']);
+    git(remotePath, ['config', 'receive.denyNonFastForwards', 'true']);
+    repositoryPath = createRepository(scratchDirectory, 'sdk', 'main', [apiFile('v0', 'v0')]);
+    firstGenerated = git(repositoryPath, ['rev-parse', 'HEAD']);
+    git(repositoryPath, ['branch', 'generated']);
+    git(repositoryPath, ['branch', 'next']);
+    commitOn('next', [customFile, apiFile('custom', 'v0')], 'custom code');
+    git(repositoryPath, ['remote', 'add', 'origin', remotePath]);
+    git(repositoryPath, ['push', '--quiet', 'origin', 'main', 'generated', 'next']);
+    printed = [];
+    runner = new RecordingProcessRunner();
+    collector = new DiagnosticCollector(diagnosticCatalogue);
+    service = createService();
+  });
+
+  afterEach(() => {
+    rmSync(scratchDirectory, { recursive: true, force: true });
+  });
+
+  it('lands a clean generated commit on next and pushes both branches, fast-forward only', async () => {
+    const generated = await build([apiFile('v0', 'v1')], 'build 1');
+
+    expect(listCodes()).toEqual([]);
+    expect(listIntegratedTrailers()).toEqual([generated]);
+    expect(git(repositoryPath, ['show', 'next:src/api.ts'])).toBe(
+      apiFile('custom', 'v1')[1].trim(),
+    );
+    expect(git(remotePath, ['rev-parse', 'next'])).toBe(git(repositoryPath, ['rev-parse', 'next']));
+    expect(git(remotePath, ['rev-parse', 'generated'])).toBe(generated);
+    const pushes = runner.requests.filter((request) => request.args.includes('push'));
+    expect(pushes.length).toBeGreaterThan(0);
+    for (const request of pushes) {
+      expect(request.args.some((argument) => /^--force|^\+/.test(argument))).toBe(false);
+    }
+  });
+
+  it('opens a review whose merge base is the previous generated commit when the queue stops partway', async () => {
+    const clean = commitOn('generated', [apiFile('v0', 'v1')], 'build 1');
+    const conflicting = commitOn('generated', [apiFile('v2', 'v1')], 'build 2');
+
+    await service.integrate(chainRequest({ committedGenerated: conflicting }), collector);
+
+    expect(listIntegratedTrailers()).toEqual([clean]);
+    expect(git(repositoryPath, ['rev-parse', 'generated'])).toBe(conflicting);
+    expect(git(repositoryPath, ['rev-parse', 'generated--merge-conflict'])).toBe(conflicting);
+    expect(
+      git(repositoryPath, [
+        'merge-base',
+        'generated--merge-conflict',
+        'integrated--merge-conflict',
+      ]),
+    ).toBe(clean);
+    expect(listRemoteBranches()).toEqual([
+      'generated',
+      'generated--merge-conflict',
+      'integrated--merge-conflict',
+      'main',
+      'next',
+    ]);
+    const [opened] = collector.list();
+    expect(opened).toMatchObject({
+      code: 'Repo/ConflictPrOpened',
+      severity: DiagnosticSeverity.warning,
+      target: 'typescript',
+      location: { spec: null, config: null, surface: null },
+    });
+    expect(opened?.message).toContain('src/api.ts');
+    expect(collector.list()).toHaveLength(1);
+    expect(printed.join('\n')).toContain(
+      'generated--merge-conflict (to merge) into integrated--merge-conflict',
+    );
+  });
+
+  it("the resolution merge's first parent is the integrated tip", async () => {
+    const integratedTip = git(repositoryPath, ['rev-parse', 'next']);
+    await build([apiFile('v1', 'v0')], 'build 1');
+    const openingMerge = git(repositoryPath, ['rev-parse', 'integrated--merge-conflict']);
+
+    const resolution = mergeReviewOnForge([apiFile('v1 custom', 'v0')]);
+
+    expect(git(repositoryPath, ['rev-parse', `${openingMerge}^1`])).toBe(integratedTip);
+    expect(git(repositoryPath, ['rev-parse', `${openingMerge}^2`])).toBe(firstGenerated);
+    expect(git(repositoryPath, ['rev-parse', `${resolution}^1`])).toBe(openingMerge);
+  });
+
+  it('queues two paused builds and lands both in order after the review merges, without reopening it', async () => {
+    const conflicting = await build([apiFile('v1', 'v0')], 'build 1');
+    const nextWhilePaused = git(repositoryPath, ['rev-parse', 'next']);
+    const second = await build([apiFile('v1', 'v2')], 'build 2');
+    const third = await build(
+      [apiFile('v1', 'v2'), ['src/b.ts', 'export const b = 1;\n']],
+      'build 3',
+    );
+
+    expect(listCodes()).toEqual([
+      'Repo/ConflictPrOpened',
+      'Repo/IntegrationPaused',
+      'Repo/IntegrationPaused',
+    ]);
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextWhilePaused);
+    expect(git(remotePath, ['rev-parse', 'generated'])).toBe(third);
+
+    const resolution = mergeReviewOnForge([apiFile('v1 custom', 'v0')]);
+    collector = new DiagnosticCollector(diagnosticCatalogue);
+    await service.integrate(chainRequest(), collector);
+
+    expect(listCodes()).toEqual([]);
+    expect(listIntegratedTrailers().slice(0, 3)).toEqual([third, second, conflicting]);
+    expect(git(repositoryPath, ['rev-parse', 'next~2'])).toBe(resolution);
+    expect(git(repositoryPath, ['show', 'next:src/api.ts'])).toBe(
+      apiFile('v1 custom', 'v2')[1].trim(),
+    );
+    expect(git(repositoryPath, ['rev-parse', 'generated'])).toBe(third);
+    expect(git(repositoryPath, ['branch', '--list', '*--merge-conflict'])).toBe('');
+    expect(listRemoteBranches()).toEqual(['generated', 'main', 'next']);
+    expect(git(remotePath, ['rev-parse', 'next'])).toBe(git(repositoryPath, ['rev-parse', 'next']));
+
+    const nextAfter = git(repositoryPath, ['rev-parse', 'next']);
+    await service.integrate(chainRequest(), collector);
+
+    expect(listCodes()).toEqual([]);
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextAfter);
+  });
+
+  it('resumes when the forge already deleted the merged review branch, and drops the stale tracking ref', async () => {
+    await build([apiFile('v1', 'v0')], 'build 1');
+    mergeReviewOnForge([apiFile('v1 custom', 'v0')]);
+    git(remotePath, ['branch', '--delete', '--force', 'generated--merge-conflict']);
+    collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    await service.integrate(chainRequest({ isResuming: true }), collector);
+
+    expect(listCodes()).toEqual([]);
+    expect(listRemoteBranches()).toEqual(['generated', 'main', 'next']);
+    expect(git(repositoryPath, ['branch', '--remotes', '--list', '*--merge-conflict'])).toBe('');
+  });
+
+  it('fails under --resume while the review is unmerged, and moves nothing', async () => {
+    await build([apiFile('v1', 'v0')], 'build 1');
+    const nextBefore = git(repositoryPath, ['rev-parse', 'next']);
+
+    await expect(
+      service.integrate(chainRequest({ isResuming: true }), collector),
+    ).rejects.toBeInstanceOf(ConflictReviewNotResumableException);
+
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextBefore);
+    expect(listRemoteBranches()).toContain('integrated--merge-conflict');
+  });
+
+  it('holds on a custom hunk the resolution dropped: the Fatal, the refs reset, nothing pushed', async () => {
+    await build([apiFile('v1', 'v0')], 'build 1');
+    const nextBefore = git(repositoryPath, ['rev-parse', 'next']);
+    const resolution = mergeReviewOnForge([apiFile('v1 custom', 'v0')], [customFile[0]]);
+    collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    await service.integrate(chainRequest(), collector);
+
+    expect(collector.list()).toMatchObject([
+      { code: 'Repo/CustomCodeChanged', severity: DiagnosticSeverity.fatal },
+    ]);
+    expect(collector.list()[0]?.message).toContain(customFile[0]);
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextBefore);
+    expect(git(remotePath, ['rev-parse', 'next'])).toBe(nextBefore);
+    expect(git(remotePath, ['rev-parse', 'integrated--merge-conflict'])).toBe(resolution);
+    expect(git(repositoryPath, ['branch', '--list', 'integrated--merge-conflict'])).not.toBe('');
+  });
+
+  it('refuses to resume while a conflict branch is checked out, before anything moves', async () => {
+    await build([apiFile('v1', 'v0')], 'build 1');
+    mergeReviewOnForge([apiFile('v1 custom', 'v0')]);
+    const nextBefore = git(repositoryPath, ['rev-parse', 'next']);
+    git(repositoryPath, ['checkout', '--quiet', 'generated--merge-conflict']);
+
+    await expect(service.integrate(chainRequest(), collector)).rejects.toBeInstanceOf(
+      ConflictReviewNotResumableException,
+    );
+
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextBefore);
+  });
+
+  describe('prepareIntegratedBranch', () => {
+    const clone = (
+      productionRepo: string | null,
+    ): Parameters<IntegrationChainService['prepareIntegratedBranch']>[0] => ({
+      target: 'typescript',
+      outputPath: repositoryPath,
+      productionRepo,
+    });
+
+    it('picks next, creating the local branch from origin/next when only that exists', async () => {
+      git(repositoryPath, ['branch', '--delete', '--force', 'next']);
+
+      await expect(service.prepareIntegratedBranch(clone('acme/sdk'))).resolves.toBe('next');
+
+      expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(
+        git(remotePath, ['rev-parse', 'next']),
+      );
+    });
+
+    it("falls back to production_repo's #branch before a first release", async () => {
+      git(repositoryPath, ['branch', 'release', firstGenerated]);
+      git(repositoryPath, ['branch', '--delete', '--force', 'next']);
+      git(repositoryPath, ['push', '--quiet', 'origin', '--delete', 'next']);
+      git(repositoryPath, ['fetch', '--quiet', '--prune', 'origin']);
+
+      await expect(service.prepareIntegratedBranch(clone('acme/sdk#release'))).resolves.toBe(
+        'release',
+      );
+    });
+
+    it('refuses an integrated branch that is checked out', async () => {
+      git(repositoryPath, ['branch', '--delete', '--force', 'next']);
+      git(repositoryPath, ['push', '--quiet', 'origin', '--delete', 'next']);
+      git(repositoryPath, ['fetch', '--quiet', '--prune', 'origin']);
+
+      await expect(service.prepareIntegratedBranch(clone('acme/sdk'))).rejects.toBeInstanceOf(
+        IntegrateRepoInvalidException,
+      );
+    });
+  });
+});

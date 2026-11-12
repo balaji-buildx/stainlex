@@ -11,6 +11,9 @@ export interface IBuildCommandOptions {
   integrate: boolean;
   /** `--push`: with `--integrate`, push `generated` to `origin` after each commit, fast-forward only. */
   push: boolean;
-  /** `--resume`: with `--integrate`, resume after a conflict pull request merges. Not available yet. */
+  /**
+   * `--resume`: with `--integrate`, resume after the conflict review merges; a review still open
+   * fails the run instead of pausing it (F37).
+   */
   resume: boolean;
 }
