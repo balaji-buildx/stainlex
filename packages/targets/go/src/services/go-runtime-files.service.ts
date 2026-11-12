@@ -22,8 +22,9 @@ const defaultRuntimeDirectory = fileURLToPath(new URL('../../runtime/', import.m
  *
  * @remarks
  * - Every file is the reference SDK's (H, hypeman-go v0.21.0, `8dd4897`) with
- *   `github.com/kernel/hypeman-go` replaced by a placeholder module path; see the task 326 report
- *   for each file's evidence. The vendored `encoding/json` fork keeps its per-file Go Authors
+ *   `github.com/kernel/hypeman-go` replaced by a placeholder module path. Each file's evidence
+ *   (banner, identity, or UNCONFIRMED, with its H/A diff count) is recorded in
+ *   `wiki/03-stainless-reference/go-output-observed-v1-2.md`. The vendored `encoding/json` fork keeps its per-file Go Authors
  *   headers, and ships Go's `LICENSE` beside it.
  * - The placeholder module path becomes the SDK's, and each import group is sorted again, since the
  *   SDK's path can sort differently against the standard library paths that share a group.
