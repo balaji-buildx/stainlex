@@ -83,6 +83,7 @@ export class WorkspaceDiscoveryService {
     const workspace: IWorkspace = {
       rootDirectory: toPosixPath(rootDirectory),
       workspaceFilePath,
+      projectName: workspaceFile?.project ?? null,
       specPaths: this.resolveSpecPaths(
         start,
         request.specOverrides,

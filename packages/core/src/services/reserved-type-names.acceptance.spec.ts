@@ -130,6 +130,7 @@ describe('BuildSourceService reserved type names', () => {
       inputPaths: [],
       configPath: null,
       areInputPathsComplete: false,
+      loaded: null,
       model: null,
     };
     const sources = await buildSourceService.loadSources(
@@ -139,10 +140,6 @@ describe('BuildSourceService reserved type names', () => {
         specOverrides: [],
         isVerbose: false,
         allowRemoteRefs: false,
-        failOn: FailOnThreshold.error,
-        isTestStepSkipped: false,
-        isIntegrating: false,
-        isPushing: false,
       },
       run,
     );

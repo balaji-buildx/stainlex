@@ -86,6 +86,7 @@ export class WorkspaceFileWriterService {
     const workspace: IWorkspace = {
       rootDirectory: toPosixPath(directory),
       workspaceFilePath: toPosixPath(workspaceFilePath),
+      projectName: null,
       specPaths: this.resolveSpecPaths(directory, request.specPaths),
       configPath: toPosixPath(this.resolveConfigPath(directory, request.configPath)),
       // The file just written names the config, so this is the step a later discovery reports.

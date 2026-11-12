@@ -157,8 +157,10 @@ report. By default it changes nothing. It exits non-zero if any Error or Fatal i
 
 The report is Markdown for people, or JSON with `--format json` for CI. Its sections:
 
-1. **Inputs**: the resolved file paths, how they were found (discovery rule number), and the spec and
-   config hashes.
+1. **Inputs**: the resolved file paths, how they were found (discovery rule number), the hosted
+   `project` name the workspace file records (recorded, never used), how many `openapi.transforms` entries
+   the config lists (a failing one is a finding), and the spec and config hashes. If the spec does not
+   load, its hash is unknown and the rest is still reported.
 2. **Editions**: the effective top-level edition and the effective edition of each target.
 3. **Summary counts**: keys found, split into honoured, honoured (local), renamed, unsupported and
    undocumented; extensions found.

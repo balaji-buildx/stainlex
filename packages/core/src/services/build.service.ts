@@ -6,9 +6,11 @@ import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IBuildRun } from '../interfaces/i-build-run.js';
 import type { IBuildParts } from '../interfaces/i-build-parts.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
+import type { IBuildSourceRequest } from '../interfaces/i-build-source-request.js';
 import type { IBuildWithRunState } from '../interfaces/i-build-with-run-state.js';
 import type { IInspectedSources } from '../interfaces/i-inspected-sources.js';
 import type { ILintWithInputs } from '../interfaces/i-lint-with-inputs.js';
+import type { IMigrateRequest } from '../interfaces/i-migrate-request.js';
 import type { ISpecOutcome } from '../interfaces/i-spec-outcome.js';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
 
@@ -118,59 +120,56 @@ export class BuildService {
       const document = sources?.modelSource.spec.bundledDocument ?? null;
       return this.parts.buildOutcomeService.toSpecOutcome(request, run, document);
     } catch (error) {
-      if (error instanceof PipelineStoppedException) {
-        const { diagnostics, isFailing } = this.parts.buildOutcomeService.toStoppedOutcome(
-          error,
-          run,
-        );
-        return { diagnostics, document: null, isFailing };
-      }
-      if (error instanceof DomainException) {
-        this.parts.workspaceRelativePathService.applyRelativePaths(error, run.pathScope);
-      }
-      throw error;
+      const { diagnostics, isFailing } = this.resolveSourceStop(error, run);
+      return { diagnostics, document: null, isFailing };
     }
   }
 
   /**
-   * Runs the stages up to and including loading the spec and returns what they found, for a command
-   * that reads the inputs without building (F46 `migrate`).
+   * Runs the stages up to and including loading the spec and returns what they loaded and found,
+   * for a command that reads the inputs without building (F46 `migrate`).
    *
-   * @param request - the run's inputs; its `failOn` is not read.
-   * @returns the validated inputs, or `null` when they are invalid, with the findings and path scope.
+   * @param request - the run's inputs.
+   * @returns what was loaded before the run ended, which is `null` only when it stopped before the
+   *   config was read, and the findings.
    * @throws DomainException for a deliberate failure, such as a missing spec.
    * @remarks
    * As for `transformSpec`, no ignore rule is reported as stale, since the checks a rule is about
    * did not all run.
    */
-  async inspectSources(request: IBuildRequest): Promise<IInspectedSources> {
+  async inspectSources(request: IMigrateRequest): Promise<IInspectedSources> {
     const run = this.createRun(request, BuildStage.loadSpec);
     try {
-      const sources = await this.parts.buildSourceService.loadSources(request, run);
-      const { diagnostics } = this.parts.buildOutcomeService.toOutcome(
-        request,
-        run,
-        noTargetsOutcome,
-        false,
-      );
-      return { sources, diagnostics, pathScope: run.pathScope };
+      await this.parts.buildSourceService.loadSources(request, run);
+      const diagnostics = this.parts.buildOutcomeService.finaliseDiagnostics(run, false);
+      return { loaded: run.loaded, diagnostics };
     } catch (error) {
-      if (error instanceof PipelineStoppedException) {
-        const { diagnostics } = this.parts.buildOutcomeService.toStoppedOutcome(error, run);
-        return { sources: null, diagnostics, pathScope: run.pathScope };
-      }
-      if (error instanceof DomainException) {
-        this.parts.workspaceRelativePathService.applyRelativePaths(error, run.pathScope);
-      }
-      throw error;
+      const { diagnostics } = this.resolveSourceStop(error, run);
+      return { loaded: run.loaded, diagnostics };
     }
+  }
+
+  /**
+   * Turns a stop of the source stages into an outcome: a Fatal ends the run with every finding; a
+   * deliberate failure has its paths made relative and is rethrown for the front end to report.
+   *
+   * @throws DomainException for a deliberate failure, and anything else unchanged.
+   */
+  private resolveSourceStop(error: unknown, run: IBuildRun): IBuildOutcome {
+    if (error instanceof PipelineStoppedException) {
+      return this.parts.buildOutcomeService.toStoppedOutcome(error, run);
+    }
+    if (error instanceof DomainException) {
+      this.parts.workspaceRelativePathService.applyRelativePaths(error, run.pathScope);
+    }
+    throw error;
   }
 
   /**
    * A run's starting state: an empty collector, no ignore rules yet, and the start directory as
    * the path scope until discovery finds the workspace.
    */
-  private createRun(request: IBuildRequest, lastStage: BuildStage): IBuildRun {
+  private createRun(request: IBuildSourceRequest, lastStage: BuildStage): IBuildRun {
     return {
       collector: this.parts.diagnosticsModule.createCollector(),
       suppressionRules: [],
@@ -178,6 +177,7 @@ export class BuildService {
       pathScope: this.parts.workspaceRelativePathService.createStartScope(request.startDirectory),
       inputPaths: [],
       configPath: null,
+      loaded: null,
       areInputPathsComplete: false,
       model: null,
     };

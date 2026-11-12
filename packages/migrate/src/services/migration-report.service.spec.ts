@@ -33,6 +33,8 @@ const inputs: IMigrationInputs = {
   configPath: 'stainless.yml',
   specPaths: ['openapi.yml'],
   workspaceFilePath: null,
+  projectName: 'acme',
+  transformCount: 2,
   discoveryRule: 'the current-directory stainless.yml',
   configHash: '0'.repeat(32),
   specHash: '1'.repeat(32),
@@ -105,6 +107,8 @@ describe('MigrationReportService', () => {
       'x-stainless-made-up',
       'x-stainless-naming',
     ]);
+    expect(migrationReportService.renderMarkdown(report)).toContain('- Hosted project: `acme`');
+    expect(migrationReportService.renderMarkdown(report)).toContain('- Transforms: 2 configured');
     expect(migrationReportService.renderMarkdown(report)).toContain(
       String.raw`not built yet \| it is ignored`,
     );

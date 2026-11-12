@@ -185,9 +185,12 @@ export class MigrationReportService {
         `Replace the ${hostedServiceCount} hosted service(s) listed above; see ${publishingHandoverPage}.`,
       );
     }
-    steps.push(
-      'Run `stainlex build` to generate the SDKs, then `stainlex adopt <repo>` for each SDK repository.',
-    );
+    steps.push('Run `stainlex build` to generate the SDKs.');
+    if (!result.isFailing) {
+      steps.push(
+        'Then run `stainlex adopt <repo>` for each SDK repository (coming in this phase).',
+      );
+    }
     return steps;
   }
 
@@ -212,9 +215,11 @@ export class MigrationReportService {
     const lines = [
       `- Config: \`${inputs.configPath}\` (found by: ${inputs.discoveryRule})`,
       `- Workspace file: ${workspaceFile}`,
+      `- Hosted project: ${inputs.projectName === null ? 'none' : `\`${inputs.projectName}\` (recorded, not used)`}`,
       `- Specs: ${specs}`,
+      `- Transforms: ${inputs.transformCount === null ? 'unknown' : `${inputs.transformCount} configured`}`,
       `- Config hash: \`${inputs.configHash}\``,
-      `- Spec hash: \`${inputs.specHash}\``,
+      `- Spec hash: ${inputs.specHash === null ? 'unknown' : `\`${inputs.specHash}\``}`,
     ];
     return `## Inputs\n\n${lines.join('\n')}`;
   }
@@ -271,7 +276,7 @@ export class MigrationReportService {
     const rows = findings.map((finding) => [
       finding.severity,
       `\`${finding.code}\``,
-      finding.file === null ? '' : `${finding.file}:${finding.line ?? 0}`,
+      this.renderLocation(finding),
       finding.key === null ? '' : `\`${finding.key}\``,
       finding.owner ?? '',
       finding.message,
@@ -279,6 +284,14 @@ export class MigrationReportService {
     ]);
     const header = ['Severity', 'Code', 'Location', 'Key', 'Owner', 'Message', 'Fix'];
     return `## Findings\n\n${this.renderTable(header, rows)}`;
+  }
+
+  /** `file:line`, the file alone when there is no line, and nothing when there is no file. */
+  private renderLocation({ file, line }: IMigrationFinding): string {
+    if (file === null) {
+      return '';
+    }
+    return line === null ? file : `${file}:${line}`;
   }
 
   /** Section 5. */

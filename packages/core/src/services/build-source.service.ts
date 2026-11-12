@@ -17,7 +17,8 @@ import {
 import type { ISpecDocument, ITransformContext } from '@stainlex/openapi';
 import type { ISdkModelSource } from '@stainlex/sdk-model';
 
-import type { IBuildRequest } from '../interfaces/i-build-request.js';
+import type { IBuildLoadedConfig } from '../interfaces/i-build-loaded.js';
+import type { IBuildSourceRequest } from '../interfaces/i-build-source-request.js';
 import type { IBuildRun } from '../interfaces/i-build-run.js';
 import type { IBuildSourceParts } from '../interfaces/i-build-source-parts.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
@@ -43,18 +44,15 @@ export class BuildSourceService {
    * @returns the validated inputs, or `null` when the config or the spec is invalid.
    * @throws PipelineStoppedException when a stage records a Fatal.
    */
-  async loadSources(request: IBuildRequest, run: IBuildRun): Promise<IBuildSources | null> {
+  async loadSources(request: IBuildSourceRequest, run: IBuildRun): Promise<IBuildSources | null> {
     const { collector } = run;
-    const { configModule } = this.parts;
     const workspace = this.discoverWorkspace(request, run);
-    const isPinMismatched = configModule.editionService.reportGeneratorVersionMismatch(
+    const isPinMismatched = this.parts.configModule.editionService.reportGeneratorVersionMismatch(
       workspace,
       this.parts.generatorVersion,
       collector,
     );
-    const configDocument = configModule.configLoaderService.load(workspace.configPath, collector);
-    const config = configModule.configValidationService.validate(configDocument, collector);
-    const editions = this.resolveEditionsAndIgnoreRules(configDocument, config, run);
+    const { configDocument, config, editions } = this.loadConfig(workspace, run);
     const spec = await this.loadSpec(
       workspace,
       request,
@@ -84,7 +82,7 @@ export class BuildSourceService {
    */
   private redirectOutputPaths(
     workspace: IWorkspace,
-    request: IBuildRequest,
+    request: IBuildSourceRequest,
     config: IStainlessConfig,
   ): IWorkspace {
     const { scratchOutputRoot } = request;
@@ -101,9 +99,25 @@ export class BuildSourceService {
   }
 
   /**
+   * Stages 2 to 4: loads and validates the config and resolves its editions and ignore rules, and
+   * records what was loaded on the run, so `migrate` can report it even if a later stage fails.
+   *
+   * @returns the config as read, the validated config and the editions, the last two `null` when
+   *   the config did not validate.
+   */
+  private loadConfig(workspace: IWorkspace, run: IBuildRun): IBuildLoadedConfig {
+    const { configLoaderService, configValidationService } = this.parts.configModule;
+    const configDocument = configLoaderService.load(workspace.configPath, run.collector);
+    const config = configValidationService.validate(configDocument, run.collector);
+    const editions = this.resolveEditionsAndIgnoreRules(configDocument, config, run);
+    run.loaded = { workspace, configDocument, config, editions, spec: null };
+    return { configDocument, config, editions };
+  }
+
+  /**
    * Stage 1: discovers the workspace, and from then on reports paths relative to its root.
    */
-  private discoverWorkspace(request: IBuildRequest, run: IBuildRun): IWorkspace {
+  private discoverWorkspace(request: IBuildSourceRequest, run: IBuildRun): IWorkspace {
     const workspace = this.parts.configModule.workspaceDiscoveryService.discover(
       request,
       run.collector,
@@ -223,7 +237,7 @@ export class BuildSourceService {
    */
   private async loadSpec(
     workspace: IWorkspace,
-    request: IBuildRequest,
+    request: IBuildSourceRequest,
     transformContext: ITransformContext,
     run: IBuildRun,
   ): Promise<ISpecDocument | null> {
@@ -240,6 +254,9 @@ export class BuildSourceService {
       run.collector,
     );
     run.areInputPathsComplete = true;
+    if (run.loaded !== null) {
+      run.loaded.spec = spec;
+    }
     return spec;
   }
 

@@ -1,7 +1,10 @@
-import { FailOnThreshold } from '@stainlex/diagnostics';
-import type { IMigrationInputs, IMigrationReport } from '@stainlex/migrate';
+import type {
+  IMigrationClassification,
+  IMigrationInputs,
+  IMigrationReport,
+} from '@stainlex/migrate';
 
-import type { IBuildSources } from '../interfaces/i-build-sources.js';
+import type { IBuildLoaded } from '../interfaces/i-build-loaded.js';
 import type { IMigrateOutcome } from '../interfaces/i-migrate-outcome.js';
 import type { IMigrateParts } from '../interfaces/i-migrate-parts.js';
 import type { IMigrateRequest } from '../interfaces/i-migrate-request.js';
@@ -33,26 +36,10 @@ export class MigrateCommandService {
    * @throws DomainException for a deliberate failure, such as a missing spec.
    */
   async migrate(request: IMigrateRequest): Promise<IMigrateOutcome> {
-    const { migrationClassificationService, migrationReportService } = this.parts.migrateModule;
-    const { sources, diagnostics } = await this.parts.buildService.inspectSources({
-      ...request,
-      failOn: FailOnThreshold.error,
-      isTestStepSkipped: false,
-    });
-    const report = migrationReportService.build({
-      inputs: sources === null ? null : this.toInputs(sources),
-      classification:
-        sources === null
-          ? null
-          : migrationClassificationService.classify({
-              document: sources.modelSource.configDocument,
-              config: sources.modelSource.config,
-              extensionNames: this.parts.extensionScanService.listExtensionNames(
-                sources.modelSource.spec,
-              ),
-              // Editions were reported by the source stages; this pass only reads them.
-              collector: this.parts.diagnosticsModule.createCollector(),
-            }),
+    const { loaded, diagnostics } = await this.parts.buildService.inspectSources(request);
+    const report = this.parts.migrateModule.migrationReportService.build({
+      inputs: loaded === null ? null : this.toInputs(loaded),
+      classification: loaded === null ? null : this.classify(loaded),
       diagnostics,
     });
     return this.toOutcome(report);
@@ -67,18 +54,38 @@ export class MigrateCommandService {
     };
   }
 
-  /** What was read: relative paths, the discovery rule and the input hashes. */
-  private toInputs(sources: IBuildSources): IMigrationInputs {
+  /**
+   * Classifies the keys and extensions of a config that validated; `null` when it did not. A spec
+   * that did not load has no extensions to list.
+   */
+  private classify(loaded: IBuildLoaded): IMigrationClassification | null {
+    const { configDocument, config, spec } = loaded;
+    if (config === null) {
+      return null;
+    }
+    return this.parts.migrateModule.migrationClassificationService.classify({
+      document: configDocument,
+      config,
+      extensionNames: spec === null ? [] : this.parts.extensionScanService.listExtensionNames(spec),
+      // Editions were reported by the source stages; this pass only reads them.
+      collector: this.parts.diagnosticsModule.createCollector(),
+    });
+  }
+
+  /** What was read: relative paths, the discovery rule, the project, the transforms and the hashes. */
+  private toInputs(loaded: IBuildLoaded): IMigrationInputs {
     const { inputHashService } = this.parts.openapiModule;
-    const { workspace, modelSource } = sources;
+    const { workspace, configDocument, config, spec } = loaded;
     const relative = this.parts.workspaceRelativePathService.toRelativeWorkspace(workspace);
     return {
       configPath: relative.configPath,
-      specPaths: relative.specPaths,
       workspaceFilePath: relative.workspaceFilePath,
       discoveryRule: workspace.discoveryStep,
-      configHash: inputHashService.md5Hex(modelSource.configDocument.rawBytes),
-      specHash: inputHashService.hashSpecSources(modelSource.spec.sourceFiles),
+      projectName: workspace.projectName,
+      specPaths: relative.specPaths,
+      transformCount: config === null ? null : (config.openapi?.transforms?.length ?? 0),
+      configHash: inputHashService.md5Hex(configDocument.rawBytes),
+      specHash: spec === null ? null : inputHashService.hashSpecSources(spec.sourceFiles),
     };
   }
 }

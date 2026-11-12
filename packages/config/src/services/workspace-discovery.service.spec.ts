@@ -121,6 +121,7 @@ describe('WorkspaceDiscoveryService', () => {
     expect(workspace).toEqual({
       rootDirectory: toPosixPath(root),
       workspaceFilePath: `${toPosixPath(root)}/.stainless/workspace.json`,
+      projectName: 'acme',
       specPaths: [`${toPosixPath(root)}/api/openapi.yml`],
       configPath: `${toPosixPath(root)}/stainless.yml`,
       discoveryStep: ConfigDiscoveryStep.workspaceStainlessConfig,
@@ -145,6 +146,7 @@ describe('WorkspaceDiscoveryService', () => {
     expect(workspace).toEqual({
       rootDirectory: toPosixPath(start),
       workspaceFilePath: null,
+      projectName: null,
       specPaths: [],
       configPath: `${toPosixPath(start)}/stainless.yml`,
       discoveryStep: ConfigDiscoveryStep.currentDirectoryStainlessYml,

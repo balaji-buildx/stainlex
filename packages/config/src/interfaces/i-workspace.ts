@@ -15,6 +15,8 @@ export interface IWorkspace {
   rootDirectory: string;
   /** The workspace file that was read, or `null` when there is none. */
   workspaceFilePath: string | null;
+  /** The hosted project name the workspace file records (`project`), or `null`. Recorded in the migration report and never used (P8). */
+  projectName: string | null;
   /** The OpenAPI specs to read, in the order given. Empty when none was named or found. */
   specPaths: readonly string[];
   /** The config file to read. */

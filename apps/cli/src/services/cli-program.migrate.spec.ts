@@ -154,4 +154,74 @@ describe('stainlex migrate', () => {
     expect(run.stdout).toContain('Result: FAILED');
     expect(existsSync(join(directory, 'report'))).toBe(false);
   });
+
+  it('keeps what was found when a later part failed: only that part is null', async () => {
+    const validate = new Ajv({ allErrors: true }).compile(migrateResultSchema);
+    const invalidConfig = JSON.parse(
+      (
+        await runCli(prepareDirectory('targets: [not, a, mapping]\n'), [
+          'migrate',
+          '--format',
+          'json',
+        ])
+      ).stdout,
+    ) as IMigrateJsonReport;
+    const brokenSpecDirectory = prepareDirectory('');
+    writeFileSync(join(brokenSpecDirectory, 'openapi.yml'), 'not: an openapi document\n');
+    const brokenSpec = JSON.parse(
+      (await runCli(brokenSpecDirectory, ['migrate', '--format', 'json'])).stdout,
+    ) as IMigrateJsonReport;
+
+    expect(validate(invalidConfig)).toBe(true);
+    expect(validate.errors ?? []).toEqual([]);
+    expect(invalidConfig.inputs).toMatchObject({
+      configPath: 'stainless.yml',
+      transformCount: null,
+    });
+    expect(invalidConfig.editions).toBeNull();
+    expect(invalidConfig.keys).toEqual([]);
+    expect(invalidConfig.result.isFailing).toBe(true);
+    expect(validate(brokenSpec)).toBe(true);
+    expect(brokenSpec.inputs).toMatchObject({ configPath: 'stainless.yml', specHash: null });
+    expect(brokenSpec.editions).not.toBeNull();
+    expect(brokenSpec.keys.length).toBeGreaterThan(0);
+    expect(brokenSpec.result.isFailing).toBe(true);
+  });
+
+  it('reports a run that stopped before the config was read: inputs and editions are null', async () => {
+    const directory = prepareDirectory('');
+    rmSync(join(directory, '.stainless'), { recursive: true, force: true });
+    cpSync(join(directory, 'stainless.yml'), join(directory, 'stainlex.yml'));
+
+    const run = await runCli(directory, ['migrate', '--format', 'json']);
+    const report = JSON.parse(run.stdout) as IMigrateJsonReport;
+    const validate = new Ajv({ allErrors: true }).compile(migrateResultSchema);
+
+    expect(run.exitCode).toBe(ExitCode.failed);
+    expect(validate(report)).toBe(true);
+    expect(validate.errors ?? []).toEqual([]);
+    expect(report.inputs).toBeNull();
+    expect(report.editions).toBeNull();
+    expect(report.findings).toEqual([
+      expect.objectContaining({ code: 'Migration/AmbiguousConfigFile', severity: 'fatal' }),
+    ]);
+  });
+
+  it('records the workspace project and the transform count', async () => {
+    const directory = prepareDirectory('');
+    writeFileSync(
+      join(directory, '.stainless', 'workspace.json'),
+      JSON.stringify({
+        project: 'acme',
+        openapi_spec: '../openapi.yml',
+        stainless_config: '../stainless.yml',
+      }),
+    );
+
+    const report = JSON.parse(
+      (await runCli(directory, ['migrate', '--format', 'json'])).stdout,
+    ) as IMigrateJsonReport;
+
+    expect(report.inputs).toMatchObject({ projectName: 'acme', transformCount: 0 });
+  });
 });

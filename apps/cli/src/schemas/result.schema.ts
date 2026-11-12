@@ -11,8 +11,9 @@ import { migrateResultSchema } from './migrate-result.schema.js';
  *
  * @remarks
  * - An `anyOf` of the closed result schemas, so a consumer validates any result against the one
- *   published schema: the build and lint result (`cliResultSchema`) and the conformance result
- *   (`conformanceResultSchema`). They are disjoint, since each is closed and requires keys the
+ *   published schema: the build and lint result (`cliResultSchema`), the conformance result
+ *   (`conformanceResultSchema`), the diff result (`diffResultSchema`) and the migrate result
+ *   (`migrateResultSchema`). They are disjoint, since each is closed and requires keys the
  *   other lacks.
  * - Every member carries `schemaVersion` as the constant `cliResultSchemaVersion`, so the
  *   published schema has one version.

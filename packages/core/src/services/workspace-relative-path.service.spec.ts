@@ -85,6 +85,7 @@ describe('WorkspaceRelativePathService', () => {
       service.createWorkspaceScope({
         rootDirectory: root,
         workspaceFilePath: `${root}/.stainless/workspace.json`,
+        projectName: null,
         specPaths: [`${root}/openapi.yml`],
         configPath: `${root}/stainless.yml`,
         discoveryStep: ConfigDiscoveryStep.workspaceStainlessConfig,
