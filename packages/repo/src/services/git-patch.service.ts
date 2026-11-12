@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { patchIdBatchSize } from '../constants/custom-code-invariant.constant.js';
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import type { IHunkFingerprint } from '../interfaces/i-hunk-fingerprint.js';
+import type { IHunkRange } from '../interfaces/i-hunk-range.js';
+import type { IPatchPiece } from '../interfaces/i-patch-piece.js';
 import type { GitCommandService } from './git-command.service.js';
 
 /** The start of a file's section in a diff. */
@@ -14,12 +16,8 @@ const fileHeaderPrefix = 'diff --git ';
 /** The start of a hunk in a diff. */
 const hunkHeaderPrefix = '@@ ';
 
-/** One hunk, or one hunkless change, with the file header it needs to be read as a patch. */
-interface IPatchPiece {
-  readonly path: string;
-  readonly text: string;
-  readonly hasHunk: boolean;
-}
+/** The older-side range in a hunk's `@@ -start[,lines] +... @@` line. */
+const hunkRangePattern = /^@@ -(\d+)(?:,(\d+))? /;
 
 /**
  * Reduces the difference between two commits to one fingerprint per hunk, so the custom-code
@@ -38,9 +36,12 @@ export class GitPatchService {
    * @param from - the older commit.
    * @param to - the newer commit.
    * @param excludedPaths - repo-relative paths left out of the diff, each taken literally.
-   * @returns one fingerprint per hunk, in diff order: a zero-context diff, no rename detection, no
-   *   external diff or textconv, with each hunk's `git patch-id --stable`. A change with no hunk
-   *   (a binary file, a mode change) is a hash of its change with the pre-image blob left out.
+   * @returns one fingerprint per hunk, in no particular order: a zero-context diff, no rename
+   *   detection, no external diff or textconv, with each hunk's `git patch-id --stable` and its
+   *   older-side range. A change with no hunk (a binary file, a mode change) is a hash of its change
+   *   with the pre-image blob left out, and covers the whole file. Whitespace-only differences,
+   *   binary changes compared by post-image blob, and a hunk moved within its file are
+   *   not told apart: stainlex-own, UNCONFIRMED against Stainless.
    * @throws GitCommandFailedException when git cannot run or `patch-id` prints less than was asked.
    */
   async fingerprintHunks(
@@ -75,18 +76,18 @@ export class GitPatchService {
         {},
       );
       const pieces = this.splitIntoPieces(await readFile(patchFile, 'utf8'));
-      const patchIds = await this.readPatchIds(
+      const hunkless = pieces
+        .filter((piece) => piece.oldRange === null)
+        .map((piece) => ({
+          path: piece.path,
+          patchId: this.hashChange(piece.text),
+          oldRange: null,
+        }));
+      const hunks = await this.fingerprintWithPatchId(
         repositoryPath,
-        pieces.filter((piece) => piece.hasHunk),
+        pieces.filter((piece) => piece.oldRange !== null),
       );
-      let nextPatchId = 0;
-      return pieces.map((piece) => {
-        if (!piece.hasHunk) {
-          return { path: piece.path, patchId: this.hashChange(piece.text) };
-        }
-        nextPatchId += 1;
-        return { path: piece.path, patchId: patchIds[nextPatchId - 1] ?? '' };
-      });
+      return [...hunkless, ...hunks];
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -117,7 +118,7 @@ export class GitPatchService {
     const path = this.readPath(lines[0] ?? '');
     const firstHunk = lines.findIndex((line) => line.startsWith(hunkHeaderPrefix));
     if (firstHunk === -1) {
-      return [{ path, text: `${section}\n`, hasHunk: false }];
+      return [{ path, text: `${section}\n`, oldRange: null }];
     }
     const header = lines.slice(0, firstHunk);
     const hunks: string[][] = [];
@@ -127,7 +128,22 @@ export class GitPatchService {
       }
       hunks.at(-1)?.push(line);
     }
-    return hunks.map((hunk) => ({ path, text: [...header, ...hunk].join('\n'), hasHunk: true }));
+    return hunks.map((hunk) => ({
+      path,
+      text: [...header, ...hunk].join('\n'),
+      oldRange: this.readOldRange(hunk[0] ?? ''),
+    }));
+  }
+
+  /**
+   * Reads the older-side range from a hunk's `@@` line.
+   *
+   * @param hunkHeader - the `@@ -start[,lines] +start[,lines] @@` line.
+   * @returns the range; a missing line count means one line.
+   */
+  private readOldRange(hunkHeader: string): IHunkRange {
+    const [, start = '0', lines = '1'] = hunkRangePattern.exec(hunkHeader) ?? [];
+    return { start: Number(start), lines: Number(lines) };
   }
 
   /**
@@ -144,43 +160,52 @@ export class GitPatchService {
   }
 
   /**
-   * Runs `git patch-id --stable` over pieces, each introduced by a made-up `commit` line that
-   * names it, so one process prints one id per piece.
+   * Runs `git patch-id --stable` over hunk pieces, each introduced by a made-up `commit` line that
+   * names it, so one process prints one id per piece, and pairs each id with its piece by that name.
    *
    * @param repositoryPath - the repository's working directory.
-   * @param pieces - the pieces, in order.
-   * @returns their patch-ids, in the same order.
-   * @throws GitCommandFailedException when git fails or prints an id for fewer pieces than given.
+   * @param pieces - the hunk pieces.
+   * @returns one fingerprint per piece.
+   * @throws GitCommandFailedException when git fails or names a piece it was not given.
    */
-  private async readPatchIds(
+  private async fingerprintWithPatchId(
     repositoryPath: string,
     pieces: readonly IPatchPiece[],
-  ): Promise<readonly string[]> {
-    const patchIds: string[] = [];
+  ): Promise<readonly IHunkFingerprint[]> {
+    const fingerprints: IHunkFingerprint[] = [];
     for (let start = 0; start < pieces.length; start += patchIdBatchSize) {
       const batch = pieces.slice(start, start + patchIdBatchSize);
       const input = batch
-        .map(
-          (piece, index) => `commit ${(index + 1).toString(16).padStart(40, '0')}\n${piece.text}\n`,
-        )
+        .map((piece, index) => `commit ${this.toCommitName(index)}\n${piece.text}\n`)
         .join('');
       const gitArguments = ['patch-id', '--stable'];
       const outcome = await this.commands.runGit(repositoryPath, gitArguments, {}, input);
       this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
-      const ids = outcome.stdout
-        .split(/\r?\n/)
-        .filter((line) => line !== '')
-        .map((line) => line.split(' ')[0] ?? '');
-      if (ids.length !== batch.length) {
-        throw new GitCommandFailedException(
-          repositoryPath,
-          gitArguments,
-          `it printed ${String(ids.length)} ids for ${String(batch.length)} hunks`,
-        );
+      for (const line of outcome.stdout.split(/\r?\n/).filter((printed) => printed !== '')) {
+        const [patchId = '', name = ''] = line.split(' ');
+        const piece = batch[Number.parseInt(name, 16) - 1];
+        if (piece === undefined) {
+          throw new GitCommandFailedException(
+            repositoryPath,
+            gitArguments,
+            `it printed an id for an unknown hunk: ${line}`,
+          );
+        }
+        fingerprints.push({ path: piece.path, patchId, oldRange: piece.oldRange });
       }
-      patchIds.push(...ids);
     }
-    return patchIds;
+    return fingerprints;
+  }
+
+  /**
+   * Names the piece at an index within a batch as a made-up 40-digit commit id (never all zeros,
+   * which git reads as no commit).
+   *
+   * @param index - the piece's position in its batch.
+   * @returns the id.
+   */
+  private toCommitName(index: number): string {
+    return (index + 1).toString(16).padStart(40, '0');
   }
 
   /**

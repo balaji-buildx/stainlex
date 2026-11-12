@@ -14,6 +14,9 @@ export interface ICustomCodeInvariantRequest {
   readonly previousIntegrated: string;
   /** The `extra-files` that release-please edits, beyond the always-excluded files; repo-relative. */
   readonly releaseManagedPaths: readonly string[];
-  /** Paths whose conflicts the AST merge or a human resolved: their changed hunks are exempt. */
+  /**
+   * Paths whose conflicts the AST merge or a human resolved. Only a custom hunk there that overlaps
+   * a hunk of `diff(G_prev, G_new)` is exempt (ON-40); every other custom hunk is still checked.
+   */
   readonly resolvedPaths: readonly string[];
 }

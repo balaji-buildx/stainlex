@@ -128,6 +128,18 @@ describe('ChildProcessService', () => {
     expect(unfed.stdout).toBe('[]');
   });
 
+  it('gives a child with no stdin request the null device, not a pipe', async () => {
+    const service = new ChildProcessService(new EnvService(), 1_000);
+    const script =
+      "process.stdout.write(String(require('node:fs').fstatSync(0).isCharacterDevice()));";
+
+    const fed = await service.run(nodeScript(script, '', { stdin: '' }));
+    const unfed = await service.run(nodeScript(script, ''));
+
+    expect(fed.stdout).toBe('false');
+    expect(unfed.stdout).toBe('true');
+  });
+
   it("an isolated child does not see a parent's HTTP_PROXY", async () => {
     vi.stubEnv('HTTP_PROXY', 'http://proxy.invalid:8080');
     const service = new ChildProcessService(new EnvService(), 1_000);

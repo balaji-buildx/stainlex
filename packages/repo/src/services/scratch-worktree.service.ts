@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
+import type { IBranchReset } from '../interfaces/i-branch-reset.js';
 import type { IScratchWorktree } from '../interfaces/i-scratch-worktree.js';
 import type { GitCommandService } from './git-command.service.js';
 
@@ -75,35 +76,33 @@ export class ScratchWorktreeService {
   }
 
   /**
-   * Sets a local branch back to an earlier commit with `update-ref <ref> <target> <expected>`,
-   * which fails when the branch is no longer at `expected` instead of overwriting it.
+   * Sets local branches back to earlier commits in one `update-ref --stdin` transaction, each only
+   * if it is still at its expected tip, so either every branch is reset or none is. It runs with
+   * the user's hooks suppressed (ON-35).
    *
    * @param repositoryPath - the repository's working directory.
-   * @param branch - the local branch, by name.
-   * @param expectedTip - the commit the branch must be at now.
-   * @param target - the commit it is set to.
-   * @returns once the branch points at `target`.
-   * @throws GitCommandFailedException when the branch is checked out or has moved.
+   * @param resets - each branch, the tip it must be at, and the commit it is set to.
+   * @returns once every branch points at its target.
+   * @throws GitCommandFailedException when a branch is checked out, or has moved: none is reset.
    */
-  async resetBranch(
-    repositoryPath: string,
-    branch: string,
-    expectedTip: string,
-    target: string,
-  ): Promise<void> {
-    const branchRef = `refs/heads/${branch}`;
-    if (await this.isBranchCheckedOut(repositoryPath, branchRef)) {
-      throw new GitCommandFailedException(
-        repositoryPath,
-        ['update-ref', branchRef],
-        `${branchRef} is checked out in a working tree, and resetting it would desync that checkout`,
-      );
+  async resetBranches(repositoryPath: string, resets: readonly IBranchReset[]): Promise<void> {
+    for (const { branch } of resets) {
+      await this.assertBranchNotCheckedOut(repositoryPath, `refs/heads/${branch}`);
     }
-    await this.commands.runSucceeding(
-      repositoryPath,
-      ['update-ref', branchRef, target, expectedTip],
-      {},
-    );
+    const scratchRoot = await mkdtemp(join(tmpdir(), 'stainlex-git-reset-'));
+    try {
+      const hooksOff = await this.createHooksOffEnvironment(scratchRoot);
+      const updates = resets.map(
+        ({ branch, expectedTip, target }) =>
+          `update refs/heads/${branch} ${target} ${expectedTip}\n`,
+      );
+      const input = ['start\n', ...updates, 'prepare\n', 'commit\n'].join('');
+      const gitArguments = ['update-ref', '--stdin'];
+      const outcome = await this.commands.runGit(repositoryPath, gitArguments, hooksOff, input);
+      this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
+    } finally {
+      await rm(scratchRoot, { recursive: true, force: true });
+    }
   }
 
   /**

@@ -3,20 +3,31 @@ import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnost
 import { releaseManagedPaths } from '../constants/custom-code-invariant.constant.js';
 import type { ICustomCodeInvariantOutcome } from '../interfaces/i-custom-code-invariant-outcome.js';
 import type { ICustomCodeInvariantRequest } from '../interfaces/i-custom-code-invariant-request.js';
+import type { ICustomCodeVerdict } from '../interfaces/i-custom-code-verdict.js';
 import type { IHunkFingerprint } from '../interfaces/i-hunk-fingerprint.js';
+import type { IHunkRange } from '../interfaces/i-hunk-range.js';
 import type { GitRepositoryService } from './git-repository.service.js';
 
 /**
- * Checks F37's promise, `generated..next == custom code`, after an integration (M6 design §3.2.6;
- * M7's adopt reuses it).
+ * Checks F37's promise, `generated..next == custom code`, after an integration (M6 design §3.2.6,
+ * ON-40; M7's adopt reuses it).
  *
  * @remarks
  * A literal `git diff generated..next` fails once a release has edited the changelog, so the check
  * compares the custom-code patch before the integration, `diff(G_prev, I)`, with the one after it,
  * `diff(G_new, I')`: the same hunks, found by `git patch-id --stable`, which ignores line numbers
- * and whitespace. Paths the release process edits are left out. A hunk the AST merge or a human
- * resolved has a new patch by design, so its path is listed and exempt. Path-level exemption and
- * the exclusion list are stainlex's own choices, UNCONFIRMED against Stainless.
+ * and whitespace. Paths the release process edits are left out. A custom hunk that is not carried
+ * over is:
+ * - absorbed, when `diff(G_prev, G_new)` holds a hunk with the same patch-id on that path (the
+ *   generator now makes the same change): listed, and no Fatal;
+ * - exempt, when its path was resolved by the AST merge or a human and it overlaps a hunk of
+ *   `diff(G_prev, G_new)` there: listed;
+ * - otherwise lost, and a Fatal.
+ *
+ * A hunk newly present after the integration on a path that was not resolved is also a change.
+ * Stainlex-own, UNCONFIRMED against Stainless: the always-excluded list, the overlap rule (one line
+ * of margin), the zero-context comparison, and three blind spots of patch-id: whitespace-only
+ * differences, binary changes (compared by post-image blob), and a hunk moved within its file.
  */
 export class CustomCodeInvariantService {
   /**
@@ -29,13 +40,14 @@ export class CustomCodeInvariantService {
    *
    * @param request - the branches, their tips before the integration, the extra release-managed
    *   paths and the resolved paths.
-   * @param collector - receives `Repo/CustomCodeChanged` (Fatal) when the custom code changed.
-   * @returns whether it held, the paths that broke it, and the exempt paths whose hunks differed.
-   *   When it did not hold, both local branches are already reset to their previous commits, and
+   * @param collector - receives `Repo/CustomCodeChanged` (Fatal) when custom code was lost, before
+   *   the reset is tried, so it is raised even if the reset fails.
+   * @returns whether it held, the paths that broke it, and the exempt and absorbed hunks. When it
+   *   did not hold, both local branches are reset to their previous commits in one transaction, and
    *   nothing was pushed.
    * @throws RevisionNotFoundException when a branch or a previous commit is missing.
    * @throws GitCommandFailedException when git cannot run, or a branch to reset is checked out or
-   *   moved meanwhile.
+   *   moved meanwhile (then neither is reset).
    */
   async check(
     request: ICustomCodeInvariantRequest,
@@ -47,76 +59,135 @@ export class CustomCodeInvariantService {
       this.git.resolveRevision(repositoryPath, `refs/heads/${integratedBranch}`),
     ]);
     const excluded = [...new Set([...releaseManagedPaths, ...request.releaseManagedPaths])];
-    const [before, after] = await Promise.all([
-      this.git.fingerprintHunks(
-        repositoryPath,
-        request.previousGenerated,
-        request.previousIntegrated,
-        excluded,
-      ),
-      this.git.fingerprintHunks(repositoryPath, newGenerated, newIntegrated, excluded),
+    const diff = (from: string, to: string): Promise<readonly IHunkFingerprint[]> =>
+      this.git.fingerprintHunks(repositoryPath, from, to, excluded);
+    const [before, after, generated] = await Promise.all([
+      diff(request.previousGenerated, request.previousIntegrated),
+      diff(newGenerated, newIntegrated),
+      diff(request.previousGenerated, newGenerated),
     ]);
-    const differing = this.findDifferingPaths(before, after);
-    const exemptPaths = differing.filter((path) => request.resolvedPaths.includes(path));
-    const changedPaths = differing.filter((path) => !request.resolvedPaths.includes(path));
-    if (changedPaths.length === 0) {
-      return { isHeld: true, changedPaths, exemptPaths };
+    const { violations, exemptHunks, absorbedHunks } = this.classify(
+      before,
+      after,
+      generated,
+      new Set(request.resolvedPaths),
+    );
+    const changedPaths = [...new Set(violations.map((hunk) => hunk.path))].sort((left, right) =>
+      left < right ? -1 : 1,
+    );
+    if (changedPaths.length > 0) {
+      this.raiseChanged(collector, request, changedPaths);
+      await this.git.resetBranches(repositoryPath, [
+        {
+          branch: integratedBranch,
+          expectedTip: newIntegrated,
+          target: request.previousIntegrated,
+        },
+        { branch: generatedBranch, expectedTip: newGenerated, target: request.previousGenerated },
+      ]);
     }
-    await this.git.resetBranch(
-      repositoryPath,
-      integratedBranch,
-      newIntegrated,
-      request.previousIntegrated,
-    );
-    await this.git.resetBranch(
-      repositoryPath,
-      generatedBranch,
-      newGenerated,
-      request.previousGenerated,
-    );
-    this.raiseChanged(collector, request, changedPaths);
-    return { isHeld: false, changedPaths, exemptPaths };
+    return { isHeld: changedPaths.length === 0, changedPaths, exemptHunks, absorbedHunks };
   }
 
   /**
-   * Finds the paths whose hunks are not the same set before and after.
+   * Decides what to make of each hunk that differs before and after.
    *
    * @param before - the hunks of `diff(G_prev, I)`.
    * @param after - the hunks of `diff(G_new, I')`.
-   * @returns the paths, sorted, whose hunk ids differ as multisets.
+   * @param generated - the hunks of `diff(G_prev, G_new)`.
+   * @param resolved - the paths the AST merge or a human resolved.
+   * @returns the violations, the exempt hunks and the absorbed hunks.
    */
-  private findDifferingPaths(
+  private classify(
     before: readonly IHunkFingerprint[],
     after: readonly IHunkFingerprint[],
-  ): readonly string[] {
-    const beforeByPath = this.groupByPath(before);
-    const afterByPath = this.groupByPath(after);
-    const paths = new Set([...beforeByPath.keys(), ...afterByPath.keys()]);
-    return [...paths]
-      .filter((path) => beforeByPath.get(path) !== afterByPath.get(path))
-      .sort((left, right) => (left < right ? -1 : 1));
+    generated: readonly IHunkFingerprint[],
+    resolved: ReadonlySet<string>,
+  ): ICustomCodeVerdict {
+    const lost = this.subtract(before, after);
+    const absorbedHunks = lost.filter((hunk) => this.isAbsorbed(hunk, generated));
+    const remaining = lost.filter((hunk) => !absorbedHunks.includes(hunk));
+    const exemptHunks = remaining.filter(
+      (hunk) => resolved.has(hunk.path) && this.isNearGenerated(hunk, generated),
+    );
+    const violations = [
+      ...remaining.filter((hunk) => !exemptHunks.includes(hunk)),
+      ...this.subtract(after, before).filter((hunk) => !resolved.has(hunk.path)),
+    ];
+    return { violations, exemptHunks, absorbedHunks };
   }
 
   /**
-   * Gives each path one comparable string: its hunk ids, sorted, joined.
+   * Removes one hunk from `from` for each equal hunk (same path, same patch-id) in `remove`.
    *
-   * @param fingerprints - the hunks.
-   * @returns the string for each path that has a hunk.
+   * @param from - the hunks to take from.
+   * @param remove - the hunks to take away, each matching at most one.
+   * @returns the hunks of `from` with no match, in order.
    */
-  private groupByPath(fingerprints: readonly IHunkFingerprint[]): ReadonlyMap<string, string> {
-    const idsByPath = new Map<string, string[]>();
-    for (const { path, patchId } of fingerprints) {
-      idsByPath.set(path, [...(idsByPath.get(path) ?? []), patchId]);
+  private subtract(
+    from: readonly IHunkFingerprint[],
+    remove: readonly IHunkFingerprint[],
+  ): readonly IHunkFingerprint[] {
+    const counts = new Map<string, number>();
+    for (const hunk of remove) {
+      const key = `${hunk.path}\0${hunk.patchId}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
     }
-    return new Map([...idsByPath].map(([path, ids]) => [path, ids.sort().join(',')]));
+    return from.filter((hunk) => {
+      const key = `${hunk.path}\0${hunk.patchId}`;
+      const count = counts.get(key) ?? 0;
+      counts.set(key, count - 1);
+      return count <= 0;
+    });
   }
 
   /**
-   * Raises the Fatal that the custom code changed, naming the paths.
+   * Tells whether the generator makes the same change itself.
+   *
+   * @param hunk - a custom hunk that was not carried over.
+   * @param generated - the hunks of `diff(G_prev, G_new)`.
+   * @returns whether one of them has the same path and patch-id.
+   */
+  private isAbsorbed(hunk: IHunkFingerprint, generated: readonly IHunkFingerprint[]): boolean {
+    return generated.some((other) => other.path === hunk.path && other.patchId === hunk.patchId);
+  }
+
+  /**
+   * Tells whether a custom hunk overlaps a generator hunk on its path.
+   *
+   * @param hunk - a custom hunk.
+   * @param generated - the hunks of `diff(G_prev, G_new)`.
+   * @returns whether any generator hunk on the path touches its older-side lines, with one line of
+   *   margin (git also conflicts on adjacent edits); a change with no hunk touches the whole file.
+   */
+  private isNearGenerated(hunk: IHunkFingerprint, generated: readonly IHunkFingerprint[]): boolean {
+    return generated.some(
+      (other) => other.path === hunk.path && this.overlaps(hunk.oldRange, other.oldRange),
+    );
+  }
+
+  /**
+   * Tells whether two older-side ranges overlap or touch.
+   *
+   * @param left - one range, or `null` for the whole file.
+   * @param right - the other range, or `null` for the whole file.
+   * @returns whether they share a line or are adjacent.
+   */
+  private overlaps(left: IHunkRange | null, right: IHunkRange | null): boolean {
+    if (left === null || right === null) {
+      return true;
+    }
+    const leftEnd = left.start + Math.max(left.lines, 1) - 1;
+    const rightEnd = right.start + Math.max(right.lines, 1) - 1;
+    return left.start <= rightEnd + 1 && right.start <= leftEnd + 1;
+  }
+
+  /**
+   * Raises the Fatal that custom code was lost, naming the paths.
    *
    * @param collector - receives the diagnostic.
-   * @param request - names the branches that were reset.
-   * @param changedPaths - the paths whose custom hunks changed.
+   * @param request - names the branches that are reset.
+   * @param changedPaths - the paths where custom code was lost or changed.
    */
   private raiseChanged(
     collector: DiagnosticCollector,

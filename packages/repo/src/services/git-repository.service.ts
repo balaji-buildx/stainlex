@@ -12,6 +12,7 @@ import { pushAttemptLimit } from '../constants/git-command-limits.constant.js';
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import { PushRejectedException } from '../exceptions/push-rejected.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
+import type { IBranchReset } from '../interfaces/i-branch-reset.js';
 import type { ICherryPickOutcome } from '../interfaces/i-cherry-pick-outcome.js';
 import type { IHunkFingerprint } from '../interfaces/i-hunk-fingerprint.js';
 import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
@@ -443,24 +444,17 @@ export class GitRepositoryService {
   }
 
   /**
-   * Sets a local branch back to an earlier commit with `update-ref <ref> <target> <expected>`,
-   * which fails when the branch is no longer at `expected` instead of overwriting it. It is the one
-   * local rewind (the custom-code invariant's reset); nothing is pushed.
+   * Sets local branches back to earlier commits in one transaction, each compare-and-swapped from
+   * its expected tip (see {@link ScratchWorktreeService.resetBranches}). It is the one local rewind
+   * (the custom-code invariant's reset); nothing is pushed.
    *
    * @param repositoryPath - the repository's working directory.
-   * @param branch - the local branch, by name.
-   * @param expectedTip - the commit the branch must be at now.
-   * @param target - the commit it is set to.
-   * @returns once the branch points at `target`.
-   * @throws GitCommandFailedException when the branch is checked out or has moved.
+   * @param resets - each branch, the tip it must be at, and the commit it is set to.
+   * @returns once every branch points at its target.
+   * @throws GitCommandFailedException when a branch is checked out or has moved: none is reset.
    */
-  resetBranch(
-    repositoryPath: string,
-    branch: string,
-    expectedTip: string,
-    target: string,
-  ): Promise<void> {
-    return this.scratchWorktrees.resetBranch(repositoryPath, branch, expectedTip, target);
+  resetBranches(repositoryPath: string, resets: readonly IBranchReset[]): Promise<void> {
+    return this.scratchWorktrees.resetBranches(repositoryPath, resets);
   }
 
   /**

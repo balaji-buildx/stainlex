@@ -128,7 +128,6 @@ export class ChildProcessService implements IProcessLauncher, IProcessRunner {
     const child = this.spawnChild(
       request,
       this.envService.resolveChildEnvironment(request.environment),
-      undefined,
     );
     const listeners: Array<(chunk: string) => void> = [];
     const forward = (chunk: string): void => {
@@ -169,24 +168,28 @@ export class ChildProcessService implements IProcessLauncher, IProcessRunner {
    * @param request - the executable, its arguments and its directory.
    * @param environment - the child's whole environment: inherited for a launch, inherited or
    *   isolated for a run, as its request says.
-   * @param stdin - the text written to the child's standard input, which is then closed; `undefined`
-   *   closes it at once, so a child that reads it sees an empty input.
+   * @param stdin - the text written to the child's standard input, which is then closed. Absent: the
+   *   child's standard input is ignored (the null device), as it always was.
    */
   private spawnChild(
     request: ILaunchRequest,
     environment: NodeJS.ProcessEnv,
-    stdin: string | undefined,
-  ): ChildProcessByStdio<Writable, Readable, Readable> {
-    const child = spawn(request.command, [...request.args], {
-      cwd: request.cwd,
-      env: environment,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      windowsHide: true,
-      detached: !isWindows,
-    });
+    stdin?: string,
+  ): ChildProcessByStdio<Writable | null, Readable, Readable> {
+    const options = { cwd: request.cwd, env: environment, windowsHide: true, detached: !isWindows };
+    const child =
+      stdin === undefined
+        ? spawn(request.command, [...request.args], {
+            ...options,
+            stdio: ['ignore', 'pipe', 'pipe'],
+          })
+        : spawn(request.command, [...request.args], {
+            ...options,
+            stdio: ['pipe', 'pipe', 'pipe'],
+          });
     // A child that exits before reading all of its input is not a failure of this write.
-    child.stdin.on('error', () => undefined);
-    child.stdin.end(stdin);
+    child.stdin?.on('error', () => undefined);
+    child.stdin?.end(stdin);
     return child;
   }
 
@@ -196,7 +199,7 @@ export class ChildProcessService implements IProcessLauncher, IProcessRunner {
    * a character split across chunks arrives whole.
    */
   private captureOutputTails(
-    child: ChildProcessByStdio<Writable, Readable, Readable>,
+    child: ChildProcessByStdio<Writable | null, Readable, Readable>,
     outcome: IChildProcessOutcome,
     limitChars: number,
   ): void {
