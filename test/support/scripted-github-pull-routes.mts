@@ -1,7 +1,6 @@
 import type {
   IGithubCall,
   IGithubPull,
-  IGithubPullBranch,
   IGithubPullCreateBody,
   IGithubPullWriteBody,
   IGithubRepoState,
@@ -16,20 +15,10 @@ import {
   pageReply,
   parseJsonBody,
 } from './scripted-github-replies.mts';
+import { toBranch, toPull, toTeam, toUser } from './scripted-github-payloads.mts';
 
-/** The fields a pull request create must carry, in the order a missing one is reported. */
-const requiredPullFields = ['title', 'head', 'base'] as const;
-
-/**
- * Builds a branch reference in `owner`'s repository.
- *
- * @param owner - the repository owner.
- * @param ref - the branch name.
- * @returns the reference.
- */
-function toBranch(owner: string, ref: string): IGithubPullBranch {
-  return { ref, label: `${owner}:${ref}` };
-}
+/** The fields the schema requires of a pull request create, in the order a missing one is reported. */
+const requiredPullFields = ['head', 'base'] as const;
 
 /**
  * Finds the pull request the path names.
@@ -38,7 +27,7 @@ function toBranch(owner: string, ref: string): IGithubPullBranch {
  * @returns the pull request, or `undefined`.
  */
 function findPull(call: IGithubCall): IGithubPull | undefined {
-  return call.repoState.pulls.find((pull) => pull.number === Number(call.params.number));
+  return call.repoState.pulls.find((pull) => pull.number === Number(call.params.pull_number));
 }
 
 /**
@@ -80,20 +69,14 @@ function buildPull(
   input: IGithubPullCreateBody,
   headLabel: string,
 ): IGithubPull {
-  const number = call.repoState.nextNumber++;
   const [headOwner = call.owner, headRef = ''] = headLabel.split(':');
-  return {
-    number,
-    state: 'open',
-    title: input.title,
+  return toPull(call, {
+    title: input.title ?? '',
     body: input.body ?? null,
     draft: input.draft ?? false,
-    head: toBranch(headOwner, headRef),
-    base: toBranch(call.owner, input.base),
-    html_url: `${call.origin}/${call.repoName}/pull/${number}`,
-    requested_reviewers: [],
-    requested_teams: [],
-  };
+    head: toBranch(call, headOwner, headRef),
+    base: toBranch(call, call.owner, input.base),
+  });
 }
 
 /**
@@ -116,7 +99,7 @@ function listPulls(call: IGithubCall): IGithubReply {
 }
 
 /**
- * Opens a pull request: 422 when `title`, `head` or `base` is missing, or when an open pull request
+ * Opens a pull request: 422 when `head` or `base` is missing, or when an open pull request
  * already exists for the same head and base. A bare `head` branch name is taken to be in the
  * repository's own owner.
  *
@@ -132,7 +115,7 @@ function createPull(call: IGithubCall): IGithubReply {
     const field = requiredPullFields.find(
       (name) => input[name] === undefined || input[name] === '',
     );
-    return missingFieldReply('PullRequest', field ?? 'title');
+    return missingFieldReply('PullRequest', field ?? 'head');
   }
   const headLabel = input.head.includes(':') ? input.head : `${call.owner}:${input.head}`;
   if (hasOpenPull(call.repoState, headLabel, input.base)) {
@@ -167,30 +150,32 @@ function updatePull(call: IGithubCall): IGithubReply {
   pull.title = input.title ?? pull.title;
   pull.body = input.body ?? pull.body;
   pull.state = input.state ?? pull.state;
-  pull.base = input.base === undefined ? pull.base : toBranch(call.owner, input.base);
+  pull.base = input.base === undefined ? pull.base : toBranch(call, call.owner, input.base);
   return { status: 200, body: pull };
 }
 
 /**
  * Adds users and teams to a pull request's requested reviewers, skipping those already there.
  *
+ * @param call - the request.
  * @param pull - the pull request, changed in place.
  * @param reviewers - the user logins.
  * @param teams - the team slugs.
  */
 function mergeReviewers(
+  call: IGithubCall,
   pull: IGithubPull,
   reviewers: readonly string[],
   teams: readonly string[],
 ): void {
   for (const login of reviewers) {
     if (!pull.requested_reviewers.some((user) => user.login === login)) {
-      pull.requested_reviewers.push({ login });
+      pull.requested_reviewers.push(toUser(call, login));
     }
   }
   for (const slug of teams) {
     if (!pull.requested_teams.some((team) => team.slug === slug)) {
-      pull.requested_teams.push({ slug });
+      pull.requested_teams.push(toTeam(call, slug));
     }
   }
 }
@@ -216,18 +201,38 @@ function requestReviewers(call: IGithubCall): IGithubReply {
       { resource: 'PullRequest', code: 'custom', message: 'No reviewers or team reviewers given.' },
     ]);
   }
-  mergeReviewers(pull, reviewers, teams);
+  mergeReviewers(call, pull, reviewers, teams);
   return { status: 201, body: pull };
 }
 
 /** The pull request routes: list, create, update and requested reviewers. */
 export const pullRoutes: readonly IGithubRoute[] = [
-  { method: 'GET', pattern: /^\/pulls$/, handle: listPulls },
-  { method: 'POST', pattern: /^\/pulls$/, handle: createPull },
-  { method: 'PATCH', pattern: /^\/pulls\/(?<number>\d+)$/, handle: updatePull },
   {
+    operationId: 'pulls/list',
+    method: 'GET',
+    template: '/pulls',
+    pattern: /^\/pulls$/,
+    handle: listPulls,
+  },
+  {
+    operationId: 'pulls/create',
     method: 'POST',
-    pattern: /^\/pulls\/(?<number>\d+)\/requested_reviewers$/,
+    template: '/pulls',
+    pattern: /^\/pulls$/,
+    handle: createPull,
+  },
+  {
+    operationId: 'pulls/update',
+    method: 'PATCH',
+    template: '/pulls/{pull_number}',
+    pattern: /^\/pulls\/(?<pull_number>\d+)$/,
+    handle: updatePull,
+  },
+  {
+    operationId: 'pulls/request-reviewers',
+    method: 'POST',
+    template: '/pulls/{pull_number}/requested_reviewers',
+    pattern: /^\/pulls\/(?<pull_number>\d+)\/requested_reviewers$/,
     handle: requestReviewers,
   },
 ];

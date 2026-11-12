@@ -1,86 +1,212 @@
 /**
  * The shapes the scripted GitHub API serves and records.
  *
- * Every response shape is a deliberately small subset of GitHub's public REST API, written from the
- * documentation pages cited on `test/support/scripted-github-api.mts`. No page of that API is in the wiki
- * evidence yet and nothing was fetched for this task, so each field's presence is UNCONFIRMED until the
- * adapter task (568) or an evidence task pins it.
+ * Every response shape is a subset-plus of the schemas in GitHub's OpenAPI description, pinned by
+ * `test/reference/github-rest-api-description-e4d3628f/reference.json` (commit `e4d3628f`, retrieved
+ * 2026-11-12). `scripted-github-api.spec.ts` checks the served payloads against it, so field names and
+ * types here follow it exactly; the fields are those the schemas mark as required.
  */
 
-/** A branch reference on a pull request, as `head` and `base` carry it. */
+import type { IJsonValue } from './i-openapi-document.js';
+
+/** A `{ href }` link object, as `_links` carries. */
+export interface IGithubLink {
+  /** The URL. */
+  readonly href: string;
+}
+
+/** The `_links` of a pull request. */
+export interface IGithubPullLinks {
+  /** The comments on the pull request's issue. */
+  readonly comments: IGithubLink;
+  /** The commits. */
+  readonly commits: IGithubLink;
+  /** The commit statuses. */
+  readonly statuses: IGithubLink;
+  /** The page a person opens. */
+  readonly html: IGithubLink;
+  /** The pull request's issue. */
+  readonly issue: IGithubLink;
+  /** The review comments. */
+  readonly review_comments: IGithubLink;
+  /** One review comment, as a URI template. */
+  readonly review_comment: IGithubLink;
+  /** The pull request itself. */
+  readonly self: IGithubLink;
+}
+
+/** A user (schema `simple-user`), with the fields it requires. */
+export interface IGithubUser {
+  readonly login: string;
+  readonly id: number;
+  readonly node_id: string;
+  readonly avatar_url: string;
+  readonly gravatar_id: string | null;
+  readonly url: string;
+  readonly html_url: string;
+  readonly followers_url: string;
+  readonly following_url: string;
+  readonly gists_url: string;
+  readonly starred_url: string;
+  readonly subscriptions_url: string;
+  readonly organizations_url: string;
+  readonly repos_url: string;
+  readonly events_url: string;
+  readonly received_events_url: string;
+  readonly type: string;
+  readonly site_admin: boolean;
+}
+
+/** A team (schema `team-simple`), with the fields it requires. */
+export interface IGithubTeam {
+  readonly id: number;
+  readonly node_id: string;
+  readonly url: string;
+  readonly members_url: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly permission: string;
+  readonly html_url: string;
+  readonly repositories_url: string;
+  readonly slug: string;
+  readonly parent: null;
+  readonly type: string;
+}
+
+/**
+ * A branch reference on a pull request, as `head` and `base` carry it.
+ *
+ * @remarks
+ * DEPARTURE: the schema requires `repo` to be a full repository object (about ninety required fields).
+ * The fake serves `null`, so the spec exempts exactly `head.repo` and `base.repo`.
+ */
 export interface IGithubPullBranch {
-  /** The branch name. */
-  readonly ref: string;
   /** `owner:ref`, the form the list endpoint's `head` filter takes. */
   readonly label: string;
+  /** The branch name. */
+  readonly ref: string;
+  /** Always `null`; see the departure above. */
+  readonly repo: null;
+  /** A fixed all-zero commit id. */
+  readonly sha: string;
+  /** The branch owner. */
+  readonly user: IGithubUser;
 }
 
-/** A user a review was requested from. */
-export interface IGithubRequestedUser {
-  /** The user's login. */
-  readonly login: string;
-}
-
-/** A team a review was requested from. */
-export interface IGithubRequestedTeam {
-  /** The team's slug. */
-  readonly slug: string;
-}
-
-/** A pull request. */
+/** A pull request (schema `pull-request`), with every field the create and update answers require. */
 export interface IGithubPull {
-  /** The number shared with issues, which is also the issue-comments endpoint's number. */
+  readonly url: string;
+  readonly id: number;
+  readonly node_id: string;
+  readonly html_url: string;
+  readonly diff_url: string;
+  readonly patch_url: string;
+  readonly issue_url: string;
+  readonly commits_url: string;
+  readonly review_comments_url: string;
+  readonly review_comment_url: string;
+  readonly comments_url: string;
+  readonly statuses_url: string;
+  /** The number shared with issues, which is also the issue-comments endpoints' number. */
   readonly number: number;
   /** `open` or `closed`. */
   state: string;
-  /** The title. */
+  readonly locked: boolean;
   title: string;
+  readonly user: IGithubUser;
   /** The description, or `null` when none was given. */
   body: string | null;
-  /** Whether it is a draft. */
-  readonly draft: boolean;
-  /** The branch the changes come from. */
+  readonly labels: readonly string[];
+  readonly milestone: null;
+  readonly active_lock_reason: null;
+  readonly created_at: string;
+  readonly updated_at: string;
+  readonly closed_at: null;
+  readonly merged_at: null;
+  readonly merge_commit_sha: null;
+  readonly assignee: null;
+  readonly assignees: readonly IGithubUser[];
+  readonly requested_reviewers: IGithubUser[];
+  readonly requested_teams: IGithubTeam[];
   readonly head: IGithubPullBranch;
-  /** The branch they merge into. */
   base: IGithubPullBranch;
-  /** The page a person opens. */
-  readonly html_url: string;
-  /** The users a review is requested from. */
-  readonly requested_reviewers: IGithubRequestedUser[];
-  /** The teams a review is requested from. */
-  readonly requested_teams: IGithubRequestedTeam[];
+  readonly _links: IGithubPullLinks;
+  readonly author_association: string;
+  readonly auto_merge: null;
+  readonly draft: boolean;
+  readonly merged: boolean;
+  readonly mergeable: null;
+  readonly rebaseable: null;
+  readonly mergeable_state: string;
+  readonly merged_by: null;
+  readonly comments: number;
+  readonly review_comments: number;
+  readonly maintainer_can_modify: boolean;
+  readonly commits: number;
+  readonly additions: number;
+  readonly deletions: number;
+  readonly changed_files: number;
 }
 
-/** A comment on an issue or pull request. */
+/** An issue comment (schema `issue-comment`), with the fields it requires. */
 export interface IGithubIssueComment {
   /** The comment's id, unique within its repository. */
   readonly id: number;
+  readonly node_id: string;
+  readonly url: string;
   /** The comment text. */
   body: string;
+  readonly html_url: string;
+  readonly issue_url: string;
+  readonly user: IGithubUser;
+  readonly created_at: string;
+  readonly updated_at: string;
 }
 
-/** A file attached to a release. */
+/** A file attached to a release (schema `release-asset`), with the fields it requires. */
 export interface IGithubReleaseAsset {
-  /** The asset's id. */
   readonly id: number;
+  readonly node_id: string;
+  readonly url: string;
   /** The file name the upload gave. */
   readonly name: string;
+  readonly label: string | null;
   /** The `Content-Type` the upload gave. */
   readonly content_type: string;
   /** The uploaded byte count. */
   readonly size: number;
+  readonly digest: string | null;
   /** `uploaded` once the bytes arrived. */
   readonly state: string;
-  /** Where the asset is downloaded from. */
+  readonly download_count: number;
+  readonly uploader: IGithubUser | null;
   readonly browser_download_url: string;
+  readonly created_at: string;
+  readonly updated_at: string;
 }
 
-/** A release. */
+/** What an asset upload carries: the file's name, content type and size. */
+export interface IGithubAssetUpload {
+  readonly name: string;
+  readonly contentType: string;
+  readonly size: number;
+}
+
+/** A release (schema `release`), with the fields it requires. */
 export interface IGithubRelease {
-  /** The release's id. */
   readonly id: number;
+  readonly node_id: string;
+  readonly url: string;
+  readonly html_url: string;
+  readonly assets_url: string;
+  /** A URI template; the fake serves uploads on its own origin. */
+  readonly upload_url: string;
+  readonly tarball_url: string | null;
+  readonly zipball_url: string | null;
   /** The tag the release is on. */
   readonly tag_name: string;
+  /** The branch or commit the tag is created from when it does not exist yet. */
+  readonly target_commitish: string;
   /** The release title, or `null`. */
   readonly name: string | null;
   /** The release notes, or `null`. */
@@ -89,17 +215,14 @@ export interface IGithubRelease {
   readonly draft: boolean;
   /** Whether it is marked a pre-release. */
   readonly prerelease: boolean;
-  /** The branch or commit the tag is created from when it does not exist yet. */
-  readonly target_commitish: string;
-  /** The page a person opens. */
-  readonly html_url: string;
-  /** A URI template; the fake serves uploads on its own origin. */
-  readonly upload_url: string;
+  readonly created_at: string;
+  readonly published_at: string | null;
+  readonly author: IGithubUser;
   /** The assets uploaded so far. */
   readonly assets: IGithubReleaseAsset[];
 }
 
-/** One field-level problem inside a 422 answer. */
+/** One field-level problem inside a 422 answer (schema `validation-error`). */
 export interface IGithubValidationError {
   /** The kind of object the problem is on. */
   readonly resource: string;
@@ -111,10 +234,12 @@ export interface IGithubValidationError {
   readonly message?: string;
 }
 
-/** The body of every error answer. */
+/** The body of every error answer (schemas `basic-error` and `validation-error`). */
 export interface IGithubErrorBody {
   /** The one-line reason. */
   readonly message: string;
+  /** Where the error is documented; the fake serves a fixed pointer, never a copied page. */
+  readonly documentation_url: string;
   /** The field-level problems of a 422. */
   readonly errors?: readonly IGithubValidationError[];
 }
@@ -197,7 +322,7 @@ export interface IScriptedGithubApi {
 export interface IGithubRepoState {
   /** The next number for a pull request or an issue; both share one sequence. */
   nextNumber: number;
-  /** The next id for a comment, release or asset in this repository. */
+  /** The next id for a pull request, comment, release or asset in this repository. */
   nextObjectId: number;
   /** The pull requests. */
   readonly pulls: IGithubPull[];
@@ -217,7 +342,7 @@ export interface IGithubCall {
   readonly owner: string;
   /** The repository, as `owner/repo`. */
   readonly repoName: string;
-  /** The route's captured path parameters. */
+  /** The route's captured path parameters, named as the description names them. */
   readonly params: Readonly<Record<string, string>>;
   /** The query. */
   readonly query: URLSearchParams;
@@ -227,8 +352,12 @@ export interface IGithubCall {
 
 /** One route of the fake, below `/repos/{owner}/{repo}`. */
 export interface IGithubRoute {
+  /** The OpenAPI `operationId` this route implements in the pinned description. */
+  readonly operationId: string;
   /** The upper-cased method. */
   readonly method: string;
+  /** The OpenAPI path template after `/repos/{owner}/{repo}`, for the spec's check. */
+  readonly template: string;
   /** Matches the pathname after the repository; named groups are the path parameters. */
   readonly pattern: RegExp;
   /** Answers a matched request. */
@@ -245,9 +374,8 @@ export interface IGithubPullWriteBody {
   readonly state?: string;
 }
 
-/** A pull request create body once `title`, `head` and `base` are known to be present. */
+/** A pull request create body once `head` and `base`, the schema's required fields, are present. */
 export interface IGithubPullCreateBody extends IGithubPullWriteBody {
-  readonly title: string;
   readonly head: string;
   readonly base: string;
 }
@@ -267,7 +395,7 @@ export interface IGithubReleaseCreateBody {
   readonly target_commitish?: string;
 }
 
-/** A release create body once `tag_name` is known to be present. */
+/** A release create body once `tag_name`, the schema's required field, is present. */
 export interface IGithubReleaseTaggedBody extends IGithubReleaseCreateBody {
   readonly tag_name: string;
 }
@@ -276,4 +404,10 @@ export interface IGithubReleaseTaggedBody extends IGithubReleaseCreateBody {
 export interface IGithubReviewersBody {
   readonly reviewers?: readonly string[];
   readonly team_reviewers?: readonly string[];
+}
+
+/** One answer the spec read back from the fake: its status and parsed JSON body. */
+export interface IGithubAnswer {
+  readonly status: number;
+  readonly payload: IJsonValue;
 }

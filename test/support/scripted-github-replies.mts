@@ -7,6 +7,9 @@ import type {
   IGithubValidationError,
 } from './interfaces/i-scripted-github-api.js';
 
+/** Where every error points: a fixed documentation root, never a copied page. */
+const documentationUrl = 'https://docs.github.com/rest';
+
 /** What a list returns per page when the request names no `per_page`. */
 const defaultPageSize = 30;
 
@@ -23,7 +26,10 @@ export function errorReply(
   message: string,
   errors?: readonly IGithubValidationError[],
 ): IGithubReply {
-  const body: IGithubErrorBody = errors === undefined ? { message } : { message, errors };
+  const body: IGithubErrorBody =
+    errors === undefined
+      ? { message, documentation_url: documentationUrl }
+      : { message, documentation_url: documentationUrl, errors };
   return { status, body };
 }
 

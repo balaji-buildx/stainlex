@@ -74,14 +74,14 @@ describe('the scripted GitHub API', () => {
     expect(await closed.json()).toEqual([]);
   });
 
-  it('refuses a second open pull request for the same head and base, and a missing title', async () => {
+  it('refuses a second open pull request for the same head and base, and a missing head', async () => {
     const body = { title: 't', head: 'a', base: 'b' };
     await send('POST', '/repos/o/r/pulls', body);
     const duplicate = await send('POST', '/repos/o/r/pulls', body);
-    const untitled = await send('POST', '/repos/o/r/pulls', { head: 'c', base: 'd' });
+    const headless = await send('POST', '/repos/o/r/pulls', { title: 't', base: 'd' });
 
     expect(duplicate.status).toBe(422);
-    expect(untitled.status).toBe(422);
+    expect(headless.status).toBe(422);
   });
 
   it('updates a pull request in place and requests reviewers without duplicates', async () => {
@@ -96,8 +96,8 @@ describe('the scripted GitHub API', () => {
     expect(updated.status).toBe(200);
     const pull = (await reviewed.json()) as IGithubPull;
     expect(pull).toMatchObject({ title: 'new', state: 'closed' });
-    expect(pull.requested_reviewers).toEqual([{ login: 'ann' }, { login: 'bob' }]);
-    expect(pull.requested_teams).toEqual([{ slug: 'core' }]);
+    expect(pull.requested_reviewers.map((user) => user.login)).toEqual(['ann', 'bob']);
+    expect(pull.requested_teams.map((team) => team.slug)).toEqual(['core']);
     expect((await send('PATCH', '/repos/o/r/pulls/9', {})).status).toBe(404);
   });
 
@@ -108,7 +108,9 @@ describe('the scripted GitHub API', () => {
     const listed = await send('GET', '/repos/o/r/issues/1/comments');
 
     expect(updated.status).toBe(200);
-    expect(await listed.json()).toEqual([{ id, body: 'v2' }]);
+    expect(((await listed.json()) as IGithubIssueComment[]).map((c) => [c.id, c.body])).toEqual([
+      [id, 'v2'],
+    ]);
     expect((await send('PATCH', '/repos/o/r/issues/comments/999', { body: 'x' })).status).toBe(404);
   });
 

@@ -1,7 +1,5 @@
 import type {
   IGithubCall,
-  IGithubRelease,
-  IGithubReleaseAsset,
   IGithubReleaseCreateBody,
   IGithubReleaseTaggedBody,
   IGithubReply,
@@ -13,6 +11,7 @@ import {
   missingFieldReply,
   parseJsonBody,
 } from './scripted-github-replies.mts';
+import { toAsset, toRelease } from './scripted-github-payloads.mts';
 
 /**
  * Tells whether a create body carries a non-empty `tag_name`.
@@ -22,29 +21,6 @@ import {
  */
 function isTaggedBody(input: IGithubReleaseCreateBody): input is IGithubReleaseTaggedBody {
   return typeof input.tag_name === 'string' && input.tag_name !== '';
-}
-
-/**
- * Builds a release from a tagged create body, taking the repository's next object id.
- *
- * @param call - the request.
- * @param input - the tagged create body.
- * @returns the release, not yet stored.
- */
-function buildRelease(call: IGithubCall, input: IGithubReleaseTaggedBody): IGithubRelease {
-  const id = call.repoState.nextObjectId++;
-  return {
-    id,
-    tag_name: input.tag_name,
-    name: input.name ?? null,
-    body: input.body ?? null,
-    draft: input.draft ?? false,
-    prerelease: input.prerelease ?? false,
-    target_commitish: input.target_commitish ?? 'main',
-    html_url: `${call.origin}/${call.repoName}/releases/tag/${input.tag_name}`,
-    upload_url: `${call.origin}/repos/${call.repoName}/releases/${id}/assets{?name,label}`,
-    assets: [],
-  };
 }
 
 /**
@@ -78,7 +54,7 @@ function createRelease(call: IGithubCall): IGithubReply {
       { resource: 'Release', code: 'already_exists', field: 'tag_name' },
     ]);
   }
-  const release = buildRelease(call, input);
+  const release = toRelease(call, input);
   call.repoState.releases.push(release);
   return { status: 201, body: release };
 }
@@ -92,7 +68,7 @@ function createRelease(call: IGithubCall): IGithubReply {
  */
 function uploadReleaseAsset(call: IGithubCall): IGithubReply {
   const release = call.repoState.releases.find(
-    (candidate) => candidate.id === Number(call.params.id),
+    (candidate) => candidate.id === Number(call.params.release_id),
   );
   const name = call.query.get('name');
   const contentType = call.request.headers['content-type'];
@@ -110,21 +86,32 @@ function uploadReleaseAsset(call: IGithubCall): IGithubReply {
       { resource: 'ReleaseAsset', code: 'already_exists', field: 'name' },
     ]);
   }
-  const asset: IGithubReleaseAsset = {
-    id: call.repoState.nextObjectId++,
-    name,
-    content_type: contentType,
-    size: call.request.bodyBytes,
-    state: 'uploaded',
-    browser_download_url: `${call.origin}/${call.repoName}/releases/download/${release.tag_name}/${name}`,
-  };
+  const asset = toAsset(call, release, { name, contentType, size: call.request.bodyBytes });
   release.assets.push(asset);
   return { status: 201, body: asset };
 }
 
 /** The release routes: get by tag, create and asset upload. */
 export const releaseRoutes: readonly IGithubRoute[] = [
-  { method: 'GET', pattern: /^\/releases\/tags\/(?<tag>[^/]+)$/, handle: getReleaseByTag },
-  { method: 'POST', pattern: /^\/releases$/, handle: createRelease },
-  { method: 'POST', pattern: /^\/releases\/(?<id>\d+)\/assets$/, handle: uploadReleaseAsset },
+  {
+    operationId: 'repos/get-release-by-tag',
+    method: 'GET',
+    template: '/releases/tags/{tag}',
+    pattern: /^\/releases\/tags\/(?<tag>[^/]+)$/,
+    handle: getReleaseByTag,
+  },
+  {
+    operationId: 'repos/create-release',
+    method: 'POST',
+    template: '/releases',
+    pattern: /^\/releases$/,
+    handle: createRelease,
+  },
+  {
+    operationId: 'repos/upload-release-asset',
+    method: 'POST',
+    template: '/releases/{release_id}/assets',
+    pattern: /^\/releases\/(?<release_id>\d+)\/assets$/,
+    handle: uploadReleaseAsset,
+  },
 ];

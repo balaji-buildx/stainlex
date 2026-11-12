@@ -22,20 +22,21 @@ import { errorReply } from './scripted-github-replies.mts';
  *
  * @remarks
  * It implements only what the GitHub REST adapter (task 568) calls, and records every request.
- * Each endpoint and payload shape follows GitHub's public REST API documentation, paraphrased here
- * and never copied. None of these pages is in the wiki evidence yet and this task fetched nothing
- * (no network in builds or tests), so **every shape is UNCONFIRMED**, with no retrieval date,
- * until a page is pinned. The pages:
- * - pull requests: https://docs.github.com/en/rest/pulls/pulls (list, create, update);
- * - requested reviewers: https://docs.github.com/en/rest/pulls/review-requests;
- * - issue comments: https://docs.github.com/en/rest/issues/comments (list, create, update by id);
- * - releases and assets: https://docs.github.com/en/rest/releases/releases and
- *   https://docs.github.com/en/rest/releases/assets (get by tag, create, upload).
+ * Every route and payload shape follows GitHub's OpenAPI description, pinned by
+ * `test/reference/github-rest-api-description-e4d3628f/reference.json` (`github/rest-api-description`
+ * at commit `e4d3628f`, retrieved 2026-11-12; cache file
+ * `descriptions/api.github.com/api.github.com.json`, fetched by `pnpm reference:fetch`). Each route
+ * names its `operationId` in that file, and `scripted-github-api.schema.spec.ts` checks the routes
+ * and every payload against it. Nothing here is copied from GitHub's prose.
  *
- * Deliberate departures from GitHub: real asset uploads go to a separate upload host, while the
- * fake serves them on its own origin and points `upload_url` at it; lists page by `per_page` and
- * `page` with a `link` header and nothing more; no authentication is checked, the headers are
- * recorded for a spec to assert on; no timestamps or node ids are served.
+ * Deliberate departures, each asserted by that spec:
+ * - asset uploads are served on the fake's own origin, where GitHub uses `uploads.github.com`;
+ * - the `Authorization` header is recorded but not enforced;
+ * - `head.repo` and `base.repo` are `null`, where the schema requires a full repository object;
+ * - `404` on `pulls/update`, `pulls/request-reviewers`, `issues/update-comment` and
+ *   `repos/upload-release-asset`, which the description does not declare;
+ * - timestamps are one fixed instant, ids and node ids are counters, and lists page by `per_page`
+ *   and `page` with a `link` header and nothing more.
  */
 
 /** The only host the fake binds to and accepts as a base URL. */
@@ -44,8 +45,12 @@ const loopbackHost = '127.0.0.1';
 /** The status of a request that reached no route. */
 const unscriptedStatus = 501;
 
-/** Every route, below `/repos/{owner}/{repo}`. */
-const routes: readonly IGithubRoute[] = [...pullRoutes, ...commentRoutes, ...releaseRoutes];
+/** Every route, below `/repos/{owner}/{repo}`; the spec checks each against the pinned description. */
+export const servedGithubRoutes: readonly IGithubRoute[] = [
+  ...pullRoutes,
+  ...commentRoutes,
+  ...releaseRoutes,
+];
 
 /** Matches `/repos/{owner}/{repo}` and the rest of the path. */
 const repoPathPattern = /^\/repos\/(?<owner>[^/]+)\/(?<repo>[^/]+)(?<rest>\/.*)$/;
@@ -274,7 +279,7 @@ class ScriptedGithubApi implements IScriptedGithubApi {
     repo: string,
     rest: string,
   ): IGithubReply | undefined {
-    for (const route of routes) {
+    for (const route of servedGithubRoutes) {
       const match = route.method === request.method ? route.pattern.exec(rest) : null;
       if (match !== null) {
         return route.handle({
