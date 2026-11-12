@@ -1,0 +1,333 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+import type {
+  IGithubIssueComment,
+  IGithubPull,
+  IGithubRelease,
+  IGithubRepoState,
+  IGithubReply,
+  IGithubRoute,
+  IRecordedGithubRequest,
+  IScriptedGithubApi,
+  IScriptedGithubFailure,
+} from './interfaces/i-scripted-github-api.js';
+import { commentRoutes } from './scripted-github-comment-routes.mts';
+import { pullRoutes } from './scripted-github-pull-routes.mts';
+import { releaseRoutes } from './scripted-github-release-routes.mts';
+import { errorReply } from './scripted-github-replies.mts';
+
+/**
+ * The scripted GitHub API: an in-process HTTP fake on `127.0.0.1` for the forge work of M6 (F37-F40).
+ *
+ * @remarks
+ * It implements only what the GitHub REST adapter (task 568) calls, and records every request.
+ * Each endpoint and payload shape follows GitHub's public REST API documentation, paraphrased here
+ * and never copied. None of these pages is in the wiki evidence yet and this task fetched nothing
+ * (no network in builds or tests), so **every shape is UNCONFIRMED**, with no retrieval date,
+ * until a page is pinned. The pages:
+ * - pull requests: https://docs.github.com/en/rest/pulls/pulls (list, create, update);
+ * - requested reviewers: https://docs.github.com/en/rest/pulls/review-requests;
+ * - issue comments: https://docs.github.com/en/rest/issues/comments (list, create, update by id);
+ * - releases and assets: https://docs.github.com/en/rest/releases/releases and
+ *   https://docs.github.com/en/rest/releases/assets (get by tag, create, upload).
+ *
+ * Deliberate departures from GitHub: real asset uploads go to a separate upload host, while the
+ * fake serves them on its own origin and points `upload_url` at it; lists page by `per_page` and
+ * `page` with a `link` header and nothing more; no authentication is checked, the headers are
+ * recorded for a spec to assert on; no timestamps or node ids are served.
+ */
+
+/** The only host the fake binds to and accepts as a base URL. */
+const loopbackHost = '127.0.0.1';
+
+/** The status of a request that reached no route. */
+const unscriptedStatus = 501;
+
+/** Every route, below `/repos/{owner}/{repo}`. */
+const routes: readonly IGithubRoute[] = [...pullRoutes, ...commentRoutes, ...releaseRoutes];
+
+/** Matches `/repos/{owner}/{repo}` and the rest of the path. */
+const repoPathPattern = /^\/repos\/(?<owner>[^/]+)\/(?<repo>[^/]+)(?<rest>\/.*)$/;
+
+/** Raised when a base URL would leave the loopback, or when a request reached no scripted route. */
+export class ScriptedGithubApiError extends Error {}
+
+/**
+ * Refuses any base URL whose host is not the loopback address the fake binds to.
+ *
+ * @remarks
+ * Adapter specs call it on the base URL they hand the adapter, so a mistake that points a test at a
+ * real forge fails before any request leaves the machine.
+ *
+ * @param baseUrl - the URL to check.
+ * @throws ScriptedGithubApiError when the URL is unparseable, not `http`, or not on `127.0.0.1`.
+ */
+export function assertLoopbackBaseUrl(baseUrl: string): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(baseUrl);
+  } catch {
+    throw new ScriptedGithubApiError(`Refusing an unparseable GitHub base URL: ${baseUrl}`);
+  }
+  if (parsed.protocol !== 'http:' || parsed.hostname !== loopbackHost) {
+    throw new ScriptedGithubApiError(
+      `Refusing a non-loopback GitHub base URL (only http://${loopbackHost} is allowed): ${baseUrl}`,
+    );
+  }
+}
+
+/**
+ * Reads a whole request body.
+ *
+ * @param request - the request.
+ * @returns the body bytes.
+ */
+async function readBody(request: IncomingMessage): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) {
+    chunks.push(chunk as Buffer);
+  }
+  return Buffer.concat(chunks);
+}
+
+/**
+ * The node:http implementation of the scripted GitHub API.
+ *
+ * @remarks
+ * Use `startScriptedGithubApi`. State is per repository (`owner/repo`), created on first use, and
+ * every answer carries `connection: close`.
+ */
+class ScriptedGithubApi implements IScriptedGithubApi {
+  origin = '';
+
+  private readonly recorded: IRecordedGithubRequest[] = [];
+  private readonly failures: IScriptedGithubFailure[] = [];
+  private readonly repos = new Map<string, IGithubRepoState>();
+  private readonly server: Server = createServer((request, response) => {
+    this.handle(request, response).catch(() => {
+      response.destroy();
+    });
+  });
+  private stopping: Promise<void> | undefined;
+
+  /**
+   * Binds the server to the loopback on an ephemeral port.
+   *
+   * @returns resolves once it is listening and `origin` is set.
+   */
+  async listen(): Promise<void> {
+    await new Promise<void>((resolve, reject) => {
+      this.server.once('error', reject);
+      this.server.listen(0, loopbackHost, resolve);
+    });
+    // A server listening on a TCP host always reports an `AddressInfo`, never a pipe name or null.
+    const { port } = this.server.address() as AddressInfo;
+    this.origin = `http://${loopbackHost}:${port}`;
+    assertLoopbackBaseUrl(this.origin);
+  }
+
+  /** @inheritdoc */
+  listRecordedRequests(): readonly IRecordedGithubRequest[] {
+    return [...this.recorded];
+  }
+
+  /** @inheritdoc */
+  scriptFailure(failure: IScriptedGithubFailure): void {
+    this.failures.push(failure);
+  }
+
+  /** @inheritdoc */
+  listPulls(owner: string, repo: string): readonly IGithubPull[] {
+    return [...this.repoStateOf(`${owner}/${repo}`).pulls];
+  }
+
+  /** @inheritdoc */
+  listComments(owner: string, repo: string, issueNumber: number): readonly IGithubIssueComment[] {
+    return [...(this.repoStateOf(`${owner}/${repo}`).commentsByNumber.get(issueNumber) ?? [])];
+  }
+
+  /** @inheritdoc */
+  listReleases(owner: string, repo: string): readonly IGithubRelease[] {
+    return [...this.repoStateOf(`${owner}/${repo}`).releases];
+  }
+
+  /** @inheritdoc */
+  stop(): Promise<void> {
+    return (this.stopping ??= this.close());
+  }
+
+  /**
+   * Gets a repository's state, creating it empty on first use.
+   *
+   * @param repoName - `owner/repo`.
+   * @returns the state.
+   */
+  private repoStateOf(repoName: string): IGithubRepoState {
+    const existing = this.repos.get(repoName);
+    if (existing !== undefined) {
+      return existing;
+    }
+    const created: IGithubRepoState = {
+      nextNumber: 1,
+      nextObjectId: 1,
+      pulls: [],
+      commentsByNumber: new Map<number, IGithubIssueComment[]>(),
+      releases: [],
+    };
+    this.repos.set(repoName, created);
+    return created;
+  }
+
+  /**
+   * Reads, records, routes and answers one request.
+   *
+   * @param request - the request.
+   * @param response - where the answer goes.
+   */
+  private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const draft = await this.toRecordedRequest(request);
+    const reply = this.dispatch(draft);
+    this.recorded.push(reply === undefined ? { ...draft, isUnscripted: true } : draft);
+    const answer =
+      reply ??
+      errorReply(
+        unscriptedStatus,
+        `Scripted GitHub API has no route for ${draft.method} ${draft.path}`,
+      );
+    response.writeHead(answer.status, {
+      'content-type': 'application/json; charset=utf-8',
+      connection: 'close',
+      ...answer.headers,
+    });
+    response.end(JSON.stringify(answer.body));
+  }
+
+  /**
+   * Builds the log entry of a request, reading its body.
+   *
+   * @param request - the request.
+   * @returns the entry, not yet marked unscripted.
+   */
+  private async toRecordedRequest(request: IncomingMessage): Promise<IRecordedGithubRequest> {
+    const body = await readBody(request);
+    const target = request.url ?? '';
+    const queryStart = target.indexOf('?');
+    const headers: Record<string, string> = {};
+    for (const [name, values] of Object.entries(request.headersDistinct)) {
+      headers[name] = (values ?? []).join(', ');
+    }
+    return {
+      method: request.method ?? '',
+      path: queryStart === -1 ? target : target.slice(0, queryStart),
+      rawQuery: queryStart === -1 ? '' : target.slice(queryStart + 1),
+      headers,
+      bodyText: body.toString('utf8'),
+      bodyBytes: body.byteLength,
+      isUnscripted: false,
+    };
+  }
+
+  /**
+   * Takes the first queued failure for the request's method and path.
+   *
+   * @param request - the request.
+   * @returns the failure, now spent, or `undefined` when none is queued for it.
+   */
+  private takeScriptedFailure(request: IRecordedGithubRequest): IScriptedGithubFailure | undefined {
+    const index = this.failures.findIndex(
+      (failure) => failure.method === request.method && failure.path === request.path,
+    );
+    return index === -1 ? undefined : this.failures.splice(index, 1)[0];
+  }
+
+  /**
+   * Answers a request from the first queued failure for its route, else from the route itself.
+   *
+   * @param request - the request.
+   * @returns the reply, or `undefined` when nothing is scripted for it.
+   */
+  private dispatch(request: IRecordedGithubRequest): IGithubReply | undefined {
+    const failure = this.takeScriptedFailure(request);
+    if (failure !== undefined) {
+      return errorReply(failure.status, failure.message, failure.errors);
+    }
+    const { owner, repo, rest } = repoPathPattern.exec(request.path)?.groups ?? {};
+    if (owner === undefined || repo === undefined || rest === undefined) {
+      return undefined;
+    }
+    return this.routeRepoRequest(request, owner, repo, rest);
+  }
+
+  /**
+   * Answers a request on `/repos/{owner}/{repo}` from the first route that matches it.
+   *
+   * @param request - the request.
+   * @param owner - the repository owner.
+   * @param repo - the repository name.
+   * @param rest - the path after the repository.
+   * @returns the reply, or `undefined` when no route matches.
+   */
+  private routeRepoRequest(
+    request: IRecordedGithubRequest,
+    owner: string,
+    repo: string,
+    rest: string,
+  ): IGithubReply | undefined {
+    for (const route of routes) {
+      const match = route.method === request.method ? route.pattern.exec(rest) : null;
+      if (match !== null) {
+        return route.handle({
+          origin: this.origin,
+          repoState: this.repoStateOf(`${owner}/${repo}`),
+          owner,
+          repoName: `${owner}/${repo}`,
+          params: match.groups ?? {},
+          query: new URLSearchParams(request.rawQuery),
+          request,
+        });
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * Drops every connection and closes the server, then throws when any request was unscripted.
+   *
+   * @returns resolves once closed, or rejects with the unscripted requests.
+   * @throws ScriptedGithubApiError naming each unscripted request.
+   */
+  private async close(): Promise<void> {
+    this.server.closeAllConnections();
+    await new Promise<void>((resolve, reject) => {
+      this.server.close((error) => {
+        if (error === undefined) {
+          resolve();
+          return;
+        }
+        reject(error);
+      });
+    });
+    const unscripted = this.recorded.filter((request) => request.isUnscripted);
+    if (unscripted.length > 0) {
+      const lines = unscripted.map((request) => `${request.method} ${request.path}`).join(', ');
+      throw new ScriptedGithubApiError(`Requests reached no scripted route: ${lines}`);
+    }
+  }
+}
+
+/**
+ * Starts the scripted GitHub API on `127.0.0.1` and an ephemeral port.
+ *
+ * @remarks
+ * Callers must `stop()` it on every path (an `afterEach`). A request that reaches no route, and no
+ * scripted failure, is answered 501 and recorded as unscripted, and `stop()` then throws, so the
+ * test that made it fails loudly.
+ *
+ * @returns the running fake.
+ */
+export async function startScriptedGithubApi(): Promise<IScriptedGithubApi> {
+  const api = new ScriptedGithubApi();
+  await api.listen();
+  return api;
+}
