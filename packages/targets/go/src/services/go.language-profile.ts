@@ -17,10 +17,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import { goTarget } from '../constants/go-target.constant.js';
-import {
-  requestConfigFieldNames,
-  runtimeOptionFunctionNames,
-} from '../constants/go-taken-option-names.constant.js';
+import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant.js';
 import {
   goShapeOwner,
   listWrittenMethods,
@@ -72,16 +69,13 @@ export class GoLanguageProfile implements ILanguageProfile {
    * @remarks
    * Go: an option is written as `With<Option>` in `option/` and as the field `<Option>` of
    * `RequestConfig`, so its PascalCase name (with the default casing) must not be one of the
-   * runtime's own option functions or `RequestConfig` fields. The skeleton writes no scheme helper,
+   * runtime's own option functions or `RequestConfig` members (`isGoOptionNameTaken`). The skeleton writes no scheme helper,
    * so the scheme names take nothing.
    */
   isClientOptionNameFree(optionName: string): boolean {
     const casing: ICasingModel = { initialisms: defaultInitialisms, overrides: [] };
     const fieldName = this.goNamingService.toExportedName(optionName, casing);
-    return (
-      !requestConfigFieldNames.includes(fieldName) &&
-      !runtimeOptionFunctionNames.includes(`With${fieldName}`)
-    );
+    return !isGoOptionNameTaken(fieldName);
   }
 
   /** {@inheritDoc ILanguageProfile.toMemberName} */

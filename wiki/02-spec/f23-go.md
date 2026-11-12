@@ -175,6 +175,16 @@ The text above is left as written; this section supersedes it where they differ.
 6. The v1 streaming shape (K and O have none), `remove_params_suffix` in Go, path-parameter escaping, and the
    pagination type naming rule.
 
+## Update, 2026-11-12: `default_http_client.go` carries the banner
+
+Item 4 above is corrected, and the text above is left as written. `default_http_client.go` opens with the generated-file
+banner in H (`H default_http_client.go:1@8dd4897`) and in O at v1.16.0. It is therefore admitted under the banner rule,
+not unshown. The 10-minute `ResponseHeaderTimeout` on a cloned default transport, and
+`WithHTTPClient(defaultHTTPClient())` as the first client default (`H client.go:35@8dd4897`), are both observed v2
+behaviour. A's older `client.go` lacks them, a vintage difference. The Go walking skeleton writes both (M4 task 326).
+It still sets no default request timeout. The skeleton's per-file runtime evidence is in
+[Go output observed, continued](../03-stainless-reference/go-output-observed-v1-2.md).
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),

@@ -9,6 +9,7 @@ import {
 import type { ITargetWarning } from '@stainlex/writer-kit';
 
 import {
+  goShapeOwner,
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
@@ -109,7 +110,7 @@ export class GoBehaviourWarningService {
     return {
       code: behaviourNotWrittenCode,
       specPointer,
-      description: `${description} is not written yet`,
+      description: `${description} is not written yet (${goShapeOwner})`,
     };
   }
 }

@@ -15,6 +15,7 @@ import {
   type IToolchain,
   type IToolCommand,
   ToolchainKind,
+  UnresolvableToolchainException,
 } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -22,7 +23,6 @@ import { externalToolchains } from '../constants/external-toolchains.constant.js
 import { ConformanceRuntimeInvalidException } from '../exceptions/conformance-runtime-invalid.exception.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
 import { UncompiledBinaryDriverException } from '../exceptions/uncompiled-binary-driver.exception.js';
-import { UnresolvableToolchainException } from '../exceptions/unresolvable-toolchain.exception.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
 import { buildAcmeSdkModel } from './acme-model.spec-support.js';

@@ -269,6 +269,8 @@ The rest:
   fixtures.
 - **Also.** Go's skeleton ships ten runtime files from hypeman-go, the clean v2 baseline, labelled UNCONFIRMED until
   M5b's evidence tasks clear or replace them.
+- **Correction, 2026-11-12.** The count is eleven, not ten. The list is in
+  [Go output observed, continued](../03-stainless-reference/go-output-observed-v1-2.md) (M4 task 326 review, M-1).
 
 ### ON-26 — Fetch-only config pins
 

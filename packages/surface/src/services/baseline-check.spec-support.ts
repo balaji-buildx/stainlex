@@ -9,6 +9,7 @@ import {
   type IProcessRunner,
   type IToolchain,
   ToolchainKind,
+  UnresolvableToolchainException,
 } from '@stainlex/writer-kit';
 
 /** The tool a toolchain kind runs on; `nodePackage` runs on this process's own Node. */
@@ -29,7 +30,7 @@ export const machineToolchain: IToolchain = {
   resolve: (kind) => {
     // A built binary is its own command and is never resolved (ON-11).
     if (kind === ToolchainKind.builtBinary) {
-      throw new Error('a builtBinary command names no toolchain to resolve');
+      throw new UnresolvableToolchainException(kind);
     }
     return executableByKind[kind];
   },

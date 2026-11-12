@@ -7,18 +7,11 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { goModuleRequirements } from '../constants/go-module-requirements.constant.js';
 import { newSdkVersion } from '../constants/go-target.constant.js';
+import { requestConfigSlotFields } from '../constants/go-taken-option-names.constant.js';
 import { listWrittenResources } from '../constants/go-written-scope.constant.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoSourceService } from './go-source.service.js';
-
-/** The fields `RequestConfig` holds before the client options' own (H:internal/requestconfig/requestconfig.go:217-220@8dd4897). */
-const fixedConfigFields: ReadonlyArray<readonly string[]> = [
-  ['DefaultBaseURL', '*url.URL'],
-  ['CustomHTTPDoer', 'HTTPDoer'],
-  ['HTTPClient', '*http.Client'],
-  ['Middlewares', '[]middleware'],
-];
 
 /** The fields `Clone` copies before the client options' own (H:internal/requestconfig/requestconfig.go:587-594@8dd4897). */
 const fixedCloneFields: ReadonlyArray<readonly string[]> = [
@@ -40,9 +33,11 @@ const fixedCloneFields: ReadonlyArray<readonly string[]> = [
  * @remarks
  * The client reads `<PREFIX>_BASE_URL`, each option's environment variable and
  * `<PREFIX>_CUSTOM_HEADERS`, in that order, after selecting the first environment
- * (H:client.go:34-52@8dd4897). H's first default, `WithHTTPClient(defaultHTTPClient())`, comes from
- * the bannerless `default_http_client.go`, whose provenance is not shown (F23, still UNCONFIRMED
- * item 4), so the skeleton leaves it out, as A's bannered `client.go` does (A:client.go:32@80df704).
+ * (H:client.go:34-52@8dd4897). The first default is `WithHTTPClient(defaultHTTPClient())`
+ * (H:client.go:35@8dd4897), from the runtime's `default_http_client.go`, which carries the generated
+ * banner (H:default_http_client.go:1@8dd4897): a cloned default transport with a 10-minute
+ * response-header timeout. A's older `client.go` lacks it (A:client.go:32@80df704), a vintage
+ * difference.
  */
 export class GoClientFileService {
   /**
@@ -133,7 +128,10 @@ export class GoClientFileService {
         'config-fields',
         this.joinLines(
           this.goSourceService.alignColumns(
-            [...fixedConfigFields, ...optionFieldNames.map((name) => [name, 'string'])],
+            [
+              ...requestConfigSlotFields.map(({ name, type }) => [name, type]),
+              ...optionFieldNames.map((name) => [name, 'string']),
+            ],
             '\t',
           ),
         ),
@@ -163,10 +161,12 @@ export class GoClientFileService {
       `${prefix}_BASE_URL`,
     ].sort();
     const [firstEnvironment] = client.environments;
-    const environmentFunction =
-      firstEnvironment === undefined
-        ? ''
-        : `option.${this.goNamingService.toEnvironmentFunctionName(firstEnvironment, casing)}()`;
+    const defaultOptions = [
+      'option.WithHTTPClient(defaultHTTPClient())',
+      ...(firstEnvironment === undefined
+        ? []
+        : [`option.${this.goNamingService.toEnvironmentFunctionName(firstEnvironment, casing)}()`]),
+    ];
     return this.joinLines([
       ...this.goSourceService.wrapComment(
         `Client creates a struct with services and top level methods that help with interacting with the ${context.packageName} API. You should not instantiate this client directly, and instead use the [NewClient] method instead.`,
@@ -187,7 +187,7 @@ export class GoClientFileService {
         '',
       ),
       'func DefaultClientOptions() []option.RequestOption {',
-      `\tdefaults := []option.RequestOption{${environmentFunction}}`,
+      `\tdefaults := []option.RequestOption{${defaultOptions.join(', ')}}`,
       ...this.buildEnvironmentReads(context),
       '\treturn defaults',
       '}',

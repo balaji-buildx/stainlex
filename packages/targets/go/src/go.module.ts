@@ -27,7 +27,7 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
   const goTypeService = new GoTypeService();
   const goSourceService = new GoSourceService();
   const goWriter = new GoWriter({
-    goShapeFinderService: new GoShapeFinderService(goTypeService),
+    goShapeFinderService: new GoShapeFinderService(goTypeService, goNamingService),
     goBehaviourWarningService: new GoBehaviourWarningService(),
     goClientFileService: new GoClientFileService(goNamingService, goSourceService),
     goResourceFileService: new GoResourceFileService(

@@ -4,7 +4,8 @@
  *
  * @remarks
  * Deliberately not a `DomainException`, like `MissingTargetWriterException`: no user input and no
- * installation can cause this, so it is a wiring fault in the target's driver, reported with exit `3`.
+ * installation can cause this, so it is a wiring fault in the target's driver, reported with exit
+ * `3`.
  */
 export class UncompiledBinaryDriverException extends Error {
   /**

@@ -14,6 +14,7 @@ export { FormatterFailedException } from './exceptions/formatter-failed.exceptio
 export { MissingPackageNameException } from './exceptions/missing-package-name.exception.js';
 export { OutputPathNotOwnedException } from './exceptions/output-path-not-owned.exception.js';
 export { OutputWriteFailedException } from './exceptions/output-write-failed.exception.js';
+export { UnresolvableToolchainException } from './exceptions/unresolvable-toolchain.exception.js';
 export { UnwritableSdkModelException } from './exceptions/unwritable-sdk-model.exception.js';
 export type { ICheckConfigContext } from './interfaces/i-check-config-context.js';
 export type { IChildProcessOutcome } from './interfaces/i-child-process-outcome.js';

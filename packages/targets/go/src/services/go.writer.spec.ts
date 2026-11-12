@@ -202,20 +202,22 @@ describe('GoWriter on client-core (M4 task 326)', () => {
     const { shapes, warnings } = goWriter.inspect(model);
 
     expect(shapes).toEqual([]);
-    expect(warnings.map(({ code }) => code)).toEqual(
-      warnings.map(() => 'Unsupported/BehaviourNotWritten'),
+    expect(warnings.map(({ code, description }) => ({ code, description }))).toEqual(
+      [
+        'client: option acme_version sent in the header',
+        'client: option acme_version default',
+        'client: option region default',
+        'client: option region server variable',
+        'client: environment sandbox',
+        'client: environment regional',
+        'client: the idempotency header',
+        'resource cards: default header X-Cards',
+        'method cards.export: request defaults',
+      ].map((behaviour) => ({
+        code: 'Unsupported/BehaviourNotWritten',
+        description: `${behaviour} is not written yet (F23 (M5))`,
+      })),
     );
-    expect(warnings.map(({ description }) => description)).toEqual([
-      'client: option acme_version sent in the header is not written yet',
-      'client: option acme_version default is not written yet',
-      'client: option region default is not written yet',
-      'client: option region server variable is not written yet',
-      'client: environment sandbox is not written yet',
-      'client: environment regional is not written yet',
-      'client: the idempotency header is not written yet',
-      'resource cards: default header X-Cards is not written yet',
-      'method cards.export: request defaults is not written yet',
-    ]);
   });
 
   it('writes the same bytes twice (P3)', async () => {
@@ -284,12 +286,25 @@ describe('GoWriter on client-core (M4 task 326)', () => {
     const refusedModel = await buildInlineModel(root, alignmentSpec, refusedConfig);
     const { shapes } = goWriter.inspect(refusedModel);
 
-    expect(shapes.map(({ kind }) => kind)).toEqual(
-      shapes.map(() => UnwritableShapeKind.outsideSkeleton),
+    expect(shapes.map(({ kind, description }) => ({ kind, description }))).toEqual(
+      [
+        'a module path derived from the production repository',
+        'resource widgets: sub-resources',
+      ].map((description) => ({ kind: UnwritableShapeKind.outsideSkeleton, description })),
     );
-    expect(shapes.map(({ description }) => description)).toEqual([
-      'a module path derived from the production repository',
-      'resource widgets: sub-resources',
-    ]);
+  });
+
+  it('refuses a package name that is no Go identifier, and an option whose name the runtime takes', async () => {
+    const refusedConfig = alignmentConfig
+      .replace('go: { package_name: widgetco,', 'go: { package_name: widget-co,')
+      .replace(
+        '    an_option_with_a_rather_long_name: { type: string }',
+        '    execute: { type: string }',
+      );
+    const refusedModel = await buildInlineModel(root, alignmentSpec, refusedConfig);
+
+    expect(goWriter.inspect(refusedModel).shapes.map(({ configKeyPath }) => configKeyPath)).toEqual(
+      ['targets.go.package_name', 'client_settings.opts.execute'],
+    );
   });
 });

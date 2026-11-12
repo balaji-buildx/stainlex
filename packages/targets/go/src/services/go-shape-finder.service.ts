@@ -13,6 +13,8 @@ import {
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
+import { goKeywords, goPackageNamePattern } from '../constants/go-keywords.constant.js';
+import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import {
   goShapeOwner,
@@ -20,6 +22,7 @@ import {
   listWrittenResources,
   writtenHttpMethods,
 } from '../constants/go-written-scope.constant.js';
+import type { GoNamingService } from './go-naming.service.js';
 import type { GoTypeService } from './go-type.service.js';
 
 /**
@@ -37,8 +40,12 @@ import type { GoTypeService } from './go-type.service.js';
 export class GoShapeFinderService {
   /**
    * @param goTypeService - says which types the writer can write.
+   * @param goNamingService - names each client option's field, to check it is free.
    */
-  constructor(private readonly goTypeService: GoTypeService) {}
+  constructor(
+    private readonly goTypeService: GoTypeService,
+    private readonly goNamingService: GoNamingService,
+  ) {}
 
   /**
    * Lists the shapes in model order: the package, the client, each written resource and its
@@ -67,10 +74,21 @@ export class GoShapeFinderService {
   /** The package name and the module path, which the config must give (F23; no derivation yet). */
   private listPackageShapes(model: ISdkModel): IUnwritableShape[] {
     const modulePathShape = this.findModulePathShape(model.goTarget);
+    const packageName = model.goTarget?.packageName;
+    const isValidPackageName =
+      packageName !== undefined &&
+      goPackageNamePattern.test(packageName) &&
+      !goKeywords.includes(packageName);
     return [
-      ...(model.goTarget?.packageName === undefined
-        ? [this.toShape('the Go package name', null, 'targets.go.package_name')]
-        : []),
+      ...(isValidPackageName
+        ? []
+        : [
+            this.toShape(
+              'a Go package name that is a Go identifier',
+              null,
+              'targets.go.package_name',
+            ),
+          ]),
       ...(modulePathShape === null ? [] : [modulePathShape]),
     ];
   }
@@ -104,6 +122,17 @@ export class GoShapeFinderService {
       ...listWrittenMethods(client.methods).map((method) =>
         this.toShape(`client method ${method.name}`, method.specPointer, null),
       ),
+      ...client.options
+        .filter(({ name }) =>
+          isGoOptionNameTaken(this.goNamingService.toExportedName(name, model.casing)),
+        )
+        .map(({ name }) =>
+          this.toShape(
+            `client option ${name}, whose name the runtime's RequestConfig or option package already takes`,
+            null,
+            `client_settings.opts.${name}`,
+          ),
+        ),
       ...client.options
         .filter(({ type }) => type !== PrimitiveKind.string)
         .map(({ name }) =>

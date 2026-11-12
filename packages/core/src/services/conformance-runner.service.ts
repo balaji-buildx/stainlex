@@ -60,8 +60,9 @@ const shimExtensions: ReadonlySet<string> = new Set(['.cmd', '.bat']);
  *    its run command's toolchain runs on is resolved through `IToolchain`, before anything is built,
  *    so a missing Python or Go is a `ToolchainNotFoundException` (`Toolchain/NotFound`), never a
  *    spawn's `ENOENT`. A `builtBinary` run command (ON-11) needs no executable: its compile command's
- *    toolchain is resolved instead, and each scenario runs the binary its fixture's compile built. A `--runtime` replaces it for a `nodePackage` driver only, and is refused for
- *    any other; its file must exist and answer `--version`, or `ConformanceRuntimeInvalidException`
+ *    toolchain is resolved instead, and each scenario runs the binary its fixture's compile built.
+ *    A `--runtime` replaces the executable for a `nodePackage` driver only, and is refused for any
+ *    other; its file must exist and answer `--version`, or `ConformanceRuntimeInvalidException`
  *    is thrown; the report's `runtime` is its name and version.
  * 2. The scenarios are loaded and filtered by `scenarioPatterns` (MB-14): each pattern is matched
  *    against `<row>/<id>` and `<id>`, `*` matching any run of characters except `/`. A pattern that

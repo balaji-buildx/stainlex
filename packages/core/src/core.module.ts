@@ -58,9 +58,9 @@ import { MissingTargetWriterException } from './exceptions/missing-target-writer
  *   server together; the check's `finally` stop then finds the mock server already exited. `kill`
  *   reaches every tree at once, a Prism still starting too.
  * - `ITargetWriter` is bound to the registered writers: TypeScript (shipped), and the Python
- *   and Go walking skeletons (M4 tasks 325 and 326, preview) with their conformance drivers. `build`, `lint` and `watch` run a
- *   pipeline over the shipped writers only; `conformance` runs one over its target's writer (ON-22); `IMockServer` to
- *   Prism; `IRemoteDocumentFetcher` to `NodeRemoteDocumentFetcher` with Node's default roots, which
+ *   and Go walking skeletons (M4 tasks 325 and 326, preview) with their conformance drivers.
+ *   `build`, `lint` and `watch` run a pipeline over the shipped writers only; `conformance` runs
+ *   one over its target's writer (ON-22); `IMockServer` to Prism; `IRemoteDocumentFetcher` to `NodeRemoteDocumentFetcher` with Node's default roots, which
  *   the spec loader calls only under `--allow-remote-refs` (D35); `IFileWatcher` to
  *   `NodeFileWatcher`, which only `lint --watch` starts; `IClock` and `IRandom` to
  *   `options`. Nothing in M0 reads the clock yet; it is bound here so the first stage that needs
