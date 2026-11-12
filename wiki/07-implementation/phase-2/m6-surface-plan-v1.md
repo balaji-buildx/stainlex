@@ -324,6 +324,7 @@ Five failure modes the design implies but no acceptance row pins. Each is pinned
   `test/fixtures/breaking/diff-result.golden.json`; task 587 asserts the action's bytes equal it.
 - **Commit:** `test(e2e): F41 acceptance 1, 2 and 4 on TypeScript`. **Depends on:** 544.
 - **Dated 2026-11-11 (controller, after Task 543).** F41 acceptance 5 end to end: an acknowledged break (a `diagnostics.ignored.Breaking/SurfaceChanged` entry with `location: '<target>:<symbol>'` and a `reason`) no longer fails `stainlex diff --breaking` and appears with its reason in the release-note input.
+- **Dated 2026-11-12 (controller, after the Task 544 review, C1).** F41 acceptance 1 needs both the surface diff and the baseline compile check to catch a rename. A renamed model is caught only by the surface diff, because generated tests never name model types. Add a fixture whose baseline test imports the model type, so the compile check fails on the rename too.
 
 ### Task 547: Python and Go F41 tests (M)
 - **Files.** `test/e2e/m6-f41-readers.e2e.spec.ts`, parameterised by target.
