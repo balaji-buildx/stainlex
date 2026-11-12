@@ -53,7 +53,7 @@ export class MigrateCommandService {
       .option('--out <dir>', 'also write migration-report.md and migration-report.json to <dir>')
       .option(
         '--write',
-        'also rewrite the config: point a Stainless $schema comment at stainlex and rename targets.node to targets.typescript',
+        'also rewrite the config: rename targets.node to targets.typescript',
         false,
       )
       .action(async (options: IMigrateCommandOptions, command: Command) => {
@@ -74,7 +74,13 @@ export class MigrateCommandService {
           this.writeReports(directory, outcome.markdown, json);
         }
         for (const rewrite of outcome.appliedRewrites) {
-          this.diagnosticsReporterService.writeErr(`migrate --write applied: ${rewrite}\n`);
+          const dropped =
+            outcome.droppedNodeEdition === null
+              ? ''
+              : ` (dropped edition ${outcome.droppedNodeEdition})`;
+          this.diagnosticsReporterService.writeErr(
+            `migrate --write applied: ${rewrite}${dropped}\n`,
+          );
         }
         commandRun.exitCode = this.exitCodeService.resolveMigrateExitCode(outcome);
         this.diagnosticsReporterService.writeOut(

@@ -73,7 +73,7 @@ apps/
 | `writer-kit` | `sdk-model`, `diagnostics` |
 | `sdk-model` | `config`, `openapi`, `diagnostics` |
 | `bootstrap` | `openapi`, `sdk-model` (phase 2) |
-| `migrate` | `config`, `diagnostics`, `sdk-model` (phase 2) |
+| `migrate` | `config`, `diagnostics`, `sdk-model`, `source-positions` (phase 2) |
 | `config`, `openapi` | `source-positions`, `diagnostics` |
 | `source-positions`, `diagnostics` | no stainlex package |
 
@@ -87,7 +87,9 @@ packages as `devDependencies`; product code does not.
 
 **Note (2026-11-11, M7 task 605).** `bootstrap` also depends on `diagnostics`, which the table above does not list: its method naming raises `Name/Collision` through the diagnostic collector, as `sdk-model` and the other packages do. The edge runs downwards.
 
-**Note (2026-11-12, M7 task 612).** `migrate` depends on `config` (key ownership, the honoured-key judgement, editions, the deprecated-key table), `sdk-model` (F8's extension catalogue and honoured list) and `diagnostics` (the collector the edition resolution fills). All three edges run downwards. `source-positions` is a `devDependency`, used only by its specs.
+**Note (2026-11-12, M7 task 612).** `migrate` depends on `config` (key ownership, the honoured-key judgement, editions, the deprecated-key table), `sdk-model` (F8's extension catalogue and honoured list) and `diagnostics` (the collector the edition resolution fills). All three edges run downwards. `source-positions` was a `devDependency`, used only by its specs; see the task 614 note.
+
+**Note (2026-11-12, M7 task 614).** Correcting the task 612 note: `migrate` depends on `source-positions` at runtime, because `MigrationRewriteService` (`migrate --write`) edits the config through `YamlEditService`. The edge runs downwards; `source-positions` depends on no stainlex package, and `config` already uses it.
 
 `tools/check-file-placement.mjs` enforces two import rules, not a general layering rule:
 - a non-spec file under `packages/targets/*/src` may import only `@stainlex/sdk-model` and

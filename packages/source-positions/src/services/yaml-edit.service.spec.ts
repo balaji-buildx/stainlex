@@ -78,6 +78,12 @@ describe('YamlEditService', () => {
     expect(service.hasIn(source, ['targets', 'node'])).toBe(false);
   });
 
+  it('reads a string value, and null for an absent key or a non-string', () => {
+    expect(service.readStringIn(source, ['targets', 'typescript', 'package_name'])).toBe('acme');
+    expect(service.readStringIn('a: { b: 1 }', ['a', 'b'])).toBeNull();
+    expect(service.readStringIn('a: 1', ['z'])).toBeNull();
+  });
+
   it('renames a key in place, keeping its value, its comment and its siblings', () => {
     expect(
       service.renameKey(source, ['diagnostics', 'ignored', 'Model/Recommended'], 'Model/Other'),

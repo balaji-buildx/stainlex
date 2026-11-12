@@ -12,4 +12,6 @@ export interface IMigrateOutcome {
   isFailing: boolean;
   /** The rewrites `--write` applied to the config; empty without `--write` or when none was needed. */
   appliedRewrites: readonly MigrationRewriteKind[];
+  /** The `edition` the `targets.node` rename dropped, or `null` when none was dropped. */
+  droppedNodeEdition: string | null;
 }

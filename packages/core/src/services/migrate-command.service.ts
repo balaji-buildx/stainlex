@@ -2,7 +2,7 @@ import type {
   IMigrationClassification,
   IMigrationInputs,
   IMigrationReport,
-  MigrationRewriteKind,
+  IMigrationRewrite,
 } from '@stainlex/migrate';
 
 import type { IBuildLoaded } from '../interfaces/i-build-loaded.js';
@@ -54,12 +54,9 @@ export class MigrateCommandService {
   private applyRewrites(
     request: IMigrateRequest,
     loaded: IBuildLoaded | null,
-  ): readonly MigrationRewriteKind[] {
-    if (!request.isWrite || loaded === null) {
-      return [];
-    }
-    if (loaded.config === null) {
-      return [];
+  ): IMigrationRewrite | null {
+    if (!request.isWrite || !loaded?.config) {
+      return null;
     }
     const { configPath } = this.parts.workspaceRelativePathService.toRelativeWorkspace(
       loaded.workspace,
@@ -67,16 +64,14 @@ export class MigrateCommandService {
     return this.parts.migrateWriteService.rewriteConfig(loaded.workspace.configPath, configPath);
   }
 
-  /** Pairs the report with its Markdown, its verdict and the rewrites applied. */
-  private toOutcome(
-    report: IMigrationReport,
-    appliedRewrites: readonly MigrationRewriteKind[],
-  ): IMigrateOutcome {
+  /** Pairs the report with its Markdown, its verdict and the rewrite applied. */
+  private toOutcome(report: IMigrationReport, rewrite: IMigrationRewrite | null): IMigrateOutcome {
     return {
       report,
       markdown: this.parts.migrateModule.migrationReportService.renderMarkdown(report),
       isFailing: report.result.isFailing,
-      appliedRewrites,
+      appliedRewrites: rewrite?.applied ?? [],
+      droppedNodeEdition: rewrite?.droppedEdition ?? null,
     };
   }
 

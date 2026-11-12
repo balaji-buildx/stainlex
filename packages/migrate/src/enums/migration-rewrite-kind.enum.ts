@@ -1,10 +1,9 @@
 /**
- * The two rewrites `stainlex migrate --write` offers (compatibility mode §2 and §5); nothing else is
- * ever written.
+ * The rewrite `stainlex migrate --write` offers (compatibility mode §5); nothing else is ever
+ * written. The `$schema` comment rewrite (§2) is deferred until stainlex's schema location is
+ * decided.
  */
 export enum MigrationRewriteKind {
-  /** The first-line `yaml-language-server` comment is pointed at stainlex's schema. */
-  schemaComment = 'schemaComment',
   /** `targets.node` is renamed `targets.typescript`. */
   nodeTarget = 'nodeTarget',
 }

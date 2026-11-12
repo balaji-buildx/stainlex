@@ -1,5 +1,4 @@
-import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 
 import { toPosixPath } from '@stainlex/config';
 
@@ -12,6 +11,7 @@ import type { IConfigFileWrite } from '../interfaces/i-config-file-write.js';
 import type { ILintFixParts } from '../interfaces/i-lint-fix-parts.js';
 import type { ILintWithInputs } from '../interfaces/i-lint-with-inputs.js';
 import type { IPatchedConfigFile } from '../interfaces/i-patched-config-file.js';
+import { AtomicFileService } from './atomic-file.service.js';
 
 /**
  * Runs `lint --fix` (F42, M5c task 502): lints, applies every machine-applicable patch to the
@@ -34,6 +34,8 @@ import type { IPatchedConfigFile } from '../interfaces/i-patched-config-file.js'
  */
 export class LintFixService {
   private consecutiveFixRuns = 0;
+
+  private readonly atomicFileService = new AtomicFileService();
 
   /**
    * @param parts - the lint run and the patch applier.
@@ -113,27 +115,18 @@ export class LintFixService {
 
   /** Reads the config, mapping an operating-system failure to a typed exception. */
   private readConfig(path: string, file: string): string {
-    try {
-      return readFileSync(path, 'utf8');
-    } catch (error) {
-      throw new LintFixConfigIoException(file, 'read', this.describe(error));
-    }
+    return this.atomicFileService.readText(
+      path,
+      (action, reason) => new LintFixConfigIoException(file, action, reason),
+    );
   }
 
-  /** Writes a temporary file beside the config and renames it over the config. */
+  /** Replaces the config with its patched text, atomically. */
   private writeAtomically({ path, file, text }: IConfigFileWrite): void {
-    const temporaryPath = join(dirname(path), `.${basename(path)}.stainlex-fix.tmp`);
-    try {
-      writeFileSync(temporaryPath, text, { mode: statSync(path).mode });
-      renameSync(temporaryPath, path);
-    } catch (error) {
-      rmSync(temporaryPath, { force: true });
-      throw new LintFixConfigIoException(file, 'write', this.describe(error));
-    }
-  }
-
-  /** The message of a thrown value. */
-  private describe(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
+    this.atomicFileService.writeAtomically(
+      path,
+      text,
+      (action, reason) => new LintFixConfigIoException(file, action, reason),
+    );
   }
 }

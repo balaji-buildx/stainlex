@@ -64,6 +64,18 @@ export class YamlEditService {
   }
 
   /**
+   * Reads a string value.
+   *
+   * @param text - the YAML document.
+   * @param segments - the key, from the root.
+   * @returns the value, or `null` when the key is absent or holds anything but a string.
+   */
+  readStringIn(text: string, segments: readonly string[]): string | null {
+    const value = this.parse(text).getIn(segments);
+    return typeof value === 'string' ? value : null;
+  }
+
+  /**
    * Renames a mapping key where it stands, keeping its value, its comments and its place among its
    * siblings.
    *

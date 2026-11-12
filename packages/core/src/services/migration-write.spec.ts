@@ -4,18 +4,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { MigrationRewriteKind } from '@stainlex/migrate';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createStainlexCore } from '../core.module.js';
 import type { IMigrateOutcome } from '../interfaces/i-migrate-outcome.js';
-import { MigrationRewriteKind } from '@stainlex/migrate';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
 );
 
-/** A config already in the YAML printer's form, so only the two rewrites change a byte. */
-const configNeedingBoth = [
+/** A config already in the YAML printer's form, so only the rename changes a byte; the Stainless modeline stays. */
+const configNeedingRename = [
   '# yaml-language-server: $schema=https://app.stainless.com/config.schema.json',
   'organization: { name: acme }',
   'targets:',
@@ -26,8 +26,8 @@ const configNeedingBoth = [
   '',
 ].join('\n');
 
-const configAfterBoth = [
-  '# yaml-language-server: $schema=.stainlex/config.schema.json',
+const configAfterRename = [
+  '# yaml-language-server: $schema=https://app.stainless.com/config.schema.json',
   'organization: { name: acme }',
   'targets:',
   '  typescript:',
@@ -73,29 +73,27 @@ describe('migrate --write', () => {
     return createHash('sha256').update(readFileSync(path)).digest('hex');
   }
 
-  it('applies both rewrites and changes no other byte', async () => {
-    const { directory, configPath } = prepare(configNeedingBoth);
+  it('applies the targets.node rewrite and changes no other byte', async () => {
+    const { directory, configPath } = prepare(configNeedingRename);
 
     const unwritten = await migrate(directory, false);
-    expect(readFileSync(configPath, 'utf8')).toBe(configNeedingBoth);
+    expect(readFileSync(configPath, 'utf8')).toBe(configNeedingRename);
     expect(unwritten.appliedRewrites).toEqual([]);
 
     const outcome = await migrate(directory, true);
 
-    expect(outcome.appliedRewrites).toEqual([
-      MigrationRewriteKind.nodeTarget,
-      MigrationRewriteKind.schemaComment,
-    ]);
-    expect(readFileSync(configPath, 'utf8')).toBe(configAfterBoth);
+    expect(outcome.appliedRewrites).toEqual([MigrationRewriteKind.nodeTarget]);
+    expect(outcome.droppedNodeEdition).toBe('node.2025-10-08');
+    expect(readFileSync(configPath, 'utf8')).toBe(configAfterRename);
     expect((await migrate(directory, true)).appliedRewrites).toEqual([]);
   });
 
   it('keeps CRLF line endings', async () => {
-    const { directory, configPath } = prepare(configNeedingBoth.replaceAll('\n', '\r\n'));
+    const { directory, configPath } = prepare(configNeedingRename.replaceAll('\n', '\r\n'));
 
     await migrate(directory, true);
 
-    expect(readFileSync(configPath, 'utf8')).toBe(configAfterBoth.replaceAll('\n', '\r\n'));
+    expect(readFileSync(configPath, 'utf8')).toBe(configAfterRename.replaceAll('\n', '\r\n'));
   });
 
   it('leaves a config needing neither at the same SHA-256', async () => {
@@ -114,15 +112,13 @@ describe('migrate --write', () => {
   });
 
   it('does not rename targets.node when targets.typescript is also set', async () => {
-    const both = `${configNeedingBoth}  typescript: { package_name: acme }\n`;
+    const both = `${configNeedingRename}  typescript: { package_name: acme }\n`;
     const { directory, configPath } = prepare(both);
 
     const outcome = await migrate(directory, true);
 
     expect(outcome.isFailing).toBe(true);
-    expect(outcome.appliedRewrites).toEqual([MigrationRewriteKind.schemaComment]);
-    expect(readFileSync(configPath, 'utf8')).toBe(
-      both.replace('https://app.stainless.com/config.schema.json', '.stainlex/config.schema.json'),
-    );
+    expect(outcome.appliedRewrites).toEqual([]);
+    expect(readFileSync(configPath, 'utf8')).toBe(both);
   });
 });
