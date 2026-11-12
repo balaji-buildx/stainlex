@@ -317,6 +317,10 @@ export class BaselineCompileCheckService {
       .parseCheckFailures(output)
       .map((parsed) => ({
         ...parsed,
+        message: hideScratchDirectories(parsed.message, [
+          run.commandDirectory,
+          run.scratchDirectory,
+        ]),
         testFile:
           parsed.testFile === null
             ? ''

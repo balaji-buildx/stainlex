@@ -444,4 +444,32 @@ describe('BaselineCompileCheckService', () => {
     ]);
     expect(listScratchDirectories()).toEqual(before);
   });
+
+  it('keeps the scratch directory out of a failure message that quotes a module path', async () => {
+    const directories = setUpCase(
+      {
+        ...typeScriptFiles('create'),
+        'tests/models.test.ts':
+          "import type * as sdk from '../src/index.js';\nexport type Gone = sdk.Gone;\n",
+      },
+      typeScriptFiles('send'),
+    );
+    const { service, collector } = createService();
+
+    const outcome = await service.check(
+      {
+        ...directories,
+        target: 'typescript',
+        reader: new TypeScriptSurfaceReader(),
+        releaseBranch: 'main',
+        buildConfigFiles: null,
+        checkCommands: [tscCommand],
+      },
+      collector,
+    );
+
+    expect(outcome.failures).toHaveLength(1);
+    expect(outcome.failures[0]?.message).toContain('has no exported member');
+    expect(outcome.failures[0]?.message).not.toContain('stainlex-baseline-');
+  });
 });

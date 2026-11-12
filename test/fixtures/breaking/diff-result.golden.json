@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 3,
+  "isFailing": true,
+  "base": "main",
+  "head": null,
+  "targets": [
+    {
+      "target": "typescript",
+      "changes": [
+        {
+          "kind": "changed",
+          "path": "Acme.Accounts#create",
+          "renamedFrom": null,
+          "verdict": "breaking"
+        },
+        {
+          "kind": "changed",
+          "path": "Acme.Accounts#retrieve",
+          "renamedFrom": null,
+          "verdict": "breaking"
+        },
+        {
+          "kind": "renamed",
+          "path": "Acme.Accounts.Customer",
+          "renamedFrom": "Acme.Accounts.Account",
+          "verdict": "breaking"
+        },
+        {
+          "kind": "renamed",
+          "path": "Acme.Customer",
+          "renamedFrom": "Acme.Account",
+          "verdict": "breaking"
+        },
+        {
+          "kind": "changed",
+          "path": "Acme.accounts.create",
+          "renamedFrom": null,
+          "verdict": "breaking"
+        },
+        {
+          "kind": "changed",
+          "path": "Acme.accounts.retrieve",
+          "renamedFrom": null,
+          "verdict": "breaking"
+        }
+      ]
+    }
+  ],
+  "modelDiff": {
+    "addedMethods": [],
+    "removedMethods": [],
+    "changedMethods": [
+      {
+        "methodKey": "accounts.create",
+        "configKeyPath": "resources.accounts.methods.create",
+        "changedFields": [
+          "responseType"
+        ]
+      },
+      {
+        "methodKey": "accounts.retrieve",
+        "configKeyPath": "resources.accounts.methods.retrieve",
+        "changedFields": [
+          "responseType"
+        ]
+      }
+    ],
+    "changedDefaults": []
+  },
+  "baselines": [
+    {
+      "target": "typescript",
+      "baselineRevision": "207510feb9edfb0eaf0b7ec0a8a5c92b13e3d45a",
+      "checkedFiles": [
+        "tests/models.test.ts"
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "Breaking/BaselineTestFailed",
+      "severity": "error",
+      "message": "The baseline test tests/models.test.ts (symbol Account) no longer type-checks against the new output: TS2724: '\"./src/client\".Acme' has no exported member named 'Account'. Did you mean 'Accounts'?",
+      "location": {
+        "spec": null,
+        "config": null,
+        "surface": null
+      },
+      "target": "typescript",
+      "fix": null
+    },
+    {
+      "code": "Breaking/SurfaceChanged",
+      "severity": "error",
+      "message": "The typescript SDK's Acme.Accounts#create changed from (AccountCreateParams, RequestOptions?) => APIPromise<Account> to (AccountCreateParams, RequestOptions?) => APIPromise<Customer>, which breaks code written against the baseline.",
+      "location": {
+        "spec": null,
+        "config": null,
+        "surface": {
+          "target": "typescript",
+          "symbol": "Acme.Accounts#create"
+        }
+      },
+      "target": "typescript",
+      "fix": "Restore it, or acknowledge the break with a diagnostics.ignored entry for Breaking/SurfaceChanged at typescript:Acme.Accounts#create and a reason."
+    },
+    {
+      "code": "Breaking/SurfaceChanged",
+      "severity": "error",
+      "message": "The typescript SDK's Acme.Accounts#retrieve changed from (string, RequestOptions?) => APIPromise<Account> to (string, RequestOptions?) => APIPromise<Customer>, which breaks code written against the baseline.",
+      "location": {
+        "spec": null,
+        "config": null,
+        "surface": {
+          "target": "typescript",
+          "symbol": "Acme.Accounts#retrieve"
+        }
+      },
+      "target": "typescript",
+      "fix": "Restore it, or acknowledge the break with a diagnostics.ignored entry for Breaking/SurfaceChanged at typescript:Acme.Accounts#retrieve and a reason."
+    },
+    {
+      "code": "Breaking/SurfaceChanged",
+      "severity": "error",
+      "message": "The typescript SDK's Acme.Accounts.Account was renamed to Acme.Accounts.Customer, which breaks code written against the baseline.",
+      "location": {
+        "spec": null,
+        "config": null,
+        "surface": {
+          "target": "typescript",
+          "symbol": "Acme.Accounts.Customer"
+        }
+      },
+      "target": "typescript",
+      "fix": "Restore it, or acknowledge the break with a diagnostics.ignored entry for Breaking/SurfaceChanged at typescript:Acme.Accounts.Customer and a reason."
+    },
+    {
+      "code": "Breaking/SurfaceChanged",
+      "severity": "error",
+      "message": "The typescript SDK's Acme.Account was renamed to Acme.Customer, which breaks code written against the baseline.",
+      "location": {
+        "spec": null,
+        "config": null,
+        "surface": {
+          "target": "typescript",
+          "symbol": "Acme.Customer"
+        }
+      },
+      "target": "typescript",
+      "fix": "Restore it, or acknowledge the break with a diagnostics.ignored entry for Breaking/SurfaceChanged at typescript:Acme.Customer and a reason."
+    },
+    {
+      "code": "Breaking/SurfaceChanged",
+      "severity": "error",
+      "message": "The typescript SDK's Acme.accounts.create changed from (AccountCreateParams, RequestOptions?) => APIPromise<Account> to (AccountCreateParams, RequestOptions?) => APIPromise<Customer>, which breaks code written against the baseline.",
+      "location": {
+        "spec": null,
+        "config": null,
+        "surface": {
+          "target": "typescript",
+          "symbol": "Acme.accounts.create"
+        }
+      },
+      "target": "typescript",
+      "fix": "Restore it, or acknowledge the break with a diagnostics.ignored entry for Breaking/SurfaceChanged at typescript:Acme.accounts.create and a reason."
+    },
+    {
+      "code": "Breaking/SurfaceChanged",
+      "severity": "error",
+      "message": "The typescript SDK's Acme.accounts.retrieve changed from (string, RequestOptions?) => APIPromise<Account> to (string, RequestOptions?) => APIPromise<Customer>, which breaks code written against the baseline.",
+      "location": {
+        "spec": null,
+        "config": null,
+        "surface": {
+          "target": "typescript",
+          "symbol": "Acme.accounts.retrieve"
+        }
+      },
+      "target": "typescript",
+      "fix": "Restore it, or acknowledge the break with a diagnostics.ignored entry for Breaking/SurfaceChanged at typescript:Acme.accounts.retrieve and a reason."
+    }
+  ],
+  "acknowledged": []
+}
