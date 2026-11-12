@@ -179,6 +179,7 @@ describe('WorkspaceDiscoveryService', () => {
       expect(raised.diagnostic.severity).toBe(DiagnosticSeverity.fatal);
       expect(raised.diagnostic.message).toContain('a.stainless.yml, b.stainless.yml');
     }
+    expect(collector.list()).toEqual([]);
   });
 
   it('prefers openapi.yml over openapi.json', () => {
@@ -208,12 +209,11 @@ describe('WorkspaceDiscoveryService', () => {
     );
   });
 
-  it('keeps the three existing steps', () => {
+  it('keeps the --config and workspace stainless_config steps', () => {
     expect(ConfigDiscoveryStep.configFlag).toBe('--config');
     expect(ConfigDiscoveryStep.workspaceStainlessConfig).toBe(
       "the workspace file's stainless_config",
     );
-    expect(ConfigDiscoveryStep.currentDirectoryFallback).toBe('the current-directory fallback');
     const flagRoot = createTree({ '.git/': '', 'stainless.yml': '' });
     expect(discoverFrom(flagRoot, { configOverride: 'stainless.yml' }).discoveryStep).toBe(
       ConfigDiscoveryStep.configFlag,

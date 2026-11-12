@@ -317,10 +317,11 @@ export class WorkspaceDiscoveryService {
 
   /** Names the compatibility mode rule-5 rung a current-directory config file name matched. */
   private toCurrentDirectoryStep(fileName: string): ConfigDiscoveryStep {
-    if (fileName === 'stainlex.yml') {
+    const [stainlexYml, stainlessYml] = configFileNames;
+    if (fileName === stainlexYml) {
       return ConfigDiscoveryStep.currentDirectoryStainlexYml;
     }
-    if (fileName === 'stainless.yml') {
+    if (fileName === stainlessYml) {
       return ConfigDiscoveryStep.currentDirectoryStainlessYml;
     }
     return ConfigDiscoveryStep.currentDirectoryPerProjectConfig;

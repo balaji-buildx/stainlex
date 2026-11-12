@@ -29,7 +29,9 @@ Migration/AmbiguousConfigFile for two *.stainless.yml files')`; `it('prefers ope
 **Ruling (2026-11-12, controller, R18):** the `prefers stainlex.yml over stainless.yml` test is dropped. F2, compatibility
 mode §1, key-mapping and R18 make `stainlex.yml` beside `stainless.yml` a Fatal `Migration/AmbiguousConfigFile`, and the
 existing test for it stays. Task 611 adds the per-rule steps (`currentDirectoryStainlexYml`, `currentDirectoryStainlessYml`,
-`currentDirectoryPerProjectConfig`) and `discoveryStep` on `IWorkspace` instead.
+`currentDirectoryPerProjectConfig`) and `discoveryStep` on `IWorkspace` instead. The old `currentDirectoryFallback` step is
+split into those three, so the brief's `keeps the three existing steps` test is stale and now covers `--config` and the
+workspace `stainless_config` only.
 
 ### Task 612: key and extension classification (M)
 Every config key and `x-stainless-*` extension gets exactly one `MigrationKeyStatus` (`honoured`, `honouredLocal`,
