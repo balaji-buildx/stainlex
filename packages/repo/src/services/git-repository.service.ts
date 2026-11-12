@@ -74,7 +74,7 @@ export class GitRepositoryService {
    * @throws GitCommandFailedException when git cannot run or `directory` is not in a working tree.
    */
   async resolveTopLevel(directory: string): Promise<string> {
-    return resolve(await this.readSucceeding(directory, ['rev-parse', '--show-toplevel']));
+    return resolve(await this.commands.readSucceeding(directory, ['rev-parse', '--show-toplevel']));
   }
 
   /**

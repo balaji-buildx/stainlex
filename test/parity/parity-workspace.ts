@@ -321,6 +321,7 @@ export class ParityWorkspace {
     const { outcomes } = await this.baselineCompileCheck.runInScratch({
       seedDirectory: null,
       files,
+      buildConfigFiles: null,
       commands: [
         {
           command: 'typescript/bin/tsc',
