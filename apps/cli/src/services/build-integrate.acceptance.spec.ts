@@ -87,6 +87,25 @@ describe('stainlex build --integrate', () => {
     return { exitCode, stdout: reporter.stdout };
   }
 
+  /**
+   * Commits one file on the clone's `generated` branch through a scratch worktree, so the
+   * checkout stays on `main`.
+   *
+   * @param path - the file's path.
+   * @param content - its content.
+   * @returns the new commit.
+   */
+  function commitOnGenerated(path: string, content: string): string {
+    const scratch = join(root, 'generated-worktree');
+    git(clone, ['worktree', 'add', '--quiet', scratch, 'generated']);
+    writeFileSync(join(scratch, path), content);
+    git(scratch, ['add', '--all']);
+    git(scratch, ['commit', '--quiet', '-m', 'generated change']);
+    const commit = git(scratch, ['rev-parse', 'HEAD']);
+    git(clone, ['worktree', 'remove', '--force', scratch]);
+    return commit;
+  }
+
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'stainlex-build-integrate-spec-'));
     workspace = join(root, 'workspace');
@@ -215,6 +234,39 @@ describe('stainlex build --integrate', () => {
     );
     expect(git(clone, ['ls-tree', '--name-only', 'generated', '--', 'custom.ts'])).toBe('');
     expect(git(clone, ['rev-parse', 'main'])).toBe(mainBefore);
+  });
+
+  it('fails the build, whatever --fail-on says, when resuming would drop custom code, and resets next', async () => {
+    const conflicting = commitOnGenerated('resolved.txt', 'generated\n');
+    const base = git(clone, ['rev-parse', `${conflicting}^`]);
+    const nextBefore = git(clone, ['rev-parse', 'next']);
+    const openingMerge = git(clone, [
+      'commit-tree',
+      'next^{tree}',
+      '-p',
+      'next',
+      '-p',
+      base,
+      '-m',
+      `open review\n\nStainlex-Generated-Commit: ${conflicting}\nStainlex-Conflicting-Path: resolved.txt`,
+    ]);
+    const human = join(root, 'human-worktree');
+    git(clone, ['worktree', 'add', '--quiet', '--detach', human, openingMerge]);
+    git(human, ['merge', '--quiet', '--no-edit', conflicting]);
+    git(human, ['rm', '--quiet', 'custom.ts']);
+    git(human, ['commit', '--quiet', '--amend', '--no-edit']);
+    const resolution = git(human, ['rev-parse', 'HEAD']);
+    git(clone, ['worktree', 'remove', '--force', human]);
+    git(clone, ['branch', 'integrated--merge-conflict', resolution]);
+    git(clone, ['branch', 'generated--merge-conflict', conflicting]);
+
+    const run = await runCli(['build', '--integrate', '--skip-tests', '--fail-on', 'never']);
+
+    expect(run.exitCode).toBe(ExitCode.failed);
+    expect(JSON.parse(run.stdout)).toMatchObject({ isFailing: true, writtenTargets: [] });
+    expect(run.stdout).toContain('Repo/CustomCodeChanged');
+    expect(git(clone, ['rev-parse', 'next'])).toBe(nextBefore);
+    expect(git(clone, ['rev-parse', 'integrated--merge-conflict'])).toBe(resolution);
   });
 
   it('refuses an output path that is not a git repository and writes nothing', async () => {

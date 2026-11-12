@@ -82,8 +82,9 @@ export class IntegrationChainService {
    * @param request - the clone, its target and integrated branch, what was committed, and the flags.
    * @param collector - receives `Repo/IntegrationPaused`, `Repo/ConflictPrOpened` and
    *   `Repo/CustomCodeChanged`.
-   * @returns once the branches are integrated and, under `--push`, pushed; or once a pause or a
-   *   failed invariant left them local.
+   * @returns `false` when the custom-code invariant failed (`Repo/CustomCodeChanged` raised, both
+   *   branches reset, nothing pushed), else `true`: the branches are integrated and, under
+   *   `--push`, pushed, or the build was paused on `generated`.
    * @throws ConflictReviewNotResumableException under `--resume` with the review unmerged, or when
    *   the integrated branch cannot fast-forward to the merged review.
    * @throws IntegrationBaseNotFoundException when the integrated and generated branches share no
@@ -94,20 +95,21 @@ export class IntegrationChainService {
   async integrate(
     request: IIntegrationChainRequest,
     collector: DiagnosticCollector,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const { repositoryPath, integratedBranch } = request;
     const review = await this.parts.conflictReview.readState(repositoryPath);
     const mergedTip = review?.mergedTip ?? null;
     if (review !== null && mergedTip === null) {
       await this.pause(request, collector);
-      return;
+      return true;
     }
     const before = await this.captureStateAndResume(request, review, mergedTip);
     const conflict = await this.pickQueue(repositoryPath, integratedBranch);
     if (!(await this.checkCustomCode(request, before, collector))) {
-      return;
+      return false;
     }
     await this.publish(request, review, conflict, collector);
+    return true;
   }
 
   /**

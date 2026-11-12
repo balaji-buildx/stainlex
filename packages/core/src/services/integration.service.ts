@@ -49,7 +49,8 @@ export class IntegrationService {
    *   and the merge chain's `Repo/*` diagnostics.
    * @returns the targets committed, reported at their clone's path; the targets not written; and the
    *   deliberate failure that stopped the run, if any. A target whose output is identical to
-   *   `generated`'s tip counts as written and commits nothing.
+   *   `generated`'s tip counts as written and commits nothing; one whose custom-code invariant
+   *   failed (its branches reset) counts as not written.
    * @throws Error for an internal fault, which is not a deliberate failure.
    */
   async integrate(
@@ -172,30 +173,54 @@ export class IntegrationService {
    * @param built - how the build stage ended, with every target at its scratch path.
    * @param run - the clones, the model's hashes, `--push` and the collector.
    * @returns the build's outcome with each written target's path set to its clone, and, when a
-   *   commit or push failed, that failure and the targets it left uncommitted as not written.
+   *   commit or push failed, that failure and the targets it left uncommitted as not written. A
+   *   target whose custom-code invariant failed is not written either.
    */
   private async commitBuilt(
     built: ITargetsOutcome,
     run: IIntegrationRun,
   ): Promise<ITargetsOutcome> {
     const writtenTargets: IWrittenTarget[] = [];
+    const resetTargets: string[] = [];
     for (const [index, written] of built.writtenTargets.entries()) {
-      const clone = run.clones.find(({ target }) => target === written.target);
-      if (clone === undefined) {
-        throw new Error(`The ${written.target} target was built but has no clone to commit onto.`);
-      }
+      const clone = this.findClone(run, written.target);
+      let isHeld: boolean;
       try {
-        await this.commitOne(clone, run);
+        isHeld = await this.commitOne(clone, run);
       } catch (error) {
         if (!(error instanceof DomainException)) {
           throw error;
         }
         const uncommitted = built.writtenTargets.slice(index).map(({ target }) => target);
-        return { writtenTargets, failedTargets: [...built.failedTargets, ...uncommitted], error };
+        return {
+          writtenTargets,
+          failedTargets: [...built.failedTargets, ...resetTargets, ...uncommitted],
+          error,
+        };
       }
-      writtenTargets.push({ ...written, outputPath: clone.outputPath });
+      if (isHeld) {
+        writtenTargets.push({ ...written, outputPath: clone.outputPath });
+      } else {
+        resetTargets.push(written.target);
+      }
     }
-    return { ...built, writtenTargets };
+    return { ...built, writtenTargets, failedTargets: [...built.failedTargets, ...resetTargets] };
+  }
+
+  /**
+   * Finds the clone a built target commits onto.
+   *
+   * @param run - the run's clones.
+   * @param target - the built target.
+   * @returns its clone.
+   * @throws Error, an internal fault, when the build stage wrote a target no clone was prepared for.
+   */
+  private findClone(run: IIntegrationRun, target: string): IIntegrationClone {
+    const clone = run.clones.find((candidate) => candidate.target === target);
+    if (clone === undefined) {
+      throw new Error(`The ${target} target was built but has no clone to commit onto.`);
+    }
+    return clone;
   }
 
   /**
@@ -204,8 +229,10 @@ export class IntegrationService {
    *
    * @param clone - the target, its clone, its scratch directory and its integrated branch.
    * @param run - the model's hashes, `--push`, `--resume` and the collector.
+   * @returns whether the custom code held; when not, the clone's branches were reset and the
+   *   target is reported as not written, so the run fails whatever `--fail-on` says (P5).
    */
-  private async commitOne(clone: IIntegrationClone, run: IIntegrationRun): Promise<void> {
+  private async commitOne(clone: IIntegrationClone, run: IIntegrationRun): Promise<boolean> {
     const committedGenerated = await this.parts.generatedCommitService.commit(
       {
         repositoryPath: clone.outputPath,
@@ -219,7 +246,7 @@ export class IntegrationService {
       },
       run.collector,
     );
-    await this.parts.integrationChainService.integrate(
+    return this.parts.integrationChainService.integrate(
       {
         repositoryPath: clone.outputPath,
         target: clone.target,
