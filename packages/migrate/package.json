@@ -14,5 +14,11 @@
     "build": "tsc -b tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --root ../.. --project unit --project unit-process packages/migrate/"
+  },
+  "dependencies": {
+    "@stainlex/config": "workspace:*",
+    "@stainlex/diagnostics": "workspace:*",
+    "@stainlex/sdk-model": "workspace:*",
+    "@stainlex/source-positions": "workspace:*"
   }
 }

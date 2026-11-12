@@ -127,3 +127,7 @@ export type { ISdkDefaultChange } from './interfaces/i-sdk-default-change.js';
 export type { ISdkMethodChange } from './interfaces/i-sdk-method-change.js';
 export type { ISdkMethodEntry } from './interfaces/i-sdk-method-entry.js';
 export type { ISdkModelDiff } from './interfaces/i-sdk-model-diff.js';
+export { extensionCatalogue } from './constants/extension-catalogue.constant.js';
+export { honouredExtensions } from './constants/honoured-extensions.constant.js';
+export type { IExtensionDefinition } from './interfaces/i-extension-definition.js';
+export type { IHonouredExtension } from './interfaces/i-honoured-extension.js';

@@ -1,13 +1,34 @@
+import { honouredKeys, KeyPathService, type IConfigModule } from '@stainlex/config';
+import { extensionCatalogue, honouredExtensions } from '@stainlex/sdk-model';
+
+import { honouredLocalKeys } from './constants/honoured-local-keys.constant.js';
+import { migrationRenames } from './constants/migration-renames.constant.js';
 import type { IMigrateModule } from './interfaces/i-migrate-module.js';
+import { MigrationClassificationService } from './services/migration-classification.service.js';
 
 /**
  * Wires the migrate package: constructs its services and hands them to the composition root.
  *
- * @returns the package's services; none yet.
+ * @param configModule - the config package's services, whose key-ownership registry and edition
+ *   service the classification reuses.
+ * @returns the package's services.
  * @remarks
  * There is no dependency-injection framework. The composition root in `packages/core` calls this
- * once. The package takes no M6 package dependency until the first task that uses one adds it.
+ * once.
  */
-export function createMigrateModule(): IMigrateModule {
-  return {};
+export function createMigrateModule(configModule: IConfigModule): IMigrateModule {
+  return {
+    migrationClassificationService: new MigrationClassificationService(
+      configModule.keyOwnershipRegistryService,
+      new KeyPathService(),
+      configModule.editionService,
+      {
+        honouredKeys,
+        honouredLocalKeys,
+        renames: migrationRenames,
+        extensionCatalogue,
+        honouredExtensions,
+      },
+    ),
+  };
 }

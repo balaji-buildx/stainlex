@@ -542,6 +542,10 @@ describe('the package modules', () => {
       'resourceGuessService',
       'specWalkService',
     ]);
-    expect(createMigrateModule()).toStrictEqual({});
+    expect(
+      Object.keys(
+        createMigrateModule(createConfigModule(createSourcePositionsModule().yamlSourceService)),
+      ),
+    ).toEqual(['migrationClassificationService']);
   });
 });
