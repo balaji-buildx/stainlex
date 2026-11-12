@@ -257,6 +257,29 @@ describe('CustomCodeInvariantService', () => {
     expect(tip('next')).toBe(integratedAfter);
   });
 
+  it('still checks a custom insertion one line past the conflict on a resolved path', async () => {
+    const withNote = generatedFile('// generated v1').split('\r\n');
+    withNote.splice(3, 0, '// custom note');
+    commitOn('next', [['src/api.ts', withNote.join('\r\n')]], 'custom insertion only');
+    recordPreviousTips();
+    commitOn(
+      'generated',
+      [['src/api.ts', generatedFile('// generated v1', 'export const a = 2;')]],
+      'v2',
+    );
+    commitOn(
+      'next',
+      [['src/api.ts', generatedFile('// generated v1', 'export const a = 2;')]],
+      'resolve, dropping the insertion',
+    );
+
+    const outcome = await service.check(request({ resolvedPaths: ['src/api.ts'] }), collector);
+
+    expect(outcome.isHeld).toBe(false);
+    expect(outcome.changedPaths).toEqual(['src/api.ts']);
+    expect(outcome.exemptHunks).toEqual([]);
+  });
+
   it('still raises the Fatal when the reset cannot run, and moves nothing', async () => {
     await integrateGeneratedChange();
     commitOn('next', [['src/lib/custom.ts', 'export const custom = true;\r\n']], 'drop a hunk');

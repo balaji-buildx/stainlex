@@ -171,15 +171,19 @@ export class CustomCodeInvariantService {
    *
    * @param left - one range, or `null` for the whole file.
    * @param right - the other range, or `null` for the whole file.
-   * @returns whether they share a line or are adjacent.
+   * @returns whether they share a line or are adjacent. A pure insertion after line `n` is the
+   *   empty range from `n + 1` to `n`, so the margin matches git's conflict region: an insertion
+   *   between lines 5 and 6 conflicts with an edit of line 5 or 6, not of line 4.
    */
   private overlaps(left: IHunkRange | null, right: IHunkRange | null): boolean {
     if (left === null || right === null) {
       return true;
     }
-    const leftEnd = left.start + Math.max(left.lines, 1) - 1;
-    const rightEnd = right.start + Math.max(right.lines, 1) - 1;
-    return left.start <= rightEnd + 1 && right.start <= leftEnd + 1;
+    const leftFirst = left.lines === 0 ? left.start + 1 : left.start;
+    const rightFirst = right.lines === 0 ? right.start + 1 : right.start;
+    const leftLast = left.start + left.lines - (left.lines === 0 ? 0 : 1);
+    const rightLast = right.start + right.lines - (right.lines === 0 ? 0 : 1);
+    return leftFirst <= rightLast + 1 && rightFirst <= leftLast + 1;
   }
 
   /**

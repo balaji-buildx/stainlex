@@ -160,13 +160,13 @@ export class GitPatchService {
   }
 
   /**
-   * Runs `git patch-id --stable` over hunk pieces, each introduced by a made-up `commit` line that
-   * names it, so one process prints one id per piece, and pairs each id with its piece by that name.
+   * Fingerprints hunk pieces with `git patch-id --stable`, a batch per process.
    *
    * @param repositoryPath - the repository's working directory.
    * @param pieces - the hunk pieces.
    * @returns one fingerprint per piece.
-   * @throws GitCommandFailedException when git fails or names a piece it was not given.
+   * @throws GitCommandFailedException when git fails, names a piece it was not given, or prints
+   *   other than one id per piece of a batch.
    */
   private async fingerprintWithPatchId(
     repositoryPath: string,
@@ -175,24 +175,50 @@ export class GitPatchService {
     const fingerprints: IHunkFingerprint[] = [];
     for (let start = 0; start < pieces.length; start += patchIdBatchSize) {
       const batch = pieces.slice(start, start + patchIdBatchSize);
-      const input = batch
-        .map((piece, index) => `commit ${this.toCommitName(index)}\n${piece.text}\n`)
-        .join('');
-      const gitArguments = ['patch-id', '--stable'];
-      const outcome = await this.commands.runGit(repositoryPath, gitArguments, {}, input);
-      this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
-      for (const line of outcome.stdout.split(/\r?\n/).filter((printed) => printed !== '')) {
-        const [patchId = '', name = ''] = line.split(' ');
-        const piece = batch[Number.parseInt(name, 16) - 1];
-        if (piece === undefined) {
-          throw new GitCommandFailedException(
-            repositoryPath,
-            gitArguments,
-            `it printed an id for an unknown hunk: ${line}`,
-          );
-        }
-        fingerprints.push({ path: piece.path, patchId, oldRange: piece.oldRange });
+      fingerprints.push(...(await this.fingerprintBatch(repositoryPath, batch)));
+    }
+    return fingerprints;
+  }
+
+  /**
+   * Runs one `git patch-id --stable` over a batch, each piece introduced by a made-up `commit` line
+   * that names it, and pairs each printed id with its piece by that name.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param batch - at most `patchIdBatchSize` hunk pieces.
+   * @returns one fingerprint per piece.
+   * @throws GitCommandFailedException when git fails, names a piece it was not given, or prints
+   *   other than one id per piece: a missing id would silently drop a hunk from the comparison.
+   */
+  private async fingerprintBatch(
+    repositoryPath: string,
+    batch: readonly IPatchPiece[],
+  ): Promise<readonly IHunkFingerprint[]> {
+    const input = batch
+      .map((piece, index) => `commit ${this.toCommitName(index)}\n${piece.text}\n`)
+      .join('');
+    const gitArguments = ['patch-id', '--stable'];
+    const outcome = await this.commands.runGit(repositoryPath, gitArguments, {}, input);
+    this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
+    const printedLines = outcome.stdout.split(/\r?\n/).filter((printed) => printed !== '');
+    const fingerprints = printedLines.map((line): IHunkFingerprint => {
+      const [patchId = '', name = ''] = line.split(' ');
+      const piece = batch[Number.parseInt(name, 16) - 1];
+      if (piece === undefined) {
+        throw new GitCommandFailedException(
+          repositoryPath,
+          gitArguments,
+          `it printed an id for an unknown hunk: ${line}`,
+        );
       }
+      return { path: piece.path, patchId, oldRange: piece.oldRange };
+    });
+    if (fingerprints.length !== batch.length) {
+      throw new GitCommandFailedException(
+        repositoryPath,
+        gitArguments,
+        `it printed ${String(fingerprints.length)} ids for ${String(batch.length)} hunks`,
+      );
     }
     return fingerprints;
   }
