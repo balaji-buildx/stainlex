@@ -90,6 +90,7 @@ export class WorkspaceDiscoveryService {
         workspaceFile,
       ),
       configPath: toPosixPath(configChoice.path),
+      discoveryStep: configChoice.step,
       targetOutputPaths: this.resolveTargetOutputPaths(workspaceDirectory, workspaceFile),
       generatorVersion,
       generatorVersionLocation,
@@ -310,7 +311,19 @@ export class WorkspaceDiscoveryService {
         step: ConfigDiscoveryStep.workspaceStainlessConfig,
       };
     }
-    return { path: this.findConfigFile(start), step: ConfigDiscoveryStep.currentDirectoryFallback };
+    const path = this.findConfigFile(start);
+    return { path, step: this.toCurrentDirectoryStep(basename(path)) };
+  }
+
+  /** Names the compatibility mode rule-5 rung a current-directory config file name matched. */
+  private toCurrentDirectoryStep(fileName: string): ConfigDiscoveryStep {
+    if (fileName === 'stainlex.yml') {
+      return ConfigDiscoveryStep.currentDirectoryStainlexYml;
+    }
+    if (fileName === 'stainless.yml') {
+      return ConfigDiscoveryStep.currentDirectoryStainlessYml;
+    }
+    return ConfigDiscoveryStep.currentDirectoryPerProjectConfig;
   }
 
   private stopOnAmbiguousConfig(directory: string, candidates: readonly string[]): never {

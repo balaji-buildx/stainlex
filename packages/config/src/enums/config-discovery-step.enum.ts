@@ -10,4 +10,7 @@ export enum ConfigDiscoveryStep {
   configFlag = '--config',
   workspaceStainlessConfig = "the workspace file's stainless_config",
   currentDirectoryFallback = 'the current-directory fallback',
+  currentDirectoryStainlexYml = 'the current-directory stainlex.yml',
+  currentDirectoryStainlessYml = 'the current-directory stainless.yml',
+  currentDirectoryPerProjectConfig = 'the current-directory *.stainless.yml',
 }

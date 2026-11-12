@@ -26,6 +26,10 @@ per new rule, and the matched step on the discovery result.
 Migration/AmbiguousConfigFile for two *.stainless.yml files')`; `it('prefers openapi.yml over openapi.json')`;
 `it('keeps the three existing steps')`. Commit: `feat(config): discovery rules 1-5 of compatibility mode`.
 **Depends on:** 603.
+**Ruling (2026-11-12, controller, R18):** the `prefers stainlex.yml over stainless.yml` test is dropped. F2, compatibility
+mode §1, key-mapping and R18 make `stainlex.yml` beside `stainless.yml` a Fatal `Migration/AmbiguousConfigFile`, and the
+existing test for it stays. Task 611 adds the per-rule steps (`currentDirectoryStainlexYml`, `currentDirectoryStainlessYml`,
+`currentDirectoryPerProjectConfig`) and `discoveryStep` on `IWorkspace` instead.
 
 ### Task 612: key and extension classification (M)
 Every config key and `x-stainless-*` extension gets exactly one `MigrationKeyStatus` (`honoured`, `honouredLocal`,

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
+  ConfigDiscoveryStep,
   ConfigFileNotFoundException,
   OutputPathOverlapException,
   SpecFileNotFoundException,
@@ -86,6 +87,7 @@ describe('WorkspaceRelativePathService', () => {
         workspaceFilePath: `${root}/.stainless/workspace.json`,
         specPaths: [`${root}/openapi.yml`],
         configPath: `${root}/stainless.yml`,
+        discoveryStep: ConfigDiscoveryStep.workspaceStainlessConfig,
         targetOutputPaths: [{ target: 'typescript', outputPath: `${root}/out/typescript` }],
         generatorVersion: null,
         generatorVersionLocation: null,

@@ -1,5 +1,6 @@
 import type { IConfigLocation } from '@stainlex/diagnostics';
 
+import type { ConfigDiscoveryStep } from '../enums/config-discovery-step.enum.js';
 import type { ITargetOutputPath } from './i-target-output-path.js';
 
 /**
@@ -18,6 +19,8 @@ export interface IWorkspace {
   specPaths: readonly string[];
   /** The config file to read. */
   configPath: string;
+  /** The rule that matched the config file, named in the migration report. */
+  discoveryStep: ConfigDiscoveryStep;
   /** Output directories named by the workspace file, in its source order. */
   targetOutputPaths: readonly ITargetOutputPath[];
   /** The pinned generator version, or `null`. Read only from `.stainlex/workspace.json`. */
