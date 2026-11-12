@@ -4875,6 +4875,8 @@ credentials redacted.
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass as the conformance scenarios `f18-acceptance-1` to `-5-b` (`escapeHatches` row); the deeper log redaction is task 236 (OM-3). `.asResponse()` and `_thenUnwrap` are phase 2 (OD-76) and do not hold the page.
 
+**Status note, 2026-11-12 (M5c task 496): `.asResponse()` and `_thenUnwrap` are built.** They are no longer phase 2. The TypeScript runtime's `APIPromise` (`runtime/src/core/api-promise.ts`) has had both since task 495 wrote the file fresh from the pinned evidence (`typescript-output-observed.md` row 7: `core/api-promise.ts:38-42` for `_thenUnwrap`, `:55-57` for `asResponse`, `:71-74` for `withResponse`). `asResponse()` resolves the request's own `Response` without reading its body, and settles to the request's failure without parsing. `_thenUnwrap(transform)` is a new `APIPromise` over the same response promise whose parse step maps the parsed body and attaches the request ID, so `asResponse()` stays unread and `withResponse()` gives the mapped body. Task 496 adds the runtime unit tests for these (same `Response` object, status and headers, no parse, failure passthrough, a throwing transform, one parse per unwrapped promise). The writer output is unchanged, so no parity row or determinism hash moves.
+
 <!-- source: 02-spec/f19-serialisation-and-presence.md -->
 
 ## F19 — Serialisation and field presence

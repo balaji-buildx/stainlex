@@ -73,6 +73,9 @@ are the reserved pool for what task 490 admits.
   `per-endpoint-base-url` (3): bannered Anthropic, Lithic and OpenAI v7.0.0 evidence (task 495; F18 `.asResponse()` and
   `_thenUnwrap` follow in 496). `[Symbol.species]` is absent from every SDK and `__security` belongs to per-endpoint
   security. The per-endpoint trigger (config `servers`) is unobserved. Built 2026-11-11 (task 495, F21 status note).
+- [x] F18 `.asResponse()` and `_thenUnwrap` in `core/api-promise.ts`: built with the F21 runtime rows (task 495) and
+  confirmed against the pinned reference, with the runtime unit tests added in task 496 (`typescript-output-observed.md`
+  row 7). Built 2026-11-12 (task 496, F18 status note).
 - [ ] F15 NDJSON request bodies for TypeScript (raw body, `application/x-ndjson`) and `paginatedMultipartBody` (the
   runtime `getAPIList` takes a promise of options; whether Stainless emits such a method stays UNCONFIRMED) (task 497).
 - [ ] F8 `x-stainless-param` string form (CF R2 `storage_class` sent as header `cf-r2-storage-class`) (task 498).
