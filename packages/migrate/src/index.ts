@@ -13,3 +13,6 @@ export type { IMigrationResult } from './interfaces/i-migration-result.js';
 export type { IMigrationStatusCount } from './interfaces/i-migration-status-count.js';
 export type { IMigrationSummary } from './interfaces/i-migration-summary.js';
 export { MigrationReportService } from './services/migration-report.service.js';
+export { MigrationRewriteKind } from './enums/migration-rewrite-kind.enum.js';
+export type { IMigrationRewrite } from './interfaces/i-migration-rewrite.js';
+export { MigrationRewriteService } from './services/migration-rewrite.service.js';

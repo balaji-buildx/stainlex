@@ -32,9 +32,9 @@ export class MigrateCommandService {
   ) {}
 
   /**
-   * Adds `migrate [--out <dir>]`: reads the config and the spec, prints the migration report as
+   * Adds `migrate [--out <dir>] [--write]`: reads the config and the spec, prints the migration report as
    * Markdown (or JSON under `--format json`), writes both files under `--out`, and exits `1` on any
-   * unsuppressed Error or Fatal. It changes no other file.
+   * unsuppressed Error or Fatal. It changes no other file, except the config under `--write`.
    *
    * @param program - the program with its global flags.
    * @param commandRun - the run the command calls the pipeline for and records its exit code on.
@@ -51,6 +51,11 @@ export class MigrateCommandService {
         'Report how every key of an existing stainless.yml and every spec extension is handled.',
       )
       .option('--out <dir>', 'also write migration-report.md and migration-report.json to <dir>')
+      .option(
+        '--write',
+        'also rewrite the config: point a Stainless $schema comment at stainlex and rename targets.node to targets.typescript',
+        false,
+      )
       .action(async (options: IMigrateCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
         const { startDirectory, configOverride, specOverrides, isVerbose, allowRemoteRefs } =
@@ -61,11 +66,15 @@ export class MigrateCommandService {
           specOverrides,
           isVerbose,
           allowRemoteRefs,
+          isWrite: options.write,
         });
         const json = this.toJsonText(outcome);
         if (options.out !== undefined) {
           const directory = resolve(commandRun.startDirectory, options.out);
           this.writeReports(directory, outcome.markdown, json);
+        }
+        for (const rewrite of outcome.appliedRewrites) {
+          this.diagnosticsReporterService.writeErr(`migrate --write applied: ${rewrite}\n`);
         }
         commandRun.exitCode = this.exitCodeService.resolveMigrateExitCode(outcome);
         this.diagnosticsReporterService.writeOut(

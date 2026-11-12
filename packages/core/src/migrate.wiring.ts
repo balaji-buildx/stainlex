@@ -5,6 +5,7 @@ import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { BuildService } from './services/build.service.js';
 import { MigrateCommandService } from './services/migrate-command.service.js';
+import { MigrateWriteService } from './services/migrate-write.service.js';
 
 /**
  * Binds `migrate` to `MigrateCommandService`, over the migrate module and the build's source
@@ -20,9 +21,11 @@ export function createMigrateMethod(
   buildService: BuildService,
   extensionScanService: ExtensionScanService,
 ): Pick<IStainlexCore, 'migrate'> {
+  const migrateModule = createMigrateModule(pipelineParts.configModule);
   const migrateCommandService = new MigrateCommandService({
     buildService,
-    migrateModule: createMigrateModule(pipelineParts.configModule),
+    migrateModule,
+    migrateWriteService: new MigrateWriteService(migrateModule.migrationRewriteService),
     openapiModule: pipelineParts.openapiModule,
     diagnosticsModule: pipelineParts.diagnosticsModule,
     extensionScanService,

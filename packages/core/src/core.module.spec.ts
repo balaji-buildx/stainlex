@@ -548,6 +548,10 @@ describe('the package modules', () => {
       Object.keys(
         createMigrateModule(createConfigModule(createSourcePositionsModule().yamlSourceService)),
       ),
-    ).toEqual(['migrationClassificationService', 'migrationReportService']);
+    ).toEqual([
+      'migrationClassificationService',
+      'migrationReportService',
+      'migrationRewriteService',
+    ]);
   });
 });

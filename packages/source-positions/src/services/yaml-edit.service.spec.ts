@@ -73,6 +73,21 @@ describe('YamlEditService', () => {
     expect(service.removeIn(text, ['ignored', 'FatalError'])).toBe('ignored:\n  Kept: true\n');
   });
 
+  it('reports whether a key is present', () => {
+    expect(service.hasIn(source, ['targets', 'typescript'])).toBe(true);
+    expect(service.hasIn(source, ['targets', 'node'])).toBe(false);
+  });
+
+  it('renames a key in place, keeping its value, its comment and its siblings', () => {
+    expect(
+      service.renameKey(source, ['diagnostics', 'ignored', 'Model/Recommended'], 'Model/Other'),
+    ).toBe(source.replace('Model/Recommended', 'Model/Other'));
+  });
+
+  it('leaves the text alone when the key to rename is absent', () => {
+    expect(service.renameKey(source, ['targets', 'node'], 'typescript')).toBe(source);
+  });
+
   it('prints comments above keys, one # line per text line, and nothing else changes', () => {
     const value = { a: { b: 1, c: [1, 2] }, d: 'x' };
     const comments = [

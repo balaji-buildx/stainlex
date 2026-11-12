@@ -1,4 +1,4 @@
-import type { IMigrationReport } from '@stainlex/migrate';
+import type { IMigrationReport, MigrationRewriteKind } from '@stainlex/migrate';
 
 /**
  * What `stainlex migrate` found (F46).
@@ -10,4 +10,6 @@ export interface IMigrateOutcome {
   markdown: string;
   /** Whether the run failed: an unsuppressed Error or Fatal, or no config or spec could be read. */
   isFailing: boolean;
+  /** The rewrites `--write` applied to the config; empty without `--write` or when none was needed. */
+  appliedRewrites: readonly MigrationRewriteKind[];
 }

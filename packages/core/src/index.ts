@@ -59,7 +59,7 @@ export { EnvService } from './services/env.service.js';
 export { SystemClock } from './services/system.clock.js';
 export { ToolchainService } from './services/toolchain.service.js';
 // `migrate`'s outcome carries these, so its callers need not import migrate.
-export { MigrationKeyStatus } from '@stainlex/migrate';
+export { MigrationKeyStatus, MigrationRewriteKind } from '@stainlex/migrate';
 export type {
   IClassifiedKey,
   IMigrationFinding,

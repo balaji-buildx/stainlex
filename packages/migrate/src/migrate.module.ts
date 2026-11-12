@@ -1,12 +1,14 @@
 import { KeyPathService, type IConfigModule } from '@stainlex/config';
 import { FailOnPolicyService } from '@stainlex/diagnostics';
 import { extensionCatalogue, honouredExtensions } from '@stainlex/sdk-model';
+import { YamlEditService } from '@stainlex/source-positions';
 
 import { honouredLocalKeys } from './constants/honoured-local-keys.constant.js';
 import { migrationRenames } from './constants/migration-renames.constant.js';
 import type { IMigrateModule } from './interfaces/i-migrate-module.js';
 import { MigrationClassificationService } from './services/migration-classification.service.js';
 import { MigrationReportService } from './services/migration-report.service.js';
+import { MigrationRewriteService } from './services/migration-rewrite.service.js';
 
 /**
  * Wires the migrate package: constructs its services and hands them to the composition root.
@@ -30,5 +32,6 @@ export function createMigrateModule(configModule: IConfigModule): IMigrateModule
       { honouredLocalKeys, renames: migrationRenames, extensionCatalogue, honouredExtensions },
     ),
     migrationReportService: new MigrationReportService(new FailOnPolicyService()),
+    migrationRewriteService: new MigrationRewriteService(new YamlEditService()),
   };
 }

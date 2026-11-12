@@ -9291,6 +9291,8 @@ App, staging repos, preview packages, docs hosting, MCP hosting, spec sync, Stud
 
 ---
 
+**Note (2026-11-12, M7 task 614).** `stainlex migrate --write` applies only compatibility mode's two opt-in rewrites to the discovered config, and only when its config validated. The first-line `yaml-language-server` comment is repointed from either Stainless schema URL to `.stainlex/config.schema.json` (**UNCONFIRMED:** that reference is stainlex's own choice, relative so nothing fetches a network address; `stainlex schema` prints the file's content), and `targets.node` is renamed `targets.typescript` in place, without its `edition`, as the loader reads it. A comment naming any other schema is left alone, and `targets.node` is left alone when `targets.typescript` is set too. The rename goes through `YamlEditService.renameKey`, not a fix patch (a patch writes only `{}`); a config needing neither rewrite is not written, and the write is atomic with its line endings kept. `--write` prints one `migrate --write applied: <rewrite>` line per rewrite on stderr.
+
 **Depends on:** [F2](f02-config-file.md), [F3](f03-editions.md), [F4](f04-diagnostics.md),
 [F8](f08-openapi-extensions.md), [F20](f20-target-contract.md), [F37](f37-custom-code-preservation.md),
 [F38](f38-versioning-and-release.md), [F39](f39-publishing.md), [F41](f41-breaking-change-detection.md),

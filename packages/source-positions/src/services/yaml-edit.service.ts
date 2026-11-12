@@ -53,6 +53,40 @@ export class YamlEditService {
   }
 
   /**
+   * Tells whether a key is present.
+   *
+   * @param text - the YAML document.
+   * @param segments - the key, from the root.
+   * @returns `true` when the key exists, whatever its value (a key holding `null` counts).
+   */
+  hasIn(text: string, segments: readonly string[]): boolean {
+    return this.parse(text).hasIn(segments);
+  }
+
+  /**
+   * Renames a mapping key where it stands, keeping its value, its comments and its place among its
+   * siblings.
+   *
+   * @param text - the YAML document.
+   * @param segments - the key, from the root.
+   * @param newName - the key's new name.
+   * @returns the edited document, or `text` itself when the key is absent. A key repeated in its
+   *   mapping is renamed at its first occurrence only.
+   */
+  renameKey(text: string, segments: readonly string[], newName: string): string {
+    const document = this.parse(text);
+    const parent = document.getIn(segments.slice(0, -1), true);
+    const pair = isMap(parent)
+      ? parent.items.find(({ key }) => isScalar(key) && key.value === segments.at(-1))
+      : undefined;
+    if (pair === undefined || !isScalar(pair.key)) {
+      return text;
+    }
+    pair.key.value = newName;
+    return this.print(document);
+  }
+
+  /**
    * Prints plain data as a new YAML document, with whole-line comments above chosen keys.
    *
    * @param value - plain data; mappings print in their key order.

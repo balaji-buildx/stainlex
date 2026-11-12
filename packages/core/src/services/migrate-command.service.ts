@@ -2,6 +2,7 @@ import type {
   IMigrationClassification,
   IMigrationInputs,
   IMigrationReport,
+  MigrationRewriteKind,
 } from '@stainlex/migrate';
 
 import type { IBuildLoaded } from '../interfaces/i-build-loaded.js';
@@ -11,7 +12,8 @@ import type { IMigrateRequest } from '../interfaces/i-migrate-request.js';
 
 /**
  * Runs `stainlex migrate` (F46): reads the config and the spec through the build's own source
- * stages, classifies every key and extension, and writes the report. It changes no file.
+ * stages, classifies every key and extension, and writes the report. It changes no file unless
+ * `--write` is given, and then only the config, by compatibility mode's two opt-in rewrites.
  *
  * @remarks
  * - The findings are the build's: the same discovery, validation, editions, `openapi.transforms`
@@ -42,15 +44,39 @@ export class MigrateCommandService {
       classification: loaded === null ? null : this.classify(loaded),
       diagnostics,
     });
-    return this.toOutcome(report);
+    return this.toOutcome(report, this.applyRewrites(request, loaded));
   }
 
-  /** Pairs the report with its Markdown and its verdict. */
-  private toOutcome(report: IMigrationReport): IMigrateOutcome {
+  /**
+   * Applies `--write`'s rewrites to the config, when asked and when the config validated; a config
+   * that did not validate is never edited.
+   */
+  private applyRewrites(
+    request: IMigrateRequest,
+    loaded: IBuildLoaded | null,
+  ): readonly MigrationRewriteKind[] {
+    if (!request.isWrite || loaded === null) {
+      return [];
+    }
+    if (loaded.config === null) {
+      return [];
+    }
+    const { configPath } = this.parts.workspaceRelativePathService.toRelativeWorkspace(
+      loaded.workspace,
+    );
+    return this.parts.migrateWriteService.rewriteConfig(loaded.workspace.configPath, configPath);
+  }
+
+  /** Pairs the report with its Markdown, its verdict and the rewrites applied. */
+  private toOutcome(
+    report: IMigrationReport,
+    appliedRewrites: readonly MigrationRewriteKind[],
+  ): IMigrateOutcome {
     return {
       report,
       markdown: this.parts.migrateModule.migrationReportService.renderMarkdown(report),
       isFailing: report.result.isFailing,
+      appliedRewrites,
     };
   }
 
