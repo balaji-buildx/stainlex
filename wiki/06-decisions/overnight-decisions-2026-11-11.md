@@ -71,3 +71,13 @@ now produces the same change (the same patch-id appears in `diff(G_prev, G_new)`
 Why: P5 promises custom code is never lost; a per-file exemption hides real losses, and a Fatal on absorbed edits
 blocks every later build. Cost if wrong: a few custom hunks near a conflict are checked when a human meant to drop
 them, which the conflict PR (564) already lets the user resolve.
+
+## ON-41 — the GitHub fake is checked against GitHub's pinned OpenAPI description
+
+Task 567's scripted GitHub API wrote every payload shape from memory, all UNCONFIRMED. A vendor's API is typed from its
+authoritative spec, never invented. GitHub publishes its REST API as an OpenAPI description (the
+`github/rest-api-description` repository). Ruling: pin that description by commit SHA through the existing
+hash-checked `reference:fetch` mechanism (a pinned read-only fetch, as D97 allows), include only the description file
+the fake needs, and add a spec that checks every route and payload the fake serves against the pinned schemas. Where
+the fake departs on purpose (one origin for asset uploads, auth recorded but not enforced), the departure is named in
+its JSDoc and the spec. Cost if wrong: one pinned file in the reference cache, re-pinned when GitHub's API changes.
