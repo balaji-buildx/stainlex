@@ -1,5 +1,6 @@
 import type { IExtensionDefinition, IHonouredExtension } from '@stainlex/sdk-model';
 
+import type { IHonouredLocalKey } from './i-honoured-local-key.js';
 import type { IMigrationRename } from './i-migration-rename.js';
 
 /**
@@ -8,10 +9,8 @@ import type { IMigrationRename } from './i-migration-rename.js';
  * parameter cap.
  */
 export interface IMigrationKeyMap {
-  /** The key patterns stainlex honours today (`honouredKeys`). */
-  honouredKeys: readonly string[];
-  /** The keys the key map marks "honoured (local)". */
-  honouredLocalKeys: readonly string[];
+  /** The keys the key map marks "honoured (local)", with their diagnostics. */
+  honouredLocalKeys: readonly IHonouredLocalKey[];
   /** The renames the key map records, besides `targets.node`. */
   renames: readonly IMigrationRename[];
   /** F8's catalogue of extensions. */

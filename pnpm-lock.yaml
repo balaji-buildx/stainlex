@@ -278,6 +278,7 @@ importers:
       '@stainlex/sdk-model':
         specifier: workspace:*
         version: link:../sdk-model
+    devDependencies:
       '@stainlex/source-positions':
         specifier: workspace:*
         version: link:../source-positions

@@ -302,6 +302,20 @@ describe('UnhonouredKeyReportService', () => {
     expect(reportFixture('empty.yml')).toEqual([]);
   });
 
+  describe('isHonouredKey', () => {
+    const { unhonouredKeyReportService } = configModule;
+
+    it('is true for an honoured key, a container above one, and a node target key', () => {
+      expect(unhonouredKeyReportService.isHonouredKey('organization.name')).toBe(true);
+      expect(unhonouredKeyReportService.isHonouredKey('client_settings')).toBe(true);
+      expect(unhonouredKeyReportService.isHonouredKey('targets.node.package_name')).toBe(true);
+    });
+
+    it('is false for a key that is documented but not built', () => {
+      expect(unhonouredKeyReportService.isHonouredKey('codeflow.reviewers')).toBe(false);
+    });
+  });
+
   describe('resolveExtensionTier', () => {
     const { unhonouredKeyReportService } = configModule;
 

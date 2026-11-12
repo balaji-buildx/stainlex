@@ -131,11 +131,7 @@ export class UnhonouredKeyReportService {
     if (this.isHonoured(tokens, documentedTokens)) {
       return this.keyOwnershipRegistryService.hasDocumentedDescendants(keyPath);
     }
-    if (
-      this.honouredKeys.some((keyPattern) =>
-        this.keyPathService.isAncestorOf(keyPattern, documentedTokens),
-      )
-    ) {
+    if (this.isAboveHonouredKey(documentedTokens)) {
       return true;
     }
     const owner = this.keyOwnershipRegistryService.ownerOf(keyPath);
@@ -226,6 +222,28 @@ export class UnhonouredKeyReportService {
       (keyPattern) =>
         this.keyPathService.matches(keyPattern, tokens) ||
         this.keyPathService.matches(keyPattern, documentedTokens),
+    );
+  }
+
+  /**
+   * Tells whether a key is honoured as the report judges it: it is an honoured key, or a container
+   * above one (`client_settings`, `organization`), so it is never a finding of its own.
+   *
+   * @param keyPath - the key, as written; a `node` target name is read as `typescript`.
+   * @returns `true` when the report raises nothing on the key itself.
+   */
+  isHonouredKey(keyPath: string): boolean {
+    const documentedTokens = this.keyOwnershipRegistryService.parseAsDocumented(keyPath);
+    return (
+      this.isHonoured(this.keyPathService.parse(keyPath), documentedTokens) ||
+      this.isAboveHonouredKey(documentedTokens)
+    );
+  }
+
+  /** Tells whether a key is a container above an honoured key. */
+  private isAboveHonouredKey(documentedTokens: readonly string[]): boolean {
+    return this.honouredKeys.some((keyPattern) =>
+      this.keyPathService.isAncestorOf(keyPattern, documentedTokens),
     );
   }
 

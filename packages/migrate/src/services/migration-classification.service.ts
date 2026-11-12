@@ -1,21 +1,15 @@
-import {
-  type EditionService,
-  type IKeyOwnershipEntry,
-  type KeyOwnershipRegistryService,
-  type KeyPathService,
-  nodeTargetSynonyms,
-} from '@stainlex/config';
+import { type IKeyOwnershipEntry, type KeyPathService, nodeTargetSynonyms } from '@stainlex/config';
 
 import { MigrationKeyStatus } from '../enums/migration-key-status.enum.js';
 import type { IClassificationRequest } from '../interfaces/i-classification-request.js';
 import type { IClassifiedKey } from '../interfaces/i-classified-key.js';
 import type { IMigrationClassification } from '../interfaces/i-migration-classification.js';
+import type { IMigrationClassificationParts } from '../interfaces/i-migration-classification-parts.js';
 import type { IMigrationKeyMap } from '../interfaces/i-migration-key-map.js';
 
 const targetsSection = 'targets';
 const notYetHonouredCode = 'Config/NotYetHonoured';
 const undocumentedKeyCode = 'Config/UndocumentedKey';
-const hostedServiceKeyCode = 'Migration/HostedServiceKey';
 const deprecatedTargetCode = 'Migration/DeprecatedTarget';
 
 /**
@@ -24,22 +18,20 @@ const deprecatedTargetCode = 'Migration/DeprecatedTarget';
  *
  * @remarks
  * Nothing here decides what a key is. Ownership comes from `KeyOwnershipRegistryService`, whose
- * table is generated from the feature pages' `stainless_keys`; "honoured" from `honouredKeys`, the
- * list `UnhonouredKeyReportService` judges by; extensions from F8's catalogue and its honoured
+ * table is generated from the feature pages' `stainless_keys`; "honoured" from
+ * `UnhonouredKeyReportService`, which the build's report judges by; extensions from F8's catalogue and its honoured
  * list. A key takes the first status that fits, in this order: renamed, honoured (local when the
  * key map says so), not yet honoured, undocumented.
  */
 export class MigrationClassificationService {
   /**
-   * @param keyOwnershipRegistryService - says which feature owns a key.
+   * @param parts - the config services reused: key ownership, the honoured-key judgement, editions.
    * @param keyPathService - reads key paths and matches them against patterns.
-   * @param editionService - resolves the editions in force.
-   * @param keyMap - the honoured keys, local keys, renames and extensions to judge by.
+   * @param keyMap - the local keys, renames and extensions to judge by.
    */
   constructor(
-    private readonly keyOwnershipRegistryService: KeyOwnershipRegistryService,
+    private readonly parts: IMigrationClassificationParts,
     private readonly keyPathService: KeyPathService,
-    private readonly editionService: EditionService,
     private readonly keyMap: IMigrationKeyMap,
   ) {}
 
@@ -56,7 +48,7 @@ export class MigrationClassificationService {
     return {
       keys: request.document.positions.keyPaths().map((keyPath) => this.classifyKey(keyPath)),
       extensions: this.classifyExtensions(request.extensionNames),
-      editions: this.editionService.resolve(
+      editions: this.parts.editionService.resolve(
         request.config,
         request.collector,
         request.document.positions,
@@ -78,7 +70,7 @@ export class MigrationClassificationService {
    */
   classifyKey(keyPath: string): IClassifiedKey {
     const tokens = this.keyPathService.parse(keyPath);
-    const ownEntry = this.keyOwnershipRegistryService.ownerOf(keyPath);
+    const ownEntry = this.parts.keyOwnershipRegistryService.ownerOf(keyPath);
     const rename = this.resolveRename(tokens);
     if (rename !== null) {
       return this.toClassifiedKey(
@@ -114,18 +106,20 @@ export class MigrationClassificationService {
     ownEntry: IKeyOwnershipEntry | null,
   ): IClassifiedKey {
     const owner = ownEntry?.feature ?? this.resolveEnclosingOwner(tokens);
-    if (!this.isHonoured(keyPath, tokens)) {
+    if (!this.parts.unhonouredKeyReportService.isHonouredKey(keyPath)) {
       return this.toClassifiedKey(keyPath, owner, MigrationKeyStatus.notYetHonoured, {
         diagnosticCode: ownEntry === null ? null : notYetHonouredCode,
         replacement: null,
       });
     }
-    const isLocal = this.keyMap.honouredLocalKeys.some((key) => this.isAtOrBeneath(key, tokens));
+    const localKey = this.keyMap.honouredLocalKeys.find((key) =>
+      this.isAtOrBeneath(key.keyPath, tokens),
+    );
     return this.toClassifiedKey(
       keyPath,
       owner,
-      isLocal ? MigrationKeyStatus.honouredLocal : MigrationKeyStatus.honoured,
-      { diagnosticCode: isLocal ? hostedServiceKeyCode : null, replacement: null },
+      localKey === undefined ? MigrationKeyStatus.honoured : MigrationKeyStatus.honouredLocal,
+      { diagnosticCode: localKey?.diagnosticCode ?? null, replacement: null },
     );
   }
 
@@ -180,20 +174,6 @@ export class MigrationClassificationService {
   }
 
   /**
-   * Tells whether a key is honoured: it matches an honoured pattern, or it is a container above
-   * one, as `UnhonouredKeyReportService` judges.
-   */
-  private isHonoured(keyPath: string, tokens: readonly string[]): boolean {
-    const documentedTokens = this.keyOwnershipRegistryService.parseAsDocumented(keyPath);
-    return this.keyMap.honouredKeys.some(
-      (keyPattern) =>
-        this.keyPathService.matches(keyPattern, tokens) ||
-        this.keyPathService.matches(keyPattern, documentedTokens) ||
-        this.keyPathService.isAncestorOf(keyPattern, documentedTokens),
-    );
-  }
-
-  /**
    * Tells whether nothing documents a key: a target name with no owner, or a key with no owner and
    * no documented key beneath it.
    */
@@ -202,13 +182,15 @@ export class MigrationClassificationService {
       return false;
     }
     const isTargetName = tokens.length === 2 && tokens[0] === targetsSection;
-    return isTargetName || !this.keyOwnershipRegistryService.hasDocumentedDescendants(keyPath);
+    return (
+      isTargetName || !this.parts.keyOwnershipRegistryService.hasDocumentedDescendants(keyPath)
+    );
   }
 
   /** Finds the owner of the nearest ancestor that has one, for a key with no pattern of its own. */
   private resolveEnclosingOwner(tokens: readonly string[]): string | null {
     for (let length = tokens.length - 1; length > 0; length -= 1) {
-      const owner = this.keyOwnershipRegistryService.ownerOf(
+      const owner = this.parts.keyOwnershipRegistryService.ownerOf(
         this.keyPathService.format(tokens.slice(0, length)),
       );
       if (owner !== null) {

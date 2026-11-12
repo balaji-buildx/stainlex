@@ -12,7 +12,14 @@ export interface IClassifiedKey {
   owner: string | null;
   /**
    * The diagnostic the key raises, or `null` when it raises none: `Config/UndocumentedKey`,
-   * `Config/NotYetHonoured`, `Migration/HostedServiceKey`, or the rename's own code.
+   * `Config/NotYetHonoured`, the local key's own code (`Migration/HostedServiceKey`, or
+   * `Config/MockServerSubstituted`), or the rename's own code.
+   *
+   * @remarks
+   * `notYetHonoured` with a `null` code is valid: the key has no pattern of its own (a container
+   * such as `targets.go.options`, or a free-form map entry), so the build's report raises its
+   * `Config/NotYetHonoured` on the keys beneath it. Its `owner` is then the nearest owned ancestor's,
+   * or `null` when none has one.
    */
   diagnosticCode: string | null;
   /** The key a renamed key is read as, or `null` for any other status. */

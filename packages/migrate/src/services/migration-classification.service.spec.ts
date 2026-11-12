@@ -88,7 +88,7 @@ describe('MigrationClassificationService', () => {
     });
     expect(migrationClassificationService.classifyKey('settings.mock_server')).toMatchObject({
       status: MigrationKeyStatus.honouredLocal,
-      diagnosticCode: 'Migration/HostedServiceKey',
+      diagnosticCode: 'Config/MockServerSubstituted',
     });
   });
 
@@ -103,9 +103,11 @@ describe('MigrationClassificationService', () => {
     expect(keyPaths).toEqual(document.positions.keyPaths());
     expect(new Set(keyPaths).size).toBe(keyPaths.length);
     expect(keyPaths.length).toBeGreaterThan(0);
-    for (const { key, status } of classification.keys) {
-      expect(Object.values(MigrationKeyStatus), key).toContain(status);
-    }
+    const statusOf = (keyPath: string): MigrationKeyStatus | undefined =>
+      classification.keys.find(({ key }) => key === keyPath)?.status;
+    expect(statusOf('organization.name')).toBe(MigrationKeyStatus.honoured);
+    expect(statusOf('targets.typescript.package_name')).toBe(MigrationKeyStatus.honoured);
+    expect(statusOf('targets.typescript.publish.npm')).toBe(MigrationKeyStatus.notYetHonoured);
     expect(classification.editions.topLevel).toBe('2026-01-30');
   });
 
