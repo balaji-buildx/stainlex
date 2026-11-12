@@ -331,6 +331,7 @@ Five failure modes the design implies but no acceptance row pins. Each is pinned
 - **Tests.** On 531's pinned pairs: the known break is `breaking`; a known additive change is `additive`. The writer
   cases are `it.skipIf` until M5 registers `python` or `go`, so they re-run unchanged then.
 - **Commit:** `test(e2e): F41 on the Python and Go reference pairs`. **Depends on:** 531, 538, 540, 541.
+- **Dated 2026-11-12 (controller, after the Task 547 review, I2).** The cache holds only `api.md` for the second tags of 531's pairs, so 547 runs a pinned base and a scripted head (a rename, an optional parameter). Follow-up, unowned: cache the real second-tag sources (a `pnpm reference:fetch` of anthropic-sdk-python 0.40.0 and the Go second tag) and swap them in as the heads.
 
 ### Task 548: wiki updates (S)
 - F41: status, and the surface read from emitted code (replacing "SDK model public surface"); output parity §4: stdlib

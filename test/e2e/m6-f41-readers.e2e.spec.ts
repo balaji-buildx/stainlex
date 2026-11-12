@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { env } from 'node:process';
 
@@ -33,10 +33,11 @@ import {
 import { ExitCode } from '../../apps/cli/src/enums/exit-code.enum.js';
 import type { IDiffJsonReport } from '../../apps/cli/src/interfaces/i-diff-json-report.js';
 import { replaceOnce } from '../support/replace-once.mjs';
+import { addOptionalParameter, renameModel } from '../support/spec-edits.mjs';
 import { repositoryRoot, resolveSuiteScratchRoot, runCli, testTimeoutMs } from './e2e-support.js';
 
 /**
- * F41 on the Python and Go reference pairs, end to end (M6 task 547): the target's real surface
+ * F41 on the Python and Go pinned bases with scripted heads, end to end (M6 task 547): the target's real surface
  * reader, compatibility rules and baseline compile check run over a pinned Stainless-generated SDK
  * and a head made from it by one known edit.
  *
@@ -50,10 +51,14 @@ import { repositoryRoot, resolveSuiteScratchRoot, runCli, testTimeoutMs } from '
  * - The additive heads add one optional parameter: a keyword to `models.retrieve`, a field to
  *   `VolumeListParams`.
  * - The baseline compile check needs pyright (Python) and the module cache of the SDK's
- *   dependencies (Go). A machine without one cannot run that check, so its cases are skipped there
- *   and the skip names what is missing; nothing is faked.
+ *   dependencies (Go). With `STAINLEX_E2E_TOOLCHAINS=1` a missing one fails the suite, naming the fix.
+ *   Without it the case is skipped, and its title names the blocker and the task that owns the
+ *   install; nothing is faked.
  * - The writer cases, which diff a spec's head build, are skipped until the target's writer is
- *   shipped (M5), then run unchanged.
+ *   shipped (Python: M5a, Go: M5b), then run unchanged. A missing CLI build or a crashing CLI fails
+ *   the suite; only a target absent from the diff's result means "not shipped".
+ * - Follow-up: the real second tags of task 531's pairs are not cached (`api.md` only); caching them
+ *   replaces each scripted head (see the plan's dated line under Task 547).
  */
 
 const scratchRoot = resolveSuiteScratchRoot('m6-f41-readers');
@@ -88,7 +93,7 @@ interface IExpectedChange {
   verdict: CompatibilityVerdict;
 }
 
-/** What a target needs for one pair: its pinned base, its two heads and what each must classify as. */
+/** What a target needs: its pinned base, its two scripted heads and what each must classify as. */
 interface IReaderTarget {
   /** The target's name in the surface and the CLI. */
   target: string;
@@ -112,7 +117,16 @@ interface IReaderTarget {
   expectedBaselineFailure: IExpectedBaselineFailure;
   /** What stops the baseline compile check from running on this machine, or `null` when nothing does. */
   findBaselineCheckBlocker: () => string | null;
-  /** The head target entry a spec edit adds to the config for the writer cases. */
+  /** The fix a failing run names when `STAINLEX_E2E_TOOLCHAINS=1` and the check cannot run. */
+  baselineCheckFix: string;
+  /** The task that owns installing what the check needs, named in the skip title. */
+  baselineCheckOwner: string;
+  /** The milestone whose task ships the target's writer, named in the writer cases' titles. */
+  writerOwner: string;
+  /**
+   * The target's config entry for the writer cases. A placeholder: a real writer may need more (the
+   * Go `module_path` is UNCONFIRMED), to be settled when the writer ships.
+   */
   targetConfig: string;
 }
 
@@ -172,6 +186,9 @@ function findGoldenInterpreter(): string {
   }
   return found.stdout.trim();
 }
+
+/** Set to `1` to make a missing pyright or Go module cache fail the suite instead of skipping its case. */
+const toolchainsRequired = env.STAINLEX_E2E_TOOLCHAINS === '1';
 
 const pythonExecutable = findGoldenInterpreter();
 const toolchain: IToolchain = {
@@ -274,6 +291,10 @@ const targets: readonly IReaderTarget[] = [
       symbol: 'count_tokens',
     },
     findBaselineCheckBlocker: findPyrightBlocker,
+    baselineCheckFix:
+      'Install pyright for the golden interpreter: uv pip install pyright --python <uv python find 3.13.5>',
+    baselineCheckOwner: "pyright, pending the user's toolchain install (M5a)",
+    writerOwner: 'M5a',
     targetConfig: '{ package_name: acme }',
   },
   {
@@ -316,6 +337,10 @@ const targets: readonly IReaderTarget[] = [
     ],
     expectedBaselineFailure: { testFile: 'health_test.go', symbol: 'Check' },
     findBaselineCheckBlocker: () => findGoModulesBlocker('hypeman-go-0.21.0-source'),
+    baselineCheckFix:
+      'Fill the module cache: run `go mod download` in test/reference/.cache/hypeman-go-0.21.0-source once (needs the network), or use the M5b Go seed',
+    baselineCheckOwner: 'Go module cache, M5b seed',
+    writerOwner: 'M5b',
     targetConfig: '{ package_name: acme }',
   },
 ];
@@ -355,18 +380,6 @@ function commitCopy(source: string, directory: string): string {
   git(directory, ['commit', '-m', 'baseline']);
   return directory;
 }
-
-/** The head's config: the `account` model renamed to `customer`. */
-const renameModel = (text: string): string =>
-  replaceOnce(text, 'models: { account: Account }', 'models: { customer: Account }');
-
-/** A new optional property on the create request body, which is a new optional parameter of `create`. */
-const addOptionalParameter = (text: string): string =>
-  replaceOnce(
-    text,
-    '                nickname:\n                  type: string\n      responses:',
-    '                nickname:\n                  type: string\n                note:\n                  type: string\n      responses:',
-  );
 
 /**
  * Builds a spec repository that configures a target besides TypeScript, commits it and applies the
@@ -437,17 +450,22 @@ async function runWriterDiff(
  * @returns whether the diff names the target.
  */
 function isWriterShipped(pair: IReaderTarget): boolean {
+  const cliPath = join(repositoryRoot, 'apps/cli/dist/main.js');
+  if (!existsSync(cliPath)) {
+    throw new Error(`The CLI is not built at ${cliPath}. Run pnpm build first.`);
+  }
   const directory = join(scratchRoot, pair.target, 'probe');
   try {
     mkdirSync(directory, { recursive: true });
     createWriterSpecRepository(pair, directory, { 'stainless.yml': renameModel });
-    const probe = spawnSync(
-      process.execPath,
-      [join(repositoryRoot, 'apps/cli/dist/main.js'), 'diff', 'main', '--format', 'json'],
-      { cwd: directory, encoding: 'utf8' },
-    );
-    if (probe.status !== 0) {
-      return false;
+    const probe = spawnSync(process.execPath, [cliPath, 'diff', 'main', '--format', 'json'], {
+      cwd: directory,
+      encoding: 'utf8',
+    });
+    if (probe.status !== ExitCode.success) {
+      throw new Error(
+        `The ${pair.target} writer probe failed, exit ${String(probe.status)}: ${probe.stderr}`,
+      );
     }
     return (JSON.parse(probe.stdout) as IDiffJsonReport).targets.some(
       ({ target }) => target === pair.target,
@@ -457,11 +475,14 @@ function isWriterShipped(pair: IReaderTarget): boolean {
   }
 }
 
-describe.each(targets)('F41 on the $target reference pair', (pair) => {
+describe.each(targets)('F41 on the $target pinned base and scripted head', (pair) => {
   const baseDirectory = join(referenceCache, pair.cacheDirectory);
   const targetScratch = join(scratchRoot, pair.target);
   const classifier = new BreakingClassifierService(new SurfaceDiffService(), [pair.rules]);
   const baselineBlocker = pair.findBaselineCheckBlocker();
+  if (baselineBlocker !== null && toolchainsRequired) {
+    throw new Error(`STAINLEX_E2E_TOOLCHAINS=1 but ${baselineBlocker}. ${pair.baselineCheckFix}`);
+  }
   const isShipped = isWriterShipped(pair);
   let breaking: IClassifiedPair;
   let additive: IClassifiedPair;
@@ -561,7 +582,7 @@ describe.each(targets)('F41 on the $target reference pair', (pair) => {
     ).toEqual(pair.expectedAdditive);
   });
 
-  it('two reads of the same pair classify to the same bytes', () => {
+  it('two reads of the same base and head classify to the same bytes', () => {
     expect(JSON.stringify(breaking.classificationAgain)).toBe(
       JSON.stringify(breaking.classification),
     );
@@ -574,7 +595,7 @@ describe.each(targets)('F41 on the $target reference pair', (pair) => {
   });
 
   it.skipIf(baselineBlocker !== null)(
-    `the baseline compile check fails the break's test and passes the additive one (${baselineBlocker ?? 'runs'})`,
+    `the baseline compile check fails the break's test and passes the additive one${baselineBlocker === null ? '' : ` [skipped: ${pair.baselineCheckOwner}]`}`,
     async () => {
       const broken = await checkBaseline('baseline-breaking', breaking.headDirectory);
       const compatible = await checkBaseline('baseline-additive', additive.headDirectory);
@@ -590,7 +611,7 @@ describe.each(targets)('F41 on the $target reference pair', (pair) => {
   );
 
   it.skipIf(!isShipped)(
-    'the writer case: a renamed model in the spec is a breaking change on the target',
+    `the writer case: a renamed model in the spec is a breaking change on the target [skipped until ${pair.writerOwner} ships the writer]`,
     async () => {
       const report = await runWriterDiff(pair, 'rename', { 'stainless.yml': renameModel });
       const changes = report?.targets.find(({ target }) => target === pair.target)?.changes ?? [];
@@ -601,7 +622,7 @@ describe.each(targets)('F41 on the $target reference pair', (pair) => {
   );
 
   it.skipIf(!isShipped)(
-    'the writer case: a new optional parameter in the spec is additive on the target',
+    `the writer case: a new optional parameter in the spec is additive on the target [skipped until ${pair.writerOwner} ships the writer]`,
     async () => {
       const report = await runWriterDiff(pair, 'optional', {
         'openapi.yml': addOptionalParameter,

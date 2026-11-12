@@ -8587,6 +8587,12 @@ yet (Java, Kotlin, Ruby, PHP, C#) writes neither file.
   eleven test files by hand. The `actions/checkout@v6` tag is UNCONFIRMED for TypeScript, as the evidence marks it;
   every action is pinned by a mutable tag, and SHA pinning is a later stainlex choice.
 
+**Note, 2026-11-12 (M6 task 547, controller ruling I3).** The Python and Go F41 end-to-end cases run the baseline compile check
+on real SDKs, which needs pyright (Python) and the dependency module cache of the Go SDK. `STAINLEX_E2E_TOOLCHAINS=1` makes a
+missing one fail the suite, naming the fix (a pyright install for the golden CPython, or `go mod download` / the M5b Go seed).
+Without it the two cases skip, and the skip title names the blocker and its owner (pyright pending the user's toolchain install,
+M5a; the Go module cache, the M5b seed). Stainlex-own test policy, not a Stainless behaviour.
+
 ---
 
 **Depends on:** [F20](f20-target-contract.md), [F35](f35-tests-and-mock-server.md)

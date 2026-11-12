@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ExitCode } from '../../apps/cli/src/enums/exit-code.enum.js';
 import type { IDiffJsonReport } from '../../apps/cli/src/interfaces/i-diff-json-report.js';
-import { replaceOnce } from '../support/replace-once.mjs';
+import { addOptionalParameter, renameModel } from '../support/spec-edits.mjs';
 import { repositoryRoot, resolveSuiteScratchRoot, runCli, testTimeoutMs } from './e2e-support.js';
 
 /**
@@ -40,10 +40,6 @@ const fixedCommitEnvironment: Readonly<Record<string, string>> = {
   GIT_COMMITTER_DATE: '2026-01-01T00:00:00Z',
 };
 
-/** The head's config: the `account` model renamed to `customer`, so `Acme.Account` is `Acme.Customer`. */
-const renameModel = (text: string): string =>
-  replaceOnce(text, 'models: { account: Account }', 'models: { customer: Account }');
-
 /** Every break the rename causes, acknowledged with a reason. */
 const acknowledgeRename = `diagnostics:
   ignored:
@@ -57,14 +53,6 @@ const acknowledgeRename = `diagnostics:
     Breaking/BaselineTestFailed:
       - { reason: renamed on purpose }
 `;
-
-/** A new optional property on the create request body, which is a new optional parameter of `create`. */
-const addOptionalParameter = (text: string): string =>
-  replaceOnce(
-    text,
-    '                nickname:\n                  type: string\n      responses:',
-    '                nickname:\n                  type: string\n                note:\n                  type: string\n      responses:',
-  );
 
 /** One `stainlex diff` run: how it ended, its raw bytes and its parsed result. */
 interface IDiffRun {
