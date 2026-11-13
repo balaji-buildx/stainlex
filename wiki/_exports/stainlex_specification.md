@@ -1252,6 +1252,7 @@ code, except at Fatal severity.
 | `Repo/ResolutionReplayed` | Note | rerere replayed an earlier conflict resolution; names the file. Stainlex-only (M6 task 550, 2026-11-11) | [F37](f37-custom-code-preservation.md) |
 | `Repo/ConflictPrOpened` | Warning | The cherry-pick and the AST merge both failed, so a conflict PR is open; names the files. Stainlex-only (M6 task 550, 2026-11-11) | [F37](f37-custom-code-preservation.md) |
 | `Repo/IntegrationPaused` | Note | A conflict PR is open, so this build reached `generated` only and is queued. Stainlex-only (M6 task 550, 2026-11-11) | [F37](f37-custom-code-preservation.md) |
+| `Repo/IntegratedBranchStarted` | Note | The integrated branch did not exist, so the first `build --integrate` started it at the new `generated` commit and integrated nothing (no custom code yet); names the branch. Stainlex-only (M6 task 564, ON-42, 2026-11-13) | [F37](f37-custom-code-preservation.md) |
 | `Repo/CustomCodeChanged` | Fatal | The custom-code interdiff is not empty; the local refs are reset and nothing is pushed. Distinct from `Adoption/CustomCodeChanged`, which adoption raises. Stainlex-only (M6 task 550, 2026-11-11) | [F37](f37-custom-code-preservation.md) |
 | `Repo/PushRejected` | Error | A fast-forward push was rejected three times; nothing was forced. Stainlex-only (M6 task 550, 2026-11-11) | [F37](f37-custom-code-preservation.md) |
 | `Release/UnsupportedOption` | Error | `release-please-config.json` uses a field stainlex does not implement; names the field. Stainlex-only (M6 task 550, 2026-11-11) | [F38](f38-versioning-and-release.md) |
@@ -8244,6 +8245,14 @@ AST-aware merge, then a conflict pull request for a human. Custom code is never 
 - **Pushing changes (task 557's behaviour).** `--push` now runs after the chain, fast-forward only. It pushes `generated` and the integrated branch, then deletes the old review's branches, then pushes the new review's branches. A pause pushes `generated` alone. A Fatal, or a refusal such as `integrationBaseNotFound`, pushes nothing; a target whose invariant failed is reported as not written, so the run fails whatever `--fail-on` says. A `generated` branch just started as a root (ON-39) shares no history with the integrated branch, so its first integration refuses with `integrationBaseNotFound` (ON-37) after committing `generated` locally.
 
 No status change.
+
+**2026-11-13 (M6 task 564, fix round, ON-42): a new SDK's integrated branch, and what to know before integrating.** This replaces the last sentence of the 2026-11-12 task 564 note (a root `generated` refusing with `integrationBaseNotFound`). Stainlex-own, UNCONFIRMED against Stainless.
+- **A new SDK.** When neither `next` nor the release branch exists (locally or on `origin`), the first `build --integrate` starts the release branch (`production_repo`'s `#branch`, else `main`) at the new `generated` commit and runs no merge chain, because there is no custom code to carry. It raises `Repo/IntegratedBranchStarted` (Note), and under `--push` pushes both branches.
+- **Unrelated history.** When the integrated branch exists but shares no history with `generated`, the build still refuses with `integrationBaseNotFound`. The message names `stainlex adopt` ([F46](f46-stainless-migration.md)), which is how an existing repository joins.
+- **A checked-out integrated branch** is still refused (P5: a checkout's working tree is never written behind its back), and that includes an unborn one in an empty clone. Detach first: `git switch --detach`, or `git switch --orphan <another-branch>` in a clone with no commits yet. A CI checkout should be detached.
+- **Merge the conflict review with a merge commit.** A squash or rebase merge never contains the conflicting generated commit, so integration stays paused.
+- **Fetch before building.** `build --integrate` never fetches. The review's state, `origin/next` and `origin/generated` are read from the clone's remote-tracking refs, so run `git fetch origin` first when the remote has moved, for example after a review merged on the forge.
+- **`--push` pushes the local integrated branch as it is.** Any commits on it that were never pushed go too, fast-forward only.
 
 <!-- source: 02-spec/f38-versioning-and-release.md -->
 
