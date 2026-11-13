@@ -5516,6 +5516,26 @@ and decision 6. The Python and Go drivers need it.
   scenario on that fixture must carry an entry (of either kind) that holds there. Otherwise loading fails with
   `scenarioInvalid`, naming the fixture, the target and the first scenario without one.
 
+**Note, 2026-11-13 (M5 task 401 fix round, ruling ON-53).** The divergence-selection bullet above is corrected on
+two points.
+- **Which edition is used.** The update above says the edition registry has no per-target default. That is wrong.
+  [F3](f03-editions.md) resolves a target with no edition to that target's oldest registered edition. So a
+  divergence is selected when its `editions` list the edition the fixture builds under for the run's target:
+  - the fixture's `targets.<target>.edition`, when it writes one;
+  - otherwise the target's oldest registered edition.
+
+  The "every registered edition" rule is withdrawn. The top-level `edition:` still never cascades. A target with no
+  registered edition and none written selects no divergence.
+- **Entries that can never be selected are refused at load (P1).** The loader refuses three cases with
+  `scenarioInvalid`:
+  - two divergences for one target that share an edition;
+  - two target exceptions for one target that hold for one build variant (the same variant, or either one with
+    none);
+  - a divergence for a target that a variant-less `notApplicable` exception never runs.
+
+  A `notWritten` exception, or one for a single build variant, may sit beside a divergence, because the divergence
+  applies once the fixture builds.
+
 <!-- source: 02-spec/f21-typescript-status.md -->
 
 ## TypeScript target status notes
@@ -9199,7 +9219,7 @@ boolean `isPassed` is replaced by `outcome`, which is one of `pass`, `fail`, `di
 - **Version 4.** A renamed and retyped key is a break under the rule of the v2 and v3 notes, so
   `cliResultSchemaVersion` is now `4` and every result prints `schemaVersion: 4`.
 - **Pretty output.** Each scenario line starts with `PASS`, `FAIL`, `DIVERGENCE`, `NOT-APPLICABLE` or `NOT-WRITTEN`.
-  The last three words are UNCONFIRMED.
+  `DIVERGENCE`, `NOT-APPLICABLE` and `NOT-WRITTEN` are UNCONFIRMED, as is the `EXCEPTED` row word below.
   - One `EXCEPTED <row>` line follows the `UNCOVERED` lines for each excepted row.
   - The summary counts a divergence as passed. It adds `, E excepted` after `M failed` only when some result is
     excepted, so a TypeScript run prints exactly what it printed before.
