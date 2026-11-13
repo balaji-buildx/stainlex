@@ -10,4 +10,6 @@ export interface IResourceMethodContext {
   arrayFormat: ArrayFormat;
   /** Whether the method is the async twin's (`async def`, `await`, the async transform). */
   isAsync: boolean;
+  /** Whether the client selects credentials per endpoint, so the call carries its method's security (F11 contract 5). */
+  isPerEndpointSecurity: boolean;
 }

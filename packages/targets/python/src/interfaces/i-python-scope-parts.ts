@@ -1,3 +1,4 @@
+import type { ClientAuthService } from '../services/client-auth.service.js';
 import type { ModelFileService } from '../services/model-file.service.js';
 import type { PaginationSchemeService } from '../services/pagination-scheme.service.js';
 import type { ParamsFileService } from '../services/params-file.service.js';
@@ -19,6 +20,8 @@ export interface IPythonScopeParts {
   modelFileService: ModelFileService;
   /** Writes each method's params module. */
   paramsFileService: ParamsFileService;
+  /** Resolves the client's security schemes, which it refuses when it cannot write one. */
+  clientAuthService: ClientAuthService;
   /** Writes each resource method. */
   resourceMethodService: ResourceMethodService;
   /**

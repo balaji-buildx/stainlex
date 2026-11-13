@@ -9,6 +9,7 @@ import {
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
+import { renderSecurityAlternatives } from '../constants/auth-scheme-shapes.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { findScalarAnnotation } from '../constants/written-primitives.constant.js';
@@ -122,6 +123,7 @@ export class ResourceMethodPartsService {
       paramsModuleName: paramsModulePath?.at(-1) ?? null,
       paramsTypeName: method.paramsTypeName,
       ...bodyParts,
+      securityArgument: this.toSecurityArgument(method, context),
       stream,
     };
   }
@@ -265,6 +267,13 @@ export class ResourceMethodPartsService {
       text: `path_template(${JSON.stringify(template)}, ${fills})`,
       imports: [pythonImports.pathTemplate],
     };
+  }
+
+  /** The `security=` argument of the call: the method's alternatives under per-endpoint security. */
+  private toSecurityArgument(method: IMethodModel, context: IResourceMethodContext): string | null {
+    return context.isPerEndpointSecurity
+      ? renderSecurityAlternatives(method.securityAlternatives)
+      : null;
   }
 
   /**

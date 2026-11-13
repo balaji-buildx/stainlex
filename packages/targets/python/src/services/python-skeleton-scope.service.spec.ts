@@ -77,7 +77,6 @@ describe('PythonSkeletonScopeService', () => {
     expect(shapes.map(({ description }) => description)).toEqual(
       expect.arrayContaining([
         'the client: server variables',
-        'the client: other than one credential option for one security scheme',
         'the client: an idempotency header',
         'client option acme_version: not a credential',
         'client option acme_version: a default value',
@@ -213,7 +212,7 @@ describe('PythonSkeletonScopeService', () => {
     ).toEqual(['model Card: additional properties']);
   });
 
-  it('refuses an optional credential and a client with no environment, and writes a second environment', () => {
+  it('writes an optional credential (task 414), refuses a client with no environment, and writes a second environment', () => {
     const [apiKey] = skeletonModel.client.options;
     const [production] = skeletonModel.client.environments;
     if (apiKey === undefined || production === undefined) {
@@ -239,7 +238,7 @@ describe('PythonSkeletonScopeService', () => {
           environments: [],
         },
       }),
-    ).toEqual(['the client: no environment', 'client option api_key: optional']);
+    ).toEqual(['the client: no environment']);
   });
 
   it('warns once per behaviour the skeleton always leaves out, with its owner (ON-25)', () => {

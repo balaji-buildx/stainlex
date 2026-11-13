@@ -57,6 +57,7 @@ export class ResourceFileService {
           modelsByName,
           arrayFormat: model.multipartSettings.arrayFormat,
           isAsync,
+          isPerEndpointSecurity: model.client.isPerEndpointSecurity,
         }),
       );
     const classBlocks = [

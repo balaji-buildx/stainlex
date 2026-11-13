@@ -34,6 +34,8 @@ export interface IResourceMethodParts {
   bodyResponse: IBodyResponseParts | null;
   /** How a body that is not JSON is sent; `null` for a JSON body or none. */
   upload: IUploadBodyParts | null;
+  /** The `security=` argument of the call's options: the method's alternatives, or `null` to send every scheme. */
+  securityArgument: string | null;
   /** The stream a param switches on, or `null` for a method that does not stream. */
   stream: IResourceStreamParts | null;
 }

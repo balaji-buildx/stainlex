@@ -7,6 +7,7 @@ from typing import (
     IO,
     TYPE_CHECKING,
     Any,
+    Dict,
     Type,
     Tuple,
     Union,
@@ -780,6 +781,7 @@ class FinalRequestOptionsInput(TypedDict, total=False):
     json_data: Body
     extra_json: AnyMapping
     follow_redirects: bool
+    security: List[Dict[str, List[str]]]
 
 
 @final
@@ -794,6 +796,8 @@ class FinalRequestOptions(pydantic.BaseModel):
     idempotency_key: Union[str, None] = None
     post_parser: Union[Callable[[Any], Any], NotGiven] = NotGiven()
     follow_redirects: Union[bool, None] = None
+    # The alternatives the call may authenticate with, each scheme and its scopes. `None` sends every scheme.
+    security: Union[List[Dict[str, List[str]]], None] = None
 
     content: Union[bytes, bytearray, IO[bytes], Iterable[bytes], AsyncIterable[bytes], None] = None
     # The request body. Not `json`, which pydantic's own model API already uses.

@@ -338,3 +338,53 @@ check. A JSON Lines method is still refused by the resource writer (`resource-st
   `APIResponse`, `AsyncAPIResponse` and `APIResponseValidationError` (`I __init__.py:8,11,27,62-63@12b6674`).
 - **Not yet.** `<PREFIX>_CUSTOM_HEADERS` and `<PREFIX>_LOG` (task 415). `_exceptions.py` stays a template: it has
   nothing that varies but the client's name.
+
+**Update 2026-11-14 (task 414).** The generated client writes authentication to the F11 contract. Evidence letters: I =
+isaacus-python `@12b6674`, A = anthropic-sdk-python `@40155da`, O = OneBusAway python-sdk `@b90fe1f`.
+- **Credentials.** Any credential option of a bearer, basic, header API key, query API key or OAuth2 scheme is written,
+  required or `nullable`. A required one raises the package's error at construction (`I _client.py:73-80`); a nullable
+  one is `str | None`, read from its variable and left `None` (`A _client.py:55-56,92-98`). One bearer scheme with a
+  required token keeps I's two-line `auth_headers` (`I _client.py:143-146`). Otherwise each header scheme is a helper
+  property returning `{}` while a credential of it is unset, merged by `auth_headers` (`A _client.py:157-172`). The
+  helper is named after its scheme, `_bearer_auth` for `BearerAuth` (agrees with A's two helpers, but A's scheme names are
+  not cached: UNCONFIRMED). The scheme keyword replaces `Bearer` and `Basic`.
+- **Query key.** The `default_query` override puts the key before the caller's own query (`O _client.py:378-386`), and
+  leaves it out while a nullable key is unset. O's `_get_api_key_query_param` hook (`O _client.py:439`) is not written:
+  nothing in the runtime calls it.
+- **Basic.** `Basic base64(username:password)`, unencoded under `disable_base64`, nothing while either part is unset. No
+  Python SDK shows it (UNCONFIRMED); it follows the F11 contract in the helper shape.
+- **`_validate_headers`.** Written when every credential is nullable, with no per-endpoint security and at least one
+  header-writing scheme, an OAuth2 token's `Authorization` included (the token is added before the check, so a client
+  given only `client_id` and `client_secret` passes). A's three conditions fold into two, with its message verbatim,
+  including the quotation marks it carries (`A _client.py:185-198`). Its option and header lists generalise A's
+  two-credential wording, and a set query key also passes: both UNCONFIRMED.
+- **Per-endpoint security (edition 2026-01-30, F11 contract 5).** No admitted Python source shows it, so the shape is
+  private (UNCONFIRMED). Each resource method passes its alternatives as the call's `security` option
+  (`make_request_options(security=[{...}, ...])`; `{}` alone for an operation with no security), a private field of
+  `FinalRequestOptions` and `RequestOptions` that the runtime files carry as a recorded delta. `_prepare_options`, the
+  hook the base client runs once per attempt (`I _base_client.py:915,986@12b6674`), leaves out the credentials the first
+  satisfiable alternative does not name. `{}` sends none. With no alternative met, the client raises its error before
+  sending. A request with no `security` (a custom `client.get`, a next-page URL) sends every credential set, as contract
+  4 has it. openai-python 2.54.0 shows a per-request `security` option set by its resource methods, but it is
+  Castiron-bannered, so it is a lead only. An earlier version of this task matched the endpoint from the method and URL;
+  it was replaced because an id equal to a literal sibling, an absolute URL and an overlap of equal specificity chose the
+  wrong endpoint.
+- **OAuth2 client credentials (contract 6).** `runtime/oauth/_oauth.py`, shipped with the banner and only with a
+  `tokenUrl`, holds `OAuthTokens` and `AsyncOAuthTokens`: lazy fetch, one token per sorted scope set, single-flight,
+  replaced 30 s before `expires_in` (a non-numeric `expires_in` means no expiry; 30 or less is always stale), a failed
+  fetch forgotten. The token request is a form `POST` through the client's own pipeline (retries included) with `Basic`
+  over the form-encoded pair, and omits the client's other credentials. The token is attached in `_prepare_options`
+  unless the caller gave an `Authorization` header. A 401 to a call that sent a token discards it and sends the call
+  once more, with the call's remaining retries and the retry count of the rejected attempt, keeping its idempotency key
+  (as the TypeScript target does); a second 401 is `AuthenticationError`. The backoff of a replay's own retries
+  restarts its schedule (UNCONFIRMED). It is in the manifest under the `contract` clause; the `security` option is a
+  recorded delta on the three clause (a) files it touches. Specs: `python-auth.process.spec.ts`.
+- **Refused.** A digest scheme, an API key in a cookie, two schemes that write one header, and a credential no option
+  supplies. The two-schemes-one-header refusal is a Python gap, not TypeScript parity: TypeScript lifted
+  `duplicateAuthHeader` under per-endpoint security (F11 note of 2026-11-13, ON-5), and keeps it only without
+  per-endpoint security or for an alternative that needs both schemes. The skeleton's former rules (a required bearer
+  token only, one option for one scheme, security equal to every credential) are lifted.
+- **Not yet.** An idempotency header stays refused. The tests build the conformance fixtures with two changes: the
+  `auth-oauth` model has no idempotency header, and the `list` and `search` methods of `auth`, which answer arrays the
+  skeleton does not write, answer the `Record` model like `retrieve`. So the real `auth` and `auth-oauth` fixtures are
+  still refused for Python.

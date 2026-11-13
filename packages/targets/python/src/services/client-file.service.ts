@@ -1,9 +1,4 @@
-import {
-  ArrayFormat,
-  type IClientModel,
-  type IClientOptionModel,
-  type ISdkModel,
-} from '@stainlex/sdk-model';
+import { ArrayFormat, type IClientModel, type ISdkModel } from '@stainlex/sdk-model';
 import type { IOutputFile, IWrittenResource } from '@stainlex/writer-kit';
 
 import { asyncClientFlavour, syncClientFlavour } from '../constants/client-flavours.constant.js';
@@ -35,8 +30,10 @@ const statusErrorClasses: ReadonlyArray<[number, string]> = [
  *   giving the resource's async twin (`I _client.py:99-127,297-325@12b6674`);
  * - the `qs` property, the query format of every request: the SDK model's `query_settings`
  *   (`I _client.py:138-140@12b6674`);
- * - `auth_headers` giving `Authorization: Bearer <key>` (`I _client.py:146@12b6674`) and
- *   `default_headers` adding `X-Stainless-Async` (`I _client.py:150-155@12b6674`);
+ * - the credentials (`ClientAuthService`: `auth_headers`, the query key, `_validate_headers`) and what
+ *   each request does about them (`ClientSecurityService`: per-endpoint selection, the OAuth2
+ *   token and its replay), with `default_headers` adding `X-Stainless-Async`
+ *   (`I _client.py:150-155@12b6674`);
  * - `_make_status_error`, the stock mapper (part 2, topic 9);
  * - the aliases at the end (`I _client.py:588-590@12b6674`).
  *
@@ -64,6 +61,7 @@ export class ClientFileService {
     const content = [
       ...this.renderImports(model, resources),
       ...this.renderEnvironments(client),
+      ...this.parts.clientSecurityService.renderModuleConstants(client),
       ...[syncClientFlavour, asyncClientFlavour].flatMap((flavour) =>
         this.renderClientClass(model, resources, flavour),
       ),
@@ -82,8 +80,14 @@ export class ClientFileService {
 
   /** The imports, the resources' classes under `TYPE_CHECKING`, and `__all__`. */
   private renderImports(model: ISdkModel, resources: readonly IWrittenResource[]): string[] {
-    const { className } = model.client;
-    const { clientEnvironmentService, pythonNamingService } = this.parts;
+    const { client } = model;
+    const { className } = client;
+    const {
+      clientAuthService,
+      clientEnvironmentService,
+      clientSecurityService,
+      pythonNamingService,
+    } = this.parts;
     const hasNamedEnvironments = clientEnvironmentService.hasNamedEnvironments(model.client);
     const exportedNames = [
       ...(hasNamedEnvironments ? ['ENVIRONMENTS'] : []),
@@ -99,19 +103,20 @@ export class ClientFileService {
     return [
       'from __future__ import annotations',
       '',
-      'import os',
+      ...this.renderStandardImports(client),
       `from typing import TYPE_CHECKING, Any, ${hasNamedEnvironments ? 'Dict, Literal, ' : ''}Mapping`,
       'from typing_extensions import Self, override',
       '',
       'import httpx',
       '',
       'from ._qs import Querystring',
-      'from ._types import Omit, Timeout, NotGiven, Transport, ProxiesTypes, RequestOptions, not_given',
+      `from ._types import Omit, ${clientAuthService.hasHeaderValidation(client) ? 'Headers, ' : ''}Timeout, NotGiven, Transport, ProxiesTypes, RequestOptions, not_given`,
       `from ._utils import ${model.multipartSettings.arrayFormat === ArrayFormat.brackets ? '' : 'is_list, '}is_given, get_async_library`,
       'from ._compat import cached_property',
       'from ._version import __version__',
       'from ._constants import DEFAULT_MAX_RETRIES',
       `from ._exceptions import APIStatusError, ${className}Error, InternalServerError, ${statusErrorClasses.map(([, name]) => name).join(', ')}`,
+      ...clientSecurityService.renderPackageImports(client),
       'from ._streaming import Stream as Stream, AsyncStream as AsyncStream',
       'from ._base_client import SyncAPIClient, AsyncAPIClient',
       '',
@@ -131,6 +136,13 @@ export class ClientFileService {
     ];
   }
 
+  /** The standard library imports: `os`, and `base64` for basic credentials. */
+  private renderStandardImports(client: IClientModel): string[] {
+    return ['os', ...this.parts.clientAuthService.listStandardModules(client)]
+      .sort()
+      .map((module) => `import ${module}`);
+  }
+
   /** The `ENVIRONMENTS` map and its lookup, for a client with named environments. */
   private renderEnvironments(client: IClientModel): string[] {
     const { clientEnvironmentService } = this.parts;
@@ -146,7 +158,13 @@ export class ClientFileService {
     flavour: IClientFlavour,
   ): string[] {
     const { client } = model;
-    const { clientConstructorService, clientCopyService, clientEnvironmentService } = this.parts;
+    const {
+      clientAuthService,
+      clientConstructorService,
+      clientCopyService,
+      clientEnvironmentService,
+      clientSecurityService,
+    } = this.parts;
     const environmentAttribute = clientEnvironmentService.hasNamedEnvironments(client)
       ? [
           `    _environment: ${clientEnvironmentService.renderEnvironmentLiteral(client)} | NotGiven`,
@@ -154,7 +172,9 @@ export class ClientFileService {
       : [];
     return [
       `class ${flavour.classNamePrefix}${client.className}(${flavour.baseClass}):`,
-      ...client.options.map((option) => `    ${option.name}: str`),
+      ...client.options.map(
+        (option) => `    ${option.name}: ${option.isRequired ? 'str' : 'str | None'}`,
+      ),
       ...environmentAttribute,
       '',
       ...clientConstructorService.renderConstructor(client, flavour),
@@ -162,8 +182,11 @@ export class ClientFileService {
       ...this.parts.clientWrapperService.renderWithProperties(model, flavour),
       ...this.renderQs(model),
       ...this.renderMultipartArrayFormat(model),
-      ...this.renderAuthHeaders(client.options),
+      ...clientAuthService.renderAuthHeaders(client),
       ...this.renderDefaultHeaders(flavour),
+      ...clientAuthService.renderDefaultQuery(client),
+      ...clientAuthService.renderValidateHeaders(client),
+      ...clientSecurityService.renderMembers(client, flavour),
       ...clientCopyService.renderCopy(client, flavour),
       ...this.renderStatusErrorMapper(),
       '',
@@ -227,20 +250,6 @@ export class ClientFileService {
       '            else:',
       '                fields[key] = [present, value]',
       '        return fields',
-      '',
-    ];
-  }
-
-  /** The bearer credentials, one `Authorization` header (the skeleton writes one scheme's token). */
-  private renderAuthHeaders(options: readonly IClientOptionModel[]): string[] {
-    const [option] = options;
-    const headers =
-      option === undefined ? '{}' : `{"Authorization": f"Bearer {self.${option.name}}"}`;
-    return [
-      '    @property',
-      '    @override',
-      '    def auth_headers(self) -> dict[str, str]:',
-      `        return ${headers}`,
       '',
     ];
   }

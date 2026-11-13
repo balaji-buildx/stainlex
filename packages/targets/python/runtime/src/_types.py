@@ -108,6 +108,7 @@ class RequestOptions(TypedDict, total=False):
     extra_json: AnyMapping
     idempotency_key: str
     follow_redirects: bool
+    security: List[Dict[str, List[str]]]
 
 
 class NotGiven:

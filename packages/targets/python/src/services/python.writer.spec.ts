@@ -20,7 +20,7 @@ const generatorVersion = '0.0.0-spec';
  * SHA-256 of the skeleton fixture's whole output (each path, a NUL, its content, a NUL, in path
  * order). A change to it is a change to the generated SDK: review the output, then re-pin.
  */
-const pinnedOutputSha256 = '63334f7b37cbacaa9ca4f2b1701e2967c714d214983ed04c11c6476809fc0017';
+const pinnedOutputSha256 = '68e50edb9220177bfa669ba921c096de6c9f1dfbd18f97bc8022f682a985e39b';
 
 /** Hashes a file list as `pinnedOutputSha256` describes. */
 function hashOutput(files: readonly IOutputFile[]): string {
@@ -135,7 +135,7 @@ describe('PythonWriter', () => {
     expect(client).toContain('raise AcmeError(');
     expect(client).toContain('base_url = "https://production.conformance.invalid"');
     expect(client).toContain('def cards(self) -> CardsResource:');
-    expect(client).toContain('return {"Authorization": f"Bearer {self.api_key}"}');
+    expect(client).toContain('return {"Authorization": f"Bearer {api_key}"}');
     expect(client.endsWith('\nClient = Acme\n\nAsyncClient = AsyncAcme\n')).toBe(true);
   });
 

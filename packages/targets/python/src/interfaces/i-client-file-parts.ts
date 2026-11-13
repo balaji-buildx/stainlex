@@ -1,7 +1,9 @@
+import type { ClientAuthService } from '../services/client-auth.service.js';
 import type { ClientConstructorService } from '../services/client-constructor.service.js';
 import type { ClientCopyService } from '../services/client-copy.service.js';
 import type { ClientWrapperService } from '../services/client-wrapper.service.js';
 import type { ClientEnvironmentService } from '../services/client-environment.service.js';
+import type { ClientSecurityService } from '../services/client-security.service.js';
 import type { PythonLayoutService } from '../services/python-layout.service.js';
 import type { PythonNamingService } from '../services/python-naming.service.js';
 
@@ -13,6 +15,10 @@ export interface IClientFileParts {
   pythonLayoutService: PythonLayoutService;
   /** Names a resource's async twin. */
   pythonNamingService: PythonNamingService;
+  /** Writes the credentials each request carries: `auth_headers`, the query key and `_validate_headers`. */
+  clientAuthService: ClientAuthService;
+  /** Writes the per-endpoint selection, the OAuth2 token and its replay. */
+  clientSecurityService: ClientSecurityService;
   /** Writes each client class's `__init__`. */
   clientConstructorService: ClientConstructorService;
   /** Writes each client class's `copy` and `with_options`. */

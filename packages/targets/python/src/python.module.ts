@@ -1,13 +1,17 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
 
+import type { IClientServices } from './interfaces/i-client-services.js';
 import type { IPythonModule } from './interfaces/i-python-module.js';
 import type { IPythonWriterParts } from './interfaces/i-python-writer-parts.js';
 import type { ITypesFileParts } from './interfaces/i-types-file-parts.js';
+import { ClientAuthService } from './services/client-auth.service.js';
 import { ClientConstructorService } from './services/client-constructor.service.js';
 import { ClientCopyService } from './services/client-copy.service.js';
 import { ClientWrapperService } from './services/client-wrapper.service.js';
 import { ClientEnvironmentService } from './services/client-environment.service.js';
 import { ClientFileService } from './services/client-file.service.js';
+import { ClientReplayService } from './services/client-replay.service.js';
+import { ClientSecurityService } from './services/client-security.service.js';
 import { ModelFileService } from './services/model-file.service.js';
 import { PaginationFileService } from './services/pagination-file.service.js';
 import { PaginationSchemeService } from './services/pagination-scheme.service.js';
@@ -66,7 +70,7 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
   const paginationSchemeService = new PaginationSchemeService(pythonNamingService);
   const paginationFileService = new PaginationFileService(paginationSchemeService, typesFileParts);
   const paramsFileService = new ParamsFileService(typesFileParts);
-  const clientEnvironmentService = new ClientEnvironmentService();
+  const clientServices = createClientServices(pythonNamingService);
   const resourceMethodService = createResourceMethodService(typesFileParts);
   const pythonWriter = new PythonWriter(
     {
@@ -78,21 +82,20 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
         paramsFileService,
         resourceMethodService,
         paginationSchemeService,
+        clientAuthService: clientServices.clientAuthService,
       }),
-      clientFileService: createClientFileService(typesFileParts, clientEnvironmentService),
-      packageFileService: new PackageFileService(pythonLayoutService, clientEnvironmentService),
-      ...createPyprojectFileParts(pythonLayoutService),
-      resourceFileService: new ResourceFileService({
-        pythonNamingService,
+      clientFileService: createClientFileService(typesFileParts, clientServices),
+      packageFileService: new PackageFileService(
         pythonLayoutService,
-        resourceMethodService,
-        resourceWrapperService: new ResourceWrapperService(),
-        typesModuleService,
-      }),
+        clientServices.clientEnvironmentService,
+      ),
+      ...createPyprojectFileParts(pythonLayoutService),
+      resourceFileService: createResourceFileService(typesFileParts, resourceMethodService),
       modelFileService,
       paramsFileService,
       paginationFileService,
       typesIndexService: new TypesIndexService(pythonLayoutService, typesModuleService),
+      clientSecurityService: clientServices.clientSecurityService,
       runtimeFilesService: new RuntimeFilesService(),
       runtimeTemplateService: new RuntimeTemplateService(new StreamingHandlerRenderService()),
     },
@@ -127,20 +130,63 @@ function createResourceMethodService(parts: ITypesFileParts): ResourceMethodServ
 }
 
 /**
+ * Wires the client's environment, credential and security writers, which the scope check and the
+ * client writer share.
+ *
+ * @param pythonNamingService - names each scheme's helper.
+ * @returns the three writers.
+ */
+function createClientServices(pythonNamingService: PythonNamingService): IClientServices {
+  const clientAuthService = new ClientAuthService(pythonNamingService);
+  return {
+    clientEnvironmentService: new ClientEnvironmentService(),
+    clientAuthService,
+    clientSecurityService: new ClientSecurityService(clientAuthService, new ClientReplayService()),
+  };
+}
+
+/**
+ * Wires the resource module writer: its method writer, wrapper writer and the `types/` module paths.
+ *
+ * @param parts - the `types/` services, whose layout, naming and module services it shares.
+ * @param resourceMethodService - writes each resource method.
+ * @returns the resource module writer.
+ */
+function createResourceFileService(
+  parts: ITypesFileParts,
+  resourceMethodService: ResourceMethodService,
+): ResourceFileService {
+  return new ResourceFileService({
+    pythonNamingService: parts.pythonNamingService,
+    pythonLayoutService: parts.pythonLayoutService,
+    resourceMethodService,
+    resourceWrapperService: new ResourceWrapperService(),
+    typesModuleService: parts.typesModuleService,
+  });
+}
+
+/**
  * Wires the client writer: its constructor, `copy` and base URL writers share one environment writer.
  *
  * @param parts - the `types/` services, whose layout and naming services it shares.
- * @param clientEnvironmentService - writes the base URL's resolution and the `environment` type.
+ * @param clientServices - the environment, credential and security writers, which the scope check and
+ *   the writer share.
  * @returns the client writer.
  */
 function createClientFileService(
   parts: ITypesFileParts,
-  clientEnvironmentService: ClientEnvironmentService,
+  clientServices: IClientServices,
 ): ClientFileService {
+  const { clientEnvironmentService, clientAuthService, clientSecurityService } = clientServices;
   return new ClientFileService({
     pythonLayoutService: parts.pythonLayoutService,
     pythonNamingService: parts.pythonNamingService,
-    clientConstructorService: new ClientConstructorService(clientEnvironmentService),
+    clientAuthService,
+    clientSecurityService,
+    clientConstructorService: new ClientConstructorService(
+      clientEnvironmentService,
+      clientSecurityService,
+    ),
     clientCopyService: new ClientCopyService(clientEnvironmentService),
     clientEnvironmentService,
     clientWrapperService: new ClientWrapperService(parts.pythonNamingService),

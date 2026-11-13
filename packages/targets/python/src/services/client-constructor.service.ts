@@ -2,6 +2,7 @@ import type { IClientModel, IClientOptionModel } from '@stainlex/sdk-model';
 
 import type { IClientFlavour } from '../interfaces/i-client-flavour.js';
 import type { ClientEnvironmentService } from './client-environment.service.js';
+import type { ClientSecurityService } from './client-security.service.js';
 
 /**
  * Writes a generated client class's `__init__`: the keyword-only arguments, the credential reads and
@@ -13,7 +14,8 @@ import type { ClientEnvironmentService } from './client-environment.service.js';
  *   (`L _client.py:145-148@a345491`), then `base_url`, `timeout`, `max_retries`, `default_headers`,
  *   `default_query`, `http_client` and the private `_strict_response_validation`;
  * - a credential read from its argument, else its environment variable, else the package's own error
- *   (`I _client.py:73-80@12b6674`), with the observed message;
+ *   (`I _client.py:73-80@12b6674`), with the observed message; an optional one is left `None`
+ *   instead (`A _client.py:92-98@40155da`);
  * - the base URL's resolution (`ClientEnvironmentService`);
  * - the arguments passed on to the base client, which requires `_strict_response_validation`
  *   (`I _client.py:88-96@12b6674`).
@@ -21,8 +23,12 @@ import type { ClientEnvironmentService } from './client-environment.service.js';
 export class ClientConstructorService {
   /**
    * @param clientEnvironmentService - writes the base URL's resolution and the `environment` type.
+   * @param clientSecurityService - writes the creation of the OAuth2 token manager.
    */
-  constructor(private readonly clientEnvironmentService: ClientEnvironmentService) {}
+  constructor(
+    private readonly clientEnvironmentService: ClientEnvironmentService,
+    private readonly clientSecurityService: ClientSecurityService,
+  ) {}
 
   /**
    * Builds the constructor.
@@ -52,6 +58,7 @@ export class ClientConstructorService {
       '            _strict_response_validation=_strict_response_validation,',
       '        )',
       '',
+      ...this.clientSecurityService.renderTokenManagerSetup(client, flavour),
     ];
   }
 
@@ -128,9 +135,13 @@ export class ClientConstructorService {
             `        if ${option.name} is None:`,
             `            ${option.name} = os.environ.get(${JSON.stringify(variable)})`,
           ]),
-      `        if ${option.name} is None:`,
-      '            raise ' +
-        `${client.className}Error(\n                ${JSON.stringify(`The ${option.name} client option must be set ${source}`)}\n            )`,
+      ...(option.isRequired
+        ? [
+            `        if ${option.name} is None:`,
+            '            raise ' +
+              `${client.className}Error(\n                ${JSON.stringify(`The ${option.name} client option must be set ${source}`)}\n            )`,
+          ]
+        : []),
       `        self.${option.name} = ${option.name}`,
       '',
     ];

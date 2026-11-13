@@ -4,7 +4,6 @@ import {
   type IModelDefinition,
   type ISdkModel,
   ModelWireUse,
-  SecuritySchemeKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import {
@@ -37,7 +36,8 @@ import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
  * without it (P1, design §3C).
  *
  * @remarks
- * The skeleton writes one subset: a client behind one or more environments and required bearer credentials,
+ * The skeleton writes one subset: a client behind one or more environments and its credentials (bearer, basic,
+ * API keys in a header or the query, OAuth2 client credentials; task 414),
  * top-level resources of the methods `ResourceMethodService` writes, and
  * declared models. Everything else is refused here, one shape per subject and reason, with the kind
  * `outsideSkeleton` and the owner F22 (M5). The checks are allow-lists: a field the skeleton does not
@@ -108,18 +108,9 @@ export class PythonSkeletonScopeService {
           ),
         ),
       ),
-      ...client.securitySchemes
-        .filter(({ kind }) => kind !== SecuritySchemeKind.bearer)
-        .map((scheme) =>
-          this.toShape(
-            {
-              description: `security scheme ${scheme.name}`,
-              specPointer: scheme.specPointer,
-              configKeyPath: null,
-            },
-            'not a bearer scheme',
-          ),
-        ),
+      ...this.parts.clientAuthService
+        .findUnwritableSchemes(client)
+        .map(({ subject, reason }) => this.toShape(subject, reason)),
     ];
   }
 
@@ -131,11 +122,6 @@ export class PythonSkeletonScopeService {
         client.environments.some(({ baseUrl }) => baseUrl.includes('{')),
         'server variables',
         'environments',
-      ],
-      [
-        client.options.length !== 1 || client.securitySchemes.length !== 1,
-        'other than one credential option for one security scheme',
-        'client_settings.opts',
       ],
       [client.defaultHeaders.length > 0, 'default headers', 'client_settings.default_headers'],
       [client.idempotencyHeader !== null, 'an idempotency header', 'client_settings.idempotency'],
@@ -179,9 +165,9 @@ export class PythonSkeletonScopeService {
   /** Refuses the resources and methods the skeleton does not write. */
   private findResourceShapes(model: ISdkModel): IUnwritableShape[] {
     const context: IMethodScopeContext = {
-      schemeNames: model.client.securitySchemes.map(({ name }) => name).sort(),
       modelsByName: this.parts.modelFileService.mapModelsByName(model),
       arrayFormat: model.multipartSettings.arrayFormat,
+      isPerEndpointSecurity: model.client.isPerEndpointSecurity,
     };
     return this.parts.pythonLayoutService
       .listWrittenResources(model)
@@ -198,8 +184,7 @@ export class PythonSkeletonScopeService {
   }
 
   /**
-   * Refuses one method's shapes: its own rules, a security requirement other
-   * than every credential the client sends, a response model the writer does not write, and, when
+   * Refuses one method's shapes: its own rules, a response model the writer does not write, and, when
    * none of those refuses it, whatever writing the method and its params module throws on (task
    * 410), so what is refused is exactly what the writer would throw on.
    */
@@ -213,22 +198,11 @@ export class PythonSkeletonScopeService {
       specPointer: method.specPointer,
       configKeyPath: null,
     };
-    const requiredSchemeLists = method.securityAlternatives.map((alternative) =>
-      alternative
-        .map(({ schemeName }) => schemeName)
-        .sort()
-        .join(),
-    );
-    const isEverySchemeSent =
-      requiredSchemeLists.length === 1 && requiredSchemeLists[0] === context.schemeNames.join();
     const { responseType } = method;
     const isResponseModelWritten =
       responseType?.kind !== TypeReferenceKind.model || context.modelsByName.has(responseType.name);
     const shapes = [
       ...this.applyRules(methodScopeRules, method, subject),
-      ...(isEverySchemeSent
-        ? []
-        : [this.toShape(subject, 'security other than every credential the client has')]),
       ...(isResponseModelWritten
         ? []
         : [this.toShape(subject, 'a response model excluded from Python')]),
@@ -255,6 +229,7 @@ export class PythonSkeletonScopeService {
         modelsByName,
         arrayFormat,
         isAsync: false,
+        isPerEndpointSecurity: context.isPerEndpointSecurity,
       });
       if (method.paramsTypeName !== null) {
         this.parts.paramsFileService.buildParamsModule(method, modelsByName);

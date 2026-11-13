@@ -26,6 +26,10 @@ const isaacus = '@12b6674';
  *     `_legacy_response`) are A's own, so they are left out.
  *   - O's `extract_files(array_format=...)`, and its dropping of `deepcopy_minimal`, are seen in
  *     O alone. Both are private (`_utils`), so they are written to O's shape.
+ * - `_oauth.py` (`runtime/oauth/`, shipped only with an OAuth2 client-credentials scheme) and the
+ *   `security` option of `_models.py`, `_types.py` and `_base_client.py` are written to the F11
+ *   contract, never copied. The file is clause `contract`; the option is a recorded delta of three clause
+ *   (a) files, because one path has one entry.
  * - `deepcopy_with_paths` in `_files.py` is O-only (`contract` in design §3.0.2). It is written to
  *   O's shape and wired to no option. The rest of `_files.py` is (a), on A and I.
  * - Two names vary per SDK and are filled in by `RuntimeFilesService`:
@@ -53,7 +57,7 @@ const isaacus = '@12b6674';
 export const pythonRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
   {
     path: '_base_client.py',
-    citation: `I _base_client.py:1-2127${isaacus}; O _base_client.py:1-2131${oneBusAway} (4 lines: O alone keeps a query written into the call's URL, :543-546. Retries :717-808, headers :435-459, platform headers :2058-2067, default HTTP clients :814-843,1373-1424. The stream, raw-response, cast-override and response-class paths :363-373,474-475,615-657,936-1145,1099-1151,1683-1735)`,
+    citation: `I _base_client.py:1-2127${isaacus}; O _base_client.py:1-2131${oneBusAway} (4 lines: O alone keeps a query written into the call's URL, :543-546. Retries :717-808, headers :435-459, platform headers :2058-2067, default HTTP clients :814-843,1373-1424. The stream, raw-response, cast-override and response-class paths :363-373,474-475,615-657,936-1145,1099-1151,1683-1735. Also security, a private per-request option written to the F11 contract: no admitted Python source shows it, and openai-python 2.54.0, which does, is Castiron-bannered, so it is a lead only (UNCONFIRMED): make_request_options(security=...))`,
     clause: RuntimeAdmissionClause.a,
   },
   {
@@ -78,7 +82,7 @@ export const pythonRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
   },
   {
     path: '_models.py',
-    citation: `I _models.py:1-872${isaacus}; O _models.py:1-952${oneBusAway} (80 lines: O alone has EagerIterable, :409-476. construct :203-268, construct_type :562-679, DiscriminatorDetails :690-728, validate_type :812-817, FinalRequestOptions :889-952 with the raw-response header strip :920-926)`,
+    citation: `I _models.py:1-872${isaacus}; O _models.py:1-952${oneBusAway} (80 lines: O alone has EagerIterable, :409-476. construct :203-268, construct_type :562-679, DiscriminatorDetails :690-728, validate_type :812-817, FinalRequestOptions :889-952 with the raw-response header strip :920-926. Also security, a private per-request option written to the F11 contract: no admitted Python source shows it, and openai-python 2.54.0, which does, is Castiron-bannered, so it is a lead only (UNCONFIRMED): FinalRequestOptions.security)`,
     clause: RuntimeAdmissionClause.a,
   },
   {
@@ -103,7 +107,7 @@ export const pythonRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
   },
   {
     path: '_types.py',
-    citation: `O _types.py:1-273${oneBusAway} (NotGiven :130-160, Omit :163-184, RequestOptions :119-126, ArrayFormat :50-51); I _types.py:1-270${isaacus} (3 lines: ArrayFormat lives in its _qs.py); A _types.py:1-272${anthropic} (A adds HttpxBinaryResponseContent)`,
+    citation: `O _types.py:1-273${oneBusAway} (NotGiven :130-160, Omit :163-184, RequestOptions :119-126, ArrayFormat :50-51); I _types.py:1-270${isaacus} (3 lines: ArrayFormat lives in its _qs.py); A _types.py:1-272${anthropic} (A adds HttpxBinaryResponseContent. Also security, a private per-request option written to the F11 contract: no admitted Python source shows it, and openai-python 2.54.0, which does, is Castiron-bannered, so it is a lead only (UNCONFIRMED): RequestOptions.security)`,
     clause: RuntimeAdmissionClause.a,
   },
   {
@@ -175,6 +179,11 @@ export const pythonRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
     path: '_utils/_utils.py',
     citation: `O _utils/_utils.py:1-433${oneBusAway} (extract_files array_format :37-153, O only); I _utils/_utils.py:1-421${isaacus}; A _utils/_utils.py:1-421${anthropic} (A and I identical, and equal to O outside extract_files and deepcopy_minimal)`,
     clause: RuntimeAdmissionClause.a,
+  },
+  {
+    path: '_oauth.py',
+    citation: `I _base_client.py:915,986${isaacus} (the \`_prepare_options\` hook the token is attached in, called once per attempt, async at :1494,1570). Written to the F11 contract (OAuth2 client credentials), which no pinned Python SDK has, so the file is private and never a public shape (M5 design §3.0.2)`,
+    clause: RuntimeAdmissionClause.contract,
   },
   {
     path: 'py.typed',

@@ -21,6 +21,9 @@ const templateDirectoryName = 'templates';
 /** The runtime files shipped only when the SDK needs them: the JSON Lines decoder. */
 const conditionalDirectoryName = 'conditional';
 
+/** The runtime file shipped only with an OAuth2 client-credentials scheme: `_oauth.py`. */
+const oauthDirectoryName = 'oauth';
+
 /** What a template writes where the client's class name goes, such as `__CLIENT__Error`. */
 const clientNamePlaceholder = /__CLIENT__/g;
 
@@ -49,6 +52,9 @@ const lineBreakPattern = /\r\n?/g;
  *   `_streaming.py` are bannerless runtime core whose slots `RuntimeTemplateService` fills.
  * - `runtime/conditional/` holds `_decoders/jsonl.py`, which ships only when a JSON Lines method is
  *   written.
+ * - `runtime/oauth/` holds `_oauth.py`, which ships only with an OAuth2 client-credentials scheme.
+ *   It is written to the F11 contract: no Python SDK has one (M5 design §3.0.2), so it is generated
+ *   output with the banner, not runtime core.
  * - Files are listed sorted and read LF only, so the result is the same on every platform (P3).
  */
 export class RuntimeFilesService {
@@ -114,6 +120,21 @@ export class RuntimeFilesService {
    */
   readJsonLinesFiles(packageName: string): Promise<IOutputFile[]> {
     return this.readFolder(conditionalDirectoryName, packageName);
+  }
+
+  /**
+   * Reads the token manager, shipped only when a scheme is an OAuth2 client-credentials flow.
+   *
+   * @param packageName - the package the files go into.
+   * @param clientClassName - the client's class name, which names the error the manager raises.
+   * @returns `src/<package>/_oauth.py`, without its header.
+   */
+  async readOAuthFiles(packageName: string, clientClassName: string): Promise<IOutputFile[]> {
+    const files = await this.readFolder(oauthDirectoryName, packageName);
+    return files.map(({ path, content }) => ({
+      path,
+      content: content.replace(clientNamePlaceholder, clientClassName),
+    }));
   }
 
   /**

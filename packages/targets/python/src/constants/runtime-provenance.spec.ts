@@ -13,8 +13,8 @@ import { pythonRuntimeProvenance } from './python-runtime-provenance.constant.js
 
 const runtimeDirectory = fileURLToPath(new URL('../../runtime/', import.meta.url));
 
-/** The runtime folders the writer ships from: the core, the templates and the conditional files. */
-const runtimeFolders = ['src', 'templates', 'conditional'];
+/** The runtime folders the writer ships from: the core, the templates and the conditional files (JSON Lines, OAuth). */
+const runtimeFolders = ['src', 'templates', 'conditional', 'oauth'];
 
 /** The SDK model's default `on_event` list: one fallthrough `yield`. */
 const defaultHandlers: readonly IStreamingHandlerModel[] = [
@@ -54,6 +54,7 @@ describe('the Python runtime provenance manifest (review focus 5, M5 task 405)',
         true,
       ),
       ...(await runtimeFilesService.readJsonLinesFiles('acme')),
+      ...(await runtimeFilesService.readOAuthFiles('acme', 'Acme')),
     ];
     shippedPaths = shippedFiles.map(({ path }) => path.slice(packageRoot.length)).sort();
   });

@@ -1,4 +1,5 @@
 import type { ClientFileService } from '../services/client-file.service.js';
+import type { ClientSecurityService } from '../services/client-security.service.js';
 import type { ModelFileService } from '../services/model-file.service.js';
 import type { PackageFileService } from '../services/package-file.service.js';
 import type { PaginationFileService } from '../services/pagination-file.service.js';
@@ -38,6 +39,8 @@ export interface IPythonWriterParts {
   paginationFileService: PaginationFileService;
   /** Writes `types/__init__.py` and `types/shared/__init__.py`. */
   typesIndexService: TypesIndexService;
+  /** Says whether the SDK ships `_oauth.py`. */
+  clientSecurityService: ClientSecurityService;
   /** Reads the runtime core and the templates. */
   runtimeFilesService: RuntimeFilesService;
   /** Fills the slots of `_response.py` and `_streaming.py`. */

@@ -298,7 +298,9 @@ export class ResourceMethodService {
     const hasTransform = transform.text !== '';
     const isBody = hasTransform && parts.paramsLocation === ParameterLocation.body;
     const isQuery = hasTransform && parts.paramsLocation === ParameterLocation.query;
-    const options = `make_request_options(${requestOptionArguments}${isQuery ? `, query=${transform.text}` : ''})`;
+    const securityArgument =
+      parts.securityArgument === null ? '' : `, security=${parts.securityArgument}`;
+    const options = `make_request_options(${requestOptionArguments}${isQuery ? `, query=${transform.text}` : ''}${securityArgument})`;
     const callArguments = [
       parts.path.text,
       ...(isBody ? [`body=${transform.text}`] : []),

@@ -16,6 +16,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Dict,
+    List,
     Type,
     Tuple,
     Union,
@@ -1631,6 +1632,7 @@ def make_request_options(
     idempotency_key: str | None = None,
     timeout: float | httpx.Timeout | None | NotGiven = not_given,
     post_parser: PostParser | NotGiven = not_given,
+    security: List[Dict[str, List[str]]] | None = None,
 ) -> RequestOptions:
     """Create a dict of type RequestOptions without keys of NotGiven values."""
     options: RequestOptions = {}
@@ -1647,6 +1649,8 @@ def make_request_options(
     if is_given(post_parser):
         # Internal: list calls use it to attach the client to the page they return.
         options["post_parser"] = post_parser  # type: ignore
+    if security is not None:
+        options["security"] = security
     return options
 
 

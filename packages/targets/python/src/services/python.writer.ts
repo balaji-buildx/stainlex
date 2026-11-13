@@ -102,10 +102,13 @@ export class PythonWriter implements ITargetWriter {
     const { pythonLayoutService, runtimeFilesService, runtimeTemplateService } = this.parts;
     const packageName = pythonLayoutService.requirePackageName(model);
     const isJsonLinesWritten = hasJsonLinesMethod(pythonLayoutService.listWrittenResources(model));
-    const [coreFiles, templateFiles, jsonLinesFiles] = await Promise.all([
+    const [coreFiles, templateFiles, jsonLinesFiles, oauthFiles] = await Promise.all([
       runtimeFilesService.readRuntimeFiles(packageName, model.client.environmentVariablePrefix),
       runtimeFilesService.readTemplateFiles(packageName, model.client.className),
       isJsonLinesWritten ? runtimeFilesService.readJsonLinesFiles(packageName) : [],
+      this.parts.clientSecurityService.hasTokenManager(model.client)
+        ? runtimeFilesService.readOAuthFiles(packageName, model.client.className)
+        : [],
     ]);
     const runtimeFiles = [
       ...coreFiles,
@@ -121,12 +124,14 @@ export class PythonWriter implements ITargetWriter {
       context.generatorVersion,
       pythonCommentMarker,
     );
-    const generatedFiles = [...templateFiles.bannered, ...this.buildGeneratedFiles(model)].map(
-      (file) => ({
-        path: file.path,
-        content: `${header}${file.content}`,
-      }),
-    );
+    const generatedFiles = [
+      ...templateFiles.bannered,
+      ...oauthFiles,
+      ...this.buildGeneratedFiles(model),
+    ].map((file) => ({
+      path: file.path,
+      content: `${header}${file.content}`,
+    }));
     return Promise.all(
       [...generatedFiles, ...runtimeFiles].map((file) =>
         file.path.endsWith(pythonSourceSuffix)
