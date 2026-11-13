@@ -395,9 +395,9 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
         if idempotency_header and options.idempotency_key and idempotency_header not in headers:
             headers[idempotency_header] = options.idempotency_key
 
-        # The call's own headers decide, `Omit` included, so a caller can replace or drop either one.
         if self._omit_stainless_headers:
             return headers
+        # The call's own headers decide, `Omit` included, so a caller can replace or drop either one.
         named_by_call = {name.lower() for name in call_headers}
         if "x-stainless-retry-count" not in named_by_call:
             headers["x-stainless-retry-count"] = str(retries_taken)

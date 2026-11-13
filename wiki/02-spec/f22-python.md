@@ -384,7 +384,7 @@ isaacus-python `@12b6674`, A = anthropic-sdk-python `@40155da`, O = OneBusAway p
   `duplicateAuthHeader` under per-endpoint security (F11 note of 2026-11-13, ON-5), and keeps it only without
   per-endpoint security or for an alternative that needs both schemes. The skeleton's former rules (a required bearer
   token only, one option for one scheme, security equal to every credential) are lifted.
-- **Not yet.** (The idempotency header is written since task 415, below.) The tests build the conformance fixtures with two changes: the
+- **Not yet.** (The idempotency header is written since task 415: see the F22 task 415 notes.) The tests build the conformance fixtures with two changes: the
   `auth-oauth` model has no idempotency header, and the `list` and `search` methods of `auth`, which answer arrays the
   skeleton does not write, answer the `Record` model like `retrieve`. So the real `auth` and `auth-oauth` fixtures are
   still refused for Python.

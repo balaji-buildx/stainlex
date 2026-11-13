@@ -11,7 +11,7 @@ stainless_keys: []
 # Python target: headers, idempotency and logging (M5 task 415)
 
 Dated notes of task 415 (headers, idempotency, logging, JSON Lines `on_event`), kept out of [Python](f22-python.md) to hold that page under the
-400-line budget. Webhooks and WebSockets are on [their own page](f22-python-webhooks.md). Front matter and `stainless_keys` stay on the main page.
+400-line budget. Webhooks and WebSockets are on [their own page](f22-python-webhooks.md). The page is named for the companion convention, but holds only the task 415 notes: a later task with notes of its own takes its own page. Front matter and `stainless_keys` stay on the main page.
 
 **Update 2026-11-14 (task 415).** Idempotency, timeouts, logging and the platform headers. Evidence letters: I =
 isaacus-python `@12b6674`, A = anthropic-sdk-python `@40155da`, O = OneBusAway python-sdk `@b90fe1f`, L =
@@ -33,10 +33,14 @@ lithic-python `@a345491`, OA = openai-python 2.54.0 `@03b3ec4`.
   header and query names the client's schemes send a key in, are logged as `***`: in the request options line, in
   both URLs the client and httpx log, and in the response headers. A filter in `_utils/_logs.py` does it; the generated
   client registers its names. OA's `SensitiveHeadersFilter` redacts three header names as `<redacted>` and is a lead
-  only. The `<redacted>` text is not followed, because F18 and the TypeScript target write `***`.
+  only. The `<redacted>` text is not followed, because the F18 TypeScript status note, the TypeScript target and the shared scenarios write `***`.
 - **`omit_stainless_headers` (UNCONFIRMED).** No Python SDK shows it. The client sets `_omit_stainless_headers = True`,
   which the base client reads to send no `X-Stainless-*` header and gives `{}` for the platform headers, and the client
   leaves out its own `X-Stainless-Async`. A header the caller names is still sent. The `User-Agent` stays.
+- **Known gap (UNCONFIRMED).** `with_raw_response` and `with_streaming_response` still send the internal
+  `X-Stainless-Raw-Response` header under `omit_stainless_headers` (`runtime/templates/_response.py`), because the base
+  client reads it back from the request. F18 contract 10 says every `X-Stainless-*` header, so this is open; no Python
+  source shows whether Stainless strips it. A later task owns it. No scenario tests it.
 - **JSON Lines `on_event` (F14 contract 6, ruling ON-62).** `_decoders/jsonl.py` is a template. Each line is a
   `ServerSentEvent` with no event name, so only the `data_starts_with` and fallthrough handlers apply, with the same
   actions as `_streaming.py`; `error` raises the status-less `APIError`. The connection is closed however the loop ends.

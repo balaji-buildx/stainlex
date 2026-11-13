@@ -9,6 +9,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { requirePythonWheelhouse } from '../../../../../tools/seed-python-wheelhouse.mjs';
 import { installPython, installTimeoutMs, repositoryRoot } from '../../test/python-process.js';
 
+/** What the script prints for one error: its kind, its `errorClass` and its status. */
+type ClassifiedError = readonly [string, string | null, number | null];
+
 const driverScript = fileURLToPath(new URL('../../conformance/driver.py', import.meta.url));
 
 /**
@@ -29,7 +32,7 @@ const classifyScript = [
   'class APIConnectionError(APIError): pass',
   'class APITimeoutError(APIConnectionError): pass',
   'errors = [APIError("overloaded"), APIStatusError("down"), AuthenticationError("no"), APIConnectionError("c"), APITimeoutError("t")]',
-  'print(json.dumps([driver.classify(error) for error in errors]))',
+  'print(json.dumps([[c["kind"], c["errorClass"], c["status"]] for c in map(driver.classify, errors)]))',
 ].join('\n');
 
 describe('the Python conformance driver script, classifying errors (ON-62)', () => {
@@ -49,9 +52,9 @@ describe('the Python conformance driver script, classifying errors (ON-62)', () 
   it('maps an APIError that has no status to errorClass api, and keeps the connection errors unclassed', () => {
     const classified = JSON.parse(
       execFileSync(python, ['-I', '-c', classifyScript], { encoding: 'utf8' }),
-    ) as Array<{ kind: string; errorClass: string | null; status: number | null }>;
+    ) as ClassifiedError[];
 
-    expect(classified.map(({ kind, errorClass, status }) => [kind, errorClass, status])).toEqual([
+    expect(classified).toEqual([
       ['client', 'api', null],
       ['status', 'api', 503],
       ['status', 'authentication', 401],

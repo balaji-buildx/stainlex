@@ -3,8 +3,14 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildAuthFixtureModel } from '../../test/auth-fixture-model.js';
-import { buildFixtureModel } from '../../test/fixture-model.js';
-import { createTestPythonModule, skeletonFixtureDirectory } from './python-fixture.spec-support.js';
+import { buildConformanceFixtureModel, buildFixtureModel } from '../../test/fixture-model.js';
+import {
+  createTestPythonModule,
+  createTestResourceFileService,
+  createTestTypesServices,
+  skeletonFixtureDirectory,
+  withPythonPackage,
+} from './python-fixture.spec-support.js';
 import { fileURLToPath } from 'node:url';
 
 /** The writer's resource fixture: one GET and one POST method. */
@@ -95,6 +101,29 @@ describe('the client headers, idempotency header and log names (M5a task 415)', 
     expect(countOf(client, '    _omit_stainless_headers = True')).toBe(2);
     expect(client).not.toContain('X-Stainless-Async');
     expect(client).toContain('**self._custom_headers,');
+  });
+
+  it('reads idempotency_key and the omit flag from the real client-quiet config', async () => {
+    const quiet = withPythonPackage(await buildConformanceFixtureModel('client-quiet'), 'acme');
+    const { pythonLayoutService } = createTestTypesServices();
+    const location = pythonLayoutService
+      .listWrittenResources(quiet)
+      .find(({ resource }) => resource.name === 'cards');
+    if (location === undefined) {
+      throw new Error('no cards resource');
+    }
+    const create = location.resource.methods.filter(({ name }) => name === 'create');
+    const file = createTestResourceFileService().buildResourceFile(
+      quiet,
+      { ...location, resource: { ...location.resource, methods: create } },
+      createTestTypesServices().modelFileService.mapModelsByName(quiet),
+    );
+
+    expect([quiet.client.idempotencyHeader, quiet.client.isStainlessHeadersOmitted]).toEqual([
+      'Idempotency-Key',
+      true,
+    ]);
+    expect(file.content).toContain('idempotency_key: str | None = None,');
   });
 
   it('registers the header and query names the schemes send a key in, not Authorization', async () => {

@@ -78,7 +78,7 @@ def test_the_cookies_a_response_sets_are_logged_as_stars(caplog: pytest.LogCaptu
     _call(caplog)
 
     response_line = next(record.getMessage() for record in caplog.records if record.getMessage().startswith("HTTP Response"))
-    assert "'***'" in response_line.lower() and "cookie_v" not in caplog.text
+    assert "'set-cookie': '***'" in response_line.lower() and "cookie_v" not in caplog.text
 
 
 @pytest.mark.parametrize(("value", "level"), [("debug", logging.DEBUG), ("info", logging.INFO)])
