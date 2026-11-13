@@ -205,6 +205,7 @@ only those F35 documents. Commit: `test(e2e): the generated Python tests against
 ## Wiki and proof
 
 ### Task 432: F22 corrections (S)
+- **Dated 2026-11-13 (controller, after the Task 409 review).** 432 also owns the model and params docstrings: record the observed docstring layout from A/I/O with citations, then write them, retiring the `BehaviourNotWritten` warning task 409 added for them (the M5 gate needs it gone).
 *Depends on:* 425–431.
 Dated F22 section: the checklist retargeted (acceptance 2 text corrected to the pinned fixtures), the defaults, the
 query default (comma and brackets with no setting, design §3.0.3), the `Resource` suffix, Steady in `scripts/mock`,
