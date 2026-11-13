@@ -93,6 +93,8 @@ export type { ISkippableTargetConfig } from './interfaces/i-skippable-target-con
 export type { ITargetsConfig } from './interfaces/i-targets-config.js';
 export type { ITypeScriptTargetConfig } from './interfaces/i-typescript-target-config.js';
 export type { ITypeScriptOptions } from './interfaces/i-typescript-options.js';
+export type { ITypeScriptPublishConfig } from './interfaces/i-typescript-publish-config.js';
+export type { INpmPublishConfig } from './interfaces/i-npm-publish-config.js';
 export type { IBrowserConfig } from './interfaces/i-browser-config.js';
 export type { INodeMigrationConfig } from './interfaces/i-node-migration-config.js';
 export type { IDiscoveryRequest } from './interfaces/i-discovery-request.js';

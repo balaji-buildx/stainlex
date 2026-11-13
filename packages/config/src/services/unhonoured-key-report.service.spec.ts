@@ -339,18 +339,11 @@ describe('UnhonouredKeyReportService', () => {
 });
 
 describe('UnhonouredKeyReportService targets.node (F21, M2c task 103)', () => {
-  it('reads a targets.node key as its targets.typescript twin: publish.npm keeps F39 and the edition and package_name raise nothing', () => {
-    const diagnostics = reportFixture('node-target.yml');
-
-    expect(summarise(diagnostics)).toEqual([
-      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'targets.node.publish.npm'],
-    ]);
-    expect(diagnostics[0]?.message).toContain('(F39, phase 2)');
+  it('reads a targets.node key as its targets.typescript twin: publish.npm (F39, task 579), the edition and package_name raise nothing', () => {
+    expect(summarise(reportFixture('node-target.yml'))).toEqual([]);
   });
 
   it('reads targets.node as typescript when the caller lists it under its own name', () => {
-    expect(summarise(reportFixture('node-target.yml', ['node']))).toEqual([
-      ['Config/NotYetHonoured', DiagnosticSeverity.error, 'targets.node.publish.npm'],
-    ]);
+    expect(summarise(reportFixture('node-target.yml', ['node']))).toEqual([]);
   });
 });

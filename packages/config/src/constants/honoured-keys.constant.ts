@@ -193,6 +193,11 @@
  * sets the option. Which options the test client sets beyond it (the credential options of one
  * satisfiable security alternative, `IClientModel.testCredentialOptionNames`) and the rule for
  * choosing that alternative are stainlex's own, UNCONFIRMED against Stainless (D38).
+ *
+ * `targets.typescript.publish.npm` with its `auth_method` and `release_environment` are F39's (M6
+ * task 579): the TypeScript output carries `.github/workflows/publish-npm.yml` and `bin/publish-npm`,
+ * the job runs in the named environment, and `access-token` (the default) raises
+ * `TypeScript/PublishingWithoutOIDC`. `targets.node.publish.npm` (boolean only) is read as its twin.
  */
 export const honouredKeys: readonly string[] = [
   'organization.name',
@@ -432,6 +437,10 @@ export const honouredKeys: readonly string[] = [
   'targets.go.options.go_language_version',
   'targets.typescript.options.enable_treeshaking',
   'targets.node.options.enable_treeshaking',
+  'targets.typescript.publish.npm',
+  'targets.typescript.publish.npm.auth_method',
+  'targets.typescript.publish.npm.release_environment',
+  'targets.node.publish.npm',
   'diagnostics',
   'diagnostics.ignored',
   'diagnostics.ignored.*',

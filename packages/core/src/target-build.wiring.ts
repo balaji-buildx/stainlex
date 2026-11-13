@@ -1,5 +1,6 @@
 import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefacts';
 import { createMockServerModule } from '@stainlex/mock-server';
+import { NpmRegistryPublisher } from '@stainlex/release';
 import type { ModelNamingService } from '@stainlex/sdk-model';
 import { createGoModule } from '@stainlex/target-go';
 import { createPythonModule } from '@stainlex/target-python';
@@ -15,6 +16,7 @@ import type { ITargetBuildParts } from './interfaces/i-target-build-parts.js';
 import type { ITargetBuildWiring } from './interfaces/i-target-build-wiring.js';
 import type { ITargetCheckWiring } from './interfaces/i-target-check-wiring.js';
 import type { ITargetModules } from './interfaces/i-target-modules.js';
+import type { ITargetRegistryPublisher } from './interfaces/i-target-registry-publisher.js';
 import { CheckCommandRunnerService } from './services/check-command-runner.service.js';
 import type { ChildProcessService } from './services/child-process.service.js';
 import { EnvService } from './services/env.service.js';
@@ -89,7 +91,7 @@ export function createTargetBuildWiring(
  * @param checkWiring - the check runner and the child-process service: every check command, the
  *   README block check's compiler and the mock server run through the one child-process service,
  *   so `stop` can kill them.
- * @returns the target build service.
+ * @returns the target build service, each writer with the registry publishers of its target.
  */
 function createTargetBuildService(
   writers: readonly ITargetWriter[],
@@ -98,6 +100,7 @@ function createTargetBuildService(
   checkWiring: ITargetCheckWiring,
 ): TargetBuildService {
   const { checkCommandRunnerService, childProcessService } = checkWiring;
+  const registryPublishers = createRegistryPublishers();
   return new TargetBuildService({
     ...targetParts,
     writerArtefacts: writers.map((writer) => ({
@@ -106,6 +109,9 @@ function createTargetBuildService(
         writer.languageProfile,
         targetParts.specPointerService,
       ),
+      registryPublishers: registryPublishers
+        .filter(({ target }) => target === writer.target)
+        .map(({ registryPublisher }) => registryPublisher),
     })),
     outputFileWriterService: writerKitModule.outputFileWriterService,
     targetCheckService: new TargetCheckService({
@@ -119,4 +125,13 @@ function createTargetBuildService(
       mockServer: createMockServerModule(childProcessService).mockServer,
     }),
   });
+}
+
+/**
+ * Binds `IRegistryPublisher` (F39): each adapter, with the target whose output carries its files.
+ *
+ * @returns npm for TypeScript (M6 task 579). PyPI (580) and Go (581) register beside it.
+ */
+function createRegistryPublishers(): readonly ITargetRegistryPublisher[] {
+  return [{ target: 'typescript', registryPublisher: new NpmRegistryPublisher() }];
 }

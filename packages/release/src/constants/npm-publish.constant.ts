@@ -1,0 +1,85 @@
+/** Where the npm publish workflow is written (release workflow observed, §5). */
+export const npmPublishWorkflowPath = '.github/workflows/publish-npm.yml';
+
+/** Where the npm publish script is written (release workflow observed, §5.4). */
+export const npmPublishScriptPath = 'bin/publish-npm';
+
+/** The secret a token-mode npm publish reads, and the release doctor checks (§5.2, §5.5). */
+export const npmTokenVariable = 'NPM_TOKEN';
+
+/**
+ * The npm version the script installs to publish: trusted publishing needs a recent npm. `11.6.2` is
+ * the value observed in `hy-ts bin/publish-npm:66@22f83f9`; whether Stainless pins it is UNCONFIRMED.
+ */
+export const oidcNpmVersion = '11.6.2';
+
+/**
+ * Builds the text of `bin/publish-npm`.
+ *
+ * @param buildCommand - how the SDK's package manager runs its `build` script, e.g. `pnpm run build`.
+ * @returns the script.
+ * @remarks
+ * Shaped from `hy-ts bin/publish-npm@22f83f9` (release workflow observed, §5.4; bot-only): the token
+ * is optional and, without one, the job must hold the id-token permission; the package name and
+ * version are read with `jq`; the dist-tag is the pre-release word when the last published version
+ * is stable, else `latest` (`:45-63`); an `npm@11.6.2` installed beside the SDK publishes.
+ * Stainlex's own, UNCONFIRMED choices:
+ * - the package publishes from its root, not from `dist/`: stainlex's `scripts/build` writes no
+ *   `dist/package.json`, and the root `package.json` names `dist/` as its entry points;
+ * - a version already on the registry is not published again (`npm view <name>@<version>`), so a
+ *   re-run succeeds (F39 "idempotent publishing"; §5.4 observes no such check);
+ * - that npm publishes for every package manager, where `hy-ts` runs `pnpm publish --npm-path`.
+ */
+export function buildNpmPublishScript(buildCommand: string): string {
+  return `#!/usr/bin/env bash
+
+set -eux
+
+# A token publishes when ${npmTokenVariable} is set. Without one, npm trusted publishing (OIDC)
+# needs a GitHub Actions job with the id-token: write permission.
+if [[ \${${npmTokenVariable}:-} ]]; then
+  npm config set '//registry.npmjs.org/:_authToken' "$${npmTokenVariable}"
+elif [[ ! \${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-} ]]; then
+  echo "ERROR: set ${npmTokenVariable}, or run in a GitHub Actions job with the id-token: write permission"
+  exit 1
+fi
+
+${buildCommand}
+
+# The name and version this release publishes.
+PACKAGE_NAME="$(jq -r -e '.name' ./package.json)"
+VERSION="$(jq -r -e '.version' ./package.json)"
+
+# A version already on the registry is not published again, so running this twice succeeds.
+if [[ "$(npm view "$PACKAGE_NAME@$VERSION" version 2>/dev/null || true)" == "$VERSION" ]]; then
+  echo "$PACKAGE_NAME@$VERSION is already on the registry; nothing to publish."
+  exit 0
+fi
+
+# The last published version. A package never published answers with an E404 error object.
+NPM_INFO="$(npm view "$PACKAGE_NAME" version --json 2>/dev/null || true)"
+if echo "$NPM_INFO" | jq -e '.error.code == "E404"' > /dev/null 2>&1; then
+  LAST_VERSION=""
+elif echo "$NPM_INFO" | jq -e '.error' > /dev/null 2>&1; then
+  echo "ERROR: npm view returned an error:"
+  echo "$NPM_INFO"
+  exit 1
+else
+  LAST_VERSION="$(echo "$NPM_INFO" | jq -r '.')"
+fi
+
+# The dist-tag: a pre-release (alpha, beta, rc) is tagged with its word once a stable version is
+# published, so it does not become latest. Otherwise the tag is latest.
+TAG="latest"
+if [[ "$VERSION" =~ -([a-zA-Z]+) ]]; then
+  PRERELEASE_WORD="\${BASH_REMATCH[1]}"
+  if [[ -n "$LAST_VERSION" && ! "$LAST_VERSION" =~ -([a-zA-Z]+) ]]; then
+    TAG="$PRERELEASE_WORD"
+  fi
+fi
+
+# Trusted publishing needs a recent npm, installed beside the SDK rather than over the runner's.
+npm install --prefix ../oidc/ npm@${oidcNpmVersion}
+"$(cd ../ && pwd)/oidc/node_modules/.bin/npm" publish --tag "$TAG"
+`;
+}

@@ -6,7 +6,8 @@ import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefac
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { SpecPointerService } from '@stainlex/openapi';
-import { ModelNamingService } from '@stainlex/sdk-model';
+import { NpmRegistryPublisher } from '@stainlex/release';
+import { ModelNamingService, npmRegistry, RegistryAuthMethod } from '@stainlex/sdk-model';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
   createWriterKitModule,
@@ -71,6 +72,7 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     writerArtefacts: writers.map((writer) => ({
       writer,
       artefactsModule: createArtefactsModule(writer.languageProfile, new SpecPointerService()),
+      registryPublishers: writer === typeScriptWriter ? [new NpmRegistryPublisher()] : [],
     })),
     outputFileWriterService: writerKitModule.outputFileWriterService,
     targetCheckService,
@@ -87,8 +89,17 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       model: {
         ...acmeInputs.model,
         targetPackages: [
-          ...acmeInputs.model.targetPackages,
-          { target: 'stub', packageName: 'acme-stub' },
+          ...acmeInputs.model.targetPackages.map((targetPackage) => ({
+            ...targetPackage,
+            registries: [
+              {
+                registry: npmRegistry,
+                authMethod: RegistryAuthMethod.oidc,
+                releaseEnvironment: null,
+              },
+            ],
+          })),
+          { target: 'stub', packageName: 'acme-stub', registries: [] },
         ],
       },
       enabledTargets: ['typescript', 'stub'],
@@ -133,6 +144,17 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     expect(existsSync(join(temporaryRoot, 'stub', 'tsconfig.json'))).toBe(false);
     expect(existsSync(join(temporaryRoot, 'typescript', 'package.json'))).toBe(true);
     expect(readWritten('typescript', 'README.md')).toContain("from 'acme'");
+  });
+
+  it('writes each registry publisher’s files with its own target only (F39, task 579)', () => {
+    expect(readWritten('typescript', '.github/workflows/publish-npm.yml')).toContain(
+      'name: Publish NPM',
+    );
+    expect(readWritten('typescript', 'bin/publish-npm')).toContain('publish --tag "$TAG"');
+    expect(existsSync(join(temporaryRoot, 'stub', '.github/workflows/publish-npm.yml'))).toBe(
+      false,
+    );
+    expect(existsSync(join(temporaryRoot, 'stub', 'bin/publish-npm'))).toBe(false);
   });
 
   it('checks both targets the same way, each with its own README', () => {

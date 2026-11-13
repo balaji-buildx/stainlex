@@ -168,7 +168,9 @@ describe('the Python and Go target option models (task 320)', () => {
 
     expect(model.pythonTarget).toBeNull();
     expect(model.goTarget).toBeNull();
-    expect(model.targetPackages).toEqual([{ target: 'typescript', packageName: 'acme' }]);
+    expect(model.targetPackages).toEqual([
+      { target: 'typescript', packageName: 'acme', registries: [] },
+    ]);
   });
 
   it('fills no per-target query default yet: the Python and Go entries wait for task 307', async () => {

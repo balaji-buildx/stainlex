@@ -107,7 +107,7 @@ describe('MigrationClassificationService', () => {
       classification.keys.find(({ key }) => key === keyPath)?.status;
     expect(statusOf('organization.name')).toBe(MigrationKeyStatus.honoured);
     expect(statusOf('targets.typescript.package_name')).toBe(MigrationKeyStatus.honoured);
-    expect(statusOf('targets.typescript.publish.npm')).toBe(MigrationKeyStatus.notYetHonoured);
+    expect(statusOf('targets.typescript.publish.npm')).toBe(MigrationKeyStatus.honoured);
     expect(classification.editions.topLevel).toBe('2026-01-30');
   });
 

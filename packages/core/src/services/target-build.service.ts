@@ -246,7 +246,8 @@ export class TargetBuildService {
   }
 
   /**
-   * Prepares one target, checks it, and commits it only when its checks pass.
+   * Prepares one target, checks it, and commits it only when its checks pass. Its files are the
+   * writer's, the artefacts and each of its registry publishers' (F39, task 579).
    *
    * @returns the written target, or `null` when its checks failed and nothing was written.
    */
@@ -255,16 +256,20 @@ export class TargetBuildService {
     inputs: ITargetBuildInputs,
     collector: DiagnosticCollector,
   ): Promise<IWrittenTarget | null> {
-    const { writer, outputPath, artefactsModule } = selectedTarget;
+    const { writer, outputPath, artefactsModule, registryPublishers } = selectedTarget;
     const { outputFileWriterService } = this.parts;
     const sourceFiles = await writer.write(inputs.model, {
       generatorVersion: this.parts.generatorVersion,
     });
     const mockSpecFile = artefactsModule.mockSpecFileService.build(inputs.spec);
     const artefactFiles = this.buildArtefactFiles(selectedTarget, inputs, mockSpecFile, collector);
+    const publishFiles = registryPublishers.flatMap((publisher) =>
+      publisher.listFiles(inputs.model),
+    );
     const prepared = await outputFileWriterService.prepare(outputPath, [
       ...sourceFiles,
       ...artefactFiles,
+      ...publishFiles,
     ]);
     const checksPassed = await this.parts.targetCheckService
       .check(

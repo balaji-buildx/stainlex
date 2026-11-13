@@ -1,14 +1,21 @@
 import type {
   IGoOptionsConfig,
+  INpmPublishConfig,
   ISkippableTargetConfig,
   IStainlessConfig,
   ITargetsConfig,
 } from '@stainlex/config';
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
+
+import { npmRegistry } from '../constants/package-registries.constant.js';
+import { RegistryAuthMethod } from '../enums/registry-auth-method.enum.js';
 
 import type { IGoOptionsModel } from '../interfaces/i-go-options-model.js';
 import type { IGoTargetModel } from '../interfaces/i-go-target-model.js';
+import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IPythonHttpLimitsModel } from '../interfaces/i-python-http-limits-model.js';
 import type { IPythonTargetModel } from '../interfaces/i-python-target-model.js';
+import type { IRegistryPublishingModel } from '../interfaces/i-registry-publishing-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import type { ITargetPackageModel } from '../interfaces/i-target-package-model.js';
 
@@ -16,6 +23,9 @@ import type { ITargetPackageModel } from '../interfaces/i-target-package-model.j
 const packagedTargets = ['typescript', 'python', 'go'] as const satisfies ReadonlyArray<
   keyof ITargetsConfig
 >;
+
+/** The config key of the npm publish setting, where its finding is located. */
+const npmPublishKey = 'targets.typescript.publish.npm';
 
 /**
  * Reads the Python and Go targets' package and options from the config (F22, F23, task 320).
@@ -30,15 +40,21 @@ export class TargetOptionModelService {
   /**
    * Builds every target's package and the Python and Go target models.
    *
-   * @param config - the validated config.
+   * @param context - the validated config, its document and the collector.
    * @returns `targetPackages` and the two models, each `null` when its target is absent or
    *   skipped.
+   * @remarks
+   * Raises `TypeScript/PublishingWithoutOIDC` (Warning, Stainless's own code) at
+   * `targets.typescript.publish.npm` when npm publishing uses a token (F39, task 579).
    */
   buildTargets(
-    config: IStainlessConfig,
+    context: Pick<IModelDeclarationContext, 'config' | 'configDocument' | 'collector'>,
   ): Pick<ISdkModel, 'targetPackages' | 'pythonTarget' | 'goTarget'> {
+    const { config } = context;
+    const targetPackages = this.listTargetPackages(config);
+    this.reportTokenPublishing(targetPackages, context);
     return {
-      targetPackages: this.listTargetPackages(config),
+      targetPackages,
       pythonTarget: this.buildPythonTarget(config),
       goTarget: this.buildGoTarget(config),
     };
@@ -47,13 +63,76 @@ export class TargetOptionModelService {
   /**
    * Reads each target's `package_name`, in config order: TypeScript's (honoured since M1a) and the
    * Python and Go packages (task 320), so a target's artefacts find its package as TypeScript's do
-   * (`requirePackageName`).
+   * (`requirePackageName`). TypeScript's registries come from `publish.npm` (task 579).
    */
   private listTargetPackages(config: IStainlessConfig): ITargetPackageModel[] {
     return Object.keys(config.targets ?? {}).flatMap((name) => {
       const target = packagedTargets.find((candidate) => candidate === name);
       const packageName = target === undefined ? undefined : config.targets?.[target]?.package_name;
-      return target === undefined || packageName === undefined ? [] : [{ target, packageName }];
+      if (target === undefined || packageName === undefined) {
+        return [];
+      }
+      const registries = target === 'typescript' ? this.readNpmPublishing(config) : [];
+      return [{ target, packageName, registries }];
+    });
+  }
+
+  /**
+   * Reads `targets.typescript.publish.npm`: `true` or the object form publishes, with
+   * `auth_method` defaulting to `access-token` (`targets/typescript.md`, the config reference,
+   * retrieved 2026-10-28); `false` or absent publishes nowhere.
+   *
+   * @returns the npm entry, or none.
+   */
+  private readNpmPublishing(config: IStainlessConfig): IRegistryPublishingModel[] {
+    const npm = config.targets?.typescript?.publish?.npm ?? false;
+    if (npm === false) {
+      return [];
+    }
+    return [this.toNpmPublishing(npm === true ? {} : npm)];
+  }
+
+  /**
+   * Maps the object form of `publish.npm` (`{}` for `true`) to its registry entry.
+   *
+   * @returns the entry: a token unless `auth_method` is `oidc`, and the environment or `null`.
+   */
+  private toNpmPublishing(settings: INpmPublishConfig): IRegistryPublishingModel {
+    return {
+      registry: npmRegistry,
+      authMethod:
+        settings.auth_method === 'oidc' ? RegistryAuthMethod.oidc : RegistryAuthMethod.token,
+      releaseEnvironment: settings.release_environment ?? null,
+    };
+  }
+
+  /**
+   * Raises `TypeScript/PublishingWithoutOIDC` when the npm publish uses a token.
+   *
+   * @param targetPackages - the packages just read.
+   * @param context - the config document, which locates the finding, and the collector.
+   */
+  private reportTokenPublishing(
+    targetPackages: readonly ITargetPackageModel[],
+    context: Pick<IModelDeclarationContext, 'configDocument' | 'collector'>,
+  ): void {
+    const isTokenPublished = targetPackages.some(({ registries }) =>
+      registries.some(({ authMethod }) => authMethod === RegistryAuthMethod.token),
+    );
+    if (!isTokenPublished) {
+      return;
+    }
+    context.collector.add({
+      code: 'TypeScript/PublishingWithoutOIDC',
+      severity: DiagnosticSeverity.warning,
+      message: 'npm publishing uses an NPM_TOKEN secret, not trusted (OIDC) publishing.',
+      location: {
+        spec: null,
+        config: context.configDocument.positions.positionOf(npmPublishKey),
+        surface: null,
+      },
+      target: 'typescript',
+      fix: `Set ${npmPublishKey}.auth_method to oidc once a trusted publisher for publish-npm.yml is set up on npm.`,
     });
   }
 

@@ -8398,6 +8398,14 @@ Source: [release and publish workflows observed](../03-stainless-reference/relea
 
 **Still UNCONFIRMED.** The rule for any registry other than PyPI and npm (no pinned SDK publishes to them); PyPI by OIDC; idempotent re-publishing (no script checks for an existing version); which of the two doctor trigger shapes (push, or pull request into `main`) is current; and the effect of `codeflow.release_environment` and `codeflow.publish_packages` on any generated file.
 
+### Update, 2026-11-13: npm publishing is written (M6 task 579)
+
+Source: [release and publish workflows observed](../03-stainless-reference/release-workflow-observed-v1.md) §5.2, §5.4 and §6 (task 551). The text above is left as written.
+
+**Honoured.** `targets.typescript.publish.npm` (`true`, `false` or the object form), its `auth_method` and `release_environment`, and `targets.node.publish.npm` as its twin. The TypeScript output carries `.github/workflows/publish-npm.yml` and `bin/publish-npm`. The workflow runs when a release is published and by hand. Under `auth_method: oidc` the job requests `id-token: write` and passes no `NPM_TOKEN`; otherwise, the default `access-token`, it passes `NPM_TOKEN` from the secret of that name and `TypeScript/PublishingWithoutOIDC` (Warning) is raised at the key. `release_environment` becomes the job's `environment`. The actions are pinned by the SHAs of §6. The script's dist-tag is the pre-release word when the last published version is stable, else `latest`, decided at publish time from `npm view` as the observed script does.
+
+**Stainlex's own (UNCONFIRMED).** Skipping a version already on the registry (`npm view <name>@<version>`): §5.4 observes no such check. Publishing from the package root rather than `dist/`, because stainlex's build writes no `dist/package.json`. One publish command (npm 11.6.2, installed beside the SDK) for every package manager. `contents: read` in token mode, the secret name without an organisation prefix, and pnpm installed by the step `ci.yml` uses rather than `pnpm/action-setup`. `codeflow.release_environment` and `codeflow.publish_packages` stay `Config/NotYetHonoured` (task 582).
+
 <!-- source: 02-spec/f40-preview-builds-and-ci.md -->
 
 ## F40 — Preview builds, config branches and CI

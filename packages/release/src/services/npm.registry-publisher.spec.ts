@@ -1,0 +1,166 @@
+import {
+  type IRegistryPublishingModel,
+  type ISdkModel,
+  npmRegistry,
+  PackageManager,
+  RegistryAuthMethod,
+} from '@stainlex/sdk-model';
+import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+
+import { loadAcmeFixture } from '../../../artefacts/src/services/acme-fixture.spec-support.js';
+import { NpmRegistryPublisher } from './npm.registry-publisher.js';
+
+const { model: acmeModel } = await loadAcmeFixture();
+const npmRegistryPublisher = new NpmRegistryPublisher();
+const workflowPath = '.github/workflows/publish-npm.yml';
+const scriptPath = 'bin/publish-npm';
+
+/**
+ * The acme model with its TypeScript package published to the given registries.
+ *
+ * @param registries - the package's registries.
+ * @param packageManager - the SDK's package manager.
+ */
+function publishing(
+  registries: readonly IRegistryPublishingModel[],
+  packageManager: PackageManager = PackageManager.pnpm,
+): ISdkModel {
+  return {
+    ...acmeModel,
+    client: { ...acmeModel.client, packageManager },
+    targetPackages: [{ target: 'typescript', packageName: 'acme', registries }],
+  };
+}
+
+/** The npm entry with the given auth method and environment. */
+function npmEntry(
+  authMethod: RegistryAuthMethod,
+  releaseEnvironment: string | null = null,
+): IRegistryPublishingModel {
+  return { registry: npmRegistry, authMethod, releaseEnvironment };
+}
+
+/** Reads one written file's text. */
+function readFile(model: ISdkModel, path: string): string {
+  const file = npmRegistryPublisher.listFiles(model).find((candidate) => candidate.path === path);
+  if (file === undefined) {
+    throw new Error(`${path} was not written`);
+  }
+  return file.content;
+}
+
+describe('NpmRegistryPublisher (F39, task 579)', () => {
+  it('names its registry npm', () => {
+    expect(npmRegistryPublisher.registry).toBe('npm');
+  });
+
+  it('writes the workflow, then the script, when the package is published to npm', () => {
+    const files = npmRegistryPublisher.listFiles(publishing([npmEntry(RegistryAuthMethod.oidc)]));
+
+    expect(files.map(({ path }) => path)).toEqual([workflowPath, scriptPath]);
+  });
+
+  it('writes nothing and checks nothing when the package is not published to npm', () => {
+    const model = publishing([]);
+
+    expect(npmRegistryPublisher.listFiles(model)).toEqual([]);
+    expect(npmRegistryPublisher.listDoctorChecks(model)).toEqual([]);
+  });
+
+  it('under OIDC, requests id-token: write and passes no NPM_TOKEN; the doctor checks nothing (F39 acceptance 1)', () => {
+    const model = publishing([npmEntry(RegistryAuthMethod.oidc)]);
+    const workflowText = readFile(model, workflowPath);
+
+    expect(parse(workflowText)).toEqual({
+      name: 'Publish NPM',
+      on: { workflow_dispatch: null, release: { types: ['published'] } },
+      jobs: {
+        publish: {
+          name: 'publish',
+          'runs-on': 'ubuntu-latest',
+          permissions: { contents: 'read', 'id-token': 'write' },
+          steps: [
+            { uses: 'actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803' },
+            {
+              name: 'Set up Node',
+              uses: 'actions/setup-node@3235b876344d2a9aa001b8d1453c930bba69e610',
+              with: { 'node-version': '20' },
+            },
+            { name: 'Install pnpm', run: 'npm install --global pnpm' },
+            { name: 'Install dependencies', run: 'pnpm install\n' },
+            { name: 'Publish to NPM', run: 'bash ./bin/publish-npm\n' },
+          ],
+        },
+      },
+    });
+    expect(workflowText).not.toContain('NPM_TOKEN');
+    expect(npmRegistryPublisher.listDoctorChecks(model)).toEqual([]);
+  });
+
+  it('with a token, passes NPM_TOKEN from its secret, requests no id-token, and the doctor checks it', () => {
+    const model = publishing([npmEntry(RegistryAuthMethod.token)], PackageManager.yarn);
+    const workflowText = readFile(model, workflowPath);
+
+    expect(parse(workflowText)).toMatchObject({
+      jobs: {
+        publish: {
+          permissions: { contents: 'read' },
+          steps: [
+            { uses: 'actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803' },
+            {
+              name: 'Set up Node',
+              uses: 'actions/setup-node@3235b876344d2a9aa001b8d1453c930bba69e610',
+              with: { 'node-version': '20' },
+            },
+            { name: 'Install dependencies', run: 'yarn install\n' },
+            {
+              name: 'Publish to NPM',
+              run: 'bash ./bin/publish-npm\n',
+              env: { NPM_TOKEN: `\${{ secrets.NPM_TOKEN }}` },
+            },
+          ],
+        },
+      },
+    });
+    expect(workflowText).not.toContain('id-token');
+    expect(npmRegistryPublisher.listDoctorChecks(model)).toEqual([
+      { registry: 'npm', variableName: 'NPM_TOKEN' },
+    ]);
+  });
+
+  it('runs the job in release_environment when it is set', () => {
+    const model = publishing([npmEntry(RegistryAuthMethod.oidc, 'production-release')]);
+
+    expect(parse(readFile(model, workflowPath))).toMatchObject({
+      jobs: { publish: { environment: 'production-release' } },
+    });
+    expect(readFile(publishing([npmEntry(RegistryAuthMethod.oidc)]), workflowPath)).not.toContain(
+      'environment:',
+    );
+  });
+
+  it('pins every action by a full commit SHA and names no hosted Stainless piece', () => {
+    const workflowText = readFile(publishing([npmEntry(RegistryAuthMethod.token)]), workflowPath);
+
+    expect(workflowText.match(/uses: \S+/g)).toEqual([
+      'uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803',
+      'uses: actions/setup-node@3235b876344d2a9aa001b8d1453c930bba69e610',
+    ]);
+    expect(workflowText).not.toMatch(/stainless/i);
+  });
+
+  it.each([
+    [PackageManager.pnpm, 'pnpm run build'],
+    [PackageManager.yarn, 'yarn build'],
+    [PackageManager.npm, 'npm run build'],
+  ])('builds with the package manager in the script: %s', (packageManager, buildCommand) => {
+    const scriptText = readFile(
+      publishing([npmEntry(RegistryAuthMethod.oidc)], packageManager),
+      scriptPath,
+    );
+
+    expect(scriptText.split('\n')).toContain(buildCommand);
+    expect(scriptText.startsWith('#!/usr/bin/env bash\n')).toBe(true);
+  });
+});

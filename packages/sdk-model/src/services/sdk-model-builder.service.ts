@@ -183,7 +183,7 @@ export class SdkModelBuilderService {
     | 'testSettings'
   > {
     return {
-      ...this.parts.targetOptionModelService.buildTargets(context.config),
+      ...this.parts.targetOptionModelService.buildTargets(context),
       organizationName: context.config.organization.name,
       docsUrl: context.config.organization.docs ?? null,
       readme: this.parts.readmeModelService.buildReadmeModel(context.config),

@@ -73,6 +73,7 @@ describe('TargetBuildService writes only the artefacts a profile provides', () =
           neutralWriter.languageProfile,
           new SpecPointerService(),
         ),
+        registryPublishers: [],
       },
     ],
     outputFileWriterService: writerKitModule.outputFileWriterService,
@@ -99,7 +100,7 @@ describe('TargetBuildService writes only the artefacts a profile provides', () =
         ...acmeInputs,
         model: {
           ...acmeInputs.model,
-          targetPackages: [{ target: 'neutral', packageName: 'acme-neutral' }],
+          targetPackages: [{ target: 'neutral', packageName: 'acme-neutral', registries: [] }],
         },
         enabledTargets: ['neutral'],
         blockedTargets: [],

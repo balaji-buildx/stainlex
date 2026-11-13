@@ -225,6 +225,9 @@ importers:
       '@stainlex/openapi':
         specifier: workspace:*
         version: link:../openapi
+      '@stainlex/release':
+        specifier: workspace:*
+        version: link:../release
       '@stainlex/repo':
         specifier: workspace:*
         version: link:../repo
@@ -333,7 +336,9 @@ importers:
       '@stainlex/repo':
         specifier: workspace:*
         version: link:../repo
-    devDependencies:
+      '@stainlex/sdk-model':
+        specifier: workspace:*
+        version: link:../sdk-model
       '@stainlex/writer-kit':
         specifier: workspace:*
         version: link:../writer-kit

@@ -24,6 +24,7 @@
     "@stainlex/migrate": "workspace:*",
     "@stainlex/mock-server": "workspace:*",
     "@stainlex/openapi": "workspace:*",
+    "@stainlex/release": "workspace:*",
     "@stainlex/repo": "workspace:*",
     "@stainlex/sdk-model": "workspace:*",
     "@stainlex/source-positions": "workspace:*",

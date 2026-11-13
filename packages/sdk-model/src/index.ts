@@ -35,6 +35,7 @@ export {
 } from './constants/option-transport-keys.constant.js';
 export { ArrayFormat } from './enums/array-format.enum.js';
 export { BrowserState } from './enums/browser-state.enum.js';
+export { RegistryAuthMethod } from './enums/registry-auth-method.enum.js';
 export { HttpMethod } from './enums/http-method.enum.js';
 export { ModelWireUse } from './enums/model-wire-use.enum.js';
 export { NestedFormat } from './enums/nested-format.enum.js';
@@ -104,6 +105,7 @@ export type { IPythonHttpLimitsModel } from './interfaces/i-python-http-limits-m
 export type { IPythonTargetModel } from './interfaces/i-python-target-model.js';
 export type { ITargetQueryDefaultModel } from './interfaces/i-target-query-default-model.js';
 export type { ITargetPackageModel } from './interfaces/i-target-package-model.js';
+export type { IRegistryPublishingModel } from './interfaces/i-registry-publishing-model.js';
 export type { ITestSettingsModel } from './interfaces/i-test-settings-model.js';
 export type { ISdkModelModule } from './interfaces/i-sdk-model-module.js';
 export type { ISdkModelSource } from './interfaces/i-sdk-model-source.js';
@@ -130,5 +132,6 @@ export type { ISdkMethodEntry } from './interfaces/i-sdk-method-entry.js';
 export type { ISdkModelDiff } from './interfaces/i-sdk-model-diff.js';
 export { extensionCatalogue } from './constants/extension-catalogue.constant.js';
 export { honouredExtensions } from './constants/honoured-extensions.constant.js';
+export { npmRegistry } from './constants/package-registries.constant.js';
 export type { IExtensionDefinition } from './interfaces/i-extension-definition.js';
 export type { IHonouredExtension } from './interfaces/i-honoured-extension.js';

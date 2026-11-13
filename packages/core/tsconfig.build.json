@@ -19,6 +19,7 @@
     { "path": "../migrate/tsconfig.build.json" },
     { "path": "../mock-server/tsconfig.build.json" },
     { "path": "../openapi/tsconfig.build.json" },
+    { "path": "../release/tsconfig.build.json" },
     { "path": "../repo/tsconfig.build.json" },
     { "path": "../sdk-model/tsconfig.build.json" },
     { "path": "../source-positions/tsconfig.build.json" },

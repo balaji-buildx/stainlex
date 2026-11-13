@@ -17,9 +17,8 @@
   },
   "dependencies": {
     "@stainlex/diagnostics": "workspace:*",
-    "@stainlex/repo": "workspace:*"
-  },
-  "devDependencies": {
+    "@stainlex/repo": "workspace:*",
+    "@stainlex/sdk-model": "workspace:*",
     "@stainlex/writer-kit": "workspace:*"
   }
 }
