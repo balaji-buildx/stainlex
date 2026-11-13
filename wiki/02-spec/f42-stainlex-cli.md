@@ -336,7 +336,7 @@ boolean `isPassed` is replaced by `outcome`, which is one of `pass`, `fail`, `di
 - **Version 4.** A renamed and retyped key is a break under the rule of the v2 and v3 notes, so
   `cliResultSchemaVersion` is now `4` and every result prints `schemaVersion: 4`.
 - **Pretty output.** Each scenario line starts with `PASS`, `FAIL`, `DIVERGENCE`, `NOT-APPLICABLE` or `NOT-WRITTEN`.
-  The last three words are UNCONFIRMED.
+  `DIVERGENCE`, `NOT-APPLICABLE` and `NOT-WRITTEN` are UNCONFIRMED, as is the `EXCEPTED` row word below.
   - One `EXCEPTED <row>` line follows the `UNCOVERED` lines for each excepted row.
   - The summary counts a divergence as passed. It adds `, E excepted` after `M failed` only when some result is
     excepted, so a TypeScript run prints exactly what it printed before.

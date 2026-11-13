@@ -344,8 +344,13 @@ export class ConformanceRunnerService {
         );
         results[index] =
           exceptedResult ??
-          this.targetExceptionService.checkStaleException(
-            await this.runOne(driver, loaded, executable, preparedFixtures.builtFixturesDirectory),
+          this.targetExceptionService.failStaleException(
+            await this.runScenarioOnFixture(
+              driver,
+              loaded,
+              executable,
+              preparedFixtures.builtFixturesDirectory,
+            ),
             loaded,
             target,
           );
@@ -366,7 +371,7 @@ export class ConformanceRunnerService {
    * @param builtFixturesDirectory - where the scenario's fixture was built.
    * @returns what the scenario run returned.
    */
-  private runOne(
+  private runScenarioOnFixture(
     driver: IConformanceDriver,
     loaded: ILoadedScenario,
     executable: string | null,

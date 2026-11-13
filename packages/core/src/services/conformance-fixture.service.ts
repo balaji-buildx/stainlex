@@ -2,7 +2,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { runsDirectoryName } from '@stainlex/conformance';
-import { DiagnosticSeverity, FailOnThreshold } from '@stainlex/diagnostics';
+import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { type IConformanceDriver, ToolchainKind } from '@stainlex/writer-kit';
 
@@ -78,11 +78,28 @@ export class ConformanceFixtureService {
     return false;
   }
 
-  /** Whether the build failed because the target's writer refused a shape: `Unsupported/NotYetWritten`. */
+  /**
+   * Whether the build failed only because the target's writer refused a shape: it has an Error or
+   * Fatal, every one is `Unsupported/NotYetWritten` for the target, and no deliberate failure ended
+   * it. Any other fault still throws, so a refusal never masks it.
+   */
   private isRefused(outcome: IBuildOutcome, target: string): boolean {
-    return outcome.diagnostics.some(
-      (diagnostic) =>
-        diagnostic.code === 'Unsupported/NotYetWritten' && diagnostic.target === target,
+    const errors = this.listErrors(outcome);
+    return (
+      outcome.error === null &&
+      errors.length > 0 &&
+      errors.every(
+        (diagnostic) =>
+          diagnostic.code === 'Unsupported/NotYetWritten' && diagnostic.target === target,
+      )
+    );
+  }
+
+  /** The build's Error and Fatal diagnostics, in its order. */
+  private listErrors(outcome: IBuildOutcome): IDiagnostic[] {
+    return outcome.diagnostics.filter(
+      ({ severity }) =>
+        severity === DiagnosticSeverity.error || severity === DiagnosticSeverity.fatal,
     );
   }
 
@@ -155,10 +172,7 @@ export class ConformanceFixtureService {
    * ended on, else that it stopped before the SDK model.
    */
   private describeBuildFailure(outcome: IBuildOutcome): string {
-    const firstError = outcome.diagnostics.find(
-      ({ severity }) =>
-        severity === DiagnosticSeverity.error || severity === DiagnosticSeverity.fatal,
-    );
+    const [firstError] = this.listErrors(outcome);
     if (firstError !== undefined) {
       return `${firstError.code}: ${firstError.message}`;
     }

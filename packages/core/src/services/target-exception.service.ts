@@ -77,7 +77,7 @@ export class TargetExceptionService {
    * @param target - the target being run.
    * @returns `result` unchanged, or the failed result naming the stale exception.
    */
-  checkStaleException(
+  failStaleException(
     result: IScenarioResult,
     loaded: ILoadedScenario,
     target: string,

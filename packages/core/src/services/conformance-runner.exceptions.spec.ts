@@ -189,6 +189,28 @@ describe('ConformanceRunnerService, per-target exceptions (M5 task 401)', () => 
     );
   });
 
+  it('a refused build that also has another Error throws, so the refusal masks no other fault', async () => {
+    const [refusal] = refusedOutcome.diagnostics;
+    if (refusal === undefined) {
+      return expect.unreachable('the refused outcome holds its refusal');
+    }
+    const otherError = { ...refusal, code: 'Config/InvalidDuration', target: null };
+    const parts = createParts(
+      [createExceptedScenario('signed', 'webhooks', TargetExceptionKind.notWritten)],
+      {
+        buildWithModel: () =>
+          Promise.resolve({
+            outcome: { ...refusedOutcome, diagnostics: [refusal, otherError] },
+            model,
+          }),
+      },
+    );
+
+    await expect(new ConformanceRunnerService(parts).run(unfilteredRequest)).rejects.toThrow(
+      ConformanceFixtureBuildException,
+    );
+  });
+
   it('exception-now-passes fails the run', async () => {
     const parts = createParts([
       createExceptedScenario('signed', 'webhooks', TargetExceptionKind.notWritten),

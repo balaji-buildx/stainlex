@@ -2,6 +2,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
+  coveringScenarioOutcomes,
   createStainlexCore,
   CryptoRandom,
   type IConformanceReport,
@@ -160,7 +161,9 @@ describe('M2a conformance: every scenario against the TypeScript target', () => 
     () => {
       // A split criterion counts once, when its `-a` and `-b` parts (and any later part) all pass (X7).
       const isPassed = (id: string): boolean =>
-        report.results.some((result) => result.id === id && result.failures.length === 0);
+        report.results.some(
+          (result) => result.id === id && coveringScenarioOutcomes.has(result.outcome),
+        );
       const missingIds = listM2aAcceptanceIds().flatMap((criterionId) => {
         const partIds = report.results
           .map((result) => result.id)
