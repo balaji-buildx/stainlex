@@ -1,7 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { describe, expect, it } from 'vitest';
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+} from '@stainlex/diagnostics';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ReleaseFileInvalidException } from '../exceptions/release-file-invalid.exception.js';
 import type { IJsonExtraFile } from '../interfaces/i-release-extra-file.js';
@@ -22,57 +27,105 @@ const packageEntry: IJsonExtraFile = {
 
 describe('ExtraFilesUpdaterService', () => {
   const service = new ExtraFilesUpdaterService(new ReleaseJsonService());
+  let collector: DiagnosticCollector;
 
-  it('rewrites the line marked x-release-please-version', () => {
-    const content = 'a = 1\n__version__ = "0.90.0"  # x-release-please-version\nb = "0.90.0"\n';
-
-    expect(service.update('src/_version.py', content, '0.91.0')).toBe(
-      'a = 1\n__version__ = "0.91.0"  # x-release-please-version\nb = "0.90.0"\n',
-    );
+  beforeEach(() => {
+    collector = new DiagnosticCollector(diagnosticCatalogue);
   });
 
-  it('rewrites versions inside a start/end block only, keeping the v', () => {
-    const lines = (inside: string): string =>
+  it('rewrites the first version on the line marked x-release-please-version only', () => {
+    const content =
+      'a = 1\n__version__ = "0.90.0"  # x-release-please-version 0.1.0\nb = "0.90.0"\n';
+
+    expect(service.update('src/_version.py', content, '0.91.0', collector)).toBe(
+      'a = 1\n__version__ = "0.91.0"  # x-release-please-version 0.1.0\nb = "0.90.0"\n',
+    );
+    expect(collector.list()).toEqual([]);
+  });
+
+  it('rewrites a block from its start to its end line inclusive, keeping the v', () => {
+    const lines = (inside: string, end: string): string =>
       [
         'v1.5.0 outside',
         '<!-- x-release-please-start-version -->',
         inside,
-        '<!-- x-release-please-end -->',
+        end,
         'v1.5.0 outside again',
         '',
       ].join('\n');
 
-    expect(service.update('README.md', lines("go get -u 'x@v1.5.0'"), '1.6.0-alpha.2')).toBe(
-      lines("go get -u 'x@v1.6.0-alpha.2'"),
-    );
+    expect(
+      service.update(
+        'README.md',
+        lines("go get -u 'x@v1.5.0'", '1.5.0 <!-- x-release-please-end -->'),
+        '1.6.0-alpha.2',
+        collector,
+      ),
+    ).toBe(lines("go get -u 'x@v1.6.0-alpha.2'", '1.6.0-alpha.2 <!-- x-release-please-end -->'));
   });
 
-  it('is byte-identical when the version does not change', () => {
-    const content = 'v = "1.0.0" // x-release-please-version\r\nmore\r\n';
-
-    expect(service.update('v.go', content, '1.0.0')).toBe(content);
+  it('writes LF where the file had CRLF, as release-please does', () => {
+    expect(
+      service.update(
+        'v.go',
+        'v = "1.0.0" // x-release-please-version\r\nmore\r\n',
+        '1.0.0',
+        collector,
+      ),
+    ).toBe('v = "1.0.0" // x-release-please-version\nmore\n');
   });
 
-  it('throws for a file with no marker', () => {
-    expect(() => service.update('README.md', 'version 1.0.0\n', '1.1.0')).toThrow(
+  it('leaves a file with no version marker unchanged and warns, naming it', () => {
+    const content = 'version 1.0.0\nx = 1 # x-release-please-major\n';
+
+    expect(service.update('README.md', content, '1.1.0', collector)).toBe(content);
+    expect(collector.list()).toHaveLength(1);
+    expect(collector.list()[0]).toMatchObject({
+      code: 'Release/ExtraFileNotUpdated',
+      severity: DiagnosticSeverity.warning,
+    });
+    expect(collector.list()[0]?.message).toContain("'README.md'");
+  });
+
+  it('refuses a .yml file with a root version key', () => {
+    expect(() => service.update('w.yml', 'version: 1.0.0\n', '1.1.0', collector)).toThrow(
       ReleaseFileInvalidException,
     );
   });
 
-  it('sets only the root version of a json entry, every other byte kept', () => {
-    const content =
-      '{\n    "name": "x",\n    "deps": { "version": "9.9.9" },\n    "version": "0.17.0",\n    "files": ["a"]\n}\n';
+  it('accepts a .yml file with a marked block, as anthropic-sdk-go has', () => {
+    const content = 'a: 1\n# x-release-please-start-version\nv: 1.0.0\n# x-release-please-end\n';
 
-    expect(service.update(packageEntry, content, '0.18.0')).toBe(
-      content.replace('"0.17.0"', '"0.18.0"'),
+    expect(service.update('w.yml', content, '1.1.0', collector)).toBe(
+      'a: 1\n# x-release-please-start-version\nv: 1.1.0\n# x-release-please-end\n',
     );
   });
 
-  it('throws for a json entry with no string root version', () => {
-    expect(() => service.update(packageEntry, '{"name":"x"}', '1.0.0')).toThrow(
-      "its root has no string 'version' property",
+  it('replaces the version number inside the root version string of a json entry', () => {
+    const content = '{\n    "name": "x",\n    "version": "^0.17.0",\n    "files": ["a"]\n}\n';
+
+    expect(service.update(packageEntry, content, '0.18.0', collector)).toBe(
+      '{\n    "name": "x",\n    "version": "^0.18.0",\n    "files": [\n        "a"\n    ]\n}\n',
     );
-    expect(() => service.update(packageEntry, '{"a":{"version":"1.0.0"}}', '1.1.0')).toThrow(
+  });
+
+  it('keeps the text around the root object and its key order', () => {
+    const content = '\n{"b": 1, "version": "1.0.0", "a": {"version": "9.9.9"}}\n';
+
+    expect(service.update(packageEntry, content, '2.0.0', collector)).toBe(
+      '\n{"b":1,"version":"2.0.0","a":{"version":"9.9.9"}}\n',
+    );
+  });
+
+  it('warns and rewrites the layout when a json entry has no version number', () => {
+    const next = service.update(packageEntry, '{\n  "name": "x"\n}\n', '1.0.0', collector);
+
+    expect(next).toBe('{\n  "name": "x"\n}\n');
+    expect(collector.list()[0]).toMatchObject({ code: 'Release/ExtraFileNotUpdated' });
+  });
+
+  it('throws for a json entry that is not an object', () => {
+    expect(() => service.update(packageEntry, '[1]', '1.0.0', collector)).toThrow(
       ReleaseFileInvalidException,
     );
   });
@@ -81,11 +134,12 @@ describe('ExtraFilesUpdaterService', () => {
     const goFile = readFileSync(knockGoVersion, 'utf8');
     const readme = readFileSync(knockGoReadme, 'utf8');
 
-    expect(service.update('internal/version.go', goFile, '1.6.0')).toBe(
+    expect(service.update('internal/version.go', goFile, '1.6.0', collector)).toBe(
       goFile.replace('"1.5.0"', '"1.6.0"'),
     );
-    expect(service.update('README.md', readme, '1.6.0')).toBe(
+    expect(service.update('README.md', readme, '1.6.0', collector)).toBe(
       readme.replace('knock-go@v1.5.0', 'knock-go@v1.6.0'),
     );
+    expect(collector.list()).toEqual([]);
   });
 });

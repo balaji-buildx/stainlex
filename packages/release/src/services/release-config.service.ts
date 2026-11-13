@@ -1,3 +1,4 @@
+import { type IJsonObject, isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 
 import {
@@ -17,9 +18,9 @@ import { VersioningStrategy } from '../enums/versioning-strategy.enum.js';
 import { ReleaseFileInvalidException } from '../exceptions/release-file-invalid.exception.js';
 import type { IChangelogSection } from '../interfaces/i-changelog-section.js';
 import type { IFindingTarget } from '../interfaces/i-finding-target.js';
+import type { ReleaseJsonPath } from '../interfaces/i-json-position.js';
 import type { IReleaseConfig } from '../interfaces/i-release-config.js';
 import type { ReleaseExtraFile } from '../interfaces/i-release-extra-file.js';
-import type { IReleaseJsonObject, ReleaseJsonValue } from '../interfaces/i-release-json.js';
 import type { ReleaseJsonService } from './release-json.service.js';
 
 /**
@@ -38,7 +39,7 @@ import type { ReleaseJsonService } from './release-json.service.js';
  */
 export class ReleaseConfigService {
   /**
-   * @param json - reads and writes the JSON layout.
+   * @param json - reads and writes the JSON layout, and finds a key's position.
    */
   constructor(private readonly json: ReleaseJsonService) {}
 
@@ -48,15 +49,15 @@ export class ReleaseConfigService {
    * @param text - the file's content.
    * @param file - the file's path, named in findings and errors.
    * @param collector - receives one `Release/UnsupportedOption` (Error) per unsupported field,
-   *   value or entry, naming it.
+   *   value or entry, naming it and located at its key in the file.
    * @returns the supported content and the file's layout.
    * @throws ReleaseFileInvalidException when the text is not a JSON object, or a required field is
    *   missing or of the wrong type.
    */
   read(text: string, file: string, collector: DiagnosticCollector): IReleaseConfig {
     const root = this.json.parseObject(text, file);
-    const target: IFindingTarget = { file, collector };
-    this.refuseUnknownKeys(root, supportedConfigKeys, '', target);
+    const target: IFindingTarget = { file, text, collector };
+    this.refuseUnknownKeys(root, supportedConfigKeys, [], target);
     this.checkPackages(root, target);
     return {
       schema: this.requireString(root, '$schema', file),
@@ -83,7 +84,7 @@ export class ReleaseConfigService {
    *   content.
    */
   write(config: IReleaseConfig): string {
-    const sections = config.changelogSections.map((section): IReleaseJsonObject =>
+    const sections = config.changelogSections.map((section): IJsonObject =>
       section.hidden
         ? { type: section.type, section: section.section, hidden: true }
         : { type: section.type, section: section.section },
@@ -102,7 +103,7 @@ export class ReleaseConfigService {
         'pull-request-title-pattern': config.pullRequestTitlePattern,
         'changelog-sections': sections,
         'release-type': config.releaseType,
-        'extra-files': config.extraFiles.map((extraFile): ReleaseJsonValue =>
+        'extra-files': config.extraFiles.map((extraFile): JsonValue =>
           typeof extraFile === 'string'
             ? extraFile
             : { type: extraFile.type, path: extraFile.path, jsonpath: extraFile.jsonpath },
@@ -112,48 +113,47 @@ export class ReleaseConfigService {
     );
   }
 
-  private checkPackages(root: IReleaseJsonObject, target: IFindingTarget): void {
+  private checkPackages(root: IJsonObject, target: IFindingTarget): void {
     const packages = root.packages;
-    if (!this.json.isObject(packages)) {
+    if (!isJsonObject(packages)) {
       throw new ReleaseFileInvalidException(target.file, "'packages' is missing or not an object");
     }
-    const names = Object.keys(packages);
     const rootPackage = packages[rootPackagePath];
     const isSingleRoot =
-      names.length === 1 &&
-      this.json.isObject(rootPackage) &&
+      Object.keys(packages).length === 1 &&
+      isJsonObject(rootPackage) &&
       Object.keys(rootPackage).length === 0;
     if (!isSingleRoot) {
       this.refuse(
         target,
-        'packages',
+        ['packages'],
         `only one root package with no settings, {"${rootPackagePath}": {}}, is observed`,
       );
     }
   }
 
-  private readVersioning(root: IReleaseJsonObject, target: IFindingTarget): VersioningStrategy {
+  private readVersioning(root: IJsonObject, target: IFindingTarget): VersioningStrategy {
     const value = this.requireString(root, 'versioning', target.file);
     if (value !== supportedVersioning) {
-      this.refuse(target, 'versioning', `only '${supportedVersioning}' is observed`);
+      this.refuse(target, ['versioning'], `only '${supportedVersioning}' is observed`);
     }
     return VersioningStrategy.prerelease;
   }
 
-  private readBumpPatch(root: IReleaseJsonObject, target: IFindingTarget): boolean {
+  private readBumpPatch(root: IJsonObject, target: IFindingTarget): boolean {
     const value = this.requireBoolean(root, 'bump-patch-for-minor-pre-major', target.file);
     if (value) {
-      this.refuse(target, 'bump-patch-for-minor-pre-major', "only 'false' is observed at a pin");
+      this.refuse(target, ['bump-patch-for-minor-pre-major'], "only 'false' is observed at a pin");
     }
     return false;
   }
 
-  private readReleaseType(root: IReleaseJsonObject, target: IFindingTarget): string {
+  private readReleaseType(root: IJsonObject, target: IFindingTarget): string {
     const value = this.requireString(root, 'release-type', target.file);
     if (!supportedReleaseTypes.includes(value)) {
       this.refuse(
         target,
-        'release-type',
+        ['release-type'],
         `only ${supportedReleaseTypes.map((type) => `'${type}'`).join(', ')} are observed`,
       );
     }
@@ -161,18 +161,24 @@ export class ReleaseConfigService {
   }
 
   private readChangelogSections(
-    root: IReleaseJsonObject,
+    root: IJsonObject,
     target: IFindingTarget,
   ): readonly IChangelogSection[] {
     return this.requireArray(root, 'changelog-sections', target.file).map((entry, index) => {
-      const path = `changelog-sections[${index}]`;
-      if (!this.json.isObject(entry)) {
-        throw new ReleaseFileInvalidException(target.file, `'${path}' is not an object`);
+      const path: ReleaseJsonPath = ['changelog-sections', index];
+      if (!isJsonObject(entry)) {
+        throw new ReleaseFileInvalidException(
+          target.file,
+          `'${this.json.formatPath(path)}' is not an object`,
+        );
       }
-      this.refuseUnknownKeys(entry, changelogSectionKeys, `${path}.`, target);
+      this.refuseUnknownKeys(entry, changelogSectionKeys, path, target);
       const hidden = entry.hidden;
       if (hidden !== undefined && typeof hidden !== 'boolean') {
-        throw new ReleaseFileInvalidException(target.file, `'${path}.hidden' is not a boolean`);
+        throw new ReleaseFileInvalidException(
+          target.file,
+          `'${this.json.formatPath([...path, 'hidden'])}' is not a boolean`,
+        );
       }
       return {
         type: this.requireString(entry, 'type', target.file, path),
@@ -182,13 +188,10 @@ export class ReleaseConfigService {
     });
   }
 
-  private readExtraFiles(
-    root: IReleaseJsonObject,
-    target: IFindingTarget,
-  ): readonly ReleaseExtraFile[] {
+  private readExtraFiles(root: IJsonObject, target: IFindingTarget): readonly ReleaseExtraFile[] {
     const kept: ReleaseExtraFile[] = [];
     this.requireArray(root, 'extra-files', target.file).forEach((entry, index) => {
-      const path = `extra-files[${index}]`;
+      const path: ReleaseJsonPath = ['extra-files', index];
       const extraFile =
         typeof entry === 'string'
           ? this.readStringEntry(entry, path, target)
@@ -200,7 +203,11 @@ export class ReleaseConfigService {
     return kept;
   }
 
-  private readStringEntry(entry: string, path: string, target: IFindingTarget): string | null {
+  private readStringEntry(
+    entry: string,
+    path: ReleaseJsonPath,
+    target: IFindingTarget,
+  ): string | null {
     if (structuredExtraFileExtensions.some((extension) => entry.endsWith(extension))) {
       this.refuse(
         target,
@@ -213,23 +220,23 @@ export class ReleaseConfigService {
   }
 
   private readJsonEntry(
-    entry: ReleaseJsonValue,
-    path: string,
+    entry: JsonValue,
+    path: ReleaseJsonPath,
     target: IFindingTarget,
   ): ReleaseExtraFile | null {
-    if (!this.json.isObject(entry)) {
+    if (!isJsonObject(entry)) {
       throw new ReleaseFileInvalidException(
         target.file,
-        `'${path}' is neither a string nor an object`,
+        `'${this.json.formatPath(path)}' is neither a string nor an object`,
       );
     }
-    const hasUnknownKeys = this.refuseUnknownKeys(entry, jsonExtraFileKeys, `${path}.`, target);
+    const hasUnknownKeys = this.refuseUnknownKeys(entry, jsonExtraFileKeys, path, target);
     const isJson = entry.type === jsonExtraFileType;
     const isVersionPath = entry.jsonpath === versionJsonPath;
     if (!isJson) {
-      this.refuse(target, `${path}.type`, `only '${jsonExtraFileType}' is observed`);
+      this.refuse(target, [...path, 'type'], `only '${jsonExtraFileType}' is observed`);
     } else if (!isVersionPath) {
-      this.refuse(target, `${path}.jsonpath`, `only '${versionJsonPath}' is observed`);
+      this.refuse(target, [...path, 'jsonpath'], `only '${versionJsonPath}' is observed`);
     }
     if (hasUnknownKeys || !isJson || !isVersionPath) {
       return null;
@@ -243,46 +250,49 @@ export class ReleaseConfigService {
 
   /** Refuses each key of `entry` not in `allowed`; reports whether there was one. */
   private refuseUnknownKeys(
-    entry: IReleaseJsonObject,
+    entry: IJsonObject,
     allowed: readonly string[],
-    prefix: string,
+    parent: ReleaseJsonPath,
     target: IFindingTarget,
   ): boolean {
     const unknownKeys = Object.keys(entry).filter((key) => !allowed.includes(key));
     for (const key of unknownKeys) {
-      this.refuse(target, `${prefix}${key}`, 'stainlex does not implement it');
+      this.refuse(target, [...parent, key], 'stainlex does not implement it');
     }
     return unknownKeys.length > 0;
   }
 
-  private refuse(target: IFindingTarget, field: string, reason: string): void {
+  /** Raises `Release/UnsupportedOption` for the key (or element) at `path`, located in the file. */
+  private refuse(target: IFindingTarget, path: ReleaseJsonPath, reason: string): void {
+    const keyPath = this.json.formatPath(path);
+    const { line, column } = this.json.locate(target.text, path);
     target.collector.add({
       code: 'Release/UnsupportedOption',
       severity: DiagnosticSeverity.error,
-      message: `'${field}' in ${target.file} is not supported: ${reason}.`,
-      location: { spec: null, config: null, surface: null },
+      message: `'${keyPath}' in ${target.file} is not supported: ${reason}.`,
+      location: { spec: null, config: { file: target.file, line, column, keyPath }, surface: null },
       target: null,
-      fix: `Remove '${field}' from ${target.file}, or change it to a value stainlex implements.`,
+      fix: `Remove '${keyPath}' from ${target.file}, or change it to a value stainlex implements.`,
     });
   }
 
   private requireString(
-    object: IReleaseJsonObject,
+    object: IJsonObject,
     key: string,
     file: string,
-    parent?: string,
+    parent: ReleaseJsonPath = [],
   ): string {
     const value = object[key];
     if (typeof value !== 'string') {
       throw new ReleaseFileInvalidException(
         file,
-        `'${parent === undefined ? key : `${parent}.${key}`}' is missing or not a string`,
+        `'${this.json.formatPath([...parent, key])}' is missing or not a string`,
       );
     }
     return value;
   }
 
-  private requireBoolean(object: IReleaseJsonObject, key: string, file: string): boolean {
+  private requireBoolean(object: IJsonObject, key: string, file: string): boolean {
     const value = object[key];
     if (typeof value !== 'boolean') {
       throw new ReleaseFileInvalidException(file, `'${key}' is missing or not a boolean`);
@@ -290,13 +300,9 @@ export class ReleaseConfigService {
     return value;
   }
 
-  private requireArray(
-    object: IReleaseJsonObject,
-    key: string,
-    file: string,
-  ): readonly ReleaseJsonValue[] {
+  private requireArray(object: IJsonObject, key: string, file: string): readonly JsonValue[] {
     const value = object[key];
-    if (!this.json.isArray(value)) {
+    if (!isJsonArray(value)) {
       throw new ReleaseFileInvalidException(file, `'${key}' is missing or not an array`);
     }
     return value;

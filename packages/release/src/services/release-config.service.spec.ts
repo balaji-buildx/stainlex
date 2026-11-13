@@ -142,12 +142,29 @@ describe('ReleaseConfigService', () => {
       severity: DiagnosticSeverity.error,
     });
     expect(diagnostics[0]?.message).toContain("'reviewers'");
+    expect(diagnostics[0]?.location.config).toMatchObject({ file, keyPath: 'reviewers' });
   });
 
   it.each(refusals)('refuses $name', ({ change, field }) => {
     service.read(changedKnockConfig(change), file, collector);
 
     expect(collector.list().map((diagnostic) => diagnostic.message.split("'")[1])).toEqual([field]);
+  });
+
+  it('locates a nested refusal at its key, one-based', () => {
+    const edited = changedKnockConfig({
+      'extra-files': [{ type: 'toml', path: 'a', jsonpath: '$.version' }],
+    });
+    const lines = edited.split('\n');
+    const index = lines.findIndex((candidate) => candidate.includes('"toml"'));
+    service.read(edited, file, collector);
+
+    expect(collector.list()[0]?.location.config).toEqual({
+      file,
+      line: index + 1,
+      column: (lines[index] ?? '').indexOf('"type"') + 1,
+      keyPath: 'extra-files[0].type',
+    });
   });
 
   it('leaves a refused entry out, so a write never carries it on', () => {

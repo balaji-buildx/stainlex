@@ -96,6 +96,7 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Repo/CustomCodeChanged', allowedSeverities: [DiagnosticSeverity.fatal], owner: 'F37' },
   { code: 'Repo/PushRejected', allowedSeverities: [DiagnosticSeverity.error], owner: 'F37' },
   { code: 'Release/UnsupportedOption', allowedSeverities: [DiagnosticSeverity.error], owner: 'F38' },
+  { code: 'Release/ExtraFileNotUpdated', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F38' },
   { code: 'Release/TitleVersionInvalid', allowedSeverities: [DiagnosticSeverity.error], owner: 'F38' },
   { code: 'Publish/OidcRequiresUv', allowedSeverities: [DiagnosticSeverity.error], owner: 'F39' },
   { code: 'Action/ForkPreviewReadOnly', allowedSeverities: [DiagnosticSeverity.note], owner: 'F40' },
