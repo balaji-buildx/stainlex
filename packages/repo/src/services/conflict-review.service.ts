@@ -11,6 +11,7 @@ import {
   generatedCommitTrailerKey,
   productionRemote,
 } from '../constants/generated-commit.constant.js';
+import { ConflictReviewMismatchReason } from '../enums/conflict-review-mismatch-reason.enum.js';
 import { ConflictReviewMismatchException } from '../exceptions/conflict-review-mismatch.exception.js';
 import { ConflictReviewNotResumableException } from '../exceptions/conflict-review-not-resumable.exception.js';
 import type { IBranchTip } from '../interfaces/i-branch-tip.js';
@@ -95,7 +96,12 @@ export class ConflictReviewService {
       return null;
     }
     if (otherOpeningMerge !== undefined && otherOpeningMerge !== openingMerge) {
-      throw new ConflictReviewMismatchException(repositoryPath, openingMerge, otherOpeningMerge);
+      throw new ConflictReviewMismatchException(
+        repositoryPath,
+        openingMerge,
+        otherOpeningMerge,
+        ConflictReviewMismatchReason.differentReviews,
+      );
     }
     const trailers = await this.git.history.readTrailers(repositoryPath, openingMerge);
     const valuesOf = (key: string): string[] =>
@@ -259,6 +265,42 @@ export class ConflictReviewService {
   }
 
   /**
+   * Raises `Repo/IntegratedBranchHeldBack` when a paused `--push` run leaves commits of the
+   * integrated branch unpushed: while a review is open, only the build that closes it pushes the
+   * integrated branch, after the custom-code check passed in that run (ON-51, ON-52).
+   *
+   * @param chain - the clone, its target and its integrated branch.
+   * @param collector - receives the Note, when the local tip is not the one `origin`'s
+   *   remote-tracking ref shows.
+   */
+  async reportHeldBack(
+    chain: IIntegrationChainRequest,
+    collector: DiagnosticCollector,
+  ): Promise<void> {
+    const { repositoryPath, integratedBranch } = chain;
+    const [tip, remoteTip] = await Promise.all(
+      [
+        `refs/heads/${integratedBranch}`,
+        `refs/remotes/${productionRemote}/${integratedBranch}`,
+      ].map((ref) => this.branches.findTip(repositoryPath, ref)),
+    );
+    if (tip === remoteTip) {
+      return;
+    }
+    collector.add({
+      code: 'Repo/IntegratedBranchHeldBack',
+      severity: DiagnosticSeverity.note,
+      message:
+        `'${integratedBranch}' holds commits '${productionRemote}' lacks, and this build did not ` +
+        'push them: while the conflict review is open, the integrated branch is pushed only by ' +
+        'the build that closes the review, after its custom-code check passes.',
+      location: { spec: null, config: null, surface: null },
+      target: chain.target,
+      fix: this.describeResumeStep(),
+    });
+  }
+
+  /**
    * Finds each conflict branch under a ref prefix.
    *
    * @param repositoryPath - the clone's working directory.
@@ -298,7 +340,12 @@ export class ConflictReviewService {
     if (await this.branches.isAncestor(repositoryPath, tip, otherTip)) {
       return otherTip;
     }
-    throw new ConflictReviewMismatchException(repositoryPath, tip, otherTip, true);
+    throw new ConflictReviewMismatchException(
+      repositoryPath,
+      tip,
+      otherTip,
+      ConflictReviewMismatchReason.divergedTips,
+    );
   }
 
   /**

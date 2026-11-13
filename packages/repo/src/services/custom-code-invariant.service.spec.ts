@@ -111,6 +111,7 @@ function request(
     generatedResetTarget: previousGenerated,
     releaseManagedPaths: [],
     resolvedPaths: [],
+    isClosingReview: false,
     ...overrides,
   };
 }

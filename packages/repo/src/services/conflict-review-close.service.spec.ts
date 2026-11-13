@@ -221,7 +221,7 @@ describe('ConflictReviewCloseService, only a checked resolution is pushed or clo
 
     await service.integrate(chainRequest(), collector);
 
-    expect(listCodes()).toEqual(['Repo/IntegrationPaused']);
+    expect(listCodes()).toEqual(['Repo/IntegratedBranchHeldBack', 'Repo/IntegrationPaused']);
     expect(git(remotePath, ['rev-parse', 'next'])).toBe(recordedTip);
 
     git(forge, ['push', '--quiet', 'origin', '--delete', 'generated--merge-conflict']);
@@ -347,5 +347,63 @@ describe('ConflictReviewCloseService, only a checked resolution is pushed or clo
 
     expect(listCodes()).toEqual([]);
     expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(human);
+  });
+});
+
+describe('ConflictReviewCloseService, while a review is open only its close pushes next (ON-52)', () => {
+  it('never pushes a second, unchecked resolution from a pause, so a fresh clone still checks it', async () => {
+    await build([apiFile('v1', 'v0')], 'build 1');
+    const originNext = git(remotePath, ['rev-parse', 'next']);
+    const firstResolution = mergeReviewOnForge([apiFile('v1 custom', 'v0')]);
+    await service.integrate(chainRequest({ isPushing: false }), collector);
+    expect(git(repositoryPath, ['rev-parse', 'refs/stainlex/review-baseline'])).toBe(
+      firstResolution,
+    );
+    const forge = join(scratchDirectory, 'human');
+    const followUp = commitFiles(forge, [[customFile[0], '']], 'a follow-up empties custom code');
+    git(forge, ['push', '--quiet', 'origin', 'integrated--merge-conflict']);
+    git(repositoryPath, ['fetch', '--quiet', 'origin']);
+    await interruptResume();
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(followUp);
+    git(forge, ['checkout', '--quiet', 'generated--merge-conflict']);
+    commitFiles(forge, [['x.txt', 'x\n']], 'pushed onto the head');
+    git(forge, ['push', '--quiet', 'origin', 'generated--merge-conflict']);
+    resetCollector();
+
+    await service.integrate(chainRequest(), collector);
+
+    expect(listCodes()).toEqual(['Repo/IntegratedBranchHeldBack', 'Repo/IntegrationPaused']);
+    expect(collector.list()[0]?.message).toContain("'next' holds commits 'origin' lacks");
+    expect(git(remotePath, ['rev-parse', 'next'])).toBe(originNext);
+
+    git(forge, ['push', '--quiet', 'origin', '--delete', 'generated--merge-conflict']);
+    const fresh = cloneRemote('fresh');
+    git(fresh, ['checkout', '--quiet', '--detach']);
+    git(fresh, ['branch', 'generated', 'origin/generated']);
+    git(fresh, ['branch', 'next', 'origin/next']);
+    resetCollector();
+    await service.integrate(chainRequest({ repositoryPath: fresh }), collector);
+
+    expect(listCodes()).toEqual(['Repo/CustomCodeChanged']);
+    expect(collector.list()[0]?.message).toContain("move any other change onto 'next'");
+    expect(collector.list()[0]?.fix).toContain('git fetch --prune origin');
+    expect(git(remotePath, ['rev-parse', 'next'])).toBe(originNext);
+    expect(git(remotePath, ['show', 'next:src/lib/custom.ts'])).not.toBe('');
+    expect(listRemoteBranches()).toContain('integrated--merge-conflict');
+  });
+
+  it('pushes generated and the review branches from a pause, and says nothing when next has nothing unpushed', async () => {
+    await build([apiFile('v1', 'v0')], 'build 1');
+    const second = commitOn('generated', [apiFile('v1', 'v2')], 'build 2');
+    resetCollector();
+
+    await service.integrate(chainRequest({ committedGenerated: second }), collector);
+
+    expect(listCodes()).toEqual(['Repo/IntegrationPaused']);
+    expect(git(remotePath, ['rev-parse', 'generated'])).toBe(second);
+    const pushes = runner.requests.filter(({ args }) => args.includes('push'));
+    expect(pushes.at(-1)?.args.some((argument) => argument.includes('refs/heads/next'))).toBe(
+      false,
+    );
   });
 });

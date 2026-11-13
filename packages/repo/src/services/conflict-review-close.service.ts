@@ -26,9 +26,9 @@ import type { GitRepositoryService } from './git-repository.service.js';
  *   names the integrated tip from just before the fast-forward; once the invariant held it names
  *   the resolution itself, which marks the resolution as checked.
  * - With no record for the review (a fresh clone), a resolution also counts as checked when
- *   `origin`'s integrated branch contains it: a build pushes the integrated branch only when every
- *   resolution in it has passed the invariant, a pause included (ON-48). A recorded baseline
- *   always wins over that signal.
+ *   `origin`'s integrated branch contains it: while a review is open, only the build that closes
+ *   it pushes the integrated branch, after the invariant passed, and a pause never pushes it
+ *   (ON-52). A recorded baseline always wins over that signal.
  * - {@link reviewPicksRef} names the newest pick made on top of an unchecked resolution, so a
  *   rerun tells the build's own commits from anyone else's by commit, not by trailer (ON-48).
  * - A review is closed only under `--push`, `origin` first and the clone after, so the clone never
@@ -122,30 +122,6 @@ export class ConflictReviewCloseService {
     await this.branches.updateBranches(repositoryPath, [
       { branch: reviewPicksRef, expectedTip: picked, target: pick },
     ]);
-  }
-
-  /**
-   * Tells whether every resolution the integrated branch contains has passed the invariant, so
-   * the branch may be pushed while the review is open (ON-48).
-   *
-   * @param chain - the clone and its integrated branch.
-   * @param review - the open review.
-   * @returns `true` when the integrated branch does not contain the review's opening merge (no
-   *   resolution was fast-forwarded in), or {@link reviewBaselineRef} names a resolution of this
-   *   review (the marker a held check leaves); `false` otherwise, and the branch stays local.
-   */
-  async holdsOnlyCheckedResolutions(
-    chain: IIntegrationChainRequest,
-    review: IConflictReviewState,
-  ): Promise<boolean> {
-    const { repositoryPath, integratedBranch } = chain;
-    const { openingMerge } = review;
-    const integratedRef = `refs/heads/${integratedBranch}`;
-    if (!(await this.branches.isAncestor(repositoryPath, openingMerge, integratedRef))) {
-      return true;
-    }
-    const recorded = await this.branches.findTip(repositoryPath, reviewBaselineRef);
-    return recorded !== null && this.branches.isAncestor(repositoryPath, openingMerge, recorded);
   }
 
   /**
@@ -299,8 +275,8 @@ export class ConflictReviewCloseService {
 
   /**
    * Tells whether `origin`'s integrated branch, as its remote-tracking ref shows it, contains the
-   * resolution. A stale ref only lags, and a build never pushes an unchecked resolution, a pause
-   * included (ON-48); so `true` means a build checked it, or someone pushed it there by hand.
+   * resolution. A stale ref only lags, and while a review is open only its close pushes the
+   * integrated branch (ON-52); so `true` means a build checked it, or someone pushed it by hand.
    *
    * @param chain - the clone and its integrated branch.
    * @param mergedTip - the resolution.

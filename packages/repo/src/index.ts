@@ -2,6 +2,7 @@ export {
   generatedConflictBranch,
   integratedConflictBranch,
 } from './constants/conflict-review.constant.js';
+export { ConflictReviewMismatchReason } from './enums/conflict-review-mismatch-reason.enum.js';
 export { generatedBranch, productionRemote } from './constants/generated-commit.constant.js';
 export { ConflictReviewMismatchException } from './exceptions/conflict-review-mismatch.exception.js';
 export { ConflictReviewNotResumableException } from './exceptions/conflict-review-not-resumable.exception.js';

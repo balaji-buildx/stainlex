@@ -181,15 +181,14 @@ export class IntegrationChainService {
   }
 
   /**
-   * Leaves the build on `generated` while the review is open. Under `--push` it pushes `generated`,
-   * the integrated branch (picks an earlier run without `--push` left local), and the review
-   * branches that exist only locally, so the forge has the review to merge (F37 merge chain, step 4);
-   * all fast-forward only. The integrated branch stays local while it holds a resolution that has
-   * not passed the invariant (ON-48).
+   * Leaves the build on `generated` while the review is open. Under `--push` it pushes `generated`
+   * and the review branches that exist only locally, so the forge has the review to merge (F37
+   * merge chain, step 4); all fast-forward only. It never pushes the integrated branch: while a
+   * review is open, only the close does, after the invariant passed (ON-52).
    *
    * @param request - the clone and the flags.
    * @param review - the open review, with where its branches exist.
-   * @param collector - receives `Repo/IntegrationPaused`.
+   * @param collector - receives `Repo/IntegrationPaused` and `Repo/IntegratedBranchHeldBack`.
    * @throws ConflictReviewNotResumableException under `--resume`.
    */
   private async pause(
@@ -210,13 +209,11 @@ export class IntegrationChainService {
         repositoryPath,
         review,
       );
-      const { closing } = this.parts.conflictReview;
-      const isIntegratedChecked = await closing.holdsOnlyCheckedResolutions(request, review);
       await this.parts.git.pushFastForward(repositoryPath, productionRemote, [
         generatedBranch,
-        ...(isIntegratedChecked ? [request.integratedBranch] : []),
         ...unpublished,
       ]);
+      await this.parts.conflictReview.reportHeldBack(request, collector);
     }
   }
 
@@ -345,12 +342,11 @@ export class IntegrationChainService {
   ): Promise<boolean> {
     const { repositoryPath, integratedBranch, committedGenerated } = request;
     const { git, branches } = this.parts;
-    const { isClosingReview, ...baseline } = before;
     const integratedTip = await git.resolveRevision(
       repositoryPath,
       `refs/heads/${integratedBranch}`,
     );
-    if (!isClosingReview && integratedTip === baseline.previousIntegrated) {
+    if (!before.isClosingReview && integratedTip === before.previousIntegrated) {
       return true;
     }
     const generatedTip = await git.resolveRevision(repositoryPath, `refs/heads/${generatedBranch}`);
@@ -360,7 +356,7 @@ export class IntegrationChainService {
         : await branches.findTip(repositoryPath, `${committedGenerated}^`);
     const outcome = await this.parts.invariant.check(
       {
-        ...baseline,
+        ...before,
         repositoryPath,
         generatedBranch,
         integratedBranch,

@@ -1,6 +1,11 @@
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 
+import {
+  generatedConflictBranch,
+  integratedConflictBranch,
+} from '../constants/conflict-review.constant.js';
 import { releaseManagedPaths } from '../constants/custom-code-invariant.constant.js';
+import { productionRemote } from '../constants/generated-commit.constant.js';
 import type { ICustomCodeInvariantOutcome } from '../interfaces/i-custom-code-invariant-outcome.js';
 import type { ICustomCodeInvariantRequest } from '../interfaces/i-custom-code-invariant-request.js';
 import type { ICustomCodeVerdict } from '../interfaces/i-custom-code-verdict.js';
@@ -194,7 +199,9 @@ export class CustomCodeInvariantService {
    * Raises the Fatal that custom code was lost, naming the paths.
    *
    * @param collector - receives the diagnostic.
-   * @param request - names the branches that are reset.
+   * @param request - names the branches that are reset, and whether a conflict review is being
+   *   resumed: the message and the fix then say that a review resolves conflicts only, and how
+   *   to go on (ON-51).
    * @param changedPaths - the paths where custom code was lost or changed.
    */
   private raiseChanged(
@@ -202,16 +209,26 @@ export class CustomCodeInvariantService {
     request: ICustomCodeInvariantRequest,
     changedPaths: readonly string[],
   ): void {
+    const { generatedBranch, integratedBranch, isClosingReview } = request;
+    const reviewRule = isClosingReview
+      ? ` A conflict review resolves conflicts only: move any other change onto '${integratedBranch}'.`
+      : '';
     collector.add({
       code: 'Repo/CustomCodeChanged',
       severity: DiagnosticSeverity.fatal,
       message:
         `The integration changed custom code in ${changedPaths.join(', ')}; the local ` +
-        `'${request.generatedBranch}' and '${request.integratedBranch}' branches are reset to ` +
-        'their previous commits and nothing is pushed.',
+        `'${generatedBranch}' and '${integratedBranch}' branches are reset to ` +
+        `their previous commits and nothing is pushed.${reviewRule}`,
       location: { spec: null, config: null, surface: null },
       target: null,
-      fix: null,
+      fix: isClosingReview
+        ? `Take the change to those paths out of '${integratedConflictBranch}' and commit it on ` +
+          `'${integratedBranch}' instead. Or, if the resolution is right as it stands, delete ` +
+          `'${integratedConflictBranch}' and '${generatedConflictBranch}' (in this clone and on ` +
+          `'${productionRemote}'), run 'git fetch --prune ${productionRemote}', and build again: ` +
+          'that accepts the resolution without this check.'
+        : null,
     });
   }
 }

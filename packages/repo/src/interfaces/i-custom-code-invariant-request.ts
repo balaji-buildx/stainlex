@@ -26,4 +26,9 @@ export interface ICustomCodeInvariantRequest {
    * a hunk of `diff(G_prev, G_new)` is exempt (ON-40); every other custom hunk is still checked.
    */
   readonly resolvedPaths: readonly string[];
+  /**
+   * Whether the integration resumes from a merged conflict review. A Fatal then says what a
+   * review may hold, and names the way out (ON-51).
+   */
+  readonly isClosingReview: boolean;
 }

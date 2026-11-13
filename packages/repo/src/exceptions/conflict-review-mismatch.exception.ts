@@ -1,5 +1,7 @@
 import { DomainException } from '@stainlex/diagnostics';
 
+import { ConflictReviewMismatchReason } from '../enums/conflict-review-mismatch-reason.enum.js';
+
 /**
  * Raised when the clone's own conflict review branch and `origin`'s cannot be used together (ON-44,
  * ON-48): they lead back to different opening merges, so they are two different reviews; or they
@@ -21,16 +23,17 @@ export class ConflictReviewMismatchException extends DomainException {
    * @param localCommit - the local review branch's opening merge, or its tip when the two branches
    *   are one review.
    * @param remoteCommit - the same for `origin`'s review branch.
-   * @param isSameReview - whether both lead back to one opening merge and their tips diverged.
+   * @param reason - whether they are different reviews, or one review whose tips diverged; it
+   *   selects the message and its remedy.
    */
   constructor(
     readonly repositoryPath: string,
     readonly localCommit: string,
     readonly remoteCommit: string,
-    readonly isSameReview = false,
+    readonly reason: ConflictReviewMismatchReason,
   ) {
     super(
-      isSameReview
+      reason === ConflictReviewMismatchReason.divergedTips
         ? `The local 'integrated--merge-conflict' in ${repositoryPath} is at ${localCommit} and ` +
             `origin's is at ${remoteCommit}: both resolve the same review, but neither contains ` +
             "the other. Merge 'origin/integrated--merge-conflict' into the local branch, push " +
