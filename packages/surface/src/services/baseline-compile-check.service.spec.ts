@@ -29,6 +29,7 @@ import {
 import { BaselineCompileCheckService } from './baseline-compile-check.service.js';
 import { parseGoCheckFailures } from './parse-go-check-failures.js';
 import { TypeScriptSurfaceReader } from './typescript.surface-reader.js';
+import { goColdBuildTimeoutMs } from '../../../../test/support/go-build-limit.mjs';
 
 const limits = { timeoutMs: 120_000, outputLimitChars: 100_000 };
 
@@ -347,40 +348,44 @@ describe('BaselineCompileCheckService', () => {
     expect(listScratchDirectories()).toEqual(before);
   });
 
-  it('runs go vet and a no-match go test over a baseline test whose method was renamed', async () => {
-    requireGo();
-    const goFiles = (method: string): Record<string, string> => ({
-      'go.mod': 'module example.com/sdk\n\ngo 1.22\n',
-      'client.go': `package sdk\n\ntype Messages struct{}\n\nfunc (m *Messages) ${method}(text string) string { return text }\n\ntype Client struct{ Messages *Messages }\n`,
-    });
-    const goTest =
-      'package sdk\n\nimport "testing"\n\nfunc TestMessages(t *testing.T) {\n\tclient := Client{Messages: &Messages{}}\n\t_ = client.Messages.Make("hi")\n}\n';
-    const directories = setUpCase(
-      { ...goFiles('Make'), 'client_test.go': goTest },
-      goFiles('Send'),
-    );
-    const { service, collector } = createService();
+  it(
+    'runs go vet and a no-match go test over a baseline test whose method was renamed',
+    async () => {
+      requireGo();
+      const goFiles = (method: string): Record<string, string> => ({
+        'go.mod': 'module example.com/sdk\n\ngo 1.22\n',
+        'client.go': `package sdk\n\ntype Messages struct{}\n\nfunc (m *Messages) ${method}(text string) string { return text }\n\ntype Client struct{ Messages *Messages }\n`,
+      });
+      const goTest =
+        'package sdk\n\nimport "testing"\n\nfunc TestMessages(t *testing.T) {\n\tclient := Client{Messages: &Messages{}}\n\t_ = client.Messages.Make("hi")\n}\n';
+      const directories = setUpCase(
+        { ...goFiles('Make'), 'client_test.go': goTest },
+        goFiles('Send'),
+      );
+      const { service, collector } = createService();
 
-    const outcome = await service.check(
-      {
-        ...directories,
-        target: 'go',
-        reader: goReader,
-        releaseBranch: 'main',
-        buildConfigFiles: null,
-        checkCommands: goBaselineCheckCommands,
-      },
-      collector,
-    );
+      const outcome = await service.check(
+        {
+          ...directories,
+          target: 'go',
+          reader: goReader,
+          releaseBranch: 'main',
+          buildConfigFiles: null,
+          checkCommands: goBaselineCheckCommands,
+        },
+        collector,
+      );
 
-    expect(outcome.failures).toEqual([
-      {
-        testFile: 'client_test.go',
-        symbol: 'Make',
-        message: 'client.Messages.Make undefined (type *Messages has no field or method Make)',
-      },
-    ]);
-  }, 120_000);
+      expect(outcome.failures).toEqual([
+        {
+          testFile: 'client_test.go',
+          symbol: 'Make',
+          message: 'client.Messages.Make undefined (type *Messages has no field or method Make)',
+        },
+      ]);
+    },
+    goColdBuildTimeoutMs,
+  );
 
   it('checks the tests of a plain directory, with no repository, and reports no baseline revision', async () => {
     const directories = setUpCase(null, typeScriptFiles('send'));

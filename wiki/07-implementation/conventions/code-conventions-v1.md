@@ -347,3 +347,25 @@ Go walking skeletons end to end. Two gates are added:
   installed (M5 design §3.0.6 seeds them), and the Go 1.22.12 toolchain module is not yet seeded (M5 task 465). Go
   1.27.3 passes. M5 tasks 426 and 465 make the cells green by extending `matrixLegs` and the seeds, not the runner.
 - `.husky/pre-push` is unchanged: it runs `pnpm check`.
+
+### The specs that were timing-sensitive under load (M4 task 327)
+
+This also amends §6 and the 2026-11-06 P-flake amendment, whose rule stands: a timeout from **load** is fixed by
+capping workers, never by raising a limit. Three causes were found and fixed at the source:
+- **A PID file read before it held the PID.** The process-kill specs (core `child-process.service.spec.ts`, the CLI's
+  SIGINT/SIGTERM specs) waited for a child's PID file to exist, then read it. `writeFileSync` creates the file before
+  it writes, so a loaded machine let the spec read `''`, PID `0` (7 of 200 polls on 2026-11-13). The children now
+  write a temporary file and rename it into place. The core spec also fails a child that ended without a PID with
+  how it ended (a spawn error), not as a PID that never came.
+- **A spawn Node throws on.** Node throws, rather than emits, every spawn failure but `EACCES`, `EAGAIN`, `EMFILE`,
+  `ENFILE` and `ENOENT`, and Windows reports a refused `CreateProcess` as `EPERM`. `ChildProcessService.run` then
+  rejected and `launch` threw, against their contracts; both now report it as the outcome's `spawnError`, or as a
+  launch already exited with the reason. Why Windows refuses the spawn under load is not known.
+- **A Go command that compiles is genuinely slow on a cold Go build cache**, not starved: on 2026-11-13, idle, the Go
+  surface reader's first `go run` took 23 s and `go vet` over the client-core SDK 55 s, which load has pushed past
+  the unit project's 90 s. Those specs alone take `goColdBuildTimeoutMs` (300 s, `test/support/go-build-limit.mts`),
+  the Go reader's own cold-cache limit. This is the one kind of spec that may raise its limit, because the work
+  itself, not the load, is slow.
+
+The process-timeout spec's own 3 s limit, which could fire before its child had started, now uses the spec's Node
+start bound (15 s).

@@ -38,12 +38,18 @@ import { ExitCodeService } from './exit-code.service.js';
 /**
  * A child that starts a long-running grandchild, records the grandchild's PID in the file named by
  * its first argument, ignores SIGTERM and runs forever.
+ *
+ * @remarks
+ * Each PID file in this spec is written to a temporary file and renamed into place, so it appears
+ * whole: written in place, it exists (empty) before the PID is in it, and on a loaded machine the spec
+ * could read `''` as PID `0` (M4 task 327).
  */
 const parentOfGrandchildScript = [
   "const { spawn } = require('node:child_process');",
-  "const { writeFileSync } = require('node:fs');",
+  "const { renameSync, writeFileSync } = require('node:fs');",
   "const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
-  'writeFileSync(process.argv[1], String(grandchild.pid));',
+  "writeFileSync(process.argv[1] + '.tmp', String(grandchild.pid));",
+  "renameSync(process.argv[1] + '.tmp', process.argv[1]);",
   "process.on('SIGTERM', () => {});",
   'setInterval(() => {}, 1000);',
 ].join('\n');
@@ -53,7 +59,8 @@ const parentOfGrandchildScript = [
  * argument, ignores SIGTERM and runs until it is killed.
  */
 const mockServerStandInScript = [
-  "require('node:fs').writeFileSync(process.argv[1], String(process.pid));",
+  "require('node:fs').writeFileSync(process.argv[1] + '.tmp', String(process.pid));",
+  "require('node:fs').renameSync(process.argv[1] + '.tmp', process.argv[1]);",
   "process.on('SIGTERM', () => {});",
   'setInterval(() => {}, 1000);',
 ].join('\n');
@@ -61,7 +68,9 @@ const mockServerStandInScript = [
 const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-cli-'));
 
 afterAll(() => {
-  rmSync(temporaryRoot, { recursive: true, force: true });
+  // A killed child tree can hold its working directory on Windows (EPERM, EBUSY) for a while after it
+  // is reported gone when the machine is loaded: retry for up to about 6 s, as the core process spec does.
+  rmSync(temporaryRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 /**

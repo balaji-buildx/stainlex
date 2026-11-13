@@ -16,6 +16,7 @@ import { EnvService, ToolchainService } from '../../../../core/src/index.js';
 import { listUnformattedGoFiles } from '../../../../../test/support/gofmt-check.mjs';
 import { planGoSeed, requireGoModuleCache } from '../../../../../tools/seed-go-modules.mjs';
 import { createGoModule } from '../go.module.js';
+import { goColdBuildTimeoutMs } from '../../../../../test/support/go-build-limit.mjs';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const clientCoreDirectory = join(repositoryRoot, 'packages/conformance/fixtures/client-core');
@@ -252,26 +253,34 @@ describe('GoWriter on client-core (M4 task 326)', () => {
     ).toBe(true);
   });
 
-  it('writes gofmt-canonical source that builds and vets offline', () => {
-    requireGoModuleCache(repositoryRoot);
-    const directory = join(root, 'client-core');
-    writeTree(directory, files);
+  it(
+    'writes gofmt-canonical source that builds and vets offline',
+    { timeout: goColdBuildTimeoutMs },
+    () => {
+      requireGoModuleCache(repositoryRoot);
+      const directory = join(root, 'client-core');
+      writeTree(directory, files);
 
-    expect(listUnformattedGoFiles(toolchain, directory)).toEqual([]);
-    expect(() => runGoOffline(directory, ['vet', './...'])).not.toThrow();
-  });
+      expect(listUnformattedGoFiles(toolchain, directory)).toEqual([]);
+      expect(() => runGoOffline(directory, ['vet', './...'])).not.toThrow();
+    },
+  );
 
-  it('aligns fields and options of very different name lengths as gofmt does', async () => {
-    requireGoModuleCache(repositoryRoot);
-    const alignmentModel = await buildInlineModel(root, alignmentSpec, alignmentConfig);
-    const alignmentFiles = await goWriter.write(alignmentModel, context);
-    const directory = join(root, 'alignment');
-    writeTree(directory, alignmentFiles);
+  it(
+    'aligns fields and options of very different name lengths as gofmt does',
+    { timeout: goColdBuildTimeoutMs },
+    async () => {
+      requireGoModuleCache(repositoryRoot);
+      const alignmentModel = await buildInlineModel(root, alignmentSpec, alignmentConfig);
+      const alignmentFiles = await goWriter.write(alignmentModel, context);
+      const directory = join(root, 'alignment');
+      writeTree(directory, alignmentFiles);
 
-    expect(goWriter.inspect(alignmentModel).shapes).toEqual([]);
-    expect(listUnformattedGoFiles(toolchain, directory)).toEqual([]);
-    expect(() => runGoOffline(directory, ['vet', './...'])).not.toThrow();
-  });
+      expect(goWriter.inspect(alignmentModel).shapes).toEqual([]);
+      expect(listUnformattedGoFiles(toolchain, directory)).toEqual([]);
+      expect(() => runGoOffline(directory, ['vet', './...'])).not.toThrow();
+    },
+  );
 
   it('refuses what the skeleton does not write, naming each shape', async () => {
     const refusedConfig = alignmentConfig

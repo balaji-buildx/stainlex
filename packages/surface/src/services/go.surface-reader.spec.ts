@@ -15,6 +15,7 @@ import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
 import { GoSurfaceReader } from './go.surface-reader.js';
 import { RecordingProcessRunner } from './recording-process-runner.spec-support.js';
 import { compareOrdinal } from './surface-type-text.js';
+import { goColdBuildTimeoutMs } from '../../../../test/support/go-build-limit.mjs';
 
 const repositoryRoot = join(import.meta.dirname, '..', '..', '..', '..');
 const fixtures = join(repositoryRoot, 'test', 'fixtures', 'surface', 'go');
@@ -95,7 +96,7 @@ function symbolAt(surface: IPublicSurface, path: string): ISurfaceSymbol | undef
   return surface.symbols.find((symbol) => symbol.path === path);
 }
 
-describe('GoSurfaceReader on the pinned reference SDKs', () => {
+describe('GoSurfaceReader on the pinned reference SDKs', { timeout: goColdBuildTimeoutMs }, () => {
   it.each([knockSdk, hypemanSdk])(
     'the canonical JSON matches the committed golden for $golden',
     async (sdk) => {
@@ -139,7 +140,7 @@ describe('GoSurfaceReader on the pinned reference SDKs', () => {
   });
 });
 
-describe('GoSurfaceReader on the fixture SDKs', () => {
+describe('GoSurfaceReader on the fixture SDKs', { timeout: goColdBuildTimeoutMs }, () => {
   it('lists symbols in ordinal order, runs `go run` offline and given the SDK directory', async () => {
     const surface = await readFixture('shapes');
     const paths = surface.symbols.map((symbol) => symbol.path);
