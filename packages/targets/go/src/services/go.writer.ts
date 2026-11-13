@@ -19,19 +19,20 @@ import type { IGoWriterParts } from '../interfaces/i-go-writer-parts.js';
 
 /**
  * The Go target writer (F23, M4 task 326): the walking skeleton. The v1 surface is selected by
- * default (M5b task 444) and refused as a shape until its services and client land (task 455); its
- * types and params are written (task 454).
+ * default (M5b task 444) and written: its types and params (task 454), its services and client
+ * (task 455).
  *
  * @remarks
  * - It writes `go.mod`, `internal/version.go`, `aliases.go`, one file per top-level resource, and
  *   the runtime: the fixed runtime of the surface unchanged and the bannered templates filled for
- *   the SDK. On v1 the resource files hold the types and params only, and `shared/union.go` follows
- *   them when a union has a primitive variant.
+ *   the SDK. On v1 each resource file holds its service, its methods, then its types and params,
+ *   and `shared/union.go` follows them when a union has a primitive variant.
  * - Its source is gofmt-canonical as written: no formatter runs (the gofmt check in the specs
  *   proves it, task 322).
  * - `inspect` refuses every shape it does not write (`Unsupported/NotYetWritten`) and warns of every
  *   client behaviour it leaves out (`Unsupported/BehaviourNotWritten`), so nothing is dropped
- *   silently (P1).
+ *   silently (P1). On v1 it also lists `Go/NameNotAllowed` for an enum value no pin names; core
+ *   raises it at Warning, as every `ITargetWarning`, until writer-kit carries a severity.
  * - It has no check commands yet: a build needs no Go toolchain, so a TypeScript build or
  *   conformance run of a config that also enables `go` never needs Go installed. The gofmt and
  *   compile checks are the specs' and the conformance driver's.
@@ -68,7 +69,10 @@ export class GoWriter implements ITargetWriter {
   inspect(model: ISdkModel): ITargetInspection {
     return {
       shapes: this.parts.goShapeFinderService.listShapes(model),
-      warnings: this.parts.goBehaviourWarningService.listWarnings(model),
+      warnings: [
+        ...this.parts.goBehaviourWarningService.listWarnings(model),
+        ...this.parts.goBehaviourWarningService.listNameNotes(model),
+      ],
     };
   }
 

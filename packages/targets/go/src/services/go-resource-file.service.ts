@@ -10,6 +10,7 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 import {
   listBodyFields,
   listPathArguments,
+  listResponseProperties,
   listWrittenMethods,
   requireHttpMethodConstant,
 } from '../constants/go-written-scope.constant.js';
@@ -205,11 +206,10 @@ export class GoResourceFileService {
 
   /** A declared model and its `RawJSON` and `UnmarshalJSON` (H:health.go:43-58@8dd4897). */
   private buildModel(definition: IModelDefinition, context: IGoSdkContext): string {
-    const fields = this.orderFields(definition.properties).map((property) =>
-      this.toResponseField(property, context),
-    );
+    const properties = this.orderFields(listResponseProperties(definition.properties));
+    const fields = properties.map((property) => this.toResponseField(property, context));
     const metadataRows = [
-      ...this.orderFields(definition.properties).map(({ wireName }) => [
+      ...properties.map(({ wireName }) => [
         this.goNamingService.toExportedName(wireName, context.namingContext),
         'respjson.Field',
       ]),

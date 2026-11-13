@@ -59,6 +59,33 @@ formatted items (`[]string` with `format:"uuid"`).
 - The markers follow the SDK model's order, with a union model's params form first, as K and L list it
   (`K shared/union.go:7-8`, `L shared/union.go:16-17`).
 
+## The v1 services and client (task 455)
+
+M5 task 455 writes the v1 services and the v1 client, in O's vintage (the v1 vintage reproduced), which L shares:
+
+| Shape | Evidence |
+|---|---|
+| Service: the doc paragraph, `type XService struct { Options []option.RequestOption }`, and `NewXService(opts...)` returning `(r *XService)` through `r = &XService{}` and `r.Options = opts` | `O agency.go:18-35@f279718`; `L card.go:28-48@008aeaf` (less its sub-services) |
+| Method: `opts = slices.Concat(r.Options, opts)`; an empty path argument refused with "missing required <wire name> parameter"; the path relative to the base URL through `fmt.Sprintf`; `requestconfig.ExecuteNewRequest`; `return res, err` | `O agency.go:38-47@f279718`; `L card.go:64-73@008aeaf` |
+| A method with body fields takes `body <Prefix><Method>Params` | `L card.go:80@008aeaf` |
+| A method with no response prepends an `Accept` header of any type and returns only `err` | `L authrulev2.go:106-116@008aeaf` |
+| Result types: a response object model (`*Card`), a list of them (`*[]Message`), a string (`*string`) | `L card.go:64@008aeaf`; `K messagebatch.go:41@4b86a0d`; `L card.go:169@008aeaf` |
+| `Client` holds `*XService` fields; `NewClient` returns `(r *Client)` through `r = &Client{Options: opts}`; the rest of `client.go` is v2's text | `O client.go:19-108, 115-182@f279718`; `K client.go:17-64@4b86a0d` |
+| A bound bearer option sets `authorization` to `Bearer <key>` | `K option/requestoption.go:269-274@4b86a0d` |
+
+*Fix, 2026-11-13 (task 455).* Part 1's "Idiom" row gave `opts = append(r.Options[:], opts...)` with a bare `return`
+as the v1 form. That is K's alone (`K audience.go:38-47@4b86a0d`). O and L, the vintage reproduced, merge with
+`slices.Concat` and return `res, err` (`O agency.go:39-46`, `L card.go:65-72`), as v2 does. K's form is a vintage
+difference and is not written.
+
+**Not written, by evidence.** O documents each method with its operation's description (`O agency.go:37@f279718`);
+the SDK model carries no operation description, so no method doc is written. No pin shows another primitive, an enum
+or a union as a whole response, so v1 refuses those responses.
+
+**Each side drops what it never carries** (UNCONFIRMED: no pinned spec shows either marker). A response struct leaves
+out write-only properties and a params form read-only ones, as F19 marks them; a property or body field Go skips
+(`x-stainless-skip`) is left out on both surfaces.
+
 ## Related
 
 - [Go output observed (v1)](go-output-observed-v1.md), [part 2](go-output-observed-v1-2.md) and

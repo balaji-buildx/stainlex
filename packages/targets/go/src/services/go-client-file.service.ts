@@ -31,7 +31,8 @@ const fixedCloneFields: ReadonlyArray<readonly string[]> = [
  * Writes the client's files and the client parts of the runtime templates: `go.mod`,
  * `internal/version.go`, `aliases.go`, and the `client.go`, `requestconfig.go` and
  * `requestoption.go` slots, each in the v2 shape of the reference SDK (H, hypeman-go v0.21.0,
- * `8dd4897`).
+ * `8dd4897`), and on v1 in O's (OneBusAway go-sdk v1.16.0, `f279718`), which differs only in
+ * holding the client and its services by pointer.
  *
  * @remarks
  * The client reads `<PREFIX>_BASE_URL`, each option's environment variable and
@@ -161,9 +162,14 @@ export class GoClientFileService {
     ]);
   }
 
-  /** The `Client` struct, `DefaultClientOptions` and `NewClient` (H:client.go:16-73@8dd4897). */
+  /**
+   * The `Client` struct, `DefaultClientOptions` and `NewClient` (H:client.go:16-73@8dd4897). On v1
+   * the services are pointers and `NewClient` returns `*Client` (O:client.go:19-108@f279718,
+   * K:client.go:17-64@4b86a0d); the rest is the same text.
+   */
   private buildClientSlot(context: IGoSdkContext): string {
     const { namingContext } = context;
+    const pointer = this.toPointerPrefix(context);
     const { client } = context.model;
     const prefix = client.environmentVariablePrefix;
     const resources = listWrittenResources(context.model.resources);
@@ -202,10 +208,10 @@ export class GoClientFileService {
         `NewClient generates a new client with the default option read from the environment (${environmentVariables.join(', ')}). The option passed in as arguments are applied after these default arguments, and all option will be passed down to the services and requests that this client makes.`,
         '',
       ),
-      'func NewClient(opts ...option.RequestOption) (r Client) {',
+      `func NewClient(opts ...option.RequestOption) (r ${pointer}Client) {`,
       '\topts = append(DefaultClientOptions(), opts...)',
       '',
-      '\tr = Client{Options: opts}',
+      `\tr = ${pointer === '' ? '' : '&'}Client{Options: opts}`,
       '',
       ...resources.map(
         (resource) =>
@@ -230,13 +236,18 @@ export class GoClientFileService {
     ];
   }
 
-  /** One resource's field of `Client`: its name, then its service by value (v2). */
+  /** One resource's field of `Client`: its name, then its service, by value on v2 and by pointer on v1. */
   private toClientFieldRow(resource: IResourceModel, context: IGoSdkContext): string[] {
     const { namingContext } = context;
     return [
       this.goNamingService.toExportedName(resource.name, namingContext),
-      this.goNamingService.toServiceName(resource.name, namingContext),
+      `${this.toPointerPrefix(context)}${this.goNamingService.toServiceName(resource.name, namingContext)}`,
     ];
+  }
+
+  /** `*` on v1, which holds the client and its services by pointer (O:client.go:21,77@f279718); `''` on v2. */
+  private toPointerPrefix(context: IGoSdkContext): string {
+    return context.namingContext.surface === GoSurface.v1 ? '*' : '';
   }
 
   /** The environment reads of `DefaultClientOptions`: the base URL, each option, the custom headers. */
@@ -278,7 +289,7 @@ export class GoClientFileService {
 
   /**
    * The first environment's function and one function per client option
-   * (H:option/requestoption.go:262-275@8dd4897). A bound bearer option also sets `authorization`;
+   * (H:option/requestoption.go:262-275@8dd4897; on v1 K:option/requestoption.go:269-274@4b86a0d). A bound bearer option also sets `authorization`;
    * any other option only holds its value (UNCONFIRMED: no observed SDK has such an option).
    */
   private buildOptionFunctions(context: IGoSdkContext): string {

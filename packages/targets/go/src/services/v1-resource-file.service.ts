@@ -1,6 +1,7 @@
 import {
   type IModelDefinition,
   type IParameterModel,
+  type IPropertyModel,
   type IResourceModel,
   ModelWireUse,
   TypeReferenceKind,
@@ -10,6 +11,8 @@ import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-
 import { goTarget } from '../constants/go-target.constant.js';
 import {
   listBodyFields,
+  listRequestProperties,
+  listResponseProperties,
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
@@ -19,19 +22,18 @@ import type { IGoV1ResourceFileParts } from '../interfaces/i-go-v1-resource-file
 import type { IGoV1Union } from '../interfaces/i-go-v1-union.js';
 
 /**
- * Writes the v1 surface's type files: one `<prefix>.go` per written top-level resource with its
- * declared models and its methods' params, and `shared/union.go`.
+ * Writes the v1 surface's resource files: one `<prefix>.go` per written top-level resource with its
+ * service and methods, its declared models and its methods' params, and `shared/union.go`.
  *
  * @remarks
- * The models come first, in model order, then each method's params, in method order; a file
- * leads with its service once task 455 writes it (O:agency.go@f279718 and L:card.go@008aeaf put the
- * service, then the methods, then the types). Until then a resource with no model and no params
- * has no file. A union model is written as its response form, then its params form
+ * The service and its methods come first, then the models, in model order, then each method's
+ * params, in method order (O:agency.go@f279718 and L:card.go@008aeaf put the service, then the
+ * methods, then the types). A union model is written as its response form, then its params form
  * (L:authrulev2.go:4519,4558@008aeaf).
  */
 export class V1ResourceFileService {
   /**
-   * @param parts - the naming, type, struct, union and source services it writes with.
+   * @param parts - the naming, type, service, struct, union and source services it writes with.
    */
   constructor(private readonly parts: IGoV1ResourceFileParts) {}
 
@@ -41,7 +43,8 @@ export class V1ResourceFileService {
    * @param context - the SDK.
    * @returns the resource files in config order, then `shared/union.go` when any union has a
    *   primitive variant.
-   * @throws UnwritableSdkModelException when a model v1 cannot write reaches here (a missed shape).
+   * @throws UnwritableSdkModelException when a model or method v1 cannot write reaches here (a
+   *   missed shape).
    */
   listFiles(context: IGoSdkContext): IOutputFile[] {
     const unions = listWrittenResources(context.model.resources).flatMap((resource) =>
@@ -49,25 +52,25 @@ export class V1ResourceFileService {
         this.listModelUnions(definition, context),
       ),
     );
-    const resourceFiles = listWrittenResources(context.model.resources).flatMap((resource) => {
-      const file = this.buildFile(resource, unions, context);
-      return file === null ? [] : [file];
-    });
+    const resourceFiles = listWrittenResources(context.model.resources).map((resource) =>
+      this.buildFile(resource, unions, context),
+    );
     const sharedFile = this.parts.v1UnionService.buildSharedUnionFile(unions, context);
     return sharedFile === null ? resourceFiles : [...resourceFiles, sharedFile];
   }
 
-  /** One resource's file, or `null` when it declares no type. */
+  /** One resource's file: its service section, then its types. */
   private buildFile(
     resource: IResourceModel,
     unions: readonly IGoV1Union[],
     context: IGoSdkContext,
-  ): IOutputFile | null {
+  ): IOutputFile {
     const models = this.listResourceModels(resource, context);
     const paramsMethods = listWrittenMethods(resource.methods).filter(
       (method) => listBodyFields(method).length > 0,
     );
     const sections = [
+      this.parts.v1ServiceFileService.renderService(resource, context),
       ...models.map((definition) => this.renderModel(definition, unions, context)),
       ...paramsMethods.map((method) => {
         const typeName = this.parts.goNamingService.toParamsTypeName(
@@ -87,12 +90,12 @@ export class V1ResourceFileService {
         );
       }),
     ];
-    if (sections.length === 0) {
-      return null;
-    }
-    const imports = this.parts.goSourceService.renderImports(
-      this.listImports(models, paramsMethods.flatMap(listBodyFields), context),
-    );
+    const imports = this.parts.goSourceService.renderImports([
+      ...new Set([
+        ...this.parts.v1ServiceFileService.listImports(resource, context),
+        ...this.listImports(models, paramsMethods.flatMap(listBodyFields), context),
+      ]),
+    ]);
     return {
       path: this.parts.goNamingService.toResourceFilePath(resource.name, context.namingContext),
       content: `${context.header}package ${context.packageName}\n\n${imports}${sections.join('\n\n')}\n`,
@@ -100,7 +103,7 @@ export class V1ResourceFileService {
   }
 
   /**
-   * The packages a type file uses, each only when a declaration needs it, so no import is unused:
+   * The packages a file's types use, each only when a declaration needs it, so no import is unused:
    * `apijson` for a struct, a params struct or a registration; `param` for a params struct;
    * `reflect`, `gjson` and `shared` for a registration; `time` for a `time.Time` field.
    */
@@ -117,7 +120,10 @@ export class V1ResourceFileService {
     const hasParams =
       bodyFields.length > 0 ||
       objectModels.some(({ wireUse }) => wireUse !== ModelWireUse.response);
-    const fields = [...objectModels.flatMap(({ properties }) => properties), ...bodyFields];
+    const fields = [
+      ...objectModels.flatMap((definition) => this.listFields(definition)),
+      ...bodyFields,
+    ];
     const hasTime = fields.some(({ type }) => this.parts.v1TypeService.isTimeType(type));
     const { modulePath } = context;
     return [
@@ -180,7 +186,7 @@ export class V1ResourceFileService {
       description: definition.description,
       enumOwnerName: name,
       declaresInlineEnums: !hasResponseForm,
-      fields: definition.properties,
+      fields: listRequestProperties(definition.properties),
     };
     return [
       ...(hasResponseForm
@@ -216,6 +222,15 @@ export class V1ResourceFileService {
       variants: this.parts.v1TypeService.listWrittenVariants(type),
       isParam,
     }));
+  }
+
+  /** The properties an object model declares on the sides of the wire that use it. */
+  private listFields(definition: IModelDefinition): IPropertyModel[] {
+    const { properties, wireUse } = definition;
+    return [
+      ...(wireUse === ModelWireUse.request ? [] : listResponseProperties(properties)),
+      ...(wireUse === ModelWireUse.response ? [] : listRequestProperties(properties)),
+    ];
   }
 
   /** The models a top-level resource declares and v1 writes, in model order. */

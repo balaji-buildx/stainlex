@@ -67,24 +67,15 @@ export class SurfaceSelectionService {
    * as `Unsupported/NotYetWritten` and does not build the target (P1).
    *
    * @param goTargetModel - the Go target.
-   * @param surface - the surface `selectSurface` selected for it.
-   * @returns a shape for each of: the v1 surface (the writer writes only v2 until its v1 tasks
-   *   land), a string `enable_v2` (the reference's prose mentions `migration`, its type says
-   *   boolean: UNCONFIRMED) and `code_style: v2_migration`, which names no surface.
+   * @returns a shape for each of: a string `enable_v2` (the reference's prose mentions
+   *   `migration`, its type says boolean: UNCONFIRMED) and `code_style: v2_migration`, which names
+   *   no surface. Both surfaces are written (v1 since task 455), so neither is refused as a whole.
    */
-  listUnwrittenSelectionShapes(
-    goTargetModel: IGoTargetModel,
-    surface: GoSurface,
-  ): IUnwritableShape[] {
+  listUnwrittenSelectionShapes(goTargetModel: IGoTargetModel): IUnwritableShape[] {
     const unwritten: IGoUnwrittenSelection[] = [];
     if (typeof goTargetModel.enableV2 === 'string') {
       unwritten.push({
         description: `enable_v2 as the string '${goTargetModel.enableV2}'`,
-        option: 'enable_v2',
-      });
-    } else if (surface === GoSurface.v1) {
-      unwritten.push({
-        description: 'the Go v1 surface (set enable_v2: true for v2)',
         option: 'enable_v2',
       });
     }

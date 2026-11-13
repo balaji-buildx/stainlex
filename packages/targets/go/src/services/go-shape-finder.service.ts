@@ -23,6 +23,7 @@ import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant
 import { goTarget } from '../constants/go-target.constant.js';
 import {
   goShapeOwner,
+  listResponseProperties,
   listWrittenMethods,
   listWrittenResources,
   writtenHttpMethods,
@@ -58,11 +59,11 @@ export class GoShapeFinderService {
    */
   listShapes(model: ISdkModel): IUnwritableShape[] {
     const resources = listWrittenResources(model.resources);
-    const surface = this.parts.surfaceSelectionService.selectSurface(model.goTarget);
-    const typeContext: IGoTypeContext = { model, namingContext: { casing: model.casing, surface } };
+    const typeContext = this.toTypeContext(model);
+    const { surface } = typeContext.namingContext;
     return [
       ...this.listPackageShapes(model),
-      ...this.listSurfaceShapes(model.goTarget, surface),
+      ...this.listSurfaceShapes(model.goTarget),
       ...this.listClientShapes(model, surface),
       ...resources.flatMap((resource) => [
         ...this.listResourceShapes(resource),
@@ -74,6 +75,12 @@ export class GoShapeFinderService {
         .filter(({ excludedTargets }) => !excludedTargets.includes(goTarget))
         .flatMap((definition) => this.listModelShapes(definition, resources, typeContext)),
     ];
+  }
+
+  /** The SDK model and the naming of the surface it selects. */
+  private toTypeContext(model: ISdkModel): IGoTypeContext {
+    const surface = this.parts.surfaceSelectionService.selectSurface(model.goTarget);
+    return { model, namingContext: { casing: model.casing, surface } };
   }
 
   /** The package name and the module path, which the config must give or the production repository derive (F23). */
@@ -116,13 +123,10 @@ export class GoShapeFinderService {
   }
 
   /** What the surface options ask for that is not written yet; none when `targets.go` is absent. */
-  private listSurfaceShapes(
-    goTargetModel: IGoTargetModel | null,
-    surface: GoSurface,
-  ): IUnwritableShape[] {
+  private listSurfaceShapes(goTargetModel: IGoTargetModel | null): IUnwritableShape[] {
     return goTargetModel === null
       ? []
-      : this.parts.surfaceSelectionService.listUnwrittenSelectionShapes(goTargetModel, surface);
+      : this.parts.surfaceSelectionService.listUnwrittenSelectionShapes(goTargetModel);
   }
 
   /** The client's methods, options, security and first environment. */
@@ -200,18 +204,27 @@ export class GoShapeFinderService {
       ...(writtenHttpMethods.has(method.httpMethod) ? [] : [`the ${method.httpMethod} verb`]),
       ...(method.streaming === null ? [] : ['streaming']),
       ...(method.pagination === null ? [] : ['pagination']),
-      ...(this.parts.goTypeService.toMethodResultType(method) === undefined
-        ? ['its response']
-        : []),
+      ...(this.toMethodResultType(method, typeContext) === undefined ? ['its response'] : []),
       ...(method.bodyParameterName === null ? [] : ['a named whole body']),
       ...method.parameters
         .filter((parameter) => !isParameterFilledBySdk(parameter))
+        .filter(({ excludedTargets }) => !excludedTargets.includes(goTarget))
         .filter((parameter) => !this.isWrittenParameter(resource, method, parameter, typeContext))
         .map(({ wireName, location }) => `${location} parameter ${wireName}`),
     ];
     return problems.map((problem) =>
       this.toShape(`${subject}: ${problem}`, method.specPointer, null),
     );
+  }
+
+  /** A method's result type by the surface's rule: v1 through `V1TypeService`. */
+  private toMethodResultType(
+    method: IMethodModel,
+    typeContext: IGoTypeContext,
+  ): string | null | undefined {
+    return typeContext.namingContext.surface === GoSurface.v1
+      ? this.parts.v1TypeService.toMethodResultType(method, typeContext)
+      : this.parts.goTypeService.toMethodResultType(method);
   }
 
   /**
@@ -294,7 +307,7 @@ export class GoShapeFinderService {
   private listUnwrittenV2ModelParts(definition: IModelDefinition): string[] {
     return [
       ...(this.isPlainObject(definition) ? [] : ['not a plain object']),
-      ...definition.properties
+      ...listResponseProperties(definition.properties)
         .filter(({ type }) => this.parts.goTypeService.toResponseType(type) === null)
         .map(({ wireName }) => `property ${wireName}`),
     ];

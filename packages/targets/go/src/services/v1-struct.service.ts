@@ -8,6 +8,7 @@ import {
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { goTarget } from '../constants/go-target.constant.js';
+import { listResponseProperties } from '../constants/go-written-scope.constant.js';
 import { orderV1Fields } from '../constants/go-v1-field-order.constant.js';
 import { GoValueKeyword } from '../enums/go-value-keyword.enum.js';
 import type { IGoStructFieldDeclaration } from '../interfaces/i-go-struct-field-declaration.js';
@@ -63,7 +64,7 @@ export class V1StructService {
 
   /**
    * Writes a declared object model: its struct, metadata, methods, the markers of the unions it
-   * satisfies, then its inline enums and unions.
+   * satisfies, then its inline enums and unions. Its fields are `listResponseProperties`.
    *
    * @param definition - a model v1 writes as a struct.
    * @param markerUnionNames - the unions it is a variant of, in model order.
@@ -76,7 +77,7 @@ export class V1StructService {
     context: IGoTypeContext,
   ): string {
     const { name } = definition;
-    const properties = orderV1Fields(definition.properties);
+    const properties = orderV1Fields(listResponseProperties(definition.properties));
     const metadataName = this.toMetadataName(name);
     const fields = properties.map((property) => this.toResponseField(property, name, context));
     return [
@@ -183,7 +184,7 @@ export class V1StructService {
    * @returns the response unions.
    */
   listInlineUnions(definition: IModelDefinition, context: IGoTypeContext): IGoV1Union[] {
-    return orderV1Fields(definition.properties).flatMap((property) => {
+    return orderV1Fields(listResponseProperties(definition.properties)).flatMap((property) => {
       const union = this.toInlineUnion(property, definition.name, context);
       return union === null ? [] : [union];
     });

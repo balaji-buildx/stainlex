@@ -1,5 +1,6 @@
 import {
   type IEnumTypeReference,
+  type IMethodModel,
   type IModelDefinition,
   type INamingOverrideModel,
   type IUnionTypeReference,
@@ -9,8 +10,13 @@ import {
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import type { ITargetWarning } from '@stainlex/writer-kit';
 
 import { goTarget } from '../constants/go-target.constant.js';
+import {
+  listRequestProperties,
+  listResponseProperties,
+} from '../constants/go-written-scope.constant.js';
 import { goV1SharedUnionTypes } from '../constants/go-v1-shared-union-types.constant.js';
 import { goV1StringFormats } from '../constants/go-v1-string-formats.constant.js';
 import { GoV1ModelKind } from '../enums/go-v1-model-kind.enum.js';
@@ -23,6 +29,9 @@ const responseUnionSuffix = 'Union';
 
 /** What the params form of a declared union model's interface name ends with (L:authrulev2.go:4558@008aeaf). */
 const paramUnionSuffix = 'UnionParam';
+
+/** The catalogued Note for a name Go does not allow (stainless-diagnostics, F23). */
+const nameNotAllowedCode = 'Go/NameNotAllowed';
 
 /** What a declared object model's params form is named with (L:accountholder.go:679@008aeaf). */
 const paramFormSuffix = 'Param';
@@ -181,6 +190,63 @@ export class V1TypeService {
   }
 
   /**
+   * Writes the type a v1 method's `res` points at: a response object model (`res *Card`,
+   * L:card.go:64@008aeaf), a list of them (`res *[]Message`, K:messagebatch.go:41@4b86a0d) or a
+   * string (`res *string`, L:card.go:169@008aeaf). No pin shows another primitive, an enum or a
+   * union as a whole response, so those are refused.
+   *
+   * @param method - the method.
+   * @param context - the SDK model and its naming.
+   * @returns the Go type, `null` for a method with no response body, or `undefined` when v1 cannot
+   *   write its response.
+   */
+  toMethodResultType(method: IMethodModel, context: IGoTypeContext): string | null | undefined {
+    const resultType = this.goTypeService.toMethodResultType(method);
+    const { responseType } = method;
+    if (resultType === null || resultType === undefined || responseType === null) {
+      return resultType;
+    }
+    const elementType =
+      responseType.kind === TypeReferenceKind.array ? responseType.items : responseType;
+    const isWritten =
+      elementType.kind === TypeReferenceKind.model
+        ? this.isObjectModelType(elementType, context)
+        : resultType === 'string';
+    return isWritten ? resultType : undefined;
+  }
+
+  /**
+   * Finds why a string enum cannot be written: a value with no Go name a pin shows (ON-50), which
+   * `GoNamingService.toEnumConstantName` leaves to its caller. The shape is refused beside it (Go
+   * plan correction 5), as Python's `findNameNote` pairs with its refusal.
+   *
+   * @param type - the enum.
+   * @param enumName - its Go type name.
+   * @param specPointer - the JSON pointer of its spec node, or `null`.
+   * @param context - the SDK model and its naming.
+   * @returns the `Go/NameNotAllowed` finding naming the first such value, or `null`.
+   */
+  findNameNote(
+    type: IEnumTypeReference,
+    enumName: string,
+    specPointer: string | null,
+    context: IGoTypeContext,
+  ): ITargetWarning | null {
+    const unnamed = type.members.find(
+      ({ value }) =>
+        this.goNamingService.toEnumConstantName(enumName, String(value), context.namingContext) ===
+        null,
+    );
+    return type.primitive === PrimitiveKind.string && unnamed !== undefined
+      ? {
+          code: nameNotAllowedCode,
+          specPointer,
+          description: `enum ${enumName}: the value '${String(unnamed.value)}' has no Go name a pinned SDK shows (ON-50)`,
+        }
+      : null;
+  }
+
+  /**
    * Names each constant of a string enum, `<Type><Value>`, through the naming service's v1 rule.
    *
    * @param type - the enum.
@@ -238,24 +304,27 @@ export class V1TypeService {
 
   /**
    * Lists the properties of an object model v1 cannot write on a side of the wire that uses it: its
-   * response struct, its params form, or both.
+   * response struct (`listResponseProperties`), its params form (`listRequestProperties`), or both.
+   * A property neither side declares is never refused.
    *
    * @param definition - a declared object model.
    * @param context - the SDK model and its naming.
    * @returns their wire names, in model order.
    */
   listUnwrittenProperties(definition: IModelDefinition, context: IGoTypeContext): string[] {
-    const { name, wireUse } = definition;
-    return definition.properties
-      .filter(({ type, wireName }) => {
-        const isResponseUnwritten =
-          wireUse !== ModelWireUse.request &&
-          this.toResponseType(type, name, wireName, context) === null;
-        const isParamUnwritten =
-          wireUse !== ModelWireUse.response &&
-          this.toParamsFieldType(type, name, wireName, context) === null;
-        return isResponseUnwritten || isParamUnwritten;
-      })
+    const { name, wireUse, properties } = definition;
+    const responseProperties =
+      wireUse === ModelWireUse.request ? [] : listResponseProperties(properties);
+    const requestProperties =
+      wireUse === ModelWireUse.response ? [] : listRequestProperties(properties);
+    return properties
+      .filter(
+        (property) =>
+          (responseProperties.includes(property) &&
+            this.toResponseType(property.type, name, property.wireName, context) === null) ||
+          (requestProperties.includes(property) &&
+            this.toParamsFieldType(property.type, name, property.wireName, context) === null),
+      )
       .map(({ wireName }) => wireName);
   }
 
@@ -295,7 +364,7 @@ export class V1TypeService {
       variants.some((variant) => this.isPrimitiveVariant(variant)) &&
       variants.every(
         (variant) =>
-          this.isPrimitiveVariant(variant) || this.isObjectModelVariant(variant, context),
+          this.isPrimitiveVariant(variant) || this.isObjectModelType(variant.type, context),
       )
     );
   }
@@ -378,15 +447,15 @@ export class V1TypeService {
     return type.kind === TypeReferenceKind.primitive ? type.primitive : '';
   }
 
-  /** Whether a variant is a non-nullable declared model written as a struct. */
-  private isObjectModelVariant(variant: IUnionVariantModel, context: IGoTypeContext): boolean {
-    const { type } = variant;
+  /** Whether a type is a non-nullable declared model written as a response struct. */
+  private isObjectModelType(type: TypeReference, context: IGoTypeContext): boolean {
     if (type.kind !== TypeReferenceKind.model || type.isNullable) {
       return false;
     }
     const definition = this.findModel(type.name, context);
     return (
       definition?.nonObjectType === null &&
+      definition.wireUse !== ModelWireUse.request &&
       this.resolveModelKind(definition, context) === GoV1ModelKind.object
     );
   }

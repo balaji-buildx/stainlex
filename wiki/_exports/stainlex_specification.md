@@ -6608,6 +6608,26 @@ UNCONFIRMED), a discriminated union, an inline union in a method's params, a par
 anything nullable in params, `allOf` compositions (so no embedded field is written), and formats other than `uuid`
 and `date-time`.
 
+### Update, 2026-11-13: v1 services and client (M5 task 455)
+
+The v1 surface is written whole, so `inspect` no longer refuses it as a shape. Each resource file now leads with its
+service, a pointer `*XService` built by `NewXService`, and its methods in O's vintage: `slices.Concat` for the
+options, an empty path argument refused, `return res, err`. `client.go` is shared by both surfaces; on v1 its
+`Client` holds pointer services and `NewClient` returns `*Client`. A method's response is written when it is an
+object model, a list of them or a string; any other is refused. The evidence is on
+[Go output observed, part 4](../03-stainless-reference/go-output-observed-v1-4.md#the-v1-services-and-client-task-455).
+
+- **The options idiom.** The plan named K's `append(r.Options[:], opts...)`. O and L, the vintage reproduced, use
+  `slices.Concat`, so that is what is written; K's form is a vintage difference.
+- **Excluded, read-only and write-only properties.** On both surfaces, a response struct drops write-only
+  properties, a params form drops read-only ones, and a property or body field Go skips is dropped everywhere.
+- **`Go/NameNotAllowed`.** On v1, `inspect` lists it for an enum value no pin names, next to the refused shape. It
+  does not reach the collector yet. `ITargetWarning` has no severity, so core would raise it at Warning, which the
+  catalogue forbids for this code. Core also raises no warning for a target with any refused shape, and this
+  finding always comes with one.
+- **Conformance.** `client/f10-acceptance-1-a` is replayed as a Go test against the v1 SDK. The conformance driver
+  builds v2 only until task 461 gives it a v1 build variant.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),

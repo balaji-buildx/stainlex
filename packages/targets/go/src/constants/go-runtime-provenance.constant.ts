@@ -19,7 +19,8 @@ const lithic = '@008aeaf';
  * file's; the shipped file is not a copy, and carries no provenance of its own.
  *
  * @remarks
- * Two common files differ between H and O in surface lines, which each surface fills in:
+ * Three common files differ between H and O in surface lines, which each surface fills in:
+ * `client.go` through its `client` slot (v1 holds pointer services and returns `*Client`, task 455),
  * `requestconfig.go` through the `goSurfaceTemplateSlots` slots (v2's `URLQuery` returns an error,
  * H :118-122, v1's does not, O :119; v1's `UseDefaultParam`, O :196-202), and the root `aliases.go`
  * the writer builds (v1 has only `Error`). O's `interface{}` spellings stay `any`, the same type.
@@ -30,6 +31,11 @@ const commonEntries: readonly IRuntimeProvenanceEntry[] = [
   {
     path: 'aliases.go',
     citation: `H aliases.go:11-17${hypeman}; A aliases.go:11-17${anthropic}; O aliases.go:10${oneBusAway} (v1 holds only Error)`,
+    clause: RuntimeAdmissionClause.a,
+  },
+  {
+    path: 'client.go',
+    citation: `H client.go:106-142${hypeman}; A client.go:94-128${anthropic}; O client.go:115-182${oneBusAway} (the client slot is written per SDK and surface, and O's interface{} is kept as any, one type)`,
     clause: RuntimeAdmissionClause.a,
   },
   {
@@ -119,11 +125,6 @@ const v2Entries: readonly IRuntimeProvenanceEntry[] = [
   {
     path: 'internal/apierror/apierror.go',
     citation: `H internal/apierror/apierror.go:1-50${hypeman}; A internal/apierror/apierror.go:1-57${anthropic} (A adds RequestID, a hand edit)`,
-    clause: RuntimeAdmissionClause.a,
-  },
-  {
-    path: 'client.go',
-    citation: `H client.go:106-142${hypeman}; A client.go:94-128${anthropic} (the client slot is written per SDK)`,
     clause: RuntimeAdmissionClause.a,
   },
   ...v2IdenticalPaths.map((path) => ({

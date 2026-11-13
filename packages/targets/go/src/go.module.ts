@@ -16,13 +16,14 @@ import { GoConformanceDriver } from './services/go.conformance-driver.js';
 import { GoLanguageProfile } from './services/go.language-profile.js';
 import { GoWriter } from './services/go.writer.js';
 import { V1ResourceFileService } from './services/v1-resource-file.service.js';
+import { V1ServiceFileService } from './services/v1-service-file.service.js';
 import { V1StructService } from './services/v1-struct.service.js';
 import { V1TypeService } from './services/v1-type.service.js';
 import { V1UnionService } from './services/v1-union.service.js';
 
 /**
- * Wires the target-go package (F23, the walking skeleton of M4 task 326, and the v1 types of M5b task 454):
- * constructs its services and hands the writer and the conformance driver to the composition
+ * Wires the target-go package (F23, the walking skeleton of M4 task 326, and the v1 types,
+ * services and client of M5b tasks 454 and 455): constructs its services and hands the writer and the conformance driver to the composition
  * root.
  *
  * @param modelNamingService - the SDK model's namer, which the Go namer wraps, so Go names and every
@@ -38,7 +39,6 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
   const surfaceSelectionService = new SurfaceSelectionService();
   const goSourceRenderer = new GoSourceRenderer(goSourceService);
   const v1TypeService = new V1TypeService(goNamingService, goTypeService);
-  const v1UnionService = new V1UnionService(goSourceService);
   const goWriter = new GoWriter({
     goShapeFinderService: new GoShapeFinderService({
       goTypeService,
@@ -49,7 +49,11 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
     }),
     modulePathService,
     surfaceSelectionService,
-    goBehaviourWarningService: new GoBehaviourWarningService(),
+    goBehaviourWarningService: new GoBehaviourWarningService({
+      v1TypeService,
+      goNamingService,
+      surfaceSelectionService,
+    }),
     goClientFileService: new GoClientFileService(
       goNamingService,
       goSourceService,
@@ -60,18 +64,11 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
       goTypeService,
       goSourceService,
     ),
-    v1ResourceFileService: new V1ResourceFileService({
+    v1ResourceFileService: createV1ResourceFileService(
       goNamingService,
       v1TypeService,
-      v1StructService: new V1StructService(
-        v1TypeService,
-        v1UnionService,
-        goSourceRenderer,
-        goSourceService,
-      ),
-      v1UnionService,
       goSourceService,
-    }),
+    ),
     goRuntimeFilesService: new GoRuntimeFilesService(goSourceService),
     goLanguageProfile: new GoLanguageProfile(goNamingService, surfaceSelectionService),
   });
@@ -85,4 +82,34 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
       surfaceSelectionService,
     }),
   };
+}
+
+/**
+ * Builds the v1 resource file writer and the services only it uses: the service, struct and union
+ * writers (M5b tasks 454 and 455).
+ *
+ * @param goNamingService - the shared Go namer.
+ * @param v1TypeService - the shared v1 type rule.
+ * @param goSourceService - the shared source helpers.
+ * @returns the writer.
+ */
+function createV1ResourceFileService(
+  goNamingService: GoNamingService,
+  v1TypeService: V1TypeService,
+  goSourceService: GoSourceService,
+): V1ResourceFileService {
+  const v1UnionService = new V1UnionService(goSourceService);
+  return new V1ResourceFileService({
+    goNamingService,
+    v1TypeService,
+    v1ServiceFileService: new V1ServiceFileService(goNamingService, v1TypeService, goSourceService),
+    v1StructService: new V1StructService(
+      v1TypeService,
+      v1UnionService,
+      new GoSourceRenderer(goSourceService),
+      goSourceService,
+    ),
+    v1UnionService,
+    goSourceService,
+  });
 }

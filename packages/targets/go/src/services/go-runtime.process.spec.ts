@@ -15,7 +15,7 @@ import { EnvService, ToolchainService } from '../../../../core/src/index.js';
 import { goColdBuildTimeoutMs } from '../../../../../test/support/go-build-limit.mjs';
 import { listUnformattedGoFiles } from '../../../../../test/support/gofmt-check.mjs';
 import { planGoSeed, requireGoModuleCache } from '../../../../../tools/seed-go-modules.mjs';
-import { buildClientCoreSdkContext, buildFixtureModel } from '../../test/fixture-model.js';
+import { buildClientCoreModel, buildFixtureModel } from '../../test/fixture-model.js';
 import {
   goTestFileSuffix,
   runtimeLayerNames,
@@ -23,11 +23,6 @@ import {
 } from '../constants/go-target.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import { createGoModule } from '../go.module.js';
-import { GoClientFileService } from './go-client-file.service.js';
-import { GoNamingService } from './go-naming.service.js';
-import { GoRuntimeFilesService } from './go-runtime-files.service.js';
-import { GoSourceRenderer } from './go-source-renderer.service.js';
-import { GoSourceService } from './go-source.service.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const runtimeDirectory = fileURLToPath(new URL('../../runtime/', import.meta.url));
@@ -114,26 +109,12 @@ describe('the Go runtime, compiled and tested offline (M5 tasks 445 and 453)', (
     writeFiles(v2Directory, await goWriter.write(model, { generatorVersion: '0.0.0-test' }));
     copyRuntimeTests(v2Directory, v2Context.modulePath, GoSurface.v2);
 
-    // v1: go.mod, the version, aliases.go and the runtime. The v1 types and services are tasks 454
-    // and 455, so no resource file is written.
+    // v1: the whole SDK the writer writes for a copy of the fixture without `enable_v2`, which the
+    // writer's own surface selection writes as v1 (tasks 444, 454 and 455).
     v1Directory = join(root, 'client-core-v1');
-    // The writer's own surface selection picks v1 for the fixture without `enable_v2` (task 444).
-    const v1Context = await buildClientCoreSdkContext(repositoryRoot, GoSurface.v1);
-    const goSourceService = new GoSourceService();
-    const clientFiles = new GoClientFileService(
-      new GoNamingService(modelNamingService),
-      goSourceService,
-      new GoSourceRenderer(goSourceService),
-    );
-    writeFiles(v1Directory, [
-      clientFiles.buildGoModFile(v1Context),
-      clientFiles.buildVersionFile(v1Context),
-      clientFiles.buildAliasesFile(v1Context),
-      ...new GoRuntimeFilesService(goSourceService).listFiles(
-        v1Context,
-        clientFiles.buildSlots(v1Context),
-      ),
-    ]);
+    const v1Model = await buildClientCoreModel(repositoryRoot, GoSurface.v1);
+    const v1Context = goWriter.buildSdkContext(v1Model, '0.0.0-test');
+    writeFiles(v1Directory, await goWriter.write(v1Model, { generatorVersion: '0.0.0-test' }));
     copyRuntimeTests(v1Directory, v1Context.modulePath, GoSurface.v1);
   });
 

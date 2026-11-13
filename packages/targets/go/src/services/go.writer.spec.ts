@@ -260,7 +260,6 @@ describe('GoWriter on client-core (M4 task 326)', () => {
     expect(shapes.map(({ kind, description }) => ({ kind, description }))).toEqual(
       [
         'a module path: set module_path, go_module_path_override or production_repo',
-        'the Go v1 surface (set enable_v2: true for v2)',
         'resource widgets: sub-resources',
       ].map((description) => ({ kind: UnwritableShapeKind.outsideSkeleton, description })),
     );
@@ -276,7 +275,7 @@ describe('GoWriter on client-core (M4 task 326)', () => {
     expect(() => goWriter.inspect(conflictingModel)).toThrow(TargetConfigurationException);
   });
 
-  it('refuses the v1 surface, which no option selecting v2 leaves selected, and code_style v2_migration (M5b task 444)', async () => {
+  it('writes the v1 surface, which no option selecting v2 leaves selected, and refuses code_style v2_migration (M5b tasks 444 and 455)', async () => {
     const withOptions = (options: string): string =>
       alignmentConfig.replace('enable_v2: true', options);
     const v1Model = await buildInlineModel(root, alignmentSpec, withOptions('enable_v2: false'));
@@ -286,9 +285,7 @@ describe('GoWriter on client-core (M4 task 326)', () => {
       withOptions('enable_v2: true, code_style: v2_migration'),
     );
 
-    expect(goWriter.inspect(v1Model).shapes.map(({ configKeyPath }) => configKeyPath)).toEqual([
-      'targets.go.options.enable_v2',
-    ]);
+    expect(goWriter.inspect(v1Model).shapes).toEqual([]);
     expect(goWriter.inspect(migrationModel).shapes.map(({ description }) => description)).toEqual([
       'code_style v2_migration',
     ]);

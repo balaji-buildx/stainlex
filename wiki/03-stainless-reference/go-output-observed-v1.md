@@ -115,7 +115,7 @@ custom README; and the packages `bedrock/`, `vertex/`, `aws/`, `toolrunner/` and
 | `IsKnown()` on enums | present | absent |
 | `URLQuery()` | returns `(url.Values)` | returns `(url.Values, error)` |
 | Mock server | Prism (K), Steady (O) | Steady (A, H) |
-| Idiom | `opts = append(r.Options[:], opts...)` then bare `return` | `opts = slices.Concat(r.Options, opts)` then `return res, err` |
+| Idiom | `opts = append(r.Options[:], opts...)` then bare `return` (K only: O and L write v2's form; *fix, 2026-11-13*, [part 4](go-output-observed-v1-4.md#the-v1-services-and-client-task-455)) | `opts = slices.Concat(r.Options, opts)` then `return res, err` |
 
 ## Vintages: knock-go against OneBusAway
 

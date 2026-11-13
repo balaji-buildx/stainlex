@@ -279,9 +279,7 @@ describe('the v1 types and params (M5b task 454)', () => {
       const directory = join(root, 'client-core-v1');
       writeTree(directory, files);
 
-      expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
-        'the Go v1 surface (set enable_v2: true for v2)',
-      ]);
+      expect(goWriter.inspect(model).shapes).toEqual([]);
       expect(files.some(({ path }) => path === 'shared/union.go')).toBe(false);
       expect(files.find(({ path }) => path === 'card.go')?.content).toMatchSnapshot('card.go');
       expect(await goWriter.write(model, context)).toEqual(files);
@@ -301,9 +299,7 @@ describe('the v1 types and params (M5b task 454)', () => {
       writeTree(directory, files);
       writeFileSync(join(directory, 'shapes_test.go'), shapesGoTest);
 
-      expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
-        'the Go v1 surface (set enable_v2: true for v2)',
-      ]);
+      expect(goWriter.inspect(model).shapes).toEqual([]);
       for (const path of typeFilePaths) {
         expect(files.find((file) => file.path === path)?.content).toMatchSnapshot(path);
       }
@@ -327,7 +323,6 @@ describe('the v1 types and params (M5b task 454)', () => {
     const model = await buildInlineModel(root, refusedSpec, shapesConfig);
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
-      'the Go v1 surface (set enable_v2: true for v2)',
       'method cards.create: body parameter shipping',
       'method cards.create: body parameter born',
       'method cards.create: body parameter either',

@@ -1,18 +1,31 @@
 import {
   type IClientModel,
   type IClientOptionModel,
+  type IModelDefinition,
+  type IPropertyModel,
   type IResourceModel,
   type ISdkModel,
+  ModelWireUse,
   retryDefaults,
   timeoutDefaultMs,
+  type TypeReference,
+  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import type { ITargetWarning } from '@stainlex/writer-kit';
 
+import { goTarget } from '../constants/go-target.constant.js';
 import {
   goShapeOwner,
+  listBodyFields,
+  listRequestProperties,
+  listResponseProperties,
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
+import type { IGoBehaviourWarningParts } from '../interfaces/i-go-behaviour-warning-parts.js';
+import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
+import type { IGoV1EnumUse } from '../interfaces/i-go-v1-enum-use.js';
 
 /** The catalogued Warning a behaviour the skeleton does not write raises (F4; M4 task 326). */
 const behaviourNotWrittenCode = 'Unsupported/BehaviourNotWritten';
@@ -20,7 +33,7 @@ const behaviourNotWrittenCode = 'Unsupported/BehaviourNotWritten';
 /**
  * Lists the client behaviours the SDK model asks for that the Go skeleton does not write yet, each
  * as an `Unsupported/BehaviourNotWritten` Warning, so none is dropped silently (P1) while the SDK is
- * still built.
+ * still built; and, on v1, the `Go/NameNotAllowed` findings (`listNameNotes`).
  *
  * @remarks
  * Each is a behaviour of a request the SDK sends, not part of its API: an option's transport,
@@ -31,6 +44,11 @@ const behaviourNotWrittenCode = 'Unsupported/BehaviourNotWritten';
  * (F23, settled 2026-11-10), so only a configured value warns.
  */
 export class GoBehaviourWarningService {
+  /**
+   * @param parts - the v1 type, naming and surface services the name findings are found with.
+   */
+  constructor(private readonly parts: IGoBehaviourWarningParts) {}
+
   /**
    * Lists the warnings in model order: the client, then each written resource and its methods.
    *
@@ -44,6 +62,85 @@ export class GoBehaviourWarningService {
         this.listResourceWarnings(resource),
       ),
     ];
+  }
+
+  /**
+   * Lists the `Go/NameNotAllowed` findings of a v1 SDK: one per string enum it would write with a
+   * value no pin names (`V1TypeService.findNameNote`), whose shape the shape finder refuses beside
+   * it (Go plan correction 5). The enums are each written model's own and its properties', then
+   * each written method's body fields'.
+   *
+   * @param model - the SDK model.
+   * @returns the findings; none on v2, which refuses such a value as a shape alone.
+   * @throws TargetConfigurationException (`Go/ConflictingSurfaceOptions`) when `code_style` and
+   *   `enable_v2` name different surfaces.
+   */
+  listNameNotes(model: ISdkModel): ITargetWarning[] {
+    const surface = this.parts.surfaceSelectionService.selectSurface(model.goTarget);
+    if (surface !== GoSurface.v1) {
+      return [];
+    }
+    const context: IGoTypeContext = { model, namingContext: { casing: model.casing, surface } };
+    const bodyUses = listWrittenResources(model.resources).flatMap((resource) =>
+      listWrittenMethods(resource.methods).flatMap((method) => {
+        const owner = this.parts.goNamingService.toParamsTypeName(
+          resource.name,
+          method.name,
+          context.namingContext,
+        );
+        return listBodyFields(method).flatMap(({ type, name, specPointer }) =>
+          this.toEnumUses(
+            type,
+            this.parts.v1TypeService.toInlineTypeName(owner, name, context),
+            specPointer,
+          ),
+        );
+      }),
+    );
+    const modelUses = model.models
+      .filter(({ excludedTargets }) => !excludedTargets.includes(goTarget))
+      .flatMap((definition) => this.listModelEnumUses(definition, context));
+    return [...modelUses, ...bodyUses].flatMap(({ type, enumName, specPointer }) => {
+      const note = this.parts.v1TypeService.findNameNote(type, enumName, specPointer, context);
+      return note === null ? [] : [note];
+    });
+  }
+
+  /** A model's own enum, then its written properties' inline enums. */
+  private listModelEnumUses(definition: IModelDefinition, context: IGoTypeContext): IGoV1EnumUse[] {
+    const { name, nonObjectType, properties, specPointer, wireUse } = definition;
+    return [
+      ...this.toEnumUses(nonObjectType, name, specPointer),
+      ...properties
+        .filter((property) => this.isWrittenProperty(property, wireUse))
+        .flatMap((property) =>
+          this.toEnumUses(
+            property.type,
+            this.parts.v1TypeService.toInlineTypeName(name, property.wireName, context),
+            property.specPointer,
+          ),
+        ),
+    ];
+  }
+
+  /**
+   * Whether a property is declared on a side of the wire its model is used on, so no finding is
+   * raised for a property neither side writes, and none without its refused shape.
+   */
+  private isWrittenProperty(property: IPropertyModel, wireUse: ModelWireUse): boolean {
+    return (
+      (wireUse !== ModelWireUse.request && listResponseProperties([property]).length > 0) ||
+      (wireUse !== ModelWireUse.response && listRequestProperties([property]).length > 0)
+    );
+  }
+
+  /** An enum use, when the type is an enum. */
+  private toEnumUses(
+    type: TypeReference | null,
+    enumName: string,
+    specPointer: string | null,
+  ): IGoV1EnumUse[] {
+    return type?.kind === TypeReferenceKind.enum ? [{ type, enumName, specPointer }] : [];
   }
 
   /** The client's options, environments, headers and request policy. */
