@@ -71,11 +71,12 @@ export class ConflictReviewService {
    * @returns the review's opening merge, the conflicting commit and paths, its merged tip (`null`
    *   while unmerged), and where its branches exist; or `null` when there is no review. The review
    *   is identified by its opening merge (ON-44): the local and remote-tracking base branches are
-   *   used together only when both lead back to the same one. It counts as merged once a base tip
-   *   contains the conflicting commit and every tip of `generated--merge-conflict`, so commits
-   *   pushed onto the review's head after it merged keep it open.
+   *   used together only when both lead back to the same one, and then the newer tip, the one
+   *   that contains the other, is the review's (ON-48). It counts as merged once that tip contains
+   *   the conflicting commit and every tip of `generated--merge-conflict`, so commits pushed onto
+   *   the review's head after it merged keep it open.
    * @throws ConflictReviewMismatchException when the local and remote base branches lead back to
-   *   different opening merges.
+   *   different opening merges, or to the same one with tips that have diverged.
    * @throws ConflictReviewNotResumableException when a branch named `integrated--merge-conflict`
    *   holds no merge that stainlex made, so it is not a conflict review.
    * @throws GitCommandFailedException when git cannot run.
@@ -107,10 +108,11 @@ export class ConflictReviewService {
       openingMerge,
       conflictingCommit,
       conflictingPaths: valuesOf(conflictingPathTrailerKey),
-      mergedTip: await this.findMergedTip(repositoryPath, reviewTips, [
-        conflictingCommit,
-        ...reviewHeads,
-      ]),
+      mergedTip: await this.findMergedTip(
+        repositoryPath,
+        await this.requireNewestTip(repositoryPath, reviewTips),
+        [conflictingCommit, ...reviewHeads],
+      ),
       localBranches,
       remoteBranches,
     };
@@ -276,27 +278,46 @@ export class ConflictReviewService {
   }
 
   /**
-   * Finds the review base tip, local first, that contains every commit the review must have merged.
+   * Picks the newest of the review base tips: the one that contains the other (ON-48).
    *
    * @param repositoryPath - the clone's working directory.
-   * @param reviewTips - the local and the remote-tracking `integrated--merge-conflict` tips.
+   * @param reviewTips - the local and the remote-tracking `integrated--merge-conflict` tips, which
+   *   lead back to one opening merge.
+   * @returns the tip every other tip is an ancestor of, so using it and deleting the others loses
+   *   no commit.
+   * @throws ConflictReviewMismatchException when the tips have diverged, naming both.
+   */
+  private async requireNewestTip(
+    repositoryPath: string,
+    reviewTips: readonly string[],
+  ): Promise<string> {
+    const [tip = '', otherTip = tip] = reviewTips;
+    if (await this.branches.isAncestor(repositoryPath, otherTip, tip)) {
+      return tip;
+    }
+    if (await this.branches.isAncestor(repositoryPath, tip, otherTip)) {
+      return otherTip;
+    }
+    throw new ConflictReviewMismatchException(repositoryPath, tip, otherTip, true);
+  }
+
+  /**
+   * Tells whether the review's newest base tip contains every commit the review must have merged.
+   *
+   * @param repositoryPath - the clone's working directory.
+   * @param reviewTip - the newest `integrated--merge-conflict` tip.
    * @param required - the conflicting commit and the review head's tips.
    * @returns that tip, or `null` while the review is unmerged.
    */
   private async findMergedTip(
     repositoryPath: string,
-    reviewTips: readonly string[],
+    reviewTip: string,
     required: readonly string[],
   ): Promise<string | null> {
-    for (const tip of reviewTips) {
-      const contained = await Promise.all(
-        required.map((commit) => this.branches.isAncestor(repositoryPath, commit, tip)),
-      );
-      if (contained.every(Boolean)) {
-        return tip;
-      }
-    }
-    return null;
+    const contained = await Promise.all(
+      required.map((commit) => this.branches.isAncestor(repositoryPath, commit, reviewTip)),
+    );
+    return contained.every(Boolean) ? reviewTip : null;
   }
 
   /**

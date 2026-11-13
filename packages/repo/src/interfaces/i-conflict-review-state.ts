@@ -15,8 +15,9 @@ export interface IConflictReviewState {
   /** The paths the cherry-pick left unmerged, as the opening merge's trailers list them; a resume exempts them. */
   readonly conflictingPaths: readonly string[];
   /**
-   * The review's base branch tip that contains the conflicting commit (the local branch's, else
-   * `origin`'s), or `null` while the review is unmerged and integration is paused.
+   * The review's newest base branch tip (the local or `origin`'s, whichever contains the other)
+   * once it contains the conflicting commit, or `null` while the review is unmerged and integration
+   * is paused.
    */
   readonly mergedTip: string | null;
   /** The conflict branches that exist locally, with their tips, so a close deletes each only if it did not move. */

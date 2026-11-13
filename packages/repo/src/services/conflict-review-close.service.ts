@@ -4,13 +4,12 @@ import {
   generatedConflictBranch,
   integratedConflictBranch,
   reviewBaselineRef,
+  reviewPicksRef,
 } from '../constants/conflict-review.constant.js';
-import {
-  generatedCommitTrailerKey,
-  productionRemote,
-} from '../constants/generated-commit.constant.js';
+import { productionRemote } from '../constants/generated-commit.constant.js';
 import { ConflictReviewNotResumableException } from '../exceptions/conflict-review-not-resumable.exception.js';
 import { CustomCommitAfterResolutionException } from '../exceptions/custom-commit-after-resolution.exception.js';
+import type { IBranchTip } from '../interfaces/i-branch-tip.js';
 import type { IConflictReviewState } from '../interfaces/i-conflict-review-state.js';
 import type { IIntegrationChainRequest } from '../interfaces/i-integration-chain-request.js';
 import type { GitBranchService } from './git-branch.service.js';
@@ -26,9 +25,12 @@ import type { GitRepositoryService } from './git-repository.service.js';
  * - {@link reviewBaselineRef} is the review's one local record. Before the resolution is checked it
  *   names the integrated tip from just before the fast-forward; once the invariant held it names
  *   the resolution itself, which marks the resolution as checked.
- * - A resolution also counts as checked when `origin`'s integrated branch contains it, because the
- *   integrated branch is pushed only after the invariant held. That covers a clone with no record:
- *   a fresh one, or one whose earlier run pushed and then failed to delete the review.
+ * - With no record for the review (a fresh clone), a resolution also counts as checked when
+ *   `origin`'s integrated branch contains it: a build pushes the integrated branch only when every
+ *   resolution in it has passed the invariant, a pause included (ON-48). A recorded baseline
+ *   always wins over that signal.
+ * - {@link reviewPicksRef} names the newest pick made on top of an unchecked resolution, so a
+ *   rerun tells the build's own commits from anyone else's by commit, not by trailer (ON-48).
  * - A review is closed only under `--push`, `origin` first and the clone after, so the clone never
  *   forgets a review `origin` still holds. Without `--push` everything is kept.
  * - No refusal asks the user to rewind the integrated branch, which may already be pushed.
@@ -55,14 +57,18 @@ export class ConflictReviewCloseService {
    *   - the integrated branch does not contain the resolution yet: its tip is recorded in
    *     {@link reviewBaselineRef} and it fast-forwards, in one ref transaction (ON-44). The baseline
    *     is that tip, so custom commits that reached it while the review was open count as accepted;
-   *   - it contains the resolution, which is checked (see the class remarks): `null`;
-   *   - it contains the resolution, unchecked (an earlier run stopped in between): the recorded
-   *     tip. A Fatal resets the integrated branch there and never further back.
+   *   - it contains the resolution, and the record names the resolution (checked): `null`;
+   *   - it contains the resolution, and the record is a baseline (an earlier run stopped before
+   *     the check): the recorded tip, whatever `origin` holds (ON-48). A Fatal resets the
+   *     integrated branch there and never further back;
+   *   - it contains the resolution, there is no record for this review, and `origin`'s integrated
+   *     branch contains the resolution (ON-45's recovery): `null`.
    * @throws ConflictReviewNotResumableException when the resolution does not contain the
    *   integrated tip (merge the integrated branch into it first), or the integrated branch contains
-   *   an unchecked resolution and no valid baseline is recorded.
+   *   a resolution that nothing shows as checked and no baseline is recorded for it.
    * @throws CustomCommitAfterResolutionException when the integrated branch holds commits after an
-   *   unchecked resolution that stainlex did not pick (ON-45): nothing is checked or reset.
+   *   unchecked resolution that are not picks this build recorded (ON-45, ON-48): nothing is
+   *   checked or reset.
    * @throws GitCommandFailedException when the integrated branch is checked out or moved meanwhile.
    */
   async resume(
@@ -77,12 +83,69 @@ export class ConflictReviewCloseService {
       await this.fastForward(chain, tip, mergedTip, recorded);
       return tip;
     }
-    if (recorded === mergedTip || (await this.isOnRemote(chain, mergedTip))) {
+    if (recorded === mergedTip) {
       return null;
     }
-    const baseline = await this.requireRecordedBaseline(chain, review, mergedTip, recorded);
-    await this.assertOnlyPickedCommits(chain, mergedTip);
-    return baseline;
+    const baseline = await this.findBaselineOf(repositoryPath, review, mergedTip, recorded);
+    if (baseline !== null) {
+      await this.assertOnlyPickedCommits(chain, mergedTip);
+      return baseline;
+    }
+    if (await this.isOnRemote(chain, mergedTip)) {
+      return null;
+    }
+    throw new ConflictReviewNotResumableException(
+      repositoryPath,
+      `'${integratedBranch}' already contains the merged review, but nothing shows that its ` +
+        `custom code was checked: '${reviewBaselineRef}' records no baseline for it, and ` +
+        `'${productionRemote}/${integratedBranch}' does not contain the merge. Run 'git fetch ` +
+        `${productionRemote}' and build again; if it stops here again and the resolution is ` +
+        `right as it stands, delete '${integratedConflictBranch}' and '${generatedConflictBranch}' ` +
+        `(in this clone and on '${productionRemote}'), run 'git fetch --prune ` +
+        `${productionRemote}', and build again`,
+    );
+  }
+
+  /**
+   * Records a pick a resume just made on top of a resolution that is not checked yet, so a rerun
+   * after an interruption knows the commit is the build's own (ON-48).
+   *
+   * @param repositoryPath - the clone's working directory.
+   * @param pick - the integrated commit the cherry-pick made: the integrated branch's new tip.
+   * @returns once {@link reviewPicksRef} names it.
+   * @throws GitCommandFailedException when the record moved meanwhile.
+   * @remarks The pick and its record are two ref updates. A run that stops between them leaves the
+   *   pick unrecorded, and the rerun refuses it as a custom commit: a refusal, never a reset.
+   */
+  async recordPick(repositoryPath: string, pick: string): Promise<void> {
+    const picked = await this.branches.findTip(repositoryPath, reviewPicksRef);
+    await this.branches.updateBranches(repositoryPath, [
+      { branch: reviewPicksRef, expectedTip: picked, target: pick },
+    ]);
+  }
+
+  /**
+   * Tells whether every resolution the integrated branch contains has passed the invariant, so
+   * the branch may be pushed while the review is open (ON-48).
+   *
+   * @param chain - the clone and its integrated branch.
+   * @param review - the open review.
+   * @returns `true` when the integrated branch does not contain the review's opening merge (no
+   *   resolution was fast-forwarded in), or {@link reviewBaselineRef} names a resolution of this
+   *   review (the marker a held check leaves); `false` otherwise, and the branch stays local.
+   */
+  async holdsOnlyCheckedResolutions(
+    chain: IIntegrationChainRequest,
+    review: IConflictReviewState,
+  ): Promise<boolean> {
+    const { repositoryPath, integratedBranch } = chain;
+    const { openingMerge } = review;
+    const integratedRef = `refs/heads/${integratedBranch}`;
+    if (!(await this.branches.isAncestor(repositoryPath, openingMerge, integratedRef))) {
+      return true;
+    }
+    const recorded = await this.branches.findTip(repositoryPath, reviewBaselineRef);
+    return recorded !== null && this.branches.isAncestor(repositoryPath, openingMerge, recorded);
   }
 
   /**
@@ -114,6 +177,8 @@ export class ConflictReviewCloseService {
    * @param review - the review, with its local branches and the ones `origin` has, at the tips read.
    * @param collector - receives the Note when the close is left for a `--push` run.
    * @returns whether the review is closed.
+   * @throws ConflictReviewNotResumableException when a review branch holds a commit the integrated
+   *   branch lacks: nothing is deleted that is not already integrated (ON-48).
    * @throws GitCommandFailedException when `origin` refuses, a branch moved after it was read (it is
    *   never skipped, and the lease refuses a move in a race), or a local branch is checked out. The
    *   local branches and the record are then still there, and the next `--push` run closes them.
@@ -141,16 +206,18 @@ export class ConflictReviewCloseService {
       });
       return false;
     }
+    await this.assertReviewIntegrated(chain, review);
     await this.branches.deleteRemoteBranches(
       repositoryPath,
       productionRemote,
       review.remoteBranches,
     );
-    const recorded = await this.branches.findTip(repositoryPath, reviewBaselineRef);
-    const deletions = [
-      ...review.localBranches,
-      ...(recorded === null ? [] : [{ branch: reviewBaselineRef, tip: recorded }]),
-    ].map(({ branch, tip }) => ({ branch, expectedTip: tip, target: null }));
+    const records = await this.findRecords(repositoryPath);
+    const deletions = [...review.localBranches, ...records].map(({ branch, tip }) => ({
+      branch,
+      expectedTip: tip,
+      target: null,
+    }));
     if (deletions.length > 0) {
       await this.branches.updateBranches(repositoryPath, deletions);
     }
@@ -181,15 +248,59 @@ export class ConflictReviewCloseService {
           `into '${integratedConflictBranch}' first`,
       );
     }
+    const picked = await this.branches.findTip(repositoryPath, reviewPicksRef);
     await this.branches.updateBranches(repositoryPath, [
       { branch: reviewBaselineRef, expectedTip: recorded, target: tip },
       { branch: integratedBranch, expectedTip: tip, target: mergedTip },
+      ...(picked === null ? [] : [{ branch: reviewPicksRef, expectedTip: picked, target: null }]),
     ]);
   }
 
   /**
+   * Finds the review's local records that exist.
+   *
+   * @param repositoryPath - the clone's working directory.
+   * @returns {@link reviewBaselineRef} and {@link reviewPicksRef}, each with the commit it names.
+   */
+  private async findRecords(repositoryPath: string): Promise<IBranchTip[]> {
+    const refs = [reviewBaselineRef, reviewPicksRef];
+    const tips = await Promise.all(refs.map((ref) => this.branches.findTip(repositoryPath, ref)));
+    return refs.flatMap((branch, index) => {
+      const tip = tips[index] ?? null;
+      return tip === null ? [] : [{ branch, tip }];
+    });
+  }
+
+  /**
+   * Refuses to close a review while one of its branches, here or on `origin`, holds a commit the
+   * integrated branch lacks: deleting that branch would leave the commit on no branch (ON-48, P5).
+   *
+   * @param chain - the clone and its integrated branch.
+   * @param review - the review, with its branches at the tips read.
+   * @throws ConflictReviewNotResumableException naming the branch and its tip.
+   */
+  private async assertReviewIntegrated(
+    chain: IIntegrationChainRequest,
+    review: IConflictReviewState,
+  ): Promise<void> {
+    const { repositoryPath, integratedBranch } = chain;
+    for (const { branch, tip } of [...review.localBranches, ...review.remoteBranches]) {
+      const integratedRef = `refs/heads/${integratedBranch}`;
+      if (!(await this.branches.isAncestor(repositoryPath, tip, integratedRef))) {
+        throw new ConflictReviewNotResumableException(
+          repositoryPath,
+          `'${branch}' is at ${tip}, which '${integratedBranch}' does not contain, so the review ` +
+            `is not closed and nothing was deleted; merge '${integratedBranch}' into ` +
+            `'${integratedConflictBranch}', push it, and build again`,
+        );
+      }
+    }
+  }
+
+  /**
    * Tells whether `origin`'s integrated branch, as its remote-tracking ref shows it, contains the
-   * resolution. A stale ref only lags, so `true` is never wrong.
+   * resolution. A stale ref only lags, and a build never pushes an unchecked resolution, a pause
+   * included (ON-48); so `true` means a build checked it, or someone pushed it there by hand.
    *
    * @param chain - the clone and its integrated branch.
    * @param mergedTip - the resolution.
@@ -205,67 +316,53 @@ export class ConflictReviewCloseService {
   }
 
   /**
-   * Returns the baseline an interrupted resume recorded, for a resolution the integrated branch
-   * already contains and nothing shows as checked.
+   * Finds the baseline an interrupted resume left for this review.
    *
-   * @param chain - the clone and its integrated branch.
+   * @param repositoryPath - the clone's working directory.
    * @param review - the merged review.
    * @param mergedTip - the resolution.
    * @param recorded - the commit {@link reviewBaselineRef} holds, or `null`.
-   * @returns the recorded tip, when it lies between the review's opening and the resolution.
-   * @throws ConflictReviewNotResumableException when there is no such record: the baseline is never
-   *   guessed (ON-44), and the remedy never rewinds the integrated branch (ON-45).
+   * @returns the record, when it lies between the tip the review was opened on and the resolution;
+   *   else `null`. A record left by another review does not, and counts as no record.
    */
-  private async requireRecordedBaseline(
-    chain: IIntegrationChainRequest,
+  private async findBaselineOf(
+    repositoryPath: string,
     review: IConflictReviewState,
     mergedTip: string,
     recorded: string | null,
-  ): Promise<string> {
-    const { repositoryPath, integratedBranch } = chain;
+  ): Promise<string | null> {
     const openedOn = await this.git.resolveRevision(repositoryPath, `${review.openingMerge}^1`);
-    const isRecordValid =
+    const isBaseline =
       recorded !== null &&
       (await this.branches.isAncestor(repositoryPath, openedOn, recorded)) &&
       (await this.branches.isAncestor(repositoryPath, recorded, mergedTip));
-    if (recorded === null || !isRecordValid) {
-      throw new ConflictReviewNotResumableException(
-        repositoryPath,
-        `'${integratedBranch}' already contains the merged review, but nothing shows that its ` +
-          `custom code was checked: '${reviewBaselineRef}' records no baseline for it, and ` +
-          `'${productionRemote}/${integratedBranch}' does not contain the merge. Run 'git fetch ` +
-          `${productionRemote}' and build again; if it stops here again and the resolution is ` +
-          `right as it stands, delete '${integratedConflictBranch}' and '${generatedConflictBranch}' ` +
-          `(in this clone and on '${productionRemote}') and build again`,
-      );
-    }
-    return recorded;
+    return isBaseline ? recorded : null;
   }
 
   /**
-   * Refuses when the integrated branch holds commits after an unchecked resolution that stainlex
-   * did not pick: the invariant would report them as changes the integration made, and its reset
-   * would take them off the branch (ON-45, P5).
+   * Refuses when the integrated branch holds commits after an unchecked resolution that are not
+   * the picks this build recorded: the invariant would report them as changes the integration
+   * made, and its reset would take them off the branch (ON-45, ON-48, P5).
    *
    * @param chain - the clone and its integrated branch.
    * @param mergedTip - the resolution. It and everything merged into it are never listed, so a good
    *   resolution is never refused; only first-parent commits made on top of it are read.
-   * @throws CustomCommitAfterResolutionException naming each such commit that carries no
-   *   `Stainlex-Generated-Commit` trailer (every pick carries one).
+   * @throws CustomCommitAfterResolutionException naming each first-parent commit that
+   *   {@link reviewPicksRef} does not contain. Commits are compared by hash, never by trailer, so
+   *   a pick someone amended is refused too.
    */
   private async assertOnlyPickedCommits(
     chain: IIntegrationChainRequest,
     mergedTip: string,
   ): Promise<void> {
     const { repositoryPath, integratedBranch } = chain;
-    const { history } = this.git;
-    const integratedRef = `refs/heads/${integratedBranch}`;
-    const commits = await history.listCommitsAfter(repositoryPath, integratedRef, mergedTip);
-    const trailers = await Promise.all(
-      commits.map((commit) => history.readTrailers(repositoryPath, commit)),
-    );
-    const customCommits = commits.filter(
-      (_, index) => !(trailers[index] ?? []).some(({ key }) => key === generatedCommitTrailerKey),
+    const picked = await this.branches.findTip(repositoryPath, reviewPicksRef);
+    const isPickedOnResolution =
+      picked !== null && (await this.branches.isAncestor(repositoryPath, mergedTip, picked));
+    const customCommits = await this.git.history.listCommitsAfter(
+      repositoryPath,
+      `refs/heads/${integratedBranch}`,
+      isPickedOnResolution ? picked : mergedTip,
     );
     if (customCommits.length > 0) {
       throw new CustomCommitAfterResolutionException(

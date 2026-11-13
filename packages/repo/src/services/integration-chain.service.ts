@@ -102,7 +102,6 @@ export class IntegrationChainService {
     request: IIntegrationChainRequest,
     collector: DiagnosticCollector,
   ): Promise<boolean> {
-    const { repositoryPath, integratedBranch } = request;
     if (await this.startMissingIntegratedBranch(request, collector)) {
       return true;
     }
@@ -113,7 +112,7 @@ export class IntegrationChainService {
       return true;
     }
     const before = await this.captureStateAndResume(request, review, mergedTip);
-    const picked = await this.pickQueue(repositoryPath, integratedBranch);
+    const picked = await this.pickQueue(request, before.isClosingReview);
     if (!(await this.checkCustomCode(request, before, picked.newGenerated, collector))) {
       return false;
     }
@@ -185,7 +184,8 @@ export class IntegrationChainService {
    * Leaves the build on `generated` while the review is open. Under `--push` it pushes `generated`,
    * the integrated branch (picks an earlier run without `--push` left local), and the review
    * branches that exist only locally, so the forge has the review to merge (F37 merge chain, step 4);
-   * all fast-forward only.
+   * all fast-forward only. The integrated branch stays local while it holds a resolution that has
+   * not passed the invariant (ON-48).
    *
    * @param request - the clone and the flags.
    * @param review - the open review, with where its branches exist.
@@ -210,9 +210,11 @@ export class IntegrationChainService {
         repositoryPath,
         review,
       );
+      const { closing } = this.parts.conflictReview;
+      const isIntegratedChecked = await closing.holdsOnlyCheckedResolutions(request, review);
       await this.parts.git.pushFastForward(repositoryPath, productionRemote, [
         generatedBranch,
-        request.integratedBranch,
+        ...(isIntegratedChecked ? [request.integratedBranch] : []),
         ...unpublished,
       ]);
     }
@@ -291,16 +293,18 @@ export class IntegrationChainService {
   /**
    * Cherry-picks the queue onto the integrated branch in order, stopping at the first conflict.
    *
-   * @param repositoryPath - the clone's working directory.
-   * @param integratedBranch - the integrated branch, by name.
+   * @param request - the clone and its integrated branch.
+   * @param isRecordingPicks - whether the picks land on a resolution that is not checked yet, so
+   *   each is recorded for a rerun to recognise as the build's own (ON-48).
    * @returns the generated commit the integrated branch carries afterwards, and the conflict that
    *   stopped the queue, or `null` when every commit landed.
    */
   private async pickQueue(
-    repositoryPath: string,
-    integratedBranch: string,
+    request: IIntegrationChainRequest,
+    isRecordingPicks: boolean,
   ): Promise<IQueuePickOutcome> {
-    const { mergeChain } = this.parts;
+    const { repositoryPath, integratedBranch } = request;
+    const { mergeChain, conflictReview } = this.parts;
     const queue = await mergeChain.listQueue(repositoryPath, integratedBranch, generatedBranch);
     let carried = queue.base;
     for (const commit of queue.commits) {
@@ -313,6 +317,9 @@ export class IntegrationChainService {
           conflictingPaths,
         };
         return { newGenerated: carried, conflict };
+      }
+      if (isRecordingPicks) {
+        await conflictReview.closing.recordPick(repositoryPath, outcome.commit);
       }
       carried = commit;
     }

@@ -28,6 +28,14 @@ export const conflictMergeText = 'chore: open a review of a generated-code confl
  */
 export const reviewBaselineRef = 'refs/stainlex/review-baseline';
 
+/**
+ * The local ref that records the integrated branch's tip after the newest pick a resume made on top
+ * of a resolution that is not checked yet. Commits on the integrated branch beyond it are not the
+ * build's own, whatever trailer they carry (ON-48). It is deleted with {@link reviewBaselineRef}.
+ * The name is a stainlex choice, UNCONFIRMED.
+ */
+export const reviewPicksRef = 'refs/stainlex/review-picks';
+
 /** The integrated branch once a first release exists (F37 branch table); before one, the release branch plays its role. */
 export const nextBranch = 'next';
 
