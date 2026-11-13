@@ -8,6 +8,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { toApiKeyHeaderName } from '../constants/api-key-header.constant.js';
 import { isClientCredentialsScheme } from '../constants/client-credentials-scheme.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { ICredentialReference } from '../interfaces/i-credential-reference.js';
@@ -98,25 +99,26 @@ export class CredentialReferenceService {
   /**
    * Lists the header and query names whose values the client's log writes as `***`, besides the
    * runtime's fixed `authorization`, `cookie` and `set-cookie` (F18 contract 8, N5): each API-key
-   * scheme's header or query name, in scheme order.
+   * scheme's header, cookie or query name, in scheme order.
    *
    * @remarks
    * Bearer, basic and OAuth2 credentials travel in `Authorization`, which the fixed list covers. An
    * auth-bound option with a differing `send_*` transport is refused as `authBoundTransport`, and one
    * that repeats the scheme's own name is sent once, so the scheme names are the whole list (OD-32). A
-   * cookie key is refused as `unsupportedSecurityScheme`, so no cookie name is listed.
+   * cookie key is sent as a header named as its cookie (`toApiKeyHeaderName`, M5c task 509), which
+   * the fixed `cookie` entry does not cover, so its name is listed too.
    *
    * @param client - the client model, whose schemes are read.
    * @returns the names, as the schemes write them.
    */
   listRedactedNames(client: IClientModel): string[] {
-    return client.securitySchemes.flatMap(({ kind, apiKeyName, apiKeyLocation }) =>
-      kind === SecuritySchemeKind.apiKey &&
-      apiKeyName !== null &&
-      (apiKeyLocation === ParameterLocation.header || apiKeyLocation === ParameterLocation.query)
-        ? [apiKeyName]
-        : [],
-    );
+    return client.securitySchemes.flatMap((scheme) => {
+      const isQueryKey =
+        scheme.kind === SecuritySchemeKind.apiKey &&
+        scheme.apiKeyLocation === ParameterLocation.query;
+      const name = isQueryKey ? scheme.apiKeyName : toApiKeyHeaderName(scheme);
+      return name === null ? [] : [name];
+    });
   }
 
   /** The roles of the options one scheme's credentials are read from. */

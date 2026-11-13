@@ -9,6 +9,7 @@ import {
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
+import { httpTokenPattern, toApiKeyHeaderName } from '../constants/api-key-header.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 
 /** The start of every header placement `toCredentialPlacement` names. */
@@ -29,8 +30,8 @@ export class SecuritySchemeShapeService {
    * Lists what about the client's security schemes cannot be written: an option bound to a scheme
    * whose `send_*` transport sends it elsewhere (`authBoundTransport`); two schemes that write one
    * header or query parameter, unless per-endpoint security writes them (`duplicateAuthHeader`); an
-   * API key in a cookie (`unsupportedSecurityScheme`); and a misplaced `x-stainless-auth` key
-   * (`misplacedAuthKey`).
+   * API key in a cookie whose name is not an HTTP token (`unsupportedSecurityScheme`); and a
+   * misplaced `x-stainless-auth` key (`misplacedAuthKey`).
    *
    * @param client - the client model.
    * @param securityAlternatives - the security alternatives of every written method and websocket
@@ -114,9 +115,12 @@ export class SecuritySchemeShapeService {
   }
 
   /**
-   * Lists what about one security scheme the writer cannot send: an API key in a cookie
-   * (`unsupportedSecurityScheme`, phase 2), and an `x-stainless-auth` key that applies to a kind of
-   * scheme it does not (`misplacedAuthKey`), which would be dropped. An API key in the query is
+   * Lists what about one security scheme the writer cannot send: an API key in a cookie whose name is
+   * not an HTTP token (`unsupportedSecurityScheme`), and an `x-stainless-auth` key that applies to a
+   * kind of scheme it does not (`misplacedAuthKey`), which would be dropped. A cookie key is sent as a
+   * header named as its cookie (`toApiKeyHeaderName`, M5c task 509), and the runtime's `buildHeaders`
+   * throws on a name that is not a token (`openai-node-7.0.0 src/internal/headers.ts:78-80`), so
+   * such a name is refused here rather than failing every request. An API key in the query is
    * written by `authQuery`, which the reference SDK has no counterpart of (UNCONFIRMED, D38); an
    * OAuth2 scheme with a token URL fetches its own token (protocol task 45), and one without is sent
    * its token as a bearer token. A digest scheme is skipped, with `Security/DigestAuthNotSupported`,
@@ -129,15 +133,14 @@ export class SecuritySchemeShapeService {
     const isCookieKey =
       scheme.kind === SecuritySchemeKind.apiKey &&
       scheme.apiKeyLocation === ParameterLocation.cookie;
-    const describe = (credentials: string): string =>
-      `security scheme ${scheme.name}: ${credentials} are not written yet`;
+    const cookieName = isCookieKey ? (scheme.apiKeyName ?? '') : null;
     return [
-      ...(isCookieKey
+      ...(cookieName !== null && !httpTokenPattern.test(cookieName)
         ? [
             toUnwritableShape(
               UnwritableShapeKind.unsupportedSecurityScheme,
               scheme.specPointer,
-              describe('apiKey credentials in a cookie'),
+              `security scheme ${scheme.name}: its cookie name ${JSON.stringify(cookieName)} is sent as a header name, and it is not an HTTP token`,
             ),
           ]
         : []),
@@ -253,8 +256,9 @@ export class SecuritySchemeShapeService {
   }
 
   /**
-   * Names where one scheme writes its credential: `header <lower-case name>` or `query <name>`, or
-   * nothing for a scheme that writes neither.
+   * Names where one scheme writes its credential: `header <lower-case name>` (an API key in a cookie
+   * writes the header named as its cookie, `toApiKeyHeaderName`) or `query <name>`, or nothing for a
+   * scheme that writes neither.
    */
   private toCredentialPlacement(scheme: ISecuritySchemeModel): string[] {
     const { kind, apiKeyName, apiKeyLocation } = scheme;
@@ -265,12 +269,14 @@ export class SecuritySchemeShapeService {
     ) {
       return [`${headerPlacementPrefix}authorization`];
     }
-    if (kind !== SecuritySchemeKind.apiKey || apiKeyName === null) {
-      return [];
+    const apiKeyHeaderName = toApiKeyHeaderName(scheme);
+    if (apiKeyHeaderName !== null) {
+      return [`${headerPlacementPrefix}${apiKeyHeaderName.toLowerCase()}`];
     }
-    if (apiKeyLocation === ParameterLocation.header) {
-      return [`${headerPlacementPrefix}${apiKeyName.toLowerCase()}`];
-    }
-    return apiKeyLocation === ParameterLocation.query ? [`query parameter, ${apiKeyName}`] : [];
+    return kind === SecuritySchemeKind.apiKey &&
+      apiKeyName !== null &&
+      apiKeyLocation === ParameterLocation.query
+      ? [`query parameter, ${apiKeyName}`]
+      : [];
   }
 }

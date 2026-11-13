@@ -307,6 +307,18 @@ const apiKeyScheme = [
 ];
 const apiKeyOption = '    api_key: { type: string, auth: { security_scheme: KeyAuth } }';
 const basicScheme = ['    BasicAuth:', '      type: http', '      scheme: basic'];
+/**
+ * An API key in a cookie, named as `promptingcompany/sdk-typescript` `client.ts:375-380@37288de`
+ * names it (M5c task 509).
+ *
+ * @param name - the cookie name.
+ * @returns the scheme's `components.securitySchemes` lines.
+ */
+function cookieScheme(name: string): string[] {
+  return ['    cookieAuth:', '      type: apiKey', '      in: cookie', `      name: ${name}`];
+}
+const sessionTokenOption =
+  '    session_token: { type: string, nullable: true, auth: { security_scheme: cookieAuth } }';
 const basicOptions = [
   '    username: { type: string, auth: { security_scheme: BasicAuth, role: username } }',
   '    password: { type: string, auth: { security_scheme: BasicAuth, role: password } }',
@@ -590,7 +602,7 @@ describe('authentication in TypeScript (F11, F10)', () => {
     ]);
   });
 
-  it('unsupportedSecurityScheme is raised only for a cookie key', async () => {
+  it('an OAuth2 client-credentials scheme raises no unsupportedSecurityScheme', async () => {
     const oAuthModel = await buildModel({
       schemes: [
         '    OAuth:',
@@ -602,16 +614,85 @@ describe('authentication in TypeScript (F11, F10)', () => {
         '    secret: { type: string, auth: { security_scheme: OAuth, role: client_secret } }',
       ],
     });
-    const cookieModel = await buildModel({
-      schemes: ['    KeyAuth:', '      type: apiKey', '      in: cookie', '      name: session'],
-      options: [apiKeyOption],
-    });
 
     expect(typeScriptWriter.findUnwritableShapes(oAuthModel)).toEqual([]);
-    expect(
-      typeScriptWriter.findUnwritableShapes(cookieModel).map(({ kind, owner }) => [kind, owner]),
-    ).toEqual([[UnwritableShapeKind.unsupportedSecurityScheme, 'F11 (phase 2)']]);
   });
+
+  it('an API key in a cookie sends the cookie name as a header from its option when set, and nothing when unset', async () => {
+    const { model, files } = await buildSdk({
+      schemes: cookieScheme('better-auth.session_token'),
+      options: [sessionTokenOption],
+    });
+
+    const client = contentOf(files, 'src/client.ts');
+    expect(client).toContain('sessionToken: string | null;');
+    expect(client).toContain(
+      "return buildHeaders([{ 'better-auth.session_token': this.sessionToken }]);",
+    );
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(await sendHeaders(files, { sessionToken: 'tok' })).toEqual({
+      'better-auth.session_token': 'tok',
+    });
+    expect(await sendHeaders(files, {})).toEqual({});
+    expectCompiles(files);
+  });
+
+  it('an API key in a cookie is *** in a debug log', async () => {
+    const { files } = await buildSdk({
+      schemes: cookieScheme('better-auth.session_token'),
+      options: [sessionTokenOption],
+    });
+
+    const lines = await sendLogged(files, { sessionToken: 's3ssion', logLevel: 'debug' });
+
+    expect(contentOf(files, 'src/client.ts')).toContain(
+      "#redactedLogNames: readonly string[] = ['better-auth.session_token'];",
+    );
+    expect(lines.join(' ')).not.toContain('s3ssion');
+  });
+
+  it('an API key in a cookie is sent by its helper in scheme declaration order', async () => {
+    const { model, files } = await buildSdk({
+      schemes: [...cookieScheme('better-auth.session_token'), ...bearerScheme, ...apiKeyScheme],
+      options: [sessionTokenOption, tokenOption, apiKeyOption],
+    });
+
+    expect(contentOf(files, 'src/client.ts')).toContain(
+      'return buildHeaders([await this.cookieAuth(opts), await this.bearerAuth(opts), await this.keyAuth(opts)]);',
+    );
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expect(await sendHeaders(files, { sessionToken: 'tok', token: 'abc', apiKey: 'k' })).toEqual({
+      'better-auth.session_token': 'tok',
+      authorization: 'Bearer abc',
+      'x-api-key': 'k',
+    });
+  });
+
+  it('a cookie name that is not an HTTP header token stays refused as unsupportedSecurityScheme', async () => {
+    const model = await buildModel({
+      schemes: cookieScheme('bad name'),
+      options: [sessionTokenOption],
+    });
+
+    expect(
+      typeScriptWriter
+        .findUnwritableShapes(model)
+        .map(({ kind, owner, specPointer, description }) => [
+          kind,
+          owner,
+          specPointer,
+          description,
+        ]),
+    ).toEqual([
+      [
+        UnwritableShapeKind.unsupportedSecurityScheme,
+        'F11 (phase 2)',
+        '/components/securitySchemes/cookieAuth',
+        'security scheme cookieAuth: its cookie name "bad name" is sent as a header name, and it is not an HTTP token',
+      ],
+    ]);
+  });
+
   it('ACME_LOG=debug logs, and logLevel off logs nothing (F18 contract 8)', async () => {
     const { files } = await buildSdk({ schemes: bearerScheme, options: [tokenOption] });
     vi.stubEnv('ACME_LOG', 'debug');

@@ -544,7 +544,7 @@ describe('TypeScriptWriter', () => {
     ]);
   });
 
-  it('lists a security scheme it cannot write rather than dropping the credential', () => {
+  it('lists a cookie key whose name is not an HTTP token rather than dropping the credential', () => {
     const cookieKeyModel: ISdkModel = {
       ...model,
       client: {
@@ -552,7 +552,7 @@ describe('TypeScriptWriter', () => {
         securitySchemes: model.client.securitySchemes.map((scheme) => ({
           ...scheme,
           kind: SecuritySchemeKind.apiKey,
-          apiKeyName: 'session',
+          apiKeyName: 'bad name',
           apiKeyLocation: ParameterLocation.cookie,
         })),
       },
@@ -565,7 +565,7 @@ describe('TypeScriptWriter', () => {
         configKeyPath: null,
         owner: 'F11 (phase 2)',
         description:
-          'security scheme BearerAuth: apiKey credentials in a cookie are not written yet',
+          'security scheme BearerAuth: its cookie name "bad name" is sent as a header name, and it is not an HTTP token',
       },
     ]);
   });
@@ -691,7 +691,7 @@ describe('TypeScriptWriter', () => {
         securitySchemes: model.client.securitySchemes.map((scheme) => ({
           ...scheme,
           kind: SecuritySchemeKind.apiKey,
-          apiKeyName: 'session',
+          apiKeyName: 'bad name',
           apiKeyLocation: ParameterLocation.cookie,
         })),
       },
@@ -705,7 +705,7 @@ describe('TypeScriptWriter', () => {
       target: 'typescript',
     });
     await expect(writing).rejects.toThrow(
-      'security scheme BearerAuth: apiKey credentials in a cookie',
+      'security scheme BearerAuth: its cookie name "bad name" is sent as a header name',
     );
   });
 

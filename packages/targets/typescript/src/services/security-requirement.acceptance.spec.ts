@@ -584,7 +584,7 @@ describe('per-endpoint security in TypeScript (F11 contract 5)', () => {
     expect(outcome.output).toBe('');
   });
 
-  it('a cookie API key stays refused as unsupportedSecurityScheme, owner F11 (phase 2)', async () => {
+  it('a cookie API key with a token name is not refused as unsupportedSecurityScheme (M5c task 509)', async () => {
     const model = await buildModel({
       rootSecurity: '[{ CookieAuth: [] }]',
       options: ['    session: { type: string, auth: { security_scheme: CookieAuth } }'],
@@ -593,9 +593,7 @@ describe('per-endpoint security in TypeScript (F11 contract 5)', () => {
     const shapes = typeScriptWriter
       .findUnwritableShapes(model)
       .filter(({ kind }) => kind === UnwritableShapeKind.unsupportedSecurityScheme);
-    expect(shapes.map(({ owner, specPointer }) => [owner, specPointer])).toEqual([
-      ['F11 (phase 2)', '/components/securitySchemes/CookieAuth'],
-    ]);
+    expect(shapes).toEqual([]);
   });
 
   it('the generated SDK of a three-scheme per-endpoint config type-checks', async () => {

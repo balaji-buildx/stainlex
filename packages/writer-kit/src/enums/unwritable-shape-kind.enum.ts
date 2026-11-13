@@ -76,9 +76,10 @@ export enum UnwritableShapeKind {
   /** A client method, or a top-level resource, named like another member of the client. */
   clientMemberCollision = 'clientMemberCollision',
   /**
-   * A security scheme whose credentials the target cannot send: an API key in a cookie (phase 2).
-   * OAuth2 client credentials are written from protocol task 45. A digest scheme is skipped with a
-   * Warning, not refused.
+   * A security scheme whose credentials the target cannot send: an API key in a cookie whose name is
+   * not an HTTP token, which the TypeScript SDK would send as a header name (M5c task 509). OAuth2
+   * client credentials are written from protocol task 45. A digest scheme is skipped with a Warning,
+   * not refused.
    */
   unsupportedSecurityScheme = 'unsupportedSecurityScheme',
   /**

@@ -9,6 +9,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { toApiKeyHeaderName } from '../constants/api-key-header.constant.js';
 import {
   isClientCredentialsScheme,
   isSecuritySelectionWritten,
@@ -291,8 +292,9 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
    * Writes the header one security scheme sends, from the options that supply its credentials: a
    * bearer token, or an OAuth2 token with no token URL, as `Authorization: <keyword> <value>`, basic
    * credentials as `<keyword> base64(username:password)` (unencoded under `disable_base64`), and an
-   * API key in the header it names (F11 target contract 1 to 3). An optional credential that is
-   * `null` sends no header.
+   * API key in the header it names (F11 target contract 1 to 3), a key in a cookie in a header named
+   * as the cookie (`toApiKeyHeaderName`, M5c task 509). An optional credential that is `null` sends
+   * no header.
    */
   private renderAuthHeader(
     client: IClientModel,
@@ -308,18 +310,15 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
     if (scheme.kind === SecuritySchemeKind.basic) {
       return this.renderBasicHeader(client, scheme, casing);
     }
-    if (
-      scheme.kind === SecuritySchemeKind.apiKey &&
-      scheme.apiKeyName !== null &&
-      scheme.apiKeyLocation === ParameterLocation.header
-    ) {
+    const apiKeyHeaderName = toApiKeyHeaderName(scheme);
+    if (apiKeyHeaderName !== null) {
       const key = this.credentialReferenceService.resolveCredential(
         client,
         scheme,
         CredentialRole.value,
         casing,
       );
-      return `${JSON.stringify(scheme.apiKeyName)}: ${key.reference}`;
+      return `${JSON.stringify(apiKeyHeaderName)}: ${key.reference}`;
     }
     throw new UnwritableSdkModelException(
       typescriptTarget,
