@@ -8,7 +8,7 @@ import { createConfigModule } from '@stainlex/config';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { type IOutputFile, ToolchainKind } from '@stainlex/writer-kit';
+import { type IOutputFile, ToolchainKind, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { EnvService, ToolchainService } from '../../../../core/src/index.js';
@@ -265,4 +265,46 @@ describe('the v1 services and client (M5b task 455)', () => {
       },
     ]);
   });
+
+  it.each([
+    ['v1', ''],
+    ['v2', ', enable_v2: true'],
+  ])(
+    'refuses retrieve and get on one resource on %s, since both are written as Get',
+    async (_surface, surfaceOption) => {
+      const widgetGet = `
+      parameters:
+        - { name: widget_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The widget.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Widget' }`;
+      const collidingSpec = widgetsSpec.replace(
+        '  /widgets/{widget_id}:\n',
+        `  /widgets/{widget_id}/fetch:\n    get:\n      operationId: fetchWidget${widgetGet}\n  /widgets/{widget_id}:\n    get:\n      operationId: getWidget${widgetGet}\n`,
+      );
+      const collidingConfig = widgetsConfig
+        .replace(
+          '      delete: delete /widgets/{widget_id}\n',
+          '      delete: delete /widgets/{widget_id}\n      retrieve: get /widgets/{widget_id}\n      get: get /widgets/{widget_id}/fetch\n',
+        )
+        .replace('widgetco-go }', `widgetco-go${surfaceOption} }`);
+      const model = await buildInlineModel(root, collidingSpec, collidingConfig);
+      const collisions = goWriter
+        .inspect(model)
+        .shapes.filter(({ description }) => description.includes('both written as'));
+
+      expect(collisions).toEqual([
+        {
+          kind: UnwritableShapeKind.outsideSkeleton,
+          specPointer: null,
+          configKeyPath: 'resources.widgets',
+          owner: 'F23 (M5)',
+          description: 'resource widgets: methods retrieve and get, both written as Get',
+        },
+      ]);
+    },
+  );
 });

@@ -18,6 +18,7 @@ import { goKeywords, goPackageNamePattern } from '../constants/go-keywords.const
 import { GoSurface } from '../enums/go-surface.enum.js';
 import { GoV1ModelKind } from '../enums/go-v1-model-kind.enum.js';
 import type { IGoShapeFinderParts } from '../interfaces/i-go-shape-finder-parts.js';
+import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
@@ -59,14 +60,14 @@ export class GoShapeFinderService {
    */
   listShapes(model: ISdkModel): IUnwritableShape[] {
     const resources = listWrittenResources(model.resources);
-    const typeContext = this.toTypeContext(model);
-    const { surface } = typeContext.namingContext;
+    const surface = this.parts.surfaceSelectionService.selectSurface(model.goTarget);
+    const typeContext: IGoTypeContext = { model, namingContext: { casing: model.casing, surface } };
     return [
       ...this.listPackageShapes(model),
       ...this.listSurfaceShapes(model.goTarget),
       ...this.listClientShapes(model, surface),
       ...resources.flatMap((resource) => [
-        ...this.listResourceShapes(resource),
+        ...this.listResourceShapes(resource, typeContext.namingContext),
         ...listWrittenMethods(resource.methods).flatMap((method) =>
           this.listMethodShapes(resource, method, typeContext),
         ),
@@ -75,12 +76,6 @@ export class GoShapeFinderService {
         .filter(({ excludedTargets }) => !excludedTargets.includes(goTarget))
         .flatMap((definition) => this.listModelShapes(definition, resources, typeContext)),
     ];
-  }
-
-  /** The SDK model and the naming of the surface it selects. */
-  private toTypeContext(model: ISdkModel): IGoTypeContext {
-    const surface = this.parts.surfaceSelectionService.selectSurface(model.goTarget);
-    return { model, namingContext: { casing: model.casing, surface } };
   }
 
   /** The package name and the module path, which the config must give or the production repository derive (F23). */
@@ -179,10 +174,23 @@ export class GoShapeFinderService {
     return model.client.options.some(({ securitySchemeName }) => securitySchemeName === schemeName);
   }
 
-  /** A resource's parts beyond its own methods. */
-  private listResourceShapes(resource: IResourceModel): IUnwritableShape[] {
+  /**
+   * A resource's parts beyond its own methods, and methods that take one Go name, such as
+   * `retrieve` and `get`, both `Get`: Go cannot declare both, and how Stainless names them apart is
+   * UNCONFIRMED, so the pair is refused on both surfaces.
+   */
+  private listResourceShapes(
+    resource: IResourceModel,
+    namingContext: IGoNamingContext,
+  ): IUnwritableShape[] {
     const configKeyPath = `resources.${resource.name}`;
     const parts = [
+      ...this.parts.goNamingService
+        .listMethodNameCollisions(listWrittenMethods(resource.methods), namingContext)
+        .map(({ goName, methodNames }) => ({
+          isPresent: true,
+          what: `methods ${methodNames.join(' and ')}, both written as ${goName}`,
+        })),
       { isPresent: resource.subresources.length > 0, what: 'sub-resources' },
       { isPresent: resource.webSocketMethod !== null, what: 'a WebSocket method' },
       { isPresent: resource.webhookUnwrapMethods.length > 0, what: 'webhook-unwrap methods' },

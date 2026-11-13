@@ -2,6 +2,7 @@ import {
   type IClientOptionModel,
   type ICasingModel,
   type IEnvironmentModel,
+  type IMethodModel,
   type ModelNamingService,
   defaultInitialisms,
 } from '@stainlex/sdk-model';
@@ -13,6 +14,7 @@ import {
 import { goKeywords } from '../constants/go-keywords.constant.js';
 import { goMethodNameOverrides } from '../constants/go-method-names.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
+import type { IGoMethodNameCollision } from '../interfaces/i-go-method-name-collision.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 
 /** What an enum value may hold: letters, digits and the separators Go drops, starting alphanumeric. */
@@ -192,6 +194,28 @@ export class GoNamingService {
    */
   toMethodName(methodName: string, namingContext: IGoNamingContext): string {
     return goMethodNameOverrides.get(methodName) ?? this.toExportedName(methodName, namingContext);
+  }
+
+  /**
+   * Groups the methods whose Go names collide, as `retrieve` and `get` both name `Get`
+   * (`goMethodNameOverrides`).
+   *
+   * @param methods - a resource's written methods.
+   * @param namingContext - the SDK model's casing and the Go surface.
+   * @returns each Go name two or more methods share, with their config names, in config order.
+   */
+  listMethodNameCollisions(
+    methods: readonly IMethodModel[],
+    namingContext: IGoNamingContext,
+  ): IGoMethodNameCollision[] {
+    const namesByGoName = new Map<string, string[]>();
+    for (const { name } of methods) {
+      const goName = this.toMethodName(name, namingContext);
+      namesByGoName.set(goName, [...(namesByGoName.get(goName) ?? []), name]);
+    }
+    return [...namesByGoName]
+      .filter(([, methodNames]) => methodNames.length > 1)
+      .map(([goName, methodNames]) => ({ goName, methodNames }));
   }
 
   /**
