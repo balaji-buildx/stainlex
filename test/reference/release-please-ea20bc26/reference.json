@@ -9,7 +9,9 @@
       "^src/version[.]ts$",
       "^src/strategies/base[.]ts$",
       "^src/changelog-notes/default[.]ts$",
-      "^src/factories/versioning-strategy-factory[.]ts$"
+      "^src/factories/versioning-strategy-factory[.]ts$",
+      "^src/updaters/(composite|default|generic|generic-json|generic-yaml)[.]ts$",
+      "^src/util/json-stringify[.]ts$"
     ],
     "files": [
       {
@@ -23,6 +25,30 @@
       {
         "path": "src/strategies/base.ts",
         "sha256": "95b977f65b5f56b7567cbc9f81a714dce46266020f8245d563cc3c06b2f344a9"
+      },
+      {
+        "path": "src/updaters/composite.ts",
+        "sha256": "f9eac7bd9070067d316b572bf13f4cce489a41699f3e2162d6859b033865cc01"
+      },
+      {
+        "path": "src/updaters/default.ts",
+        "sha256": "507eb38194608711c16074f1849f11d9333c969447d63e76866c06344505970c"
+      },
+      {
+        "path": "src/updaters/generic-json.ts",
+        "sha256": "c9c7e339d2cd6ea4ba9d494bd6a89b2ca9f60664937a3c1c9d1e5b952f25dc2b"
+      },
+      {
+        "path": "src/updaters/generic-yaml.ts",
+        "sha256": "892fd7f5ef1c33219b89cf6d647ef0e2a59861903bd0866dc87f226973ca521f"
+      },
+      {
+        "path": "src/updaters/generic.ts",
+        "sha256": "e3a4da5811f972223f6fc862cfbc1cc707d8feb8f5065bccf6f7399f9c30f647"
+      },
+      {
+        "path": "src/util/json-stringify.ts",
+        "sha256": "4a083df3b24a619290b802efd608dfa9b4526f5a8939e06b1c7a58d36020316f"
       },
       {
         "path": "src/version.ts",
