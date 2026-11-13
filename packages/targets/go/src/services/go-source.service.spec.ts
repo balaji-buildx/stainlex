@@ -18,6 +18,18 @@ describe('GoSourceService', () => {
     ).toEqual(['\tID          string `json:"id"`', '\tSizeInBytes int64  `json:"size_in_bytes"`']);
   });
 
+  it('gives a column whose cells are all empty no width, as tabwriter discards it', () => {
+    expect(
+      goSourceService.alignColumns(
+        [
+          ['A', '', '= 1', '// one'],
+          ['Bb', '', '= 22', '// two'],
+        ],
+        '	',
+      ),
+    ).toEqual(['	A  = 1  // one', '	Bb = 22 // two']);
+  });
+
   it('ends a run of a column at a row with no cell after it, as gofmt does', () => {
     expect(
       goSourceService.alignColumns(

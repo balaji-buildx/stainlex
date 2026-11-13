@@ -28,29 +28,15 @@ export class GoSourceService {
    * @returns one line per row, with no trailing space.
    * @remarks
    * The last cell of a row is never part of a column, so a row with fewer cells ends a run: a field
-   * with no tag breaks the alignment of the tags around it, as in `gofmt`. A comment line or a blank
+   * with no tag breaks the alignment of the tags around it, as in `gofmt`. A column whose cells are all
+   * empty takes no width at all (tabwriter's `DiscardEmptyColumns`). A comment line or a blank
    * line between rows ends every run, so the caller aligns each run of rows on its own.
    */
   alignColumns(rows: ReadonlyArray<readonly string[]>, indent: string): string[] {
     const widths = rows.map((row) => row.map(() => 0));
     const columnCount = Math.max(0, ...rows.map((row) => row.length));
     for (let column = 0; column < columnCount - 1; column += 1) {
-      let start = 0;
-      while (start < rows.length) {
-        let end = start;
-        while (end < rows.length && (rows[end]?.length ?? 0) > column + 1) {
-          end += 1;
-        }
-        const run = rows.slice(start, end);
-        const width = Math.max(0, ...run.map((row) => row[column]?.length ?? 0));
-        run.forEach((_row, offset) => {
-          const rowWidths = widths[start + offset];
-          if (rowWidths !== undefined) {
-            rowWidths[column] = width;
-          }
-        });
-        start = end === start ? start + 1 : end;
-      }
+      this.fillColumnWidths(rows, column, widths);
     }
     return rows.map(
       (row, rowIndex) =>
@@ -147,6 +133,35 @@ export class GoSourceService {
       }
       return text;
     });
+  }
+
+  /**
+   * Sets the width of one column in every run of consecutive rows that have a cell after it.
+   * An all-empty column takes no width (tabwriter's `DiscardEmptyColumns`).
+   */
+  private fillColumnWidths(
+    rows: ReadonlyArray<readonly string[]>,
+    column: number,
+    widths: number[][],
+  ): void {
+    let start = 0;
+    while (start < rows.length) {
+      let end = start;
+      while (end < rows.length && (rows[end]?.length ?? 0) > column + 1) {
+        end += 1;
+      }
+      const run = rows.slice(start, end);
+      const widest = Math.max(0, ...run.map((row) => row[column]?.length ?? 0));
+      // -1 cancels the one space of padding below, so an all-empty column takes no width.
+      const width = widest === 0 ? -1 : widest;
+      run.forEach((_row, offset) => {
+        const rowWidths = widths[start + offset];
+        if (rowWidths !== undefined) {
+          rowWidths[column] = width;
+        }
+      });
+      start = end === start ? start + 1 : end;
+    }
   }
 
   /** Orders two import lines by their path, then by the whole line (a local name). */
