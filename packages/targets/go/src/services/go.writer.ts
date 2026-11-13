@@ -13,16 +13,20 @@ import {
 
 import { goCommentMarker, goTarget } from '../constants/go-target.constant.js';
 import { listWrittenResources } from '../constants/go-written-scope.constant.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoWriterParts } from '../interfaces/i-go-writer-parts.js';
 
 /**
- * The Go target writer, v2 surface only (F23, M4 task 326): the walking skeleton. The v1 surface is
- * selected by default (M5b task 444) and refused as a shape until its writer lands.
+ * The Go target writer (F23, M4 task 326): the walking skeleton. The v1 surface is selected by
+ * default (M5b task 444) and refused as a shape until its services and client land (task 455); its
+ * types and params are written (task 454).
  *
  * @remarks
  * - It writes `go.mod`, `internal/version.go`, `aliases.go`, one file per top-level resource, and
- *   the runtime: the fixed v2 runtime unchanged and the bannered templates filled for the SDK.
+ *   the runtime: the fixed runtime of the surface unchanged and the bannered templates filled for
+ *   the SDK. On v1 the resource files hold the types and params only, and `shared/union.go` follows
+ *   them when a union has a primitive variant.
  * - Its source is gofmt-canonical as written: no formatter runs (the gofmt check in the specs
  *   proves it, task 322).
  * - `inspect` refuses every shape it does not write (`Unsupported/NotYetWritten`) and warns of every
@@ -77,13 +81,17 @@ export class GoWriter implements ITargetWriter {
   async write(model: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
     const sdk = this.buildSdkContext(model, context.generatorVersion);
     const { goClientFileService, goResourceFileService, goRuntimeFilesService } = this.parts;
+    const typeFiles =
+      sdk.namingContext.surface === GoSurface.v1
+        ? this.parts.v1ResourceFileService.listFiles(sdk)
+        : listWrittenResources(model.resources).map((resource) =>
+            goResourceFileService.buildFile(resource, sdk),
+          );
     return Promise.resolve([
       goClientFileService.buildGoModFile(sdk),
       goClientFileService.buildVersionFile(sdk),
       goClientFileService.buildAliasesFile(sdk),
-      ...listWrittenResources(model.resources).map((resource) =>
-        goResourceFileService.buildFile(resource, sdk),
-      ),
+      ...typeFiles,
       ...goRuntimeFilesService.listFiles(sdk, goClientFileService.buildSlots(sdk)),
     ]);
   }

@@ -7,6 +7,7 @@ import type { GoRuntimeFilesService } from '../services/go-runtime-files.service
 import type { GoShapeFinderService } from '../services/go-shape-finder.service.js';
 import type { ModulePathService } from '../services/module-path.service.js';
 import type { SurfaceSelectionService } from '../services/surface-selection.service.js';
+import type { V1ResourceFileService } from '../services/v1-resource-file.service.js';
 
 /**
  * The services the Go writer composes.
@@ -22,8 +23,10 @@ export interface IGoWriterParts {
   goBehaviourWarningService: GoBehaviourWarningService;
   /** Writes `go.mod`, the version, the aliases and the client slots. */
   goClientFileService: GoClientFileService;
-  /** Writes each resource's file. */
+  /** Writes each resource's file on v2. */
   goResourceFileService: GoResourceFileService;
+  /** Writes the type files on v1. */
+  v1ResourceFileService: V1ResourceFileService;
   /** Ships the runtime. */
   goRuntimeFilesService: GoRuntimeFilesService;
   /** The target's language profile. */

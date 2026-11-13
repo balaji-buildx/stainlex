@@ -10,11 +10,15 @@ import {
   PrimitiveKind,
   RequestEncoding,
   SecuritySchemeKind,
+  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import { goKeywords, goPackageNamePattern } from '../constants/go-keywords.constant.js';
-import type { GoSurface } from '../enums/go-surface.enum.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
+import { GoV1ModelKind } from '../enums/go-v1-model-kind.enum.js';
+import type { IGoShapeFinderParts } from '../interfaces/i-go-shape-finder-parts.js';
+import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import {
@@ -23,10 +27,6 @@ import {
   listWrittenResources,
   writtenHttpMethods,
 } from '../constants/go-written-scope.constant.js';
-import type { GoNamingService } from './go-naming.service.js';
-import type { GoTypeService } from './go-type.service.js';
-import type { ModulePathService } from './module-path.service.js';
-import type { SurfaceSelectionService } from './surface-selection.service.js';
 
 /**
  * Finds every shape of the SDK model the Go skeleton cannot write yet, so core reports each as
@@ -42,17 +42,9 @@ import type { SurfaceSelectionService } from './surface-selection.service.js';
  */
 export class GoShapeFinderService {
   /**
-   * @param goTypeService - says which types the writer can write.
-   * @param goNamingService - names each client option's field, to check it is free.
-   * @param modulePathService - says whether the module path resolves.
-   * @param surfaceSelectionService - selects the surface the names are checked on.
+   * @param parts - the type, naming, module path and surface services it asks.
    */
-  constructor(
-    private readonly goTypeService: GoTypeService,
-    private readonly goNamingService: GoNamingService,
-    private readonly modulePathService: ModulePathService,
-    private readonly surfaceSelectionService: SurfaceSelectionService,
-  ) {}
+  constructor(private readonly parts: IGoShapeFinderParts) {}
 
   /**
    * Lists the shapes in model order: the package, the client, each written resource and its
@@ -66,7 +58,8 @@ export class GoShapeFinderService {
    */
   listShapes(model: ISdkModel): IUnwritableShape[] {
     const resources = listWrittenResources(model.resources);
-    const surface = this.surfaceSelectionService.selectSurface(model.goTarget);
+    const surface = this.parts.surfaceSelectionService.selectSurface(model.goTarget);
+    const typeContext: IGoTypeContext = { model, namingContext: { casing: model.casing, surface } };
     return [
       ...this.listPackageShapes(model),
       ...this.listSurfaceShapes(model.goTarget, surface),
@@ -74,12 +67,12 @@ export class GoShapeFinderService {
       ...resources.flatMap((resource) => [
         ...this.listResourceShapes(resource),
         ...listWrittenMethods(resource.methods).flatMap((method) =>
-          this.listMethodShapes(resource, method),
+          this.listMethodShapes(resource, method, typeContext),
         ),
       ]),
       ...model.models
         .filter(({ excludedTargets }) => !excludedTargets.includes(goTarget))
-        .flatMap((definition) => this.listModelShapes(definition, resources)),
+        .flatMap((definition) => this.listModelShapes(definition, resources, typeContext)),
     ];
   }
 
@@ -113,7 +106,7 @@ export class GoShapeFinderService {
    * @throws TargetConfigurationException (`Go/ModulePathConflict`) when the two keys disagree.
    */
   private findModulePathShape(goTargetModel: IGoTargetModel | null): IUnwritableShape | null {
-    return this.modulePathService.resolveModulePath(goTargetModel) === null
+    return this.parts.modulePathService.resolveModulePath(goTargetModel) === null
       ? this.toShape(
           'a module path: set module_path, go_module_path_override or production_repo',
           null,
@@ -129,7 +122,7 @@ export class GoShapeFinderService {
   ): IUnwritableShape[] {
     return goTargetModel === null
       ? []
-      : this.surfaceSelectionService.listUnwrittenSelectionShapes(goTargetModel, surface);
+      : this.parts.surfaceSelectionService.listUnwrittenSelectionShapes(goTargetModel, surface);
   }
 
   /** The client's methods, options, security and first environment. */
@@ -143,7 +136,7 @@ export class GoShapeFinderService {
       ...client.options
         .filter(({ name }) =>
           isGoOptionNameTaken(
-            this.goNamingService.toExportedName(name, {
+            this.parts.goNamingService.toExportedName(name, {
               casing: model.casing,
               surface,
             }),
@@ -197,17 +190,23 @@ export class GoShapeFinderService {
   }
 
   /** One method's verb, streaming, pagination, response and parameters. */
-  private listMethodShapes(resource: IResourceModel, method: IMethodModel): IUnwritableShape[] {
+  private listMethodShapes(
+    resource: IResourceModel,
+    method: IMethodModel,
+    typeContext: IGoTypeContext,
+  ): IUnwritableShape[] {
     const subject = `method ${resource.name}.${method.name}`;
     const problems = [
       ...(writtenHttpMethods.has(method.httpMethod) ? [] : [`the ${method.httpMethod} verb`]),
       ...(method.streaming === null ? [] : ['streaming']),
       ...(method.pagination === null ? [] : ['pagination']),
-      ...(this.goTypeService.toMethodResultType(method) === undefined ? ['its response'] : []),
+      ...(this.parts.goTypeService.toMethodResultType(method) === undefined
+        ? ['its response']
+        : []),
       ...(method.bodyParameterName === null ? [] : ['a named whole body']),
       ...method.parameters
         .filter((parameter) => !isParameterFilledBySdk(parameter))
-        .filter((parameter) => !this.isWrittenParameter(method, parameter))
+        .filter((parameter) => !this.isWrittenParameter(resource, method, parameter, typeContext))
         .map(({ wireName, location }) => `${location} parameter ${wireName}`),
     ];
     return problems.map((problem) =>
@@ -217,23 +216,56 @@ export class GoShapeFinderService {
 
   /**
    * Whether the skeleton writes a parameter: a positional string path argument, or a JSON body
-   * field of a primitive type.
+   * field of a type the surface writes.
    */
-  private isWrittenParameter(method: IMethodModel, parameter: IParameterModel): boolean {
+  private isWrittenParameter(
+    resource: IResourceModel,
+    method: IMethodModel,
+    parameter: IParameterModel,
+    typeContext: IGoTypeContext,
+  ): boolean {
     if (parameter.isClientManaged) {
       return false;
     }
     if (parameter.location === ParameterLocation.path) {
       return (
         parameter.isPositional &&
-        this.goTypeService.toParamsFieldType(parameter.type, true) === 'string'
+        this.parts.goTypeService.toParamsFieldType(parameter.type, true) === 'string'
       );
     }
     return (
       parameter.location === ParameterLocation.body &&
       method.requestEncoding === RequestEncoding.json &&
       !parameter.isPositional &&
-      this.goTypeService.toParamsFieldType(parameter.type, parameter.isRequired) !== null
+      this.isWrittenBodyFieldType(resource, method, parameter, typeContext)
+    );
+  }
+
+  /** Whether the surface writes a JSON body field's type: v1 through `V1TypeService`. */
+  private isWrittenBodyFieldType(
+    resource: IResourceModel,
+    method: IMethodModel,
+    parameter: IParameterModel,
+    typeContext: IGoTypeContext,
+  ): boolean {
+    const { namingContext } = typeContext;
+    if (namingContext.surface === GoSurface.v1) {
+      const paramsTypeName = this.parts.goNamingService.toParamsTypeName(
+        resource.name,
+        method.name,
+        namingContext,
+      );
+      return (
+        this.parts.v1TypeService.toParamsFieldType(
+          parameter.type,
+          paramsTypeName,
+          parameter.name,
+          typeContext,
+        ) !== null
+      );
+    }
+    return (
+      this.parts.goTypeService.toParamsFieldType(parameter.type, parameter.isRequired) !== null
     );
   }
 
@@ -241,6 +273,7 @@ export class GoShapeFinderService {
   private listModelShapes(
     definition: IModelDefinition,
     resources: readonly IResourceModel[],
+    typeContext: IGoTypeContext,
   ): IUnwritableShape[] {
     const subject = `model ${definition.name}`;
     const [resourceName, ...rest] = definition.resourcePath;
@@ -248,14 +281,46 @@ export class GoShapeFinderService {
       rest.length === 0 && resources.some(({ name }) => name === resourceName);
     const problems = [
       ...(isPlacedInWrittenResource ? [] : ['declared outside a written top-level resource']),
-      ...(this.isPlainObject(definition) ? [] : ['not a plain object']),
-      ...definition.properties
-        .filter(({ type }) => this.goTypeService.toResponseType(type) === null)
-        .map(({ wireName }) => `property ${wireName}`),
+      ...(typeContext.namingContext.surface === GoSurface.v1
+        ? this.listUnwrittenV1ModelParts(definition, typeContext)
+        : this.listUnwrittenV2ModelParts(definition)),
     ];
     return problems.map((problem) =>
       this.toShape(`${subject}: ${problem}`, definition.specPointer, null),
     );
+  }
+
+  /** What v2 cannot write of a model: anything but a plain object of written types. */
+  private listUnwrittenV2ModelParts(definition: IModelDefinition): string[] {
+    return [
+      ...(this.isPlainObject(definition) ? [] : ['not a plain object']),
+      ...definition.properties
+        .filter(({ type }) => this.parts.goTypeService.toResponseType(type) === null)
+        .map(({ wireName }) => `property ${wireName}`),
+    ];
+  }
+
+  /**
+   * What v1 cannot write of a model: anything but a plain object of written types, a string enum,
+   * or a union `V1TypeService` writes.
+   */
+  private listUnwrittenV1ModelParts(
+    definition: IModelDefinition,
+    typeContext: IGoTypeContext,
+  ): string[] {
+    const kind = this.parts.v1TypeService.resolveModelKind(definition, typeContext);
+    if (kind === null) {
+      return [
+        definition.nonObjectType?.kind === TypeReferenceKind.enum
+          ? 'an enum v1 does not write: not a string enum, renamed or nominal, or a value with no observed Go name (ON-50)'
+          : 'not a plain object, a string enum or a union of primitives and models',
+      ];
+    }
+    return kind === GoV1ModelKind.object
+      ? this.parts.v1TypeService
+          .listUnwrittenProperties(definition, typeContext)
+          .map((wireName) => `property ${wireName}`)
+      : [];
   }
 
   /** Whether a model is an object with only its own properties. */

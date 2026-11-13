@@ -380,3 +380,4 @@ if one is wanted, is task 455's or 465's. The per-file citations are in `go-runt
 - [M5 design](../07-implementation/phase-2/m5-design-v1.md) §3.0.2 and §5, and the
   [M5 Go plan](../07-implementation/phase-2/m5-go-plan-v1.md) (task 440).
 - [F23](../02-spec/f23-go.md).
+- [Go output observed, part 4](go-output-observed-v1-4.md): the v1 types and params' evidence (task 454).

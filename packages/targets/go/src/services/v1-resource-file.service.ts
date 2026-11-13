@@ -1,0 +1,243 @@
+import {
+  type IModelDefinition,
+  type IParameterModel,
+  type IResourceModel,
+  ModelWireUse,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
+import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
+
+import { goTarget } from '../constants/go-target.constant.js';
+import {
+  listBodyFields,
+  listWrittenMethods,
+  listWrittenResources,
+} from '../constants/go-written-scope.constant.js';
+import { GoV1ModelKind } from '../enums/go-v1-model-kind.enum.js';
+import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
+import type { IGoV1ResourceFileParts } from '../interfaces/i-go-v1-resource-file-parts.js';
+import type { IGoV1Union } from '../interfaces/i-go-v1-union.js';
+
+/**
+ * Writes the v1 surface's type files: one `<prefix>.go` per written top-level resource with its
+ * declared models and its methods' params, and `shared/union.go`.
+ *
+ * @remarks
+ * The models come first, in model order, then each method's params, in method order; a file
+ * leads with its service once task 455 writes it (O:agency.go@f279718 and L:card.go@008aeaf put the
+ * service, then the methods, then the types). Until then a resource with no model and no params
+ * has no file. A union model is written as its response form, then its params form
+ * (L:authrulev2.go:4519,4558@008aeaf).
+ */
+export class V1ResourceFileService {
+  /**
+   * @param parts - the naming, type, struct, union and source services it writes with.
+   */
+  constructor(private readonly parts: IGoV1ResourceFileParts) {}
+
+  /**
+   * Writes every type file of a v1 SDK.
+   *
+   * @param context - the SDK.
+   * @returns the resource files in config order, then `shared/union.go` when any union has a
+   *   primitive variant.
+   * @throws UnwritableSdkModelException when a model v1 cannot write reaches here (a missed shape).
+   */
+  listFiles(context: IGoSdkContext): IOutputFile[] {
+    const unions = listWrittenResources(context.model.resources).flatMap((resource) =>
+      this.listResourceModels(resource, context).flatMap((definition) =>
+        this.listModelUnions(definition, context),
+      ),
+    );
+    const resourceFiles = listWrittenResources(context.model.resources).flatMap((resource) => {
+      const file = this.buildFile(resource, unions, context);
+      return file === null ? [] : [file];
+    });
+    const sharedFile = this.parts.v1UnionService.buildSharedUnionFile(unions, context);
+    return sharedFile === null ? resourceFiles : [...resourceFiles, sharedFile];
+  }
+
+  /** One resource's file, or `null` when it declares no type. */
+  private buildFile(
+    resource: IResourceModel,
+    unions: readonly IGoV1Union[],
+    context: IGoSdkContext,
+  ): IOutputFile | null {
+    const models = this.listResourceModels(resource, context);
+    const paramsMethods = listWrittenMethods(resource.methods).filter(
+      (method) => listBodyFields(method).length > 0,
+    );
+    const sections = [
+      ...models.map((definition) => this.renderModel(definition, unions, context)),
+      ...paramsMethods.map((method) => {
+        const typeName = this.parts.goNamingService.toParamsTypeName(
+          resource.name,
+          method.name,
+          context.namingContext,
+        );
+        return this.parts.v1StructService.renderParams(
+          {
+            typeName,
+            description: null,
+            enumOwnerName: typeName,
+            declaresInlineEnums: true,
+            fields: listBodyFields(method),
+          },
+          context,
+        );
+      }),
+    ];
+    if (sections.length === 0) {
+      return null;
+    }
+    const imports = this.parts.goSourceService.renderImports(
+      this.listImports(models, paramsMethods.flatMap(listBodyFields), context),
+    );
+    return {
+      path: this.parts.goNamingService.toResourceFilePath(resource.name, context.namingContext),
+      content: `${context.header}package ${context.packageName}\n\n${imports}${sections.join('\n\n')}\n`,
+    };
+  }
+
+  /**
+   * The packages a type file uses, each only when a declaration needs it, so no import is unused:
+   * `apijson` for a struct, a params struct or a registration; `param` for a params struct;
+   * `reflect`, `gjson` and `shared` for a registration; `time` for a `time.Time` field.
+   */
+  private listImports(
+    models: readonly IModelDefinition[],
+    bodyFields: readonly IParameterModel[],
+    context: IGoSdkContext,
+  ): string[] {
+    const hasRegistration = models
+      .flatMap((definition) => this.listModelUnions(definition, context))
+      .some(({ isParam }) => !isParam);
+    const objectModels = models.filter(({ nonObjectType }) => nonObjectType === null);
+    const hasStruct = objectModels.some(({ wireUse }) => wireUse !== ModelWireUse.request);
+    const hasParams =
+      bodyFields.length > 0 ||
+      objectModels.some(({ wireUse }) => wireUse !== ModelWireUse.response);
+    const fields = [...objectModels.flatMap(({ properties }) => properties), ...bodyFields];
+    const hasTime = fields.some(({ type }) => this.parts.v1TypeService.isTimeType(type));
+    const { modulePath } = context;
+    return [
+      ...(hasTime ? ['time'] : []),
+      ...(hasRegistration ? ['reflect', 'github.com/tidwall/gjson', `${modulePath}/shared`] : []),
+      ...(hasRegistration || hasStruct || hasParams ? [`${modulePath}/internal/apijson`] : []),
+      ...(hasParams ? [`${modulePath}/internal/param`] : []),
+    ];
+  }
+
+  /** One declared model's declarations, by what v1 writes it as. */
+  private renderModel(
+    definition: IModelDefinition,
+    unions: readonly IGoV1Union[],
+    context: IGoSdkContext,
+  ): string {
+    const kind = this.requireModelKind(definition, context);
+    const { nonObjectType } = definition;
+    if (kind === GoV1ModelKind.enum && nonObjectType?.kind === TypeReferenceKind.enum) {
+      return this.parts.v1StructService.renderEnum(
+        definition.name,
+        definition.description,
+        nonObjectType,
+        context,
+      );
+    }
+    if (kind === GoV1ModelKind.union) {
+      const modelUnions = this.listModelUnions(definition, context);
+      return [
+        ...modelUnions.filter(({ isParam }) => !isParam),
+        ...modelUnions.filter(({ isParam }) => isParam),
+      ]
+        .map((union) => this.parts.v1UnionService.renderUnion(union))
+        .join('\n\n');
+    }
+    return this.renderObjectModel(definition, unions, context);
+  }
+
+  /**
+   * An object model on each side of the wire that uses it: its response struct, then its params
+   * form, `<Model>Param` (L:authrulev2.go:238,444@008aeaf); a request-only model has the params form
+   * alone, with its inline enums after it (L:accountholder.go:701,840@008aeaf).
+   */
+  private renderObjectModel(
+    definition: IModelDefinition,
+    unions: readonly IGoV1Union[],
+    context: IGoSdkContext,
+  ): string {
+    const { name, wireUse } = definition;
+    const hasResponseForm = wireUse !== ModelWireUse.request;
+    const markerUnionNames = unions
+      .filter(
+        ({ isParam, variants }) =>
+          !isParam &&
+          variants.some(({ type }) => type.kind === TypeReferenceKind.model && type.name === name),
+      )
+      .map((union) => union.name);
+    const paramsForm = {
+      typeName: this.parts.v1TypeService.toParamFormName(name),
+      description: definition.description,
+      enumOwnerName: name,
+      declaresInlineEnums: !hasResponseForm,
+      fields: definition.properties,
+    };
+    return [
+      ...(hasResponseForm
+        ? [this.parts.v1StructService.renderModel(definition, markerUnionNames, context)]
+        : []),
+      ...(wireUse === ModelWireUse.response
+        ? []
+        : [this.parts.v1StructService.renderParams(paramsForm, context)]),
+    ].join('\n\n');
+  }
+
+  /**
+   * The unions a model declares: an object model's inline unions, or a union model's params form
+   * then its response form, each on the side of the wire that uses it.
+   */
+  private listModelUnions(definition: IModelDefinition, context: IGoSdkContext): IGoV1Union[] {
+    const { nonObjectType: type, wireUse } = definition;
+    if (type === null) {
+      return wireUse === ModelWireUse.request
+        ? []
+        : this.parts.v1StructService.listInlineUnions(definition, context);
+    }
+    if (type.kind !== TypeReferenceKind.union) {
+      return [];
+    }
+    const forms = [
+      ...(wireUse === ModelWireUse.response ? [] : [true]),
+      ...(wireUse === ModelWireUse.request ? [] : [false]),
+    ];
+    return forms.map((isParam) => ({
+      name: this.parts.v1TypeService.toUnionName(definition.name, isParam),
+      description: definition.description,
+      variants: this.parts.v1TypeService.listWrittenVariants(type),
+      isParam,
+    }));
+  }
+
+  /** The models a top-level resource declares and v1 writes, in model order. */
+  private listResourceModels(resource: IResourceModel, context: IGoSdkContext): IModelDefinition[] {
+    return context.model.models.filter(
+      ({ resourcePath, excludedTargets }) =>
+        resourcePath.length === 1 &&
+        resourcePath[0] === resource.name &&
+        !excludedTargets.includes(goTarget),
+    );
+  }
+
+  /**
+   * What v1 writes a model as.
+   *
+   * @throws UnwritableSdkModelException when v1 cannot write it (a missed shape).
+   */
+  private requireModelKind(definition: IModelDefinition, context: IGoSdkContext): GoV1ModelKind {
+    const kind = this.parts.v1TypeService.resolveModelKind(definition, context);
+    if (kind === null) {
+      throw new UnwritableSdkModelException(goTarget, `model ${definition.name}`, 'its type');
+    }
+    return kind;
+  }
+}

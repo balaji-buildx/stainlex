@@ -242,6 +242,23 @@ before this one is superseded as follows.
 - **Go 1.22.** The v1 `go.mod` declares `go 1.22`, and the runtime builds and vets under it with the installed Go
   1.27.3. A run on a real Go 1.22 toolchain waits for task 465's toolchain seed.
 
+## Update, 2026-11-13: v1 types and params (M5 task 454)
+
+On v1 each written top-level resource's file holds its declared models, then each method's params; its service is
+task 455's. The per-shape evidence is on [Go output observed, part 4](../03-stainless-reference/go-output-observed-v1-4.md). What v1 writes:
+- response structs with their `xxxJSON` metadata, params structs of `param.Field[T]` with `apijson.MarshalRoot`;
+- string enums, inline or declared, with `IsKnown()`; digit-leading values take the v1 form of ON-50;
+- response unions as interfaces registered with `apijson.RegisterUnion`, when at least one variant is a primitive
+  carried by `shared.Union*` and the rest are declared object models; `shared/union.go` holds those types;
+- the params form of a declared union of primitives, `…UnionParam`, and of a declared object model, `…Param`;
+- `format: uuid` as a `string` and `format: date-time` as a `time.Time`, each with its `format` tag;
+- fields required first, then optional, with `id` and `token` leading each group (UNCONFIRMED beyond the pins).
+
+What v1 refuses (`Unsupported/NotYetWritten`): a union of objects only (L writes a flattened struct whose rule is
+UNCONFIRMED), a discriminated union, an inline union in a method's params, a params field of a `shared`-package model,
+anything nullable in params, `allOf` compositions (so no embedded field is written), and formats other than `uuid`
+and `date-time`.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),

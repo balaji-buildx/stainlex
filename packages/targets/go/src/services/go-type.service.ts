@@ -118,12 +118,13 @@ export class GoTypeService {
   }
 
   /**
-   * Writes a primitive without a format.
+   * Writes a primitive without a format, the same on both surfaces (v1: O:agency.go:95,104@f279718,
+   * L:card.go:1303@008aeaf).
    *
    * @param type - the type.
    * @returns the Go type, or `null` for anything else.
    */
-  private toPrimitiveType(type: TypeReference): string | null {
+  toPrimitiveType(type: TypeReference): string | null {
     if (type.kind !== TypeReferenceKind.primitive || type.format !== null) {
       return null;
     }
