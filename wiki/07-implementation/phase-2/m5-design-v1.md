@@ -332,7 +332,7 @@ and the mock, README and `api.md`** are specified in [appendix](m5-design-append
 | F23-4 | `go vet ./...` and `go build ./...` clean, and `gofmt -l` empty, on every fixture SDK on both surfaces | 468 |
 | F23-5 | `Go/ModulePathConflict` names both keys | 443 |
 | F20-4 | An edition-overlay unit test builds the `client-core` Go SDK under each of the four Go editions and asserts no default timeout is set; `timeouts/f12-acceptance-6` runs unchanged for Go (its per-method timeout fires, and `cards.retrieve` survives and sends no `x-stainless-timeout`). The "only a stainlex edition adds it" half is re-owned (decision 5) | 470 |
-| M5c | Every row of §3.3 is built, or re-owned on its F-page with a reason. The Cloudflare benchmark and TS parity gate are unchanged except for the measured 492 delta | 490–517 |
+| M5c | Every row of §3.3 is built, or re-owned on its F-page with a reason. The Cloudflare benchmark and TS parity gate are unchanged except for the measured 492 delta. Met 2026-11-14: [M5c proof](m5c-proof-v1.md) | 490–517 |
 | M5 gate | `pnpm check` green on Windows; `check:matrix` recorded; `verify-wiki` and `check-phase-gate`; one manual ubuntu CI run, asked first; the proof and names pages | 520 |
 
 F21-3/4, F22-3/4 and F23-3 (output parity) are M7a, unchanged.

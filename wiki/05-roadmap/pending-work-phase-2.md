@@ -64,11 +64,11 @@ are the reserved pool for what task 490 admits.
 
 ### M5c, TypeScript carry-over
 
-- [ ] F7 `paginated-response-naming` (39 rows): the page alias is the item name pluralised plus the page class; an
-  inferred item is `<Method>Response`. Evidence in four SDKs (task 493).
-- [ ] F7 per-resource method-name scope (388 rows): names are scoped per resource, and a numbered fallback appears only
+- [x] F7 `paginated-response-naming` (39 rows): the page alias is the item name pluralised plus the page class; an
+  inferred item is `<Method>Response`. Evidence in four SDKs (task 493). Built (task 493).
+- [x] F7 per-resource method-name scope (388 rows): names are scoped per resource, and a numbered fallback appears only
   between siblings of one parent. This contradicts the SDK-wide name set of D38. Own mini-design (task 491) that amends
-  D38, then the build (task 492), gated on the Cloudflare benchmark and the parity re-baseline.
+  D38, then the build (task 492), gated on the Cloudflare benchmark and the parity re-baseline. Built (tasks 491, 492).
 - [x] F21 `runtime-typed-forms` (20), `page-runtime-departures` (6), `runtime-own-members` (5) and
   `per-endpoint-base-url` (3): bannered Anthropic, Lithic and OpenAI v7.0.0 evidence (task 495; F18 `.asResponse()` and
   `_thenUnwrap` follow in 496). `[Symbol.species]` is absent from every SDK and `__security` belongs to per-endpoint
@@ -76,10 +76,10 @@ are the reserved pool for what task 490 admits.
 - [x] F18 `.asResponse()` and `_thenUnwrap` in `core/api-promise.ts`: built with the F21 runtime rows (task 495) and
   confirmed against the pinned reference, with the runtime unit tests added in task 496 (`typescript-output-observed.md`
   row 7). Built 2026-11-12 (task 496, F18 status note).
-- [ ] F15 NDJSON request bodies for TypeScript (raw body, `application/x-ndjson`) and `paginatedMultipartBody` (the
-  runtime `getAPIList` takes a promise of options; whether Stainless emits such a method stays UNCONFIRMED) (task 497).
-- [ ] F8 `x-stainless-param` string form (CF R2 `storage_class` sent as header `cf-r2-storage-class`) (task 498).
-- [ ] Evidence triage for the rows without a pinned source yet (task 490), then build rows from the pool 507 to 516.
+- [x] F15 NDJSON request bodies for TypeScript (raw body, `application/x-ndjson`) and `paginatedMultipartBody` (the
+  runtime `getAPIList` takes a promise of options; whether Stainless emits such a method stays UNCONFIRMED) (task 497). NDJSON built; the writer still refuses `paginatedMultipartBody`, and its runtime half is pinned by tests ([M5c proof](../07-implementation/phase-2/m5c-proof-v1.md)).
+- [x] F8 `x-stainless-param` string form (CF R2 `storage_class` sent as header `cf-r2-storage-class`) (task 498). Built (task 498).
+- [x] Evidence triage for the rows without a pinned source yet (task 490), then build rows from the pool 507 to 516. Done: 507 to 509 built, 510 to 516 lapsed.
 
 ## 3. Phase 3, re-check on new evidence
 

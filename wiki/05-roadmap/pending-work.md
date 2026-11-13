@@ -70,7 +70,7 @@ ticked off here as they land.
   - the POSIX process-group kill;
   - the real `NodeFileWatcher` on Linux and macOS;
   - the no-hard-link fallback of `workspace init` on a real FAT/exFAT volume.
-- [ ] D51 hardening: a committed junction or symlink inside the repository that points at a UNC share is
+- [x] D51 hardening **(done: M5c task 506)**: a committed junction or symlink inside the repository that points at a UNC share is
   still realpath'd, so it reaches the network. Follow links one hop at a time with a lexical check per hop
   (M1a fix wave, residual concern 1). Not reachable by a spec edit alone.
 - [ ] `child-process.service.spec.ts` failed once under full-suite load during M1b Task 30 and passed alone and on rerun. Capture the cause if it recurs.
@@ -110,7 +110,7 @@ open names its owner outside M2 here:
 | F14 `streamingMethodShape` refusals (a dual-mode JSON Lines stream, a dual-mode method with a non-JSON or unwrapped non-streaming response, a non-boolean `param_discriminator`, a paginated stream) | F14 (phase 2) | task 240 (2026-11-10): no M3 task builds it and no source shows the shape; owner text in `unwritable-shape-owners.constant.ts` updated; OM-6 |
 | F14 WebSocket upgrade rejected with 401 under OAuth2 does not invalidate or replay the token (was `M3, F14 and F11`, pending-work-m2b-close.md) | F14 (phase 2) | OM-7 (task 240, 2026-11-10): no M3 task owns it and no source shows Stainless's WebSocket auth replay |
 | F13 spec-schema pagination keys | F13 (phase 2) | OD-7; re-owned by D86 (task 234) |
-| F10-F19 and F20 close: F20 acceptance 3 and 4 evidence check; runtime matrix gaps (Bun, Deno, Node 18, now Node 20 by D96); the Bun `f15-acceptance-5` stall | M3 (F20, F21) | OD-74; D72; F20 and F21 status notes |
+| F10-F19 and F20 close: F20 acceptance 3 and 4 evidence check; runtime matrix gaps (Bun, Deno, Node 18, now Node 20 by D96; Node 20 and Deno recorded in M5c task 499, Bun and Node 18 still open); the Bun `f15-acceptance-5` stall | M3 (F20, F21) | OD-74; D72; F20 and F21 status notes |
 | F19 `+json request body media type; F11 non-Latin-1 basic credential and `disable_base64`; F11 row 21; F6 response-kind heuristic; F6/F7 row 25; F13 T43-a and `continue_on_empty_items`; F7 `param_model` helpers and `force_params_generation`; F7 row 16 | Each feature's own phase 2 (F19, F11, F6, F13, F7); task 490: F19 `+json`, F6/F7 row 25 and F13 T43-a are owner phase 3, re-check on new evidence (M5c task 490, 2026-11-10; [pool](../07-implementation/phase-2/m5-typescript-pool-v1.md)) | OD-76 (replaces "unassigned", 2026-11-08) |
 | `lint --watch --format jsonl` | F42 (phase 2) | OD-76 |
 | `Unsupported/ConstantNotEmitted` | F8 (phase 2) | OD-76 |
@@ -211,8 +211,8 @@ open names its owner outside M2 here:
   **Dated note, 2026-11-07 (M2b task 86):** not ticked. M2b built F14, F15, F17 and the F20 command and matrix runner,
   but F20's acceptance 1, 2 and 5 and F21's close are open. Each item is on the
   [M2b close page](pending-work-m2b-close.md).
-- [ ] F18: the real `APIPromise` with `.asResponse()`/`.withResponse()`, and `_thenUnwrap` given the
-  published body (task 19).
+- [x] F18: the real `APIPromise` with `.asResponse()`/`.withResponse()`, and `_thenUnwrap` given the
+  published body (task 19). **Done (M5c tasks 495 and 496).**
   **Dated note, 2026-11-07 (M2a close, task 56):** `.withResponse()` is proven against the reference SDK by
   parity case `wire.models.retrieve.raw-response` (client task 23). `.asResponse()` and `_thenUnwrap` have no
   recorded proof in this task, so the row stays open. Owner: F18, M2b with F14's streaming responses.
@@ -220,8 +220,8 @@ open names its owner outside M2 here:
 - [x] F35 completed. Make generated test values type-derived from examples, enums and formats. **Done 2026-11-08 (M2c tasks 123, 124 and 127; `2a1e3785`, `681513e2`, `44c949c5`, `d0775222`, `1b2ff643`):** examples come first, through the `$ref` chain (OD-57), and `f35-acceptance-1` to `-5` pass. Whether the three Prism `422` tests of the compile case (OD-51.5) are cleared is measured by the Task 138 benchmark ([M1b benchmark page](../07-implementation/phase-1/m1b-benchmark-v1.md)).
 - [x] G47-I6, process control. **Done 2026-11-06 (M2a foundation task 6):** Prism is launched through
   `IProcessLauncher`, which is bound to `ChildProcessService`, so `stop` and `kill` tree-kill it.
-- [ ] `lint --watch --format jsonl`. Today `--watch --format json` is a usage error.
-- [ ] `Unsupported/ConstantNotEmitted` is reserved. Raise it once a target lacks `constants.package`.
+- [x] `lint --watch --format jsonl`. Today `--watch --format json` is a usage error. **Done (M5c task 501).**
+- [x] `Unsupported/ConstantNotEmitted` is reserved. Raise it once a target lacks `constants.package`. **Done (M5c task 498).**
 - [x] F7 (M1b final review, row 16): a union normalizer V1 merges in one place may carry its overrides
   at a direct use elsewhere, so the merge's report says nothing carries them; for a `go`-only entry
   that is a harmless false Note (Task 33 re-review). **Done 2026-11-12 (M5c task 494).**
@@ -236,7 +236,7 @@ open names its owner outside M2 here:
   Task 9; the 11 `OAS/ExtensionMisplaced` Warnings are the parameter and operation placements.
 - [x] F21 (row 44): the client methods `open`, `ping` and `close` are checked by text assertions only;
   add type-level or wire tests in a test-hardening pass (Task 40). **Done 2026-11-08 (M2c task 119, `e8ddcd59`):** they are type-checked.
-- [ ] Composition root (M1b final review M17, predates M1b): `TransformTargetService` is built twice in
+- [x] Composition root (M1b final review M17, predates M1b) **(done: M5c task 505, already built in M17)**: `TransformTargetService` is built twice in
   `openapi.module.ts`, and `typescript.module.ts` and `artefacts.module.ts` each build a
   `ModelNamingService` apart from `sdk-model.module.ts`'s. Share one instance each.
 
