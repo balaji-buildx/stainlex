@@ -224,4 +224,25 @@ describe('stainlex migrate', () => {
 
     expect(report.inputs).toMatchObject({ projectName: 'acme', transformCount: 0 });
   });
+
+  it('names the edition --write dropped on stderr, and rewrites targets.node', async () => {
+    const directory = prepareDirectory('');
+    const configPath = join(directory, 'stainless.yml');
+    const lines = ['organization: { name: acme }', 'targets:'];
+    writeFileSync(
+      configPath,
+      [...lines, '  node:', '    package_name: acme', '    edition: node.2025-10-08', ''].join(
+        '\n',
+      ),
+    );
+
+    const run = await runCli(directory, ['migrate', '--write']);
+
+    expect(run.stderr).toContain(
+      'migrate --write applied: nodeTarget (dropped edition node.2025-10-08)',
+    );
+    expect(readFileSync(configPath, 'utf8')).toBe(
+      [...lines, '  typescript:', '    package_name: acme', ''].join('\n'),
+    );
+  });
 });

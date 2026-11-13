@@ -9293,6 +9293,8 @@ App, staging repos, preview packages, docs hosting, MCP hosting, spec sync, Stud
 
 **Note (2026-11-12, M7 task 614).** `stainlex migrate --write` applies one rewrite to the discovered config, and only when its config validated: `targets.node` is renamed `targets.typescript` in place, without its `edition`, as the loader reads it. It is left alone when `targets.typescript` is set too. The rename goes through `YamlEditService.renameKey`, not a fix patch (a patch writes only `{}`); a config that does not need it is not written, and the write is atomic with its line endings kept. `--write` prints one `migrate --write applied: nodeTarget` line on stderr, naming the dropped edition. The `$schema` comment rewrite of [compatibility mode §2](../04-migration/compatibility-mode.md) is deferred until stainlex's schema location is decided; the comment is never touched, as F2 states.
 
+**Note (2026-11-13, M7 task 614).** The `--format json` report does not list the rewrites `--write` applied (they appear on stderr only), and it is built before the write, so `inputs.configHash` is the hash of the config as read, before the rename. A rerun after `--write` reports the new hash.
+
 **Depends on:** [F2](f02-config-file.md), [F3](f03-editions.md), [F4](f04-diagnostics.md),
 [F8](f08-openapi-extensions.md), [F20](f20-target-contract.md), [F37](f37-custom-code-preservation.md),
 [F38](f38-versioning-and-release.md), [F39](f39-publishing.md), [F41](f41-breaking-change-detection.md),

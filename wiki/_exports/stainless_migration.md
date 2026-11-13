@@ -113,6 +113,9 @@ The first URL returned HTTP 522 on every attempt on 2026-10-28.
   bundled schema instead. Completion and validation keep working offline, without the dead URL.
 - **Rewriting the comment is opt-in.** `stainlex migrate --write` offers to point the comment at
   stainlex's schema. It never makes that change on its own.
+  *Note, 2026-11-13 (M7 task 614):* this rewrite is deferred until stainlex's schema location is decided;
+  `migrate --write` leaves the comment untouched and applies only the `targets.node` rename
+  ([F46](../02-spec/f46-stainless-migration.md)).
 
 Stainlex's schema is written from the documented keys and reconciled against the 2026-05-17 capture of
 the Stainless machine schema, the newest available ([D16](../06-decisions/decision-log.md)).

@@ -1,6 +1,7 @@
 import type { IMigrationRewrite, MigrationRewriteService } from '@stainlex/migrate';
 
 import { MigrateConfigIoException } from '../exceptions/migrate-config-io.exception.js';
+import type { IIoFailureMapper } from '../interfaces/i-io-failure-mapper.js';
 import { AtomicFileService } from './atomic-file.service.js';
 
 /**
@@ -30,7 +31,7 @@ export class MigrateWriteService {
    * @throws MigrateConfigIoException when the file cannot be read or written.
    */
   rewriteConfig(path: string, file: string): IMigrationRewrite {
-    const toFailure = (action: 'read' | 'write', reason: string): MigrateConfigIoException =>
+    const toFailure: IIoFailureMapper = (action, reason) =>
       new MigrateConfigIoException(file, action, reason);
     const original = this.atomicFileService.readText(path, toFailure);
     const rewrite = this.migrationRewriteService.rewrite(original.replaceAll('\r\n', '\n'));

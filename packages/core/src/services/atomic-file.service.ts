@@ -41,8 +41,17 @@ export class AtomicFileService {
       writeFileSync(temporaryPath, text, { mode: statSync(path).mode });
       renameSync(temporaryPath, path);
     } catch (error) {
-      rmSync(temporaryPath, { force: true });
+      this.removeQuietly(temporaryPath);
       throw toFailure('write', this.describe(error));
+    }
+  }
+
+  /** Removes the temporary file; a cleanup failure must not mask the typed exception. */
+  private removeQuietly(path: string): void {
+    try {
+      rmSync(path, { force: true });
+    } catch {
+      // The write failure is the one to report.
     }
   }
 
