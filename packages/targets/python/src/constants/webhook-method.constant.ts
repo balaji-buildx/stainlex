@@ -1,4 +1,5 @@
 import type { IResourceModel, ISdkModel, IWebhookUnwrapMethodModel } from '@stainlex/sdk-model';
+import type { IConformanceNamePair } from '@stainlex/writer-kit';
 
 import { pythonTarget } from './python-target.constant.js';
 
@@ -57,3 +58,15 @@ export const listWebhookKeyOptionNames = (model: ISdkModel): Set<string> =>
       .flatMap(listWrittenWebhookMethods)
       .flatMap(({ key }) => (key === null ? [] : [key.optionName])),
   );
+
+/**
+ * The arguments of a webhook-unwrap method, each by the neutral name a scenario gives it and the
+ * Python parameter `WebhookClassRenderService.renderUnwrap` writes: `unwrap(payload, headers, *,
+ * secret=None)` (`L resources/webhooks.py:21-27@a345491`). The conformance driver passes them by
+ * keyword.
+ */
+export const webhookUnwrapArgumentNames: readonly IConformanceNamePair[] = [
+  { neutral: 'body', target: 'payload' },
+  { neutral: 'headers', target: 'headers' },
+  { neutral: 'secret', target: 'secret' },
+];

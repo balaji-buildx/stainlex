@@ -1,67 +1,132 @@
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { ConformanceCallShape, ToolchainKind } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../test/fixture-model.js';
-import { createTestPythonModule, skeletonFixtureDirectory } from './python-fixture.spec-support.js';
+import { createTestPythonModule, withPythonPackage } from './python-fixture.spec-support.js';
+
+/** The conformance package's `client-core` fixture, written for TypeScript and Go. */
+const clientCoreFixtureDirectory = fileURLToPath(
+  new URL('../../../../conformance/fixtures/client-core/', import.meta.url),
+);
+
+/** The repository root, where the offline caches are. */
+const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
+
+/** The fixture's venv Python, by platform. */
+const venvPython = process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python';
 
 describe('PythonConformanceDriver', () => {
   const { pythonConformanceDriver } = createTestPythonModule();
   let model: ISdkModel;
 
   beforeAll(async () => {
-    model = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
+    model = withPythonPackage(
+      await buildFixtureModel(clientCoreFixtureDirectory, ['python']),
+      'acme',
+    );
   });
 
-  it('has no compile step, and runs the script on the python toolchain', () => {
-    const fixtureRoot = join('fixture', 'root');
-
+  it('runs each scenario on the sync and the async client, in one build', () => {
     expect(pythonConformanceDriver.target).toBe('python');
-    expect(pythonConformanceDriver.prepareCommands()).toEqual([]);
     expect(pythonConformanceDriver.sdkDirectoryName).toBe('sdk');
-    expect(pythonConformanceDriver.runVariants).toEqual(['default']);
+    expect(pythonConformanceDriver.runVariants).toEqual(['sync', 'async']);
     expect(pythonConformanceDriver.buildVariants).toEqual([{ name: 'default', targetOptions: {} }]);
-    expect(pythonConformanceDriver.runCommand(fixtureRoot)).toEqual({
-      command: join(fixtureRoot, 'conformance/driver.py'),
-      toolchain: ToolchainKind.python,
-      args: [],
-    });
   });
 
-  it('maps the neutral names to the names the skeleton writes', () => {
-    expect(pythonConformanceDriver.buildNameMap(model)).toEqual({
-      clientOptions: [
-        { neutral: 'api_key', target: 'api_key' },
-        { neutral: 'base_url', target: 'base_url' },
-        { neutral: 'timeout', target: 'timeout' },
-        { neutral: 'max_retries', target: 'max_retries' },
-        { neutral: 'default_headers', target: 'default_headers' },
-        { neutral: 'default_query', target: 'default_query' },
-      ],
-      requestOptions: [
-        { neutral: 'headers', target: 'extra_headers' },
-        { neutral: 'query', target: 'extra_query' },
-        { neutral: 'body', target: 'extra_body' },
-        { neutral: 'timeout', target: 'timeout' },
-      ],
-      methods: [
-        {
-          neutral: 'cards.retrieve',
-          memberPath: ['cards', 'retrieve'],
-          positionalArguments: ['card_id'],
-          hasParamsArgument: false,
-          callShape: ConformanceCallShape.request,
-          hasRequestOptionsArgument: true,
-          webSocketEntry: null,
-          browserWebSocketEntry: null,
-        },
-      ],
-    });
+  it('prepares a uv venv on Python 3.14 and installs the SDK into it offline from the wheelhouse', () => {
+    const env = [
+      { name: 'UV_PYTHON_INSTALL_DIR', value: join(repositoryRoot, '.cache', 'uv-python') },
+    ];
+
+    expect(pythonConformanceDriver.prepareCommands()).toEqual([
+      {
+        command: 'uv',
+        toolchain: ToolchainKind.uv,
+        args: ['venv', '--offline', '--no-python-downloads', '--python', '3.14', '.venv'],
+        env,
+      },
+      {
+        command: 'uv',
+        toolchain: ToolchainKind.uv,
+        args: [
+          'pip',
+          'install',
+          '--offline',
+          '--no-index',
+          '-f',
+          join(repositoryRoot, '.cache', 'wheelhouse'),
+          '--python',
+          '.venv',
+          './sdk',
+        ],
+        env,
+      },
+    ]);
   });
 
-  it('writes the script and the name map, sorted by path and LF only', () => {
+  it.each(['sync', 'async'])(
+    'runs the script with the venv Python as a built binary, naming the %s variant',
+    (runVariant) => {
+      const fixtureRoot = join('fixture', 'root');
+
+      expect(pythonConformanceDriver.runCommand(fixtureRoot, runVariant)).toEqual({
+        command: join(fixtureRoot, '.venv', venvPython),
+        toolchain: ToolchainKind.builtBinary,
+        args: [join(fixtureRoot, 'conformance/driver.py'), runVariant],
+      });
+    },
+  );
+
+  it('maps every argument of client-core by wire name to its keyword, and passes none positionally', () => {
+    const nameMap = pythonConformanceDriver.buildNameMap(model);
+    const request = {
+      positionalArguments: [],
+      hasParamsArgument: false,
+      callShape: ConformanceCallShape.request,
+      hasRequestOptionsArgument: true,
+      webSocketEntry: null,
+      browserWebSocketEntry: null,
+    };
+
+    expect(nameMap.methods).toEqual([
+      { ...request, neutral: 'cards.list', memberPath: ['cards', 'list'], argumentNames: [] },
+      {
+        ...request,
+        neutral: 'cards.retrieve',
+        memberPath: ['cards', 'retrieve'],
+        argumentNames: [{ neutral: 'card_id', target: 'card_id' }],
+      },
+      {
+        ...request,
+        neutral: 'cards.create',
+        memberPath: ['cards', 'create'],
+        argumentNames: [{ neutral: 'name', target: 'name' }],
+      },
+      { ...request, neutral: 'cards.export', memberPath: ['cards', 'export'], argumentNames: [] },
+    ]);
+    expect(nameMap.requestOptions).toEqual([
+      { neutral: 'headers', target: 'extra_headers' },
+      { neutral: 'query', target: 'extra_query' },
+      { neutral: 'body', target: 'extra_body' },
+      { neutral: 'timeout', target: 'timeout' },
+    ]);
+    expect(nameMap.clientOptions.map(({ neutral }) => neutral)).toEqual([
+      'api_key',
+      'acme_version',
+      'region',
+      'base_url',
+      'timeout',
+      'max_retries',
+      'default_headers',
+      'default_query',
+    ]);
+  });
+
+  it('writes the driver for client-core: the script and the name map, sorted by path and LF only', () => {
     const files = pythonConformanceDriver.files(model);
 
     expect(files.map(({ path }) => path)).toEqual([
@@ -70,7 +135,10 @@ describe('PythonConformanceDriver', () => {
     ]);
     expect(files.some(({ content }) => content.includes('\r'))).toBe(false);
     expect(files[0]?.content).toContain(
-      'def run_driver(input_path: str, report_path: str) -> None:',
+      'def run_driver(variant: str, input_path: str, report_path: str) -> None:',
+    );
+    expect(JSON.parse(files[1]?.content ?? '')).toEqual(
+      pythonConformanceDriver.buildNameMap(model),
     );
   });
 });

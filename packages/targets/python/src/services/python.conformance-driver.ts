@@ -2,15 +2,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { ISdkModel } from '@stainlex/sdk-model';
+import type { IMethodModel, IResourceModel, ISdkModel } from '@stainlex/sdk-model';
 import {
   ConformanceCallShape,
   type IConformanceDriver,
-  type IConformanceNameMap,
   type IOutputFile,
   type IToolCommand,
+  type IToolEnvironmentVariable,
   singleConformanceBuildVariants,
-  singleConformanceRunVariants,
   ToolchainKind,
 } from '@stainlex/writer-kit';
 
@@ -19,6 +18,12 @@ import {
   builtInRequestOptionNames,
 } from '../constants/conformance-option-names.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
+import {
+  listWrittenWebhookMethods,
+  webhookUnwrapArgumentNames,
+} from '../constants/webhook-method.constant.js';
+import type { IPythonConformanceMethodName } from '../interfaces/i-python-conformance-method-name.js';
+import type { IPythonConformanceNameMap } from '../interfaces/i-python-conformance-name-map.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 
 /** The driver script, `conformance/driver.py` in this package, from `src/services/` or `dist/services/`. */
@@ -26,30 +31,57 @@ const defaultDriverScriptPath = fileURLToPath(
   new URL('../../conformance/driver.py', import.meta.url),
 );
 
+/** The repository root, where the offline caches are, from `src/services/` or `dist/services/`. */
+const defaultRepositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
+
 /**
  * The folder under the fixture root that the Python SDK is written to
- * (`IConformanceDriver.sdkDirectoryName`); the driver script imports it from `<root>/sdk/src`.
+ * (`IConformanceDriver.sdkDirectoryName`); the prepare commands install it into the venv.
  */
 const pythonSdkDirectoryName = 'sdk';
 
 /** Where the driver script goes, relative to the fixture root. */
 const driverScriptPath = 'conformance/driver.py';
 
+/** The fixture's virtual environment, relative to the fixture root. */
+const venvDirectoryName = '.venv';
+
+/** The venv's Python, by platform. */
+const venvPythonPath =
+  process.platform === 'win32' ? join('Scripts', 'python.exe') : join('bin', 'python');
+
+/** The Python the venv is created on (M5 plan task 424; F22 acceptance 1 runs on 3.14). */
+const driverPythonVersion = '3.14';
+
+/** The run variants: the `Client` and the `AsyncClient` (design §3.0.4). */
+const pythonRunVariants: readonly string[] = ['sync', 'async'];
+
 /** A line break as Windows, old Mac or POSIX tools write it. */
 const lineBreakPattern = /\r\n?/g;
 
+/** The fields every Python name-map entry shares: nothing positional, no params object, no WebSocket. */
+const commonEntryFields = {
+  positionalArguments: [],
+  hasParamsArgument: false,
+  webSocketEntry: null,
+  browserWebSocketEntry: null,
+} satisfies Partial<IPythonConformanceMethodName>;
+
 /**
- * The Python target's conformance driver (F20, D69): a Python script that runs a scenario's calls
- * through the fixture's skeleton SDK, and the command that runs it.
+ * The Python target's conformance driver (F20, D69; M5 task 424): a Python script that runs a
+ * scenario's calls through the fixture's SDK, installed into a uv venv, on the sync or the async
+ * client.
  *
  * @remarks
- * - The script (`conformance/driver.py` in this package) imports the SDK from `sdk/src`, so the SDK is
- *   never installed. Its own dependencies (httpx and pydantic) must be installed for the Python the
- *   `python` toolchain resolves to: the e2e installs them from the seeded wheelhouse (task 324).
- * - There is no prepare step; the script runs as it is on the `python` toolchain, with the runner's
- *   `<input.json> <report.json>` appended.
+ * - The prepare commands create `<root>/.venv` on uv-managed Python 3.14
+ *   (`UV_PYTHON_INSTALL_DIR=<repo>/.cache/uv-python`) and install `./sdk` into it offline from the
+ *   seeded wheelhouse, `<repo>/.cache/wheelhouse`. They run in the fixture root.
+ * - The run command is the venv's Python, a program the prepare commands made (`builtBinary`, ruling
+ *   ON-11), with the script and the run variant, `sync` or `async`, before the runner's
+ *   `<input.json> <report.json>`.
  * - The name map names the methods the writer writes, under the names it writes them: snake_case
- *   members, the path parameters positional, no params argument (the skeleton writes none).
+ *   members, and each argument's wire name with its Python keyword, because the script passes every
+ *   argument by keyword.
  * - Every file is LF only, so the output is the same bytes on every platform (P3).
  */
 export class PythonConformanceDriver implements IConformanceDriver {
@@ -58,13 +90,8 @@ export class PythonConformanceDriver implements IConformanceDriver {
   /** {@inheritDoc IConformanceDriver.sdkDirectoryName} */
   readonly sdkDirectoryName = pythonSdkDirectoryName;
 
-  /**
-   * {@inheritDoc IConformanceDriver.runVariants}
-   *
-   * @remarks
-   * One variant until the async client is written (design §3.0.4: `sync` and `async`).
-   */
-  readonly runVariants = singleConformanceRunVariants;
+  /** {@inheritDoc IConformanceDriver.runVariants} */
+  readonly runVariants = pythonRunVariants;
 
   /** {@inheritDoc IConformanceDriver.buildVariants} */
   readonly buildVariants = singleConformanceBuildVariants;
@@ -72,44 +99,97 @@ export class PythonConformanceDriver implements IConformanceDriver {
   /**
    * @param pythonLayoutService - lists the written resources and methods.
    * @param scriptPath - the driver script; this package's `conformance/driver.py` by default.
+   * @param repositoryRoot - where `.cache/uv-python` and `.cache/wheelhouse` are; this checkout's
+   *   root by default.
    */
   constructor(
     private readonly pythonLayoutService: PythonLayoutService,
     private readonly scriptPath: string = defaultDriverScriptPath,
+    private readonly repositoryRoot: string = defaultRepositoryRoot,
   ) {}
 
-  /** No prepare step: the script runs as it is. */
+  /**
+   * {@inheritDoc IConformanceDriver.prepareCommands}
+   *
+   * @remarks
+   * Two `uv` commands, offline: `uv venv` on {@link driverPythonVersion} with no Python download,
+   * then `uv pip install --offline --no-index -f <wheelhouse>` of `./sdk` into that venv.
+   */
   prepareCommands(): readonly IToolCommand[] {
-    return [];
+    const env: IToolEnvironmentVariable[] = [
+      { name: 'UV_PYTHON_INSTALL_DIR', value: join(this.repositoryRoot, '.cache', 'uv-python') },
+    ];
+    const wheelhouse = join(this.repositoryRoot, '.cache', 'wheelhouse');
+    const sdkArgument = `./${pythonSdkDirectoryName}`;
+    return [
+      {
+        command: 'uv',
+        toolchain: ToolchainKind.uv,
+        args: [
+          'venv',
+          '--offline',
+          '--no-python-downloads',
+          '--python',
+          driverPythonVersion,
+          venvDirectoryName,
+        ],
+        env,
+      },
+      {
+        command: 'uv',
+        toolchain: ToolchainKind.uv,
+        args: [
+          'pip',
+          'install',
+          '--offline',
+          '--no-index',
+          '-f',
+          wheelhouse,
+          '--python',
+          venvDirectoryName,
+          sdkArgument,
+        ],
+        env,
+      },
+    ];
   }
 
   /**
    * Builds the name map of one SDK.
    *
-   * @param model - the SDK model of the fixture's SDK, inside the skeleton's scope.
+   * @param model - the SDK model of the fixture's SDK, inside the writer's scope.
    * @returns the client options (the model's, then the built-ins it does not name), the request
-   *   options, and one `request` entry per written method, the resources in config order.
+   *   options, one `request` entry per written HTTP method, then one `webhookUnwrap` entry per
+   *   written webhook-unwrap method, the resources in config order.
    */
-  buildNameMap(model: ISdkModel): IConformanceNameMap {
+  buildNameMap(model: ISdkModel): IPythonConformanceNameMap {
     const modelOptionNames = new Set(model.client.options.map(({ name }) => name));
+    const { pythonLayoutService } = this;
     return {
       clientOptions: [
         ...model.client.options.map(({ name }) => ({ neutral: name, target: name })),
         ...builtInClientOptionNames.filter(({ neutral }) => !modelOptionNames.has(neutral)),
       ],
       requestOptions: [...builtInRequestOptionNames],
-      methods: this.pythonLayoutService.listWrittenResources(model).flatMap(({ resource }) =>
-        this.pythonLayoutService.listWrittenMethods(resource.methods).map((method) => ({
-          neutral: `${resource.name}.${method.name}`,
-          memberPath: [resource.name, method.name],
-          positionalArguments: method.parameters.map(({ wireName }) => wireName),
-          hasParamsArgument: false,
-          callShape: ConformanceCallShape.request,
-          hasRequestOptionsArgument: true,
-          webSocketEntry: null,
-          browserWebSocketEntry: null,
-        })),
-      ),
+      methods: [
+        ...pythonLayoutService
+          .listWrittenResources(model)
+          .flatMap(({ resource }) =>
+            pythonLayoutService
+              .listWrittenMethods(resource.methods)
+              .map((method) => this.toRequestEntry(resource, method)),
+          ),
+        ...pythonLayoutService.listWebhookResources(model).flatMap(({ resource }) =>
+          listWrittenWebhookMethods(resource).map(({ name }) => ({
+            ...commonEntryFields,
+            neutral: `${resource.name}.${name}`,
+            memberPath: [resource.name, name],
+            argumentNames: [...webhookUnwrapArgumentNames],
+            callShape: ConformanceCallShape.webhookUnwrap,
+            hasRequestOptionsArgument: false,
+          })),
+        ),
+      ],
     };
   }
 
@@ -128,14 +208,37 @@ export class PythonConformanceDriver implements IConformanceDriver {
   }
 
   /**
-   * The command that runs the driver: the script's absolute path on the `python` toolchain, so the
-   * driver runner starts `python <root>/conformance/driver.py <input.json> <report.json>`.
+   * {@inheritDoc IConformanceDriver.runCommand}
+   *
+   * @remarks
+   * `<root>/.venv/<python> <root>/conformance/driver.py <runVariant>`, run as a built binary; the
+   * runner appends `<input.json> <report.json>`.
    */
-  runCommand(directory: string): IToolCommand {
+  runCommand(directory: string, runVariant: string): IToolCommand {
     return {
-      command: join(directory, driverScriptPath),
-      toolchain: ToolchainKind.python,
-      args: [],
+      command: join(directory, venvDirectoryName, venvPythonPath),
+      toolchain: ToolchainKind.builtBinary,
+      args: [join(directory, driverScriptPath), runVariant],
+    };
+  }
+
+  /**
+   * One written HTTP method's entry: each parameter Python writes, by wire name and by the Python
+   * name the writer gives it (`ResourceMethodPartsService` writes `parameter.name`).
+   */
+  private toRequestEntry(
+    resource: IResourceModel,
+    method: IMethodModel,
+  ): IPythonConformanceMethodName {
+    return {
+      ...commonEntryFields,
+      neutral: `${resource.name}.${method.name}`,
+      memberPath: [resource.name, method.name],
+      argumentNames: method.parameters
+        .filter(({ excludedTargets }) => !excludedTargets.includes(pythonTarget))
+        .map(({ wireName, name }) => ({ neutral: wireName, target: name })),
+      callShape: ConformanceCallShape.request,
+      hasRequestOptionsArgument: true,
     };
   }
 }

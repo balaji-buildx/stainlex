@@ -1,35 +1,27 @@
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
   createStainlexCore,
   CryptoRandom,
-  EnvService,
   type IConformanceReport,
   type IStainlexCore,
   ScenarioOutcomeKind,
   SystemClock,
-  ToolchainService,
 } from '@stainlex/core';
-import { ToolchainKind } from '@stainlex/writer-kit';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   listFiles,
   repositoryRoot,
   resolveSuiteScratchRoot,
-  runTool,
   testTimeoutMs,
 } from './e2e-support.js';
-import { readEnvironmentVariable } from './e2e-runtime-matrix.js';
 import { scenariosDirectory } from '../../packages/conformance/src/index.js';
 import {
   describePrereleaseInterpreter,
-  planPythonSeed,
   PYTHON_VERSION,
-  renderInstallRequirements,
   requirePythonWheelhouse,
-  resolvePythonEnvironment,
 } from '../../tools/seed-python-wheelhouse.mjs';
 
 /**
@@ -43,39 +35,26 @@ import {
  *   scenario names. It and the two scenario files are copied into this suite's scratch directory and
  *   given to the core as its conformance directories, so the package's own fixtures, and the
  *   TypeScript run over them, are untouched.
- * - The driver's Python is a uv virtual environment on the seeded {@link PYTHON_VERSION} interpreter
- *   (`.cache/uv-python`, through `resolvePythonEnvironment`), with every pinned wheel installed from
- *   the seeded wheelhouse alone (`--offline --no-index --require-hashes`, task 324). It reaches the
- *   `python` toolchain through `STAINLEX_TOOLCHAIN_PYTHON`.
+ * - The driver's Python is the fixture's own uv venv, which the driver's prepare commands create on
+ *   the seeded {@link PYTHON_VERSION} interpreter (`.cache/uv-python`) and install the SDK into,
+ *   offline from the seeded wheelhouse (M5 task 424). Each half runs on the sync and the async
+ *   client, so each result id ends `@default/sync` or `@default/async`.
  * - A machine without a seeded wheelhouse fails here, naming `pnpm seed:python`; one without uv
- *   fails with `Toolchain/NotFound`, never a raw spawn error.
- * - `pnpm check` runs it on {@link PYTHON_VERSION} under Pydantic v2. A `pnpm check:matrix` cell
- *   (`tools/check-matrix.mjs`) runs it on another Python and Pydantic major, through
- *   `STAINLEX_MATRIX_PYTHON` and `STAINLEX_MATRIX_PYDANTIC`.
+ *   fails with `Toolchain/NotFound`, never a raw spawn error. The wheelhouse needs `hatchling` and
+ *   the cp314 wheels (task 404).
  */
 
 /** The scenarios this suite runs: the two halves of F10 acceptance 1. */
 const scenarioFileNames: readonly string[] = ['f10-acceptance-1-a.yml', 'f10-acceptance-1-b.yml'];
 
-/** The matrix cell's Python, or by default the one the wheelhouse is seeded for. */
-const matrixPythonVersion = readEnvironmentVariable('STAINLEX_MATRIX_PYTHON');
-const pythonVersion = matrixPythonVersion === '' ? PYTHON_VERSION : matrixPythonVersion;
-
-/** The matrix cell's Pydantic major, or by default v2. */
-const pydanticMajor = readEnvironmentVariable('STAINLEX_MATRIX_PYDANTIC') === '1' ? 1 : 2;
-
-/** Why this cell cannot run: Pydantic v2 on a prerelease seeded interpreter; otherwise `null`. */
-const prereleaseReason =
-  pydanticMajor === 2 ? describePrereleaseInterpreter(repositoryRoot, pythonVersion) : null;
+/** Why this suite cannot run: Pydantic v2 on a prerelease seeded interpreter; otherwise `null`. */
+const prereleaseReason = describePrereleaseInterpreter(repositoryRoot, PYTHON_VERSION);
 
 /** The title of the conformance case, carrying the skip reason when there is one. */
-const bothHalvesTitle =
+const allPassTitle =
   prereleaseReason === null
-    ? 'runs both halves, and both pass'
-    : `runs both halves, and both pass (skipped: ${prereleaseReason})`;
-
-/** The variable the toolchain service reads the `python` executable from. */
-const pythonToolchainVariable = 'STAINLEX_TOOLCHAIN_PYTHON';
+    ? 'runs both halves on both clients, and all pass'
+    : `runs both halves on both clients, and all pass (skipped: ${prereleaseReason})`;
 
 const scratchRoot = resolveSuiteScratchRoot('m4-python-skeleton');
 
@@ -106,38 +85,6 @@ function layOutConformanceDirectories(): Record<
   };
 }
 
-/**
- * Creates the driver's virtual environment and installs the pinned wheels into it, offline.
- *
- * @returns the environment's Python executable.
- */
-async function installDriverPython(): Promise<string> {
-  const uv = new ToolchainService(new EnvService()).resolve(ToolchainKind.uv);
-  requirePythonWheelhouse(repositoryRoot);
-  const environmentDirectory = join(scratchRoot, 'venv');
-  const requirementsPath = join(scratchRoot, 'requirements.txt');
-  writeFileSync(requirementsPath, renderInstallRequirements(repositoryRoot, pydanticMajor));
-  const { installFlags } = planPythonSeed(repositoryRoot, scratchRoot);
-  const created = await runTool(
-    uv,
-    ['venv', '--offline', '--no-python-downloads', '--python', pythonVersion, environmentDirectory],
-    scratchRoot,
-    resolvePythonEnvironment(repositoryRoot),
-  );
-  expect(created.exitCode, created.output).toBe(0);
-  const python = join(
-    environmentDirectory,
-    process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python',
-  );
-  const installed = await runTool(
-    uv,
-    ['pip', 'install', ...installFlags, '--python', python, '-r', requirementsPath],
-    scratchRoot,
-  );
-  expect(installed.exitCode, installed.output).toBe(0);
-  return python;
-}
-
 describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python driver', () => {
   let core: IStainlexCore;
   let report: IConformanceReport;
@@ -145,8 +92,8 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
   beforeAll(async () => {
     rmSync(scratchRoot, { recursive: true, force: true });
     mkdirSync(scratchRoot, { recursive: true });
+    requirePythonWheelhouse(repositoryRoot);
     const conformanceDirectories = layOutConformanceDirectories();
-    vi.stubEnv(pythonToolchainVariable, await installDriverPython());
     core = createStainlexCore({
       clock: new SystemClock(),
       random: new CryptoRandom(),
@@ -162,13 +109,14 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
 
   afterAll(async () => {
     await core.stop();
-    vi.unstubAllEnvs();
   });
 
-  it.skipIf(prereleaseReason !== null)(bothHalvesTitle, () => {
+  it.skipIf(prereleaseReason !== null)(allPassTitle, () => {
     expect(report.results.map(({ id }) => id)).toEqual([
-      'f10-acceptance-1-a',
-      'f10-acceptance-1-b',
+      'f10-acceptance-1-a@default/sync',
+      'f10-acceptance-1-a@default/async',
+      'f10-acceptance-1-b@default/sync',
+      'f10-acceptance-1-b@default/async',
     ]);
     for (const result of report.results) {
       expect(result.outcome, JSON.stringify(result)).toBe(ScenarioOutcomeKind.pass);
