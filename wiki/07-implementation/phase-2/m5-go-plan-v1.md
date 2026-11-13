@@ -198,6 +198,7 @@ at 1.22. Commit: `feat(target-go): the v1 runtime`.
 ## v2 writers
 
 ### Task 448: v2 responses (L)
+- **Dated 2026-11-13 (controller, from the task 454 review).** v2 field order at `go-resource-file.service.ts:333-340` writes required-then-optional in wire order, but hypeman and anthropic-sdk-go lead with `id`. Write `id`/`token` first and label the rest UNCONFIRMED, as 454 does for v1.
 *Depends on:* 442, 446.
 `response-struct.service.ts`, `union.service.ts`: `api:` tags, the `JSON` metadata struct, `ToParam`, flattened
 response unions ending `Union`, enums as typed string constants, `shared/constant`. Snapshot on `client-core` and
