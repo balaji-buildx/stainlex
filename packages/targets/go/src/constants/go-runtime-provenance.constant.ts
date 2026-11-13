@@ -11,7 +11,8 @@ const anthropic = '@80df704';
 const knock = '@4b86a0d';
 
 /**
- * The common layer (`runtime/common/`), written fresh to H and O. A line range is the reference
+ * The common runtime: the `runtime/common/` layer, written fresh to H and O, and the two common
+ * files the writer builds per SDK (`aliases.go`, `internal/version.go`). A line range is the reference
  * file's; the shipped file is not a copy, and carries no provenance of its own.
  *
  * @remarks
@@ -22,6 +23,11 @@ const knock = '@4b86a0d';
  * The v1 lines are task 453's.
  */
 const commonEntries: readonly IRuntimeProvenanceEntry[] = [
+  {
+    path: 'aliases.go',
+    citation: `H aliases.go:11-17${hypeman}; A aliases.go:11-17${anthropic} (O's v1 file holds only Error, O aliases.go:10${oneBusAway})`,
+    clause: RuntimeAdmissionClause.a,
+  },
   {
     path: 'default_http_client.go',
     citation: `H default_http_client.go:1-30${hypeman}; O default_http_client.go:1-30${oneBusAway}`,
@@ -40,6 +46,11 @@ const commonEntries: readonly IRuntimeProvenanceEntry[] = [
   {
     path: 'internal/requestconfig/requestconfig.go',
     citation: `H internal/requestconfig/requestconfig.go:1-642${hypeman} (retries :246-271, :273-326, :363-378; "window" :41); O internal/requestconfig/requestconfig.go:1-646${oneBusAway} (:250-275, :277-330, :367-382; :42); A internal/requestconfig/requestconfig.go:118-122${anthropic}`,
+    clause: RuntimeAdmissionClause.a,
+  },
+  {
+    path: 'internal/version.go',
+    citation: `H internal/version.go:1-5${hypeman}; O internal/version.go:1-5${oneBusAway} (the version number differs)`,
     clause: RuntimeAdmissionClause.a,
   },
   {
@@ -140,7 +151,8 @@ const v2Entries: readonly IRuntimeProvenanceEntry[] = [
 
 /**
  * The Go runtime provenance manifest (review focus 5): one entry per runtime file the Go writer
- * ships, with its citation and the clause that admits it. `runtime-provenance.spec.ts` fails when a
+ * ships, with its citation and the clause that admits it, `aliases.go` and `internal/version.go`
+ * included (`GoClientFileService` builds those per SDK). `runtime-provenance.spec.ts` fails when a
  * shipped runtime file has no entry, or an entry names a file that is not shipped.
  */
 export const goRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [

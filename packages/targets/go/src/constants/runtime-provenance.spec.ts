@@ -24,9 +24,14 @@ const emptySlots = new Map(
 const citationPattern = /^(?:[AHKO] [\w./]+(?::[\d,-]+)?@[0-9a-f]{7}|Go \d+\.\d+\.\d+ LICENSE)/;
 
 describe('the Go runtime provenance manifest (review focus 5, M5 task 445)', () => {
-  const shippedPaths = new GoRuntimeFilesService(new GoSourceService())
-    .listFiles(context, emptySlots)
-    .map(({ path }) => path);
+  // The runtime layers' files, and the two common files `GoClientFileService` builds per SDK.
+  const shippedPaths = [
+    ...new GoRuntimeFilesService(new GoSourceService())
+      .listFiles(context, emptySlots)
+      .map(({ path }) => path),
+    'aliases.go',
+    'internal/version.go',
+  ].sort();
 
   it('has an entry for every runtime file the writer ships, and none for a file it does not', () => {
     const entryPaths = goRuntimeProvenance.map(({ path }) => path).sort();
@@ -51,6 +56,7 @@ describe('the Go runtime provenance manifest (review focus 5, M5 task 445)', () 
       'default_http_client.go',
       'internal/apiform/form.go',
       'internal/requestconfig/requestconfig.go',
+      'internal/version.go',
       'internal/testutil/testutil.go',
       'option/middleware.go',
       'option/requestoption.go',
