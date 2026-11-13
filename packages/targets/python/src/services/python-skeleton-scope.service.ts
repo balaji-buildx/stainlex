@@ -1,13 +1,16 @@
 import {
   type IClientModel,
   type IMethodModel,
+  type IModelDefinition,
   type ISdkModel,
+  ModelWireUse,
   SecuritySchemeKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import {
   type ITargetInspection,
   type IUnwritableShape,
+  UnwritableSdkModelException,
   UnwritableShapeKind,
 } from '@stainlex/writer-kit';
 
@@ -19,13 +22,14 @@ import {
 } from '../constants/skeleton-omitted-behaviours.constant.js';
 import {
   methodScopeRules,
-  modelScopeRules,
   optionScopeRules,
   resourceScopeRules,
 } from '../constants/skeleton-scope-rules.constant.js';
+import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IMethodScopeContext } from '../interfaces/i-method-scope-context.js';
 import type { IScopeRule } from '../interfaces/i-scope-rule.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
+import type { ModelFileService } from './model-file.service.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 import type { PythonNamingService } from './python-naming.service.js';
 
@@ -44,10 +48,14 @@ import type { PythonNamingService } from './python-naming.service.js';
 export class PythonSkeletonScopeService {
   /**
    * @param pythonLayoutService - lists the resources, methods and models the skeleton writes.
+   * @param pythonNamingService - names each model's module, to find two that clash.
+   * @param modelFileService - writes each model, so a model it cannot write is refused by the code
+   *   that would write it, not by a second list of rules.
    */
   constructor(
     private readonly pythonLayoutService: PythonLayoutService,
     private readonly pythonNamingService: PythonNamingService,
+    private readonly modelFileService: ModelFileService,
   ) {}
 
   /**
@@ -211,9 +219,17 @@ export class PythonSkeletonScopeService {
     ];
   }
 
-  /** Refuses the models the skeleton does not write, and a model whose file another already takes. */
+  /**
+   * Refuses the models the writer cannot write, and a model whose file another already takes.
+   *
+   * @remarks
+   * Each model is written, side by side as its `wireUse` asks, by `ModelFileService`; the reason of
+   * any `UnwritableSdkModelException` becomes the shape, so what is refused is exactly what the
+   * writer would throw on (task 409).
+   */
   private findModelShapes(model: ISdkModel): IUnwritableShape[] {
-    const models = this.pythonLayoutService.listWrittenModels(model);
+    const modelsByName = this.modelFileService.listModelsByName(model);
+    const models = [...modelsByName.values()];
     return models.flatMap((definition, index) => {
       const subject: IShapeSubject = {
         description: `model ${definition.name}`,
@@ -225,11 +241,39 @@ export class PythonSkeletonScopeService {
           this.pythonNamingService.toModuleName(name) ===
           this.pythonNamingService.toModuleName(definition.name),
       );
+      const reasons = this.findUnwritableReasons(definition, modelsByName);
       return [
-        ...this.applyRules(modelScopeRules, definition, subject),
+        ...reasons.map((reason) => this.toShape(subject, reason)),
         ...(firstIndex === index ? [] : [this.toShape(subject, 'a module name another model has')]),
       ];
     });
+  }
+
+  /**
+   * Writes each side of a model the wire uses and collects why it cannot be written.
+   *
+   * @returns the distinct reasons, the response side's first; none when it is written.
+   */
+  private findUnwritableReasons(
+    definition: IModelDefinition,
+    modelsByName: ReadonlyMap<string, IModelDefinition>,
+  ): string[] {
+    const sides = [
+      ...(definition.wireUse === ModelWireUse.request ? [] : [PythonTypeSide.model]),
+      ...(definition.wireUse === ModelWireUse.response ? [] : [PythonTypeSide.params]),
+    ];
+    const reasons = sides.flatMap((side) => {
+      try {
+        this.modelFileService.buildModelModule(definition, modelsByName, side);
+        return [];
+      } catch (error) {
+        if (error instanceof UnwritableSdkModelException) {
+          return [error.reason];
+        }
+        throw error;
+      }
+    });
+    return [...new Set(reasons)];
   }
 
   /**

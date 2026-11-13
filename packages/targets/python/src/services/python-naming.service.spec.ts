@@ -28,6 +28,29 @@ describe('PythonNamingService (M5a task 408)', () => {
     expect(pythonNamingService.toMemberName('agencyId')).toBe('agency_id');
   });
 
+  it('writes a dot or hyphen of a wire name as an underscore (O types/config_retrieve_response.py:42@b90fe1f)', () => {
+    expect(pythonNamingService.toMemberName('git.commit.id.describe-short')).toBe(
+      'git_commit_id_describe_short',
+    );
+    expect(pythonNamingService.toMemberName('x-trace-id')).toBe('x_trace_id');
+  });
+
+  it('names an inline object, a params twin and the streaming split (task 409)', () => {
+    expect(
+      pythonNamingService.toNestedTypeName({
+        parentNames: ['VehiclesForAgencyListResponse', 'Data'],
+        name: 'List',
+      }),
+    ).toBe('VehiclesForAgencyListResponseDataList');
+    expect(pythonNamingService.toParamTypeName('TextBlock')).toBe('TextBlockParam');
+    expect(pythonNamingService.toStreamingSplitNames('CompletionCreateParams')).toEqual({
+      base: 'CompletionCreateParamsBase',
+      nonStreaming: 'CompletionCreateParamsNonStreaming',
+      streaming: 'CompletionCreateParamsStreaming',
+      union: 'CompletionCreateParams',
+    });
+  });
+
   it('escapes a keyword member with a trailing underscore (O types/shared/references.py:74@b90fe1f)', () => {
     expect(pythonNamingService.toMemberName('class')).toBe('class_');
     expect(pythonNamingService.toMemberName('from')).toBe('from_');

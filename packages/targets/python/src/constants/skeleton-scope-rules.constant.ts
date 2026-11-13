@@ -3,7 +3,6 @@ import {
   HttpMethod,
   type IClientOptionModel,
   type IMethodModel,
-  type IModelDefinition,
   type IParameterModel,
   type IResourceModel,
   ParameterLocation,
@@ -14,7 +13,6 @@ import {
 
 import type { IScopeRule } from '../interfaces/i-scope-rule.js';
 import { isWritablePythonName } from './python-identifier.constant.js';
-import { pythonTarget } from './python-target.constant.js';
 import { findScalarAnnotation } from './written-primitives.constant.js';
 
 /**
@@ -99,33 +97,4 @@ export const methodScopeRules: ReadonlyArray<IScopeRule<IMethodModel>> = [
     reason: 'a name that is no snake_case Python identifier',
     isRefused: (method) => !isWritablePythonName(method.name),
   },
-];
-
-/** What the skeleton refuses about a declared model: anything but an object of scalar fields. */
-export const modelScopeRules: ReadonlyArray<IScopeRule<IModelDefinition>> = [
-  {
-    reason: 'a field that is not a scalar, or is nullable',
-    isRefused: (model) =>
-      model.properties.some((property) => findScalarAnnotation(property.type) === null),
-  },
-  {
-    reason: 'a field whose name is no snake_case Python identifier',
-    isRefused: (model) =>
-      model.properties.some((property) => !isWritablePythonName(property.wireName)),
-  },
-  {
-    reason: 'a field excluded from Python',
-    isRefused: (model) =>
-      model.properties.some((property) => property.excludedTargets.includes(pythonTarget)),
-  },
-  { reason: 'additional properties', isRefused: (model) => model.additionalProperties !== null },
-  {
-    reason: 'a composition',
-    isRefused: (model) =>
-      model.composedModels.length > 0 ||
-      model.unmergedTypes.length > 0 ||
-      model.nonObjectType !== null,
-  },
-  { reason: 'an alias', isRefused: (model) => model.aliasOf !== null },
-  { reason: 'naming overrides', isRefused: (model) => model.namingOverrides.length > 0 },
 ];

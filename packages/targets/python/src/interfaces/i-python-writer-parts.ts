@@ -1,9 +1,12 @@
 import type { ClientFileService } from '../services/client-file.service.js';
+import type { ModelFileService } from '../services/model-file.service.js';
 import type { PackageFileService } from '../services/package-file.service.js';
+import type { ParamsFileService } from '../services/params-file.service.js';
 import type { PythonLayoutService } from '../services/python-layout.service.js';
 import type { PythonSkeletonScopeService } from '../services/python-skeleton-scope.service.js';
 import type { ResourceFileService } from '../services/resource-file.service.js';
 import type { RuntimeFilesService } from '../services/runtime-files.service.js';
+import type { TypesIndexService } from '../services/types-index.service.js';
 
 /**
  * The services the Python writer is built from, besides its profile and formatter.
@@ -17,8 +20,14 @@ export interface IPythonWriterParts {
   clientFileService: ClientFileService;
   /** Writes `pyproject.toml` and the package's `__init__`, version and constants modules. */
   packageFileService: PackageFileService;
-  /** Writes the resource and model modules. */
+  /** Writes the resource modules. */
   resourceFileService: ResourceFileService;
+  /** Writes the declared models and their params twins under `types/`. */
+  modelFileService: ModelFileService;
+  /** Writes the methods' params types under `types/`. */
+  paramsFileService: ParamsFileService;
+  /** Writes `types/__init__.py` and `types/shared/__init__.py`. */
+  typesIndexService: TypesIndexService;
   /** Reads the runtime core and the templates. */
   runtimeFilesService: RuntimeFilesService;
 }

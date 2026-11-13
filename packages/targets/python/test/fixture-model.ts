@@ -4,6 +4,7 @@
  * the SDK model and the writer kit, and this needs the whole front of the pipeline.
  */
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { createConfigModule } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
@@ -60,4 +61,18 @@ export async function buildFixtureModel(
     },
     collector,
   );
+}
+
+/**
+ * Builds a conformance fixture's SDK model with Python enabled, for the `types/` specs. The
+ * conformance fixtures are written for TypeScript, so the model has no Python package name.
+ *
+ * @param name - the fixture, such as `serialisation`.
+ * @returns its SDK model.
+ */
+export function buildConformanceFixtureModel(name: string): Promise<ISdkModel> {
+  const directory = fileURLToPath(
+    new URL(`../../../conformance/fixtures/${name}/`, import.meta.url),
+  );
+  return buildFixtureModel(directory, ['python']);
 }

@@ -119,17 +119,34 @@ export class PythonWriter implements ITargetWriter {
     ).then((files) => [...files, this.parts.packageFileService.buildPyproject(model)]);
   }
 
-  /** The generated Python modules: the client, the package files, the resources and the models. */
+  /**
+   * The generated Python modules: the client, the package files, the resources, and the `types/`
+   * package (the models, their params twins, the methods' params types and the index files).
+   */
   private buildGeneratedFiles(model: ISdkModel): IOutputFile[] {
-    const { pythonLayoutService, clientFileService, packageFileService, resourceFileService } =
-      this.parts;
+    const {
+      pythonLayoutService,
+      clientFileService,
+      packageFileService,
+      resourceFileService,
+      modelFileService,
+      paramsFileService,
+      typesIndexService,
+    } = this.parts;
     const resources = pythonLayoutService.listWrittenResources(model);
-    const models = pythonLayoutService.listWrittenModels(model);
+    const typeModules = [
+      ...modelFileService.buildModelModules(model),
+      ...paramsFileService.buildParamsModules(resources, modelFileService.listModelsByName(model)),
+    ];
     return [
       clientFileService.buildClientFile(model, resources),
-      ...packageFileService.buildPackageFiles(model, resources, models),
+      ...packageFileService.buildPackageFiles(model, resources),
       ...resources.map((location) => resourceFileService.buildResourceFile(model, location)),
-      ...models.map((definition) => resourceFileService.buildModelFile(model, definition)),
+      ...typeModules.map(({ modulePath, content }) => ({
+        path: pythonLayoutService.toModuleFilePath(model, modulePath),
+        content,
+      })),
+      ...typesIndexService.buildIndexFiles(model, typeModules),
     ];
   }
 }

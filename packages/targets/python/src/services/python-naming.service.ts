@@ -1,11 +1,19 @@
-import type { ICasingModel, ModelNamingService } from '@stainlex/sdk-model';
+import type { ICasingModel, INestedTypeNameModel, ModelNamingService } from '@stainlex/sdk-model';
 import { type ITargetWarning, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { pythonKeywords, reservedTypeNames } from '../constants/python-keywords.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
+import type { IStreamingSplitNames } from '../interfaces/i-streaming-split-names.js';
 
 /** Where a lower-case letter or digit meets a capital: a word boundary of a camelCase name. */
 const wordBoundaryPattern = /([a-z0-9])([A-Z])/g;
+
+/**
+ * The characters of a wire name that cannot be part of a Python name, each written as `_`
+ * (`git.commit.id.describe-short` is `git_commit_id_describe_short`,
+ * O types/config_retrieve_response.py:42@b90fe1f).
+ */
+const nameSeparatorPattern = /[.-]/g;
 
 /** The catalogued code of a name Python does not allow (`diagnostics-catalogue.md`, Note). */
 const nameNotAllowedCode = 'Python/NameNotAllowed';
@@ -50,8 +58,52 @@ export class PythonNamingService {
    * @returns the snake_case name, `class_` for `class`.
    */
   toMemberName(name: string): string {
-    const memberName = this.toSnakeCase(name);
+    const memberName = this.toSnakeCase(name).replace(nameSeparatorPattern, '_');
     return pythonKeywords.includes(memberName) ? `${memberName}_` : memberName;
+  }
+
+  /**
+   * Names an inline object's class: the names from its root type down, then its own, joined
+   * (`VehiclesForAgencyListResponseDataListTripStatus`,
+   * O types/vehicles_for_agency_list_response.py:48@b90fe1f).
+   *
+   * @remarks
+   * Some observed classes take the short form, the property's name alone (`Usage` in
+   * I types/embedding_response.py:21@12b6674, `Agency` in O types/shared/references.py:29@b90fe1f);
+   * what selects it is UNCONFIRMED, so the joined form of O's response modules is always written.
+   *
+   * @param nestedName - the object's nested name from the SDK model.
+   * @returns the class name.
+   */
+  toNestedTypeName(nestedName: INestedTypeNameModel): string {
+    return `${nestedName.parentNames.join('')}${nestedName.name}`;
+  }
+
+  /**
+   * Names a declared model's params twin, the `TypedDict` a request sends it as: the model's name
+   * and `Param` (`TextBlockParam`, A types/text_block_param.py:14@40155da).
+   *
+   * @param modelName - the model's PascalCase name.
+   * @returns the twin's name.
+   */
+  toParamTypeName(modelName: string): string {
+    return `${modelName}Param`;
+  }
+
+  /**
+   * Names the four params types of a streaming method (A types/completion_create_params.py:26,
+   * 108,116,136@40155da).
+   *
+   * @param baseName - the method's params type name, such as `CompletionCreateParams`.
+   * @returns `<base>Base`, `<base>NonStreaming`, `<base>Streaming` and the union, `<base>`.
+   */
+  toStreamingSplitNames(baseName: string): IStreamingSplitNames {
+    return {
+      base: `${baseName}Base`,
+      nonStreaming: `${baseName}NonStreaming`,
+      streaming: `${baseName}Streaming`,
+      union: baseName,
+    };
   }
 
   /**

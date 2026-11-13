@@ -1,0 +1,91 @@
+import type { IPythonImport } from '../interfaces/i-python-import.js';
+import type { IPythonModuleSource } from '../interfaces/i-python-module-source.js';
+import type { IPythonTypeModule } from '../interfaces/i-python-type-module.js';
+
+/**
+ * Assembles a module of the SDK's `types/` package from its statements: the imports, `__all__`, then
+ * the statements, in the observed layout (`O types/agency_retrieve_response.py:1-14@b90fe1f`).
+ *
+ * @remarks
+ * - A params module and the `types/__init__.py` start with `from __future__ import annotations`
+ *   (`A types/completion_create_params.py:3@40155da`, `O types/__init__.py:3@b90fe1f`); a model
+ *   module does not (`O types/agency_retrieve_response.py:3@b90fe1f`).
+ * - Only the names the statements use are imported, one line per module, so the output has no unused
+ *   import (appendix §C.1). Their order and grouping is left to the formatter's import sort (the
+ *   observed `length-sort`, task 418), so it is not fixed here.
+ * - A package module is imported relatively (`from .._models import BaseModel`,
+ *   `from .shared.references import References`; O types/agency_retrieve_response.py:7-8@b90fe1f).
+ */
+export class TypesModuleService {
+  /**
+   * Assembles one module.
+   *
+   * @param source - the module's path, exported name, `__all__` and statements.
+   * @returns the module, unformatted and without its header.
+   */
+  assembleModule(source: IPythonModuleSource): IPythonTypeModule {
+    const directory = source.modulePath.slice(0, -1);
+    const imports = source.blocks.flatMap((block) => block.imports);
+    const importLines = this.groupImports(imports, directory).map(
+      ([module, names]) => `from ${module} import ${names.join(', ')}`,
+    );
+    const lines = [
+      ...(source.hasFutureAnnotations ? ['from __future__ import annotations', ''] : []),
+      ...importLines,
+      '',
+      `__all__ = [${source.publicNames.map((name) => JSON.stringify(name)).join(', ')}]`,
+      ...source.blocks.flatMap((block) => ['', '', ...block.lines]),
+      '',
+    ];
+    return {
+      modulePath: source.modulePath,
+      exportedName: source.exportedName,
+      content: lines.join('\n'),
+    };
+  }
+
+  /**
+   * Writes a package module's path relative to a directory of the package.
+   *
+   * @param directory - the importing module's directory, as segments from the package root.
+   * @param modulePath - the imported module, as segments from the package root.
+   * @returns the relative path, such as `..` + `_models` or `.shared.references`.
+   */
+  toRelativeModule(directory: readonly string[], modulePath: readonly string[]): string {
+    let shared = 0;
+    while (
+      shared < directory.length &&
+      shared < modulePath.length - 1 &&
+      directory[shared] === modulePath[shared]
+    ) {
+      shared += 1;
+    }
+    const dots = '.'.repeat(1 + directory.length - shared);
+    return `${dots}${modulePath.slice(shared).join('.')}`;
+  }
+
+  /**
+   * Groups the imports by the module they are written from, each name once, in first-use order.
+   *
+   * @param imports - the names the statements use.
+   * @param directory - the importing module's directory, which a package module is relative to.
+   * @returns each module and its names.
+   */
+  private groupImports(
+    imports: readonly IPythonImport[],
+    directory: readonly string[],
+  ): Array<[string, string[]]> {
+    const namesByModule = new Map<string, string[]>();
+    for (const { module, name, isPackageModule } of imports) {
+      const writtenModule = isPackageModule
+        ? this.toRelativeModule(directory, module.split('.'))
+        : module;
+      const names = namesByModule.get(writtenModule) ?? [];
+      if (!names.includes(name)) {
+        names.push(name);
+      }
+      namesByModule.set(writtenModule, names);
+    }
+    return [...namesByModule.entries()];
+  }
+}

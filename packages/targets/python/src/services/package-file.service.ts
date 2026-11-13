@@ -1,9 +1,8 @@
-import type { IModelDefinition, ISdkModel } from '@stainlex/sdk-model';
+import type { ISdkModel } from '@stainlex/sdk-model';
 import { initialSdkVersion, type IOutputFile, type IWrittenResource } from '@stainlex/writer-kit';
 
 import { defaultRequiresPython } from '../constants/python-target.constant.js';
 import type { PythonLayoutService } from './python-layout.service.js';
-import type { PythonNamingService } from './python-naming.service.js';
 
 /** The connect timeout of the stock output, in seconds (`I _constants.py:6-11@12b6674`). */
 const connectTimeoutSeconds = 5;
@@ -29,7 +28,8 @@ const exportedErrorNames: readonly string[] = [
 
 /**
  * Writes the Python skeleton's package files: `pyproject.toml` and the package's `__init__.py`,
- * `_version.py`, `_constants.py`, `resources/__init__.py` and `types/__init__.py`.
+ * `_version.py`, `_constants.py` and `resources/__init__.py` (`types/__init__.py` is
+ * `TypesIndexService`'s).
  *
  * @remarks
  * Every shape is the observed one (`wiki/03-stainless-reference/python-output-observed-v1.md`):
@@ -47,24 +47,16 @@ export class PackageFileService {
   /**
    * @param pythonLayoutService - names the package and the files.
    */
-  constructor(
-    private readonly pythonLayoutService: PythonLayoutService,
-    private readonly pythonNamingService: PythonNamingService,
-  ) {}
+  constructor(private readonly pythonLayoutService: PythonLayoutService) {}
 
   /**
    * Builds every package file.
    *
    * @param model - the SDK model.
    * @param resources - the written resources.
-   * @param models - the written models.
    * @returns the files, unformatted and without headers.
    */
-  buildPackageFiles(
-    model: ISdkModel,
-    resources: readonly IWrittenResource[],
-    models: readonly IModelDefinition[],
-  ): IOutputFile[] {
+  buildPackageFiles(model: ISdkModel, resources: readonly IWrittenResource[]): IOutputFile[] {
     const packageRoot = `src/${this.pythonLayoutService.requirePackageName(model)}`;
     return [
       { path: `${packageRoot}/__init__.py`, content: this.renderPackageInit(model) },
@@ -74,7 +66,6 @@ export class PackageFileService {
         path: `${packageRoot}/resources/__init__.py`,
         content: this.renderResourcesInit(resources),
       },
-      { path: `${packageRoot}/types/__init__.py`, content: this.renderTypesInit(models) },
     ];
   }
 
@@ -167,15 +158,6 @@ export class PackageFileService {
   private renderResourcesInit(resources: readonly IWrittenResource[]): string {
     const lines = resources.map(
       ({ resource, className }) => `from .${resource.name} import ${className} as ${className}`,
-    );
-    return `${lines.join('\n')}\n`;
-  }
-
-  /** `types/__init__.py`: each model. */
-  private renderTypesInit(models: readonly IModelDefinition[]): string {
-    const lines = models.map(
-      ({ name }) =>
-        `from .${this.pythonNamingService.toModuleName(name)} import ${name} as ${name}`,
     );
     return `${lines.join('\n')}\n`;
   }

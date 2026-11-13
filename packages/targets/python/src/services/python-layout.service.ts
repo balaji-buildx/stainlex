@@ -1,4 +1,10 @@
-import type { ICasingModel, IMethodModel, IModelDefinition, ISdkModel } from '@stainlex/sdk-model';
+import {
+  type ICasingModel,
+  type IMethodModel,
+  type IModelDefinition,
+  type ISdkModel,
+  sharedResourceName,
+} from '@stainlex/sdk-model';
 import { type IWrittenResource, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { pythonTarget } from '../constants/python-target.constant.js';
@@ -80,13 +86,62 @@ export class PythonLayoutService {
   }
 
   /**
-   * Names the file a model is declared in, relative to the package.
+   * Names the module a declared model is written in: `types/<snake_case>`, or
+   * `types/shared/<snake_case>` for a model of `$shared` (`O types/shared/references.py@b90fe1f`;
+   * python-output-observed-v1.md, topic 1).
    *
-   * @param modelName - the model's PascalCase name.
-   * @returns `types/<snake_case>.py`.
+   * @param definition - the model.
+   * @returns the module's dotted path from the package root, as segments.
+   * @throws UnwritableSdkModelException for a model of a sub-resource, whose nested `types/`
+   *   directory the writer does not write yet.
    */
-  toModelFilePath(modelName: string): string {
-    return `types/${this.pythonNamingService.toModuleName(modelName)}.py`;
+  toModelModulePath(definition: IModelDefinition): string[] {
+    const moduleName = this.pythonNamingService.toModuleName(definition.name);
+    const [resourceName, ...subresourceNames] = definition.resourcePath;
+    if (subresourceNames.length > 0) {
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        `model ${definition.name}`,
+        'a model declared by a sub-resource',
+      );
+    }
+    return resourceName === sharedResourceName
+      ? ['types', 'shared', moduleName]
+      : ['types', moduleName];
+  }
+
+  /**
+   * Names the module a declared model's params twin is written in: the model's module and `_param`
+   * (`A types/text_block_param.py@40155da`, beside `types/text_block.py`).
+   *
+   * @param definition - the model.
+   * @returns the module's dotted path from the package root, as segments.
+   */
+  toParamModulePath(definition: IModelDefinition): string[] {
+    const modulePath = this.toModelModulePath(definition);
+    return [...modulePath.slice(0, -1), `${modulePath.at(-1) ?? ''}_param`];
+  }
+
+  /**
+   * Names the module a method's params type is written in: `types/<snake_case of the type>`
+   * (`O types/arrival_and_departure_retrieve_params.py@b90fe1f`).
+   *
+   * @param paramsTypeName - the method's params type name, such as `CardListParams`.
+   * @returns the module's dotted path from the package root, as segments.
+   */
+  toParamsModulePath(paramsTypeName: string): string[] {
+    return ['types', this.pythonNamingService.toModuleName(paramsTypeName)];
+  }
+
+  /**
+   * Names the file of a package module.
+   *
+   * @param model - the SDK model.
+   * @param modulePath - the module's dotted path from the package root, as segments.
+   * @returns `src/<package_name>/<segments>.py`.
+   */
+  toModuleFilePath(model: ISdkModel, modulePath: readonly string[]): string {
+    return `src/${this.requirePackageName(model)}/${modulePath.join('/')}.py`;
   }
 
   /**

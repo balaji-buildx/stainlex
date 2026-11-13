@@ -1,0 +1,180 @@
+import {
+  type IModelDefinition,
+  type ISdkModel,
+  ModelWireUse,
+  type TypeReference,
+} from '@stainlex/sdk-model';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+
+import { pythonImports } from '../constants/python-imports.constant.js';
+import { pythonTarget } from '../constants/python-target.constant.js';
+import { PythonTypeSide } from '../enums/python-type-side.enum.js';
+import type { IPythonModuleBody } from '../interfaces/i-python-module-body.js';
+import type { IPythonTypeModule } from '../interfaces/i-python-type-module.js';
+import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
+import type { ITypesFileParts } from '../interfaces/i-types-file-parts.js';
+
+/**
+ * Writes the response side of the declared models: one module per model under `types/` (or
+ * `types/shared/`), and, through the same code, the params twin of a model a request sends.
+ *
+ * @remarks
+ * The shapes are the observed ones (`wiki/03-stainless-reference/python-output-observed-v1.md`,
+ * topic 5):
+ * - an object model is a Pydantic class extending `BaseModel`, its inline objects classes declared
+ *   before it in the same module, and `__all__` listing the model, then its inline objects
+ *   (`O types/vehicles_for_agency_list_response.py:11-60@b90fe1f`);
+ * - a model whose schema is not an object (an enum, a union, a scalar) is a `TypeAlias`
+ *   (`A types/model.py:8@40155da`; `A types/content_block.py:22@40155da` for a discriminated union);
+ * - its params twin, `<name>_param.py`, is the same model as a `TypedDict` named `<Name>Param`
+ *   (`A types/text_block_param.py:14@40155da`) or a `TypeAlias` (`A types/model_param.py:10@40155da`),
+ *   written when a request sends the model (`wireUse`): a model only requests use has the twin alone
+ *   (`A types/metadata_param.py@40155da`, with no `metadata.py`).
+ *
+ * Refused (UNCONFIRMED, so `Unsupported/NotYetWritten`): an alias model, a model composing others
+ * through `allOf`, a model with a map of additional properties, and a model whose `x-stainless-naming`
+ * overrides apply.
+ */
+export class ModelFileService {
+  /**
+   * @param parts - the layout, naming, annotation, class and module services.
+   */
+  constructor(private readonly parts: ITypesFileParts) {}
+
+  /**
+   * Lists the declared models the Python writer writes, by name, the scope every reference resolves
+   * in.
+   *
+   * @param model - the SDK model.
+   * @returns the models not excluded from Python.
+   */
+  listModelsByName(model: ISdkModel): ReadonlyMap<string, IModelDefinition> {
+    return new Map(
+      this.parts.pythonLayoutService
+        .listWrittenModels(model)
+        .map((definition) => [definition.name, definition]),
+    );
+  }
+
+  /**
+   * Builds every model module: the response form of each model responses use, then the params twin
+   * of each model requests use, in model order.
+   *
+   * @param model - the SDK model.
+   * @returns the modules, unformatted and without headers.
+   */
+  buildModelModules(model: ISdkModel): IPythonTypeModule[] {
+    const modelsByName = this.listModelsByName(model);
+    const definitions = [...modelsByName.values()];
+    return [
+      ...definitions
+        .filter(({ wireUse }) => wireUse !== ModelWireUse.request)
+        .map((definition) => this.buildModelModule(definition, modelsByName, PythonTypeSide.model)),
+      ...definitions
+        .filter(({ wireUse }) => wireUse !== ModelWireUse.response)
+        .map((definition) =>
+          this.buildModelModule(definition, modelsByName, PythonTypeSide.params),
+        ),
+    ];
+  }
+
+  /**
+   * Builds one side of one model's module.
+   *
+   * @param definition - the model.
+   * @param modelsByName - the written models.
+   * @param side - the response form or the params twin.
+   * @returns the module.
+   * @throws UnwritableSdkModelException for a shape the writer does not write yet.
+   */
+  buildModelModule(
+    definition: IModelDefinition,
+    modelsByName: ReadonlyMap<string, IModelDefinition>,
+    side: PythonTypeSide,
+  ): IPythonTypeModule {
+    const scope: IPythonTypeScope = { side, modelsByName, subject: `model ${definition.name}` };
+    this.assertWritable(definition, scope);
+    const isModelSide = side === PythonTypeSide.model;
+    const modulePath = isModelSide
+      ? this.parts.pythonLayoutService.toModelModulePath(definition)
+      : this.parts.pythonLayoutService.toParamModulePath(definition);
+    const name = isModelSide
+      ? definition.name
+      : this.parts.pythonNamingService.toParamTypeName(definition.name);
+    const body =
+      definition.nonObjectType === null
+        ? this.toClassBody(definition, name, scope)
+        : this.toAliasBody(definition.nonObjectType, name, scope);
+    return this.parts.typesModuleService.assembleModule({
+      ...body,
+      modulePath,
+      hasFutureAnnotations: !isModelSide,
+    });
+  }
+
+  /** An object model: its inline objects' classes and its own. */
+  private toClassBody(
+    definition: IModelDefinition,
+    name: string,
+    scope: IPythonTypeScope,
+  ): IPythonModuleBody {
+    const fields = this.parts.pythonClassService.toFields(definition.properties, scope.side);
+    const nested = this.parts.pythonClassService.renderNestedClasses(fields, scope);
+    const root = this.parts.pythonClassService.renderClass(
+      name,
+      this.parts.pythonClassService.toDefaultBase(scope),
+      fields,
+      scope,
+    );
+    const isModelSide = scope.side === PythonTypeSide.model;
+    return {
+      exportedName: name,
+      publicNames: [name, ...nested.names],
+      blocks: isModelSide ? [...nested.blocks, root] : [root, ...nested.blocks],
+    };
+  }
+
+  /** A model that is not an object: `<Name>: TypeAlias = <annotation>`. */
+  private toAliasBody(
+    nonObjectType: TypeReference,
+    name: string,
+    scope: IPythonTypeScope,
+  ): IPythonModuleBody {
+    const { pythonAnnotationService } = this.parts;
+    if (pythonAnnotationService.listNestedObjects(nonObjectType, false).length > 0) {
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        scope.subject,
+        'an alias of inline objects',
+      );
+    }
+    const annotation = pythonAnnotationService.toAnnotation(nonObjectType, scope);
+    return {
+      exportedName: name,
+      publicNames: [name],
+      blocks: [
+        {
+          lines: [`${name}: TypeAlias = ${annotation.text}`],
+          imports: [pythonImports.typeAlias, ...annotation.imports],
+        },
+      ],
+    };
+  }
+
+  /** Refuses the model shapes no observed SDK shows. */
+  private assertWritable(definition: IModelDefinition, scope: IPythonTypeScope): void {
+    const refusals: ReadonlyArray<[boolean, string]> = [
+      [definition.aliasOf !== null, 'an alias'],
+      [
+        definition.composedModels.length > 0 || definition.unmergedTypes.length > 0,
+        'a composition',
+      ],
+      [definition.additionalProperties !== null, 'additional properties'],
+      [definition.namingOverrides.length > 0, 'naming overrides'],
+    ];
+    const refusal = refusals.find(([isRefused]) => isRefused);
+    if (refusal !== undefined) {
+      throw new UnwritableSdkModelException(pythonTarget, scope.subject, refusal[1]);
+    }
+  }
+}

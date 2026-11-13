@@ -56,7 +56,7 @@ describe('PythonWriter', () => {
     const { shapes, warnings } = pythonWriter.inspect(model);
 
     expect(shapes).toEqual([]);
-    expect(warnings).toHaveLength(6);
+    expect(warnings).toHaveLength(7);
   });
 
   it('writes the pyproject, the generated modules and the runtime core', () => {
@@ -127,7 +127,7 @@ describe('PythonWriter', () => {
       'return self._get(\n            f"/cards/{card_id}",',
     );
     expect(requireFile(files, 'src/acme/types/card.py')).toContain(
-      'class Card(BaseModel):\n    id: str\n    name: Optional[str] = None\n',
+      'class Card(BaseModel):\n    id: str\n\n    name: Optional[str] = None\n',
     );
     expect(requireFile(files, 'pyproject.toml')).toContain('requires-python = ">= 3.9"\n');
   });

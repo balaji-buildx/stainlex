@@ -150,7 +150,7 @@ describe('PythonSkeletonScopeService', () => {
     ).toEqual(['method cards.retrieve: parameters other than string path parameters']);
   });
 
-  it('refuses a model with a nullable or non-scalar field, or additional properties', () => {
+  it('no longer refuses a nullable, camelCase or excluded field, which task 409 writes; still refuses what no SDK shows', () => {
     const [card] = skeletonModel.models;
     const [id] = card?.properties ?? [];
     if (id === undefined) {
@@ -158,6 +158,7 @@ describe('PythonSkeletonScopeService', () => {
     }
     const nullableId = {
       ...id,
+      wireName: 'cardId',
       type: {
         kind: TypeReferenceKind.primitive,
         primitive: PrimitiveKind.string,
@@ -167,9 +168,13 @@ describe('PythonSkeletonScopeService', () => {
         isRecursionCut: false,
       },
     } as const;
+    const excludedId = { ...id, excludedTargets: ['python'] };
+    const dateId = { ...id, type: { ...nullableId.type, isNullable: false, format: 'date' } };
 
-    expect(describeShapes(withModel(skeletonModel, { properties: [nullableId] }))).toEqual([
-      'model Card: a field that is not a scalar, or is nullable',
+    expect(describeShapes(withModel(skeletonModel, { properties: [nullableId] }))).toEqual([]);
+    expect(describeShapes(withModel(skeletonModel, { properties: [excludedId] }))).toEqual([]);
+    expect(describeShapes(withModel(skeletonModel, { properties: [dateId] }))).toEqual([
+      'model Card: a string of the date format',
     ]);
     expect(
       describeShapes(withModel(skeletonModel, { additionalProperties: nullableId.type })),
@@ -209,6 +214,7 @@ describe('PythonSkeletonScopeService', () => {
         'with_options, the copy of the client with changed options',
         'the with_raw_response and with_streaming_response wrappers',
         'the base-URL environment variable',
+        'the docstrings of the models, the params and their fields',
       ].map((behaviour) => ({
         code: 'Unsupported/BehaviourNotWritten',
         specPointer: null,
@@ -224,6 +230,6 @@ describe('PythonSkeletonScopeService', () => {
     });
 
     expect(shapes).toHaveLength(1);
-    expect(warnings).toHaveLength(6);
+    expect(warnings).toHaveLength(7);
   });
 });

@@ -1,10 +1,4 @@
-import {
-  type IMethodModel,
-  type IModelDefinition,
-  type IPropertyModel,
-  type ISdkModel,
-  TypeReferenceKind,
-} from '@stainlex/sdk-model';
+import { type IMethodModel, type ISdkModel, TypeReferenceKind } from '@stainlex/sdk-model';
 import {
   type IOutputFile,
   type IWrittenResource,
@@ -12,13 +6,11 @@ import {
 } from '@stainlex/writer-kit';
 
 import { pythonTarget } from '../constants/python-target.constant.js';
-import { findScalarAnnotation } from '../constants/written-primitives.constant.js';
 import type { PythonLayoutService } from './python-layout.service.js';
-import type { PythonNamingService } from './python-naming.service.js';
 
 /**
- * Writes the Python skeleton's resource modules (`resources/<name>.py`) and model modules
- * (`types/<name>.py`).
+ * Writes the Python skeleton's resource modules (`resources/<name>.py`); the models are
+ * `ModelFileService`'s.
  *
  * @remarks
  * The shapes are the observed ones (`wiki/03-stainless-reference/python-output-observed-v1-2.md`,
@@ -31,9 +23,7 @@ import type { PythonNamingService } from './python-naming.service.js';
  *   non-empty check raising `ValueError` (its wording is stainlex's own: the observed message is not
  *   recorded, UNCONFIRMED), then substituted into an f-string path, the form of the
  *   older stock vintage I (the newer `path_template` helper is M5, part 1, drift row 3); the call
- *   `self._get(path, options=make_request_options(...), cast_to=Model)`;
- * - a model class extending `BaseModel`, a required field as `name: T` and an optional one as
- *   `name: Optional[T] = None`.
+ *   `self._get(path, options=make_request_options(...), cast_to=Model)`.
  *
  * Docstrings and the `with_raw_response` and `with_streaming_response` wrappers are not written
  * yet (M5).
@@ -42,10 +32,7 @@ export class ResourceFileService {
   /**
    * @param pythonLayoutService - names the package and the model files.
    */
-  constructor(
-    private readonly pythonLayoutService: PythonLayoutService,
-    private readonly pythonNamingService: PythonNamingService,
-  ) {}
+  constructor(private readonly pythonLayoutService: PythonLayoutService) {}
 
   /**
    * Builds one resource's module.
@@ -69,7 +56,9 @@ export class ResourceFileService {
       'from .._types import Body, Query, Headers, NotGiven, not_given',
       'from .._resource import SyncAPIResource',
       'from .._base_client import make_request_options',
-      ...responseModelNames.map((name) => `from ..${this.toModelModule(name)} import ${name}`),
+      ...responseModelNames.map(
+        (name) => `from ..${this.toModelModule(model, name)} import ${name}`,
+      ),
       '',
       `__all__ = [${JSON.stringify(location.className)}]`,
       '',
@@ -81,34 +70,6 @@ export class ResourceFileService {
       '',
     ].join('\n');
     return { path: location.filePath, content };
-  }
-
-  /**
-   * Builds one model's module.
-   *
-   * @param model - the SDK model, inside the skeleton's scope.
-   * @param definition - the model.
-   * @returns the file, unformatted and without its header.
-   */
-  buildModelFile(model: ISdkModel, definition: IModelDefinition): IOutputFile {
-    const packageName = this.pythonLayoutService.requirePackageName(model);
-    const fields = definition.properties.map((property) => this.renderField(property));
-    const content = [
-      'from typing import Optional',
-      '',
-      'from .._models import BaseModel',
-      '',
-      `__all__ = [${JSON.stringify(definition.name)}]`,
-      '',
-      '',
-      `class ${definition.name}(BaseModel):`,
-      ...(fields.length === 0 ? ['    pass'] : fields),
-      '',
-    ].join('\n');
-    return {
-      path: `src/${packageName}/${this.pythonLayoutService.toModelFilePath(definition.name)}`,
-      content,
-    };
   }
 
   /** One method: the guard of each path parameter, then the GET. */
@@ -145,17 +106,23 @@ export class ResourceFileService {
     ];
   }
 
-  /** One field: required as `name: T`, optional as `name: Optional[T] = None`. */
-  private renderField(property: IPropertyModel): string {
-    const annotation = findScalarAnnotation(property.type) ?? 'object';
-    return property.isRequired
-      ? `    ${property.wireName}: ${annotation}`
-      : `    ${property.wireName}: Optional[${annotation}] = None`;
-  }
-
-  /** The module a model is imported from, relative to the package: `types.<snake_case>`. */
-  private toModelModule(modelName: string): string {
-    return `types.${this.pythonNamingService.toModuleName(modelName)}`;
+  /**
+   * The module a declared model is imported from, relative to the package: `types.<snake_case>` or
+   * `types.shared.<snake_case>`.
+   *
+   * @throws UnwritableSdkModelException, as an internal guard: the scope check refuses a response
+   *   model excluded from Python first.
+   */
+  private toModelModule(model: ISdkModel, modelName: string): string {
+    const definition = model.models.find(({ name }) => name === modelName);
+    if (definition === undefined) {
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        `model ${modelName}`,
+        'a response model the SDK model does not declare',
+      );
+    }
+    return this.pythonLayoutService.toModelModulePath(definition).join('.');
   }
 
   /**

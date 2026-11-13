@@ -13,6 +13,7 @@ export {
 export { toPropertySnakeName } from './constants/property-snake-name.constant.js';
 export { defaultInitialisms } from './constants/default-initialisms.constant.js';
 export { defaultLicenseName } from './constants/default-license-name.constant.js';
+export { sharedResourceName } from './constants/reserved-resource-names.constant.js';
 export {
   bodilessHttpMethods,
   declaresSuccessResponse,
@@ -87,6 +88,7 @@ export type { IModelDefinition } from './interfaces/i-model-definition.js';
 export type { IModelTypeReference } from './interfaces/i-model-type-reference.js';
 export type { INamingOverrideModel } from './interfaces/i-naming-override-model.js';
 export type { IObjectTypeReference } from './interfaces/i-object-type-reference.js';
+export type { INestedTypeNameModel } from './interfaces/i-nested-type-name-model.js';
 export type { IPackageConstantModel } from './interfaces/i-package-constant-model.js';
 export type { IReadmeExampleModel } from './interfaces/i-readme-example-model.js';
 export type { IReadmeExampleTypeModel } from './interfaces/i-readme-example-type-model.js';

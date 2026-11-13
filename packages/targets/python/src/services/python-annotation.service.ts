@@ -1,0 +1,286 @@
+import {
+  type IArrayTypeReference,
+  type IConstantTypeReference,
+  type IModelTypeReference,
+  type IObjectTypeReference,
+  type IPrimitiveTypeReference,
+  type IUnionTypeReference,
+  PrimitiveKind,
+  type TypeReference,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+
+import { pythonImports } from '../constants/python-imports.constant.js';
+import { pythonTarget } from '../constants/python-target.constant.js';
+import { pythonTypeByPrimitive } from '../constants/written-primitives.constant.js';
+import { PythonTypeSide } from '../enums/python-type-side.enum.js';
+import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
+import type { IPythonImport } from '../interfaces/i-python-import.js';
+import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
+import type { PythonLayoutService } from './python-layout.service.js';
+import type { PythonNamingService } from './python-naming.service.js';
+
+/** The OpenAPI string format written as a `datetime` (python-output-observed-v1.md, topic 5). */
+const dateTimeFormat = 'date-time';
+
+/** The string format whose Python form is UNCONFIRMED (only `O`'s `datetime.date`, once). */
+const dateFormat = 'date';
+
+/** The `PropertyInfo` format a date-time param is sent in (`A _utils/_transform.py:41-44@40155da`). */
+const dateTimeParamText = 'Annotated[Union[str, datetime], PropertyInfo(format="iso8601")]';
+
+/**
+ * Writes the Python annotation of an SDK model type, for a response model or for a params type, and
+ * finds the inline objects a type declares as classes of their own.
+ *
+ * @remarks
+ * Each form is the observed one (`wiki/03-stainless-reference/python-output-observed-v1.md`,
+ * topic 5):
+ * - a scalar is `str`, `int`, `float` or `bool`; `date-time` is `datetime` in a model
+ *   (`A types/model_info.py:4,20@40155da`) and `Annotated[Union[str, datetime],
+ *   PropertyInfo(format="iso8601")]` in a param (`O types/arrival_and_departure_list_params.py:21@b90fe1f`);
+ *   a schema-less value is `object`;
+ * - a nullable type is `Optional[T]`;
+ * - an enum or a constant is `Literal[...]`;
+ * - a list is `List[T]` in a model; in a param, a list of strings is `SequenceNotStr[str]`, a list
+ *   of objects `Iterable[T]` and a list of literals `List[T]` (A and I `*_params.py`);
+ * - a map is `Dict[str, T]`;
+ * - a union is `Union[...]`, wrapped as `Annotated[Union[...], PropertyInfo(discriminator="…")]` in a
+ *   model when it has a discriminator (`A types/content_block.py:23-37@40155da`), and plain in a param
+ *   (`A types/tool_choice_param.py@40155da`);
+ * - a declared model is its class, imported from its module, and its `…Param` twin in a param.
+ *
+ * Every other shape throws `UnwritableSdkModelException`, which the scope check turns into
+ * `Unsupported/NotYetWritten` before the writer runs: an auto-filled `x-stainless-const`, the `date`
+ * format, a file, an inline object with no nested name, an object with no properties, a list of any
+ * other item in a param, and an alias combined with a date-time param (all UNCONFIRMED).
+ */
+export class PythonAnnotationService {
+  /**
+   * @param pythonLayoutService - names the module a declared model is imported from.
+   * @param pythonNamingService - names inline objects and params twins.
+   */
+  constructor(
+    private readonly pythonLayoutService: PythonLayoutService,
+    private readonly pythonNamingService: PythonNamingService,
+  ) {}
+
+  /**
+   * Writes a type's annotation.
+   *
+   * @param type - the type.
+   * @param scope - the side, the declared models and the subject named on a refusal.
+   * @returns the annotation and its imports.
+   * @throws UnwritableSdkModelException for a shape the writer does not write yet.
+   */
+  toAnnotation(type: TypeReference, scope: IPythonTypeScope): IPythonAnnotation {
+    const annotation = this.toNonNullAnnotation(type, scope);
+    return type.isNullable
+      ? this.wrap('Optional', pythonImports.optional, [annotation])
+      : annotation;
+  }
+
+  /**
+   * Lists the inline objects a type declares as classes: every object with a nested name, reached
+   * through properties, list items, map values and union variants.
+   *
+   * @param type - the type.
+   * @param isChildrenFirst - `true` to list an object after the objects it holds, the order a model
+   *   module declares its classes in (`O types/vehicles_for_agency_list_response.py:22-60@b90fe1f`);
+   *   `false` for before, the order of `__all__` and of a params module's classes
+   *   (`I types/reranking_create_params.py:10-69@12b6674`).
+   * @returns the objects, in that order.
+   */
+  listNestedObjects(type: TypeReference, isChildrenFirst: boolean): IObjectTypeReference[] {
+    const childTypes = this.listChildTypes(type);
+    const children = childTypes.flatMap((child) => this.listNestedObjects(child, isChildrenFirst));
+    const isDeclared = type.kind === TypeReferenceKind.object && type.nestedName !== null;
+    if (!isDeclared) {
+      return children;
+    }
+    return isChildrenFirst ? [...children, type] : [type, ...children];
+  }
+
+  /** The annotation of a type, without its nullability. */
+  private toNonNullAnnotation(type: TypeReference, scope: IPythonTypeScope): IPythonAnnotation {
+    switch (type.kind) {
+      case TypeReferenceKind.primitive:
+        return this.toPrimitiveAnnotation(type, scope);
+      case TypeReferenceKind.model:
+        return this.toModelAnnotation(type, scope);
+      case TypeReferenceKind.array:
+        return this.toArrayAnnotation(type, scope);
+      case TypeReferenceKind.object:
+        return this.toObjectAnnotation(type, scope);
+      case TypeReferenceKind.enum:
+        return this.toLiteralAnnotation(type.members.map(({ value }) => value));
+      case TypeReferenceKind.constant:
+        return this.toConstantAnnotation(type, scope);
+      case TypeReferenceKind.union:
+        return this.toUnionAnnotation(type, scope);
+    }
+  }
+
+  /** A scalar: its Python type, `datetime` for a date-time, `object` for an unknown value. */
+  private toPrimitiveAnnotation(
+    type: IPrimitiveTypeReference,
+    scope: IPythonTypeScope,
+  ): IPythonAnnotation {
+    const isString = type.primitive === PrimitiveKind.string;
+    if (isString && type.format === dateTimeFormat) {
+      return scope.side === PythonTypeSide.model
+        ? { text: 'datetime', imports: [pythonImports.datetime] }
+        : this.toDateTimeParamAnnotation();
+    }
+    if (isString && type.format === dateFormat) {
+      return this.refuse(scope, 'a string of the date format');
+    }
+    if (type.primitive === PrimitiveKind.unknown) {
+      return { text: 'object', imports: [] };
+    }
+    const text = pythonTypeByPrimitive.get(type.primitive);
+    return text === undefined ? this.refuse(scope, 'a file') : { text, imports: [] };
+  }
+
+  /** A date-time param: sent as an ISO 8601 string from a string or a `datetime`. */
+  private toDateTimeParamAnnotation(): IPythonAnnotation {
+    const { annotated, union, datetime, propertyInfo } = pythonImports;
+    return { text: dateTimeParamText, imports: [annotated, union, datetime, propertyInfo] };
+  }
+
+  /** A declared model: its class in a model, its params twin in a param. */
+  private toModelAnnotation(type: IModelTypeReference, scope: IPythonTypeScope): IPythonAnnotation {
+    const definition = scope.modelsByName.get(type.name);
+    if (definition === undefined) {
+      return this.refuse(scope, `model ${type.name}, which is excluded from Python`);
+    }
+    const isModelSide = scope.side === PythonTypeSide.model;
+    const text = isModelSide ? type.name : this.pythonNamingService.toParamTypeName(type.name);
+    const modulePath = isModelSide
+      ? this.pythonLayoutService.toModelModulePath(definition)
+      : this.pythonLayoutService.toParamModulePath(definition);
+    return { text, imports: [{ module: modulePath.join('.'), name: text, isPackageModule: true }] };
+  }
+
+  /** A list: `List[T]` in a model; in a param, by its item (see the class remarks). */
+  private toArrayAnnotation(type: IArrayTypeReference, scope: IPythonTypeScope): IPythonAnnotation {
+    const item = this.toAnnotation(type.items, scope);
+    if (scope.side === PythonTypeSide.model) {
+      return this.wrap('List', pythonImports.list, [item]);
+    }
+    const { items } = type;
+    if (item.text === 'str') {
+      return this.wrap('SequenceNotStr', pythonImports.sequenceNotStr, [item]);
+    }
+    if (items.isNullable) {
+      return this.refuse(scope, 'a list param of nullable items');
+    }
+    const isObjectItem =
+      items.kind === TypeReferenceKind.model || items.kind === TypeReferenceKind.object;
+    if (isObjectItem) {
+      return this.wrap('Iterable', pythonImports.iterable, [item]);
+    }
+    const isLiteralItem =
+      items.kind === TypeReferenceKind.enum || items.kind === TypeReferenceKind.constant;
+    return isLiteralItem
+      ? this.wrap('List', pythonImports.list, [item])
+      : this.refuse(scope, `a list param of ${items.kind} items`);
+  }
+
+  /** An object: its nested class, or `Dict[str, T]` for a map. */
+  private toObjectAnnotation(
+    type: IObjectTypeReference,
+    scope: IPythonTypeScope,
+  ): IPythonAnnotation {
+    if (type.composedModels.length > 0 || type.unmergedTypes.length > 0) {
+      return this.refuse(scope, 'an inline composition');
+    }
+    const hasProperties = type.properties.length > 0;
+    if (!hasProperties && type.additionalProperties !== null) {
+      const value = this.toAnnotation(type.additionalProperties, scope);
+      return this.wrap('Dict', pythonImports.dict, [{ text: 'str', imports: [] }, value]);
+    }
+    if (!hasProperties || type.additionalProperties !== null) {
+      return this.refuse(scope, 'an object with no properties, or with properties and a map');
+    }
+    if (type.nestedName === null) {
+      return this.refuse(scope, 'an inline object with no nested name');
+    }
+    return { text: this.pythonNamingService.toNestedTypeName(type.nestedName), imports: [] };
+  }
+
+  /** A constant: `Literal[value]`; an auto-filled `x-stainless-const` is refused (UNCONFIRMED). */
+  private toConstantAnnotation(
+    type: IConstantTypeReference,
+    scope: IPythonTypeScope,
+  ): IPythonAnnotation {
+    return type.isAutoFilled
+      ? this.refuse(scope, 'an x-stainless-const value')
+      : this.toLiteralAnnotation([type.value]);
+  }
+
+  /** `Literal[...]` of the values, each as a Python literal. */
+  private toLiteralAnnotation(values: ReadonlyArray<string | number | boolean>): IPythonAnnotation {
+    const literals = values.map((value) => {
+      if (typeof value === 'boolean') {
+        return value ? 'True' : 'False';
+      }
+      return typeof value === 'string' ? JSON.stringify(value) : String(value);
+    });
+    return { text: `Literal[${literals.join(', ')}]`, imports: [pythonImports.literal] };
+  }
+
+  /** A union: `Union[...]`, annotated with its discriminator in a model. */
+  private toUnionAnnotation(type: IUnionTypeReference, scope: IPythonTypeScope): IPythonAnnotation {
+    const variants = type.variants
+      .filter(({ excludedTargets }) => !excludedTargets.includes(pythonTarget))
+      .map((variant) => this.toAnnotation(variant.type, scope));
+    const union = this.wrap('Union', pythonImports.union, variants);
+    if (type.discriminatorProperty === null || scope.side === PythonTypeSide.params) {
+      return union;
+    }
+    const { annotated, propertyInfo } = pythonImports;
+    return {
+      text: `Annotated[${union.text}, PropertyInfo(discriminator=${JSON.stringify(type.discriminatorProperty)})]`,
+      imports: [annotated, propertyInfo, ...union.imports],
+    };
+  }
+
+  /** The types a type holds directly: properties, map values, items and variants. */
+  private listChildTypes(type: TypeReference): TypeReference[] {
+    if (type.kind === TypeReferenceKind.object) {
+      return [
+        ...type.properties
+          .filter(({ excludedTargets }) => !excludedTargets.includes(pythonTarget))
+          .map((property) => property.type),
+        ...(type.additionalProperties === null ? [] : [type.additionalProperties]),
+      ];
+    }
+    if (type.kind === TypeReferenceKind.array) {
+      return [type.items];
+    }
+    return type.kind === TypeReferenceKind.union
+      ? type.variants
+          .filter(({ excludedTargets }) => !excludedTargets.includes(pythonTarget))
+          .map((variant) => variant.type)
+      : [];
+  }
+
+  /** `<head>[<arguments>]`, with the head's import and the arguments'. */
+  private wrap(
+    head: string,
+    headImport: IPythonImport,
+    annotations: readonly IPythonAnnotation[],
+  ): IPythonAnnotation {
+    return {
+      text: `${head}[${annotations.map(({ text }) => text).join(', ')}]`,
+      imports: [headImport, ...annotations.flatMap(({ imports }) => imports)],
+    };
+  }
+
+  /** Refuses a shape the writer does not write yet. */
+  private refuse(scope: IPythonTypeScope, reason: string): never {
+    throw new UnwritableSdkModelException(pythonTarget, scope.subject, reason);
+  }
+}
