@@ -58,6 +58,9 @@ export class AdoptCommandService {
         });
         commandRun.exitCode = outcome.isFailing ? ExitCode.failed : ExitCode.success;
         this.diagnosticsReporterService.reportAdopt(outcome, this.describeSteps(outcome.run));
+        if (outcome.run.preconditions?.refusal) {
+          throw outcome.run.preconditions.refusal;
+        }
       });
   }
 

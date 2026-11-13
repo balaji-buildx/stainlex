@@ -10,6 +10,9 @@ import type { IAdoptionPreconditions } from '../interfaces/i-adoption-preconditi
 /** A remote-tracking ref's branch name, from `refs/remotes/<remote>/<name>`. */
 const remoteBranchPattern = /^refs\/remotes\/[^/]+\/(.+)$/;
 
+/** The prefix of a remote-tracking ref, dropped to name it as `<remote>/<branch>`. */
+const remoteRefPrefix = 'refs/remotes/';
+
 /** The leading characters of a commit hash that name it in a message. */
 const shortHashLength = 12;
 
@@ -25,9 +28,9 @@ const shortHashLength = 12;
  *   `Adoption/GeneratedNotIntegrated` (Fatal).
  * - Precondition 3, the input-pinning ladder, is not here: it is task 619's step, which the
  *   pipeline runs after this one.
- * - Precondition 4 refuses with a typed exception (exit `2`, F42), naming the branch: a dirty working
- *   tree, or an integrated branch that lacks commits its remote-tracking copy (the exported mirror)
- *   has. It runs after 1 and 2 and throws, so only an unsafe repository loses their findings.
+ * - Precondition 4 returns a typed refusal (`AdoptionRepositoryUnsafeException`, exit `2`, F42) naming
+ *   the branch, for the caller to throw after reporting 1 and 2: a dirty working tree, an integrated
+ *   branch behind its remote-tracking copy (the exported mirror), or one that has diverged from it.
  * - Every read goes through `GitRepositoryService`; nothing is fetched, cloned or written, and the
  *   index is not refreshed. Findings go to the collector and are never thrown.
  */
@@ -41,16 +44,16 @@ export class AdoptionPreconditionService {
    * Checks preconditions 1, 2 and 4.
    *
    * @param request - the repository, its layout, the freeze time and the collector.
-   * @returns the steps the user must verify by hand.
-   * @throws AdoptionRepositoryUnsafeException when the working tree is dirty or the integrated tip
-   *   lost commits (exit 2).
+   * @returns the steps the user must verify by hand, and the refusal precondition 4 raised, if any.
    * @throws GitCommandFailedException when git cannot read the repository.
+   * @remarks
+   * Precondition 4's refusal is returned, not thrown, so the findings of 1 and 2 are not lost: the
+   * caller reports them all, then throws the refusal (exit 2).
    */
-  async check(request: IAdoptionPreconditionRequest): Promise<IAdoptionPreconditions> {
+  async checkPreconditions(request: IAdoptionPreconditionRequest): Promise<IAdoptionPreconditions> {
     await this.checkFrozen(request);
     await this.checkIntegrated(request);
-    await this.assertRepositorySafe(request);
-    return { manualSteps: [appAccessManualStep] };
+    return { manualSteps: [appAccessManualStep], refusal: await this.findUnsafeState(request) };
   }
 
   /**
@@ -103,40 +106,66 @@ export class AdoptionPreconditionService {
    * every remote-tracking copy of it.
    *
    * @param request - the repository and its layout.
-   * @throws AdoptionRepositoryUnsafeException when either fails.
+   * @returns the refusal for the first thing wrong, or `null` when the repository is safe.
    */
-  private async assertRepositorySafe(request: IAdoptionPreconditionRequest): Promise<void> {
+  private async findUnsafeState(
+    request: IAdoptionPreconditionRequest,
+  ): Promise<AdoptionRepositoryUnsafeException | null> {
     const { repositoryPath, layout } = request;
-    const { history } = this.parts.gitRepositoryService;
-    const status = await history.readWorkingTreeStatus(repositoryPath);
+    const status =
+      await this.parts.gitRepositoryService.history.readWorkingTreeStatus(repositoryPath);
     if (status.isDirty) {
-      throw new AdoptionRepositoryUnsafeException(
+      return new AdoptionRepositoryUnsafeException(
         repositoryPath,
         status.branch,
         'its working tree has uncommitted changes',
       );
     }
-    const localRef = `refs/heads/${layout.integratedBranch}`;
+    return this.findLostMirrorTip(repositoryPath, layout.integratedBranch);
+  }
+
+  /**
+   * Compares the local integrated branch with each remote-tracking copy of it, which is the
+   * exported mirror's tip in a clone. A bare mirror has no other copy, so it has nothing to lose.
+   *
+   * @param repositoryPath - the repository.
+   * @param branch - the integrated branch's short name.
+   * @returns a refusal naming the branch when it is behind a copy (fetch and fast-forward) or has
+   *   diverged from one (it was force-pushed); `null` when it contains every copy's tip.
+   */
+  private async findLostMirrorTip(
+    repositoryPath: string,
+    branch: string,
+  ): Promise<AdoptionRepositoryUnsafeException | null> {
+    const { history } = this.parts.gitRepositoryService;
+    const localRef = `refs/heads/${branch}`;
     const refs = await history.listBranchRefs(repositoryPath);
     if (!refs.includes(localRef)) {
-      return;
+      return null;
     }
-    const mirrorRefs = refs.filter(
-      (ref) => remoteBranchPattern.exec(ref)?.[1] === layout.integratedBranch,
-    );
-    for (const mirrorRef of mirrorRefs) {
+    const localTip = await history.resolveRevision(repositoryPath, localRef);
+    for (const mirrorRef of refs.filter((ref) => remoteBranchPattern.exec(ref)?.[1] === branch)) {
       const [mirrorTip, mergeBase] = await Promise.all([
         history.resolveRevision(repositoryPath, mirrorRef),
         history.findMergeBase(repositoryPath, localRef, mirrorRef),
       ]);
-      if (mergeBase !== mirrorTip) {
-        throw new AdoptionRepositoryUnsafeException(
+      const mirrorName = mirrorRef.replace(remoteRefPrefix, '');
+      if (mergeBase === localTip && mirrorTip !== localTip) {
+        return new AdoptionRepositoryUnsafeException(
           repositoryPath,
-          layout.integratedBranch,
-          `${layout.integratedBranch} does not contain the tip of ${mirrorRef}`,
+          branch,
+          `${branch} is behind '${mirrorName}': fetch and fast-forward first`,
+        );
+      }
+      if (mergeBase !== mirrorTip) {
+        return new AdoptionRepositoryUnsafeException(
+          repositoryPath,
+          branch,
+          `${branch} has diverged from '${mirrorName}': it was force-pushed or rewritten`,
         );
       }
     }
+    return null;
   }
 
   /**

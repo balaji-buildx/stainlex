@@ -300,7 +300,11 @@ export class GitHistoryService {
       `--author=${authorName}`,
       '--format=%H%x09%an%x09%at',
     ];
-    const outcome = await this.commands.runGit(repositoryPath, gitArguments, {});
+    const outcome = await this.commands.runGit(
+      repositoryPath,
+      gitArguments,
+      this.pinDiscovery(repositoryPath),
+    );
     this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
     this.assertListComplete(repositoryPath, gitArguments, outcome.isOutputCut);
     return outcome.stdout

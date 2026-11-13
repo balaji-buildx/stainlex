@@ -159,6 +159,22 @@ describe('GitHistoryService reads for adoption preconditions', () => {
     await expect(history.listAuthoredCommitsAfter(repositoryPath, 'bot', 0)).resolves.toEqual([]);
   });
 
+  it('does not call a line-ending-only difference a change, and still sees a real one', async () => {
+    const crlfPath = createRepository(adoptionScratch, 'crlf', 'main', [['f.txt', 'a\nb\n']]);
+    writeFileSync(join(crlfPath, 'f.txt'), 'a\r\nb\r\n');
+    await expect(history.readWorkingTreeStatus(crlfPath)).resolves.toEqual({
+      branch: 'main',
+      isDirty: false,
+    });
+
+    writeFileSync(join(crlfPath, 'f.txt'), 'a\r\nc\r\n');
+
+    await expect(history.readWorkingTreeStatus(crlfPath)).resolves.toEqual({
+      branch: 'main',
+      isDirty: true,
+    });
+  });
+
   it('reads a clean tree, a dirty tree, a bare mirror and a detached head', async () => {
     await expect(history.readWorkingTreeStatus(repositoryPath)).resolves.toEqual({
       branch: 'other',

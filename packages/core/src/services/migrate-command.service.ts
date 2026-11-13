@@ -62,8 +62,10 @@ export class MigrateCommandService {
    * @param request - the repository to read and the freeze time.
    * @returns the run, its findings and whether it failed.
    * @throws GitCommandFailedException when the path is not a readable git repository.
-   * @throws AdoptionRepositoryUnsafeException when the working tree is dirty or the integrated tip
-   *   lost commits (exit 2).
+   * @remarks
+   * Precondition 4's refusal (a dirty tree, an integrated branch behind or diverged from the
+   * mirror) is returned on `run.preconditions.refusal`, not thrown, so the caller reports every
+   * finding first and then throws it (exit 2).
    */
   async adopt(request: IAdoptRequest): Promise<IAdoptOutcome> {
     const { diagnosticsModule, migrateModule } = this.parts;
@@ -76,7 +78,7 @@ export class MigrateCommandService {
     const preconditions =
       layoutRun.layout === null
         ? null
-        : await migrateModule.adoptionPreconditionService.check({
+        : await migrateModule.adoptionPreconditionService.checkPreconditions({
             repositoryPath: request.repositoryPath,
             layout: layoutRun.layout,
             frozenAt: request.frozenAt,

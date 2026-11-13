@@ -17,6 +17,7 @@ import { buildStainlessRepository } from '../../../../test/support/stainless-rep
 import { appAccessManualStep } from '../constants/adoption-precondition.constant.js';
 import { AdoptionRepositoryUnsafeException } from '../exceptions/adoption-repository-unsafe.exception.js';
 import type { IAdoptionPreconditions } from '../interfaces/i-adoption-preconditions.js';
+import type { IBotAuthorSeconds } from '../interfaces/i-bot-author-seconds.js';
 import { AdoptionLayoutService } from './adoption-layout.service.js';
 import { AdoptionPreconditionService } from './adoption-precondition.service.js';
 import { gitExecutable, SpawnProcessRunner } from './git-process-runner.spec-support.js';
@@ -49,7 +50,7 @@ function git(repositoryPath: string, ...gitArguments: string[]): string {
 }
 
 /** The newest and oldest author times, in whole seconds, of the commits the bot wrote. */
-function readBotAuthorSeconds(repositoryPath: string): { newest: number; oldest: number } {
+function readBotAuthorSeconds(repositoryPath: string): IBotAuthorSeconds {
   const seconds = git(repositoryPath, 'log', '--branches', '--format=%an %at')
     .split('\n')
     .filter((line) => line.startsWith(hostedStainlessBotName))
@@ -64,7 +65,7 @@ async function check(repositoryPath: string, frozenAtSeconds: number): Promise<I
   if (layout === null) {
     throw new Error('the fixture was refused by the layout step');
   }
-  const preconditions = await service.check({
+  const preconditions = await service.checkPreconditions({
     repositoryPath,
     layout,
     frozenAt: new Date(frozenAtSeconds * 1000),
@@ -147,29 +148,64 @@ describe('AdoptionPreconditionService', () => {
     git(scratchDirectory, 'clone', '--quiet', customerBotRepository.workingPath, repositoryPath);
     writeFileSync(join(repositoryPath, 'uncommitted.txt'), 'x\n');
 
-    const failure = await check(repositoryPath, 0).catch((error: unknown) => error);
+    const { preconditions } = await check(repositoryPath, 0);
 
-    expect(failure).toBeInstanceOf(AdoptionRepositoryUnsafeException);
-    expect(failure).toMatchObject({ exitCode: 2, branch: 'next' });
-    expect((failure as Error).message).toContain('branch next');
+    expect(preconditions.refusal).toBeInstanceOf(AdoptionRepositoryUnsafeException);
+    expect(preconditions.refusal).toMatchObject({ exitCode: 2, branch: 'next' });
+    expect(preconditions.refusal?.message).toContain('branch next');
   });
 
-  it('refuses an integrated tip that does not contain the mirror tip, and accepts one ahead', async () => {
-    const rewound = join(scratchDirectory, 'rewound');
-    const ahead = join(scratchDirectory, 'ahead');
-    for (const clonePath of [rewound, ahead]) {
-      git(scratchDirectory, 'clone', '--quiet', customerBotRepository.mirrorPath, clonePath);
-      git(clonePath, 'checkout', '--quiet', '-B', 'next', 'origin/next');
-    }
-    git(rewound, 'reset', '--quiet', '--hard', 'HEAD~1');
+  /** Clones the mirror and checks `next` out as a local branch tracking `origin/next`. */
+  function cloneMirror(name: string): string {
+    const clonePath = join(scratchDirectory, name);
+    git(scratchDirectory, 'clone', '--quiet', customerBotRepository.mirrorPath, clonePath);
+    git(clonePath, 'checkout', '--quiet', '-B', 'next', 'origin/next');
+    return clonePath;
+  }
+
+  it('refuses an integrated branch behind its mirror copy, saying to fast-forward', async () => {
+    const behind = cloneMirror('behind');
+    git(behind, 'reset', '--quiet', '--hard', 'HEAD~1');
+
+    const { preconditions } = await check(behind, 0);
+
+    expect(preconditions.refusal).toMatchObject({ exitCode: 2, branch: 'next' });
+    expect(preconditions.refusal?.message).toContain("behind 'origin/next'");
+    expect(preconditions.refusal?.message).toContain('fetch and fast-forward first');
+    expect(preconditions.refusal?.message).not.toContain('force-pushed');
+  });
+
+  it('refuses an integrated branch that diverged from its mirror copy as force-pushed', async () => {
+    const diverged = cloneMirror('diverged');
+    git(diverged, 'reset', '--quiet', '--hard', 'HEAD~1');
+    git(diverged, 'commit', '--quiet', '--allow-empty', '-m', 'rewritten history');
+
+    const { preconditions } = await check(diverged, 0);
+
+    expect(preconditions.refusal).toMatchObject({ exitCode: 2, branch: 'next' });
+    expect(preconditions.refusal?.message).toContain("diverged from 'origin/next'");
+    expect(preconditions.refusal?.message).toContain('force-pushed');
+  });
+
+  it('accepts an integrated branch ahead of its mirror copy', async () => {
+    const ahead = cloneMirror('ahead');
     git(ahead, 'commit', '--quiet', '--allow-empty', '-m', 'customer work');
 
-    const failure = await check(rewound, 0).catch((error: unknown) => error);
-    const accepted = await check(ahead, 0);
+    const { preconditions, diagnostics } = await check(ahead, 0);
 
-    expect(failure).toBeInstanceOf(AdoptionRepositoryUnsafeException);
-    expect(failure).toMatchObject({ exitCode: 2, branch: 'next' });
-    expect(accepted.diagnostics).toEqual([]);
+    expect(preconditions.refusal).toBeNull();
+    expect(diagnostics).toEqual([]);
+  });
+
+  it('keeps the findings of preconditions 1 and 2 when precondition 4 refuses', async () => {
+    const repositoryPath = join(scratchDirectory, 'findings-and-dirty');
+    git(scratchDirectory, 'clone', '--quiet', unintegrated.workingPath, repositoryPath);
+    writeFileSync(join(repositoryPath, 'uncommitted.txt'), 'x\n');
+
+    const { preconditions, diagnostics } = await check(repositoryPath, 0);
+
+    expect(diagnostics.map(({ code }) => code)).toEqual(['Adoption/GeneratedNotIntegrated']);
+    expect(preconditions.refusal).toBeInstanceOf(AdoptionRepositoryUnsafeException);
   });
 
   it('reads the repository without writing to it', async () => {
