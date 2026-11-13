@@ -3,6 +3,9 @@ import { RevisionNotFoundException } from '../exceptions/revision-not-found.exce
 import type { IGitTrailer } from '../interfaces/i-git-trailer.js';
 import type { GitCommandService } from './git-command.service.js';
 
+/** The exit code of `git cat-file` for a path the tree does not hold. */
+const pathMissingExitCode = 128;
+
 /**
  * Reads a repository's history: resolves revisions, finds trailers on a first-parent chain, merge
  * bases and the commits after a base (F37's trailer queue and conflict review). It never writes.
@@ -144,6 +147,111 @@ export class GitHistoryService {
   }
 
   /**
+   * Lists the commits of `head` that `git cherry` marks `+`: those whose change has no equal in
+   * `upstream`, so they have not been integrated there.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param upstream - the branch the commits should have reached, such as the integrated branch.
+   * @param head - the branch whose commits are checked, such as `generated`.
+   * @returns the full hashes of the `+` commits, oldest first; empty when every commit of `head` is
+   *   in `upstream` or has a patch-equal commit there.
+   * @throws RevisionNotFoundException when the repository has no such commit.
+   * @throws GitCommandFailedException when git cannot run, or when the list is longer than the kept
+   *   output.
+   * @remarks
+   * Both revisions are resolved to commits first, so a name that starts with `-` is never read as
+   * an option. A `-` line (patch-equal to an upstream commit) is left out.
+   */
+  async listUnintegratedCommits(
+    repositoryPath: string,
+    upstream: string,
+    head: string,
+  ): Promise<readonly string[]> {
+    const commits = await Promise.all([
+      this.resolveRevision(repositoryPath, upstream),
+      this.resolveRevision(repositoryPath, head),
+    ]);
+    const gitArguments = ['cherry', ...commits];
+    const outcome = await this.commands.runGit(repositoryPath, gitArguments, {});
+    this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
+    this.assertListComplete(repositoryPath, gitArguments, outcome.isOutputCut);
+    return outcome.stdout
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith('+ '))
+      .map((line) => line.slice(2).trim());
+  }
+
+  /**
+   * Lists the names of the repository's tags.
+   *
+   * @param repositoryPath - the repository's working directory (a bare mirror's directory works).
+   * @returns the tag names, in git's sorted order; empty for a repository with none.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  async listTags(repositoryPath: string): Promise<readonly string[]> {
+    const printed = await this.commands.readSucceeding(repositoryPath, ['tag', '--list']);
+    return printed.split(/\r?\n/).filter((line) => line !== '');
+  }
+
+  /**
+   * Lists the names directly under the root of a revision's tree, from git's object store, so a
+   * bare mirror with no working tree can be read.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param revision - the commit, tag or branch whose tree is read.
+   * @returns the file and directory names at the root, in git's order.
+   * @throws RevisionNotFoundException when the repository has no such commit.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  async listRootEntries(repositoryPath: string, revision: string): Promise<readonly string[]> {
+    const commit = await this.resolveRevision(repositoryPath, revision);
+    const printed = await this.commands.readSucceeding(repositoryPath, [
+      'ls-tree',
+      '--name-only',
+      commit,
+    ]);
+    return printed.split(/\r?\n/).filter((line) => line !== '');
+  }
+
+  /**
+   * Reads one file of a revision's tree from git's object store, so a bare mirror can be read.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param revision - the commit, tag or branch whose tree is read.
+   * @param filePath - the file's POSIX path from the repository root.
+   * @returns the file's text, or `null` when the revision's tree has no file there (a directory is
+   *   not a file).
+   * @throws RevisionNotFoundException when the repository has no such commit.
+   * @throws GitCommandFailedException when git cannot run, or the file is longer than the kept
+   *   output.
+   */
+  async readFileAt(
+    repositoryPath: string,
+    revision: string,
+    filePath: string,
+  ): Promise<string | null> {
+    const commit = await this.resolveRevision(repositoryPath, revision);
+    const typeArguments = ['cat-file', '-t', `${commit}:${filePath}`];
+    const typeOutcome = await this.commands.runGit(repositoryPath, typeArguments, {});
+    if (
+      typeOutcome.spawnError === null &&
+      !typeOutcome.timedOut &&
+      typeOutcome.exitCode === pathMissingExitCode
+    ) {
+      return null;
+    }
+    this.commands.assertSucceeded(repositoryPath, typeArguments, typeOutcome);
+    if (typeOutcome.stdout.trim() !== 'blob') {
+      return null;
+    }
+    const gitArguments = ['cat-file', 'blob', `${commit}:${filePath}`];
+    const outcome = await this.commands.runGit(repositoryPath, gitArguments, {});
+    this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
+    this.assertListComplete(repositoryPath, gitArguments, outcome.isOutputCut);
+    return outcome.stdout;
+  }
+
+  /**
    * Reads the trailers that end a commit's message.
    *
    * @param repositoryPath - the repository's working directory.
@@ -194,5 +302,23 @@ export class GitHistoryService {
       `--format=${format}`,
       tip,
     ]);
+  }
+
+  /**
+   * Fails when git's output was cut, because a cut list or file would be silently incomplete.
+   *
+   * @param repositoryPath - the repository it ran in.
+   * @param gitArguments - the subcommand and its arguments, for the message.
+   * @param isOutputCut - whether the runner cut the output.
+   * @throws GitCommandFailedException when it was cut.
+   */
+  private assertListComplete(
+    repositoryPath: string,
+    gitArguments: readonly string[],
+    isOutputCut: boolean,
+  ): void {
+    if (isOutputCut) {
+      throw new GitCommandFailedException(repositoryPath, gitArguments, 'its output was too long');
+    }
   }
 }
