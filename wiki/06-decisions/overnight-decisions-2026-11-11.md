@@ -198,3 +198,21 @@ The third is that an amended pick kept its trailer and passed the human-commit g
 This is round 5, the circuit breaker. If the re-review still finds a load-bearing defect, the controller narrows the
 feature rather than patching again. Resuming a review after an interruption would then become a refusal that asks the
 user to re-run on a clean clone, until phase 3. Cost if wrong: one more round.
+
+## ON-49 — Python webhooks follow lithic-python's `standardwebhooks` extra
+
+Task 400 found that the two bannered, pre-switch Python SDKs verify webhooks differently. lithic-python delegates to
+`standardwebhooks` behind an extra. openai-python checks the HMAC by hand, with a 300-second tolerance. Ruling: task
+416 follows lithic-python, for two reasons. First, the documented Stainless config key `standardwebhooks_extra_name`
+only makes sense for the extra-based mechanism. Second, lithic-node uses the same mechanism. openai-python's
+hand-written check reads as vendor-specific. So:
+- verification goes through `standardwebhooks`, with no `tolerance` parameter;
+- `unwrap` is untyped, as in lithic;
+- the `parse`/`parse_unsafe` pair is written as observed.
+
+When `standardwebhooks_extra_name` or `websockets_extra_name` is not set, the default extra name is UNCONFIRMED.
+stainlex therefore raises `Config/NotYetHonoured`, owned by phase 3, naming the key to set, rather than guess a
+name.
+
+Cost if wrong: openai-style users get the extra-based verification, and anyone who leaves the key unset gets one
+diagnostic.
