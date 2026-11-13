@@ -346,3 +346,23 @@ Separately, task 405's `Timeout` change is fixed in 405 itself, not deferred. Ev
 takes O's `float | httpx.Timeout | None | NotGiven`, so no interim build carries a type error.
 
 Cost if wrong: a docstring sweep later.
+
+## ON-57 — a replay is accepted only when it is provably the same narrow resolution
+
+Task 565's second re-review found two more ways a replay can be wrong while the invariant still holds:
+- a human fix-up commit made after the review merge is ignored, so a custom line comes back;
+- edits the merge made outside the conflict hunk are replayed too.
+
+Rather than patch each case, the replay is narrowed to what can be shown safe. A replay is accepted only when both of
+these hold for every replayed path:
+- **No later change to the path.** No first-parent commit on the integrated branch after the learned merge touched
+  that path.
+- **No edits outside the conflict.** Compared with the pre-pick content of the integrated branch, the replayed file
+  differs only inside the line ranges git marked as conflicting.
+
+Otherwise the pick falls back to opening a review, exactly as before task 565. A cleanup failure in the throwaway
+clone never discards a successful replay. It is reported as a Warning that names the directory to delete.
+
+F37's text says only what is now true.
+
+Cost if wrong: fewer replays. Custom code is never lost.
