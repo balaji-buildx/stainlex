@@ -91,6 +91,7 @@ export class ClientConstructorService {
     );
     const title = `Construct a new ${flavour.docstringAdjective} ${flavour.classNamePrefix}${client.className} client instance.`;
     const [only] = variableOptions;
+    // The one-line docstring of a client that reads no variable has no cited source: UNCONFIRMED.
     if (only === undefined) {
       return [`        """${title}"""`];
     }

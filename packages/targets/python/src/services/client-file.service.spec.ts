@@ -130,6 +130,29 @@ describe('the written client and package modules (M5a task 411)', () => {
   });
 
   describe('_constants.py and __init__.py', () => {
+    it.each([
+      [
+        60_000,
+        '# default timeout is 1 minute\nDEFAULT_TIMEOUT = httpx.Timeout(timeout=60, connect=5.0)\n',
+      ],
+      [
+        600_000,
+        '# default timeout is 10 minutes\nDEFAULT_TIMEOUT = httpx.Timeout(timeout=600, connect=5.0)\n',
+      ],
+    ])('writes the observed comment over a %i ms default timeout', async (timeoutMs, expected) => {
+      const timed: ISdkModel = { ...model, client: { ...model.client, timeoutMs } };
+
+      expect(await writeFileOf(timed, 'src/acme/_constants.py')).toContain(expected);
+    });
+
+    it('writes no comment over a default timeout no reference words', async () => {
+      const timed: ISdkModel = { ...model, client: { ...model.client, timeoutMs: 30_000 } };
+      const constants = await writeFileOf(timed, 'src/acme/_constants.py');
+
+      expect(constants).toContain('\nDEFAULT_TIMEOUT = httpx.Timeout(timeout=30, connect=5.0)\n');
+      expect(constants).not.toContain('default timeout is');
+    });
+
     it('writes the stock limits when default_http_limits is not set', async () => {
       expect(await writeFileOf(model, 'src/acme/_constants.py')).toContain(
         'DEFAULT_CONNECTION_LIMITS = httpx.Limits(max_connections=100, max_keepalive_connections=20)\n',

@@ -36,6 +36,12 @@ const exportedErrorNames: readonly string[] = [
   'APIResponseValidationError',
 ];
 
+/** The wording of the default-timeout comment the references show, by the timeout in milliseconds. */
+const observedTimeoutComments: ReadonlyMap<number, string> = new Map([
+  [60_000, '1 minute'],
+  [600_000, '10 minutes'],
+]);
+
 /** What the package root re-exports from `_response` (`I __init__.py:11,62-63@12b6674`, with `Stream` and `AsyncStream` from `_client`, `:8`). */
 const responseNames: readonly string[] = ['APIResponse', 'AsyncAPIResponse'];
 
@@ -239,7 +245,7 @@ export class PackageFileService {
       'RAW_RESPONSE_HEADER = "X-Stainless-Raw-Response"',
       'OVERRIDE_CAST_TO_HEADER = "____stainless_override_cast_to"',
       '',
-      '# default timeout is 1 minute',
+      ...this.renderTimeoutComment(timeoutMs),
       `DEFAULT_TIMEOUT = httpx.Timeout(timeout=${timeoutMs / 1000}, connect=${this.toFloat(connectTimeoutSeconds)})`,
       `DEFAULT_MAX_RETRIES = ${retryPolicy.maxRetries}`,
       `DEFAULT_CONNECTION_LIMITS = ${this.renderConnectionLimits(model.pythonTarget?.defaultHttpLimits)}`,
@@ -247,6 +253,17 @@ export class PackageFileService {
       `MAX_RETRY_DELAY = ${this.toSeconds(retryPolicy.maxDelayMs)}`,
       '',
     ].join('\n');
+  }
+
+  /**
+   * The comment above the default timeout: written only in the wordings the references show, `1 minute`
+   * over 60 s (`I _constants.py:7@12b6674`, `O _constants.py:7@b90fe1f`) and `10 minutes` over 600 s
+   * (`A _constants.py:8@40155da`, openai-python 2.54.0 `_constants.py:8`). Any other timeout has no
+   * sourced wording, so it gets no comment.
+   */
+  private renderTimeoutComment(timeoutMs: number): string[] {
+    const wording = observedTimeoutComments.get(timeoutMs);
+    return wording === undefined ? [] : [`# default timeout is ${wording}`];
   }
 
   /**

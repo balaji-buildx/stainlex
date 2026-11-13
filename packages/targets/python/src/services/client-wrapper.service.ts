@@ -42,20 +42,23 @@ export class ClientWrapperService {
   }
 
   /**
-   * The wrapper classes of a client class, the raw one then the streamed one.
+   * One wrapper class of a client class. The file writes the raw kind for the sync then the async
+   * class, then the streamed kind for both (`I _client.py:440,477,514,551@12b6674`).
    *
    * @param model - the SDK model.
    * @param resources - the written resources.
    * @param flavour - the class's side of the wire.
+   * @param kind - the raw or the streamed wrapper.
    * @returns the lines.
    */
-  renderWrapperClasses(
+  renderWrapperClass(
     model: ISdkModel,
     resources: readonly IWrittenResource[],
     flavour: IClientFlavour,
+    kind: IClientWrapperKind,
   ): string[] {
     const clientName = `${flavour.classNamePrefix}${model.client.className}`;
-    return clientWrapperKinds.flatMap((kind) => [
+    return [
       `class ${this.toWrapperName(model, flavour, kind)}:`,
       `    _client: ${clientName}`,
       '',
@@ -66,7 +69,7 @@ export class ClientWrapperService {
         this.renderResourceProperty(model, resource.name, flavour, kind),
       ),
       '',
-    ]);
+    ];
   }
 
   /** The wrapper's class name: the client's, then `WithRawResponse` or `WithStreamedResponse`. */

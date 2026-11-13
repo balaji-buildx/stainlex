@@ -376,19 +376,6 @@ class AcmeWithRawResponse:
         return CardsResourceWithRawResponse(self._client.cards)
 
 
-class AcmeWithStreamedResponse:
-    _client: Acme
-
-    def __init__(self, client: Acme) -> None:
-        self._client = client
-
-    @cached_property
-    def cards(self) -> cards.CardsResourceWithStreamingResponse:
-        from .resources.cards import CardsResourceWithStreamingResponse
-
-        return CardsResourceWithStreamingResponse(self._client.cards)
-
-
 class AsyncAcmeWithRawResponse:
     _client: AsyncAcme
 
@@ -400,6 +387,19 @@ class AsyncAcmeWithRawResponse:
         from .resources.cards import AsyncCardsResourceWithRawResponse
 
         return AsyncCardsResourceWithRawResponse(self._client.cards)
+
+
+class AcmeWithStreamedResponse:
+    _client: Acme
+
+    def __init__(self, client: Acme) -> None:
+        self._client = client
+
+    @cached_property
+    def cards(self) -> cards.CardsResourceWithStreamingResponse:
+        from .resources.cards import CardsResourceWithStreamingResponse
+
+        return CardsResourceWithStreamingResponse(self._client.cards)
 
 
 class AsyncAcmeWithStreamedResponse:

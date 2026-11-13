@@ -428,7 +428,6 @@ export const honouredKeys: readonly string[] = [
   'targets.python.package_name',
   'targets.python.project_name',
   'targets.python.options.python_version_range',
-  'client_settings.python.default_http_limits',
   'client_settings.python.default_http_limits.max_connections',
   'client_settings.python.default_http_limits.max_keepalive_connections',
   'client_settings.python.default_http_limits.keepalive_expiry',

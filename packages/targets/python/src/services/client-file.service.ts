@@ -2,6 +2,7 @@ import type { IClientModel, IClientOptionModel, ISdkModel } from '@stainlex/sdk-
 import type { IOutputFile, IWrittenResource } from '@stainlex/writer-kit';
 
 import { asyncClientFlavour, syncClientFlavour } from '../constants/client-flavours.constant.js';
+import { clientWrapperKinds } from '../constants/client-wrapper-kinds.constant.js';
 import type { IClientFileParts } from '../interfaces/i-client-file-parts.js';
 import type { IClientFlavour } from '../interfaces/i-client-flavour.js';
 
@@ -61,8 +62,10 @@ export class ClientFileService {
       ...[syncClientFlavour, asyncClientFlavour].flatMap((flavour) =>
         this.renderClientClass(model, resources, flavour),
       ),
-      ...[syncClientFlavour, asyncClientFlavour].flatMap((flavour) =>
-        this.parts.clientWrapperService.renderWrapperClasses(model, resources, flavour),
+      ...clientWrapperKinds.flatMap((kind) =>
+        [syncClientFlavour, asyncClientFlavour].flatMap((flavour) =>
+          this.parts.clientWrapperService.renderWrapperClass(model, resources, flavour, kind),
+        ),
       ),
       `Client = ${client.className}`,
       '',

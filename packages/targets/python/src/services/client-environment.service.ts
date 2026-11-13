@@ -9,7 +9,8 @@ import type { IClientModel } from '@stainlex/sdk-model';
  * - One environment is the shape of the observed SDKs that have one: `base_url` defaults to
  *   `None`, then `<PREFIX>_BASE_URL`, then the one URL as a literal (`I _client.py:83-86@12b6674`). There is no `ENVIRONMENTS` map and no `environment` argument; that "one environment
  *   writes no map" is inferred from I and O having neither, and is UNCONFIRMED as a rule.
- * - Two or more is lithic-python's shape (`L _client.py:129-132,140,145-148,185-209@a345491`): a
+ * - Two or more has the behaviour of lithic-python's shape, not its text (`L _client.py:129-132,140,145-148,185-209@a345491`):
+ *   the lookup is one module helper and the URL one local, where L inlines both `try` blocks and casts. It is a
  *   module-level `ENVIRONMENTS` map in config order, a `Literal` `environment` argument, and four
  *   steps in order: a given `base_url`, a given `environment`, the variable, the first environment.
  *
