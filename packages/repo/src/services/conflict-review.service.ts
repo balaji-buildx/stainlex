@@ -5,12 +5,14 @@ import {
   conflictMergeText,
   generatedConflictBranch,
   integratedConflictBranch,
+  reviewBaselineRef,
 } from '../constants/conflict-review.constant.js';
 import {
   generatedBranch,
   generatedCommitTrailerKey,
   productionRemote,
 } from '../constants/generated-commit.constant.js';
+import { ConflictReviewMismatchException } from '../exceptions/conflict-review-mismatch.exception.js';
 import { ConflictReviewNotResumableException } from '../exceptions/conflict-review-not-resumable.exception.js';
 import type { IBranchTip } from '../interfaces/i-branch-tip.js';
 import type { IConflictReviewState } from '../interfaces/i-conflict-review-state.js';
@@ -62,7 +64,13 @@ export class ConflictReviewService {
    *
    * @param repositoryPath - the clone's working directory.
    * @returns the review's opening merge, the conflicting commit and paths, its merged tip (`null`
-   *   while unmerged), and where its branches exist; or `null` when there is no review.
+   *   while unmerged), and where its branches exist; or `null` when there is no review. The review
+   *   is identified by its opening merge (ON-44): the local and remote-tracking base branches are
+   *   used together only when both lead back to the same one. It counts as merged once a base tip
+   *   contains the conflicting commit and every tip of `generated--merge-conflict`, so commits
+   *   pushed onto the review's head after it merged keep it open.
+   * @throws ConflictReviewMismatchException when the local and remote base branches lead back to
+   *   different opening merges.
    * @throws ConflictReviewNotResumableException when a branch named `integrated--merge-conflict`
    *   holds no merge that stainlex made, so it is not a conflict review.
    * @throws GitCommandFailedException when git cannot run.
@@ -73,34 +81,76 @@ export class ConflictReviewService {
     const reviewTips = [...localBranches, ...remoteBranches]
       .filter(({ branch }) => branch === integratedConflictBranch)
       .map(({ tip }) => tip);
-    const [firstTip] = reviewTips;
-    if (firstTip === undefined) {
+    const openingMerges = await Promise.all(
+      reviewTips.map((tip) => this.readOpeningMerge(repositoryPath, tip)),
+    );
+    const [openingMerge, otherOpeningMerge] = openingMerges;
+    if (openingMerge === undefined) {
       return null;
     }
-    const openingMerge = await this.git.history.findNewestTrailerCommit(
-      repositoryPath,
-      firstTip,
-      generatedCommitTrailerKey,
-    );
-    if (openingMerge === null) {
-      throw new ConflictReviewNotResumableException(
-        repositoryPath,
-        `a branch named '${integratedConflictBranch}' exists but holds no merge that stainlex ` +
-          'made, so it is not a conflict review; rename or delete that branch',
-      );
+    if (otherOpeningMerge !== undefined && otherOpeningMerge !== openingMerge) {
+      throw new ConflictReviewMismatchException(repositoryPath, openingMerge, otherOpeningMerge);
     }
     const trailers = await this.git.history.readTrailers(repositoryPath, openingMerge);
     const valuesOf = (key: string): string[] =>
       trailers.filter((trailer) => trailer.key === key).map(({ value }) => value);
     const [conflictingCommit = ''] = valuesOf(generatedCommitTrailerKey);
+    const reviewHeads = [...localBranches, ...remoteBranches]
+      .filter(({ branch }) => branch === generatedConflictBranch)
+      .map(({ tip }) => tip);
     return {
       openingMerge,
       conflictingCommit,
       conflictingPaths: valuesOf(conflictingPathTrailerKey),
-      mergedTip: await this.findMergedTip(repositoryPath, reviewTips, conflictingCommit),
+      mergedTip: await this.findMergedTip(repositoryPath, reviewTips, [
+        conflictingCommit,
+        ...reviewHeads,
+      ]),
       localBranches,
       remoteBranches,
     };
+  }
+
+  /**
+   * Brings the review branches' remote-tracking refs up to `origin`'s own tips, before they are
+   * read under `--push` (ON-44): a review branch `origin` has moved is fetched, fast-forward only,
+   * so a newer resolution is used and a different review is refused by {@link readState}; one
+   * `origin` no longer has loses its stale tracking ref.
+   *
+   * @param repositoryPath - the clone's working directory.
+   * @returns once the tracking refs match `origin`.
+   * @throws GitCommandFailedException when git cannot run or `origin` rewound a review branch.
+   */
+  async syncRemote(repositoryPath: string): Promise<void> {
+    const tracked = await this.findTips(repositoryPath, `refs/remotes/${productionRemote}`);
+    if (tracked.length > 0) {
+      await this.branches.syncRemoteTrackingBranches(repositoryPath, productionRemote, tracked);
+    }
+  }
+
+  /**
+   * Lists the review branches that exist locally with commits `origin` lacks: no remote-tracking
+   * ref, or one the local tip descends from (compared by commit, not by name).
+   *
+   * @param repositoryPath - the clone's working directory.
+   * @param state - the review, with its local and remote tips.
+   * @returns the branch names to push, fast-forward only.
+   */
+  async listUnpublishedBranches(
+    repositoryPath: string,
+    state: IConflictReviewState,
+  ): Promise<string[]> {
+    const unpublished: string[] = [];
+    for (const { branch, tip } of state.localBranches) {
+      const remote = state.remoteBranches.find((candidate) => candidate.branch === branch);
+      const isAhead =
+        remote === undefined ||
+        (remote.tip !== tip && (await this.branches.isAncestor(repositoryPath, remote.tip, tip)));
+      if (isAhead) {
+        unpublished.push(branch);
+      }
+    }
+    return unpublished;
   }
 
   /**
@@ -201,22 +251,32 @@ export class ConflictReviewService {
   }
 
   /**
-   * Fast-forwards the integrated branch to the merged review: steps 1 and 2 of the resume.
+   * Fast-forwards the integrated branch to the merged review (steps 1 and 2 of the resume), first
+   * recording its tip in {@link reviewBaselineRef} in the same ref transaction (ON-44).
    *
    * @param repositoryPath - the clone's working directory.
    * @param integratedBranch - the integrated branch, by name.
+   * @param review - the merged review.
    * @param mergedTip - the merged review's tip.
-   * @returns once the integrated branch contains the merged review; at once when it already does
-   *   (an earlier resume stopped before closing the review). The custom-code baseline is not read
-   *   here: it is the opening merge's parents, whatever the integrated tip is now.
-   * @throws ConflictReviewNotResumableException when the integrated branch has commits the merged
-   *   review lacks, so it cannot fast-forward.
+   * @returns the custom-code baseline: the integrated tip just before the fast-forward, so custom
+   *   commits that reached it while the review was open count as accepted. When the integrated
+   *   branch already contains the merged review (an earlier run stopped before closing it), the tip
+   *   that run recorded. A Fatal resets the integrated branch here and never further back.
+   * @throws ConflictReviewNotResumableException when the merged review does not contain the
+   *   integrated tip (merge the integrated branch into it first), or the integrated branch already
+   *   contains it but no valid baseline was recorded.
    * @throws GitCommandFailedException when the integrated branch is checked out or moved meanwhile.
    */
-  async resume(repositoryPath: string, integratedBranch: string, mergedTip: string): Promise<void> {
+  async resume(
+    repositoryPath: string,
+    integratedBranch: string,
+    review: IConflictReviewState,
+    mergedTip: string,
+  ): Promise<string> {
     const tip = await this.git.resolveRevision(repositoryPath, `refs/heads/${integratedBranch}`);
+    const recorded = await this.branches.findTip(repositoryPath, reviewBaselineRef);
     if (await this.branches.isAncestor(repositoryPath, mergedTip, tip)) {
-      return;
+      return this.requireRecordedBaseline(repositoryPath, review, mergedTip, recorded);
     }
     if (!(await this.branches.isAncestor(repositoryPath, tip, mergedTip))) {
       throw new ConflictReviewNotResumableException(
@@ -226,12 +286,15 @@ export class ConflictReviewService {
       );
     }
     await this.branches.updateBranches(repositoryPath, [
+      { branch: reviewBaselineRef, expectedTip: recorded, target: tip },
       { branch: integratedBranch, expectedTip: tip, target: mergedTip },
     ]);
+    return tip;
   }
 
   /**
-   * Deletes the local conflict branches, each only from the tip that was read.
+   * Deletes the local conflict branches, each only from the tip that was read, and the recorded
+   * baseline, in one transaction.
    *
    * @param repositoryPath - the clone's working directory.
    * @param state - the review, with its local branches.
@@ -239,11 +302,13 @@ export class ConflictReviewService {
    * @throws GitCommandFailedException when one is checked out or moved: neither is deleted.
    */
   async closeLocally(repositoryPath: string, state: IConflictReviewState): Promise<void> {
-    if (state.localBranches.length > 0) {
-      await this.branches.updateBranches(
-        repositoryPath,
-        state.localBranches.map(({ branch, tip }) => ({ branch, expectedTip: tip, target: null })),
-      );
+    const recorded = await this.branches.findTip(repositoryPath, reviewBaselineRef);
+    const deletions = [
+      ...state.localBranches,
+      ...(recorded === null ? [] : [{ branch: reviewBaselineRef, tip: recorded }]),
+    ].map(({ branch, tip }) => ({ branch, expectedTip: tip, target: null }));
+    if (deletions.length > 0) {
+      await this.branches.updateBranches(repositoryPath, deletions);
     }
   }
 
@@ -284,24 +349,85 @@ export class ConflictReviewService {
   }
 
   /**
-   * Finds the review tip, local first, that contains the conflicting commit.
+   * Finds the review base tip, local first, that contains every commit the review must have merged.
    *
    * @param repositoryPath - the clone's working directory.
    * @param reviewTips - the local and the remote-tracking `integrated--merge-conflict` tips.
-   * @param conflictingCommit - the generated commit the review resolves.
+   * @param required - the conflicting commit and the review head's tips.
    * @returns that tip, or `null` while the review is unmerged.
    */
   private async findMergedTip(
     repositoryPath: string,
     reviewTips: readonly string[],
-    conflictingCommit: string,
+    required: readonly string[],
   ): Promise<string | null> {
     for (const tip of reviewTips) {
-      if (await this.branches.isAncestor(repositoryPath, conflictingCommit, tip)) {
+      const contained = await Promise.all(
+        required.map((commit) => this.branches.isAncestor(repositoryPath, commit, tip)),
+      );
+      if (contained.every(Boolean)) {
         return tip;
       }
     }
     return null;
+  }
+
+  /**
+   * Reads the opening merge a review base tip leads back to.
+   *
+   * @param repositoryPath - the clone's working directory.
+   * @param tip - a local or remote-tracking `integrated--merge-conflict` tip.
+   * @returns the newest commit on its first-parent chain that carries `Stainlex-Generated-Commit`.
+   * @throws ConflictReviewNotResumableException when there is none: the branch is not a review.
+   */
+  private async readOpeningMerge(repositoryPath: string, tip: string): Promise<string> {
+    const openingMerge = await this.git.history.findNewestTrailerCommit(
+      repositoryPath,
+      tip,
+      generatedCommitTrailerKey,
+    );
+    if (openingMerge === null) {
+      throw new ConflictReviewNotResumableException(
+        repositoryPath,
+        `a branch named '${integratedConflictBranch}' exists but holds no merge that stainlex ` +
+          'made, so it is not a conflict review; rename or delete that branch',
+      );
+    }
+    return openingMerge;
+  }
+
+  /**
+   * Returns the baseline an interrupted resume recorded, once the integrated branch already
+   * contains the merged review.
+   *
+   * @param repositoryPath - the clone's working directory.
+   * @param review - the merged review.
+   * @param mergedTip - the merged review's tip.
+   * @param recorded - the commit {@link reviewBaselineRef} holds, or `null`.
+   * @returns the recorded tip, when it lies between the review's opening and its merged tip.
+   * @throws ConflictReviewNotResumableException when there is no such record: the baseline is never
+   *   guessed (ON-44).
+   */
+  private async requireRecordedBaseline(
+    repositoryPath: string,
+    review: IConflictReviewState,
+    mergedTip: string,
+    recorded: string | null,
+  ): Promise<string> {
+    const openedOn = await this.git.resolveRevision(repositoryPath, `${review.openingMerge}^1`);
+    const isRecordValid =
+      recorded !== null &&
+      (await this.branches.isAncestor(repositoryPath, openedOn, recorded)) &&
+      (await this.branches.isAncestor(repositoryPath, recorded, mergedTip));
+    if (recorded === null || !isRecordValid) {
+      throw new ConflictReviewNotResumableException(
+        repositoryPath,
+        `the integrated branch already contains the merged review, but '${reviewBaselineRef}' ` +
+          'records no tip to check its custom code against; reset the integrated branch to before ' +
+          'the merge and run again',
+      );
+    }
+    return recorded;
   }
 
   /**

@@ -1,6 +1,7 @@
 import { generatedCommitTrailerKey } from '../constants/generated-commit.constant.js';
 import { IntegrationBaseNotFoundException } from '../exceptions/integration-base-not-found.exception.js';
 import type { ICherryPickOutcome } from '../interfaces/i-cherry-pick-outcome.js';
+import type { IGeneratedQueue } from '../interfaces/i-generated-queue.js';
 import type { GitRepositoryService } from './git-repository.service.js';
 
 /**
@@ -52,8 +53,8 @@ export class MergeChainService {
    * @param repositoryPath - the SDK repository's working directory.
    * @param integratedBranch - the integrated branch, by name.
    * @param generatedBranch - the generated branch, by name.
-   * @returns every commit on the generated branch's first-parent chain after the base, oldest
-   *   first. The base is the commit named by the newest `Stainlex-Generated-Commit` on the integrated
+   * @returns the base, and every commit on the generated branch's first-parent chain after it,
+   *   oldest first. The base is the commit named by the newest `Stainlex-Generated-Commit` on the integrated
    *   branch's first-parent chain; with no such trailer (a new SDK), it is
    *   `git merge-base <integrated> <generated>` (ON-37, a stainlex choice). A newest `--grep` hit
    *   whose line is not a real trailer reads as no trailer, so it also falls back to the merge base.
@@ -66,9 +67,11 @@ export class MergeChainService {
     repositoryPath: string,
     integratedBranch: string,
     generatedBranch: string,
-  ): Promise<readonly string[]> {
+  ): Promise<IGeneratedQueue> {
     const base = await this.findQueueBase(repositoryPath, integratedBranch, generatedBranch);
-    return this.git.history.listCommitsAfter(repositoryPath, `refs/heads/${generatedBranch}`, base);
+    const generatedRef = `refs/heads/${generatedBranch}`;
+    const commits = await this.git.history.listCommitsAfter(repositoryPath, generatedRef, base);
+    return { base, commits };
   }
 
   /**

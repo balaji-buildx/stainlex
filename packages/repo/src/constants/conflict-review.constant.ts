@@ -18,6 +18,14 @@ export const conflictingPathTrailerKey = 'Stainlex-Conflicting-Path';
 /** The `-s ours` merge's subject: stainlex's own wording, UNCONFIRMED, fixed so the commit is deterministic. */
 export const conflictMergeText = 'chore: open a review of a generated-code conflict';
 
+/**
+ * The local ref that records the integrated branch's tip just before a resume fast-forwards it to
+ * the merged review: the custom-code baseline of that resume and of any rerun after an
+ * interruption, and the furthest back a Fatal resets the integrated branch (ON-44). It is deleted
+ * when the review closes cleanly. The name is a stainlex choice, UNCONFIRMED.
+ */
+export const reviewBaselineRef = 'refs/stainlex/review-baseline';
+
 /** The integrated branch once a first release exists (F37 branch table); before one, the release branch plays its role. */
 export const nextBranch = 'next';
 

@@ -104,8 +104,9 @@ export class ScratchWorktreeService {
    *   changes.
    */
   async updateBranches(repositoryPath: string, updates: readonly IBranchUpdate[]): Promise<void> {
-    for (const { branch } of updates) {
-      await this.assertBranchNotCheckedOut(repositoryPath, `refs/heads/${branch}`);
+    const refs = updates.map(({ branch }) => this.toRef(branch));
+    for (const ref of refs.filter((candidate) => candidate.startsWith('refs/heads/'))) {
+      await this.assertBranchNotCheckedOut(repositoryPath, ref);
     }
     const scratchRoot = await mkdtemp(join(tmpdir(), 'stainlex-git-reset-'));
     try {
@@ -158,13 +159,23 @@ export class ScratchWorktreeService {
   }
 
   /**
+   * Names the ref an update is for.
+   *
+   * @param branch - a branch name, or a full ref starting `refs/`.
+   * @returns the full ref.
+   */
+  private toRef(branch: string): string {
+    return branch.startsWith('refs/') ? branch : `refs/heads/${branch}`;
+  }
+
+  /**
    * Writes one branch update as an `update-ref --stdin` command.
    *
    * @param update - the branch, its expected tip and its target.
    * @returns `create`, `delete` or `update`, each with the values that make it compare-and-swap.
    */
   private toTransactionLine({ branch, expectedTip, target }: IBranchUpdate): string {
-    const ref = `refs/heads/${branch}`;
+    const ref = this.toRef(branch);
     if (target === null) {
       if (expectedTip === null) {
         throw new Error(

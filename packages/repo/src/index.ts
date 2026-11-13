@@ -3,6 +3,7 @@ export {
   integratedConflictBranch,
 } from './constants/conflict-review.constant.js';
 export { generatedBranch, productionRemote } from './constants/generated-commit.constant.js';
+export { ConflictReviewMismatchException } from './exceptions/conflict-review-mismatch.exception.js';
 export { ConflictReviewNotResumableException } from './exceptions/conflict-review-not-resumable.exception.js';
 export { IntegrateRepoInvalidException } from './exceptions/integrate-repo-invalid.exception.js';
 export { KeepFilePathInvalidException } from './exceptions/keep-file-path-invalid.exception.js';

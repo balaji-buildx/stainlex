@@ -1,5 +1,6 @@
 import type { IProcessRunner } from '@stainlex/writer-kit';
 
+import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import type { IBranchTip } from '../interfaces/i-branch-tip.js';
 import type { IBranchUpdate } from '../interfaces/i-branch-update.js';
 import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
@@ -111,18 +112,44 @@ export class GitBranchService {
   }
 
   /**
+   * Brings remote-tracking refs up to the remote's own tips for a few branches, without a full
+   * fetch: a branch the remote no longer has loses its stale tracking ref, and one it has moved is
+   * fetched into its tracking ref, fast-forward only (a remote that rewound it fails the fetch).
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param remote - the remote's name.
+   * @param branches - the branch names whose tracking refs exist.
+   * @returns once each tracking ref matches the remote, or is gone with it.
+   * @throws GitCommandFailedException when git cannot run or the fetch fails.
+   */
+  async syncRemoteTrackingBranches(
+    repositoryPath: string,
+    remote: string,
+    branches: readonly IBranchTip[],
+  ): Promise<void> {
+    for (const { branch, tip } of branches) {
+      const remoteTip = await this.readRemoteTip(repositoryPath, remote, branch);
+      if (remoteTip === null) {
+        await this.dropRemoteTrackingBranch(repositoryPath, remote, branch);
+      } else if (remoteTip !== tip) {
+        const refspec = `refs/heads/${branch}:refs/remotes/${remote}/${branch}`;
+        await this.commands.runSucceeding(repositoryPath, ['fetch', remote, refspec], {});
+      }
+    }
+  }
+
+  /**
    * Deletes branches on a remote, each only if the remote still has it at the tip that was read:
    * `push --force-with-lease=<ref>:<tip> --delete`, a compare-and-swap delete that never overwrites
-   * and never deletes a newer tip. A branch the remote has moved (a newer review, or commits pushed
-   * onto it) is left alone; one it no longer has (a forge that deletes a merged review's branches)
-   * counts as deleted, and its stale remote-tracking ref is dropped.
+   * and never deletes a newer tip. One the remote no longer has (a forge that deletes a merged
+   * review's branches) counts as deleted, and its stale remote-tracking ref is dropped.
    *
    * @param repositoryPath - the repository's working directory.
    * @param remote - the remote's name.
    * @param branches - each branch, by name, with the tip it was read at.
-   * @returns once each is deleted, found moved, or found already gone.
-   * @throws GitCommandFailedException when git cannot run, the remote refuses, or the branch moves
-   *   between the check and the delete (the lease then refuses it).
+   * @returns once each is deleted or found already gone.
+   * @throws GitCommandFailedException when git cannot run, the remote refuses, or the branch moved
+   *   since it was read: it is never skipped silently, and the lease refuses a move in a race.
    */
   async deleteRemoteBranches(
     repositoryPath: string,
@@ -131,21 +158,61 @@ export class GitBranchService {
   ): Promise<void> {
     for (const { branch, tip } of branches) {
       const ref = `refs/heads/${branch}`;
-      const listed = await this.commands.readSucceeding(repositoryPath, ['ls-remote', remote, ref]);
-      const [remoteTip = ''] = listed.split(/\s/);
-      if (remoteTip === '') {
-        await this.commands.runSucceeding(
+      const remoteTip = await this.readRemoteTip(repositoryPath, remote, branch);
+      if (remoteTip === null) {
+        await this.dropRemoteTrackingBranch(repositoryPath, remote, branch);
+        continue;
+      }
+      const gitArguments = ['push', `--force-with-lease=${ref}:${tip}`, remote, '--delete', ref];
+      if (remoteTip !== tip) {
+        throw new GitCommandFailedException(
           repositoryPath,
-          ['branch', '--delete', '--remotes', `${remote}/${branch}`],
-          {},
-        );
-      } else if (remoteTip === tip) {
-        await this.commands.runSucceeding(
-          repositoryPath,
-          ['push', `--force-with-lease=${ref}:${tip}`, remote, '--delete', ref],
-          {},
+          gitArguments,
+          `'${branch}' on ${remote} moved to ${remoteTip} after this run read ${tip}; fetch and run again`,
         );
       }
+      await this.commands.runSucceeding(repositoryPath, gitArguments, {});
     }
+  }
+
+  /**
+   * Reads where a remote has a branch now, with `ls-remote`.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param remote - the remote's name.
+   * @param branch - the branch's name.
+   * @returns its tip, or `null` when the remote has no such branch.
+   */
+  private async readRemoteTip(
+    repositoryPath: string,
+    remote: string,
+    branch: string,
+  ): Promise<string | null> {
+    const listed = await this.commands.readSucceeding(repositoryPath, [
+      'ls-remote',
+      remote,
+      `refs/heads/${branch}`,
+    ]);
+    const [remoteTip = ''] = listed.split(/\s/);
+    return remoteTip === '' ? null : remoteTip;
+  }
+
+  /**
+   * Drops the remote-tracking ref of a branch the remote no longer has.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param remote - the remote's name.
+   * @param branch - the branch's name.
+   */
+  private async dropRemoteTrackingBranch(
+    repositoryPath: string,
+    remote: string,
+    branch: string,
+  ): Promise<void> {
+    await this.commands.runSucceeding(
+      repositoryPath,
+      ['branch', '--delete', '--remotes', `${remote}/${branch}`],
+      {},
+    );
   }
 }

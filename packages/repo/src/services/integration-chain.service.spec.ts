@@ -14,6 +14,8 @@ import {
 import { ConflictReviewNotResumableException } from '../exceptions/conflict-review-not-resumable.exception.js';
 import { IntegrateRepoInvalidException } from '../exceptions/integrate-repo-invalid.exception.js';
 import { IntegrationBaseNotFoundException } from '../exceptions/integration-base-not-found.exception.js';
+import { ConflictReviewMismatchException } from '../exceptions/conflict-review-mismatch.exception.js';
+import type { ICustomCodeInvariantOutcome } from '../interfaces/i-custom-code-invariant-outcome.js';
 import type { IIntegrationChainRequest } from '../interfaces/i-integration-chain-request.js';
 import { ConflictReviewService } from './conflict-review.service.js';
 import { CustomCodeInvariantService } from './custom-code-invariant.service.js';
@@ -82,11 +84,26 @@ function commitOn(branch: string, files: ReadonlyArray<[string, string]>, messag
 }
 
 /**
+ * The invariant of a run that stops (a crash, Ctrl-C, a CI timeout) after the resume fast-forwarded
+ * the integrated branch and picked the queue, and before the review was checked or closed.
+ */
+class InterruptedInvariant extends CustomCodeInvariantService {
+  readonly interruption = new Error('interrupted before the invariant');
+
+  override check(): Promise<ICustomCodeInvariantOutcome> {
+    return Promise.reject(this.interruption);
+  }
+}
+
+/**
  * Builds the chain over the real git services and a `LocalGitHost` that records what it prints.
  *
+ * @param invariant - makes the invariant to use instead of the real one.
  * @returns the service.
  */
-function createService(): IntegrationChainService {
+function createService(
+  invariant?: (git: GitRepositoryService) => CustomCodeInvariantService,
+): IntegrationChainService {
   const repositoryService = new GitRepositoryService(runner, gitExecutable);
   const branches = new GitBranchService(runner, gitExecutable);
   return new IntegrationChainService({
@@ -94,7 +111,7 @@ function createService(): IntegrationChainService {
     branches,
     generatedBranchService: new GeneratedBranchService(runner, gitExecutable),
     mergeChain: new MergeChainService(repositoryService),
-    invariant: new CustomCodeInvariantService(repositoryService),
+    invariant: invariant?.(repositoryService) ?? new CustomCodeInvariantService(repositoryService),
     conflictReview: new ConflictReviewService(
       repositoryService,
       branches,
@@ -173,6 +190,87 @@ function mergeReviewOnForge(
   git(human, ['push', '--quiet', 'origin', 'integrated--merge-conflict']);
   git(repositoryPath, ['fetch', '--quiet', 'origin']);
   return git(human, ['rev-parse', 'HEAD']);
+}
+
+/**
+ * Clones the bare remote, as a second person or CI would.
+ *
+ * @param name - the clone's directory name under the scratch directory.
+ * @returns its path.
+ */
+function cloneRemote(name: string): string {
+  const clone = join(scratchDirectory, name);
+  git(scratchDirectory, ['clone', '--quiet', remotePath, clone]);
+  return clone;
+}
+
+/**
+ * Pushes a custom commit onto `origin/next` from another clone, and moves the SDK clone's `next`
+ * to it, as a fetch and a fast-forward would: custom code that reached `next` while a review is open.
+ *
+ * @param human - the other clone.
+ * @param path - the custom file's path.
+ * @returns the custom commit.
+ */
+function pushCustomCommitOnNext(human: string, path: string): string {
+  git(human, ['checkout', '--quiet', 'next']);
+  git(human, ['pull', '--quiet', '--ff-only', 'origin', 'next']);
+  const commit = commitFiles(human, [[path, 'export const added = 1;\n']], `custom ${path}`);
+  git(human, ['push', '--quiet', 'origin', 'next']);
+  git(repositoryPath, ['fetch', '--quiet', 'origin']);
+  git(repositoryPath, ['update-ref', 'refs/heads/next', 'refs/remotes/origin/next']);
+  return commit;
+}
+
+/**
+ * Resolves the review from another clone, optionally merging `origin/next` into it too, pushes it,
+ * and fetches into the SDK clone.
+ *
+ * @param human - the other clone.
+ * @param resolution - the files as the human resolves them; empty when the review is already
+ *   resolved and only `origin/next` is merged in.
+ * @param isMergingNext - also merge `origin/next`, as the resume's refusal asks.
+ * @returns the review branch's new tip.
+ */
+function resolveOnForge(
+  human: string,
+  resolution: ReadonlyArray<[string, string]>,
+  isMergingNext: boolean,
+): string {
+  git(human, ['fetch', '--quiet', 'origin']);
+  git(human, ['checkout', '--quiet', 'integrated--merge-conflict']);
+  spawnSync(gitExecutable, ['merge', '--quiet', 'origin/generated--merge-conflict'], {
+    cwd: human,
+    encoding: 'utf8',
+  });
+  for (const [path, content] of resolution) {
+    writeFileSync(join(human, path), content);
+  }
+  if (resolution.length > 0) {
+    git(human, ['add', '--all']);
+    git(human, ['commit', '--quiet', '--no-edit']);
+  }
+  if (isMergingNext) {
+    git(human, ['merge', '--quiet', '--no-edit', 'origin/next']);
+  }
+  git(human, ['push', '--quiet', 'origin', 'integrated--merge-conflict']);
+  git(repositoryPath, ['fetch', '--quiet', 'origin']);
+  return git(human, ['rev-parse', 'HEAD']);
+}
+
+/**
+ * Tells whether a commit is on a branch of the SDK clone.
+ *
+ * @param commit - the commit.
+ * @param branch - the branch.
+ * @returns whether the branch contains it.
+ */
+function isOnBranch(commit: string, branch: string): boolean {
+  return (
+    spawnSync(gitExecutable, ['merge-base', '--is-ancestor', commit, branch], {
+      cwd: repositoryPath,
+    }).status === 0
+  );
 }
 
 /**
@@ -504,23 +602,102 @@ describe('IntegrationChainService', () => {
 });
 
 describe('IntegrationChainService, resuming and closing a review', () => {
-  it('still catches a dropped custom hunk on a rerun after next already fast-forwarded to the resolution', async () => {
+  it('resumes after the human merges next into the review: custom code added while it was open stays (ON-44)', async () => {
     await build([apiFile('v1', 'v0')], 'build 1');
+    const human = cloneRemote('human-a');
+    const extra = pushCustomCommitOnNext(human, 'src/lib/extra.ts');
+    resolveOnForge(human, [apiFile('v1 custom', 'v0')], false);
+
+    await expect(service.integrate(chainRequest(), collector)).rejects.toThrow(
+      /merge 'next' into 'integrated--merge-conflict' first/,
+    );
+    expect(git(repositoryPath, ['for-each-ref', 'refs/stainlex'])).toBe('');
+
+    resolveOnForge(human, [], true);
+    collector = new DiagnosticCollector(diagnosticCatalogue);
+    await service.integrate(chainRequest(), collector);
+
+    expect(listCodes()).toEqual([]);
+    expect(isOnBranch(extra, 'next')).toBe(true);
+    expect(git(remotePath, ['rev-parse', 'next'])).toBe(git(repositoryPath, ['rev-parse', 'next']));
+    expect(listRemoteBranches()).toEqual(['generated', 'main', 'next']);
+    expect(git(repositoryPath, ['for-each-ref', 'refs/stainlex'])).toBe('');
+  });
+
+  it('still catches a dropped custom hunk on the rerun after an interrupted resume that picked a commit (ON-44)', async () => {
+    await build([apiFile('v1', 'v0')], 'build 1');
+    const queued = await build([apiFile('v1', 'v2')], 'build 2');
+    const openingMerge = git(repositoryPath, ['rev-parse', 'integrated--merge-conflict']);
+    const human = cloneRemote('human-b');
+    const extra = pushCustomCommitOnNext(human, 'src/lib/extra.ts');
+    const recordedTip = git(repositoryPath, ['rev-parse', 'next']);
+    resolveOnForge(human, [apiFile('v1 custom', 'v0')], true);
+    git(human, ['rm', '--quiet', customFile[0]]);
+    git(human, ['commit', '--quiet', '-m', 'the resolution drops custom code']);
+    git(human, ['push', '--quiet', 'origin', 'integrated--merge-conflict']);
+    git(repositoryPath, ['fetch', '--quiet', 'origin']);
+
+    const interrupted = createService((repository) => new InterruptedInvariant(repository));
+    await expect(interrupted.integrate(chainRequest(), collector)).rejects.toThrow('interrupted');
+    expect(listIntegratedTrailers()[0]).toBe(queued);
+    commitOn('next', [['src/lib/later.ts', 'export const later = 1;\n']], 'custom after the crash');
+    collector = new DiagnosticCollector(diagnosticCatalogue);
+    await service.integrate(chainRequest(), collector);
+
+    expect(listCodes()).toEqual(['Repo/CustomCodeChanged']);
+    expect(collector.list()[0]?.message).toContain(customFile[0]);
+    expect(recordedTip).not.toBe(git(repositoryPath, ['rev-parse', `${openingMerge}^1`]));
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(recordedTip);
+    expect(isOnBranch(extra, 'next')).toBe(true);
+    expect(git(remotePath, ['rev-parse', 'next'])).toBe(recordedTip);
+    expect(listRemoteBranches()).toContain('integrated--merge-conflict');
+  });
+
+  it('refuses a stale local review beside a newer fetched remote review, and pushes or deletes nothing (ON-44)', async () => {
+    await build([apiFile('v1', 'v0')], 'build 1');
+    resolveOnForge(cloneRemote('human-c'), [apiFile('v1 custom', 'v0')], false);
+    const ci = cloneRemote('ci');
+    git(ci, ['checkout', '--quiet', '--detach']);
+    git(ci, ['branch', 'generated', 'origin/generated']);
+    git(ci, ['branch', 'next', 'origin/next']);
+    git(ci, ['checkout', '--quiet', 'generated']);
+    const second = commitFiles(ci, [apiFile('v2', 'v0')], 'build 2');
+    git(ci, ['checkout', '--quiet', '--detach']);
+    await service.integrate(
+      chainRequest({ repositoryPath: ci, committedGenerated: second }),
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
+    git(repositoryPath, ['fetch', '--quiet', 'origin']);
+    git(repositoryPath, ['update-ref', 'refs/heads/generated', 'refs/remotes/origin/generated']);
+    const originBefore = git(remotePath, ['for-each-ref', '--format=%(refname) %(objectname)']);
     const nextBefore = git(repositoryPath, ['rev-parse', 'next']);
-    const resolution = mergeReviewOnForge([apiFile('v1 custom', 'v0')], [customFile[0]]);
-    // An interrupted run: next was fast-forwarded to the resolution, the review was never closed.
-    git(repositoryPath, ['update-ref', 'refs/heads/next', resolution, nextBefore]);
+
+    const refusal = service.integrate(chainRequest(), collector);
+
+    await expect(refusal).rejects.toBeInstanceOf(ConflictReviewMismatchException);
+    await expect(refusal).rejects.toThrow(
+      git(repositoryPath, ['rev-parse', 'integrated--merge-conflict']),
+    );
+    expect(git(remotePath, ['for-each-ref', '--format=%(refname) %(objectname)'])).toBe(
+      originBefore,
+    );
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextBefore);
+  });
+
+  it('uses a review base branch the remote moved after the read, when it is the same review (ON-44)', async () => {
+    await build([apiFile('v1', 'v0')], 'build 1');
+    mergeReviewOnForge([apiFile('v1 custom', 'v0')]);
+    const human = join(scratchDirectory, 'human');
+    const better = commitFiles(human, [apiFile('v1 custom, better', 'v0')], 'a better resolution');
+    git(human, ['push', '--quiet', 'origin', 'integrated--merge-conflict']);
     collector = new DiagnosticCollector(diagnosticCatalogue);
 
     await service.integrate(chainRequest(), collector);
 
-    expect(collector.list()).toMatchObject([
-      { code: 'Repo/CustomCodeChanged', severity: DiagnosticSeverity.fatal },
-    ]);
-    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextBefore);
-    expect(git(remotePath, ['rev-parse', 'next'])).toBe(nextBefore);
-    expect(git(remotePath, ['rev-parse', 'integrated--merge-conflict'])).toBe(resolution);
-    expect(git(repositoryPath, ['branch', '--list', 'integrated--merge-conflict'])).not.toBe('');
+    expect(listCodes()).toEqual([]);
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(better);
+    expect(listRemoteBranches()).toEqual(['generated', 'main', 'next']);
+    assertNoBlindForce();
   });
 
   it('resets generated only to its tip before this build when the invariant fails with commits queued', async () => {
@@ -538,30 +715,23 @@ describe('IntegrationChainService, resuming and closing a review', () => {
     expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextBefore);
   });
 
-  it('leaves a review branch the remote has moved since it was read, and deletes the other with a lease', async () => {
+  it('keeps a review open when commits were pushed onto its head after it merged, and deletes nothing', async () => {
     await build([apiFile('v1', 'v0')], 'build 1');
     mergeReviewOnForge([apiFile('v1 custom', 'v0')]);
     const human = join(scratchDirectory, 'human');
     git(human, ['checkout', '--quiet', 'generated--merge-conflict']);
     const newer = commitFiles(human, [['notes.md', 'newer\n']], 'pushed after the read');
     git(human, ['push', '--quiet', 'origin', 'generated--merge-conflict']);
+    const nextBefore = git(repositoryPath, ['rev-parse', 'next']);
     collector = new DiagnosticCollector(diagnosticCatalogue);
 
     await service.integrate(chainRequest(), collector);
 
-    expect(listCodes()).toEqual([]);
-    expect(listRemoteBranches()).toEqual([
-      'generated',
-      'generated--merge-conflict',
-      'main',
-      'next',
-    ]);
+    expect(listCodes()).toEqual(['Repo/IntegrationPaused']);
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextBefore);
     expect(git(remotePath, ['rev-parse', 'generated--merge-conflict'])).toBe(newer);
-    const leased = runner.requests.filter(({ args }) => args.includes('--delete'));
-    expect(leased.map(({ args }) => args.at(-1))).toEqual([
-      'refs/heads/integrated--merge-conflict',
-    ]);
-    assertNoBlindForce();
+    expect(listRemoteBranches()).toContain('integrated--merge-conflict');
+    expect(runner.requests.filter(({ args }) => args.includes('--delete'))).toEqual([]);
   });
 
   it('pushes a review left local by an earlier run without --push when a paused run pushes', async () => {

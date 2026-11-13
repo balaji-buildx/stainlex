@@ -141,14 +141,17 @@ describe('MergeChainService', () => {
     const first = commitOn('generated', [['src/client.ts', 'v2\n']], generatedMessage);
     const second = commitOn('generated', [['src/client.ts', 'v3\n']], generatedMessage);
 
-    await expect(service.listQueue(repositoryPath, 'next', 'generated')).resolves.toEqual([
-      first,
-      second,
-    ]);
+    await expect(
+      service.listQueue(repositoryPath, 'next', 'generated').then(({ commits }) => commits),
+    ).resolves.toEqual([first, second]);
     const firstOutcome = await service.integrate(repositoryPath, 'next', first);
-    await expect(service.listQueue(repositoryPath, 'next', 'generated')).resolves.toEqual([second]);
+    await expect(
+      service.listQueue(repositoryPath, 'next', 'generated').then(({ commits }) => commits),
+    ).resolves.toEqual([second]);
     const secondOutcome = await service.integrate(repositoryPath, 'next', second);
-    await expect(service.listQueue(repositoryPath, 'next', 'generated')).resolves.toEqual([]);
+    await expect(
+      service.listQueue(repositoryPath, 'next', 'generated').then(({ commits }) => commits),
+    ).resolves.toEqual([]);
 
     expect(firstOutcome.conflictingPaths).toEqual([]);
     expect(secondOutcome.conflictingPaths).toEqual([]);
@@ -170,7 +173,9 @@ describe('MergeChainService', () => {
     git(repositoryPath, ['merge', '--quiet', '--no-ff', '-m', 'merge side', 'side']);
     git(repositoryPath, ['checkout', '--quiet', 'main']);
 
-    await expect(service.listQueue(repositoryPath, 'next', 'generated')).resolves.toEqual([second]);
+    await expect(
+      service.listQueue(repositoryPath, 'next', 'generated').then(({ commits }) => commits),
+    ).resolves.toEqual([second]);
   });
 
   it('reports a conflicting file and leaves the integrated branch and the worktrees as they were', async () => {
@@ -186,10 +191,9 @@ describe('MergeChainService', () => {
     const outcome = await service.integrate(repositoryPath, 'next', conflicting);
 
     expect(outcome).toEqual({ commit: null, conflictingPaths: ['src/client.ts'] });
-    await expect(service.listQueue(repositoryPath, 'next', 'generated')).resolves.toEqual([
-      conflicting,
-      later,
-    ]);
+    await expect(
+      service.listQueue(repositoryPath, 'next', 'generated').then(({ commits }) => commits),
+    ).resolves.toEqual([conflicting, later]);
     expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(integratedTip);
     expect(countWorktrees()).toBe(1);
     expect(git(repositoryPath, ['status', '--porcelain'])).toBe('');
@@ -213,7 +217,9 @@ describe('MergeChainService', () => {
       git(repositoryPath, ['rev-parse', 'next~1^{tree}']),
     );
     expect(parseTrailers('next')).toContain(`Stainlex-Generated-Commit: ${generatedCommit}`);
-    await expect(service.listQueue(repositoryPath, 'next', 'generated')).resolves.toEqual([]);
+    await expect(
+      service.listQueue(repositoryPath, 'next', 'generated').then(({ commits }) => commits),
+    ).resolves.toEqual([]);
   });
 
   it('starts a new SDK with no trailer from the merge base, then from its own trailer (ON-37)', async () => {
@@ -222,14 +228,13 @@ describe('MergeChainService', () => {
     const first = commitOn('generated', [['src/client.ts', 'v2\n']], generatedMessage);
     const second = commitOn('generated', [['src/client.ts', 'v3\n']], generatedMessage);
 
-    await expect(service.listQueue(repositoryPath, 'new-next', 'generated')).resolves.toEqual([
-      first,
-      second,
-    ]);
+    await expect(
+      service.listQueue(repositoryPath, 'new-next', 'generated').then(({ commits }) => commits),
+    ).resolves.toEqual([first, second]);
     await service.integrate(repositoryPath, 'new-next', first);
-    await expect(service.listQueue(repositoryPath, 'new-next', 'generated')).resolves.toEqual([
-      second,
-    ]);
+    await expect(
+      service.listQueue(repositoryPath, 'new-next', 'generated').then(({ commits }) => commits),
+    ).resolves.toEqual([second]);
   });
 
   it('refuses a queue when the integrated branch has no trailer and shares no history (ON-37)', async () => {
