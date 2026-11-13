@@ -153,3 +153,20 @@ Rulings:
   that names the remedy.
 
 Cost if wrong: an extra refusal or an extra `--push` run, never lost custom code (P5).
+
+## ON-46 — deleting both review branches is the user's explicit way out, and stays documented
+
+Task 564's fourth fix round leaves the user one way out of two refusals: a human commit made after an unchecked
+resolution, and a missing baseline record. The way out is to delete both review branches, which accepts the
+resolution without the custom-code check. Ruling: keep it.
+- It is an explicit act by the user. The build never does it on its own, so it is not a silent loss of custom code,
+  which is what P5 forbids.
+- Every other remedy needs a rewind of a branch that may already be pushed.
+
+F37 documents the way out, and says the check is skipped for that one resolution.
+
+The rare double failure is accepted as a recorded limit. If the resume is interrupted, and the review then also moves
+to a new resolution that contains `next`, the first resolution's own changes are not compared against the earlier
+baseline.
+
+Cost if wrong: a user who deletes the branches skips one check on one resolution they chose to accept.
