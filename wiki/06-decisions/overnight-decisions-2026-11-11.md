@@ -179,3 +179,22 @@ store), the Python and Go skeleton e2e, and `check:toolchains`. Ruling: the Pyth
 beginning with their evidence tasks 400 and 440. Task 330 closes M4 when the user approves the CI run. If that run
 finds a Linux-only fault, it is fixed on `p2-integration` before any M5 lane merges further. Cost if wrong: rework of
 the M5 commits that the fault touches.
+
+## ON-48 — only a checked resolution is ever pushed, the newest tip of a review wins, and picks are matched by SHA
+
+Task 564's fourth re-review found three more defects. Two are critical: a paused `--push` run pushed `next` with an
+unchecked resolution, and an older local base won over a colleague's newer base on origin, which was then deleted.
+The third is that an amended pick kept its trailer and passed the human-commit guard. Rulings:
+- **Pushing.** A run pushes `next` only when every resolution in it has passed the invariant, either in this run or
+  according to the local checked record. A pause never pushes an unchecked resolution. With that guaranteed, ON-45's
+  recovery ("origin's `next` contains it, so it was checked") stays sound.
+- **Picking a tip.** Among tips of the same review (same opening merge), the newest wins only if the other tips are
+  its ancestors. If the tips have diverged, the build refuses with the existing mismatch exception, naming both.
+  Nothing is deleted on origin unless it is the exact tip the build read and used.
+- **Matching picks.** The human-commit guard compares commits by SHA against the picks the build itself recorded. It
+  no longer trusts a trailer, so an amended pick counts as a human commit and is refused rather than reset.
+- **Way out.** The ON-46 way-out text names `git fetch --prune origin`, and F37 cites ON-46.
+
+This is round 5, the circuit breaker. If the re-review still finds a load-bearing defect, the controller narrows the
+feature rather than patching again. Resuming a review after an interruption would then become a refusal that asks the
+user to re-run on a clean clone, until phase 3. Cost if wrong: one more round.
