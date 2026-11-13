@@ -39,9 +39,10 @@ import type { RequestLogComparisonService } from './request-log-comparison.servi
  *
  * @remarks
  * In order:
- * 1. A divergence is selected (M5 task 401): the first whose `target` is the run's and whose
- *    `editions` list the edition the fixture writes for that target, or, when the fixture writes
- *    none, list every registered edition of that target (the registry has no per-target default).
+ * 1. A divergence is selected (M5 task 401, ruling ON-53): the first whose `target` is the run's and
+ *    whose `editions` list the edition the fixture builds under for that target: the one it writes
+ *    at `targets.<target>.edition`, else that target's oldest registered edition, as F3 resolves a
+ *    missing edition. A target with no registered edition and none written selects no divergence.
  *    Its `routes`, `timeoutMs` and `expect` replace the scenario's routes, `scenarioTimeoutMs` and
  *    expectation, each only when it gives one (`expect` always does).
  * 2. Each file argument (`{ $file: … }` in a call's `args`) is written, as the byte cycle of its
@@ -171,21 +172,19 @@ export class ScenarioRunService {
    * @param loaded - the scenario, with the target editions its fixture writes.
    * @param target - the target being run.
    * @returns the first divergence naming the target whose `editions` list the edition the fixture
-   *   writes for it, or, when the fixture writes none, list every edition the registry has for it.
+   *   builds under: the one it writes for the target, else the target's oldest registered edition
+   *   (the registry lists each scope oldest first); `undefined` when there is neither.
    */
   private selectDivergence(loaded: ILoadedScenario, target: string): IDivergence | undefined {
-    const writtenEdition = loaded.fixtureEditions.find(
-      (fixtureEdition) => fixtureEdition.target === target,
-    )?.edition;
-    const registeredEditions = editionRegistry
-      .filter(({ scope }) => scope === target)
-      .map(({ edition }) => edition);
+    const buildEdition =
+      loaded.fixtureEditions.find((fixtureEdition) => fixtureEdition.target === target)?.edition ??
+      editionRegistry.find(({ scope }) => scope === target)?.edition;
+    if (buildEdition === undefined) {
+      return undefined;
+    }
     return loaded.scenario.divergences.find(
       ({ target: divergenceTarget, editions }) =>
-        divergenceTarget === target &&
-        (writtenEdition === undefined
-          ? registeredEditions.every((edition) => editions.includes(edition))
-          : editions.includes(writtenEdition)),
+        divergenceTarget === target && editions.includes(buildEdition),
     );
   }
 

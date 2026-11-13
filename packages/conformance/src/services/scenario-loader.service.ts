@@ -176,8 +176,8 @@ export class ScenarioLoaderService {
 
   /**
    * The target editions a fixture's `stainless.yml` writes, at `targets.<target>.edition`, in the
-   * file's order. A target with no `edition` string is left out: divergence selection then treats it
-   * as writing none, not as the oldest edition `EditionService` resolves it to.
+   * file's order. A target with no `edition` string is left out, and divergence selection then uses
+   * that target's oldest registered edition, as F3 resolves a missing one (ruling ON-53).
    */
   private readFixtureEditions(fixturesRoot: string, fixture: string): ITargetEdition[] {
     const configPath = join(fixturesRoot, fixture, fixtureConfigName);

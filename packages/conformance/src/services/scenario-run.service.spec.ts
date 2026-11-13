@@ -361,12 +361,12 @@ describe('ScenarioRunService', () => {
     ]);
   });
 
-  it('a divergence listing one of two typescript editions is not selected when the fixture writes none', async () => {
+  it('a divergence for the newer typescript edition is not selected when the fixture writes none', async () => {
     const loaded = loadedScenario({
       divergences: [
         {
           target: 'typescript',
-          editions: ['typescript.2025-10-08'],
+          editions: ['typescript.2025-10-10'],
           expect: { requests: [], outcomes: [{}] },
         },
       ],
@@ -451,26 +451,37 @@ describe('ScenarioRunService divergence selection (M5 task 401)', () => {
     expect(firstRequest(driverRun).timeoutMs).toBe(60_000);
   });
 
-  it('a divergence listing every go edition is selected when the fixture writes none', async () => {
-    const loaded = loadedScenario({ divergences: [goDivergence({ editions: everyGoEdition })] });
+  it('a fixture that writes no go edition builds under the oldest, go.2025-10-08, which selects it (ON-53)', async () => {
+    const oldestOnly = loadedScenario({ divergences: [goDivergence()] });
+    const everyEdition = loadedScenario({
+      divergences: [goDivergence({ editions: everyGoEdition })],
+    });
 
-    const result = await runScenario(divergentRun(), loaded, goContext);
+    const results = await Promise.all([
+      runScenario(divergentRun(), oldestOnly, goContext),
+      runScenario(divergentRun(), everyEdition, goContext),
+    ]);
 
-    expect(result.outcome).toBe(ScenarioOutcomeKind.divergence);
+    expect(results.map(({ outcome }) => outcome)).toEqual([
+      ScenarioOutcomeKind.divergence,
+      ScenarioOutcomeKind.divergence,
+    ]);
   });
 
-  it('a divergence is not selected for another edition, another target, or one of four go editions', async () => {
+  it('a divergence is not selected for another written edition, a newer edition than the oldest, or another target', async () => {
     const otherEdition = loadedScenario({ divergences: [goDivergence()] }, [
       { target: 'go', edition: 'go.2026-03-10' },
     ]);
-    const unwritten = loadedScenario({ divergences: [goDivergence()] });
+    const newerOnly = loadedScenario({
+      divergences: [goDivergence({ editions: ['go.2026-03-10'] })],
+    });
     const otherTarget = loadedScenario({
       divergences: [goDivergence({ editions: everyGoEdition })],
     });
 
     const results = await Promise.all([
       runScenario(fakeRun(), otherEdition, goContext),
-      runScenario(fakeRun(), unwritten, goContext),
+      runScenario(fakeRun(), newerOnly, goContext),
       runScenario(fakeRun(), otherTarget),
     ]);
 
@@ -479,6 +490,16 @@ describe('ScenarioRunService divergence selection (M5 task 401)', () => {
       ScenarioOutcomeKind.pass,
       ScenarioOutcomeKind.pass,
     ]);
+  });
+
+  it('a target with no registered edition and none written selects no divergence', async () => {
+    const loaded = loadedScenario({
+      divergences: [goDivergence({ target: 'fake', editions: [] })],
+    });
+
+    const result = await runScenario(fakeRun(), loaded, { ...context, target: 'fake' });
+
+    expect(result.outcome).toBe(ScenarioOutcomeKind.pass);
   });
 
   it('a selected divergence whose expectation is not met fails', async () => {

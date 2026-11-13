@@ -327,3 +327,23 @@ and decision 6. The Python and Go drivers need it.
 - **Isolation audit.** At load time, for a fixture with a `notWritten` entry for a target and build variant, every
   scenario on that fixture must carry an entry (of either kind) that holds there. Otherwise loading fails with
   `scenarioInvalid`, naming the fixture, the target and the first scenario without one.
+
+**Note, 2026-11-13 (M5 task 401 fix round, ruling ON-53).** The divergence-selection bullet above is corrected on
+two points.
+- **Which edition is used.** The update above says the edition registry has no per-target default. That is wrong.
+  [F3](f03-editions.md) resolves a target with no edition to that target's oldest registered edition. So a
+  divergence is selected when its `editions` list the edition the fixture builds under for the run's target:
+  - the fixture's `targets.<target>.edition`, when it writes one;
+  - otherwise the target's oldest registered edition.
+
+  The "every registered edition" rule is withdrawn. The top-level `edition:` still never cascades. A target with no
+  registered edition and none written selects no divergence.
+- **Entries that can never be selected are refused at load (P1).** The loader refuses three cases with
+  `scenarioInvalid`:
+  - two divergences for one target that share an edition;
+  - two target exceptions for one target that hold for one build variant (the same variant, or either one with
+    none);
+  - a divergence for a target that a variant-less `notApplicable` exception never runs.
+
+  A `notWritten` exception, or one for a single build variant, may sit beside a divergence, because the divergence
+  applies once the fixture builds.
