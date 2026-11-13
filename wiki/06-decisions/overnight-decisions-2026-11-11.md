@@ -272,3 +272,22 @@ controller adjudicates and closes the whole class of defect, not this one instan
 Merging the task needs only the controller's own check: every probe passes, including `probe5.mjs
 secondResolution`, plus the specs. There is no further review round. Cost if wrong: during a review, a teammate sees
 `next` on origin lag behind until the close.
+
+## ON-53 — two rulings from tasks 401 and 445
+
+**Which edition a scenario runs under.** Task 401's review found a contradiction. Its brief, and F20 line 321, say
+"the registry has no per-target default". F3 says a missing edition resolves to the oldest registered edition, and
+the registry's own doc comment agrees. F3 is the spec, so F3 wins. Divergence selection uses the edition the fixture
+actually builds under: its `targets.<t>.edition`, else the oldest registered edition of that target. The top-level
+`edition:` never cascades (F3). F20's wording is corrected with a dated note.
+
+**No provenance comments in shipped runtime files.** Task 445 found that the Go plan's global constraint says every
+runtime file opens with an evidence comment, while the TypeScript rulings say shipped runtime files carry no
+provenance. The rule is now the same for every target:
+- runtime files that ship into customer SDKs carry the Stainless banner only where the source has it, and no
+  stainlex provenance;
+- the evidence lives in each target's provenance manifest constant and in the wiki.
+
+The Go plan's constraint is corrected with a dated note.
+
+Cost if wrong: one divergence-selection rule to flip, and a comment convention.
