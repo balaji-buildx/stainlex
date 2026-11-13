@@ -366,3 +366,18 @@ clone never discards a successful replay. It is reported as a Warning that names
 F37's text says only what is now true.
 
 Cost if wrong: fewer replays. Custom code is never lost.
+
+## ON-58 — F46 acceptance 1 builds against pinned real specs, and later-phase keys are listed expectations
+
+Task 616 found that the real configs ship without their OpenAPI specs, so building them fails for a reason that has
+nothing to do with migration. One config also uses `openapi.code_samples`, which is F36, owned by phase 4. Rulings:
+- **Pinned specs.** For each all-documented real config, the spec is pinned read-only through `reference:fetch` (D97)
+  where a public spec source is recorded for it: the config's `.stats.yml` `openapi_spec_url`, or its README. The
+  acceptance builds against that pinned spec.
+- **No recorded source.** When a config has no recorded public spec, `index.json` marks it "spec unavailable" with the
+  reason, and the build check skips it by name. The source is never guessed.
+- **Later-phase keys.** A `Config/NotYetHonoured` Error for a key owned by a later phase (such as F36's
+  `openapi.code_samples`) is listed per config in `index.json` as an expected finding, with its owner. Any other
+  Error fails the test.
+
+Cost if wrong: one more pinned file per config.
