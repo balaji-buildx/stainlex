@@ -407,6 +407,9 @@ func (cfg *RequestConfig) send(handler middlewareNext) sendResult {
 	sendsRetryCount := cfg.Request.Header.Get(retryCountHeader) == "0"
 	var cancel context.CancelFunc
 	for retryCount := 0; ; retryCount++ {
+		// The previous attempt's response body is closed by now, so its
+		// timeout can end. A middleware or HTTPDoer that keeps that attempt's
+		// context would see it end here, not when its timer fires.
 		if cancel != nil {
 			cancel()
 			cancel = nil

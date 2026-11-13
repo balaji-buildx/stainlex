@@ -1,6 +1,6 @@
 /**
  * Test support of the target-go package (not shipped, not under `src/`): builds a fixture's SDK
- * model through the real pipeline. It lives outside `src/` because a target's source may import only
+ * model, and the client-core SDK context, through the real pipeline. It lives outside `src/` because a target's source may import only
  * the SDK model and the writer kit, and this needs the whole front of the pipeline.
  */
 import { join } from 'node:path';
@@ -10,6 +10,9 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
+
+import { createGoModule } from '../src/go.module.js';
+import type { IGoSdkContext } from '../src/interfaces/i-go-sdk-context.js';
 
 /**
  * Builds a fixture's SDK model through the real pipeline, so a target is tested against
@@ -60,4 +63,24 @@ export async function buildFixtureModel(
     },
     collector,
   );
+}
+
+/**
+ * Builds the SDK context the Go writer resolves for the `client-core` fixture, so a spec of a
+ * single Go service gets a whole, typed context from the real pipeline.
+ *
+ * @param repositoryRoot - the repository's root directory.
+ * @returns the fixture's Go SDK context.
+ */
+export async function buildClientCoreSdkContext(repositoryRoot: string): Promise<IGoSdkContext> {
+  const { yamlSourceService } = createSourcePositionsModule();
+  const { modelNamingService } = createSdkModelModule(
+    createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null)),
+    createConfigModule(yamlSourceService),
+  );
+  const model = await buildFixtureModel(
+    join(repositoryRoot, 'packages/conformance/fixtures/client-core'),
+    ['go'],
+  );
+  return createGoModule(modelNamingService).goWriter.buildSdkContext(model, '0.0.0-test');
 }

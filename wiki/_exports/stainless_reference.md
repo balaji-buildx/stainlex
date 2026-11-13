@@ -2103,6 +2103,10 @@ common runtime reproduces: retries at H :246-271, :273-326 and :363-378 (O :250-
 `"window"` OS comparison at H :41 and O :42. The surface lines are each surface's own. stainlex writes the common files
 to H's v2 shape until the v1 runtime (task 453) adds the v1 lines.
 
+Part 2 left the debug log's header redaction in `option/middleware.go` UNCONFIRMED, because H has it and A does not.
+O has it too (`O option/middleware.go:11-79@f279718`, identical to `H :11-79@8dd4897`), so it is H and O's shared
+vintage, admitted under clause (a), and A's lack of it is the older vintage. Nothing in the file is H's alone.
+
 ### Related
 
 - [Go output observed (v1)](go-output-observed-v1.md) and [part 2](go-output-observed-v1-2.md).

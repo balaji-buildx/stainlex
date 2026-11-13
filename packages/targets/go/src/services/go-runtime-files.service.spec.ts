@@ -1,23 +1,18 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-import type { ISdkModel } from '@stainlex/sdk-model';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { buildClientCoreSdkContext } from '../../test/fixture-model.js';
 
 import { RuntimeFileInTwoLayersException } from '../exceptions/runtime-file-in-two-layers.exception.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import { GoRuntimeFilesService } from './go-runtime-files.service.js';
 import { GoSourceService } from './go-source.service.js';
 
-/** The SDK the files are filled for: only the fields `listFiles` reads. */
-const context: IGoSdkContext = {
-  model: { client: { className: 'Acme' } } as ISdkModel,
-  modulePath: 'example.invalid/acme-go',
-  packageName: 'acme',
-  goVersion: '1.22',
-  header: '// header\n\n',
-};
+const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 
 /**
  * Writes files under a directory.
@@ -34,6 +29,11 @@ function writeFiles(root: string, files: Record<string, string>): void {
 
 describe('GoRuntimeFilesService (M5 task 445)', () => {
   let root: string;
+  let context: IGoSdkContext;
+
+  beforeAll(async () => {
+    context = await buildClientCoreSdkContext(repositoryRoot);
+  });
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'stainlex-go-runtime-'));
@@ -52,8 +52,8 @@ describe('GoRuntimeFilesService (M5 task 445)', () => {
     const service = new GoRuntimeFilesService(new GoSourceService(), root);
 
     expect(service.listFiles(context, new Map())).toEqual([
-      { path: 'default_http_client.go', content: 'package acme\n' },
-      { path: 'field.go', content: 'package acme\n' },
+      { path: 'default_http_client.go', content: `package ${context.packageName}\n` },
+      { path: 'field.go', content: `package ${context.packageName}\n` },
       { path: 'option/middleware.go', content: 'package option\n' },
     ]);
   });

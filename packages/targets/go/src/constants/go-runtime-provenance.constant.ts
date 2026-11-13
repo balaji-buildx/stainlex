@@ -45,7 +45,7 @@ const commonEntries: readonly IRuntimeProvenanceEntry[] = [
   },
   {
     path: 'internal/requestconfig/requestconfig.go',
-    citation: `H internal/requestconfig/requestconfig.go:1-642${hypeman} (retries :246-271, :273-326, :363-378; "window" :41); O internal/requestconfig/requestconfig.go:1-646${oneBusAway} (:250-275, :277-330, :367-382; :42); A internal/requestconfig/requestconfig.go:118-122${anthropic}`,
+    citation: `H internal/requestconfig/requestconfig.go:1-642${hypeman} (retries :246-271, :273-326, :363-378, "window" :41); O internal/requestconfig/requestconfig.go:1-646${oneBusAway} (:250-275, :277-330, :367-382, :42); A internal/requestconfig/requestconfig.go:118-122${anthropic}`,
     clause: RuntimeAdmissionClause.a,
   },
   {
@@ -60,7 +60,7 @@ const commonEntries: readonly IRuntimeProvenanceEntry[] = [
   },
   {
     path: 'option/middleware.go',
-    citation: `H option/middleware.go:1-80${hypeman}; O option/middleware.go:1-80${oneBusAway}`,
+    citation: `H option/middleware.go:1-80${hypeman}; O option/middleware.go:1-80${oneBusAway} (the header redaction is H and O, A's older vintage lacks it)`,
     clause: RuntimeAdmissionClause.a,
   },
   {
@@ -144,7 +144,8 @@ const v2Entries: readonly IRuntimeProvenanceEntry[] = [
   })),
   {
     path: 'internal/encoding/json/LICENSE',
-    citation: 'Go 1.27.3 LICENSE, the fork being Go source (M5 design decision 11)',
+    citation:
+      'Go 1.27.3 LICENSE, copied from the local install, while the fork is Go 1.24.0 source (task 447, M5 design decision 11)',
     clause: RuntimeAdmissionClause.contract,
   },
 ];

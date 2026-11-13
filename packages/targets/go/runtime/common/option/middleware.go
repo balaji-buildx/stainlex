@@ -22,59 +22,60 @@ func WithDebugLog(logger *log.Logger) RequestOption {
 		if logger == nil {
 			logger = log.Default()
 		}
-		if dump, err := dumpRedactedRequest(req); err == nil {
-			logger.Printf("Request Content:\n%s\n", dump)
-		}
-
+		logRequest(logger, req)
 		res, err := next(req)
-		if err != nil {
-			return res, err
-		}
-		if dump, err := dumpRedactedResponse(res); err == nil {
-			logger.Printf("Response Content:\n%s\n", dump)
+		if err == nil {
+			logResponse(logger, res)
 		}
 		return res, err
 	})
 }
 
-// dumpRedactedRequest dumps a request with its sensitive headers hidden. The
-// request's own headers are put back by a deferred call, so even a panic while
-// dumping leaves the request that is sent unchanged.
-func dumpRedactedRequest(req *http.Request) ([]byte, error) {
-	headers := req.Header
-	req.Header = redactDebugHeaders(headers)
-	defer func() { req.Header = headers }()
-	return httputil.DumpRequest(req, true)
+// logRequest logs a request through a shallow copy whose headers are masked.
+// Dumping reads the body and leaves a fresh reader in its place, which is
+// handed back to the request so it is still sent in full. The request's own
+// headers are never touched.
+func logRequest(logger *log.Logger, req *http.Request) {
+	masked := *req
+	masked.Header = maskSensitiveHeaders(req.Header)
+	dump, err := httputil.DumpRequest(&masked, true)
+	req.Body = masked.Body
+	if err == nil {
+		logger.Printf("Request Content:\n%s\n", dump)
+	}
 }
 
-// dumpRedactedResponse dumps a response with its sensitive headers hidden.
-func dumpRedactedResponse(res *http.Response) ([]byte, error) {
-	headers := res.Header
-	res.Header = redactDebugHeaders(headers)
-	defer func() { res.Header = headers }()
-	return httputil.DumpResponse(res, true)
+// logResponse logs a response the same way, handing the refreshed body back
+// so the caller can still read it.
+func logResponse(logger *log.Logger, res *http.Response) {
+	masked := *res
+	masked.Header = maskSensitiveHeaders(res.Header)
+	dump, err := httputil.DumpResponse(&masked, true)
+	res.Body = masked.Body
+	if err == nil {
+		logger.Printf("Response Content:\n%s\n", dump)
+	}
 }
 
-// redactDebugHeaders returns the headers with each value of a sensitive
-// header replaced by "***". Headers with none of them are returned unchanged,
-// and otherwise a copy is changed, never the original.
-func redactDebugHeaders(headers http.Header) http.Header {
-	var redacted http.Header
+// maskSensitiveHeaders builds a new header map from the given one in which
+// each value of a sensitive header reads "***", one per original value. Keys
+// are matched as stored, in their canonical form.
+func maskSensitiveHeaders(headers http.Header) http.Header {
+	sensitive := make(map[string]bool, len(sensitiveLogHeaders))
 	for _, name := range sensitiveLogHeaders {
-		count := len(headers.Values(name))
-		if count == 0 {
+		sensitive[http.CanonicalHeaderKey(name)] = true
+	}
+	masked := make(http.Header, len(headers))
+	for key, values := range headers {
+		if !sensitive[key] {
+			masked[key] = values
 			continue
 		}
-		if redacted == nil {
-			redacted = headers.Clone()
+		stars := make([]string, len(values))
+		for i := range stars {
+			stars[i] = "***"
 		}
-		redacted.Del(name)
-		for i := 0; i < count; i++ {
-			redacted.Add(name, "***")
-		}
+		masked[key] = stars
 	}
-	if redacted == nil {
-		return headers
-	}
-	return redacted
+	return masked
 }

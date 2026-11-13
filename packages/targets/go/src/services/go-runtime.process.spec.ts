@@ -108,7 +108,7 @@ describe('the Go common runtime, compiled and tested offline (M5 task 445)', () 
   });
 
   it(
-    'passes its Go unit tests: retry delays, retry statuses, attempts and headers',
+    'passes its Go unit tests: retry delays, retry statuses, attempts, headers and debug-log redaction',
     {
       timeout: goColdBuildTimeoutMs,
     },
@@ -118,11 +118,13 @@ describe('the Go common runtime, compiled and tested offline (M5 task 445)', () 
         '-count=1',
         '-v',
         './internal/requestconfig/',
+        './option/',
       ]);
 
       expect(output).toContain('--- PASS: TestRetryDelayUsesRetryAfterSecondsWithNoUpperBound');
       expect(output).toContain('--- PASS: TestRetryDelayFloorsANegativeRetryAfterAtZero');
       expect(output).toContain('--- PASS: TestExecuteMakesThreeAttemptsOnTwoRetries');
+      expect(output).toContain('--- PASS: TestLogRequestHidesSensitiveHeadersAndKeepsTheRequest');
       expect(output).not.toContain('--- FAIL');
     },
   );

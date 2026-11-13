@@ -2,6 +2,7 @@ package requestconfig
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"runtime"
@@ -128,5 +129,35 @@ func TestShouldRetryRefusesABodyThatCannotBeReadAgain(t *testing.T) {
 	request.GetBody = nil
 	if shouldRetry(request, nil) {
 		t.Fatal("shouldRetry with a body that cannot be read again = true, want false")
+	}
+}
+
+func TestRetryDelayReadsRetryAfterAsAnHTTPDate(t *testing.T) {
+	date := time.Now().Add(30 * time.Second).UTC().Format(time.RFC1123)
+	res := &http.Response{Header: http.Header{"Retry-After": []string{date}}}
+	if delay := retryDelay(res, 0); delay <= 28*time.Second || delay > 30*time.Second {
+		t.Fatalf("retryDelay = %s, want about 30s", delay)
+	}
+}
+
+func TestExecuteSendsABodyThatCannotBeReadAgainOnce(t *testing.T) {
+	attempts := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		attempts++
+		w.Header().Set("Retry-After-Ms", "0")
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+
+	body := struct{ io.Reader }{strings.NewReader("{}")}
+	cfg, err := NewRequestConfig(context.Background(), http.MethodPost, "once", body, nil, WithDefaultBaseURL(server.URL+"/"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.Execute(); err == nil {
+		t.Fatal("Execute = nil, want the 503 as an error")
+	}
+	if attempts != 1 {
+		t.Fatalf("attempts = %d, want 1", attempts)
 	}
 }
