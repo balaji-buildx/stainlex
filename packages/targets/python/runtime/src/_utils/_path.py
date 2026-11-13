@@ -67,21 +67,15 @@ def _interpolate(
 
 
 def path_template(template: str, /, **kwargs: Any) -> str:
-    """Interpolate {name} placeholders in `template` from keyword arguments.
+    """Fill the `{name}` placeholders of a URL template from the keyword arguments.
 
-    Args:
-        template: The template string containing {name} placeholders.
-        **kwargs: Keyword arguments to interpolate into the template.
-
-    Returns:
-        The template with placeholders interpolated and percent-encoded.
-
-        Each value is encoded for the part of the URI it lands in: the path, where `/` is
-        encoded; the query after `?`, where `&` and `=` are encoded; or the fragment after `#`.
+    Each value is percent-encoded for the part of the URI it lands in: in the path a `/` is encoded,
+    in the query after `?` an `&` or `=` is, and the fragment after `#` keeps both. `None` is written
+    `null` and a boolean `true` or `false`.
 
     Raises:
-        KeyError: If a placeholder is not found in `kwargs`.
-        ValueError: If resulting path contains /./ or /../ segments (including percent-encoded dot-segments).
+        KeyError: A placeholder has no keyword argument.
+        ValueError: The filled-in path has a `.` or `..` segment, plain or percent-encoded.
     """
     path_part, has_fragment, fragment_part = template.partition("#")
     path_part, has_query, query_part = path_part.partition("?")

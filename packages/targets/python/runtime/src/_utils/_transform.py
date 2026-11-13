@@ -40,14 +40,15 @@ _Shape = Literal["typeddict", "dict", "list", "union", "model", "leaf"]
 
 
 class PropertyInfo:
-    """Metadata class to be used in Annotated types to provide information about a given type.
+    """How a field goes out on the wire, attached to its type with `Annotated`.
 
-    For example:
+    `alias` is the field's wire name, `format` (with `format_template` for `custom`) how its value is
+    written, and `discriminator` the field that tells a union's members apart:
 
     class MyParams(TypedDict):
         account_holder_name: Annotated[str, PropertyInfo(alias='accountHolderName')]
 
-    This means that {'account_holder_name': 'Robert'} will be transformed to {'accountHolderName': 'Robert'} before being sent to the API.
+    Here `{'account_holder_name': 'Robert'}` is sent as `{'accountHolderName': 'Robert'}`.
     """
 
     alias: str | None

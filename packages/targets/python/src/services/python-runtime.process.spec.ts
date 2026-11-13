@@ -151,4 +151,28 @@ describe('the Python runtime, tested offline with pytest (M5 task 405)', () => {
       expect(report).not.toMatch(/FAILED|ERROR/);
     },
   );
+
+  it.each([2, 1] as const)(
+    'imports each runtime module first under Pydantic v%i, as a caller may: `_files` and `_utils` import each other',
+    (pydanticMajor) => {
+      const modules = ['_files', '_qs', '_utils', '_utils._transform', '_compat', '_types'];
+      const importEach = modules
+        .map(
+          (module) =>
+            `subprocess.run([sys.executable, '-I', '-c', 'import sys; sys.path.insert(0, "src"); import ${skeletonPackageName}.${module}'], check=True)`,
+        )
+        .join('; ');
+
+      expect(() =>
+        execFileSync(
+          pythons.get(pydanticMajor) ?? '',
+          ['-I', '-c', `import subprocess, sys; ${importEach}`],
+          {
+            cwd: sdkDirectory,
+            stdio: 'pipe',
+          },
+        ),
+      ).not.toThrow();
+    },
+  );
 });

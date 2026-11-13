@@ -3752,7 +3752,7 @@ removed and added.
 The log variable is `<prefix>_LOG` in all three (`O _utils/_logs.py:17@b90fe1f`), so it follows the environment
 variable prefix.
 
-Three behaviours were found that a reader would not expect. Each is the same in A, I and O, and each is kept:
+Three behaviours were found that a reader would not expect. Each is the same in A, I and O. The first two are kept, and the third changes nothing a caller sees:
 - `_transform_file` passes a tuple on unread. `is_file_content` counts a tuple as file content
   (`O _files.py:29-32,66-71@b90fe1f`), so the tuple branch after it never runs.
 - `removesuffix(s, "")` returns `""` (`O _utils/_utils.py:368-375@b90fe1f`).

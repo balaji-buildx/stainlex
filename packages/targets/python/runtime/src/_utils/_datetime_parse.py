@@ -74,13 +74,10 @@ def _as_text(value: Union[str, bytes]) -> str:
 
 def parse_datetime(value: Union[datetime, StrBytesIntFloat]) -> datetime:
     """
-    Parse a datetime/int/float/string and return a datetime.datetime.
+    A `datetime` from a datetime, a Unix timestamp (a number, or text that reads as one), or ISO 8601
+    text, whose offset, when it has one, becomes a fixed-offset timezone.
 
-    A number, or text that reads as one, is a Unix timestamp. Text is otherwise an ISO 8601 date and
-    time; an offset in it gives a timezone with that fixed offset from UTC.
-
-    Raise ValueError if the input is well formatted but not a valid datetime.
-    Raise ValueError if the input isn't well formatted.
+    `ValueError` when the text is not in that form, or names no real moment.
     """
     if isinstance(value, datetime):
         return value
@@ -106,12 +103,9 @@ def parse_datetime(value: Union[datetime, StrBytesIntFloat]) -> datetime:
 
 def parse_date(value: Union[date, StrBytesIntFloat]) -> date:
     """
-    Parse a date/int/float/string and return a datetime.date.
+    A `date` from a date, a datetime (its date part), a Unix timestamp, or `YYYY-MM-DD` text.
 
-    A datetime gives its date; a number, or text that reads as one, is a Unix timestamp.
-
-    Raise ValueError if the input is well formatted but not a valid date.
-    Raise ValueError if the input isn't well formatted.
+    `ValueError` when the text is not in that form, or names no real day.
     """
     if isinstance(value, datetime):
         return value.date()

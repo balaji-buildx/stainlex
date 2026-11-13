@@ -110,7 +110,7 @@ export class PackageFileService {
     return { path: 'pyproject.toml', content: `${lines.join('\n')}\n` };
   }
 
-  /** The package root: the client, its alias, the version, the errors and the sentinels. */
+  /** The package root: the client, its alias, the version, the errors, `file_from_path` and the sentinels. */
   private renderPackageInit(model: ISdkModel): string {
     const { className } = model.client;
     const names = [
@@ -120,6 +120,7 @@ export class PackageFileService {
       '__version__',
       `${className}Error`,
       ...exportedErrorNames,
+      'file_from_path',
       'BaseModel',
       'NOT_GIVEN',
       'NotGiven',
@@ -128,6 +129,9 @@ export class PackageFileService {
       'omit',
     ];
     return [
+      // `_utils` is imported before anything that imports `_files`, which imports it back
+      // (`O __init__.py:7@b90fe1f`).
+      'from ._utils import file_from_path as file_from_path',
       `from ._client import ${className} as ${className}, Client as Client`,
       'from ._models import BaseModel as BaseModel',
       'from ._types import NOT_GIVEN as NOT_GIVEN, NotGiven as NotGiven, not_given as not_given, Omit as Omit, omit as omit',

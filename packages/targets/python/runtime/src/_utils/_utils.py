@@ -50,11 +50,11 @@ def extract_files(
     A path lists dict keys, with `<array>` stepping into every entry of a list, for example
     `['foo', 'files', '<array>', 'data']`. A path that leads nowhere yields nothing.
 
-    ``array_format`` controls how ``<array>`` segments contribute to the emitted
-    field name. Supported values: ``"brackets"`` (``foo[]``), ``"repeat"`` and
-    ``"comma"`` (``foo``), ``"indices"`` (``foo[0]``, ``foo[1]``).
+    Each `<array>` step adds to the field name what ``array_format`` says: ``foo[]`` for
+    ``"brackets"``, ``foo[0]`` and ``foo[1]`` for ``"indices"``, and plain ``foo`` for ``"repeat"``
+    and ``"comma"``.
 
-    Note: this mutates the given dictionary.
+    The files are removed from `query`, which is changed in place.
     """
     return flatten(_extract_items(query, path, 0, None, array_format) for path in paths)
 
@@ -182,7 +182,7 @@ def human_join(seq: Sequence[str], *, delim: str = ", ", final: str = "or") -> s
 
 
 def quote(string: str) -> str:
-    """Add single quotation marks around the given string. Does *not* do any escaping."""
+    """The string between single quotes, with nothing inside it escaped."""
     return f"'{string}'"
 
 
@@ -253,7 +253,7 @@ def strip_not_given(obj: object) -> object: ...
 
 
 def strip_not_given(obj: object | None) -> object:
-    """Remove all top-level keys where their values are instances of `NotGiven`"""
+    """A copy of the mapping without its `NotGiven` values; one level deep, anything else as it is."""
     if not is_mapping(obj):
         return obj
     return {key: value for key, value in obj.items() if not isinstance(value, NotGiven)}
@@ -332,8 +332,8 @@ def lru_cache(*, maxsize: int | None = 128) -> Callable[[CallableT], CallableT]:
 
 
 def json_safe(data: object) -> object:
-    """Translates a mapping / sequence recursively in the same fashion
-    as `pydantic` v2's `model_dump(mode="json")`.
+    """The data with every nested mapping, list and date made JSON-ready, as Pydantic v2's
+    `model_dump(mode="json")` does for a model.
     """
     if is_mapping(data):
         return {json_safe(key): json_safe(value) for key, value in data.items()}
