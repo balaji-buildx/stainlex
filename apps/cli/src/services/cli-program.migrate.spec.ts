@@ -20,7 +20,7 @@ const fixtureDirectory = fileURLToPath(
 );
 
 /** A documented key whose feature has not shipped and which would change the output: an Error. */
-const unshippedKey = 'codeflow: { publish_packages: true }\n';
+const unshippedKey = "openapi: { code_samples: 'mintlify' }\n";
 
 /** Accepts that Error, with a reason, as the config's `diagnostics.ignored` does. */
 const ignoreUnshippedKey = `diagnostics:
@@ -104,15 +104,15 @@ describe('stainlex migrate', () => {
       specPaths: ['openapi.yml'],
       discoveryRule: "the workspace file's stainless_config",
     });
-    expect(report.keys.find(({ key }) => key === 'codeflow.publish_packages')).toEqual({
-      key: 'codeflow.publish_packages',
+    expect(report.keys.find(({ key }) => key === 'openapi.code_samples')).toEqual({
+      key: 'openapi.code_samples',
       status: 'notYetHonoured',
-      owner: 'F39',
+      owner: 'F36',
       diagnosticCode: 'Config/NotYetHonoured',
       replacement: null,
     });
     expect(report.findings).toEqual([
-      expect.objectContaining({ code: 'Config/NotYetHonoured', key: 'codeflow.publish_packages' }),
+      expect.objectContaining({ code: 'Config/NotYetHonoured', key: 'openapi.code_samples' }),
     ]);
   });
 
