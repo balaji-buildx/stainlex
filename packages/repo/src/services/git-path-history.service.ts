@@ -143,7 +143,7 @@ export class GitPathHistoryService {
    * @remarks
    * Not the shared `findCommit`: this lookup is pinned like every other read here, so a plain
    * directory inside another repository is refused before anything is read from that repository.
-   * `rev-parse --verify --quiet` exits `1`, printing nothing, for a missing revision.
+   * A missing revision is told from a failure by `GitCommandService.isRevisionMissing`.
    */
   private async resolveCommit(repositoryPath: string, revision: string): Promise<string> {
     const gitArguments = [
@@ -158,7 +158,7 @@ export class GitPathHistoryService {
       gitArguments,
       this.pinRead(repositoryPath),
     );
-    if (outcome.exitCode === 1 && outcome.stderr.trim() === '' && outcome.spawnError === null) {
+    if (this.commands.isRevisionMissing(outcome)) {
       throw new RevisionNotFoundException(repositoryPath, revision);
     }
     this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);

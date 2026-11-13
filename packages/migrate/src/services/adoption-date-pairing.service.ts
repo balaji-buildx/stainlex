@@ -8,6 +8,7 @@ import { shortHashLength } from '../constants/adoption-layout.constant.js';
 import { AdoptionRungOutcome } from '../enums/adoption-rung-outcome.enum.js';
 import type { IAdoptionDatePairingParts } from '../interfaces/i-adoption-date-pairing-parts.js';
 import type { IAdoptionInputPinningRequest } from '../interfaces/i-adoption-input-pinning-request.js';
+import type { IBlobPairing } from '../interfaces/i-blob-pairing.js';
 import type { IConfigWorkspacePaths } from '../interfaces/i-config-workspace-paths.js';
 import type { IGeneratedTipWindow } from '../interfaces/i-generated-tip-window.js';
 import type { IRungResult } from '../interfaces/i-rung-result.js';
@@ -25,7 +26,9 @@ import type { IRungResult } from '../interfaces/i-rung-result.js';
  *   since rung 3 can only count the candidate.
  * - UNCONFIRMED, stainlex's own choices: the workspace file is read at the config repository's
  *   `HEAD`; G0's first parent is the generated commit before it, and a root G0 has no lower bound;
- *   the window is on committer time, inclusive at G0.
+ *   the window is on committer time, inclusive at G0; the rung runs for any hash-less layout given
+ *   `--config-repo`, not only the stlc variant the design names, since a date pairing never pins
+ *   and a plain repo's config repository dates its inputs the same way.
  * - Both repositories are read only, through `GitRepositoryService`; nothing is fetched.
  */
 export class AdoptionDatePairingService {
@@ -148,7 +151,7 @@ export class AdoptionDatePairingService {
       return `commit ${name} is the one change before G0, but rung 3 cannot pass without --spec and --config`;
     }
     const { pathHistory } = this.parts.gitRepositoryService;
-    const pairs = [
+    const pairs: readonly IBlobPairing[] = [
       { path: paths.configPath, blobId: candidate.configBlobId, flag: '--config' },
       ...(paths.specPath === null || candidate.specBlobId === null
         ? []

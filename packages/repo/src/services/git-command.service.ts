@@ -218,8 +218,11 @@ export class GitCommandService {
    *
    * @param outcome - how the command ended.
    * @returns whether it ran and exited `1` with nothing on stderr.
+   * @remarks
+   * Public so a lookup that runs `rev-parse` in its own environment (`GitPathHistoryService`, which
+   * pins discovery) reads the outcome by the same rule as {@link findCommit}.
    */
-  private isRevisionMissing(outcome: IChildProcessOutcome): boolean {
+  isRevisionMissing(outcome: IChildProcessOutcome): boolean {
     return (
       outcome.spawnError === null &&
       !outcome.timedOut &&

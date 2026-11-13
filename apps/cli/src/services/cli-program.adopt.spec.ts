@@ -136,6 +136,7 @@ describe('stainlex adopt', () => {
   it('resolves a relative repo against where stainlex was run', async () => {
     const run = await runCli(['adopt', 'stlc.git', ...frozen]);
 
+    expect(run.exitCode).toBe(ExitCode.failed);
     expect(run.stdout).toContain('Layout: stlc (integrated branch next).');
   });
 

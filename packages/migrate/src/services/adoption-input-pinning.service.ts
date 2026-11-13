@@ -11,6 +11,7 @@ import type { IAdoptionInputPinning } from '../interfaces/i-adoption-input-pinni
 import type { IAdoptionInputPinningParts } from '../interfaces/i-adoption-input-pinning-parts.js';
 import type { IAdoptionInputPinningRequest } from '../interfaces/i-adoption-input-pinning-request.js';
 import type { IAdoptionStatsFile } from '../interfaces/i-adoption-stats-file.js';
+import type { IHashComparison } from '../interfaces/i-hash-comparison.js';
 import type { IRungResult } from '../interfaces/i-rung-result.js';
 
 /**
@@ -65,14 +66,11 @@ export class AdoptionInputPinningService {
       ),
       this.checkTransformedSpec(candidate),
     ];
-    const isCountChecked =
-      countRung.outcome === AdoptionRungOutcome.passed ||
-      (stats?.configuredEndpoints ?? null) === null;
     const isPinned =
       rungs[1]?.outcome === AdoptionRungOutcome.pinned &&
-      isCountChecked &&
+      countRung.outcome === AdoptionRungOutcome.passed &&
       rungs.every(({ outcome }) => outcome !== AdoptionRungOutcome.failed);
-    this.raiseFindings(request.collector, rungs, isPinned, candidate);
+    this.raiseFindings(request, rungs, isPinned);
     return { rungs, isPinned };
   }
 
@@ -110,7 +108,7 @@ export class AdoptionInputPinningService {
     if (candidate === null) {
       return this.skip(2, 'no candidate to hash');
     }
-    const comparisons = [
+    const allComparisons: readonly IHashComparison[] = [
       { key: 'config_hash', expected: stats.configHash, actual: candidate.configMd5, of: 'config' },
       {
         key: 'openapi_spec_hash',
@@ -118,7 +116,8 @@ export class AdoptionInputPinningService {
         actual: candidate.specMd5,
         of: 'spec',
       },
-    ].filter(({ expected }) => expected !== null);
+    ];
+    const comparisons = allComparisons.filter(({ expected }) => expected !== null);
     const mismatches = comparisons
       .filter(({ expected, actual }) => expected !== actual)
       .map(
@@ -227,11 +226,11 @@ export class AdoptionInputPinningService {
    * @param candidate - the candidate, or `null`.
    */
   private raiseFindings(
-    collector: DiagnosticCollector,
+    request: IAdoptionInputPinningRequest,
     rungs: readonly IRungResult[],
     isPinned: boolean,
-    candidate: IAdoptionInputCandidate | null,
   ): void {
+    const { collector } = request;
     const mismatches = rungs.filter(
       ({ rung, outcome }) => outcome === AdoptionRungOutcome.failed && rung !== 4,
     );
@@ -241,33 +240,60 @@ export class AdoptionInputPinningService {
     if (isPinned || mismatches.length > 0) {
       return;
     }
-    this.raise(collector, 'Adoption/InputsUnpinned', this.describeUnpinned(rungs[3], candidate));
+    this.raise(
+      collector,
+      'Adoption/InputsUnpinned',
+      this.describeUnpinned(request.layout.stats, rungs[3], request.candidate),
+    );
   }
 
   /**
-   * Words why the inputs are not pinned.
+   * Words why the inputs are not pinned: first what kept a rung from running, then what evidence
+   * fell short of a pin.
    *
+   * @param stats - G0's `.stats.yml`, or `null`.
    * @param pairing - rung 4's trace line.
    * @param candidate - the candidate, or `null`.
    * @returns the message.
    */
   private describeUnpinned(
+    stats: IAdoptionStatsFile | null,
     pairing: IRungResult | undefined,
     candidate: IAdoptionInputCandidate | null,
   ): string {
     if (candidate === null) {
       return 'No spec and config are pinned for G0: give --spec and --config from the export.';
     }
+    const configuredEndpoints = stats?.configuredEndpoints ?? null;
+    if (stats === null || configuredEndpoints === null) {
+      return "G0's .stats.yml has no usable configured_endpoints (the key is missing or not a whole number), so rung 3, which every pin needs, cannot run.";
+    }
     if (candidate.configuredEndpointCount === null) {
       return "The candidate's SDK model was not built, so rung 3 cannot check configured_endpoints, which every pin needs: fix --config until it loads.";
     }
+    return `${this.describeShortfall(stats, pairing)} ${reasonedConfirmation}`;
+  }
+
+  /**
+   * Words why the evidence of a candidate whose rung 3 passed falls short of a pin.
+   *
+   * @param stats - G0's `.stats.yml`.
+   * @param pairing - rung 4's trace line.
+   * @returns one sentence.
+   */
+  private describeShortfall(stats: IAdoptionStatsFile, pairing: IRungResult | undefined): string {
     if (pairing?.outcome === AdoptionRungOutcome.datePaired) {
-      return `The inputs are date-paired only: ${pairing.detail}. ${reasonedConfirmation}`;
+      return `The inputs are date-paired only: ${pairing.detail}.`;
     }
     if (pairing?.outcome === AdoptionRungOutcome.failed) {
-      return `Rung 4 did not pair the inputs: ${pairing.detail}. ${reasonedConfirmation}`;
+      return `Rung 4 did not pair the inputs: ${pairing.detail}.`;
     }
-    return `Only the endpoint count supports --spec and --config, because G0's .stats.yml has no hashes. ${reasonedConfirmation}`;
+    const hashCount = [stats.configHash, stats.openapiSpecHash].filter(
+      (hash) => hash !== null,
+    ).length;
+    return hashCount === 1
+      ? "G0's .stats.yml has only one of config_hash and openapi_spec_hash, so rung 2 cannot pin."
+      : "Only the endpoint count supports --spec and --config, because G0's .stats.yml has no hashes.";
   }
 
   /** A skipped rung's trace line. */

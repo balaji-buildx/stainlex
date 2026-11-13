@@ -283,6 +283,42 @@ describe('AdoptionInputPinningService', () => {
     expect(run.diagnostics[0]?.message).toContain('SDK model was not built');
   });
 
+  it.each([
+    ['missing', ''],
+    ['malformed', 'configured_endpoints: abc\n'],
+  ])(
+    'does not pin matching hashes when configured_endpoints is %s',
+    async (label: string, countLine: string) => {
+      const stats = isaacusStats.replace(/^configured_endpoints: .*\n/m, countLine);
+      const run = await pin({
+        repositoryPath: buildRepository(`isaacus-count-${label}`, stats, 'hashesPresent'),
+        candidate: measure(isaacusConfig, isaacusSpec, 5),
+        configRepositoryPath: null,
+      });
+
+      expect(stats).not.toContain('configured_endpoints: 5');
+      expect(outcomeOf(run, 2)).toBe(AdoptionRungOutcome.pinned);
+      expect(outcomeOf(run, 3)).toBe(AdoptionRungOutcome.skipped);
+      expect(run.pinning.isPinned).toBe(false);
+      expect(codesOf(run)).toEqual(['Adoption/InputsUnpinned']);
+      expect(run.diagnostics[0]?.message).toContain('no usable configured_endpoints');
+    },
+  );
+
+  it('says only one hash is present when rung 2 matches it but cannot pin', async () => {
+    const stats = isaacusStats.replace(/^openapi_spec_hash: .*\n/m, '');
+    const run = await pin({
+      repositoryPath: buildRepository('isaacus-one-hash', stats, 'hashesPresent'),
+      candidate: measure(isaacusConfig, isaacusSpec, 5),
+      configRepositoryPath: null,
+    });
+
+    expect(outcomeOf(run, 2)).toBe(AdoptionRungOutcome.passed);
+    expect(run.pinning.isPinned).toBe(false);
+    expect(codesOf(run)).toEqual(['Adoption/InputsUnpinned']);
+    expect(run.diagnostics[0]?.message).toContain('only one of config_hash and openapi_spec_hash');
+  });
+
   it('raises InputsUnpinned with no candidate, and InputHashMismatch for a wrong count', async () => {
     const empty = await pin({
       repositoryPath: isaacusRepository,
