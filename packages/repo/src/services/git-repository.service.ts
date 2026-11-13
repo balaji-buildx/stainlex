@@ -226,13 +226,12 @@ export class GitRepositoryService {
    * @throws GitCommandFailedException when the branch is checked out in any working tree, the pick
    *   fails for a reason other than a conflict (a merge commit, an unknown commit), or git cannot run.
    * @remarks
-   * Made in a scratch worktree with the user's hooks suppressed, as `commitTree` is. The pick runs
-   * with `rerere.enabled=true` (M6 design §3.2.3), so a resolution recorded earlier can replay and a
-   * new conflict is recorded. The commit reuses the picked commit's message and author (`-C`), so the
-   * generated commit's trailers carry over. A pick that changes nothing still commits, empty, so the
-   * trailer records that the generated commit was integrated (a stainlex choice). Only
-   * `rerere.enabled` is set, not `rerere.autoUpdate`, so a resolution rerere replays stays unmerged
-   * and is still reported as a conflict until task 565 retrains rerere.
+   * Made in a scratch worktree with the user's hooks suppressed, as `commitTree` is. Rerere is off,
+   * as on every command, so no recorded resolution replays and the user's `.git/rr-cache` is never
+   * read or written: every conflict goes to review (ON-59; replay is phase 3). The commit reuses the
+   * picked commit's message and author (`-C`), so the generated commit's trailers carry over. A pick
+   * that changes nothing still commits, empty, so the trailer records that the generated commit was
+   * integrated (a stainlex choice).
    */
   async cherryPick(
     repositoryPath: string,
@@ -241,7 +240,7 @@ export class GitRepositoryService {
     trailer: IGitTrailer,
   ): Promise<ICherryPickOutcome> {
     return this.scratchWorktrees.run(repositoryPath, branch, async (scratch) => {
-      const pickArguments = ['-c', 'rerere.enabled=true', 'cherry-pick', '--no-commit', commit];
+      const pickArguments = ['cherry-pick', '--no-commit', commit];
       const outcome = await this.commands.runGit(
         scratch.directory,
         pickArguments,

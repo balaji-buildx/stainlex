@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { gitIdentityEnvironment } from '../constants/git-identity.constant.js';
 import { IntegrationBaseNotFoundException } from '../exceptions/integration-base-not-found.exception.js';
 import {
   commitFiles,
@@ -86,6 +87,25 @@ function countWorktrees(): number {
   return listed.split('\n').filter((line) => line.startsWith('worktree ')).length;
 }
 
+/**
+ * Lists the files in the repository's own `rr-cache`, with their content.
+ *
+ * @returns each file's path under `rr-cache` and its content, sorted; empty when there is none.
+ */
+function listRerereCache(): string[] {
+  const cache = join(repositoryPath, '.git', 'rr-cache');
+  if (!existsSync(cache)) {
+    return [];
+  }
+  return readdirSync(cache, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => {
+      const path = join(entry.parentPath, entry.name);
+      return `${path.slice(cache.length)} ${readFileSync(path, 'utf8')}`;
+    })
+    .sort();
+}
+
 describe('MergeChainService', () => {
   beforeEach(() => {
     scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-merge-chain-spec-'));
@@ -105,7 +125,7 @@ describe('MergeChainService', () => {
     rmSync(scratchDirectory, { recursive: true, force: true });
   });
 
-  it('lands a clean pick with rerere, keeping the generated trailers and adding its own', async () => {
+  it('lands a clean pick with rerere off, keeping the generated trailers and adding its own', async () => {
     const generatedCommit = commitOn(
       'generated',
       [['src/client.ts', 'export const version = 2;\n']],
@@ -127,9 +147,11 @@ describe('MergeChainService', () => {
       'export const custom = true;',
     );
     const pick = runner.requests.find((request) => request.args.includes('cherry-pick'));
-    expect(pick?.args.slice(-5)).toEqual([
+    expect(pick?.args.slice(-7)).toEqual([
       '-c',
-      'rerere.enabled=true',
+      'rerere.enabled=false',
+      '-c',
+      'gc.auto=0',
       'cherry-pick',
       '--no-commit',
       generatedCommit,
@@ -201,6 +223,52 @@ describe('MergeChainService', () => {
     const scratchWorktree = added?.args.at(-2) ?? '';
     expect(scratchWorktree).toMatch(/stainlex-git-worktree-/);
     expect(existsSync(dirname(scratchWorktree))).toBe(false);
+  });
+
+  it('never replays a resolution the user recorded, and leaves the user rr-cache as it was (ON-59)', async () => {
+    commitOn('next', [['src/client.ts', 'export const version = 1; // custom\n']], 'edit');
+    const conflicting = commitOn(
+      'generated',
+      [['src/client.ts', 'export const version = 2;\n']],
+      generatedMessage,
+    );
+    git(repositoryPath, ['checkout', '--quiet', '-b', 'experiment', 'next']);
+    const experiment = spawnSync(
+      gitExecutable,
+      ['-c', 'rerere.enabled=true', 'merge', '--quiet', conflicting],
+      { cwd: repositoryPath, encoding: 'utf8', env: gitIdentityEnvironment },
+    );
+    expect(experiment.status).toBe(1);
+    commitFiles(repositoryPath, [['src/client.ts', 'export const version = 2;\n']], 'drop custom');
+    git(repositoryPath, ['checkout', '--quiet', 'main']);
+    git(repositoryPath, ['branch', '--delete', '--force', 'experiment']);
+    const cacheBefore = listRerereCache();
+    expect(cacheBefore).not.toEqual([]);
+
+    const outcome = await service.integrate(repositoryPath, 'next', conflicting);
+
+    expect(outcome).toEqual({ commit: null, conflictingPaths: ['src/client.ts'] });
+    expect(listRerereCache()).toEqual(cacheBefore);
+    expect(readBlob('next:src/client.ts')).toBe('export const version = 1; // custom\n');
+  });
+
+  it('runs every git command with rerere and automatic gc off, and never creates an rr-cache (ON-59)', async () => {
+    commitOn('next', [['src/client.ts', 'export const version = 1; // custom\n']], 'edit');
+    const conflicting = commitOn(
+      'generated',
+      [['src/client.ts', 'export const version = 2;\n']],
+      generatedMessage,
+    );
+
+    await service.integrate(repositoryPath, 'next', conflicting);
+
+    expect(existsSync(join(repositoryPath, '.git', 'rr-cache'))).toBe(false);
+    expect(runner.requests.length).toBeGreaterThan(0);
+    for (const { args } of runner.requests) {
+      expect(args).toContain('rerere.enabled=false');
+      expect(args).toContain('gc.auto=0');
+      expect(args).not.toContain('rerere.enabled=true');
+    }
   });
 
   it('commits an empty pick with its trailer, so a change already integrated still dequeues', async () => {

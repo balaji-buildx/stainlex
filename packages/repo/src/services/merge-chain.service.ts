@@ -22,8 +22,8 @@ export class MergeChainService {
   constructor(private readonly git: GitRepositoryService) {}
 
   /**
-   * Cherry-picks one generated commit onto the integrated branch with git's own 3-way merge and
-   * rerere.
+   * Cherry-picks one generated commit onto the integrated branch with git's own 3-way merge; a
+   * conflict is reported for review (no recorded resolution is replayed: ON-59).
    *
    * @param repositoryPath - the SDK repository's working directory.
    * @param integratedBranch - the branch that receives it, by name (`next` or `main`).

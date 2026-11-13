@@ -14,6 +14,15 @@ import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
 const lineEndingOverride: readonly string[] = ['-c', 'core.autocrlf=false'];
 
 /**
+ * Set on every command, in every repository: rerere off, so nothing git runs inside the command,
+ * its automatic maintenance included, reads, prunes, writes or creates the user's `.git/rr-cache`
+ * (git turns rerere on by itself once that directory exists); and `gc.auto=0`, so a stainlex fetch
+ * or commit never starts `git gc --auto`. Maintenance tasks the user enabled still run (ON-55,
+ * ON-59).
+ */
+const userStateOverrides: readonly string[] = ['-c', 'rerere.enabled=false', '-c', 'gc.auto=0'];
+
+/**
  * Set in every command's environment, so git reads no system gitconfig: its output never depends on
  * the machine (a system `core.autocrlf`, `core.eol` or filter), only on the repository and the
  * options set here. With the isolated environment dropping `HOME`, no global config is read either.
@@ -35,6 +44,8 @@ const revisionMissingExitCode = 1;
  * - Every command runs in an isolated environment, so a `GIT_DIR`, `GIT_INDEX_FILE` or
  *   `GIT_WORK_TREE` that a git hook exported (the pre-push `pnpm check`) cannot point it at another
  *   repository. The environment also drops the home directory, so no global config is read.
+ * - Every command runs with rerere and automatic gc off ({@link userStateOverrides}), so the user's
+ *   `.git/rr-cache` is never touched (ON-59).
  * - Every command runs with `core.autocrlf=false` and {@link gitIdentityEnvironment}, so the bytes it
  *   writes and the identity it uses are the same on every machine (M6 plan, review focus 3), and
  *   with `GIT_CONFIG_NOSYSTEM=1`, so no system gitconfig is read.
@@ -144,6 +155,7 @@ export class GitCommandService {
         ...lineEndingOverride,
         '-c',
         `safe.directory=${resolve(repositoryPath).replaceAll('\\', '/')}`,
+        ...userStateOverrides,
         ...gitArguments,
       ],
       cwd: repositoryPath,
