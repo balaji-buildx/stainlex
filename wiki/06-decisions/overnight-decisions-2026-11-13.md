@@ -85,3 +85,27 @@ Rulings:
   names the version.
 
 Cost if wrong: config-branch users keep a linear branch, or merge by hand. Custom code is never lost.
+
+## ON-64 — a config branch merges into its parent once in phase 2; incremental re-merge moves to phase 3
+
+Task 569's second re-review found four more load-bearing ways that re-merging a config branch brings back code its
+parent deleted. Each came from the "last copy" walk:
+- an `integrated/<B>` that merged `next` or was recreated;
+- a copy that landed through a merge's second parent;
+- a commit carrying several records;
+- an older copy cherry-picked back.
+
+That walk is the fragile part, and making it airtight is a phase 3 job. Rulings:
+- **One merge per branch.** In phase 2 a config branch merges into its parent once. Any later merge of the same
+  branch is refused with a typed error before anything moves.
+- **Detecting an earlier merge.** The refusal fires when any commit reachable from the parent carries any
+  `Stainlex-Config-Branch-Commit` value that names `<B>`. The search covers all parents and all trailer values, not
+  only first parents and the first value. The user is told to start a new config branch from the parent.
+- **What is removed.** The copy-base walk and the incremental copy are removed, not left unused. The first merge keeps
+  the original behaviour, which the reviews found sound: copy `diff(integrated/<B>, <B>)`, then run the counted copy
+  check.
+- **Kept from earlier rounds.** The linear-history and rewrite refusals from ON-63, the git version check, branch-name
+  validation and the hand routes all stay.
+- **Phase 3.** Incremental re-merge moves to phase 3 with F37, recorded on the page.
+
+Cost if wrong: a config branch is used once per merge in phase 2. Custom code is never lost.
