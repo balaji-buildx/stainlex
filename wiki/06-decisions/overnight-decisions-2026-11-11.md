@@ -330,3 +330,19 @@ line, and the invariant still passed because a replayed hunk is exempt. Rulings:
   review, as before task 565. It never throws.
 
 Cost if wrong: fewer automatic replays. Custom code is never lost.
+
+## ON-56 — ON-27 covers caller-visible text; runtime docstrings and comments are written fresh
+
+Task 405's review found that the Python and Go runtimes treat docstrings and comments differently. The Python review
+of task 325 applied ON-27 to them, while the Go reviews of tasks 445 and 453 accepted paraphrased doc comments.
+Rulings:
+- **What ON-27 covers.** ON-27's "keep verbatim" covers caller-visible text only: exception and error messages,
+  warning text, and the documented sentinel docstrings already ruled on.
+- **Everything else.** All other docstrings and comments in shipped runtime files are written fresh by stainlex
+  (G20), carry no stainlex provenance (ON-53), and need no divergence row each. F22 and F23 record this once, as a
+  class of permitted divergence.
+
+Separately, task 405's `Timeout` change is fixed in 405 itself, not deferred. Every annotation that took `Timeout`
+takes O's `float | httpx.Timeout | None | NotGiven`, so no interim build carries a type error.
+
+Cost if wrong: a docstring sweep later.
