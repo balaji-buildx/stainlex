@@ -140,10 +140,45 @@ describe('ExportCheckService', () => {
   it.each([
     ['generated branch', { hasGeneratedBranch: false }],
     ['tags', { releaseTag: null }],
+    ['integrated branch', { integratedBranch: 'develop' }],
   ])('raises X6 at error for a mirror with no %s', async (_label, options) => {
     const { diagnostics } = await checkWith({ repositoryPaths: [mirrorOf(options)] });
 
     expectOnlyItem(diagnostics, 'X6', DiagnosticSeverity.error);
+  });
+
+  it('accepts main as the integrated branch', async () => {
+    const { diagnostics } = await checkWith({
+      repositoryPaths: [mirrorOf({ integratedBranch: 'main' })],
+    });
+
+    expect(diagnostics).toEqual([]);
+  });
+
+  it.each([
+    ['a path that does not exist', join(scratchDirectory, 'no-such-directory')],
+    ['a directory that is not a git repository', workspaceRoot],
+  ])('raises X6 for %s and still checks the next repository', async (_label, path) => {
+    const { diagnostics } = await checkWith({
+      repositoryPaths: [path, mirrorOf({ hasApiReference: false })],
+    });
+
+    expect(diagnostics.map(({ message }) => message.split(' ')[0])).toEqual(['X6', 'X12']);
+    expect(diagnostics.map(({ code }) => code)).toEqual([
+      'Migration/ExportIncomplete',
+      'Migration/ExportIncomplete',
+    ]);
+  });
+
+  it('raises X1 for a config repository that is not a repository, without throwing', async () => {
+    const { diagnostics } = await checkWith({
+      configRepository: {
+        path: join(scratchDirectory, 'no-such-directory'),
+        filePath: 'stainless.yml',
+      },
+    });
+
+    expectOnlyItem(diagnostics, 'X1', DiagnosticSeverity.error);
   });
 
   it('raises X7 at error, and Adoption/GeneratedNotIntegrated at fatal', async () => {

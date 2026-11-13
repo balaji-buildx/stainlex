@@ -76,6 +76,7 @@ describe('F46 acceptance 1', () => {
       isVerbose: false,
       allowRemoteRefs: false,
       isWrite: false,
+      exportCheck: null,
     });
     return outcome.report;
   }

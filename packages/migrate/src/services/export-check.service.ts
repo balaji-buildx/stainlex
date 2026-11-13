@@ -2,7 +2,11 @@ import { relative, resolve } from 'node:path';
 
 import { toPosixPath } from '@stainlex/config';
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
-import { generatedBranch } from '@stainlex/repo';
+import {
+  generatedBranch,
+  GitCommandFailedException,
+  RevisionNotFoundException,
+} from '@stainlex/repo';
 
 import {
   apiReferenceName,
@@ -79,12 +83,17 @@ export class ExportCheckService {
       problem = `${inputs.configPath} does not parse`;
     } else if (
       configRepository !== null &&
-      !(await this.hasHistory(configRepository.path, configRepository.filePath))
+      !(await this.hasFileAtHead(configRepository.path, configRepository.filePath))
     ) {
       problem = `${configRepository.filePath} has no history in ${this.describePath(request, configRepository.path)}`;
     }
     if (problem !== null) {
-      this.report(request.collector, DiagnosticSeverity.error, `X1 (config): ${problem}.`, null);
+      this.recordExportIncomplete(
+        request.collector,
+        DiagnosticSeverity.error,
+        `X1 (config): ${problem}.`,
+        null,
+      );
     }
   }
 
@@ -101,7 +110,7 @@ export class ExportCheckService {
     if (targets.length === 0 || (inputs.specPaths.length > 0 && inputs.specHash !== null)) {
       return;
     }
-    this.report(
+    this.recordExportIncomplete(
       request.collector,
       DiagnosticSeverity.error,
       `X2 (spec per target): no spec loaded for ${targets.join(', ')}.`,
@@ -129,7 +138,7 @@ export class ExportCheckService {
     ) {
       return;
     }
-    this.report(
+    this.recordExportIncomplete(
       request.collector,
       DiagnosticSeverity.warning,
       `${item} (${label}): not in the export.`,
@@ -149,10 +158,19 @@ export class ExportCheckService {
   ): Promise<void> {
     const { collector } = request;
     const label = this.describePath(request, repositoryPath);
+    if (!(await this.isReadableRepository(repositoryPath))) {
+      this.recordExportIncomplete(
+        collector,
+        DiagnosticSeverity.error,
+        `X6 (mirror): ${label} is not a readable git repository.`,
+        'Clone the repository with `git clone --mirror`.',
+      );
+      return;
+    }
     const integratedRef = await this.findIntegratedRef(repositoryPath);
     const missing = await this.listMissingMirrorParts(repositoryPath, integratedRef);
     if (integratedRef === null || missing.length > 0) {
-      this.report(
+      this.recordExportIncomplete(
         collector,
         DiagnosticSeverity.error,
         `X6 (mirror): ${label} has no ${missing.join(', no ')}.`,
@@ -185,7 +203,7 @@ export class ExportCheckService {
       return;
     }
     const message = `${String(pending.length)} generated commit(s) in ${repository.label} are not on the integrated branch.`;
-    this.report(
+    this.recordExportIncomplete(
       collector,
       DiagnosticSeverity.error,
       `X7 (conflict PRs): ${message}`,
@@ -223,7 +241,7 @@ export class ExportCheckService {
       problem = await this.findTagProblem(repository.path, `${releaseTagPrefix}${version}`);
     }
     if (problem !== null) {
-      this.report(
+      this.recordExportIncomplete(
         collector,
         DiagnosticSeverity.error,
         `X12 (surface snapshot): ${repository.label}: ${problem}.`,
@@ -259,6 +277,24 @@ export class ExportCheckService {
       missing.push(`${testDirectoryName} directory`);
     }
     return missing.length === 0 ? null : `${tag} has no ${missing.join(', no ')}`;
+  }
+
+  /**
+   * Tells whether git can read a path as a repository.
+   *
+   * @param repositoryPath - the path given as a mirror.
+   * @returns `false` for a path that does not exist or is not a git repository.
+   */
+  private async isReadableRepository(repositoryPath: string): Promise<boolean> {
+    try {
+      await this.parts.gitBranchService.findTip(repositoryPath, `refs/heads/${generatedBranch}`);
+      return true;
+    } catch (error) {
+      if (error instanceof GitCommandFailedException) {
+        return false;
+      }
+      throw error;
+    }
   }
 
   /**
@@ -310,16 +346,26 @@ export class ExportCheckService {
    *
    * @param repositoryPath - the config repository's directory.
    * @param filePath - the config file's path from its root.
-   * @returns whether the file exists at `HEAD`.
-   * @throws RevisionNotFoundException when the repository has no commit.
+   * @returns whether the file exists at `HEAD`; `false` for a path that is not a repository, or a
+   *   repository with no commit.
    */
-  private async hasHistory(repositoryPath: string, filePath: string): Promise<boolean> {
-    const text = await this.parts.gitRepositoryService.history.readFileAt(
-      repositoryPath,
-      'HEAD',
-      filePath,
-    );
-    return text !== null;
+  private async hasFileAtHead(repositoryPath: string, filePath: string): Promise<boolean> {
+    try {
+      const text = await this.parts.gitRepositoryService.history.readFileAt(
+        repositoryPath,
+        'HEAD',
+        filePath,
+      );
+      return text !== null;
+    } catch (error) {
+      if (
+        error instanceof GitCommandFailedException ||
+        error instanceof RevisionNotFoundException
+      ) {
+        return false;
+      }
+      throw error;
+    }
   }
 
   /**
@@ -342,7 +388,7 @@ export class ExportCheckService {
    * @param message - the finding, starting with the item's number.
    * @param fix - a suggested step, or `null`.
    */
-  private report(
+  private recordExportIncomplete(
     collector: DiagnosticCollector,
     severity: DiagnosticSeverity,
     message: string,

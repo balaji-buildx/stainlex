@@ -28,16 +28,20 @@ export class SpawnProcessRunner implements IProcessRunner {
       input: request.stdin,
       encoding: 'utf8',
     });
+    // A child that never started has no output streams, whatever the types say.
+    const didStart = child.error === undefined;
+    const stdout = didStart ? child.stdout : '';
+    const stderr = didStart ? child.stderr : '';
     return Promise.resolve({
       exitCode: child.status,
       signal: child.signal,
       timedOut: false,
       spawnError: child.error?.message ?? null,
-      stdout: child.stdout,
-      stderr: child.stderr,
-      output: child.stdout + child.stderr,
-      outputHead: child.stdout + child.stderr,
-      outputChars: child.stdout.length + child.stderr.length,
+      stdout,
+      stderr,
+      output: stdout + stderr,
+      outputHead: stdout + stderr,
+      outputChars: stdout.length + stderr.length,
       isOutputCut: false,
     });
   }
