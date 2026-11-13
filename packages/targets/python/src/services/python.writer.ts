@@ -136,7 +136,7 @@ export class PythonWriter implements ITargetWriter {
     const resources = pythonLayoutService.listWrittenResources(model);
     const typeModules = [
       ...modelFileService.buildModelModules(model),
-      ...paramsFileService.buildParamsModules(resources, modelFileService.listModelsByName(model)),
+      ...paramsFileService.buildParamsModules(resources, modelFileService.mapModelsByName(model)),
     ];
     return [
       clientFileService.buildClientFile(model, resources),

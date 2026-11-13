@@ -116,8 +116,17 @@ export class PythonLayoutService {
    *
    * @param definition - the model.
    * @returns the module's dotted path from the package root, as segments.
+   * @throws UnwritableSdkModelException for a `$shared` model: none of A, I or O has a shared
+   *   request model, so where its twin goes is UNCONFIRMED (task 409 review I2).
    */
-  toParamModulePath(definition: IModelDefinition): string[] {
+  toParamTwinModulePath(definition: IModelDefinition): string[] {
+    if (definition.resourcePath[0] === sharedResourceName) {
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        `model ${definition.name}`,
+        'the params twin of a $shared model',
+      );
+    }
     const modulePath = this.toModelModulePath(definition);
     return [...modulePath.slice(0, -1), `${modulePath.at(-1) ?? ''}_param`];
   }
@@ -129,7 +138,7 @@ export class PythonLayoutService {
    * @param paramsTypeName - the method's params type name, such as `CardListParams`.
    * @returns the module's dotted path from the package root, as segments.
    */
-  toParamsModulePath(paramsTypeName: string): string[] {
+  toMethodParamsModulePath(paramsTypeName: string): string[] {
     return ['types', this.pythonNamingService.toModuleName(paramsTypeName)];
   }
 

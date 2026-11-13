@@ -1,5 +1,28 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`ModelFileService and TypesIndexService (M5a task 409) > writes a discriminated union model as Annotated[Union[...], PropertyInfo(discriminator=...)] (A types/content_block.py:22-37@40155da) > types/shape.py 1`] = `
+"from typing import Union
+from typing_extensions import Annotated, TypeAlias
+
+from .circle import Circle
+from .square import Square
+from .._utils import PropertyInfo
+
+__all__ = ["Shape"]
+
+Shape: TypeAlias = Annotated[Union[Circle, Square], PropertyInfo(discriminator="kind")]
+"
+`;
+
+exports[`ModelFileService and TypesIndexService (M5a task 409) > writes a model that is not an object as a TypeAlias, its twin too (A types/model.py:8, model_param.py:10@40155da) > types/status.py 1`] = `
+"from typing_extensions import Literal, TypeAlias
+
+__all__ = ["Status"]
+
+Status: TypeAlias = Literal["open", "closed"]
+"
+`;
+
 exports[`ModelFileService and TypesIndexService (M5a task 409) > writes a model: required fields first, an optional enum as Optional[Literal[...]] = None > serialisation types/item.py 1`] = `
 "from typing import Optional
 from typing_extensions import Literal

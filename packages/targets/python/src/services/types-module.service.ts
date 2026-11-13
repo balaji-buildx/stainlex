@@ -10,6 +10,8 @@ import type { IPythonTypeModule } from '../interfaces/i-python-type-module.js';
  * - A params module and the `types/__init__.py` start with `from __future__ import annotations`
  *   (`A types/completion_create_params.py:3@40155da`, `O types/__init__.py:3@b90fe1f`); a model
  *   module does not (`O types/agency_retrieve_response.py:3@b90fe1f`).
+ * - A class is preceded by two blank lines and any other statement by one, as the observed modules
+ *   are (`A types/model.py:8-10@40155da` for a `TypeAlias`); the formatter puts two after a class.
  * - Only the names the statements use are imported, one line per module, so the output has no unused
  *   import (appendix §C.1). Their order and grouping is left to the formatter's import sort (the
  *   observed `length-sort`, task 418), so it is not fixed here.
@@ -34,7 +36,10 @@ export class TypesModuleService {
       ...importLines,
       '',
       `__all__ = [${source.publicNames.map((name) => JSON.stringify(name)).join(', ')}]`,
-      ...source.blocks.flatMap((block) => ['', '', ...block.lines]),
+      ...source.blocks.flatMap((block) => [
+        ...(block.lines[0]?.startsWith('class ') === true ? ['', ''] : ['']),
+        ...block.lines,
+      ]),
       '',
     ];
     return {

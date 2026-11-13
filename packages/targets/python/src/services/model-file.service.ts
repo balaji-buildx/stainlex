@@ -48,7 +48,7 @@ export class ModelFileService {
    * @param model - the SDK model.
    * @returns the models not excluded from Python.
    */
-  listModelsByName(model: ISdkModel): ReadonlyMap<string, IModelDefinition> {
+  mapModelsByName(model: ISdkModel): ReadonlyMap<string, IModelDefinition> {
     return new Map(
       this.parts.pythonLayoutService
         .listWrittenModels(model)
@@ -64,7 +64,7 @@ export class ModelFileService {
    * @returns the modules, unformatted and without headers.
    */
   buildModelModules(model: ISdkModel): IPythonTypeModule[] {
-    const modelsByName = this.listModelsByName(model);
+    const modelsByName = this.mapModelsByName(model);
     const definitions = [...modelsByName.values()];
     return [
       ...definitions
@@ -100,7 +100,7 @@ export class ModelFileService {
     const isModelSide = side === PythonTypeSide.model;
     const modulePath = isModelSide
       ? this.parts.pythonLayoutService.toModelModulePath(definition)
-      : this.parts.pythonLayoutService.toParamModulePath(definition);
+      : this.parts.pythonLayoutService.toParamTwinModulePath(definition);
     const name = isModelSide
       ? definition.name
       : this.parts.pythonNamingService.toParamTypeName(definition.name);

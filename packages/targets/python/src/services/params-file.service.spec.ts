@@ -1,11 +1,13 @@
-import { type IMethodModel, type ISdkModel } from '@stainlex/sdk-model';
+import { type IMethodModel, type ISdkModel, TypeReferenceKind } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildConformanceFixtureModel } from '../../test/fixture-model.js';
 import {
+  buildAliasModels,
   createTestTypesServices,
   formatTypeModule,
+  toModelReference,
   withPythonPackage,
 } from './python-fixture.spec-support.js';
 
@@ -25,7 +27,7 @@ function requireMethod(model: ISdkModel, resourceName: string, methodName: strin
 /** Builds and formats one method's params module. */
 async function writeParamsModule(model: ISdkModel, method: IMethodModel): Promise<string> {
   return formatTypeModule(
-    paramsFileService.buildParamsModule(method, modelFileService.listModelsByName(model)),
+    paramsFileService.buildParamsModule(method, modelFileService.mapModelsByName(model)),
   );
 }
 
@@ -67,7 +69,7 @@ describe('ParamsFileService (M5a task 409)', () => {
     expect(content).toMatchSnapshot('serialisation types/item_trace_params.py');
   });
 
-  it('writes a required param key as Required[...] and an optional one bare', async () => {
+  it('writes a required param key as Required[...]', async () => {
     const content = await writeParamsModule(
       streaming,
       requireMethod(streaming, 'messages', 'create'),
@@ -115,7 +117,7 @@ describe('ParamsFileService (M5a task 409)', () => {
     );
     const modules = paramsFileService.buildParamsModules(
       resources,
-      modelFileService.listModelsByName(pagination),
+      modelFileService.mapModelsByName(pagination),
     );
 
     expect(modules.map(({ modulePath }) => modulePath.join('/'))).toEqual([
@@ -133,8 +135,43 @@ describe('ParamsFileService (M5a task 409)', () => {
     expect(() =>
       paramsFileService.buildParamsModule(
         requireMethod(serialisation, 'items', 'issue'),
-        modelFileService.listModelsByName(serialisation),
+        modelFileService.mapModelsByName(serialisation),
       ),
     ).toThrow(UnwritableSdkModelException);
+  });
+  it('writes a list param of a scalar alias model as List[...] and of an object model as Iterable[...] (A types/completion_create_params.py:100, message_create_params.py:45@40155da)', async () => {
+    const [item] = serialisation.models;
+    const list = requireMethod(serialisation, 'items', 'list');
+    const [ids] = list.parameters;
+    if (item === undefined || ids === undefined) {
+      throw new Error('serialisation declares Item and items.list has ids');
+    }
+    const models = [...buildAliasModels(item), { ...item, name: 'Circle' }];
+    const toList = (name: string, modelName: string): IMethodModel['parameters'][number] => ({
+      ...ids,
+      name,
+      wireName: name,
+      type: {
+        kind: TypeReferenceKind.array,
+        items: toModelReference(modelName),
+        minItems: null,
+        maxItems: null,
+        isNullable: false,
+        namingOverrides: [],
+      },
+    });
+    const method = {
+      ...list,
+      parameters: [toList('statuses', 'Status'), toList('circles', 'Circle')],
+    };
+    const content = await formatTypeModule(
+      paramsFileService.buildParamsModule(
+        method,
+        modelFileService.mapModelsByName({ ...serialisation, models }),
+      ),
+    );
+
+    expect(content).toContain('    statuses: List[StatusParam]\n');
+    expect(content).toContain('    circles: Iterable[CircleParam]\n');
   });
 });

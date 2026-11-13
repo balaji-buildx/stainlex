@@ -10,6 +10,7 @@ import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonTypeModule } from '../interfaces/i-python-type-module.js';
 import { buildConformanceFixtureModel } from '../../test/fixture-model.js';
 import {
+  buildAliasModels,
   createTestTypesServices,
   formatTypeModule,
   withPythonPackage,
@@ -198,5 +199,45 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
       ],
       ['src/conformance_pagination/types/shared/__init__.py', 'from .card import Card as Card\n'],
     ]);
+  });
+  it('writes a model that is not an object as a TypeAlias, its twin too (A types/model.py:8, model_param.py:10@40155da)', async () => {
+    const aliasModels = buildAliasModels(requireDefinition(serialisation, 'Item'));
+    const modules = modelFileService.buildModelModules({ ...serialisation, models: aliasModels });
+    const status = await formatTypeModule(requireModule(modules, 'types/status'));
+    const statusParam = await formatTypeModule(requireModule(modules, 'types/status_param'));
+
+    expect(status).toContain('from typing_extensions import Literal, TypeAlias\n');
+    expect(status).toContain(
+      '__all__ = ["Status"]\n\nStatus: TypeAlias = Literal["open", "closed"]\n',
+    );
+    expect(statusParam).toContain('from __future__ import annotations\n');
+    expect(statusParam).toContain('StatusParam: TypeAlias = Literal["open", "closed"]\n');
+    expect(status).toMatchSnapshot('types/status.py');
+  });
+
+  it('writes a discriminated union model as Annotated[Union[...], PropertyInfo(discriminator=...)] (A types/content_block.py:22-37@40155da)', async () => {
+    const aliasModels = buildAliasModels(requireDefinition(serialisation, 'Item'));
+    const modules = modelFileService.buildModelModules({ ...serialisation, models: aliasModels });
+    const shape = await formatTypeModule(requireModule(modules, 'types/shape'));
+    const drawing = await formatTypeModule(requireModule(modules, 'types/drawing'));
+
+    expect(shape).toContain(
+      'Shape: TypeAlias = Annotated[Union[Circle, Square], PropertyInfo(discriminator="kind")]\n',
+    );
+    expect(shape).toContain('from .._utils import PropertyInfo\n');
+    expect(drawing).toContain('    shape: Shape\n\n    status: Optional[Status] = None\n');
+    expect(shape).toMatchSnapshot('types/shape.py');
+  });
+
+  it('refuses the params twin of a $shared model, which no SDK shows (UNCONFIRMED)', () => {
+    const shared = {
+      ...requireDefinition(pagination, 'Card'),
+      resourcePath: ['$shared'],
+      wireUse: ModelWireUse.both,
+    };
+
+    expect(() =>
+      modelFileService.buildModelModule(shared, new Map([['Card', shared]]), PythonTypeSide.params),
+    ).toThrow(/the params twin of a \$shared model/);
   });
 });

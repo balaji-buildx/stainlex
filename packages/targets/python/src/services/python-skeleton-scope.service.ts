@@ -228,7 +228,7 @@ export class PythonSkeletonScopeService {
    * writer would throw on (task 409).
    */
   private findModelShapes(model: ISdkModel): IUnwritableShape[] {
-    const modelsByName = this.modelFileService.listModelsByName(model);
+    const modelsByName = this.modelFileService.mapModelsByName(model);
     const models = [...modelsByName.values()];
     return models.flatMap((definition, index) => {
       const subject: IShapeSubject = {
@@ -252,7 +252,9 @@ export class PythonSkeletonScopeService {
   /**
    * Writes each side of a model the wire uses and collects why it cannot be written.
    *
-   * @returns the distinct reasons, the response side's first; none when it is written.
+   * @returns the distinct reasons, the response side's first; none when it is written. A side stops
+   *   at its first refusal, so a model with several unwritable shapes reports one per side and run
+   *   (the deleted rule list reported each).
    */
   private findUnwritableReasons(
     definition: IModelDefinition,

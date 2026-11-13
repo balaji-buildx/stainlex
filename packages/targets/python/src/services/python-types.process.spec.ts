@@ -17,6 +17,7 @@ import {
 } from '../../../../../tools/seed-python-wheelhouse.mjs';
 import { buildConformanceFixtureModel } from '../../test/fixture-model.js';
 import {
+  buildAliasModels,
   createTestTypesServices,
   formatTypeModule,
   withPythonPackage,
@@ -30,20 +31,6 @@ const venvPython = process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/py
 
 /** Creating two venvs and installing the pinned wheels offline outlasts the unit default. */
 const installTimeoutMs = 240_000;
-
-/**
- * Test-only stand-ins for the two runtime names the `types/` modules import that the skeleton
- * runtime does not ship yet: `PropertyInfo` (`_utils`) and `SequenceNotStr` (`_types`), both task
- * 405's. Written only when the runtime lacks them, so the spec keeps working once 405 lands.
- */
-const runtimeStandIns: ReadonlyArray<[string, string, string]> = [
-  [
-    '_utils/__init__.py',
-    'PropertyInfo',
-    'class PropertyInfo:\n    def __init__(self, *, alias=None, format=None, discriminator=None):\n        self.alias = alias\n',
-  ],
-  ['_types.py', 'SequenceNotStr', '\nfrom typing import Sequence as SequenceNotStr\n'],
-];
 
 const uv = new ToolchainService(new EnvService()).resolve(ToolchainKind.uv);
 const { modelFileService, paramsFileService, pythonLayoutService, typesIndexService } =
@@ -63,8 +50,8 @@ function writeFiles(directory: string, files: readonly IOutputFile[]): void {
 }
 
 /**
- * Writes one fixture's `types/` package beside the skeleton runtime, formatted as the writer
- * formats it.
+ * Writes one fixture's `types/` package beside the real runtime (task 405's `_utils` and `_types`
+ * among it), formatted as the writer formats it.
  *
  * @param fixtureModel - the fixture's SDK model, with its package name set.
  * @param extraModels - models written beside the fixture's own, such as an aliased variant.
@@ -85,7 +72,7 @@ async function writeTypesPackage(
   }));
   const modules = [
     ...modelFileService.buildModelModules(model),
-    ...paramsFileService.buildParamsModules(resources, modelFileService.listModelsByName(model)),
+    ...paramsFileService.buildParamsModules(resources, modelFileService.mapModelsByName(model)),
   ];
   const typeFiles = await Promise.all(
     modules.map(async (module) => ({
@@ -93,17 +80,12 @@ async function writeTypesPackage(
       content: await formatTypeModule(module),
     })),
   );
-  const runtimeFiles = await new RuntimeFilesService().readRuntimeFiles(packageName);
-  const standIns = runtimeStandIns.flatMap(([path, name, addition]) => {
-    const filePath = `src/${packageName}/${path}`;
-    const existing = runtimeFiles.find((file) => file.path === filePath);
-    return existing?.content.includes(name) === true
-      ? []
-      : [{ path: filePath, content: `${existing?.content ?? ''}${addition}` }];
-  });
+  const runtimeFiles = await new RuntimeFilesService().readRuntimeFiles(
+    packageName,
+    model.client.environmentVariablePrefix,
+  );
   return [
-    ...runtimeFiles.filter(({ path }) => standIns.every((standIn) => standIn.path !== path)),
-    ...standIns,
+    ...runtimeFiles,
     { path: `src/${packageName}/__init__.py`, content: '' },
     ...typeFiles,
     ...typesIndexService.buildIndexFiles(model, modules),
@@ -144,6 +126,7 @@ const checkScript = [
   'sys.path.insert(0, "src")',
   'import serialisation.types, pagination.types, streaming.types',
   'from serialisation.types import Item, AliasedItem, ItemListParams, ItemTraceParams',
+  'from serialisation.types import Drawing, Shape, Status, StatusParam',
   'from streaming.types import MessageCreateParams',
   'validate = getattr(Item, "model_validate", None) or Item.parse_obj',
   'item = validate({"id": "i", "name": "n", "status": "active"})',
@@ -153,6 +136,9 @@ const checkScript = [
   'assert ItemListParams(ids=["a"], cursor=None) == {"ids": ["a"], "cursor": None}',
   'assert ItemTraceParams(x_trace_id="t") == {"x_trace_id": "t"}',
   'assert len(MessageCreateParams.__args__) == 2',
+  'drawing = (getattr(Drawing, "model_validate", None) or Drawing.parse_obj)({"shape": {"kind": "square"}, "status": "open"})',
+  'assert type(drawing.shape).__name__ == "Square" and drawing.status == "open", drawing',
+  'assert Status.__args__ == ("open", "closed") and StatusParam == Status',
   'print("types ok")',
 ].join('\n');
 
@@ -181,6 +167,7 @@ describe('the written types/ modules, imported offline under both Pydantic major
     writeFiles(join(root, 'sdk'), [
       ...(await writeTypesPackage(withPythonPackage(serialisation, 'serialisation'), [
         aliasedItem,
+        ...buildAliasModels(item),
       ])),
       ...(await writeTypesPackage(withPythonPackage(pagination, 'pagination'), [])),
       ...(await writeTypesPackage(withPythonPackage(streaming, 'streaming'), [])),
@@ -196,7 +183,7 @@ describe('the written types/ modules, imported offline under both Pydantic major
   });
 
   it.each([2, 1] as const)(
-    'imports every module and reads an aliased field under Pydantic v%i',
+    'imports every module, reads an aliased field, a TypeAlias and a discriminated union under Pydantic v%i',
     (pydanticMajor) => {
       const output = execFileSync(pythons.get(pydanticMajor) ?? '', ['-I', '-c', checkScript], {
         cwd: join(root, 'sdk'),

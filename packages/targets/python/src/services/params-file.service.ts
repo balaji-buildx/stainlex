@@ -95,7 +95,7 @@ export class ParamsFileService {
         : this.toStreamingBody(typeName, discriminator, fields, scope);
     return this.parts.typesModuleService.assembleModule({
       ...body,
-      modulePath: this.parts.pythonLayoutService.toParamsModulePath(typeName),
+      modulePath: this.parts.pythonLayoutService.toMethodParamsModulePath(typeName),
       hasFutureAnnotations: true,
     });
   }

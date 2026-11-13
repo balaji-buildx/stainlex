@@ -43,8 +43,13 @@ const dateTimeParamText = 'Annotated[Union[str, datetime], PropertyInfo(format="
  *   a schema-less value is `object`;
  * - a nullable type is `Optional[T]`;
  * - an enum or a constant is `Literal[...]`;
- * - a list is `List[T]` in a model; in a param, a list of strings is `SequenceNotStr[str]`, a list
- *   of objects `Iterable[T]` and a list of literals `List[T]` (A and I `*_params.py`);
+ * - a list is `List[T]` in a model; in a param, a list of strings is `SequenceNotStr[str]`
+ *   (`A types/completion_create_params.py:59@40155da`); a list of objects, maps, object models or a
+ *   union model of object models is `Iterable[T]` (`A types/message_create_params.py:45,200@40155da`,
+ *   `A types/memory_tool_20250818_param.py:33@40155da`); a list of literals, or of a model aliasing
+ *   scalars or literals, is `List[T]` (`A types/code_execution_tool_20250522_param.py:22@40155da`;
+ *   `A types/completion_create_params.py:100@40155da` with
+ *   `A types/anthropic_beta_param.py:10@40155da`);
  * - a map is `Dict[str, T]`;
  * - a union is `Union[...]`, wrapped as `Annotated[Union[...], PropertyInfo(discriminator="…")]` in a
  *   model when it has a discriminator (`A types/content_block.py:23-37@40155da`), and plain in a param
@@ -174,7 +179,7 @@ export class PythonAnnotationService {
     const text = isModelSide ? type.name : this.pythonNamingService.toParamTypeName(type.name);
     const modulePath = isModelSide
       ? this.pythonLayoutService.toModelModulePath(definition)
-      : this.pythonLayoutService.toParamModulePath(definition);
+      : this.pythonLayoutService.toParamTwinModulePath(definition);
     return { text, imports: [{ module: modulePath.join('.'), name: text, isPackageModule: true }] };
   }
 
@@ -191,16 +196,70 @@ export class PythonAnnotationService {
     if (items.isNullable) {
       return this.refuse(scope, 'a list param of nullable items');
     }
-    const isObjectItem =
-      items.kind === TypeReferenceKind.model || items.kind === TypeReferenceKind.object;
-    if (isObjectItem) {
-      return this.wrap('Iterable', pythonImports.iterable, [item]);
+    const head = this.findListParamHead(items, scope);
+    if (head === null) {
+      return this.refuse(scope, `a list param of ${items.kind} items`);
     }
-    const isLiteralItem =
+    const headImport = head === 'Iterable' ? pythonImports.iterable : pythonImports.list;
+    return this.wrap(head, headImport, [item]);
+  }
+
+  /**
+   * Picks a list param's container by its item: `Iterable` for objects, maps and object models,
+   * `List` for literals and for models that alias scalars or literals (see the class remarks).
+   *
+   * @returns the container, or `null` for an item no SDK shows in a list param.
+   */
+  private findListParamHead(
+    items: TypeReference,
+    scope: IPythonTypeScope,
+  ): 'Iterable' | 'List' | null {
+    if (items.kind === TypeReferenceKind.object) {
+      return 'Iterable';
+    }
+    if (items.kind === TypeReferenceKind.model) {
+      return this.findModelListParamHead(items.name, scope);
+    }
+    const isLiteral =
       items.kind === TypeReferenceKind.enum || items.kind === TypeReferenceKind.constant;
-    return isLiteralItem
-      ? this.wrap('List', pythonImports.list, [item])
-      : this.refuse(scope, `a list param of ${items.kind} items`);
+    return isLiteral ? 'List' : null;
+  }
+
+  /** A list param of a declared model: `Iterable` for an object model, `List` for a scalar alias. */
+  private findModelListParamHead(
+    modelName: string,
+    scope: IPythonTypeScope,
+  ): 'Iterable' | 'List' | null {
+    const aliased = scope.modelsByName.get(modelName)?.nonObjectType ?? null;
+    if (aliased === null || this.isUnionOfObjectModels(aliased, scope)) {
+      return 'Iterable';
+    }
+    const aliasedTypes =
+      aliased.kind === TypeReferenceKind.union
+        ? aliased.variants.map(({ type }) => type)
+        : [aliased];
+    return aliasedTypes.every((type) => this.isLiteralOrScalar(type)) ? 'List' : null;
+  }
+
+  /** Says whether a type is a scalar, an enum or a constant. */
+  private isLiteralOrScalar(type: TypeReference): boolean {
+    return (
+      type.kind === TypeReferenceKind.primitive ||
+      type.kind === TypeReferenceKind.enum ||
+      type.kind === TypeReferenceKind.constant
+    );
+  }
+
+  /** Says whether a type is a union whose every variant is an object model. */
+  private isUnionOfObjectModels(type: TypeReference, scope: IPythonTypeScope): boolean {
+    return (
+      type.kind === TypeReferenceKind.union &&
+      type.variants.every(
+        ({ type: variant }) =>
+          variant.kind === TypeReferenceKind.model &&
+          scope.modelsByName.get(variant.name)?.nonObjectType === null,
+      )
+    );
   }
 
   /** An object: its nested class, or `Dict[str, T]` for a map. */

@@ -1,6 +1,16 @@
 import { fileURLToPath } from 'node:url';
 
-import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
+import {
+  type IModelDefinition,
+  type IModelTypeReference,
+  type IPropertyModel,
+  type ISdkModel,
+  type IUnionVariantModel,
+  ModelNamingService,
+  ModelWireUse,
+  PrimitiveKind,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 
 import { createPythonModule } from '../python.module.js';
 import type { IPythonModule } from '../interfaces/i-python-module.js';
@@ -86,4 +96,108 @@ export async function formatTypeModule(module: IPythonTypeModule): Promise<strin
     content: module.content,
   });
   return formatted.content;
+}
+
+/**
+ * A model reference, as the SDK model writes one.
+ *
+ * @param name - the model's name.
+ * @returns the reference.
+ */
+export function toModelReference(name: string): IModelTypeReference {
+  return { kind: TypeReferenceKind.model, name, isNullable: false, isEmptyObject: false };
+}
+
+/**
+ * Builds the `TypeAlias` and discriminated-union models the fixtures lack, from a fixture model
+ * used as the template for the fields every definition carries:
+ * - `Status`, an enum alias, used by both sides (so its twin is an alias too);
+ * - `Circle` and `Square`, object models with a constant `kind`;
+ * - `Shape`, their union discriminated by `kind`;
+ * - `Drawing`, an object model holding a `Shape` and a `Status`.
+ *
+ * @param template - any declared model whose property list holds at least one property.
+ * @returns the five models.
+ */
+export function buildAliasModels(template: IModelDefinition): IModelDefinition[] {
+  const [property] = template.properties;
+  if (property === undefined) {
+    throw new Error('the template model has a property');
+  }
+  const toKind = (value: string): IPropertyModel => ({
+    ...property,
+    wireName: 'kind',
+    isRequired: true,
+    type: {
+      kind: TypeReferenceKind.constant,
+      value,
+      isNullable: false,
+      isNominal: false,
+      isAutoFilled: false,
+    },
+  });
+  const base = { ...template, wireUse: ModelWireUse.response };
+  return [
+    buildStatusModel(base),
+    { ...base, name: 'Circle', properties: [toKind('circle')] },
+    { ...base, name: 'Square', properties: [toKind('square')] },
+    buildShapeModel(base),
+    {
+      ...base,
+      name: 'Drawing',
+      properties: [
+        { ...property, wireName: 'shape', isRequired: true, type: toModelReference('Shape') },
+        { ...property, wireName: 'status', isRequired: false, type: toModelReference('Status') },
+      ],
+    },
+  ];
+}
+
+/** `Status`, an enum alias both sides use (see `buildAliasModels`). */
+function buildStatusModel(base: IModelDefinition): IModelDefinition {
+  return {
+    ...base,
+    name: 'Status',
+    properties: [],
+    wireUse: ModelWireUse.both,
+    nonObjectType: {
+      kind: TypeReferenceKind.enum,
+      primitive: PrimitiveKind.string,
+      members: ['open', 'closed'].map((value) => ({
+        value,
+        name: null,
+        description: null,
+        deprecation: null,
+      })),
+      isNullable: false,
+      isNominal: false,
+      namingOverrides: [],
+    },
+  };
+}
+
+/** `Shape`, the union of `Circle` and `Square` discriminated by `kind` (see `buildAliasModels`). */
+function buildShapeModel(base: IModelDefinition): IModelDefinition {
+  const toVariant = (name: string, value: string): IUnionVariantModel => ({
+    name,
+    type: toModelReference(name),
+    discriminatorValue: value,
+    reference: null,
+    deprecation: null,
+    excludedTargets: [],
+    namingOverrides: [],
+  });
+  return {
+    ...base,
+    name: 'Shape',
+    properties: [],
+    nonObjectType: {
+      kind: TypeReferenceKind.union,
+      variants: [toVariant('Circle', 'circle'), toVariant('Square', 'square')],
+      discriminatorProperty: 'kind',
+      isExclusive: true,
+      isNullable: false,
+      namingOverrides: [],
+    },
+  };
 }

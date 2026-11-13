@@ -34,7 +34,6 @@ function toRuntimeImport(module: string, name: string): IPythonImport {
  * `SequenceNotStr` (`A types/completion_create_params.py:8-9@40155da`).
  */
 export const pythonImports = {
-  futureAnnotations: toLibraryImport('__future__', 'annotations'),
   list: toLibraryImport('typing', 'List'),
   dict: toLibraryImport('typing', 'Dict'),
   iterable: toLibraryImport('typing', 'Iterable'),
