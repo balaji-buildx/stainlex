@@ -1,16 +1,5 @@
 import type { IStainlessLayoutFiles } from './interfaces/i-stainless-layout-files.js';
-
-/**
- * The layouts `buildStainlessRepository` can build: the five adoption variants of repo adoption
- * §1, and `castiron`, a repository another generator took over (refused, never adopted).
- */
-export type StainlessTestLayout =
-  | 'plain'
-  | 'hashesPresent'
-  | 'partlyMigrated'
-  | 'neverLinked'
-  | 'stlc'
-  | 'castiron';
+import type { StainlessTestLayout } from './interfaces/stainless-test-layout.js';
 
 /** A one-line `.stats.yml`: the endpoint count and nothing else (plain Stainless, and the stlc era). */
 const oneLineStats: ReadonlyArray<readonly [string, string]> = [
@@ -42,19 +31,22 @@ const hashedStats: ReadonlyArray<readonly [string, string]> = [
 export const stainlessLayoutFiles: Readonly<
   Record<StainlessTestLayout, IStainlessLayoutFiles>
 > = {
-  plain: { generatedFiles: oneLineStats, customerFiles: [] },
-  hashesPresent: { generatedFiles: hashedStats, customerFiles: [] },
+  plain: { generatedFiles: oneLineStats, customerFiles: [], integratedBranch: null },
+  hashesPresent: { generatedFiles: hashedStats, customerFiles: [], integratedBranch: null },
   partlyMigrated: {
     generatedFiles: oneLineStats,
     customerFiles: [['.github/workflows/stlc-sync.yml', 'name: sync\non: workflow_dispatch\n']],
+    integratedBranch: null,
   },
-  neverLinked: { generatedFiles: oneLineStats, customerFiles: [] },
+  neverLinked: { generatedFiles: oneLineStats, customerFiles: [], integratedBranch: 'main' },
   stlc: {
     generatedFiles: oneLineStats,
     customerFiles: [['stainless/workspace.json', '{"output_path": "."}\n']],
+    integratedBranch: null,
   },
   castiron: {
     generatedFiles: [['.castiron.stats.yml', 'configured_endpoints: 12\n']],
     customerFiles: [],
+    integratedBranch: null,
   },
 };

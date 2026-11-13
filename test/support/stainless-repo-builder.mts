@@ -249,8 +249,12 @@ export function buildStainlessRepository(
   overrides: Partial<IStainlessRepoOptions> = {},
 ): IStainlessRepository {
   const merged: IStainlessRepoOptions = { ...defaultStainlessRepoOptions, ...overrides };
-  const options: IStainlessRepoOptions =
-    merged.layout === 'neverLinked' ? { ...merged, integratedBranch: 'main' } : merged;
+  const layoutBranch =
+    merged.layout === null ? null : stainlessLayoutFiles[merged.layout].integratedBranch;
+  const options: IStainlessRepoOptions = {
+    ...merged,
+    integratedBranch: layoutBranch ?? merged.integratedBranch,
+  };
   const workingPath = join(parentDirectory, name);
   mkdirSync(workingPath);
   const generatedCommits = writeGeneratedBranch(workingPath, options);

@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -53,6 +53,20 @@ async function detect(repositoryPath: string): Promise<IDetection> {
   return { run, diagnostics: collector.list() };
 }
 
+/**
+ * Everything that shows a write to a repository: every ref with its target, HEAD, and the object
+ * counts (loose and packed).
+ */
+function snapshotRepository(repositoryPath: string): string {
+  const run = (...gitArguments: string[]): string =>
+    spawnSync(gitExecutable, ['-C', repositoryPath, ...gitArguments], { encoding: 'utf8' }).stdout;
+  return [
+    run('for-each-ref', '--format=%(objectname) %(refname)'),
+    run('symbolic-ref', 'HEAD'),
+    run('count-objects', '-v'),
+  ].join('\n');
+}
+
 const layouts: ReadonlyArray<readonly [AdoptionLayoutVariant, Partial<IStainlessRepoOptions>]> = [
   [AdoptionLayoutVariant.plain, { layout: 'plain' }],
   [AdoptionLayoutVariant.hashesPresent, { layout: 'hashesPresent' }],
@@ -65,6 +79,7 @@ describe('AdoptionLayoutService', () => {
   const built = new Map<AdoptionLayoutVariant, IStainlessRepository>();
   let castironStats: IStainlessRepository;
   let castironBranch: IStainlessRepository;
+  let castironPlainBranch: IStainlessRepository;
   let noGenerated: IStainlessRepository;
   let noIntegrated: IStainlessRepository;
 
@@ -78,6 +93,10 @@ describe('AdoptionLayoutService', () => {
     castironBranch = buildStainlessRepository(scratchDirectory, 'castiron-branch', {
       layout: 'plain',
       extraBranches: ['codegen/castiron/main'],
+    });
+    castironPlainBranch = buildStainlessRepository(scratchDirectory, 'castiron-plain-branch', {
+      layout: 'plain',
+      extraBranches: ['castiron/main'],
     });
     noGenerated = buildStainlessRepository(scratchDirectory, 'no-generated', {
       layout: 'plain',
@@ -137,7 +156,13 @@ describe('AdoptionLayoutService', () => {
   it('reads a clone as well as a mirror, from its remote-tracking branches', async () => {
     const repository = built.get(AdoptionLayoutVariant.stlc);
     const clonePath = join(scratchDirectory, 'stlc-clone');
-    spawnSync(gitExecutable, ['clone', '--quiet', repository?.workingPath ?? '', clonePath]);
+    const cloned = spawnSync(gitExecutable, [
+      'clone',
+      '--quiet',
+      repository?.workingPath ?? '',
+      clonePath,
+    ]);
+    expect(cloned.status).toBe(0);
 
     const { run } = await detect(clonePath);
 
@@ -150,13 +175,14 @@ describe('AdoptionLayoutService', () => {
 
     const byStats = await detect(castironStats.mirrorPath);
     const byBranch = await detect(castironBranch.mirrorPath);
+    const byPlainBranch = await detect(castironPlainBranch.mirrorPath);
 
     expect(fetchStub).toHaveBeenCalledTimes(0);
     const subcommands = gitArgumentLog.map((args) => args.find((arg) => !arg.startsWith('-')));
     expect(subcommands).not.toContain('fetch');
     expect(subcommands).not.toContain('ls-remote');
     expect(subcommands).not.toContain('clone');
-    for (const refusal of [byStats, byBranch]) {
+    for (const refusal of [byStats, byBranch, byPlainBranch]) {
       expect(refusal.run.layout).toBeNull();
       expect(refusal.diagnostics.map(({ code, severity }) => [code, severity])).toEqual([
         ['Adoption/ForeignGenerator', DiagnosticSeverity.fatal],
@@ -184,12 +210,12 @@ describe('AdoptionLayoutService', () => {
 
   it('writes nothing to the repository it reads', async () => {
     const repository = built.get(AdoptionLayoutVariant.plain);
-    const refsBefore = readFileSync(join(repository?.mirrorPath ?? '', 'packed-refs'), 'utf8');
+    const mirrorPath = repository?.mirrorPath ?? '';
+    const before = snapshotRepository(mirrorPath);
 
-    await detect(repository?.mirrorPath ?? '');
+    await detect(mirrorPath);
 
-    expect(readFileSync(join(repository?.mirrorPath ?? '', 'packed-refs'), 'utf8')).toBe(
-      refsBefore,
-    );
+    expect(snapshotRepository(mirrorPath)).toBe(before);
+    expect(before).toContain('refs/heads/generated');
   });
 });

@@ -1,3 +1,5 @@
+import { dirname, resolve } from 'node:path';
+
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
 import type { IGitTrailer } from '../interfaces/i-git-trailer.js';
@@ -248,16 +250,18 @@ export class GitHistoryService {
    * @returns every `refs/heads/*` and `refs/remotes/<remote>/*` ref, sorted, without a remote's
    *   `HEAD`. A mirror holds its branches as heads and an ordinary clone holds the remote's as
    *   remote-tracking refs, so both are read.
-   * @throws GitCommandFailedException when git cannot run.
+   * @throws GitCommandFailedException when git cannot run, or `repositoryPath` is not itself a
+   *   repository: git is told not to look in the directories above it, so a plain directory inside
+   *   another repository is refused, not read as that repository.
    */
   async listBranchRefs(repositoryPath: string): Promise<readonly string[]> {
-    const printed = await this.commands.readSucceeding(repositoryPath, [
-      'for-each-ref',
-      '--format=%(refname)',
-      'refs/heads',
-      'refs/remotes',
-    ]);
-    return printed
+    const gitArguments = ['for-each-ref', '--format=%(refname)', 'refs/heads', 'refs/remotes'];
+    const outcome = await this.commands.runGit(repositoryPath, gitArguments, {
+      GIT_CEILING_DIRECTORIES: dirname(resolve(repositoryPath)),
+    });
+    this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
+    return outcome.stdout
+      .trim()
       .split(/\r?\n/)
       .filter((line) => line !== '' && !line.endsWith('/HEAD'))
       .sort();

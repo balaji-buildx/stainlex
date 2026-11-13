@@ -1,4 +1,4 @@
-import type { StainlessTestLayout } from '../stainless-layout-files.mjs';
+import type { StainlessTestLayout } from './stainless-test-layout.js';
 
 /**
  * What `buildStainlessRepository` builds. Every field has a default, so a caller names only what

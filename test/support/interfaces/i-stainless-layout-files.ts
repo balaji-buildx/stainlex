@@ -6,4 +6,6 @@ export interface IStainlessLayoutFiles {
   readonly generatedFiles: ReadonlyArray<readonly [string, string]>;
   /** Each file's path and content, committed by the customer on the integrated branch only. */
   readonly customerFiles: ReadonlyArray<readonly [string, string]>;
+  /** The integrated branch this layout forces (`main` for a repo never linked), or `null` to keep the option's. */
+  readonly integratedBranch: string | null;
 }

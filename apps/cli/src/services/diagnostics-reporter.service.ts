@@ -245,11 +245,13 @@ export class DiagnosticsReporterService {
     const { layout } = outcome.run;
     const lines = [
       ...outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic)),
-      layout && `Layout: ${layout.variant} (integrated branch ${layout.integratedBranch}).`,
-      layout?.stlcCrossCheckLine,
+      layout === null
+        ? null
+        : `Layout: ${layout.variant} (integrated branch ${layout.integratedBranch}).`,
+      layout?.stlcCrossCheckLine ?? null,
       `${String(outcome.diagnostics.length)} diagnostic(s); the run ${outcome.isFailing ? 'failed' : 'succeeded'}.`,
     ];
-    this.writeOut(`${lines.filter((line) => typeof line === 'string').join('\n')}\n`);
+    this.writeOut(`${lines.filter((line) => line !== null).join('\n')}\n`);
   }
 
   /**

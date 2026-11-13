@@ -44,8 +44,8 @@ const statsLinePattern = /^([a-z_]+):[ \t]*(.+?)[ \t]*$/gm;
  * - Every read goes through `GitRepositoryService` on git's ref and object stores: nothing is
  *   fetched, cloned or written, so a bare mirror, a clone and a scratch clone all work. Branches are
  *   read as local heads and as remote-tracking refs, heads first.
- * - Refusals, both Fatal and each raised once: `Adoption/ForeignGenerator` for `.castiron.stats.yml`
- *   or a `castiron/*` or `codegen/castiron/*` branch, checked first so a repo another generator took
+ * - Refusals, both Fatal and each raised once: `Adoption/ForeignGenerator` for another generator's
+ *   markers (the stats file and branch prefixes in the hosted-identifiers constants), checked first so a repo another generator took
  *   over is not also reported as lacking a layout; `Adoption/NotStainlessLayout` for a repo with no
  *   `generated` branch or no integrated branch (`next`, else `main`).
  * - The variant is the first of: never linked (the integrated branch is not `next`), partly migrated

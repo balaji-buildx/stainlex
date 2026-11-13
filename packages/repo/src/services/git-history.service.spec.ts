@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
 import {
   commitFiles,
@@ -93,6 +94,14 @@ describe('GitHistoryService reads for the export check', () => {
       'refs/remotes/origin/generated',
       'refs/remotes/origin/next',
     ]);
+  });
+
+  it('refuses a plain directory inside a repository instead of reading the parent', async () => {
+    const insideRepository = join(repositoryPath, 'src');
+
+    await expect(history.listBranchRefs(insideRepository)).rejects.toBeInstanceOf(
+      GitCommandFailedException,
+    );
   });
 
   it('reads a bare mirror', async () => {
