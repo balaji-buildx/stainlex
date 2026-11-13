@@ -1,9 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
 import type { IDatedCommit } from '../interfaces/i-dated-commit.js';
 import {
@@ -99,6 +100,16 @@ describe('GitPathHistoryService', () => {
     await expect(pathHistory.readBlobId(repositoryPath, 'main', 'missing.yml')).resolves.toBeNull();
   });
 
+  it('refuses a plain directory inside another repository instead of reading that repository', async () => {
+    const plainDirectory = join(repositoryPath, 'plain');
+    mkdirSync(plainDirectory);
+    const failure = await pathHistory
+      .readBlobId(plainDirectory, 'HEAD', 'stainless.yml')
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(GitCommandFailedException);
+  });
+
   it('refuses an unknown revision', async () => {
     const failure = await pathHistory
       .readDatedCommit(repositoryPath, '--all')
@@ -107,12 +118,8 @@ describe('GitPathHistoryService', () => {
     expect(failure).toBeInstanceOf(RevisionNotFoundException);
   });
 
-  it('pins discovery and takes no optional locks on every log and tree read', () => {
-    // `findCommit`'s `rev-parse` is the shared lookup; every read after it is pinned and refuses a
-    // directory that is not itself a repository.
-    const reads = runner.requests.filter(
-      ({ cwd, args }) => cwd === repositoryPath && !args.includes('rev-parse'),
-    );
+  it('pins discovery and takes no optional locks on every read', () => {
+    const reads = runner.requests.filter(({ cwd }) => cwd === repositoryPath);
 
     expect(reads.length).toBeGreaterThan(0);
     for (const request of reads) {

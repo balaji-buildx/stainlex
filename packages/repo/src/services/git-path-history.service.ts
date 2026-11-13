@@ -138,13 +138,31 @@ export class GitPathHistoryService {
    * @param revision - a branch, tag, commit or other revision.
    * @returns the full commit hash.
    * @throws RevisionNotFoundException when the repository has no such commit.
+   * @throws GitCommandFailedException when git cannot run, or `repositoryPath` is not itself a
+   *   repository.
+   * @remarks
+   * Not the shared `findCommit`: this lookup is pinned like every other read here, so a plain
+   * directory inside another repository is refused before anything is read from that repository.
+   * `rev-parse --verify --quiet` exits `1`, printing nothing, for a missing revision.
    */
   private async resolveCommit(repositoryPath: string, revision: string): Promise<string> {
-    const commit = await this.commands.findCommit(repositoryPath, revision);
-    if (commit === null) {
+    const gitArguments = [
+      'rev-parse',
+      '--verify',
+      '--quiet',
+      '--end-of-options',
+      `${revision}^{commit}`,
+    ];
+    const outcome = await this.commands.runGit(
+      repositoryPath,
+      gitArguments,
+      this.pinRead(repositoryPath),
+    );
+    if (outcome.exitCode === 1 && outcome.stderr.trim() === '' && outcome.spawnError === null) {
       throw new RevisionNotFoundException(repositoryPath, revision);
     }
-    return commit;
+    this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
+    return outcome.stdout.trim();
   }
 
   /**

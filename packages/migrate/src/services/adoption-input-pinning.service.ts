@@ -26,7 +26,7 @@ import type { IRungResult } from '../interfaces/i-rung-result.js';
  *   against stainlex's count; 4, for a hash-less repo with `--config-repo`, the one config-repo
  *   commit between the generated commit before G0 and G0, date-paired; 5, the exported transformed
  *   spec against stainlex's.
- * - Anything short of a rung 2 pin with no failed rung raises `Adoption/InputsUnpinned` (Error),
+ * - Anything short of a rung 2 pin with rung 3 passed and no failed rung raises `Adoption/InputsUnpinned` (Error),
  *   unless a mismatch was already raised. That covers no candidate, a date-paired rung 4, and a
  *   hash-less repo where only rungs 1 and 3 pass. Suppressing it needs a reasoned
  *   `diagnostics.ignored` entry, which the caller applies; it never changes `isPinned`.
@@ -65,8 +65,12 @@ export class AdoptionInputPinningService {
       ),
       this.checkTransformedSpec(candidate),
     ];
+    const isCountChecked =
+      countRung.outcome === AdoptionRungOutcome.passed ||
+      (stats?.configuredEndpoints ?? null) === null;
     const isPinned =
       rungs[1]?.outcome === AdoptionRungOutcome.pinned &&
+      isCountChecked &&
       rungs.every(({ outcome }) => outcome !== AdoptionRungOutcome.failed);
     this.raiseFindings(request.collector, rungs, isPinned, candidate);
     return { rungs, isPinned };
@@ -253,6 +257,9 @@ export class AdoptionInputPinningService {
   ): string {
     if (candidate === null) {
       return 'No spec and config are pinned for G0: give --spec and --config from the export.';
+    }
+    if (candidate.configuredEndpointCount === null) {
+      return "The candidate's SDK model was not built, so rung 3 cannot check configured_endpoints, which every pin needs: fix --config until it loads.";
     }
     if (pairing?.outcome === AdoptionRungOutcome.datePaired) {
       return `The inputs are date-paired only: ${pairing.detail}. ${reasonedConfirmation}`;

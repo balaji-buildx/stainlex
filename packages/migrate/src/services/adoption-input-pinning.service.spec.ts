@@ -269,6 +269,20 @@ describe('AdoptionInputPinningService', () => {
     expect(run.diagnostics[0]?.message).toContain('date-paired');
   });
 
+  it('does not pin matching hashes when the SDK model was not built to count', async () => {
+    const run = await pin({
+      repositoryPath: isaacusRepository,
+      candidate: { ...measure(isaacusConfig, isaacusSpec, 5), configuredEndpointCount: null },
+      configRepositoryPath: null,
+    });
+
+    expect(outcomeOf(run, 2)).toBe(AdoptionRungOutcome.pinned);
+    expect(outcomeOf(run, 3)).toBe(AdoptionRungOutcome.skipped);
+    expect(run.pinning.isPinned).toBe(false);
+    expect(codesOf(run)).toEqual(['Adoption/InputsUnpinned']);
+    expect(run.diagnostics[0]?.message).toContain('SDK model was not built');
+  });
+
   it('raises InputsUnpinned with no candidate, and InputHashMismatch for a wrong count', async () => {
     const empty = await pin({
       repositoryPath: isaacusRepository,

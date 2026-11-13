@@ -176,12 +176,14 @@ export class AdoptionDatePairingService {
   private async readWorkspacePaths(
     configRepositoryPath: string,
   ): Promise<IConfigWorkspacePaths | null> {
+    const { history, pathHistory } = this.parts.gitRepositoryService;
     for (const workspaceFile of configWorkspaceFiles) {
-      const text = await this.parts.gitRepositoryService.history.readFileAt(
-        configRepositoryPath,
-        'HEAD',
-        workspaceFile,
-      );
+      // The pinned blob lookup runs first, so a path that is not itself a repository is refused
+      // before any read could fall through to a repository above it.
+      if ((await pathHistory.readBlobId(configRepositoryPath, 'HEAD', workspaceFile)) === null) {
+        continue;
+      }
+      const text = await history.readFileAt(configRepositoryPath, 'HEAD', workspaceFile);
       if (text !== null) {
         return this.toWorkspacePaths(workspaceFile, text);
       }
