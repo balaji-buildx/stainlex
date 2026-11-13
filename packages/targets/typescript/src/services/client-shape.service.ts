@@ -79,7 +79,13 @@ export class ClientShapeService {
     ];
   }
 
-  /** Lists every written method's security, the resources' methods first, then the client's. */
+  /**
+   * Lists every written method's security, the resources' methods first, then the client's, so
+   * `listUnsatisfiedSecurityShapes` and the shared-header check read one list.
+   *
+   * @param model - the SDK model.
+   * @returns one entry per written method, with its effective security alternatives.
+   */
   private listSecurityOperations(model: ISdkModel): IOperationSecurity[] {
     return [
       ...this.resourceLayoutService

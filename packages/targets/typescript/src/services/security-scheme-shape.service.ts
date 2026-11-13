@@ -182,7 +182,8 @@ export class SecuritySchemeShapeService {
    * helper in declaration order, through `buildHeaders`, so the later replaces the earlier on the
    * shared header. Four independent Stainless SDKs write that: Finch `client.ts:325-330,802@12469f5`,
    * keycard `client.ts:272-277,765@85b7fd2`, chunkify `client.ts:302-307,773@79c40f3` and grid
-   * `client.ts:471-477,957@417cbde`. Still refused there: an alternative that requires two such
+   * `client.ts:471-477,957@417cbde` (identical across independent SDKs; who authored the default line
+   * is UNCONFIRMED, F11 note dated 2026-11-13). Still refused there: an alternative that requires two such
    * schemes together, which no source writes and which would lose one credential, and a shared query
    * parameter, for which no source exists either.
    *
@@ -219,7 +220,14 @@ export class SecuritySchemeShapeService {
   /**
    * Lists, under per-endpoint security, each distinct alternative that requires two or more schemes
    * writing one header together: the request would carry one of their values, so the other
-   * credential would be lost silently.
+   * credential would be lost silently. No pinned Stainless method passes two schemes together.
+   *
+   * @param client - the client model, whose schemes are matched against the placement.
+   * @param placement - the shared header, as `toCredentialPlacement` names it.
+   * @param securityAlternatives - the security alternatives of every written method and websocket
+   *   handshake, each the scheme names it requires together.
+   * @returns one shape per distinct such alternative, naming its schemes as `A + B`, in first-seen
+   *   order; none when no alternative requires them together.
    */
   private listSharedHeaderAlternativeShapes(
     client: IClientModel,
