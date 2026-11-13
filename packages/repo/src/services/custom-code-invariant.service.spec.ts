@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -325,6 +325,38 @@ describe('CustomCodeInvariantService', () => {
     expect(held.isHeld).toBe(true);
     expect(patchIdCalls).toBeGreaterThanOrEqual(4);
     expect(dropped.changedPaths).toEqual(['src/lib/many.ts']);
+  });
+
+  it('catches a change to a byte that is not valid UTF-8 (ON-59)', async () => {
+    const latinPath = 'src/lib/latin.ts';
+    /**
+     * Commits the custom file on `next` with one byte that is not valid UTF-8.
+     *
+     * @param byte - the byte, `0xE9` or `0xE8`.
+     */
+    const commitLatinFile = (byte: number): void => {
+      git(repositoryPath, ['checkout', '--quiet', 'next']);
+      const content = Buffer.concat([
+        Buffer.from('x\n// caf'),
+        Buffer.from([byte]),
+        Buffer.from(' custom\n'),
+      ]);
+      writeFileSync(join(repositoryPath, latinPath), content);
+      git(repositoryPath, ['add', '--all']);
+      git(repositoryPath, ['commit', '--quiet', '-m', `custom byte ${byte.toString(16)}`]);
+      git(repositoryPath, ['checkout', '--quiet', 'main']);
+    };
+    commitLatinFile(0xe9);
+    recordPreviousTips();
+    await integrateGeneratedChange();
+    const carried = await service.check(request(), collector);
+    commitLatinFile(0xe8);
+
+    const changed = await service.check(request(), collector);
+
+    expect(carried.isHeld).toBe(true);
+    expect(changed.isHeld).toBe(false);
+    expect(changed.changedPaths).toEqual([latinPath]);
   });
 
   it('compares a binary file and a path with spaces and non-ASCII characters', async () => {

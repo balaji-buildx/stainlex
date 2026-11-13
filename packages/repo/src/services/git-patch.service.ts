@@ -41,7 +41,9 @@ export class GitPatchService {
    *   older-side range. A change with no hunk (a binary file, a mode change) is a hash of its change
    *   with the pre-image blob left out, and covers the whole file. Whitespace-only differences,
    *   binary changes compared by post-image blob, and a hunk moved within its file are
-   *   not told apart: stainlex-own, UNCONFIRMED against Stainless.
+   *   not told apart: stainlex-own, UNCONFIRMED against Stainless. The diff is read byte for byte
+   *   (as `latin1`, one character per byte), never decoded as UTF-8, so two different bytes that
+   *   are not valid UTF-8 never fingerprint the same (ON-59, P5).
    * @throws GitCommandFailedException when git cannot run or `patch-id` prints less than was asked.
    */
   async fingerprintHunks(
@@ -75,7 +77,7 @@ export class GitPatchService {
         ],
         {},
       );
-      const pieces = this.splitIntoPieces(await readFile(patchFile, 'utf8'));
+      const pieces = this.splitIntoPieces(await readFile(patchFile, 'latin1'));
       const hunkless = pieces
         .filter((piece) => piece.oldRange === null)
         .map((piece) => ({
@@ -151,12 +153,14 @@ export class GitPatchService {
    * sides name the same path, so the line is two equal halves around one space.
    *
    * @param headerLine - the line.
-   * @returns the path; a path git quoted keeps its escapes and loses its quotes.
+   * @returns the path, decoded from the diff's bytes as UTF-8; a path git quoted keeps its escapes
+   *   and loses its quotes.
    */
   private readPath(headerLine: string): string {
     const names = headerLine.slice(fileHeaderPrefix.length);
     const half = names.slice(0, (names.length - 1) / 2);
-    return half.startsWith('"') ? half.slice(3, -1) : half.slice(2);
+    const path = half.startsWith('"') ? half.slice(3, -1) : half.slice(2);
+    return Buffer.from(path, 'latin1').toString('utf8');
   }
 
   /**
