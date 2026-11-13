@@ -16,8 +16,17 @@
 // requires only these modules, direct or indirect, builds offline. `GOTOOLCHAIN=local` stops Go
 // fetching a toolchain, which is a network read too.
 //
-// The cache key is the pins alone: the cache holds source modules, which are the same on every
-// platform, so a Go cache restored on another operating system is valid.
+// The cache also holds one Go toolchain module per version in `goToolchainVersions`, so
+// `GOTOOLCHAIN=go1.22.12` switches to a toolchain from the file proxy and runs offline: 1.22.12 for the
+// declared-version runs, and 1.24.0 as the source of the vendored `encoding/json` (M5 task 465). A
+// toolchain module is named `golang.org/toolchain@v0.0.1-go<version>.<GOOS>-<GOARCH>`. UNCONFIRMED: that
+// format is Go's toolchain module convention (go.dev/doc/toolchain), which no wiki page records and which
+// this task could not read (no network); it is the name `tools/check-toolchains.mjs` already looks up,
+// and the first online `pnpm seed:go` confirms it.
+//
+// The cache key is the source pins plus the toolchain modules of this machine: a toolchain module is a
+// per-platform binary distribution whose name carries the OS and architecture, so a cache restored on
+// another platform misses.
 //
 // `file:///C:/...` is the Windows form of that URL; it is built with `pathToFileURL`. `GOSUMDB=off` is
 // needed because the checksum database is unreachable offline.
@@ -37,6 +46,57 @@ export const seedCommand = 'pnpm seed:go';
 
 /** The pin list, relative to the repository root. */
 export const pinFile = 'tools/seeds/go-modules.txt';
+
+/** The Go toolchains whose modules are seeded: the declared-version runs, and the vendored `encoding/json`. */
+export const goToolchainVersions = ['1.22.12', '1.24.0'];
+
+/**
+ * The machine this process runs on.
+ *
+ * @returns {import('./interfaces/seed-plan.interface.ts').ISeedHost} its platform and architecture.
+ */
+function currentHost() {
+  return { platform: process.platform, arch: process.arch };
+}
+
+/**
+ * Names a machine as Go's toolchain modules do (`<GOOS>-<GOARCH>`): Node's `win32` is Go's `windows`,
+ * and `x64` is `amd64`.
+ *
+ * @param {import('./interfaces/seed-plan.interface.ts').ISeedHost} [host] - the machine; defaults to
+ *   this one.
+ * @returns {string} such as `windows-amd64`.
+ */
+export function describeGoPlatform(host = currentHost()) {
+  const goOs = host.platform === 'win32' ? 'windows' : host.platform;
+  const goArch = host.arch === 'x64' ? 'amd64' : host.arch;
+  return `${goOs}-${goArch}`;
+}
+
+/**
+ * Lists the toolchain modules to seed for a machine, as `module@version` pins.
+ *
+ * @param {import('./interfaces/seed-plan.interface.ts').ISeedHost} [host] - the machine; defaults to
+ *   this one.
+ * @returns {string[]} one pin per version in `goToolchainVersions`.
+ */
+export function listToolchainModules(host = currentHost()) {
+  return goToolchainVersions.map(
+    (version) => `golang.org/toolchain@v0.0.1-go${version}.${describeGoPlatform(host)}`,
+  );
+}
+
+/**
+ * Hashes the source pins and the toolchain modules of a machine into the cache key.
+ *
+ * @param {string} repositoryRoot - the stainlex checkout.
+ * @param {import('./interfaces/seed-plan.interface.ts').ISeedHost} [host] - the machine; defaults to
+ *   this one.
+ * @returns {string} the 64-character hex key.
+ */
+export function computeGoCacheKey(repositoryRoot, host = currentHost()) {
+  return loadPins(join(repositoryRoot, pinFile), listToolchainModules(host)).cacheKey;
+}
 
 /**
  * Writes the `go.mod` of the scratch module that requires every pin.
@@ -78,15 +138,19 @@ export function parseModuleGraph(graphText) {
  * Plans the seed without running it.
  *
  * @param {string} repositoryRoot - the stainlex checkout.
+ * @param {import('./interfaces/seed-plan.interface.ts').ISeedHost} [host] - the machine; defaults to
+ *   this one.
  * @returns {import('./interfaces/seed-plan.interface.ts').IGoSeedPlan} the module cache, its key,
- *   the scratch `go.mod`, the online download, and the environment every offline build adds.
+ *   the scratch `go.mod`, the toolchain modules, the online download, and the environment every
+ *   offline build adds.
  */
-export function planGoSeed(repositoryRoot) {
+export function planGoSeed(repositoryRoot, host = currentHost()) {
   const moduleCacheDirectory = join(repositoryRoot, '.cache/gomod');
-  const { pins, cacheKey } = loadPins(join(repositoryRoot, pinFile));
+  const { pins } = loadPins(join(repositoryRoot, pinFile));
   return {
     moduleCacheDirectory,
-    cacheKey,
+    cacheKey: computeGoCacheKey(repositoryRoot, host),
+    toolchainModules: listToolchainModules(host),
     scratchGoMod: renderScratchGoMod(pins),
     downloadEnv: { GOMODCACHE: moduleCacheDirectory, GOFLAGS: '-mod=mod', GOTOOLCHAIN: 'local' },
     offlineEnv: {
@@ -111,7 +175,7 @@ export function requireGoModuleCache(repositoryRoot) {
 }
 
 /**
- * Downloads every pinned module and every version in its module graph into the cache, online, and records the key.
+ * Downloads every pinned module, every version in its module graph and the Go toolchain modules into the cache, online, and records the key.
  *
  * @param {string} repositoryRoot - the stainlex checkout.
  */
@@ -125,6 +189,7 @@ export function seedGoModules(repositoryRoot) {
     runStep({ ...goStep, args: ['mod', 'download'] });
     const graph = captureStep({ ...goStep, args: ['mod', 'graph'] });
     runStep({ ...goStep, args: ['mod', 'download', ...parseModuleGraph(graph)] });
+    runStep({ ...goStep, args: ['mod', 'download', ...plan.toolchainModules] });
   } finally {
     rmSync(scratchDirectory, { recursive: true, force: true });
   }

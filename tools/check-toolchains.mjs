@@ -24,7 +24,7 @@ import { EnvService, ToolchainNotFoundException, ToolchainService } from '@stain
 import { goGoldenToolchainVersion } from '@stainlex/surface';
 import { ToolchainKind } from '@stainlex/writer-kit';
 
-import { planGoSeed } from './seed-go-modules.mjs';
+import { describeGoPlatform, planGoSeed } from './seed-go-modules.mjs';
 import { PYTHON_VERSION } from './seed-python-wheelhouse.mjs';
 
 /** The catalogue code every missing toolchain is reported under (F4, owner F20). */
@@ -35,11 +35,9 @@ export const pinnedGoVersion = goGoldenToolchainVersion.replace(/^go/u, '');
 
 /**
  * The name of the Go toolchain module's zip for this machine, as Go's module proxy files it
- * (`v0.0.1-go<version>.<GOOS>-<GOARCH>.zip`): Node's `win32` is Go's `windows`, and `x64` is `amd64`.
+ * (`v0.0.1-go<version>.<GOOS>-<GOARCH>.zip`).
  */
-const goToolchainPlatform = `${process.platform === 'win32' ? 'windows' : process.platform}-${
-  process.arch === 'x64' ? 'amd64' : process.arch
-}`;
+const goToolchainPlatform = describeGoPlatform();
 
 /** The toolchains `pnpm check` needs, in the order a miss is reported. */
 const requiredToolchains = [ToolchainKind.uv, ToolchainKind.python, ToolchainKind.go];

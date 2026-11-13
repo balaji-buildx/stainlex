@@ -6,6 +6,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { computeCacheKey, markSeeded, parsePins, requireSeeded } from './lib/seed-cache.mjs';
 import {
+  computeGoCacheKey,
+  describeGoPlatform,
+  listToolchainModules,
   parseModuleGraph,
   planGoSeed,
   renderScratchGoMod,
@@ -106,6 +109,31 @@ describe('planGoSeed', () => {
       GOFLAGS: '-mod=mod',
       GOTOOLCHAIN: 'local',
     });
+  });
+
+  it('seeds the 1.22.12 and 1.24.0 toolchain modules of the platform, for the file proxy', () => {
+    const platform = describeGoPlatform();
+    expect(plan.toolchainModules).toEqual([
+      `golang.org/toolchain@v0.0.1-go1.22.12.${platform}`,
+      `golang.org/toolchain@v0.0.1-go1.24.0.${platform}`,
+    ]);
+    expect(listToolchainModules({ platform: 'win32', arch: 'x64' })).toEqual([
+      'golang.org/toolchain@v0.0.1-go1.22.12.windows-amd64',
+      'golang.org/toolchain@v0.0.1-go1.24.0.windows-amd64',
+    ]);
+    expect(listToolchainModules({ platform: 'linux', arch: 'arm64' })).toEqual([
+      'golang.org/toolchain@v0.0.1-go1.22.12.linux-arm64',
+      'golang.org/toolchain@v0.0.1-go1.24.0.linux-arm64',
+    ]);
+  });
+
+  it('gives a different cache key per platform and per architecture', () => {
+    const windows = computeGoCacheKey(repositoryRoot, { platform: 'win32', arch: 'x64' });
+    const linux = computeGoCacheKey(repositoryRoot, { platform: 'linux', arch: 'x64' });
+    const linuxArm = computeGoCacheKey(repositoryRoot, { platform: 'linux', arch: 'arm64' });
+    expect(new Set([windows, linux, linuxArm]).size).toBe(3);
+    expect(computeGoCacheKey(repositoryRoot, { platform: 'linux', arch: 'x64' })).toBe(linux);
+    expect(plan.cacheKey).toBe(computeGoCacheKey(repositoryRoot));
   });
 
   it('lists every module@version of the graph, and skips the main module and go', () => {

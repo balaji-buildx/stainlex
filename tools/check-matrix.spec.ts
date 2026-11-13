@@ -37,7 +37,7 @@ function requireLeg(name: string): IMatrixLeg {
 }
 
 describe('pnpm check:matrix (M4 task 327)', () => {
-  it('declares the lowest and highest Python × Pydantic v2 and v1, and the Go directive version and 1.27.3', () => {
+  it('declares the lowest and highest Python × Pydantic v2 and v1, and the Go directive version and 1.27.3, each × v1 and v2', () => {
     expect(
       matrixLegs.map(({ name, specPath, environment, skipReason }) => ({
         name,
@@ -71,15 +71,27 @@ describe('pnpm check:matrix (M4 task 327)', () => {
         skipReason: 'Pydantic v1 does not support Python 3.14.',
       },
       {
-        name: 'Go 1.22.12',
+        name: 'Go 1.22.12 × v1',
         specPath: 'test/e2e/m4-go-skeleton.e2e.spec.ts',
-        environment: { STAINLEX_MATRIX_GO: '1.22.12' },
+        environment: { STAINLEX_MATRIX_GO: '1.22.12', STAINLEX_MATRIX_GO_STYLE: 'v1' },
         skipReason: '',
       },
       {
-        name: 'Go 1.27.3',
+        name: 'Go 1.22.12 × v2',
         specPath: 'test/e2e/m4-go-skeleton.e2e.spec.ts',
-        environment: { STAINLEX_MATRIX_GO: '1.27.3' },
+        environment: { STAINLEX_MATRIX_GO: '1.22.12', STAINLEX_MATRIX_GO_STYLE: 'v2' },
+        skipReason: '',
+      },
+      {
+        name: 'Go 1.27.3 × v1',
+        specPath: 'test/e2e/m4-go-skeleton.e2e.spec.ts',
+        environment: { STAINLEX_MATRIX_GO: '1.27.3', STAINLEX_MATRIX_GO_STYLE: 'v1' },
+        skipReason: '',
+      },
+      {
+        name: 'Go 1.27.3 × v2',
+        specPath: 'test/e2e/m4-go-skeleton.e2e.spec.ts',
+        environment: { STAINLEX_MATRIX_GO: '1.27.3', STAINLEX_MATRIX_GO_STYLE: 'v2' },
         skipReason: '',
       },
     ]);
@@ -112,14 +124,14 @@ describe('pnpm check:matrix (M4 task 327)', () => {
   });
 
   it('finds a Go version that is the go on PATH, or whose toolchain module is seeded, and otherwise names both ways to get it', () => {
-    const directiveLeg = requireLeg('Go 1.22.12');
+    const directiveLeg = requireLeg('Go 1.22.12 × v1');
 
-    expect(findLegProblem(requireLeg('Go 1.27.3'), bareProbes())).toBeNull();
+    expect(findLegProblem(requireLeg('Go 1.27.3 × v2'), bareProbes())).toBeNull();
     expect(
       findLegProblem(directiveLeg, bareProbes({ hasSeededGoToolchain: () => true })),
     ).toBeNull();
     expect(findLegProblem(directiveLeg, bareProbes())).toBe(
-      'Toolchain/NotFound: Go 1.22.12 was not found. The go on PATH is go1.27.3, and the offline module cache holds no golang.org/toolchain module for 1.22.12. Put Go 1.22.12 on PATH (https://go.dev/dl), or seed its toolchain module with `pnpm seed:go` once that pins it (M5 task 465).',
+      'Toolchain/NotFound: Go 1.22.12 was not found. The go on PATH is go1.27.3, and the offline module cache holds no golang.org/toolchain module for 1.22.12. Put Go 1.22.12 on PATH (https://go.dev/dl), or seed its toolchain module with `pnpm seed:go` once.',
     );
   });
 
@@ -134,14 +146,16 @@ describe('pnpm check:matrix (M4 task 327)', () => {
       return leg.toolchain === ToolchainKind.go;
     });
 
-    expect(ran).toEqual(['Python 3.14 × Pydantic v2', 'Go 1.27.3']);
+    expect(ran).toEqual(['Python 3.14 × Pydantic v2', 'Go 1.27.3 × v1', 'Go 1.27.3 × v2']);
     expect(outcomes.map(({ name, status }) => `${status} ${name}`)).toEqual([
       'fail Python 3.9 × Pydantic v2',
       'fail Python 3.9 × Pydantic v1',
       'fail Python 3.14 × Pydantic v2',
       'skip Python 3.14 × Pydantic v1',
-      'fail Go 1.22.12',
-      'pass Go 1.27.3',
+      'fail Go 1.22.12 × v1',
+      'fail Go 1.22.12 × v2',
+      'pass Go 1.27.3 × v1',
+      'pass Go 1.27.3 × v2',
     ]);
     expect(outcomes[0]?.detail).toContain('uv python install 3.9');
     expect(outcomes[2]?.detail).toBe('');
