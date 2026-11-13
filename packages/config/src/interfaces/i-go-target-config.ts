@@ -12,6 +12,8 @@ export interface IGoTargetConfig extends ISkippableTargetConfig {
    * (UNCONFIRMED).
    */
   readonly module_path?: string;
+  /** The Go target edition, `go.<YYYY-MM-DD>`. Absent means the oldest (F3). */
+  readonly edition?: string;
   /** The Go options. */
   readonly options?: IGoOptionsConfig;
 }
