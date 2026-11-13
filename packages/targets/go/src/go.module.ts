@@ -1,5 +1,6 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
 
+import { GoSurface } from './enums/go-surface.enum.js';
 import type { IGoModule } from './interfaces/i-go-module.js';
 import { GoBehaviourWarningService } from './services/go-behaviour-warning.service.js';
 import { GoClientFileService } from './services/go-client-file.service.js';
@@ -23,7 +24,7 @@ import { GoWriter } from './services/go.writer.js';
  *   Every service is stateless, so one instance serves the whole run.
  */
 export function createGoModule(modelNamingService: ModelNamingService): IGoModule {
-  const goNamingService = new GoNamingService(modelNamingService);
+  const goNamingService = new GoNamingService(modelNamingService, GoSurface.v2);
   const goTypeService = new GoTypeService();
   const goSourceService = new GoSourceService();
   const goWriter = new GoWriter({

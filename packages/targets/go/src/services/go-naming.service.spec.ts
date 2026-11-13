@@ -4,6 +4,7 @@ import { createSdkModelModule, defaultInitialisms, type ICasingModel } from '@st
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
+import { GoSurface } from '../enums/go-surface.enum.js';
 import { GoNamingService } from './go-naming.service.js';
 
 const { yamlSourceService } = createSourcePositionsModule();
@@ -11,7 +12,8 @@ const { modelNamingService } = createSdkModelModule(
   createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null)),
   createConfigModule(yamlSourceService),
 );
-const goNamingService = new GoNamingService(modelNamingService);
+const goNamingService = new GoNamingService(modelNamingService, GoSurface.v1);
+const goV2NamingService = new GoNamingService(modelNamingService, GoSurface.v2);
 const casing: ICasingModel = { initialisms: defaultInitialisms, overrides: [] };
 
 describe('GoNamingService exported names (M5b task 442)', () => {
@@ -40,6 +42,16 @@ describe('GoNamingService exported names (M5b task 442)', () => {
     };
     expect(goNamingService.toExportedName('health_check_tcp', custom)).toBe('HealthCheckTCP');
     expect(goNamingService.toExportedName('icon_url', custom)).toBe('IconUrl');
+  });
+
+  it('writes json as JSON on v2 and as Json on v1', () => {
+    expect(goV2NamingService.toExportedName('partial_json', casing)).toBe('PartialJSON');
+    expect(goV2NamingService.toExportedName('input_json_delta', casing)).toBe('InputJSONDelta');
+    expect(goNamingService.toExportedName('json_content', casing)).toBe('JsonContent');
+  });
+
+  it('does not upper-case jpeg in a property name', () => {
+    expect(goV2NamingService.toExportedName('image_jpeg', casing)).toBe('ImageJpeg');
   });
 
   it('names a local identifier in camelCase and escapes a Go keyword', () => {
@@ -98,6 +110,17 @@ describe('GoNamingService.toEnumConstantName (M5b task 442)', () => {
         casing,
       ),
     ).toBe('CardholderAuthenticationLiabilityShift3DSAuthenticated');
+  });
+
+  it('joins a digit-ending type name to a digit-leading segment with an underscore', () => {
+    expect(goNamingService.toEnumConstantName('Base64', '2_DAY', casing)).toBe('Base64_2Day');
+  });
+
+  it('refuses every digit-leading value on v2, whose form inserts the property name', () => {
+    expect(goV2NamingService.toEnumConstantName('Interval', '7D', casing)).toBeNull();
+    expect(goV2NamingService.toEnumConstantName('Model', 'claude-opus-4-6', casing)).toBe(
+      'ModelClaudeOpus4_6',
+    );
   });
 
   it('refuses a digit-leading value whose casing no SDK shows, and a value it cannot spell', () => {

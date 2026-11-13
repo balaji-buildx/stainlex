@@ -6,9 +6,13 @@ import {
   defaultInitialisms,
 } from '@stainlex/sdk-model';
 
-import { goEnumValueInitialisms, goInitialisms } from '../constants/go-initialisms.constant.js';
+import {
+  goEnumValueInitialisms,
+  goInitialismsBySurface,
+} from '../constants/go-initialisms.constant.js';
 import { goKeywords } from '../constants/go-keywords.constant.js';
 import { goMethodNameOverrides } from '../constants/go-method-names.constant.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 
 /** What an enum value may hold: letters, digits and the separators Go drops, starting alphanumeric. */
 const enumValuePattern = /^[A-Za-z0-9][A-Za-z0-9\-_.:/ @]*$/;
@@ -18,6 +22,12 @@ const enumValueSeparatorPattern = /[-_.:/ @]+/;
 
 /** A digit-leading first segment as lithic-go shows one: digits, then capitals only. */
 const observedDigitLeadingSegmentPattern = /^[0-9]+[A-Z]*$/;
+
+/** A name that starts with a digit. */
+const digitStartPattern = /^[0-9]/;
+
+/** A name that ends with a digit. */
+const digitEndPattern = /[0-9]$/;
 
 /** A word written in capitals, such as `DAY`, which is cased as a word (`Day`). */
 const screamingWordPattern = /^[A-Z][A-Z0-9]*$/;
@@ -29,14 +39,20 @@ const screamingWordPattern = /^[A-Z][A-Z0-9]*$/;
  * @remarks
  * Exported names are PascalCase with the Go initialisms upper-cased (`api_key` gives `APIKey`,
  * `card_id` gives `CardID`), as go-output-observed-v1 records ("Naming"); a local name is camelCase
- * (`cardID`). The initialisms are the observed closed list (`goInitialisms`), adjusted by the
- * config's `custom_casings`.
+ * (`cardID`). The initialisms are the observed closed list of the surface
+ * (`goInitialismsBySurface`), adjusted by the config's `custom_casings`. `toTitleWords` and
+ * `toResourceTypePrefix` read the same casing.
  */
 export class GoNamingService {
   /**
    * @param modelNamingService - the SDK model's namer, which owns casing and singularising.
+   * @param surface - the Go surface named for: v1 and v2 differ in `json` and in digit-leading enum
+   *   values.
    */
-  constructor(private readonly modelNamingService: ModelNamingService) {}
+  constructor(
+    private readonly modelNamingService: ModelNamingService,
+    private readonly surface: GoSurface,
+  ) {}
 
   /**
    * Names an exported identifier: a field, a type or an option.
@@ -133,10 +149,11 @@ export class GoNamingService {
    * A digit-leading value takes the form lithic-go v0.116.0 shows, the type name and the value with no
    * property name between: `7D` gives `Interval7D`, `2_DAY` gives `ShippingMethod2Day` and
    * `3DS_AUTHENTICATED` gives `...3DSAuthenticated` (L:authrulev2.go:3005-3007, L:card.go:1436 and
-   * L:transaction.go:315@008aeaf; ruling ON-50). Its first segment is kept as written, digits then
+   * L:transaction.go:315@008aeaf; ruling ON-50), on v1 only; on v2 the value is refused. Its first segment is kept as written, digits then
    * capitals, as in those three. The casing of any other digit-leading value (`5m`) is UNCONFIRMED, so it
    * is refused, never guessed; so is a value with a character outside letters, digits and the dropped
-   * separators. The v2 form (`CacheControlEphemeralTTLTTL5m`, A:message.go:509-513@80df704) rests on one
+   * separators. The `_` joined between a digit-ending type name and a digit-leading segment is
+   * UNCONFIRMED (`Base64` and `2_DAY` give `Base64_2Day`), as it is after a separator other than `-`. The v2 form (`CacheControlEphemeralTTLTTL5m`, A:message.go:509-513@80df704) rests on one
    * SDK and is not written.
    *
    * @param enumTypeName - the enum's Go type name, for example `ShippingMethod`.
@@ -151,8 +168,8 @@ export class GoNamingService {
     }
     const segments = value.split(enumValueSeparatorPattern).filter((segment) => segment !== '');
     const [firstSegment = ''] = segments;
-    const isDigitLeading = /^[0-9]/.test(firstSegment);
-    if (isDigitLeading && !observedDigitLeadingSegmentPattern.test(firstSegment)) {
+    const isDigitLeading = digitStartPattern.test(firstSegment);
+    if (isDigitLeading && !this.isDigitLeadingSegmentWritten(firstSegment)) {
       return null;
     }
     const goCasing = this.toGoCasing(casing, goEnumValueInitialisms);
@@ -160,7 +177,8 @@ export class GoNamingService {
       isDigitLeading && index === 0 ? segment : this.toEnumWord(segment, goCasing),
     );
     return words.reduce(
-      (name, word) => `${name}${/[0-9]$/.test(name) && /^[0-9]/.test(word) ? '_' : ''}${word}`,
+      (name, word) =>
+        `${name}${digitEndPattern.test(name) && digitStartPattern.test(word) ? '_' : ''}${word}`,
       enumTypeName,
     );
   }
@@ -213,6 +231,15 @@ export class GoNamingService {
     return `WithEnvironment${this.toExportedName(environment.name, casing)}`;
   }
 
+  /**
+   * Whether the first segment of a digit-leading value has a name an SDK shows: only on v1, and only
+   * digits then capitals. v2 inserts the property name instead (`CacheControlEphemeralTTLTTL5m`,
+   * A:message.go:509-513@80df704), a form whose rule is UNCONFIRMED, so v2 refuses.
+   */
+  private isDigitLeadingSegmentWritten(firstSegment: string): boolean {
+    return this.surface === GoSurface.v1 && observedDigitLeadingSegmentPattern.test(firstSegment);
+  }
+
   /** Cases one enum value segment: a word in capitals (`DAY`) as a word, any other as written. */
   private toEnumWord(segment: string, goCasing: ICasingModel): string {
     const word = screamingWordPattern.test(segment) ? segment.toLowerCase() : segment;
@@ -220,13 +247,13 @@ export class GoNamingService {
   }
 
   /**
-   * Builds the casing Go names with: `goInitialisms` and `extraInitialisms`, less the default
+   * Builds the casing Go names with: the surface's initialisms and `extraInitialisms`, less the default
    * initialisms the config removed and plus those it added; the overrides are the config's own.
    */
   private toGoCasing(casing: ICasingModel, extraInitialisms: readonly string[] = []): ICasingModel {
     const added = casing.initialisms.filter((word) => !defaultInitialisms.includes(word));
     const removed = defaultInitialisms.filter((word) => !casing.initialisms.includes(word));
-    const initialisms = [...goInitialisms, ...extraInitialisms]
+    const initialisms = [...(goInitialismsBySurface.get(this.surface) ?? []), ...extraInitialisms]
       .filter((word) => !removed.includes(word))
       .concat(added);
     return { initialisms, overrides: casing.overrides };
