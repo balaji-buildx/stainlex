@@ -196,7 +196,7 @@ The sizes are calibrated on M4:
 | 613 | `migrate`: the Markdown and JSON report writers, ordering and exit codes | M | 612 |
 | 614 | `migrate --write`: the two opt-in patches only | S | 613 |
 | 615 | `migrate --check-export` (§B) | M | 613 |
-| 616 | F46 acceptance 1 over the 17 real configs | M | 613 |
+| 616 | F46 acceptance 1 over the 17 real configs (*corrected 2026-11-13: 19 before task 600, 21 now; see `test/fixtures/config/real/index.json`*) | M | 613 |
 | 617 | `adopt`: layout detection, the variants and the two refusals | M | 603, M6 `IGitHost` |
 | 618 | `adopt`: preconditions 1–4 | M | 617 |
 | 619 | `adopt`: the input pinning ladder, rungs 1–5 | L | 618 |

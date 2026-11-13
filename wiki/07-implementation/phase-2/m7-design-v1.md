@@ -128,6 +128,8 @@ listed as manual and never claimed. The table is in the [appendix](m7-design-app
 **F46 acceptance 1.** Run over all 17 configs in `test/fixtures/config/real/`. Each report lists every key with a
 status and owner, and every config whose keys are all documented builds with zero Errors.
 
+*Correction 2026-11-13 (task 616): the count is not 17. `test/fixtures/config/real/` held 19 configs before task 600 and holds 21 now; [`index.json`](../../../test/fixtures/config/real/index.json) lists them and is the count's source.*
+
 ### 3.3 W3 — `stainlex adopt <repo>` (tasks 617–628)
 
 **Where it works (§6, decision 2).** `adopt` clones `<repo>` into `.stainlex/adopt/<repo-name>/` and does every git
@@ -320,7 +322,7 @@ The step that raises each of the nine `Adoption/*` codes is in the [appendix](m7
 |---|---|
 | F9 acceptance 1: Petstore builds with zero Errors and twice gives byte-identical files | `test/fixtures/openapi/petstore-swagger2/openapi3.yaml`, and the Swagger 2 file through `OAS/Swagger2Upgraded`. Task 610 |
 | F9 acceptance 2: `accounts` list, retrieve, create and model; acceptance 3: the `cursor` scheme; acceptance 4: no overwrite | Inline specs, task 610 |
-| F46 acceptance 1 | All 17 real configs (task 616) |
+| F46 acceptance 1 | All 17 real configs (task 616). *Corrected 2026-11-13: 19 before task 600, 21 now; the count is the length of `test/fixtures/config/real/index.json`.* |
 | F46 acceptance 2: the custom-code interdiff | Scripted repos (task 628), plus every adoption fixture (task 641) |
 | F46 acceptance 3: zero public-API test failures | Checks 1–3 on every tier A fixture and every new tier A pin (tasks 633–635). Tier B is measured, not claimed |
 | F46 acceptance 4: the release continues from the manifest | Tasks 628 and 642 |
