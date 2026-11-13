@@ -1,5 +1,5 @@
 import type { IGoTargetModel } from '@stainlex/sdk-model';
-import { GoModulePathConflictException, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { TargetConfigurationException, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import {
   defaultGoLanguageVersion,
@@ -19,8 +19,12 @@ import type { IGoModuleIdentity } from '../interfaces/i-go-module-identity.js';
  *    (UNCONFIRMED), else
  * 2. `targets.go.options.go_module_path_override`, else
  * 3. `github.com/<org>/<repo>` from `targets.go.production_repo`: the form all four observed SDKs
- *    have, with no `/vN` suffix (go-output-observed-v1, "Module and dependencies"). The documented
- *    rule that `/vN` is appended from major version 2 is UNCONFIRMED, so none is added.
+ *    have, with no `/vN` suffix (go-output-observed-v1, "Module and dependencies").
+ *
+ * The Stainless config reference says the override still appends the major-version suffix
+ * (config-reference-targets.md, `go_module_path_override`), and the Go docs say `/vN` is appended from
+ * major version 2. No observed SDK is at v2.x, so both are UNCONFIRMED and no suffix is added, to the
+ * override or to a derived path.
  *
  * Both keys set to different values is `Go/ModulePathConflict`. The `go` directive is
  * `targets.go.options.go_language_version`, else `1.22`, on both surfaces (F23: the stainlex choice
@@ -32,7 +36,8 @@ export class ModulePathService {
    *
    * @param goTargetModel - the Go target, or `null` when `targets.go` is absent.
    * @returns the module path, or `null` when no key sets one and the production repository gives none.
-   * @throws GoModulePathConflictException when `module_path` and `go_module_path_override` differ.
+   * @throws TargetConfigurationException (`Go/ModulePathConflict`) when `module_path` and
+   *   `go_module_path_override` differ.
    */
   resolveModulePath(goTargetModel: IGoTargetModel | null): string | null {
     const modulePath = goTargetModel?.modulePath;
@@ -42,7 +47,12 @@ export class ModulePathService {
       modulePathOverride !== undefined &&
       modulePath !== modulePathOverride
     ) {
-      throw new GoModulePathConflictException(modulePath, modulePathOverride);
+      throw new TargetConfigurationException(
+        goTarget,
+        'Go/ModulePathConflict',
+        'targets.go.module_path',
+        `targets.go.module_path ('${modulePath}') and targets.go.options.go_module_path_override ('${modulePathOverride}') are both set and differ. Set one of them, or give both the same value.`,
+      );
     }
     return modulePath ?? modulePathOverride ?? this.deriveFromProductionRepo(goTargetModel);
   }
@@ -52,7 +62,8 @@ export class ModulePathService {
    *
    * @param goTargetModel - the Go target, or `null` when `targets.go` is absent.
    * @returns the module's identity.
-   * @throws GoModulePathConflictException when `module_path` and `go_module_path_override` differ.
+   * @throws TargetConfigurationException (`Go/ModulePathConflict`) when `module_path` and
+   *   `go_module_path_override` differ.
    * @throws UnwritableSdkModelException when `targets.go` is absent, or its package name or module
    *   path is missing, which `GoShapeFinderService` reports first as `Unsupported/NotYetWritten`.
    */

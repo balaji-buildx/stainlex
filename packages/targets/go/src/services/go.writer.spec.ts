@@ -10,7 +10,7 @@ import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openap
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import {
-  GoModulePathConflictException,
+  TargetConfigurationException,
   type IOutputFile,
   ToolchainKind,
   UnwritableShapeKind,
@@ -315,7 +315,7 @@ describe('GoWriter on client-core (M4 task 326)', () => {
     );
     const conflictingModel = await buildInlineModel(root, alignmentSpec, conflictingConfig);
 
-    expect(() => goWriter.inspect(conflictingModel)).toThrow(GoModulePathConflictException);
+    expect(() => goWriter.inspect(conflictingModel)).toThrow(TargetConfigurationException);
   });
 
   it('derives the module path from the production repository and writes go 1.22 by default', async () => {

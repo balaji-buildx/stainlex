@@ -1,5 +1,5 @@
 import type { IGoTargetModel } from '@stainlex/sdk-model';
-import { GoModulePathConflictException, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { TargetConfigurationException, UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
 import { ModulePathService } from './module-path.service.js';
@@ -21,14 +21,21 @@ describe('ModulePathService (M5b task 443)', () => {
     });
 
     expect(() => modulePathService.resolveModulePath(conflicting)).toThrow(
-      GoModulePathConflictException,
+      TargetConfigurationException,
     );
     expect(() => modulePathService.resolveModulePath(conflicting)).toThrow(
       /targets\.go\.module_path.*targets\.go\.options\.go_module_path_override/,
     );
-    expect(new GoModulePathConflictException('a', 'b').diagnosticCode).toBe(
-      'Go/ModulePathConflict',
-    );
+    try {
+      modulePathService.resolveModulePath(conflicting);
+    } catch (error) {
+      expect(error).toBeInstanceOf(TargetConfigurationException);
+      expect(error).toMatchObject({
+        target: 'go',
+        diagnosticCode: 'Go/ModulePathConflict',
+        configKeyPath: 'targets.go.module_path',
+      });
+    }
   });
 
   it('accepts the two keys when they are equal', () => {

@@ -102,7 +102,7 @@ export class GoShapeFinderService {
    * `go_module_path_override` and `production_repo` gives one. The two keys disagreeing is not a
    * shape but `Go/ModulePathConflict`, which `resolveModulePath` throws (F23 acceptance 5).
    *
-   * @throws GoModulePathConflictException when the two keys disagree.
+   * @throws TargetConfigurationException (`Go/ModulePathConflict`) when the two keys disagree.
    */
   private findModulePathShape(goTargetModel: IGoTargetModel | null): IUnwritableShape | null {
     return this.modulePathService.resolveModulePath(goTargetModel) === null

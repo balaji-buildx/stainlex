@@ -5,19 +5,19 @@ import {
   type DiagnosticCollector,
   DiagnosticSeverity,
   DomainException,
-  type IDiagnostic,
 } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   ArtefactKind,
   type IOutputFile,
-  type ITargetWarning,
+  type ITargetInspection,
   type ITargetWriter,
-  type IUnwritableShape,
+  TargetConfigurationException,
 } from '@stainlex/writer-kit';
 
 import { artefactNames } from '../constants/artefact-names.constant.js';
 import { MissingOutputPathException } from '../exceptions/missing-output-path.exception.js';
+import { TargetFindingMapperService } from './target-finding-mapper.service.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
 import type { ISelectedTarget } from '../interfaces/i-selected-target.js';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
@@ -61,10 +61,14 @@ import type { IWrittenTarget } from '../interfaces/i-written-target.js';
  *   (design §3C, G22, G47-I5).
  */
 export class TargetBuildService {
+  private readonly findingMapper: TargetFindingMapperService;
+
   /**
    * @param parts - the writers, the artefacts, the output writer, the check runner and the mock.
    */
-  constructor(private readonly parts: ITargetBuildParts) {}
+  constructor(private readonly parts: ITargetBuildParts) {
+    this.findingMapper = new TargetFindingMapperService(parts.specPointerService);
+  }
 
   /**
    * Asks each enabled, shipped target's writer to inspect the SDK model once, and reports each shape
@@ -76,7 +80,9 @@ export class TargetBuildService {
    * @param collector - receives one `Unsupported/NotYetWritten` Error per shape, naming the target,
    *   located at the shape's spec node, else at the config key that makes it, else, for a shape no
    *   one key makes (a file path collision), at `targets.<target>` (UNCONFIRMED, D38; ruling M71).
-   * @returns the targets with any such shape, in registry order: they are not written.
+   *   A target whose writer throws `TargetConfigurationException` gets that exception's own code as an
+   *   Error instead (`Go/ModulePathConflict`).
+   * @returns the targets with any such shape or config error, in registry order: they are not written.
    */
   reportUnwritableShapes(
     model: ISdkModel,
@@ -87,16 +93,20 @@ export class TargetBuildService {
       .map(({ writer }) => writer)
       .filter((writer) => sources.enabledTargets.includes(writer.target))
       .filter((writer) => {
-        const { shapes, warnings, unemittedConstants = [] } = writer.inspect(model);
+        const inspection = this.inspectOrReport(writer, model, sources, collector);
+        if (inspection === null) {
+          return true;
+        }
+        const { shapes, warnings, unemittedConstants = [] } = inspection;
         for (const shape of shapes) {
-          collector.add(this.toUnwritableShapeDiagnostic(writer, shape, sources));
+          collector.add(this.findingMapper.toUnwritableShapeDiagnostic(writer, shape, sources));
         }
         if (shapes.length === 0) {
           for (const warning of warnings) {
-            collector.add(this.toTargetWarningDiagnostic(writer, warning, sources));
+            collector.add(this.findingMapper.toTargetWarningDiagnostic(writer, warning, sources));
           }
           for (const name of unemittedConstants) {
-            collector.add(this.toConstantNotEmittedDiagnostic(writer, name, sources));
+            collector.add(this.findingMapper.toConstantNotEmittedDiagnostic(writer, name, sources));
           }
         }
         return shapes.length > 0;
@@ -105,84 +115,27 @@ export class TargetBuildService {
   }
 
   /**
-   * Describes one Warning a writer raises at Warning severity, located at its spec node, else at
-   * `targets.<target>`.
+   * Inspects the SDK model with one writer, turning a `TargetConfigurationException` (a target's
+   * contradictory config, such as the two Go module paths) into its catalogued Error, located at the
+   * config key it names, else at `targets.<target>`.
+   *
+   * @returns the inspection, or `null` when the writer refused the config: the target is blocked.
    */
-  private toTargetWarningDiagnostic(
+  private inspectOrReport(
     writer: ITargetWriter,
-    warning: ITargetWarning,
+    model: ISdkModel,
     sources: IBuildSources,
-  ): IDiagnostic {
-    const { spec, configDocument } = sources.modelSource;
-    const { target } = writer;
-    return {
-      code: warning.code,
-      severity: DiagnosticSeverity.warning,
-      message: `The ${target} target: ${warning.description}.`,
-      location:
-        warning.specPointer === null
-          ? {
-              spec: null,
-              config: configDocument.positions.positionOf(`targets.${target}`),
-              surface: null,
-            }
-          : this.parts.specPointerService.locateNode(spec.positions, warning.specPointer),
-      target,
-      fix: null,
-    };
-  }
-
-  /**
-   * Describes one `constants.package` value a writer does not emit as its
-   * `Unsupported/ConstantNotEmitted` Note, located at the value's config key, else at
-   * `targets.<target>`.
-   */
-  private toConstantNotEmittedDiagnostic(
-    writer: ITargetWriter,
-    name: string,
-    sources: IBuildSources,
-  ): IDiagnostic {
-    const { positions } = sources.modelSource.configDocument;
-    const { target } = writer;
-    return {
-      code: 'Unsupported/ConstantNotEmitted',
-      severity: DiagnosticSeverity.note,
-      message: `The ${target} target does not emit the constants.package value '${name}'.`,
-      location: {
-        spec: null,
-        config:
-          positions.positionOf(`constants.package.${name}`) ??
-          positions.positionOf(`targets.${target}`),
-        surface: null,
-      },
-      target,
-      fix: null,
-    };
-  }
-
-  /** Describes one unwritable shape as its `Unsupported/NotYetWritten` finding. */
-  private toUnwritableShapeDiagnostic(
-    writer: ITargetWriter,
-    shape: IUnwritableShape,
-    sources: IBuildSources,
-  ): IDiagnostic {
-    const { spec, configDocument } = sources.modelSource;
-    const { target } = writer;
-    const { positions } = configDocument;
-    const configLocation =
-      (shape.configKeyPath === null ? null : positions.positionOf(shape.configKeyPath)) ??
-      positions.positionOf(`targets.${target}`);
-    return {
-      code: 'Unsupported/NotYetWritten',
-      severity: DiagnosticSeverity.error,
-      message: `The ${target} target cannot write ${shape.description} yet (${shape.owner}), so ${target} is not built.`,
-      location:
-        shape.specPointer === null
-          ? { spec: null, config: configLocation, surface: null }
-          : this.parts.specPointerService.locateNode(spec.positions, shape.specPointer),
-      target,
-      fix: null,
-    };
+    collector: DiagnosticCollector,
+  ): ITargetInspection | null {
+    try {
+      return writer.inspect(model);
+    } catch (error) {
+      if (!(error instanceof TargetConfigurationException)) {
+        throw error;
+      }
+      collector.add(this.findingMapper.toConfigurationDiagnostic(error, sources));
+      return null;
+    }
   }
 
   /**
