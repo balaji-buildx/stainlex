@@ -11,6 +11,7 @@ import { requestConfigSlotFields } from '../constants/go-taken-option-names.cons
 import { listWrittenResources } from '../constants/go-written-scope.constant.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoNamingService } from './go-naming.service.js';
+import type { GoSourceRenderer } from './go-source-renderer.service.js';
 import type { GoSourceService } from './go-source.service.js';
 
 /** The fields `Clone` copies before the client options' own (H:internal/requestconfig/requestconfig.go:587-594@8dd4897). */
@@ -43,10 +44,12 @@ export class GoClientFileService {
   /**
    * @param goNamingService - names the client's types, fields and option functions.
    * @param goSourceService - aligns, wraps and imports as gofmt does.
+   * @param goSourceRenderer - lays out the whole files it writes, as gofmt does.
    */
   constructor(
     private readonly goNamingService: GoNamingService,
     private readonly goSourceService: GoSourceService,
+    private readonly goSourceRenderer: GoSourceRenderer,
   ) {}
 
   /**
@@ -80,7 +83,11 @@ export class GoClientFileService {
   buildVersionFile(context: IGoSdkContext): IOutputFile {
     return {
       path: 'internal/version.go',
-      content: `${context.header}package internal\n\nconst PackageVersion = "${newSdkVersion}" // x-release-please-version\n`,
+      content: `${context.header}${this.goSourceRenderer.renderFile({
+        packageName: 'internal',
+        imports: [],
+        declarations: [`const PackageVersion = "${newSdkVersion}" // x-release-please-version`],
+      })}`,
     };
   }
 
@@ -91,23 +98,16 @@ export class GoClientFileService {
    * @returns the file.
    */
   buildAliasesFile(context: IGoSdkContext): IOutputFile {
-    const imports = this.goSourceService.renderImports([
-      `${context.modulePath}/internal/apierror`,
-      `${context.modulePath}/packages/param`,
-    ]);
-    const declarations = [
-      '// aliased to make [param.APIUnion] private when embedding',
-      'type paramUnion = param.APIUnion',
-      '',
-      '// aliased to make [param.APIObject] private when embedding',
-      'type paramObj = param.APIObject',
-      '',
-      'type Error = apierror.Error',
-    ];
-    return {
-      path: 'aliases.go',
-      content: `${context.header}package ${context.packageName}\n\n${imports}${declarations.join('\n')}\n`,
-    };
+    const file = this.goSourceRenderer.renderFile({
+      packageName: context.packageName,
+      imports: [`${context.modulePath}/internal/apierror`, `${context.modulePath}/packages/param`],
+      declarations: [
+        '// aliased to make [param.APIUnion] private when embedding\ntype paramUnion = param.APIUnion',
+        '// aliased to make [param.APIObject] private when embedding\ntype paramObj = param.APIObject',
+        'type Error = apierror.Error',
+      ],
+    });
+    return { path: 'aliases.go', content: `${context.header}${file}` };
   }
 
   /**

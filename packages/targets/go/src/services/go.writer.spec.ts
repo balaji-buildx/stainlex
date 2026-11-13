@@ -5,7 +5,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createConfigModule } from '@stainlex/config';
-import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
@@ -20,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EnvService, ToolchainService } from '../../../../core/src/index.js';
 import { listUnformattedGoFiles } from '../../../../../test/support/gofmt-check.mjs';
 import { planGoSeed, requireGoModuleCache } from '../../../../../tools/seed-go-modules.mjs';
+import { buildFixtureModel } from '../../test/fixture-model.js';
 import { createGoModule } from '../go.module.js';
 import { goColdBuildTimeoutMs } from '../../../../../test/support/go-build-limit.mjs';
 
@@ -95,49 +95,6 @@ targets:
 `;
 
 /**
- * Builds the SDK model of a fixture directory through the real pipeline.
- *
- * @param directory - holds `openapi.yml` and `stainless.yml`.
- * @returns the model.
- */
-async function buildFixtureModel(directory: string): Promise<ISdkModel> {
-  const { yamlSourceService } = createSourcePositionsModule();
-  const configModule = createConfigModule(yamlSourceService);
-  const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
-  const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-  const collector = new DiagnosticCollector(diagnosticCatalogue);
-  const configDocument = configModule.configLoaderService.load(
-    join(directory, 'stainless.yml'),
-    collector,
-  );
-  const config = configModule.configValidationService.validate(configDocument, collector);
-  const spec = await openapiModule.specLoaderService.load(
-    {
-      specPaths: [join(directory, 'openapi.yml')],
-      allowRemoteRefs: false,
-      readPaths: [],
-      transforms: [],
-      configPositions: null,
-    },
-    collector,
-  );
-  if (config === null || spec === null) {
-    throw new Error(`the fixture at ${directory} did not load`);
-  }
-  return sdkModelBuilderService.build(
-    {
-      spec,
-      configDocument,
-      config,
-      editions: configModule.editionService.resolve(config, collector, configDocument.positions),
-      extensionScanTargets: { enabledTargets: ['go'], generatedTargets: ['go'] },
-      reservedTypeNames: [],
-    },
-    collector,
-  );
-}
-
-/**
  * Builds the model of an inline spec and config.
  *
  * @param root - a scratch directory.
@@ -153,7 +110,7 @@ async function buildInlineModel(
   const directory = mkdtempSync(join(root, 'fixture-'));
   writeFileSync(join(directory, 'openapi.yml'), specYaml);
   writeFileSync(join(directory, 'stainless.yml'), configYaml);
-  return buildFixtureModel(directory);
+  return buildFixtureModel(directory, ['go']);
 }
 
 /**
@@ -196,7 +153,7 @@ describe('GoWriter on client-core (M4 task 326)', () => {
 
   beforeAll(async () => {
     root = mkdtempSync(join(tmpdir(), 'stainlex-go-writer-'));
-    model = await buildFixtureModel(clientCoreDirectory);
+    model = await buildFixtureModel(clientCoreDirectory, ['go']);
     files = await goWriter.write(model, context);
   });
 

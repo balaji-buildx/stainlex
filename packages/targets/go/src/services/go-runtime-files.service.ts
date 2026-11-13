@@ -5,11 +5,15 @@ import { fileURLToPath } from 'node:url';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import {
+  goTestFileSuffix,
   referenceBannerLine,
   runtimeClientName,
+  runtimeLayerNames,
   runtimeModulePath,
   runtimePackageName,
 } from '../constants/go-target.constant.js';
+import { RuntimeFileInTwoLayersException } from '../exceptions/runtime-file-in-two-layers.exception.js';
+import type { IGoRuntimeFile } from '../interfaces/i-go-runtime-file.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoSourceService } from './go-source.service.js';
 
@@ -17,13 +21,17 @@ import type { GoSourceService } from './go-source.service.js';
 const defaultRuntimeDirectory = fileURLToPath(new URL('../../runtime/', import.meta.url));
 
 /**
- * Ships the runtime under this package's `runtime/` into an SDK: the fixed v2 runtime unchanged
- * but for its module path, and the bannered templates with their slots filled.
+ * Ships the runtime under this package's `runtime/` into an SDK: the fixed runtime unchanged but
+ * for its module path, and the bannered templates with their slots filled.
  *
  * @remarks
- * - Every file is the reference SDK's (H, hypeman-go v0.21.0, `8dd4897`) with
- *   `github.com/kernel/hypeman-go` replaced by a placeholder module path. Each file's evidence
- *   (banner, identity, or UNCONFIRMED, with its H/A diff count) is recorded in
+ * - The runtime is kept in layers (`runtimeLayerNames`): `common/`, the files both surfaces share,
+ *   then the surface's own. The layers are laid onto one path space, and a path two layers ship is
+ *   a fault (`RuntimeFileInTwoLayersException`). Go test files are the runtime's own and never ship.
+ * - Each emitted file's evidence (path, citation and admission clause) is its entry in
+ *   `goRuntimeProvenance`, which `runtime-provenance.spec.ts` holds to the emitted list. The common
+ *   layer is written fresh to H (hypeman-go v0.21.0, `8dd4897`) and O (OneBusAway go-sdk v1.16.0,
+ *   `f279718`); the v2 layer is still the skeleton's copy of H, with each file's evidence in
  *   `wiki/03-stainless-reference/go-output-observed-v1-2.md`. The vendored `encoding/json` fork keeps its per-file Go Authors
  *   headers, and ships Go's `LICENSE` beside it.
  * - The placeholder module path becomes the SDK's, and each import group is sorted again, since the
@@ -52,11 +60,8 @@ export class GoRuntimeFilesService {
    * @returns every runtime file, sorted by path.
    */
   listFiles(context: IGoSdkContext, slots: ReadonlyMap<string, string>): IOutputFile[] {
-    return this.listRuntimePaths().map((path) => {
-      const content = readFileSync(join(this.runtimeDirectory, path), 'utf8').replace(
-        /\r\n/g,
-        '\n',
-      );
+    return this.listRuntimeFiles().map(({ path, sourcePath }) => {
+      const content = readFileSync(sourcePath, 'utf8').replace(/\r\n/g, '\n');
       return {
         path,
         content: path.endsWith('.go') ? this.fillTemplate(content, context, slots) : content,
@@ -64,14 +69,34 @@ export class GoRuntimeFilesService {
     });
   }
 
-  /** The runtime tree's files, as POSIX paths from its root, sorted. */
-  private listRuntimePaths(): string[] {
-    return readdirSync(this.runtimeDirectory, { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile())
-      .map((entry) =>
-        relative(this.runtimeDirectory, join(entry.parentPath, entry.name)).split(sep).join('/'),
-      )
-      .sort();
+  /**
+   * The files every runtime layer ships, by their path in the SDK, sorted. Go test files are left
+   * out.
+   *
+   * @throws RuntimeFileInTwoLayersException when two layers ship one path.
+   */
+  private listRuntimeFiles(): IGoRuntimeFile[] {
+    const files = new Map<string, IGoRuntimeFile>();
+    for (const layerName of runtimeLayerNames) {
+      for (const file of this.listLayerFiles(join(this.runtimeDirectory, layerName))) {
+        if (files.has(file.path)) {
+          throw new RuntimeFileInTwoLayersException(file.path);
+        }
+        files.set(file.path, file);
+      }
+    }
+    // Paths are unique, so code-unit order (as `Array.prototype.sort` orders strings) needs no tie.
+    return [...files.values()].sort((first, second) => (first.path < second.path ? -1 : 1));
+  }
+
+  /** One layer's shipped files, each with its POSIX path from the layer's root. */
+  private listLayerFiles(layerDirectory: string): IGoRuntimeFile[] {
+    return readdirSync(layerDirectory, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && !entry.name.endsWith(goTestFileSuffix))
+      .map((entry) => {
+        const sourcePath = join(entry.parentPath, entry.name);
+        return { path: relative(layerDirectory, sourcePath).split(sep).join('/'), sourcePath };
+      });
   }
 
   /**

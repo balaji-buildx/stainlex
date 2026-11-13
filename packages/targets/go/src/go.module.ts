@@ -7,6 +7,7 @@ import { GoNamingService } from './services/go-naming.service.js';
 import { GoResourceFileService } from './services/go-resource-file.service.js';
 import { GoRuntimeFilesService } from './services/go-runtime-files.service.js';
 import { GoShapeFinderService } from './services/go-shape-finder.service.js';
+import { GoSourceRenderer } from './services/go-source-renderer.service.js';
 import { GoSourceService } from './services/go-source.service.js';
 import { ModulePathService } from './services/module-path.service.js';
 import { GoTypeService } from './services/go-type.service.js';
@@ -36,7 +37,11 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
     ),
     modulePathService,
     goBehaviourWarningService: new GoBehaviourWarningService(),
-    goClientFileService: new GoClientFileService(goNamingService, goSourceService),
+    goClientFileService: new GoClientFileService(
+      goNamingService,
+      goSourceService,
+      new GoSourceRenderer(goSourceService),
+    ),
     goResourceFileService: new GoResourceFileService(
       goNamingService,
       goTypeService,

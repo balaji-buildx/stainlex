@@ -18,7 +18,7 @@ export const requestConfigSlotFields: readonly IGoFieldDeclaration[] = [
  * - the fields outside the slot (H:internal/requestconfig/requestconfig.go:210-214, 225-232@8dd4897);
  * - the slot's own fields (`requestConfigSlotFields`);
  * - its methods `Execute`, `Clone` and `Apply`
- *   (`runtime/internal/requestconfig/requestconfig.go:376, 571, 590`).
+ *   (`runtime/common/internal/requestconfig/requestconfig.go:451, 559, 577`).
  * Go rejects a struct with a field and a method of one name, or two fields of one name.
  */
 export const requestConfigMemberNames: readonly string[] = [

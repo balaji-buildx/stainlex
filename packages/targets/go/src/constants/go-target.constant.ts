@@ -10,6 +10,16 @@ export const goCommentMarker = '//';
 /** The module path the runtime templates import themselves by, replaced with the SDK's module path. */
 export const runtimeModulePath = 'stainlex.invalid/runtime';
 
+/**
+ * The runtime layers under the package's `runtime/` that one SDK is shipped from, laid onto one
+ * path space: `common`, the files both surfaces share (M5 design §3.2), then the surface's own.
+ * Only the v2 surface is written yet (F23, task 444 selects the surface).
+ */
+export const runtimeLayerNames: readonly string[] = ['common', 'v2'];
+
+/** The suffix of a Go test file: the runtime's own tests, which no SDK is shipped. */
+export const goTestFileSuffix = '_test.go';
+
 /** The package name the runtime's root-package templates declare, replaced with the SDK's package name. */
 export const runtimePackageName = 'stainlexsdk';
 

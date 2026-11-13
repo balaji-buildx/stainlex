@@ -188,6 +188,28 @@ behaviour. A's older `client.go` lacks them, a vintage difference. The Go walkin
 It still sets no default request timeout. The skeleton's per-file runtime evidence is in
 [Go output observed, continued](../03-stainless-reference/go-output-observed-v1-2.md).
 
+## Update, 2026-11-13: the common runtime (M5 task 445)
+
+The Go target's common runtime (`packages/targets/go/runtime/common/`) is written fresh to H and O, which agree on
+these lines ([Go output observed, part 3](../03-stainless-reference/go-output-observed-v1-3.md), update of 2026-11-13).
+The text above is left as written.
+- **Retries.** `MaxRetries` 2 (`H internal/requestconfig/requestconfig.go:173@8dd4897`; `O :170@f279718`). The delay is
+  `Retry-After-Ms`, then `Retry-After` in seconds or as an HTTP date, used as it is and floored at 0, with **no upper
+  bound** (`H :273-326, :363-366@8dd4897`). Without one, it is `0.5 s * 2^n` capped at 8 s, less a random jitter of up
+  to a quarter (`H :369-377`). A request is retried on a transport error, on `x-should-retry: true`, and on 408, 409,
+  429 and 5xx; `x-should-retry: false` stops it; a body that cannot be read again is never sent again (`H :246-271`).
+- **Timeouts.** No default request timeout; `X-Stainless-Timeout` is deleted when none is set (`H :188-194`). The
+  default client sets a 10-minute `ResponseHeaderTimeout` on a copy of the standard transport
+  (`H default_http_client.go:7-30@8dd4897`, identical in O).
+- **The `"window"` OS comparison** is reproduced as observed in A, H and O (`H :41@8dd4897`, `O :42@f279718`): on
+  Windows, `X-Stainless-OS` is `Other:windows`. A Go unit test in the runtime tree pins it.
+- **Where the files differ by surface** (`requestconfig.go`, `apierror.go`, `requestoption.go`, `aliases.go`), they
+  are written to H's v2 shape, the only surface the writer emits yet. The v1 lines are task 453's.
+- **Provenance** of every runtime file the writer ships is in
+  `packages/targets/go/src/constants/go-runtime-provenance.constant.ts` (path, citation, admission clause), and
+  `runtime-provenance.spec.ts` fails on a shipped file without an entry (review focus 5). The shipped files carry the
+  Stainless banner where H has it and no provenance comment.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),

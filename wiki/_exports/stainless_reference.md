@@ -2083,6 +2083,26 @@ basis of part 1's UNCONFIRMED 5. For v1, L now shows the name form. The casing o
 6. Per-character path behaviour (an inference from `net/url`), and the effect of `path_param_encoding`.
 7. The casing rule for digit-led enum segments, and the v2 digit-leading rule.
 
+### Update, 2026-11-13: the other common files, H against O (task 445)
+
+The re-diff above compared H and O only for `default_http_client.go`, `option/middleware.go` and
+`internal/testutil/testutil.go`. M5 task 445 diffed the rest of the design's common list the same way (module path and
+package name normalised; count is lines removed plus added). Four of them are **not** identical:
+
+| File | H vs O | What differs |
+|---|---|---|
+| `internal/apiform/form.go` | 0 | |
+| `internal/version.go` | 2 | the version number only |
+| `option/requestoption.go` | 18 | the per-SDK environment and auth functions (H :262-275, O :262-281); O spells `interface{}` where H has `any` (O :171) |
+| `internal/requestconfig/requestconfig.go` | 22 | the surface: v2 `URLQuery()` returns an error (H :118-122), v1 does not (O :119); v1 adds `UseDefaultParam` over `param.Field` (O :196-202); `APIKey` is per SDK; `interface{}` against `any` |
+| `internal/apierror/apierror.go` | 23 | the surface: v2 keeps field metadata in `respjson` and has `Error.RawJSON()` (H :17-28); v1 has an `errorJSON` struct with its own `RawJSON()` (O :17-36); the message quotes the URL with `%q` in H and with `"%s"` in O |
+| `aliases.go` | 58 | v2 declares `paramUnion` and `paramObj` (H :11-15); the rest are each SDK's `shared` aliases |
+
+So the retry, header, timeout and error-dump lines of `requestconfig.go` are identical in H and O, which is what the
+common runtime reproduces: retries at H :246-271, :273-326 and :363-378 (O :250-275, :277-330 and :367-382); the
+`"window"` OS comparison at H :41 and O :42. The surface lines are each surface's own. stainlex writes the common files
+to H's v2 shape until the v1 runtime (task 453) adds the v1 lines.
+
 ### Related
 
 - [Go output observed (v1)](go-output-observed-v1.md) and [part 2](go-output-observed-v1-2.md).
