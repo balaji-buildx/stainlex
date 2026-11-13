@@ -63,3 +63,25 @@ dispatch in anthropic-sdk-python has no confirmed provenance (task 400), and One
   dated note.
 
 Cost if wrong: one error class to change.
+
+## ON-63 — a config branch's merge history must be linear and traceable, or the merge is refused
+
+Task 569's re-review found that the "last copy" walk treats "cannot find `<B>`'s last copy" as "never copied". Some
+user actions then re-copy old code and silently bring back files that `next` deleted:
+- amending or rebasing `<B>`;
+- merging `next` into `<B>`;
+- merging another config branch into `<B>`.
+
+Rulings:
+- **Copy record.** Every copy is recorded by branch name: the trailer carries `<B>` and the copied commit. The walk
+  stops at `integrated/<B>`'s fork.
+- **Refusals.** A merge of `<B>` is refused, with a typed error and before anything moves, when any of these holds:
+  - an earlier copy of `<B>` exists but its recorded commit is not an ancestor of `<B>` (`<B>` was rewritten);
+  - `<B>` has a merge commit since its fork (from `next`, or from another branch);
+  - the copy record cannot be traced.
+- **Hand routes.** Each error names a hand route that leaks no generated output: diff with `--binary`, never merge
+  `<B>` itself, and detach any worktree first.
+- **git version.** git 2.40 or later is required for `merge-tree --merge-base`. An older git is a typed refusal that
+  names the version.
+
+Cost if wrong: config-branch users keep a linear branch, or merge by hand. Custom code is never lost.
