@@ -564,6 +564,7 @@ describe('the package modules', () => {
         }),
       ),
     ).toEqual([
+      'adoptionInputPinningService',
       'adoptionLayoutService',
       'adoptionPreconditionService',
       'exportCheckService',

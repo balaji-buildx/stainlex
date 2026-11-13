@@ -30,6 +30,12 @@ describe('InputHashService', () => {
     expect(service.md5Hex(new Uint8Array())).toBe('d41d8cd98f00b204e9800998ecf8427e');
   });
 
+  it('sha256Hex gives the SHA-256 of the raw bytes, as 64 lowercase hex characters', () => {
+    expect(service.sha256Hex(new Uint8Array())).toBe(
+      'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+    );
+  });
+
   it('a single-file spec still hashes as md5 of its raw bytes', async () => {
     const { specLoaderService } = createOpenapiModule(
       createSourcePositionsModule().yamlSourceService,

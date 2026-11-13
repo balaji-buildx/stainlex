@@ -36,8 +36,8 @@ export interface IBuildRun {
   /** What the source stages had loaded so far, or `null` until the config is read: what `migrate` reports. */
   loaded: IBuildLoaded | null;
   /**
-   * The SDK model the write-targets stage was given, or `null` until the run reaches that stage:
-   * what `buildWithModel` returns beside the outcome.
+   * The SDK model, or `null` until the run builds it: what `buildWithModel` returns beside the
+   * outcome, and what `inspectModel` returns from a run that stops at the model.
    */
   model: ISdkModel | null;
 }

@@ -34,3 +34,10 @@ export { AdoptionRepositoryUnsafeException } from './exceptions/adoption-reposit
 export type { IAdoptionPreconditionRequest } from './interfaces/i-adoption-precondition-request.js';
 export type { IAdoptionPreconditions } from './interfaces/i-adoption-preconditions.js';
 export { AdoptionPreconditionService } from './services/adoption-precondition.service.js';
+export { AdoptionRungOutcome } from './enums/adoption-rung-outcome.enum.js';
+export type { IAdoptionInputCandidate } from './interfaces/i-adoption-input-candidate.js';
+export type { IAdoptionInputPinning } from './interfaces/i-adoption-input-pinning.js';
+export type { IAdoptionInputPinningRequest } from './interfaces/i-adoption-input-pinning-request.js';
+export type { IRungResult } from './interfaces/i-rung-result.js';
+export { AdoptionDatePairingService } from './services/adoption-date-pairing.service.js';
+export { AdoptionInputPinningService } from './services/adoption-input-pinning.service.js';

@@ -26,6 +26,20 @@ export class InputHashService {
   }
 
   /**
+   * Hashes a spec file's bytes with SHA-256, the hash a Stainless `openapi_spec_url` file name
+   * carries (reference SDKs v1 §3).
+   *
+   * @param rawBytes - the file exactly as read from disk.
+   * @returns 64 lowercase hex characters.
+   * @remarks
+   * Stainless hashed its transformed spec, which stainlex cannot reproduce byte for byte, so
+   * adoption compares this hash of the raw spec for information only (F46, M7 design §3.3 rung 2).
+   */
+  sha256Hex(rawBytes: Uint8Array): string {
+    return createHash('sha256').update(rawBytes).digest('hex');
+  }
+
+  /**
    * Hashes every file a spec was read from.
    *
    * @param files - the spec's source files, in load order.

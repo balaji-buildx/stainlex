@@ -7,6 +7,8 @@ import { honouredLocalKeys } from './constants/honoured-local-keys.constant.js';
 import { migrationRenames } from './constants/migration-renames.constant.js';
 import type { IExportCheckParts } from './interfaces/i-export-check-parts.js';
 import type { IMigrateModule } from './interfaces/i-migrate-module.js';
+import { AdoptionDatePairingService } from './services/adoption-date-pairing.service.js';
+import { AdoptionInputPinningService } from './services/adoption-input-pinning.service.js';
 import { AdoptionLayoutService } from './services/adoption-layout.service.js';
 import { AdoptionPreconditionService } from './services/adoption-precondition.service.js';
 import { ExportCheckService } from './services/export-check.service.js';
@@ -31,6 +33,11 @@ export function createMigrateModule(
   exportCheckParts: IExportCheckParts,
 ): IMigrateModule {
   return {
+    adoptionInputPinningService: new AdoptionInputPinningService({
+      adoptionDatePairingService: new AdoptionDatePairingService({
+        gitRepositoryService: exportCheckParts.gitRepositoryService,
+      }),
+    }),
     adoptionLayoutService: new AdoptionLayoutService({
       gitRepositoryService: exportCheckParts.gitRepositoryService,
     }),

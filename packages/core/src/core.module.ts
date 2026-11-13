@@ -121,7 +121,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       directories: options.conformanceDirectories ?? defaultConformanceDirectories,
     }),
     ...createDiffMethod({ buildService, childProcessService, checkCommandRunnerService, writers }),
-    ...createMigrateMethod(pipelineParts, buildService, sdkModelModule.extensionScanService),
+    ...createMigrateMethod(pipelineParts, buildService, sdkModelModule, yamlSourceService),
     ...createProcessControls(childProcessService),
   };
 }

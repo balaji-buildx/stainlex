@@ -85,7 +85,7 @@ export class AdoptionLayoutService {
         'Adoption/ForeignGenerator',
         `The repository carries ${foreignMarker}, which another generator writes: no baseline can be rebuilt from the exported config.`,
       );
-      return { layout: null, preconditions: null };
+      return { layout: null, preconditions: null, inputPinning: null };
     }
     if (generatedRef === null || integrated === null) {
       this.refuse(
@@ -93,12 +93,12 @@ export class AdoptionLayoutService {
         'Adoption/NotStainlessLayout',
         `The repository has no ${this.describeMissing(generatedRef === null, integrated === null)}.`,
       );
-      return { layout: null, preconditions: null };
+      return { layout: null, preconditions: null, inputPinning: null };
     }
     const signals = await this.readSignals(repositoryPath, generatedRef, integrated, [
       ...refByName.keys(),
     ]);
-    return { layout: this.toLayout(signals), preconditions: null };
+    return { layout: this.toLayout(signals), preconditions: null, inputPinning: null };
   }
 
   /**

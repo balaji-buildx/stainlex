@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 
-import type { IAdoptOutcome } from '@stainlex/core';
+import type { IAdoptOutcome, IAdoptRequest } from '@stainlex/core';
 import type { Command } from 'commander';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
@@ -22,14 +22,17 @@ export class AdoptCommandService {
 
   /**
    * Adds `adopt <repo> --frozen-at <time>`: reads the Stainless-generated repository, prints its
-   * layout variant or the refusal, then the findings of its preconditions and the steps to verify by
-   * hand. Exits `1` on any unsuppressed Error or Fatal, and `2` for a missing or invalid
-   * `--frozen-at` or a repository that is dirty or lost commits. It writes nothing.
+   * layout variant or the refusal, then the findings of its preconditions, the steps to verify by
+   * hand and the input-pinning ladder's trace (candidate from `--spec` and `--config`, rung 4 from
+   * `--config-repo`, rung 5 from `--transformed-spec`). Exits `1` on any unsuppressed Error or
+   * Fatal, so an unpinned run fails unless a reasoned `diagnostics.ignored` entry for
+   * `Adoption/InputsUnpinned` confirms it, and `2` for a missing or invalid `--frozen-at`, only one
+   * of `--spec` and `--config`, or a repository that is dirty or lost commits. It writes nothing.
    *
    * @param program - the program with its global flags.
    * @param commandRun - the run the command calls the pipeline for and records its exit code on.
    * @remarks
-   * Only steps 0 and 1 (layout, preconditions 1, 2 and 4) exist so far. Their JSON report lands
+   * Only steps 0 and 1 (layout, preconditions 1 to 4) exist so far. Their JSON report lands
    * with the adoption report, so `--format json` is a usage error (exit `2`) rather than a silently
    * different output.
    */
@@ -41,8 +44,17 @@ export class AdoptCommandService {
       )
       .argument('<repo>', 'the Stainless-generated repository: a clone or a git clone --mirror')
       .option('--frozen-at <time>', 'when Stainless was frozen, as an ISO 8601 time (required)')
+      .option(
+        '--config-repo <path>',
+        "the config's repository, to date-pair the inputs of a repo whose .stats.yml has no hashes",
+      )
+      .option(
+        '--transformed-spec <path>',
+        "the exported transformed spec, compared with stainlex's (location UNCONFIRMED)",
+      )
       .action(async (repo: string, options: IAdoptCommandOptions, command: Command) => {
-        const { format } = command.optsWithGlobals<ICliOptions>();
+        const globals = command.optsWithGlobals<ICliOptions>();
+        const { format } = globals;
         if (format !== OutputFormat.pretty) {
           command.error(
             'error: adopt prints --format pretty only; its JSON report is not built yet.',
@@ -52,9 +64,17 @@ export class AdoptCommandService {
             },
           );
         }
+        const { startDirectory } = commandRun;
         const outcome = await commandRun.stainlexCore.adopt({
-          repositoryPath: resolve(commandRun.startDirectory, repo),
+          repositoryPath: resolve(startDirectory, repo),
           frozenAt: this.parseFrozenAt(command, options.frozenAt),
+          candidateSources: this.toCandidateSources(command, globals, startDirectory),
+          configRepositoryPath:
+            options.configRepo === undefined ? null : resolve(startDirectory, options.configRepo),
+          transformedSpecPath:
+            options.transformedSpec === undefined
+              ? null
+              : resolve(startDirectory, options.transformedSpec),
         });
         commandRun.exitCode = outcome.isFailing ? ExitCode.failed : ExitCode.success;
         this.diagnosticsReporterService.reportAdopt(outcome, this.describeSteps(outcome.run));
@@ -68,18 +88,56 @@ export class AdoptCommandService {
    * Words what each step found.
    *
    * @param run - the run's step results.
-   * @returns the layout's variant and branch, the stlc cross-check line when there is one, and the
-   *   preconditions' manual steps.
+   * @returns the layout's variant and branch, the stlc cross-check line when there is one, the
+   *   preconditions' manual steps, and the input-pinning ladder's trace, one line per rung.
    */
   private describeSteps(run: IAdoptOutcome['run']): readonly string[] {
-    const { layout, preconditions } = run;
+    const { layout, preconditions, inputPinning } = run;
     return [
       layout === null
         ? null
         : `Layout: ${layout.variant} (integrated branch ${layout.integratedBranch}).`,
       layout?.stlcCrossCheckLine ?? null,
       ...(preconditions?.manualSteps ?? []),
+      ...(inputPinning?.rungs ?? []).map(
+        ({ rung, outcome, detail }) => `Inputs, rung ${String(rung)}: ${outcome}. ${detail}.`,
+      ),
     ].filter((line) => line !== null);
+  }
+
+  /**
+   * Reads the ladder's candidate from the global `--spec` and `--config`.
+   *
+   * @param command - the command, which reports the usage error.
+   * @param globals - the global flags.
+   * @param startDirectory - where stainlex was run, which the flags' paths are relative to.
+   * @returns the sources, or `null` when neither flag was given.
+   * @throws CommanderError, a usage error (exit `2`), when only one of them was given: rung 1 takes
+   *   both from the export, and a discovered half would pair an exported file with a local one.
+   */
+  private toCandidateSources(
+    command: Command,
+    globals: ICliOptions,
+    startDirectory: string,
+  ): IAdoptRequest['candidateSources'] {
+    const hasSpec = globals.spec.length > 0;
+    const hasConfig = globals.config !== undefined;
+    if (!hasSpec && !hasConfig) {
+      return null;
+    }
+    if (!hasSpec || !hasConfig) {
+      command.error('error: adopt takes --spec and --config together, both from the export.', {
+        exitCode: ExitCode.usage,
+        code: 'stainlex.adoptCandidate',
+      });
+    }
+    return {
+      startDirectory,
+      configOverride: globals.config ?? null,
+      specOverrides: globals.spec,
+      isVerbose: globals.verbose,
+      allowRemoteRefs: globals.allowRemoteRefs,
+    };
   }
 
   /**

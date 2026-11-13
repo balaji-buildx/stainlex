@@ -1,5 +1,6 @@
-import { FailOnThreshold } from '@stainlex/diagnostics';
+import { FailOnThreshold, type IDiagnostic, type ISuppressionRule } from '@stainlex/diagnostics';
 import type {
+  IAdoptionRun,
   IMigrationClassification,
   IMigrationInputs,
   IMigrationReport,
@@ -57,35 +58,73 @@ export class MigrateCommandService {
   /**
    * Detects a Stainless repository's layout (F46 `stainlex adopt`, step 0), refusing a repository
    * that another generator took over or that has no `generated` or integrated branch, then checks
-   * the preconditions that follow (step 1). Writes nothing.
+   * the preconditions that follow (step 1), the input-pinning ladder among them. Writes nothing.
    *
-   * @param request - the repository to read and the freeze time.
+   * @param request - the repository to read, the freeze time and the ladder's flags.
    * @returns the run, its findings and whether it failed.
    * @throws GitCommandFailedException when the path is not a readable git repository.
+   * @throws DomainException for a deliberate failure of the candidate's sources, such as a missing spec.
    * @remarks
-   * Precondition 4's refusal (a dirty tree, an integrated branch behind or diverged from the
-   * mirror) is returned on `run.preconditions.refusal`, not thrown, so the caller reports every
-   * finding first and then throws it (exit 2).
+   * - Precondition 4's refusal (a dirty tree, an integrated branch behind or diverged from the
+   *   mirror) is returned on `run.preconditions.refusal`, not thrown, so the caller reports every
+   *   finding first and then throws it (exit 2).
+   * - The one suppression applied is a reasoned `diagnostics.ignored` entry for
+   *   `Adoption/InputsUnpinned` in the candidate config (repo adoption §3, P6); it hides the finding
+   *   and never marks the inputs pinned.
    */
   async adopt(request: IAdoptRequest): Promise<IAdoptOutcome> {
     const { diagnosticsModule, migrateModule } = this.parts;
     const collector = diagnosticsModule.createCollector();
+    const { repositoryPath } = request;
     const layoutRun = await migrateModule.adoptionLayoutService.detect({
-      repositoryPath: request.repositoryPath,
+      repositoryPath,
       collector,
     });
-    // Task 619's input-pinning ladder (precondition 3) runs after the preconditions, on the same run.
-    const preconditions =
-      layoutRun.layout === null
-        ? null
-        : await migrateModule.adoptionPreconditionService.checkPreconditions({
-            repositoryPath: request.repositoryPath,
-            layout: layoutRun.layout,
-            frozenAt: request.frozenAt,
-            collector,
-          });
-    const run = { ...layoutRun, preconditions };
-    const diagnostics = collector.list();
+    const { layout } = layoutRun;
+    if (layout === null) {
+      return this.toAdoptOutcome(layoutRun, collector.list(), []);
+    }
+    const preconditions = await migrateModule.adoptionPreconditionService.checkPreconditions({
+      repositoryPath,
+      layout,
+      frozenAt: request.frozenAt,
+      collector,
+    });
+    const { candidate, suppressionRules } =
+      await this.parts.adoptionInputService.measureCandidate(request);
+    const inputPinning = await migrateModule.adoptionInputPinningService.pin({
+      repositoryPath,
+      layout,
+      candidate,
+      configRepositoryPath: request.configRepositoryPath,
+      collector,
+    });
+    return this.toAdoptOutcome(
+      { layout, preconditions, inputPinning },
+      collector.list(),
+      suppressionRules,
+    );
+  }
+
+  /**
+   * Applies the reasoned suppressions and judges the run.
+   *
+   * @param run - the step results.
+   * @param raised - every finding, in the order raised.
+   * @param suppressionRules - the reasoned `Adoption/InputsUnpinned` rules.
+   * @returns the outcome; a suppressed finding is left out and does not fail the run.
+   */
+  private toAdoptOutcome(
+    run: IAdoptionRun,
+    raised: readonly IDiagnostic[],
+    suppressionRules: readonly ISuppressionRule[],
+  ): IAdoptOutcome {
+    const { diagnosticsModule } = this.parts;
+    const { diagnostics } = diagnosticsModule.diagnosticSuppressionService.apply(
+      raised,
+      suppressionRules,
+      { reportsUnused: false, unreachedCodes: [] },
+    );
     return {
       run,
       diagnostics,

@@ -1,3 +1,4 @@
+import type { IAdoptionInputPinning } from './i-adoption-input-pinning.js';
 import type { IAdoptionLayout } from './i-adoption-layout.js';
 import type { IAdoptionPreconditions } from './i-adoption-preconditions.js';
 
@@ -13,4 +14,9 @@ export interface IAdoptionRun {
   layout: IAdoptionLayout | null;
   /** Step 1, the preconditions; `null` when the layout step refused the repo and none ran. */
   preconditions: IAdoptionPreconditions | null;
+  /**
+   * Precondition 3, the input-pinning ladder's trace; `null` when the layout step refused the repo
+   * and the ladder did not run.
+   */
+  inputPinning: IAdoptionInputPinning | null;
 }

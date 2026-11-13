@@ -8,6 +8,7 @@ import type { IBuildParts } from '../interfaces/i-build-parts.js';
 import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IBuildSourceRequest } from '../interfaces/i-build-source-request.js';
 import type { IBuildWithRunState } from '../interfaces/i-build-with-run-state.js';
+import type { IInspectedModel } from '../interfaces/i-inspected-model.js';
 import type { IInspectedSources } from '../interfaces/i-inspected-sources.js';
 import type { ILintWithInputs } from '../interfaces/i-lint-with-inputs.js';
 import type { IMigrateRequest } from '../interfaces/i-migrate-request.js';
@@ -98,6 +99,21 @@ export class BuildService {
       suppressionRules: run.suppressionRules,
       pathScope: run.pathScope,
     };
+  }
+
+  /**
+   * Runs the stages up to and including the SDK model, as `lint` does, and returns what they loaded
+   * and built: the raw inputs, the model and the ignore rules (F46 `adopt`, which measures a
+   * candidate spec and config without writing anything).
+   *
+   * @param request - the run's inputs.
+   * @returns what was loaded, the model (`null` when the run stopped before it) and the rules.
+   * @throws DomainException for a deliberate failure, such as a missing spec.
+   */
+  async inspectModel(request: IBuildRequest): Promise<IInspectedModel> {
+    const run = this.createRun(request, BuildStage.buildSdkModel);
+    await this.run(request, run);
+    return { loaded: run.loaded, model: run.model, suppressionRules: run.suppressionRules };
   }
 
   /**
@@ -227,10 +243,10 @@ export class BuildService {
     const { targetBuildService } = this.parts;
     const model = this.parts.sdkModelBuilderService.build(sources.modelSource, collector);
     const blockedTargets = targetBuildService.reportUnwritableShapes(model, sources, collector);
+    run.model = model;
     if (lastStage === BuildStage.buildSdkModel) {
       return this.parts.buildOutcomeService.toOutcome(request, run, noTargetsOutcome, true);
     }
-    run.model = model;
     const targetInputs: ITargetBuildInputs = {
       model,
       config: sources.modelSource.config,

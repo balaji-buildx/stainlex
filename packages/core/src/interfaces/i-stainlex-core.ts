@@ -175,10 +175,12 @@ export interface IStainlexCore {
 
   /**
    * Detects the layout of a Stainless-generated repository, or refuses it (F46 `stainlex adopt`,
-   * step 0). Reads the repository through git's object and ref stores and writes nothing.
+   * step 0), then checks its preconditions, the input-pinning ladder among them (step 1). Reads the
+   * repository through git's object and ref stores and writes nothing.
    *
-   * @param request - the repository to read.
-   * @returns the run's step results, its findings and whether it failed: a refusal is a Fatal.
+   * @param request - the repository to read, the freeze time and the ladder's flags.
+   * @returns the run's step results, its findings and whether it failed: a refusal is a Fatal, and
+   *   unpinned inputs are an Error unless a reasoned `diagnostics.ignored` entry suppresses it.
    * @throws GitCommandFailedException when the path is not a readable git repository (exit `1`).
    */
   adopt(request: IAdoptRequest): Promise<IAdoptOutcome>;

@@ -1,10 +1,12 @@
-import type { ExtensionScanService } from '@stainlex/sdk-model';
+import type { ISdkModelModule } from '@stainlex/sdk-model';
 import { createMigrateModule } from '@stainlex/migrate';
 import { GitBranchService, GitRepositoryService } from '@stainlex/repo';
+import type { YamlSourceService } from '@stainlex/source-positions';
 import { NodeFileSystem } from '@stainlex/writer-kit';
 
 import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
+import { AdoptionInputService } from './services/adoption-input.service.js';
 import type { BuildService } from './services/build.service.js';
 import { MigrateCommandService } from './services/migrate-command.service.js';
 import { MigrateWriteService } from './services/migrate-write.service.js';
@@ -15,27 +17,36 @@ import { MigrateWriteService } from './services/migrate-write.service.js';
  *
  * @param pipelineParts - the shared config, openapi and diagnostics modules and path service.
  * @param buildService - runs the source stages the report's findings come from.
- * @param extensionScanService - lists the extensions a spec uses.
+ * @param sdkModelModule - the SDK model's services, whose extension scan lists the extensions a spec uses.
+ * @param yamlSourceService - parses `adopt`'s exported transformed spec.
  * @returns the pipeline method.
  */
 export function createMigrateMethod(
   pipelineParts: IPipelineParts,
   buildService: BuildService,
-  extensionScanService: ExtensionScanService,
+  sdkModelModule: ISdkModelModule,
+  yamlSourceService: YamlSourceService,
 ): Pick<IStainlexCore, 'adopt' | 'migrate'> {
   const { childProcessService } = pipelineParts;
+  const gitRepositoryService = new GitRepositoryService(childProcessService, 'git');
   const migrateModule = createMigrateModule(pipelineParts.configModule, {
     fileSystem: new NodeFileSystem(),
-    gitRepositoryService: new GitRepositoryService(childProcessService, 'git'),
+    gitRepositoryService,
     gitBranchService: new GitBranchService(childProcessService, 'git'),
   });
   const migrateCommandService = new MigrateCommandService({
+    adoptionInputService: new AdoptionInputService({
+      buildService,
+      openapiModule: pipelineParts.openapiModule,
+      yamlSourceService,
+      gitPathHistoryService: gitRepositoryService.pathHistory,
+    }),
     buildService,
     migrateModule,
     migrateWriteService: new MigrateWriteService(migrateModule.migrationRewriteService),
     openapiModule: pipelineParts.openapiModule,
     diagnosticsModule: pipelineParts.diagnosticsModule,
-    extensionScanService,
+    extensionScanService: sdkModelModule.extensionScanService,
     workspaceRelativePathService: pipelineParts.workspaceRelativePathService,
   });
   return {

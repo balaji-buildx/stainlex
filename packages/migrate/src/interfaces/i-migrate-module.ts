@@ -1,3 +1,4 @@
+import type { AdoptionInputPinningService } from '../services/adoption-input-pinning.service.js';
 import type { AdoptionLayoutService } from '../services/adoption-layout.service.js';
 import type { AdoptionPreconditionService } from '../services/adoption-precondition.service.js';
 import type { ExportCheckService } from '../services/export-check.service.js';
@@ -9,6 +10,8 @@ import type { MigrationRewriteService } from '../services/migration-rewrite.serv
  * The services the migrate package wires up, handed to the composition root.
  */
 export interface IMigrateModule {
+  /** Pins the spec and config of a Stainless repo being adopted (`adopt` precondition 3, the ladder). */
+  adoptionInputPinningService: AdoptionInputPinningService;
   /** Detects the layout of a Stainless repo being adopted (`adopt` step 0). */
   adoptionLayoutService: AdoptionLayoutService;
   /** Checks the preconditions of a Stainless repo being adopted (`adopt` step 1). */
