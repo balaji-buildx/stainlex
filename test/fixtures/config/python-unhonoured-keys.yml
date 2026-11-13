@@ -1,0 +1,15 @@
+organization:
+  name: acme
+targets:
+  typescript:
+    package_name: acme-sdk
+  python:
+    options:
+      use_eager_iterables: true
+      websockets_extra_name: realtime
+readme:
+  example_requests:
+    python:
+      raw_streaming_response:
+        type: request
+        endpoint: get /widgets

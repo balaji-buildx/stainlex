@@ -1,0 +1,21 @@
+organization:
+  name: acme
+targets:
+  typescript:
+    package_name: acme-sdk
+  python:
+    package_name: acme
+    project_name: acme-sdk
+    options:
+      use_uv: true
+      python_version_range: '>=3.10'
+      standardwebhooks_extra_name: webhooks
+client_settings:
+  python:
+    default_http_limits:
+      max_connections: 100
+      max_keepalive_connections: 20
+      keepalive_expiry: 5
+settings:
+  python:
+    license_classifier: 'License :: OSI Approved :: MIT License'
