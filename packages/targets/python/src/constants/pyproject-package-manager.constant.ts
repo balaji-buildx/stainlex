@@ -26,7 +26,8 @@ export const devDependencyTail: readonly string[] = [
  * The Rye form: a managed project, its dev dependencies (with `nox`, which the Pydantic v1 session
  * needs) and the `rye run` scripts that chain format, lint and the type checkers
  * (`I pyproject.toml:46-91@12b6674`, the same in O). Rye pins nothing here: its lock files hold the pins,
- * and stainlex writes none.
+ * and stainlex writes none. `format:docs` runs `scripts/utils/ruffen-docs.py`, which the scripts task
+ * (M5 task 420) writes, not this one.
  */
 export const ryeFormLines: readonly string[] = [
   '[tool.rye]',

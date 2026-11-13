@@ -1,3 +1,7 @@
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { type ISdkModel } from '@stainlex/sdk-model';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -92,6 +96,41 @@ describe('PyprojectFileService', () => {
     expect(uv).toContain('[dependency-groups]');
     expect(uv).not.toContain('[tool.rye]');
     expect(uv).not.toContain('"nox"');
+  });
+
+  it.each([
+    [
+      'python.2025-11-20 with use_uv unset',
+      'python: { package_name: acme, edition: python.2025-11-20 }',
+      true,
+    ],
+    [
+      'python.2025-10-08 with use_uv unset',
+      'python: { package_name: acme, edition: python.2025-10-08 }',
+      false,
+    ],
+    [
+      'python.2025-11-20 opted out with use_uv: false',
+      'python: { package_name: acme, edition: python.2025-11-20, options: { use_uv: false } }',
+      false,
+    ],
+  ])('picks the form from the edition (%s)', async (_name, pythonConfig, isUv) => {
+    const directory = mkdtempSync(join(tmpdir(), 'stainlex-python-edition-'));
+    try {
+      cpSync(skeletonFixtureDirectory, directory, { recursive: true });
+      const configPath = join(directory, 'stainless.yml');
+      writeFileSync(
+        configPath,
+        readFileSync(configPath, 'utf8').replace('python: { package_name: acme }', pythonConfig),
+      );
+      const editionModel = await buildFixtureModel(directory, ['python']);
+      const pyproject = pyprojectFileService.buildPyproject(editionModel).content;
+
+      expect(pyproject.includes('[tool.uv]')).toBe(isUv);
+      expect(pyproject.includes('[tool.rye]')).toBe(!isUv);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it('treats use_uv false as Rye', () => {

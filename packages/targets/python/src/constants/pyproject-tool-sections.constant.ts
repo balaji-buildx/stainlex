@@ -1,3 +1,5 @@
+import { ruffSettings } from './ruff-settings.constant.js';
+
 /**
  * The token each tool section uses for the importable package name, replaced where the section is
  * rendered.
@@ -96,16 +98,17 @@ export const mypySectionLines: readonly string[] = [
  * (isort, bugbear, unused imports, missing future annotations, bare except, unused arguments, print,
  * `TYPE_CHECKING` misuse and banned imports), `B006` ignored, `functools.lru_cache` banned in favour of
  * the runtime's own, imports sorted by length, and print allowed in scripts and tests
- * (`I pyproject.toml:213-end@12b6674`).
+ * (`I pyproject.toml:213-end@12b6674`). The line length, docstring code formatting and import-sort
+ * keys are `ruffSettings`', the settings the formatter reads, declared once; the rest is the linter's.
  */
 export const ruffSectionLines: readonly string[] = [
   '[tool.ruff]',
-  'line-length = 120',
+  `line-length = ${String(ruffSettings['line-length'])}`,
   'output-format = "grouped"',
   `target-version = "${ruffTargetToken}"`,
   '',
   '[tool.ruff.format]',
-  'docstring-code-format = true',
+  `docstring-code-format = ${String(ruffSettings.format['docstring-code-format'])}`,
   '',
   '[tool.ruff.lint]',
   'select = [',
@@ -134,10 +137,10 @@ export const ruffSectionLines: readonly string[] = [
   '"functools.lru_cache".msg = "This function does not retain type information for the wrapped function\'s arguments; The `lru_cache` function from `_utils` should be used instead"',
   '',
   '[tool.ruff.lint.isort]',
-  'length-sort = true',
-  'length-sort-straight = true',
-  'combine-as-imports = true',
-  'extra-standard-library = ["typing_extensions"]',
+  `length-sort = ${String(ruffSettings.lint.isort['length-sort'])}`,
+  `length-sort-straight = ${String(ruffSettings.lint.isort['length-sort-straight'])}`,
+  `combine-as-imports = ${String(ruffSettings.lint.isort['combine-as-imports'])}`,
+  `extra-standard-library = ${JSON.stringify(ruffSettings.lint.isort['extra-standard-library'])}`,
   `known-first-party = ["${packageNameToken}", "tests"]`,
   '',
   '[tool.ruff.lint.per-file-ignores]',

@@ -1,7 +1,6 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { initialSdkVersion, type IOutputFile } from '@stainlex/writer-kit';
 
-import { observedRuffTargetFor39 } from '../constants/package-tooling.constant.js';
 import {
   classifiersAfterVersions,
   classifiersBeforeVersions,
@@ -19,6 +18,7 @@ import {
   ruffTargetToken,
 } from '../constants/pyproject-tool-sections.constant.js';
 import { defaultRequiresPython } from '../constants/python-target.constant.js';
+import { ruffSettings } from '../constants/ruff-settings.constant.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 import type { PythonVersionRangeService } from './python-version-range.service.js';
 
@@ -32,6 +32,9 @@ import type { PythonVersionRangeService } from './python-version-range.service.j
  *   sniffio entries the runtime imports (`O pyproject.toml:11-18@b90fe1f`).
  * - `requires-python` is `options.python_version_range`, else `>= 3.9`. The Python classifiers, the
  *   pyright version and the ruff target follow its lowest version, and the classifiers its upper bound.
+ * - The ruff target is `ruffSettings`' (`py38`, which the observed SDKs write for a 3.9 floor,
+ *   `I pyproject.toml:216@12b6674`) at the 3.9 floor, else `py3<minor>` (openai-python writes `py310`
+ *   under 3.10, `pyproject.toml:257@03b3ec47`).
  * - The form is uv when the SDK model says so (`options.use_uv`, else the edition: `python.2025-11-20`
  *   and later, resolved by the model), else Rye.
  * - No lock file is ever written (`requirements.lock`, `requirements-dev.lock`, `uv.lock`): the lock is
@@ -60,7 +63,7 @@ export class PyprojectFileService {
     const target = model.pythonTarget;
     const requiresPython = target?.pythonVersionRange ?? defaultRequiresPython;
     const lowestMinor = this.pythonVersionRangeService.findLowestMinor(requiresPython);
-    const ruffTarget = lowestMinor === 9 ? observedRuffTargetFor39 : `py3${lowestMinor}`;
+    const ruffTarget = lowestMinor === 9 ? ruffSettings['target-version'] : `py3${lowestMinor}`;
     const tables = [
       this.renderProjectTable(model, packageName, requiresPython),
       this.renderOptionalDependencies(),

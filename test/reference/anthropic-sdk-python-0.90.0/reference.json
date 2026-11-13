@@ -18,7 +18,10 @@
       "^bin/(check-release-environment|publish-[a-z]+)$",
       "^[.]release-please-manifest[.]json$",
       "^release-please-config[.]json$",
-      "^CHANGELOG[.]md$"
+      "^CHANGELOG[.]md$",
+      "^noxfile[.]py$",
+      "^Brewfile$",
+      "^[.]python-version$"
     ],
     "files": [
       {
@@ -34,12 +37,20 @@
         "sha256": "7be438edaf772d91c45f91e601e4ae4647e24b7f1ec8d4668b753bd55b591fd6"
       },
       {
+        "path": ".python-version",
+        "sha256": "16457064a67eebfcf1b4778722f77c7e27867d4f946ff9c4d8745a7ea7967057"
+      },
+      {
         "path": ".release-please-manifest.json",
         "sha256": "ddf2a9ea1385971f48fc5b8d1daae9a49b530b2f98dd6e20ca634648de8ac7e3"
       },
       {
         "path": ".stats.yml",
         "sha256": "99956bb390867ec2e724525559e482e556d98eb34533e75a05077554b1aa57ce"
+      },
+      {
+        "path": "Brewfile",
+        "sha256": "03cd4a45e357f5f5146bf8aa0dcc03ceb604d6ef88bda5caccb42d4ec971e351"
       },
       {
         "path": "CHANGELOG.md",

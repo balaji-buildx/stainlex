@@ -13,12 +13,23 @@
       "^pyproject[.]toml$",
       "^[.]stats[.]yml$",
       "^README[.]md$",
-      "^api[.]md$"
+      "^api[.]md$",
+      "^noxfile[.]py$",
+      "^Brewfile$",
+      "^[.]python-version$"
     ],
     "files": [
       {
+        "path": ".python-version",
+        "sha256": "16457064a67eebfcf1b4778722f77c7e27867d4f946ff9c4d8745a7ea7967057"
+      },
+      {
         "path": ".stats.yml",
         "sha256": "9a68e9692aa52138b0d1dfd57041b92c6aa627369e2ce7f0dca39745b835d9c8"
+      },
+      {
+        "path": "Brewfile",
+        "sha256": "a064f6b3f6588ed2ec992b326643c2b8a5d10706d99091f3bceb01deeacdfe9a"
       },
       {
         "path": "README.md",
@@ -27,6 +38,10 @@
       {
         "path": "api.md",
         "sha256": "801a9d810f2f58052a5515011f3cdc53a81aab446e0273eb48209281ea15ae56"
+      },
+      {
+        "path": "noxfile.py",
+        "sha256": "2b2e2e75449b60948a4feef4edcc79ef3786ee425e34b2072157f954fc1f31d2"
       },
       {
         "path": "pyproject.toml",

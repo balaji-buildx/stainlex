@@ -18,7 +18,10 @@
       "^bin/(check-release-environment|publish-[a-z]+)$",
       "^[.]release-please-manifest[.]json$",
       "^release-please-config[.]json$",
-      "^CHANGELOG[.]md$"
+      "^CHANGELOG[.]md$",
+      "^noxfile[.]py$",
+      "^Brewfile$",
+      "^[.]python-version$"
     ],
     "files": [
       {
@@ -30,12 +33,20 @@
         "sha256": "762e60830a73722a4376541274ec4426c3d2fa015310e93fc87348febd238db7"
       },
       {
+        "path": ".python-version",
+        "sha256": "16457064a67eebfcf1b4778722f77c7e27867d4f946ff9c4d8745a7ea7967057"
+      },
+      {
         "path": ".release-please-manifest.json",
         "sha256": "d6a57ec8c9aaae4564418abea90139b995f98a3df9c0670c2bb48e91572cce93"
       },
       {
         "path": ".stats.yml",
         "sha256": "ab0b2abb8d495f1b3649d1bd587330876be1c35cd0567007e0da0b2079a4a896"
+      },
+      {
+        "path": "Brewfile",
+        "sha256": "a064f6b3f6588ed2ec992b326643c2b8a5d10706d99091f3bceb01deeacdfe9a"
       },
       {
         "path": "CHANGELOG.md",
@@ -56,6 +67,10 @@
       {
         "path": "bin/publish-pypi",
         "sha256": "10011523e22aa64b59bd9891ecdd7f0021f5318fddd03aefd429491ceee54d7b"
+      },
+      {
+        "path": "noxfile.py",
+        "sha256": "2b2e2e75449b60948a4feef4edcc79ef3786ee425e34b2072157f954fc1f31d2"
       },
       {
         "path": "pyproject.toml",
