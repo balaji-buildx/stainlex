@@ -33,3 +33,20 @@ Cost if wrong: users resolve a repeated conflict again in phase 2. Custom code i
 Task 406 asked whether the runtime's log messages fall under ON-56. Ruling: yes. A user can see log output and can
 match on it, just like error text, so log messages stay verbatim from the cited SDK. Docstrings and comments are
 still written fresh. Cost if wrong: a later rewording sweep.
+
+## ON-61 — a config-branch conflict is a typed refusal in phase 2
+
+Task 569 found that task 564's conflict review cannot carry a config branch's conflict. The review branch names are
+fixed, the generated-commit trailer would corrupt `next`'s queue base, and merging such a review would bring the
+config branch's generated output into `next`. Ruling: in phase 2, a conflict while integrating or merging a config
+branch moves nothing. It raises a typed `configBranchConflict` (exit 1) that names the paths and how to resolve them
+by hand. A conflict review for config branches moves to phase 3, with ON-59.
+
+Also accepted as recorded limits on F37:
+- `integrated/<B>` inherits `next`'s custom code only when it is created;
+- `<B>` must contain the `integrated/<B>` tip before it can be merged;
+- the copy check can refuse a correct copy, which is a false refusal and never lost code.
+
+Wiring the service into the CLI and the action belongs to the tasks that build those surfaces.
+
+Cost if wrong: config-branch users resolve conflicts by hand in phase 2.
