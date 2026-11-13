@@ -3125,6 +3125,29 @@ source supports one (UNCONFIRMED).
 - `ApiKeySetter`: **phase 3.** The only bannered copies are openai-node (`client.ts:250,265@cf810ed`, from human PR #1587, `51c8c022`) and anthropic-sdk-typescript (human `f09faaee`); both fail the line rule.
 - `missingCredentialOption`: **phase 3.** A refusal about stainlex config; no Stainless output to settle it.
 
+**2026-11-13 (M5c task 508, ON-5): `duplicateAuthHeader` is lifted under per-endpoint security.**
+- **Provenance check of the all-schemes default (controller ruling, task 490).** `git log -S` was **not run**. The pinned caches (`test/reference/.cache/<fixture>-source`) are hash-checked file trees with no `.git`, no clone of the four repositories exists on this machine, and the task may not read the network. Authorship of the `options.__security ?? { <every scheme> }` line is therefore unverified by git (UNCONFIRMED). The fallback is the banner plus the file evidence:
+  - each `src/client.ts` carries the Stainless banner on line 1;
+  - the same construct sits at Finch `client.ts:802@12469f5` (`{ bearerAuth: true, basicAuth: true }`), keycard `client.ts:765@85b7fd2` (`{ bearerAuth: true, oAuth2Auth: true }`), chunkify `client.ts:773@79c40f3` (`{ projectAccessTokenAuth: true, teamAccessTokenAuth: true }`) and grid `client.ts:957@417cbde` (`{ basicAuth: true, agentAuth: true, webhookSignatureAuth: true }`);
+  - each default lists every scheme in the order its `authHeaders` calls the helpers (Finch `:328-329`, keycard `:275-276`, chunkify `:305-306`, grid `:474-476`).
+  These are four independent vendors, so the admission rests on Appendix A's clause (a), identical across independent SDKs. The openai-node finding (`a2573817`, a human patch narrowing the default to `{ bearerAuth: true }`) is carried from task 490 and was not re-verified here. grid's other pin, `f876a478`, has no `__security` default.
+- **Heads.** Finch (`12469f5`), keycard (`85b7fd2`) and chunkify (`79c40f3`) are bannered heads of non-OpenAI vendors, as task 490 pinned them on 2026-11-10; they were not re-checked, because the task reads no network. The generator switch is per vendor, and none of these three files carries another generator's banner. grid is left out of this sentence: it has two pins, so `417cbde` is not established as its head.
+- **Behaviour.** With per-endpoint security on, schemes that write the same header are written. The writer already does what the four SDKs do, through `#selectHelpers` (protocol task 43):
+  - a method's `__security` picks the scheme it sends, and `security: []` writes `__security: {}`;
+  - a request without `__security`, such as `client.get`, sends every scheme's helper in declaration order through `buildHeaders`, so the later scheme's value replaces the earlier one on the shared header (`openai-node-7.0.0 src/internal/headers.ts:72-96`);
+  - an unset optional credential leaves the earlier value standing, because `buildHeaders` skips an `undefined` value (`headers.ts:59`).
+  So the change is the refusal alone (`SecuritySchemeShapeService`).
+- **Still refused (`duplicateAuthHeader`, owner F11 (phase 2)).**
+  - Per-endpoint security off: every credential is sent on every request (contract 4), so one would be lost.
+  - An alternative of a written method, or of a websocket handshake, that requires two schemes on one header together. No source writes this.
+  - Two API keys in one query parameter. No source, and `authQuery` would repeat an object key.
+- **Departures from the pinned shape, kept from protocol task 43.**
+  - `authHeaders(opts)` reads `__security` through `#selectHelpers`; the pinned SDKs take a `schemes` argument, `authHeaders(opts, schemes)`.
+  - An unset credential's helper returns `buildHeaders([{ Authorization: undefined }])`, not `undefined`. The merge result is the same.
+  - `validateHeaders` checks nothing.
+  Following the pinned signature would move every per-endpoint SDK's `client.ts` (the `auth` and `auth-oauth` conformance fixtures), so it was not done here. The runtime files are unchanged.
+- **Tests.** `authentication.acceptance.spec.ts`, describe block "two schemes on one header under per-endpoint security", with seven cases. The conformance scenario is `client/f11-shared-header` on the new fixture `auth-shared-header`: the method sends `Bearer first`, and `client.get` sends `Bearer second`.
+
 <!-- source: 02-spec/f12-retries-timeouts-idempotency.md -->
 
 ## F12 — Retries, timeouts and idempotency

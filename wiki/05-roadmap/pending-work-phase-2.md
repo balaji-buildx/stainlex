@@ -91,9 +91,10 @@ at the start of phase 3, together with build vs buy.
 - [ ] F7 `param_model` and `force_params_generation`: no source.
 - [ ] F21 `nullable-model-alias` (3) and `resource-namespace-omits-model` (2): observed with no rule.
 - [ ] F8 `x-stainless-param: false`: no source.
-- [ ] F11 `duplicateAuthHeader` (an addition to design §5, from task 308's provenance result): the openai-node file read (b7fe31a0) is a Castiron file, so the provenance check failed.
+- [x] F11 `duplicateAuthHeader` (an addition to design §5, from task 308's provenance result): the openai-node file read (b7fe31a0) is a Castiron file, so the provenance check failed.
   A lead only: v7.0.0 (cf810ed5) carries the Stainless banner and `options.__security ?? { bearerAuth: true }`. M5c task
-  490 re-reads it under the full rule.
+  490 re-reads it under the full rule. **Done 2026-11-13 (M5c task 508):** lifted under per-endpoint security on the
+  Finch, keycard, chunkify and grid evidence ([F11](../02-spec/f11-authentication.md), task 508 note).
 - [ ] F11 an `http` scheme's `Authorization` as a client-managed header: partial, omit-by-null and override-by-header only.
 - [ ] F11 `disable_base64` on a non-basic scheme: schema only, no basic-auth SDK found.
 - [ ] F13 `continue_on_empty_items` with no stop field: the refusal is correct and stays.

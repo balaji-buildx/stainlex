@@ -11,6 +11,9 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
 
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
 
+/** The start of every header placement `toCredentialPlacement` names. */
+const headerPlacementPrefix = 'header, ';
+
 /**
  * Lists what about the client's security schemes the TypeScript writer cannot write (F11), for
  * `ClientShapeService`.
@@ -25,16 +28,22 @@ export class SecuritySchemeShapeService {
   /**
    * Lists what about the client's security schemes cannot be written: an option bound to a scheme
    * whose `send_*` transport sends it elsewhere (`authBoundTransport`); two schemes that write one
-   * header or query parameter (`duplicateAuthHeader`); an API key in a cookie
-   * (`unsupportedSecurityScheme`); and a misplaced `x-stainless-auth` key (`misplacedAuthKey`).
+   * header or query parameter, unless per-endpoint security writes them (`duplicateAuthHeader`); an
+   * API key in a cookie (`unsupportedSecurityScheme`); and a misplaced `x-stainless-auth` key
+   * (`misplacedAuthKey`).
    *
    * @param client - the client model.
+   * @param securityAlternatives - the security alternatives of every written method and websocket
+   *   handshake, each the scheme names it requires together.
    * @returns the shapes, in that order.
    */
-  listSecuritySchemeShapes(client: IClientModel): IUnwritableShape[] {
+  listSecuritySchemeShapes(
+    client: IClientModel,
+    securityAlternatives: ReadonlyArray<readonly string[]>,
+  ): IUnwritableShape[] {
     return [
       ...this.listAuthBoundTransportShapes(client),
-      ...this.listHeaderCollisionShapes(client),
+      ...this.listHeaderCollisionShapes(client, securityAlternatives),
       ...client.securitySchemes.flatMap((scheme) => this.listSchemeShapes(scheme)),
     ];
   }
@@ -162,23 +171,75 @@ export class SecuritySchemeShapeService {
 
   /**
    * Lists two schemes that write the same header, compared case-insensitively, or the same query
-   * parameter, whatever the edition: bearer, basic and an OAuth2 token all write `Authorization`,
-   * and an API key may name any header or query parameter. One entry would replace the other, or
-   * the object literal would repeat a key, so a credential would be lost silently (F11 contract 4:
-   * every supplied credential is sent).
+   * parameter: bearer, basic and an OAuth2 token all write `Authorization`, and an API key may name
+   * any header or query parameter. One entry would replace the other, or the object literal would
+   * repeat a key, so a credential would be lost silently (F11 contract 4: every supplied credential
+   * is sent).
+   *
+   * @remarks
+   * Under per-endpoint security two schemes on one header are written (F11, ON-5, M5c task 508): a
+   * method's `__security` picks the scheme it sends, and a request without one sends every scheme's
+   * helper in declaration order, through `buildHeaders`, so the later replaces the earlier on the
+   * shared header. Four independent Stainless SDKs write that: Finch `client.ts:325-330,802@12469f5`,
+   * keycard `client.ts:272-277,765@85b7fd2`, chunkify `client.ts:302-307,773@79c40f3` and grid
+   * `client.ts:471-477,957@417cbde`. Still refused there: an alternative that requires two such
+   * schemes together, which no source writes and which would lose one credential, and a shared query
+   * parameter, for which no source exists either.
+   *
+   * @param client - the client model.
+   * @param securityAlternatives - the security alternatives of every written method and websocket
+   *   handshake.
+   * @returns one shape per shared placement, or under per-endpoint security per alternative that
+   *   requires two schemes on a shared header together.
    */
-  private listHeaderCollisionShapes(client: IClientModel): IUnwritableShape[] {
+  private listHeaderCollisionShapes(
+    client: IClientModel,
+    securityAlternatives: ReadonlyArray<readonly string[]>,
+  ): IUnwritableShape[] {
     const placements = client.securitySchemes.flatMap((scheme) =>
       this.toCredentialPlacement(scheme),
     );
     const repeated = [
       ...new Set(placements.filter((placement, index) => placements.indexOf(placement) !== index)),
     ];
-    return repeated.map((placement) =>
+    return repeated.flatMap((placement) => {
+      if (client.isPerEndpointSecurity && placement.startsWith(headerPlacementPrefix)) {
+        return this.listSharedHeaderAlternativeShapes(client, placement, securityAlternatives);
+      }
+      return [
+        toUnwritableShape(
+          UnwritableShapeKind.duplicateAuthHeader,
+          null,
+          `client ${client.className}: more than one security scheme writes the same ${placement}`,
+        ),
+      ];
+    });
+  }
+
+  /**
+   * Lists, under per-endpoint security, each distinct alternative that requires two or more schemes
+   * writing one header together: the request would carry one of their values, so the other
+   * credential would be lost silently.
+   */
+  private listSharedHeaderAlternativeShapes(
+    client: IClientModel,
+    placement: string,
+    securityAlternatives: ReadonlyArray<readonly string[]>,
+  ): IUnwritableShape[] {
+    const sharingNames = new Set(
+      client.securitySchemes
+        .filter((scheme) => this.toCredentialPlacement(scheme).includes(placement))
+        .map(({ name }) => name),
+    );
+    const together = securityAlternatives
+      .map((alternative) => [...new Set(alternative.filter((name) => sharingNames.has(name)))])
+      .filter((names) => names.length > 1)
+      .map((names) => names.join(' + '));
+    return [...new Set(together)].map((names) =>
       toUnwritableShape(
         UnwritableShapeKind.duplicateAuthHeader,
         null,
-        `client ${client.className}: more than one security scheme writes the same ${placement}`,
+        `client ${client.className}: the security alternative ${names} requires more than one scheme that writes the same ${placement}`,
       ),
     );
   }
@@ -194,13 +255,13 @@ export class SecuritySchemeShapeService {
       kind === SecuritySchemeKind.basic ||
       kind === SecuritySchemeKind.oauth2
     ) {
-      return ['header, authorization'];
+      return [`${headerPlacementPrefix}authorization`];
     }
     if (kind !== SecuritySchemeKind.apiKey || apiKeyName === null) {
       return [];
     }
     if (apiKeyLocation === ParameterLocation.header) {
-      return [`header, ${apiKeyName.toLowerCase()}`];
+      return [`${headerPlacementPrefix}${apiKeyName.toLowerCase()}`];
     }
     return apiKeyLocation === ParameterLocation.query ? [`query parameter, ${apiKeyName}`] : [];
   }

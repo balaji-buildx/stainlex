@@ -1,0 +1,22 @@
+fixture: auth-shared-header
+description: 'F11 ON-5 (task 508): two bearer schemes write Authorization under per-endpoint security. A method whose security names FirstAuth sends only its token, though SecondAuth is set and declared later; a request through the client verb helper, with no __security, sends every scheme in declaration order, so the later replaces the earlier.'
+client: { options: { first_token: first, second_token: second } }
+routes:
+  - method: GET
+    path: /records/r1
+    responses:
+      - { action: respond, status: 200, body: { id: r1 } }
+      - { action: respond, status: 200, body: { id: r1 } }
+calls:
+  - { target: records.retrieve, args: { record_id: r1 }, mode: await }
+  - { target: get, args: { path: /records/r1 }, mode: await }
+expect:
+  requests:
+    - method: GET
+      path: /records/r1
+      headers: { authorization: { equals: Bearer first } }
+    - method: GET
+      path: /records/r1
+      headers: { authorization: { equals: Bearer second } }
+  outcomes: [{ result: { id: r1 } }, { result: { id: r1 } }]
+divergences: []

@@ -12,6 +12,7 @@ import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit
 
 import { findPathTransportOption } from '../constants/path-transport.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
+import { findWrittenWebSocketMethod } from '../constants/web-socket-method.constant.js';
 import type { IOperationSecurity } from '../interfaces/i-operation-security.js';
 import type { ClientMemberShapeService } from './client-member-shape.service.js';
 import type { SecuritySchemeShapeService } from './security-scheme-shape.service.js';
@@ -64,14 +65,44 @@ export class ClientShapeService {
    */
   listClientShapes(model: ISdkModel): IUnwritableShape[] {
     const { client } = model;
+    const operations = this.listSecurityOperations(model);
     return [
       ...this.listEnvironmentOptionShapes(client),
       ...this.listProtocolRelativeEnvironmentShapes(client),
       ...this.listPathTransportShapes(model),
-      ...this.securitySchemeShapeService.listSecuritySchemeShapes(client),
-      ...this.listUnsatisfiedSecurityShapes(model),
+      ...this.securitySchemeShapeService.listSecuritySchemeShapes(client, [
+        ...operations.flatMap(({ alternatives }) => alternatives),
+        ...this.listWebSocketSecurityAlternatives(model),
+      ]),
+      ...this.listUnsatisfiedSecurityShapes(client, operations),
       ...this.clientMemberShapeService.listMemberShapes(model),
     ];
+  }
+
+  /** Lists every written method's security, the resources' methods first, then the client's. */
+  private listSecurityOperations(model: ISdkModel): IOperationSecurity[] {
+    return [
+      ...this.resourceLayoutService
+        .listWrittenResources(model)
+        .flatMap(({ names, resource }) =>
+          this.toSecurityOperations(names.join('.'), resource.methods),
+        ),
+      ...this.toSecurityOperations('client', model.client.methods),
+    ];
+  }
+
+  /**
+   * Lists the security alternatives of every written websocket handshake, each as the scheme names
+   * it requires together: the root list, which `SecurityRequirementService` writes as the
+   * handshake's `__security`.
+   */
+  private listWebSocketSecurityAlternatives(model: ISdkModel): Array<readonly string[]> {
+    return this.resourceLayoutService.listWrittenResources(model).flatMap(({ resource }) => {
+      const webSocketMethod = findWrittenWebSocketMethod(resource);
+      return (webSocketMethod?.securityAlternatives ?? []).map((alternative) =>
+        alternative.map(({ schemeName }) => schemeName),
+      );
+    });
   }
 
   /**
@@ -185,9 +216,14 @@ export class ClientShapeService {
    * (M10, ruling 2026-11-05). Stainless may build such a config as a credential-less SDK
    * (UNCONFIRMED, D38).
    * Reading the lists fully (option selection per operation) stays F11 (phase 2).
+   *
+   * @param client - the client model.
+   * @param securityOperations - every written method's security, as `listSecurityOperations` lists it.
    */
-  private listUnsatisfiedSecurityShapes(model: ISdkModel): IUnwritableShape[] {
-    const { client } = model;
+  private listUnsatisfiedSecurityShapes(
+    client: IClientModel,
+    securityOperations: readonly IOperationSecurity[],
+  ): IUnwritableShape[] {
     const digestNames = new Set(
       client.securitySchemes
         .filter(({ kind }) => kind === SecuritySchemeKind.digest)
@@ -199,14 +235,7 @@ export class ClientShapeService {
     for (const name of digestNames) {
       suppliedSchemes.delete(name);
     }
-    const operations = [
-      ...this.resourceLayoutService
-        .listWrittenResources(model)
-        .flatMap(({ names, resource }) =>
-          this.toSecurityOperations(names.join('.'), resource.methods),
-        ),
-      ...this.toSecurityOperations('client', client.methods),
-    ].filter(({ alternatives }) => {
+    const operations = securityOperations.filter(({ alternatives }) => {
       const isRequired = alternatives.length > 0 && alternatives.every((names) => names.length > 0);
       return (
         isRequired &&
