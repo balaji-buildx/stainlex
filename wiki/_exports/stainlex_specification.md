@@ -6276,6 +6276,14 @@ not in the shipped files (ON-53). The diff table is in
 [part 3](../03-stainless-reference/python-output-observed-v1-3.md). The runtime now imports `typing-extensions`, `anyio`
 and `sniffio`, so `pyproject.toml` declares O's ranges for them.
 
+**Update 2026-11-13 (task 405, ON-56).** Docstrings and comments in the shipped runtime files are a permitted class
+of divergence. stainlex writes them fresh (G20) and adds no provenance to them (ON-53), so none needs its own row in
+the table above. Caller-visible text stays as the reference has it, which is what ON-27 keeps verbatim: exception and
+error messages, warning text, and the sentinel docstrings already ruled on. Every `timeout` argument also changed. The
+runtime's `make_request_options`, the generated resource methods and the generated client constructor now take O's
+`float | httpx.Timeout | None | NotGiven` (`O _base_client.py:1957`, `O resources/agencies_with_coverage.py:50`,
+`O _client.py:123@b90fe1f`), so `timeout=5.0` type-checks.
+
 <!-- source: 02-spec/f23-go.md -->
 
 ## F23 — Go target

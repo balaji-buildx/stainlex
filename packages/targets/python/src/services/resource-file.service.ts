@@ -25,7 +25,9 @@ import type { PythonNamingService } from './python-naming.service.js';
  * topic 6, and `python-output-observed-v1.md`, topic 5), reduced to what the skeleton writes:
  * - a resource class extending `SyncAPIResource`, with `__all__`;
  * - a method taking its path parameters positionally, then a bare `*` and the fixed keyword tail
- *   `extra_headers`, `extra_query`, `extra_body` and `timeout`; each path parameter guarded by a
+ *   `extra_headers`, `extra_query`, `extra_body` and `timeout`, the last typed
+ *   `float | httpx.Timeout | None | NotGiven` (`O resources/agencies_with_coverage.py:50@b90fe1f`);
+ *   each path parameter guarded by a
  *   non-empty check raising `ValueError` (its wording is stainlex's own: the observed message is not
  *   recorded, UNCONFIRMED), then substituted into an f-string path, the form of the
  *   older stock vintage I (the newer `path_template` helper is M5, part 1, drift row 3); the call
@@ -60,9 +62,11 @@ export class ResourceFileService {
     const content = [
       'from __future__ import annotations',
       '',
-      'from typing import Union, Optional',
+      'from typing import Optional',
       '',
-      'from .._types import Body, Query, Headers, Timeout, NotGiven, not_given',
+      'import httpx',
+      '',
+      'from .._types import Body, Query, Headers, NotGiven, not_given',
       'from .._resource import SyncAPIResource',
       'from .._base_client import make_request_options',
       ...responseModelNames.map((name) => `from ..${this.toModelModule(name)} import ${name}`),
@@ -125,7 +129,7 @@ export class ResourceFileService {
       '        extra_headers: Optional[Headers] = None,',
       '        extra_query: Optional[Query] = None,',
       '        extra_body: Optional[Body] = None,',
-      '        timeout: Union[Timeout, NotGiven] = not_given,',
+      '        timeout: float | httpx.Timeout | None | NotGiven = not_given,',
       `    ) -> ${responseModelName}:`,
       ...parameterNames.flatMap((name) => [
         `        if not ${name}:`,

@@ -136,9 +136,17 @@ describe('the Python runtime, tested offline with pytest (M5 task 405)', () => {
   });
 
   it.each([2, 1] as const)(
-    'passes under Pydantic v%i: the four array formats, nested brackets and path_template escaping',
+    'passes under Pydantic v%i: the four array formats, nested brackets, path_template escaping and a float timeout',
     (pydanticMajor) => {
-      const report = runPytest(pythons.get(pydanticMajor) ?? '', sdkDirectory);
+      const python = pythons.get(pydanticMajor) ?? '';
+      const installedVersion = execFileSync(
+        python,
+        ['-I', '-c', 'import pydantic; print(pydantic.VERSION)'],
+        { encoding: 'utf8' },
+      );
+      const report = runPytest(python, sdkDirectory);
+
+      expect(installedVersion.startsWith(`${pydanticMajor}.`)).toBe(true);
 
       expect(report).toContain('test_qs.py::test_each_array_format[repeat-a=1&a=2] PASSED');
       expect(report).toContain('test_qs.py::test_each_array_format[comma-a=1,2] PASSED');
@@ -147,6 +155,9 @@ describe('the Python runtime, tested offline with pytest (M5 task 405)', () => {
       expect(report).toContain('test_qs.py::test_nested_mapping_uses_brackets_or_dots PASSED');
       expect(report).toContain(
         'test_utils.py::TestPathTemplate::test_path_values_are_percent_encoded PASSED',
+      );
+      expect(report).toContain(
+        'test_timeout_annotations.py::test_every_timeout_argument_accepts_a_float_an_httpx_timeout_none_or_not_given PASSED',
       );
       expect(report).not.toMatch(/FAILED|ERROR/);
     },

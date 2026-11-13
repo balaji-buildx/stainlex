@@ -3,7 +3,7 @@ from __future__ import annotations
 import io
 import os
 import pathlib
-from typing import Sequence, cast, overload
+from typing import Any, Sequence, cast, overload
 from typing_extensions import TypeVar, TypeGuard
 
 import anyio
@@ -125,37 +125,25 @@ def deepcopy_with_paths(item: _T, paths: Sequence[Sequence[str]]) -> _T:
     `paths=[["foo", "files", "file"]]`, the root, `foo` and `files` are copied, while a sibling such as
     `foo["bar"]` is the same object in the copy. `<array>` in a path steps into every entry of a list.
     """
-    return _copy_along(item, paths, 0)
+    # The paths merged into one tree of steps; a step with no children is where a path ends.
+    tree: dict[str, Any] = {}
+    for path in paths:
+        node = tree
+        for step in path:
+            node = node.setdefault(step, {})
+    return _copy_along(item, tree)
 
 
-def _copy_along(item: _T, paths: Sequence[Sequence[str]], depth: int) -> _T:
-    if not paths:
+def _copy_along(item: _T, steps: dict[str, Any]) -> _T:
+    """A copy of `item` with the containers under `steps` copied in turn; `item` itself when no step
+    leads into it."""
+    if not steps:
         return item
     if is_mapping(item):
-        return _copy_mapping_along(item, paths, depth)
-    if not is_list(item):
-        return item
-
-    # Only the paths that expect a list here continue into its entries.
-    through_list = [path for path in paths if depth < len(path) and path[depth] == _ARRAY_SEGMENT]
-    if not through_list:
-        return cast(_T, item)
-    return cast(_T, [_copy_along(entry, through_list, depth + 1) for entry in item])
-
-
-def _copy_mapping_along(item: _T, paths: Sequence[Sequence[str]], depth: int) -> _T:
-    """`_copy_along()` for a mapping: the paths are grouped by the key they continue through."""
-    mapping = cast("dict[str, object]", item)
-    paths_by_key: dict[str, list[Sequence[str]]] = {}
-    for path in paths:
-        if depth < len(path):
-            paths_by_key.setdefault(path[depth], []).append(path)
-    if not paths_by_key:
-        # No path goes further, so nothing below is changed and no copy is needed.
-        return item
-
-    copied = dict(mapping)
-    for key, continuing in paths_by_key.items():
-        if key in copied:
-            copied[key] = _copy_along(copied[key], continuing, depth + 1)
-    return cast(_T, copied)
+        copied = dict(item)
+        for key in copied.keys() & steps.keys():
+            copied[key] = _copy_along(copied[key], steps[key])
+        return cast(_T, copied)
+    if is_list(item) and _ARRAY_SEGMENT in steps:
+        return cast(_T, [_copy_along(entry, steps[_ARRAY_SEGMENT]) for entry in item])
+    return item

@@ -25,7 +25,7 @@ def make_request_options(
     extra_headers: Optional[Headers] = None,
     extra_query: Optional[Query] = None,
     extra_body: Optional[Body] = None,
-    timeout: Union[Timeout, NotGiven] = not_given,
+    timeout: float | httpx.Timeout | None | NotGiven = not_given,
 ) -> Dict[str, Any]:
     """Create a dict of type RequestOptions without keys of NotGiven values."""
     options: Dict[str, Any] = {}
@@ -47,7 +47,7 @@ class SyncAPIClient:
         version: str,
         base_url: Union[str, httpx.URL],
         max_retries: int = DEFAULT_MAX_RETRIES,
-        timeout: Union[Timeout, NotGiven] = not_given,
+        timeout: float | Timeout | None | NotGiven = not_given,
         http_client: Optional[httpx.Client] = None,
         custom_headers: Optional[Mapping[str, str]] = None,
         custom_query: Optional[Mapping[str, object]] = None,

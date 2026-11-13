@@ -21,7 +21,8 @@ const statusErrorClasses: ReadonlyArray<[number, string]> = [
  * The shape is the observed one (`wiki/03-stainless-reference/python-output-observed-v1.md`,
  * topic 3), reduced to what the skeleton writes:
  * - keyword-only constructor arguments: each credential option, `base_url`, `timeout`,
- *   `max_retries`, `default_headers`, `default_query` and `http_client`;
+ *   `max_retries`, `default_headers`, `default_query` and `http_client`, with `timeout` typed
+ *   `float | Timeout | None | NotGiven` (`O _client.py:123@b90fe1f`);
  * - a credential read from its argument, else its environment variable, and a missing one raising
  *   the package's own error at construction (`I _client.py:76-80@12b6674`);
  * - the base URL's hard-coded fallback, the one environment's URL (`I _client.py:86@12b6674`);
@@ -98,7 +99,7 @@ export class ClientFileService {
       '        *,',
       ...options.map((option) => `        ${option.name}: Optional[str] = None,`),
       '        base_url: Union[str, httpx.URL, None] = None,',
-      '        timeout: Union[Timeout, NotGiven] = not_given,',
+      '        timeout: float | Timeout | None | NotGiven = not_given,',
       '        max_retries: int = DEFAULT_MAX_RETRIES,',
       '        default_headers: Optional[Mapping[str, str]] = None,',
       '        default_query: Optional[Mapping[str, object]] = None,',

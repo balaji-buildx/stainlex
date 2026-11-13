@@ -8,8 +8,10 @@ const anthropic = '@40155da';
 const isaacus = '@12b6674';
 
 /**
- * The evidence for every file of the Python runtime core (`runtime/src/`, shipped bannerless into
- * `src/<package>/`), one entry per file, keyed by its path in the package folder (review focus 5).
+ * The evidence for every runtime file the Python writer ships, keyed by its path in the package
+ * folder (review focus 5): the bannerless runtime core (`runtime/src/`) and the two bannered
+ * templates (`runtime/templates/`), which are admitted the way Go admits its bannered, writer-built
+ * `aliases.go`.
  * Each file is written fresh from the behaviour these lines show; none is a copy, and none carries
  * this evidence itself (ON-53). The counts below are changed lines (removed plus added) after the
  * package and environment-prefix names are normalised.
@@ -31,8 +33,8 @@ const isaacus = '@12b6674';
  *     `ONEBUSAWAY_SDK_LOG`, so it follows the environment variable prefix in all three.
  * - `_base_client.py` and `_models.py` are task 325's minimal slices. Tasks 406 and 407 rewrite
  *   them.
- * - The bannered templates (`runtime/templates/`) are generated files. The banner rule admits them
- *   (D103 item 2), not a clause here, so they have no entry.
+ * - The templates `_exceptions.py` and `_resource.py` carry the banner, as in I and O. They are
+ *   task 325's slices: the error classes and their messages, and `SyncAPIResource` with its client.
  */
 export const pythonRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
   {
@@ -43,6 +45,11 @@ export const pythonRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
   {
     path: '_compat.py',
     citation: `O _compat.py:1-226${oneBusAway}; A _compat.py:1-232${anthropic} (6 lines: A's own model_parse_json); I _compat.py:1-219${isaacus} (11 lines: the by_alias pass-through is newer)`,
+    clause: RuntimeAdmissionClause.a,
+  },
+  {
+    path: '_exceptions.py',
+    citation: `O _exceptions.py:1-108${oneBusAway} (Connection error. :70, Request timed out. :76); I _exceptions.py:1-108${isaacus} (identical once the client name is normalised)`,
     clause: RuntimeAdmissionClause.a,
   },
   {
@@ -58,6 +65,11 @@ export const pythonRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
   {
     path: '_qs.py',
     citation: `O _qs.py:1-149${oneBusAway} (class defaults repeat and brackets :26-27, indices :99-103); A _qs.py:1-153${anthropic} (identical but for where ArrayFormat is declared, indices :103-107); I _qs.py:1-150${isaacus} (indices raises NotImplementedError :103-104, the older vintage)`,
+    clause: RuntimeAdmissionClause.a,
+  },
+  {
+    path: '_resource.py',
+    citation: `O _resource.py:1-43${oneBusAway} (SyncAPIResource :14-28); I _resource.py:1-43${isaacus} (identical once the client name is normalised)`,
     clause: RuntimeAdmissionClause.a,
   },
   {

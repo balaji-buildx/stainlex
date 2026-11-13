@@ -8,7 +8,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { RuntimeFilesService } from '../services/runtime-files.service.js';
 import { pythonRuntimeProvenance } from './python-runtime-provenance.constant.js';
 
-const runtimeSourceDirectory = fileURLToPath(new URL('../../runtime/src/', import.meta.url));
+const runtimeDirectory = fileURLToPath(new URL('../../runtime/', import.meta.url));
+
+/** The runtime folders the writer ships from: the core and the templates. */
+const runtimeFolders = ['src', 'templates'];
 
 /** The package folder the spec reads the runtime into. */
 const packageRoot = 'src/acme/';
@@ -24,7 +27,12 @@ describe('the Python runtime provenance manifest (review focus 5, M5 task 405)',
   let shippedPaths: string[];
 
   beforeAll(async () => {
-    shippedFiles = await new RuntimeFilesService().readRuntimeFiles('acme', 'ACME');
+    const runtimeFilesService = new RuntimeFilesService();
+    // The runtime core and the bannered templates: every runtime file the writer ships.
+    shippedFiles = [
+      ...(await runtimeFilesService.readRuntimeFiles('acme', 'ACME')),
+      ...(await runtimeFilesService.readTemplateFiles('acme', 'Acme')),
+    ];
     shippedPaths = shippedFiles.map(({ path }) => path.slice(packageRoot.length)).sort();
   });
 
@@ -34,7 +42,8 @@ describe('the Python runtime provenance manifest (review focus 5, M5 task 405)',
 
   it('names only files that exist in the runtime folder', () => {
     const missing = pythonRuntimeProvenance.filter(
-      ({ path }) => !existsSync(join(runtimeSourceDirectory, path)),
+      ({ path }) =>
+        !runtimeFolders.some((folder) => existsSync(join(runtimeDirectory, folder, path))),
     );
 
     expect(missing).toEqual([]);
@@ -54,10 +63,11 @@ describe('the Python runtime provenance manifest (review focus 5, M5 task 405)',
     expect(uncited).toEqual([]);
   });
 
-  it('admits each file under clause (a) by two SDKs, or names the contract', () => {
+  it('admits each file under clause (a) by two distinct SDKs, or names the contract', () => {
     const singleSourced = pythonRuntimeProvenance.filter(
       ({ citation, clause }) =>
-        clause === RuntimeAdmissionClause.a && citation.split('; ').length < 2,
+        clause === RuntimeAdmissionClause.a &&
+        new Set(citation.split('; ').map((part) => part.charAt(0))).size < 2,
     );
 
     expect(singleSourced).toEqual([]);
