@@ -217,6 +217,8 @@ name.
 Cost if wrong: openai-style users get the extra-based verification, and anyone who leaves the key unset gets one
 diagnostic.
 
+**Correction, 2026-11-14 (task 416).** An unset extra name is refused as `Unsupported/NotYetWritten`, naming the key and the phase-3 owner, not as `Config/NotYetHonoured`. A writer reports what it cannot write through that one channel, and the scenario `notWritten` exceptions need that code. Cost if wrong: the same refusal under a different code.
+
 ## ON-50 — the Go evidence after task 440
 
 Task 440 found that openai-go had already switched generators before 2026-08-12. At the pinned commit, 180 of its
