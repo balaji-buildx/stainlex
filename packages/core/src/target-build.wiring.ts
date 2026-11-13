@@ -1,4 +1,5 @@
 import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefacts';
+import { typescriptTarget } from '@stainlex/config';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { NpmRegistryPublisher } from '@stainlex/release';
 import type { ModelNamingService } from '@stainlex/sdk-model';
@@ -133,5 +134,5 @@ function createTargetBuildService(
  * @returns npm for TypeScript (M6 task 579). PyPI (580) and Go (581) register beside it.
  */
 function createRegistryPublishers(): readonly ITargetRegistryPublisher[] {
-  return [{ target: 'typescript', registryPublisher: new NpmRegistryPublisher() }];
+  return [{ target: typescriptTarget, registryPublisher: new NpmRegistryPublisher() }];
 }

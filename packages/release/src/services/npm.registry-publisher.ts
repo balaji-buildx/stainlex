@@ -4,7 +4,12 @@ import {
   npmRegistry,
   RegistryAuthMethod,
 } from '@stainlex/sdk-model';
-import { type IOutputFile, packageManagerCommands } from '@stainlex/writer-kit';
+import {
+  type IOutputFile,
+  packageManagerCommands,
+  pinnedCheckoutActionReference,
+  pinnedSetupNodeActionReference,
+} from '@stainlex/writer-kit';
 
 import {
   buildNpmPublishScript,
@@ -12,10 +17,6 @@ import {
   npmPublishWorkflowPath,
   npmTokenVariable,
 } from '../constants/npm-publish.constant.js';
-import {
-  checkoutActionReference,
-  setupNodeActionReference,
-} from '../constants/publish-actions.constant.js';
 import type { IDoctorCheck } from '../interfaces/i-doctor-check.js';
 import type { IRegistryPublisher } from '../ports/registry-publisher.port.js';
 
@@ -37,8 +38,9 @@ import type { IRegistryPublisher } from '../ports/registry-publisher.port.js';
  * - pnpm is installed by the step `ci.yml` uses (`npm install --global pnpm`), not
  *   `pnpm/action-setup@v4` (`hy-ts :27-28`), which needs a `packageManager` field the generated
  *   `package.json` does not have;
- * - `release_environment` is the job's `environment` (an observed line, `an-ts publish-npm.yml:15`,
- *   with no observed link to the key);
+ * - `release_environment` is the job's `environment` (F39 "Must do" names it the publish job's
+ *   environment; the line is observed in `an-ts publish-npm.yml:15`), written as a quoted YAML
+ *   string so free text cannot change the workflow;
  * - the header comment names no repository URL.
  */
 export class NpmRegistryPublisher implements IRegistryPublisher {
@@ -102,7 +104,9 @@ export class NpmRegistryPublisher implements IRegistryPublisher {
   ): string {
     const isOidc = npm.authMethod === RegistryAuthMethod.oidc;
     const environment =
-      npm.releaseEnvironment === null ? '' : `    environment: ${npm.releaseEnvironment}\n`;
+      npm.releaseEnvironment === null
+        ? ''
+        : `    environment: ${JSON.stringify(npm.releaseEnvironment)}\n`;
     const permissions = isOidc
       ? '    permissions:\n      contents: read\n      id-token: write\n'
       : '    permissions:\n      contents: read\n';
@@ -123,10 +127,10 @@ jobs:
     runs-on: ubuntu-latest
 ${environment}${permissions}
     steps:
-      - uses: ${checkoutActionReference}
+      - uses: ${pinnedCheckoutActionReference}
 
       - name: Set up Node
-        uses: ${setupNodeActionReference}
+        uses: ${pinnedSetupNodeActionReference}
         with:
           node-version: '20'
 

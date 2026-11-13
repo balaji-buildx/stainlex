@@ -1,4 +1,5 @@
 import { pythonBaselineTests, typescriptBaselineTests } from '@stainlex/surface';
+import { observedSetupNodeActionReference } from '@stainlex/writer-kit';
 
 import type { IBreakingChangeTarget } from '../interfaces/i-breaking-change-target.js';
 
@@ -9,19 +10,10 @@ export const breakingChangeWorkflowPath = '.github/workflows/detect-breaking-cha
 export const breakingChangeScriptPath = 'scripts/detect-breaking-changes';
 
 /**
- * The checkout action, at tag `v6` (`an-py .github/workflows/detect-breaking-changes.yml:18@40155da`,
- * `an-go ...:18@80df704`). UNCONFIRMED for TypeScript: `an-ts` carries `@v6` at line 18 only from a
- * release squash, and its bot-authored origin has `@v4` (task 531, section 1). Every action in the
- * generated workflow is pinned by a tag, which is mutable: the observed files carry no SHA, and
- * pinning by SHA is stainlex's later choice, not made here.
- */
-export const checkoutActionReference = 'actions/checkout@v6';
-
-/**
- * The Node setup of the TypeScript job: `actions/setup-node` at tag `v3`, Node 20
+ * The Node setup of the TypeScript job: `actions/setup-node` at its observed tag, Node 20
  * (`an-ts .github/workflows/detect-breaking-changes.yml:24-26@4368602`, task 531).
  */
-export const nodeSetupSteps = `      - uses: actions/setup-node@v3
+export const nodeSetupSteps = `      - uses: ${observedSetupNodeActionReference}
         with:
           node-version: '20'
 `;

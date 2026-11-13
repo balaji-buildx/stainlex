@@ -1,5 +1,11 @@
 export { buildCommentBlock, buildSourceFileHeader } from './constants/comment-block.constant.js';
 export { initialSdkVersion } from './constants/initial-sdk-version.constant.js';
+export {
+  observedCheckoutActionReference,
+  observedSetupNodeActionReference,
+  pinnedCheckoutActionReference,
+  pinnedSetupNodeActionReference,
+} from './constants/github-action-references.constant.js';
 export { packageManagerCommands } from './constants/package-manager-commands.constant.js';
 export { readmeUnitDirectory } from './constants/readme-unit-directory.constant.js';
 export { requirePackageName } from './constants/target-package.constant.js';

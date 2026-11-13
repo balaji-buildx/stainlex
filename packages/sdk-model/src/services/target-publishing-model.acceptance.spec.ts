@@ -116,4 +116,28 @@ describe('the npm publishing of the TypeScript package (F39, task 579)', () => {
       expect(listOidcWarnings(build)).toEqual([]);
     },
   );
+
+  it('locates the warning at targets.node.publish.npm when the config writes the deprecated target', async () => {
+    const configYaml = [
+      'organization: { name: acme }',
+      'environments: { production: https://api.acme.example }',
+      'targets:',
+      '  node: { package_name: acme, publish: { npm: true } }',
+      'resources:',
+      '  cards:',
+      '    methods:',
+      '      list: get /cards',
+      '',
+    ].join('\n');
+    const build = await buildInlineSdkModel(specYaml, configYaml);
+
+    expect(listOidcWarnings(build)).toEqual([
+      [
+        'TypeScript/PublishingWithoutOIDC',
+        DiagnosticSeverity.warning,
+        'targets.node.publish.npm',
+        'typescript',
+      ],
+    ]);
+  });
 });

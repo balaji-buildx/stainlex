@@ -27,6 +27,9 @@ const packagedTargets = ['typescript', 'python', 'go'] as const satisfies Readon
 /** The config key of the npm publish setting, where its finding is located. */
 const npmPublishKey = 'targets.typescript.publish.npm';
 
+/** The same setting as a deprecated `targets.node` config spells it, which validation renamed. */
+const nodeNpmPublishKey = 'targets.node.publish.npm';
+
 /**
  * Reads the Python and Go targets' package and options from the config (F22, F23, task 320).
  *
@@ -122,13 +125,14 @@ export class TargetOptionModelService {
     if (!isTokenPublished) {
       return;
     }
+    const { positions } = context.configDocument;
     context.collector.add({
       code: 'TypeScript/PublishingWithoutOIDC',
       severity: DiagnosticSeverity.warning,
       message: 'npm publishing uses an NPM_TOKEN secret, not trusted (OIDC) publishing.',
       location: {
         spec: null,
-        config: context.configDocument.positions.positionOf(npmPublishKey),
+        config: positions.positionOf(npmPublishKey) ?? positions.positionOf(nodeNpmPublishKey),
         surface: null,
       },
       target: 'typescript',

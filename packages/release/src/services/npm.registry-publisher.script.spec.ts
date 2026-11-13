@@ -1,4 +1,5 @@
-import { rmSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 
 import {
   type ISdkModel,
@@ -99,11 +100,24 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
     expect(calls).toContain('npm install --prefix ../oidc/ npm@11.6.2');
   });
 
-  it('writes the token to the npm config when NPM_TOKEN is set', () => {
-    const { run, calls } = publish('1.0.0', [], { NPM_TOKEN: 'stub-token' });
+  it('never prints NPM_TOKEN or writes it to disk: the npm config holds a reference npm expands', () => {
+    const sentinel = 'npm_SENTINEL_0123456789';
+    const { run, calls } = publish('1.0.0', [], { NPM_TOKEN: sentinel });
+    const scratch = scratchDirectories.at(-1) ?? '';
+    // Every file the run could write; the launcher, which holds the job's environment, is the spec's.
+    const writtenFiles = readdirSync(scratch, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name !== 'launch')
+      .map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf8'));
 
     expect(run.status).toBe(0);
-    expect(calls[0]).toBe('npm config set //registry.npmjs.org/:_authToken stub-token');
+    expect(calls[0]).toBe(`npm config set //registry.npmjs.org/:_authToken \${NPM_TOKEN}`);
+    expect(readFileSync(join(scratch, 'home/.npmrc'), 'utf8')).toBe(
+      `//registry.npmjs.org/:_authToken=\${NPM_TOKEN}\n`,
+    );
+    expect(run.stdout).not.toContain(sentinel);
+    expect(run.stderr).not.toContain(sentinel);
+    expect(writtenFiles.filter((content) => content.includes(sentinel))).toEqual([]);
+    expect(findPublishCall(calls)).toBe('oidc-npm publish --tag latest');
   });
 
   it('fails naming NPM_TOKEN when there is neither a token nor the id-token permission', () => {

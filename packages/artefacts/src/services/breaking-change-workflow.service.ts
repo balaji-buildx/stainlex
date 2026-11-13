@@ -4,13 +4,13 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   type ILanguageProfile,
   type IOutputFile,
+  observedCheckoutActionReference,
   packageManagerCommands,
 } from '@stainlex/writer-kit';
 
 import {
   breakingChangeScriptPath,
   breakingChangeWorkflowPath,
-  checkoutActionReference,
   goBreakingChangeTarget,
   pythonBreakingChangeTarget,
   typescriptBreakingChangeTarget,
@@ -131,7 +131,7 @@ jobs:
         run: |
           echo "FETCH_DEPTH=$(expr \${{ github.event.pull_request.commits }} + 1)" >> $GITHUB_ENV
 
-      - uses: ${checkoutActionReference}
+      - uses: ${observedCheckoutActionReference}
         with:
           # Ensure we can check out the pull request base in the script below.
           fetch-depth: \${{ env.FETCH_DEPTH }}

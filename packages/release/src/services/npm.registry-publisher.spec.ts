@@ -140,6 +140,15 @@ describe('NpmRegistryPublisher (F39, task 579)', () => {
     );
   });
 
+  it('quotes release_environment, so free text cannot change the workflow', () => {
+    const environmentName = 'prod: eu #1';
+    const model = publishing([npmEntry(RegistryAuthMethod.oidc, environmentName)]);
+
+    expect(parse(readFile(model, workflowPath))).toMatchObject({
+      jobs: { publish: { environment: environmentName, 'runs-on': 'ubuntu-latest' } },
+    });
+  });
+
   it('pins every action by a full commit SHA and names no hosted Stainless piece', () => {
     const workflowText = readFile(publishing([npmEntry(RegistryAuthMethod.token)]), workflowPath);
 

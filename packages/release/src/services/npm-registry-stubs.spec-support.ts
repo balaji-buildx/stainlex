@@ -13,7 +13,8 @@ const nodePath = process.execPath.replaceAll('\\', '/');
  * oldest first; empty means the package was never published): `view <name>@<version> version` prints
  * the version when it is published, `view <name> version --json` the last one as JSON. On
  * `install --prefix <dir>` it places a second stub at `<dir>/node_modules/.bin/npm` that records
- * `publish`.
+ * `publish`. `config set <key> <value>` appends `<key>=<value>` to `$HOME/.npmrc`, as npm writes its
+ * user config.
  */
 const npmStub = `#!/usr/bin/env bash
 echo "npm $*" >> "$STUB_LOG"
@@ -37,6 +38,9 @@ if [[ "$1" == "install" ]]; then
   mkdir -p "$3/node_modules/.bin"
   printf '#!/usr/bin/env bash\\necho "oidc-npm $*" >> "$STUB_LOG"\\n' > "$3/node_modules/.bin/npm"
   chmod +x "$3/node_modules/.bin/npm"
+fi
+if [[ "$1" == "config" && "$2" == "set" ]]; then
+  echo "$3=$4" >> "$HOME/.npmrc"
 fi
 exit 0
 `;
@@ -77,7 +81,7 @@ process.exit(flags.includes('-e') && (value === null || value === false) ? 1 : 0
 
 /**
  * A scratch SDK root, `<scratch>/sdk`, holding `package.json` and the script, with the stubs in
- * `<scratch>/stubs` and the call log at `<scratch>/calls.log`.
+ * `<scratch>/stubs`, the call log at `<scratch>/calls.log` and the run's `HOME` at `<scratch>/home`.
  *
  * @param script - the text of `bin/publish-npm`.
  * @param version - the version `package.json` declares.
@@ -89,6 +93,7 @@ export function createScratchSdk(script: string, version: string): string {
   const stubs = join(scratch, 'stubs');
   mkdirSync(join(sdk, 'bin'), { recursive: true });
   mkdirSync(stubs);
+  mkdirSync(join(scratch, 'home'));
   writeFileSync(join(sdk, 'package.json'), JSON.stringify({ name: '@acme/sdk', version }));
   writeFileSync(join(sdk, 'bin/publish-npm'), script);
   writeFileSync(join(stubs, 'npm'), npmStub, { mode: 0o755 });
@@ -115,7 +120,7 @@ export function createScratchSdk(script: string, version: string): string {
  * @returns the run, and the calls the stubs recorded, one per line.
  * @remarks
  * A launcher script sets the environment, so the spec never reads `process.env`: it drops any
- * credential the machine has, exports the stubs' settings and the given credentials, and puts the
+ * credential the machine has, exports the stubs' settings, `HOME` and the given credentials, and puts the
  * stubs first on `PATH` (as a POSIX path, through `cygpath` where bash runs on Windows).
  */
 export function runPublishScript(
@@ -126,6 +131,7 @@ export function runPublishScript(
   const toPosix = (path: string): string => path.replaceAll('\\', '/');
   const exports = Object.entries({
     ...credentials,
+    HOME: toPosix(join(scratch, 'home')),
     STUB_LOG: toPosix(join(scratch, 'calls.log')),
     STUB_PUBLISHED_VERSIONS: publishedVersions.join(' '),
   }).map(([name, value]) => `export ${name}='${value}'`);

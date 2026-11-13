@@ -8,10 +8,11 @@ export const npmPublishScriptPath = 'bin/publish-npm';
 export const npmTokenVariable = 'NPM_TOKEN';
 
 /**
- * The npm version the script installs to publish: trusted publishing needs a recent npm. `11.6.2` is
- * the value observed in `hy-ts bin/publish-npm:66@22f83f9`; whether Stainless pins it is UNCONFIRMED.
+ * The npm version the script installs and publishes with, in either auth mode: trusted publishing
+ * needs a recent npm. `11.6.2` is the value observed in `hy-ts bin/publish-npm:66@22f83f9`; whether
+ * Stainless pins it is UNCONFIRMED.
  */
-export const oidcNpmVersion = '11.6.2';
+export const publishNpmVersion = '11.6.2';
 
 /**
  * Builds the text of `bin/publish-npm`.
@@ -28,21 +29,28 @@ export const oidcNpmVersion = '11.6.2';
  *   `dist/package.json`, and the root `package.json` names `dist/` as its entry points;
  * - a version already on the registry is not published again (`npm view <name>@<version>`), so a
  *   re-run succeeds (F39 "idempotent publishing"; §5.4 observes no such check);
- * - that npm publishes for every package manager, where `hy-ts` runs `pnpm publish --npm-path`.
+ * - that npm publishes for every package manager, where `hy-ts` runs `pnpm publish --npm-path`;
+ * - the token is never printed or written to disk: tracing is off while it is handled, and the npm
+ *   config holds the literal reference `${NPM_TOKEN}`, which npm expands when it reads the file.
+ *   `hy-ts :3-6` traces the block under `set -eux` and writes the token itself;
+ * - `pipefail` beside `-eux`, where `hy-ts :3` sets `-eux` alone.
  */
 export function buildNpmPublishScript(buildCommand: string): string {
   return `#!/usr/bin/env bash
 
-set -eux
+set -euxo pipefail
 
 # A token publishes when ${npmTokenVariable} is set. Without one, npm trusted publishing (OIDC)
-# needs a GitHub Actions job with the id-token: write permission.
-if [[ \${${npmTokenVariable}:-} ]]; then
-  npm config set '//registry.npmjs.org/:_authToken' "$${npmTokenVariable}"
-elif [[ ! \${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-} ]]; then
+# needs a GitHub Actions job with the id-token: write permission. Tracing is off here, so the token
+# is never printed, and the npm config holds a reference that npm expands, never the token itself.
+set +x
+if [[ -n "\${${npmTokenVariable}:-}" ]]; then
+  npm config set '//registry.npmjs.org/:_authToken' '\${${npmTokenVariable}}'
+elif [[ -z "\${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
   echo "ERROR: set ${npmTokenVariable}, or run in a GitHub Actions job with the id-token: write permission"
   exit 1
 fi
+set -x
 
 ${buildCommand}
 
@@ -79,7 +87,7 @@ if [[ "$VERSION" =~ -([a-zA-Z]+) ]]; then
 fi
 
 # Trusted publishing needs a recent npm, installed beside the SDK rather than over the runner's.
-npm install --prefix ../oidc/ npm@${oidcNpmVersion}
+npm install --prefix ../oidc/ npm@${publishNpmVersion}
 "$(cd ../ && pwd)/oidc/node_modules/.bin/npm" publish --tag "$TAG"
 `;
 }
