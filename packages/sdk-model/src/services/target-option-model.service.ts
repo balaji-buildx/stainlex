@@ -1,13 +1,14 @@
 import type {
   IGoOptionsConfig,
   INpmPublishConfig,
+  IPypiPublishConfig,
   ISkippableTargetConfig,
   IStainlessConfig,
   ITargetsConfig,
 } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 
-import { npmRegistry } from '../constants/package-registries.constant.js';
+import { npmRegistry, pypiRegistry } from '../constants/package-registries.constant.js';
 import { RegistryAuthMethod } from '../enums/registry-auth-method.enum.js';
 
 import type { IGoOptionsModel } from '../interfaces/i-go-options-model.js';
@@ -17,6 +18,7 @@ import type { IPythonHttpLimitsModel } from '../interfaces/i-python-http-limits-
 import type { IPythonTargetModel } from '../interfaces/i-python-target-model.js';
 import type { IRegistryPublishingModel } from '../interfaces/i-registry-publishing-model.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
+import type { ITargetEditionDefaults } from '../interfaces/i-target-edition-defaults.js';
 import type { ITargetPackageModel } from '../interfaces/i-target-package-model.js';
 
 /** The targets whose `package_name` the SDK model lists in `targetPackages`. */
@@ -29,6 +31,9 @@ const npmPublishKey = 'targets.typescript.publish.npm';
 
 /** The same setting as a deprecated `targets.node` config spells it, which validation renamed. */
 const nodeNpmPublishKey = 'targets.node.publish.npm';
+
+/** The config key of the PyPI publish setting, where its findings are located. */
+const pypiPublishKey = 'targets.python.publish.pypi';
 
 /**
  * Reads the Python and Go targets' package and options from the config (F22, F23, task 320).
@@ -44,32 +49,37 @@ export class TargetOptionModelService {
    * Builds every target's package and the Python and Go target models.
    *
    * @param context - the validated config, its document and the collector.
-   * @param isNullableMapItemsDefault - whether the Go edition turns `nullable_map_items` on by
-   *   default (F3, `go.2026-04-15`).
+   * @param editionDefaults - what the editions switch on for the Python and Go targets (F3).
    * @returns `targetPackages` and the two models, each `null` when its target is absent or
    *   skipped.
    * @remarks
    * Raises `TypeScript/PublishingWithoutOIDC` (Warning, Stainless's own code) at
-   * `targets.typescript.publish.npm` when npm publishing uses a token (F39, task 579).
+   * `targets.typescript.publish.npm` when npm publishing uses a token (F39, task 579). For PyPI
+   * (task 580) it raises `Python/PublishingWithoutOIDC` (Warning) at `targets.python.publish.pypi`
+   * when the publish uses a token, and `Publish/OidcRequiresUv` (Error) when it uses OIDC on an SDK
+   * without uv.
    */
   buildTargets(
     context: Pick<IModelDeclarationContext, 'config' | 'configDocument' | 'collector'>,
-    isNullableMapItemsDefault: boolean,
+    editionDefaults: ITargetEditionDefaults,
   ): Pick<ISdkModel, 'targetPackages' | 'pythonTarget' | 'goTarget'> {
     const { config } = context;
     const targetPackages = this.listTargetPackages(config);
+    const pythonTarget = this.buildPythonTarget(config, editionDefaults.isPythonUvDefault);
     this.reportTokenPublishing(targetPackages, context);
+    this.reportPypiPublishing(targetPackages, pythonTarget, context);
     return {
       targetPackages,
-      pythonTarget: this.buildPythonTarget(config),
-      goTarget: this.buildGoTarget(config, isNullableMapItemsDefault),
+      pythonTarget,
+      goTarget: this.buildGoTarget(config, editionDefaults.isNullableMapItemsDefault),
     };
   }
 
   /**
    * Reads each target's `package_name`, in config order: TypeScript's (honoured since M1a) and the
    * Python and Go packages (task 320), so a target's artefacts find its package as TypeScript's do
-   * (`requirePackageName`). TypeScript's registries come from `publish.npm` (task 579).
+   * (`requirePackageName`). TypeScript's registries come from `publish.npm` (task 579), Python's
+   * from `publish.pypi` (task 580).
    */
   private listTargetPackages(config: IStainlessConfig): ITargetPackageModel[] {
     return Object.keys(config.targets ?? {}).flatMap((name) => {
@@ -78,9 +88,16 @@ export class TargetOptionModelService {
       if (target === undefined || packageName === undefined) {
         return [];
       }
-      const registries = target === 'typescript' ? this.readNpmPublishing(config) : [];
-      return [{ target, packageName, registries }];
+      return [{ target, packageName, registries: this.readRegistries(target, config) }];
     });
+  }
+
+  /** Reads the registries a target's package is published to: npm for TypeScript, PyPI for Python. */
+  private readRegistries(target: string, config: IStainlessConfig): IRegistryPublishingModel[] {
+    if (target === 'typescript') {
+      return this.readNpmPublishing(config);
+    }
+    return target === 'python' ? this.readPypiPublishing(config) : [];
   }
 
   /**
@@ -106,10 +123,36 @@ export class TargetOptionModelService {
   private toNpmPublishing(settings: INpmPublishConfig): IRegistryPublishingModel {
     return {
       registry: npmRegistry,
-      authMethod:
-        settings.auth_method === 'oidc' ? RegistryAuthMethod.oidc : RegistryAuthMethod.token,
+      authMethod: this.toAuthMethod(settings.auth_method),
       releaseEnvironment: settings.release_environment ?? null,
     };
+  }
+
+  /** Maps a registry's `auth_method` to the model's: `oidc`, else a token (`access-token`, `api-token`). */
+  private toAuthMethod(authMethod: string | undefined): RegistryAuthMethod {
+    return authMethod === 'oidc' ? RegistryAuthMethod.oidc : RegistryAuthMethod.token;
+  }
+
+  /**
+   * Reads `targets.python.publish.pypi`: `true` or the object form publishes, with `auth_method`
+   * defaulting to `api-token` (`targets/python.md`, the config reference); `false` or absent
+   * publishes nowhere.
+   *
+   * @returns the PyPI entry, or none.
+   */
+  private readPypiPublishing(config: IStainlessConfig): IRegistryPublishingModel[] {
+    const pypi = config.targets?.python?.publish?.pypi ?? false;
+    if (pypi === false) {
+      return [];
+    }
+    const settings: IPypiPublishConfig = pypi === true ? {} : pypi;
+    return [
+      {
+        registry: pypiRegistry,
+        authMethod: this.toAuthMethod(settings.auth_method),
+        releaseEnvironment: settings.release_environment ?? null,
+      },
+    ];
   }
 
   /**
@@ -144,13 +187,64 @@ export class TargetOptionModelService {
   }
 
   /**
+   * Raises the PyPI publishing findings: `Python/PublishingWithoutOIDC` (Warning) when the publish
+   * uses a token, and `Publish/OidcRequiresUv` (Error) when it uses OIDC and the SDK does not use
+   * uv, because PyPI trusted publishing runs through `uv publish` (F39).
+   *
+   * @param targetPackages - the packages just read.
+   * @param pythonTarget - the Python model, whose `useUv` the edition resolved.
+   * @param context - the config document, which locates the findings, and the collector.
+   */
+  private reportPypiPublishing(
+    targetPackages: readonly ITargetPackageModel[],
+    pythonTarget: IPythonTargetModel | null,
+    context: Pick<IModelDeclarationContext, 'configDocument' | 'collector'>,
+  ): void {
+    const pypi = targetPackages
+      .flatMap(({ registries }) => registries)
+      .find(({ registry }) => registry === pypiRegistry);
+    if (pypi === undefined) {
+      return;
+    }
+    const { positions } = context.configDocument;
+    if (pypi.authMethod === RegistryAuthMethod.token) {
+      context.collector.add({
+        code: 'Python/PublishingWithoutOIDC',
+        severity: DiagnosticSeverity.warning,
+        message: 'PyPI publishing uses a PYPI_TOKEN secret, not trusted (OIDC) publishing.',
+        location: { spec: null, config: positions.positionOf(pypiPublishKey), surface: null },
+        target: 'python',
+        fix: `Set ${pypiPublishKey}.auth_method to oidc once a trusted publisher for publish-pypi.yml is set up on PyPI.`,
+      });
+    } else if (pythonTarget?.useUv !== true) {
+      const authMethodKey = `${pypiPublishKey}.auth_method`;
+      context.collector.add({
+        code: 'Publish/OidcRequiresUv',
+        severity: DiagnosticSeverity.error,
+        message: 'PyPI trusted (OIDC) publishing needs uv, and this SDK does not use it.',
+        location: {
+          spec: null,
+          config: positions.positionOf(authMethodKey) ?? positions.positionOf(pypiPublishKey),
+          surface: null,
+        },
+        target: 'python',
+        fix: 'Use edition python.2025-11-20 or later, or set targets.python.options.use_uv to true.',
+      });
+    }
+  }
+
+  /**
    * Builds the Python target model.
    *
    * @param config - the validated config.
+   * @param isUvDefault - whether the Python edition uses uv by default (`python.2025-11-20`).
    * @returns the model from `targets.python`, `client_settings.python` and
    *   `settings.python`, or `null` when `targets.python` is absent or skipped.
    */
-  private buildPythonTarget(config: IStainlessConfig): IPythonTargetModel | null {
+  private buildPythonTarget(
+    config: IStainlessConfig,
+    isUvDefault: boolean,
+  ): IPythonTargetModel | null {
     const python = config.targets?.python;
     if (python === undefined || this.isSkipped(python)) {
       return null;
@@ -160,7 +254,7 @@ export class TargetOptionModelService {
       target: 'python',
       packageName: python.package_name,
       projectName: python.project_name,
-      useUv: options.use_uv,
+      useUv: this.resolveUseUv(options.use_uv, isUvDefault),
       useEagerIterables: options.use_eager_iterables,
       pythonVersionRange: options.python_version_range,
       websocketsExtraName: options.websockets_extra_name,
@@ -168,6 +262,14 @@ export class TargetOptionModelService {
       licenseClassifier: config.settings?.python?.license_classifier,
       defaultHttpLimits: this.readHttpLimits(config),
     };
+  }
+
+  /** Resolves `use_uv`: the config's value, else `true` where the edition defaults to uv. */
+  private resolveUseUv(useUv: boolean | undefined, isUvDefault: boolean): boolean | undefined {
+    if (useUv === undefined && isUvDefault) {
+      return true;
+    }
+    return useUv;
   }
 
   /**

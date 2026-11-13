@@ -5,6 +5,7 @@ export {
   observedSetupNodeActionReference,
   pinnedCheckoutActionReference,
   pinnedSetupNodeActionReference,
+  pinnedSetupUvActionReference,
 } from './constants/github-action-references.constant.js';
 export { packageManagerCommands } from './constants/package-manager-commands.constant.js';
 export { readmeUnitDirectory } from './constants/readme-unit-directory.constant.js';

@@ -24,6 +24,7 @@ export { CommitMessageService } from './services/commit-message.service.js';
 export { ConventionalCommitService } from './services/conventional-commit.service.js';
 export { ExtraFilesUpdaterService } from './services/extra-files-updater.service.js';
 export { NpmRegistryPublisher } from './services/npm.registry-publisher.js';
+export { PypiRegistryPublisher } from './services/pypi.registry-publisher.js';
 export { ReleaseConfigService } from './services/release-config.service.js';
 export { ReleaseJsonService } from './services/release-json.service.js';
 export { ReleaseManifestService } from './services/release-manifest.service.js';

@@ -183,15 +183,20 @@ export class SdkModelBuilderService {
     | 'testSettings'
   > {
     return {
-      ...this.parts.targetOptionModelService.buildTargets(
-        context,
-        this.parts.editionService.isSwitchOn(
+      ...this.parts.targetOptionModelService.buildTargets(context, {
+        isNullableMapItemsDefault: this.parts.editionService.isSwitchOn(
           EditionSwitch.goNullableMapItems,
           source.editions,
           source.config,
           'go',
         ),
-      ),
+        isPythonUvDefault: this.parts.editionService.isSwitchOn(
+          EditionSwitch.pythonUv,
+          source.editions,
+          source.config,
+          'python',
+        ),
+      }),
       organizationName: context.config.organization.name,
       docsUrl: context.config.organization.docs ?? null,
       readme: this.parts.readmeModelService.buildReadmeModel(context.config),

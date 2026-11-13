@@ -1,10 +1,10 @@
 import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefacts';
 import { typescriptTarget } from '@stainlex/config';
 import { createMockServerModule } from '@stainlex/mock-server';
-import { NpmRegistryPublisher } from '@stainlex/release';
+import { NpmRegistryPublisher, PypiRegistryPublisher } from '@stainlex/release';
 import type { ModelNamingService } from '@stainlex/sdk-model';
 import { createGoModule } from '@stainlex/target-go';
-import { createPythonModule } from '@stainlex/target-python';
+import { createPythonModule, pythonTarget } from '@stainlex/target-python';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
   type ITargetWriter,
@@ -131,8 +131,11 @@ function createTargetBuildService(
 /**
  * Binds `IRegistryPublisher` (F39): each adapter, with the target whose output carries its files.
  *
- * @returns npm for TypeScript (M6 task 579). PyPI (580) and Go (581) register beside it.
+ * @returns npm for TypeScript (M6 task 579) and PyPI for Python (580). Go (581) registers beside them.
  */
 function createRegistryPublishers(): readonly ITargetRegistryPublisher[] {
-  return [{ target: typescriptTarget, registryPublisher: new NpmRegistryPublisher() }];
+  return [
+    { target: typescriptTarget, registryPublisher: new NpmRegistryPublisher() },
+    { target: pythonTarget, registryPublisher: new PypiRegistryPublisher() },
+  ];
 }

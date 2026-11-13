@@ -14,7 +14,10 @@ import type { IConfiguredTargetModel } from './i-configured-target-model.js';
 export interface IPythonTargetModel extends IConfiguredTargetModel {
   /** The distribution name `pip install` takes: `targets.python.project_name`. */
   projectName?: string;
-  /** Whether uv builds the package rather than Rye: `options.use_uv`. */
+  /**
+   * Whether uv builds the package rather than Rye: `options.use_uv`, else `true` on edition
+   * `python.2025-11-20` or later (F39: PyPI trusted publishing needs it).
+   */
   useUv?: boolean;
   /** Whether the eager iterable type is generated: `options.use_eager_iterables`. */
   useEagerIterables?: boolean;

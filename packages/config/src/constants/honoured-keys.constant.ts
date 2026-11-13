@@ -200,6 +200,12 @@
  * task 579): the TypeScript output carries `.github/workflows/publish-npm.yml` and `bin/publish-npm`,
  * the job runs in the named environment, and `access-token` (the default) raises
  * `TypeScript/PublishingWithoutOIDC`. `targets.node.publish.npm` (boolean only) is read as its twin.
+ *
+ * `targets.python.publish.pypi` with its `auth_method` and `release_environment` are F39's (M6 task
+ * 580): the Python output carries `.github/workflows/publish-pypi.yml` and `bin/publish-pypi`, the
+ * job runs in the named environment, `api-token` (the default) raises `Python/PublishingWithoutOIDC`
+ * and `oidc` without uv raises `Publish/OidcRequiresUv`. `publish.pypi.package_name`, the deprecated
+ * `project_name`, is not read here and stays unhonoured.
  */
 export const honouredKeys: readonly string[] = [
   'organization.name',
@@ -444,6 +450,9 @@ export const honouredKeys: readonly string[] = [
   'targets.typescript.publish.npm.auth_method',
   'targets.typescript.publish.npm.release_environment',
   'targets.node.publish.npm',
+  'targets.python.publish.pypi',
+  'targets.python.publish.pypi.auth_method',
+  'targets.python.publish.pypi.release_environment',
   'diagnostics',
   'diagnostics.ignored',
   'diagnostics.ignored.*',

@@ -16,4 +16,6 @@ export enum EditionSwitch {
   typescriptPnpm = 'typescriptPnpm',
   /** The Go target makes nullable map and array items pointers (edition `go.2026-04-15`, F23). */
   goNullableMapItems = 'goNullableMapItems',
+  /** The Python target uses uv, not Rye, as its package manager (edition `python.2025-11-20`, F22). */
+  pythonUv = 'pythonUv',
 }

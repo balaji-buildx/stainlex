@@ -1,4 +1,5 @@
 import type { IPythonOptionsConfig } from './i-python-options-config.js';
+import type { IPythonPublishConfig } from './i-python-publish-config.js';
 import type { ISkippableTargetConfig } from './i-skippable-target-config.js';
 
 /**
@@ -12,6 +13,8 @@ export interface IPythonTargetConfig extends ISkippableTargetConfig {
   readonly package_name?: string;
   /** The distribution name `pip install` takes. */
   readonly project_name?: string;
+  /** Where the SDK is published (F39). */
+  readonly publish?: IPythonPublishConfig;
   /** The Python options. */
   readonly options?: IPythonOptionsConfig;
 }

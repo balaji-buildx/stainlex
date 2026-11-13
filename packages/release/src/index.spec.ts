@@ -16,6 +16,7 @@ describe('@stainlex/release', () => {
       'ConventionalCommitService',
       'ExtraFilesUpdaterService',
       'NpmRegistryPublisher',
+      'PypiRegistryPublisher',
       'ReleaseConfigService',
       'ReleaseFileInvalidException',
       'ReleaseJsonService',
