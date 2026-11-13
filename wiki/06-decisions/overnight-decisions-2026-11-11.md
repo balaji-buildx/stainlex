@@ -253,3 +253,22 @@ These rulings answer the concerns from Task 564's fifth fix round.
 - **Another review's record.** A record left by another review does not block ON-45's recovery.
 
 Cost if wrong: one Fatal a user resolves by moving a commit.
+
+## ON-52 — circuit breaker on task 564: while a review is open, `next` is pushed only by a close that just passed the check
+
+Task 564's fifth re-review found one more load-bearing defect. A paused `--push` run treated an older checked
+resolution as proof that a newer resolution had been checked too, so it pushed the unchecked one. ON-48's narrowing
+would not close this, because the push happens in `pause` and not in `resume`. The fix-round budget is spent, so the
+controller adjudicates and closes the whole class of defect, not this one instance. Rulings:
+- **No push while a review is open.** While a conflict review is open (its opening merge is in `next` and the review
+  is not closed), no run pushes `next`, except the close step. The close step pushes `next` only after the invariant
+  has passed in that same run.
+- **Pause pushes nothing but `generated` and the review branches.** A pause pushes `generated` and the review branches
+  only. The Note from ON-51 says that `next` was held back.
+- **`holdsOnlyCheckedResolutions` goes.** It is removed, not patched.
+- **ON-51's message must be implemented.** The changed-custom-code Fatal tells the user to move the change onto
+  `next` or use the ON-46 way out.
+
+Merging the task needs only the controller's own check: every probe passes, including `probe5.mjs
+secondResolution`, plus the specs. There is no further review round. Cost if wrong: during a review, a teammate sees
+`next` on origin lag behind until the close.
