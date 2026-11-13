@@ -215,25 +215,29 @@ describe('stainlex build --integrate', () => {
     expect(git(remote, ['rev-parse', 'generated'])).toBe(originGenerated);
   });
 
-  it('starts generated with a root commit when neither the clone nor origin has one (ON-39), then refuses to integrate it (ON-37)', async () => {
-    const mainBefore = git(clone, ['rev-parse', 'main']);
-    git(clone, ['branch', '--delete', 'generated']);
-    git(clone, ['push', '--quiet', 'origin', '--delete', 'generated']);
+  it('starts generated with a root commit and the integrated branch at it in a fresh repository (ON-39, ON-42)', async () => {
+    rmSync(clone, { recursive: true, force: true });
+    rmSync(remote, { recursive: true, force: true });
+    mkdirSync(remote, { recursive: true });
+    git(remote, ['init', '--quiet', '--bare', '--initial-branch=main']);
+    git(remote, ['config', 'receive.denyNonFastForwards', 'true']);
+    mkdirSync(clone, { recursive: true });
+    // An empty clone whose unborn HEAD is not the integrated branch, as a detached CI checkout is.
+    git(clone, ['init', '--quiet', '--initial-branch=work']);
+    git(clone, ['remote', 'add', 'origin', remote]);
 
-    const nextBefore = git(clone, ['rev-parse', 'next']);
+    const run = await runCli(['build', '--integrate', '--skip-tests', '--push']);
 
-    const run = await runCli(['build', '--integrate', '--skip-tests']);
-
-    // The new root shares no history with next, so the queue has no base (ON-37).
-    expect(run.exitCode).toBe(ExitCode.failed);
-    expect(JSON.parse(run.stdout)).toMatchObject({ error: { code: 'integrationBaseNotFound' } });
-    expect(git(clone, ['rev-parse', 'next'])).toBe(nextBefore);
+    expect(run.exitCode).toBe(ExitCode.success);
+    expect(run.stdout).toContain('Repo/IntegratedBranchStarted');
     expect(git(clone, ['rev-list', '--count', 'generated'])).toBe('1');
     expect(git(clone, ['ls-tree', '--name-only', 'generated', '--', 'package.json'])).toBe(
       'package.json',
     );
-    expect(git(clone, ['ls-tree', '--name-only', 'generated', '--', 'custom.ts'])).toBe('');
-    expect(git(clone, ['rev-parse', 'main'])).toBe(mainBefore);
+    const generated = git(clone, ['rev-parse', 'generated']);
+    expect(git(clone, ['rev-parse', 'main'])).toBe(generated);
+    expect(git(remote, ['rev-parse', 'main'])).toBe(generated);
+    expect(git(remote, ['rev-parse', 'generated'])).toBe(generated);
   });
 
   it('fails the build, whatever --fail-on says, when resuming would drop custom code, and resets next', async () => {
@@ -310,6 +314,7 @@ describe('stainlex build --integrate', () => {
 
     expect(run.exitCode).toBe(ExitCode.usage);
     expect(JSON.parse(run.stdout)).toMatchObject({ error: { code: 'integrateRepoInvalid' } });
+    expect(run.stdout).toContain('git switch --detach');
     expect(git(clone, ['rev-parse', 'generated'])).toBe(generatedBefore);
   });
 

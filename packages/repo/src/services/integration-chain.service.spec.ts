@@ -13,6 +13,7 @@ import {
 
 import { ConflictReviewNotResumableException } from '../exceptions/conflict-review-not-resumable.exception.js';
 import { IntegrateRepoInvalidException } from '../exceptions/integrate-repo-invalid.exception.js';
+import { IntegrationBaseNotFoundException } from '../exceptions/integration-base-not-found.exception.js';
 import type { IIntegrationChainRequest } from '../interfaces/i-integration-chain-request.js';
 import { ConflictReviewService } from './conflict-review.service.js';
 import { CustomCodeInvariantService } from './custom-code-invariant.service.js';
@@ -198,6 +199,15 @@ function listIntegratedTrailers(): string[] {
     'next',
   ]);
   return printedTrailers.split('\n').filter((line) => line !== '');
+}
+
+/**
+ * Deletes `next` from the clone and the remote, and prunes its remote-tracking ref: a new SDK.
+ */
+function deleteNext(): void {
+  git(repositoryPath, ['branch', '--delete', '--force', 'next']);
+  git(repositoryPath, ['push', '--quiet', 'origin', '--delete', 'next']);
+  git(repositoryPath, ['fetch', '--quiet', '--prune', 'origin']);
 }
 
 /**
@@ -394,6 +404,37 @@ describe('IntegrationChainService', () => {
     expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextBefore);
   });
 
+  it('starts a missing integrated branch at the generated commit and integrates nothing (ON-42)', async () => {
+    deleteNext();
+
+    const generated = await build([apiFile('v0', 'v1')], 'build 1');
+
+    expect(collector.list()).toMatchObject([
+      {
+        code: 'Repo/IntegratedBranchStarted',
+        severity: DiagnosticSeverity.note,
+        target: 'typescript',
+        location: { spec: null, config: null, surface: null },
+      },
+    ]);
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(generated);
+    expect(git(remotePath, ['rev-parse', 'next'])).toBe(generated);
+    expect(git(remotePath, ['rev-parse', 'generated'])).toBe(generated);
+  });
+
+  it("refuses an integrated branch that shares no history with generated, naming 'stainlex adopt' (ON-42)", async () => {
+    git(repositoryPath, ['branch', '--delete', '--force', 'next']);
+    const unrelated = git(repositoryPath, ['commit-tree', 'HEAD^{tree}', '-m', 'unrelated']);
+    git(repositoryPath, ['branch', 'next', unrelated]);
+    commitOn('generated', [apiFile('v0', 'v1')], 'build 1');
+
+    const refusal = service.integrate(chainRequest(), collector);
+
+    await expect(refusal).rejects.toBeInstanceOf(IntegrationBaseNotFoundException);
+    await expect(refusal).rejects.toThrow(/stainlex adopt/);
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(unrelated);
+  });
+
   describe('prepareIntegratedBranch', () => {
     const clone = (
       productionRepo: string | null,
@@ -424,14 +465,23 @@ describe('IntegrationChainService', () => {
       );
     });
 
-    it('refuses an integrated branch that is checked out', async () => {
-      git(repositoryPath, ['branch', '--delete', '--force', 'next']);
-      git(repositoryPath, ['push', '--quiet', 'origin', '--delete', 'next']);
-      git(repositoryPath, ['fetch', '--quiet', '--prune', 'origin']);
+    it('refuses an integrated branch that is checked out, and says to detach first', async () => {
+      deleteNext();
 
-      await expect(service.prepareIntegratedBranch(clone('acme/sdk'))).rejects.toBeInstanceOf(
-        IntegrateRepoInvalidException,
+      const refusal = service.prepareIntegratedBranch(clone('acme/sdk'));
+
+      await expect(refusal).rejects.toBeInstanceOf(IntegrateRepoInvalidException);
+      await expect(refusal).rejects.toThrow(/git switch --detach/);
+    });
+
+    it('names the release branch for a new SDK that has neither, without creating it (ON-42)', async () => {
+      deleteNext();
+
+      await expect(service.prepareIntegratedBranch(clone('acme/sdk#release'))).resolves.toBe(
+        'release',
       );
+
+      expect(git(repositoryPath, ['branch', '--list', 'release'])).toBe('');
     });
   });
 });

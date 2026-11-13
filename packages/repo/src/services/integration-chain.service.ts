@@ -1,4 +1,4 @@
-import type { DiagnosticCollector } from '@stainlex/diagnostics';
+import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 
 import {
   defaultReleaseBranch,
@@ -47,33 +47,33 @@ export class IntegrationChainService {
    * `origin`'s copy when only that exists.
    *
    * @param clone - the target, its clone and its `production_repo`.
-   * @returns the integrated branch's name.
-   * @throws IntegrateRepoInvalidException when neither `next` nor the release branch exists, or the
-   *   one found is checked out: moving it would desync that checkout.
+   * @returns the integrated branch's name: `next`, else the release branch. When neither exists
+   *   (a new SDK), the release branch's name, and `integrate` starts it (ON-42).
+   * @throws IntegrateRepoInvalidException when that branch is checked out, even unborn: moving or
+   *   creating it would desync that checkout (P5). The message says to detach first.
    * @throws GitCommandFailedException when git cannot run.
    */
   async prepareIntegratedBranch(clone: IProductionCloneRequest): Promise<string> {
-    const { target, outputPath, productionRepo } = clone;
+    const { outputPath, productionRepo } = clone;
     const [, releaseBranch = defaultReleaseBranch] = (productionRepo ?? '').split('#');
     const branches = this.parts.generatedBranchService;
+    let integratedBranch = releaseBranch;
     for (const branch of [nextBranch, releaseBranch]) {
-      if (!(await branches.ensureLocalBranch(outputPath, branch, productionRemote))) {
-        continue;
+      if (await branches.ensureLocalBranch(outputPath, branch, productionRemote)) {
+        integratedBranch = branch;
+        break;
       }
-      if (await branches.isBranchCheckedOut(outputPath, branch)) {
-        throw new IntegrateRepoInvalidException(
-          target,
-          outputPath,
-          `its integrated branch '${branch}' is checked out, and integrating onto it would desync that checkout`,
-        );
-      }
-      return branch;
     }
-    throw new IntegrateRepoInvalidException(
-      target,
-      outputPath,
-      `it has neither a '${nextBranch}' nor a '${releaseBranch}' branch to integrate onto`,
-    );
+    if (await branches.isBranchCheckedOut(outputPath, integratedBranch)) {
+      throw new IntegrateRepoInvalidException(
+        clone.target,
+        outputPath,
+        `its integrated branch '${integratedBranch}' is checked out, and integrating onto it would ` +
+          "desync that checkout; detach first ('git switch --detach', or in a clone with no " +
+          "commits yet 'git switch --orphan <another-branch>')",
+      );
+    }
+    return integratedBranch;
   }
 
   /**
@@ -82,7 +82,8 @@ export class IntegrationChainService {
    * @param request - the clone, its target and integrated branch, what was committed, and the flags.
    * @param collector - receives `Repo/IntegrationPaused`, `Repo/ConflictPrOpened` and
    *   `Repo/CustomCodeChanged`.
-   * @returns `false` when the custom-code invariant failed (`Repo/CustomCodeChanged` raised, both
+   * @returns `true` after starting a missing integrated branch at the `generated` tip (ON-42);
+   *   `false` when the custom-code invariant failed (`Repo/CustomCodeChanged` raised, both
    *   branches reset, nothing pushed), else `true`: the branches are integrated and, under
    *   `--push`, pushed, or the build was paused on `generated`.
    * @throws ConflictReviewNotResumableException under `--resume` with the review unmerged, or when
@@ -97,6 +98,9 @@ export class IntegrationChainService {
     collector: DiagnosticCollector,
   ): Promise<boolean> {
     const { repositoryPath, integratedBranch } = request;
+    if (await this.startMissingIntegratedBranch(request, collector)) {
+      return true;
+    }
     const review = await this.parts.conflictReview.readState(repositoryPath);
     const mergedTip = review?.mergedTip ?? null;
     if (review !== null && mergedTip === null) {
@@ -109,6 +113,49 @@ export class IntegrationChainService {
       return false;
     }
     await this.publish(request, review, conflict, collector);
+    return true;
+  }
+
+  /**
+   * Starts the integrated branch of a new SDK, when it does not exist, at the `generated` tip and
+   * integrates nothing: there is no custom code yet to carry (ON-42). Pushes both branches under
+   * `--push`.
+   *
+   * @param request - the clone, its target, its integrated branch and the flags.
+   * @param collector - receives `Repo/IntegratedBranchStarted`.
+   * @returns whether the branch was missing and has been started; `false` leaves it alone.
+   * @throws GitCommandFailedException when the branch appeared meanwhile or is checked out.
+   */
+  private async startMissingIntegratedBranch(
+    request: IIntegrationChainRequest,
+    collector: DiagnosticCollector,
+  ): Promise<boolean> {
+    const { repositoryPath, integratedBranch } = request;
+    const integratedRef = `refs/heads/${integratedBranch}`;
+    if ((await this.parts.branches.findTip(repositoryPath, integratedRef)) !== null) {
+      return false;
+    }
+    const generatedRef = `refs/heads/${generatedBranch}`;
+    const generatedTip = await this.parts.git.resolveRevision(repositoryPath, generatedRef);
+    await this.parts.branches.updateBranches(repositoryPath, [
+      { branch: integratedBranch, expectedTip: null, target: generatedTip },
+    ]);
+    collector.add({
+      code: 'Repo/IntegratedBranchStarted',
+      severity: DiagnosticSeverity.note,
+      message:
+        `'${integratedBranch}' did not exist, so it starts at the '${generatedBranch}' commit ` +
+        `${generatedTip}; there is no custom code to integrate yet.`,
+      location: { spec: null, config: null, surface: null },
+      target: request.target,
+      fix: null,
+    });
+    if (request.isPushing) {
+      await this.parts.git.pushFastForward(repositoryPath, productionRemote, [
+        generatedBranch,
+        integratedBranch,
+      ]);
+    }
     return true;
   }
 
