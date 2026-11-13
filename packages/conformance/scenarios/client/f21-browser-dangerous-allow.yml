@@ -15,3 +15,6 @@ expect:
   outcomes: [{ result: { id: c1 } }]
   origins: [https://production.conformance.invalid]
 divergences: []
+targetExceptions:
+  - { target: python, kind: notApplicable, owner: F21, reason: browser-only }
+  - { target: go, kind: notApplicable, owner: F21, reason: browser-only }

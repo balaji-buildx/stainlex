@@ -16,6 +16,8 @@ const loaderRoot = fileURLToPath(
 );
 const loaderPath = 'test/fixtures/conformance/loader';
 const fixturesRoot = join(loaderRoot, 'fixtures');
+const shippedScenariosRoot = fileURLToPath(new URL('../../scenarios/', import.meta.url));
+const shippedFixturesRoot = fileURLToPath(new URL('../../fixtures/', import.meta.url));
 const { scenarioLoaderService } = createConformanceModule(
   createSourcePositionsModule().yamlSourceService,
   // This spec runs no driver; a scenario run would reject.
@@ -497,5 +499,34 @@ describe('ScenarioLoaderService unselectable target entries (M5 task 401, fix ro
       kind: TargetExceptionKind.notWritten,
       buildVariant: 'v1',
     });
+  });
+
+  it('the shipped browser-only scenarios are notApplicable for python and go, and pass the audit', async () => {
+    const loaded = await scenarioLoaderService.loadAll(shippedScenariosRoot, shippedFixturesRoot);
+    const browserOnlyIds = [
+      'client/f21-acceptance-6',
+      'client/f21-browser-dangerous-allow',
+      'streaming/f14-websocket-browser-exchange',
+      'streaming/f14-websocket-browser-reconnect',
+    ];
+    const browserOnly = loaded.filter(({ row, id }) => browserOnlyIds.includes(`${row}/${id}`));
+
+    expect(browserOnly.map(({ row, id }) => `${row}/${id}`).sort()).toEqual(browserOnlyIds);
+    for (const { scenario } of browserOnly) {
+      expect(scenario.targetExceptions).toEqual([
+        {
+          target: 'python',
+          kind: TargetExceptionKind.notApplicable,
+          owner: 'F21',
+          reason: 'browser-only',
+        },
+        {
+          target: 'go',
+          kind: TargetExceptionKind.notApplicable,
+          owner: 'F21',
+          reason: 'browser-only',
+        },
+      ]);
+    }
   });
 });
