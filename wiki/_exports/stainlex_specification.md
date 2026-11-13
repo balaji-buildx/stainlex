@@ -1254,7 +1254,6 @@ code, except at Fatal severity.
 | `Adoption/HostedReferenceInCustomCode` | Error | A file outside the generated tree names a hosted Stainless identifier, which adoption may not rewrite; the message gives the file and line. Stainlex-only (M7 task 601, ON-13 item 9, 2026-11-10) | [repo adoption](../04-migration/repo-adoption.md) |
 | `Repo/KeepFileKept` | Note | Generation would have deleted or overwritten a `keep_files` or `examples/` path, so it was carried forward from `generated`'s previous tree; names the path. Stainlex-only (M6 task 550, 2026-11-11) | [F37](f37-custom-code-preservation.md) |
 | `Repo/SemanticMergeApplied` | Note | A conflicted file was resolved by the AST merge; names the file and its declarations. Stainlex-only (M6 task 550, 2026-11-11) | [F37](f37-custom-code-preservation.md) |
-| `Repo/ResolutionReplayed` | Note | rerere replayed an earlier conflict resolution; names the file. Stainlex-only (M6 task 550, 2026-11-11) | [F37](f37-custom-code-preservation.md) |
 | `Repo/ConflictPrOpened` | Warning | The cherry-pick and the AST merge both failed, so a conflict PR is open; names the files. Stainlex-only (M6 task 550, 2026-11-11) | [F37](f37-custom-code-preservation.md) |
 | `Repo/IntegrationPaused` | Note | A conflict PR is open, so this build reached `generated` only and is queued. Stainlex-only (M6 task 550, 2026-11-11) | [F37](f37-custom-code-preservation.md) |
 | `Repo/IntegratedBranchStarted` | Note | The integrated branch did not exist, so the first `build --integrate` started it at the new `generated` commit and integrated nothing (no custom code yet); names the branch. Stainlex-only (M6 task 564, ON-42, 2026-11-13) | [F37](f37-custom-code-preservation.md) |
@@ -8336,7 +8335,9 @@ AST-aware merge, then a conflict pull request for a human. Custom code is never 
   more than 60 days, comes only from a bot note seen in one SDK repo (**UNCONFIRMED**); stainlex does not
   implement it unless confirmed.
 - **Replay on branch merge.** When a config branch merges into its parent, earlier conflict resolutions
-  are replayed with git's rerere so the same conflict is never resolved twice.
+  are replayed with git's rerere so the same conflict is never resolved twice. **Phase 3**
+  ([ON-59](../06-decisions/overnight-decisions-2026-11-11.md)): in phase 2 every conflict opens a
+  conflict PR, and stainlex replays no recorded resolution.
 - **The invariant.** `git diff generated..next` always equals exactly the custom code. Stainlex checks it
   after every integration and refuses to continue if it does not hold.
 - **Never force-push** the integrated branch. Never write to `examples/` or to paths in
@@ -8345,7 +8346,7 @@ AST-aware merge, then a conflict pull request for a human. Custom code is never 
   user-owned GitHub App, a bot account, or a token. Stainless's `stainless-app[bot]` has no equivalent.
 
 **Stainless behaviour honoured**
-- The branch model, the merge order, the conflict-PR pause, the rerere replay, the guidance to keep
+- The branch model, the merge order, the conflict-PR pause, the rerere replay (phase 3, ON-59), the guidance to keep
   custom code in new files, and `keep_files`, all from the
   [custom code](https://www.stainless.com/docs/sdks/configure/custom-code/) and
   [publish](https://www.stainless.com/docs/sdks/publish/) docs.
@@ -8379,7 +8380,7 @@ AST-aware merge, then a conflict pull request for a human. Custom code is never 
    merges, two further builds land on `generated` only; after it merges, both reach `next` in order.
 3. A path in `keep_files` that the generator would delete is left untouched.
 4. Resolving a conflict on config branch `feature-x`, then merging that branch, does not reopen the same
-   conflict on `next`.
+   conflict on `next`. **Phase 3** ([ON-59](../06-decisions/overnight-decisions-2026-11-11.md)).
 5. No stainlex command ever force-pushes `next` or `main`.
 
 **M0 status** (2026-10-29, `specified`). Rulings G*n* are in
@@ -8402,7 +8403,7 @@ AST-aware merge, then a conflict pull request for a human. Custom code is never 
 
 **2026-11-11 (M6 task 556): the generated commit.** Trailers are `Stainlex-Generator`, `Stainlex-Spec-Hash` and `Stainlex-Config-Hash` (names are a stainlex choice). A build whose tip already records the same three values commits nothing, and so does one whose staged tree equals the tip's: that is a documented no-op, not an empty commit, because the tree's `.stats.yml` carries the hashes (D24). `Repo/KeepFileKept` is raised only when the generator would have deleted or overwritten a kept path; an unchanged `examples/` raises nothing. No status change.
 
-**2026-11-11 (M6 task 558): cherry-pick integration and the trailer queue.** A generated commit reaches the integrated branch (`next`, or `main` before a first release) by git's own 3-way cherry-pick with `rerere.enabled=true`, made in a scratch worktree with the user's hooks suppressed and the branch moved only from the tip it started at. The integrated commit keeps the generated commit's message and trailers and adds `Stainlex-Generated-Commit: <sha>` (the name is a stainlex choice). A pick that changes nothing still commits, empty, so its trailer records the integration (stainlex-own). A conflict moves nothing and reports the unmerged paths for the AST merge and the conflict PR; it is never resolved by guessing. The queue is every commit on `generated`'s first-parent chain after the one named by the newest `Stainlex-Generated-Commit` on the integrated branch's first-parent chain, so a resolution that changed the patch still dequeues. When no first-parent commit carries the trailer (a new SDK), the base is `git merge-base <integrated> generated` ([ON-37](../06-decisions/overnight-decisions-2026-11-10.md)); stainlex refuses (`integrationBaseNotFound`, exit 1) only when the two branches share no history, rather than replay the whole `generated` history: a stainlex choice, UNCONFIRMED against Stainless. No status change.
+**2026-11-11 (M6 task 558): cherry-pick integration and the trailer queue.** A generated commit reaches the integrated branch (`next`, or `main` before a first release) by git's own 3-way cherry-pick (with `rerere.enabled=true` as first built; since task 565 rerere is off on every git command, ON-59), made in a scratch worktree with the user's hooks suppressed and the branch moved only from the tip it started at. The integrated commit keeps the generated commit's message and trailers and adds `Stainlex-Generated-Commit: <sha>` (the name is a stainlex choice). A pick that changes nothing still commits, empty, so its trailer records the integration (stainlex-own). A conflict moves nothing and reports the unmerged paths for the AST merge and the conflict PR; it is never resolved by guessing. The queue is every commit on `generated`'s first-parent chain after the one named by the newest `Stainlex-Generated-Commit` on the integrated branch's first-parent chain, so a resolution that changed the patch still dequeues. When no first-parent commit carries the trailer (a new SDK), the base is `git merge-base <integrated> generated` ([ON-37](../06-decisions/overnight-decisions-2026-11-10.md)); stainlex refuses (`integrationBaseNotFound`, exit 1) only when the two branches share no history, rather than replay the whole `generated` history: a stainlex choice, UNCONFIRMED against Stainless. No status change.
 
 **2026-11-11 (M6 task 557): `build --integrate`, and the D37 change.** With `--integrate` a target's `output_path` must be a clone of its `production_repo`, so the `.git` refusal of M0 (G41) does not apply there; a plain `build` keeps it. The build runs in a scratch directory and the result is committed onto the clone's local `generated` branch (task 556), through a scratch `git worktree`: the clone's checkout, index, `main` and every other branch are never written (P5). Choices below are stainlex's own and UNCONFIRMED against Stainless.
 - **What counts as a clone.** The path holds its own `.git` (a parent repository does not count); its `origin` URL ends in `production_repo`'s `org/repo` (`#branch` ignored, an optional `.git` and trailing `/` ignored, case-insensitive, any host, `host:` or directory before it, so a local bare repository named `org/repo.git` matches); and a local `generated` branch exists. A target with no `production_repo`, or a bare `repo` with no org (its org would come from `organization.github_org`, not honoured yet), is refused. Every refusal is `IntegrateRepoInvalid` (exit 2), raised before anything is built.
@@ -8479,6 +8480,12 @@ No status change.
 - **What the Fatal says during a resume.** `Repo/CustomCodeChanged` raised while a review is resumed now says that a conflict review resolves conflicts only and that any other change belongs on the integrated branch. Its fix names both ways on: take the change out of `integrated--merge-conflict` and commit it on the integrated branch; or use the [ON-46](../06-decisions/overnight-decisions-2026-11-11.md) way out (delete both review branches here and on `origin`, then `git fetch --prune origin`), which accepts the resolution without the check. The invariant is not widened to accept hunks a resolution adds.
 - **An unrecorded pick and another review's record.** Both limits of fix round 5 stand as ruled in ON-51: a pick whose record was not written is refused on the rerun, never reset; and a record left by another review does not block ON-45's recovery.
 - **The mismatch reasons.** `conflictReviewMismatch` carries a reason, `differentReviews` or `divergedTips`, which selects its message and remedy.
+
+**2026-11-13 (M6 task 565, [ON-59](../06-decisions/overnight-decisions-2026-11-11.md)): automatic resolution replay is phase 3; task 565 keeps the safety hardening.** This replaces the task 565 notes written during its fix rounds (ON-54, ON-55, ON-57), which described a rerere replay that no longer exists: three rounds of narrowing each opened a new way to lose custom code, and under ON-57's guards a replay could land only in a file nobody had reviewed. Stainlex-own, UNCONFIRMED against Stainless.
+- **No replay in phase 2.** Stainlex does not train rerere and replays no recorded resolution. Every conflicting cherry-pick opens a conflict review, exactly as before task 565, and its generated commit stays queued. `Repo/ResolutionReplayed` is removed from F4. Automatic replay and acceptance 4 move to phase 3, owned by F37; users resolve a repeated conflict again until then.
+- **Rerere and automatic gc are off on every git command.** Every git command stainlex runs, in any repository, carries `-c rerere.enabled=false -c gc.auto=0`. So the cherry-pick no longer runs with rerere on, and stainlex never creates, reads, prunes or writes the user's `.git/rr-cache`: git turns rerere on by itself once that directory exists, so creating it would change how the user's own merges behave. `gc.auto=0` keeps a stainlex fetch or commit from starting `git gc --auto`; maintenance tasks the user enabled still run, and cannot touch the cache while rerere is off.
+- **The invariant compares bytes (P5).** The custom-code invariant reads its diff byte for byte and never decodes it as UTF-8, so a change between two bytes that are not valid UTF-8 (for example `0xE9` to `0xE8` in a Latin-1 comment) is a changed custom hunk, not a match. This defect predated task 565.
+- **No scratch clone.** Nothing makes a throwaway clone any more, so no cleanup Warning exists either.
 
 <!-- source: 02-spec/f38-versioning-and-release.md -->
 
