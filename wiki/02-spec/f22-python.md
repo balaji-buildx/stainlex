@@ -313,3 +313,28 @@ condition. With task 410 in, its interim seam is gone: resource modules declare 
 `with_raw_response`/`with_streaming_response` properties, and streaming methods are no longer refused by the scope
 check. A JSON Lines method is still refused by the resource writer (`resource-stream-parts.service.ts`), so
 `_decoders/jsonl.py` ships in no real build yet.
+
+**Update 2026-11-14 (task 411).** The generated client writes both classes from one renderer: the sync class and
+`AsyncX`, each with `copy` and `with_options = copy`, the `X-Stainless-Async` header (`"false"` or `async:<library>`),
+`Client` and `AsyncClient` aliases, and the observed missing-credential message (`I _client.py:73-80@12b6674`).
+- **Base URL.** `<PREFIX>_BASE_URL` is read when `base_url` is not given, the prefix being the model's
+  `environmentVariablePrefix` (`I _client.py:84@12b6674`, `L _client.py:187@a345491`; O's `ONEBUSAWAY_SDK_BASE_URL` is the
+  part 1 UNCONFIRMED item 9). One environment writes the observed single-environment shape (the URL as a literal).
+  Two or more write lithic-python's: the `ENVIRONMENTS` map, the `environment` literal and the four-step resolution
+  (`L _client.py:129-209@a345491`). That one environment writes no map is inferred from I and O having neither, and is
+  UNCONFIRMED as a rule. Server variables stay refused.
+- **`qs`** writes both `array_format` and `nested_format` from `query_settings` (comma and brackets when unset).
+  `I _client.py:140@12b6674` writes only `array_format="comma"`, which is the same behaviour, since the runtime's
+  `nested_format` default is `brackets`.
+- **Constants.** The timeout is written as `timeout=60` (O), so the read-timeout header says `60`. The three
+  `client_settings.python.default_http_limits` keys are now honoured: each limit set replaces its stock value
+  (100 and 20), and `keepalive_expiry`, which I and O do not write, appears only when set (its Python spelling is UNCONFIRMED).
+- **Package root.** Re-exports `AsyncX`, `AsyncClient`, `Timeout`, `Transport`, `ProxiesTypes`, `RequestOptions`, the
+  three constants, the three default httpx clients, `types`, the lazy `resources`, and the `__module__` rewrite
+  (`O __init__.py@b90fe1f`, `I __init__.py:81-91@12b6674`); `ENVIRONMENTS` only with two or more environments.
+- **Wrappers (rebased on 407).** Each client class has `with_raw_response` and `with_streaming_response`, and the four
+  wrapper classes behind them (`<Client>WithRawResponse`, `<Client>WithStreamedResponse`, async twins), each giving a
+  resource's wrapper (`I _client.py:128-135,439-583@12b6674`). The package root also re-exports `Stream`, `AsyncStream`,
+  `APIResponse`, `AsyncAPIResponse` and `APIResponseValidationError` (`I __init__.py:8,11,27,62-63@12b6674`).
+- **Not yet.** `<PREFIX>_CUSTOM_HEADERS` and `<PREFIX>_LOG` (task 415). `_exceptions.py` stays a template: it has
+  nothing that varies but the client's name.

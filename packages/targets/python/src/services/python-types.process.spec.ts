@@ -22,6 +22,7 @@ import {
   formatTypeModule,
   withPythonPackage,
 } from './python-fixture.spec-support.js';
+import { ClientEnvironmentService } from './client-environment.service.js';
 import { PackageFileService } from './package-file.service.js';
 import { RuntimeFilesService } from './runtime-files.service.js';
 
@@ -86,7 +87,7 @@ async function writeTypesPackage(
     model.client.environmentVariablePrefix,
   );
   // `_models.py` imports `_constants.py`, which the writer generates (the raw-response header name).
-  const constantsFiles = new PackageFileService(pythonLayoutService)
+  const constantsFiles = new PackageFileService(pythonLayoutService, new ClientEnvironmentService())
     .buildPackageFiles(model)
     .filter(({ path }) => path.endsWith('/_constants.py'));
   return [

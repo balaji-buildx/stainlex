@@ -1,20 +1,23 @@
-import type { ISdkModel } from '@stainlex/sdk-model';
+import type { IPythonHttpLimitsModel, ISdkModel } from '@stainlex/sdk-model';
 import { initialSdkVersion, type IOutputFile } from '@stainlex/writer-kit';
 
 import { defaultRequiresPython } from '../constants/python-target.constant.js';
+import type { ClientEnvironmentService } from './client-environment.service.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 
 /** The connect timeout of the stock output, in seconds (`I _constants.py:6-11@12b6674`). */
 const connectTimeoutSeconds = 5;
 
 /**
- * The stock HTTP connection limits, the same in I and O (`I _constants.py:11@12b6674`,
- * `O _constants.py:11@b90fe1f`). Task 411 lets `client_settings.python.default_http_limits` override them.
+ * The stock size of the connection pool and its idle connections kept alive, the same in I and O
+ * (`I _constants.py:11@12b6674`, `O _constants.py:11@b90fe1f`). `client_settings.python.default_http_limits`
+ * overrides each; a limit the config leaves out keeps its stock value.
  */
-const defaultConnectionLimits = 'httpx.Limits(max_connections=100, max_keepalive_connections=20)';
+const stockMaxConnections = 100;
+const stockMaxKeepaliveConnections = 20;
 
 /**
- * The exception names the package root re-exports (`I __init__.py:81-89@12b6674`, part 2, topic 9),
+ * The exception names the package root re-exports (`I __init__.py:11-27,49@12b6674`, part 2, topic 9),
  * after the client's own root error.
  */
 const exportedErrorNames: readonly string[] = [
@@ -30,7 +33,49 @@ const exportedErrorNames: readonly string[] = [
   'UnprocessableEntityError',
   'RateLimitError',
   'InternalServerError',
+  'APIResponseValidationError',
 ];
+
+/** What the package root re-exports from `_response` (`I __init__.py:11,62-63@12b6674`, with `Stream` and `AsyncStream` from `_client`, `:8`). */
+const responseNames: readonly string[] = ['APIResponse', 'AsyncAPIResponse'];
+
+/** What the package root re-exports from `_constants` (`O __init__.py:22,78-83@b90fe1f`). */
+const constantNames: readonly string[] = [
+  'DEFAULT_TIMEOUT',
+  'DEFAULT_MAX_RETRIES',
+  'DEFAULT_CONNECTION_LIMITS',
+];
+
+/** The default httpx clients the package root re-exports from `_base_client` (`O __init__.py:39,78-83@b90fe1f`). */
+const httpxClientNames: readonly string[] = [
+  'DefaultHttpxClient',
+  'DefaultAsyncHttpxClient',
+  'DefaultAioHttpClient',
+];
+
+/**
+ * The module's last lines: each exported name is made to say it lives in the package, so an error
+ * message reads `acme.NotFoundError` rather than `acme._exceptions.NotFoundError`
+ * (`I __init__.py:81-91@12b6674`). A name that cannot take the
+ * attribute, such as a dict, is skipped.
+ */
+const moduleRewriteLines: readonly string[] = [
+  '# Update the __module__ attribute for exported symbols so that',
+  '# error messages point to this module instead of the module',
+  '# it was originally defined in.',
+  '__locals = locals()',
+  'for __name in __all__:',
+  '    if not __name.startswith("__"):',
+  '        try:',
+  '            __locals[__name].__module__ = __package__',
+  '        except (TypeError, AttributeError):',
+  '            pass',
+];
+
+/** `X as X`, the re-export spelling of the observed `__init__` files (part 1, topic 1). */
+function reexport(name: string): string {
+  return `${name} as ${name}`;
+}
 
 /**
  * Writes the Python skeleton's package files: `pyproject.toml` and the package's `__init__.py`,
@@ -53,8 +98,12 @@ const exportedErrorNames: readonly string[] = [
 export class PackageFileService {
   /**
    * @param pythonLayoutService - names the package and the files.
+   * @param clientEnvironmentService - says whether the package root re-exports `ENVIRONMENTS`.
    */
-  constructor(private readonly pythonLayoutService: PythonLayoutService) {}
+  constructor(
+    private readonly pythonLayoutService: PythonLayoutService,
+    private readonly clientEnvironmentService: ClientEnvironmentService,
+  ) {}
 
   /**
    * Builds every package file.
@@ -107,16 +156,32 @@ export class PackageFileService {
     return { path: 'pyproject.toml', content: `${lines.join('\n')}\n` };
   }
 
-  /** The package root: the client, its alias, the version, the errors, `file_from_path` and the sentinels. */
+  /**
+   * The package root: the clients, the aliases, the version, the errors, the constants, the default
+   * httpx clients, `file_from_path`, the sentinels and the lazy `resources` (`O __init__.py@b90fe1f`).
+   */
   private renderPackageInit(model: ISdkModel): string {
     const { className } = model.client;
-    const names = [
+    const clientNames = [
+      ...(this.clientEnvironmentService.hasNamedEnvironments(model.client) ? ['ENVIRONMENTS'] : []),
       className,
+      `Async${className}`,
       'Client',
+      'AsyncClient',
+      'Timeout',
+      'Transport',
+      'ProxiesTypes',
+      'RequestOptions',
+      'Stream',
+      'AsyncStream',
+    ];
+    const errorNames = [`${className}Error`, ...exportedErrorNames];
+    const names = [
+      'types',
+      ...clientNames,
       '__title__',
       '__version__',
-      `${className}Error`,
-      ...exportedErrorNames,
+      ...errorNames,
       'file_from_path',
       'BaseModel',
       'NOT_GIVEN',
@@ -124,19 +189,32 @@ export class PackageFileService {
       'not_given',
       'Omit',
       'omit',
+      ...responseNames,
+      ...constantNames,
+      ...httpxClientNames,
     ];
     return [
+      'import typing as _t',
+      '',
       // `_utils` is imported before anything that imports `_files`, which imports it back
       // (`O __init__.py:7@b90fe1f`).
+      'from . import types as types',
       'from ._utils import file_from_path as file_from_path',
-      `from ._client import ${className} as ${className}, Client as Client`,
+      `from ._client import ${clientNames.map(reexport).join(', ')}`,
       'from ._models import BaseModel as BaseModel',
       'from ._types import NOT_GIVEN as NOT_GIVEN, NotGiven as NotGiven, not_given as not_given, Omit as Omit, omit as omit',
       'from ._version import __title__ as __title__, __version__ as __version__',
-      `from ._exceptions import ${[`${className}Error`, ...exportedErrorNames].map((name) => `${name} as ${name}`).join(', ')}`,
+      `from ._response import ${responseNames.map(reexport).join(', ')}`,
+      `from ._constants import ${constantNames.map(reexport).join(', ')}`,
+      `from ._exceptions import ${errorNames.map(reexport).join(', ')}`,
+      `from ._base_client import ${httpxClientNames.map(reexport).join(', ')}`,
       '',
       `__all__ = [${names.map((name) => JSON.stringify(name)).join(', ')}]`,
       '',
+      'if not _t.TYPE_CHECKING:',
+      '    from ._utils._resources_proxy import resources as resources',
+      '',
+      ...moduleRewriteLines,
     ].join('\n');
   }
 
@@ -149,7 +227,9 @@ export class PackageFileService {
   /**
    * `_constants.py`: the two internal header names the response wrappers use
    * (`O _constants.py:5-6@b90fe1f`, the same in I), then the timeout and retry defaults, from the SDK
-   * model.
+   * model, and the connection limits, the stock ones as `client_settings.python.default_http_limits`
+   * overrides them. The default timeout is a whole number of seconds as O writes it (`timeout=60`,
+   * `O _constants.py:8@b90fe1f`), so the read-timeout header says `60`.
    */
   private renderConstants(model: ISdkModel): string {
     const { timeoutMs, retryPolicy } = model.client;
@@ -159,13 +239,30 @@ export class PackageFileService {
       'RAW_RESPONSE_HEADER = "X-Stainless-Raw-Response"',
       'OVERRIDE_CAST_TO_HEADER = "____stainless_override_cast_to"',
       '',
-      `DEFAULT_TIMEOUT = httpx.Timeout(timeout=${this.toSeconds(timeoutMs)}, connect=${this.toFloat(connectTimeoutSeconds)})`,
+      '# default timeout is 1 minute',
+      `DEFAULT_TIMEOUT = httpx.Timeout(timeout=${timeoutMs / 1000}, connect=${this.toFloat(connectTimeoutSeconds)})`,
       `DEFAULT_MAX_RETRIES = ${retryPolicy.maxRetries}`,
-      `DEFAULT_CONNECTION_LIMITS = ${defaultConnectionLimits}`,
+      `DEFAULT_CONNECTION_LIMITS = ${this.renderConnectionLimits(model.pythonTarget?.defaultHttpLimits)}`,
       `INITIAL_RETRY_DELAY = ${this.toSeconds(retryPolicy.initialDelayMs)}`,
       `MAX_RETRY_DELAY = ${this.toSeconds(retryPolicy.maxDelayMs)}`,
       '',
     ].join('\n');
+  }
+
+  /**
+   * The `httpx.Limits` call: each limit the config sets, else the stock value. `keepalive_expiry`
+   * has no stock value in I or O, so it is written only when the config sets it, as a number
+   * (its Python spelling, `5` or `5.0`, is UNCONFIRMED).
+   */
+  private renderConnectionLimits(limits: IPythonHttpLimitsModel = {}): string {
+    const arguments_ = [
+      `max_connections=${limits.maxConnections ?? stockMaxConnections}`,
+      `max_keepalive_connections=${limits.maxKeepaliveConnections ?? stockMaxKeepaliveConnections}`,
+      ...(limits.keepaliveExpiry === undefined
+        ? []
+        : [`keepalive_expiry=${limits.keepaliveExpiry}`]),
+    ];
+    return `httpx.Limits(${arguments_.join(', ')})`;
   }
 
   /** Milliseconds as a Python float of seconds. */

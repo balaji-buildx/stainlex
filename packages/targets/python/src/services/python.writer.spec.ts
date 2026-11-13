@@ -20,7 +20,7 @@ const generatorVersion = '0.0.0-spec';
  * SHA-256 of the skeleton fixture's whole output (each path, a NUL, its content, a NUL, in path
  * order). A change to it is a change to the generated SDK: review the output, then re-pin.
  */
-const pinnedOutputSha256 = '1d5d28b73a7bc82194596600411963ba0d0063a6a94d2fbdcef268eb9fbaf4ac';
+const pinnedOutputSha256 = 'dfa23cdeffc9634f296485ff31a5f86ca874be5bc1a966679633b45b045886a9';
 
 /** Hashes a file list as `pinnedOutputSha256` describes. */
 function hashOutput(files: readonly IOutputFile[]): string {
@@ -62,7 +62,7 @@ describe('PythonWriter', () => {
     const { shapes, warnings } = pythonWriter.inspect(model);
 
     expect(shapes).toEqual([]);
-    expect(warnings).toHaveLength(6);
+    expect(warnings).toHaveLength(3);
   });
 
   it('writes the pyproject, the generated modules and the runtime core', () => {
@@ -133,7 +133,7 @@ describe('PythonWriter', () => {
     expect(client).toContain('base_url = "https://production.conformance.invalid"');
     expect(client).toContain('def cards(self) -> CardsResource:');
     expect(client).toContain('return {"Authorization": f"Bearer {self.api_key}"}');
-    expect(client.endsWith('\nClient = Acme\n')).toBe(true);
+    expect(client.endsWith('\nClient = Acme\n\nAsyncClient = AsyncAcme\n')).toBe(true);
   });
 
   it('writes the resource method and the model', () => {
@@ -161,7 +161,7 @@ describe('PythonWriter', () => {
       'import httpx\n\nRAW_RESPONSE_HEADER = "X-Stainless-Raw-Response"\nOVERRIDE_CAST_TO_HEADER = "____stainless_override_cast_to"\n',
     );
     expect(requireFile(files, 'src/acme/_constants.py')).toContain(
-      'DEFAULT_TIMEOUT = httpx.Timeout(timeout=60.0, connect=5.0)\nDEFAULT_MAX_RETRIES = 2\nDEFAULT_CONNECTION_LIMITS = httpx.Limits(max_connections=100, max_keepalive_connections=20)\nINITIAL_RETRY_DELAY = 0.5\nMAX_RETRY_DELAY = 8.0\n',
+      '# default timeout is 1 minute\nDEFAULT_TIMEOUT = httpx.Timeout(timeout=60, connect=5.0)\nDEFAULT_MAX_RETRIES = 2\nDEFAULT_CONNECTION_LIMITS = httpx.Limits(max_connections=100, max_keepalive_connections=20)\nINITIAL_RETRY_DELAY = 0.5\nMAX_RETRY_DELAY = 8.0\n',
     );
   });
 

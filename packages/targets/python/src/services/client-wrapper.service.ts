@@ -1,0 +1,100 @@
+import type { ISdkModel } from '@stainlex/sdk-model';
+import type { IWrittenResource } from '@stainlex/writer-kit';
+
+import { clientWrapperKinds } from '../constants/client-wrapper-kinds.constant.js';
+import type { IClientFlavour } from '../interfaces/i-client-flavour.js';
+import type { IClientWrapperKind } from '../interfaces/i-client-wrapper-kind.js';
+import type { PythonNamingService } from './python-naming.service.js';
+
+/**
+ * Writes the client's `with_raw_response` and `with_streaming_response` properties and the wrapper
+ * classes behind them, which hand out each resource's wrapper (`I _client.py:128-135,439-583@12b6674`).
+ *
+ * @remarks
+ * A wrapper class holds the client and gives, per resource, a cached property that imports the
+ * resource's wrapper class in its body and builds it from the client's own resource. The module
+ * annotation names the wrapper through the resource's module, which `_client.py` imports under
+ * `TYPE_CHECKING` (`I _client.py:34@12b6674`).
+ */
+export class ClientWrapperService {
+  /**
+   * @param pythonNamingService - names a resource's wrapper classes.
+   */
+  constructor(private readonly pythonNamingService: PythonNamingService) {}
+
+  /**
+   * The `with_raw_response` and `with_streaming_response` properties of a client class.
+   *
+   * @param model - the SDK model.
+   * @param flavour - the class's side of the wire.
+   * @returns the lines, indented as class members.
+   */
+  renderWithProperties(model: ISdkModel, flavour: IClientFlavour): string[] {
+    return clientWrapperKinds.flatMap((kind) => {
+      const wrapperName = this.toWrapperName(model, flavour, kind);
+      return [
+        '    @cached_property',
+        `    def ${kind.propertyName}(self) -> ${wrapperName}:`,
+        `        return ${wrapperName}(self)`,
+        '',
+      ];
+    });
+  }
+
+  /**
+   * The wrapper classes of a client class, the raw one then the streamed one.
+   *
+   * @param model - the SDK model.
+   * @param resources - the written resources.
+   * @param flavour - the class's side of the wire.
+   * @returns the lines.
+   */
+  renderWrapperClasses(
+    model: ISdkModel,
+    resources: readonly IWrittenResource[],
+    flavour: IClientFlavour,
+  ): string[] {
+    const clientName = `${flavour.classNamePrefix}${model.client.className}`;
+    return clientWrapperKinds.flatMap((kind) => [
+      `class ${this.toWrapperName(model, flavour, kind)}:`,
+      `    _client: ${clientName}`,
+      '',
+      `    def __init__(self, client: ${clientName}) -> None:`,
+      '        self._client = client',
+      '',
+      ...resources.flatMap(({ resource }) =>
+        this.renderResourceProperty(model, resource.name, flavour, kind),
+      ),
+      '',
+    ]);
+  }
+
+  /** The wrapper's class name: the client's, then `WithRawResponse` or `WithStreamedResponse`. */
+  private toWrapperName(
+    model: ISdkModel,
+    flavour: IClientFlavour,
+    kind: IClientWrapperKind,
+  ): string {
+    return `${flavour.classNamePrefix}${model.client.className}${kind.classNameSuffix}`;
+  }
+
+  /** One resource's wrapper, imported in the property's body and built from the client's resource. */
+  private renderResourceProperty(
+    model: ISdkModel,
+    resourceName: string,
+    flavour: IClientFlavour,
+    kind: IClientWrapperKind,
+  ): string[] {
+    const classNames = this.pythonNamingService.toResourceClassNames(resourceName, model.casing);
+    const wrapperClass =
+      classNames[flavour.isAsync ? kind.asyncResourceClassKey : kind.syncResourceClassKey];
+    return [
+      '    @cached_property',
+      `    def ${resourceName}(self) -> ${resourceName}.${wrapperClass}:`,
+      `        from .resources.${resourceName} import ${wrapperClass}`,
+      '',
+      `        return ${wrapperClass}(self._client.${resourceName})`,
+      '',
+    ];
+  }
+}

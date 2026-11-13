@@ -76,7 +76,6 @@ describe('PythonSkeletonScopeService', () => {
     expect(shapes.every(({ owner }) => owner === 'F22 (M5)')).toBe(true);
     expect(shapes.map(({ description }) => description)).toEqual(
       expect.arrayContaining([
-        'the client: more or fewer than one environment',
         'the client: server variables',
         'the client: other than one credential option for one security scheme',
         'the client: an idempotency header',
@@ -214,7 +213,7 @@ describe('PythonSkeletonScopeService', () => {
     ).toEqual(['model Card: additional properties']);
   });
 
-  it('refuses an optional credential and a second environment', () => {
+  it('refuses an optional credential and a client with no environment, and writes a second environment', () => {
     const [apiKey] = skeletonModel.client.options;
     const [production] = skeletonModel.client.environments;
     if (apiKey === undefined || production === undefined) {
@@ -226,14 +225,21 @@ describe('PythonSkeletonScopeService', () => {
         ...skeletonModel,
         client: {
           ...skeletonModel.client,
-          options: [{ ...apiKey, isRequired: false }],
           environments: [production, { name: 'sandbox', baseUrl: 'https://sandbox.invalid' }],
         },
       }),
-    ).toEqual([
-      'the client: more or fewer than one environment',
-      'client option api_key: optional',
-    ]);
+    ).toEqual([]);
+
+    expect(
+      describeShapes({
+        ...skeletonModel,
+        client: {
+          ...skeletonModel.client,
+          options: [{ ...apiKey, isRequired: false }],
+          environments: [],
+        },
+      }),
+    ).toEqual(['the client: no environment', 'client option api_key: optional']);
   });
 
   it('warns once per behaviour the skeleton always leaves out, with its owner (ON-25)', () => {
@@ -243,9 +249,6 @@ describe('PythonSkeletonScopeService', () => {
       [
         'the default Content-Type and User-Agent headers',
         'the X-Stainless platform, retry-count and read-timeout headers',
-        'the async client',
-        'with_options, the copy of the client with changed options',
-        'the base-URL environment variable',
         'the docstrings of the models, the params and their fields',
       ].map((behaviour) => ({
         code: 'Unsupported/BehaviourNotWritten',
@@ -262,6 +265,6 @@ describe('PythonSkeletonScopeService', () => {
     });
 
     expect(shapes).toHaveLength(1);
-    expect(warnings).toHaveLength(6);
+    expect(warnings).toHaveLength(3);
   });
 });

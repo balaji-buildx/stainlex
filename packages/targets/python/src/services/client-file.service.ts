@@ -1,7 +1,9 @@
-import type { IClientOptionModel, ISdkModel } from '@stainlex/sdk-model';
+import type { IClientModel, IClientOptionModel, ISdkModel } from '@stainlex/sdk-model';
 import type { IOutputFile, IWrittenResource } from '@stainlex/writer-kit';
 
-import type { PythonLayoutService } from './python-layout.service.js';
+import { asyncClientFlavour, syncClientFlavour } from '../constants/client-flavours.constant.js';
+import type { IClientFileParts } from '../interfaces/i-client-file-parts.js';
+import type { IClientFlavour } from '../interfaces/i-client-flavour.js';
 
 /** The status errors the client maps a status to, in the stock mapper's order (`I _client.py:209-237@12b6674`). */
 const statusErrorClasses: ReadonlyArray<[number, string]> = [
@@ -15,33 +17,33 @@ const statusErrorClasses: ReadonlyArray<[number, string]> = [
 ];
 
 /**
- * Writes the Python skeleton's `_client.py`: the synchronous client class and its `Client` alias.
+ * Writes the Python skeleton's `_client.py`: the synchronous client class, its async twin and their
+ * `Client` and `AsyncClient` aliases.
  *
  * @remarks
  * The shape is the observed one (`wiki/03-stainless-reference/python-output-observed-v1.md`,
- * topic 3), reduced to what the skeleton writes:
- * - keyword-only constructor arguments: each credential option, `base_url`, `timeout`,
- *   `max_retries`, `default_headers`, `default_query` and `http_client`, with `timeout` typed
- *   `float | Timeout | None | NotGiven` (`O _client.py:123@b90fe1f`), and the private
- *   `_strict_response_validation`, `False` by default, passed on to the base client, which requires
- *   it (`O _client.py:139,175@b90fe1f`);
- * - a credential read from its argument, else its environment variable, and a missing one raising
- *   the package's own error at construction (`I _client.py:76-80@12b6674`);
- * - the base URL's hard-coded fallback, the one environment's URL (`I _client.py:86@12b6674`);
- * - each resource as a `cached_property` that imports its class in its body;
- * - `auth_headers` giving `Authorization: Bearer <key>` (`I _client.py:146@12b6674`);
+ * topic 3; `I _client.py@12b6674`), the two classes written from one renderer:
+ * - a constructor (`ClientConstructorService`) and `copy` with its `with_options` alias
+ *   (`ClientCopyService`), and the base URL's resolution (`ClientEnvironmentService`);
+ * - each resource as a `cached_property` that imports its class in its body, the async class
+ *   giving the resource's async twin (`I _client.py:99-127,297-325@12b6674`);
+ * - the `qs` property, the query format of every request: the SDK model's `query_settings`
+ *   (`I _client.py:138-140@12b6674`);
+ * - `auth_headers` giving `Authorization: Bearer <key>` (`I _client.py:146@12b6674`) and
+ *   `default_headers` adding `X-Stainless-Async` (`I _client.py:150-155@12b6674`);
  * - `_make_status_error`, the stock mapper (part 2, topic 9);
- * - the `Client` alias at the end (`I _client.py:588-590@12b6674`).
+ * - the aliases at the end (`I _client.py:588-590@12b6674`).
  *
- * Not written yet (M5): the async client, `with_options`, the raw and streaming response wrappers,
- * the platform headers and a base-URL environment variable, whose prefix's source is UNCONFIRMED
- * (part 1, UNCONFIRMED item 9).
+ * - `with_raw_response` and `with_streaming_response`, and the four wrapper classes behind them
+ *   (`ClientWrapperService`).
+ *
+ * Not written yet: `<PREFIX>_CUSTOM_HEADERS` (task 415).
  */
 export class ClientFileService {
   /**
-   * @param pythonLayoutService - names the package.
+   * @param parts - the layout and naming, and the writers of the constructor, `copy` and the base URL.
    */
-  constructor(private readonly pythonLayoutService: PythonLayoutService) {}
+  constructor(private readonly parts: IClientFileParts) {}
 
   /**
    * Builds `_client.py`.
@@ -51,108 +53,143 @@ export class ClientFileService {
    * @returns the file, unformatted and without its header.
    */
   buildClientFile(model: ISdkModel, resources: readonly IWrittenResource[]): IOutputFile {
-    const packageName = this.pythonLayoutService.requirePackageName(model);
-    const { className, options } = model.client;
+    const packageName = this.parts.pythonLayoutService.requirePackageName(model);
+    const { client } = model;
     const content = [
-      'from __future__ import annotations',
-      '',
-      'import os',
-      'from typing import TYPE_CHECKING, Dict, Mapping, Optional, Union',
-      'from functools import cached_property',
-      '',
-      'import httpx',
-      '',
-      'from ._types import Timeout, NotGiven, not_given',
-      'from ._version import __version__',
-      'from ._constants import DEFAULT_MAX_RETRIES',
-      `from ._exceptions import APIStatusError, ${className}Error, InternalServerError, ${statusErrorClasses.map(([, name]) => name).join(', ')}`,
-      'from ._base_client import SyncAPIClient',
-      '',
-      'if TYPE_CHECKING:',
-      ...resources.map(
-        ({ resource, className: resourceClass }) =>
-          `    from .resources.${resource.name} import ${resourceClass}`,
+      ...this.renderImports(model, resources),
+      ...this.renderEnvironments(client),
+      ...[syncClientFlavour, asyncClientFlavour].flatMap((flavour) =>
+        this.renderClientClass(model, resources, flavour),
       ),
+      ...[syncClientFlavour, asyncClientFlavour].flatMap((flavour) =>
+        this.parts.clientWrapperService.renderWrapperClasses(model, resources, flavour),
+      ),
+      `Client = ${client.className}`,
       '',
-      `__all__ = [${JSON.stringify(className)}, "Client"]`,
-      '',
-      '',
-      `class ${className}(SyncAPIClient):`,
-      ...options.map((option) => `    ${option.name}: str`),
-      '',
-      ...this.renderConstructor(model),
-      ...resources.flatMap((resource) => this.renderResourceProperty(resource)),
-      ...this.renderAuthHeaders(options),
-      ...this.renderStatusErrorMapper(),
-      '',
-      `Client = ${className}`,
+      `AsyncClient = Async${client.className}`,
       '',
     ].join('\n');
     return { path: `src/${packageName}/_client.py`, content };
   }
 
-  /** The constructor: credentials, then the base URL fallback, then the base client. */
-  private renderConstructor(model: ISdkModel): string[] {
-    const { className, options, environments } = model.client;
-    const [environment] = environments;
+  /** The imports, the resources' classes under `TYPE_CHECKING`, and `__all__`. */
+  private renderImports(model: ISdkModel, resources: readonly IWrittenResource[]): string[] {
+    const { className } = model.client;
+    const { clientEnvironmentService, pythonNamingService } = this.parts;
+    const hasNamedEnvironments = clientEnvironmentService.hasNamedEnvironments(model.client);
+    const exportedNames = [
+      ...(hasNamedEnvironments ? ['ENVIRONMENTS'] : []),
+      'Timeout',
+      'Transport',
+      'ProxiesTypes',
+      'RequestOptions',
+      className,
+      `Async${className}`,
+      'Client',
+      'AsyncClient',
+    ];
     return [
-      '    def __init__(',
-      '        self,',
-      '        *,',
-      ...options.map((option) => `        ${option.name}: Optional[str] = None,`),
-      '        base_url: Union[str, httpx.URL, None] = None,',
-      '        timeout: float | Timeout | None | NotGiven = not_given,',
-      '        max_retries: int = DEFAULT_MAX_RETRIES,',
-      '        default_headers: Optional[Mapping[str, str]] = None,',
-      '        default_query: Optional[Mapping[str, object]] = None,',
-      '        http_client: Optional[httpx.Client] = None,',
-      '        _strict_response_validation: bool = False,',
-      '    ) -> None:',
-      `        """Builds the client. An option not given falls back to its environment variable, else its default."""`,
-      ...options.flatMap((option) => this.renderCredentialRead(className, option)),
-      '        if base_url is None:',
-      `            base_url = ${JSON.stringify(environment?.baseUrl ?? '')}`,
+      'from __future__ import annotations',
       '',
-      '        super().__init__(',
-      '            version=__version__,',
-      '            base_url=base_url,',
-      '            max_retries=max_retries,',
-      '            timeout=timeout,',
-      '            http_client=http_client,',
-      '            custom_headers=default_headers,',
-      '            custom_query=default_query,',
-      '            _strict_response_validation=_strict_response_validation,',
-      '        )',
+      'import os',
+      `from typing import TYPE_CHECKING, Any, ${hasNamedEnvironments ? 'Dict, Literal, ' : ''}Mapping`,
+      'from typing_extensions import Self, override',
+      '',
+      'import httpx',
+      '',
+      'from ._qs import Querystring',
+      'from ._types import Omit, Timeout, NotGiven, Transport, ProxiesTypes, RequestOptions, not_given',
+      'from ._utils import is_given, get_async_library',
+      'from ._compat import cached_property',
+      'from ._version import __version__',
+      'from ._constants import DEFAULT_MAX_RETRIES',
+      `from ._exceptions import APIStatusError, ${className}Error, InternalServerError, ${statusErrorClasses.map(([, name]) => name).join(', ')}`,
+      'from ._streaming import Stream as Stream, AsyncStream as AsyncStream',
+      'from ._base_client import SyncAPIClient, AsyncAPIClient',
+      '',
+      'if TYPE_CHECKING:',
+      `    from .resources import ${resources.map(({ resource }) => resource.name).join(', ')}`,
+      ...resources.map(({ resource, className: resourceClass }) => {
+        const asyncClass = pythonNamingService.toAsyncResourceClassName(
+          resource.name,
+          model.casing,
+        );
+        return `    from .resources.${resource.name} import ${resourceClass}, ${asyncClass}`;
+      }),
+      '',
+      `__all__ = [${exportedNames.map((name) => JSON.stringify(name)).join(', ')}]`,
+      '',
       '',
     ];
   }
 
-  /** Reads one required credential from its argument, else its environment variable, else raises. */
-  private renderCredentialRead(className: string, option: IClientOptionModel): string[] {
-    const variable = option.environmentVariable;
-    const source = variable === null ? 'the argument' : `the argument or ${variable}`;
+  /** The `ENVIRONMENTS` map and its lookup, for a client with named environments. */
+  private renderEnvironments(client: IClientModel): string[] {
+    const { clientEnvironmentService } = this.parts;
+    return clientEnvironmentService.hasNamedEnvironments(client)
+      ? [...clientEnvironmentService.renderEnvironmentsMap(client), '', '']
+      : [];
+  }
+
+  /** One client class: the options, the constructor, the resources, the properties, `copy`, the mapper. */
+  private renderClientClass(
+    model: ISdkModel,
+    resources: readonly IWrittenResource[],
+    flavour: IClientFlavour,
+  ): string[] {
+    const { client } = model;
+    const { clientConstructorService, clientCopyService, clientEnvironmentService } = this.parts;
+    const environmentAttribute = clientEnvironmentService.hasNamedEnvironments(client)
+      ? [
+          `    _environment: ${clientEnvironmentService.renderEnvironmentLiteral(client)} | NotGiven`,
+        ]
+      : [];
     return [
-      ...(variable === null
-        ? []
-        : [
-            `        if ${option.name} is None:`,
-            `            ${option.name} = os.environ.get(${JSON.stringify(variable)})`,
-          ]),
-      `        if ${option.name} is None:`,
-      `            raise ${className}Error(${JSON.stringify(`The ${option.name} client option must be set, by ${source}.`)})`,
-      `        self.${option.name} = ${option.name}`,
+      `class ${flavour.classNamePrefix}${client.className}(${flavour.baseClass}):`,
+      ...client.options.map((option) => `    ${option.name}: str`),
+      ...environmentAttribute,
+      '',
+      ...clientConstructorService.renderConstructor(client, flavour),
+      ...resources.flatMap((resource) => this.renderResourceProperty(model, resource, flavour)),
+      ...this.parts.clientWrapperService.renderWithProperties(model, flavour),
+      ...this.renderQs(model),
+      ...this.renderAuthHeaders(client.options),
+      ...this.renderDefaultHeaders(flavour),
+      ...clientCopyService.renderCopy(client, flavour),
+      ...this.renderStatusErrorMapper(),
+      '',
       '',
     ];
   }
 
   /** One resource, built from the client on first use and imported in the property's body. */
-  private renderResourceProperty({ resource, className }: IWrittenResource): string[] {
+  private renderResourceProperty(
+    model: ISdkModel,
+    { resource, className }: IWrittenResource,
+    flavour: IClientFlavour,
+  ): string[] {
+    const resourceClass = flavour.isAsync
+      ? this.parts.pythonNamingService.toAsyncResourceClassName(resource.name, model.casing)
+      : className;
     return [
       '    @cached_property',
-      `    def ${resource.name}(self) -> ${className}:`,
-      `        from .resources.${resource.name} import ${className}`,
+      `    def ${resource.name}(self) -> ${resourceClass}:`,
+      `        from .resources.${resource.name} import ${resourceClass}`,
       '',
-      `        return ${className}(self)`,
+      `        return ${resourceClass}(self)`,
+      '',
+    ];
+  }
+
+  /** The query format of every request, from `query_settings` (`IQuerySettingsModel`). */
+  private renderQs({ querySettings }: ISdkModel): string[] {
+    const arrayFormat = JSON.stringify(querySettings.arrayFormat);
+    const nestedFormat = JSON.stringify(querySettings.nestedFormat);
+    return [
+      '    @property',
+      '    @override',
+      '    def qs(self) -> Querystring:',
+      `        return Querystring(array_format=${arrayFormat}, nested_format=${nestedFormat})`,
       '',
     ];
   }
@@ -164,8 +201,24 @@ export class ClientFileService {
       option === undefined ? '{}' : `{"Authorization": f"Bearer {self.${option.name}}"}`;
     return [
       '    @property',
-      '    def auth_headers(self) -> Dict[str, str]:',
+      '    @override',
+      '    def auth_headers(self) -> dict[str, str]:',
       `        return ${headers}`,
+      '',
+    ];
+  }
+
+  /** The base headers, then `X-Stainless-Async`, then the caller's own (`I _client.py:150-155@12b6674`). */
+  private renderDefaultHeaders(flavour: IClientFlavour): string[] {
+    return [
+      '    @property',
+      '    @override',
+      '    def default_headers(self) -> dict[str, str | Omit]:',
+      '        return {',
+      '            **super().default_headers,',
+      `            "X-Stainless-Async": ${flavour.asyncHeaderValue},`,
+      '            **self._custom_headers,',
+      '        }',
       '',
     ];
   }
@@ -173,10 +226,12 @@ export class ClientFileService {
   /** The stock status mapper: one class per listed status, `InternalServerError` from 500. */
   private renderStatusErrorMapper(): string[] {
     return [
+      '    @override',
       '    def _make_status_error(self, err_msg: str, *, body: object, response: httpx.Response) -> APIStatusError:',
       ...statusErrorClasses.flatMap(([status, name]) => [
         `        if response.status_code == ${status}:`,
         `            return ${name}(err_msg, response=response, body=body)`,
+        '',
       ]),
       '        if response.status_code >= 500:',
       '            return InternalServerError(err_msg, response=response, body=body)',

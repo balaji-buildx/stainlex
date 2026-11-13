@@ -2,6 +2,10 @@ import type { ModelNamingService } from '@stainlex/sdk-model';
 
 import type { IPythonModule } from './interfaces/i-python-module.js';
 import type { ITypesFileParts } from './interfaces/i-types-file-parts.js';
+import { ClientConstructorService } from './services/client-constructor.service.js';
+import { ClientCopyService } from './services/client-copy.service.js';
+import { ClientWrapperService } from './services/client-wrapper.service.js';
+import { ClientEnvironmentService } from './services/client-environment.service.js';
 import { ClientFileService } from './services/client-file.service.js';
 import { ModelFileService } from './services/model-file.service.js';
 import { PaginationFileService } from './services/pagination-file.service.js';
@@ -57,6 +61,7 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
   const paginationSchemeService = new PaginationSchemeService(pythonNamingService);
   const paginationFileService = new PaginationFileService(paginationSchemeService, typesFileParts);
   const paramsFileService = new ParamsFileService(typesFileParts);
+  const clientEnvironmentService = new ClientEnvironmentService();
   const resourceMethodService = createResourceMethodService(typesFileParts);
   const pythonWriter = new PythonWriter(
     {
@@ -69,8 +74,8 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
         resourceMethodService,
         paginationSchemeService,
       }),
-      clientFileService: new ClientFileService(pythonLayoutService),
-      packageFileService: new PackageFileService(pythonLayoutService),
+      clientFileService: createClientFileService(typesFileParts, clientEnvironmentService),
+      packageFileService: new PackageFileService(pythonLayoutService, clientEnvironmentService),
       resourceFileService: new ResourceFileService({
         pythonNamingService,
         pythonLayoutService,
@@ -110,4 +115,25 @@ function createResourceMethodService(parts: ITypesFileParts): ResourceMethodServ
       new ResourceStreamPartsService(pythonAnnotationService, pythonNamingService),
     ),
   );
+}
+
+/**
+ * Wires the client writer: its constructor, `copy` and base URL writers share one environment writer.
+ *
+ * @param parts - the `types/` services, whose layout and naming services it shares.
+ * @param clientEnvironmentService - writes the base URL's resolution and the `environment` type.
+ * @returns the client writer.
+ */
+function createClientFileService(
+  parts: ITypesFileParts,
+  clientEnvironmentService: ClientEnvironmentService,
+): ClientFileService {
+  return new ClientFileService({
+    pythonLayoutService: parts.pythonLayoutService,
+    pythonNamingService: parts.pythonNamingService,
+    clientConstructorService: new ClientConstructorService(clientEnvironmentService),
+    clientCopyService: new ClientCopyService(clientEnvironmentService),
+    clientEnvironmentService,
+    clientWrapperService: new ClientWrapperService(parts.pythonNamingService),
+  });
 }

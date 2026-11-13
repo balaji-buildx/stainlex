@@ -15,8 +15,5 @@ export const behaviourNotWrittenCode = 'Unsupported/BehaviourNotWritten';
 export const skeletonOmittedBehaviours: readonly string[] = [
   'the default Content-Type and User-Agent headers',
   'the X-Stainless platform, retry-count and read-timeout headers',
-  'the async client',
-  'with_options, the copy of the client with changed options',
-  'the base-URL environment variable',
   'the docstrings of the models, the params and their fields',
 ].map((behaviour) => `it does not write ${behaviour} yet (${pythonSkeletonOwner})`);

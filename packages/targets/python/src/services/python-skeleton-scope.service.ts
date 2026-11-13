@@ -37,7 +37,7 @@ import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
  * without it (P1, design §3C).
  *
  * @remarks
- * The skeleton writes one subset: a client behind one environment and required bearer credentials,
+ * The skeleton writes one subset: a client behind one or more environments and required bearer credentials,
  * top-level resources of the methods `ResourceMethodService` writes, and
  * declared models. Everything else is refused here, one shape per subject and reason, with the kind
  * `outsideSkeleton` and the owner F22 (M5). The checks are allow-lists: a field the skeleton does not
@@ -126,7 +126,7 @@ export class PythonSkeletonScopeService {
   /** Refuses the client-wide settings the skeleton does not write, each at its config key. */
   private findClientSettingShapes(model: ISdkModel, client: IClientModel): IUnwritableShape[] {
     const settingRules: ReadonlyArray<[boolean, string, string]> = [
-      [client.environments.length !== 1, 'more or fewer than one environment', 'environments'],
+      [client.environments.length === 0, 'no environment', 'environments'],
       [
         client.environments.some(({ baseUrl }) => baseUrl.includes('{')),
         'server variables',

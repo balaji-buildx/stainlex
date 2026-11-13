@@ -41,7 +41,9 @@
  * `targets.python.package_name`, `targets.python.project_name` and
  * `targets.python.options.python_version_range` are F22's (M4 task 325): the Python skeleton writes
  * the import package, the distribution name (`package_name` when unset) and `requires-python`
- * (`>= 3.9` when unset). Every other Python key still reports.
+ * (`>= 3.9` when unset). The three `client_settings.python.default_http_limits` keys are F22's too
+ * (M5a task 411): the Python writer writes them into `_constants.py`'s `httpx.Limits`. Every other
+ * Python key still reports.
  *
  * `targets.go.package_name`, `targets.go.module_path`, `targets.go.options.go_module_path_override`
  * and `targets.go.options.go_language_version` are F23's, written by the Go walking skeleton (M4
@@ -426,6 +428,10 @@ export const honouredKeys: readonly string[] = [
   'targets.python.package_name',
   'targets.python.project_name',
   'targets.python.options.python_version_range',
+  'client_settings.python.default_http_limits',
+  'client_settings.python.default_http_limits.max_connections',
+  'client_settings.python.default_http_limits.max_keepalive_connections',
+  'client_settings.python.default_http_limits.keepalive_expiry',
   'targets.node',
   'targets.node.package_name',
   'edition',
