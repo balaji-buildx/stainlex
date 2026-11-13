@@ -1,10 +1,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import type { IBuildRequest, IMigrateOutcome } from '@stainlex/core';
-import type { Command } from 'commander';
+import type { IBuildRequest, IMigrateExportCheckRequest, IMigrateOutcome } from '@stainlex/core';
+import { type Command, Option } from 'commander';
 
 import { cliResultSchemaVersion } from '../constants/cli-result-schema-version.constant.js';
+import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
@@ -32,9 +33,9 @@ export class MigrateCommandService {
   ) {}
 
   /**
-   * Adds `migrate [--out <dir>] [--write]`: reads the config and the spec, prints the migration report as
+   * Adds `migrate [--out <dir>] [--write] [--check-export [--repo <path>]...]`: reads the config and the spec, prints the migration report as
    * Markdown (or JSON under `--format json`), writes both files under `--out`, and exits `1` on any
-   * unsuppressed Error or Fatal. It changes no other file, except the config under `--write`.
+   * unsuppressed Error or Fatal (an X7 Fatal included). It changes no other file, except the config under `--write`.
    *
    * @param program - the program with its global flags.
    * @param commandRun - the run the command calls the pipeline for and records its exit code on.
@@ -45,48 +46,117 @@ export class MigrateCommandService {
     commandRun: ICommandRun,
     toBuildRequest: (globals: ICliOptions) => IBuildRequest,
   ): void {
-    program
-      .command('migrate')
-      .description(
-        'Report how every key of an existing stainless.yml and every spec extension is handled.',
-      )
-      .option('--out <dir>', 'also write migration-report.md and migration-report.json to <dir>')
+    const migrate = this.addExportOptions(
+      program
+        .command('migrate')
+        .description(
+          'Report how every key of an existing stainless.yml and every spec extension is handled.',
+        )
+        .option('--out <dir>', 'also write migration-report.md and migration-report.json to <dir>')
+        .option(
+          '--write',
+          'also rewrite the config: rename targets.node to targets.typescript',
+          false,
+        ),
+    );
+    migrate.action(async (options: IMigrateCommandOptions, command: Command) => {
+      this.assertExportFlags(command, options);
+      const globals = command.optsWithGlobals<ICliOptions>();
+      const { startDirectory, configOverride, specOverrides, isVerbose, allowRemoteRefs } =
+        toBuildRequest(globals);
+      const outcome = await commandRun.stainlexCore.migrate({
+        startDirectory,
+        configOverride,
+        specOverrides,
+        isVerbose,
+        allowRemoteRefs,
+        isWrite: options.write,
+        exportCheck: this.toExportCheck(commandRun.startDirectory, options),
+      });
+      const json = this.toJsonText(outcome);
+      if (options.out !== undefined) {
+        const directory = resolve(commandRun.startDirectory, options.out);
+        this.writeReports(directory, outcome.markdown, json);
+      }
+      for (const rewrite of outcome.appliedRewrites) {
+        const dropped =
+          outcome.droppedNodeEdition === null
+            ? ''
+            : ` (dropped edition ${outcome.droppedNodeEdition})`;
+        this.diagnosticsReporterService.writeErr(`migrate --write applied: ${rewrite}${dropped}\n`);
+      }
+      commandRun.exitCode = this.exitCodeService.resolveMigrateExitCode(outcome);
+      this.diagnosticsReporterService.writeOut(
+        globals.format === OutputFormat.json ? json : outcome.markdown,
+      );
+    });
+  }
+
+  /** Adds `--check-export` and the flags that say what it checks. */
+  private addExportOptions(command: Command): Command {
+    return command
       .option(
-        '--write',
-        'also rewrite the config: rename targets.node to targets.typescript',
+        '--check-export',
+        'also check the Stainless export: the config, the spec, the mirrors, open conflict PRs and the release snapshot',
         false,
       )
-      .action(async (options: IMigrateCommandOptions, command: Command) => {
-        const globals = command.optsWithGlobals<ICliOptions>();
-        const { startDirectory, configOverride, specOverrides, isVerbose, allowRemoteRefs } =
-          toBuildRequest(globals);
-        const outcome = await commandRun.stainlexCore.migrate({
-          startDirectory,
-          configOverride,
-          specOverrides,
-          isVerbose,
-          allowRemoteRefs,
-          isWrite: options.write,
-        });
-        const json = this.toJsonText(outcome);
-        if (options.out !== undefined) {
-          const directory = resolve(commandRun.startDirectory, options.out);
-          this.writeReports(directory, outcome.markdown, json);
-        }
-        for (const rewrite of outcome.appliedRewrites) {
-          const dropped =
-            outcome.droppedNodeEdition === null
-              ? ''
-              : ` (dropped edition ${outcome.droppedNodeEdition})`;
-          this.diagnosticsReporterService.writeErr(
-            `migrate --write applied: ${rewrite}${dropped}\n`,
-          );
-        }
-        commandRun.exitCode = this.exitCodeService.resolveMigrateExitCode(outcome);
-        this.diagnosticsReporterService.writeOut(
-          globals.format === OutputFormat.json ? json : outcome.markdown,
-        );
-      });
+      .addOption(
+        new Option(
+          '--repo <path>',
+          'a mirrored SDK repository (git clone --mirror) to check with --check-export; repeatable',
+        )
+          .argParser((path: string, paths: string[]) => [...paths, path])
+          .default([]),
+      )
+      .option(
+        '--config-repo <path>',
+        'the repository the config was cloned from, to check its history with --check-export',
+      )
+      .option(
+        '--transformed-spec <path>',
+        'the exported transformed spec, checked by --check-export (location UNCONFIRMED)',
+      )
+      .option(
+        '--build-record <path>',
+        'the exported build record, checked by --check-export (location UNCONFIRMED)',
+      );
+  }
+
+  /**
+   * Refuses the export flags without `--check-export`, so none is silently ignored (P1).
+   *
+   * @throws CommanderError, a usage error (exit `2`).
+   */
+  private assertExportFlags(command: Command, options: IMigrateCommandOptions): void {
+    const hasExportFlag =
+      options.repo.length > 0 ||
+      options.configRepo !== undefined ||
+      options.transformedSpec !== undefined ||
+      options.buildRecord !== undefined;
+    if (!options.checkExport && hasExportFlag) {
+      command.error(
+        'error: --repo, --config-repo, --transformed-spec and --build-record need --check-export.',
+        { exitCode: ExitCode.usage, code: 'stainlex.exportFlag' },
+      );
+    }
+  }
+
+  /** The export check's request, its paths made absolute against where stainlex was run; `null` without `--check-export`. */
+  private toExportCheck(
+    startDirectory: string,
+    options: IMigrateCommandOptions,
+  ): IMigrateExportCheckRequest | null {
+    if (!options.checkExport) {
+      return null;
+    }
+    const absolute = (path: string | undefined): string | null =>
+      path === undefined ? null : resolve(startDirectory, path);
+    return {
+      repositoryPaths: options.repo.map((path) => resolve(startDirectory, path)),
+      configRepositoryPath: absolute(options.configRepo),
+      transformedSpecPath: absolute(options.transformedSpec),
+      buildRecordPath: absolute(options.buildRecord),
+    };
   }
 
   /** The JSON document: the report with the result schema's version in front, two-space indented. */

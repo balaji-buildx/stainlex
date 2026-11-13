@@ -1,5 +1,7 @@
 import type { ExtensionScanService } from '@stainlex/sdk-model';
 import { createMigrateModule } from '@stainlex/migrate';
+import { GitBranchService, GitRepositoryService } from '@stainlex/repo';
+import { NodeFileSystem } from '@stainlex/writer-kit';
 
 import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
@@ -21,7 +23,12 @@ export function createMigrateMethod(
   buildService: BuildService,
   extensionScanService: ExtensionScanService,
 ): Pick<IStainlexCore, 'migrate'> {
-  const migrateModule = createMigrateModule(pipelineParts.configModule);
+  const { childProcessService } = pipelineParts;
+  const migrateModule = createMigrateModule(pipelineParts.configModule, {
+    fileSystem: new NodeFileSystem(),
+    gitRepositoryService: new GitRepositoryService(childProcessService, 'git'),
+    gitBranchService: new GitBranchService(childProcessService, 'git'),
+  });
   const migrateCommandService = new MigrateCommandService({
     buildService,
     migrateModule,

@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 import type { IMigrationInputs } from '../interfaces/i-migration-inputs.js';
 import type { IMigrationReport } from '../interfaces/i-migration-report.js';
 import { createMigrateModule } from '../migrate.module.js';
+import { exportCheckParts } from './export-check-parts.spec-support.js';
 
 const petStoreConfig = fileURLToPath(
   new URL(
@@ -25,8 +26,10 @@ const petStoreConfig = fileURLToPath(
 const configModule: IConfigModule = createConfigModule(
   createSourcePositionsModule().yamlSourceService,
 );
-const { migrationClassificationService, migrationReportService } =
-  createMigrateModule(configModule);
+const { migrationClassificationService, migrationReportService } = createMigrateModule(
+  configModule,
+  exportCheckParts,
+);
 const { diagnosticSuppressionService } = createDiagnosticsModule();
 
 const inputs: IMigrationInputs = {
@@ -163,5 +166,18 @@ describe('MigrationReportService', () => {
     expect(unread.result.isFailing).toBe(true);
     expect(unread.inputs).toBeNull();
     expect(migrationReportService.renderMarkdown(unread)).toContain('Not available');
+  });
+
+  it('lists the export items no file can show as manual next steps, and none without them', () => {
+    const base = { inputs: null, classification: null, diagnostics: [] };
+    const withManual = migrationReportService.build({
+      ...base,
+      manualExportItems: [{ id: 'X4', description: 'Export each branch.' }],
+    });
+
+    expect(withManual.nextSteps).toContain('Manual, not verified: X4. Export each branch.');
+    expect(migrationReportService.build(base).nextSteps).not.toContainEqual(
+      expect.stringContaining('Manual'),
+    );
   });
 });

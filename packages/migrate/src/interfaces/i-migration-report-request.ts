@@ -1,6 +1,7 @@
 import type { IDiagnostic } from '@stainlex/diagnostics';
 
 import type { IMigrationClassification } from './i-migration-classification.js';
+import type { IManualExportItem } from './i-manual-export-item.js';
 import type { IMigrationInputs } from './i-migration-inputs.js';
 
 /**
@@ -16,4 +17,9 @@ export interface IMigrationReportRequest {
    * (severity, file, line, column, code) and with paths relative to the workspace root.
    */
   diagnostics: readonly IDiagnostic[];
+  /**
+   * The export items `--check-export` cannot verify, listed under next steps as manual; absent
+   * without `--check-export`.
+   */
+  manualExportItems?: readonly IManualExportItem[];
 }

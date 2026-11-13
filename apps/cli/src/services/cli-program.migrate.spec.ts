@@ -7,6 +7,7 @@ import { createStainlexCore } from '@stainlex/core';
 import { Ajv } from 'ajv';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { buildStainlessRepository } from '../../../../test/support/stainless-repo-builder.mjs';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import type { IMigrateJsonReport } from '../interfaces/i-migrate-json-report.js';
 import { migrateResultSchema } from '../schemas/migrate-result.schema.js';
@@ -223,6 +224,34 @@ describe('stainlex migrate', () => {
     ) as IMigrateJsonReport;
 
     expect(report.inputs).toMatchObject({ projectName: 'acme', transformCount: 0 });
+  });
+
+  it('refuses the export flags without --check-export, as a usage error', async () => {
+    const run = await runCli(prepareDirectory(''), ['migrate', '--repo', 'mirror.git']);
+
+    expect(run.exitCode).toBe(ExitCode.usage);
+    expect(run.stderr).toContain('need --check-export');
+  });
+
+  it('exits 1 on an unintegrated generated commit under --check-export, and validates the JSON', async () => {
+    const directory = prepareDirectory('');
+    const { mirrorPath } = buildStainlessRepository(directory, 'sdk', {
+      unintegratedCommitCount: 1,
+    });
+
+    const run = await runCli(directory, [
+      'migrate',
+      '--check-export',
+      '--repo',
+      mirrorPath,
+      '--format',
+      'json',
+    ]);
+    const report = JSON.parse(run.stdout) as IMigrateJsonReport;
+
+    expect(run.exitCode).toBe(ExitCode.failed);
+    expect(new Ajv({ allErrors: true }).compile(migrateResultSchema)(report)).toBe(true);
+    expect(report.findings.map(({ code }) => code)).toContain('Adoption/GeneratedNotIntegrated');
   });
 
   it('names the edition --write dropped on stderr, and rewrites targets.node', async () => {

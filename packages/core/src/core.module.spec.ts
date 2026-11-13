@@ -16,9 +16,13 @@ import { createBootstrapModule } from '@stainlex/bootstrap';
 import { SpecPointerService } from '@stainlex/openapi';
 import { FailOnThreshold } from '@stainlex/diagnostics';
 import { createMigrateModule } from '@stainlex/migrate';
+import { GitBranchService, GitRepositoryService } from '@stainlex/repo';
+import { NodeFileSystem } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createStainlexCore } from './core.module.js';
+import { ChildProcessService } from './services/child-process.service.js';
+import { EnvService } from './services/env.service.js';
 import { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
 import { createConfigModule, SpecFileNotFoundException } from '@stainlex/config';
 import { createSourcePositionsModule, YamlEditService } from '@stainlex/source-positions';
@@ -547,9 +551,20 @@ describe('the package modules', () => {
     ]);
     expect(
       Object.keys(
-        createMigrateModule(createConfigModule(createSourcePositionsModule().yamlSourceService)),
+        createMigrateModule(createConfigModule(createSourcePositionsModule().yamlSourceService), {
+          fileSystem: new NodeFileSystem(),
+          gitRepositoryService: new GitRepositoryService(
+            new ChildProcessService(new EnvService(), 0),
+            'git',
+          ),
+          gitBranchService: new GitBranchService(
+            new ChildProcessService(new EnvService(), 0),
+            'git',
+          ),
+        }),
       ),
     ).toEqual([
+      'exportCheckService',
       'migrationClassificationService',
       'migrationReportService',
       'migrationRewriteService',

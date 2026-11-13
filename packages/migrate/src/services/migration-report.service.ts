@@ -7,6 +7,7 @@ import {
 
 import { MigrationKeyStatus } from '../enums/migration-key-status.enum.js';
 import type { IClassifiedKey } from '../interfaces/i-classified-key.js';
+import type { IManualExportItem } from '../interfaces/i-manual-export-item.js';
 import type { IMigrationFinding } from '../interfaces/i-migration-finding.js';
 import type { IMigrationReport } from '../interfaces/i-migration-report.js';
 import type { IMigrationReportRequest } from '../interfaces/i-migration-report-request.js';
@@ -63,7 +64,10 @@ export class MigrationReportService {
       extensions,
       findings: diagnostics.map((diagnostic) => this.toFinding(diagnostic, ownersByKey)),
       hostedServices,
-      nextSteps: this.listNextSteps(summary, hostedServices.length, result),
+      nextSteps: [
+        ...this.listNextSteps(summary, hostedServices.length, result),
+        ...this.listManualSteps(request.manualExportItems ?? []),
+      ],
       result,
     };
   }
@@ -192,6 +196,11 @@ export class MigrationReportService {
       );
     }
     return steps;
+  }
+
+  /** One step per export item no file can show: done by hand, never verified by the run. */
+  private listManualSteps(items: readonly IManualExportItem[]): string[] {
+    return items.map(({ id, description }) => `Manual, not verified: ${id}. ${description}`);
   }
 
   /** How many keys and extensions together have one status. */

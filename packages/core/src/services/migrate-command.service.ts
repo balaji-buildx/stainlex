@@ -2,6 +2,7 @@ import type {
   IMigrationClassification,
   IMigrationInputs,
   IMigrationReport,
+  IMigrationReportRequest,
   IMigrationRewrite,
 } from '@stainlex/migrate';
 
@@ -14,6 +15,8 @@ import type { IMigrateRequest } from '../interfaces/i-migrate-request.js';
  * Runs `stainlex migrate` (F46): reads the config and the spec through the build's own source
  * stages, classifies every key and extension, and writes the report. It changes no file unless
  * `--write` is given, and then only the config, by compatibility mode's two opt-in rewrites.
+ * With `--check-export` it also checks the Stainless export (F46, M7 appendix §B) and folds its
+ * findings into the report.
  *
  * @remarks
  * - The findings are the build's: the same discovery, validation, editions, `openapi.transforms`
@@ -39,12 +42,51 @@ export class MigrateCommandService {
    */
   async migrate(request: IMigrateRequest): Promise<IMigrateOutcome> {
     const { loaded, diagnostics } = await this.parts.buildService.inspectSources(request);
-    const report = this.parts.migrateModule.migrationReportService.build({
+    const reportRequest = await this.addExportCheck(request, loaded, {
       inputs: loaded === null ? null : this.toInputs(loaded),
       classification: loaded === null ? null : this.classify(loaded),
       diagnostics,
     });
+    const report = this.parts.migrateModule.migrationReportService.build(reportRequest);
     return this.toOutcome(report, this.applyRewrites(request, loaded));
+  }
+
+  /**
+   * Adds `--check-export`'s findings to the report's diagnostics, and its manual items to the report
+   * request, when the check was asked for and the config loaded.
+   *
+   * @remarks
+   * The findings join the run's own in one collector, so the report orders them together and its
+   * verdict counts them: an X1, X2, X6, X7 or X12 Error, or the X7 Fatal, fails the run. A run that
+   * did not load its config is already failing, and its findings say why, so no export is read.
+   */
+  private async addExportCheck(
+    request: IMigrateRequest,
+    loaded: IBuildLoaded | null,
+    base: IMigrationReportRequest,
+  ): Promise<IMigrationReportRequest> {
+    const { exportCheck } = request;
+    if (exportCheck === null || loaded === null || base.inputs === null) {
+      return base;
+    }
+    const collector = this.parts.diagnosticsModule.createCollector();
+    for (const diagnostic of base.diagnostics) {
+      collector.add(diagnostic);
+    }
+    const { manualItems } = await this.parts.migrateModule.exportCheckService.check({
+      workspaceRoot: loaded.workspace.rootDirectory,
+      inputs: base.inputs,
+      classification: base.classification,
+      configRepository:
+        exportCheck.configRepositoryPath === null
+          ? null
+          : { path: exportCheck.configRepositoryPath, filePath: base.inputs.configPath },
+      transformedSpecPath: exportCheck.transformedSpecPath,
+      buildRecordPath: exportCheck.buildRecordPath,
+      repositoryPaths: exportCheck.repositoryPaths,
+      collector,
+    });
+    return { ...base, diagnostics: collector.list(), manualExportItems: manualItems };
   }
 
   /**

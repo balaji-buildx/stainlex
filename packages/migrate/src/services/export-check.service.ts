@@ -1,5 +1,6 @@
-import { join } from 'node:path';
+import { relative, resolve } from 'node:path';
 
+import { toPosixPath } from '@stainlex/config';
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 import { generatedBranch } from '@stainlex/repo';
 
@@ -16,6 +17,7 @@ import {
 import type { IExportCheckParts } from '../interfaces/i-export-check-parts.js';
 import type { IExportCheckRequest } from '../interfaces/i-export-check-request.js';
 import type { IExportCheckResult } from '../interfaces/i-export-check-result.js';
+import type { IExportRepository } from '../interfaces/i-export-repository.js';
 
 /**
  * Checks a Stainless export for the items a file or a git ref can show (F46, M7 appendix §B):
@@ -30,6 +32,13 @@ import type { IExportCheckResult } from '../interfaces/i-export-check-result.js'
  *   caller reads the collector for the exit code.
  * - A repository that fails X6 is not checked for X7 or X12: they would only repeat the failure.
  * - X4 and X8–X11 are returned as manual lines, never as findings.
+ * - UNCONFIRMED, all stainlex's own choices: where a customer keeps the exported transformed spec
+ *   (X3), build record (X5) and config repository (X1, whose copy of the config is taken to sit at
+ *   the config's own relative path); that an enabled target's spec is the shared spec (X2); that
+ *   a mirror needs a `generated` branch, a `next` or `main` branch and a tag (X6); that the release
+ *   tag is `v<version>`, observed on the reference SDKs (X12); and that the tests are a root
+ *   `tests` directory or a root `*_test.go` file, observed on the TypeScript, Python and Go SDKs
+ *   (X12).
  * - Every repository read goes through the repo package's services, on git's object store, so a
  *   bare mirror works.
  */
@@ -51,7 +60,7 @@ export class ExportCheckService {
     await this.checkExportedFile(request, 'X3', 'transformed spec', request.transformedSpecPath);
     await this.checkExportedFile(request, 'X5', 'build record', request.buildRecordPath);
     for (const repositoryPath of request.repositoryPaths) {
-      await this.checkRepository(request.collector, repositoryPath);
+      await this.checkRepository(request, repositoryPath);
     }
     return { manualItems: manualExportItems };
   }
@@ -64,7 +73,7 @@ export class ExportCheckService {
   private async checkConfig(request: IExportCheckRequest): Promise<void> {
     const { inputs, classification, configRepository, workspaceRoot } = request;
     let problem: string | null = null;
-    if (!(await this.parts.fileSystem.exists(join(workspaceRoot, inputs.configPath)))) {
+    if (!(await this.parts.fileSystem.exists(resolve(workspaceRoot, inputs.configPath)))) {
       problem = `${inputs.configPath} is missing`;
     } else if (classification === null) {
       problem = `${inputs.configPath} does not parse`;
@@ -72,7 +81,7 @@ export class ExportCheckService {
       configRepository !== null &&
       !(await this.hasHistory(configRepository.path, configRepository.filePath))
     ) {
-      problem = `${configRepository.filePath} has no history in ${configRepository.path}`;
+      problem = `${configRepository.filePath} has no history in ${this.describePath(request, configRepository.path)}`;
     }
     if (problem !== null) {
       this.report(request.collector, DiagnosticSeverity.error, `X1 (config): ${problem}.`, null);
@@ -114,7 +123,10 @@ export class ExportCheckService {
     label: string,
     path: string | null,
   ): Promise<void> {
-    if (path !== null && (await this.parts.fileSystem.exists(join(request.workspaceRoot, path)))) {
+    if (
+      path !== null &&
+      (await this.parts.fileSystem.exists(resolve(request.workspaceRoot, path)))
+    ) {
       return;
     }
     this.report(
@@ -128,49 +140,51 @@ export class ExportCheckService {
   /**
    * X6, X7 and X12 for one mirrored repository.
    *
-   * @param collector - receives the findings.
+   * @param request - the export to check.
    * @param repositoryPath - the mirror's directory.
    */
   private async checkRepository(
-    collector: DiagnosticCollector,
+    request: IExportCheckRequest,
     repositoryPath: string,
   ): Promise<void> {
+    const { collector } = request;
+    const label = this.describePath(request, repositoryPath);
     const integratedRef = await this.findIntegratedRef(repositoryPath);
     const missing = await this.listMissingMirrorParts(repositoryPath, integratedRef);
     if (integratedRef === null || missing.length > 0) {
       this.report(
         collector,
         DiagnosticSeverity.error,
-        `X6 (mirror): ${repositoryPath} has no ${missing.join(', no ')}.`,
+        `X6 (mirror): ${label} has no ${missing.join(', no ')}.`,
         'Clone the repository with `git clone --mirror`.',
       );
       return;
     }
-    await this.checkIntegration(collector, repositoryPath, integratedRef);
-    await this.checkSurfaceSnapshot(collector, repositoryPath, integratedRef);
+    await this.checkIntegration(collector, { path: repositoryPath, label }, integratedRef);
+    await this.checkSurfaceSnapshot(collector, { path: repositoryPath, label }, integratedRef);
   }
 
   /**
    * X7: every `generated` commit is on the integrated branch.
    *
    * @param collector - receives the findings.
-   * @param repositoryPath - the mirror's directory.
+   * @param repository - the mirror.
    * @param integratedRef - the integrated branch's full ref.
    */
   private async checkIntegration(
     collector: DiagnosticCollector,
-    repositoryPath: string,
+    repository: IExportRepository,
     integratedRef: string,
   ): Promise<void> {
     const pending = await this.parts.gitRepositoryService.history.listUnintegratedCommits(
-      repositoryPath,
+      repository.path,
       integratedRef,
       `refs/heads/${generatedBranch}`,
     );
     if (pending.length === 0) {
       return;
     }
-    const message = `${String(pending.length)} generated commit(s) in ${repositoryPath} are not on the integrated branch.`;
+    const message = `${String(pending.length)} generated commit(s) in ${repository.label} are not on the integrated branch.`;
     this.report(
       collector,
       DiagnosticSeverity.error,
@@ -191,28 +205,28 @@ export class ExportCheckService {
    * X12: the tag for the manifest's version exists, with `api.md` and the tests at that tag.
    *
    * @param collector - receives the findings.
-   * @param repositoryPath - the mirror's directory.
+   * @param repository - the mirror.
    * @param integratedRef - the integrated branch's full ref.
    */
   private async checkSurfaceSnapshot(
     collector: DiagnosticCollector,
-    repositoryPath: string,
+    repository: IExportRepository,
     integratedRef: string,
   ): Promise<void> {
     const { history } = this.parts.gitRepositoryService;
-    const manifest = await history.readFileAt(repositoryPath, integratedRef, releaseManifestPath);
+    const manifest = await history.readFileAt(repository.path, integratedRef, releaseManifestPath);
     const version = manifest === null ? undefined : rootVersionPattern.exec(manifest)?.[1];
     let problem: string | null = null;
     if (version === undefined) {
       problem = `${releaseManifestPath} has no root version`;
     } else {
-      problem = await this.findTagProblem(repositoryPath, `${releaseTagPrefix}${version}`);
+      problem = await this.findTagProblem(repository.path, `${releaseTagPrefix}${version}`);
     }
     if (problem !== null) {
       this.report(
         collector,
         DiagnosticSeverity.error,
-        `X12 (surface snapshot): ${repositoryPath}: ${problem}.`,
+        `X12 (surface snapshot): ${repository.label}: ${problem}.`,
         'Keep api.md and the test directories at the release tag.',
       );
     }
@@ -306,6 +320,18 @@ export class ExportCheckService {
       filePath,
     );
     return text !== null;
+  }
+
+  /**
+   * Names a path as the report prints it: relative to the workspace root, POSIX-separated, so the
+   * same export gives the same report wherever it sits on disk (P3).
+   *
+   * @param request - the export to check.
+   * @param path - an absolute path, or one relative to the workspace root.
+   * @returns the path relative to the workspace root.
+   */
+  private describePath(request: IExportCheckRequest, path: string): string {
+    return toPosixPath(relative(request.workspaceRoot, resolve(request.workspaceRoot, path)));
   }
 
   /**

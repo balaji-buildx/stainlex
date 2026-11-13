@@ -1,4 +1,5 @@
 import type { IBuildSourceRequest } from './i-build-source-request.js';
+import type { IMigrateExportCheckRequest } from './i-migrate-export-check-request.js';
 
 /**
  * What `stainlex migrate` asks the pipeline to report on (F46, F42).
@@ -13,4 +14,9 @@ export interface IMigrateRequest extends Omit<IBuildSourceRequest, 'scratchOutpu
    * `migrate` changes no file.
    */
   isWrite: boolean;
+  /**
+   * `--check-export`: also check the Stainless export (F46, M7 appendix §B). Without it no export
+   * is read and the report is unchanged.
+   */
+  exportCheck: IMigrateExportCheckRequest | null;
 }

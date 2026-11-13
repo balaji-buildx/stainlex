@@ -66,6 +66,7 @@ describe('migrate --write', () => {
       isVerbose: false,
       allowRemoteRefs: false,
       isWrite,
+      exportCheck: null,
     });
   }
 

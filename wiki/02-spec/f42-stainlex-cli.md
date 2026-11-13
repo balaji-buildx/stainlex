@@ -35,7 +35,7 @@ stainlex generates for an API ([F30](f30-cli-target.md)).
 | `stainlex schema` | Print the bundled config JSON schema | [F2](f02-config-file.md) |
 | `stainlex spec --transformed` | Print the spec after `openapi.transforms` | [F5](f05-openapi-transforms.md) |
 | `stainlex release status` | Next version, changelog preview and maturity-ladder position | [F38](f38-versioning-and-release.md) |
-| `stainlex migrate [--check-export] [--write]` | Read a `stainless.yml` and spec; write the migration report; check exported copies are complete | [F46](f46-stainless-migration.md) |
+| `stainlex migrate [--check-export [--repo <path>]…] [--write]` | Read a `stainless.yml` and spec; write the migration report; check exported copies are complete | [F46](f46-stainless-migration.md) |
 | `stainlex adopt <repo>` | Take over a Stainless-generated repo | [F46](f46-stainless-migration.md) |
 | `stainlex workspace init` / `status` | Create or show the workspace file | [F2](f02-config-file.md) |
 | `stainlex studio [--port <n>]` | Start the self-hosted Studio | [F43](f43-studio.md) |
@@ -341,3 +341,5 @@ boolean `isPassed` is replaced by `outcome`, which is one of `pass`, `fail`, `di
   - The summary counts a divergence as passed. It adds `, E excepted` after `M failed` only when some result is
     excepted, so a TypeScript run prints exactly what it printed before.
 - **Exit code.** It is `1` on any `fail` or uncovered row. An excepted row does not fail the run.
+
+**Note, 2026-11-13 (M7 task 615): `migrate --check-export`.** `migrate` gains `--check-export` and the flags that say what it checks: `--repo <path>` (repeatable), `--config-repo <path>`, `--transformed-spec <path>` and `--build-record <path>`. Each of the four is a usage error (exit `2`) without `--check-export`, so none is silently ignored (P1). The export check's findings are ordinary diagnostics in the report's `findings`, and its manual items are lines in `nextSteps`, so the migrate JSON document keeps its shape and the result schema stays at version `4`. The exit code is `1` on an unsuppressed Error or Fatal, as for every `migrate` run, which includes the `Adoption/GeneratedNotIntegrated` Fatal. Details and the UNCONFIRMED choices are in [F46](f46-stainless-migration.md).

@@ -9045,7 +9045,7 @@ stainlex generates for an API ([F30](f30-cli-target.md)).
 | `stainlex schema` | Print the bundled config JSON schema | [F2](f02-config-file.md) |
 | `stainlex spec --transformed` | Print the spec after `openapi.transforms` | [F5](f05-openapi-transforms.md) |
 | `stainlex release status` | Next version, changelog preview and maturity-ladder position | [F38](f38-versioning-and-release.md) |
-| `stainlex migrate [--check-export] [--write]` | Read a `stainless.yml` and spec; write the migration report; check exported copies are complete | [F46](f46-stainless-migration.md) |
+| `stainlex migrate [--check-export [--repo <path>]…] [--write]` | Read a `stainless.yml` and spec; write the migration report; check exported copies are complete | [F46](f46-stainless-migration.md) |
 | `stainlex adopt <repo>` | Take over a Stainless-generated repo | [F46](f46-stainless-migration.md) |
 | `stainlex workspace init` / `status` | Create or show the workspace file | [F2](f02-config-file.md) |
 | `stainlex studio [--port <n>]` | Start the self-hosted Studio | [F43](f43-studio.md) |
@@ -9351,6 +9351,8 @@ boolean `isPassed` is replaced by `outcome`, which is one of `pass`, `fail`, `di
   - The summary counts a divergence as passed. It adds `, E excepted` after `M failed` only when some result is
     excepted, so a TypeScript run prints exactly what it printed before.
 - **Exit code.** It is `1` on any `fail` or uncovered row. An excepted row does not fail the run.
+
+**Note, 2026-11-13 (M7 task 615): `migrate --check-export`.** `migrate` gains `--check-export` and the flags that say what it checks: `--repo <path>` (repeatable), `--config-repo <path>`, `--transformed-spec <path>` and `--build-record <path>`. Each of the four is a usage error (exit `2`) without `--check-export`, so none is silently ignored (P1). The export check's findings are ordinary diagnostics in the report's `findings`, and its manual items are lines in `nextSteps`, so the migrate JSON document keeps its shape and the result schema stays at version `4`. The exit code is `1` on an unsuppressed Error or Fatal, as for every `migrate` run, which includes the `Adoption/GeneratedNotIntegrated` Fatal. Details and the UNCONFIRMED choices are in [F46](f46-stainless-migration.md).
 
 <!-- source: 02-spec/f43-studio.md -->
 
@@ -9692,6 +9694,10 @@ App, staging repos, preview packages, docs hosting, MCP hosting, spec sync, Stud
 **Note (2026-11-12, M7 task 614).** `stainlex migrate --write` applies one rewrite to the discovered config, and only when its config validated: `targets.node` is renamed `targets.typescript` in place, without its `edition`, as the loader reads it. It is left alone when `targets.typescript` is set too. The rename goes through `YamlEditService.renameKey`, not a fix patch (a patch writes only `{}`); a config that does not need it is not written, and the write is atomic with its line endings kept. `--write` prints one `migrate --write applied: nodeTarget` line on stderr, naming the dropped edition. The `$schema` comment rewrite of [compatibility mode §2](../04-migration/compatibility-mode.md) is deferred until stainlex's schema location is decided; the comment is never touched, as F2 states.
 
 **Note (2026-11-13, M7 task 614).** The `--format json` report does not list the rewrites `--write` applied (they appear on stderr only), and it is built before the write, so `inputs.configHash` is the hash of the config as read, before the rename. A rerun after `--write` reports the new hash.
+
+**Note (2026-11-13, M7 task 615).** `stainlex migrate --check-export` checks a Stainless export against [the migration overview's list](../04-migration/overview.md), through [the M7 appendix §B](../07-implementation/phase-2/m7-design-appendix-v1.md). Its findings join the report's, so one report orders them and its verdict counts them. A missing X1, X2, X6, X7 or X12 item is `Migration/ExportIncomplete` at Error, and a missing X3 or X5 item at Warning. X7 (`git cherry <integrated> generated` lists a `+`) also raises `Adoption/GeneratedNotIntegrated` at Fatal; the command exits `1` on either. X4 and X8 to X11 are printed under next steps as `Manual, not verified`, never as findings. Every repository is read from git's object store, so a bare `git clone --mirror` works. The flags are `--repo <path>` (repeatable), `--config-repo`, `--transformed-spec` and `--build-record`; each needs `--check-export` and is a usage error without it.
+
+**UNCONFIRMED (task 615, stainlex's own choices).** Where a customer keeps the exported transformed spec (X3), the build record (X5) and the config repository's copy of the config (taken to sit at the config's own relative path, X1); that an enabled target's spec is the shared spec, so X2 is one finding naming the targets; that a mirror needs a `generated` branch, a `next` or `main` branch and at least one tag (X6); that the release tag is `v<version>`, observed on the reference SDKs (X12); and that the tests are a root `tests` directory (TypeScript and Python, observed) or a root `*_test.go` file (Go, observed) beside a root `api.md` (X12). A run whose config did not load reads no export: its own findings already fail it.
 
 **Depends on:** [F2](f02-config-file.md), [F3](f03-editions.md), [F4](f04-diagnostics.md),
 [F8](f08-openapi-extensions.md), [F20](f20-target-contract.md), [F37](f37-custom-code-preservation.md),

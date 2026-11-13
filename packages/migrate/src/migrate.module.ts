@@ -5,7 +5,9 @@ import { YamlEditService } from '@stainlex/source-positions';
 
 import { honouredLocalKeys } from './constants/honoured-local-keys.constant.js';
 import { migrationRenames } from './constants/migration-renames.constant.js';
+import type { IExportCheckParts } from './interfaces/i-export-check-parts.js';
 import type { IMigrateModule } from './interfaces/i-migrate-module.js';
+import { ExportCheckService } from './services/export-check.service.js';
 import { MigrationClassificationService } from './services/migration-classification.service.js';
 import { MigrationReportService } from './services/migration-report.service.js';
 import { MigrationRewriteService } from './services/migration-rewrite.service.js';
@@ -15,13 +17,19 @@ import { MigrationRewriteService } from './services/migration-rewrite.service.js
  *
  * @param configModule - the config package's services, whose key-ownership registry and edition
  *   service, and honoured-key judgement the classification reuses.
+ * @param exportCheckParts - the file system and git services `migrate --check-export` reads an
+ *   export through.
  * @returns the package's services.
  * @remarks
  * There is no dependency-injection framework. The composition root in `packages/core` calls this
  * once.
  */
-export function createMigrateModule(configModule: IConfigModule): IMigrateModule {
+export function createMigrateModule(
+  configModule: IConfigModule,
+  exportCheckParts: IExportCheckParts,
+): IMigrateModule {
   return {
+    exportCheckService: new ExportCheckService(exportCheckParts),
     migrationClassificationService: new MigrationClassificationService(
       {
         keyOwnershipRegistryService: configModule.keyOwnershipRegistryService,
