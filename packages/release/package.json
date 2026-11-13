@@ -20,6 +20,7 @@
     "@stainlex/diagnostics": "workspace:*",
     "@stainlex/repo": "workspace:*",
     "@stainlex/sdk-model": "workspace:*",
+    "@stainlex/source-positions": "workspace:*",
     "@stainlex/writer-kit": "workspace:*"
   }
 }

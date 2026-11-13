@@ -24,7 +24,7 @@ export interface IReleaseConfig {
   readonly prerelease: boolean;
   /** `bump-minor-pre-major`: `true` in every observed config. */
   readonly bumpMinorPreMajor: boolean;
-  /** `bump-patch-for-minor-pre-major`: `false`, the only value accepted. */
+  /** `bump-patch-for-minor-pre-major`: `false` at every pin; `true` is recorded in `anthropic-sdk-python`'s history (release workflow observed, §2). */
   readonly bumpPatchForMinorPreMajor: boolean;
   /** `pull-request-header`: `Automated Release PR` in every observed config. */
   readonly pullRequestHeader: string;

@@ -6,6 +6,7 @@ import {
   diagnosticCatalogue,
   DiagnosticSeverity,
 } from '@stainlex/diagnostics';
+import { YamlSourceService } from '@stainlex/source-positions';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ReleaseFileInvalidException } from '../exceptions/release-file-invalid.exception.js';
@@ -26,7 +27,7 @@ const packageEntry: IJsonExtraFile = {
 };
 
 describe('ExtraFilesUpdaterService', () => {
-  const service = new ExtraFilesUpdaterService(new ReleaseJsonService());
+  const service = new ExtraFilesUpdaterService(new ReleaseJsonService(), new YamlSourceService());
   let collector: DiagnosticCollector;
 
   beforeEach(() => {
@@ -87,10 +88,21 @@ describe('ExtraFilesUpdaterService', () => {
     expect(collector.list()[0]?.message).toContain("'README.md'");
   });
 
-  it('refuses a .yml file with a root version key', () => {
-    expect(() => service.update('w.yml', 'version: 1.0.0\n', '1.1.0', collector)).toThrow(
+  it.each([
+    ['a plain key', 'version: 1.0.0\n'],
+    ['a quoted key', '"version": "1.0.0"\n'],
+    ['a flow-style root', '{version: 1.0.0, a: 1}\n'],
+  ])('refuses a .yml file with a root version string: %s', (_name, content) => {
+    expect(() => service.update('w.yml', content, '1.1.0', collector)).toThrow(
       ReleaseFileInvalidException,
     );
+  });
+
+  it('leaves a .yml file whose root version is not a string to the marker rewrite', () => {
+    const content = (version: string): string =>
+      `version: 1.0\nv: ${version} # x-release-please-version\n`;
+
+    expect(service.update('w.yml', content('1.0.0'), '1.1.0', collector)).toBe(content('1.1.0'));
   });
 
   it('accepts a .yml file with a marked block, as anthropic-sdk-go has', () => {

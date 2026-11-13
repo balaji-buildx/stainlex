@@ -14,11 +14,20 @@ export interface IReferenceReleaseFiles {
   readonly manifestTrailingNewline: boolean;
 }
 
+/** One file `reference.json` pins. */
+interface IPinnedReferenceFile {
+  readonly path: string;
+  readonly sha256: string;
+}
+
+/** The `tests` section of a `reference.json`. */
+interface IReferenceTests {
+  readonly files: readonly IPinnedReferenceFile[];
+}
+
 /** The pinned `reference.json` shape this support reads. */
 interface IReferenceManifest {
-  readonly tests: {
-    readonly files: ReadonlyArray<{ readonly path: string; readonly sha256: string }>;
-  };
+  readonly tests: IReferenceTests;
 }
 
 /** The placeholder of the observed title pattern, built so no string literal holds it. */

@@ -1,33 +1,18 @@
+import { isJsonObject, isJsonValue } from '@stainlex/config';
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
+import { type YamlSourceService, YamlSyntaxException } from '@stainlex/source-positions';
 
+import {
+  blockEndMarker,
+  blockStartPattern,
+  inlineMarkerPattern,
+  versionPattern,
+  versionScope,
+} from '../constants/release-files.constant.js';
 import { ReleaseFileInvalidException } from '../exceptions/release-file-invalid.exception.js';
 import type { IMarkedLinesRewrite } from '../interfaces/i-marked-lines-rewrite.js';
 import type { IJsonExtraFile, ReleaseExtraFile } from '../interfaces/i-release-extra-file.js';
 import type { ReleaseJsonService } from './release-json.service.js';
-
-/**
- * The first version number in a line or a value: `X.Y.Z` with an optional `-pre.release` and
- * `+build` (`updaters/generic.ts:19-20@ea20bc26`, `updaters/generic-json.ts:21-22@ea20bc26`). Not
- * global: only the first match is replaced, and a `v` before it stays.
- */
-const versionPattern = /\d+\.\d+\.\d+(?:-[\w.]+)?(?:\+[-\w.]+)?/;
-
-/** A marker on one line, and its scope (`updaters/generic.ts:23-24@ea20bc26`). */
-const inlineMarkerPattern =
-  /x-release-please-(?<scope>major|minor|patch|version-date|version|date)/;
-
-/** The line that opens a block, with its scope (`updaters/generic.ts:25-26@ea20bc26`). */
-const blockStartPattern =
-  /x-release-please-start-(?<scope>major|minor|patch|version-date|version|date)/;
-
-/** The text of the line that closes a block (`updaters/generic.ts:27@ea20bc26`). */
-const blockEndMarker = 'x-release-please-end';
-
-/** The one scope whose lines are rewritten: the others are never observed, and two need a clock. */
-const versionScope = 'version';
-
-/** A root `version` key of a YAML file, which release-please's YAML updater would also rewrite. */
-const yamlRootVersionPattern = /^version\s*:/m;
 
 /**
  * Rewrites the version in a file listed under the config's `extra-files`, in the two forms observed
@@ -36,7 +21,7 @@ const yamlRootVersionPattern = /^version\s*:/m;
  * @remarks
  * Pinned at `ea20bc26`; citations are `src/<file>:<line>@ea20bc26`.
  * - **A path (every observed SDK).** release-please sends it to `Generic`
- *   (`strategies/base.ts:513-519`), for a `.yml` path after `GenericYaml` (`:486-494`,
+ *   (`strategies/base.ts:514-520`), for a `.yml` path after `GenericYaml` (`:486-494`,
  *   `updaters/composite.ts:36-41`). `Generic` splits the content on `\r?\n` and joins it with `\n`
  *   (`updaters/generic.ts:155`, `:192`), so a CRLF file comes out LF (P3 as well). A line with an
  *   inline `x-release-please-version` marker, or any line from `x-release-please-start-version`
@@ -62,8 +47,12 @@ const yamlRootVersionPattern = /^version\s*:/m;
 export class ExtraFilesUpdaterService {
   /**
    * @param json - reads and writes the JSON layout.
+   * @param sources - parses a `.yml` file, to see whether it has a root `version` string.
    */
-  constructor(private readonly json: ReleaseJsonService) {}
+  constructor(
+    private readonly json: ReleaseJsonService,
+    private readonly sources: YamlSourceService,
+  ) {}
 
   /**
    * Rewrites the version in one extra file.
@@ -95,12 +84,7 @@ export class ExtraFilesUpdaterService {
     version: string,
     collector: DiagnosticCollector,
   ): string {
-    if (file.endsWith('.yml') && yamlRootVersionPattern.test(content)) {
-      throw new ReleaseFileInvalidException(
-        file,
-        "it has a root 'version' key, which release-please's YAML updater would rewrite and reformat, and stainlex does not implement that",
-      );
-    }
+    this.refuseYamlRootVersion(file, content);
     const { text, isRewritten } = this.rewriteMarkedLines(content, version);
     if (!isRewritten) {
       this.warnNotUpdated(
@@ -110,6 +94,33 @@ export class ExtraFilesUpdaterService {
       );
     }
     return text;
+  }
+
+  /**
+   * Refuses a `.yml` file whose root mapping has a string `version`: `GenericYaml` would rewrite it
+   * and reformat the file (`updaters/generic-yaml.ts:57-88@ea20bc26`), which stainlex does not
+   * implement. A file that does not parse as one YAML document is left to `Generic`, as upstream
+   * does (`generic-yaml.ts:48-53`); a numeric or absent `version` is skipped upstream too (`:63-66`).
+   */
+  private refuseYamlRootVersion(file: string, content: string): void {
+    if (!file.endsWith('.yml')) {
+      return;
+    }
+    let data: unknown;
+    try {
+      data = this.sources.parse(file, new TextEncoder().encode(content)).data;
+    } catch (error) {
+      if (error instanceof YamlSyntaxException) {
+        return;
+      }
+      throw error;
+    }
+    if (isJsonValue(data) && isJsonObject(data) && typeof data.version === 'string') {
+      throw new ReleaseFileInvalidException(
+        file,
+        "its root 'version' key would be rewritten, and the file reformatted, by release-please's YAML updater, which stainlex does not implement",
+      );
+    }
   }
 
   private rewriteMarkedLines(content: string, version: string): IMarkedLinesRewrite {

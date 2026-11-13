@@ -1,5 +1,6 @@
 import { type IJsonObject, isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
+import type { YamlSourceService } from '@stainlex/source-positions';
 
 import {
   changelogSectionKeys,
@@ -18,7 +19,6 @@ import { VersioningStrategy } from '../enums/versioning-strategy.enum.js';
 import { ReleaseFileInvalidException } from '../exceptions/release-file-invalid.exception.js';
 import type { IChangelogSection } from '../interfaces/i-changelog-section.js';
 import type { IFindingTarget } from '../interfaces/i-finding-target.js';
-import type { ReleaseJsonPath } from '../interfaces/i-json-position.js';
 import type { IReleaseConfig } from '../interfaces/i-release-config.js';
 import type { ReleaseExtraFile } from '../interfaces/i-release-extra-file.js';
 import type { ReleaseJsonService } from './release-json.service.js';
@@ -32,16 +32,23 @@ import type { ReleaseJsonService } from './release-json.service.js';
  * the values accepted are the observed ones: the config is read with no diagnostic when it is one of
  * those files. A value or shape that is not observed is refused, never guessed: more than one
  * package, a `release-type` other than `python`, `node` or `go`, `versioning` other than
- * `prerelease`, `bump-patch-for-minor-pre-major` other than `false`, an `extra-files` object that is
- * not `{type: json, path, jsonpath: $.version}`, and a string entry that names a structured file.
- * An unsupported field or entry is left out of the result, so a write never carries it on silently.
+ * `prerelease`, an `extra-files` object that is not `{type: json, path, jsonpath: $.version}`, and a
+ * string entry that names a structured file. `bump-patch-for-minor-pre-major` is accepted as `true`
+ * or `false` (F38 lists it, release workflow observed §2 records both, and `VersionRulesService`
+ * implements both). An unsupported field or entry is left out of the result, so a write never carries
+ * it on silently; a refused `versioning` value reads as `prerelease`, the only one the type can hold,
+ * and the Error stops the run before any write.
  * A missing required field is a {@link ReleaseFileInvalidException}: no default is invented for it.
  */
 export class ReleaseConfigService {
   /**
-   * @param json - reads and writes the JSON layout, and finds a key's position.
+   * @param json - reads and writes the JSON layout.
+   * @param sources - finds the line and column of a key.
    */
-  constructor(private readonly json: ReleaseJsonService) {}
+  constructor(
+    private readonly json: ReleaseJsonService,
+    private readonly sources: YamlSourceService,
+  ) {}
 
   /**
    * Reads a config.
@@ -56,7 +63,8 @@ export class ReleaseConfigService {
    */
   read(text: string, file: string, collector: DiagnosticCollector): IReleaseConfig {
     const root = this.json.parseObject(text, file);
-    const target: IFindingTarget = { file, text, collector };
+    const source = this.sources.parse(file, new TextEncoder().encode(text));
+    const target: IFindingTarget = { file, source, collector };
     this.refuseUnknownKeys(root, supportedConfigKeys, [], target);
     this.checkPackages(root, target);
     return {
@@ -66,7 +74,7 @@ export class ReleaseConfigService {
       versioning: this.readVersioning(root, target),
       prerelease: this.requireBoolean(root, 'prerelease', file),
       bumpMinorPreMajor: this.requireBoolean(root, 'bump-minor-pre-major', file),
-      bumpPatchForMinorPreMajor: this.readBumpPatch(root, target),
+      bumpPatchForMinorPreMajor: this.requireBoolean(root, 'bump-patch-for-minor-pre-major', file),
       pullRequestHeader: this.requireString(root, 'pull-request-header', file),
       pullRequestTitlePattern: this.requireString(root, 'pull-request-title-pattern', file),
       changelogSections: this.readChangelogSections(root, target),
@@ -140,14 +148,6 @@ export class ReleaseConfigService {
     return VersioningStrategy.prerelease;
   }
 
-  private readBumpPatch(root: IJsonObject, target: IFindingTarget): boolean {
-    const value = this.requireBoolean(root, 'bump-patch-for-minor-pre-major', target.file);
-    if (value) {
-      this.refuse(target, ['bump-patch-for-minor-pre-major'], "only 'false' is observed at a pin");
-    }
-    return false;
-  }
-
   private readReleaseType(root: IJsonObject, target: IFindingTarget): string {
     const value = this.requireString(root, 'release-type', target.file);
     if (!supportedReleaseTypes.includes(value)) {
@@ -165,7 +165,7 @@ export class ReleaseConfigService {
     target: IFindingTarget,
   ): readonly IChangelogSection[] {
     return this.requireArray(root, 'changelog-sections', target.file).map((entry, index) => {
-      const path: ReleaseJsonPath = ['changelog-sections', index];
+      const path: readonly string[] = ['changelog-sections', String(index)];
       if (!isJsonObject(entry)) {
         throw new ReleaseFileInvalidException(
           target.file,
@@ -191,7 +191,7 @@ export class ReleaseConfigService {
   private readExtraFiles(root: IJsonObject, target: IFindingTarget): readonly ReleaseExtraFile[] {
     const kept: ReleaseExtraFile[] = [];
     this.requireArray(root, 'extra-files', target.file).forEach((entry, index) => {
-      const path: ReleaseJsonPath = ['extra-files', index];
+      const path: readonly string[] = ['extra-files', String(index)];
       const extraFile =
         typeof entry === 'string'
           ? this.readStringEntry(entry, path, target)
@@ -205,7 +205,7 @@ export class ReleaseConfigService {
 
   private readStringEntry(
     entry: string,
-    path: ReleaseJsonPath,
+    path: readonly string[],
     target: IFindingTarget,
   ): string | null {
     if (structuredExtraFileExtensions.some((extension) => entry.endsWith(extension))) {
@@ -221,7 +221,7 @@ export class ReleaseConfigService {
 
   private readJsonEntry(
     entry: JsonValue,
-    path: ReleaseJsonPath,
+    path: readonly string[],
     target: IFindingTarget,
   ): ReleaseExtraFile | null {
     if (!isJsonObject(entry)) {
@@ -252,7 +252,7 @@ export class ReleaseConfigService {
   private refuseUnknownKeys(
     entry: IJsonObject,
     allowed: readonly string[],
-    parent: ReleaseJsonPath,
+    parent: readonly string[],
     target: IFindingTarget,
   ): boolean {
     const unknownKeys = Object.keys(entry).filter((key) => !allowed.includes(key));
@@ -263,9 +263,9 @@ export class ReleaseConfigService {
   }
 
   /** Raises `Release/UnsupportedOption` for the key (or element) at `path`, located in the file. */
-  private refuse(target: IFindingTarget, path: ReleaseJsonPath, reason: string): void {
+  private refuse(target: IFindingTarget, path: readonly string[], reason: string): void {
     const keyPath = this.json.formatPath(path);
-    const { line, column } = this.json.locate(target.text, path);
+    const { line, column } = target.source.positionOf(path) ?? { line: 1, column: 1 };
     target.collector.add({
       code: 'Release/UnsupportedOption',
       severity: DiagnosticSeverity.error,
@@ -280,7 +280,7 @@ export class ReleaseConfigService {
     object: IJsonObject,
     key: string,
     file: string,
-    parent: ReleaseJsonPath = [],
+    parent: readonly string[] = [],
   ): string {
     const value = object[key];
     if (typeof value !== 'string') {

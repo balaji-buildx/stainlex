@@ -3,6 +3,7 @@ import {
   diagnosticCatalogue,
   DiagnosticSeverity,
 } from '@stainlex/diagnostics';
+import { YamlSourceService } from '@stainlex/source-positions';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ReleaseFileInvalidException } from '../exceptions/release-file-invalid.exception.js';
@@ -34,11 +35,6 @@ const refusals: readonly IRefusal[] = [
   { name: 'package settings', change: { packages: { '.': { a: 1 } } }, field: 'packages' },
   { name: 'versioning default', change: { versioning: 'default' }, field: 'versioning' },
   { name: 'an unobserved release type', change: { 'release-type': 'java' }, field: 'release-type' },
-  {
-    name: 'bump-patch-for-minor-pre-major true',
-    change: { 'bump-patch-for-minor-pre-major': true },
-    field: 'bump-patch-for-minor-pre-major',
-  },
   { name: 'prerelease-type', change: { 'prerelease-type': 'beta' }, field: 'prerelease-type' },
   {
     name: 'a section key',
@@ -68,7 +64,7 @@ const refusals: readonly IRefusal[] = [
 ];
 
 describe('ReleaseConfigService', () => {
-  const service = new ReleaseConfigService(new ReleaseJsonService());
+  const service = new ReleaseConfigService(new ReleaseJsonService(), new YamlSourceService());
   let collector: DiagnosticCollector;
 
   /** The knock-go config with `change` merged over its parsed form. */
@@ -116,6 +112,15 @@ describe('ReleaseConfigService', () => {
     expect(
       config.changelogSections.filter((section) => section.hidden).map((section) => section.type),
     ).toEqual(['test', 'ci']);
+  });
+
+  it('accepts bump-patch-for-minor-pre-major true and writes it back', () => {
+    const text = changedKnockConfig({ 'bump-patch-for-minor-pre-major': true });
+    const config = service.read(text, file, collector);
+
+    expect(collector.list()).toEqual([]);
+    expect(config.bumpPatchForMinorPreMajor).toBe(true);
+    expect(service.write(config)).toBe(text);
   });
 
   it('reads the json extra-files object', () => {

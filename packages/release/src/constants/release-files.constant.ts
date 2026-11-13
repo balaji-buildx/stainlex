@@ -40,17 +40,35 @@ export const versionJsonPath = '$.version';
  * @remarks
  * `.yml` is not listed: `anthropic-sdk-go` names `.github/workflows/create-releases.yml` as a string
  * (`release-please-config.json:63-67@80df704`), which release-please also treats as YAML
- * (`strategies/base.ts:486-494@ea20bc26`). Its version sits in a marked block, so the marked-line
- * rewrite is the observed form; what the YAML half does to that file is UNCONFIRMED (its updater is
- * not pinned). `.yaml` is refused: the source treats it alike, and none is observed.
+ * (`strategies/base.ts:486-494@ea20bc26`). Its version sits in a marked block, and the YAML updater
+ * changes nothing in a file with no root `version` string (`updaters/generic-yaml.ts:63-79@ea20bc26`);
+ * a `.yml` with one is refused instead, as that updater would reformat it. `.yaml` is refused: the
+ * source treats it alike, and none is observed.
  */
 export const structuredExtraFileExtensions: readonly string[] = ['.json', '.yaml', '.toml', '.xml'];
 
-/** The marker on a line whose version is the package's (`x-release-please-version`, observed in `_version.py`). */
-export const lineVersionMarker = 'x-release-please-version';
+/**
+ * The first version number in a line or a value: `X.Y.Z` with an optional `-pre.release` and
+ * `+build` (`updaters/generic.ts:19-20@ea20bc26`, `updaters/generic-json.ts:21-22@ea20bc26`). Not
+ * global: only the first match is replaced, and a `v` before it stays.
+ */
+export const versionPattern = /\d+\.\d+\.\d+(?:-[\w.]+)?(?:\+[-\w.]+)?/;
 
-/** The line that opens a block whose versions are the package's (observed in `README.md`). */
-export const blockStartMarker = 'x-release-please-start-version';
+/** A marker on one line, and its scope (`updaters/generic.ts:23-24@ea20bc26`). */
+export const inlineMarkerPattern =
+  /x-release-please-(?<scope>major|minor|patch|version-date|version|date)/;
 
-/** The line that closes a block opened by {@link blockStartMarker}. */
+/** The line that opens a block, with its scope (`updaters/generic.ts:25-26@ea20bc26`). */
+export const blockStartPattern =
+  /x-release-please-start-(?<scope>major|minor|patch|version-date|version|date)/;
+
+/** The text of the line that closes a block (`updaters/generic.ts:27@ea20bc26`). */
 export const blockEndMarker = 'x-release-please-end';
+
+/**
+ * The one marker scope whose lines are rewritten: the others are not observed in any pinned SDK, and
+ * `date` and `version-date` need a clock. Lines in those scopes are left unchanged, which is
+ * UNCONFIRMED against a Stainless SDK that uses one (upstream also rewrites the version on a
+ * `version-date` line, `updaters/generic.ts:129-136@ea20bc26`).
+ */
+export const versionScope = 'version';
