@@ -102,6 +102,21 @@ export class PythonAnnotationService {
     return isChildrenFirst ? [...children, type] : [type, ...children];
   }
 
+  /**
+   * Lists the declared models a type names, through properties, list items, map values and union
+   * variants, without following into the models themselves.
+   *
+   * @param type - the type.
+   * @returns the model names, in walk order, possibly repeated.
+   */
+  listReferencedModelNames(type: TypeReference): string[] {
+    const ownName = type.kind === TypeReferenceKind.model ? [type.name] : [];
+    return [
+      ...ownName,
+      ...this.listChildTypes(type).flatMap((child) => this.listReferencedModelNames(child)),
+    ];
+  }
+
   /** The annotation of a type, without its nullability. */
   private toNonNullAnnotation(type: TypeReference, scope: IPythonTypeScope): IPythonAnnotation {
     switch (type.kind) {

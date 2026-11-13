@@ -31,7 +31,7 @@ import type { ITypesFileParts } from '../interfaces/i-types-file-parts.js';
  *   written when a request sends the model (`wireUse`): a model only requests use has the twin alone
  *   (`A types/metadata_param.py@40155da`, with no `metadata.py`).
  *
- * Refused (UNCONFIRMED, so `Unsupported/NotYetWritten`): an alias model, a model composing others
+ * Refused (UNCONFIRMED, so `Unsupported/NotYetWritten`): a recursive model, an alias model, a model composing others
  * through `allOf`, a model with a map of additional properties, and a model whose `x-stainless-naming`
  * overrides apply.
  */
@@ -94,6 +94,9 @@ export class ModelFileService {
   ): IPythonTypeModule {
     const scope: IPythonTypeScope = { side, modelsByName, subject: `model ${definition.name}` };
     this.assertWritable(definition, scope);
+    if (this.isRecursive(definition, modelsByName)) {
+      throw new UnwritableSdkModelException(pythonTarget, scope.subject, 'a recursive model');
+    }
     const isModelSide = side === PythonTypeSide.model;
     const modulePath = isModelSide
       ? this.parts.pythonLayoutService.toModelModulePath(definition)
@@ -159,6 +162,43 @@ export class ModelFileService {
         },
       ],
     };
+  }
+
+  /**
+   * Says whether a model reaches itself through the models it names: a model module imports each
+   * model it names at load time, so a cycle would be a circular or self import. How Stainless
+   * writes one (forward references, a shared module) is UNCONFIRMED, so it is refused.
+   */
+  private isRecursive(
+    definition: IModelDefinition,
+    modelsByName: ReadonlyMap<string, IModelDefinition>,
+  ): boolean {
+    const visitedNames = new Set<string>();
+    const pendingNames = this.listReferencedModelNames(definition);
+    for (let name = pendingNames.pop(); name !== undefined; name = pendingNames.pop()) {
+      if (name === definition.name) {
+        return true;
+      }
+      const referenced = modelsByName.get(name);
+      if (!visitedNames.has(name) && referenced !== undefined) {
+        visitedNames.add(name);
+        pendingNames.push(...this.listReferencedModelNames(referenced));
+      }
+    }
+    return false;
+  }
+
+  /** The declared models a model's own type names directly. */
+  private listReferencedModelNames(definition: IModelDefinition): string[] {
+    const types = [
+      ...definition.properties
+        .filter(({ excludedTargets }) => !excludedTargets.includes(pythonTarget))
+        .map((property) => property.type),
+      ...(definition.nonObjectType === null ? [] : [definition.nonObjectType]),
+    ];
+    return types.flatMap((type) =>
+      this.parts.pythonAnnotationService.listReferencedModelNames(type),
+    );
   }
 
   /** Refuses the model shapes no observed SDK shows. */

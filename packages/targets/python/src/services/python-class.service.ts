@@ -20,7 +20,8 @@ import type { PythonNamingService } from './python-naming.service.js';
  * @remarks
  * The field forms are the observed ones (`wiki/03-stainless-reference/python-output-observed-v1.md`,
  * topic 5):
- * - a model field is `name: T` when required and `name: Optional[T] = None` when not; a wire name
+ * - a model field is `name: T` when required and `name: Optional[T] = None` when not, or when it is
+ *   nullable (`A types/message.py:24,78@40155da`, a required nullable field); a wire name
  *   Python casing changes is kept as `FieldInfo(alias="wireName")`, with `default=None` when
  *   optional (`O types/vehicles_for_agency_list_response.py:51@b90fe1f`,
  *   `O types/agency_retrieve_response.py:27@b90fe1f`);
@@ -163,7 +164,11 @@ export class PythonClassService {
       : this.renderParamsField(name, alias, field, scope);
   }
 
-  /** A model field: `name: T`, or `name: Optional[T] = None`, aliased through `FieldInfo`. */
+  /**
+   * A model field: `name: T` when required and not nullable, else `name: Optional[T] = None`, a
+   * nullable field defaulting to `None` even when required (`A types/message.py:24,78@40155da`,
+   * `I types/ilgs/v1/segment.py:137@12b6674`); aliased through `FieldInfo`.
+   */
   private renderModelField(
     name: string,
     alias: string | null,
@@ -173,7 +178,7 @@ export class PythonClassService {
     const annotation = this.pythonAnnotationService.toAnnotation(field.type, scope);
     const aliasText = alias === null ? null : `alias=${JSON.stringify(alias)}`;
     const aliasImports = alias === null ? [] : [pythonImports.fieldInfo];
-    if (field.isRequired) {
+    if (field.isRequired && !field.type.isNullable) {
       const value = aliasText === null ? '' : ` = FieldInfo(${aliasText})`;
       return {
         text: `${name}: ${annotation.text}${value}`,

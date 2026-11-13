@@ -1,4 +1,9 @@
-import { type IModelDefinition, type ISdkModel, ModelWireUse } from '@stainlex/sdk-model';
+import {
+  type IModelDefinition,
+  type ISdkModel,
+  ModelWireUse,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
@@ -78,6 +83,55 @@ describe('ModelFileService and TypesIndexService (M5a task 409)', () => {
       '    display_name: Optional[str] = FieldInfo(alias="display.name", default=None)\n',
     );
     expect(content).toMatchSnapshot('serialisation types/item.py, aliased');
+  });
+
+  it('writes a required nullable field as Optional[T] = None (A types/message.py:78@40155da)', async () => {
+    const item = requireDefinition(serialisation, 'Item');
+    const [id] = item.properties;
+    if (id === undefined) {
+      throw new Error('Item has an id');
+    }
+    const nullable: IModelDefinition = {
+      ...item,
+      properties: [{ ...id, type: { ...id.type, isNullable: true } }],
+    };
+    const content = await formatTypeModule(
+      modelFileService.buildModelModule(
+        nullable,
+        new Map([['Item', nullable]]),
+        PythonTypeSide.model,
+      ),
+    );
+
+    expect(content).toContain('    id: Optional[str] = None\n');
+  });
+
+  it('refuses a model that names itself, or two that name each other, which would import circularly', () => {
+    const item = requireDefinition(serialisation, 'Item');
+    const [id] = item.properties;
+    if (id === undefined) {
+      throw new Error('Item has an id');
+    }
+    const toReference = (name: string): IModelDefinition['properties'][number] => ({
+      ...id,
+      wireName: 'next',
+      isRequired: false,
+      type: { kind: TypeReferenceKind.model, name, isNullable: false, isEmptyObject: false },
+    });
+    const node = { ...item, name: 'Node', properties: [toReference('Node')] };
+    const left = { ...item, name: 'Left', properties: [toReference('Right')] };
+    const right = { ...item, name: 'Right', properties: [toReference('Left')] };
+    const modelsByName = new Map([
+      ['Node', node],
+      ['Left', left],
+      ['Right', right],
+    ]);
+
+    for (const definition of [node, left]) {
+      expect(() =>
+        modelFileService.buildModelModule(definition, modelsByName, PythonTypeSide.model),
+      ).toThrow(/a recursive model/);
+    }
   });
 
   it('writes a params twin beside a model a request also sends (A types/text_block_param.py:14@40155da)', async () => {
