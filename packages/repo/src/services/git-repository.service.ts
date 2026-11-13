@@ -18,6 +18,7 @@ import type { IGitTrailer } from '../interfaces/i-git-trailer.js';
 import { GitCommandService } from './git-command.service.js';
 import { GitHistoryService } from './git-history.service.js';
 import { GitPatchService } from './git-patch.service.js';
+import { GitPathHistoryService } from './git-path-history.service.js';
 import { ScratchWorktreeService } from './scratch-worktree.service.js';
 
 /** Printed by `git push` on stderr, in the pinned locale, for a ref the remote refused or turned away. */
@@ -47,6 +48,9 @@ export class GitRepositoryService {
   /** Reads trailers, merge bases and first-parent history (F37's queue and conflict review). */
   readonly history: GitHistoryService;
 
+  /** Dates commits, lists the commits that changed given paths, and names blobs (F46 adopt). */
+  readonly pathHistory: GitPathHistoryService;
+
   /**
    * @param runner - runs each git command.
    * @param gitExecutable - the git to run: `git` from `PATH`, or an absolute path.
@@ -56,6 +60,7 @@ export class GitRepositoryService {
     this.scratchWorktrees = new ScratchWorktreeService(this.commands);
     this.patches = new GitPatchService(this.commands);
     this.history = new GitHistoryService(this.commands);
+    this.pathHistory = new GitPathHistoryService(this.commands);
   }
 
   /**

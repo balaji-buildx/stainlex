@@ -1,0 +1,125 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
+import type { IDatedCommit } from '../interfaces/i-dated-commit.js';
+import {
+  createRepository,
+  git,
+  gitExecutable,
+  RecordingProcessRunner,
+} from './git-fixture.spec-support.js';
+import { GitRepositoryService } from './git-repository.service.js';
+
+const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-git-path-history-'));
+
+/** The committer seconds of each commit the fixture writes after its root, oldest first. */
+const commitSeconds = [1_700_000_100, 1_700_000_200, 1_700_000_300] as const;
+
+/** Writes one file and commits it at a fixed committer and author time. */
+function commitAt(repositoryPath: string, path: string, content: string, seconds: number): string {
+  const date = `@${String(seconds)} +0000`;
+  writeFileSync(join(repositoryPath, path), content);
+  git(repositoryPath, ['add', '--all']);
+  git(repositoryPath, ['commit', '--quiet', '-m', path], {
+    GIT_COMMITTER_DATE: date,
+    GIT_AUTHOR_DATE: date,
+  });
+  return git(repositoryPath, ['rev-parse', 'HEAD']);
+}
+
+describe('GitPathHistoryService', () => {
+  const runner = new RecordingProcessRunner();
+  const { pathHistory } = new GitRepositoryService(runner, gitExecutable);
+  let repositoryPath: string;
+  let rootCommit: string;
+  const commits: string[] = [];
+
+  beforeAll(() => {
+    repositoryPath = createRepository(scratchDirectory, 'config', 'main', [
+      ['stainless.yml', 'organization: {}\n'],
+      ['openapi.yml', 'openapi: 3.1.0\n'],
+    ]);
+    rootCommit = git(repositoryPath, ['rev-parse', 'HEAD']);
+    const edits: ReadonlyArray<readonly [string, string]> = [
+      ['stainless.yml', 'organization: { name: a }\n'],
+      ['README.md', '# notes\n'],
+      ['openapi.yml', 'openapi: 3.1.1\n'],
+    ];
+    edits.forEach(([path, content], index) => {
+      commits.push(commitAt(repositoryPath, path, content, commitSeconds[index] ?? 0));
+    });
+  });
+
+  afterAll(() => {
+    rmSync(scratchDirectory, { recursive: true, force: true });
+  });
+
+  it('reads a commit with its first parent and committer seconds', async () => {
+    const [, second = ''] = commits;
+    const dated: IDatedCommit = await pathHistory.readDatedCommit(repositoryPath, second);
+
+    expect(dated).toEqual({
+      commit: second,
+      parent: commits[0],
+      committedAtSeconds: commitSeconds[1],
+    });
+    await expect(pathHistory.readDatedCommit(repositoryPath, rootCommit)).resolves.toMatchObject({
+      parent: null,
+    });
+  });
+
+  it('lists only the commits in the window that change the paths, newest first', async () => {
+    const [first = '', , third = ''] = commits;
+    const changing = await pathHistory.listCommitsChanging(
+      repositoryPath,
+      'main',
+      ['stainless.yml', 'openapi.yml'],
+      { afterSeconds: commitSeconds[0] - 1, untilSeconds: commitSeconds[2] },
+    );
+
+    expect(changing.map(({ commit }) => commit)).toEqual([third, first]);
+    const narrowed = await pathHistory.listCommitsChanging(
+      repositoryPath,
+      'main',
+      ['stainless.yml', 'openapi.yml'],
+      { afterSeconds: commitSeconds[0], untilSeconds: commitSeconds[1] },
+    );
+    expect(narrowed).toEqual([]);
+  });
+
+  it('reads blob ids equal to the id computed from the same bytes', async () => {
+    const blobId = await pathHistory.readBlobId(repositoryPath, 'main', 'openapi.yml');
+
+    expect(blobId).toBe(pathHistory.computeBlobId(new TextEncoder().encode('openapi: 3.1.1\n')));
+    expect(blobId).toBe(git(repositoryPath, ['rev-parse', 'main:openapi.yml']));
+    await expect(pathHistory.readBlobId(repositoryPath, 'main', 'missing.yml')).resolves.toBeNull();
+  });
+
+  it('refuses an unknown revision', async () => {
+    const failure = await pathHistory
+      .readDatedCommit(repositoryPath, '--all')
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(RevisionNotFoundException);
+  });
+
+  it('pins discovery and takes no optional locks on every log and tree read', () => {
+    // `findCommit`'s `rev-parse` is the shared lookup; every read after it is pinned and refuses a
+    // directory that is not itself a repository.
+    const reads = runner.requests.filter(
+      ({ cwd, args }) => cwd === repositoryPath && !args.includes('rev-parse'),
+    );
+
+    expect(reads.length).toBeGreaterThan(0);
+    for (const request of reads) {
+      expect(request.environment).toMatchObject({
+        GIT_CEILING_DIRECTORIES: scratchDirectory,
+        GIT_OPTIONAL_LOCKS: '0',
+      });
+    }
+  });
+});

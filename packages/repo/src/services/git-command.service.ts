@@ -1,4 +1,4 @@
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 
 import type { IChildProcessOutcome, IProcessRunner } from '@stainlex/writer-kit';
 
@@ -200,6 +200,17 @@ export class GitCommandService {
       const reason = detail === '' ? `it exited ${String(outcome.exitCode)}` : detail;
       throw new GitCommandFailedException(repositoryPath, gitArguments, reason);
     }
+  }
+
+  /**
+   * Stops git looking for a repository in the directories above `repositoryPath`, for a read that
+   * must refuse a plain directory inside another repository rather than read that repository.
+   *
+   * @param repositoryPath - the directory a command runs in.
+   * @returns the environment that pins discovery to that directory.
+   */
+  pinDiscovery(repositoryPath: string): Readonly<Record<string, string>> {
+    return { GIT_CEILING_DIRECTORIES: dirname(resolve(repositoryPath)) };
   }
 
   /**

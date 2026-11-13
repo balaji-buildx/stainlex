@@ -25,6 +25,8 @@ export type { IGeneratedCommitRequest } from './interfaces/i-generated-commit-re
 export type { IGitCommitMessage } from './interfaces/i-git-commit-message.js';
 export type { IGitTrailer } from './interfaces/i-git-trailer.js';
 export type { IWorkingTreeStatus } from './interfaces/i-working-tree-status.js';
+export type { ICommitWindow } from './interfaces/i-commit-window.js';
+export type { IDatedCommit } from './interfaces/i-dated-commit.js';
 export type { IIntegrationChainParts } from './interfaces/i-integration-chain-parts.js';
 export type { IIntegrationChainRequest } from './interfaces/i-integration-chain-request.js';
 export type { IProductionCloneRequest } from './interfaces/i-production-clone-request.js';
@@ -41,6 +43,7 @@ export { ConflictReviewService } from './services/conflict-review.service.js';
 export { CustomCodeInvariantService } from './services/custom-code-invariant.service.js';
 export { GitCommitReaderService } from './services/git-commit-reader.service.js';
 export { GitRepositoryService } from './services/git-repository.service.js';
+export { GitPathHistoryService } from './services/git-path-history.service.js';
 export { GeneratedBranchService } from './services/generated-branch.service.js';
 export { GeneratedCommitService } from './services/generated-commit.service.js';
 export { GitBranchService } from './services/git-branch.service.js';

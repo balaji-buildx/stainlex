@@ -1,5 +1,3 @@
-import { dirname, resolve } from 'node:path';
-
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
 import type { IGitTrailer } from '../interfaces/i-git-trailer.js';
@@ -260,7 +258,7 @@ export class GitHistoryService {
     const outcome = await this.commands.runGit(
       repositoryPath,
       gitArguments,
-      this.pinDiscovery(repositoryPath),
+      this.commands.pinDiscovery(repositoryPath),
     );
     this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
     return outcome.stdout
@@ -303,7 +301,7 @@ export class GitHistoryService {
     const outcome = await this.commands.runGit(
       repositoryPath,
       gitArguments,
-      this.pinDiscovery(repositoryPath),
+      this.commands.pinDiscovery(repositoryPath),
     );
     this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
     this.assertListComplete(repositoryPath, gitArguments, outcome.isOutputCut);
@@ -331,7 +329,7 @@ export class GitHistoryService {
    *   would otherwise look modified from end to end.
    */
   async readWorkingTreeStatus(repositoryPath: string): Promise<IWorkingTreeStatus> {
-    const pinned = this.pinDiscovery(repositoryPath);
+    const pinned = this.commands.pinDiscovery(repositoryPath);
     const bareArguments = ['rev-parse', '--is-bare-repository'];
     const bareOutcome = await this.commands.runGit(repositoryPath, bareArguments, pinned);
     this.commands.assertSucceeded(repositoryPath, bareArguments, bareOutcome);
@@ -392,16 +390,6 @@ export class GitHistoryService {
     }
     this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
     return false;
-  }
-
-  /**
-   * Stops git looking for a repository in the directories above `repositoryPath`.
-   *
-   * @param repositoryPath - the directory a command runs in.
-   * @returns the environment that pins discovery to that directory.
-   */
-  private pinDiscovery(repositoryPath: string): Readonly<Record<string, string>> {
-    return { GIT_CEILING_DIRECTORIES: dirname(resolve(repositoryPath)) };
   }
 
   /**
