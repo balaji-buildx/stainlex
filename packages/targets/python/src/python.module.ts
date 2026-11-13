@@ -1,6 +1,7 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
 
 import type { IPythonModule } from './interfaces/i-python-module.js';
+import type { IPythonWriterParts } from './interfaces/i-python-writer-parts.js';
 import type { ITypesFileParts } from './interfaces/i-types-file-parts.js';
 import { ClientConstructorService } from './services/client-constructor.service.js';
 import { ClientCopyService } from './services/client-copy.service.js';
@@ -12,6 +13,7 @@ import { PaginationFileService } from './services/pagination-file.service.js';
 import { PaginationSchemeService } from './services/pagination-scheme.service.js';
 import { PackageFileService } from './services/package-file.service.js';
 import { ParamsFileService } from './services/params-file.service.js';
+import { PyprojectFileService } from './services/pyproject-file.service.js';
 import { PythonAnnotationService } from './services/python-annotation.service.js';
 import { PythonClassService } from './services/python-class.service.js';
 import { PythonConformanceDriver } from './services/python.conformance-driver.js';
@@ -19,7 +21,9 @@ import { PythonLanguageProfile } from './services/python.language-profile.js';
 import { PythonLayoutService } from './services/python-layout.service.js';
 import { PythonNamingService } from './services/python-naming.service.js';
 import { PythonSkeletonScopeService } from './services/python-skeleton-scope.service.js';
+import { PythonVersionRangeService } from './services/python-version-range.service.js';
 import { PythonWriter } from './services/python.writer.js';
+import { RepositoryToolingFileService } from './services/repository-tooling-file.service.js';
 import { ResourceFileService } from './services/resource-file.service.js';
 import { ResourceMethodPartsService } from './services/resource-method-parts.service.js';
 import { ResourceMethodService } from './services/resource-method.service.js';
@@ -77,6 +81,7 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
       }),
       clientFileService: createClientFileService(typesFileParts, clientEnvironmentService),
       packageFileService: new PackageFileService(pythonLayoutService, clientEnvironmentService),
+      ...createPyprojectFileParts(pythonLayoutService),
       resourceFileService: new ResourceFileService({
         pythonNamingService,
         pythonLayoutService,
@@ -140,4 +145,21 @@ function createClientFileService(
     clientEnvironmentService,
     clientWrapperService: new ClientWrapperService(parts.pythonNamingService),
   });
+}
+
+/**
+ * Wires the writers of `pyproject.toml` and the tooling files beside it: both read the Python version
+ * range through one range service.
+ *
+ * @param pythonLayoutService - names the package.
+ * @returns the two writers.
+ */
+function createPyprojectFileParts(
+  pythonLayoutService: PythonLayoutService,
+): Pick<IPythonWriterParts, 'pyprojectFileService' | 'repositoryToolingFileService'> {
+  const pythonVersionRangeService = new PythonVersionRangeService();
+  return {
+    pyprojectFileService: new PyprojectFileService(pythonLayoutService, pythonVersionRangeService),
+    repositoryToolingFileService: new RepositoryToolingFileService(pythonVersionRangeService),
+  };
 }

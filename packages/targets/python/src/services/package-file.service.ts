@@ -1,7 +1,6 @@
 import type { IPythonHttpLimitsModel, ISdkModel } from '@stainlex/sdk-model';
 import { initialSdkVersion, type IOutputFile } from '@stainlex/writer-kit';
 
-import { defaultRequiresPython } from '../constants/python-target.constant.js';
 import type { ClientEnvironmentService } from './client-environment.service.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 
@@ -84,18 +83,12 @@ function reexport(name: string): string {
 }
 
 /**
- * Writes the Python skeleton's package files: `pyproject.toml` and the package's `__init__.py`,
- * `_version.py` and `_constants.py` (`types/__init__.py` is `TypesIndexService`'s and
- * `resources/__init__.py` `ResourceFileService`'s).
+ * Writes the Python skeleton's package modules: the package's `__init__.py`, `_version.py` and
+ * `_constants.py` (`types/__init__.py` is `TypesIndexService`'s, `resources/__init__.py`
+ * `ResourceFileService`'s, and `pyproject.toml` `PyprojectFileService`'s).
  *
  * @remarks
  * Every shape is the observed one (`wiki/03-stainless-reference/python-output-observed-v1.md`):
- * - `pyproject.toml` (topic 2): Hatchling 1.26.3 with the wheel holding `src/<package_name>`, the
- *   httpx and pydantic ranges I and O declare, the typing-extensions, anyio and sniffio ranges O
- *   and distro ranges O declares (`O pyproject.toml:11-18@b90fe1f`), which the runtime imports, the
- *   `aiohttp` extra that `DefaultAioHttpClient` names (`I pyproject.toml:43-44@12b6674`,
- *   `O pyproject.toml:43-44@b90fe1f`), and `requires-python` from `options.python_version_range`,
- *   else `>= 3.9`.
  * - `_version.py` (topic 1): the title and the version, the first version of a new SDK (F38).
  * - `_constants.py` (topic 4): the default timeout with the stock 5 s connect timeout, the retry
  *   count and delays, all from the SDK model, and the stock connection limits.
@@ -124,42 +117,6 @@ export class PackageFileService {
       { path: `${packageRoot}/_version.py`, content: this.renderVersion(model) },
       { path: `${packageRoot}/_constants.py`, content: this.renderConstants(model) },
     ];
-  }
-
-  /**
-   * Builds `pyproject.toml`.
-   *
-   * @param model - the SDK model.
-   * @returns the file. It carries no generated-file header: it is not Python source.
-   */
-  buildPyproject(model: ISdkModel): IOutputFile {
-    const packageName = this.pythonLayoutService.requirePackageName(model);
-    const target = model.pythonTarget;
-    const lines = [
-      '[project]',
-      `name = ${JSON.stringify(target?.projectName ?? packageName)}`,
-      `version = ${JSON.stringify(initialSdkVersion)}`,
-      'dependencies = [',
-      '    "httpx>=0.23.0, <1",',
-      '    "pydantic>=1.9.0, <3",',
-      '    "typing-extensions>=4.14, <5",',
-      '    "anyio>=3.5.0, <5",',
-      '    "distro>=1.7.0, <2",',
-      '    "sniffio",',
-      ']',
-      `requires-python = ${JSON.stringify(target?.pythonVersionRange ?? defaultRequiresPython)}`,
-      '',
-      '[project.optional-dependencies]',
-      'aiohttp = ["aiohttp", "httpx_aiohttp>=0.1.9"]',
-      '',
-      '[build-system]',
-      'requires = ["hatchling==1.26.3"]',
-      'build-backend = "hatchling.build"',
-      '',
-      '[tool.hatch.build.targets.wheel]',
-      `packages = [${JSON.stringify(`src/${packageName}`)}]`,
-    ];
-    return { path: 'pyproject.toml', content: `${lines.join('\n')}\n` };
   }
 
   /**

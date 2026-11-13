@@ -26,7 +26,8 @@ const pythonSourceSuffix = '.py';
  * model `PythonSkeletonScopeService` admits, shaped like a Stainless Python SDK (F22).
  *
  * @remarks
- * - The output is `pyproject.toml` and `src/<package_name>/`: the generated modules, the bannered
+ * - The output is `pyproject.toml`, the tooling files beside it (`.python-version`, `Brewfile` and, in
+ *   the Rye form, `noxfile.py`) and `src/<package_name>/`: the generated modules, the bannered
  *   templates and the bannerless runtime core (see the services' remarks for each file's evidence).
  *   The runtime core includes `_response.py` and `_streaming.py`, whose slots are filled from the
  *   SDK model, and `_decoders/jsonl.py` when a JSON Lines method is written.
@@ -132,7 +133,11 @@ export class PythonWriter implements ITargetWriter {
           ? this.formatter.format(file)
           : Promise.resolve(file),
       ),
-    ).then((files) => [...files, this.parts.packageFileService.buildPyproject(model)]);
+    ).then((files) => [
+      ...files,
+      this.parts.pyprojectFileService.buildPyproject(model),
+      ...this.parts.repositoryToolingFileService.buildToolingFiles(model),
+    ]);
   }
 
   /**

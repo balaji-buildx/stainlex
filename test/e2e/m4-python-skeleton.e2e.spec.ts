@@ -188,8 +188,11 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
     );
     const paths = listFiles(sdkRoot);
     expect(paths.filter((path) => !path.startsWith('src/'))).toEqual([
+      '.python-version',
       '.stats.yml',
+      'Brewfile',
       'LICENSE',
+      'noxfile.py',
       'pyproject.toml',
     ]);
     const typeScriptText = /TypeScript|npm install|yarn|import .* from '/;

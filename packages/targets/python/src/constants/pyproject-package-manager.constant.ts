@@ -1,0 +1,148 @@
+import { packageNameToken } from './pyproject-tool-sections.constant.js';
+
+/**
+ * The dev dependencies both forms list before Rye's `nox`: the type checkers at their pins, the test
+ * stack and the time and ruff helpers (`I pyproject.toml:50-56@12b6674`, `A pyproject.toml:71-77@40155da`).
+ */
+export const devDependencyHead: readonly string[] = [
+  'pyright==1.1.399',
+  'mypy==1.17',
+  'respx',
+  'pytest',
+  'pytest-asyncio',
+  'ruff',
+  'time-machine',
+];
+
+/** The dev dependencies both forms list after Rye's `nox` (`I pyproject.toml:58-61@12b6674`, `A pyproject.toml:78-82@40155da`, less A's `boto3-stubs`). */
+export const devDependencyTail: readonly string[] = [
+  'dirty-equals>=0.6.0',
+  'importlib-metadata>=6.7.0',
+  'rich>=13.7.1',
+  'pytest-xdist>=3.6.1',
+];
+
+/**
+ * The Rye form: a managed project, its dev dependencies (with `nox`, which the Pydantic v1 session
+ * needs) and the `rye run` scripts that chain format, lint and the type checkers
+ * (`I pyproject.toml:46-91@12b6674`, the same in O). Rye pins nothing here: its lock files hold the pins,
+ * and stainlex writes none.
+ */
+export const ryeFormLines: readonly string[] = [
+  '[tool.rye]',
+  'managed = true',
+  'dev-dependencies = [',
+  ...[...devDependencyHead, 'nox', ...devDependencyTail].map((pin) => `    "${pin}",`),
+  ']',
+  '',
+  '[tool.rye.scripts]',
+  'format = { chain = [',
+  '  "format:ruff",',
+  '  "format:docs",',
+  '  "fix:ruff",',
+  '  "format:ruff",',
+  ']}',
+  '"format:docs" = "python scripts/utils/ruffen-docs.py README.md api.md"',
+  '"format:ruff" = "ruff format"',
+  '',
+  '"lint" = { chain = [',
+  '  "check:ruff",',
+  '  "typecheck",',
+  '  "check:importable",',
+  ']}',
+  '"check:ruff" = "ruff check ."',
+  '"fix:ruff" = "ruff check --fix ."',
+  '',
+  `"check:importable" = "python -c 'import ${packageNameToken}'"`,
+  '',
+  'typecheck = { chain = [',
+  '  "typecheck:pyright",',
+  '  "typecheck:mypy"',
+  ']}',
+  '"typecheck:pyright" = "pyright"',
+  `"typecheck:verify-types" = "pyright --verifytypes ${packageNameToken} --ignoreexternal"`,
+  '"typecheck:mypy" = "mypy ."',
+];
+
+/**
+ * The uv form: a managed project that needs uv 0.9, resolves from public PyPI, declares that the two
+ * Pydantic major versions never install together, and keeps its dev dependencies and the two Pydantic
+ * runs in dependency groups (`A pyproject.toml:52-93@40155da`). A's `mcp` conflict, and the dev tools
+ * only A's own tests use, are left out: they belong to A's custom code.
+ */
+export const uvFormLines: readonly string[] = [
+  '[tool.uv]',
+  'managed = true',
+  'required-version = ">=0.9"',
+  'index = [{ url = "https://pypi.org/simple", default = true }]',
+  'conflicts = [',
+  '    [',
+  '      { group = "pydantic-v1" },',
+  '      { group = "pydantic-v2" },',
+  '    ],',
+  ']',
+  '',
+  '[dependency-groups]',
+  'dev = [',
+  ...[...devDependencyHead, ...devDependencyTail].map((pin) => `    "${pin}",`),
+  ']',
+  'pydantic-v1 = [',
+  '    "pydantic>=1.9.0,<2",',
+  ']',
+  'pydantic-v2 = [',
+  `    "pydantic~=2.0 ; python_full_version < '3.14'",`,
+  `    "pydantic~=2.12 ; python_full_version >= '3.14'",`,
+  ']',
+];
+
+/**
+ * The build tables: Hatchling at the observed pin, the wheel holding the package, and the sdist holding
+ * everything but the hidden files (`I pyproject.toml:93-118@12b6674`, the same in A and O). The
+ * readme hook (`hatch-fancy-pypi-readme`) is the README task's (M5 task 423), not written here.
+ */
+export const hatchBuildSystemLines: readonly string[] = [
+  '[build-system]',
+  'requires = ["hatchling==1.26.3"]',
+  'build-backend = "hatchling.build"',
+  '',
+  '[tool.hatch.build]',
+  'include = [',
+  '  "src/*"',
+  ']',
+  '',
+  '[tool.hatch.build.targets.wheel]',
+  `packages = ["src/${packageNameToken}"]`,
+  '',
+  '[tool.hatch.build.targets.sdist]',
+  'include = [',
+  '  "/*.toml",',
+  '  "/*.json",',
+  '  "/*.lock",',
+  '  "/*.md",',
+  '  "/mypy.ini",',
+  '  "/noxfile.py",',
+  '  "bin/*",',
+  '  "examples/*",',
+  '  "src/*",',
+  '  "tests/*",',
+  ']',
+];
+
+/**
+ * The classifiers before the supported Python versions (`I pyproject.toml:21-23@12b6674`, the same in
+ * A and O).
+ */
+export const classifiersBeforeVersions: readonly string[] = [
+  'Typing :: Typed',
+  'Intended Audience :: Developers',
+];
+
+/** The classifiers after them, the licence's excepted (`I pyproject.toml:30-35@12b6674`; the licence is `:36`). */
+export const classifiersAfterVersions: readonly string[] = [
+  'Operating System :: OS Independent',
+  'Operating System :: POSIX',
+  'Operating System :: MacOS',
+  'Operating System :: POSIX :: Linux',
+  'Operating System :: Microsoft :: Windows',
+  'Topic :: Software Development :: Libraries :: Python Modules',
+];

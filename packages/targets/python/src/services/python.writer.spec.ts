@@ -20,7 +20,7 @@ const generatorVersion = '0.0.0-spec';
  * SHA-256 of the skeleton fixture's whole output (each path, a NUL, its content, a NUL, in path
  * order). A change to it is a change to the generated SDK: review the output, then re-pin.
  */
-const pinnedOutputSha256 = '80d3ea43a5d3ea7676017611c11f21257e4ef0012ee349309604a781c3bcdbca';
+const pinnedOutputSha256 = '63334f7b37cbacaa9ca4f2b1701e2967c714d214983ed04c11c6476809fc0017';
 
 /** Hashes a file list as `pinnedOutputSha256` describes. */
 function hashOutput(files: readonly IOutputFile[]): string {
@@ -67,6 +67,9 @@ describe('PythonWriter', () => {
 
   it('writes the pyproject, the generated modules and the runtime core', () => {
     expect(files.map(({ path }) => path).sort()).toEqual([
+      '.python-version',
+      'Brewfile',
+      'noxfile.py',
       'pyproject.toml',
       'src/acme/__init__.py',
       'src/acme/_base_client.py',
@@ -184,6 +187,13 @@ describe('PythonWriter', () => {
     expect(pyproject).toContain(
       '[project.optional-dependencies]\naiohttp = ["aiohttp", "httpx_aiohttp>=0.1.9"]\n',
     );
+  });
+
+  it('writes the tooling files, and no lock file', () => {
+    expect(requireFile(files, 'Brewfile')).toBe('brew "rye"\n\n');
+    expect(requireFile(files, '.python-version')).toBe('3.9.18\n');
+    expect(requireFile(files, 'noxfile.py')).toContain('name="test-pydantic-v1"');
+    expect(files.filter(({ path }) => path.endsWith('.lock'))).toEqual([]);
   });
 
   it('is deterministic and snapshot-stable: two runs give the pinned bytes, LF only', async () => {

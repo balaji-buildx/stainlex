@@ -3,8 +3,10 @@ import type { ModelFileService } from '../services/model-file.service.js';
 import type { PackageFileService } from '../services/package-file.service.js';
 import type { PaginationFileService } from '../services/pagination-file.service.js';
 import type { ParamsFileService } from '../services/params-file.service.js';
+import type { PyprojectFileService } from '../services/pyproject-file.service.js';
 import type { PythonLayoutService } from '../services/python-layout.service.js';
 import type { PythonSkeletonScopeService } from '../services/python-skeleton-scope.service.js';
+import type { RepositoryToolingFileService } from '../services/repository-tooling-file.service.js';
 import type { ResourceFileService } from '../services/resource-file.service.js';
 import type { RuntimeFilesService } from '../services/runtime-files.service.js';
 import type { RuntimeTemplateService } from '../services/runtime-template.service.js';
@@ -20,8 +22,12 @@ export interface IPythonWriterParts {
   pythonSkeletonScopeService: PythonSkeletonScopeService;
   /** Writes `_client.py`. */
   clientFileService: ClientFileService;
-  /** Writes `pyproject.toml` and the package's `__init__`, version and constants modules. */
+  /** Writes the package's `__init__`, version and constants modules. */
   packageFileService: PackageFileService;
+  /** Writes `pyproject.toml`. */
+  pyprojectFileService: PyprojectFileService;
+  /** Writes `.python-version`, `Brewfile` and `noxfile.py`. */
+  repositoryToolingFileService: RepositoryToolingFileService;
   /** Writes the resource modules. */
   resourceFileService: ResourceFileService;
   /** Writes the declared models and their params twins under `types/`. */

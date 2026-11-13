@@ -69,7 +69,8 @@ export function installPython(root: string, pydanticMajor: 1 | 2): string {
 }
 
 /**
- * Runs the runtime's pytest files against the written SDK's package.
+ * Runs the runtime's pytest files against the written SDK's package. The SDK's own `addopts`
+ * (`-n auto`, which needs pytest-xdist) are cleared: the offline venv does not install xdist.
  *
  * @param python - the venv's Python.
  * @param sdkDirectory - the written SDK.
@@ -85,6 +86,8 @@ export function runPytest(python: string, sdkDirectory: string): string {
       '-v',
       '-p',
       'no:cacheprovider',
+      '-o',
+      'addopts=',
       '-o',
       'asyncio_mode=auto',
       '-o',
