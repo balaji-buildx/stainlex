@@ -14,6 +14,7 @@ import { ScenarioLoaderService } from './services/scenario-loader.service.js';
 import { ScenarioRunService } from './services/scenario-run.service.js';
 import { ScriptedResponseWriterService } from './services/scripted-response-writer.service.js';
 import { ScriptedWebSocketService } from './services/scripted-web-socket.service.js';
+import { TargetEntryConsistencyService } from './services/target-entry-consistency.service.js';
 import { ValueMatcherService } from './services/value-matcher.service.js';
 
 /**
@@ -57,6 +58,7 @@ export function createConformanceModule(
       yamlSourceService,
       ajv,
       new ScenarioConsistencyService(),
+      new TargetEntryConsistencyService(),
     ),
     scenarioRunService: new ScenarioRunService(
       scriptedServer,

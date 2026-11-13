@@ -2,7 +2,6 @@ import { isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
 
 import { CallMode } from '../enums/call-mode.enum.js';
 import { ScriptedAction } from '../enums/scripted-action.enum.js';
-import { TargetExceptionKind } from '../enums/target-exception-kind.enum.js';
 import {
   resolveNodePosition,
   toNodePointer,
@@ -10,15 +9,12 @@ import {
 import { matcherPatternFlags } from '../constants/scenario-patterns.constant.js';
 import { partMatcherFields } from '../constants/part-matcher-fields.constant.js';
 import { ScenarioInvalidException } from '../exceptions/scenario-invalid.exception.js';
-import type { IDivergence } from '../interfaces/i-divergence.js';
 import type { IMatcherSite } from '../interfaces/i-matcher-site.js';
-import type { IScenario } from '../interfaces/i-scenario.js';
 import type { IScenarioCall } from '../interfaces/i-scenario-call.js';
 import type { IScenarioExpectation } from '../interfaces/i-scenario-expectation.js';
 import type { IScenarioOutcome } from '../interfaces/i-scenario-outcome.js';
 import type { IScenarioSource } from '../interfaces/i-scenario-source.js';
 import type { IScriptedRoute } from '../interfaces/i-scripted-route.js';
-import type { ITargetException } from '../interfaces/i-target-exception.js';
 
 /** The matcher maps of an expected request. */
 const requestMatcherParts = ['headers', 'query'] as const;
@@ -41,9 +37,9 @@ const gapEnds = ['from', 'to'] as const;
  * - every `$file` is a top-level `args` value, and no two share a `name`, case aside
  *   ({@link ScenarioConsistencyService.assertFileArguments});
  * - every `binary.hangAfterBytes` is below its `size`
- *   ({@link ScenarioConsistencyService.assertBinaryResponses});
- * - every divergence and target exception can be selected
- *   ({@link ScenarioConsistencyService.assertTargetEntriesSelectable}).
+ *   ({@link ScenarioConsistencyService.assertBinaryResponses}).
+ *
+ * The divergence and target exception checks are `TargetEntryConsistencyService`'s (M5 task 402).
  *
  * A matcher inside a run of a concurrent call is not listed, as before.
  */
@@ -339,80 +335,6 @@ export class ScenarioConsistencyService {
       const reason = `${toNodePointer(segments)} ${requestIndex} is not below the ${requestCount} expected requests`;
       this.refuse(source, segments, reason);
     }
-  }
-
-  /**
-   * Refuses a divergence or target exception that can never be selected, because an earlier entry
-   * always wins (M5 task 401 review, P1): a divergence sharing an edition with an earlier one for its
-   * target; an exception an earlier one for its target always shadows, because the earlier holds
-   * for every build variant or for the same one (a variant-less exception after a variant-specific
-   * one still holds for every other variant, so it loads, M5 task 402); a divergence for a target a
-   * variant-less `notApplicable` exception never runs. A `notWritten` exception, or one for a single build variant, beside a
-   * divergence stays allowed: the divergence applies once the fixture builds.
-   *
-   * @param source - the parsed scenario file, to locate a refusal.
-   * @param scenario - the scenario, already valid against the schema.
-   * @throws ScenarioInvalidException at the first entry that can never be selected.
-   */
-  assertTargetEntriesSelectable(source: IScenarioSource, scenario: IScenario): void {
-    const { divergences, targetExceptions } = scenario;
-    divergences.forEach((divergence, index) => {
-      const earlierIndex = divergences
-        .slice(0, index)
-        .findIndex((earlier) => this.isSharingEdition(earlier, divergence));
-      if (earlierIndex !== -1) {
-        const segments = ['divergences', String(index), 'editions'];
-        const reason = `${toNodePointer(segments)} shares an edition with /divergences/${earlierIndex}/editions for '${divergence.target}', so it can never be selected`;
-        this.refuse(source, segments, reason);
-      }
-    });
-    targetExceptions.forEach((exception, index) => {
-      const earlierIndex = targetExceptions
-        .slice(0, index)
-        .findIndex((earlier) => this.isShadowing(earlier, exception));
-      if (earlierIndex !== -1) {
-        const segments = ['targetExceptions', String(index)];
-        const reason = `${toNodePointer(segments)} holds for '${exception.target}' under a build variant /targetExceptions/${earlierIndex} holds for, so it can never apply`;
-        this.refuse(source, segments, reason);
-      }
-    });
-    this.assertDivergencesRunnable(source, scenario);
-  }
-
-  /** Refuses a divergence for a target that a variant-less `notApplicable` exception never runs. */
-  private assertDivergencesRunnable(source: IScenarioSource, scenario: IScenario): void {
-    scenario.divergences.forEach((divergence, index) => {
-      const exceptionIndex = scenario.targetExceptions.findIndex(
-        ({ target, kind, buildVariant }) =>
-          target === divergence.target &&
-          kind === TargetExceptionKind.notApplicable &&
-          buildVariant === undefined,
-      );
-      if (exceptionIndex !== -1) {
-        const segments = ['divergences', String(index)];
-        const reason = `${toNodePointer(segments)} is for '${divergence.target}', which /targetExceptions/${exceptionIndex} never runs, so it can never be selected`;
-        this.refuse(source, segments, reason);
-      }
-    });
-  }
-
-  /** Whether two divergences name one target and share an edition. */
-  private isSharingEdition(first: IDivergence, second: IDivergence): boolean {
-    return (
-      first.target === second.target &&
-      first.editions.some((edition) => second.editions.includes(edition))
-    );
-  }
-
-  /**
-   * Whether an earlier exception always wins over a later one: they name one target, and the earlier
-   * holds for every build variant or for the later one's.
-   */
-  private isShadowing(earlier: ITargetException, later: ITargetException): boolean {
-    return (
-      earlier.target === later.target &&
-      (earlier.buildVariant === undefined || earlier.buildVariant === later.buildVariant)
-    );
   }
 
   /** Throws at the node `segments` names, or its nearest present ancestor. */

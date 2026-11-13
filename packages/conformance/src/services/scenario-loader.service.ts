@@ -29,6 +29,7 @@ import type { IScenarioSource } from '../interfaces/i-scenario-source.js';
 import type { IScriptedRoute } from '../interfaces/i-scripted-route.js';
 import { scenarioSchema } from '../schemas/scenario.schema.js';
 import type { ScenarioConsistencyService } from './scenario-consistency.service.js';
+import type { TargetEntryConsistencyService } from './target-entry-consistency.service.js';
 
 const scenarioExtension = '.yml';
 /** Each contract row by its folder name, which is its value. */
@@ -66,11 +67,13 @@ export class ScenarioLoaderService {
    * @param yamlSourceService - parses each file with the position of every node.
    * @param ajv - the package's Ajv instance; the schema is compiled once, here.
    * @param scenarioConsistencyService - the checks that span more than one node.
+   * @param targetEntryConsistencyService - the checks on the divergences and target exceptions.
    */
   constructor(
     private readonly yamlSourceService: YamlSourceService,
     ajv: Ajv,
     private readonly scenarioConsistencyService: ScenarioConsistencyService,
+    private readonly targetEntryConsistencyService: TargetEntryConsistencyService,
   ) {
     this.validateScenario = ajv.compile<IScenario>(scenarioSchema);
   }
@@ -245,8 +248,11 @@ export class ScenarioLoaderService {
     const { calls } = scenario;
     this.scenarioConsistencyService.assertFileArguments(source, calls);
     this.assertRoutes(source, scenario.routes, ['routes']);
-    this.scenarioConsistencyService.assertTargetEntriesSelectable(source, scenario);
-    this.assertBuildVariantsBuilt(source, scenario, buildVariantsByTarget);
+    this.targetEntryConsistencyService.assertTargetEntriesSelectable(
+      source,
+      scenario,
+      buildVariantsByTarget,
+    );
     this.scenarioConsistencyService.assertExpectation(source, calls, scenario.expect, ['expect']);
     this.assertLogsCaptured(source, scenario, scenario.expect, ['expect']);
     scenario.divergences.forEach((divergence, divergenceIndex) => {
@@ -370,29 +376,6 @@ export class ScenarioLoaderService {
       }
       pathById.set(id, path);
     }
-  }
-
-  /**
-   * Refuses a `targetExceptions` entry whose `buildVariant` its target's conformance driver never
-   * builds, so it could never apply (P1, M5 task 402). A target with no driver is not checked.
-   */
-  private assertBuildVariantsBuilt(
-    source: IScenarioSource,
-    scenario: IScenario,
-    buildVariantsByTarget: ReadonlyMap<string, readonly string[]>,
-  ): void {
-    scenario.targetExceptions.forEach(({ target, buildVariant }, index) => {
-      const builtVariants = buildVariantsByTarget.get(target);
-      if (buildVariant === undefined || builtVariants?.includes(buildVariant) !== false) {
-        return;
-      }
-      const segments = ['targetExceptions', String(index), 'buildVariant'];
-      this.refuse(
-        source,
-        segments,
-        `${toNodePointer(segments)} '${buildVariant}' is not a build variant of the ${target} conformance driver (${builtVariants.join(', ')})`,
-      );
-    });
   }
 
   /** Throws at the node `segments` names, or its nearest present ancestor. */

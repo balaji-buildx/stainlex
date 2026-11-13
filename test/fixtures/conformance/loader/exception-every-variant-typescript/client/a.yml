@@ -1,0 +1,10 @@
+fixture: basic
+description: A typescript exception for its one build variant, then a variant-less one that never applies.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect: { requests: [], outcomes: [{ result: null }] }
+divergences: []
+targetExceptions:
+  - { target: typescript, kind: notWritten, owner: F20, reason: not yet, buildVariant: default }
+  - { target: typescript, kind: notApplicable, owner: F21, reason: browser-only }

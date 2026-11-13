@@ -483,11 +483,19 @@ describe('ScenarioLoaderService unselectable target entries (M5 task 401, fix ro
     ],
     [
       'exception-shared-variant',
-      "/targetExceptions/1 holds for 'go' under a build variant /targetExceptions/0 holds for, so it can never apply",
+      "/targetExceptions/1 holds for 'go' only under build variants an earlier exception already holds for (/targetExceptions/0), so it can never apply",
     ],
     [
       'exception-variantless-overlap',
-      "/targetExceptions/1 holds for 'go' under a build variant /targetExceptions/0 holds for, so it can never apply",
+      "/targetExceptions/1 holds for 'go' only under build variants an earlier exception already holds for (/targetExceptions/0), so it can never apply",
+    ],
+    [
+      'exception-every-variant-typescript',
+      "/targetExceptions/1 holds for 'typescript' only under build variants an earlier exception already holds for (/targetExceptions/0), so it can never apply",
+    ],
+    [
+      'exception-every-variant-go',
+      "/targetExceptions/2 holds for 'go' only under build variants an earlier exception already holds for (/targetExceptions/0, /targetExceptions/1), so it can never apply",
     ],
     [
       'divergence-not-applicable',
@@ -516,6 +524,12 @@ describe('ScenarioLoaderService unselectable target entries (M5 task 401, fix ro
     expect(error.message).toBe(
       `${loaderPath}/exception-unbuilt-variant/client/a.yml:9:65: /targetExceptions/0/buildVariant 'v3' is not a build variant of the go conformance driver (v1, v2)`,
     );
+  });
+
+  it('a go divergence beside a notApplicable exception for v1 only loads: it applies under v2 (M5 task 402)', async () => {
+    const [loaded] = await loadCase('divergence-variant-not-applicable');
+
+    expect(loaded?.scenario.divergences).toHaveLength(1);
   });
 
   it('a go v1 notWritten exception beside a go divergence still loads', async () => {
