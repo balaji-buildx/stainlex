@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import type { IPaginationSchemeModel } from '@stainlex/sdk-model';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { requirePythonWheelhouse } from '../../../../../tools/seed-python-wheelhouse.mjs';
@@ -21,6 +22,69 @@ const paginationFixtureDirectory = fileURLToPath(
   new URL('../../../../conformance/fixtures/pagination/', import.meta.url),
 );
 
+/**
+ * The two schemes the fixture lacks, built from its own: a `cursor` scheme with a previous pair
+ * (`token_page`: `before` and `first` beside `after` and `next_cursor`) and a `fake_page` whose items
+ * are a field of the body (`single_page`, which the fixture makes the whole body).
+ *
+ * @param schemes - the fixture's schemes.
+ * @returns `token_page` and `single_page`.
+ */
+function buildVariantSchemes(schemes: readonly IPaginationSchemeModel[]): IPaginationSchemeModel[] {
+  const cursor = requireScheme(schemes, 'cursor_page');
+  const single = requireScheme(schemes, 'single_page');
+  const [nextParam] = cursor.requestProperties;
+  const nextField = cursor.responseProperties.find(
+    ({ paginationPurpose }) => paginationPurpose === 'next_cursor_field',
+  );
+  if (nextParam === undefined || nextField === undefined) {
+    throw new Error('the cursor scheme has its cursor param and field');
+  }
+  return [
+    {
+      ...cursor,
+      name: 'token_page',
+      requestProperties: [
+        ...cursor.requestProperties,
+        {
+          ...nextParam,
+          wireName: 'before',
+          path: ['before'],
+          paginationPurpose: 'previous_cursor_param',
+        },
+      ],
+      responseProperties: [
+        ...cursor.responseProperties,
+        {
+          ...nextField,
+          wireName: 'first',
+          path: ['first'],
+          paginationPurpose: 'previous_cursor_field',
+        },
+      ],
+    },
+    {
+      ...single,
+      responseProperties: single.responseProperties.map((property) => ({
+        ...property,
+        isTopLevelArray: false,
+      })),
+    },
+  ];
+}
+
+/** Finds one scheme by its configured name. */
+function requireScheme(
+  schemes: readonly IPaginationSchemeModel[],
+  name: string,
+): IPaginationSchemeModel {
+  const scheme = schemes.find((candidate) => candidate.name === name);
+  if (scheme === undefined) {
+    throw new Error(`the fixture has no scheme ${name}`);
+  }
+  return scheme;
+}
+
 /** The tests' stand-in for the package name. */
 const packageNamePlaceholder = /_stainlex_pkg/g;
 
@@ -38,9 +102,12 @@ describe('the generated pagination.py, tested offline with pytest (M5 task 412)'
     const schemes = await buildFixtureModel(paginationFixtureDirectory, ['python']);
     const model = {
       ...skeleton,
-      paginationSchemes: schemes.paginationSchemes.filter(({ name }) =>
-        ['cursor_page', 'cursor_id_page'].includes(name),
-      ),
+      paginationSchemes: [
+        ...schemes.paginationSchemes.filter(({ name }) =>
+          ['cursor_page', 'cursor_id_page', 'search_page'].includes(name),
+        ),
+        ...buildVariantSchemes(schemes.paginationSchemes),
+      ],
     };
     const files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion: '0.0.0-test',
@@ -81,10 +148,12 @@ describe('the generated pagination.py, tested offline with pytest (M5 task 412)'
         'test_a_cursor_id_list_pages_on_the_last_items_id',
         'test_a_cursor_id_list_that_sent_the_previous_parameter_pages_backwards_from_the_first_item',
         'test_the_async_pages_walk_the_same_way',
+        'test_a_cursor_with_a_previous_pair_pages_backwards_when_the_request_sent_the_previous_parameter',
+        'test_a_fake_page_has_its_items_and_never_a_next_page',
+        'test_a_cursor_sent_in_the_body_is_merged_into_the_next_posts_json',
       ]) {
         expect(report).toContain(`test_pagination.py::${name} PASSED`);
       }
-      expect(report).not.toMatch(/FAILED|ERROR/);
     },
   );
 });

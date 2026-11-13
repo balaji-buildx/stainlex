@@ -4,7 +4,7 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
-import type { IPythonImport } from '../interfaces/i-python-import.js';
+import type { IPythonField } from '../interfaces/i-python-field.js';
 import type { IPythonPageCursor } from '../interfaces/i-python-page-cursor.js';
 import type { IPythonPageScheme } from '../interfaces/i-python-page-scheme.js';
 import type { ITypesFileParts } from '../interfaces/i-types-file-parts.js';
@@ -35,13 +35,13 @@ function indent(lines: readonly string[]): string[] {
  *   (`A pagination.py:20-24@40155da`);
  * - a `has_next_page` override only when the scheme has that field: a field that may be missing is
  *   `False` only when it is present and false (`A pagination.py:26-31@40155da`), a required one is
- *   `has_more and super().has_next_page()` (`L pagination.py:34-36@a345491`); which of the two a
+ *   `has_more and super().has_next_page()` (`L pagination.py:29-32@a345491`); which of the two a
  *   `required` flag selects is UNCONFIRMED;
  * - `next_page_info` returning `PageInfo(params={<param>: <cursor>})`, `None` for an empty cursor
  *   (`A pagination.py:108-113@40155da`); with a previous cursor, it is read first when the request
  *   sent the previous parameter (`A pagination.py:35-47@40155da`); a `cursor_id` page reads the last
  *   (or first) item's field through a `Protocol` (`L pagination.py:14-16,38-55@a345491`); a
- *   `fake_page` returns `None` (`L pagination.py:112-120@a345491`);
+ *   `fake_page` returns `None` (`L pagination.py:114-120@a345491`);
  * - a scheme sent in the body passes `PageInfo(json=...)`, which the base client's `PageInfo` takes
  *   (`O _base_client.py:106-143@b90fe1f`); no page shows it (UNCONFIRMED).
  */
@@ -90,16 +90,17 @@ export class PaginationFileService {
   /** One scheme: the item `Protocol` a `cursor_id` page needs, then the sync and async classes. */
   private renderScheme(scheme: IPythonPageScheme): IPythonCodeBlock[] {
     const protocol =
-      scheme.kind === PaginationKind.cursorId ? [this.renderItemProtocol(scheme)] : [];
+      scheme.itemCursorField === null
+        ? []
+        : [this.renderItemProtocol(scheme, scheme.itemCursorField)];
     return [...protocol, this.renderPage(scheme, false), this.renderPage(scheme, true)];
   }
 
   /** The `Protocol` naming the field a `cursor_id` page reads from its items. */
-  private renderItemProtocol(scheme: IPythonPageScheme): IPythonCodeBlock {
-    const { itemCursorField, next } = scheme;
-    if (itemCursorField === null || next === null) {
-      throw new Error('a cursor_id scheme has its item cursor field');
-    }
+  private renderItemProtocol(
+    scheme: IPythonPageScheme,
+    itemCursorField: IPythonField,
+  ): IPythonCodeBlock {
     const annotation = this.parts.pythonAnnotationService.toAnnotation(
       itemCursorField.type,
       this.toScope(scheme),
@@ -114,7 +115,7 @@ export class PaginationFileService {
       lines: [
         '@runtime_checkable',
         `class ${this.toProtocolName(scheme)}(Protocol):`,
-        `    ${next.memberName}: ${optional.text}`,
+        `    ${this.parts.pythonNamingService.toMemberName(itemCursorField.wireName)}: ${optional.text}`,
       ],
       imports: [pythonImports.protocol, pythonImports.runtimeCheckable, ...optional.imports],
     };
@@ -128,7 +129,7 @@ export class PaginationFileService {
     );
     const { itemsName } = scheme;
     const base = isAsync ? 'BaseAsyncPage' : 'BaseSyncPage';
-    const [nextPageLines, nextPageImports] = this.renderNextPageInfo(scheme);
+    const nextPageInfo = this.renderNextPageInfo(scheme);
     return {
       lines: [
         `class ${isAsync ? 'Async' : 'Sync'}${scheme.className}(${base}[_T], BasePage[_T], Generic[_T]):`,
@@ -144,7 +145,7 @@ export class PaginationFileService {
         ...this.renderHasNextPage(scheme),
         '',
         '    @override',
-        ...indent(nextPageLines),
+        ...indent(nextPageInfo.lines),
       ],
       imports: [
         pythonImports.list,
@@ -153,7 +154,7 @@ export class PaginationFileService {
         pythonImports.basePage,
         isAsync ? pythonImports.baseAsyncPage : pythonImports.baseSyncPage,
         ...fields.flatMap(({ imports }) => imports),
-        ...nextPageImports,
+        ...nextPageInfo.imports,
       ],
     };
   }
@@ -182,30 +183,30 @@ export class PaginationFileService {
   }
 
   /** `next_page_info` as the lines of a method, and the imports it needs. */
-  private renderNextPageInfo(scheme: IPythonPageScheme): [string[], IPythonImport[]] {
+  private renderNextPageInfo(scheme: IPythonPageScheme): IPythonCodeBlock {
     const { kind, next, previous } = scheme;
     if (kind === PaginationKind.fakePage || next === null) {
-      return [
-        [
+      return {
+        lines: [
           'def next_page_info(self) -> None:',
           '    """A list that is not paginated, so no page follows this one."""',
           '    return None',
         ],
-        [],
-      ];
+        imports: [],
+      };
     }
     const isItemCursor = kind === PaginationKind.cursorId;
     const body = isItemCursor
       ? this.renderItemCursorBody(scheme, next, previous)
       : this.renderFieldCursorBody(scheme, next, previous);
-    return [
-      ['def next_page_info(self) -> Optional[PageInfo]:', ...indent(body)],
-      [
+    return {
+      lines: ['def next_page_info(self) -> Optional[PageInfo]:', ...indent(body)],
+      imports: [
         pythonImports.optional,
         pythonImports.pageInfo,
         ...(isItemCursor ? [pythonImports.any, pythonImports.cast] : []),
       ],
-    ];
+    };
   }
 
   /** The body for a cursor held in a field of the page, with a previous one when configured. */

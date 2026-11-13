@@ -8,6 +8,7 @@ import {
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { pythonTarget } from '../constants/python-target.constant.js';
+import type { IPageCursorPurposes } from '../interfaces/i-page-cursor-purposes.js';
 import type { IPageKindPurposes } from '../interfaces/i-page-kind-purposes.js';
 import type { IPythonField } from '../interfaces/i-python-field.js';
 import type { IPythonPageCursor } from '../interfaces/i-python-page-cursor.js';
@@ -25,8 +26,8 @@ const writtenKinds: ReadonlyMap<PaginationKind, IPageKindPurposes> = new Map([
     {
       response: ['items', 'has_next_page', 'next_cursor_field', 'previous_cursor_field'],
       request: ['next_cursor_param', 'previous_cursor_param', 'max_per_page'],
-      next: ['next_cursor_param', 'next_cursor_field'],
-      previous: ['previous_cursor_param', 'previous_cursor_field'],
+      next: { param: 'next_cursor_param', field: 'next_cursor_field' },
+      previous: { param: 'previous_cursor_param', field: 'previous_cursor_field' },
     },
   ],
   [
@@ -34,8 +35,8 @@ const writtenKinds: ReadonlyMap<PaginationKind, IPageKindPurposes> = new Map([
     {
       response: ['items', 'has_next_page', 'cursor_item_id'],
       request: ['next_cursor_id_param', 'previous_cursor_id_param', 'max_per_page'],
-      next: ['next_cursor_id_param', 'cursor_item_id'],
-      previous: ['previous_cursor_id_param', 'cursor_item_id'],
+      next: { param: 'next_cursor_id_param', field: 'cursor_item_id' },
+      previous: { param: 'previous_cursor_id_param', field: 'cursor_item_id' },
     },
   ],
   [
@@ -79,7 +80,7 @@ export class PaginationSchemeService {
    * @throws UnwritableSdkModelException for a scheme no observed page covers.
    */
   resolveScheme(scheme: IPaginationSchemeModel, casing: ICasingModel): IPythonPageScheme {
-    const purposes = this.assertWritten(scheme);
+    const purposes = this.requireWrittenPurposes(scheme);
     const items = this.findProperty(scheme.responseProperties, 'items');
     if (items === undefined) {
       throw this.toRefusal(scheme, 'no items field');
@@ -113,7 +114,7 @@ export class PaginationSchemeService {
    *
    * @returns the kind's purposes.
    */
-  private assertWritten(scheme: IPaginationSchemeModel): IPageKindPurposes {
+  private requireWrittenPurposes(scheme: IPaginationSchemeModel): IPageKindPurposes {
     const purposes = writtenKinds.get(scheme.kind);
     if (purposes === undefined) {
       throw this.toRefusal(scheme, `the ${scheme.kind} kind, which no observed page covers`);
@@ -167,24 +168,23 @@ export class PaginationSchemeService {
   /**
    * Reads a cursor from its request parameter and the field it is read from.
    *
-   * @param purposes - the parameter's purpose, then the field's; `null` for a kind with no cursor.
+   * @param purposes - the parameter's purpose and the field's; `null` for a kind with no cursor.
    * @param isRequired - whether the scheme must have it: the next cursor, not the previous one.
    * @returns the cursor, or `null` when the kind or the scheme has none.
    */
   private toCursor(
     scheme: IPaginationSchemeModel,
-    purposes: readonly string[] | null,
+    purposes: IPageCursorPurposes | null,
     isRequired: boolean,
   ): IPythonPageCursor | null {
     if (purposes === null) {
       return null;
     }
-    const [paramPurpose = '', fieldPurpose = ''] = purposes;
-    const param = this.findProperty(scheme.requestProperties, paramPurpose);
-    const field = this.findProperty(scheme.responseProperties, fieldPurpose);
+    const param = this.findProperty(scheme.requestProperties, purposes.param);
+    const field = this.findProperty(scheme.responseProperties, purposes.field);
     if (param === undefined || field === undefined) {
       if (isRequired || param !== undefined) {
-        throw this.toRefusal(scheme, `a cursor without its ${paramPurpose} or ${fieldPurpose}`);
+        throw this.toRefusal(scheme, `a cursor without its ${purposes.param} or ${purposes.field}`);
       }
       return null;
     }

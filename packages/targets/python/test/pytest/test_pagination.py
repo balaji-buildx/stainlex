@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from typing import Any, Dict, List, Optional
 
 import httpx
@@ -9,6 +10,9 @@ from _stainlex_pkg._compat import model_parse
 from _stainlex_pkg._models import BaseModel
 from _stainlex_pkg._resource import SyncAPIResource
 from _stainlex_pkg.pagination import (
+    SyncSinglePage,
+    SyncSearchPage,
+    SyncTokenPage,
     SyncCursorPage,
     AsyncCursorPage,
     SyncCursorIDPage,
@@ -57,10 +61,31 @@ class AsyncAcme(AsyncAPIClient):
         return APIStatusError(err_msg, response=response, body=body)
 
 
+# The `cursor` scheme with a previous pair: `before` pages backwards from the first cursor.
+TOKEN_PAGES: Dict[Optional[str], Dict[str, Any]] = {
+    "z": {"data": [{"id": "x"}], "next_cursor": "n1", "first": "f1"},
+    "f1": {"data": [{"id": "w"}], "next_cursor": None, "first": None},
+    "n1": {"data": [{"id": "y"}], "next_cursor": None, "first": None},
+    None: {"data": [{"id": "a"}], "next_cursor": "n1", "first": "f0"},
+}
+
+# The `cursor` scheme sent in the JSON body: the cursor is a body field of a POST.
+SEARCH_PAGES: Dict[Optional[str], Dict[str, Any]] = {
+    None: {"data": [{"id": "a"}], "next_cursor": "s2"},
+    "s2": {"data": [{"id": "b"}], "next_cursor": None},
+}
+
+
 def _transport(requests: List[httpx.Request]) -> httpx.MockTransport:
     def reply(request: httpx.Request) -> httpx.Response:
         requests.append(request)
         params = request.url.params
+        if request.url.path == "/tokens":
+            return httpx.Response(200, json=TOKEN_PAGES[params.get("before") or params.get("after")])
+        if request.url.path == "/singles":
+            return httpx.Response(200, json={"items": [{"id": "only"}]})
+        if request.url.path == "/search":
+            return httpx.Response(200, json=SEARCH_PAGES[json.loads(request.content).get("cursor")])
         if "ending_before" in params:
             return httpx.Response(200, json=BACKWARD_PAGES[params["ending_before"]])
         if "starting_after" in params or request.url.path == "/cards":
@@ -142,3 +167,43 @@ async def test_the_async_pages_walk_the_same_way() -> None:
     assert cursor_items == ["a", "b", "c"]
     assert id_items == ["a", "b", "c"]
     assert [request.url.params.get("starting_after") for request in requests[2:]] == [None, "b"]
+
+
+def test_a_cursor_with_a_previous_pair_pages_backwards_when_the_request_sent_the_previous_parameter() -> None:
+    requests: List[httpx.Request] = []
+    resource = _sync_resource(requests)
+
+    backward = resource._get_api_list(
+        "/tokens",
+        model=Card,
+        page=SyncTokenPage[Card],
+        options=make_request_options(extra_query={"before": "z"}),
+    )
+    assert [item.id for item in backward] == ["x", "w"]
+    assert [request.url.params.get("before") for request in requests] == ["z", "f1"]
+
+    requests.clear()
+    forward = resource._get_api_list("/tokens", model=Card, page=SyncTokenPage[Card])
+    assert [item.id for item in forward] == ["a", "y"]
+    assert [request.url.params.get("after") for request in requests] == [None, "n1"]
+
+
+def test_a_fake_page_has_its_items_and_never_a_next_page() -> None:
+    requests: List[httpx.Request] = []
+    page = _sync_resource(requests)._get_api_list("/singles", model=Card, page=SyncSinglePage[Card])
+
+    assert [item.id for item in page] == ["only"]
+    assert page.next_page_info() is None
+    assert not page.has_next_page()
+    assert len(requests) == 1
+
+
+def test_a_cursor_sent_in_the_body_is_merged_into_the_next_posts_json() -> None:
+    requests: List[httpx.Request] = []
+    page = _sync_resource(requests)._get_api_list(
+        "/search", model=Card, page=SyncSearchPage[Card], method="post", body={"query": "q"}
+    )
+
+    assert [item.id for item in page] == ["a", "b"]
+    assert [json.loads(request.content) for request in requests] == [{"query": "q"}, {"query": "q", "cursor": "s2"}]
+    assert all(request.method == "POST" for request in requests)
