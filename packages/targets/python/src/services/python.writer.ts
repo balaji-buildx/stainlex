@@ -14,6 +14,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import { reservedTypeNames } from '../constants/python-keywords.constant.js';
+import { hasJsonLinesMethod } from '../constants/runtime-templates.constant.js';
 import { pythonCommentMarker, pythonTarget } from '../constants/python-target.constant.js';
 import { PythonResourceSurface } from '../enums/python-resource-surface.enum.js';
 import type { IPythonWriterParts } from '../interfaces/i-python-writer-parts.js';
@@ -38,6 +39,8 @@ const interimResourceSurface = PythonResourceSurface.withoutResponseWrappers;
  * @remarks
  * - The output is `pyproject.toml` and `src/<package_name>/`: the generated modules, the bannered
  *   templates and the bannerless runtime core (see the services' remarks for each file's evidence).
+ *   The runtime core includes `_response.py` and `_streaming.py`, whose slots are filled from the
+ *   SDK model, and `_decoders/jsonl.py` when a JSON Lines method is written.
  * - Every generated Python file starts with `settings.file_header`, then
  *   `# File generated from our OpenAPI spec by stainlex <version>.`: the observed first line
  *   (`I _client.py:1@12b6674`) with stainlex as the generator, as the TypeScript writer writes it.
@@ -106,21 +109,34 @@ export class PythonWriter implements ITargetWriter {
         `listed by inspect (${unwritableShape.owner}); core does not write such a model`,
       );
     }
-    const { pythonLayoutService, runtimeFilesService } = this.parts;
+    const { pythonLayoutService, runtimeFilesService, runtimeTemplateService } = this.parts;
     const packageName = pythonLayoutService.requirePackageName(model);
-    const [runtimeFiles, templateFiles] = await Promise.all([
+    const isJsonLinesWritten = hasJsonLinesMethod(pythonLayoutService.listWrittenResources(model));
+    const [coreFiles, templateFiles, jsonLinesFiles] = await Promise.all([
       runtimeFilesService.readRuntimeFiles(packageName, model.client.environmentVariablePrefix),
       runtimeFilesService.readTemplateFiles(packageName, model.client.className),
+      isJsonLinesWritten ? runtimeFilesService.readJsonLinesFiles(packageName) : [],
     ]);
+    const runtimeFiles = [
+      ...coreFiles,
+      ...runtimeTemplateService.fillTemplates(
+        templateFiles.slotted,
+        model.streamingHandlers,
+        isJsonLinesWritten,
+      ),
+      ...jsonLinesFiles,
+    ];
     const header = buildSourceFileHeader(
       model.client.fileHeader,
       context.generatorVersion,
       pythonCommentMarker,
     );
-    const generatedFiles = [...templateFiles, ...this.buildGeneratedFiles(model)].map((file) => ({
-      path: file.path,
-      content: `${header}${file.content}`,
-    }));
+    const generatedFiles = [...templateFiles.bannered, ...this.buildGeneratedFiles(model)].map(
+      (file) => ({
+        path: file.path,
+        content: `${header}${file.content}`,
+      }),
+    );
     return Promise.all(
       [...generatedFiles, ...runtimeFiles].map((file) =>
         file.path.endsWith(pythonSourceSuffix)

@@ -4,6 +4,9 @@ import { fileURLToPath } from 'node:url';
 
 import type { IOutputFile } from '@stainlex/writer-kit';
 
+import { banneredTemplateNames } from '../constants/runtime-templates.constant.js';
+import type { IRuntimeTemplateFiles } from '../interfaces/i-runtime-template-files.js';
+
 /**
  * `runtime/`, resolved the same way from `src/services/` and `dist/services/`.
  */
@@ -12,8 +15,11 @@ const defaultRuntimeDirectory = fileURLToPath(new URL('../../runtime/', import.m
 /** The runtime files copied as they are: the bannerless runtime core (tier 2). */
 const runtimeSourceDirectoryName = 'src';
 
-/** The generated files written from a template: bannered (tier 1), named after the client. */
+/** The files written from a template: each names the client, or holds slots the writer fills. */
 const templateDirectoryName = 'templates';
+
+/** The runtime files shipped only when the SDK needs them: the JSON Lines decoder. */
+const conditionalDirectoryName = 'conditional';
 
 /** What a template writes where the client's class name goes, such as `__CLIENT__Error`. */
 const clientNamePlaceholder = /__CLIENT__/g;
@@ -37,8 +43,12 @@ const lineBreakPattern = /\r\n?/g;
  *   vary per SDK: `_stainlex_pkg` becomes the package's import name and `STAINLEX_ENV_PREFIX` the
  *   environment variable prefix. The evidence for each file is `pythonRuntimeProvenance`.
  * - `runtime/tests/` holds the runtime's pytest files. They are never shipped.
- * - `runtime/templates/` holds the bannered files whose only varying part is the client's name:
- *   `_exceptions.py` and `_resource.py`. `__CLIENT__` is replaced by the client's class name.
+ * - `runtime/templates/` holds the files that name the client or hold slots. `__CLIENT__` is
+ *   replaced by the client's class name and `_stainlex_pkg` by the package name. `_exceptions.py`
+ *   and `_resource.py` carry the banner, as in I and O (`banneredTemplateNames`); `_response.py` and
+ *   `_streaming.py` are bannerless runtime core whose slots `RuntimeTemplateService` fills.
+ * - `runtime/conditional/` holds `_decoders/jsonl.py`, which ships only when a JSON Lines method is
+ *   written.
  * - Files are listed sorted and read LF only, so the result is the same on every platform (P3).
  */
 export class RuntimeFilesService {
@@ -68,24 +78,48 @@ export class RuntimeFilesService {
   }
 
   /**
-   * Reads the templates and fills in the client's name.
+   * Reads the templates and fills in the client's and the package's names; the slots are left to
+   * `RuntimeTemplateService`.
+   *
+   * @param packageName - the package the files go into, and the name its error texts give.
+   * @param clientClassName - the client's class name.
+   * @returns the bannered and the slotted files at `src/<package>/<name>`, each in name order,
+   *   without headers.
+   */
+  async readTemplateFiles(
+    packageName: string,
+    clientClassName: string,
+  ): Promise<IRuntimeTemplateFiles> {
+    const files = (await this.readFolder(templateDirectoryName, packageName)).map(
+      ({ path, content }) => ({
+        path,
+        content: content
+          .replace(clientNamePlaceholder, clientClassName)
+          .replace(packageNamePlaceholder, packageName),
+      }),
+    );
+    const isBannered = ({ path }: IOutputFile): boolean =>
+      banneredTemplateNames.has(path.slice(path.lastIndexOf('/') + 1));
+    return {
+      bannered: files.filter(isBannered),
+      slotted: files.filter((file) => !isBannered(file)),
+    };
+  }
+
+  /**
+   * Reads the JSON Lines decoder, shipped only when a JSON Lines method is written.
    *
    * @param packageName - the package the files go into.
-   * @param clientClassName - the client's class name.
-   * @returns the files at `src/<package>/<name>`, in name order, without their headers.
+   * @returns `src/<package>/_decoders/jsonl.py`.
    */
-  async readTemplateFiles(packageName: string, clientClassName: string): Promise<IOutputFile[]> {
-    const files = await this.readFolder(templateDirectoryName, packageName);
-    return files.map(({ path, content }) => ({
-      path,
-      content: content.replace(clientNamePlaceholder, clientClassName),
-    }));
+  readJsonLinesFiles(packageName: string): Promise<IOutputFile[]> {
+    return this.readFolder(conditionalDirectoryName, packageName);
   }
 
   /**
    * Reads one folder's files, its sub-folders included.
    *
-   * @param folderName - `src` or `templates`.
+   * @param folderName - `src`, `templates` or `conditional`.
    * @param packageName - the package the files go into.
    * @returns the files at `src/<package>/<POSIX path>`, in path order, LF only.
    */

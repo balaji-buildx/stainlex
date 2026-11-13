@@ -2,16 +2,30 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { type IStreamingHandlerModel, StreamingAction, StreamingMatch } from '@stainlex/sdk-model';
 import { type IOutputFile, RuntimeAdmissionClause } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { RuntimeFilesService } from '../services/runtime-files.service.js';
+import { RuntimeTemplateService } from '../services/runtime-template.service.js';
+import { StreamingHandlerRenderService } from '../services/streaming-handler-render.service.js';
 import { pythonRuntimeProvenance } from './python-runtime-provenance.constant.js';
 
 const runtimeDirectory = fileURLToPath(new URL('../../runtime/', import.meta.url));
 
-/** The runtime folders the writer ships from: the core and the templates. */
-const runtimeFolders = ['src', 'templates'];
+/** The runtime folders the writer ships from: the core, the templates and the conditional files. */
+const runtimeFolders = ['src', 'templates', 'conditional'];
+
+/** The SDK model's default `on_event` list: one fallthrough `yield`. */
+const defaultHandlers: readonly IStreamingHandlerModel[] = [
+  {
+    match: StreamingMatch.fallthrough,
+    eventTypes: [],
+    dataStartsWith: null,
+    action: StreamingAction.yield,
+    errorProperty: null,
+  },
+];
 
 /** The package folder the spec reads the runtime into. */
 const packageRoot = 'src/acme/';
@@ -28,10 +42,18 @@ describe('the Python runtime provenance manifest (review focus 5, M5 task 405)',
 
   beforeAll(async () => {
     const runtimeFilesService = new RuntimeFilesService();
-    // The runtime core and the bannered templates: every runtime file the writer ships.
+    const templates = await runtimeFilesService.readTemplateFiles('acme', 'Acme');
+    // Every runtime file the writer can ship, filled as it ships: the core, the templates (the
+    // JSON Lines blocks kept), and the JSON Lines decoder.
     shippedFiles = [
       ...(await runtimeFilesService.readRuntimeFiles('acme', 'ACME')),
-      ...(await runtimeFilesService.readTemplateFiles('acme', 'Acme')),
+      ...templates.bannered,
+      ...new RuntimeTemplateService(new StreamingHandlerRenderService()).fillTemplates(
+        templates.slotted,
+        defaultHandlers,
+        true,
+      ),
+      ...(await runtimeFilesService.readJsonLinesFiles('acme')),
     ];
     shippedPaths = shippedFiles.map(({ path }) => path.slice(packageRoot.length)).sort();
   });

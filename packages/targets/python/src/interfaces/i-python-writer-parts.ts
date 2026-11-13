@@ -7,6 +7,7 @@ import type { PythonLayoutService } from '../services/python-layout.service.js';
 import type { PythonSkeletonScopeService } from '../services/python-skeleton-scope.service.js';
 import type { ResourceFileService } from '../services/resource-file.service.js';
 import type { RuntimeFilesService } from '../services/runtime-files.service.js';
+import type { RuntimeTemplateService } from '../services/runtime-template.service.js';
 import type { TypesIndexService } from '../services/types-index.service.js';
 
 /**
@@ -33,4 +34,6 @@ export interface IPythonWriterParts {
   typesIndexService: TypesIndexService;
   /** Reads the runtime core and the templates. */
   runtimeFilesService: RuntimeFilesService;
+  /** Fills the slots of `_response.py` and `_streaming.py`. */
+  runtimeTemplateService: RuntimeTemplateService;
 }

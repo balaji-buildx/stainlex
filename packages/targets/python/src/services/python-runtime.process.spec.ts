@@ -4,10 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { type IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { requirePythonWheelhouse } from '../../../../../tools/seed-python-wheelhouse.mjs';
-import { buildFixtureModel } from '../../test/fixture-model.js';
+import { buildConformanceFixtureModel, buildFixtureModel } from '../../test/fixture-model.js';
 import {
   installPython,
   installTimeoutMs,
@@ -16,6 +17,9 @@ import {
   writeFiles,
 } from '../../test/python-process.js';
 import { createTestPythonModule, skeletonFixtureDirectory } from './python-fixture.spec-support.js';
+import { RuntimeFilesService } from './runtime-files.service.js';
+import { RuntimeTemplateService } from './runtime-template.service.js';
+import { StreamingHandlerRenderService } from './streaming-handler-render.service.js';
 
 const runtimeTestsDirectory = fileURLToPath(new URL('../../runtime/tests/', import.meta.url));
 
@@ -25,7 +29,35 @@ const packageNamePlaceholder = /_stainlex_pkg/g;
 /** The skeleton fixture's `targets.python.package_name`. */
 const skeletonPackageName = 'acme';
 
-describe('the Python runtime, tested offline with pytest (M5 tasks 405 and 406)', () => {
+/** The skeleton fixture's client class name. */
+const skeletonClientName = 'Acme';
+
+/**
+ * The stream runtime as `test_streaming.py` exercises it: `_streaming.py` filled with the
+ * `streaming-handlers` conformance fixture's six `on_event` rules, `_response.py` with its JSON Lines
+ * blocks kept, and the JSON Lines decoder. The skeleton itself writes no streaming method, so its own
+ * output has the default loop and no decoder (pinned by the writer and template specs).
+ *
+ * @returns the files, at the skeleton package's paths, overlaid on its output.
+ */
+async function buildStreamRuntimeOverlay(): Promise<IOutputFile[]> {
+  const { streamingHandlers } = await buildConformanceFixtureModel('streaming-handlers');
+  const runtimeFilesService = new RuntimeFilesService();
+  const { slotted } = await runtimeFilesService.readTemplateFiles(
+    skeletonPackageName,
+    skeletonClientName,
+  );
+  return [
+    ...new RuntimeTemplateService(new StreamingHandlerRenderService()).fillTemplates(
+      slotted,
+      streamingHandlers,
+      true,
+    ),
+    ...(await runtimeFilesService.readJsonLinesFiles(skeletonPackageName)),
+  ];
+}
+
+describe('the Python runtime, tested offline with pytest (M5 tasks 405, 406 and 407)', () => {
   let root: string;
   let sdkDirectory: string;
   let pythons: Map<1 | 2, string>;
@@ -39,6 +71,7 @@ describe('the Python runtime, tested offline with pytest (M5 tasks 405 and 406)'
     root = mkdtempSync(join(tmpdir(), 'stainlex-python-runtime-'));
     sdkDirectory = join(root, 'sdk');
     writeFiles(sdkDirectory, files);
+    writeFiles(sdkDirectory, await buildStreamRuntimeOverlay());
     writeFiles(
       sdkDirectory,
       readdirSync(runtimeTestsDirectory).map((name) => ({
@@ -108,6 +141,31 @@ describe('the Python runtime, tested offline with pytest (M5 tasks 405 and 406)'
       expect(report).toContain(
         'test_pages.py::test_an_async_paginator_is_awaitable_and_iterable PASSED',
       );
+      expect(report).toContain(
+        'test_pages.py::test_a_page_builds_its_items_as_the_item_model PASSED',
+      );
+      for (const name of [
+        'test_unknown_fields_are_kept',
+        'test_unknown_fields_are_kept_when_validated',
+        'test_nested_values_are_built_without_validation',
+        'test_a_discriminated_union_picks_the_variant_its_tag_names',
+        'test_strict_validation_raises_the_response_validation_error',
+      ]) {
+        expect(report).toContain(`test_models.py::${name} PASSED`);
+      }
+      for (const name of [
+        'test_yield_parses_message_events_and_events_with_no_name',
+        'test_yield_raises_when_the_error_property_is_truthy',
+        'test_done_stops_yielding_and_reads_the_body_to_its_end',
+        'test_error_raises_an_api_error_carrying_the_event_data',
+        'test_break_stops_and_closes_without_reading_on',
+        'test_continue_skips_the_event',
+        'test_the_first_matching_handler_wins',
+        'test_the_async_stream_applies_the_same_handlers',
+        'test_a_json_lines_body_is_read_line_by_line_into_models',
+      ]) {
+        expect(report).toContain(`test_streaming.py::${name} PASSED`);
+      }
       expect(report).not.toMatch(/FAILED|ERROR/);
     },
   );
@@ -124,6 +182,9 @@ describe('the Python runtime, tested offline with pytest (M5 tasks 405 and 406)'
         '_types',
         '_models',
         '_base_client',
+        '_response',
+        '_streaming',
+        '_decoders.jsonl',
       ];
       const importEach = modules
         .map(

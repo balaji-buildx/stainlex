@@ -13,6 +13,7 @@ export {
 } from './constants/github-action-references.constant.js';
 export { packageManagerCommands } from './constants/package-manager-commands.constant.js';
 export { readmeUnitDirectory } from './constants/readme-unit-directory.constant.js';
+export { listReachedHandlers } from './constants/streaming-handlers.constant.js';
 export { requirePackageName } from './constants/target-package.constant.js';
 export { ArtefactKind } from './enums/artefact-kind.enum.js';
 export { ConformanceCallShape } from './enums/conformance-call-shape.enum.js';

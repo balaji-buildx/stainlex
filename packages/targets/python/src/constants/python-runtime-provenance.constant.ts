@@ -9,9 +9,10 @@ const isaacus = '@12b6674';
 
 /**
  * The evidence for every runtime file the Python writer ships, keyed by its path in the package
- * folder (review focus 5): the bannerless runtime core (`runtime/src/`) and the two bannered
- * templates (`runtime/templates/`), which are admitted the way Go admits its bannered, writer-built
- * `aliases.go`.
+ * folder (review focus 5): the bannerless runtime core (`runtime/src/`), the templates
+ * (`runtime/templates/`: the two bannered ones, admitted the way Go admits its bannered,
+ * writer-built `aliases.go`, and the slotted `_response.py` and `_streaming.py`), and the JSON Lines
+ * decoder (`runtime/conditional/`).
  * Each file is written fresh from the behaviour these lines show; none is a copy, and none carries
  * this evidence itself (ON-53). The counts below are changed lines (removed plus added) after the
  * package and environment-prefix names are normalised.
@@ -31,20 +32,34 @@ const isaacus = '@12b6674';
  *   - The package name, which `_logs.py` and `_resources_proxy.py` use.
  *   - The `<prefix>_LOG` variable, which `_logs.py` reads. It is `ANTHROPIC_LOG`, `ISAACUS_LOG` and
  *     `ONEBUSAWAY_SDK_LOG`, so it follows the environment variable prefix in all three.
- * - `_base_client.py` is task 406's: everything I and O share but the stream, raw-response,
- *   cast-override and response-class paths, which need `_response.py` and `_streaming.py` (task
- *   407). Until then a response is parsed by `_parse_response`. `_models.py` holds task 325's
- *   `BaseModel` slice plus the request options the base client needs; task 407 rewrites it.
+ * - `_base_client.py` is tasks 406 and 407's: everything I and O share, the stream, raw-response,
+ *   cast-override and response-class paths included (task 407).
+ * - `_models.py` is O's whole module (task 407). `EagerIterable` is O-only (80 lines, a newer
+ *   vintage than I's) and is written private-shaped and wired to nothing, as O ships it.
  * - The templates `_exceptions.py` and `_resource.py` carry the banner, as in I and O. They are
  *   task 325's slices: the error classes and their messages. `_resource.py` is whole since task 410:
  *   `SyncAPIResource` and `AsyncAPIResource` bind the client's five verbs and `get_api_list`. Its
  *   async client, `Async<Client>`, is named only for type checking until task 411 writes it.
+ *   Task 407 adds `APIResponseValidationError`.
+ * - `_response.py` and `_streaming.py` are bannerless, as in I and O, and are templates only because
+ *   they name the client and hold slots. `_streaming.py`'s event loops hold the `on_event` handlers,
+ *   written to the F14 contract: the default renders the stock loop, and whether A's customised
+ *   dispatch (`A _streaming.py:89-114`) is generator output is UNCONFIRMED. `_response.py`'s JSON
+ *   Lines blocks are A's, kept only when the decoder ships.
+ * - `_decoders/jsonl.py` exists in A alone and is admitted by clause (c), names and signatures only:
+ *   the bannered `A resources/beta/messages/batches.py:363,413` returns and casts to it. Its private
+ *   reading of lines follows the F14 contract (a blank line is skipped).
  */
 export const pythonRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
   {
     path: '_base_client.py',
-    citation: `I _base_client.py:1-2127${isaacus}; O _base_client.py:1-2131${oneBusAway} (4 lines: O alone keeps a query written into the call's URL, :543-546. Retries :717-808, headers :435-459, platform headers :2058-2067, default HTTP clients :814-843,1373-1424. The stream, raw-response, cast-override and response-class paths :474-475,615-657,1099-1151,1683-1735 wait for task 407)`,
+    citation: `I _base_client.py:1-2127${isaacus}; O _base_client.py:1-2131${oneBusAway} (4 lines: O alone keeps a query written into the call's URL, :543-546. Retries :717-808, headers :435-459, platform headers :2058-2067, default HTTP clients :814-843,1373-1424. The stream, raw-response, cast-override and response-class paths :363-373,474-475,615-657,936-1145,1099-1151,1683-1735)`,
     clause: RuntimeAdmissionClause.a,
+  },
+  {
+    path: '_decoders/jsonl.py',
+    citation: `A _decoders/jsonl.py:1-123${anthropic} (JSONLDecoder :13, AsyncJSONLDecoder :70, A only); A resources/beta/messages/batches.py:363,413${anthropic} (the bannered caller: names and signatures)`,
+    clause: RuntimeAdmissionClause.c,
   },
   {
     path: '_compat.py',
@@ -53,7 +68,7 @@ export const pythonRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
   },
   {
     path: '_exceptions.py',
-    citation: `O _exceptions.py:1-108${oneBusAway} (Connection error. :70, Request timed out. :76); I _exceptions.py:1-108${isaacus} (identical once the client name is normalised)`,
+    citation: `O _exceptions.py:1-108${oneBusAway} (APIResponseValidationError :47-54, Connection error. :70, Request timed out. :76); I _exceptions.py:1-108${isaacus} (identical once the client name is normalised)`,
     clause: RuntimeAdmissionClause.a,
   },
   {
@@ -63,7 +78,7 @@ export const pythonRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
   },
   {
     path: '_models.py',
-    citation: `I _models.py:97-110,748-756,794-872${isaacus}; O _models.py:107-120,828-836,874-952${oneBusAway} (BaseModel and construct from task 325. GenericModel, FinalRequestOptionsInput and FinalRequestOptions identical in I and O, less the raw-response header strip, which waits for task 407)`,
+    citation: `I _models.py:1-872${isaacus}; O _models.py:1-952${oneBusAway} (80 lines: O alone has EagerIterable, :409-476. construct :203-268, construct_type :562-679, DiscriminatorDetails :690-728, validate_type :812-817, FinalRequestOptions :889-952 with the raw-response header strip :920-926)`,
     clause: RuntimeAdmissionClause.a,
   },
   {
@@ -74,6 +89,16 @@ export const pythonRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
   {
     path: '_resource.py',
     citation: `O _resource.py:1-43${oneBusAway} (SyncAPIResource :14-28 with _get_api_list :24, AsyncAPIResource :30-43 with _get_api_list :40); I _resource.py:1-43${isaacus} (identical once the client name is normalised)`,
+    clause: RuntimeAdmissionClause.a,
+  },
+  {
+    path: '_response.py',
+    citation: `O _response.py:1-835${oneBusAway} (APIResponse :275, AsyncAPIResponse :377, the raw and streamed wrappers :650-817); I _response.py:1-830${isaacus} (7 lines: O passes the call's options to a stream, the older vintage does not); A _response.py:33,142-161${anthropic} (the JSON Lines import and branch, kept only with the decoder)`,
+    clause: RuntimeAdmissionClause.a,
+  },
+  {
+    path: '_streaming.py',
+    citation: `O _streaming.py:1-338${oneBusAway} (the stock loop :54-65,120-131); I _streaming.py:1-333${isaacus} (11 lines: O passes the call's options to a stream, the older vintage does not. The stock loop :50-62)`,
     clause: RuntimeAdmissionClause.a,
   },
   {

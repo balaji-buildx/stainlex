@@ -78,6 +78,8 @@ describe('PythonWriter', () => {
       'src/acme/_models.py',
       'src/acme/_qs.py',
       'src/acme/_resource.py',
+      'src/acme/_response.py',
+      'src/acme/_streaming.py',
       'src/acme/_types.py',
       'src/acme/_utils/__init__.py',
       'src/acme/_utils/_compat.py',
@@ -111,7 +113,13 @@ describe('PythonWriter', () => {
     ]) {
       expect(requireFile(files, path).startsWith(banner), path).toBe(true);
     }
-    for (const path of ['src/acme/_base_client.py', 'src/acme/_models.py', 'pyproject.toml']) {
+    for (const path of [
+      'src/acme/_base_client.py',
+      'src/acme/_models.py',
+      'src/acme/_response.py',
+      'src/acme/_streaming.py',
+      'pyproject.toml',
+    ]) {
       expect(requireFile(files, path), path).not.toContain('File generated');
     }
   });
@@ -144,10 +152,25 @@ describe('PythonWriter', () => {
     expect(requireFile(files, 'pyproject.toml')).toContain('requires-python = ">= 3.9"\n');
   });
 
-  it('writes the model timeout and retry policy into the constants', () => {
+  it('writes the internal header names, then the model timeout and retry policy, into the constants', () => {
+    expect(requireFile(files, 'src/acme/_constants.py')).toContain(
+      'import httpx\n\nRAW_RESPONSE_HEADER = "X-Stainless-Raw-Response"\nOVERRIDE_CAST_TO_HEADER = "____stainless_override_cast_to"\n',
+    );
     expect(requireFile(files, 'src/acme/_constants.py')).toContain(
       'DEFAULT_TIMEOUT = httpx.Timeout(timeout=60.0, connect=5.0)\nDEFAULT_MAX_RETRIES = 2\nDEFAULT_CONNECTION_LIMITS = httpx.Limits(max_connections=100, max_keepalive_connections=20)\nINITIAL_RETRY_DELAY = 0.5\nMAX_RETRY_DELAY = 8.0\n',
     );
+  });
+
+  it('ships the stream runtime filled for the default handler and without the JSON Lines decoder', () => {
+    const response = requireFile(files, 'src/acme/_response.py');
+
+    expect(requireFile(files, 'src/acme/_streaming.py')).toContain(
+      'for sse in iterator:\n                yield process_data(data=sse.json(), cast_to=cast_to, response=response)\n',
+    );
+    expect(response).toContain('class StreamAlreadyConsumed(AcmeError):');
+    expect(response).toContain('`from acme import BaseModel`');
+    expect(response).not.toContain('JSONLDecoder');
+    expect(files.some(({ content }) => content.includes('@stainlex-slot'))).toBe(false);
   });
 
   it('declares distro, which the base client imports, and the aiohttp extra its aiohttp client names', () => {

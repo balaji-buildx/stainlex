@@ -26,6 +26,12 @@ describe('RuntimeFilesService', () => {
       join(runtimeDirectory, 'templates', '_resource.py'),
       'class __CLIENT__Base: ...\n',
     );
+    writeFileSync(
+      join(runtimeDirectory, 'templates', '_streaming.py'),
+      'from _stainlex_pkg import __CLIENT__Error\n',
+    );
+    mkdirSync(join(runtimeDirectory, 'conditional', '_decoders'), { recursive: true });
+    writeFileSync(join(runtimeDirectory, 'conditional', '_decoders', 'jsonl.py'), 'J = 1\n');
   });
 
   afterAll(() => {
@@ -54,9 +60,18 @@ describe('RuntimeFilesService', () => {
     );
   });
 
-  it('fills the client name into the templates', async () => {
+  it('fills the client and package names into the templates, and keeps the banner to the bannered ones', async () => {
     const files = await new RuntimeFilesService(runtimeDirectory).readTemplateFiles('acme', 'Acme');
 
-    expect(files).toEqual([{ path: 'src/acme/_resource.py', content: 'class AcmeBase: ...\n' }]);
+    expect(files).toEqual({
+      bannered: [{ path: 'src/acme/_resource.py', content: 'class AcmeBase: ...\n' }],
+      slotted: [{ path: 'src/acme/_streaming.py', content: 'from acme import AcmeError\n' }],
+    });
+  });
+
+  it('reads the JSON Lines decoder from its own folder', async () => {
+    const files = await new RuntimeFilesService(runtimeDirectory).readJsonLinesFiles('acme');
+
+    expect(files).toEqual([{ path: 'src/acme/_decoders/jsonl.py', content: 'J = 1\n' }]);
   });
 });

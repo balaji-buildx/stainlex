@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Generic, TypeVar, Optional
 import httpx
 import pytest
 
-from _stainlex_pkg._models import FinalRequestOptions
+from _stainlex_pkg._models import BaseModel, FinalRequestOptions
 from _stainlex_pkg._exceptions import APIStatusError
 from _stainlex_pkg._base_client import (
     PageInfo,
@@ -110,9 +110,41 @@ async def test_an_async_paginator_is_awaitable_and_iterable() -> None:
     ]
 
 
+class Card(BaseModel):
+    id: str
+
+
+def test_a_page_builds_its_items_as_the_item_model() -> None:
+    client = Acme(
+        version="1",
+        base_url=BASE_URL,
+        http_client=httpx.Client(transport=httpx.MockTransport(_reply)),
+        _strict_response_validation=False,
+    )
+    page = client.get_api_list("/cards", model=Card, page=SyncCursorPage[Card])
+
+    assert all(isinstance(card, Card) for card in page.data)
+    assert [card.id for card in page] == ["a", "b", "c"]
+
+
+def test_the_next_page_of_a_raw_call_is_requested_without_the_raw_marker() -> None:
+    client = Acme(version="1", base_url=BASE_URL, _strict_response_validation=False)
+    page = SyncCursorPage[Card].construct(data=[], next_cursor=None)
+    page._set_private_attributes(
+        client=client,
+        model=Card,
+        options=FinalRequestOptions.construct(
+            method="get", url="/cards", headers={"X-Stainless-Raw-Response": "raw", "x-other": "1"}
+        ),
+    )
+
+    options = page._info_to_options(PageInfo(params={"cursor": "p2"}))
+    assert options.headers == {"x-other": "1"}
+
+
 def test_page_info_from_a_url_keeps_the_original_query() -> None:
     client = Acme(version="1", base_url=BASE_URL, _strict_response_validation=False)
-    page = SyncCursorPage[Dict[str, Any]].construct_from({"data": [], "next_cursor": None})
+    page = SyncCursorPage[Dict[str, Any]].construct(data=[], next_cursor=None)
     page._set_private_attributes(
         client=client,
         model=dict,

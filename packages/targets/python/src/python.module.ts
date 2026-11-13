@@ -23,6 +23,8 @@ import { ResourceStreamPartsService } from './services/resource-stream-parts.ser
 import { ResourceWrapperService } from './services/resource-wrapper.service.js';
 import { RuffFormatter } from './services/ruff.formatter.js';
 import { RuntimeFilesService } from './services/runtime-files.service.js';
+import { RuntimeTemplateService } from './services/runtime-template.service.js';
+import { StreamingHandlerRenderService } from './services/streaming-handler-render.service.js';
 import { TypesIndexService } from './services/types-index.service.js';
 import { TypesModuleService } from './services/types-module.service.js';
 
@@ -81,6 +83,7 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
       paginationFileService,
       typesIndexService: new TypesIndexService(pythonLayoutService, typesModuleService),
       runtimeFilesService: new RuntimeFilesService(),
+      runtimeTemplateService: new RuntimeTemplateService(new StreamingHandlerRenderService()),
     },
     new PythonLanguageProfile(modelNamingService, pythonNamingService, pythonLayoutService),
     ruffFormatter,

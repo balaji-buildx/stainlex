@@ -291,3 +291,17 @@ provenance, docstrings and comments written fresh under ON-56) and exists only i
 the evidence are in [F13](f13-pagination.md). The `_resource.py` template gains `self._get_api_list = client.get_api_list`
 (`O _resource.py:24@b90fe1f`), which a list method calls. Until task 407 builds a page's items as their model, the
 `cursor_id` page cannot read an id from the dict items the 406 interim leaves; its process test stands in for that step.
+
+**2026-11-13 (M5 task 407): runtime 3.** `_models.py` is now O's whole module, written fresh: models are built
+from responses without validation, nested values included, and keep unknown fields under Pydantic v1 and v2;
+`EagerIterable` ships unwired, as in O. `_response.py` (the parsed, raw and streamed responses and their wrappers)
+and `_streaming.py` ship bannerless, as in I and O, and the base client's stream, raw-response, cast-override and
+response-class paths are restored, replacing the interim parser. `_streaming.py`'s event loops are written from
+`streaming.on_event` to the F14 contract: the default list writes the stock loop byte for byte. The task 400 check on
+A's dispatch stays UNCONFIRMED (no history read), so the slot is contract-written and its provenance UNCONFIRMED, not
+recorded as codegen. The error class and messages of the `error` action and of `error_property` are UNCONFIRMED: the
+stock loop has none, A raises a status error and openai-python an `APIError`; stainlex raises `APIError` with no
+status, taking the message from the error's `message` (a recorded ON-27 divergence). `_decoders/jsonl.py` ships only
+when a JSON Lines method is written (clause (c), names only), with `_response.py`'s JSON Lines branch; a blank line is
+skipped, per contract 6, where A's decoder would fail on it. On-event rules are not applied to a JSON Lines stream in
+Python. Details: [part 3](../03-stainless-reference/python-output-observed-v1-3.md).

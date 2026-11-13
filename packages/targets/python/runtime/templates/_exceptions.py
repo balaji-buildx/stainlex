@@ -7,6 +7,7 @@ import httpx
 __all__ = [
     "__CLIENT__Error",
     "APIError",
+    "APIResponseValidationError",
     "APIStatusError",
     "APIConnectionError",
     "APITimeoutError",
@@ -35,6 +36,16 @@ class APIError(__CLIENT__Error):
         self.message = message
         self.request = request
         self.body = body
+
+
+class APIResponseValidationError(APIError):
+    response: httpx.Response
+    status_code: int
+
+    def __init__(self, response: httpx.Response, body: object | None, *, message: str | None = None) -> None:
+        super().__init__(message or "Data returned by API invalid for expected schema.", response.request, body=body)
+        self.response = response
+        self.status_code = response.status_code
 
 
 class APIStatusError(APIError):

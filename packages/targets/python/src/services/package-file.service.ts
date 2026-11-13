@@ -146,11 +146,18 @@ export class PackageFileService {
     return `__title__ = ${JSON.stringify(packageName)}\n__version__ = ${JSON.stringify(initialSdkVersion)}\n`;
   }
 
-  /** `_constants.py`: the timeout and retry defaults, from the SDK model. */
+  /**
+   * `_constants.py`: the two internal header names the response wrappers use
+   * (`O _constants.py:5-6@b90fe1f`, the same in I), then the timeout and retry defaults, from the SDK
+   * model.
+   */
   private renderConstants(model: ISdkModel): string {
     const { timeoutMs, retryPolicy } = model.client;
     return [
       'import httpx',
+      '',
+      'RAW_RESPONSE_HEADER = "X-Stainless-Raw-Response"',
+      'OVERRIDE_CAST_TO_HEADER = "____stainless_override_cast_to"',
       '',
       `DEFAULT_TIMEOUT = httpx.Timeout(timeout=${this.toSeconds(timeoutMs)}, connect=${this.toFloat(connectTimeoutSeconds)})`,
       `DEFAULT_MAX_RETRIES = ${retryPolicy.maxRetries}`,

@@ -31,7 +31,7 @@ from typing import (
     cast,
     overload,
 )
-from typing_extensions import Literal, override
+from typing_extensions import Literal, override, get_origin
 
 import anyio
 import httpx
@@ -59,19 +59,34 @@ from ._types import (
     RequestOptions,
     AsyncBinaryTypes,
     HttpxRequestFiles,
+    ModelBuilderProtocol,
     not_given,
 )
 from ._utils import is_dict, is_list, asyncify, is_given, lru_cache, is_mapping
 from ._compat import PYDANTIC_V1, model_copy, model_dump
-from ._models import BaseModel, GenericModel, FinalRequestOptions
+from ._models import GenericModel, FinalRequestOptions, validate_type, construct_type
+from ._response import (
+    APIResponse,
+    BaseAPIResponse,
+    AsyncAPIResponse,
+    extract_response_type,
+)
 from ._constants import (
     DEFAULT_TIMEOUT,
     MAX_RETRY_DELAY,
     DEFAULT_MAX_RETRIES,
     INITIAL_RETRY_DELAY,
+    RAW_RESPONSE_HEADER,
+    OVERRIDE_CAST_TO_HEADER,
     DEFAULT_CONNECTION_LIMITS,
 )
-from ._exceptions import APIStatusError, APITimeoutError, APIConnectionError
+from ._streaming import Stream, SSEDecoder, AsyncStream, SSEBytesDecoder
+from ._exceptions import (
+    APIStatusError,
+    APITimeoutError,
+    APIConnectionError,
+    APIResponseValidationError,
+)
 from ._utils._json import openapi_dumps
 
 log: logging.Logger = logging.getLogger(__name__)
@@ -81,6 +96,9 @@ AsyncPageT = TypeVar("AsyncPageT", bound="BaseAsyncPage[Any]")
 
 _T = TypeVar("_T")
 _T_co = TypeVar("_T_co", covariant=True)
+
+_StreamT = TypeVar("_StreamT", bound=Stream[Any])
+_AsyncStreamT = TypeVar("_AsyncStreamT", bound=AsyncStream[Any])
 
 # httpx's own default timeout. A caller's client still on it has not chosen a timeout, so ours applies.
 if TYPE_CHECKING:
@@ -168,6 +186,8 @@ class BasePage(GenericModel, Generic[_T]):
 
     def _info_to_options(self, info: PageInfo) -> FinalRequestOptions:
         options = model_copy(self._options)
+        # The next page is fetched and parsed as a plain call, even when this one was raw.
+        options._strip_raw_response_header()
         if is_given(info.params):
             options.params = {**options.params, **info.params}
         elif is_given(info.url):
@@ -292,9 +312,10 @@ class BaseAsyncPage(BasePage[_T], Generic[_T]):
 
 
 _HttpxClientT = TypeVar("_HttpxClientT", bound=Union[httpx.Client, httpx.AsyncClient])
+_DefaultStreamT = TypeVar("_DefaultStreamT", bound=Union[Stream[Any], AsyncStream[Any]])
 
 
-class BaseClient(Generic[_HttpxClientT]):
+class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
     _client: _HttpxClientT
     _version: str
     _base_url: URL
@@ -302,6 +323,7 @@ class BaseClient(Generic[_HttpxClientT]):
     timeout: Union[float, Timeout, None]
     _strict_response_validation: bool
     _idempotency_header: str | None
+    _default_stream_cls: type[_DefaultStreamT] | None = None
 
     def __init__(
         self,
@@ -499,17 +521,70 @@ class BaseClient(Generic[_HttpxClientT]):
                 fields[key] = [present, value]
         return fields
 
-    def _parse_response(self, cast_to: Type[ResponseT], options: FinalRequestOptions, response: httpx.Response) -> ResponseT:
-        """The response body as `cast_to`, passed through the call's `post_parser` when it set one."""
+    def _maybe_override_cast_to(self, cast_to: type[ResponseT], options: FinalRequestOptions) -> type[ResponseT]:
+        """The type to parse into: the one a response wrapper put in the internal override header,
+        else `cast_to`. The header is taken out of a copy of the headers, so the caller's are not changed."""
+        if not is_given(options.headers):
+            return cast_to
+        headers = dict(options.headers)
+        override_cast_to = headers.pop(OVERRIDE_CAST_TO_HEADER, not_given)
+        if not is_given(override_cast_to):
+            return cast_to
+        options.headers = headers
+        return cast(Type[ResponseT], override_cast_to)
+
+    def _should_stream_response_body(self, request: httpx.Request) -> bool:
+        """Whether a streaming response wrapper asked for the body to be left unread."""
+        return request.headers.get(RAW_RESPONSE_HEADER) == "stream"  # type: ignore[no-any-return]
+
+    def _process_response_data(
+        self,
+        *,
+        data: object,
+        cast_to: type[ResponseT],
+        response: httpx.Response,
+    ) -> ResponseT:
+        """Builds decoded response data as `cast_to`: validated under strict response validation,
+        else built loosely, so data the SDK does not expect still comes through."""
+        if data is None:
+            return cast(ResponseT, None)
+        if cast_to is object:
+            return cast(ResponseT, data)
+        try:
+            if inspect.isclass(cast_to) and issubclass(cast_to, ModelBuilderProtocol):
+                return cast(ResponseT, cast_to.build(response=response, data=data))
+            if self._strict_response_validation:
+                return cast(ResponseT, validate_type(type_=cast_to, value=data))
+            return cast(ResponseT, construct_type(type_=cast_to, value=data))
+        except pydantic.ValidationError as err:
+            raise APIResponseValidationError(response=response, body=data) from err
+
+    def _response_as_named(
+        self,
+        *,
+        required_base: type[BaseAPIResponse[Any]],
+        cast_to: Type[ResponseT],
+        response_args: Dict[str, Any],
+    ) -> object | None:
+        """The response when `cast_to` names what to return rather than what to parse: a response
+        class (from a raw or streaming wrapper), built unparsed, or `httpx.Response` itself. `None`
+        when `cast_to` is a type to parse into."""
+        response: httpx.Response = response_args["raw"]
+        origin = get_origin(cast_to) or cast_to
+        # While a body is read as events, `cast_to` is the event type, so a response class there is
+        # honoured only on a raw call.
+        is_named_class = inspect.isclass(origin) and issubclass(origin, BaseAPIResponse)
+        if is_named_class and (not response_args["stream"] or bool(response.request.headers.get(RAW_RESPONSE_HEADER))):
+            if not issubclass(origin, required_base):
+                raise TypeError(f"API Response types must subclass {required_base}; Received {origin}")
+            response_cls = cast("type[BaseAPIResponse[Any]]", cast_to)
+            return response_cls(cast_to=extract_response_type(response_cls), **response_args)
         if cast_to == httpx.Response:
-            return cast(ResponseT, response)
-        data: Any = response.json() if response.content else None
-        parsed: Any = data
-        if inspect.isclass(cast_to) and issubclass(cast_to, BaseModel) and is_dict(data):
-            parsed = cast_to.construct_from(data)
-        if is_given(options.post_parser):
-            parsed = options.post_parser(parsed)
-        return cast(ResponseT, parsed)
+            return response
+        return None
+
+    def _make_sse_decoder(self) -> SSEDecoder | SSEBytesDecoder:
+        return SSEDecoder()
 
     @property
     def qs(self) -> Querystring:
@@ -770,8 +845,9 @@ class SyncHttpxClientWrapper(DefaultHttpxClient):
             pass
 
 
-class SyncAPIClient(BaseClient[httpx.Client]):
+class SyncAPIClient(BaseClient[httpx.Client, Stream[Any]]):
     _client: httpx.Client
+    _default_stream_cls: type[Stream[Any]] | None = None
 
     def __init__(
         self,
@@ -835,13 +911,51 @@ class SyncAPIClient(BaseClient[httpx.Client]):
         """A hook to adjust a built request before it is sent, such as a header derived from its URL."""
         return None
 
-    def request(self, cast_to: Type[ResponseT], options: FinalRequestOptions) -> ResponseT:
-        """Sends the call, retrying as `_should_retry` allows, and returns its parsed response.
+    @overload
+    def request(
+        self,
+        cast_to: Type[ResponseT],
+        options: FinalRequestOptions,
+        *,
+        stream: Literal[False] = False,
+    ) -> ResponseT: ...
+
+    @overload
+    def request(
+        self,
+        cast_to: Type[ResponseT],
+        options: FinalRequestOptions,
+        *,
+        stream: Literal[True],
+        stream_cls: type[_StreamT],
+    ) -> _StreamT: ...
+
+    @overload
+    def request(
+        self,
+        cast_to: Type[ResponseT],
+        options: FinalRequestOptions,
+        *,
+        stream: bool,
+        stream_cls: type[_StreamT] | None = None,
+    ) -> ResponseT | _StreamT: ...
+
+    def request(
+        self,
+        cast_to: Type[ResponseT],
+        options: FinalRequestOptions,
+        *,
+        stream: bool = False,
+        stream_cls: type[_StreamT] | None = None,
+    ) -> ResponseT | _StreamT:
+        """Sends the call, retrying as `_should_retry` allows, and returns its response as the call
+        asked for it: parsed, raw, or read as a stream of events.
 
         It makes at most `max_retries + 1` attempts. Once none is left, a timeout raises
         `APITimeoutError`, any other send failure `APIConnectionError`, and an error status the status
         error `_make_status_error` picks.
         """
+        cast_to = self._maybe_override_cast_to(cast_to, options)
         first_options = self._first_attempt_options(options)
         max_retries = first_options.get_max_retries(self.max_retries)
         response: httpx.Response | None = None
@@ -854,7 +968,11 @@ class SyncAPIClient(BaseClient[httpx.Client]):
 
             response = None
             try:
-                response = self._client.send(request, **self._send_args(options))
+                response = self._client.send(
+                    request,
+                    stream=stream or self._should_stream_response_body(request=request),
+                    **self._send_args(options),
+                )
             except Exception as err:
                 self._log_send_failure(err)
                 if not has_retry_left:
@@ -875,7 +993,37 @@ class SyncAPIClient(BaseClient[httpx.Client]):
             raise self._make_status_error_from_response(response) from None
 
         assert response is not None, "could not resolve response (should never happen)"
-        return self._parse_response(cast_to, options, response)
+        return self._process_response(
+            cast_to=cast_to,
+            options=options,
+            response=response,
+            stream=stream,
+            stream_cls=stream_cls,
+            retries_taken=retries_taken,
+        )
+
+    def _process_response(
+        self,
+        *,
+        cast_to: Type[ResponseT],
+        options: FinalRequestOptions,
+        response: httpx.Response,
+        stream: bool,
+        stream_cls: type[Stream[Any]] | type[AsyncStream[Any]] | None,
+        retries_taken: int = 0,
+    ) -> ResponseT:
+        """The successful response as the call asked for it: the response class or `httpx.Response`
+        it named, the unparsed `APIResponse` on a raw call, else the parsed body."""
+        response_args: Dict[str, Any] = dict(
+            raw=response, client=self, stream=stream, stream_cls=stream_cls, options=options, retries_taken=retries_taken
+        )
+        named = self._response_as_named(required_base=APIResponse, cast_to=cast_to, response_args=response_args)
+        if named is not None:
+            return cast(ResponseT, named)
+        api_response = APIResponse(cast_to=cast("type[ResponseT]", cast_to), **response_args)
+        if bool(response.request.headers.get(RAW_RESPONSE_HEADER)):
+            return cast(ResponseT, api_response)
+        return api_response.parse()
 
     def _sleep_for_retry(
         self, *, retries_taken: int, max_retries: int, options: FinalRequestOptions, response: httpx.Response | None
@@ -888,10 +1036,92 @@ class SyncAPIClient(BaseClient[httpx.Client]):
             return fetched
 
         options.post_parser = attach
-        return self.request(page, options)
+        return self.request(page, options, stream=False)
 
-    def get(self, path: str, *, cast_to: Type[ResponseT], options: RequestOptions = {}) -> ResponseT:
-        return self.request(cast_to, FinalRequestOptions.construct(method="get", url=path, **options))
+    @overload
+    def get(
+        self,
+        path: str,
+        *,
+        cast_to: Type[ResponseT],
+        options: RequestOptions = {},
+        stream: Literal[False] = False,
+    ) -> ResponseT: ...
+
+    @overload
+    def get(
+        self,
+        path: str,
+        *,
+        cast_to: Type[ResponseT],
+        options: RequestOptions = {},
+        stream: Literal[True],
+        stream_cls: type[_StreamT],
+    ) -> _StreamT: ...
+
+    @overload
+    def get(
+        self,
+        path: str,
+        *,
+        cast_to: Type[ResponseT],
+        options: RequestOptions = {},
+        stream: bool,
+        stream_cls: type[_StreamT] | None = None,
+    ) -> ResponseT | _StreamT: ...
+
+    def get(
+        self,
+        path: str,
+        *,
+        cast_to: Type[ResponseT],
+        options: RequestOptions = {},
+        stream: bool = False,
+        stream_cls: type[_StreamT] | None = None,
+    ) -> ResponseT | _StreamT:
+        opts = FinalRequestOptions.construct(method="get", url=path, **options)
+        return cast(ResponseT, self.request(cast_to, opts, stream=stream, stream_cls=stream_cls))
+
+    @overload
+    def post(
+        self,
+        path: str,
+        *,
+        cast_to: Type[ResponseT],
+        body: Body | None = None,
+        content: BinaryTypes | None = None,
+        options: RequestOptions = {},
+        files: RequestFiles | None = None,
+        stream: Literal[False] = False,
+    ) -> ResponseT: ...
+
+    @overload
+    def post(
+        self,
+        path: str,
+        *,
+        cast_to: Type[ResponseT],
+        body: Body | None = None,
+        content: BinaryTypes | None = None,
+        options: RequestOptions = {},
+        files: RequestFiles | None = None,
+        stream: Literal[True],
+        stream_cls: type[_StreamT],
+    ) -> _StreamT: ...
+
+    @overload
+    def post(
+        self,
+        path: str,
+        *,
+        cast_to: Type[ResponseT],
+        body: Body | None = None,
+        content: BinaryTypes | None = None,
+        options: RequestOptions = {},
+        files: RequestFiles | None = None,
+        stream: bool,
+        stream_cls: type[_StreamT] | None = None,
+    ) -> ResponseT | _StreamT: ...
 
     def post(
         self,
@@ -902,9 +1132,13 @@ class SyncAPIClient(BaseClient[httpx.Client]):
         content: BinaryTypes | None = None,
         options: RequestOptions = {},
         files: RequestFiles | None = None,
-    ) -> ResponseT:
+        stream: bool = False,
+        stream_cls: type[_StreamT] | None = None,
+    ) -> ResponseT | _StreamT:
         _check_body_arguments(body, content, files)
-        return self._send_with_body("post", path, cast_to, body, content, files, options)
+        return self._send_with_body(
+            "post", path, cast_to, body, content, files, options, stream=stream, stream_cls=stream_cls
+        )
 
     def patch(
         self,
@@ -954,12 +1188,16 @@ class SyncAPIClient(BaseClient[httpx.Client]):
         content: BinaryTypes | None,
         files: RequestFiles | None,
         options: RequestOptions,
-    ) -> ResponseT:
-        """POST, PATCH and PUT, once their body arguments are checked: a JSON body, raw content or files."""
+        *,
+        stream: bool = False,
+        stream_cls: type[_StreamT] | None = None,
+    ) -> ResponseT | _StreamT:
+        """POST, PATCH and PUT, once their body arguments are checked: a JSON body, raw content or
+        files. Only POST may stream its response."""
         opts = FinalRequestOptions.construct(
             method=method, url=path, json_data=body, content=content, files=to_httpx_files(files), **options
         )
-        return self.request(cast_to, opts)
+        return cast(ResponseT, self.request(cast_to, opts, stream=stream, stream_cls=stream_cls))
 
     def get_api_list(
         self,
@@ -1020,8 +1258,9 @@ class AsyncHttpxClientWrapper(DefaultAsyncHttpxClient):
             pass
 
 
-class AsyncAPIClient(BaseClient[httpx.AsyncClient]):
+class AsyncAPIClient(BaseClient[httpx.AsyncClient, AsyncStream[Any]]):
     _client: httpx.AsyncClient
+    _default_stream_cls: type[AsyncStream[Any]] | None = None
 
     def __init__(
         self,
@@ -1083,16 +1322,52 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient]):
         """A hook to adjust a built request before it is sent, such as a header derived from its URL."""
         return None
 
-    async def request(self, cast_to: Type[ResponseT], options: FinalRequestOptions) -> ResponseT:
-        """Sends the call, retrying as `_should_retry` allows, and returns its parsed response.
+    @overload
+    async def request(
+        self,
+        cast_to: Type[ResponseT],
+        options: FinalRequestOptions,
+        *,
+        stream: Literal[False] = False,
+    ) -> ResponseT: ...
 
-        It makes at most `max_retries + 1` attempts, as the sync client does, and waits without
-        blocking the event loop.
+    @overload
+    async def request(
+        self,
+        cast_to: Type[ResponseT],
+        options: FinalRequestOptions,
+        *,
+        stream: Literal[True],
+        stream_cls: type[_AsyncStreamT],
+    ) -> _AsyncStreamT: ...
+
+    @overload
+    async def request(
+        self,
+        cast_to: Type[ResponseT],
+        options: FinalRequestOptions,
+        *,
+        stream: bool,
+        stream_cls: type[_AsyncStreamT] | None = None,
+    ) -> ResponseT | _AsyncStreamT: ...
+
+    async def request(
+        self,
+        cast_to: Type[ResponseT],
+        options: FinalRequestOptions,
+        *,
+        stream: bool = False,
+        stream_cls: type[_AsyncStreamT] | None = None,
+    ) -> ResponseT | _AsyncStreamT:
+        """Sends the call, retrying as `_should_retry` allows, and returns its response as the call
+        asked for it, as the sync client does. It makes at most `max_retries + 1` attempts and waits
+        without blocking the event loop.
         """
         if self._platform is None:
             # Reading the platform can block on file IO, so it is read once, off the event loop.
             self._platform = await asyncify(get_platform)()
 
+        cast_to = self._maybe_override_cast_to(cast_to, options)
         first_options = self._first_attempt_options(options)
         max_retries = first_options.get_max_retries(self.max_retries)
         response: httpx.Response | None = None
@@ -1105,7 +1380,11 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient]):
 
             response = None
             try:
-                response = await self._client.send(request, **self._send_args(options))
+                response = await self._client.send(
+                    request,
+                    stream=stream or self._should_stream_response_body(request=request),
+                    **self._send_args(options),
+                )
             except Exception as err:
                 self._log_send_failure(err)
                 if not has_retry_left:
@@ -1126,7 +1405,37 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient]):
             raise self._make_status_error_from_response(response) from None
 
         assert response is not None, "could not resolve response (should never happen)"
-        return self._parse_response(cast_to, options, response)
+        return await self._process_response(
+            cast_to=cast_to,
+            options=options,
+            response=response,
+            stream=stream,
+            stream_cls=stream_cls,
+            retries_taken=retries_taken,
+        )
+
+    async def _process_response(
+        self,
+        *,
+        cast_to: Type[ResponseT],
+        options: FinalRequestOptions,
+        response: httpx.Response,
+        stream: bool,
+        stream_cls: type[Stream[Any]] | type[AsyncStream[Any]] | None,
+        retries_taken: int = 0,
+    ) -> ResponseT:
+        """The successful response as the call asked for it, built as the sync client builds it,
+        with `AsyncAPIResponse` in place of `APIResponse`."""
+        response_args: Dict[str, Any] = dict(
+            raw=response, client=self, stream=stream, stream_cls=stream_cls, options=options, retries_taken=retries_taken
+        )
+        named = self._response_as_named(required_base=AsyncAPIResponse, cast_to=cast_to, response_args=response_args)
+        if named is not None:
+            return cast(ResponseT, named)
+        api_response = AsyncAPIResponse(cast_to=cast("type[ResponseT]", cast_to), **response_args)
+        if bool(response.request.headers.get(RAW_RESPONSE_HEADER)):
+            return cast(ResponseT, api_response)
+        return await api_response.parse()
 
     async def _sleep_for_retry(
         self, *, retries_taken: int, max_retries: int, options: FinalRequestOptions, response: httpx.Response | None
@@ -1138,8 +1447,90 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient]):
     ) -> AsyncPaginator[_T, AsyncPageT]:
         return AsyncPaginator(client=self, options=options, page_cls=page, model=model)
 
-    async def get(self, path: str, *, cast_to: Type[ResponseT], options: RequestOptions = {}) -> ResponseT:
-        return await self.request(cast_to, FinalRequestOptions.construct(method="get", url=path, **options))
+    @overload
+    async def get(
+        self,
+        path: str,
+        *,
+        cast_to: Type[ResponseT],
+        options: RequestOptions = {},
+        stream: Literal[False] = False,
+    ) -> ResponseT: ...
+
+    @overload
+    async def get(
+        self,
+        path: str,
+        *,
+        cast_to: Type[ResponseT],
+        options: RequestOptions = {},
+        stream: Literal[True],
+        stream_cls: type[_AsyncStreamT],
+    ) -> _AsyncStreamT: ...
+
+    @overload
+    async def get(
+        self,
+        path: str,
+        *,
+        cast_to: Type[ResponseT],
+        options: RequestOptions = {},
+        stream: bool,
+        stream_cls: type[_AsyncStreamT] | None = None,
+    ) -> ResponseT | _AsyncStreamT: ...
+
+    async def get(
+        self,
+        path: str,
+        *,
+        cast_to: Type[ResponseT],
+        options: RequestOptions = {},
+        stream: bool = False,
+        stream_cls: type[_AsyncStreamT] | None = None,
+    ) -> ResponseT | _AsyncStreamT:
+        opts = FinalRequestOptions.construct(method="get", url=path, **options)
+        return await self.request(cast_to, opts, stream=stream, stream_cls=stream_cls)
+
+    @overload
+    async def post(
+        self,
+        path: str,
+        *,
+        cast_to: Type[ResponseT],
+        body: Body | None = None,
+        content: AsyncBinaryTypes | None = None,
+        files: RequestFiles | None = None,
+        options: RequestOptions = {},
+        stream: Literal[False] = False,
+    ) -> ResponseT: ...
+
+    @overload
+    async def post(
+        self,
+        path: str,
+        *,
+        cast_to: Type[ResponseT],
+        body: Body | None = None,
+        content: AsyncBinaryTypes | None = None,
+        files: RequestFiles | None = None,
+        options: RequestOptions = {},
+        stream: Literal[True],
+        stream_cls: type[_AsyncStreamT],
+    ) -> _AsyncStreamT: ...
+
+    @overload
+    async def post(
+        self,
+        path: str,
+        *,
+        cast_to: Type[ResponseT],
+        body: Body | None = None,
+        content: AsyncBinaryTypes | None = None,
+        files: RequestFiles | None = None,
+        options: RequestOptions = {},
+        stream: bool,
+        stream_cls: type[_AsyncStreamT] | None = None,
+    ) -> ResponseT | _AsyncStreamT: ...
 
     async def post(
         self,
@@ -1150,9 +1541,13 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient]):
         content: AsyncBinaryTypes | None = None,
         files: RequestFiles | None = None,
         options: RequestOptions = {},
-    ) -> ResponseT:
+        stream: bool = False,
+        stream_cls: type[_AsyncStreamT] | None = None,
+    ) -> ResponseT | _AsyncStreamT:
         _check_body_arguments(body, content, files)
-        return await self._send_with_body("post", path, cast_to, body, content, files, options)
+        return await self._send_with_body(
+            "post", path, cast_to, body, content, files, options, stream=stream, stream_cls=stream_cls
+        )
 
     async def patch(
         self,
@@ -1202,12 +1597,16 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient]):
         content: AsyncBinaryTypes | None,
         files: RequestFiles | None,
         options: RequestOptions,
-    ) -> ResponseT:
-        """POST, PATCH and PUT, once their body arguments are checked: a JSON body, raw content or files."""
+        *,
+        stream: bool = False,
+        stream_cls: type[_AsyncStreamT] | None = None,
+    ) -> ResponseT | _AsyncStreamT:
+        """POST, PATCH and PUT, once their body arguments are checked: a JSON body, raw content or
+        files. Only POST may stream its response."""
         opts = FinalRequestOptions.construct(
             method=method, url=path, json_data=body, content=content, files=await async_to_httpx_files(files), **options
         )
-        return await self.request(cast_to, opts)
+        return await self.request(cast_to, opts, stream=stream, stream_cls=stream_cls)
 
     def get_api_list(
         self,

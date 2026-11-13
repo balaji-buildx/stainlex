@@ -3955,6 +3955,37 @@ Read while building the `resources/` writer (M5a task 410). Each item is new evi
 7. **The streaming overloads** carry docstrings in A, so how an overload without one is laid out is not observed.
    The writer leaves its body `...`, which the formatter puts on the signature's last line (UNCONFIRMED).
 
+
+### Update, 2026-11-13: models, responses and streams compared across A, I and O (task 407)
+
+After the package and client names are normalised, I and O differ in these files only by vintage:
+- `_models.py` (I 872 lines, O 952): O alone has `EagerIterable` (`O _models.py:409-476@b90fe1f`), 80 lines that
+  nothing in O calls.
+- `_response.py` (7 lines) and `_streaming.py` (11 lines): O passes the call's options to a stream
+  (`O _response.py:155,166,180@b90fe1f`, `O _streaming.py:26,35,40@b90fe1f`); I does not.
+
+These details were read alongside topic 5 of [part 1](python-output-observed-v1.md) and topic 7 of
+[part 2](python-output-observed-v1-2.md):
+- `construct` keys each field by its alias, else its name, and stores every key the model does not declare as
+  an extra field. An aliased key is therefore also kept as an extra, so `to_dict(use_api_names=False)` still
+  holds it (`O _models.py:224-246@b90fe1f`).
+- A `None` value takes the field's default (`:480-481`). A union is validated first, then built as the variant
+  its discriminator names, then as the first variant that builds (`:593-628`). An int read as a float stays an
+  int when the float would change it (`:658-665`).
+- The non-JSON body path: a model `cast_to` still tries the body as JSON; under strict validation a non-JSON body
+  raises `APIResponseValidationError` naming the content type; otherwise the text is returned
+  (`O _response.py:240-264@b90fe1f`).
+- A raw or streamed wrapper marks the call with `X-Stainless-Raw-Response` (`raw` or `stream`) and, for a custom
+  response class, `____stainless_override_cast_to` (`O _response.py:650-817@b90fe1f`, `O _constants.py:5-6@b90fe1f`).
+  The next page of a raw call drops the marker (`O _models.py:920-926@b90fe1f`, `O _base_client.py:201@b90fe1f`).
+- A JSON Lines body is read 64 bytes at a time, one value per line, and the last line need not end in a line
+  break (`A _response.py:142-161@40155da`, `A _decoders/jsonl.py:43-60@40155da`). A blank line fails `json.loads`
+  in A.
+- openai-python's dispatch raises `APIError(message, request, body=error)`, the message being the error's
+  `message` or `An error occurred during streaming` (`P _streaming.py:63-84@03b3ec4`); A's raises
+  `_make_status_error` with the event data (`A _streaming.py:105-114@40155da`). Both are customised; neither is the
+  stock loop.
+
 <!-- source: 03-stainless-reference/python-output-observed-v1.md -->
 
 ## Python output observed in public Stainless SDKs (v1)

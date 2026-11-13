@@ -22,6 +22,7 @@ import {
   formatTypeModule,
   withPythonPackage,
 } from './python-fixture.spec-support.js';
+import { PackageFileService } from './package-file.service.js';
 import { RuntimeFilesService } from './runtime-files.service.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
@@ -84,8 +85,13 @@ async function writeTypesPackage(
     packageName,
     model.client.environmentVariablePrefix,
   );
+  // `_models.py` imports `_constants.py`, which the writer generates (the raw-response header name).
+  const constantsFiles = new PackageFileService(pythonLayoutService)
+    .buildPackageFiles(model, resources)
+    .filter(({ path }) => path.endsWith('/_constants.py'));
   return [
     ...runtimeFiles,
+    ...constantsFiles,
     { path: `src/${packageName}/__init__.py`, content: '' },
     ...typeFiles,
     ...typesIndexService.buildIndexFiles(model, modules),
