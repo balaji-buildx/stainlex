@@ -261,3 +261,26 @@ Read while building the `types/` writer (M5a task 409). Each item is new evidenc
    `.stats.yml` `openapi_spec_hash`), while A and O read alphabetical, with `id` first in A (`A types/message.py`,
    `A types/model_info.py@40155da`), against specs that cannot be tied to their SHAs. Which is Stainless's rule is
    UNCONFIRMED; the writer keeps spec order and labels it.
+
+## Update, 2026-11-13: the base client compared across I and O (task 406)
+
+After the package name is normalised, `_base_client.py` differs between I (`12b6674`, 2127 lines) and O (`b90fe1f`,
+2131 lines) in one place. O alone moves a query written into the call's URL into the request's params, where the
+call's own params win (`O _base_client.py:543-546@b90fe1f`). `GenericModel`, `FinalRequestOptionsInput` and
+`FinalRequestOptions` in `_models.py` are identical in both (`I _models.py:748-756,794-872@12b6674`,
+`O _models.py:828-836,874-952@b90fe1f`). Topic 4 of [part 1](python-output-observed-v1.md) holds for both. These
+details were read alongside it:
+- The backoff exponent is the number of retries already taken, measured against the call's own `max_retries` when it
+  set one, and capped at 1000 (`O _base_client.py:757-765@b90fe1f`). The result is never negative (`:773`).
+- An unreadable `retry-after-ms` falls through to `retry-after` (`:728-741`), and a wait of exactly 60 s is honoured
+  (`:761`).
+- Any exception from `send` is retried, not only httpx's transport errors. A timeout becomes `APITimeoutError` and
+  anything else `APIConnectionError` (`:1012-1039`).
+- `x-stainless-retry-count` and `x-stainless-read-timeout` are skipped only when the call's own headers name them,
+  case-insensitively and `Omit` included. A client's default headers do not suppress them (`:447-457`).
+- The read-timeout header is `str()` of the read timeout. O's `_constants.py` writes `timeout=60`, so O sends `60`
+  (`O _constants.py:9@b90fe1f`); a constant written `60.0` sends `60.0`.
+- The idempotency key is made once per non-GET call, before the first attempt, and reused on every retry (`:979-982`).
+- `DEFAULT_CONNECTION_LIMITS` is 100 connections with 20 kept alive in both (`I _constants.py:11@12b6674`,
+  `O _constants.py:11@b90fe1f`). Both declare `distro>=1.7.0, <2` and an `aiohttp` extra of `aiohttp` and
+  `httpx_aiohttp>=0.1.9` (`I pyproject.toml:16,43-44@12b6674`, `O pyproject.toml:16,43-44@b90fe1f`).

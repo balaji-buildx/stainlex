@@ -8,6 +8,12 @@ import type { PythonLayoutService } from './python-layout.service.js';
 const connectTimeoutSeconds = 5;
 
 /**
+ * The stock HTTP connection limits, the same in I and O (`I _constants.py:11@12b6674`,
+ * `O _constants.py:11@b90fe1f`). Task 411 lets `client_settings.python.default_http_limits` override them.
+ */
+const defaultConnectionLimits = 'httpx.Limits(max_connections=100, max_keepalive_connections=20)';
+
+/**
  * The exception names the package root re-exports (`I __init__.py:81-89@12b6674`, part 2, topic 9),
  * after the client's own root error.
  */
@@ -35,12 +41,13 @@ const exportedErrorNames: readonly string[] = [
  * Every shape is the observed one (`wiki/03-stainless-reference/python-output-observed-v1.md`):
  * - `pyproject.toml` (topic 2): Hatchling 1.26.3 with the wheel holding `src/<package_name>`, the
  *   httpx and pydantic ranges I and O declare, the typing-extensions, anyio and sniffio ranges O
- *   declares (`O pyproject.toml:11-18@b90fe1f`), which the runtime imports, and `requires-python`
- *   from `options.python_version_range`, else `>= 3.9`. distro is left out until the runtime
- *   imports it (task 406).
+ *   and distro ranges O declares (`O pyproject.toml:11-18@b90fe1f`), which the runtime imports, the
+ *   `aiohttp` extra that `DefaultAioHttpClient` names (`I pyproject.toml:43-44@12b6674`,
+ *   `O pyproject.toml:43-44@b90fe1f`), and `requires-python` from `options.python_version_range`,
+ *   else `>= 3.9`.
  * - `_version.py` (topic 1): the title and the version, the first version of a new SDK (F38).
- * - `_constants.py` (topic 4): the default timeout with the stock 5 s connect timeout, and the retry
- *   count and delays, all from the SDK model.
+ * - `_constants.py` (topic 4): the default timeout with the stock 5 s connect timeout, the retry
+ *   count and delays, all from the SDK model, and the stock connection limits.
  * - The `__init__.py` files re-export with `X as X` (topic 1).
  */
 export class PackageFileService {
@@ -87,9 +94,13 @@ export class PackageFileService {
       '    "pydantic>=1.9.0, <3",',
       '    "typing-extensions>=4.14, <5",',
       '    "anyio>=3.5.0, <5",',
+      '    "distro>=1.7.0, <2",',
       '    "sniffio",',
       ']',
       `requires-python = ${JSON.stringify(target?.pythonVersionRange ?? defaultRequiresPython)}`,
+      '',
+      '[project.optional-dependencies]',
+      'aiohttp = ["aiohttp", "httpx_aiohttp>=0.1.9"]',
       '',
       '[build-system]',
       'requires = ["hatchling==1.26.3"]',
@@ -148,6 +159,7 @@ export class PackageFileService {
       '',
       `DEFAULT_TIMEOUT = httpx.Timeout(timeout=${this.toSeconds(timeoutMs)}, connect=${this.toFloat(connectTimeoutSeconds)})`,
       `DEFAULT_MAX_RETRIES = ${retryPolicy.maxRetries}`,
+      `DEFAULT_CONNECTION_LIMITS = ${defaultConnectionLimits}`,
       `INITIAL_RETRY_DELAY = ${this.toSeconds(retryPolicy.initialDelayMs)}`,
       `MAX_RETRY_DELAY = ${this.toSeconds(retryPolicy.maxDelayMs)}`,
       '',

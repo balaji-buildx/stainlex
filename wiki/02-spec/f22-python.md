@@ -276,3 +276,12 @@ error messages, warning text, and the sentinel docstrings already ruled on. Ever
 runtime's `make_request_options`, the generated resource methods and the generated client constructor now take O's
 `float | httpx.Timeout | None | NotGiven` (`O _base_client.py:1957`, `O resources/agencies_with_coverage.py:50`,
 `O _client.py:123@b90fe1f`), so `timeout=5.0` type-checks.
+
+**Update 2026-11-13 (task 406).** The runtime core now ships the base client, written fresh to O (`b90fe1f`): the
+retries, the platform and retry headers, request building, the page bases and `AsyncPaginator`, the sync and async
+httpx clients, `DefaultAioHttpClient`, and the idempotency slot, `None` by default. `_models.py` gains the request
+options the base client needs. The stream, raw-response, cast-override and response-class paths need `_response.py`
+and `_streaming.py`, so they wait for task 407. Until then a response is parsed as JSON into the model, with no
+nested construction. `pyproject.toml` now declares `distro` and the `aiohttp` extra, `_constants.py` declares the
+connection limits, and the generated client passes `_strict_response_validation`, `False` by default. The details
+read alongside are in [part 3](../03-stainless-reference/python-output-observed-v1-3.md).

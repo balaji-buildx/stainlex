@@ -134,7 +134,16 @@ describe('PythonWriter', () => {
 
   it('writes the model timeout and retry policy into the constants', () => {
     expect(requireFile(files, 'src/acme/_constants.py')).toContain(
-      'DEFAULT_TIMEOUT = httpx.Timeout(timeout=60.0, connect=5.0)\nDEFAULT_MAX_RETRIES = 2\nINITIAL_RETRY_DELAY = 0.5\nMAX_RETRY_DELAY = 8.0\n',
+      'DEFAULT_TIMEOUT = httpx.Timeout(timeout=60.0, connect=5.0)\nDEFAULT_MAX_RETRIES = 2\nDEFAULT_CONNECTION_LIMITS = httpx.Limits(max_connections=100, max_keepalive_connections=20)\nINITIAL_RETRY_DELAY = 0.5\nMAX_RETRY_DELAY = 8.0\n',
+    );
+  });
+
+  it('declares distro, which the base client imports, and the aiohttp extra its aiohttp client names', () => {
+    const pyproject = requireFile(files, 'pyproject.toml');
+
+    expect(pyproject).toContain('    "distro>=1.7.0, <2",\n    "sniffio",\n]');
+    expect(pyproject).toContain(
+      '[project.optional-dependencies]\naiohttp = ["aiohttp", "httpx_aiohttp>=0.1.9"]\n',
     );
   });
 

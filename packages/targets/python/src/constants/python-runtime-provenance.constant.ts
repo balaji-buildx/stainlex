@@ -31,15 +31,17 @@ const isaacus = '@12b6674';
  *   - The package name, which `_logs.py` and `_resources_proxy.py` use.
  *   - The `<prefix>_LOG` variable, which `_logs.py` reads. It is `ANTHROPIC_LOG`, `ISAACUS_LOG` and
  *     `ONEBUSAWAY_SDK_LOG`, so it follows the environment variable prefix in all three.
- * - `_base_client.py` and `_models.py` are task 325's minimal slices. Tasks 406 and 407 rewrite
- *   them.
+ * - `_base_client.py` is task 406's: everything I and O share but the stream, raw-response,
+ *   cast-override and response-class paths, which need `_response.py` and `_streaming.py` (task
+ *   407). Until then a response is parsed by `_parse_response`. `_models.py` holds task 325's
+ *   `BaseModel` slice plus the request options the base client needs; task 407 rewrites it.
  * - The templates `_exceptions.py` and `_resource.py` carry the banner, as in I and O. They are
  *   task 325's slices: the error classes and their messages, and `SyncAPIResource` with its client.
  */
 export const pythonRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
   {
     path: '_base_client.py',
-    citation: `I _base_client.py:413-422,670,814${isaacus}; O _base_client.py:413-422,674,818${oneBusAway} (task 325's slice: request, retry loop, status error)`,
+    citation: `I _base_client.py:1-2127${isaacus}; O _base_client.py:1-2131${oneBusAway} (4 lines: O alone keeps a query written into the call's URL, :543-546. Retries :717-808, headers :435-459, platform headers :2058-2067, default HTTP clients :814-843,1373-1424. The stream, raw-response, cast-override and response-class paths :474-475,615-657,1099-1151,1683-1735 wait for task 407)`,
     clause: RuntimeAdmissionClause.a,
   },
   {
@@ -59,7 +61,7 @@ export const pythonRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
   },
   {
     path: '_models.py',
-    citation: `I _models.py:97-110${isaacus}; O _models.py:107-120${oneBusAway} (task 325's slice: BaseModel and construct)`,
+    citation: `I _models.py:97-110,748-756,794-872${isaacus}; O _models.py:107-120,828-836,874-952${oneBusAway} (BaseModel and construct from task 325. GenericModel, FinalRequestOptionsInput and FinalRequestOptions identical in I and O, less the raw-response header strip, which waits for task 407)`,
     clause: RuntimeAdmissionClause.a,
   },
   {

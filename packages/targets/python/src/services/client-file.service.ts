@@ -22,7 +22,9 @@ const statusErrorClasses: ReadonlyArray<[number, string]> = [
  * topic 3), reduced to what the skeleton writes:
  * - keyword-only constructor arguments: each credential option, `base_url`, `timeout`,
  *   `max_retries`, `default_headers`, `default_query` and `http_client`, with `timeout` typed
- *   `float | Timeout | None | NotGiven` (`O _client.py:123@b90fe1f`);
+ *   `float | Timeout | None | NotGiven` (`O _client.py:123@b90fe1f`), and the private
+ *   `_strict_response_validation`, `False` by default, passed on to the base client, which requires
+ *   it (`O _client.py:139,175@b90fe1f`);
  * - a credential read from its argument, else its environment variable, and a missing one raising
  *   the package's own error at construction (`I _client.py:76-80@12b6674`);
  * - the base URL's hard-coded fallback, the one environment's URL (`I _client.py:86@12b6674`);
@@ -104,6 +106,7 @@ export class ClientFileService {
       '        default_headers: Optional[Mapping[str, str]] = None,',
       '        default_query: Optional[Mapping[str, object]] = None,',
       '        http_client: Optional[httpx.Client] = None,',
+      '        _strict_response_validation: bool = False,',
       '    ) -> None:',
       `        """Builds the client. An option not given falls back to its environment variable, else its default."""`,
       ...options.flatMap((option) => this.renderCredentialRead(className, option)),
@@ -118,6 +121,7 @@ export class ClientFileService {
       '            http_client=http_client,',
       '            custom_headers=default_headers,',
       '            custom_query=default_query,',
+      '            _strict_response_validation=_strict_response_validation,',
       '        )',
       '',
     ];

@@ -101,7 +101,7 @@ function runPytest(python: string, sdkDirectory: string): string {
   );
 }
 
-describe('the Python runtime, tested offline with pytest (M5 task 405)', () => {
+describe('the Python runtime, tested offline with pytest (M5 tasks 405 and 406)', () => {
   let root: string;
   let sdkDirectory: string;
   let pythons: Map<1 | 2, string>;
@@ -136,7 +136,7 @@ describe('the Python runtime, tested offline with pytest (M5 task 405)', () => {
   });
 
   it.each([2, 1] as const)(
-    'passes under Pydantic v%i: the four array formats, nested brackets, path_template escaping and a float timeout',
+    'passes under Pydantic v%i: the four array formats, nested brackets, path_template escaping, a float timeout, the retries and the headers',
     (pydanticMajor) => {
       const python = pythons.get(pydanticMajor) ?? '';
       const installedVersion = execFileSync(
@@ -159,6 +159,25 @@ describe('the Python runtime, tested offline with pytest (M5 task 405)', () => {
       expect(report).toContain(
         'test_timeout_annotations.py::test_every_timeout_argument_accepts_a_float_an_httpx_timeout_none_or_not_given PASSED',
       );
+      for (const retriesTaken of [0, 1, 2, 3]) {
+        expect(report).toContain(
+          `test_retries.py::test_backoff_delay_stays_in_the_jitter_band[${retriesTaken}] PASSED`,
+        );
+      }
+      expect(report).toContain(
+        'test_retries.py::test_a_retry_after_above_sixty_seconds_falls_back_to_backoff PASSED',
+      );
+      expect(report).toContain('test_retries.py::test_two_retries_make_three_attempts PASSED');
+      expect(report).toContain(
+        'test_retries.py::test_two_retries_make_three_attempts_on_the_async_client PASSED',
+      );
+      expect(report).toContain('test_headers.py::test_the_six_platform_headers PASSED');
+      expect(report).toContain(
+        'test_headers.py::test_one_idempotency_key_is_reused_across_retries_of_a_non_get_call PASSED',
+      );
+      expect(report).toContain(
+        'test_pages.py::test_an_async_paginator_is_awaitable_and_iterable PASSED',
+      );
       expect(report).not.toMatch(/FAILED|ERROR/);
     },
   );
@@ -166,7 +185,16 @@ describe('the Python runtime, tested offline with pytest (M5 task 405)', () => {
   it.each([2, 1] as const)(
     'imports each runtime module first under Pydantic v%i, as a caller may: `_files` and `_utils` import each other',
     (pydanticMajor) => {
-      const modules = ['_files', '_qs', '_utils', '_utils._transform', '_compat', '_types'];
+      const modules = [
+        '_files',
+        '_qs',
+        '_utils',
+        '_utils._transform',
+        '_compat',
+        '_types',
+        '_models',
+        '_base_client',
+      ];
       const importEach = modules
         .map(
           (module) =>
