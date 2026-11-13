@@ -38,6 +38,7 @@ the main page apply to every task here.
 ## Writer completion
 
 ### Task 417: the unwritable-shape finder (M)
+- **Dated 2026-11-13 (controller, after the Task 408 review).** `Python/NameNotAllowed` must reach the collector as a Note: add an optional `severity` to writer-kit `ITargetWarning`, make core `TargetFindingMapperService` use `warning.severity ?? DiagnosticSeverity.warning` (with a mapper spec), call `PythonNamingService.findNameNote(definition.name, definition.specPointer)` per written model in the inspection, and refuse a model named `False`/`None`/`True` (its rename rule is UNCONFIRMED).
 *Depends on:* 409–411.
 - `packages/targets/python/src/services/python-unwritable-shape-finder.service.ts` (`PythonUnwritableShapeFinder`)
   replaces the skeleton's `PythonSkeletonScopeService` and deletes `skeleton-scope-rules.constant.ts` and the
