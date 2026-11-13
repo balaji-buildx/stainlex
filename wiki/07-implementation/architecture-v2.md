@@ -91,6 +91,8 @@ packages as `devDependencies`; product code does not.
 
 **Note (2026-11-12, M7 task 614).** Correcting the task 612 note: `migrate` depends on `source-positions` at runtime, because `MigrationRewriteService` (`migrate --write`) edits the config through `YamlEditService`. The edge runs downwards; `source-positions` depends on no stainlex package, and `config` already uses it.
 
+**Note (2026-11-13, M6b task 571).** `release` (`@stainlex/release`) is built: `ConventionalCommitService` and `VersionRulesService`, the version rules of [F38](../02-spec/f38-versioning-and-release.md) reimplemented without release-please (ON-36), with the release-please field values from [release and publish workflows observed](../03-stainless-reference/release-workflow-observed-v1.md) §2. It depends on `repo` (first-parent history through `GitRepositoryService`, and its `IGitTrailer`) and `diagnostics` (`DomainException`), both downwards; `writer-kit` is a `devDependency`, used only by its specs. Task 571 also adds `GitRepositoryService.readCommitMessage` to `repo`. The file-placement harness needed no change: it scans every `packages/*/src`.
+
 `tools/check-file-placement.mjs` enforces two import rules, not a general layering rule:
 - a non-spec file under `packages/targets/*/src` may import only `@stainlex/sdk-model` and
   `@stainlex/writer-kit` of the stainlex packages, and nothing outside its own package by a relative

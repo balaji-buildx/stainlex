@@ -1,0 +1,30 @@
+import { describe, expect, expectTypeOf, it } from 'vitest';
+
+import * as releaseModule from './index.js';
+import {
+  VersionBump,
+  VersioningStrategy,
+  type IConventionalCommit,
+  type ISemanticVersion,
+  type IVersionRules,
+} from './index.js';
+
+describe('@stainlex/release', () => {
+  it('exports the enums, the exception and the services at runtime', () => {
+    expect(Object.keys(releaseModule).sort()).toEqual([
+      'ConventionalCommitService',
+      'VersionBump',
+      'VersionInvalidException',
+      'VersionRulesService',
+      'VersioningStrategy',
+    ]);
+  });
+
+  it('exports the commit, rules and version shapes as types', () => {
+    expectTypeOf<IConventionalCommit['footers'][number]['key']>().toEqualTypeOf<string>();
+    expectTypeOf<IVersionRules['versioning']>().toEqualTypeOf<VersioningStrategy>();
+    expectTypeOf<ISemanticVersion['prereleaseNumber']>().toEqualTypeOf<number | null>();
+    expect(VersionBump.major).toBe('major');
+    expect(VersioningStrategy.prerelease).toBe('prerelease');
+  });
+});
