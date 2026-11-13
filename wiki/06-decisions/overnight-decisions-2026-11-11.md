@@ -170,3 +170,12 @@ to a new resolution that contains `next`, the first resolution's own changes are
 baseline.
 
 Cost if wrong: a user who deletes the branches skips one check on one resolution they chose to accept.
+
+## ON-47 — M5a and M5b start while M4's close waits for its CI run
+
+M4 is built and reviewed. The last open step is task 330, and it needs a paid CI run, which waits for the user's
+approval. Every local gate is green: `pnpm check` (except one test that needs the user's online seed of the pnpm
+store), the Python and Go skeleton e2e, and `check:toolchains`. Ruling: the Python (M5a) and Go (M5b) lanes start now,
+beginning with their evidence tasks 400 and 440. Task 330 closes M4 when the user approves the CI run. If that run
+finds a Linux-only fault, it is fixed on `p2-integration` before any M5 lane merges further. Cost if wrong: rework of
+the M5 commits that the fault touches.
