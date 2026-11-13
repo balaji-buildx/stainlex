@@ -1,7 +1,6 @@
 import type { ICasingModel, IMethodModel, IModelDefinition, ISdkModel } from '@stainlex/sdk-model';
 import { type IWrittenResource, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { toModuleName } from '../constants/python-identifier.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import type { PythonNamingService } from './python-naming.service.js';
 
@@ -87,7 +86,7 @@ export class PythonLayoutService {
    * @returns `types/<snake_case>.py`.
    */
   toModelFilePath(modelName: string): string {
-    return `types/${toModuleName(modelName)}.py`;
+    return `types/${this.pythonNamingService.toModuleName(modelName)}.py`;
   }
 
   /**

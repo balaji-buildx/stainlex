@@ -14,6 +14,9 @@ describe('PythonNamingService (M5a task 408)', () => {
       'AsyncCardsResource',
     );
     expect(pythonNamingService.toResourceClassName('agency', casing)).toBe('AgencyResource');
+    expect(pythonNamingService.toAsyncResourceClassName('search_for_route', casing)).toBe(
+      'AsyncSearchForRouteResource',
+    );
   });
 
   it('names a type in PascalCase', () => {
@@ -37,13 +40,20 @@ describe('PythonNamingService (M5a task 408)', () => {
   });
 
   it('gives a model named after a keyword the Python/NameNotAllowed note, and no other', () => {
-    expect(pythonNamingService.findNameNote('None')).toMatchObject({
+    expect(pythonNamingService.findNameNote('None', '#/components/schemas/None')).toEqual({
       code: 'Python/NameNotAllowed',
+      specPointer: '#/components/schemas/None',
+      description: 'model None: the name is a Python keyword',
     });
-    expect(pythonNamingService.findNameNote('None')?.description).toContain('None');
-    expect(pythonNamingService.findNameNote('True')).not.toBeNull();
-    expect(pythonNamingService.findNameNote('Card')).toBeNull();
-    expect(pythonNamingService.findNameNote('class')).toBeNull();
+    expect(pythonNamingService.findNameNote('True', null)?.specPointer).toBeNull();
+    expect(pythonNamingService.findNameNote('Card', null)).toBeNull();
+    expect(pythonNamingService.findNameNote('class', null)).toBeNull();
+  });
+
+  it('names a model module in snake_case', () => {
+    expect(pythonNamingService.toModuleName('CardDetail')).toBe('card_detail');
+    expect(pythonNamingService.toModuleName('Card')).toBe('card');
+    expect(pythonNamingService.toTypeName('none', casing)).toBe('None');
   });
 
   it('refuses a page alias, which the skeleton never writes', () => {

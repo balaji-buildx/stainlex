@@ -11,10 +11,10 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
-import { toModuleName } from '../constants/python-identifier.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { findScalarAnnotation } from '../constants/written-primitives.constant.js';
 import type { PythonLayoutService } from './python-layout.service.js';
+import type { PythonNamingService } from './python-naming.service.js';
 
 /**
  * Writes the Python skeleton's resource modules (`resources/<name>.py`) and model modules
@@ -40,7 +40,10 @@ export class ResourceFileService {
   /**
    * @param pythonLayoutService - names the package and the model files.
    */
-  constructor(private readonly pythonLayoutService: PythonLayoutService) {}
+  constructor(
+    private readonly pythonLayoutService: PythonLayoutService,
+    private readonly pythonNamingService: PythonNamingService,
+  ) {}
 
   /**
    * Builds one resource's module.
@@ -148,7 +151,7 @@ export class ResourceFileService {
 
   /** The module a model is imported from, relative to the package: `types.<snake_case>`. */
   private toModelModule(modelName: string): string {
-    return `types.${toModuleName(modelName)}`;
+    return `types.${this.pythonNamingService.toModuleName(modelName)}`;
   }
 
   /**

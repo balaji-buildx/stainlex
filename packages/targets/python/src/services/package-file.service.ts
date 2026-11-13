@@ -1,9 +1,9 @@
 import type { IModelDefinition, ISdkModel } from '@stainlex/sdk-model';
 import { initialSdkVersion, type IOutputFile, type IWrittenResource } from '@stainlex/writer-kit';
 
-import { toModuleName } from '../constants/python-identifier.constant.js';
 import { defaultRequiresPython } from '../constants/python-target.constant.js';
 import type { PythonLayoutService } from './python-layout.service.js';
+import type { PythonNamingService } from './python-naming.service.js';
 
 /** The connect timeout of the stock output, in seconds (`I _constants.py:6-11@12b6674`). */
 const connectTimeoutSeconds = 5;
@@ -46,7 +46,10 @@ export class PackageFileService {
   /**
    * @param pythonLayoutService - names the package and the files.
    */
-  constructor(private readonly pythonLayoutService: PythonLayoutService) {}
+  constructor(
+    private readonly pythonLayoutService: PythonLayoutService,
+    private readonly pythonNamingService: PythonNamingService,
+  ) {}
 
   /**
    * Builds every package file.
@@ -162,7 +165,10 @@ export class PackageFileService {
 
   /** `types/__init__.py`: each model. */
   private renderTypesInit(models: readonly IModelDefinition[]): string {
-    const lines = models.map(({ name }) => `from .${toModuleName(name)} import ${name} as ${name}`);
+    const lines = models.map(
+      ({ name }) =>
+        `from .${this.pythonNamingService.toModuleName(name)} import ${name} as ${name}`,
+    );
     return `${lines.join('\n')}\n`;
   }
 

@@ -29,10 +29,13 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
   const pythonWriter = new PythonWriter(
     {
       pythonLayoutService,
-      pythonSkeletonScopeService: new PythonSkeletonScopeService(pythonLayoutService),
+      pythonSkeletonScopeService: new PythonSkeletonScopeService(
+        pythonLayoutService,
+        pythonNamingService,
+      ),
       clientFileService: new ClientFileService(pythonLayoutService),
-      packageFileService: new PackageFileService(pythonLayoutService),
-      resourceFileService: new ResourceFileService(pythonLayoutService),
+      packageFileService: new PackageFileService(pythonLayoutService, pythonNamingService),
+      resourceFileService: new ResourceFileService(pythonLayoutService, pythonNamingService),
       runtimeFilesService: new RuntimeFilesService(),
     },
     new PythonLanguageProfile(modelNamingService, pythonNamingService, pythonLayoutService),

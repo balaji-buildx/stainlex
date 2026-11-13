@@ -1,17 +1,18 @@
 import type { ICasingModel, ModelNamingService } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { type ITargetWarning, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { toModuleName } from '../constants/python-identifier.constant.js';
 import { pythonKeywords, reservedTypeNames } from '../constants/python-keywords.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
-import type { IPythonNameNote } from '../interfaces/i-python-name-note.js';
+
+/** Where a lower-case letter or digit meets a capital: a word boundary of a camelCase name. */
+const wordBoundaryPattern = /([a-z0-9])([A-Z])/g;
 
 /** The catalogued code of a name Python does not allow (`diagnostics-catalogue.md`, Note). */
 const nameNotAllowedCode = 'Python/NameNotAllowed';
 
 /**
- * Names everything the Python writer declares, so a resource class, a member and a type are spelled
- * once, for the writer, the profile and the layout alike.
+ * Names everything the Python writer declares (resource classes, members, types and the modules
+ * their files take), so each is spelled once, for the writer, the profile and the layout alike.
  *
  * @remarks
  * Sources are `I` (isaacus-python `12b6674`) and `O` (OneBusAway python-sdk `b90fe1f`), recorded in
@@ -20,7 +21,12 @@ const nameNotAllowedCode = 'Python/NameNotAllowed';
  *
  * - Types and resource classes are PascalCase; a resource class takes the `Resource` suffix and an
  *   async twin the `Async` prefix (`EmbeddingsResource`, `AsyncEmbeddingsResource`;
- *   I resources/embeddings.py:27,120@12b6674; O resources/agency.py:23,77@b90fe1f).
+ *   I resources/embeddings.py:27,120@12b6674; O resources/agency.py:23,77@b90fe1f). The suffix is
+ *   per SDK: A has none (`Completions`, A resources/completions.py:28@40155da) and the config that
+ *   decides it is UNCONFIRMED (F22; python-output-observed-v1-2, topic 6), so the stock I and O form
+ *   is always written.
+ * - A model's module is its name in snake_case, one file per model under `types/`
+ *   (python-output-observed-v1.md, topic 1).
  * - Members are snake_case: a camelCase wire name becomes `agency_id`
  *   (O types/agencies_with_coverage_list_response.py:19@b90fe1f). A keyword takes a trailing
  *   underscore (`from_`; O types/shared/references.py:74,138@b90fe1f). A builtin is written as it is
@@ -44,8 +50,18 @@ export class PythonNamingService {
    * @returns the snake_case name, `class_` for `class`.
    */
   toMemberName(name: string): string {
-    const memberName = toModuleName(name);
+    const memberName = this.toSnakeCase(name);
     return pythonKeywords.includes(memberName) ? `${memberName}_` : memberName;
+  }
+
+  /**
+   * Names the module a model's file takes.
+   *
+   * @param typeName - the model's PascalCase name, such as `CardDetail`.
+   * @returns the snake_case module name, such as `card_detail`.
+   */
+  toModuleName(typeName: string): string {
+    return this.toSnakeCase(typeName);
   }
 
   /**
@@ -64,7 +80,8 @@ export class PythonNamingService {
   }
 
   /**
-   * Names a resource's sync class: its PascalCase name and `Resource`.
+   * Names a resource's sync class: its PascalCase name and `Resource` (UNCONFIRMED whether the
+   * config can drop the suffix, see the class remarks).
    *
    * @param resourceName - the resource's snake_case config name.
    * @param casing - the SDK model's casing.
@@ -109,15 +126,26 @@ export class PythonNamingService {
    * The trigger is the catalogue's one line, "A name is not allowed in Python"; which names Stainless
    * counts beyond keywords is UNCONFIRMED.
    *
+   * The finding is catalogued as a Note, but `ITargetWarning` carries no severity and core raises
+   * every one at Warning, so the writer's inspection (task 417) needs that one field before it can
+   * raise it as catalogued.
+   *
    * @param typeName - a declared model's PascalCase name.
-   * @returns the Note, or `null` when the name is allowed.
+   * @param specPointer - the JSON pointer of the model's spec node, or `null`.
+   * @returns the finding, or `null` when the name is allowed.
    */
-  findNameNote(typeName: string): IPythonNameNote | null {
+  findNameNote(typeName: string, specPointer: string | null): ITargetWarning | null {
     return reservedTypeNames.includes(typeName)
       ? {
           code: nameNotAllowedCode,
-          description: `the model name ${typeName} is a Python keyword`,
+          specPointer,
+          description: `model ${typeName}: the name is a Python keyword`,
         }
       : null;
+  }
+
+  /** Splits a camelCase or PascalCase name at its word boundaries and joins it in snake_case. */
+  private toSnakeCase(name: string): string {
+    return name.replace(wordBoundaryPattern, '$1_$2').toLowerCase();
   }
 }

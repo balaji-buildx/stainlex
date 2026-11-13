@@ -11,7 +11,7 @@ import {
   UnwritableShapeKind,
 } from '@stainlex/writer-kit';
 
-import { isWritablePythonName, toModuleName } from '../constants/python-identifier.constant.js';
+import { isWritablePythonName } from '../constants/python-identifier.constant.js';
 import { pythonSkeletonOwner } from '../constants/python-target.constant.js';
 import {
   behaviourNotWrittenCode,
@@ -27,6 +27,7 @@ import type { IMethodScopeContext } from '../interfaces/i-method-scope-context.j
 import type { IScopeRule } from '../interfaces/i-scope-rule.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
 import type { PythonLayoutService } from './python-layout.service.js';
+import type { PythonNamingService } from './python-naming.service.js';
 
 /**
  * Finds every shape of the SDK model the Python walking skeleton does not write (M4 task 325), so
@@ -44,7 +45,10 @@ export class PythonSkeletonScopeService {
   /**
    * @param pythonLayoutService - lists the resources, methods and models the skeleton writes.
    */
-  constructor(private readonly pythonLayoutService: PythonLayoutService) {}
+  constructor(
+    private readonly pythonLayoutService: PythonLayoutService,
+    private readonly pythonNamingService: PythonNamingService,
+  ) {}
 
   /**
    * Inspects the SDK model in one pass.
@@ -217,7 +221,9 @@ export class PythonSkeletonScopeService {
         configKeyPath: null,
       };
       const firstIndex = models.findIndex(
-        ({ name }) => toModuleName(name) === toModuleName(definition.name),
+        ({ name }) =>
+          this.pythonNamingService.toModuleName(name) ===
+          this.pythonNamingService.toModuleName(definition.name),
       );
       return [
         ...this.applyRules(modelScopeRules, definition, subject),
