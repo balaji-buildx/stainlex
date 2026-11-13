@@ -367,5 +367,7 @@ capping workers, never by raising a limit. Three causes were found and fixed at 
   the Go reader's own cold-cache limit. This is the one kind of spec that may raise its limit, because the work
   itself, not the load, is slow.
 
-The process-timeout spec's own 3 s limit, which could fire before its child had started, now uses the spec's Node
-start bound (15 s).
+The process-timeout spec keeps its 3 s limit, on a fake clock (`vi.useFakeTimers` for `setTimeout` only) that the
+spec advances once the child has recorded its grandchild. On a real clock a loaded machine could reach 3 s before the
+child had started, so the child's readiness no longer depends on the limit. The fix round of 2026-11-13 replaced a
+first fix that had raised the limit to 15 s, which this amendment's rule forbids.

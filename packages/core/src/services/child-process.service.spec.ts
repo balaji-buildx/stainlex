@@ -351,17 +351,26 @@ describe('ChildProcessService', () => {
   });
 
   it('a timeout kills the child and the grandchild it started', { timeout: 60_000 }, async () => {
-    const service = new ChildProcessService(new EnvService(), 1_000);
-    const pidFile = nextPidFile();
+    // The run's limit is on a fake clock, advanced only once the child has recorded its grandchild: on
+    // a real clock a loaded machine could reach 3 s before the child had started at all, and the case
+    // would test nothing (M4 task 327). `waitFor` and the kill's grace use `node:timers/promises`,
+    // which stays real.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const service = new ChildProcessService(new EnvService(), 1_000);
+      const pidFile = nextPidFile();
+      const running = service.run(
+        nodeScript(parentOfGrandchildScript, pidFile, { timeoutMs: 3_000 }),
+      );
+      const grandchildPid = await waitForPid(pidFile, running.then(describeOutcome));
 
-    const outcome = await service.run(
-      // The time a Node start is given everywhere in this spec: a shorter limit could fire before the
-      // child has started its grandchild and recorded it, on a loaded machine (M4 task 327).
-      nodeScript(parentOfGrandchildScript, pidFile, { timeoutMs: settleTimeoutMs }),
-    );
+      vi.advanceTimersByTime(3_000);
+      const outcome = await running;
 
-    expect(outcome.timedOut).toBe(true);
-    const grandchildPid = Number(readFileSync(pidFile, 'utf8'));
-    expect(await waitFor(() => !isRunning(grandchildPid))).toBe(true);
+      expect(outcome.timedOut).toBe(true);
+      expect(await waitFor(() => !isRunning(grandchildPid))).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
