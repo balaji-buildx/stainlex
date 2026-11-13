@@ -1,3 +1,9 @@
+/**
+ * The one HTTP header-name pattern (an RFC 9110 token), owned by `@stainlex/config`, which validates
+ * header names in `stainless.yml`. Re-exported so a target, which may import only `sdk-model` and
+ * `writer-kit`, checks a header name the SDK model carries against the same pattern.
+ */
+export { headerNamePattern } from '@stainlex/config';
 export {
   mockServerBaseUrl,
   mockServerHost,

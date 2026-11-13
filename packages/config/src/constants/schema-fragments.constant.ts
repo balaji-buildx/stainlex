@@ -54,7 +54,9 @@ export const durationSchema: SchemaObject = {
  * @remarks
  * Declared once for every key that names a header: `client_settings.idempotency.header` (F12, M2a
  * task 29), and the names of `client_settings.default_headers` and a resource's
- * `default_request_options.headers` (F10, M2a task 30).
+ * `default_request_options.headers` (F10, M2a task 30). The TypeScript target checks an API key
+ * sent in a cookie, whose name it writes as a header name, against it too (F11, M5c task 509),
+ * through `@stainlex/sdk-model`'s re-export.
  */
 export const headerNamePattern = "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$";
 

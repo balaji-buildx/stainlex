@@ -12,7 +12,7 @@ export {
   type ReadmeExampleTypeForm,
 } from './constants/readme-example-slots.constant.js';
 export { nodeTargetSynonyms, typescriptTarget } from './constants/node-target-synonyms.constant.js';
-export { languageNames } from './constants/schema-fragments.constant.js';
+export { headerNamePattern, languageNames } from './constants/schema-fragments.constant.js';
 export { undocumentedEffectKeys } from './constants/undocumented-effect-keys.constant.js';
 export { ConfigDiscoveryStep } from './enums/config-discovery-step.enum.js';
 export { EditionSwitch } from './enums/edition-switch.enum.js';

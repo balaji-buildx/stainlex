@@ -8,7 +8,6 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { toApiKeyHeaderName } from '../constants/api-key-header.constant.js';
 import { isClientCredentialsScheme } from '../constants/client-credentials-scheme.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { ICredentialReference } from '../interfaces/i-credential-reference.js';
@@ -116,9 +115,28 @@ export class CredentialReferenceService {
       const isQueryKey =
         scheme.kind === SecuritySchemeKind.apiKey &&
         scheme.apiKeyLocation === ParameterLocation.query;
-      const name = isQueryKey ? scheme.apiKeyName : toApiKeyHeaderName(scheme);
+      const name = isQueryKey ? scheme.apiKeyName : this.toApiKeyHeaderName(scheme);
       return name === null ? [] : [name];
     });
+  }
+
+  /**
+   * Names the header an API-key scheme writes its credential to: the `name` of a key `in: header`,
+   * or of a key `in: cookie`, whose cookie name the SDK sends as a request header with no prefix
+   * (F11, M5c task 509). The one bannered, bot-authored source writes `cookieAuth` as
+   * `buildHeaders([{ 'better-auth.session_token': this.sessionToken }])`
+   * (`promptingcompany/sdk-typescript` `client.ts:375-380@37288de`, introduced by bot commit
+   * `67eb1ec`); whether a `Cookie` header is also sent is UNCONFIRMED, so none is.
+   *
+   * @param scheme - the scheme.
+   * @returns the header name as the scheme writes it, or `null` for a scheme that writes none: any
+   *   other kind, and an API key in the query.
+   */
+  toApiKeyHeaderName(scheme: ISecuritySchemeModel): string | null {
+    const { kind, apiKeyName, apiKeyLocation } = scheme;
+    const isHeaderLocation =
+      apiKeyLocation === ParameterLocation.header || apiKeyLocation === ParameterLocation.cookie;
+    return kind === SecuritySchemeKind.apiKey && isHeaderLocation ? apiKeyName : null;
   }
 
   /** The roles of the options one scheme's credentials are read from. */

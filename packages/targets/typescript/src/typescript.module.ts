@@ -357,7 +357,7 @@ function createUnwritableShapeFinderService(
       typeScriptNamingService,
       resourceLayoutService,
       new ClientMemberShapeService(typeScriptNamingService, resourceLayoutService),
-      new SecuritySchemeShapeService(),
+      new SecuritySchemeShapeService(new CredentialReferenceService(typeScriptNamingService)),
     ),
     methodShapeService: new MethodShapeService(
       typeDeclarationService,

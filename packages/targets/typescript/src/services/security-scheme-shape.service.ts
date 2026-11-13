@@ -1,4 +1,5 @@
 import {
+  headerNamePattern,
   type IClientModel,
   type IOptionTransportModel,
   type ISecuritySchemeModel,
@@ -9,11 +10,18 @@ import {
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
-import { httpTokenPattern, toApiKeyHeaderName } from '../constants/api-key-header.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
+import type { CredentialReferenceService } from './credential-reference.service.js';
 
 /** The start of every header placement `toCredentialPlacement` names. */
 const headerPlacementPrefix = 'header, ';
+
+/**
+ * `headerNamePattern` as a regular expression: the HTTP token a cookie key's name must be, because
+ * the SDK sends it as a header name and the runtime's `buildHeaders` throws on any other
+ * (`openai-node-7.0.0 src/internal/headers.ts:15,78-80`).
+ */
+const headerNameRegExp = new RegExp(headerNamePattern);
 
 /**
  * Lists what about the client's security schemes the TypeScript writer cannot write (F11), for
@@ -26,6 +34,11 @@ const headerPlacementPrefix = 'header, ';
  * writes at all.
  */
 export class SecuritySchemeShapeService {
+  /**
+   * @param credentialReferenceService - names the header an API-key scheme writes its credential to.
+   */
+  constructor(private readonly credentialReferenceService: CredentialReferenceService) {}
+
   /**
    * Lists what about the client's security schemes cannot be written: an option bound to a scheme
    * whose `send_*` transport sends it elsewhere (`authBoundTransport`); two schemes that write one
@@ -118,7 +131,7 @@ export class SecuritySchemeShapeService {
    * Lists what about one security scheme the writer cannot send: an API key in a cookie whose name is
    * not an HTTP token (`unsupportedSecurityScheme`), and an `x-stainless-auth` key that applies to a
    * kind of scheme it does not (`misplacedAuthKey`), which would be dropped. A cookie key is sent as a
-   * header named as its cookie (`toApiKeyHeaderName`, M5c task 509), and the runtime's `buildHeaders`
+   * header named as its cookie (`CredentialReferenceService.toApiKeyHeaderName`, M5c task 509), and the runtime's `buildHeaders`
    * throws on a name that is not a token (`openai-node-7.0.0 src/internal/headers.ts:78-80`), so
    * such a name is refused here rather than failing every request. An API key in the query is
    * written by `authQuery`, which the reference SDK has no counterpart of (UNCONFIRMED, D38); an
@@ -135,7 +148,7 @@ export class SecuritySchemeShapeService {
       scheme.apiKeyLocation === ParameterLocation.cookie;
     const cookieName = isCookieKey ? (scheme.apiKeyName ?? '') : null;
     return [
-      ...(cookieName !== null && !httpTokenPattern.test(cookieName)
+      ...(cookieName !== null && !headerNameRegExp.test(cookieName)
         ? [
             toUnwritableShape(
               UnwritableShapeKind.unsupportedSecurityScheme,
@@ -257,7 +270,7 @@ export class SecuritySchemeShapeService {
 
   /**
    * Names where one scheme writes its credential: `header <lower-case name>` (an API key in a cookie
-   * writes the header named as its cookie, `toApiKeyHeaderName`) or `query <name>`, or nothing for a
+   * writes the header named as its cookie, `CredentialReferenceService.toApiKeyHeaderName`) or `query <name>`, or nothing for a
    * scheme that writes neither.
    */
   private toCredentialPlacement(scheme: ISecuritySchemeModel): string[] {
@@ -269,7 +282,7 @@ export class SecuritySchemeShapeService {
     ) {
       return [`${headerPlacementPrefix}authorization`];
     }
-    const apiKeyHeaderName = toApiKeyHeaderName(scheme);
+    const apiKeyHeaderName = this.credentialReferenceService.toApiKeyHeaderName(scheme);
     if (apiKeyHeaderName !== null) {
       return [`${headerPlacementPrefix}${apiKeyHeaderName.toLowerCase()}`];
     }
