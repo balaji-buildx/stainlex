@@ -16,6 +16,12 @@ export const configWorkspaceFiles: readonly string[] = [
 export const specUrlHashPattern = /-([0-9a-f]{64})\.[a-z]+$/;
 
 /**
+ * The code raised for inputs the ladder could not pin (F4). A reasoned suppression of it is the
+ * one confirmation `adopt` accepts in place of a pin (repo adoption §3, P6).
+ */
+export const inputsUnpinnedCode = 'Adoption/InputsUnpinned';
+
+/**
  * The end of every `Adoption/InputsUnpinned` message that a reasoned suppression can settle
  * (repo adoption §3, P6).
  */

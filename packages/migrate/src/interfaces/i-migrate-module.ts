@@ -1,6 +1,8 @@
+import type { AdoptionDatePairingService } from '../services/adoption-date-pairing.service.js';
 import type { AdoptionInputPinningService } from '../services/adoption-input-pinning.service.js';
 import type { AdoptionLayoutService } from '../services/adoption-layout.service.js';
 import type { AdoptionPreconditionService } from '../services/adoption-precondition.service.js';
+import type { AdoptionWorkspaceService } from '../services/adoption-workspace.service.js';
 import type { ExportCheckService } from '../services/export-check.service.js';
 import type { MigrationClassificationService } from '../services/migration-classification.service.js';
 import type { MigrationReportService } from '../services/migration-report.service.js';
@@ -10,12 +12,16 @@ import type { MigrationRewriteService } from '../services/migration-rewrite.serv
  * The services the migrate package wires up, handed to the composition root.
  */
 export interface IMigrateModule {
+  /** Finds rung 4's one config-repo commit, which `adopt` measures as the candidate without the flags. */
+  adoptionDatePairingService: AdoptionDatePairingService;
   /** Pins the spec and config of a Stainless repo being adopted (`adopt` precondition 3, the ladder). */
   adoptionInputPinningService: AdoptionInputPinningService;
   /** Detects the layout of a Stainless repo being adopted (`adopt` step 0). */
   adoptionLayoutService: AdoptionLayoutService;
   /** Checks the preconditions of a Stainless repo being adopted (`adopt` step 1). */
   adoptionPreconditionService: AdoptionPreconditionService;
+  /** Makes `adopt`'s scratch clone, writes T1 into it and deletes it (`adopt` steps 3 and the rollback). */
+  adoptionWorkspaceService: AdoptionWorkspaceService;
   /** Checks a Stainless export for the items a file or a git ref can show (`--check-export`). */
   exportCheckService: ExportCheckService;
   /** Gives every config key and spec extension one status and its owning feature. */

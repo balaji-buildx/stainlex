@@ -100,8 +100,9 @@ export class AdoptionPreconditionService {
   }
 
   /**
-   * Precondition 4: the working tree is clean, and the integrated branch still contains the tip of
-   * every remote-tracking copy of it.
+   * Precondition 4: the user's working tree is clean, read in place without taking a lock, and the
+   * integrated branch still contains the tip of every remote-tracking copy of it, read in the
+   * scratch clone.
    *
    * @param request - the repository and its layout.
    * @returns the refusal for the first thing wrong, or `null` when the repository is safe.
@@ -109,30 +110,32 @@ export class AdoptionPreconditionService {
   private async findUnsafeState(
     request: IAdoptionPreconditionRequest,
   ): Promise<AdoptionRepositoryUnsafeException | null> {
-    const { repositoryPath, layout } = request;
-    const status =
-      await this.parts.gitRepositoryService.history.readWorkingTreeStatus(repositoryPath);
+    const { repositoryPath, sourcePath, layout } = request;
+    // The one read of the user's repository in place: a scratch clone is always clean.
+    const status = await this.parts.gitRepositoryService.history.readWorkingTreeStatus(sourcePath);
     if (status.isDirty) {
       return new AdoptionRepositoryUnsafeException(
-        repositoryPath,
+        sourcePath,
         status.branch,
         'its working tree has uncommitted changes',
       );
     }
-    return this.findLostMirrorTip(repositoryPath, layout.integratedBranch);
+    return this.findLostMirrorTip(repositoryPath, sourcePath, layout.integratedBranch);
   }
 
   /**
    * Compares the local integrated branch with each remote-tracking copy of it, which is the
    * exported mirror's tip in a clone. A bare mirror has no other copy, so it has nothing to lose.
    *
-   * @param repositoryPath - the repository.
+   * @param repositoryPath - the scratch clone, which holds the user's refs verbatim.
+   * @param sourcePath - the user's repository, named in a refusal.
    * @param branch - the integrated branch's short name.
    * @returns a refusal naming the branch when it is behind a copy (fetch and fast-forward) or has
    *   diverged from one (it was force-pushed); `null` when it contains every copy's tip.
    */
   private async findLostMirrorTip(
     repositoryPath: string,
+    sourcePath: string,
     branch: string,
   ): Promise<AdoptionRepositoryUnsafeException | null> {
     const { history } = this.parts.gitRepositoryService;
@@ -150,14 +153,14 @@ export class AdoptionPreconditionService {
       const mirrorName = mirrorRef.replace(remoteRefPrefix, '');
       if (mergeBase === localTip && mirrorTip !== localTip) {
         return new AdoptionRepositoryUnsafeException(
-          repositoryPath,
+          sourcePath,
           branch,
           `${branch} is behind '${mirrorName}': fetch and fast-forward first`,
         );
       }
       if (mergeBase !== mirrorTip) {
         return new AdoptionRepositoryUnsafeException(
-          repositoryPath,
+          sourcePath,
           branch,
           `${branch} has diverged from '${mirrorName}': it was force-pushed or rewritten`,
         );

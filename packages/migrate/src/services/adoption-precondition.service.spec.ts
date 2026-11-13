@@ -58,15 +58,23 @@ function readBotAuthorSeconds(repositoryPath: string): IBotAuthorSeconds {
   return { newest: Math.max(...seconds), oldest: Math.min(...seconds) };
 }
 
-/** Detects the layout, then checks the preconditions with a freeze at `frozenAtSeconds`. */
-async function check(repositoryPath: string, frozenAtSeconds: number): Promise<ICheck> {
+/**
+ * Detects the layout, then checks the preconditions with a freeze at `frozenAtSeconds`, the way
+ * `adopt` does: every ref is read in a scratch clone holding the repository's refs verbatim, and
+ * only the clean-tree check reads the repository in place. Every case below therefore also shows
+ * that the clone gives what an in-place read gave before task 620.
+ */
+async function check(sourcePath: string, frozenAtSeconds: number): Promise<ICheck> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
+  const repositoryPath = mkdtempSync(join(scratchDirectory, 'scratch-clone-'));
+  await gitRepositoryService.clones.cloneAllRefs(sourcePath, repositoryPath);
   const { layout } = await layoutService.detect({ repositoryPath, collector });
   if (layout === null) {
     throw new Error('the fixture was refused by the layout step');
   }
   const preconditions = await service.checkPreconditions({
     repositoryPath,
+    sourcePath,
     layout,
     frozenAt: new Date(frozenAtSeconds * 1000),
     collector,

@@ -14,6 +14,7 @@ export { IntegrateRepoInvalidException } from './exceptions/integrate-repo-inval
 export { KeepFilePathInvalidException } from './exceptions/keep-file-path-invalid.exception.js';
 export { IntegrationBaseNotFoundException } from './exceptions/integration-base-not-found.exception.js';
 export { GitCommandFailedException } from './exceptions/git-command-failed.exception.js';
+export { GitFileTooLongException } from './exceptions/git-file-too-long.exception.js';
 export { ForgeRequestFailedException } from './exceptions/forge-request-failed.exception.js';
 export { ForgeTokenMissingException } from './exceptions/forge-token-missing.exception.js';
 export { PushRejectedException } from './exceptions/push-rejected.exception.js';
@@ -51,6 +52,8 @@ export { CustomCodeInvariantService } from './services/custom-code-invariant.ser
 export { GitCommitReaderService } from './services/git-commit-reader.service.js';
 export { GitRepositoryService } from './services/git-repository.service.js';
 export { GitPathHistoryService } from './services/git-path-history.service.js';
+export { GitCloneService } from './services/git-clone.service.js';
+export type { IRevisionFetch } from './interfaces/i-revision-fetch.js';
 export { GeneratedBranchService } from './services/generated-branch.service.js';
 export { GeneratedCommitService } from './services/generated-commit.service.js';
 export { GitBranchService } from './services/git-branch.service.js';

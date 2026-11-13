@@ -1,9 +1,14 @@
 /**
- * What the pipeline measured of the spec and config given as `--spec` and `--config` (rung 1), for
+ * What the pipeline measured of the candidate spec and config (rung 1), for
  * the ladder to compare with the repository: hashes of their raw bytes, stainlex's endpoint count
  * and the transformed-spec comparison.
  */
 export interface IAdoptionInputCandidate {
+  /**
+   * Where it came from, for rung 1's trace line: `--spec and --config`, or the config-repo commit
+   * rung 4 found (task 620).
+   */
+  origin: string;
   /** The MD5 of the config's raw bytes, as `config_hash` records it. */
   configMd5: string;
   /** The MD5 of the spec's raw bytes (several files hash as one, as `build` writes it). */

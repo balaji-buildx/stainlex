@@ -1,9 +1,14 @@
 import { dirname, resolve } from 'node:path';
 
-import type { IChildProcessOutcome, IProcessRunner } from '@stainlex/writer-kit';
+import type {
+  IChildProcessOutcome,
+  IChildProcessRequest,
+  IProcessRunner,
+} from '@stainlex/writer-kit';
 
 import {
   gitCommandTimeoutMs,
+  gitFileLimitChars,
   gitOutputLimitChars,
 } from '../constants/git-command-limits.constant.js';
 import { gitIdentityEnvironment } from '../constants/git-identity.constant.js';
@@ -149,7 +154,44 @@ export class GitCommandService {
     environment: Readonly<Record<string, string>>,
     stdin?: string,
   ): Promise<IChildProcessOutcome> {
+    return this.runner.run({ ...this.toRequest(repositoryPath, gitArguments, environment), stdin });
+  }
+
+  /**
+   * Runs one git command that prints a whole file, as {@link runGit} does but keeping up to
+   * {@link gitFileLimitChars} characters instead of the list limit.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param gitArguments - the subcommand and its arguments, such as `cat-file blob <commit>:<path>`.
+   * @param environment - variables the command needs on top of the fixed identity.
+   * @returns how the command ended; `isOutputCut` when the file is longer than the limit.
+   */
+  readFile(
+    repositoryPath: string,
+    gitArguments: readonly string[],
+    environment: Readonly<Record<string, string>>,
+  ): Promise<IChildProcessOutcome> {
     return this.runner.run({
+      ...this.toRequest(repositoryPath, gitArguments, environment),
+      outputLimitChars: gitFileLimitChars,
+    });
+  }
+
+  /**
+   * Builds the request of one git command, isolated, with no system config, `core.autocrlf=false`,
+   * the repository marked safe, the fixed identity and the list output limit.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param gitArguments - the subcommand and its arguments.
+   * @param environment - variables the command needs on top of the fixed identity.
+   * @returns the request, with no standard input.
+   */
+  private toRequest(
+    repositoryPath: string,
+    gitArguments: readonly string[],
+    environment: Readonly<Record<string, string>>,
+  ): IChildProcessRequest {
+    return {
       command: this.gitExecutable,
       args: [
         ...lineEndingOverride,
@@ -168,8 +210,7 @@ export class GitCommandService {
       timeoutMs: gitCommandTimeoutMs,
       outputLimitChars: gitOutputLimitChars,
       isEnvironmentIsolated: true,
-      stdin,
-    });
+    };
   }
 
   /**

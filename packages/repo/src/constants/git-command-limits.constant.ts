@@ -15,6 +15,13 @@ export const gitCommandTimeoutMs = 120_000;
 export const gitOutputLimitChars = 20_000;
 
 /**
+ * The most characters kept of one file read whole at a revision (`cat-file blob`): eight million,
+ * far above any changelog or release file an SDK repository holds, yet bounded, so a stray binary
+ * blob raises `GitFileTooLongException` instead of filling memory.
+ */
+export const gitFileLimitChars = 8_000_000;
+
+/**
  * How many times a fast-forward push is tried before it raises `Repo/PushRejected` (M6 plan,
  * task 555): the first push, then two more after a fetch and the caller's redo.
  */

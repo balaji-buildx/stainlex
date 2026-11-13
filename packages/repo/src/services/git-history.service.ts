@@ -1,8 +1,21 @@
+import { gitFileLimitChars } from '../constants/git-command-limits.constant.js';
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
+import { GitFileTooLongException } from '../exceptions/git-file-too-long.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
 import type { IGitTrailer } from '../interfaces/i-git-trailer.js';
 import type { IWorkingTreeStatus } from '../interfaces/i-working-tree-status.js';
 import type { GitCommandService } from './git-command.service.js';
+
+/**
+ * The environment of a read in the user's working tree that must write nothing: no optional lock
+ * (so the index is never refreshed) and no fsmonitor hook from the repository's config.
+ */
+const noOptionalWritesEnvironment: Readonly<Record<string, string>> = {
+  GIT_OPTIONAL_LOCKS: '0',
+  GIT_CONFIG_COUNT: '1',
+  GIT_CONFIG_KEY_0: 'core.fsmonitor',
+  GIT_CONFIG_VALUE_0: 'false',
+};
 
 /** The exit code of `git cat-file` for a path the tree does not hold. */
 const pathMissingExitCode = 128;
@@ -322,7 +335,8 @@ export class GitHistoryService {
    *   repository (git is told not to look in the directories above it).
    * @remarks
    * - `GIT_OPTIONAL_LOCKS=0` stops git from refreshing the user's index, the one write it would
-   *   otherwise make.
+   *   otherwise make, and `core.fsmonitor=false` stops a repository-configured fsmonitor hook
+   *   from running.
    * - Changes are read with `git diff HEAD` (staged and unstaged) and `git ls-files --others`
    *   (untracked, not ignored), not `git status`, so that a line-ending difference is not a change:
    *   every command here pins `core.autocrlf=false`, so a Windows clone checked out with CRLF
@@ -337,7 +351,7 @@ export class GitHistoryService {
     if (bareOutcome.stdout.trim() === 'true') {
       return { branch, isDirty: false };
     }
-    const noLocks = { ...pinned, GIT_OPTIONAL_LOCKS: '0' };
+    const noLocks = { ...pinned, ...noOptionalWritesEnvironment };
     const hasChanges = await this.hasTrackedChanges(repositoryPath, noLocks);
     const untrackedArguments = ['ls-files', '--others', '--exclude-standard'];
     const untrackedOutcome = await this.commands.runGit(
@@ -401,8 +415,9 @@ export class GitHistoryService {
    * @returns the file's text, or `null` when the revision's tree has no file there (a directory is
    *   not a file).
    * @throws RevisionNotFoundException when the repository has no such commit.
-   * @throws GitCommandFailedException when git cannot run, or the file is longer than the kept
-   *   output.
+   * @throws GitCommandFailedException when git cannot run.
+   * @throws GitFileTooLongException when the file is longer than {@link gitFileLimitChars}
+   *   characters: it is read whole, never cut, and never under the list limit.
    */
   async readFileAt(
     repositoryPath: string,
@@ -424,9 +439,15 @@ export class GitHistoryService {
       return null;
     }
     const gitArguments = ['cat-file', 'blob', `${commit}:${filePath}`];
-    const outcome = await this.commands.runGit(repositoryPath, gitArguments, {});
+    const outcome = await this.commands.readFile(repositoryPath, gitArguments, {});
     this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
-    this.assertListComplete(repositoryPath, gitArguments, outcome.isOutputCut);
+    if (outcome.isOutputCut) {
+      throw new GitFileTooLongException(
+        repositoryPath,
+        `${revision}:${filePath}`,
+        gitFileLimitChars,
+      );
+    }
     return outcome.stdout;
   }
 

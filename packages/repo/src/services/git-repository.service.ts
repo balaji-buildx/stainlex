@@ -15,6 +15,7 @@ import type { ICherryPickOutcome } from '../interfaces/i-cherry-pick-outcome.js'
 import type { IHunkFingerprint } from '../interfaces/i-hunk-fingerprint.js';
 import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
 import type { IGitTrailer } from '../interfaces/i-git-trailer.js';
+import { GitCloneService } from './git-clone.service.js';
 import { GitCommandService } from './git-command.service.js';
 import { GitHistoryService } from './git-history.service.js';
 import { GitPatchService } from './git-patch.service.js';
@@ -51,6 +52,9 @@ export class GitRepositoryService {
   /** Dates commits, lists the commits that changed given paths, and names blobs (F46 adopt). */
   readonly pathHistory: GitPathHistoryService;
 
+  /** Makes and prepares `adopt`'s scratch clone, which holds every ref of the user's repository (F46). */
+  readonly clones: GitCloneService;
+
   /**
    * @param runner - runs each git command.
    * @param gitExecutable - the git to run: `git` from `PATH`, or an absolute path.
@@ -61,6 +65,7 @@ export class GitRepositoryService {
     this.patches = new GitPatchService(this.commands);
     this.history = new GitHistoryService(this.commands);
     this.pathHistory = new GitPathHistoryService(this.commands);
+    this.clones = new GitCloneService(this.commands);
   }
 
   /**

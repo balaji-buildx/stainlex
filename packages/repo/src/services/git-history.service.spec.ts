@@ -1,10 +1,18 @@
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type {
+  IChildProcessOutcome,
+  IChildProcessRequest,
+  IProcessRunner,
+} from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { gitFileLimitChars } from '../constants/git-command-limits.constant.js';
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
+import { GitFileTooLongException } from '../exceptions/git-file-too-long.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
 import {
   commitFiles,
@@ -195,5 +203,74 @@ describe('GitHistoryService reads for adoption preconditions', () => {
       branch: null,
       isDirty: true,
     });
+  });
+});
+
+/**
+ * Keeps at most `outputLimitChars` of stdout and says so, as core's `ChildProcessService` does,
+ * with a buffer large enough to see a file past the file limit whole first.
+ */
+class LimitingProcessRunner implements IProcessRunner {
+  readonly requests: IChildProcessRequest[] = [];
+
+  run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
+    this.requests.push(request);
+    const child = spawnSync(request.command, request.args, {
+      cwd: request.cwd,
+      env: { ...request.environment },
+      encoding: 'utf8',
+      maxBuffer: 4 * gitFileLimitChars,
+    });
+    const stdout = child.stdout.slice(0, request.outputLimitChars);
+    return Promise.resolve({
+      exitCode: child.status,
+      signal: child.signal,
+      timedOut: false,
+      spawnError: child.error?.message ?? null,
+      stdout,
+      stderr: child.stderr,
+      output: stdout + child.stderr,
+      outputHead: stdout + child.stderr,
+      outputChars: child.stdout.length + child.stderr.length,
+      isOutputCut: child.stdout.length > request.outputLimitChars,
+    });
+  }
+}
+
+describe('GitHistoryService.readFileAt reads whole files', () => {
+  const runner = new LimitingProcessRunner();
+  const { history } = new GitRepositoryService(runner, gitExecutable);
+  const longChangelog = `# Changelog\n${'- a fix\n'.repeat(4_000)}`;
+  const filesDirectory = mkdtempSync(join(tmpdir(), 'stainlex-git-long-files-'));
+  let repositoryPath: string;
+
+  beforeAll(() => {
+    repositoryPath = createRepository(filesDirectory, 'long-files', 'main', [
+      ['CHANGELOG.md', longChangelog],
+      ['huge.txt', 'x'.repeat(gitFileLimitChars + 1)],
+    ]);
+  });
+
+  afterAll(() => {
+    rmSync(filesDirectory, { recursive: true, force: true });
+  });
+
+  it('reads a CHANGELOG longer than 20,000 characters whole, under the file limit', async () => {
+    expect(longChangelog.length).toBeGreaterThan(20_000);
+
+    await expect(history.readFileAt(repositoryPath, 'main', 'CHANGELOG.md')).resolves.toBe(
+      longChangelog,
+    );
+    const blobRead = runner.requests.find(({ args }) => args.includes('blob'));
+    expect(blobRead?.outputLimitChars).toBe(gitFileLimitChars);
+  });
+
+  it('raises GitFileTooLongException naming the path for a file over the file limit', async () => {
+    await expect(history.readFileAt(repositoryPath, 'main', 'huge.txt')).rejects.toThrow(
+      GitFileTooLongException,
+    );
+    await expect(history.readFileAt(repositoryPath, 'main', 'huge.txt')).rejects.toThrow(
+      'main:huge.txt',
+    );
   });
 });

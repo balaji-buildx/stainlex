@@ -182,6 +182,46 @@ describe('ReleaseConfigService', () => {
     expect(config.extraFiles).toEqual(['README.md']);
   });
 
+  it.each([
+    ['../escape/src/version.ts'],
+    ['src/../../version.ts'],
+    ['/etc/version.ts'],
+    ['C:/version.ts'],
+    ['..\\version.ts'],
+  ])('throws naming the entry for an extra-files path that leaves the repository: %s', (entry) => {
+    expect(() =>
+      service.read(changedKnockConfig({ 'extra-files': ['README.md', entry] }), file, collector),
+    ).toThrow(`'extra-files[1]' (${entry}) leaves the repository`);
+    expect(() =>
+      service.read(
+        changedKnockConfig({
+          'extra-files': [{ type: 'json', path: entry, jsonpath: '$.version' }],
+        }),
+        file,
+        collector,
+      ),
+    ).toThrow(ReleaseFileInvalidException);
+  });
+
+  it.each([['.git/config'], ['.GIT/hooks/pre-commit'], ['.'], ['a/..'], ['..foo/../.git/HEAD']])(
+    "throws naming the entry for an extra-files path that is not a file of the repository's tree: %s",
+    (entry) => {
+      expect(() =>
+        service.read(changedKnockConfig({ 'extra-files': [entry] }), file, collector),
+      ).toThrow(`'extra-files[0]' (${entry}) is not a file of the repository's tree`);
+    },
+  );
+
+  it('accepts an extra-files path whose first segment only begins with two dots', () => {
+    const config = service.read(
+      changedKnockConfig({ 'extra-files': ['..foo/version.go'] }),
+      file,
+      collector,
+    );
+
+    expect(config.extraFiles).toEqual(['..foo/version.go']);
+  });
+
   it('throws when the text is not a JSON object or a required field is missing', () => {
     expect(() => service.read('[]', file, collector)).toThrow(ReleaseFileInvalidException);
     expect(() => service.read('{', file, collector)).toThrow(ReleaseFileInvalidException);

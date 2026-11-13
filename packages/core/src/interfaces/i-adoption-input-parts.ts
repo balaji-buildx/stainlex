@@ -1,5 +1,5 @@
 import type { IOpenapiModule } from '@stainlex/openapi';
-import type { GitPathHistoryService } from '@stainlex/repo';
+import type { GitRepositoryService } from '@stainlex/repo';
 import type { YamlSourceService } from '@stainlex/source-positions';
 
 import type { BuildService } from '../services/build.service.js';
@@ -14,6 +14,9 @@ export interface IAdoptionInputParts {
   openapiModule: IOpenapiModule;
   /** Parses the exported transformed spec. */
   yamlSourceService: YamlSourceService;
-  /** Computes git blob ids, so rung 4 can compare the candidate with a config-repo commit. */
-  gitPathHistoryService: GitPathHistoryService;
+  /**
+   * Computes git blob ids, so rung 4 can compare the candidate with a config-repo commit, and
+   * writes that commit's tree from the scratch clone when it is the candidate.
+   */
+  gitRepositoryService: GitRepositoryService;
 }

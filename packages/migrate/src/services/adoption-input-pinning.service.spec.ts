@@ -13,6 +13,8 @@ import { buildStainlessRepository } from '../../../../test/support/stainless-rep
 import { AdoptionRungOutcome } from '../enums/adoption-rung-outcome.enum.js';
 import type { IAdoptionInputCandidate } from '../interfaces/i-adoption-input-candidate.js';
 import type { IAdoptionInputPinning } from '../interfaces/i-adoption-input-pinning.js';
+import type { IAdoptionInputPinningRequest } from '../interfaces/i-adoption-input-pinning-request.js';
+import type { IAdoptionLayout } from '../interfaces/i-adoption-layout.js';
 import { AdoptionDatePairingService } from './adoption-date-pairing.service.js';
 import { AdoptionInputPinningService } from './adoption-input-pinning.service.js';
 import { AdoptionLayoutService } from './adoption-layout.service.js';
@@ -24,9 +26,8 @@ const realConfigs = join(repositoryRoot, 'test', 'fixtures', 'config', 'real');
 const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-adoption-input-pinning-'));
 const gitRepositoryService = new GitRepositoryService(new SpawnProcessRunner(), gitExecutable);
 const layoutService = new AdoptionLayoutService({ gitRepositoryService });
-const service = new AdoptionInputPinningService({
-  adoptionDatePairingService: new AdoptionDatePairingService({ gitRepositoryService }),
-});
+const datePairingService = new AdoptionDatePairingService({ gitRepositoryService });
+const service = new AdoptionInputPinningService({ adoptionDatePairingService: datePairingService });
 
 /** The committer seconds of the generated commit before G0, and of G0, in the date-paired fixtures. */
 const previousGeneratedSeconds = 1_760_000_000;
@@ -103,6 +104,7 @@ function readCached(path: string): Buffer {
 function measure(config: Uint8Array, spec: Uint8Array, count: number): IAdoptionInputCandidate {
   const blobIds = gitRepositoryService.pathHistory;
   return {
+    origin: '--spec and --config',
     configMd5: createHash('md5').update(config).digest('hex'),
     specMd5: createHash('md5').update(spec).digest('hex'),
     specSha256: createHash('sha256').update(spec).digest('hex'),
@@ -153,8 +155,25 @@ async function pin(fixture: IPinningFixture): Promise<IPinningRun> {
   if (layout === null) {
     throw new Error('the fixture was refused by the layout step');
   }
-  const pinning = await service.pin({ ...fixture, layout, collector });
+  const pinning = await service.pin({ ...toRequest(fixture, layout), collector });
   return { pinning, diagnostics: collector.list() };
+}
+
+/** The request fields of a fixture: the config repository's history is read at its own `HEAD`. */
+function toRequest(
+  fixture: IPinningFixture,
+  layout: IAdoptionLayout,
+): Omit<IAdoptionInputPinningRequest, 'collector'> {
+  const { repositoryPath, candidate, configRepositoryPath } = fixture;
+  return {
+    repositoryPath,
+    layout,
+    candidate,
+    configRevision:
+      configRepositoryPath === null
+        ? null
+        : { repositoryPath: configRepositoryPath, revision: 'HEAD' },
+  };
 }
 
 /** The codes raised, in order. */
@@ -267,6 +286,37 @@ describe('AdoptionInputPinningService', () => {
     expect(run.pinning.isPinned).toBe(false);
     expect(codesOf(run)).toEqual(['Adoption/InputsUnpinned']);
     expect(run.diagnostics[0]?.message).toContain('date-paired');
+  });
+
+  it('finds the one config commit for a candidate measured from the commit itself', async () => {
+    const configRepositoryPath = buildConfigRepository('config-found', [
+      previousGeneratedSeconds + 10,
+    ]);
+    const twoCommitsPath = buildConfigRepository('config-found-two', [
+      previousGeneratedSeconds + 10,
+      previousGeneratedSeconds + 20,
+    ]);
+    const repositoryPath = buildRepository('stlc-found', 'configured_endpoints: 12\n', 'stlc');
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const { layout } = await layoutService.detect({ repositoryPath, collector });
+    if (layout === null) {
+      throw new Error('the fixture was refused by the layout step');
+    }
+    const find = (path: string): ReturnType<AdoptionDatePairingService['findPairedCommit']> =>
+      datePairingService.findPairedCommit({
+        ...toRequest({ repositoryPath, candidate: null, configRepositoryPath: path }, layout),
+        collector,
+      });
+
+    const found = await find(configRepositoryPath);
+
+    expect(found?.commit.commit).toBe(git(configRepositoryPath, 0, 'rev-parse', 'HEAD'));
+    expect(found?.paths).toEqual({
+      workspaceFile: 'stainless/workspace.json',
+      configPath: 'stainless/stainless.yml',
+      specPath: 'openapi.yml',
+    });
+    expect(await find(twoCommitsPath)).toBeNull();
   });
 
   it('does not pin matching hashes when the SDK model was not built to count', async () => {

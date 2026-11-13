@@ -39,7 +39,7 @@ export function createMigrateMethod(
       buildService,
       openapiModule: pipelineParts.openapiModule,
       yamlSourceService,
-      gitPathHistoryService: gitRepositoryService.pathHistory,
+      gitRepositoryService,
     }),
     buildService,
     migrateModule,

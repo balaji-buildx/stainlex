@@ -1,16 +1,19 @@
 import { posix } from 'node:path';
 
 import { isJsonObject, type JsonValue } from '@stainlex/config';
-import type { IDatedCommit } from '@stainlex/repo';
 
 import { configWorkspaceFiles } from '../constants/adoption-input-pinning.constant.js';
 import { shortHashLength } from '../constants/adoption-layout.constant.js';
 import { AdoptionRungOutcome } from '../enums/adoption-rung-outcome.enum.js';
 import type { IAdoptionDatePairingParts } from '../interfaces/i-adoption-date-pairing-parts.js';
 import type { IAdoptionInputPinningRequest } from '../interfaces/i-adoption-input-pinning-request.js';
+import type { IAdoptionLayout } from '../interfaces/i-adoption-layout.js';
 import type { IBlobPairing } from '../interfaces/i-blob-pairing.js';
+import type { IConfigRevision } from '../interfaces/i-config-revision.js';
+import type { IConfigWindow } from '../interfaces/i-config-window.js';
 import type { IConfigWorkspacePaths } from '../interfaces/i-config-workspace-paths.js';
 import type { IGeneratedTipWindow } from '../interfaces/i-generated-tip-window.js';
+import type { IPairedConfigCommit } from '../interfaces/i-paired-config-commit.js';
 import type { IRungResult } from '../interfaces/i-rung-result.js';
 
 /**
@@ -23,13 +26,17 @@ import type { IRungResult } from '../interfaces/i-rung-result.js';
  *   `Adoption/InputsUnpinned` for it, which only a reasoned suppression settles (repo adoption §3).
  * - Zero commits or more than one in the window fail the rung. So does a pairing rung 3 did not
  *   pass, or one whose commit does not hold the candidate's config (and single-file spec) blobs,
- *   since rung 3 can only count the candidate.
+ *   since rung 3 can only count the candidate. Without `--spec` and `--config`, the caller measures
+ *   the one commit ({@link findPairedCommit}) as the candidate itself (task 620), so its blobs are
+ *   that commit's by construction.
  * - UNCONFIRMED, stainlex's own choices: the workspace file is read at the config repository's
- *   `HEAD`; G0's first parent is the generated commit before it, and a root G0 has no lower bound;
+ *   `HEAD`, as copied into the scratch clone; G0's first parent is the generated commit before it, and a root G0 has no lower bound;
  *   the window is on committer time, inclusive at G0; the rung runs for any hash-less layout given
  *   `--config-repo`, not only the stlc variant the design names, since a date pairing never pins
  *   and a plain repo's config repository dates its inputs the same way.
- * - Both repositories are read only, through `GitRepositoryService`; nothing is fetched.
+ * - Everything is read in `adopt`'s scratch clone, which holds the SDK repository's refs and a copy
+ *   of the config repository's `HEAD`, through `GitRepositoryService`; neither user repository is
+ *   read in place.
  */
 export class AdoptionDatePairingService {
   /**
@@ -49,67 +56,100 @@ export class AdoptionDatePairingService {
     request: IAdoptionInputPinningRequest,
     isCountPassed: boolean,
   ): Promise<IRungResult> {
-    const { stats } = request.layout;
-    if (stats !== null && (stats.configHash !== null || stats.openapiSpecHash !== null)) {
+    if (!this.isHashless(request.layout)) {
       return this.toResult(
         AdoptionRungOutcome.skipped,
         "G0's .stats.yml has hashes; rung 4 is for a hash-less repo",
       );
     }
-    if (request.configRepositoryPath === null) {
+    if (request.configRevision === null) {
       return this.toResult(AdoptionRungOutcome.skipped, 'no --config-repo');
     }
-    const paths = await this.readWorkspacePaths(request.configRepositoryPath);
-    if (paths === null) {
+    const window = await this.readConfigWindow(request, request.configRevision);
+    if (window === null) {
       return this.toResult(
         AdoptionRungOutcome.failed,
         `the config repository has no workspace file (${configWorkspaceFiles.join(' or ')}) naming stainless_config`,
       );
     }
-    return this.pairInWindow(request, request.configRepositoryPath, paths, isCountPassed);
+    const { paths, commits, generatedTip } = window;
+    const [commit] = commits;
+    if (commit === undefined || commits.length > 1) {
+      return this.toResult(
+        AdoptionRungOutcome.failed,
+        `${String(commits.length)} config-repo commits change ${paths.configPath} or ${paths.specPath ?? 'no spec'} between the generated commit before G0 and G0 (${this.shorten(generatedTip.commit)}); exactly one is allowed`,
+      );
+    }
+    const problem = await this.findPairingProblem(request, { commit, paths }, isCountPassed);
+    if (problem !== null) {
+      return this.toResult(AdoptionRungOutcome.failed, problem);
+    }
+    return this.toResult(
+      AdoptionRungOutcome.datePaired,
+      `config-repo commit ${this.shorten(commit.commit)} (${new Date(commit.committedAtSeconds * 1000).toISOString()}) is the one change before G0: date-paired`,
+    );
   }
 
   /**
-   * Finds the config commits in G0's window and checks the one there is.
+   * Tells whether rung 4 applies to a layout: G0's `.stats.yml` has neither hash.
    *
-   * @param request - the repository, its layout and the candidate.
-   * @param configRepositoryPath - the config repository.
-   * @param paths - the inputs its workspace file names.
-   * @param isCountPassed - whether rung 3 passed.
-   * @returns the trace line.
+   * @param layout - the layout.
+   * @returns whether the repository is hash-less.
    */
-  private async pairInWindow(
+  isHashless(layout: IAdoptionLayout): boolean {
+    const { stats } = layout;
+    return stats === null || (stats.configHash === null && stats.openapiSpecHash === null);
+  }
+
+  /**
+   * Finds the one config-repo commit in G0's window, so the caller can measure that commit as the
+   * candidate when `--spec` and `--config` were not given (task 620, hand-off 1).
+   *
+   * @param request - the repository, its layout and the config repository's copy.
+   * @returns the commit and the inputs its workspace file names; `null` when the repository has
+   *   hashes, no config repository was given, its workspace file names no config, or the window
+   *   holds no commit or more than one.
+   * @throws GitCommandFailedException when git cannot read the scratch clone.
+   */
+  async findPairedCommit(
     request: IAdoptionInputPinningRequest,
-    configRepositoryPath: string,
-    paths: IConfigWorkspacePaths,
-    isCountPassed: boolean,
-  ): Promise<IRungResult> {
+  ): Promise<IPairedConfigCommit | null> {
+    if (!this.isHashless(request.layout) || request.configRevision === null) {
+      return null;
+    }
+    const window = await this.readConfigWindow(request, request.configRevision);
+    const [commit] = window?.commits ?? [];
+    return window === null || commit === undefined || window.commits.length > 1
+      ? null
+      : { commit, paths: window.paths };
+  }
+
+  /**
+   * Reads the workspace file's inputs and the config commits that changed them in G0's window.
+   *
+   * @param request - the repository and its layout.
+   * @param configRevision - where the config repository's history is read.
+   * @returns the inputs, the commits and G0; `null` when there is no usable workspace file.
+   */
+  private async readConfigWindow(
+    request: IAdoptionInputPinningRequest,
+    configRevision: IConfigRevision,
+  ): Promise<IConfigWindow | null> {
+    const paths = await this.readWorkspacePaths(configRevision);
+    if (paths === null) {
+      return null;
+    }
     const window = await this.readWindow(request.repositoryPath, request.layout.generatedRef);
     const commits = await this.parts.gitRepositoryService.pathHistory.listCommitsChanging(
-      configRepositoryPath,
-      'HEAD',
+      configRevision.repositoryPath,
+      configRevision.revision,
       [paths.configPath, ...(paths.specPath === null ? [] : [paths.specPath])],
       {
         afterSeconds: window.parent?.committedAtSeconds ?? null,
         untilSeconds: window.tip.committedAtSeconds,
       },
     );
-    const [commit] = commits;
-    if (commit === undefined || commits.length > 1) {
-      return this.toResult(
-        AdoptionRungOutcome.failed,
-        `${String(commits.length)} config-repo commits change ${paths.configPath} or ${paths.specPath ?? 'no spec'} between the generated commit before G0 and G0 (${this.shorten(window.tip.commit)}); exactly one is allowed`,
-      );
-    }
-    const problem = await this.findPairingProblem(request, paths, commit, isCountPassed);
-    if (problem !== null) {
-      return this.toResult(AdoptionRungOutcome.failed, problem);
-    }
-    const committedAt = new Date(commit.committedAtSeconds * 1000).toISOString();
-    return this.toResult(
-      AdoptionRungOutcome.datePaired,
-      `config-repo commit ${this.shorten(commit.commit)} (${committedAt}) is the one change before G0: date-paired`,
-    );
+    return { paths, commits, generatedTip: window.tip };
   }
 
   /**
@@ -133,32 +173,36 @@ export class AdoptionDatePairingService {
   /**
    * Checks that the date-paired commit is the candidate rung 3 counted.
    *
-   * @param request - the candidate and the config repository.
-   * @param paths - the inputs the workspace file names.
-   * @param commit - the one commit in the window.
+   * @param request - the candidate and the config repository's copy.
+   * @param pairedCommit - the one commit in the window and the inputs the workspace file names.
    * @param isCountPassed - whether rung 3 passed.
    * @returns why the pairing does not hold, or `null` when it does.
    */
   private async findPairingProblem(
     request: IAdoptionInputPinningRequest,
-    paths: IConfigWorkspacePaths,
-    commit: IDatedCommit,
+    pairedCommit: IPairedConfigCommit,
     isCountPassed: boolean,
   ): Promise<string | null> {
-    const { candidate, configRepositoryPath } = request;
+    const { candidate, configRevision } = request;
+    const { commit, paths } = pairedCommit;
     const name = this.shorten(commit.commit);
-    if (candidate === null || configRepositoryPath === null) {
-      return `commit ${name} is the one change before G0, but rung 3 cannot pass without --spec and --config`;
+    if (candidate === null || configRevision === null) {
+      return `commit ${name} is the one change before G0, but no candidate loaded (from --spec and --config, or from the commit itself), so rung 3 cannot count it`;
     }
     const { pathHistory } = this.parts.gitRepositoryService;
     const pairs: readonly IBlobPairing[] = [
-      { path: paths.configPath, blobId: candidate.configBlobId, flag: '--config' },
+      { path: paths.configPath, blobId: candidate.configBlobId, flag: 'the candidate config' },
       ...(paths.specPath === null || candidate.specBlobId === null
         ? []
-        : [{ path: paths.specPath, blobId: candidate.specBlobId, flag: '--spec' }]),
+        : [{ path: paths.specPath, blobId: candidate.specBlobId, flag: 'the candidate spec' }]),
     ];
     for (const { path, blobId, flag } of pairs) {
-      if ((await pathHistory.readBlobId(configRepositoryPath, commit.commit, path)) !== blobId) {
+      const pairedBlobId = await pathHistory.readBlobId(
+        configRevision.repositoryPath,
+        commit.commit,
+        path,
+      );
+      if (pairedBlobId !== blobId) {
         return `commit ${name}'s ${path} differs from ${flag}`;
       }
     }
@@ -168,23 +212,24 @@ export class AdoptionDatePairingService {
   }
 
   /**
-   * Reads the config repository's workspace file at `HEAD`.
+   * Reads the config repository's workspace file at the copied `HEAD`.
    *
-   * @param configRepositoryPath - the config repository.
+   * @param configRevision - the scratch clone and the copy's ref.
    * @returns the inputs it names, from the repository root; `null` when there is no such file, it is
    *   not a JSON object, it names no `stainless_config`, or that path leaves the repository.
    */
   private async readWorkspacePaths(
-    configRepositoryPath: string,
+    configRevision: IConfigRevision,
   ): Promise<IConfigWorkspacePaths | null> {
     const { history, pathHistory } = this.parts.gitRepositoryService;
+    const { repositoryPath, revision } = configRevision;
     for (const workspaceFile of configWorkspaceFiles) {
       // The pinned blob lookup runs first, so a path that is not itself a repository is refused
       // before any read could fall through to a repository above it.
-      if ((await pathHistory.readBlobId(configRepositoryPath, 'HEAD', workspaceFile)) === null) {
+      if ((await pathHistory.readBlobId(repositoryPath, revision, workspaceFile)) === null) {
         continue;
       }
-      const text = await history.readFileAt(configRepositoryPath, 'HEAD', workspaceFile);
+      const text = await history.readFileAt(repositoryPath, revision, workspaceFile);
       if (text !== null) {
         return this.toWorkspacePaths(workspaceFile, text);
       }
@@ -235,7 +280,7 @@ export class AdoptionDatePairingService {
       return null;
     }
     const path = posix.normalize(posix.join(posix.dirname(workspaceFile), value));
-    return path.startsWith('..') ? null : path;
+    return path === '..' || path.startsWith('../') ? null : path;
   }
 
   /** Rung 4's trace line. */

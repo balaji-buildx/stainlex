@@ -1,6 +1,7 @@
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 
 import {
+  inputsUnpinnedCode,
   reasonedConfirmation,
   specUrlHashPattern,
 } from '../constants/adoption-input-pinning.constant.js';
@@ -38,6 +39,9 @@ import type { IRungResult } from '../interfaces/i-rung-result.js';
  *   `HEAD`, takes G0's first parent as the generated commit before it (no lower bound for a root
  *   G0), checks the window on committer time, and requires the candidate's config (and a
  *   single-file spec) to be that commit's blobs, because rung 3 can only count the candidate.
+ *   Without `--spec` and `--config`, the caller measures that commit as the candidate (task 620),
+ *   and its rung 1 line names the commit.
+ * - The repositories are read in `adopt`'s scratch clone, never in place.
  */
 export class AdoptionInputPinningService {
   /**
@@ -75,7 +79,7 @@ export class AdoptionInputPinningService {
   }
 
   /**
-   * Rung 1: the candidate from the flags.
+   * Rung 1: the candidate, from the flags or from rung 4's config-repo commit.
    *
    * @param candidate - the measured candidate, or `null`.
    * @returns the trace line.
@@ -87,7 +91,7 @@ export class AdoptionInputPinningService {
     return {
       rung: 1,
       outcome: AdoptionRungOutcome.candidate,
-      detail: `--spec and --config: spec MD5 ${candidate.specMd5}, config MD5 ${candidate.configMd5}`,
+      detail: `${candidate.origin}: spec MD5 ${candidate.specMd5}, config MD5 ${candidate.configMd5}`,
     };
   }
 
@@ -242,7 +246,7 @@ export class AdoptionInputPinningService {
     }
     this.raise(
       collector,
-      'Adoption/InputsUnpinned',
+      inputsUnpinnedCode,
       this.describeUnpinned(request.layout.stats, rungs[3], request.candidate),
     );
   }

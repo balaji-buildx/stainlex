@@ -28,12 +28,15 @@ export class AdoptCommandService {
    * `--config-repo`, rung 5 from `--transformed-spec`). Exits `1` on any unsuppressed Error or
    * Fatal, so an unpinned run fails unless a reasoned `diagnostics.ignored` entry for
    * `Adoption/InputsUnpinned` confirms it, and `2` for a missing or invalid `--frozen-at`, only one
-   * of `--spec` and `--config`, or a repository that is dirty or lost commits. It writes nothing.
+   * of `--spec` and `--config`, a repository that is dirty or lost commits, or a scratch clone
+   * that exists or would lie inside the repository. It writes only its scratch clone,
+   * `.stainlex/adopt/<repo-name>/` under where stainlex was run, which holds T1 and is kept only
+   * when T1 was written; the repository itself is never written.
    *
    * @param program - the program with its global flags.
    * @param commandRun - the run the command calls the pipeline for and records its exit code on.
    * @remarks
-   * Only steps 0 and 1 (layout, preconditions 1 to 4) exist so far. Their JSON report lands
+   * Only steps 0 to 3 (layout, preconditions 1 to 4, the regeneration of T1) exist so far. Their JSON report lands
    * with the adoption report, so `--format json` is a usage error (exit `2`) rather than a silently
    * different output.
    */
@@ -41,7 +44,7 @@ export class AdoptCommandService {
     program
       .command('adopt')
       .description(
-        'Check a Stainless-generated SDK repository for adoption: its layout and preconditions (F46).',
+        'Check a Stainless-generated SDK repository for adoption and regenerate its baseline in a scratch clone (F46).',
       )
       .argument('<repo>', 'the Stainless-generated repository: a clone or a git clone --mirror')
       .option('--frozen-at <time>', 'when Stainless was frozen, as an ISO 8601 time (required)')
@@ -68,6 +71,7 @@ export class AdoptCommandService {
         const { startDirectory } = commandRun;
         const outcome = await commandRun.stainlexCore.adopt({
           repositoryPath: resolve(startDirectory, repo),
+          startDirectory,
           frozenAt: this.parseFrozenAt(command, options.frozenAt),
           candidateSources: this.toCandidateSources(command, globals, startDirectory),
           configRepositoryPath: this.resolveInputPath(command, startDirectory, [
@@ -92,20 +96,35 @@ export class AdoptCommandService {
    *
    * @param run - the run's step results.
    * @returns the layout's variant and branch, the stlc cross-check line when there is one, the
-   *   preconditions' manual steps, and the input-pinning ladder's trace, one line per rung.
+   *   preconditions' manual steps, the input-pinning ladder's trace, one line per rung, and the
+   *   regeneration's line when it was attempted.
    */
   private describeSteps(run: IAdoptOutcome['run']): readonly string[] {
-    const { layout, preconditions, inputPinning } = run;
+    const { layout, preconditions } = run;
     return [
       layout === null
         ? null
         : `Layout: ${layout.variant} (integrated branch ${layout.integratedBranch}).`,
       layout?.stlcCrossCheckLine ?? null,
       ...(preconditions?.manualSteps ?? []),
+      ...this.describeInputs(run),
+    ].filter((line) => line !== null);
+  }
+
+  /**
+   * Words the input-pinning ladder's trace and the regeneration.
+   *
+   * @param run - the run's step results.
+   * @returns one line per rung, then the regeneration's line when it was attempted.
+   */
+  private describeInputs(run: IAdoptOutcome['run']): readonly string[] {
+    const { inputPinning, regeneration } = run;
+    return [
       ...(inputPinning?.rungs ?? []).map(
         ({ rung, outcome, detail }) => `Inputs, rung ${String(rung)}: ${outcome}. ${detail}.`,
       ),
-    ].filter((line) => line !== null);
+      ...(regeneration === null ? [] : [`Regeneration: ${regeneration.detail}.`]),
+    ];
   }
 
   /**

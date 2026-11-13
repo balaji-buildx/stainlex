@@ -41,3 +41,14 @@ export type { IAdoptionInputPinningRequest } from './interfaces/i-adoption-input
 export type { IRungResult } from './interfaces/i-rung-result.js';
 export { AdoptionDatePairingService } from './services/adoption-date-pairing.service.js';
 export { AdoptionInputPinningService } from './services/adoption-input-pinning.service.js';
+export { AdoptionWorkspaceUnavailableException } from './exceptions/adoption-workspace-unavailable.exception.js';
+export type { IAdoptionRegeneration } from './interfaces/i-adoption-regeneration.js';
+export type { IAdoptionTreeRequest } from './interfaces/i-adoption-tree-request.js';
+export type { IAdoptionWorkspace } from './interfaces/i-adoption-workspace.js';
+export type { IAdoptionWorkspaceRequest } from './interfaces/i-adoption-workspace-request.js';
+export type { IConfigRevision } from './interfaces/i-config-revision.js';
+export type { IPairedConfigCommit } from './interfaces/i-paired-config-commit.js';
+export { AdoptionReleasePathService } from './services/adoption-release-path.service.js';
+export { AdoptionWorkspaceService } from './services/adoption-workspace.service.js';
+export { shortHashLength } from './constants/adoption-layout.constant.js';
+export { inputsUnpinnedCode } from './constants/adoption-input-pinning.constant.js';

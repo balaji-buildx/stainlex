@@ -1,7 +1,17 @@
 import { KeyPathService, type IConfigModule } from '@stainlex/config';
-import { FailOnPolicyService } from '@stainlex/diagnostics';
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  FailOnPolicyService,
+} from '@stainlex/diagnostics';
+import {
+  ExtraFilesUpdaterService,
+  ReleaseConfigService,
+  ReleaseJsonService,
+  ReleaseManifestService,
+} from '@stainlex/release';
 import { extensionCatalogue, honouredExtensions } from '@stainlex/sdk-model';
-import { YamlEditService } from '@stainlex/source-positions';
+import { YamlEditService, YamlSourceService } from '@stainlex/source-positions';
 
 import { honouredLocalKeys } from './constants/honoured-local-keys.constant.js';
 import { migrationRenames } from './constants/migration-renames.constant.js';
@@ -11,6 +21,8 @@ import { AdoptionDatePairingService } from './services/adoption-date-pairing.ser
 import { AdoptionInputPinningService } from './services/adoption-input-pinning.service.js';
 import { AdoptionLayoutService } from './services/adoption-layout.service.js';
 import { AdoptionPreconditionService } from './services/adoption-precondition.service.js';
+import { AdoptionReleasePathService } from './services/adoption-release-path.service.js';
+import { AdoptionWorkspaceService } from './services/adoption-workspace.service.js';
 import { ExportCheckService } from './services/export-check.service.js';
 import { MigrationClassificationService } from './services/migration-classification.service.js';
 import { MigrationReportService } from './services/migration-report.service.js';
@@ -32,18 +44,19 @@ export function createMigrateModule(
   configModule: IConfigModule,
   exportCheckParts: IExportCheckParts,
 ): IMigrateModule {
+  const adoptionDatePairingService = new AdoptionDatePairingService({
+    gitRepositoryService: exportCheckParts.gitRepositoryService,
+  });
   return {
-    adoptionInputPinningService: new AdoptionInputPinningService({
-      adoptionDatePairingService: new AdoptionDatePairingService({
-        gitRepositoryService: exportCheckParts.gitRepositoryService,
-      }),
-    }),
+    adoptionDatePairingService,
+    adoptionInputPinningService: new AdoptionInputPinningService({ adoptionDatePairingService }),
     adoptionLayoutService: new AdoptionLayoutService({
       gitRepositoryService: exportCheckParts.gitRepositoryService,
     }),
     adoptionPreconditionService: new AdoptionPreconditionService({
       gitRepositoryService: exportCheckParts.gitRepositoryService,
     }),
+    adoptionWorkspaceService: createAdoptionWorkspaceService(exportCheckParts),
     exportCheckService: new ExportCheckService(exportCheckParts),
     migrationClassificationService: new MigrationClassificationService(
       {
@@ -57,4 +70,29 @@ export function createMigrateModule(
     migrationReportService: new MigrationReportService(new FailOnPolicyService()),
     migrationRewriteService: new MigrationRewriteService(new YamlEditService()),
   };
+}
+
+/**
+ * Wires `adopt`'s scratch clone service with the release package's readers, which write the
+ * manifest version into T1's release-managed paths.
+ *
+ * @param exportCheckParts - the git service the clone is made and read through.
+ * @returns the service.
+ */
+function createAdoptionWorkspaceService(
+  exportCheckParts: IExportCheckParts,
+): AdoptionWorkspaceService {
+  const { gitRepositoryService } = exportCheckParts;
+  const json = new ReleaseJsonService();
+  const yamlSourceService = new YamlSourceService();
+  return new AdoptionWorkspaceService({
+    gitRepositoryService,
+    adoptionReleasePathService: new AdoptionReleasePathService({
+      gitRepositoryService,
+      releaseManifestService: new ReleaseManifestService(json),
+      releaseConfigService: new ReleaseConfigService(json, yamlSourceService),
+      extraFilesUpdaterService: new ExtraFilesUpdaterService(json, yamlSourceService),
+      createCollector: () => new DiagnosticCollector(diagnosticCatalogue),
+    }),
+  });
 }

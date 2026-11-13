@@ -22,6 +22,28 @@ export const defaultStainlessRepoOptions: IStainlessRepoOptions = {
   extraBranches: [],
 };
 
+/**
+ * The integrated branch's `release-please-config.json`: every field the release package requires,
+ * with the values release workflow observed §2 records, and no `extra-files`. `release-type` is
+ * `node` because the generated files are TypeScript.
+ */
+const releasePleaseConfig = {
+  packages: { '.': {} },
+  $schema:
+    'https://raw.githubusercontent.com/stainless-api/release-please/main/schemas/config.json',
+  'include-v-in-tag': true,
+  'include-component-in-tag': false,
+  versioning: 'prerelease',
+  prerelease: true,
+  'bump-minor-pre-major': true,
+  'bump-patch-for-minor-pre-major': false,
+  'pull-request-header': 'Automated Release PR',
+  'pull-request-title-pattern': `release: $${'{version}'}`,
+  'changelog-sections': [{ type: 'feat', section: 'Features' }],
+  'release-type': 'node',
+  'extra-files': [],
+};
+
 /** The author and committer of every commit that is not the bot's: the customer's side. */
 const customerIdentity: Readonly<Record<string, string>> = {
   GIT_AUTHOR_NAME: 'customer',
@@ -158,7 +180,7 @@ function commitCustomerWork(workingPath: string, options: IStainlessRepoOptions)
       workingPath,
       [
         ['.release-please-manifest.json', `${JSON.stringify(manifest, null, 2)}\n`],
-        ['release-please-config.json', `${JSON.stringify({ packages: { '.': {} } }, null, 2)}\n`],
+        ['release-please-config.json', `${JSON.stringify(releasePleaseConfig, null, 2)}\n`],
       ],
       `release: ${options.manifestVersion}`,
       customerIdentity,

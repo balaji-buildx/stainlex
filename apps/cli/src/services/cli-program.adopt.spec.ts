@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createStainlexCore } from '@stainlex/core';
@@ -84,10 +84,92 @@ function buildRepositoryWithStats(
   return workingPath;
 }
 
-/** Runs `stainlex <args>` from the scratch directory with the real pipeline. */
+/** Runs git in a directory as the customer at a fixed author and committer time. */
+function gitAt(cwd: string, seconds: number, ...gitArguments: string[]): void {
+  const date = `@${String(seconds)} +0000`;
+  const child = spawnSync(gitExecutable, ['-c', 'core.autocrlf=false', ...gitArguments], {
+    cwd,
+    encoding: 'utf8',
+    env: {
+      GIT_AUTHOR_NAME: 'customer',
+      GIT_AUTHOR_EMAIL: 'customer@example.invalid',
+      GIT_COMMITTER_NAME: 'customer',
+      GIT_COMMITTER_EMAIL: 'customer@example.invalid',
+      GIT_AUTHOR_DATE: date,
+      GIT_COMMITTER_DATE: date,
+    },
+  });
+  if (child.status !== 0) {
+    throw new Error(`git ${gitArguments.join(' ')} failed: ${child.stderr}`);
+  }
+}
+
+/** What adopt could change in a working clone: its refs, `HEAD`, index bytes and status. */
+function readRepositoryState(repositoryPath: string): readonly string[] {
+  const read = (...gitArguments: string[]): string =>
+    spawnSync(gitExecutable, ['--no-optional-locks', '-C', repositoryPath, ...gitArguments], {
+      encoding: 'utf8',
+    }).stdout;
+  return [
+    read('for-each-ref', '--format=%(refname) %(objectname)'),
+    read('symbolic-ref', 'HEAD'),
+    readFileSync(join(repositoryPath, '.git', 'index')).toString('base64'),
+    read('status', '--porcelain', '--untracked-files=all', '--ignored'),
+  ];
+}
+
+/** A hash-less SDK repo and the config repo whose one commit in G0's window holds the isaacus inputs. */
+interface IDatedRepositories {
+  repositoryPath: string;
+  configRepositoryPath: string;
+}
+
+/**
+ * Builds a hash-less repo whose G0 follows a generated commit 200 seconds earlier, and a config
+ * repo whose one commit between the two holds the isaacus config and spec.
+ */
+function buildDatedRepositories(name: string): IDatedRepositories {
+  const parentSeconds = 2_000_000_000;
+  const tipSeconds = parentSeconds + 200;
+  const { workingPath } = buildStainlessRepository(scratchDirectory, name, { layout: 'plain' });
+  gitAt(workingPath, parentSeconds, 'checkout', '--quiet', 'generated');
+  writeFileSync(join(workingPath, 'src', 'client.ts'), 'export const revision = 9;\n');
+  gitAt(workingPath, parentSeconds, 'commit', '--quiet', '--all', '-m', 'chore: update SDK 9');
+  writeFileSync(join(workingPath, '.stats.yml'), 'configured_endpoints: 5\n');
+  gitAt(workingPath, tipSeconds, 'commit', '--quiet', '--all', '-m', 'chore: update stats');
+  gitAt(workingPath, tipSeconds, 'checkout', '--quiet', 'next');
+  gitAt(workingPath, tipSeconds, 'cherry-pick', 'generated~1', 'generated');
+  const configRepositoryPath = join(scratchDirectory, `${name}-config`);
+  mkdirSync(join(configRepositoryPath, 'stainless'), { recursive: true });
+  gitAt(configRepositoryPath, parentSeconds, 'init', '--quiet', '--initial-branch=main');
+  writeFileSync(
+    join(configRepositoryPath, 'stainless', 'workspace.json'),
+    '{"openapi_spec": "../openapi.yml", "stainless_config": "stainless.yml"}\n',
+  );
+  writeFileSync(join(configRepositoryPath, 'stainless', 'stainless.yml'), 'organization: {}\n');
+  writeFileSync(join(configRepositoryPath, 'openapi.yml'), 'openapi: 3.1.0\n');
+  gitAt(configRepositoryPath, parentSeconds - 100, 'add', '--all');
+  gitAt(configRepositoryPath, parentSeconds - 100, 'commit', '--quiet', '-m', 'start');
+  writeFileSync(
+    join(configRepositoryPath, 'stainless', 'stainless.yml'),
+    readFileSync(isaacusConfigPath),
+  );
+  writeFileSync(join(configRepositoryPath, 'openapi.yml'), readCachedText(isaacusSpecPath));
+  gitAt(configRepositoryPath, parentSeconds + 100, 'add', '--all');
+  gitAt(configRepositoryPath, parentSeconds + 100, 'commit', '--quiet', '-m', 'the inputs of G0');
+  return { repositoryPath: workingPath, configRepositoryPath };
+}
+
+/**
+ * Runs `stainlex <args>` with the real pipeline, from the scratch directory unless told otherwise,
+ * after deleting the scratch clones an earlier run kept (the rollback before `--push`), which would
+ * refuse this one.
+ */
 async function runCli(
   args: readonly string[],
+  startDirectory: string = scratchDirectory,
 ): Promise<{ exitCode: ExitCode; stdout: string; stderr: string }> {
+  rmSync(join(scratchDirectory, '.stainlex'), { recursive: true, force: true });
   const reporter = new CapturingReporter();
   const exitCode = await new CliProgramService(
     () =>
@@ -98,7 +180,7 @@ async function runCli(
     reporter,
     new ExitCodeService(),
     new FakeHostProcess(),
-  ).run(['node', 'stainlex', ...args], scratchDirectory);
+  ).run(['node', 'stainlex', ...args], startDirectory);
   return { exitCode, stdout: reporter.stdout, stderr: reporter.stderr };
 }
 
@@ -107,6 +189,7 @@ describe('stainlex adopt', () => {
   let castiron: IStainlessRepository;
   let isaacus: string;
   let hashless: string;
+  let isaacusTypescript: string;
 
   beforeAll(() => {
     stlc = buildStainlessRepository(scratchDirectory, 'stlc', { layout: 'stlc' });
@@ -117,6 +200,11 @@ describe('stainlex adopt', () => {
       readCachedText(isaacusStatsPath),
     );
     hashless = buildRepositoryWithStats('hashless', 'plain', 'configured_endpoints: 5\n');
+    isaacusTypescript = buildRepositoryWithStats(
+      'isaacus-typescript',
+      'hashesPresent',
+      readCachedText(isaacusStatsPath),
+    );
   }, 60_000);
 
   afterAll(() => {
@@ -156,6 +244,183 @@ describe('stainlex adopt', () => {
     expect(run.stdout).toContain('Inputs, rung 3: passed. configured_endpoints 5 equals');
   });
 
+  it('regenerates T1 for the target whose production_repo names the repo, leaving the repo as it was', async () => {
+    const before = readRepositoryState(isaacusTypescript);
+
+    const run = await runCli([
+      '--spec',
+      isaacusSpecPath,
+      '--config',
+      isaacusConfigPath,
+      'adopt',
+      isaacusTypescript,
+      ...frozen,
+    ]);
+
+    const clonePath = join(scratchDirectory, '.stainlex', 'adopt', 'isaacus-typescript');
+    expect(run.exitCode).toBe(ExitCode.success);
+    expect(run.stdout).toContain('Regeneration: T1 is target typescript, written over G0');
+    expect(run.stdout).toContain('at manifest version 1.2.0');
+    expect(JSON.parse(readFileSync(join(clonePath, 'package.json'), 'utf8'))).toMatchObject({
+      version: '1.2.0',
+    });
+    expect(readRepositoryState(isaacusTypescript)).toEqual(before);
+  });
+
+  it('writes no T1 when the target named by production_repo was not built', async () => {
+    const isaacusPython = buildRepositoryWithStats(
+      'isaacus-python',
+      'hashesPresent',
+      readCachedText(isaacusStatsPath),
+    );
+
+    const run = await runCli([
+      '--spec',
+      isaacusSpecPath,
+      '--config',
+      isaacusConfigPath,
+      'adopt',
+      isaacusPython,
+      ...frozen,
+    ]);
+
+    expect(run.stdout).toContain('Regeneration: no T1: the build wrote typescript');
+    expect(existsSync(join(scratchDirectory, '.stainlex', 'adopt', 'isaacus-python'))).toBe(false);
+  });
+
+  it('measures the one config-repo commit as the candidate without --spec and --config (rung 4)', async () => {
+    const { repositoryPath, configRepositoryPath } = buildDatedRepositories('dated');
+
+    const run = await runCli([
+      'adopt',
+      repositoryPath,
+      '--config-repo',
+      configRepositoryPath,
+      ...frozen,
+    ]);
+
+    expect(run.exitCode).toBe(ExitCode.failed);
+    expect(run.stdout).toContain('Inputs, rung 1: candidate. config-repo commit');
+    expect(run.stdout).toContain('Inputs, rung 3: passed. configured_endpoints 5 equals');
+    expect(run.stdout).toContain('Inputs, rung 4: date-paired.');
+    expect(run.stdout).toContain('Adoption/InputsUnpinned');
+    expect(run.stdout).not.toContain('Regeneration:');
+    expect(existsSync(join(scratchDirectory, '.stainlex', 'adopt', 'dated'))).toBe(false);
+  });
+
+  it('refuses with exit 2 when run from inside the repository it adopts', async () => {
+    const run = await runCli(['adopt', '.', ...frozen], stlc.workingPath);
+
+    expect(run.exitCode).toBe(ExitCode.usage);
+    expect(run.stderr).toContain('change its status');
+  });
+
+  it('refuses with exit 2 for cd sdk && adopt .git, leaving no .stainlex', async () => {
+    const run = await runCli(['adopt', '.git', ...frozen], stlc.workingPath);
+
+    expect(run.exitCode).toBe(ExitCode.usage);
+    expect(run.stderr).toContain('change its status');
+    expect(existsSync(join(stlc.workingPath, '.stainlex'))).toBe(false);
+  });
+
+  it('refuses with exit 2 for cd cfg && adopt ../sdk --config-repo .git, leaving no .stainlex', async () => {
+    const { configRepositoryPath } = buildDatedRepositories('dot-git');
+
+    const run = await runCli(
+      [
+        'adopt',
+        relative(configRepositoryPath, stlc.workingPath),
+        '--config-repo',
+        '.git',
+        ...frozen,
+      ],
+      configRepositoryPath,
+    );
+
+    expect(run.exitCode).toBe(ExitCode.usage);
+    expect(run.stderr).toContain('change its status');
+    expect(existsSync(join(configRepositoryPath, '.stainlex'))).toBe(false);
+  });
+
+  it.each([['../sdk-under-worktree'], ['../sdk-under-worktree/.git']])(
+    'refuses with exit 2 for cd sdk-wt && adopt %s, leaving no .stainlex',
+    async (repository: string) => {
+      const sdkPath = join(scratchDirectory, 'sdk-under-worktree');
+      const worktreePath = join(scratchDirectory, 'sdk-wt');
+      if (!existsSync(sdkPath)) {
+        buildStainlessRepository(scratchDirectory, 'sdk-under-worktree');
+        git(sdkPath, 'worktree', 'add', '--quiet', '--detach', worktreePath, 'generated');
+      }
+
+      const run = await runCli(['adopt', repository, ...frozen], worktreePath);
+
+      expect(run.exitCode).toBe(ExitCode.usage);
+      expect(run.stderr).toContain('change its status');
+      expect(existsSync(join(worktreePath, '.stainlex'))).toBe(false);
+    },
+  );
+
+  it('reads a G0 CHANGELOG longer than 20,000 characters into T1 whole', async () => {
+    const repositoryPath = buildRepositoryWithStats(
+      'long-changelog',
+      'hashesPresent',
+      readCachedText(isaacusStatsPath),
+    );
+    const changelog = `# Changelog\n${'- a fix\n'.repeat(4_000)}`;
+    git(repositoryPath, 'checkout', '--quiet', 'generated');
+    writeFileSync(join(repositoryPath, 'CHANGELOG.md'), changelog);
+    git(repositoryPath, 'add', 'CHANGELOG.md');
+    git(repositoryPath, 'commit', '--quiet', '-m', 'chore(internal): version bump');
+    git(repositoryPath, 'checkout', '--quiet', 'next');
+    git(repositoryPath, 'cherry-pick', 'generated');
+
+    const run = await runCli([
+      '--spec',
+      isaacusSpecPath,
+      '--config',
+      isaacusConfigPath,
+      'adopt',
+      repositoryPath,
+      ...frozen,
+    ]);
+
+    expect(changelog.length).toBeGreaterThan(20_000);
+    expect(run.stdout).toContain('Regeneration: T1 is target typescript');
+    const clonePath = join(scratchDirectory, '.stainlex', 'adopt', 'long-changelog');
+    expect(readFileSync(join(clonePath, 'CHANGELOG.md'), 'utf8')).toBe(changelog);
+  });
+
+  it('exits 2 for an extra-files entry that leaves the repository, leaving no scratch clone', async () => {
+    const repositoryPath = buildRepositoryWithStats(
+      'escaping-extra-file',
+      'hashesPresent',
+      readCachedText(isaacusStatsPath),
+    );
+    const configPath = join(repositoryPath, 'release-please-config.json');
+    writeFileSync(
+      configPath,
+      readFileSync(configPath, 'utf8').replace(
+        '"extra-files": []',
+        '"extra-files": ["../../../escaping-extra-file/README.md"]',
+      ),
+    );
+    git(repositoryPath, 'commit', '--quiet', '--all', '-m', 'chore: an escaping extra file');
+
+    const run = await runCli([
+      '--spec',
+      isaacusSpecPath,
+      '--config',
+      isaacusConfigPath,
+      'adopt',
+      repositoryPath,
+      ...frozen,
+    ]);
+
+    expect(run.exitCode).toBe(ExitCode.usage);
+    expect(run.stderr).toContain('leaves the repository');
+    expect(existsSync(join(scratchDirectory, '.stainlex'))).toBe(false);
+  });
+
   it.each([
     ['a reasoned entry suppresses', '[{ reason: checked against the export }]', ExitCode.success],
     ['true does not suppress', 'true', ExitCode.failed],
@@ -178,6 +443,10 @@ describe('stainlex adopt', () => {
       expect(run.exitCode).toBe(exitCode);
       expect(run.stdout).toContain('Inputs, rung 3: passed.');
       expect(run.stdout.includes('Adoption/InputsUnpinned')).toBe(exitCode === ExitCode.failed);
+      // T1 is built only from confirmed inputs: a reasoned suppression confirms count-only inputs.
+      expect(run.stdout.includes('Regeneration: T1 is target typescript')).toBe(
+        exitCode === ExitCode.success,
+      );
     },
   );
 
@@ -198,6 +467,7 @@ describe('stainlex adopt', () => {
     expect(same.exitCode).toBe(ExitCode.success);
     expect(different.stdout).toContain('Inputs, rung 5: failed.');
     expect(different.stdout).toContain('Adoption/InputHashMismatch');
+    expect(different.stdout).not.toContain('Regeneration:');
   });
 
   it.each([['--transformed-spec'], ['--config-repo']])(
@@ -250,7 +520,10 @@ describe('stainlex adopt', () => {
   });
 
   it('exits 1 for a path that is not a git repository', async () => {
-    const run = await runCli(['adopt', scratchDirectory, ...frozen]);
+    const notRepository = join(scratchDirectory, 'not-a-repository');
+    mkdirSync(notRepository, { recursive: true });
+
+    const run = await runCli(['adopt', notRepository, ...frozen]);
 
     expect(run.exitCode).toBe(ExitCode.failed);
   });

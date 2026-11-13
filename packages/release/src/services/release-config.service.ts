@@ -1,3 +1,5 @@
+import { posix, win32 } from 'node:path';
+
 import { type IJsonObject, isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { YamlSourceService } from '@stainlex/source-positions';
@@ -22,6 +24,9 @@ import type { IFindingTarget } from '../interfaces/i-finding-target.js';
 import type { IReleaseConfig } from '../interfaces/i-release-config.js';
 import type { ReleaseExtraFile } from '../interfaces/i-release-extra-file.js';
 import type { ReleaseJsonService } from './release-json.service.js';
+
+/** A Windows drive prefix such as `C:`, which names a place outside any repository. */
+const drivePrefixPattern = /^[A-Za-z]:/;
 
 /**
  * Reads and writes `release-please-config.json` for the fields stainlex supports (F38, M6 design
@@ -197,10 +202,60 @@ export class ReleaseConfigService {
           ? this.readStringEntry(entry, path, target)
           : this.readJsonEntry(entry, path, target);
       if (extraFile !== null) {
+        this.assertInsideRepository(
+          typeof extraFile === 'string' ? extraFile : extraFile.path,
+          path,
+          target.file,
+        );
         kept.push(extraFile);
       }
     });
     return kept;
+  }
+
+  /**
+   * Refuses an `extra-files` path that leaves the repository: one that climbs out with `..`, is
+   * absolute, or names a drive; and one that is not a file of its tree: the repository's own
+   * directory (`.`, an empty path, `a/..`) or anything under `.git`. release-please reads each
+   * entry relative to the package (`strategies/base.ts:514-520@ea20bc26`); one that leaves it is
+   * never a file stainlex may write.
+   *
+   * @param filePath - the entry's path.
+   * @param path - the entry's position in the file, for the message.
+   * @param file - the config's path, named in the error.
+   * @throws ReleaseFileInvalidException naming the entry when the path leaves the repository or is
+   *   not a file of its tree.
+   */
+  private assertInsideRepository(filePath: string, path: readonly string[], file: string): void {
+    const normalised = posix.normalize(filePath.replaceAll('\\', '/'));
+    const [firstSegment = ''] = normalised.split('/');
+    const entry = `'${this.json.formatPath(path)}' (${filePath})`;
+    if (this.isLeavingRepository(filePath, normalised)) {
+      throw new ReleaseFileInvalidException(file, `${entry} leaves the repository`);
+    }
+    if (normalised === '.' || firstSegment.toLowerCase() === '.git') {
+      throw new ReleaseFileInvalidException(
+        file,
+        `${entry} is not a file of the repository's tree`,
+      );
+    }
+  }
+
+  /**
+   * Tells whether an `extra-files` path leaves the repository.
+   *
+   * @param filePath - the entry's path as written.
+   * @param normalised - the path with `\` read as `/`, normalised.
+   * @returns whether it climbs out with `..`, is absolute, or names a drive.
+   */
+  private isLeavingRepository(filePath: string, normalised: string): boolean {
+    return (
+      normalised === '..' ||
+      normalised.startsWith('../') ||
+      posix.isAbsolute(normalised) ||
+      win32.isAbsolute(filePath) ||
+      drivePrefixPattern.test(filePath)
+    );
   }
 
   private readStringEntry(

@@ -3986,6 +3986,20 @@ These details were read alongside topic 5 of [part 1](python-output-observed-v1.
   `_make_status_error` with the event data (`A _streaming.py:105-114@40155da`). Both are customised; neither is the
   stock loop.
 
+### Update, 2026-11-14: repository tooling files (task 419)
+
+Read from the pinned cache (`pnpm reference:fetch`, which now includes these three paths for I, O, A and openai-python).
+- `Brewfile` is one formula and a blank line: `brew "rye"` in I and O (`I Brewfile:1@12b6674`, `O Brewfile:1@b90fe1f`),
+  `brew "uv"` in A (`A Brewfile:1@40155da`).
+- `.python-version` is one line: `3.9.18` in I, O and A (`:1` of each), `3.10.16` in openai-python 2.54.0
+  (`:1@03b3ec4`), whose `requires-python` is `>= 3.10` (`P pyproject.toml:22@03b3ec4`). The pin tracks the lowest
+  supported minor in both cases seen; the pin for any other minor is UNCONFIRMED.
+- `noxfile.py` exists only in the Rye repos (I, O, openai-python), 9 lines and identical: one session,
+  `test-pydantic-v1`, that installs from `requirements-dev.lock`, then `pydantic<2`, and runs pytest with
+  `--showlocals` and `--ignore=tests/functional` (`I noxfile.py:1-9@12b6674`). A has none.
+- openai-python narrows the classifiers, pyright `pythonVersion` and ruff `target-version` to its floor
+  (`P pyproject.toml:26-30,173,257@03b3ec4`: 3.10 to 3.14, `"3.10"`, `py310`); I, O and A write `py38` under a 3.9 floor.
+
 <!-- source: 03-stainless-reference/python-output-observed-v1.md -->
 
 ## Python output observed in public Stainless SDKs (v1)

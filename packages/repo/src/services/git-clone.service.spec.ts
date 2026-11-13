@@ -1,0 +1,145 @@
+import { createHash } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
+import {
+  commitFiles,
+  createRepository,
+  git,
+  gitExecutable,
+  RecordingProcessRunner,
+} from './git-fixture.spec-support.js';
+import { GitRepositoryService } from './git-repository.service.js';
+
+const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-git-clone-'));
+
+/** Every ref with its object, as `for-each-ref` prints them, with no optional lock taken. */
+function listRefs(repositoryPath: string): string {
+  return git(repositoryPath, [
+    '--no-optional-locks',
+    'for-each-ref',
+    '--format=%(refname) %(objectname)',
+  ]);
+}
+
+/** What a read could change in a working clone: its refs, `HEAD`, its index bytes and its status. */
+function captureState(repositoryPath: string): readonly string[] {
+  const index = readFileSync(join(repositoryPath, '.git', 'index'));
+  return [
+    listRefs(repositoryPath),
+    git(repositoryPath, ['--no-optional-locks', 'symbolic-ref', 'HEAD']),
+    createHash('sha256').update(index).digest('hex'),
+    git(repositoryPath, ['--no-optional-locks', 'status', '--porcelain', '--untracked-files=all']),
+  ];
+}
+
+describe('GitCloneService', () => {
+  const { clones } = new GitRepositoryService(new RecordingProcessRunner(), gitExecutable);
+  let sourcePath: string;
+  let configPath: string;
+
+  beforeAll(() => {
+    sourcePath = createRepository(scratchDirectory, 'sdk', 'next', [['README.md', '# sdk\n']]);
+    git(sourcePath, ['branch', 'generated']);
+    commitFiles(sourcePath, [['src/client.ts', 'export {};\n']], 'custom');
+    git(sourcePath, ['tag', 'v1.0.0']);
+    git(sourcePath, ['update-ref', 'refs/remotes/origin/next', 'generated']);
+    writeFileSync(join(sourcePath, 'uncommitted.txt'), 'kept\n');
+    configPath = createRepository(scratchDirectory, 'config', 'main', [['stainless.yml', 'a\n']]);
+  });
+
+  afterAll(() => {
+    rmSync(scratchDirectory, { recursive: true, force: true });
+  });
+
+  it('copies every ref verbatim and leaves the source unchanged', async () => {
+    const before = captureState(sourcePath);
+    const clonePath = join(scratchDirectory, 'copy');
+    mkdirSync(clonePath);
+
+    await clones.cloneAllRefs(sourcePath, clonePath);
+
+    expect(captureState(sourcePath)).toEqual(before);
+    expect(listRefs(clonePath)).toBe(listRefs(sourcePath));
+    expect(git(clonePath, ['remote'])).toBe('');
+  });
+
+  it('fetches another repository revision into a named ref', async () => {
+    const clonePath = join(scratchDirectory, 'with-config');
+    mkdirSync(clonePath);
+    await clones.cloneAllRefs(sourcePath, clonePath);
+
+    const commit = await clones.fetchRevision(clonePath, {
+      sourcePath: configPath,
+      revision: 'HEAD',
+      ref: 'refs/stainlex/config-repository',
+    });
+
+    expect(commit).toBe(git(configPath, ['rev-parse', 'HEAD']));
+    expect(git(clonePath, ['rev-parse', 'refs/stainlex/config-repository'])).toBe(commit);
+  });
+
+  it('detaches HEAD with the index at a commit, writing no working-tree file', async () => {
+    const clonePath = join(scratchDirectory, 'detached');
+    mkdirSync(clonePath);
+    await clones.cloneAllRefs(sourcePath, clonePath);
+    const generated = git(sourcePath, ['rev-parse', 'generated']);
+
+    await clones.detachAt(clonePath, generated);
+
+    expect(git(clonePath, ['rev-parse', 'HEAD'])).toBe(generated);
+    expect(git(clonePath, ['ls-files'])).toBe('README.md');
+    expect(existsSync(join(clonePath, 'README.md'))).toBe(false);
+  });
+
+  it('refuses a source that is a plain directory, never reading a repository above it', async () => {
+    const plainPath = join(sourcePath, 'src');
+    const clonePath = join(scratchDirectory, 'from-plain');
+    mkdirSync(clonePath);
+
+    await expect(clones.cloneAllRefs(plainPath, clonePath)).rejects.toThrow(
+      GitCommandFailedException,
+    );
+  });
+
+  it('resolves a working tree, its .git directory and a subdirectory to the top level, and a bare repository to itself', async () => {
+    const barePath = join(scratchDirectory, 'sdk-bare.git');
+    git(scratchDirectory, ['clone', '--quiet', '--bare', sourcePath, barePath]);
+    const topLevel = realpathSync(sourcePath);
+    const realRoots = async (path: string): Promise<readonly string[]> =>
+      (await clones.resolveRepositoryRoots(path)).map((root) => realpathSync(root));
+
+    expect(await realRoots(sourcePath)).toContain(topLevel);
+    expect(await realRoots(join(sourcePath, '.git'))).toEqual([topLevel]);
+    expect(await realRoots(barePath)).toEqual([realpathSync(barePath)]);
+    await expect(clones.resolveRepositoryRoots(join(sourcePath, 'src'))).rejects.toThrow(
+      GitCommandFailedException,
+    );
+  });
+
+  it('lists every linked worktree as a root, from the main tree, its .git directory and the worktree .git file', async () => {
+    const worktreePath = join(scratchDirectory, 'sdk-wt');
+    git(sourcePath, ['worktree', 'add', '--quiet', '--detach', worktreePath, 'generated']);
+    const realWorktree = realpathSync(worktreePath);
+    const realRoots = async (path: string): Promise<readonly string[]> =>
+      (await clones.resolveRepositoryRoots(path)).map((root) => realpathSync(root));
+
+    expect(await realRoots(sourcePath)).toContain(realWorktree);
+    expect(await realRoots(join(sourcePath, '.git'))).toContain(realWorktree);
+    expect(await realRoots(join(worktreePath, '.git'))).toEqual(
+      expect.arrayContaining([realWorktree, realpathSync(sourcePath)]),
+    );
+  });
+});

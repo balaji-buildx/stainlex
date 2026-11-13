@@ -1,6 +1,7 @@
 import type { IAdoptionInputPinning } from './i-adoption-input-pinning.js';
 import type { IAdoptionLayout } from './i-adoption-layout.js';
 import type { IAdoptionPreconditions } from './i-adoption-preconditions.js';
+import type { IAdoptionRegeneration } from './i-adoption-regeneration.js';
 
 /**
  * The step results of one `stainlex adopt` run, which the adoption report renders. Each L3 task
@@ -19,4 +20,9 @@ export interface IAdoptionRun {
    * and the ladder did not run.
    */
   inputPinning: IAdoptionInputPinning | null;
+  /**
+   * Step 3, the regeneration of T1 in the scratch clone; `null` when it was not attempted: the
+   * layout step refused the repo, precondition 4 refused it, or no candidate loaded.
+   */
+  regeneration: IAdoptionRegeneration | null;
 }
