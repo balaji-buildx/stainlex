@@ -313,3 +313,20 @@ Also, creating `.git/rr-cache` turns rerere on for the user's own merges. Ruling
   made true by the isolation above, and get a dated note saying so.
 
 Cost if wrong: fewer automatic replays, never lost custom code.
+
+## ON-55 — rerere learns only resolutions of stainlex's own conflicts, and a failed replay falls back to review
+
+Task 565's re-review found that a resolution learned from an unrelated merge can be replayed. Merging a feature
+branch, or merging `next` into a review (the ON-44 route), taught rerere a resolution that then dropped a custom
+line, and the invariant still passed because a replayed hunk is exempt. Rulings:
+- **What is learned.** Only resolutions of the conflicts stainlex itself opened: the commits and merges made on a
+  conflict review's branches that resolve that review's opening merge. A merge that brings `next` (or anything else)
+  into a review is never learned, and neither is any feature-branch merge. A replayed hunk stays exempt from the
+  invariant (ON-40) only because it is, by construction, a human resolution of the same generated-against-custom
+  conflict.
+- **Every git command.** Every git command stainlex runs, in any repository, gets rerere and automatic gc turned off
+  in `GitCommandService`'s fixed options. So stainlex never prunes or writes the user's `.git/rr-cache`.
+- **A failed replay.** Any failure while replaying, such as a blobless or partial clone, falls back to opening a
+  review, as before task 565. It never throws.
+
+Cost if wrong: fewer automatic replays. Custom code is never lost.
