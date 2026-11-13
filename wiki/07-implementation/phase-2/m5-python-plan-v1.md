@@ -276,6 +276,7 @@ Commit: `feat(target-python): runtime 1 (types, compat, utils, qs, files)`.
 Commit: `feat(target-python): runtime 2 (the base client)`.
 
 ### Task 407: runtime 3 (M)
+- **Dated 2026-11-13 (controller, from task 406).** Restore from O what 406 deferred because it needs `_response`/`_streaming`: `_default_stream_cls` and `_make_sse_decoder` (`:474-475`); `_maybe_override_cast_to` and `_should_stream_response_body` (`:615-633`); `_process_response_data` with `validate_type`, `construct_type` and `APIResponseValidationError` (`:635-657`); `_process_response` (`:1099-1151`, `:1683-1735`), replacing 406's interim `_parse_response`; the `stream`/`stream_cls` overloads and `BaseClient`'s second type parameter; `_strip_raw_response_header` (`_models.py:920-926`) and its call in `_info_to_options`; `RAW_RESPONSE_HEADER` and `OVERRIDE_CAST_TO_HEADER` in `_constants.py`.
 *Depends on:* 406, 400.
 - `_models.py` (`BaseModel`, `construct`, `to_dict`/`to_json`, `DiscriminatorDetails`, `EagerIterable` private and
   unwired) and `_compat` use, both Pydantic majors;
@@ -322,6 +323,7 @@ Tests: snapshot of `cards.py` on `client-core`; the overload trio on `streaming`
 before sending. Commit: `feat(target-python): resources`.
 
 ### Task 411: client and package modules (M)
+- **Dated 2026-11-13 (controller, from task 406).** Keep the `_strict_response_validation` argument, `distro`, the `aiohttp` extra and `DEFAULT_CONNECTION_LIMITS`; make the limits configurable through `default_http_limits`; write the timeout as `timeout=60` as O does (the default `x-stainless-read-timeout` is `60.0` today, O sends `60`); add O's package-root re-exports `DEFAULT_TIMEOUT`, `DEFAULT_MAX_RETRIES`, `DEFAULT_CONNECTION_LIMITS`, `DefaultHttpxClient`, `DefaultAsyncHttpxClient`, `DefaultAioHttpClient` (`O __init__.py:22,39,78-83`).
 *Depends on:* 410.
 `client-file.service.ts` (task 325's) and `exceptions-file.service.ts`: `_client.py`, `_exceptions.py`, `__init__.py`,
 `_version.py`, `_resource.py`, `_constants.py`:

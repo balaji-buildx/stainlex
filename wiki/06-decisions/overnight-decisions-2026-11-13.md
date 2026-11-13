@@ -27,3 +27,9 @@ of narrowing have each opened a new way to lose custom code, and the remaining b
   re-owned to phase 3, with this ruling as the reason. F37's text is corrected with a dated note.
 
 Cost if wrong: users resolve a repeated conflict again in phase 2. Custom code is never lost.
+
+## ON-60 — log messages count as caller-visible text
+
+Task 406 asked whether the runtime's log messages fall under ON-56. Ruling: yes. A user can see log output and can
+match on it, just like error text, so log messages stay verbatim from the cited SDK. Docstrings and comments are
+still written fresh. Cost if wrong: a later rewording sweep.
