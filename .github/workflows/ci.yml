@@ -104,9 +104,11 @@ jobs:
   # name, which `vitest run --project e2e` takes as a positional filter.
   #   1. `m2-typescript-target`: the heaviest file, and the one that holds the runtime matrix.
   #   2. `m2a-conformance`: every conformance scenario against the TypeScript target.
-  #   3. The other four files (M0, M1a, M1b, README scaffolding).
-  #   4. `python-go`: the Python and Go walking skeletons (M4), which run offline from the seeded wheelhouse
-  #      and Go module cache and need uv, Python and Go on the runner (D97, D103).
+  #   3. The other files that need no Python or Go (M0, M1a, M1b, README scaffolding, F41 on TypeScript).
+  #   4. `python-go`: the Python and Go walking skeletons (M4) and F41 on the Python and Go pinned bases
+  #      (M6), which run offline from the seeded wheelhouse, Go module cache and reference cache and need
+  #      uv, Python and Go on the runner (D97, D103).
+  # Every file under `test/e2e` belongs to exactly one shard: `tools/ci-e2e-shards.spec.ts` fails otherwise.
   e2e:
     name: E2E ${{ matrix.shard.name }}
     needs: build-and-unit
@@ -119,9 +121,9 @@ jobs:
           - name: conformance
             files: m2a-conformance
           - name: rest
-            files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding
+            files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding m6-f41-breaking
           - name: python-go
-            files: m4-python-skeleton m4-go-skeleton
+            files: m4-python-skeleton m4-go-skeleton m6-f41-readers
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -204,6 +206,21 @@ jobs:
       - name: Seed the Go module cache
         if: matrix.shard.name == 'python-go' && steps.go-seed-cache.outputs.cache-hit != 'true'
         run: pnpm seed:go
+      # `m6-f41-readers` reads two pinned Stainless-generated SDKs from `test/reference/.cache`. The fetch
+      # refuses any file whose SHA-256 differs from the one in its committed `reference.json`, so a restored
+      # cache is as trustworthy as a fresh one; the cache key is those two pin files.
+      - name: Restore the pinned reference SDKs
+        if: matrix.shard.name == 'python-go'
+        id: reference-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: test/reference/.cache
+          key: reference-sdks-${{ hashFiles('test/reference/anthropic-sdk-python-0.90.0/reference.json', 'test/reference/hypeman-go-0.21.0/reference.json') }}
+      - name: Fetch the pinned reference SDKs
+        if: matrix.shard.name == 'python-go' && steps.reference-cache.outputs.cache-hit != 'true'
+        run: |
+          pnpm reference:fetch anthropic-sdk-python-0.90.0
+          pnpm reference:fetch hypeman-go-0.21.0
       # The Linux half of the ruff cross-OS check (task 312, D103): the formatter's output for the pinned
       # input must hash to the SHA-256 recorded on Windows. A difference is a cross-OS difference to
       # investigate, never a reason to re-pin.
