@@ -22,12 +22,8 @@ import {
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
-import { GoSurface } from '../enums/go-surface.enum.js';
+import type { IGoConformanceDriverParts } from '../interfaces/i-go-conformance-driver-parts.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
-import type { GoNamingService } from './go-naming.service.js';
-import type { GoSourceService } from './go-source.service.js';
-import type { GoTypeService } from './go-type.service.js';
-import type { ModulePathService } from './module-path.service.js';
 
 /** `conformance/main.go`, the driver template, resolved the same way from `src/services/` and `dist/services/`. */
 const defaultTemplatePath = fileURLToPath(new URL('../../conformance/main.go', import.meta.url));
@@ -65,17 +61,9 @@ export class GoConformanceDriver implements IConformanceDriver {
   readonly target = goTarget;
 
   /**
-   * @param goNamingService - names the methods, options and params as the writer does.
-   * @param goTypeService - says what each method returns and each field's type.
-   * @param goSourceService - sorts the template's imports.
-   * @param modulePathService - names the SDK's module, as the writer does.
+   * @param parts - the writer's naming, type, source, module path and surface services.
    */
-  constructor(
-    private readonly goNamingService: GoNamingService,
-    private readonly goTypeService: GoTypeService,
-    private readonly goSourceService: GoSourceService,
-    private readonly modulePathService: ModulePathService,
-  ) {}
+  constructor(private readonly parts: IGoConformanceDriverParts) {}
 
   /**
    * {@inheritDoc IConformanceDriver.compileCommand}
@@ -110,7 +98,9 @@ export class GoConformanceDriver implements IConformanceDriver {
 
   /** The driver module's `go.mod`: the SDK, replaced by the fixture's own. */
   private buildGoMod(model: ISdkModel): string {
-    const { modulePath, goVersion } = this.modulePathService.requireModuleIdentity(model.goTarget);
+    const { modulePath, goVersion } = this.parts.modulePathService.requireModuleIdentity(
+      model.goTarget,
+    );
     return [
       `module ${driverModulePath}`,
       '',
@@ -130,17 +120,17 @@ export class GoConformanceDriver implements IConformanceDriver {
       ['calls', this.buildCallCases(model)],
     ]);
     const template = readFileSync(defaultTemplatePath, 'utf8').replace(/\r\n/g, '\n');
-    const { modulePath } = this.modulePathService.requireModuleIdentity(model.goTarget);
-    const filled = this.goSourceService.fillSlots(
+    const { modulePath } = this.parts.modulePathService.requireModuleIdentity(model.goTarget);
+    const filled = this.parts.goSourceService.fillSlots(
       template.replaceAll(runtimeModulePath, modulePath),
       slots,
     );
-    return this.goSourceService.sortImportGroups(filled);
+    return this.parts.goSourceService.sortImportGroups(filled);
   }
 
   /** One `case` per client option: its config name to its `With<Option>` function. */
   private buildOptionCases(model: ISdkModel): string {
-    const namingContext: IGoNamingContext = { casing: model.casing, surface: GoSurface.v2 };
+    const namingContext = this.parts.surfaceSelectionService.resolveNamingContext(model);
     return model.client.options
       .flatMap((option) => [
         `\tcase "${option.name}":`,
@@ -148,14 +138,14 @@ export class GoConformanceDriver implements IConformanceDriver {
         '\t\tif err := json.Unmarshal(value, &text); err != nil {',
         `\t\t\treturn nil, fmt.Errorf("client option ${option.name}: %w", err)`,
         '\t\t}',
-        `\t\treturn option.${this.goNamingService.toOptionFunctionName(option, namingContext)}(text), nil`,
+        `\t\treturn option.${this.parts.goNamingService.toOptionFunctionName(option, namingContext)}(text), nil`,
       ])
       .join('\n');
   }
 
   /** One `case` per written method, in the writer's order. */
   private buildCallCases(model: ISdkModel): string {
-    const namingContext: IGoNamingContext = { casing: model.casing, surface: GoSurface.v2 };
+    const namingContext = this.parts.surfaceSelectionService.resolveNamingContext(model);
     return listWrittenResources(model.resources)
       .flatMap((resource) =>
         listWrittenMethods(resource.methods).flatMap((method) =>
@@ -196,7 +186,7 @@ export class GoConformanceDriver implements IConformanceDriver {
         '\t\t}',
       ]),
       ...this.buildBodyLines(resource, method, namingContext),
-      `\t\treturn ${this.toResultFunction(method)}(client.${this.goNamingService.toExportedName(resource.name, namingContext)}.${this.goNamingService.toMethodName(method.name, namingContext)}(${callArguments.join(', ')}))`,
+      `\t\treturn ${this.toResultFunction(method)}(client.${this.parts.goNamingService.toExportedName(resource.name, namingContext)}.${this.parts.goNamingService.toMethodName(method.name, namingContext)}(${callArguments.join(', ')}))`,
     ];
   }
 
@@ -210,7 +200,7 @@ export class GoConformanceDriver implements IConformanceDriver {
     if (bodyFields.length === 0) {
       return [];
     }
-    const typeName = this.goNamingService.toParamsTypeName(
+    const typeName = this.parts.goNamingService.toParamsTypeName(
       resource.name,
       method.name,
       namingContext,
@@ -218,13 +208,13 @@ export class GoConformanceDriver implements IConformanceDriver {
     return [
       `\t\tbody := sdk.${typeName}{}`,
       ...bodyFields.flatMap((parameter) => {
-        const baseType = this.goTypeService.requireParamsFieldType(
+        const baseType = this.parts.goTypeService.requireParamsFieldType(
           parameter.type,
           true,
           `body field ${parameter.wireName}`,
         );
         const reader = parameter.isRequired ? 'requireArg' : 'optionalArg';
-        const fieldName = this.goNamingService.toExportedName(parameter.name, namingContext);
+        const fieldName = this.parts.goNamingService.toExportedName(parameter.name, namingContext);
         return [
           `\t\tif body.${fieldName}, err = ${reader}[${baseType}](call.Args, "${parameter.wireName}"); err != nil {`,
           faultReturn,
@@ -240,7 +230,7 @@ export class GoConformanceDriver implements IConformanceDriver {
    */
   private toResultFunction(method: IMethodModel): string {
     const { responseType } = method;
-    if (this.goTypeService.toMethodResultType(method) === null || responseType === null) {
+    if (this.parts.goTypeService.toMethodResultType(method) === null || responseType === null) {
       return 'emptyResult';
     }
     if (responseType.kind === TypeReferenceKind.model) {

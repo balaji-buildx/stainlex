@@ -338,6 +338,52 @@ describe('EditionService', () => {
     expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual(['Config/UnverifiedEdition']);
   });
 
+  describe('the Go editions (M5b task 444)', () => {
+    const goSwitchesOf = (
+      edition: string,
+      options?: IStainlessConfig['targets'],
+    ): EditionSwitch[] => {
+      const config: IStainlessConfig = {
+        organization,
+        targets: { go: { package_name: 'acme', edition, ...options?.go } },
+      };
+      const { editions } = resolveConfig(config);
+      return Object.values(EditionSwitch).filter((editionSwitch) =>
+        editionService.isSwitchOn(editionSwitch, editions, config, 'go'),
+      );
+    };
+
+    it.each(['go.2025-10-08', 'go.2026-2-3', 'go.2026-03-10'])(
+      '%s switches nothing on, so the two unverified editions behave as go.2025-10-08',
+      (edition) => {
+        expect(goSwitchesOf(edition)).toEqual([]);
+      },
+    );
+
+    it('go.2026-04-15 turns goNullableMapItems on by default, and nullable_map_items: false opts out', () => {
+      expect(goSwitchesOf('go.2026-04-15')).toEqual([EditionSwitch.goNullableMapItems]);
+      expect(
+        goSwitchesOf('go.2026-04-15', {
+          go: { package_name: 'acme', options: { nullable_map_items: false } },
+        }),
+      ).toEqual([]);
+    });
+
+    it('no Go edition row switches on anything but goNullableMapItems, so none sets a default timeout', () => {
+      const goRows = editionRegistry.filter(({ scope }) => scope === 'go');
+
+      expect(goRows.map(({ edition }) => edition)).toEqual([
+        'go.2025-10-08',
+        'go.2026-2-3',
+        'go.2026-03-10',
+        'go.2026-04-15',
+      ]);
+      expect(goRows.flatMap(({ switchesOn }) => switchesOn)).toEqual([
+        EditionSwitch.goNullableMapItems,
+      ]);
+    });
+  });
+
   it.each([
     'go.2025-10-08',
     'java.2025-10-08',

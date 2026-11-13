@@ -136,6 +136,39 @@ describe('the Python and Go target option models (task 320)', () => {
     expect(setValues(model.goTarget)).toEqual(['go', 'acme']);
   });
 
+  it.each([
+    { edition: 'go.2025-10-08', nullableMapItems: undefined },
+    { edition: 'go.2026-2-3', nullableMapItems: undefined },
+    { edition: 'go.2026-03-10', nullableMapItems: undefined },
+    { edition: 'go.2026-04-15', nullableMapItems: true },
+  ])(
+    '$edition resolves nullable_map_items to $nullableMapItems and sets no default timeout (M5b task 444)',
+    async ({ edition, nullableMapItems }) => {
+      const baseline = await buildWith([], ['  go:', '    package_name: acme']);
+      const { model } = await buildWith(
+        [],
+        ['  go:', '    package_name: acme', `    edition: ${edition}`],
+      );
+
+      expect(model.goTarget?.nullableMapItems).toBe(nullableMapItems);
+      expect(model.client.timeoutMs).toBe(baseline.model.client.timeoutMs);
+    },
+  );
+
+  it('go.2026-04-15 lets an explicit nullable_map_items: false opt out', async () => {
+    const { model } = await buildWith(
+      [],
+      [
+        '  go:',
+        '    package_name: acme',
+        '    edition: go.2026-04-15',
+        '    options: { nullable_map_items: false }',
+      ],
+    );
+
+    expect(model.goTarget?.nullableMapItems).toBe(false);
+  });
+
   it('keeps the options of a target that names no package_name', async () => {
     const { model } = await buildWith(
       [],

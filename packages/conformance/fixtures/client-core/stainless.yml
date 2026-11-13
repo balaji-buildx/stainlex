@@ -25,4 +25,8 @@ resources:
           timeout: 2000
 targets:
   typescript: { package_name: conformance-client-core }
-  go: { package_name: acme, options: { go_module_path_override: conformance.invalid/acme-go } }
+  go:
+    {
+      package_name: acme,
+      options: { go_module_path_override: conformance.invalid/acme-go, enable_v2: true },
+    }

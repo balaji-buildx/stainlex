@@ -91,7 +91,7 @@ resources:
       update: post /widgets/{widget_identifier}
       delete: delete /widgets/{widget_identifier}
 targets:
-  go: { package_name: widgetco, options: { go_module_path_override: example.invalid/widgetco-go } }
+  go: { package_name: widgetco, options: { go_module_path_override: example.invalid/widgetco-go, enable_v2: true } }
 `;
 
 /**
@@ -247,7 +247,7 @@ describe('GoWriter on client-core (M4 task 326)', () => {
   it('refuses what the skeleton does not write, naming each shape', async () => {
     const refusedConfig = alignmentConfig
       .replace(
-        'go: { package_name: widgetco, options: { go_module_path_override: example.invalid/widgetco-go } }',
+        'go: { package_name: widgetco, options: { go_module_path_override: example.invalid/widgetco-go, enable_v2: true } }',
         'go: { package_name: widgetco }',
       )
       .replace(
@@ -260,6 +260,7 @@ describe('GoWriter on client-core (M4 task 326)', () => {
     expect(shapes.map(({ kind, description }) => ({ kind, description }))).toEqual(
       [
         'a module path: set module_path, go_module_path_override or production_repo',
+        'the Go v1 surface (set enable_v2: true for v2)',
         'resource widgets: sub-resources',
       ].map((description) => ({ kind: UnwritableShapeKind.outsideSkeleton, description })),
     );
@@ -275,10 +276,39 @@ describe('GoWriter on client-core (M4 task 326)', () => {
     expect(() => goWriter.inspect(conflictingModel)).toThrow(TargetConfigurationException);
   });
 
+  it('refuses the v1 surface, which no option selecting v2 leaves selected, and code_style v2_migration (M5b task 444)', async () => {
+    const withOptions = (options: string): string =>
+      alignmentConfig.replace('enable_v2: true', options);
+    const v1Model = await buildInlineModel(root, alignmentSpec, withOptions('enable_v2: false'));
+    const migrationModel = await buildInlineModel(
+      root,
+      alignmentSpec,
+      withOptions('enable_v2: true, code_style: v2_migration'),
+    );
+
+    expect(goWriter.inspect(v1Model).shapes.map(({ configKeyPath }) => configKeyPath)).toEqual([
+      'targets.go.options.enable_v2',
+    ]);
+    expect(goWriter.inspect(migrationModel).shapes.map(({ description }) => description)).toEqual([
+      'code_style v2_migration',
+    ]);
+  });
+
+  it('inspect raises Go/ConflictingSurfaceOptions for enable_v2: true with code_style: v1 (M5b task 444)', async () => {
+    const conflictingConfig = alignmentConfig.replace(
+      'enable_v2: true',
+      'enable_v2: true, code_style: v1',
+    );
+    const conflictingModel = await buildInlineModel(root, alignmentSpec, conflictingConfig);
+
+    expect(() => goWriter.inspect(conflictingModel)).toThrow(TargetConfigurationException);
+    expect(() => goWriter.inspect(conflictingModel)).toThrow(/code_style.*enable_v2/);
+  });
+
   it('derives the module path from the production repository and writes go 1.22 by default', async () => {
     const derivedConfig = alignmentConfig.replace(
-      'go: { package_name: widgetco, options: { go_module_path_override: example.invalid/widgetco-go } }',
-      'go: { package_name: widgetco, production_repo: acme/widgetco-go }',
+      'go: { package_name: widgetco, options: { go_module_path_override: example.invalid/widgetco-go, enable_v2: true } }',
+      'go: { package_name: widgetco, production_repo: acme/widgetco-go, options: { enable_v2: true } }',
     );
     const derivedModel = await buildInlineModel(root, alignmentSpec, derivedConfig);
     const goMod = (await goWriter.write(derivedModel, context)).find(

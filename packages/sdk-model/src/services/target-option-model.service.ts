@@ -44,6 +44,8 @@ export class TargetOptionModelService {
    * Builds every target's package and the Python and Go target models.
    *
    * @param context - the validated config, its document and the collector.
+   * @param isNullableMapItemsDefault - whether the Go edition turns `nullable_map_items` on by
+   *   default (F3, `go.2026-04-15`).
    * @returns `targetPackages` and the two models, each `null` when its target is absent or
    *   skipped.
    * @remarks
@@ -52,6 +54,7 @@ export class TargetOptionModelService {
    */
   buildTargets(
     context: Pick<IModelDeclarationContext, 'config' | 'configDocument' | 'collector'>,
+    isNullableMapItemsDefault: boolean,
   ): Pick<ISdkModel, 'targetPackages' | 'pythonTarget' | 'goTarget'> {
     const { config } = context;
     const targetPackages = this.listTargetPackages(config);
@@ -59,7 +62,7 @@ export class TargetOptionModelService {
     return {
       targetPackages,
       pythonTarget: this.buildPythonTarget(config),
-      goTarget: this.buildGoTarget(config),
+      goTarget: this.buildGoTarget(config, isNullableMapItemsDefault),
     };
   }
 
@@ -171,9 +174,13 @@ export class TargetOptionModelService {
    * Builds the Go target model.
    *
    * @param config - the validated config.
+   * @param isNullableMapItemsDefault - whether the Go edition makes `nullable_map_items` default to true.
    * @returns the model from `targets.go`, or `null` when it is absent or skipped.
    */
-  private buildGoTarget(config: IStainlessConfig): IGoTargetModel | null {
+  private buildGoTarget(
+    config: IStainlessConfig,
+    isNullableMapItemsDefault: boolean,
+  ): IGoTargetModel | null {
     const go = config.targets?.go;
     if (go === undefined || this.isSkipped(go)) {
       return null;
@@ -184,6 +191,8 @@ export class TargetOptionModelService {
       modulePath: go.module_path,
       productionRepo: go.production_repo,
       ...this.readGoOptions(go.options),
+      nullableMapItems:
+        go.options?.nullable_map_items ?? (isNullableMapItemsDefault ? true : undefined),
     };
   }
 

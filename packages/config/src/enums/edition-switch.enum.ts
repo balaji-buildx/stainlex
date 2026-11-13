@@ -14,4 +14,6 @@ export enum EditionSwitch {
   normalizerV2 = 'normalizerV2',
   /** The TypeScript target defaults to pnpm instead of yarn (edition `typescript.2025-10-10`, F21). */
   typescriptPnpm = 'typescriptPnpm',
+  /** The Go target makes nullable map and array items pointers (edition `go.2026-04-15`, F23). */
+  goNullableMapItems = 'goNullableMapItems',
 }

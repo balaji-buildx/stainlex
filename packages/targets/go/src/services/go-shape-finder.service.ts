@@ -14,7 +14,7 @@ import {
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import { goKeywords, goPackageNamePattern } from '../constants/go-keywords.constant.js';
-import { GoSurface } from '../enums/go-surface.enum.js';
+import type { GoSurface } from '../enums/go-surface.enum.js';
 import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import {
@@ -26,6 +26,7 @@ import {
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoTypeService } from './go-type.service.js';
 import type { ModulePathService } from './module-path.service.js';
+import type { SurfaceSelectionService } from './surface-selection.service.js';
 
 /**
  * Finds every shape of the SDK model the Go skeleton cannot write yet, so core reports each as
@@ -44,11 +45,13 @@ export class GoShapeFinderService {
    * @param goTypeService - says which types the writer can write.
    * @param goNamingService - names each client option's field, to check it is free.
    * @param modulePathService - says whether the module path resolves.
+   * @param surfaceSelectionService - selects the surface the names are checked on.
    */
   constructor(
     private readonly goTypeService: GoTypeService,
     private readonly goNamingService: GoNamingService,
     private readonly modulePathService: ModulePathService,
+    private readonly surfaceSelectionService: SurfaceSelectionService,
   ) {}
 
   /**
@@ -57,12 +60,17 @@ export class GoShapeFinderService {
    *
    * @param model - the SDK model.
    * @returns the shapes, each once.
+   * @throws TargetConfigurationException (`Go/ConflictingSurfaceOptions`) when `code_style` and
+   *   `enable_v2` name different surfaces, or (`Go/ModulePathConflict`) when the module path keys
+   *   disagree.
    */
   listShapes(model: ISdkModel): IUnwritableShape[] {
     const resources = listWrittenResources(model.resources);
+    const surface = this.surfaceSelectionService.selectSurface(model.goTarget);
     return [
       ...this.listPackageShapes(model),
-      ...this.listClientShapes(model),
+      ...this.listSurfaceShapes(model.goTarget, surface),
+      ...this.listClientShapes(model, surface),
       ...resources.flatMap((resource) => [
         ...this.listResourceShapes(resource),
         ...listWrittenMethods(resource.methods).flatMap((method) =>
@@ -114,8 +122,18 @@ export class GoShapeFinderService {
       : null;
   }
 
+  /** What the surface options ask for that is not written yet; none when `targets.go` is absent. */
+  private listSurfaceShapes(
+    goTargetModel: IGoTargetModel | null,
+    surface: GoSurface,
+  ): IUnwritableShape[] {
+    return goTargetModel === null
+      ? []
+      : this.surfaceSelectionService.listUnwrittenSelectionShapes(goTargetModel, surface);
+  }
+
   /** The client's methods, options, security and first environment. */
-  private listClientShapes(model: ISdkModel): IUnwritableShape[] {
+  private listClientShapes(model: ISdkModel, surface: GoSurface): IUnwritableShape[] {
     const { client } = model;
     const [firstEnvironment] = client.environments;
     return [
@@ -127,7 +145,7 @@ export class GoShapeFinderService {
           isGoOptionNameTaken(
             this.goNamingService.toExportedName(name, {
               casing: model.casing,
-              surface: GoSurface.v2,
+              surface,
             }),
           ),
         )

@@ -72,7 +72,7 @@ describe('a preview target in build', () => {
     const configPath = join(goDirectory, 'stainless.yml');
     writeFileSync(
       configPath,
-      `${readFileSync(configPath, 'utf8').trimEnd()}\n  go: { package_name: acme, options: { go_module_path_override: example.invalid/acme-go } }\n`,
+      `${readFileSync(configPath, 'utf8').trimEnd()}\n  go: { package_name: acme, options: { go_module_path_override: example.invalid/acme-go, enable_v2: true } }\n`,
     );
 
     const outcome = await core.build({

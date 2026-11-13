@@ -78,6 +78,7 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Toolchain/NotFound', allowedSeverities: [DiagnosticSeverity.error], owner: 'F20' },
   { code: 'Go/ModulePathConflict', allowedSeverities: [DiagnosticSeverity.error], owner: 'F23' },
   { code: 'Conformance/ExceptionNowPasses', allowedSeverities: [DiagnosticSeverity.error], owner: 'F20' },
+  { code: 'Go/ConflictingSurfaceOptions', allowedSeverities: [DiagnosticSeverity.error], owner: 'F23' },
   { code: 'Breaking/SurfaceChanged', allowedSeverities: [DiagnosticSeverity.error], owner: 'F41' },
   { code: 'Breaking/BaselineTestFailed', allowedSeverities: [DiagnosticSeverity.error], owner: 'F41' },
   { code: 'Breaking/BaselineMissing', allowedSeverities: [DiagnosticSeverity.note], owner: 'F41' },

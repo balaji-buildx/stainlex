@@ -41,6 +41,14 @@ It is one of the three v1 SDK targets ([D3](../06-decisions/decision-log.md)), a
   - `options.enable_v2` (default false) and `options.code_style` (`v1`, `v2_migration`, `v2`) select
     the generation. Their exact interaction is not documented; the mapping is inferred from the two
     baseline repos (**UNCONFIRMED**).
+  - Written (M5b task 444, `SurfaceSelectionService`): `enable_v2: true` selects v2 and anything else, no option
+    included, selects v1. The [config reference](../03-stainless-reference/config-reference-targets.md) (retrieved
+    2026-11-10) states that `enable_v2` turns on the V2 generator with default `false`, and states no effect for
+    `code_style` ("Undocumented; its meaning is UNCONFIRMED"), so `code_style` selects nothing and still reports
+    `Config/NotYetHonoured`. The one rule on it is stainlex-only and a literal reading of the names: `enable_v2: true`
+    with `code_style: v1`, or an explicit `enable_v2: false` with `code_style: v2`, is the Error
+    `Go/ConflictingSurfaceOptions` ([F4](f04-diagnostics.md)). `code_style: v2_migration` and a string `enable_v2` select
+    nothing and are `Unsupported/NotYetWritten`, as is the v1 surface until its writer lands.
 - **Package layout**, matching lithic-go: a flat root package (`client.go`, `aliases.go`, `field.go`, one
   `<resource>.go` with `<resource>_test.go` per resource), plus `option/`, `internal/`, `shared/`,
   `packages/pagination/`, `lib/` (custom code) and `examples/`. The v2 surface adds
@@ -58,6 +66,10 @@ It is one of the three v1 SDK targets ([D3](../06-decisions/decision-log.md)), a
 - **Editions.** Accept every documented Go edition string verbatim, including `go.2026-2-3`, which the
   config reference spells that way and which looks malformed. Stainlex does not normalise it. What
   `go.2026-2-3` and `go.2026-03-10` changed is **UNCONFIRMED**.
+  Written (M5b task 444): all four are accepted verbatim; `go.2026-2-3` and `go.2026-03-10` raise
+  `Config/UnverifiedEdition` and switch nothing on, so they behave as `go.2025-10-08`; `go.2026-04-15` raises it too (its
+  other changes are UNCONFIRMED) and switches on `nullable_map_items` by default (`nullable_map_items: false` opts out),
+  carried on the Go target model. No Go edition sets a default timeout.
 - **Enum nominal types.** `x-stainless-nominal`, owned here and parsed by [F8](f08-openapi-extensions.md), makes an
   enum a distinct Go type.
 

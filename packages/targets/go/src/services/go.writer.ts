@@ -13,12 +13,12 @@ import {
 
 import { goCommentMarker, goTarget } from '../constants/go-target.constant.js';
 import { listWrittenResources } from '../constants/go-written-scope.constant.js';
-import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoWriterParts } from '../interfaces/i-go-writer-parts.js';
 
 /**
- * The Go target writer, v2 surface only (F23, M4 task 326): the walking skeleton.
+ * The Go target writer, v2 surface only (F23, M4 task 326): the walking skeleton. The v1 surface is
+ * selected by default (M5b task 444) and refused as a shape until its writer lands.
  *
  * @remarks
  * - It writes `go.mod`, `internal/version.go`, `aliases.go`, one file per top-level resource, and
@@ -110,7 +110,7 @@ export class GoWriter implements ITargetWriter {
     return {
       model,
       ...this.parts.modulePathService.requireModuleIdentity(model.goTarget),
-      namingContext: { casing: model.casing, surface: GoSurface.v2 },
+      namingContext: this.parts.surfaceSelectionService.resolveNamingContext(model),
       header: buildSourceFileHeader(model.client.fileHeader, generatorVersion, goCommentMarker),
     };
   }

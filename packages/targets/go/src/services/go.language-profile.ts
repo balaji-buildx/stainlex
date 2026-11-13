@@ -23,9 +23,9 @@ import {
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
-import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { GoNamingService } from './go-naming.service.js';
+import type { SurfaceSelectionService } from './surface-selection.service.js';
 
 /** A field name a Go composite literal writes unquoted. */
 const goIdentifierPattern = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -62,15 +62,22 @@ export class GoLanguageProfile implements ILanguageProfile {
 
   /**
    * @param goNamingService - names everything as the writer does.
+   * @param surfaceSelectionService - selects the surface names are written for, as the writer does.
    */
-  constructor(private readonly goNamingService: GoNamingService) {}
+  constructor(
+    private readonly goNamingService: GoNamingService,
+    private readonly surfaceSelectionService: SurfaceSelectionService,
+  ) {}
 
   /**
-   * Resolves the naming context of a profile call: the casing it is given and the v2 surface, the only
-   * one the writer writes until surface selection (task 444) supplies the build's.
+   * Resolves the naming context of a profile call that is given only a casing, not the model: the
+   * casing and the surface a Go target with no surface option selects, v1. The README and `api.md`
+   * names that reach it are not written for Go yet (`artefactSupport`), and `init`, its other caller,
+   * names a new SDK, which has no `enable_v2`. A call with the model resolves its own surface
+   * (`listWrittenResources`).
    */
   private toNamingContext(casing: ICasingModel): IGoNamingContext {
-    return { casing, surface: GoSurface.v2 };
+    return { casing, surface: this.surfaceSelectionService.selectSurface(null) };
   }
 
   /**
@@ -144,7 +151,7 @@ export class GoLanguageProfile implements ILanguageProfile {
 
   /** {@inheritDoc ILanguageProfile.listWrittenResources} */
   listWrittenResources(model: ISdkModel): IWrittenResource[] {
-    const namingContext = this.toNamingContext(model.casing);
+    const namingContext = this.surfaceSelectionService.resolveNamingContext(model);
     return listWrittenResources(model.resources).map((resource) => ({
       resource,
       names: [resource.name],

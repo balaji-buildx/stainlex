@@ -47,7 +47,9 @@
  * and `targets.go.options.go_language_version` are F23's, written by the Go walking skeleton (M4
  * task 326): the root package's name, the module path (`module_path`, else the override, else
  * `github.com/<org>/<repo>` from `targets.go.production_repo`, M5b task 443; both set and different is
- * `Go/ModulePathConflict`) and the `go` directive. Every other `targets.go` key still reports.
+ * `Go/ModulePathConflict`) and the `go` directive. `targets.go.options.enable_v2` is F23's too (M5b
+ * task 444): `true` selects the v2 surface and anything else v1 (`SurfaceSelectionService`). Every
+ * other `targets.go` key, `code_style` included, still reports.
  *
  * `targets.node` and `targets.node.package_name` are F21's (M2c task 103): the deprecated `node`
  * target is read as `typescript` (`Migration/DeprecatedTarget`), so its `package_name` names the
@@ -435,6 +437,7 @@ export const honouredKeys: readonly string[] = [
   'targets.go.module_path',
   'targets.go.options.go_module_path_override',
   'targets.go.options.go_language_version',
+  'targets.go.options.enable_v2',
   'targets.typescript.options.enable_treeshaking',
   'targets.node.options.enable_treeshaking',
   'targets.typescript.publish.npm',

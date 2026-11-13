@@ -27,7 +27,11 @@ export interface IGoOptionsModel {
   pathParamEncoding?: boolean;
   /** Whether HTML in JSON is escaped: `escape_html_in_json`. */
   escapeHtmlInJson?: boolean;
-  /** Whether nullable items in maps and arrays are pointers: `nullable_map_items`. */
+  /**
+   * Whether nullable items in maps and arrays are pointers: `nullable_map_items`, else `true` when
+   * the Go edition turns it on by default (`go.2026-04-15`, F3). The only option resolved here;
+   * every other field is filled from the config alone.
+   */
   nullableMapItems?: boolean;
   /** Whether the `Options` field of clients is public: `back_compat_options_field_name`. */
   backCompatOptionsFieldName?: boolean;

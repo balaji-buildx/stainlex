@@ -1243,6 +1243,7 @@ code, except at Fatal severity.
 | `Toolchain/NotFound` | Error | A check or conformance step needs an external toolchain (Python, uv or Go) that is neither named by its `STAINLEX_TOOLCHAIN_*` variable nor on `PATH`; the message names the tool and an install hint (uv from astral.sh, Go from go.dev, Python through `uv python install`). Stainlex-only (M4 task 313, 2026-11-10) | [F20](f20-target-contract.md) |
 | `Go/ModulePathConflict` | Error | `targets.go.module_path` and `targets.go.options.go_module_path_override` are both set to different values; the message names both keys. Stainlex-only: Stainless documents the override but no such check (UNCONFIRMED); the rule is F23 acceptance 5 (M5b task 443) | [F23](f23-go.md) |
 | `Conformance/ExceptionNowPasses` | Error | A conformance scenario with a `targetExceptions` entry for the target being run passes for that target, so the stale exception fails the run; it is reported in the scenario's failures, not in a build. Stainlex-only (M5 design §3.4, task 401, 2026-11-13) | [F20](f20-target-contract.md) |
+| `Go/ConflictingSurfaceOptions` | Error | `targets.go.options.enable_v2` and `targets.go.options.code_style` name different Go surfaces: `enable_v2: true` with `code_style: v1`, or `enable_v2: false` with `code_style: v2`; the message names both keys and values. Stainlex-only: the config reference states what `enable_v2` does but no effect of `code_style` (UNCONFIRMED), so the rule is a literal reading of the two names (M5b task 444) | [F23](f23-go.md) |
 | `Breaking/SurfaceChanged` | Error | A surface change is classified breaking; names the old and new symbol, the target and, if known, the config key. Stainlex-only (M6 task 530, 2026-11-10) | [F41](f41-breaking-change-detection.md) |
 | `Breaking/BaselineTestFailed` | Error | A baseline public-API test fails the type check against the new output; names the test and symbol. Stainlex-only (M6 task 530, 2026-11-10) | [F41](f41-breaking-change-detection.md) |
 | `Breaking/BaselineMissing` | Note | Detection is on but there is no baseline tag or release branch, so it is skipped (a new SDK). Stainlex-only (M6 task 530, 2026-11-10) | [F41](f41-breaking-change-detection.md) |
@@ -6299,6 +6300,14 @@ It is one of the three v1 SDK targets ([D3](../06-decisions/decision-log.md)), a
   - `options.enable_v2` (default false) and `options.code_style` (`v1`, `v2_migration`, `v2`) select
     the generation. Their exact interaction is not documented; the mapping is inferred from the two
     baseline repos (**UNCONFIRMED**).
+  - Written (M5b task 444, `SurfaceSelectionService`): `enable_v2: true` selects v2 and anything else, no option
+    included, selects v1. The [config reference](../03-stainless-reference/config-reference-targets.md) (retrieved
+    2026-11-10) states that `enable_v2` turns on the V2 generator with default `false`, and states no effect for
+    `code_style` ("Undocumented; its meaning is UNCONFIRMED"), so `code_style` selects nothing and still reports
+    `Config/NotYetHonoured`. The one rule on it is stainlex-only and a literal reading of the names: `enable_v2: true`
+    with `code_style: v1`, or an explicit `enable_v2: false` with `code_style: v2`, is the Error
+    `Go/ConflictingSurfaceOptions` ([F4](f04-diagnostics.md)). `code_style: v2_migration` and a string `enable_v2` select
+    nothing and are `Unsupported/NotYetWritten`, as is the v1 surface until its writer lands.
 - **Package layout**, matching lithic-go: a flat root package (`client.go`, `aliases.go`, `field.go`, one
   `<resource>.go` with `<resource>_test.go` per resource), plus `option/`, `internal/`, `shared/`,
   `packages/pagination/`, `lib/` (custom code) and `examples/`. The v2 surface adds
@@ -6316,6 +6325,10 @@ It is one of the three v1 SDK targets ([D3](../06-decisions/decision-log.md)), a
 - **Editions.** Accept every documented Go edition string verbatim, including `go.2026-2-3`, which the
   config reference spells that way and which looks malformed. Stainlex does not normalise it. What
   `go.2026-2-3` and `go.2026-03-10` changed is **UNCONFIRMED**.
+  Written (M5b task 444): all four are accepted verbatim; `go.2026-2-3` and `go.2026-03-10` raise
+  `Config/UnverifiedEdition` and switch nothing on, so they behave as `go.2025-10-08`; `go.2026-04-15` raises it too (its
+  other changes are UNCONFIRMED) and switches on `nullable_map_items` by default (`nullable_map_items: false` opts out),
+  carried on the Go target model. No Go edition sets a default timeout.
 - **Enum nominal types.** `x-stainless-nominal`, owned here and parsed by [F8](f08-openapi-extensions.md), makes an
   enum a distinct Go type.
 
