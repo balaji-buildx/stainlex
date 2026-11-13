@@ -130,3 +130,26 @@ opening merge treats custom commits that reached `next` after the review opened 
 
 Cost if wrong: a few extra refusals that tell the user to fetch or merge. Each one replaces a silent loss of custom
 code, which P5 forbids.
+
+## ON-45 — a conflict review is closed only once its remote is closed, and a human commit is never reset away
+
+Task 564's third re-review found two more critical defects.
+- **A local-only resume is now ruled out.** A run without `--push` removed the local review branches and the
+  baseline while `origin` still held the review, and that blocked every later build.
+- **A human commit can no longer be reset away.** After an interrupted resume, a human commit on `next` raised a
+  false Fatal, and the reset then lost it.
+
+Rulings:
+- **Closing.** A review is closed only after its remote branches are deleted, and only under `--push`. A run without
+  `--push` keeps the review branches and the baseline record, and says that a `--push` run finishes the close.
+- **Recovery.** If the baseline record is missing (a fresh clone, or a remote delete that failed) and `origin`'s
+  integrated branch already contains the review's resolution, the review was already checked: `next` is pushed only
+  after the invariant passes. The build then closes the remote review with a lease and continues. No refusal ever
+  tells the user to rewind a branch that may have been pushed.
+- **Human commits.** When `next` holds commits after the resolution that carry no `Stainlex-Generated-Commit`
+  trailer, the build refuses with a typed exception before checking or resetting anything. A human commit is never
+  reset away.
+- **Forced remote.** A fast-forward-only fetch that fails because the remote was force-pushed raises a typed exception
+  that names the remedy.
+
+Cost if wrong: an extra refusal or an extra `--push` run, never lost custom code (P5).
