@@ -27,7 +27,10 @@ It is one of the three v1 SDK targets ([D3](../06-decisions/decision-log.md)), a
   the production repo URL. From major version 2 the `/vN` suffix is appended
   ([Go docs](https://www.stainless.com/docs/sdks/go/)). The Go docs' examples also show a
   `module_path` key that the config reference does not list (**UNCONFIRMED**). Stainlex accepts both;
-  if both are set they must agree, otherwise it is an Error.
+  if both are set they must agree, otherwise it is the Error `Go/ModulePathConflict` naming both keys
+  ([F4](f04-diagnostics.md)). Written (M5b task 443): `module_path`, else the override, else
+  `github.com/<org>/<repo>` from `production_repo` (all four observed SDKs, no `/vN`; the `/vN` suffix is not
+  added and stays UNCONFIRMED), per [Go output observed](../03-stainless-reference/go-output-observed-v1.md).
 - **Two surface generations.** Stainless shipped a v1 and a v2 Go surface
   ([Go changelog](https://www.stainless.com/changelog/products/go)). Both must be reproducible exactly,
   because existing SDKs export one or the other:

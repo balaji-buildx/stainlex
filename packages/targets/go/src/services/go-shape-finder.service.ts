@@ -25,6 +25,7 @@ import {
 } from '../constants/go-written-scope.constant.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoTypeService } from './go-type.service.js';
+import type { ModulePathService } from './module-path.service.js';
 
 /**
  * Finds every shape of the SDK model the Go skeleton cannot write yet, so core reports each as
@@ -42,10 +43,12 @@ export class GoShapeFinderService {
   /**
    * @param goTypeService - says which types the writer can write.
    * @param goNamingService - names each client option's field, to check it is free.
+   * @param modulePathService - says whether the module path resolves.
    */
   constructor(
     private readonly goTypeService: GoTypeService,
     private readonly goNamingService: GoNamingService,
+    private readonly modulePathService: ModulePathService,
   ) {}
 
   /**
@@ -72,7 +75,7 @@ export class GoShapeFinderService {
     ];
   }
 
-  /** The package name and the module path, which the config must give (F23; no derivation yet). */
+  /** The package name and the module path, which the config must give or the production repository derive (F23). */
   private listPackageShapes(model: ISdkModel): IUnwritableShape[] {
     const modulePathShape = this.findModulePathShape(model.goTarget);
     const packageName = model.goTarget?.packageName;
@@ -95,23 +98,19 @@ export class GoShapeFinderService {
   }
 
   /**
-   * The module path's shape: none is set (deriving it from the production repository is not
-   * written yet), or `module_path` and `go_module_path_override` disagree (F23 acceptance 5).
+   * The module path's shape: none resolves, because none of `module_path`,
+   * `go_module_path_override` and `production_repo` gives one. The two keys disagreeing is not a
+   * shape but `Go/ModulePathConflict`, which `resolveModulePath` throws (F23 acceptance 5).
+   *
+   * @throws GoModulePathConflictException when the two keys disagree.
    */
   private findModulePathShape(goTargetModel: IGoTargetModel | null): IUnwritableShape | null {
-    const override = goTargetModel?.goModulePathOverride;
-    const modulePath = goTargetModel?.modulePath;
-    if (override === undefined && modulePath === undefined) {
-      return this.toShape(
-        'a module path derived from the production repository',
-        null,
-        'targets.go.options.go_module_path_override',
-      );
-    }
-    const isDisagreeing =
-      override !== undefined && modulePath !== undefined && override !== modulePath;
-    return isDisagreeing
-      ? this.toShape('two module paths that disagree', null, 'targets.go.module_path')
+    return this.modulePathService.resolveModulePath(goTargetModel) === null
+      ? this.toShape(
+          'a module path: set module_path, go_module_path_override or production_repo',
+          null,
+          'targets.go.options.go_module_path_override',
+        )
       : null;
   }
 

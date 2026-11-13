@@ -8,6 +8,7 @@ import { GoResourceFileService } from './services/go-resource-file.service.js';
 import { GoRuntimeFilesService } from './services/go-runtime-files.service.js';
 import { GoShapeFinderService } from './services/go-shape-finder.service.js';
 import { GoSourceService } from './services/go-source.service.js';
+import { ModulePathService } from './services/module-path.service.js';
 import { GoTypeService } from './services/go-type.service.js';
 import { GoConformanceDriver } from './services/go.conformance-driver.js';
 import { GoLanguageProfile } from './services/go.language-profile.js';
@@ -26,8 +27,14 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
   const goNamingService = new GoNamingService(modelNamingService);
   const goTypeService = new GoTypeService();
   const goSourceService = new GoSourceService();
+  const modulePathService = new ModulePathService();
   const goWriter = new GoWriter({
-    goShapeFinderService: new GoShapeFinderService(goTypeService, goNamingService),
+    goShapeFinderService: new GoShapeFinderService(
+      goTypeService,
+      goNamingService,
+      modulePathService,
+    ),
+    modulePathService,
     goBehaviourWarningService: new GoBehaviourWarningService(),
     goClientFileService: new GoClientFileService(goNamingService, goSourceService),
     goResourceFileService: new GoResourceFileService(
@@ -40,6 +47,11 @@ export function createGoModule(modelNamingService: ModelNamingService): IGoModul
   });
   return {
     goWriter,
-    goConformanceDriver: new GoConformanceDriver(goNamingService, goTypeService, goSourceService),
+    goConformanceDriver: new GoConformanceDriver(
+      goNamingService,
+      goTypeService,
+      goSourceService,
+      modulePathService,
+    ),
   };
 }

@@ -9,7 +9,12 @@ import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics'
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { type IOutputFile, ToolchainKind, UnwritableShapeKind } from '@stainlex/writer-kit';
+import {
+  GoModulePathConflictException,
+  type IOutputFile,
+  ToolchainKind,
+  UnwritableShapeKind,
+} from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { EnvService, ToolchainService } from '../../../../core/src/index.js';
@@ -297,10 +302,34 @@ describe('GoWriter on client-core (M4 task 326)', () => {
 
     expect(shapes.map(({ kind, description }) => ({ kind, description }))).toEqual(
       [
-        'a module path derived from the production repository',
+        'a module path: set module_path, go_module_path_override or production_repo',
         'resource widgets: sub-resources',
       ].map((description) => ({ kind: UnwritableShapeKind.outsideSkeleton, description })),
     );
+  });
+
+  it('f23-acceptance-5: inspect raises Go/ModulePathConflict when module_path and the override differ', async () => {
+    const conflictingConfig = alignmentConfig.replace(
+      'go: { package_name: widgetco, options:',
+      'go: { package_name: widgetco, module_path: example.invalid/other, options:',
+    );
+    const conflictingModel = await buildInlineModel(root, alignmentSpec, conflictingConfig);
+
+    expect(() => goWriter.inspect(conflictingModel)).toThrow(GoModulePathConflictException);
+  });
+
+  it('derives the module path from the production repository and writes go 1.22 by default', async () => {
+    const derivedConfig = alignmentConfig.replace(
+      'go: { package_name: widgetco, options: { go_module_path_override: example.invalid/widgetco-go } }',
+      'go: { package_name: widgetco, production_repo: acme/widgetco-go }',
+    );
+    const derivedModel = await buildInlineModel(root, alignmentSpec, derivedConfig);
+    const goMod = (await goWriter.write(derivedModel, context)).find(
+      ({ path }) => path === 'go.mod',
+    );
+
+    expect(goWriter.inspect(derivedModel).shapes).toEqual([]);
+    expect(goMod?.content.startsWith('module github.com/acme/widgetco-go\n\ngo 1.22\n')).toBe(true);
   });
 
   it('refuses a package name that is no Go identifier, and an option whose name the runtime takes', async () => {

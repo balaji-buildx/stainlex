@@ -182,6 +182,7 @@ export class TargetOptionModelService {
       target: 'go',
       packageName: go.package_name,
       modulePath: go.module_path,
+      productionRepo: go.production_repo,
       ...this.readGoOptions(go.options),
     };
   }

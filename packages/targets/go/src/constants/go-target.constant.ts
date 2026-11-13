@@ -41,3 +41,14 @@ export const defaultGoLanguageVersion = '1.22';
  * It matches the TypeScript target's first version; the Stainless Go value is UNCONFIRMED.
  */
 export const newSdkVersion = '0.1.0-alpha.1';
+
+/**
+ * The host a module path is derived on: `github.com/<org>/<repo>`, as all four observed SDKs have it
+ * (go-output-observed-v1, "Module and dependencies"; A:go.mod:1@80df704, H:go.mod:1@8dd4897,
+ * K:go.mod:1@4b86a0d, O:go.mod:1@f279718). None carries a `/vN` suffix, so none is added: the
+ * documented rule that it is appended from major version 2 stays UNCONFIRMED.
+ */
+export const derivedModuleHost = 'github.com';
+
+/** `org/repo`, with an optional `#branch`: the forms `targets.go.production_repo` takes (F37). */
+export const productionRepoPattern = /^(?<organisation>[^/#\s]+)\/(?<repository>[^/#\s]+)(?:#.*)?$/;

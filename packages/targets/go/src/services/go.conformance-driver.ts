@@ -16,7 +16,6 @@ import {
 } from '@stainlex/writer-kit';
 
 import { goTarget, runtimeModulePath } from '../constants/go-target.constant.js';
-import { requireGoModuleIdentity } from '../constants/go-module-identity.constant.js';
 import {
   listBodyFields,
   listPathArguments,
@@ -28,6 +27,7 @@ import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoSourceService } from './go-source.service.js';
 import type { GoTypeService } from './go-type.service.js';
+import type { ModulePathService } from './module-path.service.js';
 
 /** `conformance/main.go`, the driver template, resolved the same way from `src/services/` and `dist/services/`. */
 const defaultTemplatePath = fileURLToPath(new URL('../../conformance/main.go', import.meta.url));
@@ -68,13 +68,13 @@ export class GoConformanceDriver implements IConformanceDriver {
    * @param goNamingService - names the methods, options and params as the writer does.
    * @param goTypeService - says what each method returns and each field's type.
    * @param goSourceService - sorts the template's imports.
-   * @param templatePath - the driver template; this package's `conformance/main.go` by default.
+   * @param modulePathService - names the SDK's module, as the writer does.
    */
   constructor(
     private readonly goNamingService: GoNamingService,
     private readonly goTypeService: GoTypeService,
     private readonly goSourceService: GoSourceService,
-    private readonly templatePath: string = defaultTemplatePath,
+    private readonly modulePathService: ModulePathService,
   ) {}
 
   /**
@@ -110,7 +110,7 @@ export class GoConformanceDriver implements IConformanceDriver {
 
   /** The driver module's `go.mod`: the SDK, replaced by the fixture's own. */
   private buildGoMod(model: ISdkModel): string {
-    const { modulePath, goVersion } = requireGoModuleIdentity(model);
+    const { modulePath, goVersion } = this.modulePathService.requireModuleIdentity(model.goTarget);
     return [
       `module ${driverModulePath}`,
       '',
@@ -129,8 +129,8 @@ export class GoConformanceDriver implements IConformanceDriver {
       ['client-options', this.buildOptionCases(model)],
       ['calls', this.buildCallCases(model)],
     ]);
-    const template = readFileSync(this.templatePath, 'utf8').replace(/\r\n/g, '\n');
-    const { modulePath } = requireGoModuleIdentity(model);
+    const template = readFileSync(defaultTemplatePath, 'utf8').replace(/\r\n/g, '\n');
+    const { modulePath } = this.modulePathService.requireModuleIdentity(model.goTarget);
     const filled = this.goSourceService.fillSlots(
       template.replaceAll(runtimeModulePath, modulePath),
       slots,

@@ -15,4 +15,9 @@ export interface IGoTargetModel extends IConfiguredTargetModel, IGoOptionsModel 
    * not define (UNCONFIRMED).
    */
   modulePath?: string;
+  /**
+   * The customer repo, `targets.go.production_repo` (`org/repo`, `org/repo#branch`, or `null` for a
+   * target with no repo yet), which the module path is derived from when none is set.
+   */
+  productionRepo?: string | null;
 }
