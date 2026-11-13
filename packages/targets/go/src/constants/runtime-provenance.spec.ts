@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 
+import { RuntimeAdmissionClause } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildClientCoreSdkContext } from '../../test/fixture-model.js';
@@ -7,7 +8,6 @@ import { buildClientCoreSdkContext } from '../../test/fixture-model.js';
 import { GoRuntimeFilesService } from '../services/go-runtime-files.service.js';
 import { GoSourceService } from '../services/go-source.service.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
-import { RuntimeAdmissionClause } from '../enums/runtime-admission-clause.enum.js';
 import { goRuntimeProvenance } from './go-runtime-provenance.constant.js';
 import { goSurfaceTemplateSlots } from './go-surface-template-slots.constant.js';
 

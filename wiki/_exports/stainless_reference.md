@@ -3729,6 +3729,39 @@ design §3.0.2 and apply only to bannerless runtime files.
 5. The shape of OAuth client credentials in Python.
 6. Who wrote A's `_streaming.py` dispatch and `_decoders/jsonl.py`. Settling it needs a clone with history.
 
+### Update, 2026-11-13: the runtime 1 files compared across A, I and O (task 405)
+
+Each file was compared after the package name (`anthropic`, `isaacus`, `onebusaway`) and the environment variable
+prefix (`ANTHROPIC`, `ISAACUS`, `ONEBUSAWAY_SDK`) were normalised. The table gives changed lines, counting
+removed and added.
+
+| File | A–I | I–O | A–O | What differs |
+|---|---|---|---|---|
+| `_types.py` | 2 | 3 | 5 | O declares `ArrayFormat`/`NestedFormat` here; A and I declare them in `_qs.py`. A adds `HttpxBinaryResponseContent` |
+| `_compat.py` | 17 | 11 | 6 | I lacks the `by_alias` pass-through; A adds `model_parse_json` |
+| `_qs.py` | 5 | 13 | 8 | where `ArrayFormat` lives; I raises `NotImplementedError` for `indices` |
+| `_files.py` | 2 | 58 | 60 | O adds `deepcopy_with_paths` (`O _files.py:128-173@b90fe1f`) and the missing `f` at `:102`; A's error names its repository |
+| `_utils/__init__.py` | 2 | 2 | 2 | `path_template` (A, O); `deepcopy_minimal` (A, I); A's `assert_overloads_in_sync` |
+| `_utils/_utils.py` | 0 | 62 | 62 | O only: `extract_files(array_format=...)` (`O _utils/_utils.py:37-153@b90fe1f`) and no `deepcopy_minimal` |
+| `_utils/_reflection.py` | 38 | 0 | 38 | A adds `assert_overloads_in_sync` |
+| `_utils/_transform.py` | 4 | 0 | 4 | A also passes `__api_exclude__` to `model_dump` |
+| `_utils/_typing.py`, `_utils/_compat.py` | 2 | 0–2 | 0–2 | one type-ignore comment |
+| `_utils/_path.py` | — | — | 0 | I has none |
+| `_datetime_parse`, `_json`, `_logs`, `_proxy`, `_resources_proxy`, `_streams`, `_sync` | 0 | 0 | 0 | identical |
+
+The log variable is `<prefix>_LOG` in all three (`O _utils/_logs.py:17@b90fe1f`), so it follows the environment
+variable prefix.
+
+Three behaviours were found that a reader would not expect. Each is the same in A, I and O, and each is kept:
+- `_transform_file` passes a tuple on unread. `is_file_content` counts a tuple as file content
+  (`O _files.py:29-32,66-71@b90fe1f`), so the tuple branch after it never runs.
+- `removesuffix(s, "")` returns `""` (`O _utils/_utils.py:368-375@b90fe1f`).
+- The async transform walks a `dict[str, T]` value with the sync transform (`O _utils/_transform.py:348-350@b90fe1f`).
+  stainlex walks it with the async transform. The output is the same.
+
+Importing `_files` before `_utils` fails, because each imports the other. O's package `__init__.py` imports
+`_utils` first (`O __init__.py:7@b90fe1f`).
+
 <!-- source: 03-stainless-reference/python-output-observed-v1.md -->
 
 ## Python output observed in public Stainless SDKs (v1)

@@ -14,7 +14,7 @@ const generatorVersion = '0.0.0-spec';
  * SHA-256 of the skeleton fixture's whole output (each path, a NUL, its content, a NUL, in path
  * order). A change to it is a change to the generated SDK: review the output, then re-pin.
  */
-const pinnedOutputSha256 = '6593c009ba8d9ea3d6ecfb8dbc733423abc9b40bf2811987bcab9660f5bb97b7';
+const pinnedOutputSha256 = 'ff36d49136598fc79ac6e71101b842e28813e614fa32b434d414bf01fac28cb6';
 
 /** Hashes a file list as `pinnedOutputSha256` describes. */
 function hashOutput(files: readonly IOutputFile[]): string {
@@ -68,9 +68,25 @@ describe('PythonWriter', () => {
       'src/acme/_compat.py',
       'src/acme/_constants.py',
       'src/acme/_exceptions.py',
+      'src/acme/_files.py',
       'src/acme/_models.py',
+      'src/acme/_qs.py',
       'src/acme/_resource.py',
       'src/acme/_types.py',
+      'src/acme/_utils/__init__.py',
+      'src/acme/_utils/_compat.py',
+      'src/acme/_utils/_datetime_parse.py',
+      'src/acme/_utils/_json.py',
+      'src/acme/_utils/_logs.py',
+      'src/acme/_utils/_path.py',
+      'src/acme/_utils/_proxy.py',
+      'src/acme/_utils/_reflection.py',
+      'src/acme/_utils/_resources_proxy.py',
+      'src/acme/_utils/_streams.py',
+      'src/acme/_utils/_sync.py',
+      'src/acme/_utils/_transform.py',
+      'src/acme/_utils/_typing.py',
+      'src/acme/_utils/_utils.py',
       'src/acme/_version.py',
       'src/acme/py.typed',
       'src/acme/resources/__init__.py',

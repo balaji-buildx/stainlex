@@ -1,6 +1,6 @@
+import { type IRuntimeProvenanceEntry, RuntimeAdmissionClause } from '@stainlex/writer-kit';
+
 import { GoSurface } from '../enums/go-surface.enum.js';
-import { RuntimeAdmissionClause } from '../enums/runtime-admission-clause.enum.js';
-import type { IRuntimeProvenanceEntry } from '../interfaces/i-runtime-provenance-entry.js';
 
 /** H, hypeman-go v0.21.0: the v2 vintage reproduced (M5 design §3.0.2). */
 const hypeman = '@8dd4897';

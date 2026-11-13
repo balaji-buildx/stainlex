@@ -6268,6 +6268,14 @@ verification. WebSockets still have one.
 
 **Update 2026-11-13 (controller).** The "open for the controller" point above is settled by [ON-49](../06-decisions/overnight-decisions-2026-11-11.md): task 416 follows lithic-python 0.130.0 (`standardwebhooks` behind the extra, no `tolerance`, untyped `unwrap`, `parse`/`parse_unsafe`), and an unset `standardwebhooks_extra_name` or `websockets_extra_name` raises `Config/NotYetHonoured` owned by phase 3.
 
+**Update 2026-11-13 (task 405).** The runtime core now ships `_types`, `_compat`, `_qs`, `_files` and the `_utils`
+package, written fresh to O (`b90fe1f`). `Querystring` defaults to `repeat` and `brackets`, and implements all four
+array formats. `deepcopy_with_paths` is written to O's shape and wired to no option. Each file's evidence and
+admission clause are in `pythonRuntimeProvenance` (`packages/targets/python/src/constants/python-runtime-provenance.constant.ts`),
+not in the shipped files (ON-53). The diff table is in
+[part 3](../03-stainless-reference/python-output-observed-v1-3.md). The runtime now imports `typing-extensions`, `anyio`
+and `sniffio`, so `pyproject.toml` declares O's ranges for them.
+
 <!-- source: 02-spec/f23-go.md -->
 
 ## F23 — Go target

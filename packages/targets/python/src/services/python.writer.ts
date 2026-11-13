@@ -98,7 +98,7 @@ export class PythonWriter implements ITargetWriter {
     const { pythonLayoutService, runtimeFilesService } = this.parts;
     const packageName = pythonLayoutService.requirePackageName(model);
     const [runtimeFiles, templateFiles] = await Promise.all([
-      runtimeFilesService.readRuntimeFiles(packageName),
+      runtimeFilesService.readRuntimeFiles(packageName, model.client.environmentVariablePrefix),
       runtimeFilesService.readTemplateFiles(packageName, model.client.className),
     ]);
     const header = buildSourceFileHeader(

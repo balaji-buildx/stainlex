@@ -34,9 +34,10 @@ const exportedErrorNames: readonly string[] = [
  * @remarks
  * Every shape is the observed one (`wiki/03-stainless-reference/python-output-observed-v1.md`):
  * - `pyproject.toml` (topic 2): Hatchling 1.26.3 with the wheel holding `src/<package_name>`, the
- *   httpx and pydantic ranges I and O declare, and `requires-python` from
- *   `options.python_version_range`, else `>= 3.9`. The other runtime dependencies are left out,
- *   because the skeleton's runtime imports neither anyio, distro, sniffio nor typing-extensions.
+ *   httpx and pydantic ranges I and O declare, the typing-extensions, anyio and sniffio ranges O
+ *   declares (`O pyproject.toml:11-18@b90fe1f`), which the runtime imports, and `requires-python`
+ *   from `options.python_version_range`, else `>= 3.9`. distro is left out until the runtime
+ *   imports it (task 406).
  * - `_version.py` (topic 1): the title and the version, the first version of a new SDK (F38).
  * - `_constants.py` (topic 4): the default timeout with the stock 5 s connect timeout, and the retry
  *   count and delays, all from the SDK model.
@@ -93,6 +94,9 @@ export class PackageFileService {
       'dependencies = [',
       '    "httpx>=0.23.0, <1",',
       '    "pydantic>=1.9.0, <3",',
+      '    "typing-extensions>=4.14, <5",',
+      '    "anyio>=3.5.0, <5",',
+      '    "sniffio",',
       ']',
       `requires-python = ${JSON.stringify(target?.pythonVersionRange ?? defaultRequiresPython)}`,
       '',

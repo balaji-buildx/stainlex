@@ -1,5 +1,5 @@
 /**
- * Why a runtime file the Go writer ships counts as evidence of Stainless output: a clause of the
+ * Why a runtime file a target writer ships counts as evidence of Stainless output: a clause of the
  * provenance rule (D103 item 2 as amended by ON-1; M5 design §3.0.2).
  */
 export enum RuntimeAdmissionClause {
