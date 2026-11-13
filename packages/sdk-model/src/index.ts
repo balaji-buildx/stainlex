@@ -129,7 +129,7 @@ export { createSdkModelModule } from './sdk-model.module.js';
 export { ExtensionScanService } from './services/extension-scan.service.js';
 export { ModelNamingService } from './services/model-naming.service.js';
 export { SdkModelBuilderService } from './services/sdk-model-builder.service.js';
-export { SdkModelDiffService } from './services/sdk-model-diff.service.js';
+export { compareOrdinal, SdkModelDiffService } from './services/sdk-model-diff.service.js';
 export { hasPaginatedMethod } from './constants/paginated-method.constant.js';
 export { hasStreamingMethod } from './constants/streaming-method.constant.js';
 export type { ISdkDefaultChange } from './interfaces/i-sdk-default-change.js';

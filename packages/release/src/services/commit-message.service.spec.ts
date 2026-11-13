@@ -16,7 +16,10 @@ const emptyDiff: ISdkModelDiff = {
 
 const entry = (methodKey: string): ISdkMethodEntry => ({ methodKey, configKeyPath: null });
 
-/** `parseMessage` never reads a repository, so the reader is only constructed. */
+/**
+ * `parseMessage` never reads a repository, but the service's constructor takes the git reader, so a
+ * real one is built (cheap, no process runs) rather than a stub that would drift from its shape.
+ */
 const parser = new ConventionalCommitService(
   new GitCommitReaderService(new SpawnProcessRunner(), gitExecutable),
 );
@@ -117,6 +120,19 @@ describe('CommitMessageService', () => {
       expect(commit).toMatchObject({ type, scope: 'api', isBreaking, description: 'api update' });
     },
   );
+
+  it('reads back every footer of several breaks', () => {
+    const commit = parser.parseMessage(
+      service.writeMessage(emptyDiff, [
+        { symbol: 'typescript:B', reason: 'second' },
+        { symbol: 'typescript:A', reason: 'first' },
+      ]),
+    );
+    expect(commit?.footers).toEqual([
+      { key: 'BREAKING CHANGE', value: 'typescript:A: first' },
+      { key: 'BREAKING CHANGE', value: 'typescript:B: second' },
+    ]);
+  });
 
   it('writes the same message twice', () => {
     const diff = { ...emptyDiff, addedMethods: [entry('a')] };

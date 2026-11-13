@@ -1,11 +1,14 @@
 /** The footer keys that mark a breaking change; the Conventional Commits spec accepts both spellings. */
 export const breakingChangeFooterKeys: readonly string[] = ['BREAKING CHANGE', 'BREAKING-CHANGE'];
 
+/** The type of a generated commit that adds a method, and the first of {@link featureCommitTypes}. */
+export const featureCommitType = 'feat';
+
 /**
  * The commit types release-please bumps minor for (`default.ts:86@ea20bc26`, `prerelease.ts:208@ea20bc26`
  * in `googleapis/release-please`, pinned by `test/reference/release-please-ea20bc26`).
  */
-export const featureCommitTypes: readonly string[] = ['feat', 'feature'];
+export const featureCommitTypes: readonly string[] = [featureCommitType, 'feature'];
 
 /**
  * The commit types the changelog shows in every observed Stainless repo: the eleven

@@ -71,7 +71,7 @@ const methodDefaultReaders: readonly ISdkMethodDefaultReader[] = [
  * @param right - the second string.
  * @returns a negative number, zero or a positive number.
  */
-function compareOrdinal(left: string, right: string): number {
+export function compareOrdinal(left: string, right: string): number {
   if (left === right) {
     return 0;
   }

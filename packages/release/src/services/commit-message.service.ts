@@ -1,20 +1,13 @@
-import type { ISdkModelDiff } from '@stainlex/sdk-model';
+import { compareOrdinal, type ISdkModelDiff } from '@stainlex/sdk-model';
 
 import {
-  featureCommitType,
   fixCommitType,
   generatedCommitDescription,
   generatedCommitScope,
 } from '../constants/commit-message.constant.js';
+import { featureCommitType } from '../constants/release-commits.constant.js';
+import type { ICommitMessageSection } from '../interfaces/i-commit-message-section.js';
 import type { IBreakingChangeAcknowledgement } from '../interfaces/i-breaking-change-acknowledgement.js';
-
-/** Orders two strings by code unit, so the output never depends on the host's locale (P3). */
-function compareOrdinal(left: string, right: string): number {
-  if (left < right) {
-    return -1;
-  }
-  return left > right ? 1 : 0;
-}
 
 /**
  * Writes the commit message of a generated change from the SDK-model diff (F38), with no model, no
@@ -23,7 +16,8 @@ function compareOrdinal(left: string, right: string): number {
  * @remarks
  * The header is `feat(api): api update` when the head model adds a method or the diff is empty, else
  * `fix(api): api update`, and carries a `!` when a break is acknowledged. The body layout, the scope
- * `api` beyond Stainless's default message, and the footer for an acknowledgement with no reason are
+ * `api` beyond Stainless's default message, the footer for an acknowledgement with no reason, and
+ * typing a diff that only changes defaults `fix` (the changelog shows `fix`, so it releases a patch) are
  * UNCONFIRMED (no pinned source fixes them). Every message parses back through
  * `ConventionalCommitService.parseMessage` with the type and breaking flag written here.
  */
@@ -76,25 +70,28 @@ export class CommitMessageService {
    * @returns the non-empty sections, in the fixed order added, removed, changed, defaults.
    */
   private writeBody(diff: ISdkModelDiff): string[] {
-    const sections: Array<[string, string[]]> = [
-      ['Added methods:', diff.addedMethods.map((method) => method.methodKey)],
-      ['Removed methods:', diff.removedMethods.map((method) => method.methodKey)],
-      [
-        'Changed methods:',
-        diff.changedMethods.map(
+    const sections: readonly ICommitMessageSection[] = [
+      { heading: 'Added methods:', entries: diff.addedMethods.map((method) => method.methodKey) },
+      {
+        heading: 'Removed methods:',
+        entries: diff.removedMethods.map((method) => method.methodKey),
+      },
+      {
+        heading: 'Changed methods:',
+        entries: diff.changedMethods.map(
           (method) =>
             `${method.methodKey} (${[...method.changedFields].sort(compareOrdinal).join(', ')})`,
         ),
-      ],
-      [
-        'Changed defaults:',
-        diff.changedDefaults.map((change) => `${change.subject} (${change.field})`),
-      ],
+      },
+      {
+        heading: 'Changed defaults:',
+        entries: diff.changedDefaults.map((change) => `${change.subject} (${change.field})`),
+      },
     ];
     return sections
-      .filter(([, entries]) => entries.length > 0)
-      .map(([heading, entries]) =>
-        [heading, ...entries.sort(compareOrdinal).map((entry) => `- ${entry}`)].join('\n'),
+      .filter(({ entries }) => entries.length > 0)
+      .map(({ heading, entries }) =>
+        [heading, ...[...entries].sort(compareOrdinal).map((entry) => `- ${entry}`)].join('\n'),
       );
   }
 
