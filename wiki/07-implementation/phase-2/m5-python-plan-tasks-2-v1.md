@@ -130,6 +130,7 @@ through the profile`.
 ## Driver and gates
 
 ### Task 424: the Python conformance driver (L)
+- **Dated 2026-11-14 (controller, from task 415).** Python divergences, as task 462 did for Go: `escapeHatches/f18-acceptance-4`, `f18-log-query-api-key` and `f18-log-oauth-token-request` use a `log_level` option and TypeScript log wording; `retries/f12-acceptance-5` expects the `stainless-node-retry-` prefix, where Python sends `stainless-python-retry-`. Add `python` divergences (all Python editions) with cited Python evidence, never an exception to pass. The driver maps a status-less `APIError` to `errorClass: api` (ON-62, done in 415 if merged).
 *Depends on:* 402, 411.
 `packages/targets/python/conformance/driver.py` (task 325's) and `python.conformance-driver.ts`:
 - `runVariants: ['sync', 'async']`: `Client` or `AsyncClient`, with `async for` and `asyncio` throughout;
