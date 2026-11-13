@@ -459,3 +459,43 @@ describe('ScenarioLoaderService target exceptions (M5 task 401)', () => {
     );
   });
 });
+
+describe('ScenarioLoaderService unselectable target entries (M5 task 401, fix round 1)', () => {
+  it.each([
+    [
+      'divergence-shared-edition',
+      "/divergences/1/editions shares an edition with /divergences/0/editions for 'go', so it can never be selected",
+    ],
+    [
+      'divergence-every-edition',
+      "/divergences/1/editions shares an edition with /divergences/0/editions for 'go', so it can never be selected",
+    ],
+    [
+      'exception-shared-variant',
+      "/targetExceptions/1 holds for 'go' under a build variant /targetExceptions/0 holds for, so it can never apply",
+    ],
+    [
+      'exception-variantless-overlap',
+      "/targetExceptions/1 holds for 'go' under a build variant /targetExceptions/0 holds for, so it can never apply",
+    ],
+    [
+      'divergence-not-applicable',
+      "/divergences/0 is for 'go', which /targetExceptions/0 never runs, so it can never be selected",
+    ],
+  ])('%s is refused', async (caseName, reason) => {
+    const error = await loadRefusedCase(caseName);
+
+    expect(error.reason).toBe(reason);
+    expect(error.position.file).toBe(`${loaderPath}/${caseName}/client/a.yml`);
+  });
+
+  it('a go v1 notWritten exception beside a go divergence still loads', async () => {
+    const [loaded] = await loadCase('target-exceptions');
+
+    expect(loaded?.scenario.divergences).toHaveLength(1);
+    expect(loaded?.scenario.targetExceptions[0]).toMatchObject({
+      kind: TargetExceptionKind.notWritten,
+      buildVariant: 'v1',
+    });
+  });
+});

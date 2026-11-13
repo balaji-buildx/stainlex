@@ -235,6 +235,7 @@ export class ScenarioLoaderService {
     const { calls } = scenario;
     this.scenarioConsistencyService.assertFileArguments(source, calls);
     this.assertRoutes(source, scenario.routes, ['routes']);
+    this.scenarioConsistencyService.assertTargetEntriesSelectable(source, scenario);
     this.scenarioConsistencyService.assertExpectation(source, calls, scenario.expect, ['expect']);
     this.assertLogsCaptured(source, scenario, scenario.expect, ['expect']);
     scenario.divergences.forEach((divergence, divergenceIndex) => {

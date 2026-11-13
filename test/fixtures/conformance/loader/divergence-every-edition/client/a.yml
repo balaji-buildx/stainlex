@@ -1,0 +1,9 @@
+fixture: basic
+description: Two go divergences each listing every go edition.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect: { requests: [], outcomes: [{ result: null }] }
+divergences:
+  - { target: go, editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15], expect: { requests: [], outcomes: [{ result: {} }] } }
+  - { target: go, editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15], expect: { requests: [], outcomes: [{ result: 1 }] } }

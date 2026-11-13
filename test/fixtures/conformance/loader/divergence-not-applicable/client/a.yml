@@ -1,0 +1,10 @@
+fixture: basic
+description: A go divergence that a variant-less notApplicable never runs.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect: { requests: [], outcomes: [{ result: null }] }
+divergences:
+  - { target: go, editions: [go.2025-10-08, go.2026-03-10], expect: { requests: [], outcomes: [{ result: {} }] } }
+targetExceptions:
+  - { target: go, kind: notApplicable, owner: F21, reason: browser-only }
