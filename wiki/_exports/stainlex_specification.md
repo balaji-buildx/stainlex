@@ -3624,6 +3624,18 @@ in the M2a status above. No behaviour changed.
 
 **2026-11-11 (M5c task 495).** A paginated method returns through `getAPIList` only, with `method: '<verb>'` after the params entries for a list that is not a `GET` (OA `cf810ed5` `vector-stores.ts:113-118`); generated code no longer calls `requestAPIList`. A page class takes its response interface as the body (`core/pagination.ts:148`).
 
+**Update 2026-11-13 (M5 task 412, Python).** The Python writer writes `pagination.py` for an SDK with a scheme: a `Sync<Name>` and
+`Async<Name>` page class per scheme, named by the scheme's configured name in PascalCase (`cursor_page` is
+`SyncCursorPage`). Only three kinds have an observed page, so only they are written: `cursor` (A `pagination.py:13-47,108-113@40155da`,
+with a previous cursor when the scheme has one), `cursor_id` (L `pagination.py:14-55@a345491`; a scheme with no previous
+parameter is that page's forward half alone, UNCONFIRMED) and `fake_page` (L `pagination.py:98-120@a345491`). Every other shape is
+refused with `Unsupported/NotYetWritten` at `pagination[<i>]`: `offset`, `page_number` and `cursor_url` schemes (no observed Python
+page), `continue_on_empty_items`, a `description`, a previous cursor sent in the body, a field read from a header or nested, a
+response that is itself the item array, and a field with any other purpose. A body-located forward cursor is written as
+`PageInfo(json=...)`, which the base client takes (UNCONFIRMED: no page shows it). Which of A's optional `has_more` and L's required
+one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pagination.py` of the three SDKs the task named
+(O and I have none); L, the lithic pin, supplies `cursor_id` and `fake_page` and is the controller's to confirm.
+
 <!-- source: 02-spec/f14-streaming-and-websockets-status.md -->
 
 ## Streaming (SSE / JSONL) and WebSockets status notes
@@ -6336,6 +6348,12 @@ and `_streaming.py`, so they wait for task 407. Until then a response is parsed 
 nested construction. `pyproject.toml` now declares `distro` and the `aiohttp` extra, `_constants.py` declares the
 connection limits, and the generated client passes `_strict_response_validation`, `False` by default. The details
 read alongside are in [part 3](../03-stainless-reference/python-output-observed-v1-3.md).
+
+**Update 2026-11-13 (task 412).** `pagination.py` is generated output (bannered like the other generated modules, no stainlex
+provenance, docstrings and comments written fresh under ON-56) and exists only in an SDK with a scheme. The rules, the refusals and
+the evidence are in [F13](f13-pagination.md). The `_resource.py` template gains `self._get_api_list = client.get_api_list`
+(`O _resource.py:24@b90fe1f`), which a list method calls. Until task 407 builds a page's items as their model, the
+`cursor_id` page cannot read an id from the dict items the 406 interim leaves; its process test stands in for that step.
 
 <!-- source: 02-spec/f23-go.md -->
 

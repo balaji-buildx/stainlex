@@ -1,0 +1,223 @@
+import {
+  type ICasingModel,
+  type IPaginationPropertyModel,
+  type IPaginationSchemeModel,
+  PaginationKind,
+  ParameterLocation,
+} from '@stainlex/sdk-model';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+
+import { pythonTarget } from '../constants/python-target.constant.js';
+import type { IPageKindPurposes } from '../interfaces/i-page-kind-purposes.js';
+import type { IPythonField } from '../interfaces/i-python-field.js';
+import type { IPythonPageCursor } from '../interfaces/i-python-page-cursor.js';
+import type { IPythonPageScheme } from '../interfaces/i-python-page-scheme.js';
+import type { PythonNamingService } from './python-naming.service.js';
+
+/**
+ * The purposes of each kind that has an observed page. A response field with any other purpose, or
+ * none, has no observed field, so the scheme is refused. `max_per_page` is documentation only (F13)
+ * and is accepted on the request alone.
+ */
+const writtenKinds: ReadonlyMap<PaginationKind, IPageKindPurposes> = new Map([
+  [
+    PaginationKind.cursor,
+    {
+      response: ['items', 'has_next_page', 'next_cursor_field', 'previous_cursor_field'],
+      request: ['next_cursor_param', 'previous_cursor_param', 'max_per_page'],
+      next: ['next_cursor_param', 'next_cursor_field'],
+      previous: ['previous_cursor_param', 'previous_cursor_field'],
+    },
+  ],
+  [
+    PaginationKind.cursorId,
+    {
+      response: ['items', 'has_next_page', 'cursor_item_id'],
+      request: ['next_cursor_id_param', 'previous_cursor_id_param', 'max_per_page'],
+      next: ['next_cursor_id_param', 'cursor_item_id'],
+      previous: ['previous_cursor_id_param', 'cursor_item_id'],
+    },
+  ],
+  [
+    PaginationKind.fakePage,
+    { response: ['items', 'has_next_page'], request: ['max_per_page'], next: null, previous: null },
+  ],
+]);
+
+/**
+ * Checks a pagination scheme against the observed Python pages and reads it into what the page
+ * classes are written from.
+ *
+ * @remarks
+ * Three kinds have an observed page, so they are the only ones written; every other shape is refused
+ * (`Unsupported/NotYetWritten`) rather than written to the F13 contract, which would invent an output
+ * shape (P1):
+ * - `cursor`: a response field holds the next cursor, sent as a request parameter, with a second pair
+ *   for the previous one (`A pagination.py:13-47,108-113@40155da`, the id and token pages);
+ * - `cursor_id`: the last or first item's own field is the cursor
+ *   (`L pagination.py:18-55@a345491`); a scheme with no previous parameter is that page's forward
+ *   half only, which no SDK shows alone (UNCONFIRMED);
+ * - `fake_page`: a page with no next page (`L pagination.py:98-120@a345491`).
+ *
+ * Refused for lack of an observed page: `offset`, `page_number` and `cursor_url` schemes (A and L show
+ * none, `python-output-observed-v1-2.md` §8); `continue_on_empty_items`; a `description` (no page has
+ * one); a previous cursor sent in the body; a field read from a header or nested; a response that is
+ * itself the item array; and a field with a purpose no observed page has.
+ */
+export class PaginationSchemeService {
+  /**
+   * @param pythonNamingService - names the page class and its fields.
+   */
+  constructor(private readonly pythonNamingService: PythonNamingService) {}
+
+  /**
+   * Reads one scheme.
+   *
+   * @param scheme - the SDK model's scheme.
+   * @param casing - the SDK model's casing, which names the page class.
+   * @returns the scheme as a page is written from it.
+   * @throws UnwritableSdkModelException for a scheme no observed page covers.
+   */
+  resolveScheme(scheme: IPaginationSchemeModel, casing: ICasingModel): IPythonPageScheme {
+    const purposes = this.assertWritten(scheme);
+    const items = this.findProperty(scheme.responseProperties, 'items');
+    if (items === undefined) {
+      throw this.toRefusal(scheme, 'no items field');
+    }
+    const next = this.toCursor(scheme, purposes.next, true);
+    const previous = this.toCursor(scheme, purposes.previous, false);
+    if (previous !== null && scheme.paramLocation === ParameterLocation.body) {
+      throw this.toRefusal(scheme, 'a previous cursor sent in the body');
+    }
+    const hasNextPage = this.findProperty(scheme.responseProperties, 'has_next_page');
+    const itemCursor = this.findProperty(scheme.responseProperties, 'cursor_item_id');
+    return {
+      className: this.pythonNamingService.toTypeName(scheme.name, casing),
+      kind: scheme.kind,
+      itemsName: this.pythonNamingService.toMemberName(items.wireName),
+      fields: scheme.responseProperties
+        .filter(
+          ({ isItemField, paginationPurpose }) => !isItemField && paginationPurpose !== 'items',
+        )
+        .map((property) => this.toField(property)),
+      hasNextPage: hasNextPage === undefined ? null : this.toField(hasNextPage),
+      next,
+      previous,
+      itemCursorField: itemCursor === undefined ? null : this.toField(itemCursor),
+      paramLocation: scheme.paramLocation,
+    };
+  }
+
+  /**
+   * Refuses the schemes and fields no observed page covers.
+   *
+   * @returns the kind's purposes.
+   */
+  private assertWritten(scheme: IPaginationSchemeModel): IPageKindPurposes {
+    const purposes = writtenKinds.get(scheme.kind);
+    if (purposes === undefined) {
+      throw this.toRefusal(scheme, `the ${scheme.kind} kind, which no observed page covers`);
+    }
+    if (scheme.continuesOnEmptyItems) {
+      throw this.toRefusal(scheme, 'continue_on_empty_items, which no observed page overrides');
+    }
+    if (scheme.description !== null) {
+      throw this.toRefusal(scheme, 'a description, which no observed page carries');
+    }
+    this.assertProperties(scheme, scheme.responseProperties, purposes.response, 'response');
+    this.assertProperties(scheme, scheme.requestProperties, purposes.request, 'request');
+    return purposes;
+  }
+
+  /** Refuses a property read from a header, nested, the whole body, or of another purpose. */
+  private assertProperties(
+    scheme: IPaginationSchemeModel,
+    properties: readonly IPaginationPropertyModel[],
+    allowedPurposes: readonly string[],
+    side: string,
+  ): void {
+    for (const property of properties) {
+      const subject = `${side} field ${property.wireName}`;
+      const problem = this.findPropertyProblem(property, allowedPurposes);
+      if (problem !== null) {
+        throw this.toRefusal(scheme, `${subject} ${problem}`);
+      }
+    }
+  }
+
+  /** Why no observed page has a property, or `null` when one does. */
+  private findPropertyProblem(
+    property: IPaginationPropertyModel,
+    allowedPurposes: readonly string[],
+  ): string | null {
+    if (property.fromHeader !== null) {
+      return 'is read from a header';
+    }
+    if (property.isTopLevelArray) {
+      return 'is the whole body';
+    }
+    if (!property.isItemField && property.path.length > 1) {
+      return 'is nested in another field';
+    }
+    return allowedPurposes.includes(property.paginationPurpose ?? '')
+      ? null
+      : `has the purpose ${property.paginationPurpose ?? 'none'}`;
+  }
+
+  /**
+   * Reads a cursor from its request parameter and the field it is read from.
+   *
+   * @param purposes - the parameter's purpose, then the field's; `null` for a kind with no cursor.
+   * @param isRequired - whether the scheme must have it: the next cursor, not the previous one.
+   * @returns the cursor, or `null` when the kind or the scheme has none.
+   */
+  private toCursor(
+    scheme: IPaginationSchemeModel,
+    purposes: readonly string[] | null,
+    isRequired: boolean,
+  ): IPythonPageCursor | null {
+    if (purposes === null) {
+      return null;
+    }
+    const [paramPurpose = '', fieldPurpose = ''] = purposes;
+    const param = this.findProperty(scheme.requestProperties, paramPurpose);
+    const field = this.findProperty(scheme.responseProperties, fieldPurpose);
+    if (param === undefined || field === undefined) {
+      if (isRequired || param !== undefined) {
+        throw this.toRefusal(scheme, `a cursor without its ${paramPurpose} or ${fieldPurpose}`);
+      }
+      return null;
+    }
+    return {
+      paramName: param.wireName,
+      memberName: this.pythonNamingService.toMemberName(field.wireName),
+    };
+  }
+
+  /** The property with a purpose, or `undefined`. */
+  private findProperty(
+    properties: readonly IPaginationPropertyModel[],
+    purpose: string,
+  ): IPaginationPropertyModel | undefined {
+    return properties.find((property) => property.paginationPurpose === purpose);
+  }
+
+  /** One response property as a field of the page, written as a model field is. */
+  private toField(property: IPaginationPropertyModel): IPythonField {
+    return {
+      name: property.wireName,
+      wireName: property.wireName,
+      type: property.type,
+      isRequired: property.isRequired,
+    };
+  }
+
+  /** The refusal of a scheme, for the reason given. */
+  private toRefusal(scheme: IPaginationSchemeModel, reason: string): UnwritableSdkModelException {
+    return new UnwritableSdkModelException(
+      pythonTarget,
+      `pagination scheme ${scheme.name}`,
+      reason,
+    );
+  }
+}

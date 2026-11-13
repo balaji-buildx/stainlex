@@ -148,8 +148,16 @@ export class PythonClassService {
       }));
   }
 
-  /** One field, by side. */
-  private renderField(field: IPythonField, scope: IPythonTypeScope): IPythonAnnotation {
+  /**
+   * Writes one field of a class, by side.
+   *
+   * @param field - the field.
+   * @param scope - the side the class is written for.
+   * @returns the field's line and its imports.
+   * @throws UnwritableSdkModelException for a name Python casing does not make an identifier, or a
+   *   type the writer does not write yet.
+   */
+  renderField(field: IPythonField, scope: IPythonTypeScope): IPythonAnnotation {
     const name = this.pythonNamingService.toMemberName(field.name);
     if (!isWritablePythonName(name)) {
       throw new UnwritableSdkModelException(

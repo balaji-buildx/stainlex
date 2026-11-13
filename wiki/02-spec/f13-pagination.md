@@ -243,3 +243,15 @@ in the M2a status above. No behaviour changed.
 **2026-11-10 (M5 task 493): page alias names.** The alias is `<Items><PageClass>`, with the item's last word plural and the page class the scheme's name in PascalCase (`CardsCursorIDPage` for `cursor_id_page`; `ModelInfosPage` for `page`), as three SDKs show (Anthropic, Lithic and Cloudflare; R4 listed four, but OpenAI is the exception: its pinned source (cf810ed5) ends the alias in `Page` whatever the class (`audit-logs.ts:38` `AuditLogListResponsesPage = ConversationCursorPage<...>`, `batches.ts:56` `BatchesPage = CursorPage<Batch>`); the cause (a config option or the generator vintage) is UNCONFIRMED, and stainlex follows the three SDKs that agree.) An inline item takes the method's response name and gets an alias too (supersedes the 2026-11-07 line that an inline item gets none). Two schemes for one item now name two aliases, so the per-file scheme claim and its `Name/Collision` for aliases are removed; `Model/GeneratedNameClash` still guards an alias name another declared or inferred type has.
 
 **2026-11-11 (M5c task 495).** A paginated method returns through `getAPIList` only, with `method: '<verb>'` after the params entries for a list that is not a `GET` (OA `cf810ed5` `vector-stores.ts:113-118`); generated code no longer calls `requestAPIList`. A page class takes its response interface as the body (`core/pagination.ts:148`).
+
+**Update 2026-11-13 (M5 task 412, Python).** The Python writer writes `pagination.py` for an SDK with a scheme: a `Sync<Name>` and
+`Async<Name>` page class per scheme, named by the scheme's configured name in PascalCase (`cursor_page` is
+`SyncCursorPage`). Only three kinds have an observed page, so only they are written: `cursor` (A `pagination.py:13-47,108-113@40155da`,
+with a previous cursor when the scheme has one), `cursor_id` (L `pagination.py:14-55@a345491`; a scheme with no previous
+parameter is that page's forward half alone, UNCONFIRMED) and `fake_page` (L `pagination.py:98-120@a345491`). Every other shape is
+refused with `Unsupported/NotYetWritten` at `pagination[<i>]`: `offset`, `page_number` and `cursor_url` schemes (no observed Python
+page), `continue_on_empty_items`, a `description`, a previous cursor sent in the body, a field read from a header or nested, a
+response that is itself the item array, and a field with any other purpose. A body-located forward cursor is written as
+`PageInfo(json=...)`, which the base client takes (UNCONFIRMED: no page shows it). Which of A's optional `has_more` and L's required
+one a field's `required` flag selects is UNCONFIRMED. Only A has a bannered `pagination.py` of the three SDKs the task named
+(O and I have none); L, the lithic pin, supplies `cursor_id` and `fake_page` and is the controller's to confirm.

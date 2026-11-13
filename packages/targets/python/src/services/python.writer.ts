@@ -131,6 +131,7 @@ export class PythonWriter implements ITargetWriter {
       resourceFileService,
       modelFileService,
       paramsFileService,
+      paginationFileService,
       typesIndexService,
     } = this.parts;
     const resources = pythonLayoutService.listWrittenResources(model);
@@ -138,6 +139,7 @@ export class PythonWriter implements ITargetWriter {
       ...modelFileService.buildModelModules(model),
       ...paramsFileService.buildParamsModules(resources, modelFileService.mapModelsByName(model)),
     ];
+    const paginationFile = paginationFileService.buildPaginationFile(model);
     return [
       clientFileService.buildClientFile(model, resources),
       ...packageFileService.buildPackageFiles(model, resources),
@@ -147,6 +149,7 @@ export class PythonWriter implements ITargetWriter {
         content,
       })),
       ...typesIndexService.buildIndexFiles(model, typeModules),
+      ...(paginationFile === null ? [] : [paginationFile]),
     ];
   }
 }

@@ -30,6 +30,7 @@ import type { IMethodScopeContext } from '../interfaces/i-method-scope-context.j
 import type { IScopeRule } from '../interfaces/i-scope-rule.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
 import type { ModelFileService } from './model-file.service.js';
+import type { PaginationSchemeService } from './pagination-scheme.service.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 import type { PythonNamingService } from './python-naming.service.js';
 
@@ -51,11 +52,14 @@ export class PythonSkeletonScopeService {
    * @param pythonNamingService - names each model's module, to find two that clash.
    * @param modelFileService - writes each model, so a model it cannot write is refused by the code
    *   that would write it, not by a second list of rules.
+   * @param paginationSchemeService - reads each pagination scheme, so a scheme no observed page covers
+   *   is refused by the code that would write its page.
    */
   constructor(
     private readonly pythonLayoutService: PythonLayoutService,
     private readonly pythonNamingService: PythonNamingService,
     private readonly modelFileService: ModelFileService,
+    private readonly paginationSchemeService: PaginationSchemeService,
   ) {}
 
   /**
@@ -80,6 +84,7 @@ export class PythonSkeletonScopeService {
     return {
       shapes: [
         ...this.findClientShapes(model),
+        ...this.findPaginationShapes(model),
         ...this.findResourceShapes(model),
         ...this.findModelShapes(model),
       ],
@@ -153,13 +158,35 @@ export class PythonSkeletonScopeService {
         'resources.$client',
       ],
       [model.packageConstants.length > 0, 'package constants', 'constants.package'],
-      [model.paginationSchemes.length > 0, 'pagination schemes', 'pagination'],
     ];
     return settingRules
       .filter(([isRefused]) => isRefused)
       .map(([, reason, configKeyPath]) =>
         this.toShape(this.toConfigSubject('the client', configKeyPath), reason),
       );
+  }
+
+  /**
+   * Refuses each pagination scheme no observed page covers, at its config key. The reason is the
+   * one `PaginationSchemeService` throws, so what is refused is exactly what the writer would throw on.
+   */
+  private findPaginationShapes(model: ISdkModel): IUnwritableShape[] {
+    return model.paginationSchemes.flatMap((scheme, index) => {
+      try {
+        this.paginationSchemeService.resolveScheme(scheme, model.casing);
+        return [];
+      } catch (error) {
+        if (error instanceof UnwritableSdkModelException) {
+          return [
+            this.toShape(
+              this.toConfigSubject(`pagination scheme ${scheme.name}`, `pagination[${index}]`),
+              error.reason,
+            ),
+          ];
+        }
+        throw error;
+      }
+    });
   }
 
   /** Refuses the resources and methods the skeleton does not write. */

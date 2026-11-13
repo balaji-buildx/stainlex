@@ -1,6 +1,7 @@
 import type { ClientFileService } from '../services/client-file.service.js';
 import type { ModelFileService } from '../services/model-file.service.js';
 import type { PackageFileService } from '../services/package-file.service.js';
+import type { PaginationFileService } from '../services/pagination-file.service.js';
 import type { ParamsFileService } from '../services/params-file.service.js';
 import type { PythonLayoutService } from '../services/python-layout.service.js';
 import type { PythonSkeletonScopeService } from '../services/python-skeleton-scope.service.js';
@@ -26,6 +27,8 @@ export interface IPythonWriterParts {
   modelFileService: ModelFileService;
   /** Writes the methods' params types under `types/`. */
   paramsFileService: ParamsFileService;
+  /** Writes `pagination.py`. */
+  paginationFileService: PaginationFileService;
   /** Writes `types/__init__.py` and `types/shared/__init__.py`. */
   typesIndexService: TypesIndexService;
   /** Reads the runtime core and the templates. */

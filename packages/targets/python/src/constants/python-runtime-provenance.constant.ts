@@ -71,7 +71,7 @@ export const pythonRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
   },
   {
     path: '_resource.py',
-    citation: `O _resource.py:1-43${oneBusAway} (SyncAPIResource :14-28); I _resource.py:1-43${isaacus} (identical once the client name is normalised)`,
+    citation: `O _resource.py:1-43${oneBusAway} (SyncAPIResource :14-28, _get_api_list :24); I _resource.py:1-43${isaacus} (identical once the client name is normalised)`,
     clause: RuntimeAdmissionClause.a,
   },
   {

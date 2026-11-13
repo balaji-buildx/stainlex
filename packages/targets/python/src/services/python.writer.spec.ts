@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 import { type ISdkModel } from '@stainlex/sdk-model';
 import { type IOutputFile, UnwritableSdkModelException } from '@stainlex/writer-kit';
@@ -7,6 +8,11 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { buildFixtureModel } from '../../test/fixture-model.js';
 import { createTestPythonModule, skeletonFixtureDirectory } from './python-fixture.spec-support.js';
 
+/** The conformance fixture whose schemes the pagination specs write. */
+const paginationFixtureDirectory = fileURLToPath(
+  new URL('../../../../conformance/fixtures/pagination/', import.meta.url),
+);
+
 /** The generator version the specs stamp, so the bytes do not move with stainlex's own version. */
 const generatorVersion = '0.0.0-spec';
 
@@ -14,7 +20,7 @@ const generatorVersion = '0.0.0-spec';
  * SHA-256 of the skeleton fixture's whole output (each path, a NUL, its content, a NUL, in path
  * order). A change to it is a change to the generated SDK: review the output, then re-pin.
  */
-const pinnedOutputSha256 = '5c9a9a879e40b5469e7ee3102493696c1d299235cbb6e88546bba7711a6bbfa9';
+const pinnedOutputSha256 = '9ea1ea80131bb6a7e10c201885c366aa686cb8811b59c317c0d4297651b9460e';
 
 /** Hashes a file list as `pinnedOutputSha256` describes. */
 function hashOutput(files: readonly IOutputFile[]): string {
@@ -155,6 +161,51 @@ describe('PythonWriter', () => {
     expect(hashOutput(secondRun)).toBe(hashOutput(files));
     expect(files.some(({ content }) => content.includes('\r'))).toBe(false);
     expect(hashOutput(files)).toBe(pinnedOutputSha256);
+  });
+
+  describe('with pagination schemes', () => {
+    let schemeModel: ISdkModel;
+
+    beforeAll(async () => {
+      schemeModel = await buildFixtureModel(paginationFixtureDirectory, ['python']);
+    });
+
+    /** The skeleton model holding the named schemes of the conformance `pagination` fixture. */
+    function withSchemes(...names: string[]): ISdkModel {
+      return {
+        ...model,
+        paginationSchemes: schemeModel.paginationSchemes.filter(({ name }) => names.includes(name)),
+      };
+    }
+
+    it('writes pagination.py, headed as a generated module, for a scheme an observed page covers', async () => {
+      const written = await pythonWriter.write(withSchemes('cursor_page'), { generatorVersion });
+      const page = requireFile(written, 'src/acme/pagination.py');
+
+      expect(
+        page.startsWith(`# File generated from our OpenAPI spec by stainlex ${generatorVersion}.
+
+`),
+      ).toBe(true);
+      expect(page).toContain('class SyncCursorPage(BaseSyncPage[_T], BasePage[_T], Generic[_T]):');
+      expect(page).not.toContain('Provenance');
+      expect(files.some(({ path }) => path.endsWith('pagination.py'))).toBe(false);
+    });
+
+    it('refuses a scheme no observed page covers at its config key, and writes nothing for it', async () => {
+      const refused = withSchemes('cursor_page', 'offset_page');
+      const { shapes } = pythonWriter.inspect(refused);
+
+      expect(shapes.map(({ configKeyPath, description }) => [configKeyPath, description])).toEqual([
+        [
+          'pagination[1]',
+          'pagination scheme offset_page: the offset kind, which no observed page covers',
+        ],
+      ]);
+      await expect(pythonWriter.write(refused, { generatorVersion })).rejects.toBeInstanceOf(
+        UnwritableSdkModelException,
+      );
+    });
   });
 
   it('refuses to write a model with a shape inspect lists, as an internal guard', async () => {

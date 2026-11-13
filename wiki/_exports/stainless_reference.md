@@ -3884,6 +3884,23 @@ details were read alongside it:
   `O _constants.py:11@b90fe1f`). Both declare `distro>=1.7.0, <2` and an `aiohttp` extra of `aiohttp` and
   `httpx_aiohttp>=0.1.9` (`I pyproject.toml:16,43-44@12b6674`, `O pyproject.toml:16,43-44@b90fe1f`).
 
+### Update, 2026-11-13: pagination.py across A and L (task 412)
+
+Of the three SDKs the task named, only A has a `pagination.py`; O and I have none (their `src/<pkg>/` has no such file), so the
+cursor and id pages come from A and L. Both are bannered, and both extend the base client's pages with the same four members:
+`data`, `_get_page_items` (returns `[]` when empty), `has_next_page` and `next_page_info` (`A pagination.py:13-47@40155da`,
+`L pagination.py:18-55@a345491`). They differ in two places that stainlex maps to the config:
+- **Where the cursor is read.** A's id page reads `last_id` and `first_id` from the page, sending `after_id` and, when the request
+  sent `before_id`, `before_id` (`A pagination.py:35-47@40155da`): the `cursor` kind with a previous pair. L's page reads the last
+  or first item's `token` through a `runtime_checkable` Protocol, sending `starting_after` or, when the request sent
+  `ending_before`, `ending_before` (`L pagination.py:14-16,38-55@a345491`): the `cursor_id` kind.
+- **Whether `has_more` is required.** A declares `Optional[bool] = None` and stops only on `False`
+  (`A pagination.py:26-31@40155da`); L declares `bool` and returns `has_more and super().has_next_page()`
+  (`L pagination.py:34-36@a345491`). Mapping the choice to a field's `required` flag is UNCONFIRMED.
+
+L also has `SyncSinglePage`, whose `next_page_info` returns `None` with a docstring (`L pagination.py:98-120@a345491`), the page for
+`fake_page`. No observed page serves `offset`, `page_number` or `cursor_url`.
+
 <!-- source: 03-stainless-reference/python-output-observed-v1.md -->
 
 ## Python output observed in public Stainless SDKs (v1)

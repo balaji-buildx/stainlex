@@ -4,6 +4,8 @@ import type { IPythonModule } from './interfaces/i-python-module.js';
 import type { ITypesFileParts } from './interfaces/i-types-file-parts.js';
 import { ClientFileService } from './services/client-file.service.js';
 import { ModelFileService } from './services/model-file.service.js';
+import { PaginationFileService } from './services/pagination-file.service.js';
+import { PaginationSchemeService } from './services/pagination-scheme.service.js';
 import { PackageFileService } from './services/package-file.service.js';
 import { ParamsFileService } from './services/params-file.service.js';
 import { PythonAnnotationService } from './services/python-annotation.service.js';
@@ -46,6 +48,8 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
     typesModuleService,
   };
   const modelFileService = new ModelFileService(typesFileParts);
+  const paginationSchemeService = new PaginationSchemeService(pythonNamingService);
+  const paginationFileService = new PaginationFileService(paginationSchemeService, typesFileParts);
   const pythonWriter = new PythonWriter(
     {
       pythonLayoutService,
@@ -53,12 +57,14 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
         pythonLayoutService,
         pythonNamingService,
         modelFileService,
+        paginationSchemeService,
       ),
       clientFileService: new ClientFileService(pythonLayoutService),
       packageFileService: new PackageFileService(pythonLayoutService),
       resourceFileService: new ResourceFileService(pythonLayoutService),
       modelFileService,
       paramsFileService: new ParamsFileService(typesFileParts),
+      paginationFileService,
       typesIndexService: new TypesIndexService(pythonLayoutService, typesModuleService),
       runtimeFilesService: new RuntimeFilesService(),
     },
