@@ -13,4 +13,14 @@ expect:
       headers: { authorization: { equals: Bearer secret_k } }
   outcomes: [{ result: { id: acc_1 } }]
   logs: { present: [sending request, "authorization: '***'"], absent: [secret_k] }
-divergences: []
+divergences:
+  - target: go
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    # Go has no logger (F20), so it logs no line and nothing can leak: the log checks only the absences.
+    expect:
+      requests:
+        - method: GET
+          path: /accounts/acc_1
+          headers: { authorization: { equals: Bearer secret_k } }
+      outcomes: [{ result: { id: acc_1 } }]
+      logs: { absent: [secret_k] }

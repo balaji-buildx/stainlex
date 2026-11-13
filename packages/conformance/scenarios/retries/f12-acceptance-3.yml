@@ -22,4 +22,26 @@ expect:
     - { from: 0, to: 1, kind: directed, baseMs: 1500 }
     - { from: 2, to: 3, kind: backoff, baseMs: 500 }
   outcomes: [{ result: { id: c1 } }, { result: { id: c1 } }]
-divergences: []
+divergences:
+  - target: go
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    # Go's Retry-After is uncapped in the reproduced vintage (F20), so 61 s is waited, not ignored.
+    timeoutMs: 90000
+    routes:
+      - method: GET
+        path: /cards/c1
+        responses:
+          - { action: respond, status: 429, headers: { retry-after-ms: '1500' } }
+          - { action: respond, status: 200, body: { id: c1 } }
+          - { action: respond, status: 429, headers: { retry-after: '61' } }
+          - { action: respond, status: 200, body: { id: c1 } }
+    expect:
+      requests:
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+      gaps:
+        - { from: 0, to: 1, kind: directed, baseMs: 1500 }
+        - { from: 2, to: 3, kind: directed, baseMs: 61000 }
+      outcomes: [{ result: { id: c1 } }, { result: { id: c1 } }]

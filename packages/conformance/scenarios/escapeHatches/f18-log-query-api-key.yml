@@ -13,4 +13,14 @@ expect:
       query: { api_key: { equals: secret_q } }
   outcomes: [{ result: [{ id: r1 }] }]
   logs: { present: [sending request, api_key=***], absent: [secret_q] }
-divergences: []
+divergences:
+  - target: go
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    # Go has no logger (F20), so it logs no line and nothing can leak: the log checks only the absences.
+    expect:
+      requests:
+        - method: GET
+          path: /records/search
+          query: { api_key: { equals: secret_q } }
+      outcomes: [{ result: [{ id: r1 }] }]
+      logs: { absent: [secret_q] }
