@@ -1,18 +1,31 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { basename, dirname, join, relative } from 'node:path';
 
-import { runsDirectoryName } from '@stainlex/conformance';
+import {
+  isJsonObject,
+  isJsonValue,
+  stainlessWorkspaceFileName,
+  toPosixPath,
+} from '@stainlex/config';
+import { fixtureConfigName, runsDirectoryName } from '@stainlex/conformance';
 import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
-import { type IConformanceDriver, ToolchainKind } from '@stainlex/writer-kit';
+import { YamlEditService } from '@stainlex/source-positions';
+import {
+  type IConformanceBuildVariant,
+  type IConformanceDriver,
+  type IToolCommand,
+  ToolchainKind,
+} from '@stainlex/writer-kit';
 
 import { childProcessStoppingRefusal } from '../constants/child-process-stopping-refusal.constant.js';
 import { compileOutputLimitChars } from '../constants/conformance-output-limit.constant.js';
+import { toToolEnvironment } from '../constants/tool-environment.constant.js';
 import { ConformanceFixtureBuildException } from '../exceptions/conformance-fixture-build.exception.js';
 import { ConformanceStoppedException } from '../exceptions/conformance-stopped.exception.js';
 import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
-import type { IFixtureDirectories } from '../interfaces/i-fixture-directories.js';
+import type { IFixturePreparation } from '../interfaces/i-fixture-preparation.js';
 
 /**
  * The folders under a built fixture root that a run recreates. `sdk/` is not among them: the build's
@@ -20,42 +33,59 @@ import type { IFixtureDirectories } from '../interfaces/i-fixture-directories.js
  */
 const recreatedDirectoryNames: readonly string[] = ['conformance', 'build', runsDirectoryName];
 
+/** The folder under a built fixture root that the fixture's source is staged in, overlaid. */
+const stagedSourceDirectoryName = 'source';
+
+/** The SDK's folder under a built fixture root when the fixture's workspace file names none. */
+const defaultSdkDirectoryName = 'sdk';
+
+/** The package name a fixture with none for the target is built with (design §3.0.4 item 1). */
+const overlayPackageName = 'acme';
+
 /**
- * Prepares one conformance fixture for a target's driver: builds its SDK, writes the driver and
- * compiles it (F20, D70, D78).
+ * Prepares one conformance fixture for a target's driver under one build variant: stages its source
+ * with the overlay, builds its SDK, writes the driver and runs its prepare commands (F20, D70, D78,
+ * M5 task 402).
  *
  * @remarks
- * Moved out of `ConformanceRunnerService` (M5 task 401), so the runner keeps to its size budget as
- * it gains per-target exceptions, and so the fixture overlay of task 402 has one home. A build the
- * target's writer refuses is reported, not thrown, when a scenario expects it (`notWritten`).
+ * - **The overlay** (design §3.0.4 item 1). The fixture is copied to `<fixture root>/source/`, and
+ *   the copy's config gains `targets.<target>.package_name: acme` when it names none, and the build
+ *   variant's target options at `targets.<target>.options.<key>`, each edited in place so the rest of
+ *   the file is untouched. A config the overlay does not change keeps its bytes, so its SDK, down to
+ *   the `.stats.yml` config hash, is the one a build of the fixture itself writes.
+ * - The copy's workspace file names only the target, written to `<fixture root>/<sdk>`: `<sdk>` is
+ *   the last segment of the fixture's own output path for the target (`sdk`, or Go's `sdk-go`), else
+ *   `sdk`. The fixture under `fixtures/` is never written.
+ * - A build the target's writer refuses is reported, not thrown, when a scenario expects it
+ *   (`notWritten`, M5 task 401).
  */
 export class ConformanceFixtureService {
   /**
    * @param parts - the build, the child-process runner, the toolchain and the compile limit.
+   * @param yamlEditService - edits the staged config's keys in place.
    */
-  constructor(private readonly parts: IConformanceRunnerParts) {}
+  constructor(
+    private readonly parts: IConformanceRunnerParts,
+    private readonly yamlEditService: YamlEditService = new YamlEditService(),
+  ) {}
 
   /**
-   * Builds one fixture's SDK, recreates its driver's folders, writes the driver and compiles it.
+   * Stages one fixture's source with the overlay, builds its SDK, recreates its driver's folders,
+   * writes the driver and runs its prepare commands.
    *
-   * @param driver - the target's driver.
-   * @param fixture - the fixture's name.
-   * @param directories - where the fixture is built from and into.
-   * @param isRefusalExpected - whether a scenario on the fixture holds a `notWritten` exception for
-   *   the target, so a build its writer refuses is an outcome, not a fault (M5 task 401).
-   * @returns `true` when the build was refused as expected: nothing more is written or compiled.
+   * @param preparation - the driver, the build variant, the fixture, its directories and whether a
+   *   refusal is expected.
+   * @returns `true` when the build was refused as expected: nothing more is written or run.
    * @throws ConformanceFixtureBuildException when the build fails, unless refused as expected, gives
-   *   no model, or the compile fails.
-   * @throws ConformanceStoppedException when the compile is refused because stainlex is stopping.
+   *   no model, or a prepare command fails.
+   * @throws ConformanceStoppedException when a prepare command is refused because stainlex is
+   *   stopping.
    */
-  async prepareFixture(
-    driver: IConformanceDriver,
-    fixture: string,
-    directories: IFixtureDirectories,
-    isRefusalExpected: boolean,
-  ): Promise<boolean> {
+  async prepareFixture(preparation: IFixturePreparation): Promise<boolean> {
+    const { driver, fixture, directories } = preparation;
+    const fixtureRoot = join(directories.builtFixturesDirectory, fixture);
     const { outcome, model } = await this.parts.buildWithModel({
-      startDirectory: join(directories.fixturesDirectory, fixture),
+      startDirectory: await this.stageSource(preparation, fixtureRoot),
       configOverride: null,
       specOverrides: [],
       isVerbose: false,
@@ -66,16 +96,90 @@ export class ConformanceFixtureService {
       isPushing: false,
       isResuming: false,
     });
-    if (isRefusalExpected && this.isRefused(outcome, driver.target)) {
+    if (preparation.isRefusalExpected && this.isRefused(outcome, driver.target)) {
       return true;
     }
     if (outcome.isFailing || model === null) {
       throw new ConformanceFixtureBuildException(fixture, this.describeBuildFailure(outcome));
     }
-    const fixtureRoot = join(directories.builtFixturesDirectory, fixture);
     await this.writeDriver(driver, model, fixtureRoot);
-    await this.compileDriver(driver, fixture, fixtureRoot);
+    await this.runPrepareCommands(driver, fixture, fixtureRoot);
     return false;
+  }
+
+  /**
+   * Copies the fixture to `<fixture root>/source/`, points the copy's workspace file at the fixture
+   * root, and overlays the copy's config.
+   *
+   * @returns the staged source directory, where the build starts.
+   */
+  private async stageSource(
+    preparation: IFixturePreparation,
+    fixtureRoot: string,
+  ): Promise<string> {
+    const { driver, directories, fixture } = preparation;
+    const stagedSource = join(fixtureRoot, stagedSourceDirectoryName);
+    await rm(stagedSource, { recursive: true, force: true });
+    await cp(join(directories.fixturesDirectory, fixture), stagedSource, { recursive: true });
+    await this.redirectOutput(stagedSource, fixtureRoot, driver.target);
+    const configPath = join(stagedSource, fixtureConfigName);
+    const config = await readFile(configPath, 'utf8');
+    const overlaidConfig = this.overlayConfig(config, driver.target, preparation.buildVariant);
+    if (overlaidConfig !== config) {
+      await writeFile(configPath, overlaidConfig, 'utf8');
+    }
+    return stagedSource;
+  }
+
+  /**
+   * Rewrites the staged workspace file so it names only the target, written to its SDK folder under
+   * the fixture root.
+   */
+  private async redirectOutput(
+    stagedSource: string,
+    fixtureRoot: string,
+    target: string,
+  ): Promise<void> {
+    const workspacePath = join(stagedSource, stainlessWorkspaceFileName);
+    const workspace: unknown = JSON.parse(await readFile(workspacePath, 'utf8'));
+    const workspaceDocument = isJsonValue(workspace) && isJsonObject(workspace) ? workspace : {};
+    const { targets } = workspaceDocument;
+    const targetEntry = isJsonObject(targets) ? targets[target] : undefined;
+    const outputPath = isJsonObject(targetEntry) ? targetEntry.output_path : undefined;
+    const sdkDirectory =
+      typeof outputPath === 'string' ? basename(outputPath) : defaultSdkDirectoryName;
+    const stagedOutputPath = toPosixPath(
+      relative(dirname(workspacePath), join(fixtureRoot, sdkDirectory)),
+    );
+    const stagedWorkspace = {
+      ...workspaceDocument,
+      targets: { [target]: { output_path: stagedOutputPath } },
+    };
+    await writeFile(workspacePath, `${JSON.stringify(stagedWorkspace, null, 2)}\n`, 'utf8');
+  }
+
+  /**
+   * The config with the overlay: `targets.<target>.package_name: acme` when it names none, then each
+   * of the build variant's target options at `targets.<target>.options.<key>`, in their order.
+   */
+  private overlayConfig(
+    config: string,
+    target: string,
+    buildVariant: IConformanceBuildVariant,
+  ): string {
+    const { yamlEditService } = this;
+    const targetSegments = ['targets', target];
+    let overlaidConfig = yamlEditService.hasIn(config, [...targetSegments, 'package_name'])
+      ? config
+      : yamlEditService.setIn(config, [...targetSegments, 'package_name'], overlayPackageName);
+    for (const [option, value] of Object.entries(buildVariant.targetOptions)) {
+      overlaidConfig = yamlEditService.setIn(
+        overlaidConfig,
+        [...targetSegments, 'options', option],
+        value,
+      );
+    }
+    return overlaidConfig;
   }
 
   /**
@@ -125,28 +229,40 @@ export class ConformanceFixtureService {
   }
 
   /**
-   * Runs the driver's compile command in the fixture root, on the executable its toolchain resolves
-   * to through `IToolchain`, under the check timeout.
+   * Runs the driver's prepare commands in order, in the fixture root; the first that fails ends the
+   * preparation.
    *
-   * @throws ToolchainNotFoundException when the compile's toolchain is not installed.
-   * @throws ConformanceStoppedException when the compile is refused because stainlex is stopping.
-   * @throws ConformanceFixtureBuildException with the compile's output excerpt when it fails.
-   * @remarks
-   * The compile inherits stainlex's environment on purpose, as a check command does: the compiler
-   * is a toolchain, and only the driver run is isolated (D70 layer 4).
+   * @throws ToolchainNotFoundException when a command's toolchain is not installed.
+   * @throws ConformanceStoppedException when a command is refused because stainlex is stopping.
+   * @throws ConformanceFixtureBuildException with the command's output excerpt when it fails.
    */
-  private async compileDriver(
+  private async runPrepareCommands(
     driver: IConformanceDriver,
     fixture: string,
     fixtureRoot: string,
   ): Promise<void> {
     const resolveInstalled = (specifier: string): string =>
       this.parts.resolveInstalledPath(driver.target, specifier);
-    const compileCommand = driver.compileCommand(resolveInstalled);
-    if (compileCommand === null) {
-      return;
+    for (const prepareCommand of driver.prepareCommands(resolveInstalled)) {
+      await this.runPrepareCommand(prepareCommand, resolveInstalled, fixture, fixtureRoot);
     }
-    const { command, toolchain, args } = compileCommand;
+  }
+
+  /**
+   * Runs one prepare command on the executable its toolchain resolves to through `IToolchain`,
+   * under the check timeout.
+   *
+   * @remarks
+   * The command inherits stainlex's environment on purpose, as a check command does, with its own
+   * `env` over it: the compiler is a toolchain, and only the driver run is isolated (D70 layer 4).
+   */
+  private async runPrepareCommand(
+    prepareCommand: IToolCommand,
+    resolveInstalled: (specifier: string) => string,
+    fixture: string,
+    fixtureRoot: string,
+  ): Promise<void> {
+    const { command, toolchain, args } = prepareCommand;
     // A Node package's bin is resolved from stainlex's own installation; any other toolchain's
     // executable takes the arguments alone, as a check command's does.
     const binArgs = toolchain === ToolchainKind.nodePackage ? [resolveInstalled(command)] : [];
@@ -154,7 +270,7 @@ export class ConformanceFixtureService {
       command: this.parts.toolchain.resolve(toolchain),
       args: [...binArgs, ...args],
       cwd: fixtureRoot,
-      environment: {},
+      environment: toToolEnvironment(prepareCommand),
       timeoutMs: this.parts.compileTimeoutMs,
       outputLimitChars: compileOutputLimitChars,
       isEnvironmentIsolated: false,

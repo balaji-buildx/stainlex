@@ -15,6 +15,8 @@ import {
   type IConformanceDriver,
   type IToolchain,
   type IToolCommand,
+  singleConformanceBuildVariants,
+  singleConformanceRunVariants,
   ToolchainKind,
   UnresolvableToolchainException,
 } from '@stainlex/writer-kit';
@@ -28,6 +30,7 @@ import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
 import { buildAcmeSdkModel } from './acme-model.spec-support.js';
 import { ConformanceRunnerService } from './conformance-runner.service.js';
+import { writeFixtureSources } from './conformance-runner.spec-support.js';
 
 /** Where the stub toolchain says Python is installed. */
 const stubPythonExecutable = join('/toolchains', 'python3');
@@ -71,7 +74,9 @@ const pythonCompileCommand: IToolCommand = {
 /** A stub `python` driver: one script, compiled and run on the Python toolchain. */
 const pythonDriver: IConformanceDriver = {
   target: 'python',
-  compileCommand: () => pythonCompileCommand,
+  runVariants: singleConformanceRunVariants,
+  buildVariants: singleConformanceBuildVariants,
+  prepareCommands: () => [pythonCompileCommand],
   files: () => [{ path: 'conformance/driver.py', content: '# the driver\n' }],
   runCommand: (directory) => ({
     command: join(directory, 'conformance', 'driver.py'),
@@ -109,7 +114,9 @@ const goCompileCommand: IToolCommand = {
 /** A stub `go` driver: compiled once on Go, then run as the built binary (ON-11). */
 const builtBinaryDriver: IConformanceDriver = {
   target: 'go',
-  compileCommand: () => goCompileCommand,
+  runVariants: singleConformanceRunVariants,
+  buildVariants: singleConformanceBuildVariants,
+  prepareCommands: () => [goCompileCommand],
   files: () => [{ path: 'conformance/main.go', content: 'package main\n' }],
   runCommand: (directory) => ({
     command: join(directory, 'build', 'driver'),
@@ -228,6 +235,7 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
       cpuCount: 2,
       compileTimeoutMs: 1_000,
     };
+    writeFixtureSources(parts.fixturesDirectory, [scenario]);
     return { parts, recorded };
   }
 
@@ -241,7 +249,7 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
       isIsolated: false,
     });
 
-    const fixtureRoot = join(parts.builtFixturesDirectory, 'basic');
+    const fixtureRoot = join(parts.builtFixturesDirectory, 'python-default', 'basic');
     expect(report.isFailing).toBe(false);
     expect(recorded.compiles.map(({ command, args, cwd }) => ({ command, args, cwd }))).toEqual([
       { command: stubPythonExecutable, args: pythonCompileCommand.args, cwd: fixtureRoot },
@@ -251,7 +259,7 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
         target: 'python',
         fixtureDirectory: fixtureRoot,
         executable: stubPythonExecutable,
-        runCommand: pythonDriver.runCommand(fixtureRoot),
+        runCommand: pythonDriver.runCommand(fixtureRoot, 'default'),
       },
     ]);
   });
@@ -303,7 +311,7 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
       isIsolated: false,
     });
 
-    const fixtureRoot = join(parts.builtFixturesDirectory, 'basic');
+    const fixtureRoot = join(parts.builtFixturesDirectory, 'go-default', 'basic');
     expect(report.isFailing).toBe(false);
     expect(recorded.compiles.map(({ command, args, cwd }) => ({ command, args, cwd }))).toEqual([
       { command: stubGoExecutable, args: goCompileCommand.args, cwd: fixtureRoot },
@@ -313,7 +321,7 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
         target: 'go',
         fixtureDirectory: fixtureRoot,
         executable: join(fixtureRoot, 'build', 'driver'),
-        runCommand: builtBinaryDriver.runCommand(fixtureRoot),
+        runCommand: builtBinaryDriver.runCommand(fixtureRoot, 'default'),
       },
     ]);
   });
@@ -334,11 +342,11 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
     expect(recorded.compiles).toEqual([]);
   });
 
-  it('a built-binary driver with no compile command is a wiring fault, before any build', async () => {
+  it('a built-binary driver with no prepare command is a wiring fault, before any build', async () => {
     const { parts, recorded } = createParts(goToolchain);
     const uncompiledDriver: IConformanceDriver = {
       ...builtBinaryDriver,
-      compileCommand: () => null,
+      prepareCommands: () => [],
     };
 
     const running = new ConformanceRunnerService({ ...parts, drivers: [uncompiledDriver] }).run({

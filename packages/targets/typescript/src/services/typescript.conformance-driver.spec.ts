@@ -331,23 +331,29 @@ describe('TypeScriptConformanceDriver', () => {
     });
   });
 
-  it('compileCommand and runCommand are as pinned', () => {
+  it('prepareCommands, runCommand and the variants are as pinned', () => {
     const directory = join('fixtures-root', 'basic');
 
     const resolveInstalledPath = (specifier: string): string => join('installed', specifier);
 
-    expect(typeScriptConformanceDriver.compileCommand(resolveInstalledPath)).toEqual({
-      command: 'typescript/bin/tsc',
-      toolchain: ToolchainKind.nodePackage,
-      args: [
-        '-p',
-        'conformance/tsconfig.json',
-        '--typeRoots',
-        join('installed', '@types'),
-        '--types',
-        'node',
-      ],
-    });
+    expect(typeScriptConformanceDriver.runVariants).toEqual(['default']);
+    expect(typeScriptConformanceDriver.buildVariants).toEqual([
+      { name: 'default', targetOptions: {} },
+    ]);
+    expect(typeScriptConformanceDriver.prepareCommands(resolveInstalledPath)).toEqual([
+      {
+        command: 'typescript/bin/tsc',
+        toolchain: ToolchainKind.nodePackage,
+        args: [
+          '-p',
+          'conformance/tsconfig.json',
+          '--typeRoots',
+          join('installed', '@types'),
+          '--types',
+          'node',
+        ],
+      },
+    ]);
     expect(typeScriptConformanceDriver.runCommand(directory)).toEqual({
       command: join(directory, 'build', 'conformance', 'src', 'driver.js'),
       toolchain: ToolchainKind.nodePackage,

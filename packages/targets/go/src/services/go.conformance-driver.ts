@@ -12,6 +12,8 @@ import {
   type IConformanceDriver,
   type IOutputFile,
   type IToolCommand,
+  singleConformanceBuildVariants,
+  singleConformanceRunVariants,
   ToolchainKind,
 } from '@stainlex/writer-kit';
 
@@ -60,23 +62,37 @@ const faultReturn = '\t\t\treturn callOutcome{fault: err.Error()}';
 export class GoConformanceDriver implements IConformanceDriver {
   readonly target = goTarget;
 
+  /** {@inheritDoc IConformanceDriver.runVariants} */
+  readonly runVariants = singleConformanceRunVariants;
+
+  /**
+   * {@inheritDoc IConformanceDriver.buildVariants}
+   *
+   * @remarks
+   * One variant until the Go surfaces are written (design §3.0.4: `v1` and `v2`).
+   */
+  readonly buildVariants = singleConformanceBuildVariants;
+
   /**
    * @param parts - the writer's naming, type, source, module path and surface services.
    */
   constructor(private readonly parts: IGoConformanceDriverParts) {}
 
   /**
-   * {@inheritDoc IConformanceDriver.compileCommand}
+   * {@inheritDoc IConformanceDriver.prepareCommands}
    *
    * @remarks
-   * `go -C conformance build -mod=mod -o ../build/driver[.exe] .`, run in the fixture root.
+   * One command, `go -C conformance build -mod=mod -o ../build/driver[.exe] .`, run in the fixture
+   * root.
    */
-  compileCommand(): IToolCommand {
-    return {
-      command: 'go',
-      toolchain: ToolchainKind.go,
-      args: ['-C', 'conformance', 'build', '-mod=mod', '-o', `../build/${driverBinaryName}`, '.'],
-    };
+  prepareCommands(): readonly IToolCommand[] {
+    return [
+      {
+        command: 'go',
+        toolchain: ToolchainKind.go,
+        args: ['-C', 'conformance', 'build', '-mod=mod', '-o', `../build/${driverBinaryName}`, '.'],
+      },
+    ];
   }
 
   /** {@inheritDoc IConformanceDriver.files} */

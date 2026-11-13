@@ -2,6 +2,7 @@ export { createConformanceModule } from './conformance.module.js';
 export {
   builtFixturesDirectory,
   defaultConformanceDirectories,
+  fixtureConfigName,
   fixturesDirectory,
   repositoryDirectory,
   scenariosDirectory,
@@ -22,7 +23,7 @@ export {
   hashByteCycle,
 } from './constants/byte-cycle.constant.js';
 export { matcherPatternFlags, scenarioIdPattern } from './constants/scenario-patterns.constant.js';
-export { defaultBuildVariant, findTargetException } from './constants/target-exception.constant.js';
+export { findTargetException } from './constants/target-exception.constant.js';
 export {
   scriptedServerHost,
   unmatchedRequestBody,

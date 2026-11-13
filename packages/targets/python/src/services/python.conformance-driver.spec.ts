@@ -19,7 +19,9 @@ describe('PythonConformanceDriver', () => {
     const fixtureRoot = join('fixture', 'root');
 
     expect(pythonConformanceDriver.target).toBe('python');
-    expect(pythonConformanceDriver.compileCommand()).toBeNull();
+    expect(pythonConformanceDriver.prepareCommands()).toEqual([]);
+    expect(pythonConformanceDriver.runVariants).toEqual(['default']);
+    expect(pythonConformanceDriver.buildVariants).toEqual([{ name: 'default', targetOptions: {} }]);
     expect(pythonConformanceDriver.runCommand(fixtureRoot)).toEqual({
       command: join(fixtureRoot, 'conformance/driver.py'),
       toolchain: ToolchainKind.python,

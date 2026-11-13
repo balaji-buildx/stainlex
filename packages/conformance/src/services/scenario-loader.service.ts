@@ -11,7 +11,7 @@ import {
 } from '@stainlex/source-positions';
 import type { Ajv, ErrorObject, ValidateFunction } from 'ajv';
 
-import { repositoryDirectory } from '../constants/conformance-paths.constant.js';
+import { fixtureConfigName, repositoryDirectory } from '../constants/conformance-paths.constant.js';
 import {
   resolveNodePosition,
   toNodePointer,
@@ -31,7 +31,6 @@ import { scenarioSchema } from '../schemas/scenario.schema.js';
 import type { ScenarioConsistencyService } from './scenario-consistency.service.js';
 
 const scenarioExtension = '.yml';
-const fixtureConfigName = 'stainless.yml';
 /** Each contract row by its folder name, which is its value. */
 const contractRowByFolder = new Map<string, ContractRow>(
   Object.values(ContractRow).map((row) => [row, row]),
@@ -81,14 +80,22 @@ export class ScenarioLoaderService {
    *
    * @param scenariosRoot - the directory holding one folder per contract row.
    * @param fixturesRoot - the directory holding one folder per fixture.
+   * @param buildVariantsByTarget - the build variant names each target's conformance driver builds,
+   *   which a `targetExceptions` entry's `buildVariant` must name (M5 task 402).
    * @returns the scenarios, sorted by their repository-relative POSIX path (P3).
    * @throws ScenarioInvalidException for the first file, in path order, that breaks a rule, for
    *   the second of two files with one id, or for the first scenario the isolation audit refuses.
    */
-  async loadAll(scenariosRoot: string, fixturesRoot: string): Promise<ILoadedScenario[]> {
+  async loadAll(
+    scenariosRoot: string,
+    fixturesRoot: string,
+    buildVariantsByTarget: ReadonlyMap<string, readonly string[]>,
+  ): Promise<ILoadedScenario[]> {
     const files = await this.readScenarioFiles(scenariosRoot);
     const editionsByFixture = new Map<string, ITargetEdition[]>();
-    const loaded = files.map((file) => this.loadOne(file, fixturesRoot, editionsByFixture));
+    const loaded = files.map((file) =>
+      this.loadOne(file, fixturesRoot, editionsByFixture, buildVariantsByTarget),
+    );
     this.assertUniqueIds(loaded);
     this.assertFixturesIsolated(loaded);
     return loaded;
@@ -126,11 +133,13 @@ export class ScenarioLoaderService {
    * @param file - the file as read.
    * @param fixturesRoot - the directory holding one folder per fixture.
    * @param editionsByFixture - the editions of each fixture read so far, so each is read once.
+   * @param buildVariantsByTarget - the build variant names each target's driver builds.
    */
   private loadOne(
     file: IScenarioFile,
     fixturesRoot: string,
     editionsByFixture: Map<string, ITargetEdition[]>,
+    buildVariantsByTarget: ReadonlyMap<string, readonly string[]>,
   ): ILoadedScenario {
     const { path, rawBytes } = file;
     const [rowFolder = '', fileName = '', ...deeper] = file.segments;
@@ -148,7 +157,7 @@ export class ScenarioLoaderService {
     }
     const source = this.parse(path, rawBytes);
     const scenario = this.validate(source);
-    this.assertConsistent(source, scenario, fixturesRoot);
+    this.assertConsistent(source, scenario, fixturesRoot, buildVariantsByTarget);
     return {
       row,
       id,
@@ -224,18 +233,20 @@ export class ScenarioLoaderService {
   }
 
   /**
-   * The cross-checks after the schema: the file arguments, the `binary` answers, every expectation
-   * against the calls, then the fixture.
+   * The cross-checks after the schema: the file arguments, the `binary` answers, the target entries
+   * and their build variants, every expectation against the calls, then the fixture.
    */
   private assertConsistent(
     source: IScenarioSource,
     scenario: IScenario,
     fixturesRoot: string,
+    buildVariantsByTarget: ReadonlyMap<string, readonly string[]>,
   ): void {
     const { calls } = scenario;
     this.scenarioConsistencyService.assertFileArguments(source, calls);
     this.assertRoutes(source, scenario.routes, ['routes']);
     this.scenarioConsistencyService.assertTargetEntriesSelectable(source, scenario);
+    this.assertBuildVariantsBuilt(source, scenario, buildVariantsByTarget);
     this.scenarioConsistencyService.assertExpectation(source, calls, scenario.expect, ['expect']);
     this.assertLogsCaptured(source, scenario, scenario.expect, ['expect']);
     scenario.divergences.forEach((divergence, divergenceIndex) => {
@@ -359,6 +370,29 @@ export class ScenarioLoaderService {
       }
       pathById.set(id, path);
     }
+  }
+
+  /**
+   * Refuses a `targetExceptions` entry whose `buildVariant` its target's conformance driver never
+   * builds, so it could never apply (P1, M5 task 402). A target with no driver is not checked.
+   */
+  private assertBuildVariantsBuilt(
+    source: IScenarioSource,
+    scenario: IScenario,
+    buildVariantsByTarget: ReadonlyMap<string, readonly string[]>,
+  ): void {
+    scenario.targetExceptions.forEach(({ target, buildVariant }, index) => {
+      const builtVariants = buildVariantsByTarget.get(target);
+      if (buildVariant === undefined || builtVariants?.includes(buildVariant) !== false) {
+        return;
+      }
+      const segments = ['targetExceptions', String(index), 'buildVariant'];
+      this.refuse(
+        source,
+        segments,
+        `${toNodePointer(segments)} '${buildVariant}' is not a build variant of the ${target} conformance driver (${builtVariants.join(', ')})`,
+      );
+    });
   }
 
   /** Throws at the node `segments` names, or its nearest present ancestor. */

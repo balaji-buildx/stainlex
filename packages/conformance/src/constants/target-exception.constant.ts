@@ -2,12 +2,6 @@ import type { IScenario } from '../interfaces/i-scenario.js';
 import type { ITargetException } from '../interfaces/i-target-exception.js';
 
 /**
- * The build variant a run builds each fixture under while a driver declares none of its own: the
- * one variant every driver has until the driver port v2 lists them (M5 tasks 401 and 402).
- */
-export const defaultBuildVariant = 'default';
-
-/**
  * The scenario's exception that holds for a target under a build variant (M5 task 401).
  *
  * @param scenario - the scenario.

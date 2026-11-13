@@ -70,11 +70,15 @@ describe('GoConformanceDriver (M4 task 326, ON-11)', () => {
   });
 
   it('compiles once with go into build/, and runs the built binary directly', () => {
-    expect(goConformanceDriver.compileCommand()).toEqual({
-      command: 'go',
-      toolchain: ToolchainKind.go,
-      args: ['-C', 'conformance', 'build', '-mod=mod', '-o', `../build/${driverBinary}`, '.'],
-    });
+    expect(goConformanceDriver.prepareCommands()).toEqual([
+      {
+        command: 'go',
+        toolchain: ToolchainKind.go,
+        args: ['-C', 'conformance', 'build', '-mod=mod', '-o', `../build/${driverBinary}`, '.'],
+      },
+    ]);
+    expect(goConformanceDriver.runVariants).toEqual(['default']);
+    expect(goConformanceDriver.buildVariants).toEqual([{ name: 'default', targetOptions: {} }]);
     expect(goConformanceDriver.runCommand(join('/fixtures', 'client-core'))).toEqual({
       command: join('/fixtures', 'client-core', 'build', driverBinary),
       toolchain: ToolchainKind.builtBinary,

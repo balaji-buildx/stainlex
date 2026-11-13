@@ -27,6 +27,7 @@ import {
   passingOutcome,
   toPassedResult,
   unfilteredRequest,
+  writeFixtureSources,
 } from './conformance-runner.spec-support.js';
 
 /** A build the `fake` writer refused: `Unsupported/NotYetWritten` for its target. */
@@ -93,6 +94,8 @@ describe('ConformanceRunnerService, per-target exceptions (M5 task 401)', () => 
     overrides: Partial<IConformanceRunnerParts> = {},
   ): IConformanceRunnerParts {
     counter += 1;
+    const fixturesDirectory = join(temporaryRoot, `run-${counter}`, 'fixtures');
+    writeFixtureSources(overrides.fixturesDirectory ?? fixturesDirectory, scenarios);
     return {
       buildWithModel: () => Promise.resolve({ outcome: passingOutcome, model }),
       loadScenarios: () => Promise.resolve(scenarios),
@@ -101,7 +104,7 @@ describe('ConformanceRunnerService, per-target exceptions (M5 task 401)', () => 
       resolveInstalledPath: (_target, specifier) => join('/installed', specifier),
       toolchain: nodeToolchain,
       drivers: [fakeDriver],
-      fixturesDirectory: join(temporaryRoot, `run-${counter}`, 'fixtures'),
+      fixturesDirectory,
       builtFixturesDirectory: join(temporaryRoot, `run-${counter}`, '.fixtures'),
       cpuCount: 8,
       compileTimeoutMs: 1_000,
@@ -274,7 +277,9 @@ describe('ConformanceRunnerService, per-target exceptions (M5 task 401)', () => 
       {
         buildWithModel: (request) =>
           Promise.resolve({
-            outcome: request.startDirectory.endsWith('webhooks') ? refusedOutcome : passingOutcome,
+            outcome: request.startDirectory.endsWith(join('webhooks', 'source'))
+              ? refusedOutcome
+              : passingOutcome,
             model,
           }),
       },

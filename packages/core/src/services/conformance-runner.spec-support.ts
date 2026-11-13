@@ -1,3 +1,4 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -10,6 +11,8 @@ import {
   type IChildProcessOutcome,
   type IConformanceDriver,
   type IToolchain,
+  singleConformanceBuildVariants,
+  singleConformanceRunVariants,
   ToolchainKind,
 } from '@stainlex/writer-kit';
 
@@ -42,11 +45,15 @@ export const passingChildOutcome: IChildProcessOutcome = {
 /** A driver for the target `fake` that writes one file and compiles with `fake-compiler`. */
 export const fakeDriver: IConformanceDriver = {
   target: 'fake',
-  compileCommand: () => ({
-    command: 'fake-compiler/bin/compile',
-    toolchain: ToolchainKind.nodePackage,
-    args: ['--project', 'conformance'],
-  }),
+  runVariants: singleConformanceRunVariants,
+  buildVariants: singleConformanceBuildVariants,
+  prepareCommands: () => [
+    {
+      command: 'fake-compiler/bin/compile',
+      toolchain: ToolchainKind.nodePackage,
+      args: ['--project', 'conformance'],
+    },
+  ],
   files: () => [{ path: 'conformance/src/driver.js', content: '// the driver\n' }],
   runCommand: (directory) => ({
     command: join(directory, 'build', 'driver.js'),
@@ -111,4 +118,25 @@ export function toPassedResult(loaded: ILoadedScenario): IScenarioResult {
     outcome: ScenarioOutcomeKind.pass,
     failures: [],
   };
+}
+
+/**
+ * Writes a minimal source for each fixture the scenarios name, as the runner stages it before a
+ * build: an empty `stainless.yml` and a `.stainless/workspace.json` naming it (M5 task 402).
+ *
+ * @param fixturesDirectory - where the fixtures are read from.
+ * @param scenarios - the scenarios whose fixtures to write.
+ */
+export function writeFixtureSources(
+  fixturesDirectory: string,
+  scenarios: readonly ILoadedScenario[],
+): void {
+  for (const fixture of new Set(scenarios.map((loaded) => loaded.scenario.fixture))) {
+    mkdirSync(join(fixturesDirectory, fixture, '.stainless'), { recursive: true });
+    writeFileSync(join(fixturesDirectory, fixture, 'stainless.yml'), `# ${fixture}\n`);
+    writeFileSync(
+      join(fixturesDirectory, fixture, '.stainless', 'workspace.json'),
+      '{ "stainless_config": "../stainless.yml" }\n',
+    );
+  }
 }

@@ -12,6 +12,7 @@ import {
   ToolchainKind,
 } from '@stainlex/writer-kit';
 
+import { toToolEnvironment } from '../constants/tool-environment.constant.js';
 import { CheckCommandUnavailableException } from '../exceptions/check-command-unavailable.exception.js';
 import { MissingTargetWriterException } from '../exceptions/missing-target-writer.exception.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
@@ -57,8 +58,8 @@ const plainOutputEnvironment: Readonly<Record<string, string>> = {
  * `typescript/bin/tsc`, resolved from stainlex's own installation and run with Node; any other
  * kind runs the executable the `IToolchain` resolves, with the command's arguments as they are. A
  * command is never run through a shell, so the same code runs on Windows and Linux and paths may contain spaces. The
- * working directory is the request's, and the environment is stainlex's own plus the request's
- * variables, with colour turned off.
+ * working directory is the request's, and the environment is stainlex's own, then the command's own
+ * `env`, then the request's variables, with colour turned off.
  *
  * A command that runs past the time limit is killed with every process it started and reported as
  * its step's failure, so a hung test runner cannot hang `stainlex build`.
@@ -113,7 +114,11 @@ export class CheckCommandRunnerService {
       await this.childProcessService.run({
         ...invocation,
         cwd: request.workingDirectory,
-        environment: { ...plainOutputEnvironment, ...request.environment },
+        environment: {
+          ...plainOutputEnvironment,
+          ...toToolEnvironment(checkCommand),
+          ...request.environment,
+        },
         timeoutMs: this.timeoutMs,
         outputLimitChars: outputEndChars,
         isEnvironmentIsolated: false,

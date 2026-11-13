@@ -163,7 +163,13 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
   });
 
   it('builds the skeleton SDK beside its Python driver', () => {
-    const fixtureRoot = join(scratchRoot, 'conformance', '.fixtures', 'client-core');
+    const fixtureRoot = join(
+      scratchRoot,
+      'conformance',
+      '.fixtures',
+      'python-default',
+      'client-core',
+    );
     expect(readdirSync(join(fixtureRoot, 'sdk', 'src', 'acme')).sort()).toContain('_client.py');
     expect(readdirSync(join(fixtureRoot, 'conformance')).sort()).toEqual([
       'driver.py',
@@ -172,7 +178,14 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
   });
 
   it('writes no TypeScript text: only the language-neutral artefacts beside the Python source', () => {
-    const sdkRoot = join(scratchRoot, 'conformance', '.fixtures', 'client-core', 'sdk');
+    const sdkRoot = join(
+      scratchRoot,
+      'conformance',
+      '.fixtures',
+      'python-default',
+      'client-core',
+      'sdk',
+    );
     const paths = listFiles(sdkRoot);
     expect(paths.filter((path) => !path.startsWith('src/'))).toEqual([
       '.stats.yml',

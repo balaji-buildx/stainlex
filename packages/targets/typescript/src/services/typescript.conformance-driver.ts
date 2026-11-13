@@ -18,6 +18,8 @@ import {
   type IConformanceWebSocketEntry,
   type IOutputFile,
   type IToolCommand,
+  singleConformanceBuildVariants,
+  singleConformanceRunVariants,
   ToolchainKind,
 } from '@stainlex/writer-kit';
 
@@ -119,6 +121,12 @@ const buildPackageJson: IBuildPackageJson = { type: 'commonjs' };
 export class TypeScriptConformanceDriver implements IConformanceDriver {
   readonly target = typescriptTarget;
 
+  /** {@inheritDoc IConformanceDriver.runVariants} */
+  readonly runVariants = singleConformanceRunVariants;
+
+  /** {@inheritDoc IConformanceDriver.buildVariants} */
+  readonly buildVariants = singleConformanceBuildVariants;
+
   /**
    * @param typeScriptNamingService - cases method and option names as the writer does.
    * @param resourceLayoutService - lists the written resources and methods, and their property paths.
@@ -168,16 +176,16 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
   }
 
   /**
-   * {@inheritDoc IConformanceDriver.compileCommand}
+   * {@inheritDoc IConformanceDriver.prepareCommands}
    *
    * @remarks
-   * `tsc -p conformance/tsconfig.json`, with `@types/node` made to resolve from stainlex's own
+   * One command, `tsc -p conformance/tsconfig.json`, with `@types/node` made to resolve from stainlex's own
    * installation, so a fixture root anywhere, with no `node_modules` above it, still compiles. The
    * written tsconfig cannot hold that absolute path (P3), so the type root is given on the command
    * line instead, with `types` narrowed to `node`.
    */
-  compileCommand(resolveInstalledPath: (specifier: string) => string): IToolCommand {
-    return {
+  prepareCommands(resolveInstalledPath: (specifier: string) => string): readonly IToolCommand[] {
+    const compileCommand: IToolCommand = {
       command: typescriptCompilerCommand,
       toolchain: ToolchainKind.nodePackage,
       args: [
@@ -189,6 +197,7 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
         'node',
       ],
     };
+    return [compileCommand];
   }
 
   /** {@inheritDoc IConformanceDriver.files} */

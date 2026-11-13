@@ -347,3 +347,40 @@ two points.
 
   A `notWritten` exception, or one for a single build variant, may sit beside a divergence, because the divergence
   applies once the fixture builds.
+
+## Update, 2026-11-13: driver port v2, the fixture overlay and the variants (M5 task 402)
+
+Stainlex-only conformance growth from the [M5 design](../07-implementation/phase-2/m5-design-v1.md) §3.0.4 items 1
+and 2.
+- **The driver port** (`IConformanceDriver`, writer-kit) has four changes:
+  - `prepareCommands` replaces the one optional compile command. It is a list, run in order once per fixture build;
+    the first that fails ends the build.
+  - `runVariants`: each scenario is replayed once per run variant, each on a fresh scripted-server session.
+  - `buildVariants`: each `{name, targetOptions}`, and each fixture is built once per variant.
+  - `runCommand(directory, runVariant)`.
+
+  TypeScript, Go and Python each have one run variant and one build variant, both `default`. Go's `v1`/`v2` and
+  Python's `sync`/`async` come with the tasks that write them. A run command may name a program a prepare command
+  built (`ToolchainKind.builtBinary`, ON-11).
+- **Command environment.** A command (`IToolCommand`) may carry `env`, a list of `{name, value}`. The check runner,
+  the README check, the prepare commands and the driver run each set it over the environment they give the child,
+  and under their own per-run variables (a scenario's `client.env` wins).
+- **The fixture overlay.** Before a build, the fixture is copied to
+  `.fixtures/<target>-<buildVariant>/<fixture>/source/`. The copy's config gains:
+  - `targets.<target>.package_name: acme` when it names none;
+  - the build variant's options at `targets.<target>.options.<key>`.
+
+  Keys are edited in place. A config the overlay does not change keeps its bytes, so the TypeScript SDKs (down to
+  `.stats.yml`) are unchanged. The copy's workspace file names only the target, written to
+  `.fixtures/<target>-<buildVariant>/<fixture>/<sdk>/`. Here `<sdk>` is the last segment of the fixture's own output
+  path for that target, else `sdk`. The fixtures under `fixtures/` are never written, so the determinism manifest
+  is unchanged. An `--isolated` run stages the same way inside its own `run-<suffix>/`.
+- **Result ids.** When a driver has more than one build or run variant, each result id gains
+  `@<buildVariant>/<runVariant>`. A single-variant driver's ids are unchanged.
+- **Exceptions by build variant.** A `targetExceptions` entry holds for the build variant its fixture is built under.
+  The loader refuses a `buildVariant` that the target's driver does not build (`scenarioInvalid`).
+
+**Note, 2026-11-13 (M5 task 402).** This corrects the second unselectable-entry refusal in the task 401 note
+above. A target exception is refused only when an earlier exception for the same target always wins over it: the
+earlier one names no build variant, or names the same one. A variant-less exception after a variant-specific one
+still holds for every other variant, so it loads.

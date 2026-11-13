@@ -12,7 +12,7 @@ export enum ToolchainKind {
   uv = 'uv',
   go = 'go',
   /**
-   * A program the conformance driver's compile command built inside the fixture root: its `command`
+   * A program a conformance driver's prepare command built inside the fixture root: its `command`
    * is the absolute path of that program, run directly with no toolchain in front of it (controller
    * ruling ON-11). It is never resolved through `IToolchain`. Unconfirmed name.
    */

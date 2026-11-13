@@ -1,4 +1,8 @@
 export { buildCommentBlock, buildSourceFileHeader } from './constants/comment-block.constant.js';
+export {
+  singleConformanceBuildVariants,
+  singleConformanceRunVariants,
+} from './constants/conformance-variants.constant.js';
 export { initialSdkVersion } from './constants/initial-sdk-version.constant.js';
 export {
   observedCheckoutActionReference,
@@ -29,6 +33,7 @@ export type { ICheckConfigContext } from './interfaces/i-check-config-context.js
 export type { IChildProcessOutcome } from './interfaces/i-child-process-outcome.js';
 export type { IChildProcessRequest } from './interfaces/i-child-process-request.js';
 export type { IArtefactSupport } from './interfaces/i-artefact-support.js';
+export type { IConformanceBuildVariant } from './interfaces/i-conformance-build-variant.js';
 export type { IConformanceMethodName } from './interfaces/i-conformance-method-name.js';
 export type { IConformanceNameMap } from './interfaces/i-conformance-name-map.js';
 export type { IConformanceNamePair } from './interfaces/i-conformance-name-pair.js';
@@ -44,6 +49,7 @@ export type { ITargetInspection } from './interfaces/i-target-inspection.js';
 export type { ITargetWarning } from './interfaces/i-target-warning.js';
 export type { ITargetWriterContext } from './interfaces/i-target-writer-context.js';
 export type { IToolCommand } from './interfaces/i-tool-command.js';
+export type { IToolEnvironmentVariable } from './interfaces/i-tool-environment-variable.js';
 export type { IUnwritableShape } from './interfaces/i-unwritable-shape.js';
 export type { IWriterKitModule } from './interfaces/i-writer-kit-module.js';
 export type { IWrittenResource } from './interfaces/i-written-resource.js';

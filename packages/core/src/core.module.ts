@@ -147,9 +147,16 @@ function createConformanceMethod(
     wiring.yamlSourceService,
     new ChildProcessDriverRunner(childProcessService),
   );
+  const buildVariantsByTarget = new Map(
+    wiring.drivers.map((driver) => [driver.target, driver.buildVariants.map(({ name }) => name)]),
+  );
   const runnerParts: Omit<IConformanceRunnerParts, 'buildWithModel'> = {
     loadScenarios: () =>
-      scenarioLoaderService.loadAll(directories.scenariosDirectory, directories.fixturesDirectory),
+      scenarioLoaderService.loadAll(
+        directories.scenariosDirectory,
+        directories.fixturesDirectory,
+        buildVariantsByTarget,
+      ),
     runScenario: (loaded, context) => scenarioRunService.run(loaded, context),
     runChildProcess: (request) => childProcessService.run(request),
     resolveInstalledPath: (target, specifier) =>

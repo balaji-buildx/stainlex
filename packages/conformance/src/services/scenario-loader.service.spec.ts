@@ -18,6 +18,11 @@ const loaderPath = 'test/fixtures/conformance/loader';
 const fixturesRoot = join(loaderRoot, 'fixtures');
 const shippedScenariosRoot = fileURLToPath(new URL('../../scenarios/', import.meta.url));
 const shippedFixturesRoot = fileURLToPath(new URL('../../fixtures/', import.meta.url));
+/** The build variants the cases' targets build: Go's two surfaces (design §3.0.4), TypeScript's one. */
+const buildVariantsByTarget: ReadonlyMap<string, readonly string[]> = new Map([
+  ['go', ['v1', 'v2']],
+  ['typescript', ['default']],
+]);
 const { scenarioLoaderService } = createConformanceModule(
   createSourcePositionsModule().yamlSourceService,
   // This spec runs no driver; a scenario run would reject.
@@ -31,7 +36,11 @@ const { scenarioLoaderService } = createConformanceModule(
  * @returns what the loader returns.
  */
 function loadCase(caseName: string): Promise<ILoadedScenario[]> {
-  return scenarioLoaderService.loadAll(join(loaderRoot, caseName), fixturesRoot);
+  return scenarioLoaderService.loadAll(
+    join(loaderRoot, caseName),
+    fixturesRoot,
+    buildVariantsByTarget,
+  );
 }
 
 /**
@@ -491,6 +500,24 @@ describe('ScenarioLoaderService unselectable target entries (M5 task 401, fix ro
     expect(error.position.file).toBe(`${loaderPath}/${caseName}/client/a.yml`);
   });
 
+  it('a variant-less exception after a variant-specific one loads: it holds for every other variant (M5 task 402)', async () => {
+    const [loaded] = await loadCase('exception-variantless-after-variant');
+    const scenario = loaded?.scenario;
+
+    expect(scenario?.targetExceptions).toHaveLength(2);
+    expect(
+      scenario === undefined ? undefined : findTargetException(scenario, 'go', 'v2')?.kind,
+    ).toBe(TargetExceptionKind.notApplicable);
+  });
+
+  it('an exception for a build variant its target never builds is refused (M5 task 402)', async () => {
+    const error = await loadRefusedCase('exception-unbuilt-variant');
+
+    expect(error.message).toBe(
+      `${loaderPath}/exception-unbuilt-variant/client/a.yml:9:65: /targetExceptions/0/buildVariant 'v3' is not a build variant of the go conformance driver (v1, v2)`,
+    );
+  });
+
   it('a go v1 notWritten exception beside a go divergence still loads', async () => {
     const [loaded] = await loadCase('target-exceptions');
 
@@ -502,7 +529,11 @@ describe('ScenarioLoaderService unselectable target entries (M5 task 401, fix ro
   });
 
   it('the shipped browser-only scenarios are notApplicable for python and go, and pass the audit', async () => {
-    const loaded = await scenarioLoaderService.loadAll(shippedScenariosRoot, shippedFixturesRoot);
+    const loaded = await scenarioLoaderService.loadAll(
+      shippedScenariosRoot,
+      shippedFixturesRoot,
+      buildVariantsByTarget,
+    );
     const browserOnlyIds = [
       'client/f21-acceptance-6',
       'client/f21-browser-dangerous-allow',

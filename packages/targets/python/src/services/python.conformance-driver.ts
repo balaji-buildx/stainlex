@@ -9,6 +9,8 @@ import {
   type IConformanceNameMap,
   type IOutputFile,
   type IToolCommand,
+  singleConformanceBuildVariants,
+  singleConformanceRunVariants,
   ToolchainKind,
 } from '@stainlex/writer-kit';
 
@@ -38,7 +40,7 @@ const lineBreakPattern = /\r\n?/g;
  * - The script (`conformance/driver.py` in this package) imports the SDK from `sdk/src`, so the SDK is
  *   never installed. Its own dependencies (httpx and pydantic) must be installed for the Python the
  *   `python` toolchain resolves to: the e2e installs them from the seeded wheelhouse (task 324).
- * - There is no compile step; the script runs as it is on the `python` toolchain, with the runner's
+ * - There is no prepare step; the script runs as it is on the `python` toolchain, with the runner's
  *   `<input.json> <report.json>` appended.
  * - The name map names the methods the writer writes, under the names it writes them: snake_case
  *   members, the path parameters positional, no params argument (the skeleton writes none).
@@ -46,6 +48,17 @@ const lineBreakPattern = /\r\n?/g;
  */
 export class PythonConformanceDriver implements IConformanceDriver {
   readonly target = pythonTarget;
+
+  /**
+   * {@inheritDoc IConformanceDriver.runVariants}
+   *
+   * @remarks
+   * One variant until the async client is written (design §3.0.4: `sync` and `async`).
+   */
+  readonly runVariants = singleConformanceRunVariants;
+
+  /** {@inheritDoc IConformanceDriver.buildVariants} */
+  readonly buildVariants = singleConformanceBuildVariants;
 
   /**
    * @param pythonLayoutService - lists the written resources and methods.
@@ -56,9 +69,9 @@ export class PythonConformanceDriver implements IConformanceDriver {
     private readonly scriptPath: string = defaultDriverScriptPath,
   ) {}
 
-  /** No compile step: the script runs as it is. */
-  compileCommand(): IToolCommand | null {
-    return null;
+  /** No prepare step: the script runs as it is. */
+  prepareCommands(): readonly IToolCommand[] {
+    return [];
   }
 
   /**

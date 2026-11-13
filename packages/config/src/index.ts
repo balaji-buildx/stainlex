@@ -41,6 +41,7 @@ export type { IEditionSwitchReportScope } from './interfaces/i-edition-switch-re
 export type { IJsonObject, JsonValue } from './interfaces/i-json-value.js';
 export { isJsonArray, isJsonObject, isJsonValue } from './constants/json-value-guards.constant.js';
 export { toPosixPath } from './constants/posix-path.constant.js';
+export { stainlessWorkspaceFileName } from './constants/workspace-file-names.constant.js';
 export type { IKeyOwnershipEntry } from './interfaces/i-key-ownership-entry.js';
 export type { IKeyPositionIndex } from './interfaces/i-key-position-index.js';
 export type { IMatchesSchemaTargetConfig } from './interfaces/i-matches-schema-target-config.js';

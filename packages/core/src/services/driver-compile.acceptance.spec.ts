@@ -17,6 +17,7 @@ import { buildAcmeSdkModel } from './acme-model.spec-support.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { ConformanceRunnerService } from './conformance-runner.service.js';
+import { writeFixtureSources } from './conformance-runner.spec-support.js';
 import { EnvService } from './env.service.js';
 import { ToolchainService } from './toolchain.service.js';
 
@@ -77,7 +78,7 @@ describe('the TypeScript conformance driver compile', () => {
       checkCommandTimeoutMs,
     );
     const builtFixturesDirectory = join(temporaryRoot, '.fixtures');
-    const fixtureRoot = join(builtFixturesDirectory, 'basic');
+    const fixtureRoot = join(builtFixturesDirectory, 'typescript-default', 'basic');
     const scenario: ILoadedScenario = {
       row: ContractRow.harness,
       id: 'smoke',
@@ -132,6 +133,7 @@ describe('the TypeScript conformance driver compile', () => {
       cpuCount: 1,
       compileTimeoutMs: checkCommandTimeoutMs,
     };
+    writeFixtureSources(parts.fixturesDirectory, [scenario]);
     const runner = new ConformanceRunnerService(parts);
 
     const report = await runner.run({

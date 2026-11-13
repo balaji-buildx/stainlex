@@ -344,9 +344,10 @@ export class ScenarioConsistencyService {
   /**
    * Refuses a divergence or target exception that can never be selected, because an earlier entry
    * always wins (M5 task 401 review, P1): a divergence sharing an edition with an earlier one for its
-   * target; an exception holding for a build variant an earlier one for its target holds for (the
-   * same variant, or either with none); a divergence for a target a variant-less `notApplicable`
-   * exception never runs. A `notWritten` exception, or one for a single build variant, beside a
+   * target; an exception an earlier one for its target always shadows, because the earlier holds
+   * for every build variant or for the same one (a variant-less exception after a variant-specific
+   * one still holds for every other variant, so it loads, M5 task 402); a divergence for a target a
+   * variant-less `notApplicable` exception never runs. A `notWritten` exception, or one for a single build variant, beside a
    * divergence stays allowed: the divergence applies once the fixture builds.
    *
    * @param source - the parsed scenario file, to locate a refusal.
@@ -368,7 +369,7 @@ export class ScenarioConsistencyService {
     targetExceptions.forEach((exception, index) => {
       const earlierIndex = targetExceptions
         .slice(0, index)
-        .findIndex((earlier) => this.isSharingBuildVariant(earlier, exception));
+        .findIndex((earlier) => this.isShadowing(earlier, exception));
       if (earlierIndex !== -1) {
         const segments = ['targetExceptions', String(index)];
         const reason = `${toNodePointer(segments)} holds for '${exception.target}' under a build variant /targetExceptions/${earlierIndex} holds for, so it can never apply`;
@@ -403,13 +404,14 @@ export class ScenarioConsistencyService {
     );
   }
 
-  /** Whether two exceptions name one target and hold for one build variant. */
-  private isSharingBuildVariant(first: ITargetException, second: ITargetException): boolean {
+  /**
+   * Whether an earlier exception always wins over a later one: they name one target, and the earlier
+   * holds for every build variant or for the later one's.
+   */
+  private isShadowing(earlier: ITargetException, later: ITargetException): boolean {
     return (
-      first.target === second.target &&
-      (first.buildVariant === undefined ||
-        second.buildVariant === undefined ||
-        first.buildVariant === second.buildVariant)
+      earlier.target === later.target &&
+      (earlier.buildVariant === undefined || earlier.buildVariant === later.buildVariant)
     );
   }
 

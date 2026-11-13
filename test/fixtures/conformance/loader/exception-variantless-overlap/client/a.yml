@@ -1,10 +1,10 @@
 fixture: basic
-description: A go exception for v1 and a variant-less one.
+description: A variant-less go exception, then one for v1 that it always shadows.
 client: {}
 routes: []
 calls: [{ target: accounts.retrieve, mode: await }]
 expect: { requests: [], outcomes: [{ result: null }] }
 divergences: []
 targetExceptions:
-  - { target: go, kind: notWritten, owner: F23, reason: v1 SSE, buildVariant: v1 }
   - { target: go, kind: notApplicable, owner: F21, reason: browser-only }
+  - { target: go, kind: notWritten, owner: F23, reason: v1 SSE, buildVariant: v1 }

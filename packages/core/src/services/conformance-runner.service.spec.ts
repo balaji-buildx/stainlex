@@ -44,6 +44,7 @@ import {
   passingChildOutcome,
   passingOutcome,
   toPassedResult,
+  writeFixtureSources,
   unfilteredRequest,
 } from './conformance-runner.spec-support.js';
 
@@ -150,6 +151,7 @@ describe('ConformanceRunnerService', () => {
       compileTimeoutMs: 1_000,
       ...overrides,
     };
+    writeFixtureSources(parts.fixturesDirectory, scenarios);
     return { parts, recorded };
   }
 
@@ -167,7 +169,7 @@ describe('ConformanceRunnerService', () => {
     });
 
     expect(recorded.builds.map((request) => request.startDirectory)).toEqual([
-      join(parts.fixturesDirectory, 'basic'),
+      join(parts.builtFixturesDirectory, 'fake-default', 'basic', 'source'),
     ]);
     expect(recorded.builds[0]?.isTestStepSkipped).toBe(true);
     expect(recorded.compiles).toHaveLength(1);
@@ -177,10 +179,12 @@ describe('ConformanceRunnerService', () => {
       '--project',
       'conformance',
     ]);
-    expect(recorded.compiles[0]?.cwd).toBe(join(parts.builtFixturesDirectory, 'basic'));
+    expect(recorded.compiles[0]?.cwd).toBe(
+      join(parts.builtFixturesDirectory, 'fake-default', 'basic'),
+    );
     expect(recorded.contexts.map((context) => context.fixtureDirectory)).toEqual([
-      join(parts.builtFixturesDirectory, 'basic'),
-      join(parts.builtFixturesDirectory, 'basic'),
+      join(parts.builtFixturesDirectory, 'fake-default', 'basic'),
+      join(parts.builtFixturesDirectory, 'fake-default', 'basic'),
     ]);
     expect(report).toEqual({
       target: 'fake',
@@ -284,7 +288,7 @@ describe('ConformanceRunnerService', () => {
 
   it('conformance/, build/ and runs/ are cleared before writing', async () => {
     const { parts } = createParts([createLoadedScenario('first', 'basic')]);
-    const fixtureRoot = join(parts.builtFixturesDirectory, 'basic');
+    const fixtureRoot = join(parts.builtFixturesDirectory, 'fake-default', 'basic');
     for (const directory of ['conformance', 'build', 'runs', 'sdk']) {
       mkdirSync(join(fixtureRoot, directory), { recursive: true });
       writeFileSync(join(fixtureRoot, directory, 'stale.txt'), 'from the last run');
@@ -563,10 +567,10 @@ describe('ConformanceRunnerService, an isolated run (OD-68(b))', () => {
 
   beforeAll(async () => {
     model = await buildAcmeSdkModel();
-    for (const fixture of ['basic', 'other']) {
-      mkdirSync(join(fixturesDirectory, fixture, '.stainless'), { recursive: true });
-      writeFileSync(join(fixturesDirectory, fixture, 'stainless.yml'), `# ${fixture}\n`);
-    }
+    writeFixtureSources(fixturesDirectory, [
+      createLoadedScenario('first', 'basic'),
+      createLoadedScenario('second', 'other'),
+    ]);
   });
 
   afterAll(() => {
@@ -611,7 +615,7 @@ describe('ConformanceRunnerService, an isolated run (OD-68(b))', () => {
     return { parts, recorded };
   }
 
-  it('builds each fixture from its copy in a fresh run directory under the built fixtures, and removes it after', async () => {
+  it('builds each fixture from its staged copy in a fresh run directory under the built fixtures, and removes it after', async () => {
     const { parts, recorded } = createIsolatedParts([
       createLoadedScenario('first', 'basic'),
       createLoadedScenario('second', 'other'),
@@ -629,17 +633,18 @@ describe('ConformanceRunnerService, an isolated run (OD-68(b))', () => {
       .at(0);
     expect(runDirectory).toMatch(/^run-/);
     const runRoot = join(builtFixturesDirectory, runDirectory ?? '');
+    const variantRoot = join(runRoot, 'fake-default');
     expect(recorded.builds.map((request) => request.startDirectory)).toEqual([
-      join(runRoot, 'fixtures', 'basic'),
-      join(runRoot, 'fixtures', 'other'),
+      join(variantRoot, 'basic', 'source'),
+      join(variantRoot, 'other', 'source'),
     ]);
     expect(recorded.compiles.map((request) => request.cwd)).toEqual([
-      join(runRoot, '.fixtures', 'basic'),
-      join(runRoot, '.fixtures', 'other'),
+      join(variantRoot, 'basic'),
+      join(variantRoot, 'other'),
     ]);
     expect(recorded.contexts.map((context) => context.fixtureDirectory)).toEqual([
-      join(runRoot, '.fixtures', 'basic'),
-      join(runRoot, '.fixtures', 'other'),
+      join(variantRoot, 'basic'),
+      join(variantRoot, 'other'),
     ]);
     expect(report.isFailing).toBe(false);
     expect(existsSync(runRoot)).toBe(false);

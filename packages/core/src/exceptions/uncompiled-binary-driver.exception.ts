@@ -1,6 +1,6 @@
 /**
  * Raised when a conformance driver's run command is a built binary (`ToolchainKind.builtBinary`,
- * ON-11) but the driver has no compile command to build it.
+ * ON-11) but the driver has no prepare command to build it.
  *
  * @remarks
  * Deliberately not a `DomainException`, like `MissingTargetWriterException`: no user input and no
@@ -13,7 +13,7 @@ export class UncompiledBinaryDriverException extends Error {
    */
   constructor(readonly target: string) {
     super(
-      `The ${target} conformance driver runs a built binary but has no compile command to build it`,
+      `The ${target} conformance driver runs a built binary but has no prepare command to build it`,
     );
     this.name = new.target.name;
   }

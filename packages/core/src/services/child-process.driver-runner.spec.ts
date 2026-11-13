@@ -26,6 +26,16 @@ const reportingDriverScript = [
   'writeFileSync(reportPath, JSON.stringify({ args, serverOrigin: input.serverOrigin }));',
 ].join('\n');
 
+/**
+ * A driver that writes, to the report path (its last argument), the two variables it was given:
+ * `STAINLEX_PROBE`, from its run command's `env`, and `STAINLEX_SCENARIO`, from both.
+ */
+const echoingDriverScript = [
+  "const { writeFileSync } = require('node:fs');",
+  'const { STAINLEX_PROBE, STAINLEX_SCENARIO } = process.env;',
+  'writeFileSync(process.argv.at(-1), JSON.stringify({ STAINLEX_PROBE, STAINLEX_SCENARIO }));',
+].join('\n');
+
 /** A driver that prints and exits non-zero without writing a report. */
 const silentDriverScript = "process.stdout.write('no report from me'); process.exit(3);";
 
@@ -179,5 +189,26 @@ describe('ChildProcessDriverRunner', () => {
       join(runDirectory, 'input.json'),
       join(runDirectory, 'report.json'),
     ]);
+  });
+
+  it("env reaches the command: the run command's variables, under the scenario's own (M5 task 402)", async () => {
+    const request = prepareRun('echoing', echoingDriverScript);
+
+    const outcome = await runner.run({
+      ...request,
+      command: {
+        ...request.command,
+        env: [
+          { name: 'STAINLEX_PROBE', value: 'from the run command' },
+          { name: 'STAINLEX_SCENARIO', value: 'from the run command' },
+        ],
+      },
+      environment: { STAINLEX_SCENARIO: 'from the scenario' },
+    });
+
+    expect(JSON.parse(outcome.reportText ?? '{}')).toEqual({
+      STAINLEX_PROBE: 'from the run command',
+      STAINLEX_SCENARIO: 'from the scenario',
+    });
   });
 });

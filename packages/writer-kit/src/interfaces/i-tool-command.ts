@@ -1,5 +1,7 @@
 import type { ToolchainKind } from '../enums/toolchain-kind.enum.js';
 
+import type { IToolEnvironmentVariable } from './i-tool-environment-variable.js';
+
 /**
  * One external program a generator component asks the caller to run: an executable and its
  * arguments, with no shell in between.
@@ -16,4 +18,9 @@ export interface IToolCommand {
   toolchain: ToolchainKind;
   /** The arguments, passed as an array so no shell quoting is involved. */
   args: readonly string[];
+  /**
+   * Variables the command is run with, over the environment its runner otherwise gives it; absent
+   * when it needs none (M5 task 402).
+   */
+  env?: readonly IToolEnvironmentVariable[];
 }

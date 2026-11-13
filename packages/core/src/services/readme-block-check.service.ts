@@ -14,6 +14,7 @@ import {
 import { type IChildProcessOutcome, readmeUnitDirectory } from '@stainlex/writer-kit';
 
 import { readmeTypeCheckFailedCode } from '../constants/target-check-codes.constant.js';
+import { toToolEnvironment } from '../constants/tool-environment.constant.js';
 import { ReadmeBlockCheckOutputException } from '../exceptions/readme-block-check-output.exception.js';
 import type { IReadmeBlockCheckRequest } from '../interfaces/i-readme-block-check-request.js';
 import type { IReadmeBlockError } from '../interfaces/i-readme-block-error.js';
@@ -105,7 +106,7 @@ export class ReadmeBlockCheckService {
         ...command.args,
       ],
       cwd: workingDirectory,
-      environment: {},
+      environment: toToolEnvironment(command),
       timeoutMs: this.timeoutMs,
       outputLimitChars: compilerOutputLimitChars,
       isEnvironmentIsolated: false,
