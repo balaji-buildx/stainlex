@@ -74,6 +74,7 @@ const pythonCompileCommand: IToolCommand = {
 /** A stub `python` driver: one script, compiled and run on the Python toolchain. */
 const pythonDriver: IConformanceDriver = {
   target: 'python',
+  sdkDirectoryName: 'sdk',
   runVariants: singleConformanceRunVariants,
   buildVariants: singleConformanceBuildVariants,
   prepareCommands: () => [pythonCompileCommand],
@@ -114,6 +115,7 @@ const goCompileCommand: IToolCommand = {
 /** A stub `go` driver: compiled once on Go, then run as the built binary (ON-11). */
 const builtBinaryDriver: IConformanceDriver = {
   target: 'go',
+  sdkDirectoryName: 'sdk-go',
   runVariants: singleConformanceRunVariants,
   buildVariants: singleConformanceBuildVariants,
   prepareCommands: () => [goCompileCommand],

@@ -18,13 +18,22 @@ export interface IConformanceDriver {
   /** The target name this driver answers to, e.g. `typescript`; the same as its writer's. */
   readonly target: string;
   /**
+   * The folder under the fixture root that the fixture's SDK is written to, such as `sdk`, which the
+   * driver's files reference (M5 task 402 fix round). The runner reads it too, so the fixture's own
+   * workspace file never decides where the SDK goes.
+   */
+  readonly sdkDirectoryName: string;
+  /**
    * The ways each scenario is replayed against one built fixture, such as Python's `sync` and
-   * `async`; `['default']` for a driver with one. Never empty.
+   * `async`; `['default']` for a driver with one. Never empty; each name is unique and kebab-case,
+   * because it ends a result id. Every run variant's command runs on one toolchain: the runner
+   * resolves the executable once, from the first.
    */
   readonly runVariants: readonly string[];
   /**
    * The ways each fixture is built, such as Go's `v1` and `v2`; one `default` variant with no
-   * target options for a driver with one. Never empty.
+   * target options for a driver with one. Never empty; each name is unique and kebab-case, because
+   * it names a folder, `.fixtures/<target>-<name>/`.
    */
   readonly buildVariants: readonly IConformanceBuildVariant[];
   /**
@@ -43,7 +52,7 @@ export interface IConformanceDriver {
    * The driver's files.
    *
    * @param model - the SDK model of the fixture's SDK.
-   * @returns the files, with paths relative to the fixture root, beside `sdk/`.
+   * @returns the files, with paths relative to the fixture root, beside the SDK's folder.
    */
   files(model: ISdkModel): readonly IOutputFile[];
   /**

@@ -45,6 +45,7 @@ export const passingChildOutcome: IChildProcessOutcome = {
 /** A driver for the target `fake` that writes one file and compiles with `fake-compiler`. */
 export const fakeDriver: IConformanceDriver = {
   target: 'fake',
+  sdkDirectoryName: 'sdk',
   runVariants: singleConformanceRunVariants,
   buildVariants: singleConformanceBuildVariants,
   prepareCommands: () => [

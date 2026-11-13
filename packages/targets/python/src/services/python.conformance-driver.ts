@@ -26,6 +26,12 @@ const defaultDriverScriptPath = fileURLToPath(
   new URL('../../conformance/driver.py', import.meta.url),
 );
 
+/**
+ * The folder under the fixture root that the Python SDK is written to
+ * (`IConformanceDriver.sdkDirectoryName`); the driver script imports it from `<root>/sdk/src`.
+ */
+const pythonSdkDirectoryName = 'sdk';
+
 /** Where the driver script goes, relative to the fixture root. */
 const driverScriptPath = 'conformance/driver.py';
 
@@ -48,6 +54,9 @@ const lineBreakPattern = /\r\n?/g;
  */
 export class PythonConformanceDriver implements IConformanceDriver {
   readonly target = pythonTarget;
+
+  /** {@inheritDoc IConformanceDriver.sdkDirectoryName} */
+  readonly sdkDirectoryName = pythonSdkDirectoryName;
 
   /**
    * {@inheritDoc IConformanceDriver.runVariants}

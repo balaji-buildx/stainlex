@@ -76,13 +76,19 @@ const driverTsconfigPath = 'conformance/tsconfig.json';
 const nodeTypesPackage = '@types/node';
 
 /**
+ * The folder under the fixture root that the TypeScript SDK is written to
+ * (`IConformanceDriver.sdkDirectoryName`). The template's `build/sdk/` is where `tsc` emits it.
+ */
+const typescriptSdkDirectoryName = 'sdk';
+
+/**
  * The driver's tsconfig: the SDK's own options, emitting the driver and the SDK together to
  * `build/`. `module` and `moduleResolution` are stated here rather than inherited, because the
  * driver's `__dirname` and its extensionless `await import(<root>/build/sdk/src/index)` need the
  * CommonJS emit whatever the SDK's tsconfig says.
  */
 const driverTsconfig: IDriverTsconfig = {
-  extends: '../sdk/tsconfig.json',
+  extends: `../${typescriptSdkDirectoryName}/tsconfig.json`,
   compilerOptions: {
     noEmit: false,
     outDir: '../build',
@@ -93,7 +99,7 @@ const driverTsconfig: IDriverTsconfig = {
     declarationMap: false,
     sourceMap: false,
   },
-  include: ['./src/**/*.ts', '../sdk/src/**/*.ts'],
+  include: ['./src/**/*.ts', `../${typescriptSdkDirectoryName}/src/**/*.ts`],
 };
 
 /**
@@ -120,6 +126,9 @@ const buildPackageJson: IBuildPackageJson = { type: 'commonjs' };
  */
 export class TypeScriptConformanceDriver implements IConformanceDriver {
   readonly target = typescriptTarget;
+
+  /** {@inheritDoc IConformanceDriver.sdkDirectoryName} */
+  readonly sdkDirectoryName = typescriptSdkDirectoryName;
 
   /** {@inheritDoc IConformanceDriver.runVariants} */
   readonly runVariants = singleConformanceRunVariants;

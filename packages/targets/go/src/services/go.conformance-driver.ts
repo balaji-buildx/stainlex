@@ -31,8 +31,8 @@ import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 const defaultTemplatePath = fileURLToPath(new URL('../../conformance/main.go', import.meta.url));
 
 /**
- * The fixture's Go SDK directory, beside the TypeScript `sdk/`, named by the conformance fixtures'
- * `.stainless/workspace.json` for `targets.go.output_path`. Unconfirmed name.
+ * The folder under the fixture root that the Go SDK is written to, which the driver module replaces
+ * the SDK with (`IConformanceDriver.sdkDirectoryName`). Unconfirmed name.
  */
 export const goSdkDirectoryName = 'sdk-go';
 
@@ -53,7 +53,8 @@ const faultReturn = '\t\t\treturn callOutcome{fault: err.Error()}';
  * @remarks
  * - Go cannot call a method by name, so the dispatch is written for each SDK: one `case` per written
  *   method, by its neutral `<resource>.<method>` name, and one per client option, by its config name.
- * - The driver module requires the SDK and replaces it with `../sdk-go`; `go build -mod=mod` records
+ * - The driver module requires the SDK and replaces it with `../sdk-go` (its `sdkDirectoryName`);
+ *   `go build -mod=mod` records
  *   the requirements it reads, from the module cache or `GOPROXY`.
  * - It runs only the `await` mode; any other mode, input key, argument or option is a fault, never
  *   silently ignored. A status error's `errorClass` is `api`: the Go SDK has one error type
@@ -61,6 +62,9 @@ const faultReturn = '\t\t\treturn callOutcome{fault: err.Error()}';
  */
 export class GoConformanceDriver implements IConformanceDriver {
   readonly target = goTarget;
+
+  /** {@inheritDoc IConformanceDriver.sdkDirectoryName} */
+  readonly sdkDirectoryName = goSdkDirectoryName;
 
   /** {@inheritDoc IConformanceDriver.runVariants} */
   readonly runVariants = singleConformanceRunVariants;
@@ -124,7 +128,7 @@ export class GoConformanceDriver implements IConformanceDriver {
       '',
       `require ${modulePath} v0.0.0`,
       '',
-      `replace ${modulePath} => ../${goSdkDirectoryName}`,
+      `replace ${modulePath} => ../${this.sdkDirectoryName}`,
       '',
     ].join('\n');
   }

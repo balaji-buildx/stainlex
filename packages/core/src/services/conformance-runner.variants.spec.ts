@@ -242,8 +242,9 @@ describe('ConformanceRunnerService, driver port v2 (M5 task 402)', () => {
     expect(recorded.builds).toHaveLength(1);
   });
 
-  it("the overlay keeps the fixture's own target block and its bytes, and redirects the output", async () => {
-    const { parts, recorded } = createParts(fakeDriver, [createLoadedScenario('smoke', 'own')]);
+  it("the overlay keeps the fixture's own target block and its bytes, and writes the SDK to the driver's folder", async () => {
+    const driver: IConformanceDriver = { ...fakeDriver, sdkDirectoryName: 'sdk-fake' };
+    const { parts, recorded } = createParts(driver, [createLoadedScenario('smoke', 'own')]);
     const config =
       'targets:\n  fake: { package_name: conformance-own }\n  other: { package_name: x }\n';
     const fixtureDirectory = join(parts.fixturesDirectory, 'own');
@@ -255,7 +256,7 @@ describe('ConformanceRunnerService, driver port v2 (M5 task 402)', () => {
         openapi_spec: '../openapi.yml',
         stainless_config: '../stainless.yml',
         targets: {
-          fake: { output_path: '../../../.fixtures/own/sdk-fake' },
+          fake: { output_path: '../../../.fixtures/own/sdk' },
           other: { output_path: '../../../.fixtures/own/sdk' },
         },
       }),
@@ -273,5 +274,21 @@ describe('ConformanceRunnerService, driver port v2 (M5 task 402)', () => {
       targets: { fake: { output_path: '../../sdk-fake' } },
     });
     expect(readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8')).toBe(config);
+  });
+
+  it('a fixture whose workspace file has no entry for the target still writes the SDK to the driver folder', async () => {
+    const driver: IConformanceDriver = { ...fakeDriver, sdkDirectoryName: 'sdk-fake' };
+    const { parts, recorded } = createParts(driver, [createLoadedScenario('smoke', 'basic')]);
+
+    await new ConformanceRunnerService(parts).run(unfilteredRequest);
+
+    const stagedSource = recorded.builds[0]?.startDirectory ?? '';
+    const stagedWorkspace: unknown = JSON.parse(
+      readFileSync(join(stagedSource, '.stainless', 'workspace.json'), 'utf8'),
+    );
+    expect(stagedWorkspace).toEqual({
+      stainless_config: '../stainless.yml',
+      targets: { fake: { output_path: '../../sdk-fake' } },
+    });
   });
 });

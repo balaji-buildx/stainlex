@@ -20,6 +20,7 @@ describe('PythonConformanceDriver', () => {
 
     expect(pythonConformanceDriver.target).toBe('python');
     expect(pythonConformanceDriver.prepareCommands()).toEqual([]);
+    expect(pythonConformanceDriver.sdkDirectoryName).toBe('sdk');
     expect(pythonConformanceDriver.runVariants).toEqual(['default']);
     expect(pythonConformanceDriver.buildVariants).toEqual([{ name: 'default', targetOptions: {} }]);
     expect(pythonConformanceDriver.runCommand(fixtureRoot)).toEqual({

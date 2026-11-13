@@ -1,5 +1,5 @@
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 
 import {
   isJsonObject,
@@ -36,9 +36,6 @@ const recreatedDirectoryNames: readonly string[] = ['conformance', 'build', runs
 /** The folder under a built fixture root that the fixture's source is staged in, overlaid. */
 const stagedSourceDirectoryName = 'source';
 
-/** The SDK's folder under a built fixture root when the fixture's workspace file names none. */
-const defaultSdkDirectoryName = 'sdk';
-
 /** The package name a fixture with none for the target is built with (design §3.0.4 item 1). */
 const overlayPackageName = 'acme';
 
@@ -50,12 +47,12 @@ const overlayPackageName = 'acme';
  * @remarks
  * - **The overlay** (design §3.0.4 item 1). The fixture is copied to `<fixture root>/source/`, and
  *   the copy's config gains `targets.<target>.package_name: acme` when it names none, and the build
- *   variant's target options at `targets.<target>.options.<key>`, each edited in place so the rest of
- *   the file is untouched. A config the overlay does not change keeps its bytes, so its SDK, down to
- *   the `.stats.yml` config hash, is the one a build of the fixture itself writes.
- * - The copy's workspace file names only the target, written to `<fixture root>/<sdk>`: `<sdk>` is
- *   the last segment of the fixture's own output path for the target (`sdk`, or Go's `sdk-go`), else
- *   `sdk`. The fixture under `fixtures/` is never written.
+ *   variant's target options at `targets.<target>.options.<key>`. A config the overlay changes is
+ *   re-printed by the YAML editor; one it does not change keeps its bytes, so its SDK, down to the
+ *   `.stats.yml` config hash, is the one a build of the fixture itself writes.
+ * - The copy's workspace file names only the target, written to `<fixture root>/<sdk>`, where `<sdk>`
+ *   is the driver's `sdkDirectoryName` (`sdk`, or Go's `sdk-go`). The fixture's own `output_path`s
+ *   are never read, and the fixture under `fixtures/` is never written.
  * - A build the target's writer refuses is reported, not thrown, when a scenario expects it
  *   (`notWritten`, M5 task 401).
  */
@@ -121,7 +118,7 @@ export class ConformanceFixtureService {
     const stagedSource = join(fixtureRoot, stagedSourceDirectoryName);
     await rm(stagedSource, { recursive: true, force: true });
     await cp(join(directories.fixturesDirectory, fixture), stagedSource, { recursive: true });
-    await this.redirectOutput(stagedSource, fixtureRoot, driver.target);
+    await this.redirectOutput(stagedSource, fixtureRoot, driver);
     const configPath = join(stagedSource, fixtureConfigName);
     const config = await readFile(configPath, 'utf8');
     const overlaidConfig = this.overlayConfig(config, driver.target, preparation.buildVariant);
@@ -132,28 +129,23 @@ export class ConformanceFixtureService {
   }
 
   /**
-   * Rewrites the staged workspace file so it names only the target, written to its SDK folder under
-   * the fixture root.
+   * Rewrites the staged workspace file so it names only the driver's target, written to the driver's
+   * SDK folder under the fixture root.
    */
   private async redirectOutput(
     stagedSource: string,
     fixtureRoot: string,
-    target: string,
+    driver: IConformanceDriver,
   ): Promise<void> {
     const workspacePath = join(stagedSource, stainlessWorkspaceFileName);
     const workspace: unknown = JSON.parse(await readFile(workspacePath, 'utf8'));
     const workspaceDocument = isJsonValue(workspace) && isJsonObject(workspace) ? workspace : {};
-    const { targets } = workspaceDocument;
-    const targetEntry = isJsonObject(targets) ? targets[target] : undefined;
-    const outputPath = isJsonObject(targetEntry) ? targetEntry.output_path : undefined;
-    const sdkDirectory =
-      typeof outputPath === 'string' ? basename(outputPath) : defaultSdkDirectoryName;
     const stagedOutputPath = toPosixPath(
-      relative(dirname(workspacePath), join(fixtureRoot, sdkDirectory)),
+      relative(dirname(workspacePath), join(fixtureRoot, driver.sdkDirectoryName)),
     );
     const stagedWorkspace = {
       ...workspaceDocument,
-      targets: { [target]: { output_path: stagedOutputPath } },
+      targets: { [driver.target]: { output_path: stagedOutputPath } },
     };
     await writeFile(workspacePath, `${JSON.stringify(stagedWorkspace, null, 2)}\n`, 'utf8');
   }

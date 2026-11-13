@@ -336,6 +336,7 @@ describe('TypeScriptConformanceDriver', () => {
 
     const resolveInstalledPath = (specifier: string): string => join('installed', specifier);
 
+    expect(typeScriptConformanceDriver.sdkDirectoryName).toBe('sdk');
     expect(typeScriptConformanceDriver.runVariants).toEqual(['default']);
     expect(typeScriptConformanceDriver.buildVariants).toEqual([
       { name: 'default', targetOptions: {} },
