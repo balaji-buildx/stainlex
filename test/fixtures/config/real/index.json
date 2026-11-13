@@ -1,0 +1,130 @@
+{
+  "configs": [
+    {
+      "name": "GitbookIO-lightswitch",
+      "url": "https://github.com/GitbookIO/lightswitch/blob/cec805c75cc999f2f1e55c2938a1bea32053f575/lightswitch.stainless.yaml",
+      "commit": "cec805c75cc999f2f1e55c2938a1bea32053f575",
+      "licence": "Apache-2.0"
+    },
+    {
+      "name": "Hexlet-amocrm-api",
+      "url": "https://github.com/Hexlet/amocrm-api/blob/794626d8834e4f5c14dda455f6536897fb48ac6a/.stainless/stainless.yml",
+      "commit": "794626d8834e4f5c14dda455f6536897fb48ac6a",
+      "licence": "MIT"
+    },
+    {
+      "name": "Hexlet-docker-api",
+      "url": "https://github.com/Hexlet/docker-api/blob/1ff91277be21a85d3b81fa7b0776d518bf4bea2c/.stainless/stainless.yml",
+      "commit": "1ff91277be21a85d3b81fa7b0776d518bf4bea2c",
+      "licence": "MIT"
+    },
+    {
+      "name": "Hexlet-yoomoney-api",
+      "url": "https://github.com/Hexlet/yoomoney-api/blob/23bfe21c18a7e8b7c69e53f9d5fda9a28a044291/.stainless/stainless.yml",
+      "commit": "23bfe21c18a7e8b7c69e53f9d5fda9a28a044291",
+      "licence": "MIT"
+    },
+    {
+      "name": "OneBusAway-sdk-config",
+      "url": "https://github.com/OneBusAway/sdk-config/blob/6894347048548b3cf1393a10527858ac8151f930/stainless/openapi.stainless.yml",
+      "commit": "6894347048548b3cf1393a10527858ac8151f930",
+      "licence": "Apache-2.0"
+    },
+    {
+      "name": "elviskahoro-sdk-python-apollo",
+      "url": "https://github.com/elviskahoro/sdk-python-apollo/blob/f18ea663c4977153fc54fb635f27955bd29e490f/.stainless/stainless.yml",
+      "commit": "f18ea663c4977153fc54fb635f27955bd29e490f",
+      "licence": "Apache-2.0"
+    },
+    {
+      "name": "inboundemail-inbound",
+      "url": "https://github.com/inboundemail/inbound/blob/40fddb7eaa7b5f31028acf3056f4ec76d9c5ff78/stainless.yml",
+      "commit": "40fddb7eaa7b5f31028acf3056f4ec76d9c5ff78",
+      "licence": "MIT"
+    },
+    {
+      "name": "isaacus-dev-openapi",
+      "url": "https://github.com/isaacus-dev/openapi/blob/bc3cdb9c51755fcb94425209f1ead4669bfccba6/config/stainless.yaml",
+      "commit": "bc3cdb9c51755fcb94425209f1ead4669bfccba6",
+      "licence": "Apache-2.0"
+    },
+    {
+      "name": "kernel-hypeman",
+      "url": "https://github.com/kernel/hypeman/blob/8e3604ed32ae8003738336e834f0db4bf49c4de2/stainless.yaml",
+      "commit": "8e3604ed32ae8003738336e834f0db4bf49c4de2",
+      "licence": "MIT"
+    },
+    {
+      "name": "kernel-hypeman-9f6b1712",
+      "url": "https://github.com/kernel/hypeman/blob/9f6b1712e3f3ab7a55a9975bbb7ecc6069c24990/stainless.yaml",
+      "commit": "9f6b1712e3f3ab7a55a9975bbb7ecc6069c24990",
+      "licence": "MIT"
+    },
+    {
+      "name": "kernel-hypeman-ebac6953",
+      "url": "https://github.com/kernel/hypeman/blob/ebac695358a148ecf83102e35a4311b9a358f33e/stainless.yaml",
+      "commit": "ebac695358a148ecf83102e35a4311b9a358f33e",
+      "licence": "MIT"
+    },
+    {
+      "name": "knocklabs-docs",
+      "url": "https://github.com/knocklabs/docs/blob/a8ce496d169a481c4f82860366e80fd7f387ab88/data/specs/api/stainless.yml",
+      "commit": "a8ce496d169a481c4f82860366e80fd7f387ab88",
+      "licence": "MIT"
+    },
+    {
+      "name": "knocklabs-docs-7f0146cf",
+      "url": "https://github.com/knocklabs/docs/blob/7f0146cfe361a3326bf7f6503cc3d12b0ebc8529/data/specs/api/stainless.yml",
+      "commit": "7f0146cfe361a3326bf7f6503cc3d12b0ebc8529",
+      "licence": "MIT"
+    },
+    {
+      "name": "lightsparkdev-grid-api",
+      "url": "https://github.com/lightsparkdev/grid-api/blob/4342d8b13fb56853b20463cf445eeec51080eb71/.stainless/stainless.yml",
+      "commit": "4342d8b13fb56853b20463cf445eeec51080eb71",
+      "licence": "Apache-2.0"
+    },
+    {
+      "name": "lightsparkdev-grid-api-30fbd622",
+      "url": "https://github.com/lightsparkdev/grid-api/blob/30fbd62214cba0ac4faac93ba3a04920526f1497/.stainless/stainless.yml",
+      "commit": "30fbd62214cba0ac4faac93ba3a04920526f1497",
+      "licence": "Apache-2.0"
+    },
+    {
+      "name": "open-mrp-api",
+      "url": "https://github.com/open-mrp/api/blob/9412e3514cb52c9a24efcccd454143dffd689e17/stainless/public/stainless.yml",
+      "commit": "9412e3514cb52c9a24efcccd454143dffd689e17",
+      "licence": "Apache-2.0"
+    },
+    {
+      "name": "scaleapi-scale-agentex",
+      "url": "https://github.com/scaleapi/scale-agentex/blob/e86b68beec4edf050594a3ad8fa01a451244dc7f/stainless/stainless.yml",
+      "commit": "e86b68beec4edf050594a3ad8fa01a451244dc7f",
+      "licence": "Apache-2.0"
+    },
+    {
+      "name": "stainless-docs-platform-pet-store",
+      "url": "https://github.com/stainless/docs-platform/blob/5ae2b1f9b416db2ebb18d3ad3308c95580ec51f4/apps/dev-stl-docs/sample-configs/pet-store/stainless.yml",
+      "commit": "5ae2b1f9b416db2ebb18d3ad3308c95580ec51f4",
+      "licence": "MIT"
+    },
+    {
+      "name": "stainless-docs-platform-stainless-v0",
+      "url": "https://github.com/stainless/docs-platform/blob/5ae2b1f9b416db2ebb18d3ad3308c95580ec51f4/apps/dev-stl-docs/sample-configs/stainless-v0/stainless.yml",
+      "commit": "5ae2b1f9b416db2ebb18d3ad3308c95580ec51f4",
+      "licence": "MIT"
+    },
+    {
+      "name": "stainlu-stainful",
+      "url": "https://github.com/stainlu/stainful/blob/6f4f22598a6039677ea78bfd83a8b6d211e906f7/tests/fixtures/custom_casings/stainless.yml",
+      "commit": "6f4f22598a6039677ea78bfd83a8b6d211e906f7",
+      "licence": "MIT"
+    },
+    {
+      "name": "tambo-ai-tambo",
+      "url": "https://github.com/tambo-ai/tambo/blob/6e2c1bff3b68a00c094b6d876788cc8f33f7bb02/stainless/openapi.stainless.yml",
+      "commit": "6e2c1bff3b68a00c094b6d876788cc8f33f7bb02",
+      "licence": "MIT"
+    }
+  ]
+}
