@@ -245,6 +245,7 @@ opts...)`; the v1 `client.go`. Test: `client/f10-acceptance-1-a` on v1. Commit: 
 client`.
 
 ### Task 456: streaming (M)
+*Dated 2026-11-13 (controller, after the Task 402 review): also depends on 461. The loader refuses a `buildVariant` no driver builds, so the `buildVariant: v1` entries must not land before the Go driver declares v1 and v2.*
 *Depends on:* 450, 455, 440.
 `packages/ssestream` on v2 (and v1 if 440 admits it), `packages/jsonl` (clause (c): called from
 `A betamessagebatch.go:176@80df704`; body written fresh to F14), the `on_event` rules rendered into the
