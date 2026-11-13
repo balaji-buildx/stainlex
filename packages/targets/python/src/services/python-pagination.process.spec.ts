@@ -118,7 +118,7 @@ describe('the generated pagination.py, tested offline with pytest (M5 task 412)'
     writeFiles(
       sdkDirectory,
       readdirSync(paginationTestsDirectory)
-        .filter((name) => name.endsWith('.py'))
+        .filter((name) => name === 'test_pagination.py')
         .map((name) => ({
           path: `tests/${name}`,
           content: readFileSync(join(paginationTestsDirectory, name), 'utf8').replace(

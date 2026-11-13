@@ -1,4 +1,4 @@
-import type { IModelDefinition } from '@stainlex/sdk-model';
+import type { ArrayFormat, IModelDefinition } from '@stainlex/sdk-model';
 
 /**
  * What writing one method of a resource class reads besides the method.
@@ -6,6 +6,8 @@ import type { IModelDefinition } from '@stainlex/sdk-model';
 export interface IResourceMethodContext {
   /** Every declared model the Python writer writes, by name, so a type finds its module. */
   modelsByName: ReadonlyMap<string, IModelDefinition>;
+  /** How the SDK writes an array into a multipart body (`multipart_settings.array_format`). */
+  arrayFormat: ArrayFormat;
   /** Whether the method is the async twin's (`async def`, `await`, the async transform). */
   isAsync: boolean;
 }

@@ -32,6 +32,7 @@ import { ResourceMethodPartsService } from './resource-method-parts.service.js';
 import { ResourceMethodService } from './resource-method.service.js';
 import { ResourceStreamPartsService } from './resource-stream-parts.service.js';
 import { ResourceWrapperService } from './resource-wrapper.service.js';
+import { UploadBodyService } from './upload-body.service.js';
 import { RuffFormatter } from './ruff.formatter.js';
 import { TypesIndexService } from './types-index.service.js';
 import { TypesModuleService } from './types-module.service.js';
@@ -99,6 +100,7 @@ export function createTestTypesServices(): ITestTypesServices {
  * @returns the service.
  */
 export function createTestResourceFileService(): ResourceFileService {
+  const uploadBodyService = new UploadBodyService();
   const pythonNamingService = new PythonNamingService(new ModelNamingService());
   const pythonLayoutService = new PythonLayoutService(pythonNamingService);
   const pythonAnnotationService = new PythonAnnotationService(
@@ -113,7 +115,9 @@ export function createTestResourceFileService(): ResourceFileService {
         pythonAnnotationService,
         pythonLayoutService,
         new ResourceStreamPartsService(pythonAnnotationService, pythonNamingService),
+        uploadBodyService,
       ),
+      uploadBodyService,
     ),
     resourceWrapperService: new ResourceWrapperService(),
     typesModuleService: new TypesModuleService(),

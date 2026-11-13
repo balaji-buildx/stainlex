@@ -25,6 +25,7 @@ import { ResourceMethodPartsService } from './services/resource-method-parts.ser
 import { ResourceMethodService } from './services/resource-method.service.js';
 import { ResourceStreamPartsService } from './services/resource-stream-parts.service.js';
 import { ResourceWrapperService } from './services/resource-wrapper.service.js';
+import { UploadBodyService } from './services/upload-body.service.js';
 import { RuffFormatter } from './services/ruff.formatter.js';
 import { RuntimeFilesService } from './services/runtime-files.service.js';
 import { RuntimeTemplateService } from './services/runtime-template.service.js';
@@ -108,12 +109,15 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
  */
 function createResourceMethodService(parts: ITypesFileParts): ResourceMethodService {
   const { pythonAnnotationService, pythonLayoutService, pythonNamingService } = parts;
+  const uploadBodyService = new UploadBodyService();
   return new ResourceMethodService(
     new ResourceMethodPartsService(
       pythonAnnotationService,
       pythonLayoutService,
       new ResourceStreamPartsService(pythonAnnotationService, pythonNamingService),
+      uploadBodyService,
     ),
+    uploadBodyService,
   );
 }
 

@@ -51,6 +51,8 @@ const dateTimeParamText = 'Annotated[Union[str, datetime], PropertyInfo(format="
  *   `A types/completion_create_params.py:100@40155da` with
  *   `A types/anthropic_beta_param.py:10@40155da`);
  * - a map is `Dict[str, T]`;
+ * - a file is `FileTypes`, a list of files `SequenceNotStr[FileTypes]`, in a param and an argument
+ *   (`A types/beta/file_upload_params.py:11@40155da`, `A types/beta/skill_create_params.py:23@40155da`);
  * - a union is `Union[...]`, wrapped as `Annotated[Union[...], PropertyInfo(discriminator="…")]` in a
  *   model when it has a discriminator (`A types/content_block.py:23-37@40155da`), and plain in a param
  *   (`A types/tool_choice_param.py@40155da`);
@@ -64,7 +66,7 @@ const dateTimeParamText = 'Annotated[Union[str, datetime], PropertyInfo(format="
  *
  * Every other shape throws `UnwritableSdkModelException`, which the scope check turns into
  * `Unsupported/NotYetWritten` before the writer runs: an auto-filled `x-stainless-const`, the `date`
- * format, a file, an inline object with no nested name, an object with no properties, a list of any
+ * format, a file in a model, an inline object with no nested name, an object with no properties, a list of any
  * other item in a param, and an alias combined with a date-time param (all UNCONFIRMED).
  */
 export class PythonAnnotationService {
@@ -164,7 +166,14 @@ export class PythonAnnotationService {
       return { text: 'object', imports: [] };
     }
     const text = pythonTypeByPrimitive.get(type.primitive);
-    return text === undefined ? this.refuse(scope, 'a file') : { text, imports: [] };
+    return text === undefined ? this.toFileAnnotation(scope) : { text, imports: [] };
+  }
+
+  /** A file: `FileTypes` in a param and an argument; in a model, none (a file in a model is refused). */
+  private toFileAnnotation(scope: IPythonTypeScope): IPythonAnnotation {
+    return scope.side === PythonTypeSide.model
+      ? this.refuse(scope, 'a file in a model')
+      : { text: 'FileTypes', imports: [pythonImports.fileTypes] };
   }
 
   /**
@@ -202,7 +211,9 @@ export class PythonAnnotationService {
       return this.wrap('List', pythonImports.list, [item]);
     }
     const { items } = type;
-    if (item.text === 'str') {
+    const isFileItem =
+      items.kind === TypeReferenceKind.primitive && items.primitive === PrimitiveKind.file;
+    if (item.text === 'str' || isFileItem) {
       return this.wrap('SequenceNotStr', pythonImports.sequenceNotStr, [item]);
     }
     if (items.isNullable) {

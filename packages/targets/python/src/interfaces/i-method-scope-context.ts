@@ -1,4 +1,4 @@
-import type { IModelDefinition } from '@stainlex/sdk-model';
+import type { ArrayFormat, IModelDefinition } from '@stainlex/sdk-model';
 
 /**
  * What a method's scope check reads besides the method. Unconfirmed name.
@@ -8,4 +8,6 @@ export interface IMethodScopeContext {
   schemeNames: readonly string[];
   /** The models the writer writes, by name, which a method's response must be one of. */
   modelsByName: ReadonlyMap<string, IModelDefinition>;
+  /** The SDK's multipart array format, which a method's upload is written with. */
+  arrayFormat: ArrayFormat;
 }

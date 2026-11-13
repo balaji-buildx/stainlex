@@ -1,7 +1,10 @@
 import { pythonImports } from '../constants/python-imports.constant.js';
+import { wrapperKinds } from '../constants/wrapper-kinds.constant.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonImport } from '../interfaces/i-python-import.js';
 import type { IResourceClassNames } from '../interfaces/i-resource-class-names.js';
+import type { IResourceWrapperMethod } from '../interfaces/i-resource-wrapper-method.js';
+import type { IWrapperKind } from '../interfaces/i-wrapper-kind.js';
 
 /**
  * Writes a resource's `with_raw_response` and `with_streaming_response` wrappers: the two cached
@@ -54,37 +57,56 @@ export class ResourceWrapperService {
    *
    * @param resourceName - the resource's Python name, which the wrapped resource is kept under.
    * @param classNames - the resource's six class names.
-   * @param methodNames - the Python names of the methods, in class order.
+   * @param methods - the methods, in class order, each with whether it returns a binary response.
    * @returns one block per class.
    */
   renderWrapperClasses(
     resourceName: string,
     classNames: IResourceClassNames,
-    methodNames: readonly string[],
+    methods: readonly IResourceWrapperMethod[],
   ): IPythonCodeBlock[] {
-    const wrappers: ReadonlyArray<[string, string, IPythonImport]> = [
-      [classNames.rawResponse, classNames.sync, pythonImports.toRawResponseWrapper],
-      [classNames.asyncRawResponse, classNames.async, pythonImports.asyncToRawResponseWrapper],
-      [classNames.streamingResponse, classNames.sync, pythonImports.toStreamedResponseWrapper],
-      [
-        classNames.asyncStreamingResponse,
-        classNames.async,
-        pythonImports.asyncToStreamedResponseWrapper,
-      ],
+    return wrapperKinds.map((kind) => {
+      const wrapperName = classNames[kind.classKey];
+      const resourceClassName = classNames[kind.resourceKey];
+      const imports = methods.flatMap(({ isBinaryResponse }) =>
+        this.pickImports(kind, isBinaryResponse),
+      );
+      return {
+        lines: [
+          `class ${wrapperName}:`,
+          `    def __init__(self, ${resourceName}: ${resourceClassName}) -> None:`,
+          `        self._${resourceName} = ${resourceName}`,
+          ...methods.flatMap(({ name, isBinaryResponse }) => [
+            '',
+            ...this.renderAssignment(resourceName, name, kind, isBinaryResponse),
+          ]),
+        ],
+        imports: [...new Set(imports)],
+      };
+    });
+  }
+
+  /** The imports a method's assignment needs: the plain wrapper, or the custom one and its class. */
+  private pickImports(kind: IWrapperKind, isBinaryResponse: boolean): IPythonImport[] {
+    return isBinaryResponse ? [kind.customWrapper, kind.binaryClass] : [kind.wrapper];
+  }
+
+  /**
+   * One method's assignment: the wrapper around the method, a binary response's custom wrapper also
+   * naming its concrete response class (`A resources/beta/files.py:646-650,692-696@40155da`).
+   */
+  private renderAssignment(
+    resourceName: string,
+    methodName: string,
+    kind: IWrapperKind,
+    isBinaryResponse: boolean,
+  ): string[] {
+    const wrapper = isBinaryResponse ? kind.customWrapper : kind.wrapper;
+    return [
+      `        self.${methodName} = ${wrapper.name}(`,
+      `            ${resourceName}.${methodName},`,
+      ...(isBinaryResponse ? [`            ${kind.binaryClass.name},`] : []),
+      '        )',
     ];
-    return wrappers.map(([wrapperName, resourceClassName, wrapperFunction]) => ({
-      lines: [
-        `class ${wrapperName}:`,
-        `    def __init__(self, ${resourceName}: ${resourceClassName}) -> None:`,
-        `        self._${resourceName} = ${resourceName}`,
-        ...methodNames.flatMap((methodName) => [
-          '',
-          `        self.${methodName} = ${wrapperFunction.name}(`,
-          `            ${resourceName}.${methodName},`,
-          '        )',
-        ]),
-      ],
-      imports: methodNames.length === 0 ? [] : [wrapperFunction],
-    }));
   }
 }

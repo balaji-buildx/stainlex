@@ -181,6 +181,7 @@ export class PythonSkeletonScopeService {
     const context: IMethodScopeContext = {
       schemeNames: model.client.securitySchemes.map(({ name }) => name).sort(),
       modelsByName: this.parts.modelFileService.mapModelsByName(model),
+      arrayFormat: model.multipartSettings.arrayFormat,
     };
     return this.parts.pythonLayoutService
       .listWrittenResources(model)
@@ -248,9 +249,13 @@ export class PythonSkeletonScopeService {
     method: IMethodModel,
     context: IMethodScopeContext,
   ): string | null {
-    const { modelsByName } = context;
+    const { modelsByName, arrayFormat } = context;
     try {
-      this.parts.resourceMethodService.renderMethod(method, { modelsByName, isAsync: false });
+      this.parts.resourceMethodService.renderMethod(method, {
+        modelsByName,
+        arrayFormat,
+        isAsync: false,
+      });
       if (method.paramsTypeName !== null) {
         this.parts.paramsFileService.buildParamsModule(method, modelsByName);
       }

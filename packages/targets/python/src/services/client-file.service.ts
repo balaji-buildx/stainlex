@@ -1,4 +1,9 @@
-import type { IClientModel, IClientOptionModel, ISdkModel } from '@stainlex/sdk-model';
+import {
+  ArrayFormat,
+  type IClientModel,
+  type IClientOptionModel,
+  type ISdkModel,
+} from '@stainlex/sdk-model';
 import type { IOutputFile, IWrittenResource } from '@stainlex/writer-kit';
 
 import { asyncClientFlavour, syncClientFlavour } from '../constants/client-flavours.constant.js';
@@ -101,7 +106,7 @@ export class ClientFileService {
       'import httpx',
       '',
       'from ._qs import Querystring',
-      'from ._types import Omit, Timeout, NotGiven, Transport, ProxiesTypes, RequestOptions, not_given',
+      `from ._types import ${model.multipartSettings.arrayFormat === ArrayFormat.brackets ? '' : 'ArrayFormat, '}Omit, Timeout, NotGiven, Transport, ProxiesTypes, RequestOptions, not_given`,
       'from ._utils import is_given, get_async_library',
       'from ._compat import cached_property',
       'from ._version import __version__',
@@ -156,6 +161,7 @@ export class ClientFileService {
       ...resources.flatMap((resource) => this.renderResourceProperty(model, resource, flavour)),
       ...this.parts.clientWrapperService.renderWithProperties(model, flavour),
       ...this.renderQs(model),
+      ...this.renderMultipartArrayFormat(model),
       ...this.renderAuthHeaders(client.options),
       ...this.renderDefaultHeaders(flavour),
       ...clientCopyService.renderCopy(client, flavour),
@@ -193,6 +199,24 @@ export class ClientFileService {
       '    @override',
       '    def qs(self) -> Querystring:',
       `        return Querystring(array_format=${arrayFormat}, nested_format=${nestedFormat})`,
+      '',
+    ];
+  }
+
+  /**
+   * The array format of a multipart body's fields, written only when the SDK's `multipart_settings`
+   * is not the base client's `brackets` (`OA _base_client.py:633@03b3ec4`). Unconfirmed: no pinned SDK
+   * sets it.
+   */
+  private renderMultipartArrayFormat({ multipartSettings }: ISdkModel): string[] {
+    if (multipartSettings.arrayFormat === ArrayFormat.brackets) {
+      return [];
+    }
+    return [
+      '    @property',
+      '    @override',
+      '    def multipart_array_format(self) -> ArrayFormat:',
+      `        return ${JSON.stringify(multipartSettings.arrayFormat)}`,
       '',
     ];
   }

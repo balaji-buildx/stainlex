@@ -9,6 +9,7 @@ import type { IResourceMethodContext } from '../interfaces/i-resource-method-con
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
 import type { IResourceStreamParts } from '../interfaces/i-resource-stream-parts.js';
 import type { ResourceMethodPartsService } from './resource-method-parts.service.js';
+import type { UploadBodyService } from './upload-body.service.js';
 
 /**
  * The fixed keyword tail of every method (`O resources/agency.py:49-52@b90fe1f`), after a comment of
@@ -65,8 +66,12 @@ const requestOptionArguments =
 export class ResourceMethodService {
   /**
    * @param resourceMethodPartsService - reads and checks the method.
+   * @param uploadBodyService - writes the body that is not JSON and the binary or text response.
    */
-  constructor(private readonly resourceMethodPartsService: ResourceMethodPartsService) {}
+  constructor(
+    private readonly resourceMethodPartsService: ResourceMethodPartsService,
+    private readonly uploadBodyService: UploadBodyService,
+  ) {}
 
   /**
    * Writes one method.
@@ -96,9 +101,14 @@ export class ResourceMethodService {
           parts.response.text,
         ),
         ...this.renderGuards(parts),
+        ...this.uploadBodyService.renderPrelude(parts),
         `        return ${call}`,
       ],
-      imports: [...this.listCommonImports(parts), ...transform.imports],
+      imports: [
+        ...this.listCommonImports(parts),
+        ...transform.imports,
+        ...this.uploadBodyService.listImports(parts),
+      ],
     };
   }
 
@@ -169,6 +179,7 @@ export class ResourceMethodService {
       ...parts.response.imports,
       ...parts.path.imports,
       ...parts.keywordArguments.flatMap(({ annotation }) => annotation.imports),
+      ...(parts.upload?.positionalArgument?.annotation.imports ?? []),
       ...(hasOptional ? [pythonImports.omitType, pythonImports.omit] : []),
       pythonImports.makeRequestOptions,
     ];
@@ -189,11 +200,17 @@ export class ResourceMethodService {
       `    ${parts.isAsync ? 'async ' : ''}def ${parts.name}(`,
       '        self,',
       ...parts.pathArgumentNames.map((name) => `        ${name}: str,`),
+      ...this.renderBodyArgument(parts.upload?.positionalArgument ?? null),
       '        *,',
       ...keywordLines,
       ...tailLines,
       `    ) -> ${returnText}:`,
     ];
+  }
+
+  /** A raw body's positional argument, after the path arguments. */
+  private renderBodyArgument(argument: IPythonArgument | null): string[] {
+    return argument === null ? [] : [`        ${argument.name}: ${argument.annotation.text},`];
   }
 
   /** The keyword arguments: `name: T` when required, `name: T | Omit = omit` when not. */
@@ -257,13 +274,14 @@ export class ResourceMethodService {
     const entries = keywordArguments
       .map(({ name }) => `${JSON.stringify(name)}: ${name}`)
       .join(', ');
+    const transformed = parts.upload === null ? `{${entries}}` : 'body';
     const paramsType =
       stream === null
         ? `${paramsModuleName}.${paramsTypeName}`
         : `${paramsModuleName}.${stream.streamingParamsTypeName} if ${stream.discriminator} else ${paramsModuleName}.${stream.nonStreamingParamsTypeName}`;
     const transformName = isAsync ? 'await async_maybe_transform' : 'maybe_transform';
     return {
-      text: `${transformName}({${entries}}, ${paramsType})`,
+      text: `${transformName}(${transformed}, ${paramsType})`,
       imports: [
         isAsync ? pythonImports.asyncMaybeTransform : pythonImports.maybeTransform,
         { module: 'types', name: paramsModuleName, isPackageModule: true },
@@ -284,6 +302,7 @@ export class ResourceMethodService {
     const callArguments = [
       parts.path.text,
       ...(isBody ? [`body=${transform.text}`] : []),
+      ...this.uploadBodyService.listCallArguments(parts),
       `options=${options}`,
       `cast_to=${parts.response.text}`,
       ...streamArguments,

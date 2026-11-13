@@ -3,7 +3,6 @@ import {
   type IMethodModel,
   type IParameterModel,
   ParameterLocation,
-  RequestEncoding,
   ResponseKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -16,12 +15,14 @@ import { findScalarAnnotation } from '../constants/written-primitives.constant.j
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonArgument } from '../interfaces/i-python-argument.js';
+import type { IMethodBodySource } from '../interfaces/i-method-body-source.js';
 import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
 import type { IResourceMethodContext } from '../interfaces/i-resource-method-context.js';
 import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
 import type { PythonAnnotationService } from './python-annotation.service.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 import type { ResourceStreamPartsService } from './resource-stream-parts.service.js';
+import type { UploadBodyService } from './upload-body.service.js';
 
 /**
  * The resource base's verb for each HTTP method it binds (`A _resource.py:17-21@40155da`).
@@ -56,8 +57,8 @@ const nameSeparatorPattern = /[.-]/;
  * - the response is a declared model, passed as `cast_to` (`O resources/agency.py:73@b90fe1f`).
  *
  * Refused (`Unsupported/NotYetWritten`, UNCONFIRMED unless an owner is named): a response that is not
- * a declared JSON model; an HTTP verb the resource base does not bind; a body that is not JSON (task
- * 413); a parameter the client sends, a header or cookie parameter, a positional parameter that is
+ * a declared JSON model, a binary response or a text response; an HTTP verb the resource base does
+ * not bind; a body `UploadBodyService` refuses; a parameter the client sends, a header or cookie parameter, a positional parameter that is
  * not a string path parameter, a path parameter that is not positional; a name Python does not take
  * as it is, or a wire name with a dot or a hyphen; query and body parameters together; and the streams
  * `ResourceStreamPartsService` refuses.
@@ -67,11 +68,13 @@ export class ResourceMethodPartsService {
    * @param pythonAnnotationService - types each argument and the response.
    * @param pythonLayoutService - names the params module and the response model's module.
    * @param resourceStreamPartsService - reads the stream a param switches on.
+   * @param uploadBodyService - reads a body that is not JSON, and a binary or text response.
    */
   constructor(
     private readonly pythonAnnotationService: PythonAnnotationService,
     private readonly pythonLayoutService: PythonLayoutService,
     private readonly resourceStreamPartsService: ResourceStreamPartsService,
+    private readonly uploadBodyService: UploadBodyService,
   ) {}
 
   /**
@@ -97,9 +100,7 @@ export class ResourceMethodPartsService {
       ({ excludedTargets }) => !excludedTargets.includes(pythonTarget),
     );
     parameters.forEach((parameter) => this.assertWritableParameter(parameter, scope));
-    const pathArgumentNames = parameters
-      .filter(({ isPositional }) => isPositional)
-      .map(({ name }) => name);
+    const pathArgumentNames = this.listPathParameters(parameters).map(({ name }) => name);
     const keywordArguments = this.listKeywordArguments(parameters, scope);
     if (keywordArguments.length > 0 && paramsModulePath === null) {
       this.refuse(scope, 'keyword arguments with no params type');
@@ -109,6 +110,7 @@ export class ResourceMethodPartsService {
       keywordArguments,
       scope,
     });
+    const bodyParts = this.readBodyParts(method, { parameters, keywordArguments, context, scope });
     return {
       name: method.name,
       isAsync: context.isAsync,
@@ -116,11 +118,35 @@ export class ResourceMethodPartsService {
       pathArgumentNames,
       path: this.toPath(method, parameters, scope),
       keywordArguments,
-      paramsLocation: this.findParamsLocation(method, parameters, scope),
+      paramsLocation: this.findParamsLocation(parameters, scope),
       paramsModuleName: paramsModulePath?.at(-1) ?? null,
       paramsTypeName: method.paramsTypeName,
-      response: this.toResponse(method, scope),
+      ...bodyParts,
       stream,
+    };
+  }
+
+  /**
+   * Reads what the call sends and receives besides JSON: its upload, its binary or text response,
+   * and so what it is cast to.
+   */
+  private readBodyParts(
+    method: IMethodModel,
+    source: IMethodBodySource,
+  ): Pick<IResourceMethodParts, 'upload' | 'bodyResponse' | 'response'> {
+    const { parameters, keywordArguments, context, scope } = source;
+    const upload = this.uploadBodyService.readBody({
+      method,
+      parameters,
+      keywordArguments,
+      arrayFormat: context.arrayFormat,
+      scope,
+    });
+    const bodyResponse = this.uploadBodyService.readResponse(method, context.isAsync, scope);
+    return {
+      upload,
+      bodyResponse,
+      response: bodyResponse?.response ?? this.toResponse(method, scope),
     };
   }
 
@@ -132,11 +158,12 @@ export class ResourceMethodPartsService {
   private assertWritableParameter(parameter: IParameterModel, scope: IPythonTypeScope): void {
     const { location, isPositional } = parameter;
     const isPath = location === ParameterLocation.path;
+    const isRawBody = isPositional && location === ParameterLocation.body;
     const refusals: ReadonlyArray<[boolean, string]> = [
       [parameter.isClientManaged, 'sent by the client'],
       [!isPath && !this.isKeywordLocation(location), `a ${location} parameter`],
       [
-        isPositional && (!isPath || findScalarAnnotation(parameter.type) !== 'str'),
+        isPositional && !isRawBody && (!isPath || findScalarAnnotation(parameter.type) !== 'str'),
         'positional, and no string path parameter',
       ],
       [isPath && !isPositional, 'a path parameter that is not positional'],
@@ -152,6 +179,13 @@ export class ResourceMethodPartsService {
   /** Says whether a parameter at a location is passed by keyword: a query or body parameter. */
   private isKeywordLocation(location: ParameterLocation): boolean {
     return location === ParameterLocation.query || location === ParameterLocation.body;
+  }
+
+  /** The positional path parameters, in path order: a raw body's positional parameter is not one. */
+  private listPathParameters(parameters: readonly IParameterModel[]): IParameterModel[] {
+    return parameters.filter(
+      ({ isPositional, location }) => isPositional && location === ParameterLocation.path,
+    );
   }
 
   /** The keyword-only arguments, each typed for an argument, the required ones first. */
@@ -175,18 +209,12 @@ export class ResourceMethodPartsService {
   /**
    * Where the keyword arguments travel.
    *
-   * @throws UnwritableSdkModelException for query and body parameters together, or a body that is
-   *   not JSON.
+   * @throws UnwritableSdkModelException for query and body parameters together.
    */
   private findParamsLocation(
-    method: IMethodModel,
     parameters: readonly IParameterModel[],
     scope: IPythonTypeScope,
   ): ParameterLocation | null {
-    const encoding = method.requestEncoding;
-    if (encoding !== null && encoding !== RequestEncoding.json) {
-      this.refuse(scope, `a ${encoding} request body (task 413)`);
-    }
     const locations = new Set(
       parameters.filter(({ isPositional }) => !isPositional).map(({ location }) => location),
     );
@@ -224,7 +252,7 @@ export class ResourceMethodPartsService {
     parameters: readonly IParameterModel[],
     scope: IPythonTypeScope,
   ): IPythonAnnotation {
-    const positional = parameters.filter(({ isPositional }) => isPositional);
+    const positional = this.listPathParameters(parameters);
     if (positional.length === 0) {
       return { text: JSON.stringify(method.path), imports: [] };
     }

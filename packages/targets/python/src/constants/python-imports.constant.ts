@@ -40,7 +40,11 @@ function toRuntimeImport(module: string, name: string): IPythonImport {
  * request types and sentinels of `_types`, the transforms and `path_template` of `_utils`,
  * `cached_property` of `_compat`, the resource bases, the four wrappers of `_response`,
  * `make_request_options`, and, for a method a param switches to streaming, `overload`,
- * `required_args` and the stream classes (`A resources/completions.py:5-18@40155da`).
+ * `required_args` and the stream classes (`A resources/completions.py:5-18@40155da`). An upload adds
+ * `deepcopy_with_paths`, `extract_files`, `Mapping`, `cast` and `FileTypes`
+ * (`OA resources/files.py:7,14-16@03b3ec4`; OA is openai-python 2.54.0, the newer vintage),
+ * a binary response the concrete response classes and the custom wrappers
+ * (`A resources/beta/files.py:23-34@40155da`).
  */
 export const pythonImports = {
   list: toLibraryImport('typing', 'List'),
@@ -58,6 +62,13 @@ export const pythonImports = {
   baseModel: toRuntimeImport('_models', 'BaseModel'),
   propertyInfo: toRuntimeImport('_utils', 'PropertyInfo'),
   sequenceNotStr: toRuntimeImport('_types', 'SequenceNotStr'),
+  fileTypes: toRuntimeImport('_types', 'FileTypes'),
+  fileContent: toRuntimeImport('_types', 'FileContent'),
+  mapping: toLibraryImport('typing', 'Mapping'),
+  deepcopyWithPaths: toRuntimeImport('_files', 'deepcopy_with_paths'),
+  readFileContent: toRuntimeImport('_files', 'read_file_content'),
+  asyncReadFileContent: toRuntimeImport('_files', 'async_read_file_content'),
+  extractFiles: toRuntimeImport('_utils', 'extract_files'),
   any: toLibraryImport('typing', 'Any'),
   cast: toLibraryImport('typing', 'cast'),
   generic: toLibraryImport('typing', 'Generic'),
@@ -90,6 +101,23 @@ export const pythonImports = {
   asyncToStreamedResponseWrapper: toRuntimeImport(
     '_response',
     'async_to_streamed_response_wrapper',
+  ),
+  binaryApiResponse: toRuntimeImport('_response', 'BinaryAPIResponse'),
+  asyncBinaryApiResponse: toRuntimeImport('_response', 'AsyncBinaryAPIResponse'),
+  streamedBinaryApiResponse: toRuntimeImport('_response', 'StreamedBinaryAPIResponse'),
+  asyncStreamedBinaryApiResponse: toRuntimeImport('_response', 'AsyncStreamedBinaryAPIResponse'),
+  toCustomRawResponseWrapper: toRuntimeImport('_response', 'to_custom_raw_response_wrapper'),
+  asyncToCustomRawResponseWrapper: toRuntimeImport(
+    '_response',
+    'async_to_custom_raw_response_wrapper',
+  ),
+  toCustomStreamedResponseWrapper: toRuntimeImport(
+    '_response',
+    'to_custom_streamed_response_wrapper',
+  ),
+  asyncToCustomStreamedResponseWrapper: toRuntimeImport(
+    '_response',
+    'async_to_custom_streamed_response_wrapper',
   ),
   makeRequestOptions: toRuntimeImport('_base_client', 'make_request_options'),
   stream: toRuntimeImport('_streaming', 'Stream'),

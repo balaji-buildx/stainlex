@@ -1,4 +1,4 @@
-import type { IModelDefinition, ISdkModel } from '@stainlex/sdk-model';
+import { type IModelDefinition, type ISdkModel, ResponseKind } from '@stainlex/sdk-model';
 import type { IOutputFile, IWrittenResource } from '@stainlex/writer-kit';
 
 import { pythonImports } from '../constants/python-imports.constant.js';
@@ -53,7 +53,11 @@ export class ResourceFileService {
     const methods = this.parts.pythonLayoutService.listWrittenMethods(resource.methods);
     const renderMethods = (isAsync: boolean): IPythonCodeBlock[] =>
       methods.map((method) =>
-        this.parts.resourceMethodService.renderMethod(method, { modelsByName, isAsync }),
+        this.parts.resourceMethodService.renderMethod(method, {
+          modelsByName,
+          arrayFormat: model.multipartSettings.arrayFormat,
+          isAsync,
+        }),
       );
     const classBlocks = [
       this.renderResourceClass(classNames, false, renderMethods(false)),
@@ -61,7 +65,10 @@ export class ResourceFileService {
       ...this.parts.resourceWrapperService.renderWrapperClasses(
         resource.name,
         classNames,
-        methods.map(({ name }) => name),
+        methods.map(({ name, responseKind }) => ({
+          name,
+          isBinaryResponse: responseKind === ResponseKind.binary,
+        })),
       ),
     ];
     const publicNames = [classNames.sync, classNames.async];
