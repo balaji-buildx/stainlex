@@ -83,6 +83,7 @@ export class ParamsFileService {
       side: PythonTypeSide.params,
       modelsByName,
       subject: `method ${method.name}`,
+      nestedClassModule: null,
     };
     const typeName = this.requireParamsTypeName(method, scope);
     const fields = method.parameters

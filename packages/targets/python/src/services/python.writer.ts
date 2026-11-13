@@ -15,10 +15,21 @@ import {
 
 import { reservedTypeNames } from '../constants/python-keywords.constant.js';
 import { pythonCommentMarker, pythonTarget } from '../constants/python-target.constant.js';
+import { PythonResourceSurface } from '../enums/python-resource-surface.enum.js';
 import type { IPythonWriterParts } from '../interfaces/i-python-writer-parts.js';
 
 /** The suffix of a Python source file: what is formatted and given the generated-file header. */
 const pythonSourceSuffix = '.py';
+
+/**
+ * INTERIM (task 410): the resource classes a real build declares. The runtime on this branch has no
+ * `_response` module (task 407), so a module that imported the response wrappers would not load. Until
+ * it lands, a build writes the sync and async resource classes without the wrappers, and the wrappers
+ * stay an `Unsupported/BehaviourNotWritten` Warning (`skeletonOmittedBehaviours`). The services write
+ * the full observed module (`PythonResourceSurface.full`, unit-tested); delete this constant, and pass
+ * `full`, when task 407 lands.
+ */
+const interimResourceSurface = PythonResourceSurface.withoutResponseWrappers;
 
 /**
  * Writes the Python walking skeleton (M4 task 325): a synchronous client for the subset of the SDK
@@ -135,15 +146,27 @@ export class PythonWriter implements ITargetWriter {
       typesIndexService,
     } = this.parts;
     const resources = pythonLayoutService.listWrittenResources(model);
+    const modelsByName = modelFileService.mapModelsByName(model);
     const typeModules = [
       ...modelFileService.buildModelModules(model),
-      ...paramsFileService.buildParamsModules(resources, modelFileService.mapModelsByName(model)),
+      ...paramsFileService.buildParamsModules(resources, modelsByName),
     ];
     const paginationFile = paginationFileService.buildPaginationFile(model);
     return [
       clientFileService.buildClientFile(model, resources),
-      ...packageFileService.buildPackageFiles(model, resources),
-      ...resources.map((location) => resourceFileService.buildResourceFile(model, location)),
+      ...packageFileService.buildPackageFiles(model),
+      ...resources.map((location) =>
+        resourceFileService.buildResourceFile(
+          model,
+          location,
+          modelsByName,
+          interimResourceSurface,
+        ),
+      ),
+      {
+        path: pythonLayoutService.toModuleFilePath(model, ['resources', '__init__']),
+        content: resourceFileService.buildResourcesIndex(model, resources, interimResourceSurface),
+      },
       ...typeModules.map(({ modulePath, content }) => ({
         path: pythonLayoutService.toModuleFilePath(model, modulePath),
         content,

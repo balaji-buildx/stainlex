@@ -31,8 +31,8 @@ const dateFormat = 'date';
 const dateTimeParamText = 'Annotated[Union[str, datetime], PropertyInfo(format="iso8601")]';
 
 /**
- * Writes the Python annotation of an SDK model type, for a response model or for a params type, and
- * finds the inline objects a type declares as classes of their own.
+ * Writes the Python annotation of an SDK model type, for a response model, a params type or a
+ * method argument, and finds the inline objects a type declares as classes of their own.
  *
  * @remarks
  * Each form is the observed one (`wiki/03-stainless-reference/python-output-observed-v1.md`,
@@ -55,6 +55,12 @@ const dateTimeParamText = 'Annotated[Union[str, datetime], PropertyInfo(format="
  *   model when it has a discriminator (`A types/content_block.py:23-37@40155da`), and plain in a param
  *   (`A types/tool_choice_param.py@40155da`);
  * - a declared model is its class, imported from its module, and its `…Param` twin in a param.
+ *
+ * A method argument is typed as its params field is (`I resources/rerankings.py:50-56@12b6674`
+ * against `I types/reranking_create_params.py@12b6674`), with two differences: a date-time is
+ * `Union[str, datetime]` (`O resources/arrival_and_departure.py:105@b90fe1f`), and an inline object
+ * is its params module's class, the module imported by name
+ * (`Optional[reranking_create_params.ChunkingOptions]`, `I resources/rerankings.py:10,56@12b6674`).
  *
  * Every other shape throws `UnwritableSdkModelException`, which the scope check turns into
  * `Unsupported/NotYetWritten` before the writer runs: an auto-filled `x-stainless-const`, the `date`
@@ -149,9 +155,7 @@ export class PythonAnnotationService {
   ): IPythonAnnotation {
     const isString = type.primitive === PrimitiveKind.string;
     if (isString && type.format === dateTimeFormat) {
-      return scope.side === PythonTypeSide.model
-        ? { text: 'datetime', imports: [pythonImports.datetime] }
-        : this.toDateTimeParamAnnotation();
+      return this.toDateTimeAnnotation(scope.side);
     }
     if (isString && type.format === dateFormat) {
       return this.refuse(scope, 'a string of the date format');
@@ -163,10 +167,18 @@ export class PythonAnnotationService {
     return text === undefined ? this.refuse(scope, 'a file') : { text, imports: [] };
   }
 
-  /** A date-time param: sent as an ISO 8601 string from a string or a `datetime`. */
-  private toDateTimeParamAnnotation(): IPythonAnnotation {
+  /**
+   * A date-time: `datetime` in a model; in a param, sent as an ISO 8601 string from a string or a
+   * `datetime`; in an argument, the bare union (`O resources/arrival_and_departure.py:105@b90fe1f`).
+   */
+  private toDateTimeAnnotation(side: PythonTypeSide): IPythonAnnotation {
     const { annotated, union, datetime, propertyInfo } = pythonImports;
-    return { text: dateTimeParamText, imports: [annotated, union, datetime, propertyInfo] };
+    if (side === PythonTypeSide.model) {
+      return { text: 'datetime', imports: [datetime] };
+    }
+    return side === PythonTypeSide.params
+      ? { text: dateTimeParamText, imports: [annotated, union, datetime, propertyInfo] }
+      : { text: 'Union[str, datetime]', imports: [union, datetime] };
   }
 
   /** A declared model: its class in a model, its params twin in a param. */
@@ -281,7 +293,27 @@ export class PythonAnnotationService {
     if (type.nestedName === null) {
       return this.refuse(scope, 'an inline object with no nested name');
     }
-    return { text: this.pythonNamingService.toNestedTypeName(type.nestedName), imports: [] };
+    return this.toNestedClassAnnotation(
+      this.pythonNamingService.toNestedTypeName(type.nestedName),
+      scope,
+    );
+  }
+
+  /**
+   * An inline object's class: its name where the class is declared in the module, else the name
+   * through its params module, which is imported (see the class remarks).
+   */
+  private toNestedClassAnnotation(className: string, scope: IPythonTypeScope): IPythonAnnotation {
+    const { nestedClassModule } = scope;
+    if (nestedClassModule === null) {
+      return { text: className, imports: [] };
+    }
+    const moduleSegments = nestedClassModule.split('.');
+    const moduleName = moduleSegments.pop() ?? '';
+    return {
+      text: `${moduleName}.${className}`,
+      imports: [{ module: moduleSegments.join('.'), name: moduleName, isPackageModule: true }],
+    };
   }
 
   /** A constant: `Literal[value]`; an auto-filled `x-stainless-const` is refused (UNCONFIRMED). */
@@ -311,7 +343,7 @@ export class PythonAnnotationService {
       .filter(({ excludedTargets }) => !excludedTargets.includes(pythonTarget))
       .map((variant) => this.toAnnotation(variant.type, scope));
     const union = this.wrap('Union', pythonImports.union, variants);
-    if (type.discriminatorProperty === null || scope.side === PythonTypeSide.params) {
+    if (type.discriminatorProperty === null || scope.side !== PythonTypeSide.model) {
       return union;
     }
     const { annotated, propertyInfo } = pythonImports;

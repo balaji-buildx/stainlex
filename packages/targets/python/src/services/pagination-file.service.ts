@@ -279,6 +279,7 @@ export class PaginationFileService {
       side: PythonTypeSide.model,
       modelsByName: new Map(),
       subject: `pagination scheme ${scheme.className}`,
+      nestedClassModule: null,
     };
   }
 

@@ -1,0 +1,33 @@
+import type { ParameterLocation } from '@stainlex/sdk-model';
+
+import type { IPythonAnnotation } from './i-python-annotation.js';
+import type { IPythonArgument } from './i-python-argument.js';
+import type { IResourceStreamParts } from './i-resource-stream-parts.js';
+
+/**
+ * One resource method, read from the SDK model and checked writable, before its lines are written.
+ */
+export interface IResourceMethodParts {
+  /** The method's Python name. */
+  name: string;
+  /** Whether it is the async twin's. */
+  isAsync: boolean;
+  /** The base-class verb it sends through: `_get`, `_post`, `_put`, `_patch` or `_delete`. */
+  verb: string;
+  /** The positional path arguments, in path order. */
+  pathArgumentNames: readonly string[];
+  /** The path as the call passes it: a string literal, or a `path_template(...)` call. */
+  path: IPythonAnnotation;
+  /** The keyword-only arguments, the required ones first. */
+  keywordArguments: readonly IPythonArgument[];
+  /** Where the keyword arguments travel, the body or the query; `null` when there are none. */
+  paramsLocation: ParameterLocation | null;
+  /** The params module, imported by name, such as `card_create_params`; `null` without params. */
+  paramsModuleName: string | null;
+  /** The params type's name, such as `CardCreateParams`; `null` without params. */
+  paramsTypeName: string | null;
+  /** The declared model the response is read as. */
+  response: IPythonAnnotation;
+  /** The stream a param switches on, or `null` for a method that does not stream. */
+  stream: IResourceStreamParts | null;
+}

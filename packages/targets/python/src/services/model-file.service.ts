@@ -92,7 +92,12 @@ export class ModelFileService {
     modelsByName: ReadonlyMap<string, IModelDefinition>,
     side: PythonTypeSide,
   ): IPythonTypeModule {
-    const scope: IPythonTypeScope = { side, modelsByName, subject: `model ${definition.name}` };
+    const scope: IPythonTypeScope = {
+      side,
+      modelsByName,
+      subject: `model ${definition.name}`,
+      nestedClassModule: null,
+    };
     this.assertWritable(definition, scope);
     if (this.isRecursive(definition, modelsByName)) {
       throw new UnwritableSdkModelException(pythonTarget, scope.subject, 'a recursive model');

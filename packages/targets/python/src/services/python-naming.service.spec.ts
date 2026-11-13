@@ -19,6 +19,17 @@ describe('PythonNamingService (M5a task 408)', () => {
     );
   });
 
+  it('names a resource class, its async twin and the four wrappers (O resources/agency.py:23,77,131-158@b90fe1f, task 410)', () => {
+    expect(pythonNamingService.toResourceClassNames('cards', casing)).toEqual({
+      sync: 'CardsResource',
+      async: 'AsyncCardsResource',
+      rawResponse: 'CardsResourceWithRawResponse',
+      asyncRawResponse: 'AsyncCardsResourceWithRawResponse',
+      streamingResponse: 'CardsResourceWithStreamingResponse',
+      asyncStreamingResponse: 'AsyncCardsResourceWithStreamingResponse',
+    });
+  });
+
   it('names a type in PascalCase', () => {
     expect(pythonNamingService.toTypeName('card_detail', casing)).toBe('CardDetail');
   });

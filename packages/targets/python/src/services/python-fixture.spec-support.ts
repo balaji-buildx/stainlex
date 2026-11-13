@@ -27,6 +27,11 @@ import { PythonAnnotationService } from './python-annotation.service.js';
 import { PythonClassService } from './python-class.service.js';
 import { PythonLayoutService } from './python-layout.service.js';
 import { PythonNamingService } from './python-naming.service.js';
+import { ResourceFileService } from './resource-file.service.js';
+import { ResourceMethodPartsService } from './resource-method-parts.service.js';
+import { ResourceMethodService } from './resource-method.service.js';
+import { ResourceStreamPartsService } from './resource-stream-parts.service.js';
+import { ResourceWrapperService } from './resource-wrapper.service.js';
 import { RuffFormatter } from './ruff.formatter.js';
 import { TypesIndexService } from './types-index.service.js';
 import { TypesModuleService } from './types-module.service.js';
@@ -86,6 +91,33 @@ export function createTestTypesServices(): ITestTypesServices {
     paramsFileService: new ParamsFileService(parts),
     typesIndexService: new TypesIndexService(pythonLayoutService, typesModuleService),
   };
+}
+
+/**
+ * The resource module writer, wired as the composition root wires it.
+ *
+ * @returns the service.
+ */
+export function createTestResourceFileService(): ResourceFileService {
+  const pythonNamingService = new PythonNamingService(new ModelNamingService());
+  const pythonLayoutService = new PythonLayoutService(pythonNamingService);
+  const pythonAnnotationService = new PythonAnnotationService(
+    pythonLayoutService,
+    pythonNamingService,
+  );
+  return new ResourceFileService({
+    pythonNamingService,
+    pythonLayoutService,
+    resourceMethodService: new ResourceMethodService(
+      new ResourceMethodPartsService(
+        pythonAnnotationService,
+        pythonLayoutService,
+        new ResourceStreamPartsService(pythonAnnotationService, pythonNamingService),
+      ),
+    ),
+    resourceWrapperService: new ResourceWrapperService(),
+    typesModuleService: new TypesModuleService(),
+  });
 }
 
 /** Formats with the writer's own ruff settings, so a snapshot is the bytes the writer writes. */

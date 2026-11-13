@@ -1,0 +1,267 @@
+import {
+  HttpMethod,
+  type IMethodModel,
+  type IParameterModel,
+  ParameterLocation,
+  RequestEncoding,
+  ResponseKind,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+
+import { isWritablePythonName } from '../constants/python-identifier.constant.js';
+import { pythonImports } from '../constants/python-imports.constant.js';
+import { pythonTarget } from '../constants/python-target.constant.js';
+import { findScalarAnnotation } from '../constants/written-primitives.constant.js';
+import { PythonTypeSide } from '../enums/python-type-side.enum.js';
+import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
+import type { IPythonArgument } from '../interfaces/i-python-argument.js';
+import type { IPythonTypeScope } from '../interfaces/i-python-type-scope.js';
+import type { IResourceMethodContext } from '../interfaces/i-resource-method-context.js';
+import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
+import type { PythonAnnotationService } from './python-annotation.service.js';
+import type { PythonLayoutService } from './python-layout.service.js';
+import type { ResourceStreamPartsService } from './resource-stream-parts.service.js';
+
+/**
+ * The resource base's verb for each HTTP method it binds (`A _resource.py:17-21@40155da`).
+ */
+const verbByHttpMethod: ReadonlyMap<HttpMethod, string> = new Map([
+  [HttpMethod.get, '_get'],
+  [HttpMethod.post, '_post'],
+  [HttpMethod.patch, '_patch'],
+  [HttpMethod.put, '_put'],
+  [HttpMethod.delete, '_delete'],
+]);
+
+/** A dot or a hyphen, which only a model field is observed to write as `_` (task 409 review, M7). */
+const nameSeparatorPattern = /[.-]/;
+
+/**
+ * Reads one resource method from the SDK model into what its Python is written from, and refuses
+ * what no pinned SDK shows.
+ *
+ * @remarks
+ * The shapes are the observed ones (`wiki/03-stainless-reference/python-output-observed-v1-2.md`,
+ * topic 6):
+ * - the path parameters are positional `str` arguments (`O resources/agency.py:45@b90fe1f`); the
+ *   others are keyword-only, the required ones first, then the optional ones in spec order
+ *   (`O resources/arrival_and_departure.py:52-56@b90fe1f`, `I resources/rerankings.py:50-56@12b6674`;
+ *   the order within each group is UNCONFIRMED, as for the params fields, task 409);
+ * - the path is `path_template("/x/{name}", name=name)` with each placeholder renamed to its
+ *   argument (`O resources/agency.py:69@b90fe1f`), or a plain string without path parameters
+ *   (`I resources/embeddings.py:102@12b6674`);
+ * - the keyword arguments travel as `query=` for a query (`O resources/arrival_and_departure.py:85@b90fe1f`)
+ *   or as `body=` for a JSON body (`I resources/embeddings.py:103@12b6674`);
+ * - the response is a declared model, passed as `cast_to` (`O resources/agency.py:73@b90fe1f`).
+ *
+ * Refused (`Unsupported/NotYetWritten`, UNCONFIRMED unless an owner is named): a response that is not
+ * a declared JSON model; an HTTP verb the resource base does not bind; a body that is not JSON (task
+ * 413); a parameter the client sends, a header or cookie parameter, a positional parameter that is
+ * not a string path parameter, a path parameter that is not positional; a name Python does not take
+ * as it is, or a wire name with a dot or a hyphen; query and body parameters together; and the streams
+ * `ResourceStreamPartsService` refuses.
+ */
+export class ResourceMethodPartsService {
+  /**
+   * @param pythonAnnotationService - types each argument and the response.
+   * @param pythonLayoutService - names the params module and the response model's module.
+   * @param resourceStreamPartsService - reads the stream a param switches on.
+   */
+  constructor(
+    private readonly pythonAnnotationService: PythonAnnotationService,
+    private readonly pythonLayoutService: PythonLayoutService,
+    private readonly resourceStreamPartsService: ResourceStreamPartsService,
+  ) {}
+
+  /**
+   * Reads one method.
+   *
+   * @param method - the method, not excluded from Python.
+   * @param context - the written models, and whether the method is the async twin's.
+   * @returns its parts.
+   * @throws UnwritableSdkModelException for a shape the writer does not write yet.
+   */
+  readMethodParts(method: IMethodModel, context: IResourceMethodContext): IResourceMethodParts {
+    const paramsModulePath =
+      method.paramsTypeName === null
+        ? null
+        : this.pythonLayoutService.toMethodParamsModulePath(method.paramsTypeName);
+    const scope: IPythonTypeScope = {
+      side: PythonTypeSide.argument,
+      modelsByName: context.modelsByName,
+      subject: `method ${method.name}`,
+      nestedClassModule: paramsModulePath?.join('.') ?? null,
+    };
+    const parameters = method.parameters.filter(
+      ({ excludedTargets }) => !excludedTargets.includes(pythonTarget),
+    );
+    parameters.forEach((parameter) => this.assertWritableParameter(parameter, scope));
+    const pathArgumentNames = parameters
+      .filter(({ isPositional }) => isPositional)
+      .map(({ name }) => name);
+    const keywordArguments = this.listKeywordArguments(parameters, scope);
+    if (keywordArguments.length > 0 && paramsModulePath === null) {
+      this.refuse(scope, 'keyword arguments with no params type');
+    }
+    const stream = this.resourceStreamPartsService.findStreamParts(method, {
+      pathArgumentNames,
+      keywordArguments,
+      scope,
+    });
+    return {
+      name: method.name,
+      isAsync: context.isAsync,
+      verb: this.requireVerb(method, scope),
+      pathArgumentNames,
+      path: this.toPath(method, parameters, scope),
+      keywordArguments,
+      paramsLocation: this.findParamsLocation(method, parameters, scope),
+      paramsModuleName: paramsModulePath?.at(-1) ?? null,
+      paramsTypeName: method.paramsTypeName,
+      response: this.toResponse(method, scope),
+      stream,
+    };
+  }
+
+  /**
+   * Refuses a parameter whose argument no pinned SDK shows (see the class remarks).
+   *
+   * @throws UnwritableSdkModelException for such a parameter.
+   */
+  private assertWritableParameter(parameter: IParameterModel, scope: IPythonTypeScope): void {
+    const { location, isPositional } = parameter;
+    const isPath = location === ParameterLocation.path;
+    const refusals: ReadonlyArray<[boolean, string]> = [
+      [parameter.isClientManaged, 'sent by the client'],
+      [!isPath && !this.isKeywordLocation(location), `a ${location} parameter`],
+      [
+        isPositional && (!isPath || findScalarAnnotation(parameter.type) !== 'str'),
+        'positional, and no string path parameter',
+      ],
+      [isPath && !isPositional, 'a path parameter that is not positional'],
+      [!isWritablePythonName(parameter.name), 'a name that is no snake_case Python identifier'],
+      [nameSeparatorPattern.test(parameter.wireName), 'a wire name with a dot or a hyphen'],
+    ];
+    const refusal = refusals.find(([isRefused]) => isRefused);
+    if (refusal !== undefined) {
+      this.refuse(scope, `parameter ${parameter.wireName}: ${refusal[1]}`);
+    }
+  }
+
+  /** Says whether a parameter at a location is passed by keyword: a query or body parameter. */
+  private isKeywordLocation(location: ParameterLocation): boolean {
+    return location === ParameterLocation.query || location === ParameterLocation.body;
+  }
+
+  /** The keyword-only arguments, each typed for an argument, the required ones first. */
+  private listKeywordArguments(
+    parameters: readonly IParameterModel[],
+    scope: IPythonTypeScope,
+  ): IPythonArgument[] {
+    const keywordArguments = parameters
+      .filter(({ isPositional }) => !isPositional)
+      .map(({ name, type, isRequired }) => ({
+        name,
+        annotation: this.pythonAnnotationService.toAnnotation(type, scope),
+        isRequired,
+      }));
+    return [
+      ...keywordArguments.filter(({ isRequired }) => isRequired),
+      ...keywordArguments.filter(({ isRequired }) => !isRequired),
+    ];
+  }
+
+  /**
+   * Where the keyword arguments travel.
+   *
+   * @throws UnwritableSdkModelException for query and body parameters together, or a body that is
+   *   not JSON.
+   */
+  private findParamsLocation(
+    method: IMethodModel,
+    parameters: readonly IParameterModel[],
+    scope: IPythonTypeScope,
+  ): ParameterLocation | null {
+    const encoding = method.requestEncoding;
+    if (encoding !== null && encoding !== RequestEncoding.json) {
+      this.refuse(scope, `a ${encoding} request body (task 413)`);
+    }
+    const locations = new Set(
+      parameters.filter(({ isPositional }) => !isPositional).map(({ location }) => location),
+    );
+    if (locations.size > 1) {
+      this.refuse(scope, 'query and body parameters together');
+    }
+    const [location] = locations;
+    return location ?? null;
+  }
+
+  /**
+   * The resource base's verb for the method's HTTP method.
+   *
+   * @throws UnwritableSdkModelException for a verb the base does not bind.
+   */
+  private requireVerb(method: IMethodModel, scope: IPythonTypeScope): string {
+    return (
+      verbByHttpMethod.get(method.httpMethod) ??
+      this.refuse(
+        scope,
+        `the HTTP verb ${method.httpMethod}, which the resource base does not bind`,
+      )
+    );
+  }
+
+  /**
+   * The path the call passes: a `path_template` call naming each placeholder by its argument, or
+   * the path as a string literal when it has none.
+   *
+   * @throws UnwritableSdkModelException, as an internal guard, for a placeholder no positional
+   *   parameter fills.
+   */
+  private toPath(
+    method: IMethodModel,
+    parameters: readonly IParameterModel[],
+    scope: IPythonTypeScope,
+  ): IPythonAnnotation {
+    const positional = parameters.filter(({ isPositional }) => isPositional);
+    if (positional.length === 0) {
+      return { text: JSON.stringify(method.path), imports: [] };
+    }
+    const template = method.path.replace(/\{([^}]+)\}/g, (_, wireName: string) => {
+      const parameter = positional.find((candidate) => candidate.wireName === wireName);
+      return `{${parameter?.name ?? this.refuse(scope, `a path placeholder ${wireName} no positional parameter fills`)}}`;
+    });
+    const fills = positional.map(({ name }) => `${name}=${name}`).join(', ');
+    return {
+      text: `path_template(${JSON.stringify(template)}, ${fills})`,
+      imports: [pythonImports.pathTemplate],
+    };
+  }
+
+  /**
+   * The declared model the response is read as, and its import.
+   *
+   * @throws UnwritableSdkModelException for any other response.
+   */
+  private toResponse(method: IMethodModel, scope: IPythonTypeScope): IPythonAnnotation {
+    const { responseType } = method;
+    const isJson = method.responseKind === ResponseKind.json || method.streaming !== null;
+    const isDeclaredModel =
+      responseType?.kind === TypeReferenceKind.model &&
+      !responseType.isNullable &&
+      scope.modelsByName.has(responseType.name);
+    if (!isJson || !isDeclaredModel || method.responseEnvelopeProperty !== null) {
+      return this.refuse(scope, 'a response that is not a declared model');
+    }
+    return this.pythonAnnotationService.toAnnotation(responseType, {
+      ...scope,
+      side: PythonTypeSide.model,
+    });
+  }
+
+  /** Refuses a shape the writer does not write yet. */
+  private refuse(scope: IPythonTypeScope, reason: string): never {
+    throw new UnwritableSdkModelException(pythonTarget, scope.subject, reason);
+  }
+}

@@ -21,18 +21,16 @@ import {
   skeletonOmittedBehaviours,
 } from '../constants/skeleton-omitted-behaviours.constant.js';
 import {
+  interimMethodScopeRules,
   methodScopeRules,
   optionScopeRules,
   resourceScopeRules,
 } from '../constants/skeleton-scope-rules.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IMethodScopeContext } from '../interfaces/i-method-scope-context.js';
+import type { IPythonScopeParts } from '../interfaces/i-python-scope-parts.js';
 import type { IScopeRule } from '../interfaces/i-scope-rule.js';
 import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
-import type { ModelFileService } from './model-file.service.js';
-import type { PaginationSchemeService } from './pagination-scheme.service.js';
-import type { PythonLayoutService } from './python-layout.service.js';
-import type { PythonNamingService } from './python-naming.service.js';
 
 /**
  * Finds every shape of the SDK model the Python walking skeleton does not write (M4 task 325), so
@@ -41,26 +39,16 @@ import type { PythonNamingService } from './python-naming.service.js';
  *
  * @remarks
  * The skeleton writes one subset: a client behind one environment and required bearer credentials,
- * top-level resources of GET methods with string path parameters, and declared models of scalar
- * fields. Everything else is refused here, one shape per subject and reason, with the kind
+ * top-level resources of the methods `ResourceMethodService` writes (no stream until task 407), and
+ * declared models. Everything else is refused here, one shape per subject and reason, with the kind
  * `outsideSkeleton` and the owner F22 (M5). The checks are allow-lists: a field the skeleton does not
  * know of is refused through the subject that holds it, never passed over.
  */
 export class PythonSkeletonScopeService {
   /**
-   * @param pythonLayoutService - lists the resources, methods and models the skeleton writes.
-   * @param pythonNamingService - names each model's module, to find two that clash.
-   * @param modelFileService - writes each model, so a model it cannot write is refused by the code
-   *   that would write it, not by a second list of rules.
-   * @param paginationSchemeService - reads each pagination scheme, so a scheme no observed page covers
-   *   is refused by the code that would write its page.
+   * @param parts - the layout and naming, and the model, params and method writers it runs.
    */
-  constructor(
-    private readonly pythonLayoutService: PythonLayoutService,
-    private readonly pythonNamingService: PythonNamingService,
-    private readonly modelFileService: ModelFileService,
-    private readonly paginationSchemeService: PaginationSchemeService,
-  ) {}
+  constructor(private readonly parts: IPythonScopeParts) {}
 
   /**
    * Inspects the SDK model in one pass.
@@ -153,7 +141,7 @@ export class PythonSkeletonScopeService {
       [client.defaultHeaders.length > 0, 'default headers', 'client_settings.default_headers'],
       [client.idempotencyHeader !== null, 'an idempotency header', 'client_settings.idempotency'],
       [
-        this.pythonLayoutService.listWrittenMethods(client.methods).length > 0,
+        this.parts.pythonLayoutService.listWrittenMethods(client.methods).length > 0,
         'client methods',
         'resources.$client',
       ],
@@ -173,7 +161,7 @@ export class PythonSkeletonScopeService {
   private findPaginationShapes(model: ISdkModel): IUnwritableShape[] {
     return model.paginationSchemes.flatMap((scheme, index) => {
       try {
-        this.paginationSchemeService.resolveScheme(scheme, model.casing);
+        this.parts.paginationSchemeService.resolveScheme(scheme, model.casing);
         return [];
       } catch (error) {
         if (error instanceof UnwritableSdkModelException) {
@@ -193,9 +181,9 @@ export class PythonSkeletonScopeService {
   private findResourceShapes(model: ISdkModel): IUnwritableShape[] {
     const context: IMethodScopeContext = {
       schemeNames: model.client.securitySchemes.map(({ name }) => name).sort(),
-      writtenModelNames: this.pythonLayoutService.listWrittenModels(model).map(({ name }) => name),
+      modelsByName: this.parts.modelFileService.mapModelsByName(model),
     };
-    return this.pythonLayoutService
+    return this.parts.pythonLayoutService
       .listWrittenResources(model)
       .flatMap(({ resource }) => [
         ...this.applyRules(
@@ -203,15 +191,17 @@ export class PythonSkeletonScopeService {
           resource,
           this.toConfigSubject(`resource ${resource.name}`, `resources.${resource.name}`),
         ),
-        ...this.pythonLayoutService
+        ...this.parts.pythonLayoutService
           .listWrittenMethods(resource.methods)
           .flatMap((method) => this.findMethodShapes(resource.name, method, context)),
       ]);
   }
 
   /**
-   * Refuses one method's shapes: its own rules, a security requirement other than every credential
-   * the client sends, and a response model the skeleton does not write.
+   * Refuses one method's shapes: its own rules and the interim ones, a security requirement other
+   * than every credential the client sends, a response model the writer does not write, and, when
+   * none of those refuses it, whatever writing the method and its params module throws on (task
+   * 410), so what is refused is exactly what the writer would throw on.
    */
   private findMethodShapes(
     resourceName: string,
@@ -233,10 +223,9 @@ export class PythonSkeletonScopeService {
       requiredSchemeLists.length === 1 && requiredSchemeLists[0] === context.schemeNames.join();
     const { responseType } = method;
     const isResponseModelWritten =
-      responseType?.kind !== TypeReferenceKind.model ||
-      context.writtenModelNames.includes(responseType.name);
-    return [
-      ...this.applyRules(methodScopeRules, method, subject),
+      responseType?.kind !== TypeReferenceKind.model || context.modelsByName.has(responseType.name);
+    const shapes = [
+      ...this.applyRules([...methodScopeRules, ...interimMethodScopeRules], method, subject),
       ...(isEverySchemeSent
         ? []
         : [this.toShape(subject, 'security other than every credential the client has')]),
@@ -244,6 +233,35 @@ export class PythonSkeletonScopeService {
         ? []
         : [this.toShape(subject, 'a response model excluded from Python')]),
     ];
+    if (shapes.length > 0) {
+      return shapes;
+    }
+    const reason = this.findUnwritableMethodReason(method, context);
+    return reason === null ? [] : [this.toShape(subject, reason)];
+  }
+
+  /**
+   * Writes a method, sync, and its params module, and says why either cannot be written.
+   *
+   * @returns the first reason, or `null` when both are written.
+   */
+  private findUnwritableMethodReason(
+    method: IMethodModel,
+    context: IMethodScopeContext,
+  ): string | null {
+    const { modelsByName } = context;
+    try {
+      this.parts.resourceMethodService.renderMethod(method, { modelsByName, isAsync: false });
+      if (method.paramsTypeName !== null) {
+        this.parts.paramsFileService.buildParamsModule(method, modelsByName);
+      }
+      return null;
+    } catch (error) {
+      if (error instanceof UnwritableSdkModelException) {
+        return error.reason;
+      }
+      throw error;
+    }
   }
 
   /**
@@ -255,7 +273,7 @@ export class PythonSkeletonScopeService {
    * writer would throw on (task 409).
    */
   private findModelShapes(model: ISdkModel): IUnwritableShape[] {
-    const modelsByName = this.modelFileService.mapModelsByName(model);
+    const modelsByName = this.parts.modelFileService.mapModelsByName(model);
     const models = [...modelsByName.values()];
     return models.flatMap((definition, index) => {
       const subject: IShapeSubject = {
@@ -265,8 +283,8 @@ export class PythonSkeletonScopeService {
       };
       const firstIndex = models.findIndex(
         ({ name }) =>
-          this.pythonNamingService.toModuleName(name) ===
-          this.pythonNamingService.toModuleName(definition.name),
+          this.parts.pythonNamingService.toModuleName(name) ===
+          this.parts.pythonNamingService.toModuleName(definition.name),
       );
       const reasons = this.findUnwritableReasons(definition, modelsByName);
       return [
@@ -293,7 +311,7 @@ export class PythonSkeletonScopeService {
     ];
     const reasons = sides.flatMap((side) => {
       try {
-        this.modelFileService.buildModelModule(definition, modelsByName, side);
+        this.parts.modelFileService.buildModelModule(definition, modelsByName, side);
         return [];
       } catch (error) {
         if (error instanceof UnwritableSdkModelException) {

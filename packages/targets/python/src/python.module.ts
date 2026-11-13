@@ -17,6 +17,10 @@ import { PythonNamingService } from './services/python-naming.service.js';
 import { PythonSkeletonScopeService } from './services/python-skeleton-scope.service.js';
 import { PythonWriter } from './services/python.writer.js';
 import { ResourceFileService } from './services/resource-file.service.js';
+import { ResourceMethodPartsService } from './services/resource-method-parts.service.js';
+import { ResourceMethodService } from './services/resource-method.service.js';
+import { ResourceStreamPartsService } from './services/resource-stream-parts.service.js';
+import { ResourceWrapperService } from './services/resource-wrapper.service.js';
 import { RuffFormatter } from './services/ruff.formatter.js';
 import { RuntimeFilesService } from './services/runtime-files.service.js';
 import { TypesIndexService } from './services/types-index.service.js';
@@ -50,20 +54,30 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
   const modelFileService = new ModelFileService(typesFileParts);
   const paginationSchemeService = new PaginationSchemeService(pythonNamingService);
   const paginationFileService = new PaginationFileService(paginationSchemeService, typesFileParts);
+  const paramsFileService = new ParamsFileService(typesFileParts);
+  const resourceMethodService = createResourceMethodService(typesFileParts);
   const pythonWriter = new PythonWriter(
     {
       pythonLayoutService,
-      pythonSkeletonScopeService: new PythonSkeletonScopeService(
+      pythonSkeletonScopeService: new PythonSkeletonScopeService({
         pythonLayoutService,
         pythonNamingService,
         modelFileService,
+        paramsFileService,
+        resourceMethodService,
         paginationSchemeService,
-      ),
+      }),
       clientFileService: new ClientFileService(pythonLayoutService),
       packageFileService: new PackageFileService(pythonLayoutService),
-      resourceFileService: new ResourceFileService(pythonLayoutService),
+      resourceFileService: new ResourceFileService({
+        pythonNamingService,
+        pythonLayoutService,
+        resourceMethodService,
+        resourceWrapperService: new ResourceWrapperService(),
+        typesModuleService,
+      }),
       modelFileService,
-      paramsFileService: new ParamsFileService(typesFileParts),
+      paramsFileService,
       paginationFileService,
       typesIndexService: new TypesIndexService(pythonLayoutService, typesModuleService),
       runtimeFilesService: new RuntimeFilesService(),
@@ -76,4 +90,21 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
     ruffFormatter,
     pythonConformanceDriver: new PythonConformanceDriver(pythonLayoutService),
   };
+}
+
+/**
+ * Wires the resource method writer: the method reader, its stream reader, and the writer itself.
+ *
+ * @param parts - the `types/` services, whose annotation, layout and naming services it shares.
+ * @returns the method writer.
+ */
+function createResourceMethodService(parts: ITypesFileParts): ResourceMethodService {
+  const { pythonAnnotationService, pythonLayoutService, pythonNamingService } = parts;
+  return new ResourceMethodService(
+    new ResourceMethodPartsService(
+      pythonAnnotationService,
+      pythonLayoutService,
+      new ResourceStreamPartsService(pythonAnnotationService, pythonNamingService),
+    ),
+  );
 }

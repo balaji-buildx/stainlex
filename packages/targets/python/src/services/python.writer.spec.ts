@@ -20,7 +20,7 @@ const generatorVersion = '0.0.0-spec';
  * SHA-256 of the skeleton fixture's whole output (each path, a NUL, its content, a NUL, in path
  * order). A change to it is a change to the generated SDK: review the output, then re-pin.
  */
-const pinnedOutputSha256 = '9ea1ea80131bb6a7e10c201885c366aa686cb8811b59c317c0d4297651b9460e';
+const pinnedOutputSha256 = '74ff01ab69460b0285959e97926e34226067387293def56747ba6e34dadfc584';
 
 /** Hashes a file list as `pinnedOutputSha256` describes. */
 function hashOutput(files: readonly IOutputFile[]): string {
@@ -129,8 +129,14 @@ describe('PythonWriter', () => {
   });
 
   it('writes the resource method and the model', () => {
-    expect(requireFile(files, 'src/acme/resources/cards.py')).toContain(
-      'return self._get(\n            f"/cards/{card_id}",',
+    const cards = requireFile(files, 'src/acme/resources/cards.py');
+    expect(cards).toContain(
+      'return self._get(\n            path_template("/cards/{card_id}", card_id=card_id),',
+    );
+    expect(cards).toContain('class AsyncCardsResource(AsyncAPIResource):');
+    expect(cards).not.toContain('_response');
+    expect(requireFile(files, 'src/acme/resources/__init__.py')).toContain(
+      'from .cards import CardsResource, AsyncCardsResource\n\n__all__ = ["CardsResource", "AsyncCardsResource"]\n',
     );
     expect(requireFile(files, 'src/acme/types/card.py')).toContain(
       'class Card(BaseModel):\n    id: str\n\n    name: Optional[str] = None\n',

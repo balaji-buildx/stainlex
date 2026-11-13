@@ -3,6 +3,7 @@ import { type ITargetWarning, UnwritableSdkModelException } from '@stainlex/writ
 
 import { pythonKeywords, reservedTypeNames } from '../constants/python-keywords.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
+import type { IResourceClassNames } from '../interfaces/i-resource-class-names.js';
 import type { IStreamingSplitNames } from '../interfaces/i-streaming-split-names.js';
 
 /** Where a lower-case letter or digit meets a capital: a word boundary of a camelCase name. */
@@ -152,6 +153,29 @@ export class PythonNamingService {
    */
   toAsyncResourceClassName(resourceName: string, casing: ICasingModel): string {
     return `Async${this.toResourceClassName(resourceName, casing)}`;
+  }
+
+  /**
+   * Names the six classes of a resource's module: the sync class, its async twin, and each one's
+   * `WithRawResponse` and `WithStreamingResponse` wrapper, the suffixes added to the class name
+   * (`O resources/agency.py:23,77,131,140,149,158@b90fe1f`,
+   * `I resources/embeddings.py:27,120@12b6674`).
+   *
+   * @param resourceName - the resource's snake_case config name.
+   * @param casing - the SDK model's casing.
+   * @returns the names, such as `CardsResource` and `AsyncCardsResourceWithRawResponse`.
+   */
+  toResourceClassNames(resourceName: string, casing: ICasingModel): IResourceClassNames {
+    const sync = this.toResourceClassName(resourceName, casing);
+    const async = this.toAsyncResourceClassName(resourceName, casing);
+    return {
+      sync,
+      async,
+      rawResponse: `${sync}WithRawResponse`,
+      asyncRawResponse: `${async}WithRawResponse`,
+      streamingResponse: `${sync}WithStreamingResponse`,
+      asyncStreamingResponse: `${async}WithStreamingResponse`,
+    };
   }
 
   /**

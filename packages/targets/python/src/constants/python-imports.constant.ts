@@ -23,9 +23,10 @@ function toRuntimeImport(module: string, name: string): IPythonImport {
 }
 
 /**
- * Every library and runtime name the generated `types/` modules import, each declared once. The
- * modules are the observed ones (`wiki/03-stainless-reference/python-output-observed-v1.md`,
- * topic 5): `typing` for `List`, `Dict`, `Iterable`, `Union` and `Optional`
+ * Every library and runtime name the generated `types/` and `resources/` modules import, each
+ * declared once. The `types/` modules' are the observed ones
+ * (`wiki/03-stainless-reference/python-output-observed-v1.md`, topic 5): `typing` for `List`,
+ * `Dict`, `Iterable`, `Union` and `Optional`
  * (`O types/vehicles_for_agency_list_response.py:3@b90fe1f`); `typing_extensions` for `Literal`,
  * `Required`, `Annotated`, `TypeAlias` and `TypedDict`
  * (`A types/completion_create_params.py:6@40155da`); pydantic's `Field` as `FieldInfo`
@@ -34,6 +35,12 @@ function toRuntimeImport(module: string, name: string): IPythonImport {
  * `SequenceNotStr` (`A types/completion_create_params.py:8-9@40155da`). `pagination.py` adds `Generic`,
  * `TypeVar`, `Any`, `cast`, `override`, `Protocol` and `runtime_checkable`, and the base client's page
  * names (`A pagination.py:3-6@40155da`, `L pagination.py:3-6@a345491`).
+ *
+ * The resource modules' names follow (`O resources/arrival_and_departure.py:11-21@b90fe1f`): the
+ * request types and sentinels of `_types`, the transforms and `path_template` of `_utils`,
+ * `cached_property` of `_compat`, the resource bases, the four wrappers of `_response`,
+ * `make_request_options`, and, for a method a param switches to streaming, `overload`,
+ * `required_args` and the stream classes (`A resources/completions.py:5-18@40155da`).
  */
 export const pythonImports = {
   list: toLibraryImport('typing', 'List'),
@@ -62,4 +69,29 @@ export const pythonImports = {
   baseSyncPage: toRuntimeImport('_base_client', 'BaseSyncPage'),
   baseAsyncPage: toRuntimeImport('_base_client', 'BaseAsyncPage'),
   pageInfo: toRuntimeImport('_base_client', 'PageInfo'),
+  overload: toLibraryImport('typing_extensions', 'overload'),
+  body: toRuntimeImport('_types', 'Body'),
+  query: toRuntimeImport('_types', 'Query'),
+  headers: toRuntimeImport('_types', 'Headers'),
+  notGivenType: toRuntimeImport('_types', 'NotGiven'),
+  notGiven: toRuntimeImport('_types', 'not_given'),
+  omitType: toRuntimeImport('_types', 'Omit'),
+  omit: toRuntimeImport('_types', 'omit'),
+  pathTemplate: toRuntimeImport('_utils', 'path_template'),
+  requiredArgs: toRuntimeImport('_utils', 'required_args'),
+  maybeTransform: toRuntimeImport('_utils', 'maybe_transform'),
+  asyncMaybeTransform: toRuntimeImport('_utils', 'async_maybe_transform'),
+  cachedProperty: toRuntimeImport('_compat', 'cached_property'),
+  syncApiResource: toRuntimeImport('_resource', 'SyncAPIResource'),
+  asyncApiResource: toRuntimeImport('_resource', 'AsyncAPIResource'),
+  toRawResponseWrapper: toRuntimeImport('_response', 'to_raw_response_wrapper'),
+  toStreamedResponseWrapper: toRuntimeImport('_response', 'to_streamed_response_wrapper'),
+  asyncToRawResponseWrapper: toRuntimeImport('_response', 'async_to_raw_response_wrapper'),
+  asyncToStreamedResponseWrapper: toRuntimeImport(
+    '_response',
+    'async_to_streamed_response_wrapper',
+  ),
+  makeRequestOptions: toRuntimeImport('_base_client', 'make_request_options'),
+  stream: toRuntimeImport('_streaming', 'Stream'),
+  asyncStream: toRuntimeImport('_streaming', 'AsyncStream'),
 } as const satisfies Readonly<Record<string, IPythonImport>>;

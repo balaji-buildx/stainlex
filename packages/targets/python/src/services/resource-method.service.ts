@@ -1,0 +1,293 @@
+import { type IMethodModel, ParameterLocation } from '@stainlex/sdk-model';
+
+import { pythonImports } from '../constants/python-imports.constant.js';
+import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
+import type { IPythonArgument } from '../interfaces/i-python-argument.js';
+import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
+import type { IPythonImport } from '../interfaces/i-python-import.js';
+import type { IResourceMethodContext } from '../interfaces/i-resource-method-context.js';
+import type { IResourceMethodParts } from '../interfaces/i-resource-method-parts.js';
+import type { IResourceStreamParts } from '../interfaces/i-resource-stream-parts.js';
+import type { ResourceMethodPartsService } from './resource-method-parts.service.js';
+
+/**
+ * The fixed keyword tail of every method (`O resources/agency.py:49-52@b90fe1f`), after a comment of
+ * stainlex's own wording.
+ */
+const tailLines: readonly string[] = [
+  '        # Extra request parameters, for anything the arguments above do not cover.',
+  '        extra_headers: Headers | None = None,',
+  '        extra_query: Query | None = None,',
+  '        extra_body: Body | None = None,',
+  '        timeout: float | httpx.Timeout | None | NotGiven = not_given,',
+];
+
+/** What the tail's annotations import (`O resources/agency.py:7@b90fe1f`). */
+const tailImports: readonly IPythonImport[] = [
+  pythonImports.body,
+  pythonImports.query,
+  pythonImports.headers,
+  pythonImports.notGivenType,
+  pythonImports.notGiven,
+];
+
+/** The request options every call passes (`O resources/agency.py:70-72@b90fe1f`). */
+const requestOptionArguments =
+  'extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout';
+
+/**
+ * Writes one method of a resource class, sync or async, as a class member.
+ *
+ * @remarks
+ * The shapes are the observed ones (`wiki/03-stainless-reference/python-output-observed-v1-2.md`,
+ * topics 6 and 7; the arguments and the call are `ResourceMethodPartsService`'s):
+ * - `def name(self, <path args>, *, <keyword args>, <tail>) -> Model:`, an optional keyword argument
+ *   written `T | Omit = omit` (`O resources/arrival_and_departure.py:48-63@b90fe1f`); the async
+ *   twin is `async def` and awaits the call (`O resources/agency.py:97,122@b90fe1f`);
+ * - each path argument guarded by `if not x: raise ValueError(...)` before any request, the message
+ *   kept verbatim, as callers and the generated tests match it (ON-27;
+ *   `O resources/agency.py:66-67@b90fe1f`, `A resources/models.py:76@40155da`,
+ *   `O tests/api_resources/test_agency.py:52-56@b90fe1f`);
+ * - the call `self._<verb>(path, [body=<transform>,] options=make_request_options(..., [query=<transform>]),
+ *   cast_to=Model)`, the transform `maybe_transform({...}, x_params.XParams)`, or
+ *   `await async_maybe_transform(...)` in the async twin (`O resources/arrival_and_departure.py:78-97,203-210@b90fe1f`,
+ *   `I resources/embeddings.py:101-117,196@12b6674`);
+ * - a method a param switches to streaming: three `@overload` signatures, `Literal[False] | Omit`
+ *   in place returning the model, `Literal[True]` and then `bool` after the required arguments
+ *   returning `Stream[Event]` and the union, then the `@required_args` implementation, which picks the
+ *   params type by the discriminator and passes `stream=` and `stream_cls=`
+ *   (`A resources/completions.py:48-58,154-166,260-272,366-410@40155da`; async `AsyncStream`, `:440-779`).
+ *
+ * Not written yet: the docstrings (task 432), so an overload's body is `...` alone, which the
+ * formatter puts on the signature's last line (A's overloads, which have docstrings, show no such
+ * case).
+ */
+export class ResourceMethodService {
+  /**
+   * @param resourceMethodPartsService - reads and checks the method.
+   */
+  constructor(private readonly resourceMethodPartsService: ResourceMethodPartsService) {}
+
+  /**
+   * Writes one method.
+   *
+   * @param method - the method, not excluded from Python.
+   * @param context - the written models, and whether the method is the async twin's.
+   * @returns its lines, indented as a class member, and its imports.
+   * @throws UnwritableSdkModelException for a shape the writer does not write yet.
+   */
+  renderMethod(method: IMethodModel, context: IResourceMethodContext): IPythonCodeBlock {
+    const parts = this.resourceMethodPartsService.readMethodParts(method, context);
+    return parts.stream === null
+      ? this.renderPlainMethod(parts)
+      : this.renderStreamingMethod(parts, parts.stream);
+  }
+
+  /** A method that does not stream: its signature, guards and call. */
+  private renderPlainMethod(parts: IResourceMethodParts): IPythonCodeBlock {
+    const transform = this.toTransform(parts, null);
+    const call = this.toCall(parts, transform, []);
+    return {
+      lines: [
+        ...this.renderSignature(
+          parts,
+          [],
+          this.renderKeywordArguments(parts.keywordArguments),
+          parts.response.text,
+        ),
+        ...this.renderGuards(parts),
+        `        return ${call}`,
+      ],
+      imports: [...this.listCommonImports(parts), ...transform.imports],
+    };
+  }
+
+  /** A method a param switches to streaming: the three overloads, then the implementation. */
+  private renderStreamingMethod(
+    parts: IResourceMethodParts,
+    stream: IResourceStreamParts,
+  ): IPythonCodeBlock {
+    const streamClass = parts.isAsync ? 'AsyncStream' : 'Stream';
+    const streamText = `${streamClass}[${stream.event.text}]`;
+    const unionText = `${parts.response.text} | ${streamText}`;
+    const overloads: ReadonlyArray<[string, boolean, string]> = [
+      ['Literal[False] | Omit = omit', false, parts.response.text],
+      ['Literal[True]', true, streamText],
+      ['bool', true, unionText],
+    ];
+    const transform = this.toTransform(parts, stream);
+    const call = this.toCall(parts, transform, [
+      `stream=${stream.discriminator} or False`,
+      `stream_cls=${streamText}`,
+    ]);
+    const required = parts.keywordArguments
+      .filter(({ isRequired }) => isRequired)
+      .map(({ name }) => JSON.stringify(name));
+    const requiredLists = `[${required.join(', ')}], [${[...required, JSON.stringify(stream.discriminator)].join(', ')}]`;
+    return {
+      lines: [
+        ...overloads.flatMap(([annotation, isAfterRequired, returnText]) => [
+          ...this.renderSignature(
+            parts,
+            ['    @overload'],
+            this.renderStreamArguments(parts, stream, annotation, isAfterRequired),
+            returnText,
+          ),
+          '        ...',
+          '',
+        ]),
+        ...this.renderSignature(
+          parts,
+          [`    @required_args(${requiredLists})`],
+          this.renderStreamArguments(
+            parts,
+            stream,
+            'Literal[False] | Literal[True] | Omit = omit',
+            false,
+          ),
+          unionText,
+        ),
+        `        return ${call}`,
+      ],
+      imports: [
+        ...this.listCommonImports(parts),
+        ...transform.imports,
+        pythonImports.overload,
+        pythonImports.literal,
+        pythonImports.requiredArgs,
+        parts.isAsync ? pythonImports.asyncStream : pythonImports.stream,
+        ...stream.event.imports,
+      ],
+    };
+  }
+
+  /** The imports every method needs: the tail's, the response's, the path's and the call's. */
+  private listCommonImports(parts: IResourceMethodParts): IPythonImport[] {
+    const hasOptional = parts.keywordArguments.some(({ isRequired }) => !isRequired);
+    return [
+      ...tailImports,
+      ...parts.response.imports,
+      ...parts.path.imports,
+      ...parts.keywordArguments.flatMap(({ annotation }) => annotation.imports),
+      ...(hasOptional ? [pythonImports.omitType, pythonImports.omit] : []),
+      pythonImports.makeRequestOptions,
+    ];
+  }
+
+  /**
+   * The signature: the decorators, `def` (or `async def`), `self`, the path arguments, a bare `*`,
+   * the keyword arguments, the tail and the return annotation, one argument per line.
+   */
+  private renderSignature(
+    parts: IResourceMethodParts,
+    decorators: readonly string[],
+    keywordLines: readonly string[],
+    returnText: string,
+  ): string[] {
+    return [
+      ...decorators,
+      `    ${parts.isAsync ? 'async ' : ''}def ${parts.name}(`,
+      '        self,',
+      ...parts.pathArgumentNames.map((name) => `        ${name}: str,`),
+      '        *,',
+      ...keywordLines,
+      ...tailLines,
+      `    ) -> ${returnText}:`,
+    ];
+  }
+
+  /** The keyword arguments: `name: T` when required, `name: T | Omit = omit` when not. */
+  private renderKeywordArguments(keywordArguments: readonly IPythonArgument[]): string[] {
+    return keywordArguments.map(({ name, annotation, isRequired }) =>
+      isRequired
+        ? `        ${name}: ${annotation.text},`
+        : `        ${name}: ${annotation.text} | Omit = omit,`,
+    );
+  }
+
+  /**
+   * The keyword arguments of one streaming signature: the discriminator in its own place, or after
+   * the required arguments (`A resources/completions.py:57,161,267@40155da`).
+   */
+  private renderStreamArguments(
+    parts: IResourceMethodParts,
+    stream: IResourceStreamParts,
+    annotation: string,
+    isAfterRequired: boolean,
+  ): string[] {
+    const discriminatorLine = `        ${stream.discriminator}: ${annotation},`;
+    const others = parts.keywordArguments.filter(({ name }) => name !== stream.discriminator);
+    if (isAfterRequired) {
+      const required = others.filter(({ isRequired }) => isRequired);
+      const optional = others.filter(({ isRequired }) => !isRequired);
+      return [
+        ...this.renderKeywordArguments(required),
+        discriminatorLine,
+        ...this.renderKeywordArguments(optional),
+      ];
+    }
+    return parts.keywordArguments.flatMap((argument) =>
+      argument.name === stream.discriminator
+        ? [discriminatorLine]
+        : this.renderKeywordArguments([argument]),
+    );
+  }
+
+  /** The guard of each path argument, raising before any request is sent. */
+  private renderGuards(parts: IResourceMethodParts): string[] {
+    return parts.pathArgumentNames.flatMap((name) => [
+      `        if not ${name}:`,
+      `            raise ValueError(f"Expected a non-empty value for \`${name}\` but received {${name}!r}")`,
+    ]);
+  }
+
+  /**
+   * The params transform: `maybe_transform({...}, x_params.XParams)`, awaited through
+   * `async_maybe_transform` in the async twin; for a streaming method, the type picked by the
+   * discriminator. Empty when the method has no keyword arguments.
+   */
+  private toTransform(
+    parts: IResourceMethodParts,
+    stream: IResourceStreamParts | null,
+  ): IPythonAnnotation {
+    const { paramsModuleName, paramsTypeName, keywordArguments, isAsync } = parts;
+    if (keywordArguments.length === 0 || paramsModuleName === null || paramsTypeName === null) {
+      return { text: '', imports: [] };
+    }
+    const entries = keywordArguments
+      .map(({ name }) => `${JSON.stringify(name)}: ${name}`)
+      .join(', ');
+    const paramsType =
+      stream === null
+        ? `${paramsModuleName}.${paramsTypeName}`
+        : `${paramsModuleName}.${stream.streamingParamsTypeName} if ${stream.discriminator} else ${paramsModuleName}.${stream.nonStreamingParamsTypeName}`;
+    const transformName = isAsync ? 'await async_maybe_transform' : 'maybe_transform';
+    return {
+      text: `${transformName}({${entries}}, ${paramsType})`,
+      imports: [
+        isAsync ? pythonImports.asyncMaybeTransform : pythonImports.maybeTransform,
+        { module: 'types', name: paramsModuleName, isPackageModule: true },
+      ],
+    };
+  }
+
+  /** The call: `self._<verb>(...)`, awaited in the async twin, on one line for the formatter to wrap. */
+  private toCall(
+    parts: IResourceMethodParts,
+    transform: IPythonAnnotation,
+    streamArguments: readonly string[],
+  ): string {
+    const hasTransform = transform.text !== '';
+    const isBody = hasTransform && parts.paramsLocation === ParameterLocation.body;
+    const isQuery = hasTransform && parts.paramsLocation === ParameterLocation.query;
+    const options = `make_request_options(${requestOptionArguments}${isQuery ? `, query=${transform.text}` : ''})`;
+    const callArguments = [
+      parts.path.text,
+      ...(isBody ? [`body=${transform.text}`] : []),
+      `options=${options}`,
+      `cast_to=${parts.response.text}`,
+      ...streamArguments,
+    ];
+    return `${parts.isAsync ? 'await ' : ''}self.${parts.verb}(${callArguments.join(', ')})`;
+  }
+}

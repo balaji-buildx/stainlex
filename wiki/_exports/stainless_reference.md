@@ -3900,6 +3900,32 @@ cursor and id pages come from A and L. Both are bannered, and both extend the ba
 
 L also has `SyncSinglePage`, whose `next_page_info` returns `None` with a docstring (`L pagination.py:98-120@a345491`), the page for
 `fake_page`. No observed page serves `offset`, `page_number` or `cursor_url`.
+---
+
+### Update, 2026-11-13: resource modules read for the writer (task 410)
+
+Read while building the `resources/` writer (M5a task 410). Each item is new evidence for topic 6 or topic 7 of
+[part 2](python-output-observed-v1-2.md); citations use part 1's form.
+
+1. **The path guard's message** is the same in A and O and is asserted by the generated tests:
+   ``Expected a non-empty value for `<arg>` but received {<arg>!r}`` (`O resources/agency.py:66-67@b90fe1f`,
+   `A resources/models.py:76@40155da`, `O tests/api_resources/test_agency.py:52-56@b90fe1f`). It is caller-visible,
+   so it is kept verbatim (ON-27). This settles part 2's "a fixed message", which the skeleton had worded itself.
+2. **The keyword tail** is typed `Headers | None = None` (and `Query`, `Body`), not `Optional[...]`
+   (`O resources/agency.py:49-52@b90fe1f`, `I resources/embeddings.py:57-60@12b6674`).
+3. **An argument is typed as its params field**, the required ones first (`I resources/rerankings.py:50-56@12b6674`),
+   with two differences: a date-time argument is `Union[str, datetime]` with no `PropertyInfo`
+   (`O resources/arrival_and_departure.py:105@b90fe1f`), and an inline object is its params module's class, the
+   module imported by name (`Optional[reranking_create_params.ChunkingOptions]`, `I resources/rerankings.py:10,56@12b6674`).
+4. **The params dict** sent through `maybe_transform` is keyed by the Python names in argument order, and the
+   formatter collapses it when it fits (`A resources/beta/messages/batches.py:98@40155da`); a method with no path
+   parameters passes its path as a plain string (`I resources/embeddings.py:102@12b6674`).
+5. **A wrapper's argument list ends with a comma**, which keeps `resource.method,` on its own line
+   (`O resources/agency.py:135-137@b90fe1f`).
+6. **`resources/__init__.py`** imports the six classes of each module without `as` and lists them in `__all__` in
+   resource order; the import statements are sorted by the formatter (`I resources/__init__.py:3-75@12b6674`).
+7. **The streaming overloads** carry docstrings in A, so how an overload without one is laid out is not observed.
+   The writer leaves its body `...`, which the formatter puts on the signature's last line (UNCONFIRMED).
 
 <!-- source: 03-stainless-reference/python-output-observed-v1.md -->
 

@@ -1,5 +1,5 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
-import { initialSdkVersion, type IOutputFile, type IWrittenResource } from '@stainlex/writer-kit';
+import { initialSdkVersion, type IOutputFile } from '@stainlex/writer-kit';
 
 import { defaultRequiresPython } from '../constants/python-target.constant.js';
 import type { PythonLayoutService } from './python-layout.service.js';
@@ -34,8 +34,8 @@ const exportedErrorNames: readonly string[] = [
 
 /**
  * Writes the Python skeleton's package files: `pyproject.toml` and the package's `__init__.py`,
- * `_version.py`, `_constants.py` and `resources/__init__.py` (`types/__init__.py` is
- * `TypesIndexService`'s).
+ * `_version.py` and `_constants.py` (`types/__init__.py` is `TypesIndexService`'s and
+ * `resources/__init__.py` `ResourceFileService`'s).
  *
  * @remarks
  * Every shape is the observed one (`wiki/03-stainless-reference/python-output-observed-v1.md`):
@@ -60,19 +60,14 @@ export class PackageFileService {
    * Builds every package file.
    *
    * @param model - the SDK model.
-   * @param resources - the written resources.
    * @returns the files, unformatted and without headers.
    */
-  buildPackageFiles(model: ISdkModel, resources: readonly IWrittenResource[]): IOutputFile[] {
+  buildPackageFiles(model: ISdkModel): IOutputFile[] {
     const packageRoot = `src/${this.pythonLayoutService.requirePackageName(model)}`;
     return [
       { path: `${packageRoot}/__init__.py`, content: this.renderPackageInit(model) },
       { path: `${packageRoot}/_version.py`, content: this.renderVersion(model) },
       { path: `${packageRoot}/_constants.py`, content: this.renderConstants(model) },
-      {
-        path: `${packageRoot}/resources/__init__.py`,
-        content: this.renderResourcesInit(resources),
-      },
     ];
   }
 
@@ -164,14 +159,6 @@ export class PackageFileService {
       `MAX_RETRY_DELAY = ${this.toSeconds(retryPolicy.maxDelayMs)}`,
       '',
     ].join('\n');
-  }
-
-  /** `resources/__init__.py`: each resource's class. */
-  private renderResourcesInit(resources: readonly IWrittenResource[]): string {
-    const lines = resources.map(
-      ({ resource, className }) => `from .${resource.name} import ${className} as ${className}`,
-    );
-    return `${lines.join('\n')}\n`;
   }
 
   /** Milliseconds as a Python float of seconds. */

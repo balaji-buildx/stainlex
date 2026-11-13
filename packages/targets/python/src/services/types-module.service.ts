@@ -27,9 +27,9 @@ export class TypesModuleService {
    */
   assembleModule(source: IPythonModuleSource): IPythonTypeModule {
     const directory = source.modulePath.slice(0, -1);
-    const imports = source.blocks.flatMap((block) => block.imports);
-    const importLines = this.groupImports(imports, directory).map(
-      ([module, names]) => `from ${module} import ${names.join(', ')}`,
+    const importLines = this.renderImports(
+      source.blocks.flatMap((block) => block.imports),
+      directory,
     );
     const lines = [
       ...(source.hasFutureAnnotations ? ['from __future__ import annotations', ''] : []),
@@ -47,6 +47,20 @@ export class TypesModuleService {
       exportedName: source.exportedName,
       content: lines.join('\n'),
     };
+  }
+
+  /**
+   * Writes the import statements of a module of the package: one `from … import …` per module, each
+   * name once, in first-use order (the formatter's import sort orders them).
+   *
+   * @param imports - the names the module's statements use, possibly repeated.
+   * @param directory - the module's directory, as segments from the package root.
+   * @returns the statements.
+   */
+  renderImports(imports: readonly IPythonImport[], directory: readonly string[]): string[] {
+    return this.groupImports(imports, directory).map(
+      ([module, names]) => `from ${module} import ${names.join(', ')}`,
+    );
   }
 
   /**

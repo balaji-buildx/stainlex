@@ -13,4 +13,11 @@ export interface IPythonTypeScope {
   modelsByName: ReadonlyMap<string, IModelDefinition>;
   /** What holds the type, such as `model Item`, named when the type cannot be written. */
   subject: string;
+  /**
+   * The params module, as a dotted path from the package root (`types.reranking_create_params`),
+   * whose classes an inline object of a method argument is: the argument names the class through the
+   * module (`reranking_create_params.ChunkingOptions`, `I resources/rerankings.py:10,56@12b6674`).
+   * `null` where the classes are declared in the module being written.
+   */
+  nestedClassModule: string | null;
 }

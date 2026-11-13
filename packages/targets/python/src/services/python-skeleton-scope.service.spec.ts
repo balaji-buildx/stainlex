@@ -8,6 +8,7 @@ import {
   type IMethodModel,
   type IModelDefinition,
   type ISdkModel,
+  ParameterLocation,
   PrimitiveKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -84,8 +85,6 @@ describe('PythonSkeletonScopeService', () => {
         'client option region: a server variable',
         'resource cards: default headers',
         'method cards.list: a response that is not a declared model',
-        'method cards.create: an HTTP verb other than GET',
-        'method cards.create: a request body',
         'method cards.export: request defaults',
       ]),
     );
@@ -96,14 +95,14 @@ describe('PythonSkeletonScopeService', () => {
     const idempotency = shapes.find(({ description }) =>
       description.endsWith('idempotency header'),
     );
-    const create = shapes.find(({ description }) => description.startsWith('method cards.create'));
+    const list = shapes.find(({ description }) => description.startsWith('method cards.list'));
 
     expect(idempotency).toMatchObject({
       configKeyPath: 'client_settings.idempotency',
       specPointer: null,
     });
-    expect(create?.specPointer).toBe('/paths/~1cards/post');
-    expect(create?.configKeyPath).toBeNull();
+    expect(list?.specPointer).toBe('/paths/~1cards/get');
+    expect(list?.configKeyPath).toBeNull();
   });
 
   it('refuses a model without a package name, alone, at targets.python', () => {
@@ -129,25 +128,59 @@ describe('PythonSkeletonScopeService', () => {
     ).toEqual(['package acme-sdk: a name that is no snake_case Python identifier']);
   });
 
-  it('refuses a method of another verb, an alias, a non-path parameter or a keyword name', () => {
-    const [retrieve] = skeletonModel.resources[0]?.methods ?? [];
-    const [cardId] = retrieve?.parameters ?? [];
-    if (cardId === undefined) {
-      throw new Error('cards.retrieve has a card_id parameter');
-    }
-
-    expect(describeShapes(withMethod(skeletonModel, { httpMethod: HttpMethod.delete }))).toEqual([
-      'method cards.retrieve: an HTTP verb other than GET',
+  it('refuses a verb the resource base does not bind, an alias or a keyword name; writes the bound verbs (task 410)', () => {
+    expect(describeShapes(withMethod(skeletonModel, { httpMethod: HttpMethod.head }))).toEqual([
+      'method cards.retrieve: the HTTP verb head, which the resource base does not bind',
     ]);
+    expect(describeShapes(withMethod(skeletonModel, { httpMethod: HttpMethod.delete }))).toEqual(
+      [],
+    );
     expect(describeShapes(withMethod(skeletonModel, { aliasOf: 'get' }))).toEqual([
       'method cards.retrieve: an alias',
     ]);
     expect(describeShapes(withMethod(skeletonModel, { name: 'import' }))).toEqual([
       'method cards.import: a name that is no snake_case Python identifier',
     ]);
+  });
+
+  it('no longer refuses "parameters other than string path parameters" (task 410): the method and params writers are run instead', () => {
+    const [retrieve] = skeletonModel.resources[0]?.methods ?? [];
+    const [cardId] = retrieve?.parameters ?? [];
+    if (cardId === undefined) {
+      throw new Error('cards.retrieve has a card_id parameter');
+    }
+    const traceHeader = {
+      ...cardId,
+      name: 'x_trace',
+      wireName: 'X-Trace',
+      location: ParameterLocation.header,
+      isPositional: false,
+    };
+
     expect(
       describeShapes(withMethod(skeletonModel, { parameters: [{ ...cardId, name: 'class' }] })),
-    ).toEqual(['method cards.retrieve: parameters other than string path parameters']);
+    ).toEqual([
+      'method cards.retrieve: parameter card_id: a name that is no snake_case Python identifier',
+    ]);
+    expect(
+      describeShapes(withMethod(skeletonModel, { parameters: [cardId, traceHeader] })),
+    ).toEqual(['method cards.retrieve: parameter X-Trace: a header parameter']);
+    expect(
+      describeShapes(
+        withMethod(skeletonModel, {
+          parameters: [
+            cardId,
+            { ...traceHeader, wireName: 'trace', name: 'trace', location: ParameterLocation.query },
+          ],
+          paramsTypeName: 'CardRetrieveParams',
+        }),
+      ),
+    ).toEqual([]);
+    expect(
+      describeShapes(
+        withMethod(skeletonModel, { paramsTypeName: 'CardRetrieveParams', isBodySpread: true }),
+      ),
+    ).toEqual(['method cards.retrieve: a body spread over its variants']);
   });
 
   it('no longer refuses a nullable, camelCase or excluded field, which task 409 writes; still refuses what no SDK shows', () => {

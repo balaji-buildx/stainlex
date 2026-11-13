@@ -36,7 +36,9 @@ const isaacus = '@12b6674';
  *   407). Until then a response is parsed by `_parse_response`. `_models.py` holds task 325's
  *   `BaseModel` slice plus the request options the base client needs; task 407 rewrites it.
  * - The templates `_exceptions.py` and `_resource.py` carry the banner, as in I and O. They are
- *   task 325's slices: the error classes and their messages, and `SyncAPIResource` with its client.
+ *   task 325's slices: the error classes and their messages. `_resource.py` is whole since task 410:
+ *   `SyncAPIResource` and `AsyncAPIResource` bind the client's five verbs and `get_api_list`. Its
+ *   async client, `Async<Client>`, is named only for type checking until task 411 writes it.
  */
 export const pythonRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
   {
@@ -71,7 +73,7 @@ export const pythonRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
   },
   {
     path: '_resource.py',
-    citation: `O _resource.py:1-43${oneBusAway} (SyncAPIResource :14-28, _get_api_list :24); I _resource.py:1-43${isaacus} (identical once the client name is normalised)`,
+    citation: `O _resource.py:1-43${oneBusAway} (SyncAPIResource :14-28 with _get_api_list :24, AsyncAPIResource :30-43 with _get_api_list :40); I _resource.py:1-43${isaacus} (identical once the client name is normalised)`,
     clause: RuntimeAdmissionClause.a,
   },
   {
