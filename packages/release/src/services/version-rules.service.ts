@@ -6,7 +6,11 @@ import type { IConventionalCommit } from '../interfaces/i-conventional-commit.js
 import type { ISemanticVersion } from '../interfaces/i-semantic-version.js';
 import type { IVersionRules } from '../interfaces/i-version-rules.js';
 
-/** `X.Y.Z` with an optional `-preRelease` and `+build`; numbers have no leading zero (semver). */
+/**
+ * `X.Y.Z` with an optional `-preRelease` and `+build`; numbers have no leading zero (semver). Stricter
+ * than release-please's unanchored `version.ts:17-18@ea20bc26`, which accepts leading zeros and
+ * trailing text: UNCONFIRMED that every manifest value it accepts is also one this accepts.
+ */
 const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([^+]+))?(?:\+(.+))?$/;
 
 /** The last run of digits in a pre-release part, as release-please finds the counter (`prerelease.ts:38@ea20bc26`). */
@@ -33,7 +37,9 @@ export class VersionRulesService {
    *   `null` when no commit's type is one the changelog shows, so there is nothing to release.
    * @throws VersionInvalidException when `currentVersion` is not `X.Y.Z[-pre][+build]`.
    * @remarks
-   * - A release exists only if the changelog would not be empty: a commit of a `changelogCommitTypes`
+   * - A release exists only if the changelog would not be empty (the source decides this from the
+   *   rendered changelog, `strategies/base.ts:331`; reading it as "a commit of a visible type is present"
+   *   is an inference, UNCONFIRMED, because the preset that renders it is not pinned): a commit of a `changelogCommitTypes`
    *   type (`strategies/base.ts:331`, `:525`; `changelog-notes/default.ts:65-69`). Every commit in the
    *   range then counts toward the bump, hidden types included. Whether a breaking commit of a hidden
    *   type reaches the changelog through its breaking note is UNCONFIRMED (the preset that decides is
@@ -52,7 +58,7 @@ export class VersionRulesService {
    *   pre-release and build parts are dropped from the result (`:239-246`).
    * - `versioning: default` bumps the numbers and keeps the pre-release and build parts
    *   (`versioning-strategy.ts:34-90`).
-   * - A `Release-As` footer, which release-please honours (`default.ts:74-83`), is not read here.
+   * - A `Release-As` footer, which release-please honours (`versioning-strategies/default.ts:74-83`), is not read here.
    */
   resolveNextVersion(
     currentVersion: string | null,
@@ -75,7 +81,7 @@ export class VersionRulesService {
   }
 
   /**
-   * Picks the bump the commits ask for (`default.ts:70-105`).
+   * Picks the bump the commits ask for (`versioning-strategies/default.ts:70-105`).
    *
    * @param current - the current version.
    * @param commits - the commits since the last release.

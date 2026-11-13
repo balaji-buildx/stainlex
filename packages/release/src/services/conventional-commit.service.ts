@@ -44,7 +44,7 @@ export class ConventionalCommitService {
    * starts at the first paragraph after the subject that opens a `BREAKING CHANGE` or
    * `BREAKING-CHANGE` footer, so a `Signed-off-by` or `Co-authored-by` paragraph after it cannot hide
    * it. Without one it is the run of last paragraphs that each begin with a footer, so prose that
-   * merely contains a colon is not a footer. A `!` before the colon or a breaking footer marks the
+   * merely contains a colon is not a footer. The type is lower-cased, which is UNCONFIRMED (release-please's commit parser is not pinned). A `!` before the colon or a breaking footer marks the
    * commit breaking. A value's continuation lines are joined to it with `\n`, blank lines dropped.
    */
   parseMessage(message: string): IConventionalCommit | null {

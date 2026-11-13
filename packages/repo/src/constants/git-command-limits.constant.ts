@@ -19,3 +19,9 @@ export const gitOutputLimitChars = 20_000;
  * task 555): the first push, then two more after a fetch and the caller's redo.
  */
 export const pushAttemptLimit = 3;
+
+/**
+ * How many merges' brought-in commit lists are read at once (one git process each), so a history
+ * with many merges never starts them all together.
+ */
+export const mergeReadBatchSize = 16;

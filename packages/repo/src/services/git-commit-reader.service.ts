@@ -1,5 +1,6 @@
 import type { IProcessRunner } from '@stainlex/writer-kit';
 
+import { mergeReadBatchSize } from '../constants/git-command-limits.constant.js';
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
 import { GitCommandService } from './git-command.service.js';
@@ -74,22 +75,49 @@ export class GitCommitReaderService {
       this.readOutput(repositoryPath, ['rev-list', ...chain]),
       this.readOutput(repositoryPath, ['rev-list', '--merges', ...chain]),
     ]);
-    const merges = new Set(mergeCommits);
-    const groups = await Promise.all(
-      firstParentCommits.map((commit) =>
-        merges.has(commit)
-          ? this.readOutput(repositoryPath, [
+    const broughtIn: string[][] = [];
+    for await (const batch of this.readBroughtInBatches(repositoryPath, baseCommit, mergeCommits)) {
+      broughtIn.push(...batch);
+    }
+    const groupByMerge = new Map(
+      mergeCommits.map((merge, index) => [merge, broughtIn[index] ?? []]),
+    );
+    const groups = firstParentCommits.map((commit) => groupByMerge.get(commit) ?? [commit]);
+    return [...new Set(groups.flat())];
+  }
+
+  /**
+   * Reads what each merge brought in, one batch of merges at a time, so a history with many merges
+   * never has more than {@link mergeReadBatchSize} git processes alive at once.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param baseCommit - the commit already released; what it holds is left out.
+   * @param merges - the merge commits, oldest first.
+   * @yields each batch's lists, one per merge and in the order of `merges`; each list ends with its
+   *   merge commit.
+   * @throws GitCommandFailedException when a list is longer than the kept output.
+   */
+  private async *readBroughtInBatches(
+    repositoryPath: string,
+    baseCommit: string,
+    merges: readonly string[],
+  ): AsyncGenerator<string[][]> {
+    for (let start = 0; start < merges.length; start += mergeReadBatchSize) {
+      yield Promise.all(
+        merges
+          .slice(start, start + mergeReadBatchSize)
+          .map((merge) =>
+            this.readOutput(repositoryPath, [
               'rev-list',
               '--topo-order',
               '--reverse',
-              commit,
-              `^${commit}^1`,
+              merge,
+              `^${merge}^1`,
               `^${baseCommit}`,
-            ])
-          : Promise.resolve([commit]),
-      ),
-    );
-    return [...new Set(groups.flat())];
+            ]),
+          ),
+      );
+    }
   }
 
   /**

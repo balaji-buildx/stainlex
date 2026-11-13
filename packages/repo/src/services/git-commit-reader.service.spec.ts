@@ -9,6 +9,7 @@ import type {
 } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { mergeReadBatchSize } from '../constants/git-command-limits.constant.js';
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
 import { GitCommitReaderService } from './git-commit-reader.service.js';
@@ -125,6 +126,35 @@ describe('GitCommitReaderService', () => {
 
     expect(tagged).toEqual([]);
     expect(subjectsOf(repositoryPath, fromMerge)).not.toContain('feat!: side one');
+  });
+
+  it('lists the commits of more merges than one batch reads, in order and once each', async () => {
+    const manyPath = createRepository(scratchDirectory, 'many', 'next', [['a.txt', 'a\n']]);
+    git(manyPath, ['tag', 'v1.0.0']);
+    const count = mergeReadBatchSize * 2 + 1;
+    for (let index = 1; index <= count; index += 1) {
+      git(manyPath, ['checkout', '--quiet', '-b', `side-${String(index)}`, 'next']);
+      commitFiles(manyPath, [[`s${String(index)}.txt`, 's\n']], `feat: side ${String(index)}`);
+      git(manyPath, ['checkout', '--quiet', 'next']);
+      commitFiles(manyPath, [[`n${String(index)}.txt`, 'n\n']], `fix: next ${String(index)}`);
+      git(manyPath, [
+        'merge',
+        '--quiet',
+        '--no-ff',
+        '-m',
+        `Merge ${String(index)}`,
+        `side-${String(index)}`,
+      ]);
+    }
+
+    const hashes = await reader.listCommitsIncludingMerged(manyPath, 'next', 'v1.0.0');
+
+    const expected = Array.from({ length: count }, (_, index) => [
+      `fix: next ${String(index + 1)}`,
+      `feat: side ${String(index + 1)}`,
+      `Merge ${String(index + 1)}`,
+    ]).flat();
+    expect(subjectsOf(manyPath, hashes)).toEqual(expected);
   });
 
   it('raises when a revision is missing', async () => {
