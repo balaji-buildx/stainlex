@@ -237,3 +237,19 @@ files carry another generator's banner. Rulings:
   The SSE event switch is written fresh to the F14 contract (task 456).
 
 Cost if wrong: v1 SSE and two v2 rows wait for phase 3.
+
+## ON-51 — a review resolves conflicts only, and the round-5 limits stand
+
+These rulings answer the concerns from Task 564's fifth fix round.
+- **Extra code in a review.** A follow-up commit on a review that adds code outside the conflicting paths is
+  reported as changed custom code (Fatal) on every run. That stays. A review exists to resolve conflicts, and new
+  custom code belongs on `next`. The Fatal's message must say exactly that: move the change onto `next`, or use the
+  ON-46 way out. The invariant is not widened to accept hunks a resolution adds.
+- **An unrecorded pick.** A pick and its record are two ref updates, so a run that stops between them leaves a pick
+  unrecorded, and the rerun refuses it. This is accepted and recorded on F37, because it is a false refusal and never
+  a reset.
+- **Silent skips.** A paused `--push` run that holds `next` back because it carries an unchecked resolution raises a
+  Note saying so, so it is no longer silent.
+- **Another review's record.** A record left by another review does not block ON-45's recovery.
+
+Cost if wrong: one Fatal a user resolves by moving a commit.
