@@ -13,7 +13,9 @@
   "references": [
     { "path": "../config/tsconfig.build.json" },
     { "path": "../diagnostics/tsconfig.build.json" },
+    { "path": "../repo/tsconfig.build.json" },
     { "path": "../sdk-model/tsconfig.build.json" },
-    { "path": "../source-positions/tsconfig.build.json" }
+    { "path": "../source-positions/tsconfig.build.json" },
+    { "path": "../writer-kit/tsconfig.build.json" }
   ]
 }

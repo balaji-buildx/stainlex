@@ -281,12 +281,18 @@ importers:
       '@stainlex/diagnostics':
         specifier: workspace:*
         version: link:../diagnostics
+      '@stainlex/repo':
+        specifier: workspace:*
+        version: link:../repo
       '@stainlex/sdk-model':
         specifier: workspace:*
         version: link:../sdk-model
       '@stainlex/source-positions':
         specifier: workspace:*
         version: link:../source-positions
+      '@stainlex/writer-kit':
+        specifier: workspace:*
+        version: link:../writer-kit
 
   packages/mock-server:
     dependencies:
