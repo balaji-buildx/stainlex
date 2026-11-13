@@ -3762,6 +3762,44 @@ Three behaviours were found that a reader would not expect. Each is the same in 
 Importing `_files` before `_utils` fails, because each imports the other. O's package `__init__.py` imports
 `_utils` first (`O __init__.py:7@b90fe1f`).
 
+---
+
+### Update, 2026-11-13: models and params read for the writer (task 409)
+
+Read while building the `types/` writer (M5a task 409). Each item is new evidence for topic 2 or topic 5 of
+[part 1](python-output-observed-v1.md); citations use part 1's form.
+
+1. **isort keys (topic 2).** Besides `length-sort`, all three SDKs set `length-sort-straight = true`,
+   `combine-as-imports = true` and `extra-standard-library = ["typing_extensions"]` (`A pyproject.toml:272-275@40155da`,
+   `I pyproject.toml:259-262@12b6674`, `O pyproject.toml:259-262@b90fe1f`, the same four lines). That is why
+   `typing_extensions` sorts with `typing`, and why `X as X, Y as Y` imports of one module stay on one line
+   (`I __init__.py:9@12b6674`, `O types/__init__.py:5@b90fe1f`).
+2. **A dot or a hyphen in a wire name becomes `_`** in the Python field name, with the wire name kept as the alias
+   (`git_commit_id_describe_short … alias="git.commit.id.describe-short"`,
+   `O types/config_retrieve_response.py:20,42@b90fe1f`).
+3. **The params twin follows which side of the wire uses a model.** A model a request sends gets
+   `<name>_param.py` with `<Name>Param` (`A types/text_block_param.py:14@40155da`); a model only requests use has the
+   twin alone (`A types/metadata_param.py@40155da`, with no `metadata.py`); a model only responses use has no twin. A
+   model that is not an object has a `TypeAlias` twin (`A types/model_param.py:10@40155da`). No pinned SDK has a
+   shared request model, so where a `$shared` model's twin goes is UNCONFIRMED.
+4. **The streaming union is left out of `__all__`.** `<Name> = Union[<Name>NonStreaming, <Name>Streaming]` closes the
+   params module, but `__all__` lists only the base, the nested names and the two variants
+   (`A types/completion_create_params.py:14-23,136@40155da`, `A types/message_create_params.py:22-31,333@40155da`).
+   `types/__init__.py` still re-exports the union (`A types/__init__.py:90,112@40155da`).
+5. **A nullable model field defaults to `None` even when it is required** (`A types/message.py:24,78,81,99@40155da`
+   against `Message.required` in A's spec; `I types/ilgs/v1/segment.py:137@12b6674` against I's hash-matched spec).
+   A params field that is required and nullable is `Required[Optional[T]]` (A `*_param.py`).
+6. **Lists in params.** A list of a model that aliases scalars or literals is `List[…]`
+   (`A types/completion_create_params.py:100@40155da` with `A types/anthropic_beta_param.py:10@40155da`); a list of
+   object models, or of a union of object models, is `Iterable[…]` (`A types/message_create_params.py:45,200@40155da`).
+7. **Field order conflicts across the SDKs.** Required fields come first in all three
+   (`O types/agency_retrieve_response.py:15-33@b90fe1f` against its spec's alphabetical `Agency`;
+   `A types/completion_create_params.py:26-101@40155da`). Within each group, I keeps spec order
+   (`I types/reranking_create_params.py:13-60@12b6674`, `I types/ilgs/v1/segment.py@12b6674`; I's spec md5 matches its
+   `.stats.yml` `openapi_spec_hash`), while A and O read alphabetical, with `id` first in A (`A types/message.py`,
+   `A types/model_info.py@40155da`), against specs that cannot be tied to their SHAs. Which is Stainless's rule is
+   UNCONFIRMED; the writer keeps spec order and labels it.
+
 <!-- source: 03-stainless-reference/python-output-observed-v1.md -->
 
 ## Python output observed in public Stainless SDKs (v1)
@@ -3950,7 +3988,8 @@ Tool settings are the same text in all three apart from the package name:
 - ruff: line length 120, `target-version="py38"` although the package needs 3.9 (`A pyproject.toml:227-229@40155da`),
   grouped output, docstring code formatting. It lints `I, B, F401, FA102, E722, ARG, T201, T203, TC004, TID251`,
   ignores `B006`, bans `functools.lru_cache` (use `_utils.lru_cache`, `A _utils/_utils.py:398@40155da`), and sorts
-  imports by length (`length-sort`, lines 272-273).
+  imports by length (`length-sort`, lines 272-273), with three more isort keys on lines 274-275 (see the
+  2026-11-13 update in [part 3](python-output-observed-v1-3.md)).
 - Dev dependencies: pyright, mypy, respx, pytest, pytest-asyncio, ruff, time-machine, dirty-equals, rich,
   pytest-xdist, importlib-metadata. Rye adds `nox`. A adds `boto3-stubs`, `inline-snapshot`, `griffe` and
   `http-snapshot` for its custom tests.

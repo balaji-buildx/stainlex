@@ -193,7 +193,8 @@ Tool settings are the same text in all three apart from the package name:
 - ruff: line length 120, `target-version="py38"` although the package needs 3.9 (`A pyproject.toml:227-229@40155da`),
   grouped output, docstring code formatting. It lints `I, B, F401, FA102, E722, ARG, T201, T203, TC004, TID251`,
   ignores `B006`, bans `functools.lru_cache` (use `_utils.lru_cache`, `A _utils/_utils.py:398@40155da`), and sorts
-  imports by length (`length-sort`, lines 272-273).
+  imports by length (`length-sort`, lines 272-273), with three more isort keys on lines 274-275 (see the
+  2026-11-13 update in [part 3](python-output-observed-v1-3.md)).
 - Dev dependencies: pyright, mypy, respx, pytest, pytest-asyncio, ruff, time-machine, dirty-equals, rich,
   pytest-xdist, importlib-metadata. Rye adds `nox`. A adds `boto3-stubs`, `inline-snapshot`, `griffe` and
   `http-snapshot` for its custom tests.
