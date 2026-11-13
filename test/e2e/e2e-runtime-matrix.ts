@@ -79,7 +79,7 @@ const validateConformanceResult = ajv.compile(conformanceResultSchema);
  * @param name - the variable's upper-case name.
  * @returns its value, or an empty string when unset.
  */
-function readEnvironmentVariable(name: string): string {
+export function readEnvironmentVariable(name: string): string {
   const environment = new EnvService().resolveChildEnvironment({});
   const key = Object.keys(environment).find((candidate) => candidate.toUpperCase() === name);
   return (key === undefined ? undefined : environment[key]) ?? '';

@@ -6,6 +6,9 @@ export const seedCommand: string;
 /** The pin list, relative to the repository root. */
 export const pinFile: string;
 
+/** The Python the wheels are downloaded for, and the skeleton's e2e runs on. */
+export const PYTHON_VERSION: string;
+
 /** Plans the seed without running it. */
 export function planPythonSeed(
   repositoryRoot: string,

@@ -4,10 +4,13 @@ import { join } from 'node:path';
 import {
   createStainlexCore,
   CryptoRandom,
+  EnvService,
   type IConformanceReport,
   type IStainlexCore,
   SystemClock,
+  ToolchainService,
 } from '@stainlex/core';
+import { ToolchainKind } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -17,9 +20,11 @@ import {
   runTool,
   testTimeoutMs,
 } from './e2e-support.js';
+import { readEnvironmentVariable } from './e2e-runtime-matrix.js';
 import { scenariosDirectory } from '../../packages/conformance/src/index.js';
 import {
   planPythonSeed,
+  PYTHON_VERSION,
   renderInstallRequirements,
   requirePythonWheelhouse,
 } from '../../tools/seed-python-wheelhouse.mjs';
@@ -38,14 +43,22 @@ import {
  * - The driver's Python is a uv virtual environment on Python 3.12 (the wheelhouse's ABI), with every
  *   pinned wheel installed from the seeded wheelhouse alone (`--offline --no-index --require-hashes`,
  *   task 324). It reaches the `python` toolchain through `STAINLEX_TOOLCHAIN_PYTHON`.
- * - A machine without a seeded wheelhouse fails here, naming `pnpm seed:python`.
+ * - A machine without a seeded wheelhouse fails here, naming `pnpm seed:python`; one without uv
+ *   fails with `Toolchain/NotFound`, never a raw spawn error.
+ * - `pnpm check` runs it on {@link PYTHON_VERSION} under Pydantic v2. A `pnpm check:matrix` cell
+ *   (`tools/check-matrix.mjs`) runs it on another Python and Pydantic major, through
+ *   `STAINLEX_MATRIX_PYTHON` and `STAINLEX_MATRIX_PYDANTIC`.
  */
 
 /** The scenarios this suite runs: the two halves of F10 acceptance 1. */
 const scenarioFileNames: readonly string[] = ['f10-acceptance-1-a.yml', 'f10-acceptance-1-b.yml'];
 
-/** The Python the wheelhouse is seeded for (`tools/seed-python-wheelhouse.mjs`). */
-const pythonVersion = '3.12';
+/** The matrix cell's Python, or by default the one the wheelhouse is seeded for. */
+const matrixPythonVersion = readEnvironmentVariable('STAINLEX_MATRIX_PYTHON');
+const pythonVersion = matrixPythonVersion === '' ? PYTHON_VERSION : matrixPythonVersion;
+
+/** The matrix cell's Pydantic major, or by default v2. */
+const pydanticMajor = readEnvironmentVariable('STAINLEX_MATRIX_PYDANTIC') === '1' ? 1 : 2;
 
 /** The variable the toolchain service reads the `python` executable from. */
 const pythonToolchainVariable = 'STAINLEX_TOOLCHAIN_PYTHON';
@@ -88,11 +101,12 @@ async function installDriverPython(): Promise<string> {
   requirePythonWheelhouse(repositoryRoot);
   const environmentDirectory = join(scratchRoot, 'venv');
   const requirementsPath = join(scratchRoot, 'requirements.txt');
-  writeFileSync(requirementsPath, renderInstallRequirements(repositoryRoot, 2));
+  writeFileSync(requirementsPath, renderInstallRequirements(repositoryRoot, pydanticMajor));
   const { installFlags } = planPythonSeed(repositoryRoot, scratchRoot);
+  const uv = new ToolchainService(new EnvService()).resolve(ToolchainKind.uv);
   const created = await runTool(
-    'uv',
-    ['venv', '--offline', '--python', pythonVersion, environmentDirectory],
+    uv,
+    ['venv', '--offline', '--no-python-downloads', '--python', pythonVersion, environmentDirectory],
     scratchRoot,
   );
   expect(created.exitCode, created.output).toBe(0);
@@ -101,7 +115,7 @@ async function installDriverPython(): Promise<string> {
     process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python',
   );
   const installed = await runTool(
-    'uv',
+    uv,
     ['pip', 'install', ...installFlags, '--python', python, '-r', requirementsPath],
     scratchRoot,
   );

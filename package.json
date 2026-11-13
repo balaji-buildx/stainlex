@@ -9,7 +9,9 @@
   },
   "scripts": {
     "build": "pnpm -r --if-present build",
-    "check": "pnpm harness && pnpm lint && pnpm typecheck && pnpm build && pnpm test && pnpm test:e2e",
+    "check": "pnpm harness && pnpm lint && pnpm typecheck && pnpm build && pnpm check:toolchains && pnpm test && pnpm test:e2e",
+    "check:toolchains": "node tools/check-toolchains.mjs",
+    "check:matrix": "pnpm build && node tools/check-matrix.mjs",
     "harness": "node tools/check-file-placement.mjs && node tools/check-no-hosted-stainless.mjs && node tools/generate-key-ownership.mjs --check && node tools/generate-diagnostic-catalogue.mjs --check",
     "lint": "pnpm harness && eslint .",
     "lint:fix": "eslint . --fix",

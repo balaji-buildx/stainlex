@@ -33,7 +33,7 @@ export const seedCommand = 'pnpm seed:python';
 export const pinFile = 'tools/seeds/python-wheels.txt';
 
 /** The Python the wheels are downloaded for; uv provides it. */
-const PYTHON_VERSION = '3.12';
+export const PYTHON_VERSION = '3.12';
 
 /** The CPython ABI tag of `PYTHON_VERSION`, which compiled wheels (pydantic-core) are built for. */
 const PYTHON_ABI_TAG = 'cp312';

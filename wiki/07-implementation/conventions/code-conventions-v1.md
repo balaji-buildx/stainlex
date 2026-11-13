@@ -323,3 +323,27 @@ This amends §0 (**SDK runtime files**); the text above stays as written, as doe
   [architecture v2 amendment of the same date](../architecture-v2.md#amendment-2026-11-07-m2b-step-0-task-60).
 - A templated runtime file follows §0's runtime ESLint block like any other runtime file: correctness rules on,
   naming and size rules off, excluded from the placement checker.
+
+## Amendment, 2026-11-13 (M4 task 327, D103 items 9 and 10)
+
+This amends §8; the text above stays as written. **`pnpm check` needs uv, Python and Go**, and runs the Python and
+Go walking skeletons end to end. Two gates are added:
+
+| Command | Catches |
+|---|---|
+| `pnpm check:toolchains` | a missing uv, Python or Go, or a uv that cannot find the skeleton's Python (3.12, the wheelhouse's ABI). Each is one `Toolchain/NotFound` line with its install hint, and the step exits 1. It runs inside `pnpm check`, after `pnpm build` (it uses core's `ToolchainService`, the lookup the product uses) and before `pnpm test`, because the unit suite already needs Go |
+| `pnpm check:matrix` | the skeletons across the runtime matrix: Python 3.9 and 3.14 × Pydantic v2 and v1 (v1 on 3.14 skipped: Pydantic v1 does not support it), and Go 1.22.12 (the `go 1.22` directive a new SDK declares) and 1.27.3. **Not part of `pnpm check` or the pre-push hook.** |
+
+- **One version per language in `pnpm check`.** It runs `test/e2e/m4-python-skeleton.e2e.spec.ts` on Python 3.12 ×
+  Pydantic v2 and `test/e2e/m4-go-skeleton.e2e.spec.ts` on the `go` on `PATH` (1.27.3), offline, from the seeded
+  caches. A missing cache fails naming `pnpm seed:python` or `pnpm seed:go`; nothing in a check reads the network.
+- **The matrix cells are declared once**, in `matrixLegs` (`tools/check-matrix.mjs`). Each cell runs its skeleton spec
+  in its own Vitest process, with the cell in `STAINLEX_MATRIX_PYTHON`, `STAINLEX_MATRIX_PYDANTIC` or
+  `STAINLEX_MATRIX_GO` (`GOTOOLCHAIN=go<version>`, read from the seeded module proxy). Before a cell runs, its
+  interpreter is looked up offline: `uv python find` for a Python, and for a Go version, the `go` on `PATH` or its
+  `golang.org/toolchain` module in the seeded cache. A missing one fails that cell with `Toolchain/NotFound` and its
+  install hint; every other cell still runs and is reported, and the command exits 1 if any cell failed.
+- **On 2026-11-13 the matrix is red by design** until M5 seeds its interpreters: Python 3.9 and 3.14 are not
+  installed (M5 design §3.0.6 seeds them), and the Go 1.22.12 toolchain module is not yet seeded (M5 task 465). Go
+  1.27.3 passes. M5 tasks 426 and 465 make the cells green by extending `matrixLegs` and the seeds, not the runner.
+- `.husky/pre-push` is unchanged: it runs `pnpm check`.

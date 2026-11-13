@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { planGoSeed, requireGoModuleCache } from '../../tools/seed-go-modules.mjs';
 import { repositoryRoot, testTimeoutMs } from './e2e-support.js';
+import { readEnvironmentVariable } from './e2e-runtime-matrix.js';
 
 /**
  * M4 task 326, the Go walking skeleton end to end: `client/f10-acceptance-1` runs through the Go
@@ -10,6 +11,9 @@ import { repositoryRoot, testTimeoutMs } from './e2e-support.js';
  * (ON-11), against the Go SDK the pipeline writes for `client-core`. The run is offline: Go reads its
  * modules from the seeded `GOPROXY` (`pnpm seed:go`, task 324), and fails naming the seed command
  * when the cache is missing. It is `--isolated`, so it can run beside the shared-fixture suite.
+ * `pnpm check` runs it on the `go` on `PATH`; a `pnpm check:matrix` cell (`tools/check-matrix.mjs`)
+ * names another Go version in `STAINLEX_MATRIX_GO`, which becomes `GOTOOLCHAIN=go<version>`, read
+ * from the seeded module proxy, never the network.
  */
 describe('the Go walking skeleton passes client/f10-acceptance-1 offline (M4 task 326)', () => {
   beforeAll(() => {
@@ -17,6 +21,10 @@ describe('the Go walking skeleton passes client/f10-acceptance-1 offline (M4 tas
     // The driver compile inherits stainlex's environment, so the offline module proxy is set there.
     for (const [name, value] of Object.entries(planGoSeed(repositoryRoot).offlineEnv)) {
       vi.stubEnv(name, value);
+    }
+    const matrixGoVersion = readEnvironmentVariable('STAINLEX_MATRIX_GO');
+    if (matrixGoVersion !== '') {
+      vi.stubEnv('GOTOOLCHAIN', `go${matrixGoVersion}`);
     }
   });
 
