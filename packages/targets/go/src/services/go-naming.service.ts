@@ -13,6 +13,7 @@ import {
 import { goKeywords } from '../constants/go-keywords.constant.js';
 import { goMethodNameOverrides } from '../constants/go-method-names.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
+import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 
 /** What an enum value may hold: letters, digits and the separators Go drops, starting alphanumeric. */
 const enumValuePattern = /^[A-Za-z0-9][A-Za-z0-9\-_.:/ @]*$/;
@@ -46,35 +47,30 @@ const screamingWordPattern = /^[A-Z][A-Z0-9]*$/;
 export class GoNamingService {
   /**
    * @param modelNamingService - the SDK model's namer, which owns casing and singularising.
-   * @param surface - the Go surface named for: v1 and v2 differ in `json` and in digit-leading enum
-   *   values.
    */
-  constructor(
-    private readonly modelNamingService: ModelNamingService,
-    private readonly surface: GoSurface,
-  ) {}
+  constructor(private readonly modelNamingService: ModelNamingService) {}
 
   /**
    * Names an exported identifier: a field, a type or an option.
    *
    * @param name - a snake_case name, for example `api_key`.
-   * @param casing - the SDK model's casing.
+   * @param namingContext - the SDK model's casing and the Go surface.
    * @returns the PascalCase name, `APIKey`.
    */
-  toExportedName(name: string, casing: ICasingModel): string {
-    return this.modelNamingService.toPascalCase(name, this.toGoCasing(casing));
+  toExportedName(name: string, namingContext: IGoNamingContext): string {
+    return this.modelNamingService.toPascalCase(name, this.toGoCasing(namingContext));
   }
 
   /**
    * Names a local identifier, such as a method's positional argument.
    *
    * @param name - a snake_case name, for example `card_id`.
-   * @param casing - the SDK model's casing.
+   * @param namingContext - the SDK model's casing and the Go surface.
    * @returns the camelCase name, `cardID`. A Go keyword (`type`) takes a trailing underscore
    *   (`type_`), the convention of Go's own source; Stainless's own spelling is UNCONFIRMED.
    */
-  toLocalName(name: string, casing: ICasingModel): string {
-    const localName = this.modelNamingService.toCamelCase(name, this.toGoCasing(casing));
+  toLocalName(name: string, namingContext: IGoNamingContext): string {
+    const localName = this.modelNamingService.toCamelCase(name, this.toGoCasing(namingContext));
     return goKeywords.includes(localName) ? `${localName}_` : localName;
   }
 
@@ -82,11 +78,11 @@ export class GoNamingService {
    * Writes a name as capitalised words, for prose.
    *
    * @param name - a snake_case name, for example `api_key`.
-   * @param casing - the SDK model's casing.
+   * @param namingContext - the SDK model's casing and the Go surface.
    * @returns `API Key`.
    */
-  toTitleWords(name: string, casing: ICasingModel): string {
-    return this.modelNamingService.toCapitalWords(name, this.toGoCasing(casing));
+  toTitleWords(name: string, namingContext: IGoNamingContext): string {
+    return this.modelNamingService.toCapitalWords(name, this.toGoCasing(namingContext));
   }
 
   /**
@@ -94,15 +90,15 @@ export class GoNamingService {
    * `ImageService` and `ImageNewParams` are named for `images` (H:image.go:42@8dd4897).
    *
    * @param resourceName - the resource's snake_case config name.
-   * @param casing - the SDK model's casing.
+   * @param namingContext - the SDK model's casing and the Go surface.
    * @returns the prefix.
    */
-  toResourceTypePrefix(resourceName: string, casing: ICasingModel): string {
+  toResourceTypePrefix(resourceName: string, namingContext: IGoNamingContext): string {
     return this.modelNamingService.resolveTypePrefix(
       [resourceName],
       false,
       false,
-      this.toGoCasing(casing),
+      this.toGoCasing(namingContext),
     );
   }
 
@@ -110,11 +106,11 @@ export class GoNamingService {
    * Names a resource's service type, `<Prefix>Service` (H:health.go:22@8dd4897).
    *
    * @param resourceName - the resource's snake_case config name.
-   * @param casing - the SDK model's casing.
+   * @param namingContext - the SDK model's casing and the Go surface.
    * @returns for example `CardService`.
    */
-  toServiceName(resourceName: string, casing: ICasingModel): string {
-    return `${this.toResourceTypePrefix(resourceName, casing)}Service`;
+  toServiceName(resourceName: string, namingContext: IGoNamingContext): string {
+    return `${this.toResourceTypePrefix(resourceName, namingContext)}Service`;
   }
 
   /**
@@ -122,22 +118,22 @@ export class GoNamingService {
    * go-output-observed-v1, "Repository layout").
    *
    * @param resourceName - the resource's snake_case config name.
-   * @param casing - the SDK model's casing.
+   * @param namingContext - the SDK model's casing and the Go surface.
    * @returns the file's path from the SDK's root.
    */
-  toResourceFilePath(resourceName: string, casing: ICasingModel): string {
-    return `${this.toResourceTypePrefix(resourceName, casing).toLowerCase()}.go`;
+  toResourceFilePath(resourceName: string, namingContext: IGoNamingContext): string {
+    return `${this.toResourceTypePrefix(resourceName, namingContext).toLowerCase()}.go`;
   }
 
   /**
    * Names a resource's service constructor, `New<Prefix>Service` (H:health.go:22@8dd4897).
    *
    * @param resourceName - the resource's snake_case config name.
-   * @param casing - the SDK model's casing.
+   * @param namingContext - the SDK model's casing and the Go surface.
    * @returns for example `NewCardService`.
    */
-  toServiceConstructorName(resourceName: string, casing: ICasingModel): string {
-    return `New${this.toServiceName(resourceName, casing)}`;
+  toServiceConstructorName(resourceName: string, namingContext: IGoNamingContext): string {
+    return `New${this.toServiceName(resourceName, namingContext)}`;
   }
 
   /**
@@ -158,21 +154,25 @@ export class GoNamingService {
    *
    * @param enumTypeName - the enum's Go type name, for example `ShippingMethod`.
    * @param value - the enum value as the spec writes it, for example `2_DAY`.
-   * @param casing - the SDK model's casing.
+   * @param namingContext - the SDK model's casing and the Go surface.
    * @returns the constant's name, or `null` when the value's name is not one an SDK shows, which the
    *   caller reports as `Go/NameNotAllowed` and refuses.
    */
-  toEnumConstantName(enumTypeName: string, value: string, casing: ICasingModel): string | null {
+  toEnumConstantName(
+    enumTypeName: string,
+    value: string,
+    namingContext: IGoNamingContext,
+  ): string | null {
     if (!enumValuePattern.test(value)) {
       return null;
     }
     const segments = value.split(enumValueSeparatorPattern).filter((segment) => segment !== '');
     const [firstSegment = ''] = segments;
     const isDigitLeading = digitStartPattern.test(firstSegment);
-    if (isDigitLeading && !this.isDigitLeadingSegmentWritten(firstSegment)) {
+    if (isDigitLeading && !this.isDigitLeadingSegmentWritten(firstSegment, namingContext.surface)) {
       return null;
     }
-    const goCasing = this.toGoCasing(casing, goEnumValueInitialisms);
+    const goCasing = this.toGoCasing(namingContext, goEnumValueInitialisms);
     const words = segments.map((segment, index) =>
       isDigitLeading && index === 0 ? segment : this.toEnumWord(segment, goCasing),
     );
@@ -187,11 +187,11 @@ export class GoNamingService {
    * Names a method: `create` is `New`, any other name PascalCase (see `goMethodNameOverrides`).
    *
    * @param methodName - the method's snake_case config name.
-   * @param casing - the SDK model's casing.
+   * @param namingContext - the SDK model's casing and the Go surface.
    * @returns the method's Go name.
    */
-  toMethodName(methodName: string, casing: ICasingModel): string {
-    return goMethodNameOverrides.get(methodName) ?? this.toExportedName(methodName, casing);
+  toMethodName(methodName: string, namingContext: IGoNamingContext): string {
+    return goMethodNameOverrides.get(methodName) ?? this.toExportedName(methodName, namingContext);
   }
 
   /**
@@ -200,23 +200,27 @@ export class GoNamingService {
    *
    * @param resourceName - the resource's snake_case config name.
    * @param methodName - the method's snake_case config name.
-   * @param casing - the SDK model's casing.
+   * @param namingContext - the SDK model's casing and the Go surface.
    * @returns for example `CardNewParams`.
    */
-  toParamsTypeName(resourceName: string, methodName: string, casing: ICasingModel): string {
-    const prefix = this.toResourceTypePrefix(resourceName, casing);
-    return `${prefix}${this.toMethodName(methodName, casing)}Params`;
+  toParamsTypeName(
+    resourceName: string,
+    methodName: string,
+    namingContext: IGoNamingContext,
+  ): string {
+    const prefix = this.toResourceTypePrefix(resourceName, namingContext);
+    return `${prefix}${this.toMethodName(methodName, namingContext)}Params`;
   }
 
   /**
    * Names the option function that sets a client option, `With<Option>` (H:option/requestoption.go:270@8dd4897).
    *
    * @param option - the client option.
-   * @param casing - the SDK model's casing.
+   * @param namingContext - the SDK model's casing and the Go surface.
    * @returns for example `WithAPIKey`.
    */
-  toOptionFunctionName(option: IClientOptionModel, casing: ICasingModel): string {
-    return `With${this.toExportedName(option.name, casing)}`;
+  toOptionFunctionName(option: IClientOptionModel, namingContext: IGoNamingContext): string {
+    return `With${this.toExportedName(option.name, namingContext)}`;
   }
 
   /**
@@ -224,11 +228,14 @@ export class GoNamingService {
    * (H:option/requestoption.go:265@8dd4897).
    *
    * @param environment - the environment.
-   * @param casing - the SDK model's casing.
+   * @param namingContext - the SDK model's casing and the Go surface.
    * @returns for example `WithEnvironmentProduction`.
    */
-  toEnvironmentFunctionName(environment: IEnvironmentModel, casing: ICasingModel): string {
-    return `WithEnvironment${this.toExportedName(environment.name, casing)}`;
+  toEnvironmentFunctionName(
+    environment: IEnvironmentModel,
+    namingContext: IGoNamingContext,
+  ): string {
+    return `WithEnvironment${this.toExportedName(environment.name, namingContext)}`;
   }
 
   /**
@@ -236,8 +243,8 @@ export class GoNamingService {
    * digits then capitals. v2 inserts the property name instead (`CacheControlEphemeralTTLTTL5m`,
    * A:message.go:509-513@80df704), a form whose rule is UNCONFIRMED, so v2 refuses.
    */
-  private isDigitLeadingSegmentWritten(firstSegment: string): boolean {
-    return this.surface === GoSurface.v1 && observedDigitLeadingSegmentPattern.test(firstSegment);
+  private isDigitLeadingSegmentWritten(firstSegment: string, surface: GoSurface): boolean {
+    return surface === GoSurface.v1 && observedDigitLeadingSegmentPattern.test(firstSegment);
   }
 
   /** Cases one enum value segment: a word in capitals (`DAY`) as a word, any other as written. */
@@ -250,10 +257,14 @@ export class GoNamingService {
    * Builds the casing Go names with: the surface's initialisms and `extraInitialisms`, less the default
    * initialisms the config removed and plus those it added; the overrides are the config's own.
    */
-  private toGoCasing(casing: ICasingModel, extraInitialisms: readonly string[] = []): ICasingModel {
+  private toGoCasing(
+    namingContext: IGoNamingContext,
+    extraInitialisms: readonly string[] = [],
+  ): ICasingModel {
+    const { casing, surface } = namingContext;
     const added = casing.initialisms.filter((word) => !defaultInitialisms.includes(word));
     const removed = defaultInitialisms.filter((word) => !casing.initialisms.includes(word));
-    const initialisms = [...(goInitialismsBySurface.get(this.surface) ?? []), ...extraInitialisms]
+    const initialisms = [...(goInitialismsBySurface.get(surface) ?? []), ...extraInitialisms]
       .filter((word) => !removed.includes(word))
       .concat(added);
     return { initialisms, overrides: casing.overrides };

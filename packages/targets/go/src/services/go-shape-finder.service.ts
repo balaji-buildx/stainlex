@@ -14,6 +14,7 @@ import {
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 
 import { goKeywords, goPackageNamePattern } from '../constants/go-keywords.constant.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import {
@@ -124,7 +125,12 @@ export class GoShapeFinderService {
       ),
       ...client.options
         .filter(({ name }) =>
-          isGoOptionNameTaken(this.goNamingService.toExportedName(name, model.casing)),
+          isGoOptionNameTaken(
+            this.goNamingService.toExportedName(name, {
+              casing: model.casing,
+              surface: GoSurface.v2,
+            }),
+          ),
         )
         .map(({ name }) =>
           this.toShape(

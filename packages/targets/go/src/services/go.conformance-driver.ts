@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  type ICasingModel,
   type IMethodModel,
   type IResourceModel,
   type ISdkModel,
@@ -24,6 +23,8 @@ import {
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
+import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoSourceService } from './go-source.service.js';
 import type { GoTypeService } from './go-type.service.js';
@@ -139,6 +140,7 @@ export class GoConformanceDriver implements IConformanceDriver {
 
   /** One `case` per client option: its config name to its `With<Option>` function. */
   private buildOptionCases(model: ISdkModel): string {
+    const namingContext: IGoNamingContext = { casing: model.casing, surface: GoSurface.v2 };
     return model.client.options
       .flatMap((option) => [
         `\tcase "${option.name}":`,
@@ -146,17 +148,18 @@ export class GoConformanceDriver implements IConformanceDriver {
         '\t\tif err := json.Unmarshal(value, &text); err != nil {',
         `\t\t\treturn nil, fmt.Errorf("client option ${option.name}: %w", err)`,
         '\t\t}',
-        `\t\treturn option.${this.goNamingService.toOptionFunctionName(option, model.casing)}(text), nil`,
+        `\t\treturn option.${this.goNamingService.toOptionFunctionName(option, namingContext)}(text), nil`,
       ])
       .join('\n');
   }
 
   /** One `case` per written method, in the writer's order. */
   private buildCallCases(model: ISdkModel): string {
+    const namingContext: IGoNamingContext = { casing: model.casing, surface: GoSurface.v2 };
     return listWrittenResources(model.resources)
       .flatMap((resource) =>
         listWrittenMethods(resource.methods).flatMap((method) =>
-          this.buildCallCase(resource, method, model.casing),
+          this.buildCallCase(resource, method, namingContext),
         ),
       )
       .join('\n');
@@ -169,7 +172,7 @@ export class GoConformanceDriver implements IConformanceDriver {
   private buildCallCase(
     resource: IResourceModel,
     method: IMethodModel,
-    casing: ICasingModel,
+    namingContext: IGoNamingContext,
   ): string[] {
     const pathArguments = listPathArguments(method);
     const bodyFields = listBodyFields(method);
@@ -192,8 +195,8 @@ export class GoConformanceDriver implements IConformanceDriver {
         faultReturn,
         '\t\t}',
       ]),
-      ...this.buildBodyLines(resource, method, casing),
-      `\t\treturn ${this.toResultFunction(method)}(client.${this.goNamingService.toExportedName(resource.name, casing)}.${this.goNamingService.toMethodName(method.name, casing)}(${callArguments.join(', ')}))`,
+      ...this.buildBodyLines(resource, method, namingContext),
+      `\t\treturn ${this.toResultFunction(method)}(client.${this.goNamingService.toExportedName(resource.name, namingContext)}.${this.goNamingService.toMethodName(method.name, namingContext)}(${callArguments.join(', ')}))`,
     ];
   }
 
@@ -201,13 +204,17 @@ export class GoConformanceDriver implements IConformanceDriver {
   private buildBodyLines(
     resource: IResourceModel,
     method: IMethodModel,
-    casing: ICasingModel,
+    namingContext: IGoNamingContext,
   ): string[] {
     const bodyFields = listBodyFields(method);
     if (bodyFields.length === 0) {
       return [];
     }
-    const typeName = this.goNamingService.toParamsTypeName(resource.name, method.name, casing);
+    const typeName = this.goNamingService.toParamsTypeName(
+      resource.name,
+      method.name,
+      namingContext,
+    );
     return [
       `\t\tbody := sdk.${typeName}{}`,
       ...bodyFields.flatMap((parameter) => {
@@ -217,7 +224,7 @@ export class GoConformanceDriver implements IConformanceDriver {
           `body field ${parameter.wireName}`,
         );
         const reader = parameter.isRequired ? 'requireArg' : 'optionalArg';
-        const fieldName = this.goNamingService.toExportedName(parameter.name, casing);
+        const fieldName = this.goNamingService.toExportedName(parameter.name, namingContext);
         return [
           `\t\tif body.${fieldName}, err = ${reader}[${baseType}](call.Args, "${parameter.wireName}"); err != nil {`,
           faultReturn,

@@ -118,9 +118,12 @@ export class GoClientFileService {
    *   `client-options`.
    */
   buildSlots(context: IGoSdkContext): ReadonlyMap<string, string> {
-    const { casing, client } = context.model;
+    const {
+      model: { client },
+      namingContext,
+    } = context;
     const optionFieldNames = client.options.map((option) =>
-      this.goNamingService.toExportedName(option.name, casing),
+      this.goNamingService.toExportedName(option.name, namingContext),
     );
     return new Map([
       ['client', this.buildClientSlot(context)],
@@ -151,7 +154,8 @@ export class GoClientFileService {
 
   /** The `Client` struct, `DefaultClientOptions` and `NewClient` (H:client.go:16-73@8dd4897). */
   private buildClientSlot(context: IGoSdkContext): string {
-    const { casing, client } = context.model;
+    const { namingContext } = context;
+    const { client } = context.model;
     const prefix = client.environmentVariablePrefix;
     const resources = listWrittenResources(context.model.resources);
     const environmentVariables = [
@@ -160,13 +164,6 @@ export class GoClientFileService {
       ),
       `${prefix}_BASE_URL`,
     ].sort();
-    const [firstEnvironment] = client.environments;
-    const defaultOptions = [
-      'option.WithHTTPClient(defaultHTTPClient())',
-      ...(firstEnvironment === undefined
-        ? []
-        : [`option.${this.goNamingService.toEnvironmentFunctionName(firstEnvironment, casing)}()`]),
-    ];
     return this.joinLines([
       ...this.goSourceService.wrapComment(
         `Client creates a struct with services and top level methods that help with interacting with the ${context.packageName} API. You should not instantiate this client directly, and instead use the [NewClient] method instead.`,
@@ -187,7 +184,7 @@ export class GoClientFileService {
         '',
       ),
       'func DefaultClientOptions() []option.RequestOption {',
-      `\tdefaults := []option.RequestOption{${defaultOptions.join(', ')}}`,
+      `\tdefaults := []option.RequestOption{${this.buildDefaultOptions(context).join(', ')}}`,
       ...this.buildEnvironmentReads(context),
       '\treturn defaults',
       '}',
@@ -203,7 +200,7 @@ export class GoClientFileService {
       '',
       ...resources.map(
         (resource) =>
-          `\tr.${this.goNamingService.toExportedName(resource.name, casing)} = ${this.goNamingService.toServiceConstructorName(resource.name, casing)}(opts...)`,
+          `\tr.${this.goNamingService.toExportedName(resource.name, namingContext)} = ${this.goNamingService.toServiceConstructorName(resource.name, namingContext)}(opts...)`,
       ),
       ...(resources.length === 0 ? [] : ['']),
       '\treturn',
@@ -211,18 +208,34 @@ export class GoClientFileService {
     ]);
   }
 
+  /** The options `DefaultClientOptions` starts from: the HTTP client, then the first environment. */
+  private buildDefaultOptions(context: IGoSdkContext): string[] {
+    const [firstEnvironment] = context.model.client.environments;
+    return [
+      'option.WithHTTPClient(defaultHTTPClient())',
+      ...(firstEnvironment === undefined
+        ? []
+        : [
+            `option.${this.goNamingService.toEnvironmentFunctionName(firstEnvironment, context.namingContext)}()`,
+          ]),
+    ];
+  }
+
   /** One resource's field of `Client`: its name, then its service by value (v2). */
   private toClientFieldRow(resource: IResourceModel, context: IGoSdkContext): string[] {
-    const { casing } = context.model;
+    const { namingContext } = context;
     return [
-      this.goNamingService.toExportedName(resource.name, casing),
-      this.goNamingService.toServiceName(resource.name, casing),
+      this.goNamingService.toExportedName(resource.name, namingContext),
+      this.goNamingService.toServiceName(resource.name, namingContext),
     ];
   }
 
   /** The environment reads of `DefaultClientOptions`: the base URL, each option, the custom headers. */
   private buildEnvironmentReads(context: IGoSdkContext): string[] {
-    const { casing, client } = context.model;
+    const {
+      model: { client },
+      namingContext,
+    } = context;
     const prefix = client.environmentVariablePrefix;
     const reads = [
       { variable: `${prefix}_BASE_URL`, functionName: 'WithBaseURL' },
@@ -232,7 +245,7 @@ export class GoClientFileService {
           : [
               {
                 variable: option.environmentVariable,
-                functionName: this.goNamingService.toOptionFunctionName(option, casing),
+                functionName: this.goNamingService.toOptionFunctionName(option, namingContext),
               },
             ],
       ),
@@ -260,17 +273,20 @@ export class GoClientFileService {
    * any other option only holds its value (UNCONFIRMED: no observed SDK has such an option).
    */
   private buildOptionFunctions(context: IGoSdkContext): string {
-    const { casing, client } = context.model;
+    const {
+      model: { client },
+      namingContext,
+    } = context;
     const [firstEnvironment] = client.environments;
     const environmentLines =
       firstEnvironment === undefined
         ? []
         : [
             '// ' +
-              `${this.goNamingService.toEnvironmentFunctionName(firstEnvironment, casing)} returns a RequestOption that sets the current`,
+              `${this.goNamingService.toEnvironmentFunctionName(firstEnvironment, namingContext)} returns a RequestOption that sets the current`,
             `// environment to be the "${firstEnvironment.name}" environment. An environment specifies which base URL`,
             '// to use by default.',
-            `func ${this.goNamingService.toEnvironmentFunctionName(firstEnvironment, casing)}() RequestOption {`,
+            `func ${this.goNamingService.toEnvironmentFunctionName(firstEnvironment, namingContext)}() RequestOption {`,
             `\treturn requestconfig.WithDefaultBaseURL("${this.withTrailingSlash(firstEnvironment.baseUrl)}")`,
             '}',
           ];
@@ -284,9 +300,12 @@ export class GoClientFileService {
 
   /** One client option's `With<Option>` function. */
   private buildOptionFunction(option: IClientOptionModel, context: IGoSdkContext): string[] {
-    const { casing, client } = context.model;
-    const fieldName = this.goNamingService.toExportedName(option.name, casing);
-    const functionName = this.goNamingService.toOptionFunctionName(option, casing);
+    const {
+      model: { client },
+      namingContext,
+    } = context;
+    const fieldName = this.goNamingService.toExportedName(option.name, namingContext);
+    const functionName = this.goNamingService.toOptionFunctionName(option, namingContext);
     const scheme = client.securitySchemes.find(({ name }) => name === option.securitySchemeName);
     const keyword = scheme?.authKeyword ?? 'Bearer';
     const returnLine =

@@ -14,6 +14,7 @@ import {
 import { requireGoModuleIdentity } from '../constants/go-module-identity.constant.js';
 import { goCommentMarker, goTarget } from '../constants/go-target.constant.js';
 import { listWrittenResources } from '../constants/go-written-scope.constant.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoWriterParts } from '../interfaces/i-go-writer-parts.js';
 
@@ -110,6 +111,7 @@ export class GoWriter implements ITargetWriter {
     return {
       model,
       ...requireGoModuleIdentity(model),
+      namingContext: { casing: model.casing, surface: GoSurface.v2 },
       header: buildSourceFileHeader(model.client.fileHeader, generatorVersion, goCommentMarker),
     };
   }

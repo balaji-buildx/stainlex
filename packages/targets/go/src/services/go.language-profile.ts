@@ -23,6 +23,8 @@ import {
   listWrittenMethods,
   listWrittenResources,
 } from '../constants/go-written-scope.constant.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
+import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { GoNamingService } from './go-naming.service.js';
 
 /** A field name a Go composite literal writes unquoted. */
@@ -64,6 +66,14 @@ export class GoLanguageProfile implements ILanguageProfile {
   constructor(private readonly goNamingService: GoNamingService) {}
 
   /**
+   * Resolves the naming context of a profile call: the casing it is given and the v2 surface, the only
+   * one the writer writes until surface selection (task 444) supplies the build's.
+   */
+  private toNamingContext(casing: ICasingModel): IGoNamingContext {
+    return { casing, surface: GoSurface.v2 };
+  }
+
+  /**
    * {@inheritDoc ILanguageProfile.isClientOptionNameFree}
    *
    * @remarks
@@ -74,23 +84,23 @@ export class GoLanguageProfile implements ILanguageProfile {
    */
   isClientOptionNameFree(optionName: string): boolean {
     const casing: ICasingModel = { initialisms: defaultInitialisms, overrides: [] };
-    const fieldName = this.goNamingService.toExportedName(optionName, casing);
+    const fieldName = this.goNamingService.toExportedName(optionName, this.toNamingContext(casing));
     return !isGoOptionNameTaken(fieldName);
   }
 
   /** {@inheritDoc ILanguageProfile.toMemberName} */
   toMemberName(name: string, casing: ICasingModel): string {
-    return this.goNamingService.toMethodName(name, casing);
+    return this.goNamingService.toMethodName(name, this.toNamingContext(casing));
   }
 
   /** {@inheritDoc ILanguageProfile.toArgumentName} */
   toArgumentName(name: string, casing: ICasingModel): string {
-    return this.goNamingService.toLocalName(name, casing);
+    return this.goNamingService.toLocalName(name, this.toNamingContext(casing));
   }
 
   /** {@inheritDoc ILanguageProfile.toClientOptionName} */
   toClientOptionName(name: string, casing: ICasingModel): string {
-    return `With${this.goNamingService.toExportedName(name, casing)}`;
+    return `With${this.goNamingService.toExportedName(name, this.toNamingContext(casing))}`;
   }
 
   /** {@inheritDoc ILanguageProfile.toPropertyKey} */
@@ -100,12 +110,12 @@ export class GoLanguageProfile implements ILanguageProfile {
 
   /** {@inheritDoc ILanguageProfile.toTypeName} */
   toTypeName(name: string, casing: ICasingModel): string {
-    return this.goNamingService.toExportedName(name, casing);
+    return this.goNamingService.toExportedName(name, this.toNamingContext(casing));
   }
 
   /** {@inheritDoc ILanguageProfile.toTitleWords} */
   toTitleWords(name: string, casing: ICasingModel): string {
-    return this.goNamingService.toTitleWords(name, casing);
+    return this.goNamingService.toTitleWords(name, this.toNamingContext(casing));
   }
 
   /** {@inheritDoc ILanguageProfile.toPageAliasName} */
@@ -134,13 +144,13 @@ export class GoLanguageProfile implements ILanguageProfile {
 
   /** {@inheritDoc ILanguageProfile.listWrittenResources} */
   listWrittenResources(model: ISdkModel): IWrittenResource[] {
-    const { casing } = model;
+    const namingContext = this.toNamingContext(model.casing);
     return listWrittenResources(model.resources).map((resource) => ({
       resource,
       names: [resource.name],
-      className: this.goNamingService.toServiceName(resource.name, casing),
-      propertyPath: [this.goNamingService.toExportedName(resource.name, casing)],
-      filePath: this.goNamingService.toResourceFilePath(resource.name, casing),
+      className: this.goNamingService.toServiceName(resource.name, namingContext),
+      propertyPath: [this.goNamingService.toExportedName(resource.name, namingContext)],
+      filePath: this.goNamingService.toResourceFilePath(resource.name, namingContext),
     }));
   }
 

@@ -54,7 +54,7 @@ export class GoResourceFileService {
    * @returns the file, at `<prefix>.go`.
    */
   buildFile(resource: IResourceModel, context: IGoSdkContext): IOutputFile {
-    const { casing } = context.model;
+    const { namingContext } = context;
     const methods = listWrittenMethods(resource.methods);
     const models = context.model.models.filter(
       ({ resourcePath }) => resourcePath.length === 1 && resourcePath[0] === resource.name,
@@ -70,7 +70,7 @@ export class GoResourceFileService {
       this.listImports(methods, models.length > 0, paramsMethods.length > 0, context),
     );
     return {
-      path: this.goNamingService.toResourceFilePath(resource.name, casing),
+      path: this.goNamingService.toResourceFilePath(resource.name, namingContext),
       content: `${context.header}package ${context.packageName}\n\n${imports}${sections.join('\n\n')}\n`,
     };
   }
@@ -97,9 +97,12 @@ export class GoResourceFileService {
 
   /** The service struct and its constructor (H:health.go:16-33@8dd4897). */
   private buildService(resource: IResourceModel, context: IGoSdkContext): string {
-    const { casing } = context.model;
-    const serviceName = this.goNamingService.toServiceName(resource.name, casing);
-    const constructorName = this.goNamingService.toServiceConstructorName(resource.name, casing);
+    const { namingContext } = context;
+    const serviceName = this.goNamingService.toServiceName(resource.name, namingContext);
+    const constructorName = this.goNamingService.toServiceConstructorName(
+      resource.name,
+      namingContext,
+    );
     return [
       ...this.goSourceService.wrapComment(
         `${serviceName} contains methods and other services that help with interacting with the ${context.packageName} API.\n\nNote, unlike clients, this service does not read variables from the environment automatically. You should not instantiate this service directly, and instead use the [${constructorName}] method instead.`,
@@ -127,30 +130,32 @@ export class GoResourceFileService {
     method: IMethodModel,
     context: IGoSdkContext,
   ): string {
-    const { casing } = context.model;
-    const serviceName = this.goNamingService.toServiceName(resource.name, casing);
+    const { namingContext } = context;
+    const serviceName = this.goNamingService.toServiceName(resource.name, namingContext);
     const pathArguments = listPathArguments(method);
     const argumentNames = pathArguments.map(({ name }) =>
-      this.goNamingService.toLocalName(name, casing),
+      this.goNamingService.toLocalName(name, namingContext),
     );
     const hasBody = listBodyFields(method).length > 0;
     const parameters = [
       'ctx context.Context',
       ...argumentNames.map((name) => `${name} string`),
       ...(hasBody
-        ? [`body ${this.goNamingService.toParamsTypeName(resource.name, method.name, casing)}`]
+        ? [
+            `body ${this.goNamingService.toParamsTypeName(resource.name, method.name, namingContext)}`,
+          ]
         : []),
       'opts ...option.RequestOption',
     ];
     const result = this.toMethodResult(method);
-    const methodName = this.goNamingService.toMethodName(method.name, casing);
+    const methodName = this.goNamingService.toMethodName(method.name, namingContext);
     const httpMethod = requireHttpMethodConstant(method);
     return [
       `func (r *${serviceName}) ${methodName}(${parameters.join(', ')}) ${result.signature} {`,
       '\topts = slices.Concat(r.Options, opts)',
       ...result.preludeLines,
       ...pathArguments.flatMap((parameter) => [
-        `\tif ${this.goNamingService.toLocalName(parameter.name, casing)} == "" {`,
+        `\tif ${this.goNamingService.toLocalName(parameter.name, namingContext)} == "" {`,
         `\t\terr = errors.New("missing required ${parameter.wireName} parameter")`,
         `\t\t${result.errorReturn}`,
         '\t}',
@@ -205,7 +210,7 @@ export class GoResourceFileService {
     );
     const metadataRows = [
       ...this.orderFields(definition.properties).map(({ wireName }) => [
-        this.goNamingService.toExportedName(wireName, context.model.casing),
+        this.goNamingService.toExportedName(wireName, context.namingContext),
         'respjson.Field',
       ]),
       ['ExtraFields', 'map[string]respjson.Field'],
@@ -237,7 +242,7 @@ export class GoResourceFileService {
     const typeName = this.goNamingService.toParamsTypeName(
       resource.name,
       method.name,
-      context.model.casing,
+      context.namingContext,
     );
     const fields = this.orderFields(listBodyFields(method)).map((parameter) =>
       this.toParamsField(parameter, context),
@@ -291,7 +296,7 @@ export class GoResourceFileService {
     return {
       description: property.description,
       cells: [
-        this.goNamingService.toExportedName(property.wireName, context.model.casing),
+        this.goNamingService.toExportedName(property.wireName, context.namingContext),
         this.goTypeService.requireResponseType(property.type, `property ${property.wireName}`),
         `\`json:"${property.wireName}"${flag}\``,
       ],
@@ -306,7 +311,7 @@ export class GoResourceFileService {
     return {
       description: parameter.description,
       cells: [
-        this.goNamingService.toExportedName(parameter.name, context.model.casing),
+        this.goNamingService.toExportedName(parameter.name, context.namingContext),
         this.goTypeService.requireParamsFieldType(
           parameter.type,
           parameter.isRequired,
