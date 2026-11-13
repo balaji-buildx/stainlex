@@ -91,3 +91,21 @@ chain with a Note; there is no custom code to carry. When the integrated branch 
 `generated`, the build still refuses, and the message names `stainlex adopt` (F46), which is how an existing repo
 joins. Refusing while the integrated branch is checked out stays (P5: the working tree is never overwritten). Cost if
 wrong: a user with an unrelated `main` must run `adopt` first, which is the documented path anyway.
+
+## ON-43 — the version rules follow a pinned release-please source, not memory
+
+Task 571's review found that two release rules were written from memory or from F38's summary, and that they disagree
+with upstream release-please:
+- how a pre-release counter advances on a bump;
+- which commit types cause a release. Upstream bumps patch for any type that shows in the changelog; the 571 code
+  released only feat, fix and docs.
+
+S5 decided that stainlex's release files are release-please compatible, so release-please is the authority. Ruling:
+- pin the release-please source by commit SHA through `reference:fetch` (a read-only evidence fetch under D97, not a
+  dependency, so ON-36 still holds);
+- follow it, citing file and line;
+- correct F38's text with a dated note where it differs.
+
+Separately, commits a merge brings in are counted exactly once: each first-parent merge contributes the commits
+reachable from its second parent and not from its first. Cost if wrong: a version bump that differs from a Stainless
+release, which the release PR title can override.
