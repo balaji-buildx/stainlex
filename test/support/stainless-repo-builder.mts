@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 
 import type { IStainlessRepoOptions } from './interfaces/i-stainless-repo-options.js';
 import type { IStainlessRepository } from './interfaces/i-stainless-repository.js';
+import { stainlessLayoutFiles } from './stainless-layout-files.mjs';
 
 /** The options a caller does not name: a complete, adoptable export of a linked production repo. */
 export const defaultStainlessRepoOptions: IStainlessRepoOptions = {
@@ -17,6 +18,8 @@ export const defaultStainlessRepoOptions: IStainlessRepoOptions = {
   releaseTag: 'v1.2.0',
   hasApiReference: true,
   hasTestsDirectory: true,
+  layout: null,
+  extraBranches: [],
 };
 
 /** The author and committer of every commit that is not the bot's: the customer's side. */
@@ -114,7 +117,13 @@ function generatedFiles(
   if (index > 0) {
     return [client];
   }
-  const surface: Array<readonly [string, string]> = [client, ['README.md', '# SDK\n']];
+  const layoutFiles =
+    options.layout === null ? [] : stainlessLayoutFiles[options.layout].generatedFiles;
+  const surface: Array<readonly [string, string]> = [
+    client,
+    ['README.md', '# SDK\n'],
+    ...layoutFiles,
+  ];
   if (options.hasApiReference) {
     surface.push(['api.md', '# API\n']);
   }
@@ -137,6 +146,12 @@ function commitCustomerWork(workingPath: string, options: IStainlessRepoOptions)
     'feat: custom code',
     customerIdentity,
   );
+  if (options.layout !== null) {
+    const { customerFiles } = stainlessLayoutFiles[options.layout];
+    if (customerFiles.length > 0) {
+      commit(workingPath, customerFiles, 'ci: customer workspace files', customerIdentity);
+    }
+  }
   if (options.manifestVersion !== null) {
     const manifest = { '.': options.manifestVersion };
     commit(
@@ -233,11 +248,16 @@ export function buildStainlessRepository(
   name: string,
   overrides: Partial<IStainlessRepoOptions> = {},
 ): IStainlessRepository {
-  const options: IStainlessRepoOptions = { ...defaultStainlessRepoOptions, ...overrides };
+  const merged: IStainlessRepoOptions = { ...defaultStainlessRepoOptions, ...overrides };
+  const options: IStainlessRepoOptions =
+    merged.layout === 'neverLinked' ? { ...merged, integratedBranch: 'main' } : merged;
   const workingPath = join(parentDirectory, name);
   mkdirSync(workingPath);
   const generatedCommits = writeGeneratedBranch(workingPath, options);
   const integratedTip = writeIntegratedBranch(workingPath, options, generatedCommits);
+  for (const branch of options.extraBranches) {
+    git(workingPath, ['branch', branch, integratedTip], customerIdentity);
+  }
   if (!options.hasGeneratedBranch) {
     git(workingPath, ['branch', '-D', 'generated'], customerIdentity);
   }

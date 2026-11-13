@@ -1,3 +1,4 @@
+import { FailOnThreshold } from '@stainlex/diagnostics';
 import type {
   IMigrationClassification,
   IMigrationInputs,
@@ -6,6 +7,8 @@ import type {
   IMigrationRewrite,
 } from '@stainlex/migrate';
 
+import type { IAdoptOutcome } from '../interfaces/i-adopt-outcome.js';
+import type { IAdoptRequest } from '../interfaces/i-adopt-request.js';
 import type { IBuildLoaded } from '../interfaces/i-build-loaded.js';
 import type { IMigrateOutcome } from '../interfaces/i-migrate-outcome.js';
 import type { IMigrateParts } from '../interfaces/i-migrate-parts.js';
@@ -49,6 +52,32 @@ export class MigrateCommandService {
     });
     const report = this.parts.migrateModule.migrationReportService.build(reportRequest);
     return this.toOutcome(report, this.applyRewrites(request, loaded));
+  }
+
+  /**
+   * Detects a Stainless repository's layout (F46 `stainlex adopt`, step 0), refusing a repository
+   * that another generator took over or that has no `generated` or integrated branch. Writes nothing.
+   *
+   * @param request - the repository to read.
+   * @returns the run, its findings and whether it failed.
+   * @throws GitCommandFailedException when the path is not a readable git repository.
+   */
+  async adopt(request: IAdoptRequest): Promise<IAdoptOutcome> {
+    const { diagnosticsModule, migrateModule } = this.parts;
+    const collector = diagnosticsModule.createCollector();
+    const run = await migrateModule.adoptionLayoutService.detect({
+      repositoryPath: request.repositoryPath,
+      collector,
+    });
+    const diagnostics = collector.list();
+    return {
+      run,
+      diagnostics,
+      isFailing: diagnosticsModule.failOnPolicyService.isFailing(
+        diagnostics,
+        FailOnThreshold.error,
+      ),
+    };
   }
 
   /**

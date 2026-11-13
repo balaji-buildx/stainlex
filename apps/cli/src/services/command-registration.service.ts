@@ -15,6 +15,7 @@ import type { ILintCommandOptions } from '../interfaces/i-lint-command-options.j
 import type { ISchemaCommandOptions } from '../interfaces/i-schema-command-options.js';
 import type { IWorkspaceInitCommandOptions } from '../interfaces/i-workspace-init-command-options.js';
 import { resultSchema } from '../schemas/result.schema.js';
+import { AdoptCommandService } from './adopt-command.service.js';
 import { DiffCommandService } from './diff-command.service.js';
 import { BuildCommandRegistrationService } from './build-command-registration.service.js';
 import { MigrateCommandService } from './migrate-command.service.js';
@@ -33,7 +34,7 @@ import type { ExitCodeService } from './exit-code.service.js';
  *   `workspace init` writes the workspace file and `workspace status` prints the discovered
  *   workspace; `init [--org <name>]` writes a first config from the spec, never over a file, and
  *   lints it; `conformance --target <t> [--scenario <pattern>]...` runs the conformance
- *   scenarios (MB-14). Every other F42 command answers "lands in phase N".
+ *   scenarios (MB-14); `adopt <repo>` detects a Stainless repo's layout (F46 step 0). Every other F42 command answers "lands in phase N".
  * - The working commands come first, so help lists them before the later-phase ones.
  * - Every command reads the global flags through `optsWithGlobals`, so they may come before or
  *   after it.
@@ -108,8 +109,8 @@ export class CommandRegistrationService {
   }
 
   /**
-   * Adds `diff` (F41, F42) and `migrate` (F46, F42), which `DiffCommandService` and
-   * `MigrateCommandService` register.
+   * Adds `diff` (F41, F42), `migrate` and `adopt` (F46, F42), which `DiffCommandService`,
+   * `MigrateCommandService` and `AdoptCommandService` register.
    */
   private addServiceCommands(program: Command, commandRun: ICommandRun): void {
     const toBuildRequest = (globals: ICliOptions): IBuildRequest =>
@@ -124,6 +125,7 @@ export class CommandRegistrationService {
       commandRun,
       toBuildRequest,
     );
+    new AdoptCommandService(this.diagnosticsReporterService).register(program, commandRun);
   }
 
   /**

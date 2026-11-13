@@ -49,3 +49,7 @@ export { LocalGitHost } from './services/local.git-host.js';
 export { MergeChainService } from './services/merge-chain.service.js';
 
 export { ProductionCloneService } from './services/production-clone.service.js';
+export {
+  foreignGeneratorBranchPrefixes,
+  foreignGeneratorStatsFile,
+} from './constants/hosted-stainless-identifiers.constant.js';

@@ -2,6 +2,7 @@ import type { IJsonObject } from '@stainlex/config';
 import {
   auditedContractRows,
   coveringScenarioOutcomes,
+  type IAdoptOutcome,
   type IBuildOutcome,
   type IConformanceReport,
   type IInitOutcome,
@@ -232,6 +233,23 @@ export class DiagnosticsReporterService {
       `${outcome.diagnostics.length} diagnostic(s), ${outcome.acknowledged.length} acknowledged; the run ${outcome.isFailing ? 'failed' : 'succeeded'}.`,
     ];
     this.writeOut(`${lines.join('\n')}\n`);
+  }
+
+  /**
+   * Prints a finished `adopt`: each finding, the layout step's variant and branch, the stlc
+   * cross-check line when there is one, and a summary.
+   *
+   * @param outcome - the run's step results and findings.
+   */
+  reportAdopt(outcome: IAdoptOutcome): void {
+    const { layout } = outcome.run;
+    const lines = [
+      ...outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic)),
+      layout && `Layout: ${layout.variant} (integrated branch ${layout.integratedBranch}).`,
+      layout?.stlcCrossCheckLine,
+      `${String(outcome.diagnostics.length)} diagnostic(s); the run ${outcome.isFailing ? 'failed' : 'succeeded'}.`,
+    ];
+    this.writeOut(`${lines.filter((line) => typeof line === 'string').join('\n')}\n`);
   }
 
   /**

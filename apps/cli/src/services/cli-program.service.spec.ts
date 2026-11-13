@@ -676,6 +676,12 @@ describe('CliProgramService', () => {
   );
 });
 
+describe('the adopt command', () => {
+  it('no longer lists adopt as a later-phase command', () => {
+    expect(laterPhaseCommands.map(({ name }) => name)).not.toContain('adopt');
+  });
+});
+
 describe('the migrate command', () => {
   it('no longer lists migrate as a later-phase command', () => {
     expect(laterPhaseCommands.map(({ name }) => name)).not.toContain('migrate');

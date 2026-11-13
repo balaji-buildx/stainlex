@@ -1,3 +1,5 @@
+import type { StainlessTestLayout } from '../stainless-layout-files.mjs';
+
 /**
  * What `buildStainlessRepository` builds. Every field has a default, so a caller names only what
  * it varies.
@@ -23,4 +25,8 @@ export interface IStainlessRepoOptions {
   readonly hasApiReference: boolean;
   /** Whether a `tests` directory is committed. */
   readonly hasTestsDirectory: boolean;
+  /** Which adoption layout the files take (repo adoption §1), or `null` for none of its files. */
+  readonly layout: StainlessTestLayout | null;
+  /** Branches created at the integrated tip, such as `codegen/castiron/main`. */
+  readonly extraBranches: readonly string[];
 }

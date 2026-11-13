@@ -10,7 +10,7 @@ import { MigrateCommandService } from './services/migrate-command.service.js';
 import { MigrateWriteService } from './services/migrate-write.service.js';
 
 /**
- * Binds `migrate` to `MigrateCommandService`, over the migrate module and the build's source
+ * Binds `migrate` and `adopt` to `MigrateCommandService`, over the migrate module and the build's source
  * stages.
  *
  * @param pipelineParts - the shared config, openapi and diagnostics modules and path service.
@@ -22,7 +22,7 @@ export function createMigrateMethod(
   pipelineParts: IPipelineParts,
   buildService: BuildService,
   extensionScanService: ExtensionScanService,
-): Pick<IStainlexCore, 'migrate'> {
+): Pick<IStainlexCore, 'adopt' | 'migrate'> {
   const { childProcessService } = pipelineParts;
   const migrateModule = createMigrateModule(pipelineParts.configModule, {
     fileSystem: new NodeFileSystem(),
@@ -38,5 +38,8 @@ export function createMigrateMethod(
     extensionScanService,
     workspaceRelativePathService: pipelineParts.workspaceRelativePathService,
   });
-  return { migrate: (request) => migrateCommandService.migrate(request) };
+  return {
+    adopt: (request) => migrateCommandService.adopt(request),
+    migrate: (request) => migrateCommandService.migrate(request),
+  };
 }

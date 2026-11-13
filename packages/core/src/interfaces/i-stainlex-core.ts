@@ -1,6 +1,8 @@
 import type { IWorkspaceInitRequest } from '@stainlex/config';
 import type { SchemaObject } from 'ajv';
 
+import type { IAdoptOutcome } from './i-adopt-outcome.js';
+import type { IAdoptRequest } from './i-adopt-request.js';
 import type { IBuildOutcome } from './i-build-outcome.js';
 import type { IBuildRequest } from './i-build-request.js';
 import type { IConformanceReport } from './i-conformance-report.js';
@@ -170,6 +172,16 @@ export interface IStainlexCore {
    * @throws DomainException for a deliberate failure, such as a missing spec.
    */
   migrate(request: IMigrateRequest): Promise<IMigrateOutcome>;
+
+  /**
+   * Detects the layout of a Stainless-generated repository, or refuses it (F46 `stainlex adopt`,
+   * step 0). Reads the repository through git's object and ref stores and writes nothing.
+   *
+   * @param request - the repository to read.
+   * @returns the run's step results, its findings and whether it failed: a refusal is a Fatal.
+   * @throws GitCommandFailedException when the path is not a readable git repository (exit `1`).
+   */
+  adopt(request: IAdoptRequest): Promise<IAdoptOutcome>;
 
   /**
    * Kills every child process the pipeline is running, with its whole process tree, and refuses to

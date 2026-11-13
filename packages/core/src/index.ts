@@ -48,6 +48,8 @@ export type { IDiffOutcome } from './interfaces/i-diff-outcome.js';
 export type { IDiffRequest } from './interfaces/i-diff-request.js';
 export type { IDiffTargetChanges } from './interfaces/i-diff-target-changes.js';
 export type { ICoreOptions } from './interfaces/i-core-options.js';
+export type { IAdoptOutcome } from './interfaces/i-adopt-outcome.js';
+export type { IAdoptRequest } from './interfaces/i-adopt-request.js';
 export type { IMigrateOutcome } from './interfaces/i-migrate-outcome.js';
 export type { IMigrateExportCheckRequest } from './interfaces/i-migrate-export-check-request.js';
 export type { IMigrateRequest } from './interfaces/i-migrate-request.js';
