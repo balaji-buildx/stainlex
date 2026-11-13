@@ -239,6 +239,7 @@ methods `(ctx, params, opts...)`; a missing path parameter returns an error; `Ne
 `{enable_v2: false}`. Commit: `feat(target-go): v1 types and params`.
 
 ### Task 455: v1 services and client (L)
+- **Dated 2026-11-13 (controller, from task 454).** Also raise `Go/NameNotAllowed` (Note) as an `ITargetWarning` through `inspect` from `V1TypeService` for a value with no observed name, as Python does; filter excluded and read-only/write-only properties on both surfaces; fix the stale comment in `go-runtime.process.spec.ts`.
 *Depends on:* 454.
 `v1-service-file.service.ts`: pointer services `*<Resource>Service`, `*Client`, `opts = append(r.Options[:],
 opts...)`; the v1 `client.go`. Test: `client/f10-acceptance-1-a` on v1. Commit: `feat(target-go): v1 services and
