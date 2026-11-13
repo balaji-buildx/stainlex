@@ -19,10 +19,12 @@ export const conflictingPathTrailerKey = 'Stainlex-Conflicting-Path';
 export const conflictMergeText = 'chore: open a review of a generated-code conflict';
 
 /**
- * The local ref that records the integrated branch's tip just before a resume fast-forwards it to
- * the merged review: the custom-code baseline of that resume and of any rerun after an
- * interruption, and the furthest back a Fatal resets the integrated branch (ON-44). It is deleted
- * when the review closes cleanly. The name is a stainlex choice, UNCONFIRMED.
+ * The local ref that records how far a merged review's check got. A resume first points it at the
+ * integrated branch's tip from just before the fast-forward: the custom-code baseline of that
+ * resume and of any rerun after an interruption, and the furthest back a Fatal resets the
+ * integrated branch (ON-44). Once the invariant held, it points at the resolution itself, which
+ * marks the resolution as checked (ON-45). It is deleted when a `--push` run closes the review. The
+ * name is a stainlex choice, UNCONFIRMED.
  */
 export const reviewBaselineRef = 'refs/stainlex/review-baseline';
 

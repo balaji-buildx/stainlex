@@ -12,9 +12,11 @@ import {
 } from '@stainlex/diagnostics';
 
 import { ConflictReviewNotResumableException } from '../exceptions/conflict-review-not-resumable.exception.js';
+import { CustomCommitAfterResolutionException } from '../exceptions/custom-commit-after-resolution.exception.js';
 import { IntegrateRepoInvalidException } from '../exceptions/integrate-repo-invalid.exception.js';
 import { IntegrationBaseNotFoundException } from '../exceptions/integration-base-not-found.exception.js';
 import { ConflictReviewMismatchException } from '../exceptions/conflict-review-mismatch.exception.js';
+import { RemoteBranchRewoundException } from '../exceptions/remote-branch-rewound.exception.js';
 import type { ICustomCodeInvariantOutcome } from '../interfaces/i-custom-code-invariant-outcome.js';
 import type { IIntegrationChainRequest } from '../interfaces/i-integration-chain-request.js';
 import { ConflictReviewService } from './conflict-review.service.js';
@@ -640,7 +642,6 @@ describe('IntegrationChainService, resuming and closing a review', () => {
     const interrupted = createService((repository) => new InterruptedInvariant(repository));
     await expect(interrupted.integrate(chainRequest(), collector)).rejects.toThrow('interrupted');
     expect(listIntegratedTrailers()[0]).toBe(queued);
-    commitOn('next', [['src/lib/later.ts', 'export const later = 1;\n']], 'custom after the crash');
     collector = new DiagnosticCollector(diagnosticCatalogue);
     await service.integrate(chainRequest(), collector);
 
@@ -754,5 +755,165 @@ describe('IntegrationChainService, resuming and closing a review', () => {
       git(repositoryPath, ['rev-parse', 'integrated--merge-conflict']),
     );
     expect(git(remotePath, ['rev-parse', 'generated'])).toBe(second);
+  });
+});
+
+describe('IntegrationChainService, closing a review only once origin is closed (ON-45)', () => {
+  /**
+   * Stops a resume after it fast-forwarded `next` to the resolution and picked the queue, before
+   * the invariant ran: the state a crash leaves.
+   */
+  async function interruptResume(): Promise<void> {
+    const interrupted = createService((repository) => new InterruptedInvariant(repository));
+    await expect(interrupted.integrate(chainRequest(), collector)).rejects.toThrow('interrupted');
+  }
+
+  it('refuses before checking or resetting when a human committed on next after an interrupted resume', async () => {
+    await build([apiFile('v1', 'v0')], 'build 1');
+    const recordedTip = git(repositoryPath, ['rev-parse', 'next']);
+    mergeReviewOnForge([apiFile('v1 custom', 'v0')]);
+    await interruptResume();
+    const human = commitOn('next', [['src/lib/extra.ts', 'export const extra = 1;\n']], 'custom');
+    const originBefore = git(remotePath, ['for-each-ref', '--format=%(refname) %(objectname)']);
+    collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    for (const isPushing of [false, true]) {
+      const refusal = service.integrate(chainRequest({ isPushing }), collector);
+      await expect(refusal).rejects.toBeInstanceOf(CustomCommitAfterResolutionException);
+      await expect(refusal).rejects.toThrow(human);
+      await expect(refusal).rejects.not.toThrow(/rewind|reset the integrated branch/);
+    }
+
+    expect(listCodes()).toEqual([]);
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(human);
+    expect(git(repositoryPath, ['rev-parse', 'refs/stainlex/review-baseline'])).toBe(recordedTip);
+    expect(git(remotePath, ['for-each-ref', '--format=%(refname) %(objectname)'])).toBe(
+      originBefore,
+    );
+  });
+
+  it('never refuses a good resolution on the rerun: the resolution, what was merged into it and the picks pass', async () => {
+    await build([apiFile('v1', 'v0')], 'build 1');
+    const queued = await build([apiFile('v1', 'v2')], 'build 2');
+    const human = cloneRemote('human-d');
+    const extra = pushCustomCommitOnNext(human, 'src/lib/extra.ts');
+    const resolution = resolveOnForge(human, [apiFile('v1 custom', 'v0')], true);
+    await interruptResume();
+    collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    await service.integrate(chainRequest(), collector);
+
+    expect(listCodes()).toEqual([]);
+    expect(listIntegratedTrailers()[0]).toBe(queued);
+    expect(git(repositoryPath, ['rev-parse', 'next~1'])).toBe(resolution);
+    expect(isOnBranch(extra, 'next')).toBe(true);
+    expect(listRemoteBranches()).toEqual(['generated', 'main', 'next']);
+    expect(git(repositoryPath, ['for-each-ref', 'refs/stainlex'])).toBe('');
+  });
+
+  it('keeps the review and its record without --push, accepts later custom commits, and closes on a --push run', async () => {
+    await build([apiFile('v1', 'v0')], 'build 1');
+    const resolution = mergeReviewOnForge([apiFile('v1 custom', 'v0')]);
+    collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    await service.integrate(chainRequest({ isPushing: false }), collector);
+
+    expect(listCodes()).toEqual(['Repo/ConflictPrCloseDeferred']);
+    expect(collector.list()[0]?.fix).toContain('stainlex build --integrate --push');
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(resolution);
+    expect(git(repositoryPath, ['branch', '--list', '*--merge-conflict'])).not.toBe('');
+    expect(git(repositoryPath, ['rev-parse', 'refs/stainlex/review-baseline'])).toBe(resolution);
+    expect(listRemoteBranches()).toContain('integrated--merge-conflict');
+
+    const human = commitOn('next', [['src/lib/extra.ts', 'export const extra = 1;\n']], 'custom');
+    await service.integrate(chainRequest({ isPushing: false }), collector);
+    expect(listCodes()).toEqual(['Repo/ConflictPrCloseDeferred', 'Repo/ConflictPrCloseDeferred']);
+    collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    await service.integrate(chainRequest(), collector);
+    await service.integrate(chainRequest({ isPushing: false }), collector);
+
+    expect(listCodes()).toEqual([]);
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(human);
+    expect(git(remotePath, ['rev-parse', 'next'])).toBe(human);
+    expect(listRemoteBranches()).toEqual(['generated', 'main', 'next']);
+    expect(git(repositoryPath, ['branch', '--list', '*--merge-conflict'])).toBe('');
+    expect(git(repositoryPath, ['for-each-ref', 'refs/stainlex'])).toBe('');
+    assertNoBlindForce();
+  });
+
+  it('closes the review from a fresh clone when origin already holds the resolution on next but still has the review', async () => {
+    await build([apiFile('v1', 'v0')], 'build 1');
+    const resolution = mergeReviewOnForge([apiFile('v1 custom', 'v0')]);
+    const forge = join(scratchDirectory, 'human');
+    git(forge, ['push', '--quiet', 'origin', `${resolution}:refs/heads/next`]);
+    const ci = cloneRemote('ci');
+    git(ci, ['checkout', '--quiet', '--detach']);
+    git(ci, ['branch', 'generated', 'origin/generated']);
+    git(ci, ['branch', 'next', 'origin/next']);
+    git(ci, ['checkout', '--quiet', 'generated']);
+    const second = commitFiles(ci, [apiFile('v1', 'v2')], 'build 2');
+    git(ci, ['checkout', '--quiet', '--detach']);
+    collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    await service.integrate(
+      chainRequest({ repositoryPath: ci, committedGenerated: second }),
+      collector,
+    );
+
+    expect(listCodes()).toEqual([]);
+    expect(listRemoteBranches()).toEqual(['generated', 'main', 'next']);
+    expect(git(ci, ['rev-parse', 'next~1'])).toBe(resolution);
+    expect(git(remotePath, ['rev-parse', 'next'])).toBe(git(ci, ['rev-parse', 'next']));
+    expect(git(ci, ['show', 'next:src/api.ts'])).toBe(apiFile('v1 custom', 'v2')[1].trim());
+    assertNoBlindForce();
+  });
+
+  it('refuses, without asking for a rewind, a next that contains a resolution nothing shows as checked', async () => {
+    await build([apiFile('v1', 'v0')], 'build 1');
+    const resolution = mergeReviewOnForge([apiFile('v1 custom', 'v0')]);
+    git(repositoryPath, ['update-ref', 'refs/heads/next', resolution]);
+
+    const refusal = service.integrate(chainRequest({ isPushing: false }), collector);
+
+    await expect(refusal).rejects.toBeInstanceOf(ConflictReviewNotResumableException);
+    await expect(refusal).rejects.toThrow(/git fetch origin/);
+    await expect(refusal).rejects.not.toThrow(/rewind|reset the integrated branch/);
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(resolution);
+  });
+
+  it('asks for a --push run when a new conflict needs a review while the earlier one is kept, then opens it', async () => {
+    await build([apiFile('v1', 'v0')], 'build 1');
+    const resolution = mergeReviewOnForge([apiFile('v1 custom', 'v0')]);
+    const second = commitOn('generated', [apiFile('v2', 'v0')], 'build 2');
+    collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    await expect(
+      service.integrate(chainRequest({ isPushing: false, committedGenerated: second }), collector),
+    ).rejects.toThrow(/stainlex build --integrate --push/);
+    collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    await service.integrate(chainRequest(), collector);
+
+    expect(listCodes()).toEqual(['Repo/ConflictPrOpened']);
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(resolution);
+    expect(git(remotePath, ['rev-parse', 'generated--merge-conflict'])).toBe(second);
+    expect(git(remotePath, ['rev-parse', 'integrated--merge-conflict^1'])).toBe(resolution);
+    assertNoBlindForce();
+  });
+
+  it('names git fetch when origin force-pushed a review branch, and moves nothing', async () => {
+    await build([apiFile('v1', 'v0')], 'build 1');
+    const openingMerge = git(repositoryPath, ['rev-parse', 'integrated--merge-conflict']);
+    mergeReviewOnForge([apiFile('v1 custom', 'v0')]);
+    git(remotePath, ['update-ref', 'refs/heads/integrated--merge-conflict', openingMerge]);
+    const nextBefore = git(repositoryPath, ['rev-parse', 'next']);
+
+    const refusal = service.integrate(chainRequest(), collector);
+
+    await expect(refusal).rejects.toBeInstanceOf(RemoteBranchRewoundException);
+    await expect(refusal).rejects.toThrow(/git fetch origin/);
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextBefore);
+    expect(git(remotePath, ['rev-parse', 'integrated--merge-conflict'])).toBe(openingMerge);
   });
 });

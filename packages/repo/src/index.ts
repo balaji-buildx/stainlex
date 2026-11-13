@@ -5,6 +5,7 @@ export {
 export { generatedBranch, productionRemote } from './constants/generated-commit.constant.js';
 export { ConflictReviewMismatchException } from './exceptions/conflict-review-mismatch.exception.js';
 export { ConflictReviewNotResumableException } from './exceptions/conflict-review-not-resumable.exception.js';
+export { CustomCommitAfterResolutionException } from './exceptions/custom-commit-after-resolution.exception.js';
 export { IntegrateRepoInvalidException } from './exceptions/integrate-repo-invalid.exception.js';
 export { KeepFilePathInvalidException } from './exceptions/keep-file-path-invalid.exception.js';
 export { IntegrationBaseNotFoundException } from './exceptions/integration-base-not-found.exception.js';
@@ -12,6 +13,7 @@ export { GitCommandFailedException } from './exceptions/git-command-failed.excep
 export { ForgeRequestFailedException } from './exceptions/forge-request-failed.exception.js';
 export { ForgeTokenMissingException } from './exceptions/forge-token-missing.exception.js';
 export { PushRejectedException } from './exceptions/push-rejected.exception.js';
+export { RemoteBranchRewoundException } from './exceptions/remote-branch-rewound.exception.js';
 export { RevisionNotFoundException } from './exceptions/revision-not-found.exception.js';
 export { ReviewRequestNotFoundException } from './exceptions/review-request-not-found.exception.js';
 export type { ICherryPickOutcome } from './interfaces/i-cherry-pick-outcome.js';

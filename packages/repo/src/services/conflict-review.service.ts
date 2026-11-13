@@ -5,7 +5,6 @@ import {
   conflictMergeText,
   generatedConflictBranch,
   integratedConflictBranch,
-  reviewBaselineRef,
 } from '../constants/conflict-review.constant.js';
 import {
   generatedBranch,
@@ -19,6 +18,7 @@ import type { IConflictReviewState } from '../interfaces/i-conflict-review-state
 import type { IIntegrationChainRequest } from '../interfaces/i-integration-chain-request.js';
 import type { IIntegrationConflict } from '../interfaces/i-integration-conflict.js';
 import type { IReviewRequestHost } from '../ports/review-request-host.port.js';
+import { ConflictReviewCloseService } from './conflict-review-close.service.js';
 import type { GitBranchService } from './git-branch.service.js';
 import type { GitRepositoryService } from './git-repository.service.js';
 
@@ -43,11 +43,14 @@ const conflictBranches: readonly string[] = [integratedConflictBranch, generated
  * - Everything is read from the repository alone: a local branch, else `origin`'s remote-tracking
  *   one. The review counts as merged once its base branch contains the conflicting commit, so it
  *   must be merged with a merge commit; a squash or a rebase keeps integration paused.
- * - Branches are created only where none exists and deleted only from the tip read, locally in one
- *   ref transaction and on the remote with a leased `push --delete`: deleted and recreated, never
- *   overwritten.
+ * - Branches are created only where none exists and deleted only from the tip read, on the remote
+ *   with a leased `push --delete` and then locally in one ref transaction: deleted and recreated,
+ *   never overwritten. Resuming from a merged review and closing it are {@link closing}'s.
  */
 export class ConflictReviewService {
+  /** Resumes from a merged review, records that it was checked, and closes it (ON-44, ON-45). */
+  readonly closing: ConflictReviewCloseService;
+
   /**
    * @param git - reads revisions and trailers.
    * @param branches - reads tips and ancestry, makes the merge, and moves and deletes branches.
@@ -57,7 +60,9 @@ export class ConflictReviewService {
     private readonly git: GitRepositoryService,
     private readonly branches: GitBranchService,
     private readonly host: IReviewRequestHost,
-  ) {}
+  ) {
+    this.closing = new ConflictReviewCloseService(git, branches);
+  }
 
   /**
    * Reads the conflict review the repository holds, if any.
@@ -119,7 +124,8 @@ export class ConflictReviewService {
    *
    * @param repositoryPath - the clone's working directory.
    * @returns once the tracking refs match `origin`.
-   * @throws GitCommandFailedException when git cannot run or `origin` rewound a review branch.
+   * @throws RemoteBranchRewoundException when `origin` rewound a review branch (a force-push).
+   * @throws GitCommandFailedException when git cannot run.
    */
   async syncRemote(repositoryPath: string): Promise<void> {
     const tracked = await this.findTips(repositoryPath, `refs/remotes/${productionRemote}`);
@@ -251,85 +257,6 @@ export class ConflictReviewService {
   }
 
   /**
-   * Fast-forwards the integrated branch to the merged review (steps 1 and 2 of the resume), first
-   * recording its tip in {@link reviewBaselineRef} in the same ref transaction (ON-44).
-   *
-   * @param repositoryPath - the clone's working directory.
-   * @param integratedBranch - the integrated branch, by name.
-   * @param review - the merged review.
-   * @param mergedTip - the merged review's tip.
-   * @returns the custom-code baseline: the integrated tip just before the fast-forward, so custom
-   *   commits that reached it while the review was open count as accepted. When the integrated
-   *   branch already contains the merged review (an earlier run stopped before closing it), the tip
-   *   that run recorded. A Fatal resets the integrated branch here and never further back.
-   * @throws ConflictReviewNotResumableException when the merged review does not contain the
-   *   integrated tip (merge the integrated branch into it first), or the integrated branch already
-   *   contains it but no valid baseline was recorded.
-   * @throws GitCommandFailedException when the integrated branch is checked out or moved meanwhile.
-   */
-  async resume(
-    repositoryPath: string,
-    integratedBranch: string,
-    review: IConflictReviewState,
-    mergedTip: string,
-  ): Promise<string> {
-    const tip = await this.git.resolveRevision(repositoryPath, `refs/heads/${integratedBranch}`);
-    const recorded = await this.branches.findTip(repositoryPath, reviewBaselineRef);
-    if (await this.branches.isAncestor(repositoryPath, mergedTip, tip)) {
-      return this.requireRecordedBaseline(repositoryPath, review, mergedTip, recorded);
-    }
-    if (!(await this.branches.isAncestor(repositoryPath, tip, mergedTip))) {
-      throw new ConflictReviewNotResumableException(
-        repositoryPath,
-        `'${integratedBranch}' has commits the merged review lacks; merge '${integratedBranch}' ` +
-          `into '${integratedConflictBranch}' first`,
-      );
-    }
-    await this.branches.updateBranches(repositoryPath, [
-      { branch: reviewBaselineRef, expectedTip: recorded, target: tip },
-      { branch: integratedBranch, expectedTip: tip, target: mergedTip },
-    ]);
-    return tip;
-  }
-
-  /**
-   * Deletes the local conflict branches, each only from the tip that was read, and the recorded
-   * baseline, in one transaction.
-   *
-   * @param repositoryPath - the clone's working directory.
-   * @param state - the review, with its local branches.
-   * @returns once neither exists locally.
-   * @throws GitCommandFailedException when one is checked out or moved: neither is deleted.
-   */
-  async closeLocally(repositoryPath: string, state: IConflictReviewState): Promise<void> {
-    const recorded = await this.branches.findTip(repositoryPath, reviewBaselineRef);
-    const deletions = [
-      ...state.localBranches,
-      ...(recorded === null ? [] : [{ branch: reviewBaselineRef, tip: recorded }]),
-    ].map(({ branch, tip }) => ({ branch, expectedTip: tip, target: null }));
-    if (deletions.length > 0) {
-      await this.branches.updateBranches(repositoryPath, deletions);
-    }
-  }
-
-  /**
-   * Deletes the conflict branches `origin` has, each only from the tip that was read: a branch the
-   * remote has moved since (a newer review, or commits pushed onto it) is left alone.
-   *
-   * @param repositoryPath - the clone's working directory.
-   * @param state - the review, with the branches `origin` has and their tips as read.
-   * @returns once each is deleted, or found moved or already gone.
-   * @throws GitCommandFailedException when the remote refuses, or moves a branch during the delete.
-   */
-  closeOnRemote(repositoryPath: string, state: IConflictReviewState): Promise<void> {
-    return this.branches.deleteRemoteBranches(
-      repositoryPath,
-      productionRemote,
-      state.remoteBranches,
-    );
-  }
-
-  /**
    * Finds each conflict branch under a ref prefix.
    *
    * @param repositoryPath - the clone's working directory.
@@ -397,40 +324,6 @@ export class ConflictReviewService {
   }
 
   /**
-   * Returns the baseline an interrupted resume recorded, once the integrated branch already
-   * contains the merged review.
-   *
-   * @param repositoryPath - the clone's working directory.
-   * @param review - the merged review.
-   * @param mergedTip - the merged review's tip.
-   * @param recorded - the commit {@link reviewBaselineRef} holds, or `null`.
-   * @returns the recorded tip, when it lies between the review's opening and its merged tip.
-   * @throws ConflictReviewNotResumableException when there is no such record: the baseline is never
-   *   guessed (ON-44).
-   */
-  private async requireRecordedBaseline(
-    repositoryPath: string,
-    review: IConflictReviewState,
-    mergedTip: string,
-    recorded: string | null,
-  ): Promise<string> {
-    const openedOn = await this.git.resolveRevision(repositoryPath, `${review.openingMerge}^1`);
-    const isRecordValid =
-      recorded !== null &&
-      (await this.branches.isAncestor(repositoryPath, openedOn, recorded)) &&
-      (await this.branches.isAncestor(repositoryPath, recorded, mergedTip));
-    if (recorded === null || !isRecordValid) {
-      throw new ConflictReviewNotResumableException(
-        repositoryPath,
-        `the integrated branch already contains the merged review, but '${reviewBaselineRef}' ` +
-          'records no tip to check its custom code against; reset the integrated branch to before ' +
-          'the merge and run again',
-      );
-    }
-    return recorded;
-  }
-
-  /**
    * Writes the review request's body: what conflicted and how to resolve it locally.
    *
    * @param integratedBranch - the integrated branch, by name.
@@ -466,8 +359,9 @@ export class ConflictReviewService {
     return (
       `Merge '${generatedConflictBranch}' into '${integratedConflictBranch}', then run ` +
       "'stainlex build --integrate --resume' (the next build resumes too): it fast-forwards the " +
-      'integrated branch to the merge, deletes both branches and integrates the queued generated ' +
-      'commits in order.'
+      'integrated branch to the merge and integrates the queued generated commits in order. With ' +
+      `'--push' it also deletes both branches, on '${productionRemote}' and here, which closes ` +
+      'the review.'
     );
   }
 }

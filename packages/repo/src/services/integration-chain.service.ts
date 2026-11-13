@@ -26,8 +26,8 @@ import type { IQueuePickOutcome } from '../interfaces/i-queue-pick-outcome.js';
  * Read from the repository alone, so no CI memory is needed:
  * - an unmerged conflict review pauses integration: the build reaches `generated` only and raises
  *   `Repo/IntegrationPaused` (under `--resume`, it fails instead);
- * - a merged one resumes: the integrated branch fast-forwards to it, and both conflict branches are
- *   deleted once the invariant holds;
+ * - a merged one resumes: the integrated branch fast-forwards to it, and once the invariant holds
+ *   a `--push` run deletes both conflict branches, on `origin` and then here (ON-45);
  * - the queue is then cherry-picked in order; the first conflict stops it and opens a review. The AST
  *   merge (tasks 560–563, held by ON-36) is not wired yet, so every conflict goes to review;
  * - the invariant compares the custom code before and after the whole run. On a Fatal both local
@@ -81,14 +81,18 @@ export class IntegrationChainService {
    * Runs the merge chain for one clone, after its build was committed onto `generated`.
    *
    * @param request - the clone, its target and integrated branch, what was committed, and the flags.
-   * @param collector - receives `Repo/IntegrationPaused`, `Repo/ConflictPrOpened` and
-   *   `Repo/CustomCodeChanged`.
+   * @param collector - receives `Repo/IntegrationPaused`, `Repo/ConflictPrOpened`,
+   *   `Repo/ConflictPrCloseDeferred` and `Repo/CustomCodeChanged`.
    * @returns `true` after starting a missing integrated branch at the `generated` tip (ON-42);
    *   `false` when the custom-code invariant failed (`Repo/CustomCodeChanged` raised, both
    *   branches reset, nothing pushed), else `true`: the branches are integrated and, under
    *   `--push`, pushed, or the build was paused on `generated`.
-   * @throws ConflictReviewNotResumableException under `--resume` with the review unmerged, or when
-   *   the integrated branch cannot fast-forward to the merged review.
+   * @throws ConflictReviewNotResumableException under `--resume` with the review unmerged, when
+   *   the integrated branch cannot fast-forward to the merged review, or when a new conflict needs
+   *   a review while the earlier one still waits for a `--push` run to close it.
+   * @throws CustomCommitAfterResolutionException when the integrated branch holds commits after an
+   *   unchecked resolution that stainlex did not pick (ON-45).
+   * @throws RemoteBranchRewoundException under `--push` when `origin` force-pushed a review branch.
    * @throws IntegrationBaseNotFoundException when the integrated and generated branches share no
    *   history (ON-37).
    * @throws PushRejectedException when the remote rejects every push attempt.
@@ -220,12 +224,13 @@ export class IntegrationChainService {
    * @param request - the clone and its integrated branch.
    * @param review - the conflict review, or `null` when there is none.
    * @param mergedTip - the merged review's tip, or `null` when there is nothing to resume.
-   * @returns the custom-code baseline. With no review to resume: the integrated tip, the generated
-   *   commit it carries, and no resolved paths. When resuming (or closing a review an interrupted
-   *   run already fast-forwarded to): the integrated tip recorded just before the fast-forward
-   *   (ON-44), the generated commit it carries (the opening merge's second parent: no generated
-   *   commit lands while a review is open), and the paths the opening merge lists, so the human's
-   *   resolution is always checked and a Fatal resets no further back than the recorded tip.
+   * @returns the custom-code baseline. With no review to resume, or one whose resolution an earlier
+   *   run already checked (ON-45): the integrated tip, the generated commit it carries, and no
+   *   resolved paths. When the resolution is still unchecked: the integrated tip recorded just
+   *   before the fast-forward (ON-44), the generated commit it carries (the opening merge's second
+   *   parent: no generated commit lands while a review is open), and the paths the opening merge
+   *   lists, so the human's resolution is always checked and a Fatal resets no further back than
+   *   the recorded tip.
    */
   private async captureStateAndResume(
     request: IIntegrationChainRequest,
@@ -233,33 +238,31 @@ export class IntegrationChainService {
     mergedTip: string | null,
   ): Promise<IIntegrationBaseline> {
     const { repositoryPath, integratedBranch } = request;
-    const { git } = this.parts;
-    if (review === null || mergedTip === null) {
-      const integratedRef = `refs/heads/${integratedBranch}`;
-      return {
-        previousIntegrated: await git.resolveRevision(repositoryPath, integratedRef),
-        previousGenerated: await this.parts.mergeChain.findQueueBase(
-          repositoryPath,
-          integratedBranch,
-          generatedBranch,
-        ),
-        resolvedPaths: [],
-        isClosingReview: false,
-      };
+    const { git, conflictReview } = this.parts;
+    if (review !== null && mergedTip !== null) {
+      await this.assertReviewNotCheckedOut(repositoryPath, review);
+      const previousIntegrated = await conflictReview.closing.resume(request, review, mergedTip);
+      if (previousIntegrated !== null) {
+        return {
+          previousIntegrated,
+          previousGenerated: await git.resolveRevision(repositoryPath, `${review.openingMerge}^2`),
+          resolvedPaths: review.conflictingPaths,
+          isClosingReview: true,
+        };
+      }
     }
-    await this.assertReviewNotCheckedOut(repositoryPath, review);
-    const previousGenerated = await git.resolveRevision(repositoryPath, `${review.openingMerge}^2`);
-    const previousIntegrated = await this.parts.conflictReview.resume(
-      repositoryPath,
-      integratedBranch,
-      review,
-      mergedTip,
-    );
     return {
-      previousIntegrated,
-      previousGenerated,
-      resolvedPaths: review.conflictingPaths,
-      isClosingReview: true,
+      previousIntegrated: await git.resolveRevision(
+        repositoryPath,
+        `refs/heads/${integratedBranch}`,
+      ),
+      previousGenerated: await this.parts.mergeChain.findQueueBase(
+        repositoryPath,
+        integratedBranch,
+        generatedBranch,
+      ),
+      resolvedPaths: [],
+      isClosingReview: false,
     };
   }
 
@@ -365,14 +368,18 @@ export class IntegrationChainService {
   }
 
   /**
-   * Closes a resumed review, opens a new one for a conflict, and pushes under `--push`: the
-   * branches that moved first, then the old review's deletion, then the new review's branches, so a
-   * failed push never leaves `origin` without both the review and its resolution.
+   * Records that the review this run resumed from is checked (the invariant held), pushes under
+   * `--push`, closes that review, and opens a new one for a conflict: the branches that moved
+   * first, then the old review's deletion on `origin` and here, then the new review's branches, so
+   * a failed push never leaves `origin` without both the review and its resolution, and the clone
+   * never forgets a review `origin` still holds (ON-45).
    *
    * @param request - the clone, its target and the flags.
-   * @param review - the review this run resumed from, or `null`.
+   * @param review - the merged review, checked by this run or an earlier one, or `null`.
    * @param conflict - the conflict that stopped the queue, or `null`.
-   * @param collector - receives `Repo/ConflictPrOpened`.
+   * @param collector - receives `Repo/ConflictPrCloseDeferred` and `Repo/ConflictPrOpened`.
+   * @throws ConflictReviewNotResumableException when a new conflict needs a review while the
+   *   earlier one still waits for a `--push` run to close it.
    */
   private async publish(
     request: IIntegrationChainRequest,
@@ -382,29 +389,54 @@ export class IntegrationChainService {
   ): Promise<void> {
     const { repositoryPath, integratedBranch, isPushing } = request;
     const { git, conflictReview } = this.parts;
-    if (review !== null) {
-      await conflictReview.closeLocally(repositoryPath, review);
-    }
-    if (conflict !== null) {
-      await conflictReview.open(repositoryPath, integratedBranch, conflict);
+    const mergedTip = review?.mergedTip ?? null;
+    if (mergedTip !== null) {
+      await conflictReview.closing.markChecked(repositoryPath, mergedTip);
     }
     if (isPushing) {
       await git.pushFastForward(repositoryPath, productionRemote, [
         generatedBranch,
         integratedBranch,
       ]);
-      if (review !== null) {
-        await conflictReview.closeOnRemote(repositoryPath, review);
-      }
-      if (conflict !== null) {
-        await git.pushFastForward(repositoryPath, productionRemote, [
-          integratedConflictBranch,
-          generatedConflictBranch,
-        ]);
-      }
     }
-    if (conflict !== null) {
-      await conflictReview.requestReview(request, conflict, collector);
+    const isReviewKept =
+      review !== null && !(await conflictReview.closing.close(request, review, collector));
+    if (conflict === null) {
+      return;
     }
+    if (isReviewKept) {
+      throw new ConflictReviewNotResumableException(
+        repositoryPath,
+        `generated commit ${conflict.conflictingCommit} conflicts with custom code and needs a ` +
+          "review, but the earlier review's branches are kept until a '--push' run closes it; " +
+          "run 'stainlex build --integrate --push'",
+      );
+    }
+    await this.openReview(request, conflict, collector);
+  }
+
+  /**
+   * Opens the review of a conflict: creates its two branches, pushes them under `--push` so the
+   * forge has them, and opens the request.
+   *
+   * @param request - the clone, its target and the flags.
+   * @param conflict - the conflict that stopped the queue.
+   * @param collector - receives `Repo/ConflictPrOpened`.
+   */
+  private async openReview(
+    request: IIntegrationChainRequest,
+    conflict: IIntegrationConflict,
+    collector: DiagnosticCollector,
+  ): Promise<void> {
+    const { repositoryPath, integratedBranch } = request;
+    const { git, conflictReview } = this.parts;
+    await conflictReview.open(repositoryPath, integratedBranch, conflict);
+    if (request.isPushing) {
+      await git.pushFastForward(repositoryPath, productionRemote, [
+        integratedConflictBranch,
+        generatedConflictBranch,
+      ]);
+    }
+    await conflictReview.requestReview(request, conflict, collector);
   }
 }

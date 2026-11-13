@@ -1,6 +1,7 @@
 import type { IProcessRunner } from '@stainlex/writer-kit';
 
 import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
+import { RemoteBranchRewoundException } from '../exceptions/remote-branch-rewound.exception.js';
 import type { IBranchTip } from '../interfaces/i-branch-tip.js';
 import type { IBranchUpdate } from '../interfaces/i-branch-update.js';
 import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
@@ -120,7 +121,8 @@ export class GitBranchService {
    * @param remote - the remote's name.
    * @param branches - the branch names whose tracking refs exist.
    * @returns once each tracking ref matches the remote, or is gone with it.
-   * @throws GitCommandFailedException when git cannot run or the fetch fails.
+   * @throws RemoteBranchRewoundException when the remote rewound a branch (a force-push).
+   * @throws GitCommandFailedException when git cannot run or the fetch fails otherwise.
    */
   async syncRemoteTrackingBranches(
     repositoryPath: string,
@@ -132,8 +134,7 @@ export class GitBranchService {
       if (remoteTip === null) {
         await this.dropRemoteTrackingBranch(repositoryPath, remote, branch);
       } else if (remoteTip !== tip) {
-        const refspec = `refs/heads/${branch}:refs/remotes/${remote}/${branch}`;
-        await this.commands.runSucceeding(repositoryPath, ['fetch', remote, refspec], {});
+        await this.fetchFastForward(repositoryPath, remote, branch);
       }
     }
   }
@@ -173,6 +174,31 @@ export class GitBranchService {
       }
       await this.commands.runSucceeding(repositoryPath, gitArguments, {});
     }
+  }
+
+  /**
+   * Fetches one branch into its remote-tracking ref with a refspec that has no `+`, so the ref only
+   * ever fast-forwards.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param remote - the remote's name.
+   * @param branch - the branch's name.
+   * @throws RemoteBranchRewoundException when git rejects the update as a non-fast-forward: the
+   *   remote's branch no longer contains the commit the tracking ref holds (ON-45).
+   * @throws GitCommandFailedException when the fetch fails for any other reason.
+   */
+  private async fetchFastForward(
+    repositoryPath: string,
+    remote: string,
+    branch: string,
+  ): Promise<void> {
+    const refspec = `refs/heads/${branch}:refs/remotes/${remote}/${branch}`;
+    const gitArguments = ['fetch', remote, refspec];
+    const outcome = await this.commands.runGit(repositoryPath, gitArguments, {});
+    if (outcome.exitCode !== 0 && outcome.stderr.includes('(non-fast-forward)')) {
+      throw new RemoteBranchRewoundException(repositoryPath, remote, branch);
+    }
+    this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
   }
 
   /**
