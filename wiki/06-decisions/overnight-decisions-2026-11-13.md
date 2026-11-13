@@ -109,3 +109,8 @@ That walk is the fragile part, and making it airtight is a phase 3 job. Rulings:
 - **Phase 3.** Incremental re-merge moves to phase 3 with F37, recorded on the page.
 
 Cost if wrong: a config branch is used once per merge in phase 2. Custom code is never lost.
+
+**Correction, 2026-11-14 (task 569 round 3).** The git version check is removed, not kept. The only reason for git
+2.40 was `git merge-tree --write-tree` in the incremental copy, and that copy is gone. No remaining command needs it.
+If a later feature needs a git floor, it brings its own reason. Cost if wrong: an old git fails with git's own error
+instead of a typed refusal.
