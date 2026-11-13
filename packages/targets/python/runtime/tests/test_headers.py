@@ -239,3 +239,14 @@ async def test_the_async_client_sends_the_same_headers() -> None:
     assert headers["User-Agent"] == "AsyncAcme/Python 1.2.3"
     assert headers["X-Stainless-Lang"] == "python"
     assert headers["x-stainless-retry-count"] == "0"
+
+
+def test_raw_bytes_as_body_warn_at_the_caller() -> None:
+    seen: List[httpx.Request] = []
+    client = _client(seen)
+
+    with pytest.warns(DeprecationWarning) as record:
+        client.post("/cards", cast_to=object, body=b"raw")
+        client.delete("/cards", cast_to=object, body=b"raw")
+
+    assert [warning.filename for warning in record] == [__file__, __file__]

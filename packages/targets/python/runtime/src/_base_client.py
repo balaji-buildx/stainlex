@@ -885,6 +885,7 @@ class SyncAPIClient(BaseClient[httpx.Client]):
         options: RequestOptions = {},
         files: RequestFiles | None = None,
     ) -> ResponseT:
+        _check_body_arguments(body, content, files)
         return self._send_with_body("post", path, cast_to, body, content, files, options)
 
     def patch(
@@ -897,6 +898,7 @@ class SyncAPIClient(BaseClient[httpx.Client]):
         files: RequestFiles | None = None,
         options: RequestOptions = {},
     ) -> ResponseT:
+        _check_body_arguments(body, content, files)
         return self._send_with_body("patch", path, cast_to, body, content, files, options)
 
     def put(
@@ -909,6 +911,7 @@ class SyncAPIClient(BaseClient[httpx.Client]):
         files: RequestFiles | None = None,
         options: RequestOptions = {},
     ) -> ResponseT:
+        _check_body_arguments(body, content, files)
         return self._send_with_body("put", path, cast_to, body, content, files, options)
 
     def delete(
@@ -934,8 +937,7 @@ class SyncAPIClient(BaseClient[httpx.Client]):
         files: RequestFiles | None,
         options: RequestOptions,
     ) -> ResponseT:
-        """POST, PATCH and PUT: a JSON body, raw content or files, then the request."""
-        _check_body_arguments(body, content, files)
+        """POST, PATCH and PUT, once their body arguments are checked: a JSON body, raw content or files."""
         opts = FinalRequestOptions.construct(
             method=method, url=path, json_data=body, content=content, files=to_httpx_files(files), **options
         )
@@ -1131,6 +1133,7 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient]):
         files: RequestFiles | None = None,
         options: RequestOptions = {},
     ) -> ResponseT:
+        _check_body_arguments(body, content, files)
         return await self._send_with_body("post", path, cast_to, body, content, files, options)
 
     async def patch(
@@ -1143,6 +1146,7 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient]):
         files: RequestFiles | None = None,
         options: RequestOptions = {},
     ) -> ResponseT:
+        _check_body_arguments(body, content, files)
         return await self._send_with_body("patch", path, cast_to, body, content, files, options)
 
     async def put(
@@ -1155,6 +1159,7 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient]):
         files: RequestFiles | None = None,
         options: RequestOptions = {},
     ) -> ResponseT:
+        _check_body_arguments(body, content, files)
         return await self._send_with_body("put", path, cast_to, body, content, files, options)
 
     async def delete(
@@ -1180,8 +1185,7 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient]):
         files: RequestFiles | None,
         options: RequestOptions,
     ) -> ResponseT:
-        """POST, PATCH and PUT: a JSON body, raw content or files, then the request."""
-        _check_body_arguments(body, content, files)
+        """POST, PATCH and PUT, once their body arguments are checked: a JSON body, raw content or files."""
         opts = FinalRequestOptions.construct(
             method=method, url=path, json_data=body, content=content, files=await async_to_httpx_files(files), **options
         )
