@@ -37,6 +37,9 @@ paths:
                 attachments: { type: array, items: { type: string, format: binary } }
                 purpose: { type: string }
                 meta: { $ref: '#/components/schemas/Meta' }
+            encoding:
+              meta: { contentType: 'application/json; charset=utf-8' }
+              purpose: { contentType: text/plain }
       responses: { '200': { description: ok, content: { application/json: { schema: { type: object, properties: { id: { type: string }, meta: { $ref: '#/components/schemas/Meta' } } } } } } }
   /files/raw:
     put:
@@ -128,6 +131,13 @@ describe('file uploads, request encodings and response kinds (F15)', () => {
       primitive: PrimitiveKind.string,
     });
     expect(upload.responseKind).toBe(ResponseKind.json);
+  });
+
+  it('lists the multipart parts whose encoding contentType is JSON, and none for another body', async () => {
+    const { model } = await buildInlineSdkModel(filesSpec, filesConfig);
+
+    expect(requireMethod(model, 'upload').jsonEncodedParts).toEqual(['meta']);
+    expect(requireMethod(model, 'put_raw').jsonEncodedParts).toEqual([]);
   });
 
   it('a $ref in a multipart body is expanded there with its file, and its JSON use keeps a string', async () => {

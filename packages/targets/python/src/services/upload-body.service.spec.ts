@@ -3,6 +3,7 @@ import {
   type IParameterModel,
   type ISdkModel,
   RequestEncoding,
+  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import {
   type IOutputFile,
@@ -180,6 +181,44 @@ describe('UploadBodyService through the resource writer (M5a task 413)', () => {
         isRequestBodyRequired: false,
       })),
     ).toBe('an optional ndjson request body');
+  });
+
+  it('writes a list of files as the path [name, "<array>"], with the repeat format given to extract_files', async () => {
+    const asFileList = (method: IMethodModel): IMethodModel => ({
+      ...method,
+      parameters: method.parameters.map((parameter): IParameterModel =>
+        parameter.name === 'file'
+          ? {
+              ...parameter,
+              type: {
+                kind: TypeReferenceKind.array,
+                items: parameter.type,
+                minItems: null,
+                maxItems: null,
+                isNullable: false,
+                namingOverrides: [],
+              },
+            }
+          : parameter,
+      ),
+    });
+    const list = await writeFiles(uploadsRepeat, ['upload'], asFileList);
+
+    expect(list).toContain('file: SequenceNotStr[FileTypes] | Omit = omit,');
+    expect(list).toContain(
+      'files = extract_files(cast(Mapping[str, object], body), paths=[["file", "<array>"]], array_format="repeat")',
+    );
+  });
+
+  it('refuses a multipart part sent as JSON', () => {
+    expect(
+      describeRefusal(uploads, 'files', 'upload', (method) => ({
+        ...method,
+        jsonEncodedParts: ['meta'],
+      })),
+    ).toBe(
+      'a multipart part sent as JSON (encoding.meta.contentType), which the writer does not write yet',
+    );
   });
 
   it('names the local extracted_files beside a field called files', async () => {

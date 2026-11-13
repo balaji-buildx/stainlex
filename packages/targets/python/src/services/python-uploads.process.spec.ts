@@ -140,6 +140,9 @@ describe('the generated uploads and request bodies, tested offline with pytest (
       expect(report).toContain(
         'test_uploads_repeat.py::test_a_multipart_list_is_one_part_per_item_under_the_repeat_array_format PASSED',
       );
+      expect(report).toContain(
+        'test_uploads_repeat.py::test_a_list_of_files_is_one_part_per_file_under_the_repeat_array_format PASSED',
+      );
     },
   );
 });

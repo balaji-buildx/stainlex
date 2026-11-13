@@ -51,7 +51,6 @@ from ._types import (
     Timeout,
     NotGiven,
     ResponseT,
-    ArrayFormat,
     AnyMapping,
     PostParser,
     BinaryTypes,
@@ -511,7 +510,7 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
     def _serialize_multipartform(self, data: Mapping[object, object]) -> Dict[str, object]:
         """The form fields of a multipart body; a key that repeats (an array) carries a list of values."""
         fields: Dict[str, object] = {}
-        for key, value in self.qs.stringify_items(data, array_format=self.multipart_array_format):  # type: ignore
+        for key, value in self.qs.stringify_items(data, array_format="brackets"):  # type: ignore
             if key not in fields:
                 fields[key] = value
                 continue
@@ -590,11 +589,6 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
     @property
     def qs(self) -> Querystring:
         return Querystring()
-
-    @property
-    def multipart_array_format(self) -> ArrayFormat:
-        """How a list in a multipart body's fields is written; a generated client overrides it."""
-        return "brackets"
 
     @property
     def custom_auth(self) -> httpx.Auth | None:

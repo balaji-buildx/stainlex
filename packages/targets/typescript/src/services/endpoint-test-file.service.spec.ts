@@ -162,6 +162,7 @@ function buildMethod(
     isBodySpread: false,
     requestMediaType: null,
     requestEncoding: null,
+    jsonEncodedParts: [],
     responseType: null,
     responseEnvelopeProperty: null,
     isResponseEnvelopePropertyRequired: false,

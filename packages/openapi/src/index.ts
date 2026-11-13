@@ -1,6 +1,7 @@
 export type { IOpenApiComponents } from './interfaces/i-openapi-components.js';
 export type { IOpenApiDocument } from './interfaces/i-openapi-document.js';
 export type { IOpenApiInfo } from './interfaces/i-openapi-info.js';
+export type { IOpenApiEncoding } from './interfaces/i-openapi-encoding.js';
 export type { IOpenApiMediaType } from './interfaces/i-openapi-media-type.js';
 export type { IOpenapiModule } from './interfaces/i-openapi-module.js';
 export type { IOpenApiOperation } from './interfaces/i-openapi-operation.js';

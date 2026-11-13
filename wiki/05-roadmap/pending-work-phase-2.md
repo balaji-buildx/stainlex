@@ -49,8 +49,10 @@ are the reserved pool for what task 490 admits.
 - [x] F15 NDJSON request bodies: raw bytes, with no content type set. A stainlex choice there is UNCONFIRMED (task 413,
   written; an optional NDJSON body stays refused).
 - [ ] F15 multipart `encoding.<part>.contentType`: an `application/json` part is sent as one JSON part (CF-PY
-  `scripts.py:268,629`; task 413). Not written by task 413: the SDK model carries no
-  per-part encoding, and no pinned source shows the `multipart_syntax` call.
+  `scripts.py:268,629`; task 413). Evidence: CF-PY `workers/scripts/scripts.py` `update` at `f9186cff` sends one
+  JSON part through `make_request_options(..., multipart_syntax="json")` (R5 section 2c). The SDK model now carries the
+  parts (`IMethodModel.jsonEncodedParts`), and the Python writer refuses such a method as
+  `Unsupported/NotYetWritten` for now; writing it needs `multipart_syntax` in the runtime's request options.
 - [ ] F19 default query `style` and `explode`: Python's base default is repeat with brackets in all four SDKs read
   (CF-PY `_qs.py:26-27`), which contradicts the docs and is UNCONFIRMED. Settled per language in the Python writer:
   task 405 (the `_qs` runtime, all four array formats), task 411 (the `_client` default, where the `qs` default is set)

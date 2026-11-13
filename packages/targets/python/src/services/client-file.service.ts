@@ -106,8 +106,8 @@ export class ClientFileService {
       'import httpx',
       '',
       'from ._qs import Querystring',
-      `from ._types import ${model.multipartSettings.arrayFormat === ArrayFormat.brackets ? '' : 'ArrayFormat, '}Omit, Timeout, NotGiven, Transport, ProxiesTypes, RequestOptions, not_given`,
-      'from ._utils import is_given, get_async_library',
+      'from ._types import Omit, Timeout, NotGiven, Transport, ProxiesTypes, RequestOptions, not_given',
+      `from ._utils import ${model.multipartSettings.arrayFormat === ArrayFormat.brackets ? '' : 'is_list, '}is_given, get_async_library`,
       'from ._compat import cached_property',
       'from ._version import __version__',
       'from ._constants import DEFAULT_MAX_RETRIES',
@@ -204,19 +204,29 @@ export class ClientFileService {
   }
 
   /**
-   * The array format of a multipart body's fields, written only when the SDK's `multipart_settings`
-   * is not the base client's `brackets` (`OA _base_client.py:633@03b3ec4`). Unconfirmed: no pinned SDK
-   * sets it.
+   * The form fields of a multipart body, written in the SDK's `multipart_settings.array_format`, only
+   * when that is not the `brackets` the base client's `_serialize_multipartform` fixes
+   * (`OA _base_client.py:629-634@03b3ec4`). UNCONFIRMED: no pinned SDK sets it, and the override
+   * repeats the base method's loop with the format changed; the files' half is
+   * `extract_files(array_format=)` (`OA _utils/_utils.py:41-47@03b3ec4`).
    */
   private renderMultipartArrayFormat({ multipartSettings }: ISdkModel): string[] {
     if (multipartSettings.arrayFormat === ArrayFormat.brackets) {
       return [];
     }
     return [
-      '    @property',
       '    @override',
-      '    def multipart_array_format(self) -> ArrayFormat:',
-      `        return ${JSON.stringify(multipartSettings.arrayFormat)}`,
+      '    def _serialize_multipartform(self, data: Mapping[object, object]) -> dict[str, object]:',
+      '        fields: dict[str, object] = {}',
+      `        for key, value in self.qs.stringify_items(data, array_format=${JSON.stringify(multipartSettings.arrayFormat)}):  # type: ignore`,
+      '            present = fields.get(key)',
+      '            if key not in fields:',
+      '                fields[key] = value',
+      '            elif is_list(present):',
+      '                present.append(value)',
+      '            else:',
+      '                fields[key] = [present, value]',
+      '        return fields',
       '',
     ];
   }

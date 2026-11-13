@@ -81,6 +81,7 @@ function buildMethod(
     skipTestReason: null,
     docsResponseProperty: null,
     requestEncoding: null,
+    jsonEncodedParts: [],
     responseKind: ResponseKind.none,
     isRequestBodyRequired: false,
     isResponseSchemaMaybeString: false,

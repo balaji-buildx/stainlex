@@ -1,5 +1,9 @@
+import type { IOpenApiMediaType } from '@stainlex/openapi';
+
 import { RequestEncoding } from '../enums/request-encoding.enum.js';
 import { ResponseKind } from '../enums/response-kind.enum.js';
+import type { IEndpointBody } from '../interfaces/i-endpoint-body.js';
+import type { IMethodModel } from '../interfaces/i-method-model.js';
 import { isJsonMediaType, toMediaTypeEssence } from './openapi.constant.js';
 
 /** The multipart media type a file upload is sent as (F15, RFC 7578). */
@@ -39,6 +43,21 @@ export const fieldRequestEncodings: readonly RequestEncoding[] = [
 ];
 
 /**
+ * Lists the parts of a multipart body that a media type's `encoding` sends as JSON (F15).
+ *
+ * @param content - the body's `content`, by media type, or `null` when it declares none.
+ * @param mediaType - the media type the body travels as.
+ * @returns the names of the parts whose `contentType` is a JSON type, in spec order.
+ */
+export const listJsonEncodedParts = (
+  content: Readonly<Record<string, IOpenApiMediaType>> | null,
+  mediaType: string,
+): string[] =>
+  Object.entries(content?.[mediaType]?.encoding ?? {})
+    .filter(([, { contentType }]) => contentType !== undefined && isJsonMediaType(contentType))
+    .map(([name]) => name);
+
+/**
  * Reads how a request body travels from the media type it is sent as (F15, MB-3, M2-Q22).
  *
  * @param mediaType - the chosen media type, or `null` when the endpoint takes no body.
@@ -70,6 +89,19 @@ export const toRequestEncoding = (mediaType: string | null): RequestEncoding | n
   }
   return essence.startsWith(textMediaTypePrefix) ? RequestEncoding.text : RequestEncoding.binary;
 };
+
+/**
+ * Reads how a method's request body travels: its encoding, and the multipart parts sent as JSON.
+ *
+ * @param requestBody - the endpoint's request body, or `null` when it takes none.
+ * @returns the `requestEncoding` and `jsonEncodedParts` of the method.
+ */
+export const readRequestBodyEncoding = (
+  requestBody: IEndpointBody | null,
+): Pick<IMethodModel, 'requestEncoding' | 'jsonEncodedParts'> => ({
+  requestEncoding: toRequestEncoding(requestBody?.mediaType ?? null),
+  jsonEncodedParts: requestBody?.jsonEncodedParts ?? [],
+});
 
 /**
  * Reads what a success response body is from the media type it is sent as (F14, F15; MB-1, MB-2,

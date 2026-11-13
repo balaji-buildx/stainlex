@@ -25,6 +25,11 @@ export interface IEndpointBody {
   mediaType: string | null;
   /** Whether {@link mediaType} is JSON, by `isJsonMediaType`. */
   isJson: boolean;
+  /**
+   * The parts of a multipart {@link mediaType} whose `encoding.<part>.contentType` is JSON, in spec
+   * order; empty for any other body (F15).
+   */
+  jsonEncodedParts: readonly string[];
   /** The schema under {@link mediaType}, as written, when that is JSON; `null` otherwise. */
   jsonSchema: IOpenApiSchema | null;
   /**

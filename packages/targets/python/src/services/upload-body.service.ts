@@ -42,28 +42,35 @@ const rawEncodings: ReadonlySet<RequestEncoding> = new Set([
  *   `Content-Type: multipart/form-data` it sets only selects the encoding, httpx writes the boundary;
  * - the header is set unconditionally (`OA resources/files.py:127-136`, `OA resources/images.py:565-570`).
  *   OA sets it only `if files:` when every file field is optional (`OA resources/skills/skills.py:105-112`,
- *   `OA resources/containers/files/files.py:99-105`); stainlex does not, because the SDK model gives a
- *   method a multipart body only when the spec offers no JSON one (`IMethodModel.requestMediaType`), so a
- *   call with no file must still be multipart (F15 contract 1, `uploads/f15-nested-object`). Whether
- *   Stainless guards for another reason is UNCONFIRMED;
+ *   `OA resources/containers/files/files.py:99-105`); stainlex does not, because the conformance
+ *   scenario `uploads/f15-nested-object` (`divergences: []`) sends no file and expects a multipart
+ *   request, which the guard would turn into JSON. Whether Stainless guards for another reason is
+ *   UNCONFIRMED;
  * - a list of files is the path `[name, "<array>"]`, and a field that takes a file or a list is both
  *   paths in the annotation's order (`OA resources/images.py:563,565`); the local is `extracted_files`
  *   when a field is named `files` (`OA resources/skills/skills.py:105-106`);
  * - a binary response is the concrete response class as `cast_to`, with `Accept` set before the call
  *   (`A resources/beta/files.py:215,232@40155da`, `OA resources/audio/speech.py:106@03b3ec4`);
- * - the runtime's `read_file_content` and `content=` carry a raw body (`A _files.py`,
- *   `A _base_client.py:598-605`); NDJSON sends raw bytes and sets no content type (CF-PY
- *   `indexes.py:416-470`, read through R5 section 1, F15 carry-over verdicts).
+ * - NDJSON sends raw bytes and sets no content type (CF-PY `vectorize/indexes/indexes.py` `insert`
+ *   at `f9186cff`, read through R5 section 1 and the F15 carry-over verdicts).
  *
- * UNCONFIRMED, as no pinned SDK shows them: the call of a raw binary or text body (written as
- * `content=read_file_content(body)` and `content=body.encode()`, with the spec's `Content-Type`
- * ahead of the caller's headers); a text response (`cast_to=str`, which the runtime reads at
- * `_response.py:54`) with its `Accept`; and a multipart array format other than `brackets`, which
- * no pinned SDK sets.
+ * Divergence from CF-PY: its `insert` passes `body: FileTypes` through `body=maybe_transform(...)`, so
+ * the base client sends it as `json_data` bytes. Stainlex writes a raw body (NDJSON and binary) as
+ * `body: FileContent` sent as `content=read_file_content(body)` instead, because the other form would
+ * JSON-dump a path or a tuple file. The runtime's `read_file_content` and `content=` carry it
+ * (`A _files.py`, `A _base_client.py:598-605`).
+ *
+ * UNCONFIRMED, as no pinned SDK shows them: a text body (written as `body: str` sent as
+ * `content=body.encode()`); the spec's `Content-Type` ahead of the caller's headers on a binary or
+ * text body; a text response (`cast_to=str`, which the runtime reads at `_response.py:54`) whose
+ * `Accept` the stainlex scenario `uploads/f15-text-response` requires; and a multipart array format
+ * other than `brackets`, which no pinned SDK sets.
  *
  * Refused (`Unsupported/NotYetWritten`): a form-urlencoded body, no pinned Python SDK showing one; a
  * JSON Lines body; an NDJSON body that is optional; a multipart body with no file; a file inside an
- * object; a multipart field named `body`; and an upload beside a stream.
+ * object; a multipart field named `body`; a multipart part sent as JSON (`encoding.<part>.contentType`,
+ * which CF-PY sends as one JSON part through `multipart_syntax="json"`, `workers/scripts/scripts.py`
+ * `update` at `f9186cff`); and an upload beside a stream.
  */
 export class UploadBodyService {
   /**
@@ -219,10 +226,7 @@ export class UploadBodyService {
         pythonImports.cast,
       ];
     }
-    return [
-      ...(upload.positionalArgument?.annotation.imports ?? []),
-      parts.isAsync ? pythonImports.asyncReadFileContent : pythonImports.readFileContent,
-    ];
+    return [parts.isAsync ? pythonImports.asyncReadFileContent : pythonImports.readFileContent];
   }
 
   /** The `Content-Type` of a raw body: the spec's media type, ahead of the caller's headers. */
@@ -275,11 +279,17 @@ export class UploadBodyService {
 
   /** Reads a multipart body: the paths of its files. */
   private readMultipartBody(
-    { parameters, keywordArguments, arrayFormat, scope }: IUploadBodySource,
+    { method, parameters, keywordArguments, arrayFormat, scope }: IUploadBodySource,
     mediaType: string,
   ): IUploadBodyParts {
     if (keywordArguments.some(({ name }) => name === 'body')) {
       this.refuse(scope, 'a multipart field named body');
+    }
+    if (method.jsonEncodedParts.length > 0) {
+      this.refuse(
+        scope,
+        `a multipart part sent as JSON (encoding.${method.jsonEncodedParts[0] ?? ''}.contentType), which the writer does not write yet`,
+      );
     }
     const filePaths = keywordArguments.flatMap(({ name }) => {
       const parameter = parameters.find((candidate) => candidate.name === name);

@@ -2,6 +2,7 @@ import type { IOpenApiSchema } from '@stainlex/openapi';
 
 import {
   fieldRequestEncodings,
+  readRequestBodyEncoding,
   toRequestEncoding,
   toResponseKind,
 } from '../constants/media-type-encoding.constant.js';
@@ -15,6 +16,7 @@ import { UnmodelledShapeKind } from '../enums/unmodelled-shape-kind.enum.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IMethodBindingSource } from '../interfaces/i-method-binding-source.js';
 import type { IMethodMappingParts } from '../interfaces/i-method-mapping-parts.js';
+import type { IMethodEncodings } from '../interfaces/i-method-encodings.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IMethodStreamingModel } from '../interfaces/i-method-streaming-model.js';
 import type { IMethodParameters } from '../interfaces/i-method-parameters.js';
@@ -189,15 +191,9 @@ export class MethodBindingService {
    * types and its `streaming` block (F14, F15); whether the request body is required, and whether the
    * success response's schema may be a string (`IMethodModel.isResponseSchemaMaybeString`, task 138).
    */
-  private readEncodings(
-    source: IMethodBindingSource,
-    endpoint: IEndpoint,
-  ): Pick<
-    IMethodModel,
-    'requestEncoding' | 'responseKind' | 'isRequestBodyRequired' | 'isResponseSchemaMaybeString'
-  > {
+  private readEncodings(source: IMethodBindingSource, endpoint: IEndpoint): IMethodEncodings {
     return {
-      requestEncoding: toRequestEncoding(endpoint.requestBody?.mediaType ?? null),
+      ...readRequestBodyEncoding(endpoint.requestBody),
       responseKind: toResponseKind(
         endpoint.successResponse?.mediaType ?? null,
         source.declaration.streaming !== undefined,

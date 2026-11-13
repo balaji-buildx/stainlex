@@ -104,6 +104,13 @@ export interface IMethodModel {
    */
   requestEncoding: RequestEncoding | null;
   /**
+   * The wire names of the multipart parts whose `encoding.<part>.contentType` is JSON, in spec
+   * order: each is sent as one JSON part rather than as bracketed text parts (CF-PY
+   * `workers/scripts/scripts.py` `update`, `multipart_syntax="json"`, R5 section 2c). Empty for any
+   * other body. A target writer that cannot send such a part must refuse the method (P1).
+   */
+  jsonEncodedParts: readonly string[];
+  /**
    * The JSON type the method resolves to, or `null` when the success response has no JSON body, and
    * for a `DELETE` whose JSON success response has no schema (erratum 40-R2).
    * When the response is unwrapped, this is the type of {@link responseEnvelopeProperty}, not of the
