@@ -87,7 +87,6 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Adoption/HostedReferenceInCustomCode', allowedSeverities: [DiagnosticSeverity.error], owner: 'F4' },
   { code: 'Repo/KeepFileKept', allowedSeverities: [DiagnosticSeverity.note], owner: 'F37' },
   { code: 'Repo/SemanticMergeApplied', allowedSeverities: [DiagnosticSeverity.note], owner: 'F37' },
-  { code: 'Repo/ResolutionReplayed', allowedSeverities: [DiagnosticSeverity.note], owner: 'F37' },
   { code: 'Repo/ConflictPrOpened', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F37' },
   { code: 'Repo/IntegrationPaused', allowedSeverities: [DiagnosticSeverity.note], owner: 'F37' },
   { code: 'Repo/IntegratedBranchStarted', allowedSeverities: [DiagnosticSeverity.note], owner: 'F37' },
