@@ -3146,7 +3146,7 @@ source supports one (UNCONFIRMED).
   - An unset credential's helper returns `buildHeaders([{ Authorization: undefined }])`, not `undefined`. The merge result is the same.
   - `validateHeaders` checks nothing.
   Following the pinned signature would move every per-endpoint SDK's `client.ts` (the `auth` and `auth-oauth` conformance fixtures), so it was not done here. The runtime files are unchanged.
-- **Tests.** `authentication.acceptance.spec.ts`, describe block "two schemes on one header under per-endpoint security", with seven cases. The conformance scenario is `client/f11-shared-header` on the new fixture `auth-shared-header`: the method sends `Bearer first`, and `client.get` sends `Bearer second`.
+- **Tests.** `authentication.acceptance.spec.ts`, describe block "two schemes on one header under per-endpoint security". It covers two bearer schemes, plus the Finch pair (bearer and basic) and the keycard pair (bearer and OAuth2 client credentials). The keycard pair builds and compiles, and a request without `__security` fetches one token and sends it as the later scheme. A method naming either scheme sends only that one. The conformance scenario is `client/f11-shared-header` on the new fixture `auth-shared-header`: the method sends `Bearer first`, and `client.get` sends `Bearer second`.
 
 <!-- source: 02-spec/f12-retries-timeouts-idempotency.md -->
 

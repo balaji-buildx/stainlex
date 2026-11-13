@@ -720,22 +720,83 @@ describe('two schemes on one header under per-endpoint security (F11, ON-5, task
     expectCompiles(files);
   });
 
-  it('a method naming only the second scheme sends only its header', async () => {
-    const { files } = await buildSdk({
-      configHead: perEndpoint,
-      schemes: sharedHeaderSchemes,
-      options: sharedHeaderOptions,
-      operation: ['      security: [{ SecondAuth: [] }]'],
-    });
+  it('a method naming only one scheme sends only its header, though the other is set', async () => {
+    const buildNaming = (scheme: string): Promise<IBuiltSdk> =>
+      buildSdk({
+        configHead: perEndpoint,
+        schemes: sharedHeaderSchemes,
+        options: sharedHeaderOptions,
+        operation: [`      security: [{ ${scheme}: [] }]`],
+      });
+    const [second, first] = await Promise.all([
+      buildNaming('SecondAuth'),
+      buildNaming('FirstAuth'),
+    ]);
+    const listPings = (client: IGeneratedClient): PromiseLike<unknown> => client.pings.list();
+    const credentials = { first: 'first', second: 'second' };
 
-    expect(contentOf(files, 'src/resources/pings.ts')).toContain(
+    expect(contentOf(second.files, 'src/resources/pings.ts')).toContain(
       '__security: { secondAuth: true }',
     );
-    expect(
-      await sendHeaders(files, { first: 'first', second: 'second' }, (client) =>
-        client.pings.list(),
-      ),
-    ).toEqual({ authorization: 'Bearer second' });
+    expect(await sendHeaders(second.files, credentials, listPings)).toEqual({
+      authorization: 'Bearer second',
+    });
+    expect(await sendHeaders(first.files, credentials, listPings)).toEqual({
+      authorization: 'Bearer first',
+    });
+  });
+
+  it.each([
+    [
+      'bearer and basic (the Finch pair)',
+      [...bearerScheme, ...basicScheme],
+      [tokenOption, ...basicOptions],
+    ],
+    [
+      'bearer and OAuth2 client credentials (the keycard pair)',
+      [
+        ...bearerScheme,
+        '    OAuth:',
+        '      type: oauth2',
+        '      flows: { clientCredentials: { tokenUrl: /oauth/token, scopes: {} } }',
+      ],
+      [
+        tokenOption,
+        '    client_id: { type: string, auth: { security_scheme: OAuth, role: client_id } }',
+        '    client_secret: { type: string, auth: { security_scheme: OAuth, role: client_secret } }',
+      ],
+    ],
+  ])('%s are written, and the SDK compiles', async (_label, schemes, options) => {
+    const { model, files } = await buildSdk({ configHead: perEndpoint, schemes, options });
+
+    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
+    expectCompiles(files);
+  });
+
+  it('bearer beside OAuth2 client credentials: a request without __security fetches one token and sends it, the later scheme', async () => {
+    const { files } = await buildSdk({
+      configHead: perEndpoint,
+      schemes: [
+        ...bearerScheme,
+        '    OAuth:',
+        '      type: oauth2',
+        '      flows: { clientCredentials: { tokenUrl: /oauth/token, scopes: {} } }',
+      ],
+      options: [
+        tokenOption,
+        '    client_id: { type: string, auth: { security_scheme: OAuth, role: client_id } }',
+        '    client_secret: { type: string, auth: { security_scheme: OAuth, role: client_secret } }',
+      ],
+    });
+
+    await sendLogged(files, { token: 'abc', clientID: 'cid', clientSecret: 'cs' }, (request) =>
+      request.url === '/oauth/token'
+        ? { body: { access_token: 't0ken', token_type: 'bearer', expires_in: 3600 } }
+        : { body: {} },
+    );
+
+    expect(stubServer.received.map(({ url }) => url)).toEqual(['/oauth/token', '/probe']);
+    expect(stubServer.receivedHeaders[1]?.authorization).toBe('Bearer t0ken');
   });
 
   it('a method with security: [] passes __security: {} and sends no credential', async () => {
