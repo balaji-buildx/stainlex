@@ -1,3 +1,6 @@
+/** The leading characters of a commit or content hash that name it in an adopt message or trace line. */
+export const shortHashLength = 12;
+
 /** The stats file of a Stainless repo (repo adoption §1). */
 export const statsFileName = '.stats.yml';
 

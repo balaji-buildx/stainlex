@@ -15,9 +15,6 @@ export const configWorkspaceFiles: readonly string[] = [
  */
 export const specUrlHashPattern = /-([0-9a-f]{64})\.[a-z]+$/;
 
-/** The leading characters of a hash that name it in a trace line or a message. */
-export const shortHashLength = 12;
-
 /**
  * The end of every `Adoption/InputsUnpinned` message that a reasoned suppression can settle
  * (repo adoption §3, P6).

@@ -199,6 +199,16 @@ describe('stainlex adopt', () => {
     expect(different.stdout).toContain('Adoption/InputHashMismatch');
   });
 
+  it.each([['--transformed-spec'], ['--config-repo']])(
+    'exits 2 naming the path when %s names nothing, never reading it as a missing flag',
+    async (flag: string) => {
+      const run = await runCli(['adopt', stlc.mirrorPath, flag, 'no-such-input.yml', ...frozen]);
+
+      expect(run.exitCode).toBe(ExitCode.usage);
+      expect(run.stderr).toContain(`${flag} names no-such-input.yml, which does not exist`);
+    },
+  );
+
   it('exits 2 for --spec without --config', async () => {
     const run = await runCli(['--spec', isaacusSpecPath, 'adopt', stlc.mirrorPath, ...frozen]);
 

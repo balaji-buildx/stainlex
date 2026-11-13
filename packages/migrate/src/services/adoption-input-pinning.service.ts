@@ -2,9 +2,9 @@ import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnost
 
 import {
   reasonedConfirmation,
-  shortHashLength,
   specUrlHashPattern,
 } from '../constants/adoption-input-pinning.constant.js';
+import { shortHashLength } from '../constants/adoption-layout.constant.js';
 import { AdoptionRungOutcome } from '../enums/adoption-rung-outcome.enum.js';
 import type { IAdoptionInputCandidate } from '../interfaces/i-adoption-input-candidate.js';
 import type { IAdoptionInputPinning } from '../interfaces/i-adoption-input-pinning.js';

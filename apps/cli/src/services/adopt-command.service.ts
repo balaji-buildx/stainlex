@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import type { IAdoptOutcome, IAdoptRequest } from '@stainlex/core';
@@ -69,12 +70,14 @@ export class AdoptCommandService {
           repositoryPath: resolve(startDirectory, repo),
           frozenAt: this.parseFrozenAt(command, options.frozenAt),
           candidateSources: this.toCandidateSources(command, globals, startDirectory),
-          configRepositoryPath:
-            options.configRepo === undefined ? null : resolve(startDirectory, options.configRepo),
-          transformedSpecPath:
-            options.transformedSpec === undefined
-              ? null
-              : resolve(startDirectory, options.transformedSpec),
+          configRepositoryPath: this.resolveInputPath(command, startDirectory, [
+            '--config-repo',
+            options.configRepo,
+          ]),
+          transformedSpecPath: this.resolveInputPath(command, startDirectory, [
+            '--transformed-spec',
+            options.transformedSpec,
+          ]),
         });
         commandRun.exitCode = outcome.isFailing ? ExitCode.failed : ExitCode.success;
         this.diagnosticsReporterService.reportAdopt(outcome, this.describeSteps(outcome.run));
@@ -103,6 +106,34 @@ export class AdoptCommandService {
         ({ rung, outcome, detail }) => `Inputs, rung ${String(rung)}: ${outcome}. ${detail}.`,
       ),
     ].filter((line) => line !== null);
+  }
+
+  /**
+   * Resolves an input path flag against where stainlex was run, refusing one that names nothing,
+   * so a mistyped path never reads as a flag left out (P1).
+   *
+   * @param command - the command, which reports the usage error.
+   * @param startDirectory - where stainlex was run.
+   * @param flagAndPath - the flag's name, for the message, and its text (`undefined` when not given).
+   * @returns the absolute path, or `null` when the flag was not given.
+   * @throws CommanderError, a usage error (exit `2`) naming the path, when nothing is there.
+   */
+  private resolveInputPath(
+    command: Command,
+    startDirectory: string,
+    [flag, path]: readonly [string, string | undefined],
+  ): string | null {
+    if (path === undefined) {
+      return null;
+    }
+    const absolutePath = resolve(startDirectory, path);
+    if (!existsSync(absolutePath)) {
+      command.error(`error: adopt ${flag} names ${path}, which does not exist.`, {
+        exitCode: ExitCode.usage,
+        code: 'stainlex.adoptInputPath',
+      });
+    }
+    return absolutePath;
   }
 
   /**

@@ -3,10 +3,8 @@ import { posix } from 'node:path';
 import { isJsonObject, type JsonValue } from '@stainlex/config';
 import type { IDatedCommit } from '@stainlex/repo';
 
-import {
-  configWorkspaceFiles,
-  shortHashLength,
-} from '../constants/adoption-input-pinning.constant.js';
+import { configWorkspaceFiles } from '../constants/adoption-input-pinning.constant.js';
+import { shortHashLength } from '../constants/adoption-layout.constant.js';
 import { AdoptionRungOutcome } from '../enums/adoption-rung-outcome.enum.js';
 import type { IAdoptionDatePairingParts } from '../interfaces/i-adoption-date-pairing-parts.js';
 import type { IAdoptionInputPinningRequest } from '../interfaces/i-adoption-input-pinning-request.js';

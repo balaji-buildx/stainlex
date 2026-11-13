@@ -1,6 +1,7 @@
 import { DiagnosticSeverity, type DiagnosticCollector } from '@stainlex/diagnostics';
 import { hostedStainlessBotName } from '@stainlex/repo';
 
+import { shortHashLength } from '../constants/adoption-layout.constant.js';
 import { appAccessManualStep } from '../constants/adoption-precondition.constant.js';
 import { AdoptionRepositoryUnsafeException } from '../exceptions/adoption-repository-unsafe.exception.js';
 import type { IAdoptionPreconditionParts } from '../interfaces/i-adoption-precondition-parts.js';
@@ -12,9 +13,6 @@ const remoteBranchPattern = /^refs\/remotes\/[^/]+\/(.+)$/;
 
 /** The prefix of a remote-tracking ref, dropped to name it as `<remote>/<branch>`. */
 const remoteRefPrefix = 'refs/remotes/';
-
-/** The leading characters of a commit hash that name it in a message. */
-const shortHashLength = 12;
 
 /**
  * Step 1 of `stainlex adopt` (F46, repo adoption §2): the preconditions that git's stores can show,

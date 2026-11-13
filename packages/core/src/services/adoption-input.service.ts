@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -27,8 +26,8 @@ const unpinnedCode = 'Adoption/InputsUnpinned';
  * - The endpoint count is the SDK model's `configuredEndpointCount`, the number `build` writes as
  *   `configured_endpoints`.
  * - The exported transformed spec is compared with stainlex's transformed document as parsed data,
- *   so key order and formatting do not count. A path that does not exist counts as absent (rung 5
- *   applies "where present"); a file that is not YAML or JSON raises `YamlSyntaxException`.
+ *   so key order and formatting do not count. The front end refuses a path that does not exist
+ *   (P1), so a given path is read; a file that is not YAML or JSON raises `YamlSyntaxException`.
  * - The run's own findings are the build's and `lint`'s to report, not adopt's. Only the config's
  *   reasoned rules for `Adoption/InputsUnpinned` are kept, so a bare `true` never confirms inputs.
  */
@@ -114,14 +113,14 @@ export class AdoptionInputService {
    *
    * @param path - the exported file, or `null` when none was given.
    * @param transformed - stainlex's spec after `openapi.transforms`.
-   * @returns whether they are equal; `null` when no file is present.
+   * @returns whether they are equal; `null` when no file was given.
    * @throws YamlSyntaxException when the file is not one well-formed YAML or JSON document.
    */
   private async compareTransformedSpec(
     path: string | null,
     transformed: IJsonObject,
   ): Promise<boolean | null> {
-    if (path === null || !existsSync(path)) {
+    if (path === null) {
       return null;
     }
     const exported = this.parts.yamlSourceService.parse(path, await readFile(path));
