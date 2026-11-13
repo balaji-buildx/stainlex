@@ -130,6 +130,7 @@ Rungs 1–5 of design §3.3 step 2, a pure function of (repo, flags): rung 2 raw
 Commit: `feat(migrate): the adopt input pinning ladder`. **Depends on:** 618.
 
 ### Task 620: scratch clone and T1 (M)
+- **Dated 2026-11-14 (controller, from the task 619 report).** Two hand-offs from 619. (1) Rung 4 with no `--spec`/`--config`: measure the config-repo commit as its own candidate inside the scratch clone, building its config and spec and counting as rung 3 does, instead of failing. (2) Move 619's in-place read-only git reads on the user's repo into the scratch clone.
 Clone into `.stainlex/adopt/<repo-name>/` (refusing if it exists), build at S and C, and write the manifest version
 into the release-managed paths (repo adoption §4). **Consumes:** the build pipeline, `GitRepositoryService`.
 **Produces:** `AdoptionWorkspaceService`.
