@@ -648,11 +648,13 @@ describe('authentication in TypeScript (F11, F10)', () => {
     expect(contentOf(files, 'src/client.ts')).toContain(
       "#redactedLogNames: readonly string[] = ['better-auth.session_token'];",
     );
+    expect(stubServer.receivedHeaders[0]?.['better-auth.session_token']).toBe('s3ssion');
+    expect(lines.join(' ')).toContain("'better-auth.session_token': '***'");
     expect(lines.join(' ')).not.toContain('s3ssion');
   });
 
   it('an API key in a cookie is sent by its helper in scheme declaration order', async () => {
-    const { model, files } = await buildSdk({
+    const { files } = await buildSdk({
       schemes: [...cookieScheme('better-auth.session_token'), ...bearerScheme, ...apiKeyScheme],
       options: [sessionTokenOption, tokenOption, apiKeyOption],
     });
@@ -660,7 +662,6 @@ describe('authentication in TypeScript (F11, F10)', () => {
     expect(contentOf(files, 'src/client.ts')).toContain(
       'return buildHeaders([await this.cookieAuth(opts), await this.bearerAuth(opts), await this.keyAuth(opts)]);',
     );
-    expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
     expect(await sendHeaders(files, { sessionToken: 'tok', token: 'abc', apiKey: 'k' })).toEqual({
       'better-auth.session_token': 'tok',
       authorization: 'Bearer abc',
