@@ -203,7 +203,7 @@ export class GoClientFileService {
       '',
       ...resources.map(
         (resource) =>
-          `\tr.${this.goNamingService.toExportedName(resource.name, casing)} = New${this.goNamingService.toServiceName(resource.name, casing)}(opts...)`,
+          `\tr.${this.goNamingService.toExportedName(resource.name, casing)} = ${this.goNamingService.toServiceConstructorName(resource.name, casing)}(opts...)`,
       ),
       ...(resources.length === 0 ? [] : ['']),
       '\treturn',

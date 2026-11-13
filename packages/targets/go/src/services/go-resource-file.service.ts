@@ -97,10 +97,12 @@ export class GoResourceFileService {
 
   /** The service struct and its constructor (H:health.go:16-33@8dd4897). */
   private buildService(resource: IResourceModel, context: IGoSdkContext): string {
-    const serviceName = this.goNamingService.toServiceName(resource.name, context.model.casing);
+    const { casing } = context.model;
+    const serviceName = this.goNamingService.toServiceName(resource.name, casing);
+    const constructorName = this.goNamingService.toServiceConstructorName(resource.name, casing);
     return [
       ...this.goSourceService.wrapComment(
-        `${serviceName} contains methods and other services that help with interacting with the ${context.packageName} API.\n\nNote, unlike clients, this service does not read variables from the environment automatically. You should not instantiate this service directly, and instead use the [New${serviceName}] method instead.`,
+        `${serviceName} contains methods and other services that help with interacting with the ${context.packageName} API.\n\nNote, unlike clients, this service does not read variables from the environment automatically. You should not instantiate this service directly, and instead use the [${constructorName}] method instead.`,
         '',
       ),
       `type ${serviceName} struct {`,
@@ -108,10 +110,10 @@ export class GoResourceFileService {
       '}',
       '',
       ...this.goSourceService.wrapComment(
-        `New${serviceName} generates a new service that applies the given options to each request. These options are applied after the parent client's options (if there is one), and before any request-specific options.`,
+        `${constructorName} generates a new service that applies the given options to each request. These options are applied after the parent client's options (if there is one), and before any request-specific options.`,
         '',
       ),
-      `func New${serviceName}(opts ...option.RequestOption) (r ${serviceName}) {`,
+      `func ${constructorName}(opts ...option.RequestOption) (r ${serviceName}) {`,
       `\tr = ${serviceName}{}`,
       '\tr.Options = opts',
       '\treturn',

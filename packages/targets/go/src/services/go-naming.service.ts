@@ -1,21 +1,36 @@
-import type {
-  IClientOptionModel,
-  ICasingModel,
-  IEnvironmentModel,
-  ModelNamingService,
+import {
+  type IClientOptionModel,
+  type ICasingModel,
+  type IEnvironmentModel,
+  type ModelNamingService,
+  defaultInitialisms,
 } from '@stainlex/sdk-model';
 
+import { goEnumValueInitialisms, goInitialisms } from '../constants/go-initialisms.constant.js';
+import { goKeywords } from '../constants/go-keywords.constant.js';
 import { goMethodNameOverrides } from '../constants/go-method-names.constant.js';
 
+/** What an enum value may hold: letters, digits and the separators Go drops, starting alphanumeric. */
+const enumValuePattern = /^[A-Za-z0-9][A-Za-z0-9\-_.:/ @]*$/;
+
+/** The separators dropped from an enum value (`-_.:/ @`). */
+const enumValueSeparatorPattern = /[-_.:/ @]+/;
+
+/** A digit-leading first segment as lithic-go shows one: digits, then capitals only. */
+const observedDigitLeadingSegmentPattern = /^[0-9]+[A-Z]*$/;
+
+/** A word written in capitals, such as `DAY`, which is cased as a word (`Day`). */
+const screamingWordPattern = /^[A-Z][A-Z0-9]*$/;
+
 /**
- * Names everything the Go writer declares, with the SDK model's casing, so every Go name and every
- * other target's name of the same thing come from one set of initialisms and overrides.
+ * Names everything the Go writer declares, with the SDK model's overrides, so every Go name and every
+ * other target's name of the same thing come from one set of overrides.
  *
  * @remarks
- * Exported names are PascalCase with the casing's initialisms upper-cased (`api_key` gives `APIKey`,
+ * Exported names are PascalCase with the Go initialisms upper-cased (`api_key` gives `APIKey`,
  * `card_id` gives `CardID`), as go-output-observed-v1 records ("Naming"); a local name is camelCase
- * (`cardID`). The observed initialism list is a closed set and UNCONFIRMED in full, so the casing's
- * own list is used.
+ * (`cardID`). The initialisms are the observed closed list (`goInitialisms`), adjusted by the
+ * config's `custom_casings`.
  */
 export class GoNamingService {
   /**
@@ -31,7 +46,7 @@ export class GoNamingService {
    * @returns the PascalCase name, `APIKey`.
    */
   toExportedName(name: string, casing: ICasingModel): string {
-    return this.modelNamingService.toPascalCase(name, casing);
+    return this.modelNamingService.toPascalCase(name, this.toGoCasing(casing));
   }
 
   /**
@@ -39,10 +54,12 @@ export class GoNamingService {
    *
    * @param name - a snake_case name, for example `card_id`.
    * @param casing - the SDK model's casing.
-   * @returns the camelCase name, `cardID`.
+   * @returns the camelCase name, `cardID`. A Go keyword (`type`) takes a trailing underscore
+   *   (`type_`), the convention of Go's own source; Stainless's own spelling is UNCONFIRMED.
    */
   toLocalName(name: string, casing: ICasingModel): string {
-    return this.modelNamingService.toCamelCase(name, casing);
+    const localName = this.modelNamingService.toCamelCase(name, this.toGoCasing(casing));
+    return goKeywords.includes(localName) ? `${localName}_` : localName;
   }
 
   /**
@@ -53,7 +70,7 @@ export class GoNamingService {
    * @returns `API Key`.
    */
   toTitleWords(name: string, casing: ICasingModel): string {
-    return this.modelNamingService.toCapitalWords(name, casing);
+    return this.modelNamingService.toCapitalWords(name, this.toGoCasing(casing));
   }
 
   /**
@@ -65,7 +82,12 @@ export class GoNamingService {
    * @returns the prefix.
    */
   toResourceTypePrefix(resourceName: string, casing: ICasingModel): string {
-    return this.modelNamingService.resolveTypePrefix([resourceName], false, false, casing);
+    return this.modelNamingService.resolveTypePrefix(
+      [resourceName],
+      false,
+      false,
+      this.toGoCasing(casing),
+    );
   }
 
   /**
@@ -89,6 +111,58 @@ export class GoNamingService {
    */
   toResourceFilePath(resourceName: string, casing: ICasingModel): string {
     return `${this.toResourceTypePrefix(resourceName, casing).toLowerCase()}.go`;
+  }
+
+  /**
+   * Names a resource's service constructor, `New<Prefix>Service` (H:health.go:22@8dd4897).
+   *
+   * @param resourceName - the resource's snake_case config name.
+   * @param casing - the SDK model's casing.
+   * @returns for example `NewCardService`.
+   */
+  toServiceConstructorName(resourceName: string, casing: ICasingModel): string {
+    return `New${this.toServiceName(resourceName, casing)}`;
+  }
+
+  /**
+   * Names the constant of an enum value, `<EnumTypeName><PascalValue>`: the separators `-_.:/ @` are
+   * dropped, the next letter is capitalised and digits stay, joined by `_` where one digit meets
+   * another (`claude-opus-4-6` gives `ModelClaudeOpus4_6`; go-output-observed-v1, "Naming").
+   *
+   * @remarks
+   * A digit-leading value takes the form lithic-go v0.116.0 shows, the type name and the value with no
+   * property name between: `7D` gives `Interval7D`, `2_DAY` gives `ShippingMethod2Day` and
+   * `3DS_AUTHENTICATED` gives `...3DSAuthenticated` (L:authrulev2.go:3005-3007, L:card.go:1436 and
+   * L:transaction.go:315@008aeaf; ruling ON-50). Its first segment is kept as written, digits then
+   * capitals, as in those three. The casing of any other digit-leading value (`5m`) is UNCONFIRMED, so it
+   * is refused, never guessed; so is a value with a character outside letters, digits and the dropped
+   * separators. The v2 form (`CacheControlEphemeralTTLTTL5m`, A:message.go:509-513@80df704) rests on one
+   * SDK and is not written.
+   *
+   * @param enumTypeName - the enum's Go type name, for example `ShippingMethod`.
+   * @param value - the enum value as the spec writes it, for example `2_DAY`.
+   * @param casing - the SDK model's casing.
+   * @returns the constant's name, or `null` when the value's name is not one an SDK shows, which the
+   *   caller reports as `Go/NameNotAllowed` and refuses.
+   */
+  toEnumConstantName(enumTypeName: string, value: string, casing: ICasingModel): string | null {
+    if (!enumValuePattern.test(value)) {
+      return null;
+    }
+    const segments = value.split(enumValueSeparatorPattern).filter((segment) => segment !== '');
+    const [firstSegment = ''] = segments;
+    const isDigitLeading = /^[0-9]/.test(firstSegment);
+    if (isDigitLeading && !observedDigitLeadingSegmentPattern.test(firstSegment)) {
+      return null;
+    }
+    const goCasing = this.toGoCasing(casing, goEnumValueInitialisms);
+    const words = segments.map((segment, index) =>
+      isDigitLeading && index === 0 ? segment : this.toEnumWord(segment, goCasing),
+    );
+    return words.reduce(
+      (name, word) => `${name}${/[0-9]$/.test(name) && /^[0-9]/.test(word) ? '_' : ''}${word}`,
+      enumTypeName,
+    );
   }
 
   /**
@@ -137,5 +211,24 @@ export class GoNamingService {
    */
   toEnvironmentFunctionName(environment: IEnvironmentModel, casing: ICasingModel): string {
     return `WithEnvironment${this.toExportedName(environment.name, casing)}`;
+  }
+
+  /** Cases one enum value segment: a word in capitals (`DAY`) as a word, any other as written. */
+  private toEnumWord(segment: string, goCasing: ICasingModel): string {
+    const word = screamingWordPattern.test(segment) ? segment.toLowerCase() : segment;
+    return this.modelNamingService.toPascalCase(word, goCasing);
+  }
+
+  /**
+   * Builds the casing Go names with: `goInitialisms` and `extraInitialisms`, less the default
+   * initialisms the config removed and plus those it added; the overrides are the config's own.
+   */
+  private toGoCasing(casing: ICasingModel, extraInitialisms: readonly string[] = []): ICasingModel {
+    const added = casing.initialisms.filter((word) => !defaultInitialisms.includes(word));
+    const removed = defaultInitialisms.filter((word) => !casing.initialisms.includes(word));
+    const initialisms = [...goInitialisms, ...extraInitialisms]
+      .filter((word) => !removed.includes(word))
+      .concat(added);
+    return { initialisms, overrides: casing.overrides };
   }
 }
