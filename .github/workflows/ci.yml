@@ -91,7 +91,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
+      # The unit project runs the Python and Go surface goldens, the Go writer's vet and the baseline compile
+      # check, so it needs Go, uv, Python 3.13.5, the Go module cache and the reference SDKs.
+      - uses: ./.github/actions/setup-toolchains
       - run: pnpm build
+      - run: pnpm check:toolchains
       - run: pnpm test
 
   # ---------------------------------------------------------------------------
@@ -151,76 +155,16 @@ jobs:
         env:
           pnpm_config_store_dir: ${{ runner.temp }}/sdk-seed/store
           pnpm_config_cache_dir: ${{ runner.temp }}/sdk-seed/cache
-      # The `python-go` shard's toolchains. They are the versions `pnpm check` is documented against:
-      # uv for the Python venv, Python 3.12 (the wheelhouse's ABI, `PYTHON_VERSION` in
-      # `tools/seed-python-wheelhouse.mjs`), and Go 1.27.3 (D98). The seeds below are the only online step.
-      - name: Install uv
+      # The `python-go` shard's toolchains and offline caches (the Pythons, Go, wheelhouse, Go modules and
+      # reference SDKs), the same action `build-and-unit` uses.
+      - name: Set up the toolchains and seeds
         if: matrix.shard.name == 'python-go'
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: ./.github/actions/setup-toolchains
         with:
-          enable-cache: false
-      - name: Install Python 3.12
-        if: matrix.shard.name == 'python-go'
-        run: uv python install 3.12
-      - name: Install Go
-        if: matrix.shard.name == 'python-go'
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version: '1.27.3'
-          cache: false
+          python-wheelhouse: 'true'
       - name: Check the toolchains
         if: matrix.shard.name == 'python-go'
         run: pnpm check:toolchains
-      # The two seeds (task 324). Each key is the one its seed tool computes and records in the cache's
-      # `.seed-key` marker, read through the tool itself so CI cannot hash a different input set. The
-      # wheelhouse key covers the pins, platform, architecture, Python ABI and pip; the Go key is the pins
-      # alone. A miss runs the seed once, online; the specs then run offline.
-      - name: Compute the seed cache keys
-        if: matrix.shard.name == 'python-go'
-        id: seed-keys
-        shell: bash
-        run: |
-          node --input-type=module -e "
-          import { computePythonCacheKey } from './tools/seed-python-wheelhouse.mjs';
-          import { planGoSeed } from './tools/seed-go-modules.mjs';
-          console.log('python=' + computePythonCacheKey(process.cwd()));
-          console.log('go=' + planGoSeed(process.cwd()).cacheKey);
-          " >> "$GITHUB_OUTPUT"
-      - name: Restore the Python wheelhouse
-        if: matrix.shard.name == 'python-go'
-        id: python-seed-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/wheelhouse
-          key: python-wheelhouse-${{ steps.seed-keys.outputs.python }}
-      - name: Seed the Python wheelhouse
-        if: matrix.shard.name == 'python-go' && steps.python-seed-cache.outputs.cache-hit != 'true'
-        run: pnpm seed:python
-      - name: Restore the Go module cache
-        if: matrix.shard.name == 'python-go'
-        id: go-seed-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/gomod
-          key: go-modules-${{ steps.seed-keys.outputs.go }}
-      - name: Seed the Go module cache
-        if: matrix.shard.name == 'python-go' && steps.go-seed-cache.outputs.cache-hit != 'true'
-        run: pnpm seed:go
-      # `m6-f41-readers` reads two pinned Stainless-generated SDKs from `test/reference/.cache`. The fetch
-      # refuses any file whose SHA-256 differs from the one in its committed `reference.json`, so a restored
-      # cache is as trustworthy as a fresh one; the cache key is those two pin files.
-      - name: Restore the pinned reference SDKs
-        if: matrix.shard.name == 'python-go'
-        id: reference-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: test/reference/.cache
-          key: reference-sdks-${{ hashFiles('test/reference/anthropic-sdk-python-0.90.0/reference.json', 'test/reference/hypeman-go-0.21.0/reference.json') }}
-      - name: Fetch the pinned reference SDKs
-        if: matrix.shard.name == 'python-go' && steps.reference-cache.outputs.cache-hit != 'true'
-        run: |
-          pnpm reference:fetch anthropic-sdk-python-0.90.0
-          pnpm reference:fetch hypeman-go-0.21.0
       # The Linux half of the ruff cross-OS check (task 312, D103): the formatter's output for the pinned
       # input must hash to the SHA-256 recorded on Windows. A difference is a cross-OS difference to
       # investigate, never a reason to re-pin.

@@ -1,0 +1,84 @@
+name: Set up the Python and Go toolchains
+description: >-
+  uv, the Pythons, Go and the offline caches the Python and Go specs read, so a job that runs them needs
+  one line. Run it after `setup-workspace`.
+
+# Shared by `build-and-unit` (the surface goldens, the Go writer and the baseline compile check) and the
+# `python-go` e2e shard, so the toolchain versions and the cache keys live in one place.
+inputs:
+  python-wheelhouse:
+    description: >-
+      `true` to restore (and on a miss, seed) the offline Python wheelhouse, which only the Python e2e
+      skeleton installs from.
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    # uv for the Python venvs. Python 3.12 is the wheelhouse's ABI (`PYTHON_VERSION` in
+    # `tools/seed-python-wheelhouse.mjs`); 3.13.5 is the interpreter the surface goldens are generated
+    # with (`pythonGoldenInterpreterVersion`, ON-31). Go 1.27.3 is D98.
+    - name: Install uv
+      uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      with:
+        enable-cache: false
+    - name: Install Python 3.12 and 3.13.5
+      shell: bash
+      run: uv python install 3.12 3.13.5
+    - name: Install Go
+      uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      with:
+        go-version: '1.27.3'
+        cache: false
+
+    # The offline seeds (task 324). Each key is the one its seed tool computes and records in the cache's
+    # `.seed-key` marker, read through the tool itself so CI cannot hash a different input set. The
+    # wheelhouse key covers the pins, platform, architecture, Python ABI and pip; the Go key is the pins
+    # alone. A miss runs the seed once, online; the specs then run offline.
+    - name: Compute the seed cache keys
+      id: seed-keys
+      shell: bash
+      run: |
+        node --input-type=module -e "
+        import { computePythonCacheKey } from './tools/seed-python-wheelhouse.mjs';
+        import { planGoSeed } from './tools/seed-go-modules.mjs';
+        console.log('python=' + computePythonCacheKey(process.cwd()));
+        console.log('go=' + planGoSeed(process.cwd()).cacheKey);
+        " >> "$GITHUB_OUTPUT"
+    - name: Restore the Python wheelhouse
+      if: inputs.python-wheelhouse == 'true'
+      id: python-seed-cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .cache/wheelhouse
+        key: python-wheelhouse-${{ steps.seed-keys.outputs.python }}
+    - name: Seed the Python wheelhouse
+      if: inputs.python-wheelhouse == 'true' && steps.python-seed-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm seed:python
+    - name: Restore the Go module cache
+      id: go-seed-cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .cache/gomod
+        key: go-modules-${{ steps.seed-keys.outputs.go }}
+    - name: Seed the Go module cache
+      if: steps.go-seed-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm seed:go
+
+    # The specs read the pinned Stainless-generated SDKs (and GitHub's OpenAPI description) from
+    # `test/reference/.cache`. `pnpm reference:fetch` with no argument fetches every fixture, so a spec
+    # that starts reading another one needs no change here. The fetch refuses any file whose SHA-256
+    # differs from its committed `reference.json`, so a restored cache is as trustworthy as a fresh one;
+    # the cache key is every pin file.
+    - name: Restore the pinned reference SDKs
+      id: reference-cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: test/reference/.cache
+        key: reference-sdks-${{ hashFiles('test/reference/*/reference.json') }}
+    - name: Fetch the pinned reference SDKs
+      if: steps.reference-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm reference:fetch
