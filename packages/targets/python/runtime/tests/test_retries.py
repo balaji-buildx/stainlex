@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import time
 import random
+import logging
 import email.utils
 from typing import Any, Dict, List, Callable
 
@@ -236,3 +237,48 @@ def test_max_retries_none_is_refused() -> None:
     none: Any = None
     with pytest.raises(TypeError, match="max_retries cannot be None"):
         _SyncClient(version="1", base_url=BASE_URL, max_retries=none, _strict_response_validation=False)
+
+
+LOGGER = "_stainlex_pkg._base_client"
+
+
+def _time_out(request: httpx.Request) -> httpx.Response:
+    raise httpx.ReadTimeout("slow", request=request)
+
+
+def _fail(_request: httpx.Request) -> httpx.Response:
+    raise RuntimeError("socket closed")
+
+
+def _records(caplog: pytest.LogCaptureFixture, message: str) -> List[logging.LogRecord]:
+    return [record for record in caplog.records if record.getMessage() == message]
+
+
+def _assert_attempt_logs(caplog: pytest.LogCaptureFixture) -> None:
+    timeouts = _records(caplog, "Encountered httpx.TimeoutException")
+    failures = _records(caplog, "Encountered Exception")
+    statuses = _records(caplog, "Encountered httpx.HTTPStatusError")
+    assert len(timeouts) == 3 and len(failures) == 3 and len(statuses) == 3
+    assert all(record.exc_info and record.exc_info[0] is httpx.ReadTimeout for record in timeouts)
+    assert all(record.exc_info and record.exc_info[0] is RuntimeError for record in failures)
+    assert all(record.exc_info and record.exc_info[0] is httpx.HTTPStatusError for record in statuses)
+
+
+def test_each_failed_attempt_is_logged_as_the_reference_logs_it(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG, logger=LOGGER)
+    for handler in (_time_out, _fail, _status(500)):
+        with pytest.raises((APIConnectionError, APIStatusError)):
+            _sync_client(handler).get("/cards", cast_to=object)
+
+    _assert_attempt_logs(caplog)
+
+
+async def test_each_failed_attempt_is_logged_as_the_reference_logs_it_on_the_async_client(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG, logger=LOGGER)
+    for handler in (_time_out, _fail, _status(500)):
+        with pytest.raises((APIConnectionError, APIStatusError)):
+            await _async_client(handler).get("/cards", cast_to=object)
+
+    _assert_attempt_logs(caplog)

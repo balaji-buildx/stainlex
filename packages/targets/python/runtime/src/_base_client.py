@@ -668,6 +668,24 @@ class BaseClient(Generic[_HttpxClientT]):
         )
 
     @staticmethod
+    def _log_send_failure(error: Exception) -> None:
+        """Logs a failed send, with its traceback; called while the send's exception is being handled."""
+        if isinstance(error, httpx.TimeoutException):
+            log.debug("Encountered httpx.TimeoutException", exc_info=True)
+        else:
+            log.debug("Encountered Exception", exc_info=True)
+
+    @staticmethod
+    def _has_error_status(response: httpx.Response) -> bool:
+        """Whether httpx counts the response as an error (any non-2xx); if so, it is logged with httpx's error."""
+        try:
+            response.raise_for_status()
+        except httpx.HTTPStatusError:
+            log.debug("Encountered httpx.HTTPStatusError", exc_info=True)
+            return True
+        return False
+
+    @staticmethod
     def _transport_error(error: Exception, request: httpx.Request) -> APIConnectionError:
         """The error a failed send ends in once no retry is left: a timeout, or any other connection failure."""
         if isinstance(error, httpx.TimeoutException):
@@ -838,14 +856,14 @@ class SyncAPIClient(BaseClient[httpx.Client]):
             try:
                 response = self._client.send(request, **self._send_args(options))
             except Exception as err:
-                log.debug("Encountered Exception", exc_info=True)
+                self._log_send_failure(err)
                 if not has_retry_left:
                     raise self._transport_error(err, request) from err
                 self._sleep_for_retry(retries_taken=retries_taken, max_retries=max_retries, options=first_options, response=None)
                 continue
 
             self._log_response(request, response)
-            if response.is_success:
+            if not self._has_error_status(response):
                 break
             if has_retry_left and self._should_retry(response):
                 response.close()
@@ -1089,14 +1107,14 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient]):
             try:
                 response = await self._client.send(request, **self._send_args(options))
             except Exception as err:
-                log.debug("Encountered Exception", exc_info=True)
+                self._log_send_failure(err)
                 if not has_retry_left:
                     raise self._transport_error(err, request) from err
                 await self._sleep_for_retry(retries_taken=retries_taken, max_retries=max_retries, options=first_options, response=None)
                 continue
 
             self._log_response(request, response)
-            if response.is_success:
+            if not self._has_error_status(response):
                 break
             if has_retry_left and self._should_retry(response):
                 await response.aclose()

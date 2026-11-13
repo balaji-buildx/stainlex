@@ -173,6 +173,12 @@ describe('the Python runtime, tested offline with pytest (M5 tasks 405 and 406)'
       );
       expect(report).toContain('test_headers.py::test_the_six_platform_headers PASSED');
       expect(report).toContain(
+        'test_retries.py::test_each_failed_attempt_is_logged_as_the_reference_logs_it PASSED',
+      );
+      expect(report).toContain(
+        'test_retries.py::test_each_failed_attempt_is_logged_as_the_reference_logs_it_on_the_async_client PASSED',
+      );
+      expect(report).toContain(
         'test_headers.py::test_one_idempotency_key_is_reused_across_retries_of_a_non_get_call PASSED',
       );
       expect(report).toContain(
