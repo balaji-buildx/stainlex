@@ -151,7 +151,7 @@ open names its owner outside M2 here:
   API key in the query are written since M2a protocol tasks 42 and 43, and `multipleSecuritySchemes` is
   gone. **Done 2026-11-07 (M2a protocol tasks 44–46):** the refusal is retired, and the `f11-*`
   conformance scenarios pass (F11 dated note).
-- [x] F11 (owner phase 2): an API key in a cookie. **Done 2026-11-13 (M5c task 509)**, F11 dated note.
+- [ ] F11 (phase 2): an API key `in: header` whose name is not an HTTP token is not refused. The cookie key is **done 2026-11-13 (M5c task 509)**, F11 dated note.
 - [ ] F11 (M2, ruling P12-b): a config that binds no option to a scheme some configured operation requires
   (its own `security`, else the root list, unless `{}` is an alternative) is refused as
   `missingCredentialOption`, because the client would send no credential. A bound digest option does not
