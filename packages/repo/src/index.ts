@@ -2,8 +2,11 @@ export {
   generatedConflictBranch,
   integratedConflictBranch,
 } from './constants/conflict-review.constant.js';
+export { ConfigBranchStep } from './enums/config-branch-step.enum.js';
 export { ConflictReviewMismatchReason } from './enums/conflict-review-mismatch-reason.enum.js';
 export { generatedBranch, productionRemote } from './constants/generated-commit.constant.js';
+export { ConfigBranchConflictException } from './exceptions/config-branch-conflict.exception.js';
+export { ConfigBranchRefusedException } from './exceptions/config-branch-refused.exception.js';
 export { ConflictReviewMismatchException } from './exceptions/conflict-review-mismatch.exception.js';
 export { ConflictReviewNotResumableException } from './exceptions/conflict-review-not-resumable.exception.js';
 export { CustomCommitAfterResolutionException } from './exceptions/custom-commit-after-resolution.exception.js';
@@ -17,6 +20,9 @@ export { PushRejectedException } from './exceptions/push-rejected.exception.js';
 export { RemoteBranchRewoundException } from './exceptions/remote-branch-rewound.exception.js';
 export { RevisionNotFoundException } from './exceptions/revision-not-found.exception.js';
 export { ReviewRequestNotFoundException } from './exceptions/review-request-not-found.exception.js';
+export type { IConfigBranchConflict } from './interfaces/i-config-branch-conflict.js';
+export type { IConfigBranchNames } from './interfaces/i-config-branch-names.js';
+export type { IConfigBranchRequest } from './interfaces/i-config-branch-request.js';
 export type { ICherryPickOutcome } from './interfaces/i-cherry-pick-outcome.js';
 export type { ICustomCodeInvariantOutcome } from './interfaces/i-custom-code-invariant-outcome.js';
 export type { ICustomCodeInvariantRequest } from './interfaces/i-custom-code-invariant-request.js';
@@ -39,6 +45,7 @@ export type { IReviewRequestDraft } from './interfaces/i-review-request-draft.js
 export type { IGitHost } from './ports/git-host.port.js';
 export type { IReleaseHost } from './ports/release-host.port.js';
 export type { IReviewRequestHost } from './ports/review-request-host.port.js';
+export { ConfigBranchService } from './services/config-branch.service.js';
 export { ConflictReviewService } from './services/conflict-review.service.js';
 export { CustomCodeInvariantService } from './services/custom-code-invariant.service.js';
 export { GitCommitReaderService } from './services/git-commit-reader.service.js';

@@ -296,31 +296,20 @@ export class IntegrationChainService {
    * @returns the generated commit the integrated branch carries afterwards, and the conflict that
    *   stopped the queue, or `null` when every commit landed.
    */
-  private async pickQueue(
+  private pickQueue(
     request: IIntegrationChainRequest,
     isRecordingPicks: boolean,
   ): Promise<IQueuePickOutcome> {
     const { repositoryPath, integratedBranch } = request;
     const { mergeChain, conflictReview } = this.parts;
-    const queue = await mergeChain.listQueue(repositoryPath, integratedBranch, generatedBranch);
-    let carried = queue.base;
-    for (const commit of queue.commits) {
-      const outcome = await mergeChain.integrate(repositoryPath, integratedBranch, commit);
-      if (outcome.commit === null) {
-        const conflictingPaths = outcome.conflictingPaths;
-        const conflict = {
-          previousGenerated: carried,
-          conflictingCommit: commit,
-          conflictingPaths,
-        };
-        return { newGenerated: carried, conflict };
-      }
-      if (isRecordingPicks) {
-        await conflictReview.closing.recordPick(repositoryPath, outcome.commit);
-      }
-      carried = commit;
-    }
-    return { newGenerated: carried, conflict: null };
+    const recordPick = (integratedCommit: string): Promise<void> =>
+      conflictReview.closing.recordPick(repositoryPath, integratedCommit);
+    return mergeChain.pickQueue(
+      repositoryPath,
+      integratedBranch,
+      generatedBranch,
+      isRecordingPicks ? recordPick : undefined,
+    );
   }
 
   /**

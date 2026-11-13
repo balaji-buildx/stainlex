@@ -127,13 +127,15 @@ export class CustomCodeInvariantService {
   }
 
   /**
-   * Removes one hunk from `from` for each equal hunk (same path, same patch-id) in `remove`.
+   * Removes one hunk from `from` for each equal hunk (same path, same patch-id) in `remove`: a
+   * counted comparison, so two identical hunks in one file are two hunks, never one. The config
+   * branch copy check reuses it (task 569).
    *
    * @param from - the hunks to take from.
    * @param remove - the hunks to take away, each matching at most one.
    * @returns the hunks of `from` with no match, in order.
    */
-  private subtract(
+  subtract(
     from: readonly IHunkFingerprint[],
     remove: readonly IHunkFingerprint[],
   ): readonly IHunkFingerprint[] {

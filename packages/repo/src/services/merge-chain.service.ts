@@ -2,6 +2,7 @@ import { generatedCommitTrailerKey } from '../constants/generated-commit.constan
 import { IntegrationBaseNotFoundException } from '../exceptions/integration-base-not-found.exception.js';
 import type { ICherryPickOutcome } from '../interfaces/i-cherry-pick-outcome.js';
 import type { IGeneratedQueue } from '../interfaces/i-generated-queue.js';
+import type { IQueuePickOutcome } from '../interfaces/i-queue-pick-outcome.js';
 import type { GitRepositoryService } from './git-repository.service.js';
 
 /**
@@ -45,6 +46,50 @@ export class MergeChainService {
       key: generatedCommitTrailerKey,
       value: commit,
     });
+  }
+
+  /**
+   * Cherry-picks the queue onto the integrated branch in order, stopping at the first conflict.
+   *
+   * @param repositoryPath - the SDK repository's working directory.
+   * @param integratedBranch - the branch that receives the commits, by name.
+   * @param generatedBranch - the branch the queue is read from, by name.
+   * @param onPicked - called with each integrated commit right after it lands and before the next
+   *   pick, for example to record it (ON-48); omitted when nothing is recorded.
+   * @returns the queue's base, the commits that landed, the generated commit the integrated branch
+   *   carries afterwards, and the conflict that stopped the queue, or `null` when every commit
+   *   landed. A conflict moves nothing for its own commit; the commits before it have landed.
+   * @throws IntegrationBaseNotFoundException when the queue has no base (ON-37).
+   * @throws GitCommandFailedException when the integrated branch is checked out, or git fails.
+   */
+  async pickQueue(
+    repositoryPath: string,
+    integratedBranch: string,
+    generatedBranch: string,
+    onPicked?: (integratedCommit: string) => Promise<void>,
+  ): Promise<IQueuePickOutcome> {
+    const { base, commits } = await this.listQueue(
+      repositoryPath,
+      integratedBranch,
+      generatedBranch,
+    );
+    const landed: string[] = [];
+    for (const commit of commits) {
+      const outcome = await this.integrate(repositoryPath, integratedBranch, commit);
+      const newGenerated = landed.at(-1) ?? base;
+      if (outcome.commit === null) {
+        const { conflictingPaths } = outcome;
+        const conflict = {
+          previousGenerated: newGenerated,
+          conflictingCommit: commit,
+          conflictingPaths,
+        };
+        return { base, landed, newGenerated, conflict };
+      }
+      await onPicked?.(outcome.commit);
+      landed.push(commit);
+    }
+    return { base, landed, newGenerated: landed.at(-1) ?? base, conflict: null };
   }
 
   /**

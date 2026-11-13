@@ -6,8 +6,8 @@ import type { GitRepositoryService } from '../services/git-repository.service.js
 import type { MergeChainService } from '../services/merge-chain.service.js';
 
 /**
- * The collaborators of `IntegrationChainService`, grouped so the constructor stays within the
- * parameter cap.
+ * The collaborators of `IntegrationChainService` and `ConfigBranchService`, grouped so the
+ * constructor stays within the parameter cap.
  */
 export interface IIntegrationChainParts {
   /** Reads revisions and pushes, fast-forward only. */
