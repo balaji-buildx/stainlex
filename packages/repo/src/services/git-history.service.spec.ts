@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -112,5 +112,72 @@ describe('GitHistoryService reads for the export check', () => {
     await expect(history.readFileAt(mirrorPath, 'refs/heads/next', 'api.md')).resolves.toBe(
       '# API\n',
     );
+  });
+});
+
+describe('GitHistoryService reads for adoption preconditions', () => {
+  const { history } = new GitRepositoryService(new RecordingProcessRunner(), gitExecutable);
+  const adoptionScratch = mkdtempSync(join(tmpdir(), 'stainlex-git-adoption-'));
+  const authorName = 'some-bot[bot]';
+  const afterMs = Date.parse('2026-01-01T00:00:10Z');
+  let repositoryPath: string;
+  let lateCommit: string;
+  let sameSecondCommit: string;
+
+  /** Commits an empty change authored by `name` at `isoTime` on the current branch. */
+  function commitAuthoredBy(name: string, isoTime: string): string {
+    git(repositoryPath, ['commit', '--quiet', '--allow-empty', '-m', `${name} ${isoTime}`], {
+      GIT_AUTHOR_NAME: name,
+      GIT_AUTHOR_DATE: isoTime,
+    });
+    return git(repositoryPath, ['rev-parse', 'HEAD']);
+  }
+
+  beforeAll(() => {
+    repositoryPath = createRepository(adoptionScratch, 'authors', 'generated', [['a.txt', 'a\n']]);
+    commitAuthoredBy(authorName, '2026-01-01T00:00:09Z');
+    sameSecondCommit = commitAuthoredBy(authorName, '2026-01-01T00:00:10Z');
+    git(repositoryPath, ['checkout', '--quiet', '-b', 'other']);
+    lateCommit = commitAuthoredBy(authorName, '2026-01-01T00:00:11Z');
+    commitAuthoredBy('someone-else', '2026-01-01T00:05:00Z');
+  });
+
+  afterAll(() => {
+    rmSync(adoptionScratch, { recursive: true, force: true });
+  });
+
+  it('lists the commits one author wrote strictly after a time, on any branch', async () => {
+    await expect(
+      history.listAuthoredCommitsAfter(repositoryPath, authorName, afterMs),
+    ).resolves.toEqual([lateCommit]);
+    await expect(
+      history.listAuthoredCommitsAfter(repositoryPath, authorName, afterMs - 1000),
+    ).resolves.toEqual(expect.arrayContaining([sameSecondCommit, lateCommit]));
+  });
+
+  it('matches the author name exactly, not as a substring', async () => {
+    await expect(history.listAuthoredCommitsAfter(repositoryPath, 'bot', 0)).resolves.toEqual([]);
+  });
+
+  it('reads a clean tree, a dirty tree, a bare mirror and a detached head', async () => {
+    await expect(history.readWorkingTreeStatus(repositoryPath)).resolves.toEqual({
+      branch: 'other',
+      isDirty: false,
+    });
+    writeFileSync(join(repositoryPath, 'untracked.txt'), 'x\n');
+    await expect(history.readWorkingTreeStatus(repositoryPath)).resolves.toEqual({
+      branch: 'other',
+      isDirty: true,
+    });
+    const mirrorPath = join(adoptionScratch, 'authors.git');
+    git(adoptionScratch, ['clone', '--quiet', '--mirror', repositoryPath, mirrorPath]);
+    await expect(history.readWorkingTreeStatus(mirrorPath)).resolves.toMatchObject({
+      isDirty: false,
+    });
+    git(repositoryPath, ['checkout', '--quiet', '--detach']);
+    await expect(history.readWorkingTreeStatus(repositoryPath)).resolves.toEqual({
+      branch: null,
+      isDirty: true,
+    });
   });
 });

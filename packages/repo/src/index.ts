@@ -24,6 +24,7 @@ export type { IGithubHostSettings } from './interfaces/i-github-host-settings.js
 export type { IGeneratedCommitRequest } from './interfaces/i-generated-commit-request.js';
 export type { IGitCommitMessage } from './interfaces/i-git-commit-message.js';
 export type { IGitTrailer } from './interfaces/i-git-trailer.js';
+export type { IWorkingTreeStatus } from './interfaces/i-working-tree-status.js';
 export type { IIntegrationChainParts } from './interfaces/i-integration-chain-parts.js';
 export type { IIntegrationChainRequest } from './interfaces/i-integration-chain-request.js';
 export type { IProductionCloneRequest } from './interfaces/i-production-clone-request.js';
@@ -52,4 +53,5 @@ export { ProductionCloneService } from './services/production-clone.service.js';
 export {
   foreignGeneratorBranchPrefixes,
   foreignGeneratorStatsFile,
+  hostedStainlessBotName,
 } from './constants/hosted-stainless-identifiers.constant.js';

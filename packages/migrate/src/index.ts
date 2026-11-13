@@ -30,3 +30,7 @@ export type { IAdoptionLayoutSignals } from './interfaces/i-adoption-layout-sign
 export type { IAdoptionRun } from './interfaces/i-adoption-run.js';
 export type { IAdoptionStatsFile } from './interfaces/i-adoption-stats-file.js';
 export { AdoptionLayoutService } from './services/adoption-layout.service.js';
+export { AdoptionRepositoryUnsafeException } from './exceptions/adoption-repository-unsafe.exception.js';
+export type { IAdoptionPreconditionRequest } from './interfaces/i-adoption-precondition-request.js';
+export type { IAdoptionPreconditions } from './interfaces/i-adoption-preconditions.js';
+export { AdoptionPreconditionService } from './services/adoption-precondition.service.js';

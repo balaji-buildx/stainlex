@@ -536,6 +536,20 @@ describe('check-no-hosted-stainless allow-list', () => {
   });
 });
 
+describe('the hosted-identifiers constants file in this repository', () => {
+  it('finds exactly one hosted-identifiers file, under packages/repo', () => {
+    const packagesRoot = join(repositoryRoot, 'packages');
+    const found = readdirSync(packagesRoot, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map(
+        (entry) => `packages/${entry.name}/src/constants/hosted-stainless-identifiers.constant.ts`,
+      )
+      .filter((path) => existsSync(join(repositoryRoot, path)));
+
+    expect(found).toEqual(['packages/repo/src/constants/hosted-stainless-identifiers.constant.ts']);
+  });
+});
+
 describe('generate-key-ownership', () => {
   const constantPath = 'packages/config/src/constants/key-ownership.constant.ts';
   const featurePage = [

@@ -56,19 +56,33 @@ export class MigrateCommandService {
 
   /**
    * Detects a Stainless repository's layout (F46 `stainlex adopt`, step 0), refusing a repository
-   * that another generator took over or that has no `generated` or integrated branch. Writes nothing.
+   * that another generator took over or that has no `generated` or integrated branch, then checks
+   * the preconditions that follow (step 1). Writes nothing.
    *
-   * @param request - the repository to read.
+   * @param request - the repository to read and the freeze time.
    * @returns the run, its findings and whether it failed.
    * @throws GitCommandFailedException when the path is not a readable git repository.
+   * @throws AdoptionRepositoryUnsafeException when the working tree is dirty or the integrated tip
+   *   lost commits (exit 2).
    */
   async adopt(request: IAdoptRequest): Promise<IAdoptOutcome> {
     const { diagnosticsModule, migrateModule } = this.parts;
     const collector = diagnosticsModule.createCollector();
-    const run = await migrateModule.adoptionLayoutService.detect({
+    const layoutRun = await migrateModule.adoptionLayoutService.detect({
       repositoryPath: request.repositoryPath,
       collector,
     });
+    // Task 619's input-pinning ladder (precondition 3) runs after the preconditions, on the same run.
+    const preconditions =
+      layoutRun.layout === null
+        ? null
+        : await migrateModule.adoptionPreconditionService.check({
+            repositoryPath: request.repositoryPath,
+            layout: layoutRun.layout,
+            frozenAt: request.frozenAt,
+            collector,
+          });
+    const run = { ...layoutRun, preconditions };
     const diagnostics = collector.list();
     return {
       run,

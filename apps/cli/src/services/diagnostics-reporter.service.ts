@@ -236,22 +236,18 @@ export class DiagnosticsReporterService {
   }
 
   /**
-   * Prints a finished `adopt`: each finding, the layout step's variant and branch, the stlc
-   * cross-check line when there is one, and a summary.
+   * Prints a finished `adopt`: each finding, the lines that say what each step found, and a summary.
    *
-   * @param outcome - the run's step results and findings.
+   * @param outcome - the run's findings and whether it failed.
+   * @param stepLines - what the steps found, one line each, already worded.
    */
-  reportAdopt(outcome: IAdoptOutcome): void {
-    const { layout } = outcome.run;
+  reportAdopt(outcome: IAdoptOutcome, stepLines: readonly string[]): void {
     const lines = [
       ...outcome.diagnostics.map((diagnostic) => this.renderDiagnostic(diagnostic)),
-      layout === null
-        ? null
-        : `Layout: ${layout.variant} (integrated branch ${layout.integratedBranch}).`,
-      layout?.stlcCrossCheckLine ?? null,
+      ...stepLines,
       `${String(outcome.diagnostics.length)} diagnostic(s); the run ${outcome.isFailing ? 'failed' : 'succeeded'}.`,
     ];
-    this.writeOut(`${lines.filter((line) => line !== null).join('\n')}\n`);
+    this.writeOut(`${lines.join('\n')}\n`);
   }
 
   /**

@@ -1,4 +1,5 @@
 import type { IAdoptionLayout } from './i-adoption-layout.js';
+import type { IAdoptionPreconditions } from './i-adoption-preconditions.js';
 
 /**
  * The step results of one `stainlex adopt` run, which the adoption report renders. Each L3 task
@@ -10,4 +11,6 @@ export interface IAdoptionRun {
    * `Adoption/NotStainlessLayout`).
    */
   layout: IAdoptionLayout | null;
+  /** Step 1, the preconditions; `null` when the layout step refused the repo and none ran. */
+  preconditions: IAdoptionPreconditions | null;
 }

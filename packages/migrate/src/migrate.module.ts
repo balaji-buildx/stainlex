@@ -8,6 +8,7 @@ import { migrationRenames } from './constants/migration-renames.constant.js';
 import type { IExportCheckParts } from './interfaces/i-export-check-parts.js';
 import type { IMigrateModule } from './interfaces/i-migrate-module.js';
 import { AdoptionLayoutService } from './services/adoption-layout.service.js';
+import { AdoptionPreconditionService } from './services/adoption-precondition.service.js';
 import { ExportCheckService } from './services/export-check.service.js';
 import { MigrationClassificationService } from './services/migration-classification.service.js';
 import { MigrationReportService } from './services/migration-report.service.js';
@@ -31,6 +32,9 @@ export function createMigrateModule(
 ): IMigrateModule {
   return {
     adoptionLayoutService: new AdoptionLayoutService({
+      gitRepositoryService: exportCheckParts.gitRepositoryService,
+    }),
+    adoptionPreconditionService: new AdoptionPreconditionService({
       gitRepositoryService: exportCheckParts.gitRepositoryService,
     }),
     exportCheckService: new ExportCheckService(exportCheckParts),

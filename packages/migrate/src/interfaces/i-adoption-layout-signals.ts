@@ -4,6 +4,10 @@ import type { IAdoptionStatsFile } from './i-adoption-stats-file.js';
  * What `AdoptionLayoutService` read from a repo: each detection signal of repo adoption §1.
  */
 export interface IAdoptionLayoutSignals {
+  /** The ref `generated` is read through: its local head when there is one, else a remote-tracking ref. */
+  generatedRef: string;
+  /** The ref the integrated branch is read through, chosen like {@link generatedRef}. */
+  integratedRef: string;
   /** The integrated branch's name: `next` when production was linked, else `main`. */
   integratedBranch: string;
   /** The `.stats.yml` on `generated`, or `null` when it has none. */

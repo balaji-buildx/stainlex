@@ -9407,6 +9407,8 @@ boolean `isPassed` is replaced by `outcome`, which is one of `pass`, `fail`, `di
 
 **Note, 2026-11-13 (M7 task 615): `migrate --check-export`.** `migrate` gains `--check-export` and the flags that say what it checks: `--repo <path>` (repeatable), `--config-repo <path>`, `--transformed-spec <path>` and `--build-record <path>`. Each of the four is a usage error (exit `2`) without `--check-export`, so none is silently ignored (P1). The export check's findings are ordinary diagnostics in the report's `findings`, and its manual items are lines in `nextSteps`, so the migrate JSON document keeps its shape and the result schema stays at version `4`. The exit code is `1` on an unsuppressed Error or Fatal, as for every `migrate` run, which includes the `Adoption/GeneratedNotIntegrated` Fatal. Details and the UNCONFIRMED choices are in [F46](f46-stainless-migration.md).
 
+**Note, 2026-11-13 (M7 task 618): `adopt --frozen-at`.** `adopt` requires `--frozen-at <ISO 8601 time>`; a missing or unparseable value is a usage error (exit `2`, `stainlex.adoptFrozenAt`). A dirty working tree, or an integrated branch that lost commits its remote-tracking copy has, is `AdoptionRepositoryUnsafeException` (`adoptionRepositoryUnsafe`, exit `2`) naming the branch. `Adoption/StainlessBotActive` (Error) and `Adoption/GeneratedNotIntegrated` (Fatal) exit `1`. The App write-access check prints as a manual line. Details in [F46](f46-stainless-migration.md).
+
 <!-- source: 02-spec/f43-studio.md -->
 
 ## F43 — Studio (self-hosted)
@@ -9759,6 +9761,8 @@ App, staging repos, preview packages, docs hosting, MCP hosting, spec sync, Stud
 [F38](f38-versioning-and-release.md), [F39](f39-publishing.md), [F41](f41-breaking-change-detection.md),
 [F42](f42-stainlex-cli.md)
 **Applies:** [P1, P2, P5, P8, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Note (2026-11-13, M7 task 618).** `stainlex adopt <repo> --frozen-at <time>` now checks preconditions 1, 2 and 4 of [repo adoption §2](../04-migration/repo-adoption.md), read-only. `--frozen-at` (ISO 8601) is required. (1) A commit whose author is the hosted generator's bot and whose author time is strictly after `--frozen-at`, on any local or remote-tracking branch, raises `Adoption/StainlessBotActive` (Error); the author time is read because a cherry-pick keeps it. Whether the GitHub App still has write access cannot be read with a user token, so adopt prints it as a manual step, quoting [runbook](../04-migration/runbook.md) section D, step 13, and never claims it done (the runbook's clause naming the bot is left out of the printed line so the bot's name stays in the one hosted-identifiers constants file). (2) A `+` in `git cherry <integrated> generated` raises `Adoption/GeneratedNotIntegrated` (Fatal). (3), the input-pinning ladder, is task 619. (4) A working tree with a staged, unstaged or untracked change, or a local integrated branch that does not contain the tip of a remote-tracking copy of itself, exits `2` naming the branch (`adoptionRepositoryUnsafe`). **UNCONFIRMED, stainlex's own choices:** that the exported mirror's tip is the remote-tracking ref of the integrated branch in a clone (a bare mirror has only the one copy, so the tip check passes); that line-ending differences do not make a tree dirty (stainlex pins `core.autocrlf=false`, so a Windows clone would otherwise always be dirty); and that precondition 4 runs after 1 and 2, so a refusal drops their findings.
 
 
 
