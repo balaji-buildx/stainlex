@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { type IJsonObject, isJsonObject, type JsonValue } from '@stainlex/config';
+import { editionRegistry, type IJsonObject, isJsonObject, type JsonValue } from '@stainlex/config';
 import type { Ajv, ValidateFunction } from 'ajv';
 
 import { createByteCycle } from '../constants/byte-cycle.constant.js';
@@ -12,7 +12,8 @@ import {
   scenarioTimeoutMs,
 } from '../constants/conformance-run.constant.js';
 import { responseSettleTimeoutMs } from '../constants/gap-tolerance.constant.js';
-import { ScenarioInvalidException } from '../exceptions/scenario-invalid.exception.js';
+import { ScenarioOutcomeKind } from '../enums/scenario-outcome-kind.enum.js';
+import type { IDivergence } from '../interfaces/i-divergence.js';
 import type {
   IDriverFileArgument,
   IDriverFileArgumentValue,
@@ -38,8 +39,11 @@ import type { RequestLogComparisonService } from './request-log-comparison.servi
  *
  * @remarks
  * In order:
- * 1. A divergence that names the target being run is refused: selecting one by edition lands with
- *    the first target that has one, so in M2a it would be silently ignored (P1).
+ * 1. A divergence is selected (M5 task 401): the first whose `target` is the run's and whose
+ *    `editions` list the edition the fixture writes for that target, or, when the fixture writes
+ *    none, list every registered edition of that target (the registry has no per-target default).
+ *    Its `routes`, `timeoutMs` and `expect` replace the scenario's routes, `scenarioTimeoutMs` and
+ *    expectation, each only when it gives one (`expect` always does).
  * 2. Each file argument (`{ $file: … }` in a call's `args`) is written, as the byte cycle of its
  *    `size`, to `<fixture>/runs/<row>--<id>/files/<name>`.
  * 3. The scripted server starts with the scenario's routes.
@@ -52,6 +56,8 @@ import type { RequestLogComparisonService } from './request-log-comparison.servi
  *    `driverReportSchema` fails the scenario with one failure quoting its output excerpt; the request
  *    log is not compared, because there is no trustworthy report to compare it with.
  * 7. Otherwise, the failures are the {@link RequestLogComparisonService}'s.
+ * 8. The outcome is `fail` when there is a failure, else `divergence` under a selected divergence,
+ *    else `pass`. The target's `targetExceptions` are the conformance runner's, not this service's.
  */
 export class ScenarioRunService {
   private readonly isDriverReport: ValidateFunction<IDriverReport>;
@@ -77,13 +83,12 @@ export class ScenarioRunService {
    *
    * @param loaded - the scenario, as the loader returned it.
    * @param context - the target, its built fixture and its driver's run command.
-   * @returns whether the scenario passed, and one sentence per failure.
-   * @throws ScenarioInvalidException when a divergence names `context.target`, before the server
-   *   starts.
+   * @returns the outcome (`pass`, `fail` or `divergence`), and one sentence per failure.
    */
   async run(loaded: ILoadedScenario, context: IScenarioRunContext): Promise<IScenarioResult> {
-    this.assertNoDivergence(loaded, context.target);
+    const divergence = this.selectDivergence(loaded, context.target);
     const { scenario } = loaded;
+    const timeoutMs = divergence?.timeoutMs ?? scenarioTimeoutMs;
     const filesDirectory = join(
       context.fixtureDirectory,
       runsDirectoryName,
@@ -91,18 +96,39 @@ export class ScenarioRunService {
       filesDirectoryName,
     );
     const calls = await this.writeFileArguments(scenario.calls, filesDirectory);
-    const handle = await this.scriptedServer.start(scenario.routes);
+    const handle = await this.scriptedServer.start(divergence?.routes ?? scenario.routes);
     let failures: string[];
     try {
-      const runRequest = this.toRunRequest(loaded, context, handle, calls);
+      const runRequest = { ...this.toRunRequest(loaded, context, handle, calls), timeoutMs };
       const outcome = await this.driverRunner.run(runRequest);
-      const report = this.readReport(outcome);
-      failures = await this.compareSettledLog(handle, scenario.expect, report);
+      const report = this.readReport(outcome, timeoutMs);
+      failures = await this.compareSettledLog(
+        handle,
+        divergence?.expect ?? scenario.expect,
+        report,
+      );
     } finally {
       await handle.stop();
     }
     const { id, row } = loaded;
-    return { id, fixture: scenario.fixture, row, isPassed: failures.length === 0, failures };
+    return {
+      id,
+      fixture: scenario.fixture,
+      row,
+      outcome: this.toOutcome(failures, divergence),
+      failures,
+    };
+  }
+
+  /** `fail` when there is a failure, else `divergence` when one was selected, else `pass`. */
+  private toOutcome(
+    failures: readonly string[],
+    divergence: IDivergence | undefined,
+  ): ScenarioOutcomeKind {
+    if (failures.length > 0) {
+      return ScenarioOutcomeKind.fail;
+    }
+    return divergence === undefined ? ScenarioOutcomeKind.pass : ScenarioOutcomeKind.divergence;
   }
 
   /**
@@ -139,17 +165,28 @@ export class ScenarioRunService {
     return failures;
   }
 
-  /** Refuses a divergence for the target being run; M2a selects none (F20 policy rule 2). */
-  private assertNoDivergence(loaded: ILoadedScenario, target: string): void {
-    const divergenceIndex = loaded.scenario.divergences.findIndex(
-      (divergence) => divergence.target === target,
+  /**
+   * The divergence that applies to the run (F20 policy rule 2, M5 task 401), or `undefined`.
+   *
+   * @param loaded - the scenario, with the target editions its fixture writes.
+   * @param target - the target being run.
+   * @returns the first divergence naming the target whose `editions` list the edition the fixture
+   *   writes for it, or, when the fixture writes none, list every edition the registry has for it.
+   */
+  private selectDivergence(loaded: ILoadedScenario, target: string): IDivergence | undefined {
+    const writtenEdition = loaded.fixtureEditions.find(
+      (fixtureEdition) => fixtureEdition.target === target,
+    )?.edition;
+    const registeredEditions = editionRegistry
+      .filter(({ scope }) => scope === target)
+      .map(({ edition }) => edition);
+    return loaded.scenario.divergences.find(
+      ({ target: divergenceTarget, editions }) =>
+        divergenceTarget === target &&
+        (writtenEdition === undefined
+          ? registeredEditions.every((edition) => editions.includes(edition))
+          : editions.includes(writtenEdition)),
     );
-    if (divergenceIndex !== -1) {
-      throw new ScenarioInvalidException(
-        { file: loaded.path, line: 1, column: 1 },
-        `divergence ${divergenceIndex} names the target '${target}', and no divergence is run yet`,
-      );
-    }
   }
 
   /** The scenario's run key, `<row>--<id>`, unique within a run. */
@@ -247,13 +284,13 @@ export class ScenarioRunService {
     return { $file: { ...value.$file } };
   }
 
-  /** The driver run for one scenario: its input, and its exact environment. */
+  /** The driver run for one scenario, but its time limit: its input, and its exact environment. */
   private toRunRequest(
     loaded: ILoadedScenario,
     context: IScenarioRunContext,
     handle: IScriptedServerHandle,
     calls: IScenarioCall[],
-  ): IDriverRunRequest {
+  ): Omit<IDriverRunRequest, 'timeoutMs'> {
     const { client } = loaded.scenario;
     return {
       directory: context.fixtureDirectory,
@@ -269,7 +306,6 @@ export class ScenarioRunService {
         ...(client.browserLike === undefined ? {} : { browserLike: client.browserLike }),
       },
       environment: client.env ?? {},
-      timeoutMs: scenarioTimeoutMs,
     };
   }
 
@@ -279,12 +315,15 @@ export class ScenarioRunService {
    * @remarks
    * The time limit is checked first: a killed driver also has no exit code and usually no report. A
    * `null` exit code otherwise means a signal killed the driver or it never started.
+   *
+   * @param outcome - how the driver run ended.
+   * @param timeoutMs - the time limit it ran under, which a timed-out failure names.
    */
-  private readReport(outcome: IDriverRunOutcome): IDriverReport | string {
+  private readReport(outcome: IDriverRunOutcome, timeoutMs: number): IDriverReport | string {
     const { reportText, exitCode } = outcome;
     let reason: string;
     if (outcome.isTimedOut) {
-      reason = `driver timed out after ${scenarioTimeoutMs} ms`;
+      reason = `driver timed out after ${timeoutMs} ms`;
     } else if (exitCode === null) {
       reason = 'driver did not exit normally';
     } else if (exitCode !== 0) {

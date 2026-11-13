@@ -1,7 +1,8 @@
 import type { ContractRow } from '../enums/contract-row.enum.js';
+import type { ScenarioOutcomeKind } from '../enums/scenario-outcome-kind.enum.js';
 
 /**
- * Whether one scenario passed against one target, and why not (unconfirmed name).
+ * How one scenario ended against one target, and why it failed (unconfirmed name).
  */
 export interface IScenarioResult {
   /** The scenario's id. */
@@ -10,8 +11,8 @@ export interface IScenarioResult {
   fixture: string;
   /** The contract row it checks. */
   row: ContractRow;
-  /** `true` exactly when `failures` is empty. */
-  isPassed: boolean;
+  /** One of the five outcomes; `fail` exactly when `failures` is not empty (M5 task 401). */
+  outcome: ScenarioOutcomeKind;
   /** One sentence per failure, in the request-log comparison's order. */
   failures: string[];
 }

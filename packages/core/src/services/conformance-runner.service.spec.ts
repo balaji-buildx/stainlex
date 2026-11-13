@@ -14,18 +14,12 @@ import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
 import {
   ContractRow,
   type ILoadedScenario,
-  type IScenarioResult,
   type IScenarioRunContext,
+  ScenarioOutcomeKind,
 } from '@stainlex/conformance';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
-import {
-  type IChildProcessOutcome,
-  type IChildProcessRequest,
-  type IConformanceDriver,
-  type IToolchain,
-  ToolchainKind,
-} from '@stainlex/writer-kit';
+import type { IChildProcessRequest } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { auditedContractRows } from '../constants/audited-contract-rows.constant.js';
@@ -43,104 +37,18 @@ import type { IConformanceRequest } from '../interfaces/i-conformance-request.js
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
 import { buildAcmeSdkModel } from './acme-model.spec-support.js';
 import { ConformanceRunnerService } from './conformance-runner.service.js';
-
-/** A build that passed with no findings. */
-const passingOutcome: IBuildOutcome = {
-  diagnostics: [],
-  isFailing: false,
-  writtenTargets: [],
-  failedTargets: [],
-  error: null,
-};
-
-/** A child process that exited `0` and printed nothing. */
-const passingChildOutcome: IChildProcessOutcome = {
-  exitCode: 0,
-  signal: null,
-  timedOut: false,
-  spawnError: null,
-  stdout: '',
-  stderr: '',
-  output: '',
-  outputHead: '',
-  outputChars: 0,
-  isOutputCut: false,
-};
-
-/** A driver for the target `fake` that writes one file and compiles with `fake-compiler`. */
-const fakeDriver: IConformanceDriver = {
-  target: 'fake',
-  compileCommand: () => ({
-    command: 'fake-compiler/bin/compile',
-    toolchain: ToolchainKind.nodePackage,
-    args: ['--project', 'conformance'],
-  }),
-  files: () => [{ path: 'conformance/src/driver.js', content: '// the driver\n' }],
-  runCommand: (directory) => ({
-    command: join(directory, 'build', 'driver.js'),
-    toolchain: ToolchainKind.nodePackage,
-    args: [],
-  }),
-};
-
-/** A toolchain with only stainlex's own Node, as `ToolchainService` resolves `nodePackage`. */
-const nodeToolchain: IToolchain = { resolve: () => process.execPath };
-
-/** An unfiltered run of the `fake` target on stainlex's own Node, in the shared directories. */
-const unfilteredRequest: IConformanceRequest = {
-  target: 'fake',
-  scenarioPatterns: null,
-  runtime: null,
-  isIsolated: false,
-};
+import {
+  createLoadedScenario,
+  fakeDriver,
+  nodeToolchain,
+  passingChildOutcome,
+  passingOutcome,
+  toPassedResult,
+  unfilteredRequest,
+} from './conformance-runner.spec-support.js';
 
 /** The same run, isolated in its own run directory (OD-68(b)). */
 const isolatedRequest: IConformanceRequest = { ...unfilteredRequest, isIsolated: true };
-
-/**
- * A scenario as the loader returns it.
- *
- * @param id - its id.
- * @param fixture - the fixture it builds.
- * @param row - the contract row it sits in; `harness` when not given.
- * @returns the scenario, at `scenarios/<row>/<id>.yml`.
- */
-function createLoadedScenario(
-  id: string,
-  fixture: string,
-  row: ContractRow = ContractRow.harness,
-): ILoadedScenario {
-  return {
-    row,
-    id,
-    path: `packages/conformance/scenarios/${row}/${id}.yml`,
-    scenario: {
-      fixture,
-      description: id,
-      client: {},
-      routes: [],
-      calls: [],
-      expect: { requests: [], outcomes: [] },
-      divergences: [],
-    },
-  };
-}
-
-/**
- * A passing result for a scenario.
- *
- * @param loaded - the scenario.
- * @returns its result.
- */
-function toPassedResult(loaded: ILoadedScenario): IScenarioResult {
-  return {
-    id: loaded.id,
-    fixture: loaded.scenario.fixture,
-    row: loaded.row,
-    isPassed: true,
-    failures: [],
-  };
-}
 
 /** Everything each fake recorded. */
 interface IRecorded {
@@ -282,6 +190,7 @@ describe('ConformanceRunnerService', () => {
       ],
       runtime: null,
       uncoveredRows: [],
+      exceptedRows: [],
       isFailing: false,
     });
     expect(recorded.contexts.map((context) => context.executable)).toEqual([
@@ -523,7 +432,7 @@ describe('ConformanceRunnerService', () => {
 
     const report = await new ConformanceRunnerService(parts).run(unfilteredRequest);
 
-    expect(report.results.every((result) => result.isPassed)).toBe(true);
+    expect(report.results.every(({ outcome }) => outcome === ScenarioOutcomeKind.pass)).toBe(true);
     expect(report.uncoveredRows).toEqual([ContractRow.webhooks]);
     expect(report.isFailing).toBe(true);
   });
@@ -536,7 +445,11 @@ describe('ConformanceRunnerService', () => {
       runScenario: (loaded) =>
         Promise.resolve(
           loaded.row === ContractRow.errors
-            ? { ...toPassedResult(loaded), isPassed: false, failures: ['wrong status'] }
+            ? {
+                ...toPassedResult(loaded),
+                outcome: ScenarioOutcomeKind.fail,
+                failures: ['wrong status'],
+              }
             : toPassedResult(loaded),
         ),
     });

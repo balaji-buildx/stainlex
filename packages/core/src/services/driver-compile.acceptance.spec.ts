@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createConfigModule } from '@stainlex/config';
-import { ContractRow, type ILoadedScenario } from '@stainlex/conformance';
+import { ContractRow, type ILoadedScenario, ScenarioOutcomeKind } from '@stainlex/conformance';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
@@ -90,7 +90,9 @@ describe('the TypeScript conformance driver compile', () => {
         calls: [],
         expect: { requests: [], outcomes: [] },
         divergences: [],
+        targetExceptions: [],
       },
+      fixtureEditions: [],
     };
     const parts: IConformanceRunnerParts = {
       buildWithModel: () => {
@@ -115,7 +117,9 @@ describe('the TypeScript conformance driver compile', () => {
           id: loaded.id,
           fixture: loaded.scenario.fixture,
           row: loaded.row,
-          isPassed: existsSync(join(fixtureRoot, 'build', 'conformance', 'src', 'driver.js')),
+          outcome: existsSync(join(fixtureRoot, 'build', 'conformance', 'src', 'driver.js'))
+            ? ScenarioOutcomeKind.pass
+            : ScenarioOutcomeKind.fail,
           failures: [],
         }),
       runChildProcess: (request) => childProcessService.run(request),
@@ -138,6 +142,6 @@ describe('the TypeScript conformance driver compile', () => {
     });
 
     expect(report.isFailing).toBe(false);
-    expect(report.results.map((result) => result.isPassed)).toEqual([true]);
+    expect(report.results.map((result) => result.outcome)).toEqual([ScenarioOutcomeKind.pass]);
   });
 });

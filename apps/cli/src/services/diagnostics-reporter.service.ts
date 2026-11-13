@@ -1,6 +1,7 @@
 import type { IJsonObject } from '@stainlex/config';
 import {
   auditedContractRows,
+  coveringScenarioOutcomes,
   type IBuildOutcome,
   type IConformanceReport,
   type IInitOutcome,
@@ -9,6 +10,7 @@ import {
   type ISpecOutcome,
   type IWorkspaceStatus,
   type IWrittenTarget,
+  ScenarioOutcomeKind,
 } from '@stainlex/core';
 import {
   DomainException,
@@ -22,6 +24,7 @@ import { CommanderError } from 'commander';
 import { stringify } from 'yaml';
 
 import { cliResultSchemaVersion } from '../constants/cli-result-schema-version.constant.js';
+import { scenarioVerdicts } from '../constants/scenario-verdict.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import type { IConformanceJsonReport } from '../interfaces/i-conformance-json-report.js';
@@ -170,6 +173,7 @@ export class DiagnosticsReporterService {
         runtime: report.runtime,
         results: report.results,
         uncoveredRows: report.uncoveredRows,
+        exceptedRows: report.exceptedRows,
         isFailing: exitCode === ExitCode.failed,
       };
       this.writeJson(jsonReport);
@@ -179,6 +183,7 @@ export class DiagnosticsReporterService {
       ...(report.runtime === null ? [] : [`runtime ${report.runtime}`]),
       ...report.results.flatMap((result) => this.renderScenarioResult(result)),
       ...report.uncoveredRows.map((row) => `UNCOVERED ${row}`),
+      ...report.exceptedRows.map((row) => `EXCEPTED ${row}`),
       this.renderConformanceSummary(report.results),
     ];
     this.writeOut(`${lines.join('\n')}\n`);
@@ -412,10 +417,11 @@ export class DiagnosticsReporterService {
   }
 
   /**
-   * One scenario's `PASS` or `FAIL <row>/<id>` line, then each failure indented below it.
+   * One scenario's verdict line, such as `PASS` or `FAIL <row>/<id>` (`scenarioVerdicts`), then each
+   * failure indented below it.
    */
   private renderScenarioResult(result: IScenarioResult): string[] {
-    const verdict = result.isPassed ? 'PASS' : 'FAIL';
+    const verdict = scenarioVerdicts[result.outcome];
     return [
       `${verdict} ${result.row}/${result.id}`,
       ...result.failures.map((failure) => `  ${failure.replaceAll('\n', '\n  ')}`),
@@ -423,15 +429,20 @@ export class DiagnosticsReporterService {
   }
 
   /**
-   * `N passed, M failed; rows covered k/12`, where `k` counts the audited rows with a passing
-   * result.
+   * `N passed, M failed; rows covered k/12`, where a `divergence` counts as passed and `k` counts the
+   * audited rows with a passing result; `, E excepted` follows `M failed` only when a result is
+   * `notApplicable` or `notWritten`.
    */
   private renderConformanceSummary(results: readonly IScenarioResult[]): string {
-    const passedResults = results.filter(({ isPassed }) => isPassed);
+    const passedResults = results.filter(({ outcome }) => coveringScenarioOutcomes.has(outcome));
     const coveredRows = new Set(passedResults.map(({ row }) => row));
     const coveredCount = auditedContractRows.filter((row) => coveredRows.has(row)).length;
-    const failedCount = results.length - passedResults.length;
-    return `${passedResults.length} passed, ${failedCount} failed; rows covered ${coveredCount}/${auditedContractRows.length}`;
+    const failedCount = results.filter(
+      ({ outcome }) => outcome === ScenarioOutcomeKind.fail,
+    ).length;
+    const exceptedCount = results.length - passedResults.length - failedCount;
+    const excepted = exceptedCount === 0 ? '' : `, ${exceptedCount} excepted`;
+    return `${passedResults.length} passed, ${failedCount} failed${excepted}; rows covered ${coveredCount}/${auditedContractRows.length}`;
   }
 
   /**

@@ -5,7 +5,9 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
 import { createConformanceModule } from '../conformance.module.js';
+import { findTargetException } from '../constants/target-exception.constant.js';
 import { ContractRow } from '../enums/contract-row.enum.js';
+import { TargetExceptionKind } from '../enums/target-exception-kind.enum.js';
 import { ScenarioInvalidException } from '../exceptions/scenario-invalid.exception.js';
 import type { ILoadedScenario } from '../interfaces/i-loaded-scenario.js';
 
@@ -383,5 +385,77 @@ describe('ScenarioLoaderService', () => {
         expect: { requests: [], outcomes: [{ error: { kind: 'client' } }] },
       },
     ]);
+  });
+});
+
+describe('ScenarioLoaderService target exceptions (M5 task 401)', () => {
+  it('a scenario without targetExceptions loads with [], and a fixture writing no edition gives []', async () => {
+    const [loaded] = await loadCase('valid');
+
+    expect(loaded?.scenario.targetExceptions).toEqual([]);
+    expect(loaded?.fixtureEditions).toEqual([]);
+  });
+
+  it('target exceptions, a divergence with routes and timeoutMs, and the fixture editions load', async () => {
+    const [refused, notApplicable] = await loadCase('target-exceptions');
+
+    expect(refused?.scenario.targetExceptions).toEqual([
+      {
+        target: 'go',
+        kind: TargetExceptionKind.notWritten,
+        owner: 'F23',
+        reason: 'v1 SSE',
+        buildVariant: 'v1',
+      },
+    ]);
+    expect(refused?.scenario.divergences[0]).toMatchObject({
+      timeoutMs: 90_000,
+      routes: [{ method: 'GET', path: '/accounts/a' }],
+    });
+    expect(refused?.fixtureEditions).toEqual([{ target: 'go', edition: 'go.2025-10-08' }]);
+    expect(notApplicable?.scenario.targetExceptions[0]?.kind).toBe(
+      TargetExceptionKind.notApplicable,
+    );
+  });
+
+  it('buildVariant exception applies to that variant only', async () => {
+    const [refused, notApplicable] = await loadCase('target-exceptions');
+    if (refused === undefined || notApplicable === undefined) {
+      return expect.unreachable('the case holds two scenarios');
+    }
+
+    expect(findTargetException(refused.scenario, 'go', 'v1')?.kind).toBe(
+      TargetExceptionKind.notWritten,
+    );
+    expect(findTargetException(refused.scenario, 'go', 'v2')).toBeUndefined();
+    expect(findTargetException(refused.scenario, 'go', undefined)).toBeUndefined();
+    expect(findTargetException(refused.scenario, 'python', 'v1')).toBeUndefined();
+    expect(findTargetException(notApplicable.scenario, 'go', 'v2')?.kind).toBe(
+      TargetExceptionKind.notApplicable,
+    );
+  });
+
+  it('fixture-isolation audit rejects a mixed fixture (per target)', async () => {
+    const error = await loadRefusedCase('isolation-mixed');
+
+    expect(error.message).toBe(
+      `${loaderPath}/isolation-mixed/client/b.yml:1:1: the fixture 'basic' is notWritten for 'go', so every scenario on it needs an exception for that target, and this one has none`,
+    );
+  });
+
+  it('fixture-isolation audit rejects a mixed fixture (per build variant)', async () => {
+    const error = await loadRefusedCase('isolation-variant');
+
+    expect(error.message).toBe(
+      `${loaderPath}/isolation-variant/client/b.yml:1:1: the fixture 'basic' is notWritten for 'go' under build variant 'v1', so every scenario on it needs an exception for that target, and this one has none`,
+    );
+  });
+
+  it("a divergence's routes are checked as the scenario's are", async () => {
+    const error = await loadRefusedCase('divergence-web-socket-on-post');
+
+    expect(error.message).toContain(
+      "/divergences/0/routes/0/method 'POST' must be GET, because /divergences/0/routes/0/responses/0 is a webSocket action",
+    );
   });
 });

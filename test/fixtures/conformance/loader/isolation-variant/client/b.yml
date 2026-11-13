@@ -1,0 +1,9 @@
+fixture: basic
+description: Excepted for go under build variant v2 only.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect: { requests: [], outcomes: [{ result: null }] }
+divergences: []
+targetExceptions:
+  - { target: go, kind: notApplicable, owner: F23, reason: v2 only, buildVariant: v2 }

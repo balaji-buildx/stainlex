@@ -11,5 +11,8 @@
  *
  * Version 3 (M6 task 543): a diagnostic's location carries `surface` (F41), which the closed v2
  * diagnostic schema refuses.
+ *
+ * Version 4 (M5 task 401): a conformance result's `isPassed` is renamed and retyped to `outcome`, one
+ * of five (F20), and the conformance document gains `exceptedRows`.
  */
-export const cliResultSchemaVersion = 3;
+export const cliResultSchemaVersion = 4;

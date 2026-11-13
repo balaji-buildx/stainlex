@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 
-import { EnvService, type IChildProcessOutcome } from '@stainlex/core';
+import { EnvService, type IChildProcessOutcome, ScenarioOutcomeKind } from '@stainlex/core';
 import { Ajv } from 'ajv';
 
 import { conformanceResultSchema } from '../../apps/cli/src/schemas/conformance-result.schema.js';
@@ -235,7 +235,7 @@ async function attemptConformance(
     total: report.results.length,
     isFailing: report.isFailing,
     failedScenarios: report.results
-      .filter(({ isPassed }) => !isPassed)
+      .filter(({ outcome }) => outcome === ScenarioOutcomeKind.fail)
       .map(({ id, failures }) => ({ id, failures })),
     error: '',
   };

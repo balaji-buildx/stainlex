@@ -1,4 +1,5 @@
 export { auditedContractRows } from './constants/audited-contract-rows.constant.js';
+export { coveringScenarioOutcomes } from './constants/covering-scenario-outcomes.constant.js';
 export { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
 export { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
 export { createStainlexCore } from './core.module.js';
@@ -21,7 +22,12 @@ export { ToolchainNotFoundException } from './exceptions/toolchain-not-found.exc
 export { SpecFileNotFoundException } from '@stainlex/config';
 // The conformance report carries these, and `runConformance` throws `ScenarioInvalidException`, so its
 // callers need not import the conformance package.
-export { ContractRow, type IScenarioResult, ScenarioInvalidException } from '@stainlex/conformance';
+export {
+  ContractRow,
+  type IScenarioResult,
+  ScenarioInvalidException,
+  ScenarioOutcomeKind,
+} from '@stainlex/conformance';
 // `ChildProcessService.launch()` takes and returns these, so its callers need not import mock-server.
 export type { ILaunchedProcess, ILaunchRequest } from '@stainlex/mock-server';
 // `ChildProcessService.run()` takes and returns these, so its callers need not import writer-kit.

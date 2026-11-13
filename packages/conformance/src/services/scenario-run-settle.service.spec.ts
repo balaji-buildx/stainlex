@@ -7,6 +7,7 @@ import { createConformanceModule } from '../conformance.module.js';
 import { CallMode } from '../enums/call-mode.enum.js';
 import { ContractRow } from '../enums/contract-row.enum.js';
 import { ResponseEnd } from '../enums/response-end.enum.js';
+import { ScenarioOutcomeKind } from '../enums/scenario-outcome-kind.enum.js';
 import { ScriptedAction } from '../enums/scripted-action.enum.js';
 import type { IDriverRunOutcome } from '../interfaces/i-driver-run-outcome.js';
 import type { IDriverRunRequest } from '../interfaces/i-driver-run-request.js';
@@ -60,7 +61,9 @@ function chunkedScenario(): ILoadedScenario {
         outcomes: [{}],
       },
       divergences: [],
+      targetExceptions: [],
     },
+    fixtureEditions: [],
   };
 }
 
@@ -114,7 +117,7 @@ describe('ScenarioRunService settle', () => {
   it('adds an explicit failure, never a pass, when the response does not settle in the band', async () => {
     const result = await runWithClient(2000);
 
-    expect(result.isPassed).toBe(false);
+    expect(result.outcome).toBe(ScenarioOutcomeKind.fail);
     expect(result.failures).toContain("request 0 responseEnd: expected 'finished', got 'null'");
     expect(result.failures).toContain(
       'a response did not settle within 150 ms of the driver exiting',

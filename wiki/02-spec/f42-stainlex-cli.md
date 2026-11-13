@@ -329,3 +329,15 @@ entry is left, so F42 is `built`; the commands that land in later phases do not 
 **Note, 2026-11-12 (M6 task 557, fix round): `--integrate` needs `production_repo` on every enabled target.** Every enabled target that has a writer must set `targets.<target>.production_repo` (`org/repo[#branch]`) and have an `output_path` that is a clone of it; one that does not stops the whole run before anything is built, with `integrateRepoInvalid` (exit `2`). Stainlex's own rule, UNCONFIRMED. A written target is printed as committed to the clone's `generated` branch, with the working tree untouched.
 
 **Note, 2026-11-12 (M6 task 544, close task 548): the `diff` row is built.** `stainlex diff <base> [<head>]` builds the base and head revisions into scratch directories (never an output path; `head` defaults to the working tree), reads both surfaces from emitted code, and prints the classified surface changes and the SDK-model diff in result schema v3. `--breaking` adds `Breaking/*` diagnostics and the baseline compile check, using the base build's own tests or, with `--sdk-repo <dir>`, that repository's baseline; an acknowledged break is listed with its reason and does not fail the run ([F41](f41-breaking-change-detection.md)). `diff` is no longer a later-phase stub. Running it in CI is the F40 action (M6b), per ON-38.
+
+**Note, 2026-11-13 (M5 task 401): result schema v4, and the conformance outcomes.** Each conformance result's
+boolean `isPassed` is replaced by `outcome`, which is one of `pass`, `fail`, `divergence`, `notApplicable` and
+`notWritten` ([F20](f20-target-contract.md)). The document also gains `exceptedRows` after `uncoveredRows`.
+- **Version 4.** A renamed and retyped key is a break under the rule of the v2 and v3 notes, so
+  `cliResultSchemaVersion` is now `4` and every result prints `schemaVersion: 4`.
+- **Pretty output.** Each scenario line starts with `PASS`, `FAIL`, `DIVERGENCE`, `NOT-APPLICABLE` or `NOT-WRITTEN`.
+  The last three words are UNCONFIRMED.
+  - One `EXCEPTED <row>` line follows the `UNCOVERED` lines for each excepted row.
+  - The summary counts a divergence as passed. It adds `, E excepted` after `M failed` only when some result is
+    excepted, so a TypeScript run prints exactly what it printed before.
+- **Exit code.** It is `1` on any `fail` or uncovered row. An excepted row does not fail the run.

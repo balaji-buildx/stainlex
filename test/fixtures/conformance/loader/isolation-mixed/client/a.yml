@@ -1,0 +1,9 @@
+fixture: basic
+description: Refused for go.
+client: {}
+routes: []
+calls: [{ target: accounts.retrieve, mode: await }]
+expect: { requests: [], outcomes: [{ result: null }] }
+divergences: []
+targetExceptions:
+  - { target: go, kind: notWritten, owner: F23, reason: webhooks }

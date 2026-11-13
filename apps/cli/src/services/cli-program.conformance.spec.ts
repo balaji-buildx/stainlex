@@ -8,6 +8,7 @@ import {
   type IScenarioResult,
   type IStainlexCore,
   ScenarioInvalidException,
+  ScenarioOutcomeKind,
   ScenarioPatternUnmatchedException,
 } from '@stainlex/core';
 import { Ajv } from 'ajv';
@@ -43,7 +44,7 @@ function failUncalled(): never {
  * @param id - the scenario id.
  */
 function createPassedResult(row: ContractRow, id: string): IScenarioResult {
-  return { id, fixture: 'basic', row, isPassed: true, failures: [] };
+  return { id, fixture: 'basic', row, outcome: ScenarioOutcomeKind.pass, failures: [] };
 }
 
 /** A run that passed every scenario of every audited row. */
@@ -52,6 +53,7 @@ const passingReport: IConformanceReport = {
   runtime: null,
   results: auditedContractRows.map((row) => createPassedResult(row, `${row}-1`)),
   uncoveredRows: [],
+  exceptedRows: [],
   isFailing: false,
 };
 
@@ -65,11 +67,12 @@ const failingReport: IConformanceReport = {
       id: 'not-found',
       fixture: 'basic',
       row: ContractRow.errors,
-      isPassed: false,
+      outcome: ScenarioOutcomeKind.fail,
       failures: ['the status was 500, expected 404', 'no error class was thrown'],
     },
   ],
   uncoveredRows: [],
+  exceptedRows: [],
   isFailing: true,
 };
 
@@ -81,6 +84,7 @@ const uncoveredReport: IConformanceReport = {
     .filter((row) => row !== ContractRow.webhooks)
     .map((row) => createPassedResult(row, `${row}-1`)),
   uncoveredRows: [ContractRow.webhooks],
+  exceptedRows: [],
   isFailing: true,
 };
 
@@ -144,6 +148,7 @@ describe('stainlex conformance', () => {
       runtime: null,
       results: [createPassedResult(ContractRow.retries, 'backoff')],
       uncoveredRows: [],
+      exceptedRows: [],
       isFailing: false,
     };
 
@@ -295,6 +300,7 @@ describe('stainlex conformance', () => {
     expect(json.exitCode).toBe(ExitCode.failed);
     expect(JSON.parse(json.stdout)).toMatchObject({
       uncoveredRows: ['webhooks'],
+      exceptedRows: [],
       isFailing: true,
     });
   });
@@ -322,14 +328,56 @@ describe('stainlex conformance', () => {
       'runtime',
       'results',
       'uncoveredRows',
+      'exceptedRows',
       'isFailing',
     ]);
     expect(document).toMatchObject({
-      schemaVersion: 3,
+      schemaVersion: 4,
       target: 'typescript',
       runtime: null,
       results: report.results,
       isFailing: report.isFailing,
     });
+  });
+
+  it('the five outcomes print their verdicts, an excepted row prints EXCEPTED, and it exits 0 (M5 task 401)', async () => {
+    const report: IConformanceReport = {
+      target: 'go',
+      runtime: null,
+      results: [
+        createPassedResult(ContractRow.retries, 'backoff'),
+        {
+          ...createPassedResult(ContractRow.errors, 'status'),
+          outcome: ScenarioOutcomeKind.divergence,
+        },
+        {
+          ...createPassedResult(ContractRow.client, 'browser'),
+          outcome: ScenarioOutcomeKind.notApplicable,
+        },
+        {
+          ...createPassedResult(ContractRow.webhooks, 'signed'),
+          outcome: ScenarioOutcomeKind.notWritten,
+        },
+      ],
+      uncoveredRows: [],
+      exceptedRows: [ContractRow.client, ContractRow.webhooks],
+      isFailing: false,
+    };
+
+    const { exitCode, stdout } = await runCli(['conformance', '--target', 'go'], report);
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(stdout).toBe(
+      [
+        'PASS retries/backoff',
+        'DIVERGENCE errors/status',
+        'NOT-APPLICABLE client/browser',
+        'NOT-WRITTEN webhooks/signed',
+        'EXCEPTED client',
+        'EXCEPTED webhooks',
+        '2 passed, 0 failed, 2 excepted; rows covered 2/12',
+        '',
+      ].join('\n'),
+    );
   });
 });

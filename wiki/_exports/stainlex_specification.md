@@ -1242,6 +1242,7 @@ code, except at Fatal severity.
 | `Test/ValueOmitted` | Warning | A generated endpoint test has a value with no valid derivation, so the nearest optional property or parameter holding it is left out of the test with optional params, or, when every holder is required, the test is generated as skipped with the reason; one per left-out entry or skipped test, naming it. Stainlex-only: the rule is UNCONFIRMED against Stainless (ruling T11, 2026-11-05) | [F35](f35-tests-and-mock-server.md) |
 | `Toolchain/NotFound` | Error | A check or conformance step needs an external toolchain (Python, uv or Go) that is neither named by its `STAINLEX_TOOLCHAIN_*` variable nor on `PATH`; the message names the tool and an install hint (uv from astral.sh, Go from go.dev, Python through `uv python install`). Stainlex-only (M4 task 313, 2026-11-10) | [F20](f20-target-contract.md) |
 | `Go/ModulePathConflict` | Error | `targets.go.module_path` and `targets.go.options.go_module_path_override` are both set to different values; the message names both keys. Stainlex-only: Stainless documents the override but no such check (UNCONFIRMED); the rule is F23 acceptance 5 (M5b task 443) | [F23](f23-go.md) |
+| `Conformance/ExceptionNowPasses` | Error | A conformance scenario with a `targetExceptions` entry for the target being run passes for that target, so the stale exception fails the run; it is reported in the scenario's failures, not in a build. Stainlex-only (M5 design §3.4, task 401, 2026-11-13) | [F20](f20-target-contract.md) |
 | `Breaking/SurfaceChanged` | Error | A surface change is classified breaking; names the old and new symbol, the target and, if known, the config key. Stainlex-only (M6 task 530, 2026-11-10) | [F41](f41-breaking-change-detection.md) |
 | `Breaking/BaselineTestFailed` | Error | A baseline public-API test fails the type check against the new output; names the test and symbol. Stainlex-only (M6 task 530, 2026-11-10) | [F41](f41-breaking-change-detection.md) |
 | `Breaking/BaselineMissing` | Note | Detection is on but there is no baseline tag or release branch, so it is skipped (a new SDK). Stainlex-only (M6 task 530, 2026-11-10) | [F41](f41-breaking-change-detection.md) |
@@ -5484,6 +5485,37 @@ A writer may also raise `Unsupported/BehaviourNotWritten` (**Warning**) for a be
 Each one names the target, the behaviour and the feature and milestone that write it. The target is still written. A
 preview writer moves to shipped only with none of these on its acceptance fixtures.
 
+
+### Update, 2026-11-13: per-target exceptions, five outcomes and divergence selection (M5 task 401)
+
+Stainlex-only conformance growth from the [M5 design](../07-implementation/phase-2/m5-design-v1.md) §3.0.4 item 3
+and decision 6. The Python and Go drivers need it.
+- **`targetExceptions`.** A scenario may list `{target, kind, owner, reason}` entries beside `divergences`, with an
+  optional `buildVariant`. Without one, the entry holds for every build variant. Go's v1-only refusals use it
+  ([Go plan](../07-implementation/phase-2/m5-go-plan-v1.md), correction 4). `kind` is `notApplicable` or `notWritten`.
+  - A `notApplicable` scenario is not run. Its fixture is not built for that target when every selected scenario on
+    it is `notApplicable`.
+  - A `notWritten` scenario's fixture is built. A build the writer refuses with `Unsupported/NotYetWritten` reports
+    `notWritten`.
+  - If the build succeeds and the scenario passes, the scenario fails with `Conformance/ExceptionNowPasses`
+    ([F4](f04-diagnostics.md)), so a stale exception cannot linger.
+- **Five outcomes.** Each result carries `outcome`: `pass`, `fail`, `divergence`, `notApplicable` or `notWritten`.
+  This replaces `isPassed`.
+  - The gate is zero `fail`.
+  - A contract row whose every scenario is excepted is listed in the report's `exceptedRows`, not in
+    `uncoveredRows`, and does not fail the run.
+- **Divergence selection.** A divergence applies when its `target` is the run's target and its `editions` list the
+  edition the fixture writes at `targets.<target>.edition`.
+  - The edition registry has no per-target default. So when the fixture writes no edition for the target (none of
+    the 20 does), the divergence applies only if `editions` lists every registered edition of that target.
+  - An applied divergence's `routes` and `timeoutMs` (optional) replace the scenario's routes and the 60 000 ms
+    limit, and its `expect` is compared.
+  - A pass under a divergence reports `divergence`. This replaces the M2a refusal of any divergence naming the run's
+    target.
+- **Isolation audit.** At load time, for a fixture with a `notWritten` entry for a target and build variant, every
+  scenario on that fixture must carry an entry (of either kind) that holds there. Otherwise loading fails with
+  `scenarioInvalid`, naming the fixture, the target and the first scenario without one.
+
 <!-- source: 02-spec/f21-typescript-status.md -->
 
 ## TypeScript target status notes
@@ -9160,6 +9192,18 @@ entry is left, so F42 is `built`; the commands that land in later phases do not 
 **Note, 2026-11-12 (M6 task 557, fix round): `--integrate` needs `production_repo` on every enabled target.** Every enabled target that has a writer must set `targets.<target>.production_repo` (`org/repo[#branch]`) and have an `output_path` that is a clone of it; one that does not stops the whole run before anything is built, with `integrateRepoInvalid` (exit `2`). Stainlex's own rule, UNCONFIRMED. A written target is printed as committed to the clone's `generated` branch, with the working tree untouched.
 
 **Note, 2026-11-12 (M6 task 544, close task 548): the `diff` row is built.** `stainlex diff <base> [<head>]` builds the base and head revisions into scratch directories (never an output path; `head` defaults to the working tree), reads both surfaces from emitted code, and prints the classified surface changes and the SDK-model diff in result schema v3. `--breaking` adds `Breaking/*` diagnostics and the baseline compile check, using the base build's own tests or, with `--sdk-repo <dir>`, that repository's baseline; an acknowledged break is listed with its reason and does not fail the run ([F41](f41-breaking-change-detection.md)). `diff` is no longer a later-phase stub. Running it in CI is the F40 action (M6b), per ON-38.
+
+**Note, 2026-11-13 (M5 task 401): result schema v4, and the conformance outcomes.** Each conformance result's
+boolean `isPassed` is replaced by `outcome`, which is one of `pass`, `fail`, `divergence`, `notApplicable` and
+`notWritten` ([F20](f20-target-contract.md)). The document also gains `exceptedRows` after `uncoveredRows`.
+- **Version 4.** A renamed and retyped key is a break under the rule of the v2 and v3 notes, so
+  `cliResultSchemaVersion` is now `4` and every result prints `schemaVersion: 4`.
+- **Pretty output.** Each scenario line starts with `PASS`, `FAIL`, `DIVERGENCE`, `NOT-APPLICABLE` or `NOT-WRITTEN`.
+  The last three words are UNCONFIRMED.
+  - One `EXCEPTED <row>` line follows the `UNCOVERED` lines for each excepted row.
+  - The summary counts a divergence as passed. It adds `, E excepted` after `M failed` only when some result is
+    excepted, so a TypeScript run prints exactly what it printed before.
+- **Exit code.** It is `1` on any `fail` or uncovered row. An excepted row does not fail the run.
 
 <!-- source: 02-spec/f43-studio.md -->
 

@@ -3,6 +3,7 @@ import type { IScenarioCall } from './i-scenario-call.js';
 import type { IScenarioClient } from './i-scenario-client.js';
 import type { IScenarioExpectation } from './i-scenario-expectation.js';
 import type { IScriptedRoute } from './i-scripted-route.js';
+import type { ITargetException } from './i-target-exception.js';
 
 /**
  * One conformance scenario, as written in `scenarios/<row>/<id>.yml`.
@@ -26,4 +27,9 @@ export interface IScenario {
   expect: IScenarioExpectation;
   /** Targets whose expectation differs, under the editions named. Empty in M2a. */
   divergences: IDivergence[];
+  /**
+   * Targets the scenario is not expected to pass for (M5 task 401). Optional in the file; the loader
+   * gives `[]` when it is absent.
+   */
+  targetExceptions: ITargetException[];
 }

@@ -22,6 +22,11 @@ export interface IConformanceJsonReport {
   results: readonly IScenarioResult[];
   /** On an unfiltered run, the audited contract rows with no passing scenario; else empty. */
   uncoveredRows: readonly ContractRow[];
+  /**
+   * On an unfiltered run, the audited contract rows whose every scenario is excepted for the target
+   * (`notApplicable` or `notWritten`); else empty (M5 task 401).
+   */
+  exceptedRows: readonly ContractRow[];
   /** Whether the run exits `1`: a scenario failed or a row is uncovered. */
   isFailing: boolean;
 }

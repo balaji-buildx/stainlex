@@ -344,7 +344,7 @@ describe('stainlex lint --watch', () => {
     expect(lines).toHaveLength(2);
     const results = lines.map((line) => JSON.parse(line) as IJsonReport);
     expect(results.map((result) => result.isFailing)).toEqual([true, false]);
-    expect(results.map((result) => result.schemaVersion)).toEqual([3, 3]);
+    expect(results.map((result) => result.schemaVersion)).toEqual([4, 4]);
     expect(results[0]?.diagnostics).toHaveLength(1);
     expect(run.stderr).toBe(
       'internal error: a stainlex bug\nRun again with --debug for the stack trace.\n',

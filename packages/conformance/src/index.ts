@@ -22,6 +22,7 @@ export {
   hashByteCycle,
 } from './constants/byte-cycle.constant.js';
 export { matcherPatternFlags, scenarioIdPattern } from './constants/scenario-patterns.constant.js';
+export { defaultBuildVariant, findTargetException } from './constants/target-exception.constant.js';
 export {
   scriptedServerHost,
   unmatchedRequestBody,
@@ -34,7 +35,9 @@ export { FileSource } from './enums/file-source.enum.js';
 export { GapKind } from './enums/gap-kind.enum.js';
 export { RequestOrder } from './enums/request-order.enum.js';
 export { ResponseEnd } from './enums/response-end.enum.js';
+export { ScenarioOutcomeKind } from './enums/scenario-outcome-kind.enum.js';
 export { ScriptedAction } from './enums/scripted-action.enum.js';
+export { TargetExceptionKind } from './enums/target-exception-kind.enum.js';
 export { WebhookSignatureKind } from './enums/webhook-signature-kind.enum.js';
 export { ScenarioInvalidException } from './exceptions/scenario-invalid.exception.js';
 export type { IConformanceDirectories } from './interfaces/i-conformance-directories.js';
@@ -73,6 +76,7 @@ export type { IScenarioResult } from './interfaces/i-scenario-result.js';
 export type { IScenarioRunContext } from './interfaces/i-scenario-run-context.js';
 export type { IScriptedBinary } from './interfaces/i-scripted-binary.js';
 export type { IScriptedResponse } from './interfaces/i-scripted-response.js';
+export type { ITargetException } from './interfaces/i-target-exception.js';
 export type { IScriptedRoute } from './interfaces/i-scripted-route.js';
 export type { IScriptedServerHandle } from './interfaces/i-scripted-server-handle.js';
 export type { IValueMatcher } from './interfaces/i-value-matcher.js';

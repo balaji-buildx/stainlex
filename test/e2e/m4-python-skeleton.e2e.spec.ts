@@ -7,6 +7,7 @@ import {
   EnvService,
   type IConformanceReport,
   type IStainlexCore,
+  ScenarioOutcomeKind,
   SystemClock,
   ToolchainService,
 } from '@stainlex/core';
@@ -156,7 +157,7 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
       'f10-acceptance-1-b',
     ]);
     for (const result of report.results) {
-      expect(result.isPassed, JSON.stringify(result)).toBe(true);
+      expect(result.outcome, JSON.stringify(result)).toBe(ScenarioOutcomeKind.pass);
     }
     expect(report.isFailing).toBe(false);
   });

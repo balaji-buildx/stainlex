@@ -1,3 +1,5 @@
+import type { ITargetEdition } from '@stainlex/config';
+
 import type { ContractRow } from '../enums/contract-row.enum.js';
 import type { IScenario } from './i-scenario.js';
 
@@ -16,4 +18,9 @@ export interface ILoadedScenario {
   path: string;
   /** The scenario itself. */
   scenario: IScenario;
+  /**
+   * The target editions its fixture's `stainless.yml` writes, at `targets.<target>.edition`, in the
+   * file's order; a target that writes none is absent. Divergence selection reads it (M5 task 401).
+   */
+  fixtureEditions: ITargetEdition[];
 }

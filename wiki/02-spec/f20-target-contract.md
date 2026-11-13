@@ -297,3 +297,33 @@ A writer may also raise `Unsupported/BehaviourNotWritten` (**Warning**) for a be
 Each one names the target, the behaviour and the feature and milestone that write it. The target is still written. A
 preview writer moves to shipped only with none of these on its acceptance fixtures.
 
+
+## Update, 2026-11-13: per-target exceptions, five outcomes and divergence selection (M5 task 401)
+
+Stainlex-only conformance growth from the [M5 design](../07-implementation/phase-2/m5-design-v1.md) §3.0.4 item 3
+and decision 6. The Python and Go drivers need it.
+- **`targetExceptions`.** A scenario may list `{target, kind, owner, reason}` entries beside `divergences`, with an
+  optional `buildVariant`. Without one, the entry holds for every build variant. Go's v1-only refusals use it
+  ([Go plan](../07-implementation/phase-2/m5-go-plan-v1.md), correction 4). `kind` is `notApplicable` or `notWritten`.
+  - A `notApplicable` scenario is not run. Its fixture is not built for that target when every selected scenario on
+    it is `notApplicable`.
+  - A `notWritten` scenario's fixture is built. A build the writer refuses with `Unsupported/NotYetWritten` reports
+    `notWritten`.
+  - If the build succeeds and the scenario passes, the scenario fails with `Conformance/ExceptionNowPasses`
+    ([F4](f04-diagnostics.md)), so a stale exception cannot linger.
+- **Five outcomes.** Each result carries `outcome`: `pass`, `fail`, `divergence`, `notApplicable` or `notWritten`.
+  This replaces `isPassed`.
+  - The gate is zero `fail`.
+  - A contract row whose every scenario is excepted is listed in the report's `exceptedRows`, not in
+    `uncoveredRows`, and does not fail the run.
+- **Divergence selection.** A divergence applies when its `target` is the run's target and its `editions` list the
+  edition the fixture writes at `targets.<target>.edition`.
+  - The edition registry has no per-target default. So when the fixture writes no edition for the target (none of
+    the 20 does), the divergence applies only if `editions` lists every registered edition of that target.
+  - An applied divergence's `routes` and `timeoutMs` (optional) replace the scenario's routes and the 60 000 ms
+    limit, and its `expect` is compared.
+  - A pass under a divergence reports `divergence`. This replaces the M2a refusal of any divergence naming the run's
+    target.
+- **Isolation audit.** At load time, for a fixture with a `notWritten` entry for a target and build variant, every
+  scenario on that fixture must carry an entry (of either kind) that holds there. Otherwise loading fails with
+  `scenarioInvalid`, naming the fixture, the target and the first scenario without one.

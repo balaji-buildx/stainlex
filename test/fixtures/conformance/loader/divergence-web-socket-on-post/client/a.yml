@@ -1,0 +1,11 @@
+fixture: basic
+description: A divergence's webSocket response on a POST route.
+client: {}
+routes: []
+calls: []
+expect: { requests: [], outcomes: [] }
+divergences:
+  - target: go
+    editions: [go.2025-10-08]
+    routes: [{ method: POST, path: /rt, responses: [{ action: webSocket, webSocket: [{ close: 1000 }] }] }]
+    expect: { requests: [], outcomes: [] }

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   ContractRow,
   type ILoadedScenario,
+  ScenarioOutcomeKind,
   type IScenarioResult,
   type IScenarioRunContext,
 } from '@stainlex/conformance';
@@ -130,7 +131,9 @@ const scenario: ILoadedScenario = {
     calls: [],
     expect: { requests: [], outcomes: [] },
     divergences: [],
+    targetExceptions: [],
   },
+  fixtureEditions: [],
 };
 
 /** What the fake parts record. */
@@ -198,7 +201,7 @@ describe('ConformanceRunnerService, a driver on another toolchain', () => {
           id: loaded.id,
           fixture: loaded.scenario.fixture,
           row: loaded.row,
-          isPassed: true,
+          outcome: ScenarioOutcomeKind.pass,
           failures: [],
         });
       },

@@ -157,7 +157,7 @@ describe('stainlex diff', () => {
 
     expect(validate(report)).toBe(true);
     expect(validate.errors ?? []).toEqual([]);
-    expect(report).toMatchObject({ schemaVersion: 3, isFailing: false, base: 'main', head: null });
+    expect(report).toMatchObject({ schemaVersion: 4, isFailing: false, base: 'main', head: null });
     expect(report.targets[0]?.changes).toContainEqual({
       kind: 'removed',
       path: 'Acme.accounts.create',

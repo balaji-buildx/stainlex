@@ -1,4 +1,4 @@
-import { createStainlexCore, CryptoRandom, SystemClock } from '@stainlex/core';
+import { createStainlexCore, CryptoRandom, ScenarioOutcomeKind, SystemClock } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { planGoSeed, requireGoModuleCache } from '../../tools/seed-go-modules.mjs';
@@ -45,10 +45,10 @@ describe('the Go walking skeleton passes client/f10-acceptance-1 offline (M4 tas
       });
 
       expect(
-        report.results.map(({ id, isPassed, failures }) => ({ id, isPassed, failures })),
+        report.results.map(({ id, outcome, failures }) => ({ id, outcome, failures })),
       ).toEqual([
-        { id: 'f10-acceptance-1-a', isPassed: true, failures: [] },
-        { id: 'f10-acceptance-1-b', isPassed: true, failures: [] },
+        { id: 'f10-acceptance-1-a', outcome: ScenarioOutcomeKind.pass, failures: [] },
+        { id: 'f10-acceptance-1-b', outcome: ScenarioOutcomeKind.pass, failures: [] },
       ]);
       expect(report.isFailing).toBe(false);
     },

@@ -6,6 +6,7 @@ import {
   CryptoRandom,
   type IConformanceReport,
   type IStainlexCore,
+  ScenarioOutcomeKind,
   SystemClock,
 } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -190,7 +191,9 @@ describe('M2a conformance: every scenario against the TypeScript target', () => 
     'every documented item has its scenario',
     () => {
       const passingIds = new Set(
-        report.results.filter(({ isPassed }) => isPassed).map(({ id }) => id),
+        report.results
+          .filter(({ outcome }) => outcome === ScenarioOutcomeKind.pass)
+          .map(({ id }) => id),
       );
       const unprovedItems = documentedItemScenarios
         .filter(({ scenarioId }) => !passingIds.has(scenarioId))
