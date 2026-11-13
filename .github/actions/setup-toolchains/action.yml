@@ -22,6 +22,7 @@ runs:
       uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       with:
         enable-cache: false
+        version: '0.10.2'
     - name: Install Python 3.12 and 3.13.5
       shell: bash
       run: uv python install 3.12 3.13.5
@@ -45,10 +46,13 @@ runs:
         console.log('python=' + computePythonCacheKey(process.cwd()));
         console.log('go=' + planGoSeed(process.cwd()).cacheKey);
         " >> "$GITHUB_OUTPUT"
+    # Each cache is restored, and saved by its own step right after its seed succeeds: `actions/cache`
+    # alone saves in a post step that a failed job skips, which would throw away a good seed whenever a
+    # later spec fails.
     - name: Restore the Python wheelhouse
       if: inputs.python-wheelhouse == 'true'
       id: python-seed-cache
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .cache/wheelhouse
         key: python-wheelhouse-${{ steps.seed-keys.outputs.python }}
@@ -56,9 +60,15 @@ runs:
       if: inputs.python-wheelhouse == 'true' && steps.python-seed-cache.outputs.cache-hit != 'true'
       shell: bash
       run: pnpm seed:python
+    - name: Save the Python wheelhouse
+      if: inputs.python-wheelhouse == 'true' && steps.python-seed-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .cache/wheelhouse
+        key: ${{ steps.python-seed-cache.outputs.cache-primary-key }}
     - name: Restore the Go module cache
       id: go-seed-cache
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .cache/gomod
         key: go-modules-${{ steps.seed-keys.outputs.go }}
@@ -66,19 +76,31 @@ runs:
       if: steps.go-seed-cache.outputs.cache-hit != 'true'
       shell: bash
       run: pnpm seed:go
+    - name: Save the Go module cache
+      if: steps.go-seed-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .cache/gomod
+        key: ${{ steps.go-seed-cache.outputs.cache-primary-key }}
 
     # The specs read the pinned Stainless-generated SDKs (and GitHub's OpenAPI description) from
     # `test/reference/.cache`. `pnpm reference:fetch` with no argument fetches every fixture, so a spec
-    # that starts reading another one needs no change here. The fetch refuses any file whose SHA-256
-    # differs from its committed `reference.json`, so a restored cache is as trustworthy as a fresh one;
-    # the cache key is every pin file.
+    # that starts reading another one needs no change here. The fetch runs on every run, as the parity
+    # job's does: it hashes each cached file against its committed `reference.json` pin and downloads only
+    # a file that is missing or differs, so a restored cache is verified, never trusted, and a full hit
+    # makes no network call. The cache key is every pin file.
     - name: Restore the pinned reference SDKs
       id: reference-cache
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: test/reference/.cache
         key: reference-sdks-${{ hashFiles('test/reference/*/reference.json') }}
     - name: Fetch the pinned reference SDKs
-      if: steps.reference-cache.outputs.cache-hit != 'true'
       shell: bash
       run: pnpm reference:fetch
+    - name: Save the pinned reference SDKs
+      if: steps.reference-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: test/reference/.cache
+        key: ${{ steps.reference-cache.outputs.cache-primary-key }}

@@ -2,31 +2,30 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
+import { isMap, isSeq, parseDocument } from 'yaml';
+
+import type { ICiShard, ICiShardFilters } from './interfaces/ci-workflow.interface.ts';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
-
-/** One entry of the e2e job's shard matrix. */
-interface ICiShard {
-  name: string;
-  files: string;
-}
-
-/** The part of a CI workflow this spec reads: the e2e job's shard matrix. */
-interface ICiWorkflow {
-  jobs: { e2e: { strategy: { matrix: { shard: ICiShard[] } } } };
-}
 
 /** The e2e spec files, as `vitest run --project e2e <filter>` sees them. */
 const e2eFiles = readdirSync(join(repositoryRoot, 'test/e2e')).filter((name) =>
   name.endsWith('.spec.ts'),
 );
 
-const workflow = parse(
+/** Reads the e2e job's shard matrix, narrowing each YAML node rather than casting the parse result. */
+const shardNode = parseDocument(
   readFileSync(join(repositoryRoot, '.github/workflows/ci.yml'), 'utf8'),
-) as ICiWorkflow;
-const shards = workflow.jobs.e2e.strategy.matrix.shard.map(({ name, files }) => ({
+).getIn(['jobs', 'e2e', 'strategy', 'matrix', 'shard'], true);
+if (!isSeq(shardNode)) {
+  throw new Error('ci.yml has no jobs.e2e.strategy.matrix.shard list.');
+}
+const ciShards: ICiShard[] = shardNode.items.filter(isMap).map((item) => ({
+  name: String(item.get('name')),
+  files: String(item.get('files')),
+}));
+const shards: ICiShardFilters[] = ciShards.map(({ name, files }) => ({
   name,
   filters: files.split(/\s+/u).filter((filter) => filter !== ''),
 }));

@@ -74,7 +74,7 @@ jobs:
       - run: pnpm typecheck
 
   # ---------------------------------------------------------------------------
-  # Stage 2 - build and unit specs, on both operating systems.
+  # Stage 2 - build and unit specs, on ubuntu only (D87).
   # ---------------------------------------------------------------------------
 
   # `pnpm test` is the `unit` project, then the serial `unit-process` project
@@ -85,7 +85,9 @@ jobs:
     # Ubuntu only, to keep CI cost down (user, 2026-11-10): Windows minutes cost twice as much, and the
     # local pre-push hook already runs the unit suite on Windows.
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 45, not 30: a cold run installs the toolchains and downloads the Go module cache and every pinned
+    # reference SDK (the caches are empty on the first run and after any pin changes) before the build.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -99,7 +101,7 @@ jobs:
       - run: pnpm test
 
   # ---------------------------------------------------------------------------
-  # Stage 3 - e2e, sharded across runners, on both operating systems.
+  # Stage 3 - e2e, sharded across runners, on ubuntu only (D87).
   # ---------------------------------------------------------------------------
 
   # Within a checkout the e2e files run one at a time (`singleFork`): the two that run conformance share
