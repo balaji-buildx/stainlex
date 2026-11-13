@@ -28,12 +28,18 @@ export const devDependencyTail: readonly string[] = [
  * (`I pyproject.toml:46-91@12b6674`, the same in O). Rye pins nothing here: its lock files hold the pins,
  * and stainlex writes none. `format:docs` runs `scripts/utils/ruffen-docs.py`, which the scripts task
  * (M5 task 420) writes, not this one.
+ *
+ * @param extraDevDependencies - the dev dependencies listed last, after the tail: `standardwebhooks`
+ *   when the SDK writes a webhook method (`L pyproject.toml:63@a345491`, the last entry).
+ * @returns the lines.
  */
-export const ryeFormLines: readonly string[] = [
+export const renderRyeFormLines = (extraDevDependencies: readonly string[]): string[] => [
   '[tool.rye]',
   'managed = true',
   'dev-dependencies = [',
-  ...[...devDependencyHead, 'nox', ...devDependencyTail].map((pin) => `    "${pin}",`),
+  ...[...devDependencyHead, 'nox', ...devDependencyTail, ...extraDevDependencies].map(
+    (pin) => `    "${pin}",`,
+  ),
   ']',
   '',
   '[tool.rye.scripts]',

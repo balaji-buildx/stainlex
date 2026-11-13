@@ -254,3 +254,45 @@ function buildShapeModel(base: IModelDefinition): IModelDefinition {
     },
   };
 }
+
+/** The webhook key option of the conformance `webhooks` fixture. */
+const keyOptionName = 'webhook_secret';
+
+/**
+ * The skeleton's client around the conformance `webhooks` fixture's webhooks resource, its key
+ * option and its event models. The fixture declares three methods; only the verified, base64 one,
+ * `unwrap`, is kept, since the writer refuses a second.
+ *
+ * @param skeleton - the skeleton fixture's model, which names the client and its credential.
+ * @param fixture - the webhooks fixture's model.
+ * @param extraName - `targets.python.options.standardwebhooks_extra_name`, unset when `undefined`.
+ * @returns the model to inspect or write.
+ */
+export function graftWebhooks(
+  skeleton: ISdkModel,
+  fixture: ISdkModel,
+  extraName: string | undefined,
+): ISdkModel {
+  const keyOption = fixture.client.options.find(({ name }) => name === keyOptionName);
+  const webhooks = fixture.resources.find(({ name }) => name === 'webhooks');
+  const { pythonTarget } = skeleton;
+  if (keyOption === undefined || webhooks === undefined || pythonTarget === null) {
+    throw new Error('the fixtures have a key option, a webhooks resource and a Python target');
+  }
+  return {
+    ...skeleton,
+    client: { ...skeleton.client, options: [...skeleton.client.options, keyOption] },
+    resources: [
+      {
+        ...webhooks,
+        webhookUnwrapMethods: webhooks.webhookUnwrapMethods.filter(({ name }) => name === 'unwrap'),
+      },
+    ],
+    models: fixture.models,
+    pythonTarget: {
+      ...pythonTarget,
+      projectName: 'acme-sdk',
+      standardwebhooksExtraName: extraName,
+    },
+  };
+}

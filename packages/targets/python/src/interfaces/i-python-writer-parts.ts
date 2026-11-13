@@ -11,6 +11,7 @@ import type { RepositoryToolingFileService } from '../services/repository-toolin
 import type { ResourceFileService } from '../services/resource-file.service.js';
 import type { RuntimeFilesService } from '../services/runtime-files.service.js';
 import type { RuntimeTemplateService } from '../services/runtime-template.service.js';
+import type { WebhookFileService } from '../services/webhook-file.service.js';
 import type { TypesIndexService } from '../services/types-index.service.js';
 
 /**
@@ -37,6 +38,8 @@ export interface IPythonWriterParts {
   paramsFileService: ParamsFileService;
   /** Writes `pagination.py`. */
   paginationFileService: PaginationFileService;
+  /** Writes the webhooks resource and its event union module. */
+  webhookFileService: WebhookFileService;
   /** Writes `types/__init__.py` and `types/shared/__init__.py`. */
   typesIndexService: TypesIndexService;
   /** Says whether the SDK ships `_oauth.py`. */

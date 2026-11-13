@@ -82,12 +82,7 @@ export class ClientFileService {
   private renderImports(model: ISdkModel, resources: readonly IWrittenResource[]): string[] {
     const { client } = model;
     const { className } = client;
-    const {
-      clientAuthService,
-      clientEnvironmentService,
-      clientSecurityService,
-      pythonNamingService,
-    } = this.parts;
+    const { clientAuthService, clientEnvironmentService, clientSecurityService } = this.parts;
     const hasNamedEnvironments = clientEnvironmentService.hasNamedEnvironments(model.client);
     const exportedNames = [
       ...(hasNamedEnvironments ? ['ENVIRONMENTS'] : []),
@@ -120,15 +115,7 @@ export class ClientFileService {
       'from ._streaming import Stream as Stream, AsyncStream as AsyncStream',
       'from ._base_client import SyncAPIClient, AsyncAPIClient',
       '',
-      'if TYPE_CHECKING:',
-      `    from .resources import ${resources.map(({ resource }) => resource.name).join(', ')}`,
-      ...resources.map(({ resource, className: resourceClass }) => {
-        const asyncClass = pythonNamingService.toAsyncResourceClassName(
-          resource.name,
-          model.casing,
-        );
-        return `    from .resources.${resource.name} import ${resourceClass}, ${asyncClass}`;
-      }),
+      ...this.renderTypeCheckingImports(model, resources),
       '',
       `__all__ = [${exportedNames.map((name) => JSON.stringify(name)).join(', ')}]`,
       '',
@@ -141,6 +128,34 @@ export class ClientFileService {
     return ['os', ...this.parts.clientAuthService.listStandardModules(client)]
       .sort()
       .map((module) => `import ${module}`);
+  }
+
+  /**
+   * The resources' classes, imported for the type checker only: the `resources` names, then each
+   * class (`L _client.py:84@a345491`), the webhooks resources' after the HTTP ones.
+   */
+  private renderTypeCheckingImports(
+    model: ISdkModel,
+    resources: readonly IWrittenResource[],
+  ): string[] {
+    const { pythonLayoutService, pythonNamingService } = this.parts;
+    return [
+      'if TYPE_CHECKING:',
+      ...(resources.length === 0
+        ? []
+        : [
+            `    from .resources import ${resources.map(({ resource }) => resource.name).join(', ')}`,
+          ]),
+      ...[...resources, ...pythonLayoutService.listWebhookResources(model)].map(
+        ({ resource, className: resourceClass }) => {
+          const asyncClass = pythonNamingService.toAsyncResourceClassName(
+            resource.name,
+            model.casing,
+          );
+          return `    from .resources.${resource.name} import ${resourceClass}, ${asyncClass}`;
+        },
+      ),
+    ];
   }
 
   /** The `ENVIRONMENTS` map and its lookup, for a client with named environments. */
@@ -178,7 +193,9 @@ export class ClientFileService {
       ...environmentAttribute,
       '',
       ...clientConstructorService.renderConstructor(client, flavour),
-      ...resources.flatMap((resource) => this.renderResourceProperty(model, resource, flavour)),
+      ...[...resources, ...this.parts.pythonLayoutService.listWebhookResources(model)].flatMap(
+        (resource) => this.renderResourceProperty(model, resource, flavour),
+      ),
       ...this.parts.clientWrapperService.renderWithProperties(model, flavour),
       ...this.renderQs(model),
       ...this.renderMultipartArrayFormat(model),

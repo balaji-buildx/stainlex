@@ -42,14 +42,31 @@ export const schemeScopeRules: ReadonlyArray<IScopeRule<ISecuritySchemeModel>> =
   },
 ];
 
-/** What the skeleton refuses about a top-level resource: anything but HTTP methods. */
+/**
+ * What the writer refuses about a client option that only holds a webhook signing key
+ * (`webhook_key_opt`): it is written as an optional string read from its argument, else its
+ * environment variable (`L _client.py:138,181-183@a345491`).
+ */
+export const webhookKeyOptionScopeRules: ReadonlyArray<IScopeRule<IClientOptionModel>> = [
+  { reason: 'not a string', isRefused: (option) => option.type !== PrimitiveKind.string },
+  { reason: 'a credential', isRefused: (option) => option.securitySchemeName !== null },
+  { reason: 'required', isRefused: (option) => option.isRequired },
+  { reason: 'a server variable', isRefused: (option) => option.serverVariable !== null },
+  { reason: 'a default value', isRefused: (option) => option.defaultValue !== null },
+  { reason: 'sent beside its scheme', isRefused: (option) => option.transport !== null },
+  {
+    reason: 'a name that is no snake_case Python identifier',
+    isRefused: (option) => !isWritablePythonName(option.name),
+  },
+];
+
+/**
+ * What the skeleton refuses about a top-level resource: anything but HTTP methods and, in a
+ * resource of its own, one webhook-unwrap method. A WebSocket method and the webhook shapes are
+ * `WebhookScopeService`'s (task 416).
+ */
 export const resourceScopeRules: ReadonlyArray<IScopeRule<IResourceModel>> = [
   { reason: 'sub-resources', isRefused: (resource) => resource.subresources.length > 0 },
-  { reason: 'a websocket method', isRefused: (resource) => resource.webSocketMethod !== null },
-  {
-    reason: 'webhook-unwrap methods',
-    isRefused: (resource) => resource.webhookUnwrapMethods.length > 0,
-  },
   { reason: 'custom: true', isRefused: (resource) => resource.isCustom },
   { reason: 'default headers', isRefused: (resource) => resource.defaultHeaders.length > 0 },
   {

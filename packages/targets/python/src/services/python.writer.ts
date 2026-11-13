@@ -159,12 +159,17 @@ export class PythonWriter implements ITargetWriter {
       paramsFileService,
       paginationFileService,
       typesIndexService,
+      webhookFileService,
     } = this.parts;
+    const webhookResources = pythonLayoutService.listWebhookResources(model);
     const resources = pythonLayoutService.listWrittenResources(model);
     const modelsByName = modelFileService.mapModelsByName(model);
     const typeModules = [
       ...modelFileService.buildModelModules(model),
       ...paramsFileService.buildParamsModules(resources, modelsByName),
+      ...webhookResources.flatMap((location) =>
+        webhookFileService.buildEventModules(location, modelsByName),
+      ),
     ];
     const paginationFile = paginationFileService.buildPaginationFile(model);
     return [
@@ -173,6 +178,7 @@ export class PythonWriter implements ITargetWriter {
       ...resources.map((location) =>
         resourceFileService.buildResourceFile(model, location, modelsByName),
       ),
+      ...webhookResources.map((location) => webhookFileService.buildWebhooksFile(model, location)),
       {
         path: pythonLayoutService.toModuleFilePath(model, ['resources', '__init__']),
         content: resourceFileService.buildResourcesIndex(model, resources),

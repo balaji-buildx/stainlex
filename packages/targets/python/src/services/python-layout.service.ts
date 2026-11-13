@@ -2,12 +2,14 @@ import {
   type ICasingModel,
   type IMethodModel,
   type IModelDefinition,
+  type IResourceModel,
   type ISdkModel,
   sharedResourceName,
 } from '@stainlex/sdk-model';
 import { type IWrittenResource, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { pythonTarget } from '../constants/python-target.constant.js';
+import { isWebhookResource } from '../constants/webhook-method.constant.js';
 import type { PythonNamingService } from './python-naming.service.js';
 
 /**
@@ -50,12 +52,32 @@ export class PythonLayoutService {
    * Lists the top-level resources the skeleton writes, with where each goes.
    *
    * @param model - the SDK model.
-   * @returns the resources not excluded from Python, in config order.
+   * @returns the resources not excluded from Python and not webhooks resources, in config order.
    */
   listWrittenResources(model: ISdkModel): IWrittenResource[] {
+    return this.locateResources(model, (resource) => !isWebhookResource(resource));
+  }
+
+  /**
+   * Lists the top-level webhooks resources (F17): those with a written webhook-unwrap method and no
+   * written HTTP method, which have a module of their own and no raw or streaming wrapper classes
+   * (`L _client.py:84,430-433@a345491`).
+   *
+   * @param model - the SDK model.
+   * @returns the webhooks resources not excluded from Python, in config order.
+   */
+  listWebhookResources(model: ISdkModel): IWrittenResource[] {
+    return this.locateResources(model, isWebhookResource);
+  }
+
+  /** Locates the top-level resources Python does not exclude that the filter keeps. */
+  private locateResources(
+    model: ISdkModel,
+    isKept: (resource: IResourceModel) => boolean,
+  ): IWrittenResource[] {
     const packageName = this.requirePackageName(model);
     return model.resources
-      .filter((resource) => !resource.excludedTargets.includes(pythonTarget))
+      .filter((resource) => !resource.excludedTargets.includes(pythonTarget) && isKept(resource))
       .map((resource) => ({
         resource,
         names: [resource.name],

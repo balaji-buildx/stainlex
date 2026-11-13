@@ -4,6 +4,7 @@ import type { PaginationSchemeService } from '../services/pagination-scheme.serv
 import type { ParamsFileService } from '../services/params-file.service.js';
 import type { PythonLayoutService } from '../services/python-layout.service.js';
 import type { PythonNamingService } from '../services/python-naming.service.js';
+import type { WebhookScopeService } from '../services/webhook-scope.service.js';
 import type { ResourceMethodService } from '../services/resource-method.service.js';
 
 /**
@@ -29,4 +30,6 @@ export interface IPythonScopeParts {
    * would write its page.
    */
   paginationSchemeService: PaginationSchemeService;
+  /** Refuses the webhook and WebSocket shapes no observed SDK writes. */
+  webhookScopeService: WebhookScopeService;
 }

@@ -22,3 +22,10 @@ expect:
     - result: { received: [{ type: hello }], closeCode: 1000, reconnects: 0 }
   origins: [wss://api.conformance.invalid]
 divergences: []
+targetExceptions:
+  - {
+      target: python,
+      kind: notWritten,
+      owner: 'phase 3, re-check on new evidence',
+      reason: 'WebSocket methods are not written for python: no observed generic instance (task 416)',
+    }

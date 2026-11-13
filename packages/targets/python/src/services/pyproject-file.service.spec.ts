@@ -74,7 +74,7 @@ describe('PyprojectFileService', () => {
     );
   });
 
-  it('writes the aiohttp extra, and no websockets or webhooks extra: those are task 416s', () => {
+  it('writes the aiohttp extra, and no websockets or webhooks extra when the SDK writes neither', () => {
     const pyproject = buildPyproject(model, {
       websocketsExtraName: 'realtime',
       standardwebhooksExtraName: 'webhooks',

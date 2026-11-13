@@ -15,6 +15,7 @@ import {
 
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
 import { pythonSkeletonOwner } from '../constants/python-target.constant.js';
+import { listWebhookKeyOptionNames } from '../constants/webhook-method.constant.js';
 import {
   behaviourNotWrittenCode,
   skeletonOmittedBehaviours,
@@ -23,6 +24,7 @@ import {
   methodScopeRules,
   optionScopeRules,
   resourceScopeRules,
+  webhookKeyOptionScopeRules,
 } from '../constants/skeleton-scope-rules.constant.js';
 import { PythonTypeSide } from '../enums/python-type-side.enum.js';
 import type { IMethodScopeContext } from '../interfaces/i-method-scope-context.js';
@@ -96,11 +98,12 @@ export class PythonSkeletonScopeService {
   /** Refuses the client settings, options and security schemes the skeleton does not write. */
   private findClientShapes(model: ISdkModel): IUnwritableShape[] {
     const { client } = model;
+    const keyOptionNames = listWebhookKeyOptionNames(model);
     return [
       ...this.findClientSettingShapes(model, client),
       ...client.options.flatMap((option) =>
         this.applyRules(
-          optionScopeRules,
+          keyOptionNames.has(option.name) ? webhookKeyOptionScopeRules : optionScopeRules,
           option,
           this.toConfigSubject(
             `client option ${option.name}`,
@@ -169,6 +172,17 @@ export class PythonSkeletonScopeService {
       arrayFormat: model.multipartSettings.arrayFormat,
       isPerEndpointSecurity: model.client.isPerEndpointSecurity,
     };
+    return [
+      ...this.parts.webhookScopeService.findShapes(model),
+      ...this.findHttpResourceShapes(model, context),
+    ];
+  }
+
+  /** Refuses the HTTP resources' shapes and their methods'. */
+  private findHttpResourceShapes(
+    model: ISdkModel,
+    context: IMethodScopeContext,
+  ): IUnwritableShape[] {
     return this.parts.pythonLayoutService
       .listWrittenResources(model)
       .flatMap(({ resource }) => [

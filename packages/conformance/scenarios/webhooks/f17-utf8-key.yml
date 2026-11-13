@@ -14,3 +14,10 @@ expect:
   requests: []
   outcomes: [{ result: { type: card.updated, id: card_7 } }]
 divergences: []
+targetExceptions:
+  - {
+      target: python,
+      kind: notWritten,
+      owner: 'phase 3, re-check on new evidence',
+      reason: 'the fixture sets no standardwebhooks_extra_name, whose default is UNCONFIRMED (ON-49)',
+    }

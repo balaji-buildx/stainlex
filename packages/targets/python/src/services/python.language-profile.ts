@@ -118,7 +118,7 @@ export class PythonLanguageProfile implements ILanguageProfile {
     return this.pythonNamingService.toPageAliasName(itemModelName);
   }
 
-  /** Unreachable: the skeleton writes no webhook-unwrap method. */
+  /** Unreachable until task 422 lists webhook methods: it names the event type, which task 416 writes as the union. */
   toWebhookEventTypeName(resourceClassName: string, method: IWebhookUnwrapMethodModel): string {
     throw new UnwritableSdkModelException(
       pythonTarget,
@@ -150,7 +150,10 @@ export class PythonLanguageProfile implements ILanguageProfile {
     return this.pythonLayoutService.listWrittenMethods(methods);
   }
 
-  /** The skeleton writes no webhook-unwrap method. */
+  /**
+   * Not yet listed (task 422): the writer now writes a webhooks resource (task 416), but the README
+   * and `api.md` listing of its methods goes through this profile and is task 422's.
+   */
   listWrittenWebhookMethods(): IWebhookUnwrapMethodModel[] {
     return [];
   }

@@ -1,6 +1,7 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
 
 import type { IClientServices } from './interfaces/i-client-services.js';
+import type { IPythonScopeParts } from './interfaces/i-python-scope-parts.js';
 import type { IPythonModule } from './interfaces/i-python-module.js';
 import type { IPythonWriterParts } from './interfaces/i-python-writer-parts.js';
 import type { ITypesFileParts } from './interfaces/i-types-file-parts.js';
@@ -33,6 +34,9 @@ import { ResourceMethodPartsService } from './services/resource-method-parts.ser
 import { ResourceMethodService } from './services/resource-method.service.js';
 import { ResourceStreamPartsService } from './services/resource-stream-parts.service.js';
 import { ResourceWrapperService } from './services/resource-wrapper.service.js';
+import { WebhookClassRenderService } from './services/webhook-class-render.service.js';
+import { WebhookFileService } from './services/webhook-file.service.js';
+import { WebhookScopeService } from './services/webhook-scope.service.js';
 import { UploadBodyService } from './services/upload-body.service.js';
 import { RuffFormatter } from './services/ruff.formatter.js';
 import { RuntimeFilesService } from './services/runtime-files.service.js';
@@ -54,24 +58,14 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
   const pythonNamingService = new PythonNamingService(modelNamingService);
   const pythonLayoutService = new PythonLayoutService(pythonNamingService);
   const ruffFormatter = new RuffFormatter();
-  const typesModuleService = new TypesModuleService();
-  const pythonAnnotationService = new PythonAnnotationService(
-    pythonLayoutService,
-    pythonNamingService,
-  );
-  const typesFileParts: ITypesFileParts = {
-    pythonLayoutService,
-    pythonNamingService,
-    pythonAnnotationService,
-    pythonClassService: new PythonClassService(pythonAnnotationService, pythonNamingService),
-    typesModuleService,
-  };
+  const typesFileParts = createTypesFileParts(pythonLayoutService, pythonNamingService);
   const modelFileService = new ModelFileService(typesFileParts);
   const paginationSchemeService = new PaginationSchemeService(pythonNamingService);
   const paginationFileService = new PaginationFileService(paginationSchemeService, typesFileParts);
   const paramsFileService = new ParamsFileService(typesFileParts);
   const clientServices = createClientServices(pythonNamingService);
   const resourceMethodService = createResourceMethodService(typesFileParts);
+  const webhookServices = createWebhookServices(typesFileParts, modelFileService);
   const pythonWriter = new PythonWriter(
     {
       pythonLayoutService,
@@ -83,6 +77,7 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
         resourceMethodService,
         paginationSchemeService,
         clientAuthService: clientServices.clientAuthService,
+        webhookScopeService: webhookServices.webhookScopeService,
       }),
       clientFileService: createClientFileService(typesFileParts, clientServices),
       packageFileService: new PackageFileService(
@@ -94,7 +89,11 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
       modelFileService,
       paramsFileService,
       paginationFileService,
-      typesIndexService: new TypesIndexService(pythonLayoutService, typesModuleService),
+      webhookFileService: webhookServices.webhookFileService,
+      typesIndexService: new TypesIndexService(
+        pythonLayoutService,
+        typesFileParts.typesModuleService,
+      ),
       clientSecurityService: clientServices.clientSecurityService,
       runtimeFilesService: new RuntimeFilesService(),
       runtimeTemplateService: new RuntimeTemplateService(new StreamingHandlerRenderService()),
@@ -207,5 +206,56 @@ function createPyprojectFileParts(
   return {
     pyprojectFileService: new PyprojectFileService(pythonLayoutService, pythonVersionRangeService),
     repositoryToolingFileService: new RepositoryToolingFileService(pythonVersionRangeService),
+  };
+}
+
+/**
+ * Wires the webhook writers: the resource and event module writer, and the scope check that reports
+ * what it refuses.
+ *
+ * @param parts - the `types/` services, whose layout it shares.
+ * @param modelFileService - writes each object event as a response model, and lists the models.
+ * @returns the writer and the scope check.
+ */
+function createWebhookServices(
+  parts: ITypesFileParts,
+  modelFileService: ModelFileService,
+): Pick<IPythonWriterParts, 'webhookFileService'> & Pick<IPythonScopeParts, 'webhookScopeService'> {
+  const webhookFileService = new WebhookFileService(
+    parts,
+    modelFileService,
+    new WebhookClassRenderService(),
+  );
+  return {
+    webhookFileService,
+    webhookScopeService: new WebhookScopeService({
+      pythonLayoutService: parts.pythonLayoutService,
+      modelFileService,
+      webhookFileService,
+    }),
+  };
+}
+
+/**
+ * Wires the `types/` services every file writer shares.
+ *
+ * @param pythonLayoutService - lists what is written and names each module.
+ * @param pythonNamingService - names the types.
+ * @returns the layout, naming, annotation, class and module services.
+ */
+function createTypesFileParts(
+  pythonLayoutService: PythonLayoutService,
+  pythonNamingService: PythonNamingService,
+): ITypesFileParts {
+  const pythonAnnotationService = new PythonAnnotationService(
+    pythonLayoutService,
+    pythonNamingService,
+  );
+  return {
+    pythonLayoutService,
+    pythonNamingService,
+    pythonAnnotationService,
+    pythonClassService: new PythonClassService(pythonAnnotationService, pythonNamingService),
+    typesModuleService: new TypesModuleService(),
   };
 }

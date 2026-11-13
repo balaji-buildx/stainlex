@@ -227,6 +227,9 @@ Extend `tools/seed-python-wheelhouse.mjs`:
 - uv-managed CPython 3.9 and 3.14 into the repo-local `UV_PYTHON_INSTALL_DIR` (`.cache/uv-python/`);
 - the cache key includes platform and ABI. A miss fails offline naming `pnpm seed:python`.
 
+- **Added by task 416:** `standardwebhooks >= 1.0.1, < 2` and its transitive wheels, so the generated webhook tests can use
+  real `whsec_` keys (the hashes need an online run; [notes](../../02-spec/f22-python-webhooks.md)).
+
 Tests (`tools/seed-offline-caches.spec.ts`): the plan lists both ABIs and both interpreters; the key changes with
 platform; an offline miss names the command. Commit: `feat(tools): per-ABI Python wheels, seeded interpreters and
 mypy`.

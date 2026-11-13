@@ -5,7 +5,7 @@ import {
   classifiersAfterVersions,
   classifiersBeforeVersions,
   hatchBuildSystemLines,
-  ryeFormLines,
+  renderRyeFormLines,
   uvFormLines,
 } from '../constants/pyproject-package-manager.constant.js';
 import {
@@ -18,6 +18,7 @@ import {
   ruffTargetToken,
 } from '../constants/pyproject-tool-sections.constant.js';
 import { defaultRequiresPython } from '../constants/python-target.constant.js';
+import { hasWrittenVerifiedWebhookMethod } from '../constants/webhook-method.constant.js';
 import { ruffSettings } from '../constants/ruff-settings.constant.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 import type { PythonVersionRangeService } from './python-version-range.service.js';
@@ -39,8 +40,11 @@ import type { PythonVersionRangeService } from './python-version-range.service.j
  *   and later, resolved by the model), else Rye.
  * - No lock file is ever written (`requirements.lock`, `requirements-dev.lock`, `uv.lock`): the lock is
  *   the customer's to generate.
- * - The `websockets` and `standardwebhooks` extras are task 416's: `renderOptionalDependencies` is the
- *   one place that adds them, once 416's model signals that the SDK writes them.
+ * - The `standardwebhooks` extra is written by `renderOptionalDependencies` when the SDK writes a
+ *   verified webhook method (task 416); the `websockets` extra is not, since no WebSocket method is.
+ * - The Rye form also lists `standardwebhooks` as a dev dependency then (`L pyproject.toml:63@a345491`,
+ *   which is a Rye project). The uv form does not: no observed uv SDK has a webhook method, so where
+ *   it would go is UNCONFIRMED.
  */
 export class PyprojectFileService {
   /**
@@ -66,8 +70,10 @@ export class PyprojectFileService {
     const ruffTarget = lowestMinor === 9 ? ruffSettings['target-version'] : `py3${lowestMinor}`;
     const tables = [
       this.renderProjectTable(model, packageName, requiresPython),
-      this.renderOptionalDependencies(),
-      target?.useUv === true ? uvFormLines : ryeFormLines,
+      this.renderOptionalDependencies(model),
+      target?.useUv === true
+        ? uvFormLines
+        : renderRyeFormLines(hasWrittenVerifiedWebhookMethod(model) ? ['standardwebhooks'] : []),
       hatchBuildSystemLines,
       pytestSectionLines,
       pyrightSectionLines,
@@ -134,10 +140,20 @@ export class PyprojectFileService {
 
   /**
    * The `[project.optional-dependencies]` table: the `aiohttp` extra that `DefaultAioHttpClient` names
-   * (`I pyproject.toml:43-44@12b6674`, `O pyproject.toml:43-44@b90fe1f`). Task 416 adds the websockets
-   * and Standard Webhooks extras here, when its model says the SDK writes them.
+   * (`I pyproject.toml:43-44@12b6674`, `O pyproject.toml:43-44@b90fe1f`), then, when the SDK writes a
+   * verified webhook method, the Standard Webhooks extra under `standardwebhooks_extra_name`, at the
+   * range lithic-python declares (`L pyproject.toml:45@a345491`). The scope check refuses the SDK
+   * when the name is unset, so none is guessed here. The WebSocket extra is not written: no WebSocket
+   * method is (phase 3).
    */
-  private renderOptionalDependencies(): string[] {
-    return ['[project.optional-dependencies]', 'aiohttp = ["aiohttp", "httpx_aiohttp>=0.1.9"]'];
+  private renderOptionalDependencies(model: ISdkModel): string[] {
+    const webhooksExtraName = model.pythonTarget?.standardwebhooksExtraName;
+    return [
+      '[project.optional-dependencies]',
+      'aiohttp = ["aiohttp", "httpx_aiohttp>=0.1.9"]',
+      ...(hasWrittenVerifiedWebhookMethod(model) && webhooksExtraName !== undefined
+        ? [`${webhooksExtraName} = ["standardwebhooks >= 1.0.1, < 2"]`]
+        : []),
+    ];
   }
 }
