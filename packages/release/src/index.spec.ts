@@ -12,6 +12,7 @@ import {
 describe('@stainlex/release', () => {
   it('exports the enums, the exception and the services at runtime', () => {
     expect(Object.keys(releaseModule).sort()).toEqual([
+      'CommitMessageService',
       'ConventionalCommitService',
       'NpmRegistryPublisher',
       'VersionBump',
