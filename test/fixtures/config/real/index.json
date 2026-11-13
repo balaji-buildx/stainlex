@@ -4,7 +4,17 @@
       "name": "GitbookIO-lightswitch",
       "url": "https://github.com/GitbookIO/lightswitch/blob/cec805c75cc999f2f1e55c2938a1bea32053f575/lightswitch.stainless.yaml",
       "commit": "cec805c75cc999f2f1e55c2938a1bea32053f575",
-      "licence": "Apache-2.0"
+      "licence": "Apache-2.0",
+      "spec": "unavailable",
+      "reason": "Its SDK .stats.yml carries only configured_endpoints, with no spec URL or hash (reference-sdks-v2 section 3), and no README source is recorded.",
+      "expected": [
+        {
+          "code": "Config/NotYetHonoured",
+          "key": "openapi.code_samples",
+          "owner": "F36",
+          "phase": 4
+        }
+      ]
     },
     {
       "name": "Hexlet-amocrm-api",
@@ -34,7 +44,9 @@
       "name": "elviskahoro-sdk-python-apollo",
       "url": "https://github.com/elviskahoro/sdk-python-apollo/blob/f18ea663c4977153fc54fb635f27955bd29e490f/.stainless/stainless.yml",
       "commit": "f18ea663c4977153fc54fb635f27955bd29e490f",
-      "licence": "Apache-2.0"
+      "licence": "Apache-2.0",
+      "spec": "unavailable",
+      "reason": "Its SDK is hand-edited after generation and its config MD5 matches no config_hash (reference-sdks-v2 section 3); no spec source is recorded."
     },
     {
       "name": "inboundemail-inbound",
@@ -118,7 +130,9 @@
       "name": "stainlu-stainful",
       "url": "https://github.com/stainlu/stainful/blob/6f4f22598a6039677ea78bfd83a8b6d211e906f7/tests/fixtures/custom_casings/stainless.yml",
       "commit": "6f4f22598a6039677ea78bfd83a8b6d211e906f7",
-      "licence": "MIT"
+      "licence": "MIT",
+      "spec": "unavailable",
+      "reason": "The config is the custom_casings test fixture of the stainful repository; no spec source is recorded for it."
     },
     {
       "name": "tambo-ai-tambo",
