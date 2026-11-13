@@ -89,8 +89,10 @@ from ._exceptions import (
     APIResponseValidationError,
 )
 from ._utils._json import openapi_dumps
+from ._utils._logs import redaction_filter
 
 log: logging.Logger = logging.getLogger(__name__)
+log.addFilter(redaction_filter)
 
 SyncPageT = TypeVar("SyncPageT", bound="BaseSyncPage[Any]")
 AsyncPageT = TypeVar("AsyncPageT", bound="BaseAsyncPage[Any]")
@@ -324,6 +326,8 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
     timeout: Union[float, Timeout, None]
     _strict_response_validation: bool
     _idempotency_header: str | None
+    # A client that sets it sends no `X-Stainless-*` header (`omit_stainless_headers`).
+    _omit_stainless_headers: bool = False
     _default_stream_cls: type[_DefaultStreamT] | None = None
 
     def __init__(
@@ -392,6 +396,8 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
             headers[idempotency_header] = options.idempotency_key
 
         # The call's own headers decide, `Omit` included, so a caller can replace or drop either one.
+        if self._omit_stainless_headers:
+            return headers
         named_by_call = {name.lower() for name in call_headers}
         if "x-stainless-retry-count" not in named_by_call:
             headers["x-stainless-retry-count"] = str(retries_taken)
@@ -635,6 +641,8 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
         self._base_url = self._enforce_trailing_slash(url if isinstance(url, URL) else URL(url))
 
     def platform_headers(self) -> Dict[str, str]:
+        if self._omit_stainless_headers:
+            return {}
         # The cache sits on a module function: `lru_cache` on a method would keep every client alive.
         return platform_headers(self._version, platform=self._platform)
 

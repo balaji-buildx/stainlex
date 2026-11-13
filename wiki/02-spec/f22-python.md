@@ -384,7 +384,7 @@ isaacus-python `@12b6674`, A = anthropic-sdk-python `@40155da`, O = OneBusAway p
   `duplicateAuthHeader` under per-endpoint security (F11 note of 2026-11-13, ON-5), and keeps it only without
   per-endpoint security or for an alternative that needs both schemes. The skeleton's former rules (a required bearer
   token only, one option for one scheme, security equal to every credential) are lifted.
-- **Not yet.** An idempotency header stays refused. The tests build the conformance fixtures with two changes: the
+- **Not yet.** (The idempotency header is written since task 415, below.) The tests build the conformance fixtures with two changes: the
   `auth-oauth` model has no idempotency header, and the `list` and `search` methods of `auth`, which answer arrays the
   skeleton does not write, answer the `Record` model like `retrieve`. So the real `auth` and `auth-oauth` fixtures are
   still refused for Python.
@@ -393,3 +393,5 @@ isaacus-python `@12b6674`, A = anthropic-sdk-python `@40155da`, O = OneBusAway p
 from lithic-python 0.130.0 (ON-49) and refuses every WebSocket method and an unset `standardwebhooks_extra_name` as
 `Unsupported/NotYetWritten`, owner phase 3. The detail, citations and UNCONFIRMED choices are on
 [Python target, webhooks and WebSockets notes](f22-python-webhooks.md).
+
+**Task 415 notes** (headers, idempotency, logging and JSON Lines `on_event`, in their own page): [F22 status notes](f22-python-status.md).

@@ -2,6 +2,7 @@ import type { IClientModel, IClientOptionModel } from '@stainlex/sdk-model';
 
 import type { IClientFlavour } from '../interfaces/i-client-flavour.js';
 import type { ClientEnvironmentService } from './client-environment.service.js';
+import type { ClientHeadersService } from './client-headers.service.js';
 import type { ClientSecurityService } from './client-security.service.js';
 
 /**
@@ -16,7 +17,8 @@ import type { ClientSecurityService } from './client-security.service.js';
  * - a credential read from its argument, else its environment variable, else the package's own error
  *   (`I _client.py:73-80@12b6674`), with the observed message; an optional one is left `None`
  *   instead (`A _client.py:92-98@40155da`);
- * - the base URL's resolution (`ClientEnvironmentService`);
+ * - the base URL's resolution (`ClientEnvironmentService`), then `<PREFIX>_CUSTOM_HEADERS` and, after
+ *   the base constructor, the idempotency header (`ClientHeadersService`);
  * - the arguments passed on to the base client, which requires `_strict_response_validation`
  *   (`I _client.py:88-96@12b6674`).
  */
@@ -24,10 +26,12 @@ export class ClientConstructorService {
   /**
    * @param clientEnvironmentService - writes the base URL's resolution and the `environment` type.
    * @param clientSecurityService - writes the creation of the OAuth2 token manager.
+   * @param clientHeadersService - writes the custom headers variable and the idempotency header.
    */
   constructor(
     private readonly clientEnvironmentService: ClientEnvironmentService,
     private readonly clientSecurityService: ClientSecurityService,
+    private readonly clientHeadersService: ClientHeadersService,
   ) {}
 
   /**
@@ -47,6 +51,7 @@ export class ClientConstructorService {
       ...this.renderDocstring(client, flavour),
       ...client.options.flatMap((option) => this.renderCredentialRead(client, option)),
       ...this.clientEnvironmentService.renderBaseUrlResolution(client),
+      ...this.clientHeadersService.renderCustomHeadersRead(client),
       '        super().__init__(',
       '            version=__version__,',
       '            base_url=base_url,',
@@ -58,6 +63,7 @@ export class ClientConstructorService {
       '            _strict_response_validation=_strict_response_validation,',
       '        )',
       '',
+      ...this.clientHeadersService.renderIdempotencyHeader(client),
       ...this.clientSecurityService.renderTokenManagerSetup(client, flavour),
     ];
   }

@@ -172,6 +172,71 @@ describe('RuntimeTemplateService', () => {
   });
 });
 
+describe('RuntimeTemplateService, the JSON Lines decoder (F14 contract 6, ON-62)', () => {
+  const service = new RuntimeTemplateService(new StreamingHandlerRenderService());
+  let decoder: IOutputFile[];
+
+  beforeAll(async () => {
+    decoder = await new RuntimeFilesService().readJsonLinesFiles('acme');
+  });
+
+  it('writes the stock line loop for the default handler list', () => {
+    const content = requireContent(
+      service.fillTemplates(decoder, defaultHandlers, true),
+      'jsonl.py',
+    );
+
+    expect(content).toContain(
+      '        try:\n            for sse in iterator:\n                yield construct_type_unchecked(value=sse.json(), type_=self._line_type)\n        finally:\n            # However the loop ends, the connection is given back.\n            self.http_response.close()',
+    );
+    expect(content).toContain(
+      '            async for sse in iterator:\n                yield construct_type_unchecked(value=sse.json(), type_=self._line_type)\n        finally:\n            await self.http_response.aclose()',
+    );
+    expect(content).not.toContain('@stainlex-slot');
+  });
+
+  it('applies only the data and fallthrough handlers to a line, which has no event name', async () => {
+    const { streamingHandlers } = await buildConformanceFixtureModel('streaming-handlers');
+    const content = requireContent(
+      service.fillTemplates(decoder, streamingHandlers, true),
+      'jsonl.py',
+    );
+
+    expect(content).toContain(
+      [
+        '            for sse in iterator:',
+        '                if sse.data.startswith("[DONE]"):',
+        '                    for _ in iterator:',
+        '                        pass',
+        '                    return',
+        '        finally:',
+      ].join('\n'),
+    );
+    expect(content).not.toContain('sse.event');
+  });
+
+  it('raises the error handler through the stream module, with the line response', () => {
+    const handlers: IStreamingHandlerModel[] = [
+      {
+        ...fallthroughYield,
+        match: StreamingMatch.data,
+        dataStartsWith: '{"error"',
+        action: StreamingAction.error,
+        errorProperty: 'error',
+      },
+      { ...fallthroughYield, errorProperty: 'error' },
+    ];
+    const content = requireContent(service.fillTemplates(decoder, handlers, true), 'jsonl.py');
+
+    expect(content).toContain(
+      '                if sse.data.startswith("{\\"error\\""):\n                    raise _streaming._event_error(sse, "error", self.http_response)\n',
+    );
+    expect(content).toContain(
+      '                yield construct_type_unchecked(value=_streaming._raise_on_error_property(sse.json(), "error", self.http_response), type_=self._line_type)\n',
+    );
+  });
+});
+
 describe('hasJsonLinesMethod', () => {
   const layout = new PythonLayoutService(new PythonNamingService(new ModelNamingService()));
 

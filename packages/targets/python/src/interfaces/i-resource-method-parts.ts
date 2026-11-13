@@ -36,6 +36,8 @@ export interface IResourceMethodParts {
   upload: IUploadBodyParts | null;
   /** The `security=` argument of the call's options: the method's alternatives, or `null` to send every scheme. */
   securityArgument: string | null;
+  /** Whether the method takes an `idempotency_key`: the client has an idempotency header and the method is not a GET. */
+  hasIdempotencyKey: boolean;
   /** The stream a param switches on, or `null` for a method that does not stream. */
   stream: IResourceStreamParts | null;
 }

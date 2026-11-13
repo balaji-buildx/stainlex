@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-import json
 from typing_extensions import Generic, TypeVar, Iterator, AsyncIterator
 
 import httpx
 
+from .. import _streaming
 from .._models import construct_type_unchecked
 
 _T = TypeVar("_T")
@@ -28,7 +28,8 @@ def _complete_lines(pending: bytes, chunk: bytes) -> tuple[list[bytes], bytes]:
 
 class JSONLDecoder(Generic[_T]):
     """Reads a [JSON Lines](https://jsonlines.org) body one line at a time, building each line as
-    `line_type` as the caller iterates."""
+    `line_type` as the caller iterates. The `streaming.on_event` handlers a line can match are applied
+    to it, as a server-sent event's are."""
 
     http_response: httpx.Response
     """The response whose body is read."""
@@ -50,15 +51,27 @@ class JSONLDecoder(Generic[_T]):
         """Closes the response, releasing its connection. Reading every line closes it too."""
         self.http_response.close()
 
-    def __decode__(self) -> Iterator[_T]:
+    def _iter_events(self) -> Iterator[_streaming.ServerSentEvent]:
         pending = b""
         for chunk in self._raw_iterator:
             lines, pending = _complete_lines(pending, chunk)
             for line in lines:
-                yield construct_type_unchecked(value=json.loads(line), type_=self._line_type)
+                yield _streaming.ServerSentEvent(data=line.decode("utf-8"))
         # A last line need not end in a line break.
         if pending.strip():
-            yield construct_type_unchecked(value=json.loads(pending), type_=self._line_type)
+            yield _streaming.ServerSentEvent(data=pending.decode("utf-8"))
+
+    def __decode__(self) -> Iterator[_T]:
+        iterator = self._iter_events()
+
+        try:
+            for sse in iterator:
+                # @stainlex-slot jsonlLineHandlers
+                yield construct_type_unchecked(value=sse.json(), type_=self._line_type)
+                # @stainlex-slot-end
+        finally:
+            # However the loop ends, the connection is given back.
+            self.http_response.close()
 
     def __next__(self) -> _T:
         return self._iterator.__next__()
@@ -89,14 +102,25 @@ class AsyncJSONLDecoder(Generic[_T]):
         """Closes the response, releasing its connection. Reading every line closes it too."""
         await self.http_response.aclose()
 
-    async def __decode__(self) -> AsyncIterator[_T]:
+    async def _iter_events(self) -> AsyncIterator[_streaming.ServerSentEvent]:
         pending = b""
         async for chunk in self._raw_iterator:
             lines, pending = _complete_lines(pending, chunk)
             for line in lines:
-                yield construct_type_unchecked(value=json.loads(line), type_=self._line_type)
+                yield _streaming.ServerSentEvent(data=line.decode("utf-8"))
         if pending.strip():
-            yield construct_type_unchecked(value=json.loads(pending), type_=self._line_type)
+            yield _streaming.ServerSentEvent(data=pending.decode("utf-8"))
+
+    async def __decode__(self) -> AsyncIterator[_T]:
+        iterator = self._iter_events()
+
+        try:
+            async for sse in iterator:
+                # @stainlex-slot asyncJsonlLineHandlers
+                yield construct_type_unchecked(value=sse.json(), type_=self._line_type)
+                # @stainlex-slot-end
+        finally:
+            await self.http_response.aclose()
 
     async def __anext__(self) -> _T:
         return await self._iterator.__anext__()

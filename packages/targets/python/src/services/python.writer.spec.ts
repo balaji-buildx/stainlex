@@ -20,7 +20,7 @@ const generatorVersion = '0.0.0-spec';
  * SHA-256 of the skeleton fixture's whole output (each path, a NUL, its content, a NUL, in path
  * order). A change to it is a change to the generated SDK: review the output, then re-pin.
  */
-const pinnedOutputSha256 = '68e50edb9220177bfa669ba921c096de6c9f1dfbd18f97bc8022f682a985e39b';
+const pinnedOutputSha256 = '8de625ef6764a55f03670453a66b12c6f6ca381b85c62a6127ea743ab441e9a4';
 
 /** Hashes a file list as `pinnedOutputSha256` describes. */
 function hashOutput(files: readonly IOutputFile[]): string {
@@ -62,7 +62,7 @@ describe('PythonWriter', () => {
     const { shapes, warnings } = pythonWriter.inspect(model);
 
     expect(shapes).toEqual([]);
-    expect(warnings).toHaveLength(3);
+    expect(warnings).toHaveLength(1);
   });
 
   it('writes the pyproject, the generated modules and the runtime core', () => {

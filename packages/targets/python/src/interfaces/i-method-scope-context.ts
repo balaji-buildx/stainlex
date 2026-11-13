@@ -10,4 +10,6 @@ export interface IMethodScopeContext {
   arrayFormat: ArrayFormat;
   /** Whether the client selects credentials per endpoint, which a method's call carries the security of. */
   isPerEndpointSecurity: boolean;
+  /** Whether the client has an idempotency header, which a method that is not a GET takes a key for. */
+  hasIdempotencyHeader: boolean;
 }

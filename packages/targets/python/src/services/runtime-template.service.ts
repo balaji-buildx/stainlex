@@ -1,6 +1,7 @@
 import type { IStreamingHandlerModel } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
+import { jsonLinesLoopDialect } from '../constants/streaming-loop-dialects.constant.js';
 import { RuntimeTemplateSlotFault } from '../enums/runtime-template-slot-fault.enum.js';
 import { RuntimeTemplateSlot } from '../enums/runtime-template-slot.enum.js';
 import { RuntimeTemplateSlotException } from '../exceptions/runtime-template-slot.exception.js';
@@ -24,6 +25,7 @@ const slotsByFileName: ReadonlyMap<string, readonly RuntimeTemplateSlot[]> = new
     [RuntimeTemplateSlot.sseEventHandlers, RuntimeTemplateSlot.asyncSseEventHandlers],
   ],
   ['_response.py', [RuntimeTemplateSlot.jsonlDecoderImport, RuntimeTemplateSlot.jsonlDecoderParse]],
+  ['jsonl.py', [RuntimeTemplateSlot.jsonlLineHandlers, RuntimeTemplateSlot.asyncJsonlLineHandlers]],
 ]);
 
 /**
@@ -31,6 +33,8 @@ const slotsByFileName: ReadonlyMap<string, readonly RuntimeTemplateSlot[]> = new
  * marker:
  * - `_streaming.py`: the `streaming.on_event` handlers in both event loops, written by
  *   `StreamingHandlerRenderService` (F14);
+ * - `_decoders/jsonl.py`: the same handlers in both line loops, the ones a line can match
+ *   (F14 contract 6, ruling ON-62);
  * - `_response.py`: the JSON Lines import and branch, kept only when a JSON Lines method is written,
  *   since only then does `_decoders/jsonl.py` ship (A's shape, `A _response.py:33,142-161@40155da`).
  *   Without one, the file is I and O's (`O _response.py@b90fe1f`).
@@ -95,6 +99,22 @@ export class RuntimeTemplateService {
       {
         slot: RuntimeTemplateSlot.asyncSseEventHandlers,
         lines: this.streamingHandlerRenderService.renderHandlers(handlers, true),
+      },
+      {
+        slot: RuntimeTemplateSlot.jsonlLineHandlers,
+        lines: this.streamingHandlerRenderService.renderHandlers(
+          handlers,
+          false,
+          jsonLinesLoopDialect,
+        ),
+      },
+      {
+        slot: RuntimeTemplateSlot.asyncJsonlLineHandlers,
+        lines: this.streamingHandlerRenderService.renderHandlers(
+          handlers,
+          true,
+          jsonLinesLoopDialect,
+        ),
       },
       { slot: RuntimeTemplateSlot.jsonlDecoderImport, lines: jsonLinesLines },
       { slot: RuntimeTemplateSlot.jsonlDecoderParse, lines: jsonLinesLines },

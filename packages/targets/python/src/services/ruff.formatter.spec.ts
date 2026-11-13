@@ -51,7 +51,7 @@ const generatorVersion = '0.0.0-spec';
  * SHA-256 of the `client-core` SDK's `_client.py` on Windows. Task 520 compares the ubuntu run's
  * hash with this one; a difference there is a cross-OS difference, never a reason to re-pin.
  */
-const clientCoreClientSha256 = 'cbaf62cc7dbd2e95f8e91971247119f4fc5e426fe3eadb7cde020cbc4ccba869';
+const clientCoreClientSha256 = 'd6d8cb218525972020884156ebb10ef8693cbd1ad29e867efc49de6a9e547198';
 
 /** The pinned WASM build. A bump is deliberate and re-pins `windowsResultSha256` below. */
 const pinnedRuffVersion = '0.17.3';

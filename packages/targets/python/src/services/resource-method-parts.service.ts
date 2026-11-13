@@ -112,10 +112,11 @@ export class ResourceMethodPartsService {
       scope,
     });
     const bodyParts = this.readBodyParts(method, { parameters, keywordArguments, context, scope });
+    const verb = this.requireVerb(method, scope);
     return {
       name: method.name,
       isAsync: context.isAsync,
-      verb: this.requireVerb(method, scope),
+      verb,
       pathArgumentNames,
       path: this.toPath(method, parameters, scope),
       keywordArguments,
@@ -124,6 +125,7 @@ export class ResourceMethodPartsService {
       paramsTypeName: method.paramsTypeName,
       ...bodyParts,
       securityArgument: this.toSecurityArgument(method, context),
+      hasIdempotencyKey: this.takesIdempotencyKey(verb, context),
       stream,
     };
   }
@@ -225,6 +227,14 @@ export class ResourceMethodPartsService {
     }
     const [location] = locations;
     return location ?? null;
+  }
+
+  /**
+   * Whether the method takes an `idempotency_key`: the client has an idempotency header and the call
+   * is not a GET (F12 contract 7).
+   */
+  private takesIdempotencyKey(verb: string, context: IResourceMethodContext): boolean {
+    return context.hasIdempotencyHeader && verb !== '_get';
   }
 
   /**

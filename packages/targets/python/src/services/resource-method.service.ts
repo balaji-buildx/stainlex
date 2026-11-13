@@ -23,6 +23,14 @@ const tailLines: readonly string[] = [
   '        timeout: float | httpx.Timeout | None | NotGiven = not_given,',
 ];
 
+/**
+ * The keyword a method of a client with an idempotency header takes after the tail, for the key its
+ * requests send. UNCONFIRMED: no pinned Python SDK sets an idempotency header, so no method shows it;
+ * the runtime's `make_request_options(idempotency_key=)` is the one thing observed
+ * (`O _base_client.py:1950-1978@b90fe1f`).
+ */
+const idempotencyKeyLines: readonly string[] = ['        idempotency_key: str | None = None,'];
+
 /** What the tail's annotations import (`O resources/agency.py:7@b90fe1f`). */
 const tailImports: readonly IPythonImport[] = [
   pythonImports.body,
@@ -204,6 +212,7 @@ export class ResourceMethodService {
       '        *,',
       ...keywordLines,
       ...tailLines,
+      ...(parts.hasIdempotencyKey ? idempotencyKeyLines : []),
       `    ) -> ${returnText}:`,
     ];
   }
@@ -300,7 +309,8 @@ export class ResourceMethodService {
     const isQuery = hasTransform && parts.paramsLocation === ParameterLocation.query;
     const securityArgument =
       parts.securityArgument === null ? '' : `, security=${parts.securityArgument}`;
-    const options = `make_request_options(${requestOptionArguments}${isQuery ? `, query=${transform.text}` : ''}${securityArgument})`;
+    const idempotencyArgument = parts.hasIdempotencyKey ? ', idempotency_key=idempotency_key' : '';
+    const options = `make_request_options(${requestOptionArguments}${idempotencyArgument}${isQuery ? `, query=${transform.text}` : ''}${securityArgument})`;
     const callArguments = [
       parts.path.text,
       ...(isBody ? [`body=${transform.text}`] : []),

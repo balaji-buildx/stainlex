@@ -49,11 +49,10 @@ describe('the Python runtime provenance manifest (review focus 5, M5 task 405)',
       ...(await runtimeFilesService.readRuntimeFiles('acme', 'ACME')),
       ...templates.bannered,
       ...new RuntimeTemplateService(new StreamingHandlerRenderService()).fillTemplates(
-        templates.slotted,
+        [...templates.slotted, ...(await runtimeFilesService.readJsonLinesFiles('acme'))],
         defaultHandlers,
         true,
       ),
-      ...(await runtimeFilesService.readJsonLinesFiles('acme')),
       ...(await runtimeFilesService.readOAuthFiles('acme', 'Acme')),
     ];
     shippedPaths = shippedFiles.map(({ path }) => path.slice(packageRoot.length)).sort();

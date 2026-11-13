@@ -12,4 +12,6 @@ export interface IResourceMethodContext {
   isAsync: boolean;
   /** Whether the client selects credentials per endpoint, so the call carries its method's security (F11 contract 5). */
   isPerEndpointSecurity: boolean;
+  /** Whether the client has an idempotency header, which a method that is not a GET takes a key for. */
+  hasIdempotencyHeader: boolean;
 }

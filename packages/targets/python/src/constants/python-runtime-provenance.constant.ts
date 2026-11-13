@@ -38,6 +38,11 @@ const isaacus = '@12b6674';
  *     `ONEBUSAWAY_SDK_LOG`, so it follows the environment variable prefix in all three.
  * - `_base_client.py` is tasks 406 and 407's: everything I and O share, the stream, raw-response,
  *   cast-override and response-class paths included (task 407).
+ * - Task 415 changes three files, each recorded in its own citation below: `_base_client.py` (the
+ *   `_omit_stainless_headers` attribute), `_utils/_logs.py` (credential redaction in log lines, F18
+ *   contract 8) and `_decoders/jsonl.py` (the `on_event` handlers a line can match, F14 contract 6,
+ *   which makes it a template). None of the three has a source for the change, so each is written to
+ *   the contract and UNCONFIRMED against Stainless.
  * - `_models.py` is O's whole module (task 407). `EagerIterable` is O-only (80 lines, a newer
  *   vintage than I's) and is written private-shaped and wired to nothing, as O ships it.
  * - The templates `_exceptions.py` and `_resource.py` carry the banner, as in I and O. They are
@@ -57,12 +62,12 @@ const isaacus = '@12b6674';
 export const pythonRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
   {
     path: '_base_client.py',
-    citation: `I _base_client.py:1-2127${isaacus}; O _base_client.py:1-2131${oneBusAway} (4 lines: O alone keeps a query written into the call's URL, :543-546. Retries :717-808, headers :435-459, platform headers :2058-2067, default HTTP clients :814-843,1373-1424. The stream, raw-response, cast-override and response-class paths :363-373,474-475,615-657,936-1145,1099-1151,1683-1735. Also security, a private per-request option written to the F11 contract: no admitted Python source shows it, and openai-python 2.54.0, which does, is Castiron-bannered, so it is a lead only (UNCONFIRMED): make_request_options(security=...))`,
+    citation: `I _base_client.py:1-2127${isaacus}; O _base_client.py:1-2131${oneBusAway} (4 lines: O alone keeps a query written into the call's URL, :543-546. Retries :717-808, headers :435-459, platform headers :2058-2067, default HTTP clients :814-843,1373-1424. The stream, raw-response, cast-override and response-class paths :363-373,474-475,615-657,936-1145,1099-1151,1683-1735. Also security, a private per-request option written to the F11 contract: no admitted Python source shows it, and openai-python 2.54.0, which does, is Castiron-bannered, so it is a lead only (UNCONFIRMED): make_request_options(security=...). Also '_omit_stainless_headers', a class attribute a client sets for 'omit_stainless_headers': '_build_headers' then adds no retry-count or read-timeout header and 'platform_headers' gives '{}', and no admitted Python source shows it (UNCONFIRMED), 7 lines added to O's :435-459 and :2058-2067)`,
     clause: RuntimeAdmissionClause.a,
   },
   {
     path: '_decoders/jsonl.py',
-    citation: `A _decoders/jsonl.py:1-123${anthropic} (JSONLDecoder :13, AsyncJSONLDecoder :70, A only); A resources/beta/messages/batches.py:363,413${anthropic} (the bannered caller: names and signatures)`,
+    citation: `A _decoders/jsonl.py:1-123${anthropic} (JSONLDecoder :13, AsyncJSONLDecoder :70, A only); A resources/beta/messages/batches.py:363,413${anthropic} (the bannered caller: names and signatures). Its line loop is rewritten to hold each line as a 'ServerSentEvent' and to apply the 'streaming.on_event' handlers a line can match (F14 contract 6, ruling ON-62, slots 'jsonlLineHandlers' and 'asyncJsonlLineHandlers'), and to give the connection back however the loop ends, as '_streaming.py' does, and the file is a template since task 415`,
     clause: RuntimeAdmissionClause.c,
   },
   {
@@ -132,7 +137,7 @@ export const pythonRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
   },
   {
     path: '_utils/_logs.py',
-    citation: `O _utils/_logs.py:1-25${oneBusAway} (ONEBUSAWAY_SDK_LOG :17); A _utils/_logs.py:1-25${anthropic} (ANTHROPIC_LOG); I _utils/_logs.py:1-25${isaacus} (ISAACUS_LOG, identical once the prefix is normalised)`,
+    citation: `O _utils/_logs.py:1-25${oneBusAway} (ONEBUSAWAY_SDK_LOG :17); A _utils/_logs.py:1-25${anthropic} (ANTHROPIC_LOG); I _utils/_logs.py:1-25${isaacus} (ISAACUS_LOG, identical once the prefix is normalised). Also credential redaction, F18 contract 8, written to the contract: 'SensitiveValuesFilter', which redacts the headers and params of the request options line, the URLs and the response headers a record is given, as '***', and 'register_credential_names', through which a client adds the header and query names its schemes send a key in (about 50 lines added, openai-python 2.54.0 'SensitiveHeadersFilter', 'OA _utils/_logs.py:11-41@03b3ec4', redacts three header names as '<redacted>' and is a lead only, UNCONFIRMED)`,
     clause: RuntimeAdmissionClause.a,
   },
   {

@@ -230,6 +230,76 @@ async def test_an_async_json_lines_body_is_read_line_by_line() -> None:
     assert [event.n async for event in decoder] == [1, 2]
 
 
+def _jsonl_decoder(lines: bytes) -> JSONLDecoder[Event]:
+    decoder = _jsonl_client(lines).get("/results", cast_to=JSONLDecoder[Event], stream=True)
+    assert isinstance(decoder, JSONLDecoder)
+    return decoder
+
+
+def test_a_json_lines_done_line_stops_and_reads_the_body_to_its_end() -> None:
+    decoder = _jsonl_decoder(b'{"n":1}\n[DONE]\n{"n":2}\n')
+
+    assert [event.n for event in decoder] == [1]
+    assert decoder.http_response.is_closed
+
+
+def test_a_json_lines_error_line_raises_an_api_error_after_the_lines_before_it() -> None:
+    decoder = _jsonl_decoder(b'{"n":1}\n{"error":{"message":"overloaded"}}\n{"n":2}\n')
+    seen: List[int] = []
+
+    with pytest.raises(APIError) as raised:
+        for event in decoder:
+            seen.append(event.n)
+
+    assert seen == [1]
+    assert raised.value.message == "overloaded"
+    assert not isinstance(raised.value, APIStatusError)
+    assert raised.value.body == {"message": "overloaded"}
+
+
+def test_a_json_lines_continue_line_is_skipped() -> None:
+    assert [event.n for event in _jsonl_decoder(b'# a note\n{"n":1}\n')] == [1]
+
+
+def test_a_json_lines_break_line_stops_and_closes_without_reading_on() -> None:
+    decoder = _jsonl_decoder(b'{"n":1}\n!stop\n{"n":2}\n')
+
+    assert [event.n for event in decoder] == [1]
+    assert decoder.http_response.is_closed
+
+
+def test_a_json_lines_yield_raises_when_the_error_property_is_truthy() -> None:
+    with pytest.raises(APIError) as raised:
+        list(_jsonl_decoder(b'{"n":1,"warning":{"message":"careful"}}\n'))
+
+    assert raised.value.message == "careful"
+
+
+async def _async_jsonl_decoder(lines: bytes) -> AsyncJSONLDecoder[Event]:
+    client = _AsyncClient(
+        version="1",
+        base_url=BASE_URL,
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, content=lines))),
+        _strict_response_validation=False,
+    )
+    decoder = await client.get("/results", cast_to=AsyncJSONLDecoder[Event], stream=True)
+    assert isinstance(decoder, AsyncJSONLDecoder)
+    return decoder
+
+
+async def test_the_async_json_lines_decoder_applies_the_same_handlers() -> None:
+    done = await _async_jsonl_decoder(b'{"n":1}\n[DONE]\n{"n":2}\n')
+    assert [event.n async for event in done] == [1]
+    assert done.http_response.is_closed
+
+    failing = await _async_jsonl_decoder(b'{"n":1}\n{"error":{"message":"boom"}}\n')
+    seen: List[int] = []
+    with pytest.raises(APIError) as raised:
+        async for event in failing:
+            seen.append(event.n)
+    assert seen == [1] and raised.value.message == "boom"
+
+
 def test_an_error_handler_with_an_error_property_carries_that_property() -> None:
     from _stainlex_pkg._streaming import ServerSentEvent, _event_error
 

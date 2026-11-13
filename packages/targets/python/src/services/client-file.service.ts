@@ -40,7 +40,8 @@ const statusErrorClasses: ReadonlyArray<[number, string]> = [
  * - `with_raw_response` and `with_streaming_response`, and the four wrapper classes behind them
  *   (`ClientWrapperService`).
  *
- * Not written yet: `<PREFIX>_CUSTOM_HEADERS` (task 415).
+ * - `_omit_stainless_headers` for `omit_stainless_headers`, and the credential names its logs redact
+ *   (`ClientHeadersService`).
  */
 export class ClientFileService {
   /**
@@ -62,6 +63,7 @@ export class ClientFileService {
       ...this.renderImports(model, resources),
       ...this.renderEnvironments(client),
       ...this.parts.clientSecurityService.renderModuleConstants(client),
+      ...this.parts.clientHeadersService.renderCredentialNames(client),
       ...[syncClientFlavour, asyncClientFlavour].flatMap((flavour) =>
         this.renderClientClass(model, resources, flavour),
       ),
@@ -82,7 +84,12 @@ export class ClientFileService {
   private renderImports(model: ISdkModel, resources: readonly IWrittenResource[]): string[] {
     const { client } = model;
     const { className } = client;
-    const { clientAuthService, clientEnvironmentService, clientSecurityService } = this.parts;
+    const {
+      clientAuthService,
+      clientEnvironmentService,
+      clientHeadersService,
+      clientSecurityService,
+    } = this.parts;
     const hasNamedEnvironments = clientEnvironmentService.hasNamedEnvironments(model.client);
     const exportedNames = [
       ...(hasNamedEnvironments ? ['ENVIRONMENTS'] : []),
@@ -106,12 +113,13 @@ export class ClientFileService {
       '',
       'from ._qs import Querystring',
       `from ._types import Omit, ${clientAuthService.hasHeaderValidation(client) ? 'Headers, ' : ''}Timeout, NotGiven, Transport, ProxiesTypes, RequestOptions, not_given`,
-      `from ._utils import ${model.multipartSettings.arrayFormat === ArrayFormat.brackets ? '' : 'is_list, '}is_given, get_async_library`,
+      `from ._utils import ${model.multipartSettings.arrayFormat === ArrayFormat.brackets ? '' : 'is_list, '}is_given, is_mapping_t, get_async_library`,
       'from ._compat import cached_property',
       'from ._version import __version__',
       'from ._constants import DEFAULT_MAX_RETRIES',
       `from ._exceptions import APIStatusError, ${className}Error, InternalServerError, ${statusErrorClasses.map(([, name]) => name).join(', ')}`,
       ...clientSecurityService.renderPackageImports(client),
+      ...clientHeadersService.renderPackageImports(client),
       'from ._streaming import Stream as Stream, AsyncStream as AsyncStream',
       'from ._base_client import SyncAPIClient, AsyncAPIClient',
       '',
@@ -178,6 +186,7 @@ export class ClientFileService {
       clientConstructorService,
       clientCopyService,
       clientEnvironmentService,
+      clientHeadersService,
       clientSecurityService,
     } = this.parts;
     const environmentAttribute = clientEnvironmentService.hasNamedEnvironments(client)
@@ -191,6 +200,7 @@ export class ClientFileService {
         (option) => `    ${option.name}: ${option.isRequired ? 'str' : 'str | None'}`,
       ),
       ...environmentAttribute,
+      ...clientHeadersService.renderOmittedHeadersAttribute(client),
       '',
       ...clientConstructorService.renderConstructor(client, flavour),
       ...[...resources, ...this.parts.pythonLayoutService.listWebhookResources(model)].flatMap(
@@ -200,7 +210,7 @@ export class ClientFileService {
       ...this.renderQs(model),
       ...this.renderMultipartArrayFormat(model),
       ...clientAuthService.renderAuthHeaders(client),
-      ...this.renderDefaultHeaders(flavour),
+      ...this.renderDefaultHeaders(client, flavour),
       ...clientAuthService.renderDefaultQuery(client),
       ...clientAuthService.renderValidateHeaders(client),
       ...clientSecurityService.renderMembers(client, flavour),
@@ -271,15 +281,20 @@ export class ClientFileService {
     ];
   }
 
-  /** The base headers, then `X-Stainless-Async`, then the caller's own (`I _client.py:150-155@12b6674`). */
-  private renderDefaultHeaders(flavour: IClientFlavour): string[] {
+  /**
+   * The base headers, then `X-Stainless-Async`, then the caller's own (`I _client.py:150-155@12b6674`);
+   * without `X-Stainless-Async` under `omit_stainless_headers` (`ClientHeadersService`).
+   */
+  private renderDefaultHeaders(client: IClientModel, flavour: IClientFlavour): string[] {
     return [
       '    @property',
       '    @override',
       '    def default_headers(self) -> dict[str, str | Omit]:',
       '        return {',
       '            **super().default_headers,',
-      `            "X-Stainless-Async": ${flavour.asyncHeaderValue},`,
+      ...(client.isStainlessHeadersOmitted
+        ? []
+        : [`            "X-Stainless-Async": ${flavour.asyncHeaderValue},`]),
       '            **self._custom_headers,',
       '        }',
       '',

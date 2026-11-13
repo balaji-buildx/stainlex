@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { type IStreamingHandlerModel, StreamingAction, StreamingMatch } from '@stainlex/sdk-model';
 import { type IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -21,16 +22,54 @@ import { RuntimeFilesService } from './runtime-files.service.js';
 import { RuntimeTemplateService } from './runtime-template.service.js';
 import { StreamingHandlerRenderService } from './streaming-handler-render.service.js';
 
+/**
+ * Builds one `on_event` handler.
+ *
+ * @param match - what it matches.
+ * @param action - what it does.
+ * @param fields - the fields its match and action use.
+ * @returns the handler.
+ */
+function jsonLinesHandler(
+  match: StreamingMatch,
+  action: StreamingAction,
+  fields: Partial<IStreamingHandlerModel>,
+): IStreamingHandlerModel {
+  return { match, action, eventTypes: [], dataStartsWith: null, errorProperty: null, ...fields };
+}
+
 const runtimeTestsDirectory = fileURLToPath(new URL('../../runtime/tests/', import.meta.url));
 
 /** The runtime's stand-in for the package name, which its tests import. */
 const packageNamePlaceholder = /_stainlex_pkg/g;
+
+/** What the runtime's tests write where the environment variable prefix goes. */
+const environmentVariablePrefixPlaceholder = /STAINLEX_ENV_PREFIX/g;
+
+/** The skeleton fixture's environment variable prefix, which its `_logs.py` is filled with. */
+const skeletonEnvironmentVariablePrefix = 'ACME';
 
 /** The skeleton fixture's `targets.python.package_name`. */
 const skeletonPackageName = 'acme';
 
 /** The skeleton fixture's client class name. */
 const skeletonClientName = 'Acme';
+
+/**
+ * The `on_event` rules `test_streaming.py` configures the JSON Lines decoder with (F14 contract 6):
+ * a line has no event name, so the `event_type` rule among them never applies.
+ */
+const jsonLinesHandlers: readonly IStreamingHandlerModel[] = [
+  jsonLinesHandler(StreamingMatch.data, StreamingAction.done, { dataStartsWith: '[DONE]' }),
+  jsonLinesHandler(StreamingMatch.data, StreamingAction.error, {
+    dataStartsWith: '{"error"',
+    errorProperty: 'error',
+  }),
+  jsonLinesHandler(StreamingMatch.data, StreamingAction.continue, { dataStartsWith: '#' }),
+  jsonLinesHandler(StreamingMatch.data, StreamingAction.break, { dataStartsWith: '!stop' }),
+  jsonLinesHandler(StreamingMatch.event, StreamingAction.break, { eventTypes: ['stop'] }),
+  jsonLinesHandler(StreamingMatch.fallthrough, StreamingAction.yield, { errorProperty: 'warning' }),
+];
 
 /**
  * The stream runtime as `test_streaming.py` exercises it: `_streaming.py` filled with the
@@ -43,17 +82,18 @@ const skeletonClientName = 'Acme';
 async function buildStreamRuntimeOverlay(): Promise<IOutputFile[]> {
   const { streamingHandlers } = await buildConformanceFixtureModel('streaming-handlers');
   const runtimeFilesService = new RuntimeFilesService();
+  const runtimeTemplateService = new RuntimeTemplateService(new StreamingHandlerRenderService());
   const { slotted } = await runtimeFilesService.readTemplateFiles(
     skeletonPackageName,
     skeletonClientName,
   );
   return [
-    ...new RuntimeTemplateService(new StreamingHandlerRenderService()).fillTemplates(
-      slotted,
-      streamingHandlers,
+    ...runtimeTemplateService.fillTemplates(slotted, streamingHandlers, true),
+    ...runtimeTemplateService.fillTemplates(
+      await runtimeFilesService.readJsonLinesFiles(skeletonPackageName),
+      jsonLinesHandlers,
       true,
     ),
-    ...(await runtimeFilesService.readJsonLinesFiles(skeletonPackageName)),
   ];
 }
 
@@ -76,10 +116,9 @@ describe('the Python runtime, tested offline with pytest (M5 tasks 405, 406 and 
       sdkDirectory,
       readdirSync(runtimeTestsDirectory).map((name) => ({
         path: `tests/${name}`,
-        content: readFileSync(join(runtimeTestsDirectory, name), 'utf8').replace(
-          packageNamePlaceholder,
-          skeletonPackageName,
-        ),
+        content: readFileSync(join(runtimeTestsDirectory, name), 'utf8')
+          .replace(packageNamePlaceholder, skeletonPackageName)
+          .replace(environmentVariablePrefixPlaceholder, skeletonEnvironmentVariablePrefix),
       })),
     );
     pythons = new Map([
@@ -129,6 +168,16 @@ describe('the Python runtime, tested offline with pytest (M5 tasks 405, 406 and 
         'test_retries.py::test_two_retries_make_three_attempts_on_the_async_client PASSED',
       );
       expect(report).toContain('test_headers.py::test_the_six_platform_headers PASSED');
+      for (const name of [
+        'test_a_call_header_that_carries_a_credential_is_logged_as_stars',
+        'test_a_query_key_is_logged_as_stars_in_the_clients_line_and_in_httpxs',
+        'test_the_cookies_a_response_sets_are_logged_as_stars',
+        'test_the_log_variable_turns_on_the_package_and_httpx_loggers[debug-10]',
+        'test_the_log_variable_turns_on_the_package_and_httpx_loggers[info-20]',
+        'test_any_other_value_leaves_the_loggers_alone',
+      ]) {
+        expect(report).toContain(`test_logs.py::${name} PASSED`);
+      }
       expect(report).toContain(
         'test_retries.py::test_each_failed_attempt_is_logged_as_the_reference_logs_it PASSED',
       );
@@ -164,6 +213,12 @@ describe('the Python runtime, tested offline with pytest (M5 tasks 405, 406 and 
         'test_the_first_matching_handler_wins',
         'test_the_async_stream_applies_the_same_handlers',
         'test_a_json_lines_body_is_read_line_by_line_into_models',
+        'test_a_json_lines_done_line_stops_and_reads_the_body_to_its_end',
+        'test_a_json_lines_error_line_raises_an_api_error_after_the_lines_before_it',
+        'test_a_json_lines_continue_line_is_skipped',
+        'test_a_json_lines_break_line_stops_and_closes_without_reading_on',
+        'test_a_json_lines_yield_raises_when_the_error_property_is_truthy',
+        'test_the_async_json_lines_decoder_applies_the_same_handlers',
       ]) {
         expect(report).toContain(`test_streaming.py::${name} PASSED`);
       }

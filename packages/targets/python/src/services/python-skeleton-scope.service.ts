@@ -127,7 +127,6 @@ export class PythonSkeletonScopeService {
         'environments',
       ],
       [client.defaultHeaders.length > 0, 'default headers', 'client_settings.default_headers'],
-      [client.idempotencyHeader !== null, 'an idempotency header', 'client_settings.idempotency'],
       [
         this.parts.pythonLayoutService.listWrittenMethods(client.methods).length > 0,
         'client methods',
@@ -171,6 +170,7 @@ export class PythonSkeletonScopeService {
       modelsByName: this.parts.modelFileService.mapModelsByName(model),
       arrayFormat: model.multipartSettings.arrayFormat,
       isPerEndpointSecurity: model.client.isPerEndpointSecurity,
+      hasIdempotencyHeader: model.client.idempotencyHeader !== null,
     };
     return [
       ...this.parts.webhookScopeService.findShapes(model),
@@ -244,6 +244,7 @@ export class PythonSkeletonScopeService {
         arrayFormat,
         isAsync: false,
         isPerEndpointSecurity: context.isPerEndpointSecurity,
+        hasIdempotencyHeader: context.hasIdempotencyHeader,
       });
       if (method.paramsTypeName !== null) {
         this.parts.paramsFileService.buildParamsModule(method, modelsByName);

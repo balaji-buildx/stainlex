@@ -94,6 +94,9 @@ def classify(error: BaseException) -> Dict[str, Any]:
     if kind is None:
         kind = "status" if isinstance(status, int) else "client"
     error_class = next((ERROR_CLASS_KEYS[name] for name in class_names if name in ERROR_CLASS_KEYS), None)
+    if error_class is None and kind == "client" and "APIError" in class_names:
+        # An APIError with no status is a stream's error event (ruling ON-62).
+        error_class = "api"
     return {
         "kind": kind,
         "className": type(error).__name__,

@@ -6,6 +6,7 @@ import type { IPythonModule } from './interfaces/i-python-module.js';
 import type { IPythonWriterParts } from './interfaces/i-python-writer-parts.js';
 import type { ITypesFileParts } from './interfaces/i-types-file-parts.js';
 import { ClientAuthService } from './services/client-auth.service.js';
+import { ClientHeadersService } from './services/client-headers.service.js';
 import { ClientConstructorService } from './services/client-constructor.service.js';
 import { ClientCopyService } from './services/client-copy.service.js';
 import { ClientWrapperService } from './services/client-wrapper.service.js';
@@ -177,14 +178,17 @@ function createClientFileService(
   clientServices: IClientServices,
 ): ClientFileService {
   const { clientEnvironmentService, clientAuthService, clientSecurityService } = clientServices;
+  const clientHeadersService = new ClientHeadersService(clientAuthService);
   return new ClientFileService({
     pythonLayoutService: parts.pythonLayoutService,
     pythonNamingService: parts.pythonNamingService,
     clientAuthService,
     clientSecurityService,
+    clientHeadersService,
     clientConstructorService: new ClientConstructorService(
       clientEnvironmentService,
       clientSecurityService,
+      clientHeadersService,
     ),
     clientCopyService: new ClientCopyService(clientEnvironmentService),
     clientEnvironmentService,

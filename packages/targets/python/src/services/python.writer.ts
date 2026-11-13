@@ -113,11 +113,10 @@ export class PythonWriter implements ITargetWriter {
     const runtimeFiles = [
       ...coreFiles,
       ...runtimeTemplateService.fillTemplates(
-        templateFiles.slotted,
+        [...templateFiles.slotted, ...jsonLinesFiles],
         model.streamingHandlers,
         isJsonLinesWritten,
       ),
-      ...jsonLinesFiles,
     ];
     const header = buildSourceFileHeader(
       model.client.fileHeader,

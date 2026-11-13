@@ -1,6 +1,9 @@
 import { type IStreamingHandlerModel, StreamingAction, StreamingMatch } from '@stainlex/sdk-model';
 import { listReachedHandlers } from '@stainlex/writer-kit';
 
+import { sseLoopDialect } from '../constants/streaming-loop-dialects.constant.js';
+import type { IStreamingLoopDialect } from '../interfaces/i-streaming-loop-dialect.js';
+
 /** What an `if` adds to the indentation of the lines it holds. */
 const blockIndent = ' '.repeat(4);
 
@@ -24,6 +27,10 @@ const blockIndent = ' '.repeat(4);
  * - `break`: `return`, so the loop's `finally` closes the response without reading on;
  * - `continue`: `continue`.
  *
+ * The same handlers are written into the JSON Lines decoder's line loop (`jsonLinesLoopDialect`), where
+ * each line is a `ServerSentEvent` with no event name: only the `data_starts_with` and fallthrough
+ * handlers apply (F14 contract 6, ruling ON-62).
+ *
  * The SDK model's default, one fallthrough `yield`, writes the stock loop byte for byte. The error
  * class and messages the two error actions raise are UNCONFIRMED: the stock loop has no dispatch, and
  * the customised SDKs differ (`A _streaming.py:105-114@40155da` raises a status error, P's raises
@@ -35,17 +42,24 @@ export class StreamingHandlerRenderService {
    *
    * @param handlers - every handler, in declared order.
    * @param isAsync - whether the loop is `AsyncStream`'s, whose drain is an `async for`.
+   * @param dialect - how the loop names its items and builds a yield; the event stream's by default.
    * @returns the lines, unindented; `pass` when no handler applies, so every event is skipped.
    */
-  renderHandlers(handlers: readonly IStreamingHandlerModel[], isAsync: boolean): string[] {
-    const lines = listReachedHandlers(handlers, true).flatMap((handler) => {
+  renderHandlers(
+    handlers: readonly IStreamingHandlerModel[],
+    isAsync: boolean,
+    dialect: IStreamingLoopDialect = sseLoopDialect,
+  ): string[] {
+    const lines = listReachedHandlers(handlers, dialect.hasEventName).flatMap((handler) => {
       const condition = this.renderCondition(handler);
       if (condition === null) {
-        return this.renderAction(handler, isAsync, false);
+        return this.renderAction(handler, isAsync, false, dialect);
       }
       return [
         `if ${condition}:`,
-        ...this.renderAction(handler, isAsync, true).map((line) => `${blockIndent}${line}`),
+        ...this.renderAction(handler, isAsync, true, dialect).map(
+          (line) => `${blockIndent}${line}`,
+        ),
       ];
     });
     return lines.length === 0 ? ['pass'] : lines;
@@ -79,20 +93,24 @@ export class StreamingHandlerRenderService {
    * @param isAsync - whether the loop is async.
    * @param isConditional - whether the action sits in an `if`, after which a `yield` must move on
    *   to the next event.
+   * @param dialect - how the loop names its items and builds a yield.
    * @returns the statements, unindented.
    */
   private renderAction(
     { action, errorProperty }: IStreamingHandlerModel,
     isAsync: boolean,
     isConditional: boolean,
+    dialect: IStreamingLoopDialect,
   ): string[] {
     switch (action) {
       case StreamingAction.yield:
-        return this.renderYield(errorProperty, isConditional);
+        return this.renderYield(errorProperty, isConditional, dialect);
       case StreamingAction.done:
         return this.renderDrain(isAsync);
       case StreamingAction.error:
-        return [`raise _event_error(sse, ${this.toPropertyArgument(errorProperty)}, response)`];
+        return [
+          `raise ${dialect.helperPrefix}_event_error(sse, ${this.toPropertyArgument(errorProperty)}, ${dialect.responseExpression})`,
+        ];
       case StreamingAction.break:
         return ['return'];
       case StreamingAction.continue:
@@ -106,17 +124,19 @@ export class StreamingHandlerRenderService {
    *
    * @param errorProperty - the handler's `error_property`, or `null`.
    * @param isConditional - whether a `continue` must follow, inside an `if`.
+   * @param dialect - how the loop builds a yield and reaches the error helpers.
    * @returns the statements, unindented.
    */
-  private renderYield(errorProperty: string | null, isConditional: boolean): string[] {
+  private renderYield(
+    errorProperty: string | null,
+    isConditional: boolean,
+    dialect: IStreamingLoopDialect,
+  ): string[] {
     const data =
       errorProperty === null
         ? 'sse.json()'
-        : `_raise_on_error_property(sse.json(), ${this.toLiteral(errorProperty)}, response)`;
-    return [
-      `yield process_data(data=${data}, cast_to=cast_to, response=response)`,
-      ...(isConditional ? ['continue'] : []),
-    ];
+        : `${dialect.helperPrefix}_raise_on_error_property(sse.json(), ${this.toLiteral(errorProperty)}, ${dialect.responseExpression})`;
+    return [dialect.renderYield(data), ...(isConditional ? ['continue'] : [])];
   }
 
   /**

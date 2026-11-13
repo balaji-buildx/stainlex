@@ -77,7 +77,6 @@ describe('PythonSkeletonScopeService', () => {
     expect(shapes.map(({ description }) => description)).toEqual(
       expect.arrayContaining([
         'the client: server variables',
-        'the client: an idempotency header',
         'client option acme_version: not a credential',
         'client option acme_version: a default value',
         'client option region: a server variable',
@@ -90,13 +89,13 @@ describe('PythonSkeletonScopeService', () => {
 
   it('locates a client setting at its config key and a method at its spec node', () => {
     const shapes = createTestPythonModule().pythonWriter.inspect(clientCoreModel).shapes;
-    const idempotency = shapes.find(({ description }) =>
-      description.endsWith('idempotency header'),
+    const serverVariables = shapes.find(({ description }) =>
+      description.endsWith('server variables'),
     );
     const list = shapes.find(({ description }) => description.startsWith('method cards.list'));
 
-    expect(idempotency).toMatchObject({
-      configKeyPath: 'client_settings.idempotency',
+    expect(serverVariables).toMatchObject({
+      configKeyPath: 'environments',
       specPointer: null,
     });
     expect(list?.specPointer).toBe('/paths/~1cards/get');
@@ -245,11 +244,7 @@ describe('PythonSkeletonScopeService', () => {
     const { warnings } = createTestPythonModule().pythonWriter.inspect(skeletonModel);
 
     expect(warnings).toEqual(
-      [
-        'the default Content-Type and User-Agent headers',
-        'the X-Stainless platform, retry-count and read-timeout headers',
-        'the docstrings of the models, the params and their fields',
-      ].map((behaviour) => ({
+      ['the docstrings of the models, the params and their fields'].map((behaviour) => ({
         code: 'Unsupported/BehaviourNotWritten',
         specPointer: null,
         description: `it does not write ${behaviour} yet (F22 (M5))`,
@@ -264,6 +259,6 @@ describe('PythonSkeletonScopeService', () => {
     });
 
     expect(shapes).toHaveLength(1);
-    expect(warnings).toHaveLength(3);
+    expect(warnings).toHaveLength(1);
   });
 });
