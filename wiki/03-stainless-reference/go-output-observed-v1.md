@@ -252,7 +252,8 @@ UNCONFIRMED (item 8). A parity fixture must pin the vintage it was derived from.
   (A:shared/constant/constants.go:20-40@80df704).
 - Multipart: `MarshalMultipart()` builds a `multipart.Writer` and calls `apiform.MarshalRoot`. A delete with no body
   returns only `error` and sets `Accept: */*` (H:volume.go:62-72@8dd4897).
-- Method names: `New`, `Get`, `List`, `Update`, `Delete`, then custom ones; a streaming method is
+- Method names: `New`, `Get`, `List`, `Update`, `Delete`, then custom ones (config `retrieve` gives `Get`: O
+  agency.go:37-38@f279718, H device.go:50@8dd4897; *added 2026-11-14*, task 455); a streaming method is
   `<Method>Streaming`; a paged one has `ListAutoPaging`. Whether the `remove_params_suffix` setting is supported by
   the Go target is UNCONFIRMED: no instance appears.
 

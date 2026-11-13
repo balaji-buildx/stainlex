@@ -8,43 +8,50 @@ import {
   listWrittenMethods,
   requireHttpMethodConstant,
 } from '../constants/go-written-scope.constant.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoSourceService } from './go-source.service.js';
+import type { GoTypeService } from './go-type.service.js';
 import type { V1TypeService } from './v1-type.service.js';
 
 /** A path template's parameter, `{name}`, which `fmt.Sprintf` fills with `%s`. */
 const pathParameterPattern = /\{[^}]+\}/g;
 
 /**
- * Writes the head of a v1 resource file: its service, a pointer `*<Prefix>Service` built by
- * `New<Prefix>Service`, then its methods, in the shape of O's vintage (OneBusAway `f279718`), which
- * L (lithic-go `008aeaf`) shares.
+ * Writes the head of a resource file on both surfaces: its service and its methods. The reproduced
+ * vintages write them alike, H (hypeman-go `8dd4897`) on v2 and O (OneBusAway `f279718`) on v1,
+ * which L (lithic-go `008aeaf`) shares, but for two things: v1 holds the service by pointer, and
+ * each surface has its own rule for a method's result type.
  *
  * @remarks
- * - **Service** (O:agency.go:18-35@f279718; L:card.go:28-48@008aeaf, less its sub-services): the doc paragraph, `type …
- *   struct { Options []option.RequestOption }`, and a constructor that returns `(r *…Service)`,
- *   sets `r = &…Service{}` and `r.Options = opts`.
- * - **Method** (O:agency.go:38-47@f279718; L:card.go:64-73@008aeaf): the options merged with
- *   `opts = slices.Concat(r.Options, opts)`; each path argument refused when empty, naming its wire
- *   name; the path relative to the base URL through `fmt.Sprintf` with no escaping; then
- *   `requestconfig.ExecuteNewRequest` and `return res, err`. A method with no response prepends an
- *   `Accept` header of any type and returns only `err` (L:authrulev2.go:106-116@008aeaf). K's older vintage merges
- *   with `append(r.Options[:], opts...)` and returns bare (K:audience.go:38-47@4b86a0d), a vintage
+ * - **Service** (H:health.go:16-33@8dd4897; O:agency.go:18-35@f279718; L:card.go:28-48@008aeaf,
+ *   less its sub-services): the doc paragraph, `type … struct { Options []option.RequestOption }`,
+ *   and a constructor that sets `r.Options = opts`; it returns `(r …Service)` from `r = …Service{}`
+ *   on v2 and `(r *…Service)` from `r = &…Service{}` on v1.
+ * - **Method** (H:image.go:42-80@8dd4897; O:agency.go:38-47@f279718; L:card.go:64-73@008aeaf):
+ *   the options merged with `opts = slices.Concat(r.Options, opts)`; each path argument refused
+ *   when empty, naming its wire name; the path relative to the base URL through `fmt.Sprintf` with
+ *   no escaping; then `requestconfig.ExecuteNewRequest` and `return res, err`. A method with no
+ *   response prepends an `Accept` header of any type and returns only `err`
+ *   (L:authrulev2.go:106-116@008aeaf). K's older v1 vintage merges with
+ *   `append(r.Options[:], opts...)` and returns bare (K:audience.go:38-47@4b86a0d), a vintage
  *   difference, not written.
  * - A method with body fields takes `body <Prefix><Method>Params` (L:card.go:80@008aeaf).
  * - O documents each method with its operation's description (O:agency.go:37@f279718); the SDK
  *   model carries none, so no method doc is written.
  */
-export class V1ServiceFileService {
+export class GoServiceRenderer {
   /**
    * @param goNamingService - names the service, its constructor, methods, params and arguments.
-   * @param v1TypeService - writes each method's result type.
+   * @param goTypeService - writes a method's result type on v2.
+   * @param v1TypeService - writes a method's result type on v1.
    * @param goSourceService - wraps the doc comments as gofmt leaves them.
    */
   constructor(
     private readonly goNamingService: GoNamingService,
+    private readonly goTypeService: GoTypeService,
     private readonly v1TypeService: V1TypeService,
     private readonly goSourceService: GoSourceService,
   ) {}
@@ -53,10 +60,10 @@ export class V1ServiceFileService {
    * Writes a resource's service and its methods.
    *
    * @param resource - a written top-level resource.
-   * @param context - the SDK.
+   * @param context - the SDK, whose surface decides the pointer and the result types.
    * @returns the declarations, in method order, without a trailing newline.
-   * @throws UnwritableSdkModelException when a method's verb or response is one v1 does not write
-   *   (a missed shape).
+   * @throws UnwritableSdkModelException when a method's verb or response is one the surface does
+   *   not write (a missed shape).
    */
   renderService(resource: IResourceModel, context: IGoSdkContext): string {
     return [
@@ -89,7 +96,7 @@ export class V1ServiceFileService {
     ];
   }
 
-  /** The service struct and its constructor (O:agency.go:18-35@f279718). */
+  /** The service struct and its constructor, by pointer on v1 (O:agency.go:31-35@f279718). */
   private renderServiceType(resource: IResourceModel, context: IGoSdkContext): string {
     const { namingContext } = context;
     const serviceName = this.goNamingService.toServiceName(resource.name, namingContext);
@@ -97,6 +104,7 @@ export class V1ServiceFileService {
       resource.name,
       namingContext,
     );
+    const isPointer = namingContext.surface === GoSurface.v1;
     return [
       ...this.goSourceService.wrapComment(
         `${serviceName} contains methods and other services that help with interacting with the ${context.packageName} API.\n\nNote, unlike clients, this service does not read variables from the environment automatically. You should not instantiate this service directly, and instead use the [${constructorName}] method instead.`,
@@ -110,15 +118,15 @@ export class V1ServiceFileService {
         `${constructorName} generates a new service that applies the given options to each request. These options are applied after the parent client's options (if there is one), and before any request-specific options.`,
         '',
       ),
-      `func ${constructorName}(opts ...option.RequestOption) (r *${serviceName}) {`,
-      `\tr = &${serviceName}{}`,
+      `func ${constructorName}(opts ...option.RequestOption) (r ${isPointer ? '*' : ''}${serviceName}) {`,
+      `\tr = ${isPointer ? '&' : ''}${serviceName}{}`,
       '\tr.Options = opts',
       '\treturn',
       '}',
     ].join('\n');
   }
 
-  /** One method (O:agency.go:38-47@f279718). */
+  /** One method (H:image.go:42-80@8dd4897; O:agency.go:38-47@f279718). */
   private renderMethod(
     resource: IResourceModel,
     method: IMethodModel,
@@ -163,12 +171,16 @@ export class V1ServiceFileService {
 
   /**
    * How a method reads its result: a decoded response (L:card.go:64-73@008aeaf), or only an error
-   * with an `Accept` header of any type (L:authrulev2.go:106-116@008aeaf).
+   * with an `Accept` header of any type (H:image.go:58-80@8dd4897; L:authrulev2.go:106-116@008aeaf).
+   * The result type is the surface's: `GoTypeService` on v2, `V1TypeService` on v1.
    *
-   * @throws UnwritableSdkModelException when v1 cannot write the response (a missed shape).
+   * @throws UnwritableSdkModelException when the surface cannot write the response (a missed shape).
    */
   private toMethodResult(method: IMethodModel, context: IGoSdkContext): IGoMethodResult {
-    const resultType = this.v1TypeService.toMethodResultType(method, context);
+    const resultType =
+      context.namingContext.surface === GoSurface.v1
+        ? this.v1TypeService.toMethodResultType(method, context)
+        : this.goTypeService.toMethodResultType(method);
     if (resultType === undefined) {
       throw new UnwritableSdkModelException(goTarget, `method ${method.name}`, 'its response');
     }
@@ -194,7 +206,8 @@ export class V1ServiceFileService {
 
   /**
    * The path, relative to the base URL: a string literal, or `fmt.Sprintf` with one `%s` per path
-   * argument in path order, with no escaping (O:agency.go:44@f279718).
+   * argument in path order, with no escaping (go-output-observed-v1, "Query, multipart and path";
+   * O:agency.go:44@f279718).
    */
   private toPathExpression(path: string, argumentNames: readonly string[]): string {
     const relativePath = path.replace(/^\//, '');

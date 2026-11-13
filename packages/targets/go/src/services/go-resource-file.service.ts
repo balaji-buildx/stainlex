@@ -9,20 +9,15 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 
 import {
   listBodyFields,
-  listPathArguments,
   listResponseProperties,
   listWrittenMethods,
-  requireHttpMethodConstant,
 } from '../constants/go-written-scope.constant.js';
-import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoStructField } from '../interfaces/i-go-struct-field.js';
 import type { GoNamingService } from './go-naming.service.js';
+import type { GoServiceRenderer } from './go-service-renderer.service.js';
 import type { GoSourceService } from './go-source.service.js';
 import type { GoTypeService } from './go-type.service.js';
-
-/** A path template's parameter, `{name}`, which `fmt.Sprintf` fills with `%s`. */
-const pathParameterPattern = /\{[^}]+\}/g;
 
 /**
  * Writes one resource's file in the v2 shape: its service, its methods, its models and its params
@@ -31,20 +26,22 @@ const pathParameterPattern = /\{[^}]+\}/g;
  * @remarks
  * Fields are written required first, then optional, each in wire-name order, as H's are
  * (H:image.go:82-128@8dd4897 against the spec's `Image` property order). A model's trailing `JSON`
- * struct holds one `respjson.Field` per property, `ExtraFields` and `raw`. A method sends its path
- * through `fmt.Sprintf` with no escaping, and refuses an empty path argument before the request
- * (H:image.go:71-80@8dd4897). Only what `GoShapeFinderService` lets through reaches here.
+ * struct holds one `respjson.Field` per property, `ExtraFields` and `raw`. The service and its
+ * methods are `GoServiceRenderer`'s, the same text on v1 but for the pointer. Only what
+ * `GoShapeFinderService` lets through reaches here.
  */
 export class GoResourceFileService {
   /**
-   * @param goNamingService - names the service, methods, types and fields.
-   * @param goTypeService - writes the field and result types.
+   * @param goNamingService - names the file, types and fields.
+   * @param goTypeService - writes the field types.
    * @param goSourceService - aligns, wraps and imports as gofmt does.
+   * @param goServiceRenderer - writes the service and its methods, shared with v1.
    */
   constructor(
     private readonly goNamingService: GoNamingService,
     private readonly goTypeService: GoTypeService,
     private readonly goSourceService: GoSourceService,
+    private readonly goServiceRenderer: GoServiceRenderer,
   ) {}
 
   /**
@@ -62,13 +59,12 @@ export class GoResourceFileService {
     );
     const paramsMethods = methods.filter((method) => listBodyFields(method).length > 0);
     const sections = [
-      this.buildService(resource, context),
-      ...methods.map((method) => this.buildMethod(resource, method, context)),
+      this.goServiceRenderer.renderService(resource, context),
       ...models.map((definition) => this.buildModel(definition, context)),
       ...paramsMethods.map((method) => this.buildParams(resource, method, context)),
     ];
     const imports = this.goSourceService.renderImports(
-      this.listImports(methods, models.length > 0, paramsMethods.length > 0, context),
+      this.listImports(resource, models.length > 0, paramsMethods.length > 0, context),
     );
     return {
       path: this.goNamingService.toResourceFilePath(resource.name, namingContext),
@@ -76,132 +72,20 @@ export class GoResourceFileService {
     };
   }
 
-  /** The packages the file uses. */
+  /** The packages the file uses: its service section's, then its types'. */
   private listImports(
-    methods: readonly IMethodModel[],
+    resource: IResourceModel,
     hasModels: boolean,
     hasParams: boolean,
     context: IGoSdkContext,
   ): string[] {
-    const hasPathArguments = methods.some((method) => listPathArguments(method).length > 0);
     const modulePath = context.modulePath;
     return [
-      ...(methods.length > 0 ? ['context', 'net/http', 'slices'] : []),
-      ...(hasPathArguments ? ['errors', 'fmt'] : []),
+      ...this.goServiceRenderer.listImports(resource, context),
       ...(hasModels || hasParams ? [`${modulePath}/internal/apijson`] : []),
-      `${modulePath}/internal/requestconfig`,
-      `${modulePath}/option`,
       ...(hasParams ? [`${modulePath}/packages/param`] : []),
       ...(hasModels ? [`${modulePath}/packages/respjson`] : []),
     ];
-  }
-
-  /** The service struct and its constructor (H:health.go:16-33@8dd4897). */
-  private buildService(resource: IResourceModel, context: IGoSdkContext): string {
-    const { namingContext } = context;
-    const serviceName = this.goNamingService.toServiceName(resource.name, namingContext);
-    const constructorName = this.goNamingService.toServiceConstructorName(
-      resource.name,
-      namingContext,
-    );
-    return [
-      ...this.goSourceService.wrapComment(
-        `${serviceName} contains methods and other services that help with interacting with the ${context.packageName} API.\n\nNote, unlike clients, this service does not read variables from the environment automatically. You should not instantiate this service directly, and instead use the [${constructorName}] method instead.`,
-        '',
-      ),
-      `type ${serviceName} struct {`,
-      '\tOptions []option.RequestOption',
-      '}',
-      '',
-      ...this.goSourceService.wrapComment(
-        `${constructorName} generates a new service that applies the given options to each request. These options are applied after the parent client's options (if there is one), and before any request-specific options.`,
-        '',
-      ),
-      `func ${constructorName}(opts ...option.RequestOption) (r ${serviceName}) {`,
-      `\tr = ${serviceName}{}`,
-      '\tr.Options = opts',
-      '\treturn',
-      '}',
-    ].join('\n');
-  }
-
-  /** One method (H:image.go:42-80@8dd4897). */
-  private buildMethod(
-    resource: IResourceModel,
-    method: IMethodModel,
-    context: IGoSdkContext,
-  ): string {
-    const { namingContext } = context;
-    const serviceName = this.goNamingService.toServiceName(resource.name, namingContext);
-    const pathArguments = listPathArguments(method);
-    const argumentNames = pathArguments.map(({ name }) =>
-      this.goNamingService.toLocalName(name, namingContext),
-    );
-    const hasBody = listBodyFields(method).length > 0;
-    const parameters = [
-      'ctx context.Context',
-      ...argumentNames.map((name) => `${name} string`),
-      ...(hasBody
-        ? [
-            `body ${this.goNamingService.toParamsTypeName(resource.name, method.name, namingContext)}`,
-          ]
-        : []),
-      'opts ...option.RequestOption',
-    ];
-    const result = this.toMethodResult(method);
-    const methodName = this.goNamingService.toMethodName(method.name, namingContext);
-    const httpMethod = requireHttpMethodConstant(method);
-    return [
-      `func (r *${serviceName}) ${methodName}(${parameters.join(', ')}) ${result.signature} {`,
-      '\topts = slices.Concat(r.Options, opts)',
-      ...result.preludeLines,
-      ...pathArguments.flatMap((parameter) => [
-        `\tif ${this.goNamingService.toLocalName(parameter.name, namingContext)} == "" {`,
-        `\t\terr = errors.New("missing required ${parameter.wireName} parameter")`,
-        `\t\t${result.errorReturn}`,
-        '\t}',
-      ]),
-      `\tpath := ${this.toPathExpression(method.path, argumentNames)}`,
-      `\terr = requestconfig.ExecuteNewRequest(ctx, ${httpMethod}, path, ${hasBody ? 'body' : 'nil'}, ${result.destination}, opts...)`,
-      result.finalReturn,
-      '}',
-    ].join('\n');
-  }
-
-  /** How a method reads for its result: a decoded response, or only an error (H:image.go:58-80@8dd4897). */
-  private toMethodResult(method: IMethodModel): IGoMethodResult {
-    const resultType = this.goTypeService.toMethodResultType(method) ?? null;
-    if (resultType === null) {
-      return {
-        signature: '(err error)',
-        errorReturn: 'return err',
-        destination: 'nil',
-        finalReturn: '\treturn err',
-        preludeLines: [
-          '\topts = append([]option.RequestOption{option.WithHeader("Accept", "*/*")}, opts...)',
-        ],
-      };
-    }
-    return {
-      signature: `(res *${resultType}, err error)`,
-      errorReturn: 'return nil, err',
-      destination: '&res',
-      finalReturn: '\treturn res, err',
-      preludeLines: [],
-    };
-  }
-
-  /**
-   * The path, relative to the base URL: a string literal, or `fmt.Sprintf` with one `%s` per path
-   * argument in path order, with no escaping (go-output-observed-v1, "Query, multipart and path").
-   */
-  private toPathExpression(path: string, argumentNames: readonly string[]): string {
-    const relativePath = path.replace(/^\//, '');
-    if (argumentNames.length === 0) {
-      return `"${relativePath}"`;
-    }
-    const format = relativePath.replaceAll('%', '%%').replace(pathParameterPattern, '%s');
-    return `fmt.Sprintf("${format}", ${argumentNames.join(', ')})`;
   }
 
   /** A declared model and its `RawJSON` and `UnmarshalJSON` (H:health.go:43-58@8dd4897). */

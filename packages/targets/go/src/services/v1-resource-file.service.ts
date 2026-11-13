@@ -70,7 +70,7 @@ export class V1ResourceFileService {
       (method) => listBodyFields(method).length > 0,
     );
     const sections = [
-      this.parts.v1ServiceFileService.renderService(resource, context),
+      this.parts.goServiceRenderer.renderService(resource, context),
       ...models.map((definition) => this.renderModel(definition, unions, context)),
       ...paramsMethods.map((method) => {
         const typeName = this.parts.goNamingService.toParamsTypeName(
@@ -92,7 +92,7 @@ export class V1ResourceFileService {
     ];
     const imports = this.parts.goSourceService.renderImports([
       ...new Set([
-        ...this.parts.v1ServiceFileService.listImports(resource, context),
+        ...this.parts.goServiceRenderer.listImports(resource, context),
         ...this.listImports(models, paramsMethods.flatMap(listBodyFields), context),
       ]),
     ]);

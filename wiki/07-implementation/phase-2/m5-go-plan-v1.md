@@ -240,6 +240,7 @@ methods `(ctx, params, opts...)`; a missing path parameter returns an error; `Ne
 `{enable_v2: false}`. Commit: `feat(target-go): v1 types and params`.
 
 ### Task 455: v1 services and client (L)
+- **Dated 2026-11-14 (task 455 fix round 1).** The idiom below, `opts = append(r.Options[:], opts...)` with a bare `return`, is K's older vintage and is **superseded**: O and L, the v1 vintage reproduced, write `opts = slices.Concat(r.Options, opts)` and `return res, err` (O agency.go:38-47@f279718, L card.go:64-73@008aeaf), as v2 does. The service and methods are written by one renderer shared with v2, `GoServiceRenderer` (`go-service-renderer.service.ts`), not a `v1-service-file.service.ts`. Config `retrieve` is written `Get` on both surfaces.
 - **Dated 2026-11-13 (controller, from task 454).** Also raise `Go/NameNotAllowed` (Note) as an `ITargetWarning` through `inspect` from `V1TypeService` for a value with no observed name, as Python does; filter excluded and read-only/write-only properties on both surfaces; fix the stale comment in `go-runtime.process.spec.ts`.
 *Depends on:* 454.
 `v1-service-file.service.ts`: pointer services `*<Resource>Service`, `*Client`, `opts = append(r.Options[:],

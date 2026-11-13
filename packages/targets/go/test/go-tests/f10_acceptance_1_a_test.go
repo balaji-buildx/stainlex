@@ -39,7 +39,7 @@ func TestF10Acceptance1A(t *testing.T) {
 	}
 	transport := &originTransport{server: serverURL}
 	client := acme.NewClient(option.WithHTTPClient(&http.Client{Transport: transport}))
-	card, err := client.Cards.Retrieve(context.Background(), "c1")
+	card, err := client.Cards.Get(context.Background(), "c1")
 	if err != nil {
 		t.Fatal(err)
 	}

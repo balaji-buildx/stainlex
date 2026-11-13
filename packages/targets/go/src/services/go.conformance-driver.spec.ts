@@ -103,7 +103,7 @@ describe('GoConformanceDriver (M4 task 326, ON-11)', () => {
       .find(({ path }) => path === 'conformance/main.go');
 
     expect(main?.content).toContain('\tcase "cards.retrieve":\n');
-    expect(main?.content).toContain('return modelResult(client.Cards.Retrieve(ctx, arg0))');
+    expect(main?.content).toContain('return modelResult(client.Cards.Get(ctx, arg0))');
     expect(main?.content).toContain('return listResult(client.Cards.List(ctx))');
     expect(main?.content).toContain(
       'if body.Name, err = requireArg[string](call.Args, "name"); err != nil {',

@@ -192,7 +192,7 @@ export class V1TypeService {
   /**
    * Writes the type a v1 method's `res` points at: a response object model (`res *Card`,
    * L:card.go:64@008aeaf), a list of them (`res *[]Message`, K:messagebatch.go:41@4b86a0d) or a
-   * string (`res *string`, L:card.go:169@008aeaf). No pin shows another primitive, an enum or a
+   * string (`res *string`, K:audience.go:38@4b86a0d). No pin shows another primitive, an enum or a
    * union as a whole response, so those are refused.
    *
    * @param method - the method.
@@ -232,16 +232,16 @@ export class V1TypeService {
     specPointer: string | null,
     context: IGoTypeContext,
   ): ITargetWarning | null {
-    const unnamed = type.members.find(
+    const memberWithoutName = type.members.find(
       ({ value }) =>
         this.goNamingService.toEnumConstantName(enumName, String(value), context.namingContext) ===
         null,
     );
-    return type.primitive === PrimitiveKind.string && unnamed !== undefined
+    return type.primitive === PrimitiveKind.string && memberWithoutName !== undefined
       ? {
           code: nameNotAllowedCode,
           specPointer,
-          description: `enum ${enumName}: the value '${String(unnamed.value)}' has no Go name a pinned SDK shows (ON-50)`,
+          description: `enum ${enumName}: the value '${String(memberWithoutName.value)}' has no Go name a pinned SDK shows (ON-50)`,
         }
       : null;
   }

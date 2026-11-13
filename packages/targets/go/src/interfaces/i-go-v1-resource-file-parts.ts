@@ -1,6 +1,6 @@
 import type { GoNamingService } from '../services/go-naming.service.js';
+import type { GoServiceRenderer } from '../services/go-service-renderer.service.js';
 import type { GoSourceService } from '../services/go-source.service.js';
-import type { V1ServiceFileService } from '../services/v1-service-file.service.js';
 import type { V1StructService } from '../services/v1-struct.service.js';
 import type { V1TypeService } from '../services/v1-type.service.js';
 import type { V1UnionService } from '../services/v1-union.service.js';
@@ -13,8 +13,8 @@ export interface IGoV1ResourceFileParts {
   goNamingService: GoNamingService;
   /** Says what each declared model is written as. */
   v1TypeService: V1TypeService;
-  /** Writes the service and its methods. */
-  v1ServiceFileService: V1ServiceFileService;
+  /** Writes the service and its methods, shared with v2. */
+  goServiceRenderer: GoServiceRenderer;
   /** Writes structs, params and enums. */
   v1StructService: V1StructService;
   /** Writes unions and `shared/union.go`. */

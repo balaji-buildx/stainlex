@@ -270,6 +270,9 @@ object model, a list of them or a string; any other is refused. The evidence is 
 
 - **The options idiom.** The plan named K's `append(r.Options[:], opts...)`. O and L, the vintage reproduced, use
   `slices.Concat`, so that is what is written; K's form is a vintage difference.
+- **One renderer for both surfaces** (fix round 1, 2026-11-14). The service and its methods are the same text on v1
+  and v2 but for the pointer and each surface's result-type rule, so one renderer writes both.
+- **`retrieve` is `Get`** on both surfaces (O agency.go:37-38, H device.go:50, L card.go:64), as `create` is `New`.
 - **Excluded, read-only and write-only properties.** On both surfaces, a response struct drops write-only
   properties, a params form drops read-only ones, and a property or body field Go skips is dropped everywhere.
 - **`Go/NameNotAllowed`.** On v1, `inspect` lists it for an enum value no pin names, next to the refused shape. It

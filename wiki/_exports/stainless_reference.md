@@ -2216,7 +2216,7 @@ M5 task 455 writes the v1 services and the v1 client, in O's vintage (the v1 vin
 | Method: `opts = slices.Concat(r.Options, opts)`; an empty path argument refused with "missing required <wire name> parameter"; the path relative to the base URL through `fmt.Sprintf`; `requestconfig.ExecuteNewRequest`; `return res, err` | `O agency.go:38-47@f279718`; `L card.go:64-73@008aeaf` |
 | A method with body fields takes `body <Prefix><Method>Params` | `L card.go:80@008aeaf` |
 | A method with no response prepends an `Accept` header of any type and returns only `err` | `L authrulev2.go:106-116@008aeaf` |
-| Result types: a response object model (`*Card`), a list of them (`*[]Message`), a string (`*string`) | `L card.go:64@008aeaf`; `K messagebatch.go:41@4b86a0d`; `L card.go:169@008aeaf` |
+| Result types: a response object model (`*Card`), a list of them (`*[]Message`), a string (`*string`) | `L card.go:64@008aeaf`; `K messagebatch.go:41@4b86a0d`; `K audience.go:38@4b86a0d` |
 | `Client` holds `*XService` fields; `NewClient` returns `(r *Client)` through `r = &Client{Options: opts}`; the rest of `client.go` is v2's text | `O client.go:19-108, 115-182@f279718`; `K client.go:17-64@4b86a0d` |
 | A bound bearer option sets `authorization` to `Bearer <key>` | `K option/requestoption.go:269-274@4b86a0d` |
 
@@ -2485,7 +2485,8 @@ UNCONFIRMED (item 8). A parity fixture must pin the vintage it was derived from.
   (A:shared/constant/constants.go:20-40@80df704).
 - Multipart: `MarshalMultipart()` builds a `multipart.Writer` and calls `apiform.MarshalRoot`. A delete with no body
   returns only `error` and sets `Accept: */*` (H:volume.go:62-72@8dd4897).
-- Method names: `New`, `Get`, `List`, `Update`, `Delete`, then custom ones; a streaming method is
+- Method names: `New`, `Get`, `List`, `Update`, `Delete`, then custom ones (config `retrieve` gives `Get`: O
+  agency.go:37-38@f279718, H device.go:50@8dd4897; *added 2026-11-14*, task 455); a streaming method is
   `<Method>Streaming`; a paged one has `ListAutoPaging`. Whether the `remove_params_suffix` setting is supported by
   the Go target is UNCONFIRMED: no instance appears.
 

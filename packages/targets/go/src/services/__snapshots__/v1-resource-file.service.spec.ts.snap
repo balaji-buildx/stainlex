@@ -44,7 +44,7 @@ func (r *CardService) List(ctx context.Context, opts ...option.RequestOption) (r
 	return res, err
 }
 
-func (r *CardService) Retrieve(ctx context.Context, cardID string, opts ...option.RequestOption) (res *Card, err error) {
+func (r *CardService) Get(ctx context.Context, cardID string, opts ...option.RequestOption) (res *Card, err error) {
 	opts = slices.Concat(r.Options, opts)
 	if cardID == "" {
 		err = errors.New("missing required card_id parameter")
