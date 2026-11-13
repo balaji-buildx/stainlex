@@ -1,4 +1,4 @@
-/** A version read from a manifest: `X.Y.Z`, or `X.Y.Z-word.N` for a pre-release. */
+/** A version read from a manifest: `X.Y.Z`, with an optional `-preRelease` and `+build` part. */
 export interface ISemanticVersion {
   /** The major number. */
   readonly major: number;
@@ -6,8 +6,8 @@ export interface ISemanticVersion {
   readonly minor: number;
   /** The patch number. */
   readonly patch: number;
-  /** The pre-release word (`alpha`, `beta`), or `null` for a stable version. */
-  readonly prereleaseWord: string | null;
-  /** The number after the pre-release word, or `null` for a stable version. */
-  readonly prereleaseNumber: number | null;
+  /** Everything between `-` and `+` (`alpha.1`, `beta01`), or `null` for a stable version. */
+  readonly preRelease: string | null;
+  /** Everything after `+`, or `null` when there is none. */
+  readonly build: string | null;
 }

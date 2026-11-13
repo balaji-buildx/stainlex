@@ -17,13 +17,14 @@ describe('@stainlex/release', () => {
       'VersionInvalidException',
       'VersionRulesService',
       'VersioningStrategy',
+      'observedChangelogCommitTypes',
     ]);
   });
 
   it('exports the commit, rules and version shapes as types', () => {
     expectTypeOf<IConventionalCommit['footers'][number]['key']>().toEqualTypeOf<string>();
     expectTypeOf<IVersionRules['versioning']>().toEqualTypeOf<VersioningStrategy>();
-    expectTypeOf<ISemanticVersion['prereleaseNumber']>().toEqualTypeOf<number | null>();
+    expectTypeOf<ISemanticVersion['preRelease']>().toEqualTypeOf<string | null>();
     expect(VersionBump.major).toBe('major');
     expect(VersioningStrategy.prerelease).toBe('prerelease');
   });

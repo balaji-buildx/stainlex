@@ -3,9 +3,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { GitRepositoryService } from '@stainlex/repo';
+import { GitCommitReaderService } from '@stainlex/repo';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { messageReadBatchSize } from '../constants/release-commits.constant.js';
 import { ConventionalCommitService } from './conventional-commit.service.js';
 import { gitExecutable, SpawnProcessRunner } from './spawn-process-runner.spec-support.js';
 
@@ -39,7 +40,7 @@ function commitFile(cwd: string, name: string, message: string): void {
 
 describe('ConventionalCommitService', () => {
   const service = new ConventionalCommitService(
-    new GitRepositoryService(new SpawnProcessRunner(), gitExecutable),
+    new GitCommitReaderService(new SpawnProcessRunner(), gitExecutable),
   );
 
   describe('parseMessage', () => {
@@ -80,6 +81,29 @@ describe('ConventionalCommitService', () => {
       expect(spaced?.isBreaking).toBe(true);
       expect(spaced?.footers).toEqual([{ key: 'BREAKING CHANGE', value: 'ids are strings' }]);
       expect(hyphenated?.isBreaking).toBe(true);
+    });
+
+    it('finds a BREAKING CHANGE footer that a sign-off paragraph follows, as `git commit -s` writes it', () => {
+      const parsed = service.parseMessage(
+        'fix: x\n\nBREAKING CHANGE: y\n\nSigned-off-by: Ada <ada@example.com>',
+      );
+
+      expect(parsed?.isBreaking).toBe(true);
+      expect(parsed?.footers).toEqual([
+        { key: 'BREAKING CHANGE', value: 'y' },
+        { key: 'Signed-off-by', value: 'Ada <ada@example.com>' },
+      ]);
+    });
+
+    it('keeps a multi-paragraph BREAKING CHANGE value, and finds one after body prose', () => {
+      const parsed = service.parseMessage(
+        'feat: x\n\nProse.\n\nBREAKING CHANGE: first\n\nsecond paragraph\n\nRefs #3',
+      );
+
+      expect(parsed?.footers).toEqual([
+        { key: 'BREAKING CHANGE', value: 'first\nsecond paragraph' },
+        { key: 'Refs', value: '#3' },
+      ]);
     });
 
     it('reads the footers of the last paragraph: a # form and a continuation line', () => {
@@ -139,7 +163,20 @@ describe('ConventionalCommitService', () => {
         "Merge branch 'generated'",
         'generated',
       ]);
+      git(repositoryPath, ['checkout', '--quiet', '-b', 'generated--merge-conflict']);
+      commitFile(repositoryPath, 'r.txt', 'feat(api): resolved by the conflict review');
+      git(repositoryPath, ['checkout', '--quiet', 'next']);
       commitFile(repositoryPath, 'd.txt', 'chore: housekeeping\n\nBREAKING CHANGE: reshaped');
+      git(repositoryPath, [
+        'merge',
+        '--quiet',
+        '--no-ff',
+        '-s',
+        'ours',
+        '-m',
+        'Merge pull request #7 from acme/generated--merge-conflict',
+        'generated--merge-conflict',
+      ]);
       commitFile(repositoryPath, 'e.txt', 'Update README');
     });
 
@@ -147,20 +184,45 @@ describe('ConventionalCommitService', () => {
       rmSync(scratchDirectory, { recursive: true, force: true });
     });
 
-    it('reads the first-parent commits after the tag, oldest first, counting a merged branch once and skipping what is not conventional', async () => {
+    it('counts a merged branch once, not zero times: the side branch and the conflict-review merge (-s ours) bring their commits in', async () => {
       const commits = await service.listCommitsSince(repositoryPath, 'next', 'v0.4.0');
 
       expect(commits.map((commit) => `${commit.type}:${commit.description}`)).toEqual([
         'fix:after the tag',
         'docs:on next',
+        'feat:side branch one',
+        'feat:side branch two',
         'chore:housekeeping',
+        'feat:resolved by the conflict review',
       ]);
-      expect(commits[2]?.isBreaking).toBe(true);
+      const breaking = commits.filter((commit) => commit.isBreaking);
+      expect(breaking.map((commit) => commit.description)).toEqual([
+        'side branch one',
+        'housekeeping',
+      ]);
     });
 
     it('returns an empty list when the tip is the tag', async () => {
       await expect(service.listCommitsSince(repositoryPath, 'v0.4.0', 'v0.4.0')).resolves.toEqual(
         [],
+      );
+    });
+
+    it('reads a history longer than one batch, in order', async () => {
+      const longPath = join(scratchDirectory, 'long');
+      mkdirSync(longPath);
+      git(longPath, ['init', '--quiet', '--initial-branch=next']);
+      commitFile(longPath, 'seed.txt', 'chore: seed');
+      git(longPath, ['tag', 'v1.0.0']);
+      const count = messageReadBatchSize * 2 + 3;
+      for (let index = 1; index <= count; index += 1) {
+        commitFile(longPath, `f${String(index)}.txt`, `fix: change ${String(index)}`);
+      }
+
+      const commits = await service.listCommitsSince(longPath, 'next', 'v1.0.0');
+
+      expect(commits.map((commit) => commit.description)).toEqual(
+        Array.from({ length: count }, (_, index) => `change ${String(index + 1)}`),
       );
     });
   });

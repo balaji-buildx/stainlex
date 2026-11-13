@@ -194,17 +194,6 @@ describe('GitRepositoryService', () => {
     expect(bytes.toString('utf8')).toBe('export const a = 1;\n');
   });
 
-  it('reads a commit message whole, with its body and footers, and not the trailing newline', async () => {
-    const service = new GitRepositoryService(new RecordingProcessRunner(), gitExecutable);
-    const message = 'feat(api)!: add thing\n\nA body line.\n\nBREAKING CHANGE: it moved';
-    commitFiles(repositoryPath, [['src/message.ts', 'export const m = 1;\n']], message);
-
-    await expect(service.readCommitMessage(repositoryPath, 'main')).resolves.toBe(message);
-    await expect(service.readCommitMessage(repositoryPath, 'nope')).rejects.toBeInstanceOf(
-      RevisionNotFoundException,
-    );
-  });
-
   it('runs every command isolated, with no system config, autocrlf off, the repository marked safe and the fixed identity', async () => {
     const runner = new RecordingProcessRunner();
     const service = new GitRepositoryService(runner, gitExecutable);

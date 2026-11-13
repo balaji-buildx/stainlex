@@ -1,3 +1,4 @@
+export { observedChangelogCommitTypes } from './constants/release-commits.constant.js';
 export { VersionBump } from './enums/version-bump.enum.js';
 export { VersioningStrategy } from './enums/versioning-strategy.enum.js';
 export { VersionInvalidException } from './exceptions/version-invalid.exception.js';

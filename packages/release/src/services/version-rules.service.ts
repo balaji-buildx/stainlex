@@ -1,8 +1,4 @@
-import {
-  bumpByCommitType,
-  firstPrereleaseNumber,
-  firstVersionCore,
-} from '../constants/release-commits.constant.js';
+import { featureCommitTypes, firstVersion } from '../constants/release-commits.constant.js';
 import { VersionBump } from '../enums/version-bump.enum.js';
 import { VersioningStrategy } from '../enums/versioning-strategy.enum.js';
 import { VersionInvalidException } from '../exceptions/version-invalid.exception.js';
@@ -10,45 +6,53 @@ import type { IConventionalCommit } from '../interfaces/i-conventional-commit.js
 import type { ISemanticVersion } from '../interfaces/i-semantic-version.js';
 import type { IVersionRules } from '../interfaces/i-version-rules.js';
 
-/** `X.Y.Z`, or `X.Y.Z-word.N` for a pre-release; build metadata is not accepted. */
-const versionPattern = /^(\d+)\.(\d+)\.(\d+)(?:-([A-Za-z]+)\.(\d+))?$/;
+/** `X.Y.Z` with an optional `-preRelease` and `+build`; numbers have no leading zero (semver). */
+const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([^+]+))?(?:\+(.+))?$/;
 
-/** The bumps from the largest, so the largest one a set of commits asks for wins. */
-const bumpsLargestFirst: readonly VersionBump[] = [
-  VersionBump.major,
-  VersionBump.minor,
-  VersionBump.patch,
-];
+/** The last run of digits in a pre-release part, as release-please finds the counter (`prerelease.ts:38@ea20bc26`). */
+const counterPattern = /(\d+)(?=\D*$)/;
 
 /**
  * Computes the next version from the current one and the commits since it (F38).
  *
  * @remarks
- * The rules are release-please's, reimplemented here because release-please is not a dependency
- * (ON-36). Each is read from the observed `release-please-config.json` fields
- * ([release workflow observed](../../../wiki/03-stainless-reference/release-workflow-observed-v1.md) §2):
- * `bump-minor-pre-major`, `bump-patch-for-minor-pre-major`, `versioning: prerelease`. The commit
- * types that bump, and the `1.0.0` threshold, are F38's.
+ * The rules are release-please's, reimplemented because release-please is not a dependency (ON-36)
+ * and read from the source pinned by `test/reference/release-please-ea20bc26` (commit
+ * `ea20bc261acd75149f0be90890bb9c90e681eea7` of `googleapis/release-please`, ON-43). The observed
+ * Stainless repos name `stainless-api/release-please`, a fork that was not fetched, so any
+ * difference of the fork is UNCONFIRMED. Citations below are `file:line@ea20bc26` under `src/`.
  */
 export class VersionRulesService {
   /**
    * Resolves the version the next release carries.
    *
    * @param currentVersion - the manifest's version, or `null` when the repository has no manifest.
-   * @param commits - the commits since the last release.
+   * @param commits - the commits since the last release, as `ConventionalCommitService` lists them.
    * @param rules - the repository's release-please settings.
-   * @returns the next version; the first version (`0.1.0-alpha.1`) when there is no manifest,
-   *   whatever the commits; `null` when the commits release nothing.
-   * @throws VersionInvalidException when `currentVersion` is not `X.Y.Z` or `X.Y.Z-word.N`, or is a
-   *   pre-release under the `default` versioning.
+   * @returns the next version; `0.1.0-alpha.1` when there is no manifest, whatever the commits;
+   *   `null` when no commit's type is one the changelog shows, so there is nothing to release.
+   * @throws VersionInvalidException when `currentVersion` is not `X.Y.Z[-pre][+build]`.
    * @remarks
-   * With `versioning: prerelease`, a pre-release version's counter advances (`0.1.0-alpha.1` to
-   * `0.1.0-alpha.2`) for any releasing commit, even a breaking one, and keeps its own word. A stable
-   * version bumps by the commits: `feat` minor, `fix` and `docs` patch, a break major, but a break
-   * before `1.0.0` bumps minor under `bump-minor-pre-major`, and a `feat` before `1.0.0` bumps patch
-   * under `bump-patch-for-minor-pre-major`. That a stable version under `versioning: prerelease`
-   * bumps like this, rather than starting a pre-release, is UNCONFIRMED: every observed repo that
-   * is stable is on the same config.
+   * - A release exists only if the changelog would not be empty: a commit of a `changelogCommitTypes`
+   *   type (`strategies/base.ts:331`, `:525`; `changelog-notes/default.ts:65-69`). Every commit in the
+   *   range then counts toward the bump, hidden types included. Whether a breaking commit of a hidden
+   *   type reaches the changelog through its breaking note is UNCONFIRMED (the preset that decides is
+   *   not pinned); here it does not release by itself.
+   * - The bump: a breaking commit bumps major, but minor before `1.0.0` under `bump-minor-pre-major`;
+   *   else a `feat` bumps minor, but patch before `1.0.0` under `bump-patch-for-minor-pre-major`;
+   *   else patch, for any other type (`versioning-strategies/default.ts:70-105`,
+   *   `prerelease.ts:192-238`). F38 listed only `feat`, `fix` and `docs` as bumping; the source bumps
+   *   patch for every type, and F38 carries a dated note.
+   * - `versioning: prerelease`, on a pre-release version: a patch bump advances the counter; a minor
+   *   bump does so only when patch is `0`, else it bumps minor and keeps the pre-release part; a major
+   *   bump does so only when minor and patch are `0`, else it bumps major (`prerelease.ts:81-171`).
+   *   The counter is the last run of digits, zero-padding kept, and `.1` is appended when there is none
+   *   (`:58-76`). On a stable version it bumps as `default`, with `prerelease-type` as the new
+   *   pre-release part when set (`:99-105`, `:132-138`, `:163-169`). With `prerelease: false` the
+   *   pre-release and build parts are dropped from the result (`:239-246`).
+   * - `versioning: default` bumps the numbers and keeps the pre-release and build parts
+   *   (`versioning-strategy.ts:34-90`).
+   * - A `Release-As` footer, which release-please honours (`default.ts:74-83`), is not read here.
    */
   resolveNextVersion(
     currentVersion: string | null,
@@ -56,98 +60,142 @@ export class VersionRulesService {
     rules: IVersionRules,
   ): string | null {
     if (currentVersion === null) {
-      return `${firstVersionCore}-${rules.prereleaseWord}.${firstPrereleaseNumber}`;
+      return firstVersion;
     }
     const current = this.parseVersion(currentVersion);
-    const bump = this.findLargestBump(commits);
-    if (bump === null) {
+    if (!commits.some((commit) => rules.changelogCommitTypes.includes(commit.type))) {
       return null;
     }
-    if (current.prereleaseWord === null || current.prereleaseNumber === null) {
-      return this.formatVersion(this.bumpStable(current, bump, rules));
-    }
-    if (rules.versioning !== VersioningStrategy.prerelease) {
-      throw new VersionInvalidException(
-        currentVersion,
-        `a pre-release needs the 'prerelease' versioning, and this config says '${rules.versioning}'`,
-      );
-    }
-    return this.formatVersion({ ...current, prereleaseNumber: current.prereleaseNumber + 1 });
+    const level = this.findBump(current, commits, rules);
+    const bumped =
+      rules.versioning === VersioningStrategy.prerelease
+        ? this.bumpPrerelease(current, level, rules)
+        : this.bumpNumbers(current, level);
+    return this.formatVersion(bumped, rules);
   }
 
   /**
-   * Finds the largest bump the commits ask for.
+   * Picks the bump the commits ask for (`default.ts:70-105`).
    *
+   * @param current - the current version.
    * @param commits - the commits since the last release.
-   * @returns the bump, or `null` when no commit releases.
+   * @param rules - the repository's release-please settings.
+   * @returns the bump.
    */
-  private findLargestBump(commits: readonly IConventionalCommit[]): VersionBump | null {
-    const asked = new Set(
-      commits.map((commit) =>
-        commit.isBreaking ? VersionBump.major : bumpByCommitType[commit.type],
-      ),
-    );
-    return bumpsLargestFirst.find((bump) => asked.has(bump)) ?? null;
+  private findBump(
+    current: ISemanticVersion,
+    commits: readonly IConventionalCommit[],
+    rules: IVersionRules,
+  ): VersionBump {
+    const isPreMajor = current.major < 1;
+    if (commits.some((commit) => commit.isBreaking)) {
+      return isPreMajor && rules.bumpMinorPreMajor ? VersionBump.minor : VersionBump.major;
+    }
+    if (commits.some((commit) => featureCommitTypes.includes(commit.type))) {
+      return isPreMajor && rules.bumpPatchForMinorPreMajor ? VersionBump.patch : VersionBump.minor;
+    }
+    return VersionBump.patch;
   }
 
   /**
-   * Bumps a stable version, applying the two pre-major rules.
+   * Bumps the numbers and keeps the pre-release and build parts (`versioning-strategy.ts:34-90`).
    *
-   * @param current - the stable version.
-   * @param bump - the largest bump the commits ask for.
-   * @param rules - the repository's release-please settings.
+   * @param current - the current version.
+   * @param bump - the bump.
    * @returns the bumped version.
    */
-  private bumpStable(
-    current: ISemanticVersion,
-    bump: VersionBump,
-    rules: IVersionRules,
-  ): ISemanticVersion {
-    const isPreMajor = current.major === 0;
-    if (bump === VersionBump.major && !(isPreMajor && rules.bumpMinorPreMajor)) {
+  private bumpNumbers(current: ISemanticVersion, bump: VersionBump): ISemanticVersion {
+    if (bump === VersionBump.major) {
       return { ...current, major: current.major + 1, minor: 0, patch: 0 };
     }
-    if (bump === VersionBump.major) {
-      return { ...current, minor: current.minor + 1, patch: 0 };
-    }
-    if (bump === VersionBump.minor && !(isPreMajor && rules.bumpPatchForMinorPreMajor)) {
+    if (bump === VersionBump.minor) {
       return { ...current, minor: current.minor + 1, patch: 0 };
     }
     return { ...current, patch: current.patch + 1 };
   }
 
   /**
+   * Bumps by the `prerelease` strategy (`prerelease.ts:81-171`).
+   *
+   * @param current - the current version.
+   * @param bump - the bump.
+   * @param rules - the repository's release-please settings.
+   * @returns the bumped version.
+   */
+  private bumpPrerelease(
+    current: ISemanticVersion,
+    bump: VersionBump,
+    rules: IVersionRules,
+  ): ISemanticVersion {
+    if (current.preRelease === null) {
+      return { ...this.bumpNumbers(current, bump), preRelease: rules.prereleaseType };
+    }
+    const isCounterEnough =
+      bump === VersionBump.patch ||
+      (bump === VersionBump.minor && current.patch === 0) ||
+      (bump === VersionBump.major && current.patch === 0 && current.minor === 0);
+    return isCounterEnough
+      ? { ...current, preRelease: this.advanceCounter(current.preRelease) }
+      : this.bumpNumbers(current, bump);
+  }
+
+  /**
+   * Advances a pre-release part's counter (`prerelease.ts:38`, `:58-76`).
+   *
+   * @param preRelease - the pre-release part, such as `alpha.9` or `beta01`.
+   * @returns the part with its last run of digits plus one, keeping its width; `.1` appended
+   *   when there is no digit.
+   */
+  private advanceCounter(preRelease: string): string {
+    const match = counterPattern.exec(preRelease);
+    if (match === null) {
+      return `${preRelease}.1`;
+    }
+    const counter = match[1] ?? '';
+    const next = String(Number(counter) + 1).padStart(counter.length, '0');
+    return preRelease.replace(counterPattern, next);
+  }
+
+  /**
    * Reads a version string.
    *
-   * @param version - `X.Y.Z` or `X.Y.Z-word.N`.
-   * @returns its numbers and pre-release part.
-   * @throws VersionInvalidException when it is neither.
+   * @param version - `X.Y.Z`, optionally with `-preRelease` and `+build`.
+   * @returns its parts.
+   * @throws VersionInvalidException when it is not of that form, or a number has a leading zero.
    */
   private parseVersion(version: string): ISemanticVersion {
     const match = versionPattern.exec(version);
     if (match === null) {
-      throw new VersionInvalidException(version, "expected 'X.Y.Z' or 'X.Y.Z-word.N'");
+      throw new VersionInvalidException(
+        version,
+        "expected 'X.Y.Z', 'X.Y.Z-pre' or 'X.Y.Z-pre+build'",
+      );
     }
-    const [, major = '', minor = '', patch = '', word, count] = match;
+    const [, major = '', minor = '', patch = '', preRelease, build] = match;
     return {
       major: Number(major),
       minor: Number(minor),
       patch: Number(patch),
-      prereleaseWord: word ?? null,
-      prereleaseNumber: count === undefined ? null : Number(count),
+      preRelease: preRelease ?? null,
+      build: build ?? null,
     };
   }
 
   /**
-   * Writes a version as `X.Y.Z` or `X.Y.Z-word.N`.
+   * Writes a version, dropping the pre-release and build parts when `prerelease` is off under the
+   * `prerelease` versioning (`prerelease.ts:239-246`).
    *
-   * @param version - the version's parts.
+   * @param version - the bumped version.
+   * @param rules - the repository's release-please settings.
    * @returns the version string.
    */
-  private formatVersion(version: ISemanticVersion): string {
+  private formatVersion(version: ISemanticVersion, rules: IVersionRules): string {
     const core = `${version.major}.${version.minor}.${version.patch}`;
-    return version.prereleaseWord === null
-      ? core
-      : `${core}-${version.prereleaseWord}.${version.prereleaseNumber}`;
+    if (rules.versioning === VersioningStrategy.prerelease && !rules.prerelease) {
+      return core;
+    }
+    const preReleasePart = version.preRelease === null ? '' : `-${version.preRelease}`;
+    const buildPart = version.build === null ? '' : `+${version.build}`;
+    return `${core}${preReleasePart}${buildPart}`;
   }
 }

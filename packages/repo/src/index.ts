@@ -23,6 +23,7 @@ export type { IGitHost } from './ports/git-host.port.js';
 export type { IReleaseHost } from './ports/release-host.port.js';
 export type { IReviewRequestHost } from './ports/review-request-host.port.js';
 export { CustomCodeInvariantService } from './services/custom-code-invariant.service.js';
+export { GitCommitReaderService } from './services/git-commit-reader.service.js';
 export { GitRepositoryService } from './services/git-repository.service.js';
 export { GeneratedBranchService } from './services/generated-branch.service.js';
 export { GeneratedCommitService } from './services/generated-commit.service.js';

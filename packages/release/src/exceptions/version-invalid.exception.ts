@@ -1,8 +1,8 @@
 import { DomainException } from '@stainlex/diagnostics';
 
 /**
- * Raised when the manifest's current version is not one the version rules can advance: not `X.Y.Z`
- * or `X.Y.Z-word.N`, or a pre-release under the `default` versioning.
+ * Raised when the manifest's current version is not one the version rules can advance: not
+ * `X.Y.Z`, optionally with a `-pre-release` and a `+build` part, or a number with a leading zero.
  *
  * @remarks
  * Exit `2`, invalid usage: the version came from `.release-please-manifest.json` or the config the

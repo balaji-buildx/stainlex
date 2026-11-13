@@ -1,0 +1,45 @@
+{
+  "tests": {
+    "repository": "googleapis/release-please",
+    "commit": "ea20bc261acd75149f0be90890bb9c90e681eea7",
+    "cacheDirectory": "release-please-ea20bc26-source",
+    "include": [
+      "^src/versioning-strategies/(default|prerelease)[.]ts$",
+      "^src/versioning-strategy[.]ts$",
+      "^src/version[.]ts$",
+      "^src/strategies/base[.]ts$",
+      "^src/changelog-notes/default[.]ts$",
+      "^src/factories/versioning-strategy-factory[.]ts$"
+    ],
+    "files": [
+      {
+        "path": "src/changelog-notes/default.ts",
+        "sha256": "ae60acb110db7dffb17e136183be18df00e3dc7eadc03a8d7c66b0aca691bf5c"
+      },
+      {
+        "path": "src/factories/versioning-strategy-factory.ts",
+        "sha256": "357bf6371984d9ae47768bffdad9a6c66d8040cf5927a25ed7393f2c5f6b31e2"
+      },
+      {
+        "path": "src/strategies/base.ts",
+        "sha256": "95b977f65b5f56b7567cbc9f81a714dce46266020f8245d563cc3c06b2f344a9"
+      },
+      {
+        "path": "src/version.ts",
+        "sha256": "c4281232699de410548feb61897fde7d7a96f6157b02a79d28d1315f399c729c"
+      },
+      {
+        "path": "src/versioning-strategies/default.ts",
+        "sha256": "e3ea00427b23a377e241c68304eec0c542ce1e9be6f8b86a32d9f00a795f89c3"
+      },
+      {
+        "path": "src/versioning-strategies/prerelease.ts",
+        "sha256": "507c104eba8694c43b9bf8c9f88207bb6122b3dcec6ddaf059166f061fe86670"
+      },
+      {
+        "path": "src/versioning-strategy.ts",
+        "sha256": "073eef1f0a41a4350309d74e2346ceffa1bd6d6f2bc3d496f5d5541a6abed8e0"
+      }
+    ]
+  }
+}

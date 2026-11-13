@@ -27,7 +27,7 @@ const pushRejectionPattern = /\[(?:remote )?rejected\]/;
 /**
  * Reads a git repository: resolves revisions, finds the breaking-change baseline, writes a
  * revision's tree to a directory, and reads trailers and first-parent history
- * (`findNewestTrailerValue`, `listCommitsAfter`, `readCommitMessage`). It writes to the repository only through
+ * (`findNewestTrailerValue`, `listCommitsAfter`). It writes to the repository only through
  * `commitTree`, `cherryPick`, `fetch` and `pushFastForward`, and none of them can rewrite history: a
  * commit is added on top of a branch's tip and a push is fast-forward only (F37).
  *
@@ -357,20 +357,6 @@ export class GitRepositoryService {
       );
     }
     return outcome.stdout.split(/\r?\n/).filter((line) => line !== '');
-  }
-
-  /**
-   * Reads a commit's whole message: its subject, body and footers.
-   *
-   * @param repositoryPath - the repository's working directory.
-   * @param revision - the commit, branch or other revision to read.
-   * @returns the message as written, without the newline git ends it with.
-   * @throws RevisionNotFoundException when the repository has no such commit.
-   * @throws GitCommandFailedException when git cannot run.
-   */
-  async readCommitMessage(repositoryPath: string, revision: string): Promise<string> {
-    const commit = await this.resolveRevision(repositoryPath, revision);
-    return this.commands.readSucceeding(repositoryPath, ['log', '-1', '--format=%B', commit]);
   }
 
   /**
