@@ -1,0 +1,56 @@
+/**
+ * The parts of GitHub's answers the adapter reads, named as the pinned OpenAPI description
+ * (`github/rest-api-description` at `e4d3628f`) names them.
+ */
+
+/** A branch of a pull request (`pull-request`.`head` and `.base`). */
+export interface IGithubPullBranchPayload {
+  /** The branch name. */
+  readonly ref: string;
+}
+
+/** A pull request, as `pulls/list`, `pulls/create` and `pulls/update` answer. */
+export interface IGithubPullPayload {
+  /** The number shared with issues. */
+  readonly number: number;
+  /** The page a person opens. */
+  readonly html_url: string;
+  /** The title. */
+  readonly title: string;
+  /** The description, or `null` when none was given. */
+  readonly body: string | null;
+  /** The branch brought in. */
+  readonly head: IGithubPullBranchPayload;
+  /** The branch merged into. */
+  readonly base: IGithubPullBranchPayload;
+}
+
+/** An issue comment, as `issues/list-comments`, `issues/create-comment` and `issues/update-comment` answer. */
+export interface IGithubCommentPayload {
+  /** The comment's identifier. */
+  readonly id: number;
+  /** The text, or `undefined` when GitHub sends none. */
+  readonly body?: string;
+}
+
+/** A release, as `repos/get-release-by-tag` and `repos/create-release` answer. */
+export interface IGithubReleasePayload {
+  /** The release's identifier. */
+  readonly id: number;
+  /** The tag. */
+  readonly tag_name: string;
+  /** The title, or `null`. */
+  readonly name: string | null;
+  /** The notes, or `null`. */
+  readonly body?: string | null;
+  /** Whether it is a prerelease. */
+  readonly prerelease: boolean;
+  /** The page a person opens. */
+  readonly html_url: string;
+}
+
+/** The error body GitHub sends with a failed request. */
+export interface IGithubErrorPayload {
+  /** What went wrong. */
+  readonly message?: string;
+}

@@ -1,0 +1,229 @@
+import { githubCommentsPageSize } from '../constants/github-api.constant.js';
+import type { IGithubHostSettings } from '../interfaces/i-github-host-settings.js';
+import type {
+  IGithubCommentPayload,
+  IGithubPullPayload,
+  IGithubReleasePayload,
+} from '../interfaces/i-github-payloads.js';
+import type { IRelease } from '../interfaces/i-release.js';
+import type { IReleaseAsset } from '../interfaces/i-release-asset.js';
+import type { IReleaseDraft } from '../interfaces/i-release-draft.js';
+import type { IReviewComment } from '../interfaces/i-review-comment.js';
+import type { IReviewRequest } from '../interfaces/i-review-request.js';
+import type { IReviewRequestDraft } from '../interfaces/i-review-request-draft.js';
+import type { IGitHost } from '../ports/git-host.port.js';
+import { GithubApiClient } from './github-api-client.service.js';
+
+/**
+ * The `IGitHost` for GitHub (F37, F38, F40): pull requests, their one marked comment, reviewers,
+ * releases and assets, over the REST API.
+ *
+ * @remarks
+ * Every route and field follows the pinned OpenAPI description (`github/rest-api-description` at
+ * `e4d3628f`); each method names its `operationId`. The one comment is found by a hidden marker
+ * line at the top of its body and updated in place. No method moves, forces or deletes a branch.
+ */
+export class GithubGitHost implements IGitHost {
+  private readonly client: GithubApiClient;
+
+  /**
+   * @param settings - the repository, the token sources and, for tests, the API origins.
+   */
+  constructor(private readonly settings: IGithubHostSettings) {
+    this.client = new GithubApiClient(settings);
+  }
+
+  /**
+   * Finds the open pull request from one branch into another (`pulls/list`).
+   *
+   * @inheritdoc
+   */
+  async findReviewRequest(head: string, base: string): Promise<IReviewRequest | null> {
+    const query = new URLSearchParams({
+      state: 'open',
+      head: `${this.settings.owner}:${head}`,
+      base,
+      per_page: '1',
+    });
+    const pulls = await this.client.request<IGithubPullPayload[]>({
+      method: 'GET',
+      route: `/pulls?${query.toString()}`,
+    });
+    const [pull] = pulls;
+    return pull === undefined ? null : toReviewRequest(pull);
+  }
+
+  /**
+   * Opens a pull request (`pulls/create`).
+   *
+   * @inheritdoc
+   */
+  async openReviewRequest(draft: IReviewRequestDraft): Promise<IReviewRequest> {
+    const pull = await this.client.request<IGithubPullPayload>({
+      method: 'POST',
+      route: '/pulls',
+      body: { title: draft.title, body: draft.body, head: draft.head, base: draft.base },
+    });
+    return toReviewRequest(pull);
+  }
+
+  /**
+   * Replaces a pull request's title and body (`pulls/update`).
+   *
+   * @inheritdoc
+   */
+  async updateReviewRequest(id: string, draft: IReviewRequestDraft): Promise<IReviewRequest> {
+    const pull = await this.client.request<IGithubPullPayload>({
+      method: 'PATCH',
+      route: `/pulls/${id}`,
+      body: { title: draft.title, body: draft.body },
+    });
+    return toReviewRequest(pull);
+  }
+
+  /**
+   * Asks users to review a pull request (`pulls/request-reviewers`).
+   *
+   * @inheritdoc
+   */
+  async requestReviewers(id: string, reviewers: readonly string[]): Promise<void> {
+    await this.client.request<IGithubPullPayload>({
+      method: 'POST',
+      route: `/pulls/${id}/requested_reviewers`,
+      body: { reviewers },
+    });
+  }
+
+  /**
+   * Creates the marked comment, or replaces its body in place (`issues/list-comments`,
+   * `issues/create-comment`, `issues/update-comment`).
+   *
+   * @inheritdoc
+   */
+  async upsertComment(id: string, marker: string, body: string): Promise<IReviewComment> {
+    const markedBody = `${markerLine(marker)}\n${body}`;
+    const existing = await this.findMarkedComment(id, marker);
+    const comment = await this.client.request<IGithubCommentPayload>(
+      existing === null
+        ? { method: 'POST', route: `/issues/${id}/comments`, body: { body: markedBody } }
+        : {
+            method: 'PATCH',
+            route: `/issues/comments/${String(existing.id)}`,
+            body: { body: markedBody },
+          },
+    );
+    return { id: String(comment.id), marker, body };
+  }
+
+  /**
+   * Finds a release by its tag (`repos/get-release-by-tag`).
+   *
+   * @inheritdoc
+   */
+  async findRelease(tag: string): Promise<IRelease | null> {
+    const release = await this.client.requestOrNull<IGithubReleasePayload>({
+      method: 'GET',
+      route: `/releases/tags/${encodeURIComponent(tag)}`,
+    });
+    return release === null ? null : toRelease(release);
+  }
+
+  /**
+   * Creates a release (`repos/create-release`).
+   *
+   * @inheritdoc
+   */
+  async createRelease(draft: IReleaseDraft): Promise<IRelease | null> {
+    const release = await this.client.request<IGithubReleasePayload>({
+      method: 'POST',
+      route: '/releases',
+      body: {
+        tag_name: draft.tag,
+        name: draft.name,
+        body: draft.body,
+        prerelease: draft.prerelease,
+      },
+    });
+    return toRelease(release);
+  }
+
+  /**
+   * Attaches a file to a release (`repos/upload-release-asset`).
+   *
+   * @inheritdoc
+   */
+  async uploadAsset(releaseId: string, asset: IReleaseAsset): Promise<void> {
+    await this.client.uploadAsset({ releaseId, ...asset });
+  }
+
+  /**
+   * Walks a request's comments, a page at a time, to the one whose body opens with the marker line.
+   *
+   * @param id - the request's number.
+   * @param marker - the marker text.
+   * @returns the comment, or `null` when there is none.
+   */
+  private async findMarkedComment(
+    id: string,
+    marker: string,
+  ): Promise<IGithubCommentPayload | null> {
+    const line = markerLine(marker);
+    for (let page = 1; ; page += 1) {
+      const comments = await this.client.request<IGithubCommentPayload[]>({
+        method: 'GET',
+        route: `/issues/${id}/comments?per_page=${String(githubCommentsPageSize)}&page=${String(page)}`,
+      });
+      const found = comments.find((comment) => comment.body?.startsWith(line) === true);
+      if (found !== undefined) {
+        return found;
+      }
+      if (comments.length < githubCommentsPageSize) {
+        return null;
+      }
+    }
+  }
+}
+
+/**
+ * Writes the hidden line that names a comment across calls.
+ *
+ * @param marker - the marker text.
+ * @returns an HTML comment, which GitHub renders as nothing.
+ */
+function markerLine(marker: string): string {
+  return `<!-- ${marker} -->`;
+}
+
+/**
+ * Maps a pull request payload to a review request.
+ *
+ * @param pull - the payload.
+ * @returns the request.
+ */
+function toReviewRequest(pull: IGithubPullPayload): IReviewRequest {
+  return {
+    id: String(pull.number),
+    url: pull.html_url,
+    head: pull.head.ref,
+    base: pull.base.ref,
+    title: pull.title,
+    body: pull.body ?? '',
+  };
+}
+
+/**
+ * Maps a release payload to a release.
+ *
+ * @param release - the payload.
+ * @returns the release.
+ */
+function toRelease(release: IGithubReleasePayload): IRelease {
+  return {
+    id: String(release.id),
+    url: release.html_url,
+    tag: release.tag_name,
+    name: release.name ?? '',
+    body: release.body ?? '',
+    prerelease: release.prerelease,
+  };
+}

@@ -47,6 +47,17 @@ describe('LocalGitHost review requests', () => {
     expect(await host.findReviewRequest(draft.head, draft.base)).toEqual(request);
   });
 
+  it('says no reviewers were asked, and refuses an unknown request', async () => {
+    const request = await host.openReviewRequest(draft);
+
+    await host.requestReviewers(request.id, ['alice']);
+
+    expect(printed.join('\n')).toContain('alice');
+    await expect(host.requestReviewers('missing', ['alice'])).rejects.toBeInstanceOf(
+      ReviewRequestNotFoundException,
+    );
+  });
+
   it('finds nothing before a request is opened', async () => {
     expect(await host.findReviewRequest(draft.head, draft.base)).toBeNull();
   });

@@ -3,12 +3,15 @@ export { IntegrateRepoInvalidException } from './exceptions/integrate-repo-inval
 export { KeepFilePathInvalidException } from './exceptions/keep-file-path-invalid.exception.js';
 export { IntegrationBaseNotFoundException } from './exceptions/integration-base-not-found.exception.js';
 export { GitCommandFailedException } from './exceptions/git-command-failed.exception.js';
+export { ForgeRequestFailedException } from './exceptions/forge-request-failed.exception.js';
+export { ForgeTokenMissingException } from './exceptions/forge-token-missing.exception.js';
 export { PushRejectedException } from './exceptions/push-rejected.exception.js';
 export { RevisionNotFoundException } from './exceptions/revision-not-found.exception.js';
 export { ReviewRequestNotFoundException } from './exceptions/review-request-not-found.exception.js';
 export type { ICherryPickOutcome } from './interfaces/i-cherry-pick-outcome.js';
 export type { ICustomCodeInvariantOutcome } from './interfaces/i-custom-code-invariant-outcome.js';
 export type { ICustomCodeInvariantRequest } from './interfaces/i-custom-code-invariant-request.js';
+export type { IGithubHostSettings } from './interfaces/i-github-host-settings.js';
 export type { IGeneratedCommitRequest } from './interfaces/i-generated-commit-request.js';
 export type { IGitCommitMessage } from './interfaces/i-git-commit-message.js';
 export type { IGitTrailer } from './interfaces/i-git-trailer.js';
@@ -27,6 +30,7 @@ export { GitCommitReaderService } from './services/git-commit-reader.service.js'
 export { GitRepositoryService } from './services/git-repository.service.js';
 export { GeneratedBranchService } from './services/generated-branch.service.js';
 export { GeneratedCommitService } from './services/generated-commit.service.js';
+export { GithubGitHost } from './services/github.git-host.js';
 export { LocalGitHost } from './services/local.git-host.js';
 export { MergeChainService } from './services/merge-chain.service.js';
 

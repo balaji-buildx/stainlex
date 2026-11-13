@@ -59,6 +59,15 @@ export class LocalGitHost implements IGitHost {
   }
 
   /** @inheritdoc */
+  requestReviewers(id: string, reviewers: readonly string[]): Promise<void> {
+    if (!this.requests.has(id)) {
+      return Promise.reject(new ReviewRequestNotFoundException(id));
+    }
+    this.printLine(`No forge is configured, so ${reviewers.join(', ')} were not asked to review.`);
+    return Promise.resolve();
+  }
+
+  /** @inheritdoc */
   upsertComment(id: string, marker: string, body: string): Promise<IReviewComment> {
     if (!this.requests.has(id)) {
       return Promise.reject(new ReviewRequestNotFoundException(id));

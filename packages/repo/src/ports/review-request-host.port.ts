@@ -39,6 +39,14 @@ export interface IReviewRequestHost {
   updateReviewRequest(id: string, draft: IReviewRequestDraft): Promise<IReviewRequest>;
 
   /**
+   * Asks people to review an open request.
+   *
+   * @param id - the request's identifier.
+   * @param reviewers - the user names to ask, as the host knows them.
+   */
+  requestReviewers(id: string, reviewers: readonly string[]): Promise<void>;
+
+  /**
    * Creates the comment a marker names, or replaces its body in place, so a request holds one
    * comment per marker however often this is called.
    *

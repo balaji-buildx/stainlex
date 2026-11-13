@@ -1,0 +1,190 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { GithubFakeClient } from '../../../../test/support/github-fake-client.mjs';
+import type { IScriptedGithubApi } from '../../../../test/support/interfaces/i-scripted-github-api.js';
+import {
+  assertLoopbackBaseUrl,
+  startScriptedGithubApi,
+} from '../../../../test/support/scripted-github-api.mjs';
+import { ForgeRequestFailedException } from '../exceptions/forge-request-failed.exception.js';
+import { ForgeTokenMissingException } from '../exceptions/forge-token-missing.exception.js';
+import type { IGithubHostSettings } from '../interfaces/i-github-host-settings.js';
+import type { IReviewRequestDraft } from '../interfaces/i-review-request-draft.js';
+import { GithubGitHost } from './github.git-host.js';
+
+const draft: IReviewRequestDraft = {
+  head: 'generated--merge-conflict',
+  base: 'integrated--merge-conflict',
+  title: 'Resolve the merge conflict',
+  body: 'Merge it by hand.',
+};
+const marker = 'stainlex:conflict-status';
+
+const fake = new GithubFakeClient();
+let api: IScriptedGithubApi;
+let settings: IGithubHostSettings;
+let host: GithubGitHost;
+
+beforeEach(async () => {
+  api = await startScriptedGithubApi();
+  fake.api = api;
+  assertLoopbackBaseUrl(api.origin);
+  settings = {
+    owner: 'o',
+    repository: 'r',
+    tokenInput: 'input-token',
+    environmentToken: undefined,
+    apiBaseUrl: api.origin,
+    uploadBaseUrl: api.origin,
+  };
+  host = new GithubGitHost(settings);
+});
+
+afterEach(async () => {
+  await fake.stop();
+});
+
+describe('GithubGitHost pull requests', () => {
+  it('opens a pull request, finds it and updates its title and body', async () => {
+    expect(await host.findReviewRequest(draft.head, draft.base)).toBeNull();
+
+    const opened = await host.openReviewRequest(draft);
+    const found = await host.findReviewRequest(draft.head, draft.base);
+    const updated = await host.updateReviewRequest(opened.id, {
+      ...draft,
+      title: 'Resolved',
+      body: 'Done.',
+    });
+
+    expect(opened).toMatchObject({
+      id: '1',
+      head: draft.head,
+      base: draft.base,
+      title: draft.title,
+    });
+    expect(found).toEqual(opened);
+    expect(updated).toMatchObject({ id: '1', title: 'Resolved', body: 'Done.' });
+    expect(api.listPulls('o', 'r')).toHaveLength(1);
+  });
+
+  it('requests reviewers by login', async () => {
+    const opened = await host.openReviewRequest(draft);
+
+    await host.requestReviewers(opened.id, ['alice', 'bob']);
+
+    expect(api.listPulls('o', 'r')[0]?.requested_reviewers.map((user) => user.login)).toEqual([
+      'alice',
+      'bob',
+    ]);
+  });
+
+  it('raises ForgeRequestFailedException naming method, route and status on a 422', async () => {
+    await host.openReviewRequest(draft);
+
+    const failure = await host.openReviewRequest(draft).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ForgeRequestFailedException);
+    expect(failure).toMatchObject({
+      code: 'forgeRequestFailed',
+      exitCode: 1,
+      method: 'POST',
+      route: '/repos/o/r/pulls',
+      status: 422,
+    });
+  });
+});
+
+describe('GithubGitHost comments', () => {
+  it('keeps one comment however often a marker is upserted, and updates it in place', async () => {
+    const opened = await host.openReviewRequest(draft);
+
+    const first = await host.upsertComment(opened.id, marker, 'first');
+    const second = await host.upsertComment(opened.id, marker, 'second');
+
+    const comments = api.listComments('o', 'r', 1);
+    expect(comments).toHaveLength(1);
+    expect(comments[0]?.body).toBe(`<!-- ${marker} -->\nsecond`);
+    expect(second).toEqual({ id: first.id, marker, body: 'second' });
+  });
+
+  it('leaves another marker and a person comment alone', async () => {
+    const opened = await host.openReviewRequest(draft);
+    await fake.send('POST', '/repos/o/r/issues/1/comments', { body: 'a person wrote this' });
+
+    await host.upsertComment(opened.id, marker, 'one');
+    await host.upsertComment(opened.id, 'stainlex:other', 'two');
+    await host.upsertComment(opened.id, marker, 'one again');
+
+    expect(api.listComments('o', 'r', 1).map((comment) => comment.body)).toEqual([
+      'a person wrote this',
+      `<!-- ${marker} -->\none again`,
+      '<!-- stainlex:other -->\ntwo',
+    ]);
+  });
+
+  it('finds a marked comment that is past the first page', async () => {
+    const opened = await host.openReviewRequest(draft);
+    for (let index = 0; index < 101; index += 1) {
+      await fake.send('POST', '/repos/o/r/issues/1/comments', { body: `noise ${String(index)}` });
+    }
+
+    await host.upsertComment(opened.id, marker, 'first');
+    await host.upsertComment(opened.id, marker, 'second');
+
+    const marked = api
+      .listComments('o', 'r', 1)
+      .filter((comment) => comment.body.startsWith('<!--'));
+    expect(marked).toHaveLength(1);
+    expect(marked[0]?.body).toBe(`<!-- ${marker} -->\nsecond`);
+  });
+});
+
+describe('GithubGitHost releases', () => {
+  it('finds nothing for an unknown tag, creates a release and uploads an asset', async () => {
+    expect(await host.findRelease('v1.0.0')).toBeNull();
+
+    const created = await host.createRelease({
+      tag: 'v1.0.0',
+      name: 'v1.0.0',
+      body: 'Notes.',
+      prerelease: false,
+    });
+    await host.uploadAsset(created?.id ?? '', {
+      name: 'sdk.tgz',
+      contentType: 'application/gzip',
+      bytes: new Uint8Array([1, 2, 3]),
+    });
+
+    expect(await host.findRelease('v1.0.0')).toEqual(created);
+    const [release] = api.listReleases('o', 'r');
+    expect(release?.assets).toMatchObject([
+      { name: 'sdk.tgz', content_type: 'application/gzip', size: 3 },
+    ]);
+  });
+});
+
+describe('GithubGitHost token', () => {
+  it('falls back to the environment token when the input is empty', async () => {
+    const fallbackHost = new GithubGitHost({
+      ...settings,
+      tokenInput: '',
+      environmentToken: 'env-token',
+    });
+
+    await fallbackHost.findReviewRequest(draft.head, draft.base);
+
+    expect(api.listRecordedRequests()[0]?.headers.authorization).toBe('Bearer env-token');
+  });
+
+  it('raises ForgeTokenMissingException with exit 2 and sends no request when no token is set', async () => {
+    const tokenlessHost = new GithubGitHost({ ...settings, tokenInput: undefined });
+
+    const failure = await tokenlessHost
+      .findReviewRequest(draft.head, draft.base)
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ForgeTokenMissingException);
+    expect(failure).toMatchObject({ code: 'forgeTokenMissing', exitCode: 2 });
+    expect(api.listRecordedRequests()).toHaveLength(0);
+  });
+});
