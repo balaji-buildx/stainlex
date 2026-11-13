@@ -50,3 +50,16 @@ Also accepted as recorded limits on F37:
 Wiring the service into the CLI and the action belongs to the tasks that build those surfaces.
 
 Cost if wrong: config-branch users resolve conflicts by hand in phase 2.
+
+## ON-62 — a Python stream's `error` event raises `APIError`, and the conformance driver maps it
+
+Task 407 needed a ruling on which error a Python stream raises for the F14 `error` action. The custom streaming
+dispatch in anthropic-sdk-python has no confirmed provenance (task 400), and OneBusAway has no streaming. Ruling:
+- **The error.** The stream raises `APIError` with no status. Its message is the event's `error_property` value,
+  else openai-python's observed fallback text.
+- **The driver.** The Python conformance driver maps an `APIError` that has no status to `errorClass: api`, so
+  `f14-acceptance-2` reports correctly.
+- **JSON Lines.** Applying `on_event` rules to a JSON Lines stream (F14 contract 6) is carried to task 415, with a
+  dated note.
+
+Cost if wrong: one error class to change.

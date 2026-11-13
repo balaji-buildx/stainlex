@@ -356,6 +356,7 @@ the F11 contract (decision 1). Tests on `auth`, `auth-legacy`, `auth-oauth`: the
 once. Commit: `feat(target-python): authentication`.
 
 ### Task 415: F12, F16 and F18 runtime rows (M)
+- **Dated 2026-11-13 (controller, from task 407; ON-62).** Also apply `on_event` rules (`data_starts_with`, fallthrough) to a JSON Lines stream per F14 contract 6; the Python conformance driver maps a status-less `APIError` to `errorClass: api`.
 *Depends on:* 411.
 Idempotency per config (key stable across retries; header name from config); per-call `timeout`;
 `<PREFIX>_LOG` (`debug`, `info`) and `<PREFIX>_CUSTOM_HEADERS`; the platform, retry-count and read-timeout headers;
