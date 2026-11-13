@@ -917,8 +917,9 @@ class SyncAPIClient(BaseClient[httpx.Client, Stream[Any]]):
         cast_to: Type[ResponseT],
         options: FinalRequestOptions,
         *,
-        stream: Literal[False] = False,
-    ) -> ResponseT: ...
+        stream: Literal[True],
+        stream_cls: type[_StreamT],
+    ) -> _StreamT: ...
 
     @overload
     def request(
@@ -926,9 +927,8 @@ class SyncAPIClient(BaseClient[httpx.Client, Stream[Any]]):
         cast_to: Type[ResponseT],
         options: FinalRequestOptions,
         *,
-        stream: Literal[True],
-        stream_cls: type[_StreamT],
-    ) -> _StreamT: ...
+        stream: Literal[False] = False,
+    ) -> ResponseT: ...
 
     @overload
     def request(

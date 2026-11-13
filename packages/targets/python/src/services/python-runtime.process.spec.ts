@@ -158,6 +158,7 @@ describe('the Python runtime, tested offline with pytest (M5 tasks 405, 406 and 
         'test_yield_raises_when_the_error_property_is_truthy',
         'test_done_stops_yielding_and_reads_the_body_to_its_end',
         'test_error_raises_an_api_error_carrying_the_event_data',
+        'test_an_error_handler_with_an_error_property_carries_that_property',
         'test_break_stops_and_closes_without_reading_on',
         'test_continue_skips_the_event',
         'test_the_first_matching_handler_wins',

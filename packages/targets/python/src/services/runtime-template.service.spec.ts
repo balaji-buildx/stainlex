@@ -134,6 +134,20 @@ describe('RuntimeTemplateService', () => {
     );
   });
 
+  it('passes an error handler its error property', () => {
+    const handlers: IStreamingHandlerModel[] = [
+      { ...fallthroughYield, action: StreamingAction.error, errorProperty: 'detail' },
+    ];
+    const streaming = requireContent(
+      service.fillTemplates(slotted, handlers, false),
+      '_streaming.py',
+    );
+
+    expect(streaming).toContain(
+      '            for sse in iterator:\n                raise _event_error(sse, "detail", response)\n',
+    );
+  });
+
   it('writes `pass` when no handler applies', () => {
     const streaming = requireContent(service.fillTemplates(slotted, [], false), '_streaming.py');
 

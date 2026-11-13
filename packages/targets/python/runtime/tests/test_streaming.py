@@ -223,3 +223,17 @@ async def test_an_async_json_lines_body_is_read_line_by_line() -> None:
     decoder = await client.get("/results", cast_to=AsyncJSONLDecoder[Event], stream=True)
 
     assert [event.n async for event in decoder] == [1, 2]
+
+
+def test_an_error_handler_with_an_error_property_carries_that_property() -> None:
+    from _stainlex_pkg._streaming import ServerSentEvent, _event_error
+
+    response = httpx.Response(200, request=httpx.Request("GET", BASE_URL))
+    with_property = ServerSentEvent(event="error", data='{"detail": {"message": "overloaded"}, "id": 1}')
+    without_property = ServerSentEvent(event="error", data='{"message": "busy"}')
+
+    error = _event_error(with_property, "detail", response)
+    assert (error.body, error.message) == ({"message": "overloaded"}, "overloaded")
+
+    error = _event_error(without_property, "detail", response)
+    assert (error.body, error.message) == ({"message": "busy"}, "busy")
