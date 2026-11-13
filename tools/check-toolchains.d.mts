@@ -8,6 +8,12 @@ import type {
 /** The catalogue code every missing toolchain is reported under. */
 export const toolchainNotFoundCode: string;
 
+/** The pinned Go as a version number, such as `1.27.3`. */
+export const pinnedGoVersion: string;
+
+/** Words a `go` that is not the pinned version as a `Toolchain/NotFound` line. */
+export function describeWrongGo(version: string, localVersion: string): string;
+
 /** The probes of this machine: core's `ToolchainService`, uv, `go env` and the seeded module cache. */
 export function createMachineProbes(): IToolchainProbes;
 

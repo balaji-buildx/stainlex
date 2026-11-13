@@ -9,7 +9,7 @@
 //   (3.14), each under Pydantic v2 and v1. Pydantic v1 does not support 3.14, so that cell is skipped,
 //   as the reference SDK's `scripts/test` skips it (M5 design §3.0.4, item 4).
 // - Go: the `go` directive a new SDK declares (`1.22`, `defaultGoLanguageVersion`), at its patch release
-//   1.22.12 (M5 Go plan, task 465), and 1.27.3.
+//   1.22.12 (M5 Go plan, task 465), and the pinned 1.27.3 (`pinnedGoVersion`).
 //
 // Each cell runs its skeleton spec in its own Vitest process, with the cell in `STAINLEX_MATRIX_PYTHON`,
 // `STAINLEX_MATRIX_PYDANTIC` or `STAINLEX_MATRIX_GO`. Before that the cell's interpreter is looked up,
@@ -35,6 +35,7 @@ import {
   createMachineProbes,
   describeMissingPython,
   describeMissingVersion,
+  pinnedGoVersion,
   resolveToolchain,
 } from './check-toolchains.mjs';
 
@@ -87,7 +88,7 @@ export const matrixLegs = [
   pythonLeg('3.14', 2),
   pythonLeg('3.14', 1, 'Pydantic v1 does not support Python 3.14.'),
   goLeg('1.22.12'),
-  goLeg('1.27.3'),
+  goLeg(pinnedGoVersion),
 ];
 
 /**

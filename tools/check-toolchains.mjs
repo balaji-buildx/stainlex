@@ -7,19 +7,21 @@
 // spawn error deep in a spec. The executables are resolved by `@stainlex/core`'s `ToolchainService`, the
 // same lookup the check and conformance runners use (its variable, then `PATH`, never a Store alias
 // stub), so this step and the product cannot disagree. uv is then asked, offline, for the Python the
-// skeleton's wheelhouse is built for (`PYTHON_VERSION`). Nothing is installed or downloaded.
+// skeleton's wheelhouse is built for (`PYTHON_VERSION`), and the `go` found must be the pinned Go
+// (`goGoldenToolchainVersion`, 1.27.3, D103 item 10). Nothing is installed or downloaded.
 //
 // It imports `@stainlex/core`'s build, so it runs after `pnpm build`.
 //
 // Usage: node tools/check-toolchains.mjs      (or `pnpm check:toolchains`)
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { EnvService, ToolchainNotFoundException, ToolchainService } from '@stainlex/core';
+import { goGoldenToolchainVersion } from '@stainlex/surface';
 import { ToolchainKind } from '@stainlex/writer-kit';
 
 import { planGoSeed } from './seed-go-modules.mjs';
@@ -27,6 +29,17 @@ import { PYTHON_VERSION } from './seed-python-wheelhouse.mjs';
 
 /** The catalogue code every missing toolchain is reported under (F4, owner F20). */
 export const toolchainNotFoundCode = 'Toolchain/NotFound';
+
+/** The pinned Go as a version number (`1.27.3`), the form a `Toolchain/NotFound` line names. */
+export const pinnedGoVersion = goGoldenToolchainVersion.replace(/^go/u, '');
+
+/**
+ * The name of the Go toolchain module's zip for this machine, as Go's module proxy files it
+ * (`v0.0.1-go<version>.<GOOS>-<GOARCH>.zip`): Node's `win32` is Go's `windows`, and `x64` is `amd64`.
+ */
+const goToolchainPlatform = `${process.platform === 'win32' ? 'windows' : process.platform}-${
+  process.arch === 'x64' ? 'amd64' : process.arch
+}`;
 
 /** The toolchains `pnpm check` needs, in the order a miss is reported. */
 const requiredToolchains = [ToolchainKind.uv, ToolchainKind.python, ToolchainKind.go];
@@ -58,15 +71,12 @@ export function createMachineProbes() {
       }).stdout.trim(),
     hasSeededGoToolchain: (version) => {
       const { moduleCacheDirectory } = planGoSeed(repositoryRoot);
-      const versionsDirectory = join(
-        moduleCacheDirectory,
-        'cache/download/golang.org/toolchain/@v',
-      );
-      return (
-        existsSync(versionsDirectory) &&
-        readdirSync(versionsDirectory).some(
-          (name) => name.startsWith(`v0.0.1-go${version}.`) && name.endsWith('.zip'),
-        )
+      return existsSync(
+        join(
+          moduleCacheDirectory,
+          'cache/download/golang.org/toolchain/@v',
+          `v0.0.1-go${version}.${goToolchainPlatform}.zip`,
+        ),
       );
     },
   };
@@ -116,19 +126,37 @@ export function resolveToolchain(probes, kind) {
 }
 
 /**
+ * Words a `go` that is not the pinned version.
+ *
+ * @param {string} version - the Go version wanted, such as `1.27.3`.
+ * @param {string} localVersion - what the `go` on `PATH` reports, such as `go1.26.0`.
+ * @returns {string} the `Toolchain/NotFound` line.
+ */
+export function describeWrongGo(version, localVersion) {
+  return describeMissingVersion(
+    `Go ${version}`,
+    `The go found is ${localVersion}. Install Go ${version} from https://go.dev/dl and put it on PATH, or set STAINLEX_TOOLCHAIN_GO to it.`,
+  );
+}
+
+/**
  * Lists what `pnpm check` needs and this machine lacks.
  *
  * @param {import('./interfaces/toolchain-check.interface.ts').IToolchainProbes} probes - the machine.
  * @returns {string[]} one `Toolchain/NotFound` line per missing toolchain, in the order of
- *   `requiredToolchains`, then the skeleton's Python version when uv cannot find it; empty when
- *   nothing is missing.
+ *   `requiredToolchains`, then the skeleton's Python version when uv cannot find it, then a `go`
+ *   that is not the pinned version; empty when nothing is missing.
  */
 export function findMissingToolchains(probes) {
   const resolved = requiredToolchains.map((kind) => resolveToolchain(probes, kind));
   const problems = resolved.flatMap(({ problem }) => (problem === null ? [] : [problem]));
-  const [uv] = resolved;
+  const [uv, , go] = resolved;
   if (uv.executable !== null && probes.findPython(uv.executable, PYTHON_VERSION) === null) {
     problems.push(describeMissingPython(PYTHON_VERSION));
+  }
+  const goVersion = go.executable === null ? null : probes.readGoVersion(go.executable);
+  if (goVersion !== null && goVersion !== goGoldenToolchainVersion) {
+    problems.push(describeWrongGo(pinnedGoVersion, goVersion));
   }
   return problems;
 }
@@ -141,6 +169,6 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
   if (problems.length > 0) {
     process.exitCode = 1;
   } else {
-    console.log(`uv, Python ${PYTHON_VERSION} and Go are installed.`);
+    console.log(`uv, Python ${PYTHON_VERSION} and Go ${pinnedGoVersion} are installed.`);
   }
 }

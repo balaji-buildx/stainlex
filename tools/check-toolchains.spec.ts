@@ -1,15 +1,20 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { EnvService, ToolchainService } from '@stainlex/core';
 import { ToolchainKind } from '@stainlex/writer-kit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   createMachineProbes,
   describeMissingPython,
+  describeWrongGo,
   findMissingToolchains,
+  pinnedGoVersion,
 } from './check-toolchains.mjs';
+import { goColdBuildTimeoutMs } from '../test/support/go-build-limit.mjs';
 import type { IToolchainProbes } from './interfaces/toolchain-check.interface.ts';
 import { PYTHON_VERSION } from './seed-python-wheelhouse.mjs';
 
@@ -27,6 +32,35 @@ function installedProbes(overrides: Partial<IToolchainProbes> = {}): IToolchainP
     hasSeededGoToolchain: () => false,
     ...overrides,
   };
+}
+
+/**
+ * Builds a stand-in `go` that answers `go env GOVERSION` with a chosen version and does nothing else.
+ *
+ * @param directory - where it is built.
+ * @param version - what it reports, such as `go1.26.0`.
+ * @returns its executable.
+ */
+function buildStubGo(directory: string, version: string): string {
+  writeFileSync(
+    join(directory, 'main.go'),
+    `package main\n\nimport "os"\n\nfunc main() { _, _ = os.Stdout.WriteString("${version}\\n") }\n`,
+  );
+  const executable = join(directory, process.platform === 'win32' ? 'go.exe' : 'go');
+  execFileSync(
+    new ToolchainService(new EnvService()).resolve(ToolchainKind.go),
+    ['build', '-o', executable, 'main.go'],
+    {
+      cwd: directory,
+      env: new EnvService().resolveChildEnvironment({
+        GOTOOLCHAIN: 'local',
+        GOPROXY: 'off',
+        GOFLAGS: '',
+      }),
+      stdio: 'pipe',
+    },
+  );
+  return executable;
 }
 
 describe('the toolchain step of pnpm check (D103 item 10)', () => {
@@ -67,6 +101,33 @@ describe('the toolchain step of pnpm check (D103 item 10)', () => {
     expect(describeMissingPython('3.9')).toBe(
       'Toolchain/NotFound: Python 3.9 was not found. Install it with `uv python install 3.9`.',
     );
+  });
+
+  it(
+    'names a go that is not the pinned Go, reading its version from a stub go',
+    () => {
+      const stubDirectory = mkdtempSync(join(tmpdir(), 'stainlex-stub-go-'));
+      try {
+        const stubGo = buildStubGo(stubDirectory, 'go1.26.0');
+        vi.stubEnv('STAINLEX_TOOLCHAIN_GO', stubGo);
+
+        const problems = findMissingToolchains(createMachineProbes());
+
+        expect(problems).toContain(
+          'Toolchain/NotFound: Go 1.27.3 was not found. The go found is go1.26.0. Install Go 1.27.3 from https://go.dev/dl and put it on PATH, or set STAINLEX_TOOLCHAIN_GO to it.',
+        );
+      } finally {
+        rmSync(stubDirectory, { recursive: true, force: true });
+      }
+    },
+    goColdBuildTimeoutMs,
+  );
+
+  it('names the pinned Go when the go on PATH reports another version', () => {
+    expect(findMissingToolchains(installedProbes({ readGoVersion: () => 'go1.22.12' }))).toEqual([
+      describeWrongGo(pinnedGoVersion, 'go1.22.12'),
+    ]);
+    expect(pinnedGoVersion).toBe('1.27.3');
   });
 
   it('reports nothing when every toolchain is there', () => {
