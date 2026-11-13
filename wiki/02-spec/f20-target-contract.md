@@ -372,15 +372,23 @@ and 2.
 
   Keys are edited in place. A config the overlay does not change keeps its bytes, so the TypeScript SDKs (down to
   `.stats.yml`) are unchanged. The copy's workspace file names only the target, written to
-  `.fixtures/<target>-<buildVariant>/<fixture>/<sdk>/`. Here `<sdk>` is the last segment of the fixture's own output
-  path for that target, else `sdk`. The fixtures under `fixtures/` are never written, so the determinism manifest
-  is unchanged. An `--isolated` run stages the same way inside its own `run-<suffix>/`.
+  `.fixtures/<target>-<buildVariant>/<fixture>/<sdk>/`, where `<sdk>` is the driver's `sdkDirectoryName` (`sdk`, or
+  Go's `sdk-go`). The fixtures under `fixtures/` are never written, so the determinism manifest is unchanged. An
+  `--isolated` run stages the same way inside its own `run-<suffix>/`.
+  - The `output_path`s in the committed `fixtures/*/.stainless/workspace.json` are not read by the conformance run.
+    Only a plain `stainlex build` in a fixture, and `tools/hash-build-output.mjs`, follow them. Leave them as they
+    are.
 - **Result ids.** When a driver has more than one build or run variant, each result id gains
   `@<buildVariant>/<runVariant>`. A single-variant driver's ids are unchanged.
 - **Exceptions by build variant.** A `targetExceptions` entry holds for the build variant its fixture is built under.
   The loader refuses a `buildVariant` that the target's driver does not build (`scenarioInvalid`).
 
-**Note, 2026-11-13 (M5 task 402).** This corrects the second unselectable-entry refusal in the task 401 note
-above. A target exception is refused only when an earlier exception for the same target always wins over it: the
-earlier one names no build variant, or names the same one. A variant-less exception after a variant-specific one
-still holds for every other variant, so it loads.
+**Note, 2026-11-13 (M5 task 402).** This corrects two of the unselectable-entry refusals in the task 401 note above.
+Both now read the build variants each target's driver builds.
+- **Target exceptions.** An exception is refused when, under every build variant it holds for, an earlier exception
+  for the same target already answers. A variant-less exception holds for every variant the driver builds.
+  - So `[go v1, go variant-less]` loads, because the variant-less entry holds for `v2`.
+  - `[typescript default, typescript variant-less]` is refused, and so is `[go v1, go v2, go variant-less]` once Go
+    builds `v1` and `v2`.
+- **Divergences.** A divergence is refused only when a `notApplicable` exception answers for its target under every
+  build variant. A `notApplicable` exception for `v1` alone leaves the divergence applying under `v2`.
