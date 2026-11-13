@@ -1,10 +1,57 @@
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
+import type { ISdkModel } from '@stainlex/sdk-model';
+import { type Diagnostic, PositionEncoding, Workspace } from '@astral-sh/ruff-wasm-nodejs';
 import { FormatterFailedException } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
+import { buildFixtureModel } from '../../test/fixture-model.js';
+import { ruffSettings } from '../constants/ruff-settings.constant.js';
+import { createTestPythonModule, skeletonFixtureDirectory } from './python-fixture.spec-support.js';
 import { RuffFormatter } from './ruff.formatter.js';
+
+/** The conformance fixture whose pagination schemes the third SDK adds to the skeleton. */
+const paginationFixtureDirectory = fileURLToPath(
+  new URL('../../../../conformance/fixtures/pagination/', import.meta.url),
+);
+
+/** The fixture directory of the `resources` SDK. */
+const resourcesFixtureDirectory = fileURLToPath(
+  new URL('../../../../../test/fixtures/target-python/resources/', import.meta.url),
+);
+
+/** The pagination schemes an observed page covers, so the writer can write them. */
+const writtenSchemeNames = ['cursor_page', 'cursor_id_page', 'search_page'];
+
+/**
+ * Builds the models of the fixture SDKs: the skeleton, the resources fixture and the skeleton with
+ * every pagination scheme.
+ */
+async function buildFixtureModels(): Promise<ISdkModel[]> {
+  const skeleton = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
+  const schemes = await buildFixtureModel(paginationFixtureDirectory, ['python']);
+  return [
+    skeleton,
+    await buildFixtureModel(resourcesFixtureDirectory, ['python']),
+    {
+      ...skeleton,
+      paginationSchemes: schemes.paginationSchemes.filter(({ name }) =>
+        writtenSchemeNames.includes(name),
+      ),
+    },
+  ];
+}
+
+/** The generator version the specs stamp. */
+const generatorVersion = '0.0.0-spec';
+
+/**
+ * SHA-256 of the `client-core` SDK's `_client.py` on Windows. Task 520 compares the ubuntu run's
+ * hash with this one; a difference there is a cross-OS difference, never a reason to re-pin.
+ */
+const clientCoreClientSha256 = 'dfe759ab4bdf373e8d12a224b665c24aed638be0f36ed90d9c6ed573d10d45a1';
 
 /** The pinned WASM build. A bump is deliberate and re-pins `windowsResultSha256` below. */
 const pinnedRuffVersion = '0.17.3';
@@ -92,5 +139,55 @@ describe('RuffFormatter', () => {
 
     expect(manifest.version).toBe(pinnedRuffVersion);
     expect(createHash('sha256').update(content).digest('hex')).toBe(windowsResultSha256);
+  });
+
+  it('leaves an unsorted import block sorted after the formatter has run (I001 applied)', async () => {
+    const { content } = await formatter.format({
+      path: 'a.py',
+      content: ['from typing import Dict', 'import json', 'import os', '', 'x = 1', ''].join('\n'),
+    });
+
+    expect(content).toBe(
+      ['import os', 'import json', 'from typing import Dict', '', 'x = 1', ''].join('\n'),
+    );
+  });
+
+  it('is a no-op on its own output over the whole skeleton SDK', async () => {
+    const model = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
+    const files = await createTestPythonModule().pythonWriter.write(model, { generatorVersion });
+    const pythonFiles = files.filter(({ path }) => path.endsWith('.py'));
+
+    const again = await Promise.all(pythonFiles.map((file) => formatter.format(file)));
+
+    expect(again).toEqual(pythonFiles);
+  });
+
+  it('reports no unused import (F401) in any fixture SDK', async () => {
+    const unusedImportWorkspace = new Workspace(
+      { ...ruffSettings, lint: { select: ['F401'] } },
+      PositionEncoding.Utf16,
+    );
+    const findings: string[] = [];
+    for (const model of await buildFixtureModels()) {
+      const files = await createTestPythonModule().pythonWriter.write(model, { generatorVersion });
+      for (const { path, content } of files.filter((file) => file.path.endsWith('.py'))) {
+        const diagnostics = unusedImportWorkspace.check(content) as Diagnostic[];
+        findings.push(...diagnostics.map(({ code, message }) => `${path}: ${code} ${message}`));
+      }
+    }
+
+    expect(findings).toEqual([]);
+  });
+
+  it('gives the recorded bytes for the client-core SDK _client.py (the cross-OS check, task 520)', async () => {
+    const model = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
+    const files = await createTestPythonModule().pythonWriter.write(model, { generatorVersion });
+    const clientFile = files.find(({ path }) => path.endsWith('/_client.py'));
+
+    expect(
+      createHash('sha256')
+        .update(clientFile?.content ?? '')
+        .digest('hex'),
+    ).toBe(clientCoreClientSha256);
   });
 });

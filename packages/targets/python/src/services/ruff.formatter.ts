@@ -16,8 +16,9 @@ const lineBreakPattern = /\r\n?/g;
  * @remarks
  * - The input is normalised to LF first, and ruff writes LF (`ruffSettings`), so the bytes are the
  *   same on every platform (P3).
- * - The WASM build reports a fix without applying it (task 312), so the formatter applies the edits
- *   of the import-sort rule itself, then formats. This is what a Stainless SDK's `scripts/format`
+ * - The pipeline is format, check, apply the import-sort edits, format again (task 418, ON-2): the
+ *   WASM build reports a fix without applying it (task 312), so the formatter applies the edits of
+ *   the import-sort rule itself, and only that rule. This is what a Stainless SDK's `scripts/format`
  *   does with `ruff check --fix` and `ruff format`
  *   (`wiki/03-stainless-reference/python-output-observed-v1-2.md`, topic 13).
  * - The workspace is built once and reused: it holds only the settings.
@@ -37,7 +38,8 @@ export class RuffFormatter implements IFormatter {
   format(file: IOutputFile): Promise<IOutputFile> {
     const source = file.content.replace(lineBreakPattern, '\n');
     try {
-      const content = this.workspace.format(this.sortImports(file.path, source));
+      const formatted = this.workspace.format(source);
+      const content = this.workspace.format(this.sortImports(file.path, formatted));
       return Promise.resolve({ path: file.path, content });
     } catch (error) {
       if (error instanceof FormatterFailedException) {
