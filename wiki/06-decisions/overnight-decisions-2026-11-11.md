@@ -291,3 +291,25 @@ provenance. The rule is now the same for every target:
 The Go plan's constraint is corrected with a dated note.
 
 Cost if wrong: one divergence-selection rule to flip, and a comment convention.
+
+## ON-54 — rerere runs in a throwaway repository, learns only this run's history, and replays only what git says it replayed
+
+Task 565's review found two P5 defects in rerere retraining:
+- a conflict that rerere never tracked, such as a binary file, was staged as "replayed", which kept the custom side
+  and lost the generated change;
+- any matching entry in the user's `.git/rr-cache` replayed, including one from a discarded experiment.
+
+Also, creating `.git/rr-cache` turns rerere on for the user's own merges. Rulings:
+- **Isolation.** Training and the picks it serves run in a throwaway repository that shares objects with the clone
+  (`git clone --shared --no-checkout`), created per run and deleted afterwards. stainlex never creates, reads or writes
+  the user's `.git/rr-cache`. Only resolutions learned in this run can replay.
+- **What counts as replayed.** A path counts as replayed only when git's own output for that pick says it resolved the
+  path from a previous resolution. Every other conflicting path goes to review, exactly as before 565.
+- **Where resolutions are learned from.** They are learned only from the integrated branch being built: the
+  first-parent merges on that branch, plus the merges inside each closed conflict review that reached it. That covers
+  a resolution made in the forge's web editor. A config branch's resolutions apply to that branch only. Task 569 owns
+  the replay from a config branch to its parent, and adds no trust beyond that.
+- **F37.** The F37 claims "nothing is kept between runs" and "replays only a human's resolution of the same text" are
+  made true by the isolation above, and get a dated note saying so.
+
+Cost if wrong: fewer automatic replays, never lost custom code.
