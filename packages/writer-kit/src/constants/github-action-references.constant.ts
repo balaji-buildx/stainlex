@@ -43,7 +43,7 @@ export const pinnedSetupNodeActionReference =
 /**
  * `astral-sh/setup-uv`, pinned by the commit tag `v5` resolved to on 2026-11-11 (release workflow
  * observed, §6): the tag of the bot-only `an-py publish-pypi.yml:17-19@40155da`, which passes
- * `version: '0.9.13'` (`publishUvVersion` in `release`).
+ * `version: '0.9.13'` (`pypiPublishUvVersion` in `release`).
  */
 export const pinnedSetupUvActionReference =
   'astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5';

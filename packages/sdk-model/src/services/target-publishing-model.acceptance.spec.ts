@@ -19,15 +19,20 @@ const specYaml = [
  * Builds the SDK model of a config whose TypeScript target has the given `publish` lines.
  *
  * @param publishLines - the lines under `targets.typescript.publish`, each indented six spaces.
+ * @param extraTargetLine - one more line under `targets.typescript`, indented four spaces.
  * @returns the model and every finding.
  */
-function buildWithPublish(publishLines: readonly string[]): Promise<IInlineBuild> {
+function buildWithPublish(
+  publishLines: readonly string[],
+  extraTargetLine?: string,
+): Promise<IInlineBuild> {
   const configYaml = [
     'organization: { name: acme }',
     'environments: { production: https://api.acme.example }',
     'targets:',
     '  typescript:',
     '    package_name: acme',
+    ...(extraTargetLine === undefined ? [] : [extraTargetLine]),
     ...(publishLines.length === 0 ? [] : ['    publish:', ...publishLines]),
     'resources:',
     '  cards:',
@@ -116,6 +121,13 @@ describe('the npm publishing of the TypeScript package (F39, task 579)', () => {
       expect(listOidcWarnings(build)).toEqual([]);
     },
   );
+
+  it('lists no registry and raises no warning for a skipped TypeScript target', async () => {
+    const build = await buildWithPublish(['      npm: true'], '    skip: true');
+
+    expect(build.model.targetPackages[0]?.registries).toEqual([]);
+    expect(listOidcWarnings(build)).toEqual([]);
+  });
 
   it('locates the warning at targets.node.publish.npm when the config writes the deprecated target', async () => {
     const configYaml = [

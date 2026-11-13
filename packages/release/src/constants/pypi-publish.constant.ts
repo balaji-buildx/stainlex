@@ -12,7 +12,7 @@ export const pypiTokenVariable = 'PYPI_TOKEN';
  * `an-py publish-pypi.yml:17-19@40155da` (release workflow observed, §5.2). Whether Stainless pins it
  * is UNCONFIRMED.
  */
-export const publishUvVersion = '0.9.13';
+export const pypiPublishUvVersion = '0.9.13';
 
 /**
  * The index the script asks about files already uploaded, so a re-run skips them. UNCONFIRMED:
@@ -48,7 +48,7 @@ set +x
 if [[ -n "\${${pypiTokenVariable}:-}" ]]; then
   export UV_PUBLISH_TOKEN="\${${pypiTokenVariable}}"
 elif [[ -z "\${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
-  echo "ERROR: set ${pypiTokenVariable}, or run in a GitHub Actions job with the id-token: write permission"
+  echo "ERROR: ${pypiTokenVariable} is unset or empty. With api-token publishing, set the ${pypiTokenVariable} secret; with oidc, run in a GitHub Actions job with the id-token: write permission"
   exit 1
 fi
 set -x

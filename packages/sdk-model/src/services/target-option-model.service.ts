@@ -26,6 +26,9 @@ const packagedTargets = ['typescript', 'python', 'go'] as const satisfies Readon
   keyof ITargetsConfig
 >;
 
+/** One of the targets `targetPackages` lists. */
+type PackagedTarget = (typeof packagedTargets)[number];
+
 /** The config key of the npm publish setting, where its finding is located. */
 const npmPublishKey = 'targets.typescript.publish.npm';
 
@@ -92,8 +95,18 @@ export class TargetOptionModelService {
     });
   }
 
-  /** Reads the registries a target's package is published to: npm for TypeScript, PyPI for Python. */
-  private readRegistries(target: string, config: IStainlessConfig): IRegistryPublishingModel[] {
+  /**
+   * Reads the registries a target's package is published to: npm for TypeScript, PyPI for Python.
+   * A skipped target is not generated, so it is published nowhere and raises no publishing finding.
+   */
+  private readRegistries(
+    target: PackagedTarget,
+    config: IStainlessConfig,
+  ): IRegistryPublishingModel[] {
+    const targetConfig = config.targets?.[target];
+    if (targetConfig === undefined || this.isSkipped(targetConfig)) {
+      return [];
+    }
     if (target === 'typescript') {
       return this.readNpmPublishing(config);
     }

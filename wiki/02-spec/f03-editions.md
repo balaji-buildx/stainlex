@@ -151,3 +151,5 @@ that lands with [F21](f21-typescript.md) (config plan ruling F2), so F3 stays `i
 **Applies:** [P3, P9, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 4 pass: `f3-acceptance-1` and `-3` (`edition.service.spec.ts`), `-2` (`normalizer.acceptance.spec.ts`), `-4` (`core.module.spec.ts`) and the output half `f3-acceptance-1-output` (task 234). Nothing the page owns is open.
+
+**2026-11-13 (M6b task 580): the `pythonUv` switch.** The registry table's `python.2025-11-20` row (Rye to uv) is now the edition switch `pythonUv`, owned by [F22](f22-python.md): `EditionService.isSwitchOn(pythonUv, ...)` is true on `python.2025-11-20` or later unless `targets.python.options.use_uv: false` opts out. The SDK model resolves `IPythonTargetModel.useUv` from the config value, else from the switch, and [F39](f39-publishing.md) reads that: PyPI trusted publishing (`auth_method: oidc`) on an SDK that does not use uv raises `Publish/OidcRequiresUv`. The switch is honoured, so it raises no `Config/NotYetHonoured`.

@@ -146,4 +146,21 @@ describe('the PyPI publishing of the Python package (F39, task 580)', () => {
       expect(listPublishingFindings(build)).toEqual([]);
     },
   );
+
+  it.each([
+    ['oidc, no uv', '{ auth_method: oidc }'],
+    ['api-token', 'true'],
+  ])(
+    'a skipped Python target (%s) lists no registry and raises no publishing finding',
+    async (_name, pypiSetting) => {
+      const build = await buildWithPython([
+        '    skip: true',
+        `    publish: { pypi: ${pypiSetting} }`,
+      ]);
+
+      expect(readRegistries(build)).toEqual([]);
+      expect(build.model.pythonTarget).toBeNull();
+      expect(listPublishingFindings(build)).toEqual([]);
+    },
+  );
 });

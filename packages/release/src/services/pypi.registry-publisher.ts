@@ -15,7 +15,7 @@ import {
   pypiPublishScriptPath,
   pypiPublishWorkflowPath,
   pypiTokenVariable,
-  publishUvVersion,
+  pypiPublishUvVersion,
 } from '../constants/pypi-publish.constant.js';
 import type { IDoctorCheck } from '../interfaces/i-doctor-check.js';
 import type { IRegistryPublisher } from '../ports/registry-publisher.port.js';
@@ -121,7 +121,7 @@ ${environment}${permissions}
       - name: Install uv
         uses: ${pinnedSetupUvActionReference}
         with:
-          version: '${publishUvVersion}'
+          version: '${pypiPublishUvVersion}'
 
       - name: Publish to PyPI
         run: |

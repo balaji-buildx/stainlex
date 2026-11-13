@@ -71,7 +71,7 @@ export const editionSwitchDefinitions: Readonly<Record<EditionSwitch, IEditionSw
   },
   [EditionSwitch.pythonUv]: {
     behaviour: 'uv as the default package manager',
-    features: 'F39',
+    features: 'F22',
     severity: DiagnosticSeverity.error,
     isHonoured: true,
     caveat: null,
@@ -93,8 +93,9 @@ export const editionSwitchDefinitions: Readonly<Record<EditionSwitch, IEditionSw
  *   and Python (S16) pages.
  * - `typescript.2025-10-10` lists `yarn` and `npm` as opt-out values: the switch is "pnpm is the
  *   default package manager", and naming any other manager means the default is not in use.
- * - `python.2025-11-20` switches on the Rye to uv change (`pythonUv`). Only F39 reads it: PyPI trusted
- *   publishing needs uv (`Publish/OidcRequiresUv`, M6 task 580).
+ * - `python.2025-11-20` switches on the Rye to uv change (`pythonUv`), owned by F22. The SDK model
+ *   resolves `useUv` from it, and F39 reads that: PyPI trusted publishing needs uv
+ *   (`Publish/OidcRequiresUv`, M6 task 580).
  * - `isVerified` is false only for the three later Go editions: the editions reference lists them
  *   but no source says all they change (D38), so using one raises `Config/UnverifiedEdition`. An
  *   initial edition changes nothing, so it is verified. `go.2026-2-3` and `go.2026-03-10` list no
