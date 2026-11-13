@@ -244,6 +244,7 @@ step). In M6a, 547 ← 531.
 - **Dated 2026-11-12 (controller, after the Task 559 review).** This task also wires `MergeChainService` (558) and `CustomCodeInvariantService` (559) into `build --integrate`, so a build integrates the queue and holds on a dropped custom hunk; Task 570 (F37 acceptance 1) depends on it.
 
 ### Task 565: rerere retraining (M)
+- **Dated 2026-11-13 (controller).** Narrowed by [ON-59](../../06-decisions/overnight-decisions-2026-11-13.md): automatic rerere replay, `Repo/ResolutionReplayed` and F37 acceptance 4 move to phase 3. Task 565 ships only the hardening (rerere and auto-gc off on every git command, the user's `.git/rr-cache` untouched) and the byte-level invariant.
 - **Files.** `packages/repo/src/services/rerere-training.service.ts`.
 - **Behaviour.** Before integrating, replay the conflict-resolution merges on the first-parent chains of `next` and
   every `integrated/<B>` since their fork points, as `contrib/rerere-train.sh` does, capped at 50 merges; a replayed
