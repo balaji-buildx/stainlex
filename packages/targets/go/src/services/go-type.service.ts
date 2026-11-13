@@ -26,8 +26,9 @@ const goPrimitiveTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
  *
  * @remarks
  * Covered: the four primitives without a `format`, declared models, and lists of those. A `format`
- * (`time.Time` for `date-time`, H:image.go:84@8dd4897), enums, unions, constants, inline objects and
- * maps are M5 work.
+ * (`time.Time` for `date-time`, H:image.go:84@8dd4897), enums, unions, constants, inline objects,
+ * maps and arrays of nullable items (whether they are pointers is `nullable_map_items`, which the
+ * Go edition `go.2026-04-15` turns on) are M5 work.
  */
 export class GoTypeService {
   /**
@@ -41,7 +42,7 @@ export class GoTypeService {
       return type.name;
     }
     if (type.kind === TypeReferenceKind.array) {
-      const itemType = this.toResponseType(type.items);
+      const itemType = type.items.isNullable ? null : this.toResponseType(type.items);
       return itemType === null ? null : `[]${itemType}`;
     }
     return this.toPrimitiveType(type);

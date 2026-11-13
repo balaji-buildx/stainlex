@@ -17,8 +17,9 @@ import { GoLanguageProfile } from './services/go.language-profile.js';
 import { GoWriter } from './services/go.writer.js';
 
 /**
- * Wires the target-go package (F23, the walking skeleton of M4 task 326, writing the v2 surface): constructs its
- * services and hands the writer and the conformance driver to the composition root.
+ * Wires the target-go package (F23, the walking skeleton of M4 task 326, writing the v2 surface):
+ * constructs its services and hands the writer and the conformance driver to the composition
+ * root.
  *
  * @param modelNamingService - the SDK model's namer, which the Go namer wraps, so Go names and every
  *   other target's agree on casing and singular forms.

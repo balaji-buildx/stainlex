@@ -305,6 +305,23 @@ describe('GoWriter on client-core (M4 task 326)', () => {
     expect(() => goWriter.inspect(conflictingModel)).toThrow(/code_style.*enable_v2/);
   });
 
+  it('refuses an array of nullable items, so goNullableMapItems changes no written output (M5b task 444)', async () => {
+    const nullableConfig = alignmentConfig.replace(
+      'go: { package_name: widgetco,',
+      'go: { package_name: widgetco, edition: go.2026-04-15,',
+    );
+    const nullableSpec = alignmentSpec.replace(
+      'tags: { type: array, items: { type: string } }',
+      'tags: { type: array, items: { type: string, nullable: true } }',
+    );
+    const nullableModel = await buildInlineModel(root, nullableSpec, nullableConfig);
+
+    expect(nullableModel.goTarget?.nullableMapItems).toBe(true);
+    expect(goWriter.inspect(nullableModel).shapes.map(({ description }) => description)).toEqual([
+      'model Widget: property tags',
+    ]);
+  });
+
   it('derives the module path from the production repository and writes go 1.22 by default', async () => {
     const derivedConfig = alignmentConfig.replace(
       'go: { package_name: widgetco, options: { go_module_path_override: example.invalid/widgetco-go, enable_v2: true } }',

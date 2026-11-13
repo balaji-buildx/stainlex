@@ -10,6 +10,7 @@ import { goTarget } from '../constants/go-target.constant.js';
 import { goShapeOwner } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
+import type { IGoUnwrittenSelection } from '../interfaces/i-go-unwritten-selection.js';
 
 /**
  * Selects the Go surface an SDK is written as, the one rule the writer, the shape finder, the
@@ -68,23 +69,29 @@ export class SurfaceSelectionService {
    * @param goTargetModel - the Go target.
    * @param surface - the surface `selectSurface` selected for it.
    * @returns a shape for each of: the v1 surface (the writer writes only v2 until its v1 tasks
-   *   land), a string `enable_v2` (the reference's prose mentions `migration`, its type says boolean:
-   *   UNCONFIRMED) and `code_style: v2_migration`, which names no surface.
+   *   land), a string `enable_v2` (the reference's prose mentions `migration`, its type says
+   *   boolean: UNCONFIRMED) and `code_style: v2_migration`, which names no surface.
    */
   listUnwrittenSelectionShapes(
     goTargetModel: IGoTargetModel,
     surface: GoSurface,
   ): IUnwritableShape[] {
-    const unwritten: Array<[string, string]> = [];
+    const unwritten: IGoUnwrittenSelection[] = [];
     if (typeof goTargetModel.enableV2 === 'string') {
-      unwritten.push([`enable_v2 as the string '${goTargetModel.enableV2}'`, 'enable_v2']);
+      unwritten.push({
+        description: `enable_v2 as the string '${goTargetModel.enableV2}'`,
+        option: 'enable_v2',
+      });
     } else if (surface === GoSurface.v1) {
-      unwritten.push(['the Go v1 surface (set enable_v2: true for v2)', 'enable_v2']);
+      unwritten.push({
+        description: 'the Go v1 surface (set enable_v2: true for v2)',
+        option: 'enable_v2',
+      });
     }
     if (goTargetModel.codeStyle === 'v2_migration') {
-      unwritten.push(['code_style v2_migration', 'code_style']);
+      unwritten.push({ description: 'code_style v2_migration', option: 'code_style' });
     }
-    return unwritten.map(([description, option]) => ({
+    return unwritten.map(({ description, option }) => ({
       kind: UnwritableShapeKind.outsideSkeleton,
       specPointer: null,
       configKeyPath: `targets.go.options.${option}`,
