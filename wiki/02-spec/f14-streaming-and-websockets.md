@@ -172,3 +172,8 @@ rule) decides what each SSE event means.
 - `webSocketPathParameter`: **re-owned on provenance.** The only generated example (R5 §3) is OA-TS `src/resources/live/**`, whose banner reads Castiron, not Stainless; the docs say only that the path supports path parameters. Owner: phase 3.
 - WebSocket upgrade 401 replay under OAuth2: NO SOURCE (R5 §4); F11 already calls its HTTP 401 replay a stainlex decision. No upgrade replay is shipped. Owner: phase 3.
 - The four `streamingMethodShape` refusals: NO SOURCE (R5 §5). Dual-mode by a boolean `stream` (AN `messages.ts:58-70,102`) and the stand-alone JSONL method (AN `batches.ts:148-168`) are evidenced and already covered. The refusals stay. Owner: phase 3.
+
+**2026-11-14 (M5 task 407, fix round 1): an empty `event_type` list is refused.** The config schema now requires
+an `event_type` list to name at least one type (`Config/SchemaViolation`). An empty list would match nothing, and
+both the TypeScript and the Python renderers would write a condition with no terms. The Stainless docs state no
+rule for it, so the refusal is stainlex's reading (UNCONFIRMED).

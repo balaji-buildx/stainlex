@@ -305,3 +305,11 @@ status, taking the message from the error's `message` (a recorded ON-27 divergen
 when a JSON Lines method is written (clause (c), names only), with `_response.py`'s JSON Lines branch; a blank line is
 skipped, per contract 6, where A's decoder would fail on it. On-event rules are not applied to a JSON Lines stream in
 Python. Details: [part 3](../03-stainless-reference/python-output-observed-v1-3.md).
+
+**2026-11-14 (M5 task 407, fix round 1).** With 407 on top of 412, a `cursor_id` page's items are built as its model
+by `construct_type`, so 412's stand-in fixture in `test_pagination.py` is removed. An empty `event_type` list is now
+refused by the config schema (see [F14](f14-streaming-and-websockets.md)), so no target writes a handler with no
+condition. With task 410 in, its interim seam is gone: resource modules declare the four response wrappers and the
+`with_raw_response`/`with_streaming_response` properties, and streaming methods are no longer refused by the scope
+check. A JSON Lines method is still refused by the resource writer (`resource-stream-parts.service.ts`), so
+`_decoders/jsonl.py` ships in no real build yet.

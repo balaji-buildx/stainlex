@@ -7,7 +7,6 @@ import httpx
 __all__ = [
     "__CLIENT__Error",
     "APIError",
-    "APIResponseValidationError",
     "APIStatusError",
     "APIConnectionError",
     "APITimeoutError",

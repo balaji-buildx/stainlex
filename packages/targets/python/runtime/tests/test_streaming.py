@@ -179,6 +179,11 @@ async def test_the_async_stream_applies_the_same_handlers() -> None:
     with pytest.raises(APIError, match="overloaded"):
         [event async for event in await _async_stream(_Body(["event: error\ndata: {\"message\":\"overloaded\"}\n\n"]))]
 
+    failing = _Body([MESSAGES[0], "event: message\ndata: {\"error\":{\"message\":\"overloaded\"}}\n\n"])
+    with pytest.raises(APIError) as caught:
+        [event async for event in await _async_stream(failing)]
+    assert caught.value.body == {"message": "overloaded"}
+
 
 def test_the_decoder_reads_the_event_stream_fields() -> None:
     decoder = SSEDecoder()

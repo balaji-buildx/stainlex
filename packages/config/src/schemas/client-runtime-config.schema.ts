@@ -228,7 +228,8 @@ const handlerKindRequirements: readonly SchemaObject[] = [
  * @remarks
  * Handlers are tried in order and the first match wins; ordering is not checked here. `handle` is
  * required, as the config reference marks it, and so is the key an explicit `event` or `data` kind
- * matches on (F14, M2b task 71).
+ * matches on (F14, M2b task 71). An `event_type` list must not be empty (M5 task 407; UNCONFIRMED for
+ * Stainless, which documents no rule).
  */
 export const streamingSchema: SchemaObject = group('Global SSE handling.', {
   on_event: {
@@ -239,8 +240,11 @@ export const streamingSchema: SchemaObject = group('Global SSE handling.', {
         {
           kind: choice(['event', 'data', 'fallthrough'], 'What the handler matches.'),
           handle: choice(['yield', 'done', 'error', 'break', 'continue'], 'What to do on a match.'),
+          // A list must name at least one type: an empty one would match nothing, and a renderer
+          // would write a condition with no terms (stainlex's reading; the reference states no rule).
           event_type: either(['string', 'array', 'null'], 'The SSE event type or types to match.', {
             items: { type: 'string' },
+            minItems: 1,
           }),
           data_starts_with: text('Matches when the event data starts with this text.'),
           error_property: text('A property whose presence marks the chunk as an error.'),

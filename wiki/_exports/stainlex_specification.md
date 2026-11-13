@@ -4026,6 +4026,11 @@ rule) decides what each SSE event means.
 - WebSocket upgrade 401 replay under OAuth2: NO SOURCE (R5 §4); F11 already calls its HTTP 401 replay a stainlex decision. No upgrade replay is shipped. Owner: phase 3.
 - The four `streamingMethodShape` refusals: NO SOURCE (R5 §5). Dual-mode by a boolean `stream` (AN `messages.ts:58-70,102`) and the stand-alone JSONL method (AN `batches.ts:148-168`) are evidenced and already covered. The refusals stay. Owner: phase 3.
 
+**2026-11-14 (M5 task 407, fix round 1): an empty `event_type` list is refused.** The config schema now requires
+an `event_type` list to name at least one type (`Config/SchemaViolation`). An empty list would match nothing, and
+both the TypeScript and the Python renderers would write a condition with no terms. The Stainless docs state no
+rule for it, so the refusal is stainlex's reading (UNCONFIRMED).
+
 <!-- source: 02-spec/f15-file-uploads.md -->
 
 ## F15 — File uploads, multipart and binary responses
@@ -6368,6 +6373,14 @@ status, taking the message from the error's `message` (a recorded ON-27 divergen
 when a JSON Lines method is written (clause (c), names only), with `_response.py`'s JSON Lines branch; a blank line is
 skipped, per contract 6, where A's decoder would fail on it. On-event rules are not applied to a JSON Lines stream in
 Python. Details: [part 3](../03-stainless-reference/python-output-observed-v1-3.md).
+
+**2026-11-14 (M5 task 407, fix round 1).** With 407 on top of 412, a `cursor_id` page's items are built as its model
+by `construct_type`, so 412's stand-in fixture in `test_pagination.py` is removed. An empty `event_type` list is now
+refused by the config schema (see [F14](f14-streaming-and-websockets.md)), so no target writes a handler with no
+condition. With task 410 in, its interim seam is gone: resource modules declare the four response wrappers and the
+`with_raw_response`/`with_streaming_response` properties, and streaming methods are no longer refused by the scope
+check. A JSON Lines method is still refused by the resource writer (`resource-stream-parts.service.ts`), so
+`_decoders/jsonl.py` ships in no real build yet.
 
 <!-- source: 02-spec/f23-go.md -->
 

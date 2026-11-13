@@ -4,10 +4,7 @@ import json
 from typing import Any, Dict, List, Optional
 
 import httpx
-import pytest
 
-from _stainlex_pkg._compat import model_parse
-from _stainlex_pkg._models import BaseModel
 from _stainlex_pkg._resource import SyncAPIResource
 from _stainlex_pkg.pagination import (
     SyncSinglePage,
@@ -39,16 +36,6 @@ BACKWARD_PAGES: Dict[Optional[str], Dict[str, Any]] = {
     "z": {"data": [{"id": "x"}, {"id": "y"}], "has_more": True},
     "x": {"data": [{"id": "w"}], "has_more": False},
 }
-
-
-@pytest.fixture(autouse=True)
-def build_items_as_models(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Build a page's items as its model, which the base client does only once `_models` has `construct_type`.
-
-    Until then (task 407) the interim keeps a page's items as dicts, and a `cursor_id` page cannot read
-    an id from a dict, so the tests stand in for that step with the model's own validation.
-    """
-    monkeypatch.setattr(BaseModel, "construct_from", classmethod(lambda cls, data: model_parse(cls, data)))
 
 
 class Acme(SyncAPIClient):

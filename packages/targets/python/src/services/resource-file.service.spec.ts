@@ -6,12 +6,10 @@ import {
 } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { buildConformanceFixtureModel, buildFixtureModel } from '../../test/fixture-model.js';
-import { PythonResourceSurface } from '../enums/python-resource-surface.enum.js';
+import { buildConformanceFixtureModel } from '../../test/fixture-model.js';
 import {
   createTestResourceFileService,
   createTestTypesServices,
-  skeletonFixtureDirectory,
   withPythonPackage,
 } from './python-fixture.spec-support.js';
 import { RuffFormatter } from './ruff.formatter.js';
@@ -41,16 +39,11 @@ function requireResource(
 }
 
 /** Builds and formats one resource module as the writer does, without the header. */
-async function writeResource(
-  model: ISdkModel,
-  location: IWrittenResource,
-  surface: PythonResourceSurface = PythonResourceSurface.full,
-): Promise<string> {
+async function writeResource(model: ISdkModel, location: IWrittenResource): Promise<string> {
   const file: IOutputFile = resourceFileService.buildResourceFile(
     model,
     location,
     modelFileService.mapModelsByName(model),
-    surface,
   );
   return (await formatter.format(file)).content;
 }
@@ -58,12 +51,7 @@ async function writeResource(
 /** Says why writing a resource throws. */
 function describeRefusal(model: ISdkModel, location: IWrittenResource): string {
   try {
-    resourceFileService.buildResourceFile(
-      model,
-      location,
-      modelFileService.mapModelsByName(model),
-      PythonResourceSurface.full,
-    );
+    resourceFileService.buildResourceFile(model, location, modelFileService.mapModelsByName(model));
   } catch (error) {
     if (error instanceof UnwritableSdkModelException) {
       return `${error.subject}: ${error.reason}`;
@@ -77,7 +65,6 @@ describe('ResourceFileService (M5a task 410)', () => {
   let clientCore: ISdkModel;
   let streaming: ISdkModel;
   let serialisation: ISdkModel;
-  let skeleton: ISdkModel;
 
   beforeAll(async () => {
     const [clientCoreModel, streamingModel, serialisationModel] = await Promise.all([
@@ -88,7 +75,6 @@ describe('ResourceFileService (M5a task 410)', () => {
     clientCore = withPythonPackage(clientCoreModel, 'acme');
     streaming = withPythonPackage(streamingModel, 'conformance');
     serialisation = withPythonPackage(serialisationModel, 'conformance');
-    skeleton = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
   });
 
   it('writes cards.py of client-core: sync and async classes, path guard, path_template, a JSON body, the wrappers', async () => {
@@ -151,37 +137,17 @@ describe('ResourceFileService (M5a task 410)', () => {
     expect(content).toContain('from ..types import item_list_params\n');
   });
 
-  it('writes the sync and async classes without the response wrappers for the interim runtime (no _response)', async () => {
-    const content = await writeResource(
-      skeleton,
-      requireResource(skeleton, 'cards'),
-      PythonResourceSurface.withoutResponseWrappers,
-    );
-
-    expect(content).toContain('__all__ = ["CardsResource", "AsyncCardsResource"]\n');
-    expect(content).toContain('class AsyncCardsResource(AsyncAPIResource):\n');
-    expect(content).not.toContain('_response');
-    expect(content).not.toContain('cached_property');
-    expect(content).toContain('        extra_headers: Headers | None = None,\n');
-    expect(content).toMatchSnapshot('skeleton resources/cards.py, without the response wrappers');
-  });
-
-  it('writes resources/__init__.py: six classes per resource, or the two resource classes alone', async () => {
+  it('writes resources/__init__.py: six classes per resource', async () => {
     const resources = pythonLayoutService.listWrittenResources(streaming);
-    const format = async (surface: PythonResourceSurface): Promise<string> =>
-      (
-        await formatter.format({
-          path: 'resources/__init__.py',
-          content: resourceFileService.buildResourcesIndex(streaming, resources, surface),
-        })
-      ).content;
+    const full = (
+      await formatter.format({
+        path: 'resources/__init__.py',
+        content: resourceFileService.buildResourcesIndex(streaming, resources),
+      })
+    ).content;
 
-    const full = await format(PythonResourceSurface.full);
     expect(full).toContain('    "MessagesResource",\n    "AsyncMessagesResource",\n');
     expect(full).toContain('    "AsyncBatchesResourceWithStreamingResponse",\n]');
     expect(full).toMatchSnapshot('streaming resources/__init__.py');
-    expect(await format(PythonResourceSurface.withoutResponseWrappers)).toBe(
-      'from .batches import BatchesResource, AsyncBatchesResource\nfrom .messages import MessagesResource, AsyncMessagesResource\n\n__all__ = ["MessagesResource", "AsyncMessagesResource", "BatchesResource", "AsyncBatchesResource"]\n',
-    );
   });
 });

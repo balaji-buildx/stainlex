@@ -173,7 +173,7 @@ class AsyncCardsResourceWithStreamingResponse:
 "
 `;
 
-exports[`ResourceFileService (M5a task 410) > writes resources/__init__.py: six classes per resource, or the two resource classes alone > streaming resources/__init__.py 1`] = `
+exports[`ResourceFileService (M5a task 410) > writes resources/__init__.py: six classes per resource > streaming resources/__init__.py 1`] = `
 "from .batches import (
     BatchesResource,
     AsyncBatchesResource,
@@ -421,65 +421,6 @@ class AsyncMessagesResourceWithStreamingResponse:
 
         self.create = async_to_streamed_response_wrapper(
             messages.create,
-        )
-"
-`;
-
-exports[`ResourceFileService (M5a task 410) > writes the sync and async classes without the response wrappers for the interim runtime (no _response) > skeleton resources/cards.py, without the response wrappers 1`] = `
-"from __future__ import annotations
-
-import httpx
-
-from .._types import Body, Query, Headers, NotGiven, not_given
-from .._utils import path_template
-from .._resource import SyncAPIResource, AsyncAPIResource
-from ..types.card import Card
-from .._base_client import make_request_options
-
-__all__ = ["CardsResource", "AsyncCardsResource"]
-
-
-class CardsResource(SyncAPIResource):
-    def retrieve(
-        self,
-        card_id: str,
-        *,
-        # Extra request parameters, for anything the arguments above do not cover.
-        extra_headers: Headers | None = None,
-        extra_query: Query | None = None,
-        extra_body: Body | None = None,
-        timeout: float | httpx.Timeout | None | NotGiven = not_given,
-    ) -> Card:
-        if not card_id:
-            raise ValueError(f"Expected a non-empty value for \`card_id\` but received {card_id!r}")
-        return self._get(
-            path_template("/cards/{card_id}", card_id=card_id),
-            options=make_request_options(
-                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
-            ),
-            cast_to=Card,
-        )
-
-
-class AsyncCardsResource(AsyncAPIResource):
-    async def retrieve(
-        self,
-        card_id: str,
-        *,
-        # Extra request parameters, for anything the arguments above do not cover.
-        extra_headers: Headers | None = None,
-        extra_query: Query | None = None,
-        extra_body: Body | None = None,
-        timeout: float | httpx.Timeout | None | NotGiven = not_given,
-    ) -> Card:
-        if not card_id:
-            raise ValueError(f"Expected a non-empty value for \`card_id\` but received {card_id!r}")
-        return await self._get(
-            path_template("/cards/{card_id}", card_id=card_id),
-            options=make_request_options(
-                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
-            ),
-            cast_to=Card,
         )
 "
 `;

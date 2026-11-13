@@ -63,15 +63,3 @@ export const methodScopeRules: ReadonlyArray<IScopeRule<IMethodModel>> = [
     isRefused: (method) => !isWritablePythonName(method.name),
   },
 ];
-
-/**
- * INTERIM (task 410): what the writer can write but the runtime on this branch cannot send yet, so a
- * real build refuses it. `Stream` and the `stream=` request are task 407's. Delete the rule when it
- * lands; the resource services already write the shape (unit-tested).
- */
-export const interimMethodScopeRules: ReadonlyArray<IScopeRule<IMethodModel>> = [
-  {
-    reason: 'streaming (the runtime streams from task 407)',
-    isRefused: (method) => method.streaming !== null,
-  },
-];

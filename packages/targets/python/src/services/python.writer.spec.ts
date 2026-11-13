@@ -20,7 +20,7 @@ const generatorVersion = '0.0.0-spec';
  * SHA-256 of the skeleton fixture's whole output (each path, a NUL, its content, a NUL, in path
  * order). A change to it is a change to the generated SDK: review the output, then re-pin.
  */
-const pinnedOutputSha256 = '74ff01ab69460b0285959e97926e34226067387293def56747ba6e34dadfc584';
+const pinnedOutputSha256 = '1d5d28b73a7bc82194596600411963ba0d0063a6a94d2fbdcef268eb9fbaf4ac';
 
 /** Hashes a file list as `pinnedOutputSha256` describes. */
 function hashOutput(files: readonly IOutputFile[]): string {
@@ -62,7 +62,7 @@ describe('PythonWriter', () => {
     const { shapes, warnings } = pythonWriter.inspect(model);
 
     expect(shapes).toEqual([]);
-    expect(warnings).toHaveLength(7);
+    expect(warnings).toHaveLength(6);
   });
 
   it('writes the pyproject, the generated modules and the runtime core', () => {
@@ -142,9 +142,13 @@ describe('PythonWriter', () => {
       'return self._get(\n            path_template("/cards/{card_id}", card_id=card_id),',
     );
     expect(cards).toContain('class AsyncCardsResource(AsyncAPIResource):');
-    expect(cards).not.toContain('_response');
+    // The response wrappers ship now that the runtime has `_response.py` (task 407).
+    expect(cards).toContain('class CardsResourceWithRawResponse:');
+    expect(cards).toContain(
+      'def with_streaming_response(self) -> CardsResourceWithStreamingResponse:',
+    );
     expect(requireFile(files, 'src/acme/resources/__init__.py')).toContain(
-      'from .cards import CardsResource, AsyncCardsResource\n\n__all__ = ["CardsResource", "AsyncCardsResource"]\n',
+      '"AsyncCardsResourceWithStreamingResponse"',
     );
     expect(requireFile(files, 'src/acme/types/card.py')).toContain(
       'class Card(BaseModel):\n    id: str\n\n    name: Optional[str] = None\n',

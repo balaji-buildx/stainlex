@@ -21,7 +21,6 @@ import {
   skeletonOmittedBehaviours,
 } from '../constants/skeleton-omitted-behaviours.constant.js';
 import {
-  interimMethodScopeRules,
   methodScopeRules,
   optionScopeRules,
   resourceScopeRules,
@@ -39,7 +38,7 @@ import type { IShapeSubject } from '../interfaces/i-shape-subject.js';
  *
  * @remarks
  * The skeleton writes one subset: a client behind one environment and required bearer credentials,
- * top-level resources of the methods `ResourceMethodService` writes (no stream until task 407), and
+ * top-level resources of the methods `ResourceMethodService` writes, and
  * declared models. Everything else is refused here, one shape per subject and reason, with the kind
  * `outsideSkeleton` and the owner F22 (M5). The checks are allow-lists: a field the skeleton does not
  * know of is refused through the subject that holds it, never passed over.
@@ -198,7 +197,7 @@ export class PythonSkeletonScopeService {
   }
 
   /**
-   * Refuses one method's shapes: its own rules and the interim ones, a security requirement other
+   * Refuses one method's shapes: its own rules, a security requirement other
    * than every credential the client sends, a response model the writer does not write, and, when
    * none of those refuses it, whatever writing the method and its params module throws on (task
    * 410), so what is refused is exactly what the writer would throw on.
@@ -225,7 +224,7 @@ export class PythonSkeletonScopeService {
     const isResponseModelWritten =
       responseType?.kind !== TypeReferenceKind.model || context.modelsByName.has(responseType.name);
     const shapes = [
-      ...this.applyRules([...methodScopeRules, ...interimMethodScopeRules], method, subject),
+      ...this.applyRules(methodScopeRules, method, subject),
       ...(isEverySchemeSent
         ? []
         : [this.toShape(subject, 'security other than every credential the client has')]),

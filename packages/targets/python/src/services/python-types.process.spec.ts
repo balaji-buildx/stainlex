@@ -87,7 +87,7 @@ async function writeTypesPackage(
   );
   // `_models.py` imports `_constants.py`, which the writer generates (the raw-response header name).
   const constantsFiles = new PackageFileService(pythonLayoutService)
-    .buildPackageFiles(model, resources)
+    .buildPackageFiles(model)
     .filter(({ path }) => path.endsWith('/_constants.py'));
   return [
     ...runtimeFiles,
