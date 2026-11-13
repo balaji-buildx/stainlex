@@ -14,12 +14,21 @@ describe('@stainlex/release', () => {
     expect(Object.keys(releaseModule).sort()).toEqual([
       'CommitMessageService',
       'ConventionalCommitService',
+      'ExtraFilesUpdaterService',
       'NpmRegistryPublisher',
+      'ReleaseConfigService',
+      'ReleaseFileInvalidException',
+      'ReleaseJsonService',
+      'ReleaseManifestService',
       'VersionBump',
       'VersionInvalidException',
       'VersionRulesService',
       'VersioningStrategy',
+      'defaultReleaseFileFormat',
       'observedChangelogCommitTypes',
+      'releaseConfigFileName',
+      'releaseManifestFileName',
+      'rootPackagePath',
     ]);
   });
 
