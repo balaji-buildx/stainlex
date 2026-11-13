@@ -1,14 +1,9 @@
-import type {
-  ICasingModel,
-  IMethodModel,
-  IModelDefinition,
-  ISdkModel,
-  ModelNamingService,
-} from '@stainlex/sdk-model';
+import type { ICasingModel, IMethodModel, IModelDefinition, ISdkModel } from '@stainlex/sdk-model';
 import { type IWrittenResource, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { toModuleName } from '../constants/python-identifier.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
+import type { PythonNamingService } from './python-naming.service.js';
 
 /**
  * Says what the Python skeleton writes and where: the package, the resources, their methods and the
@@ -22,9 +17,9 @@ import { pythonTarget } from '../constants/python-target.constant.js';
  */
 export class PythonLayoutService {
   /**
-   * @param modelNamingService - cases a resource name into its class name.
+   * @param pythonNamingService - names a resource's class.
    */
-  constructor(private readonly modelNamingService: ModelNamingService) {}
+  constructor(private readonly pythonNamingService: PythonNamingService) {}
 
   /**
    * The import package: `targets.python.package_name`.
@@ -103,6 +98,6 @@ export class PythonLayoutService {
    * @returns the class name, such as `CardsResource`.
    */
   toResourceClassName(resourceName: string, casing: ICasingModel): string {
-    return `${this.modelNamingService.toPascalCase(resourceName, casing)}Resource`;
+    return this.pythonNamingService.toResourceClassName(resourceName, casing);
   }
 }

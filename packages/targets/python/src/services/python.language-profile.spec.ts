@@ -20,6 +20,12 @@ describe('PythonLanguageProfile', () => {
     expect(profile.toTypeName('card_detail', model.casing)).toBe('CardDetail');
   });
 
+  it('escapes a keyword member through the naming service', () => {
+    expect(profile.toMemberName('class', model.casing)).toBe('class_');
+    expect(profile.toArgumentName('from', model.casing)).toBe('from_');
+    expect(profile.toClientOptionName('api_key', model.casing)).toBe('api_key');
+  });
+
   it('writes Python literals', () => {
     expect(profile.toScalarLiteral('a "b"')).toBe('"a \\"b\\""');
     expect(profile.toScalarLiteral(true)).toBe('True');

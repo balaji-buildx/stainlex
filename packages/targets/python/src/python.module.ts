@@ -6,6 +6,7 @@ import { PackageFileService } from './services/package-file.service.js';
 import { PythonConformanceDriver } from './services/python.conformance-driver.js';
 import { PythonLanguageProfile } from './services/python.language-profile.js';
 import { PythonLayoutService } from './services/python-layout.service.js';
+import { PythonNamingService } from './services/python-naming.service.js';
 import { PythonSkeletonScopeService } from './services/python-skeleton-scope.service.js';
 import { PythonWriter } from './services/python.writer.js';
 import { ResourceFileService } from './services/resource-file.service.js';
@@ -22,7 +23,8 @@ import { RuntimeFilesService } from './services/runtime-files.service.js';
  *   the whole run.
  */
 export function createPythonModule(modelNamingService: ModelNamingService): IPythonModule {
-  const pythonLayoutService = new PythonLayoutService(modelNamingService);
+  const pythonNamingService = new PythonNamingService(modelNamingService);
+  const pythonLayoutService = new PythonLayoutService(pythonNamingService);
   const ruffFormatter = new RuffFormatter();
   const pythonWriter = new PythonWriter(
     {
@@ -33,7 +35,7 @@ export function createPythonModule(modelNamingService: ModelNamingService): IPyt
       resourceFileService: new ResourceFileService(pythonLayoutService),
       runtimeFilesService: new RuntimeFilesService(),
     },
-    new PythonLanguageProfile(modelNamingService, pythonLayoutService),
+    new PythonLanguageProfile(modelNamingService, pythonNamingService, pythonLayoutService),
     ruffFormatter,
   );
   return {

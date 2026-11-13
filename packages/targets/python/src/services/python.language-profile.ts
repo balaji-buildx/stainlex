@@ -20,6 +20,7 @@ import { isWritablePythonName } from '../constants/python-identifier.constant.js
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { takenClientMemberNames } from '../constants/conformance-option-names.constant.js';
 import type { PythonLayoutService } from './python-layout.service.js';
+import type { PythonNamingService } from './python-naming.service.js';
 
 /**
  * The Python skeleton's language profile: every answer is the one the Python writer gives, so a
@@ -58,27 +59,29 @@ export class PythonLanguageProfile implements ILanguageProfile {
   readonly codeFenceLanguage = 'python';
 
   /**
-   * @param modelNamingService - cases type names and title words.
+   * @param modelNamingService - cases title words.
+   * @param pythonNamingService - names members and types.
    * @param pythonLayoutService - lists what the writer writes.
    */
   constructor(
     private readonly modelNamingService: ModelNamingService,
+    private readonly pythonNamingService: PythonNamingService,
     private readonly pythonLayoutService: PythonLayoutService,
   ) {}
 
-  /** A resource property or method: its snake_case config name. */
+  /** A resource property or method: its snake_case name, a keyword escaped. */
   toMemberName(name: string): string {
-    return name;
+    return this.pythonNamingService.toMemberName(name);
   }
 
-  /** A positional argument: the parameter's name. */
+  /** A positional argument: the parameter's snake_case name. */
   toArgumentName(name: string): string {
-    return name;
+    return this.pythonNamingService.toMemberName(name);
   }
 
-  /** A client option: its snake_case config name. */
+  /** A client option: its snake_case name. */
   toClientOptionName(name: string): string {
-    return name;
+    return this.pythonNamingService.toMemberName(name);
   }
 
   /**
@@ -102,7 +105,7 @@ export class PythonLanguageProfile implements ILanguageProfile {
 
   /** A type or class: PascalCase. */
   toTypeName(name: string, casing: ICasingModel): string {
-    return this.modelNamingService.toPascalCase(name, casing);
+    return this.pythonNamingService.toTypeName(name, casing);
   }
 
   /** Capitalised words, e.g. `Api Key`. */
@@ -112,11 +115,7 @@ export class PythonLanguageProfile implements ILanguageProfile {
 
   /** Unreachable: the skeleton writes no paginated method. */
   toPageAliasName(itemModelName: string): string {
-    throw new UnwritableSdkModelException(
-      pythonTarget,
-      `the page of ${itemModelName}`,
-      'pagination',
-    );
+    return this.pythonNamingService.toPageAliasName(itemModelName);
   }
 
   /** Unreachable: the skeleton writes no webhook-unwrap method. */
