@@ -214,6 +214,56 @@ export class GitHistoryService {
   }
 
   /**
+   * Lists the names directly inside one directory of a revision's tree, from git's object store.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param revision - the commit, tag or branch whose tree is read.
+   * @param directory - the directory's POSIX path from the repository root, without a trailing slash.
+   * @returns the names inside it, in git's order; empty when the tree has no such directory.
+   * @throws RevisionNotFoundException when the repository has no such commit.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  async listDirectoryEntries(
+    repositoryPath: string,
+    revision: string,
+    directory: string,
+  ): Promise<readonly string[]> {
+    const commit = await this.resolveRevision(repositoryPath, revision);
+    const printed = await this.commands.readSucceeding(repositoryPath, [
+      'ls-tree',
+      '--name-only',
+      commit,
+      `${directory}/`,
+    ]);
+    return printed
+      .split(/\r?\n/)
+      .filter((line) => line !== '')
+      .map((line) => line.slice(directory.length + 1));
+  }
+
+  /**
+   * Lists the repository's branches as full refs, read from its own ref store: nothing is fetched.
+   *
+   * @param repositoryPath - the repository's working directory (a bare mirror's directory works).
+   * @returns every `refs/heads/*` and `refs/remotes/<remote>/*` ref, sorted, without a remote's
+   *   `HEAD`. A mirror holds its branches as heads and an ordinary clone holds the remote's as
+   *   remote-tracking refs, so both are read.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  async listBranchRefs(repositoryPath: string): Promise<readonly string[]> {
+    const printed = await this.commands.readSucceeding(repositoryPath, [
+      'for-each-ref',
+      '--format=%(refname)',
+      'refs/heads',
+      'refs/remotes',
+    ]);
+    return printed
+      .split(/\r?\n/)
+      .filter((line) => line !== '' && !line.endsWith('/HEAD'))
+      .sort();
+  }
+
+  /**
    * Reads one file of a revision's tree from git's object store, so a bare mirror can be read.
    *
    * @param repositoryPath - the repository's working directory.

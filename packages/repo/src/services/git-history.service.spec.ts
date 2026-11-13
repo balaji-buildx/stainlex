@@ -71,6 +71,30 @@ describe('GitHistoryService reads for the export check', () => {
     await expect(history.readFileAt(repositoryPath, 'next', 'src')).resolves.toBeNull();
   });
 
+  it('lists the entries of a directory at a revision, empty for a missing one', async () => {
+    await expect(history.listDirectoryEntries(repositoryPath, 'next', 'src')).resolves.toEqual([
+      'a.ts',
+    ]);
+    await expect(history.listDirectoryEntries(repositoryPath, 'next', 'absent')).resolves.toEqual(
+      [],
+    );
+  });
+
+  it('lists local branches and remote-tracking branches, never the remote HEAD', async () => {
+    const clonePath = join(scratchDirectory, 'clone');
+    git(scratchDirectory, ['clone', '--quiet', repositoryPath, clonePath]);
+
+    await expect(history.listBranchRefs(repositoryPath)).resolves.toEqual([
+      'refs/heads/generated',
+      'refs/heads/next',
+    ]);
+    await expect(history.listBranchRefs(clonePath)).resolves.toEqual([
+      'refs/heads/next',
+      'refs/remotes/origin/generated',
+      'refs/remotes/origin/next',
+    ]);
+  });
+
   it('reads a bare mirror', async () => {
     const mirrorPath = join(scratchDirectory, 'mirror.git');
     git(scratchDirectory, ['clone', '--quiet', '--mirror', repositoryPath, mirrorPath]);
