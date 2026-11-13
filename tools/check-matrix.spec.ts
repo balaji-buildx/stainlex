@@ -73,25 +73,25 @@ describe('pnpm check:matrix (M4 task 327)', () => {
       {
         name: 'Go 1.22.12 × v1',
         specPath: 'test/e2e/m4-go-skeleton.e2e.spec.ts',
-        environment: { STAINLEX_MATRIX_GO: '1.22.12', STAINLEX_MATRIX_GO_STYLE: 'v1' },
+        environment: { STAINLEX_MATRIX_GO: '1.22.12', STAINLEX_MATRIX_GO_SURFACE: 'v1' },
         skipReason: '',
       },
       {
         name: 'Go 1.22.12 × v2',
         specPath: 'test/e2e/m4-go-skeleton.e2e.spec.ts',
-        environment: { STAINLEX_MATRIX_GO: '1.22.12', STAINLEX_MATRIX_GO_STYLE: 'v2' },
+        environment: { STAINLEX_MATRIX_GO: '1.22.12', STAINLEX_MATRIX_GO_SURFACE: 'v2' },
         skipReason: '',
       },
       {
         name: 'Go 1.27.3 × v1',
         specPath: 'test/e2e/m4-go-skeleton.e2e.spec.ts',
-        environment: { STAINLEX_MATRIX_GO: '1.27.3', STAINLEX_MATRIX_GO_STYLE: 'v1' },
+        environment: { STAINLEX_MATRIX_GO: '1.27.3', STAINLEX_MATRIX_GO_SURFACE: 'v1' },
         skipReason: '',
       },
       {
         name: 'Go 1.27.3 × v2',
         specPath: 'test/e2e/m4-go-skeleton.e2e.spec.ts',
-        environment: { STAINLEX_MATRIX_GO: '1.27.3', STAINLEX_MATRIX_GO_STYLE: 'v2' },
+        environment: { STAINLEX_MATRIX_GO: '1.27.3', STAINLEX_MATRIX_GO_SURFACE: 'v2' },
         skipReason: '',
       },
     ]);

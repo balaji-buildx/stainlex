@@ -36,7 +36,8 @@ runs:
     # `.seed-key` marker, read through the tool itself so CI cannot hash a different input set. The
     # wheelhouse key covers the pins, platform, architecture, Python ABI and pip; the Go key is the pins plus
     # the `golang.org/toolchain` modules of the runner's OS and architecture (task 465). A miss runs the seed
-    # once, online; the specs then run offline.
+    # once, online; the specs then run offline. The task 465 key change (toolchain modules, OS and architecture)
+    # forces one online re-seed on the first CI run, for every runner.
     - name: Compute the seed cache keys
       id: seed-keys
       shell: bash

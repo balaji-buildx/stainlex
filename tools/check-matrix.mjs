@@ -9,11 +9,12 @@
 //   (3.14), each under Pydantic v2 and v1. Pydantic v1 does not support 3.14, so that cell is skipped,
 //   as the reference SDK's `scripts/test` skips it (M5 design §3.0.4, item 4).
 // - Go: the `go` directive a new SDK declares (`1.22`, `defaultGoLanguageVersion`), at its patch release
-//   1.22.12 (M5 Go plan, task 465), and the pinned 1.27.3 (`pinnedGoVersion`), each under the v1 and the v2
-//   Go SDK `code_style`. The style reaches the spec in `STAINLEX_MATRIX_GO_STYLE`.
+//   1.22.12 (M5 Go plan, task 465), and the pinned 1.27.3 (`pinnedGoVersion`), each on the v1 and the v2 Go
+//   SDK surface (`enable_v2` picks it; `code_style` only agrees or conflicts). The surface reaches the spec
+//   in `STAINLEX_MATRIX_GO_SURFACE` (a proposed name, for the user to confirm).
 //
 // Each cell runs its skeleton spec in its own Vitest process, with the cell in `STAINLEX_MATRIX_PYTHON`,
-// `STAINLEX_MATRIX_PYDANTIC`, `STAINLEX_MATRIX_GO` or `STAINLEX_MATRIX_GO_STYLE`. Before that the cell's interpreter is looked up,
+// `STAINLEX_MATRIX_PYDANTIC`, `STAINLEX_MATRIX_GO` or `STAINLEX_MATRIX_GO_SURFACE`. Before that the cell's interpreter is looked up,
 // offline: uv is asked for the Python (`uv python find`, never a download), and a Go version is found
 // when it is the `go` on `PATH` or its `golang.org/toolchain` module is in the seeded module cache, which
 // `GOTOOLCHAIN=go<version>` then switches to without the network. A cell whose interpreter is missing
@@ -69,16 +70,16 @@ function pythonLeg(version, pydanticMajor, skipReason = '') {
  * One Go cell.
  *
  * @param {string} version - the Go version.
- * @param {'v1' | 'v2'} codeStyle - the Go SDK `code_style`.
+ * @param {'v1' | 'v2'} surface - the Go SDK surface.
  * @returns {import('./interfaces/toolchain-check.interface.ts').IMatrixLeg} the cell.
  */
-function goLeg(version, codeStyle) {
+function goLeg(version, surface) {
   return {
-    name: `Go ${version} × ${codeStyle}`,
+    name: `Go ${version} × ${surface}`,
     toolchain: ToolchainKind.go,
     version,
     specPath: goSpec,
-    environment: { STAINLEX_MATRIX_GO: version, STAINLEX_MATRIX_GO_STYLE: codeStyle },
+    environment: { STAINLEX_MATRIX_GO: version, STAINLEX_MATRIX_GO_SURFACE: surface },
     skipReason: '',
   };
 }

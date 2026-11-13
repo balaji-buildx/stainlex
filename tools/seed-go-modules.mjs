@@ -19,10 +19,10 @@
 // The cache also holds one Go toolchain module per version in `goToolchainVersions`, so
 // `GOTOOLCHAIN=go1.22.12` switches to a toolchain from the file proxy and runs offline: 1.22.12 for the
 // declared-version runs, and 1.24.0 as the source of the vendored `encoding/json` (M5 task 465). A
-// toolchain module is named `golang.org/toolchain@v0.0.1-go<version>.<GOOS>-<GOARCH>`. UNCONFIRMED: that
-// format is Go's toolchain module convention (go.dev/doc/toolchain), which no wiki page records and which
-// this task could not read (no network); it is the name `tools/check-toolchains.mjs` already looks up,
-// and the first online `pnpm seed:go` confirms it.
+// toolchain module is named `golang.org/toolchain@v0.0.1-go<version>.<GOOS>-<GOARCH>`: the M5 design and Go
+// plan record that name, but no Go docs page is in the wiki to cite it from, so the format (Go's toolchain
+// module convention, go.dev/doc/toolchain) is UNCONFIRMED. This task could not read it (no network); it is
+// the name `tools/check-toolchains.mjs` already looks up, and the first online `pnpm seed:go` confirms it.
 //
 // The cache key is the source pins plus the toolchain modules of this machine: a toolchain module is a
 // per-platform binary distribution whose name carries the OS and architecture, so a cache restored on
