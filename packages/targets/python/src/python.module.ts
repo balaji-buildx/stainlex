@@ -26,6 +26,7 @@ import { PythonConformanceDriver } from './services/python.conformance-driver.js
 import { PythonLanguageProfile } from './services/python.language-profile.js';
 import { PythonLayoutService } from './services/python-layout.service.js';
 import { PythonNamingService } from './services/python-naming.service.js';
+import { PythonScriptsService } from './services/python-scripts.service.js';
 import { PythonSkeletonScopeService } from './services/python-skeleton-scope.service.js';
 import { PythonVersionRangeService } from './services/python-version-range.service.js';
 import { PythonWriter } from './services/python.writer.js';
@@ -205,11 +206,15 @@ function createClientFileService(
  */
 function createPyprojectFileParts(
   pythonLayoutService: PythonLayoutService,
-): Pick<IPythonWriterParts, 'pyprojectFileService' | 'repositoryToolingFileService'> {
+): Pick<
+  IPythonWriterParts,
+  'pyprojectFileService' | 'repositoryToolingFileService' | 'pythonScriptsService'
+> {
   const pythonVersionRangeService = new PythonVersionRangeService();
   return {
     pyprojectFileService: new PyprojectFileService(pythonLayoutService, pythonVersionRangeService),
     repositoryToolingFileService: new RepositoryToolingFileService(pythonVersionRangeService),
+    pythonScriptsService: new PythonScriptsService(pythonLayoutService, pythonVersionRangeService),
   };
 }
 

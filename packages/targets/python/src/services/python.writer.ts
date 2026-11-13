@@ -27,7 +27,7 @@ const pythonSourceSuffix = '.py';
  *
  * @remarks
  * - The output is `pyproject.toml`, the tooling files beside it (`.python-version`, `Brewfile` and, in
- *   the Rye form, `noxfile.py`) and `src/<package_name>/`: the generated modules, the bannered
+ *   the Rye form, `noxfile.py`), `scripts/` with `.github/workflows/ci.yml` (task 420) and `src/<package_name>/`: the generated modules, the bannered
  *   templates and the bannerless runtime core (see the services' remarks for each file's evidence).
  *   The runtime core includes `_response.py` and `_streaming.py`, whose slots are filled from the
  *   SDK model, and `_decoders/jsonl.py` when a JSON Lines method is written.
@@ -141,6 +141,7 @@ export class PythonWriter implements ITargetWriter {
       ...files,
       this.parts.pyprojectFileService.buildPyproject(model),
       ...this.parts.repositoryToolingFileService.buildToolingFiles(model),
+      ...this.parts.pythonScriptsService.buildScriptFiles(model),
     ]);
   }
 

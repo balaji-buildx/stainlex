@@ -20,7 +20,7 @@ const generatorVersion = '0.0.0-spec';
  * SHA-256 of the skeleton fixture's whole output (each path, a NUL, its content, a NUL, in path
  * order). A change to it is a change to the generated SDK: review the output, then re-pin.
  */
-const pinnedOutputSha256 = '4d5d81af2194282c6eec93b239f2ea572a9a9be3e1c97a585265b642dbd8d27e';
+const pinnedOutputSha256 = 'f31ad26d5bce9049a60701ef1361f7e5c111ce17b067992c37393b54038f8a8d';
 
 /** Hashes a file list as `pinnedOutputSha256` describes. */
 function hashOutput(files: readonly IOutputFile[]): string {
@@ -67,10 +67,17 @@ describe('PythonWriter', () => {
 
   it('writes the pyproject, the generated modules and the runtime core', () => {
     expect(files.map(({ path }) => path).sort()).toEqual([
+      '.github/workflows/ci.yml',
       '.python-version',
       'Brewfile',
       'noxfile.py',
       'pyproject.toml',
+      'scripts/bootstrap',
+      'scripts/format',
+      'scripts/lint',
+      'scripts/mock',
+      'scripts/test',
+      'scripts/utils/ruffen-docs.py',
       'src/acme/__init__.py',
       'src/acme/_base_client.py',
       'src/acme/_client.py',

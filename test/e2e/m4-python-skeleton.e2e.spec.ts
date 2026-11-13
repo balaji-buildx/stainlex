@@ -188,12 +188,19 @@ describe('M4 Python walking skeleton: client/f10-acceptance-1 through the Python
     );
     const paths = listFiles(sdkRoot);
     expect(paths.filter((path) => !path.startsWith('src/'))).toEqual([
+      '.github/workflows/ci.yml',
       '.python-version',
       '.stats.yml',
       'Brewfile',
       'LICENSE',
       'noxfile.py',
       'pyproject.toml',
+      'scripts/bootstrap',
+      'scripts/format',
+      'scripts/lint',
+      'scripts/mock',
+      'scripts/test',
+      'scripts/utils/ruffen-docs.py',
     ]);
     const typeScriptText = /TypeScript|npm install|yarn|import .* from '/;
     for (const path of paths) {
