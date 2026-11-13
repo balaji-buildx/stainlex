@@ -1,0 +1,385 @@
+{
+  "tests": {
+    "repository": "lithic-com/lithic-python",
+    "commit": "a345491e561d0e7be5878f583d4c73b41ffda101",
+    "cacheDirectory": "lithic-python-0.130.0-source",
+    "include": [
+      "^src/lithic/[^/]+[.]py$",
+      "^src/lithic/_utils/_utils[.]py$",
+      "^src/lithic/lib/",
+      "^src/lithic/resources/[^/]*webhook[^/]*[.]py$",
+      "^src/lithic/types/[^/]*webhook[^/]*[.]py$",
+      "^[.]github/workflows/",
+      "^pyproject[.]toml$",
+      "^[.]stats[.]yml$",
+      "^README[.]md$",
+      "^api[.]md$"
+    ],
+    "files": [
+      {
+        "path": ".github/workflows/ci.yml",
+        "sha256": "eea7ca343a2a9baba1c19703a20e175e9d59fe71f0b206871f97512def91ea2a"
+      },
+      {
+        "path": ".github/workflows/publish-pypi.yml",
+        "sha256": "0992c98306a29e075ac8f52e4743995711840d3536df58db00693ebcb88f704a"
+      },
+      {
+        "path": ".github/workflows/release-doctor.yml",
+        "sha256": "3debb51d110579ccdefc454fa1ed19c3aec16be51baa1a8cc8babd380386bfea"
+      },
+      {
+        "path": ".stats.yml",
+        "sha256": "068ec3ef2de12d8534e9c7b4d80ea8d8968ed8f1b262259baa2c091e76e29ba8"
+      },
+      {
+        "path": "README.md",
+        "sha256": "e52d7540c396b409f9f6be4de82f5d7176376e0d63218f1e13551b0b36aaebd2"
+      },
+      {
+        "path": "api.md",
+        "sha256": "d922170501f281652c51266a20a89af4c98bc95a810325f27bca2da2fe241487"
+      },
+      {
+        "path": "pyproject.toml",
+        "sha256": "67fd7cf6e912c766abc7eabc68130135d6bf825a812bac37805908108c92dc51"
+      },
+      {
+        "path": "src/lithic/__init__.py",
+        "sha256": "c9c029630441211a1c25d79a46b853cca5368551b8304df5ea735c4971285974"
+      },
+      {
+        "path": "src/lithic/_base_client.py",
+        "sha256": "f9dc74470a8eb88b9cea09d81c9d12cf34ee5ee1b4da6316b0d1764ea385ffcb"
+      },
+      {
+        "path": "src/lithic/_client.py",
+        "sha256": "6ca1ec2b7edbc122d7268d8acf1b5bd9fe3510fede5a7031ba15a74eafb3d66e"
+      },
+      {
+        "path": "src/lithic/_compat.py",
+        "sha256": "ffd82e41fcd89cbdc336db9d5f95bb4f671d4ac931f3d0790057e13d00f13149"
+      },
+      {
+        "path": "src/lithic/_constants.py",
+        "sha256": "4b5e0f173c8df7e237d70895ed298894be466b430b1f176f7a022719d5c7eed3"
+      },
+      {
+        "path": "src/lithic/_exceptions.py",
+        "sha256": "6d47e0b977f9097fd50e91187dc4131f3bb46ba388c2607daacb49523bc33478"
+      },
+      {
+        "path": "src/lithic/_files.py",
+        "sha256": "49562a344d4bfb0626d46722c85f790422460b582c580aaf5ef4b2a2cfbfacda"
+      },
+      {
+        "path": "src/lithic/_legacy_response.py",
+        "sha256": "9d2cafbc05f2010b726e20c82e033e89bd8fdcbdf22534ad0edffba6a3f400f2"
+      },
+      {
+        "path": "src/lithic/_models.py",
+        "sha256": "25069c6a3ba112b956602a620daeecfe22b8ac756e6b7e8cf8491a189fcf9ab5"
+      },
+      {
+        "path": "src/lithic/_qs.py",
+        "sha256": "6527d0bfa6ab1810685a5732eb4ccad7398f1362237b48bc93329d9e8c565235"
+      },
+      {
+        "path": "src/lithic/_resource.py",
+        "sha256": "a7407c18f2cd17a7b2d2f228fc2c44ee72d1f8b216e19af0bf6456715d92f2e3"
+      },
+      {
+        "path": "src/lithic/_response.py",
+        "sha256": "585bf3e9d6cb187e04017e10b7b630cb70133e3b3e92776b52c220cd90a897a8"
+      },
+      {
+        "path": "src/lithic/_streaming.py",
+        "sha256": "a1b3b5ff904fd893ec13126b4a9a020ab0f8d1d875fb76baf6a0408c78ff0250"
+      },
+      {
+        "path": "src/lithic/_types.py",
+        "sha256": "345d1df29a619f5435656b7bf5aefd4741d0ab4ebe4eb5acb12f50e5282af088"
+      },
+      {
+        "path": "src/lithic/_utils/_utils.py",
+        "sha256": "da73cecc3acf7b61800e92c244ce1b3504bc32eecb8c48821bf2c9d8000bea38"
+      },
+      {
+        "path": "src/lithic/_version.py",
+        "sha256": "a880a0cfdf6a777888b8f7dc42df58d592d6843de5b6be989a5695d8c17c32c2"
+      },
+      {
+        "path": "src/lithic/lib/.keep",
+        "sha256": "c2e36bcfee525e8de325a24e260cf8bc51cce35607fe0db4179711428d2f2deb"
+      },
+      {
+        "path": "src/lithic/pagination.py",
+        "sha256": "9a151217414f497a3b3adc9f822ece985a90b885cc4a70a7c9a78a4b18c38ff2"
+      },
+      {
+        "path": "src/lithic/resources/webhooks.py",
+        "sha256": "8dbf14d9a58e692eaf9d354ab08afaebea04398aae2a625019f1a1c3205799c2"
+      },
+      {
+        "path": "src/lithic/types/account_holder_created_webhook_event.py",
+        "sha256": "be0471586ff9004c2d4cae6cd56d85f3c49617ba8edb8613fd56b47cde0e90cd"
+      },
+      {
+        "path": "src/lithic/types/account_holder_document_updated_webhook_event.py",
+        "sha256": "a4b10500b96987baabd882dfce1cc6c67ff7f3befeeb87eff64fe4790a13bbe2"
+      },
+      {
+        "path": "src/lithic/types/account_holder_updated_webhook_event.py",
+        "sha256": "58b8f6c50ede6e2e38d63dae8e98f2bf5c4ca12288742d966b5865eb7ce9cc8a"
+      },
+      {
+        "path": "src/lithic/types/account_holder_verification_webhook_event.py",
+        "sha256": "d63b033cb5b6ccbdcd60a56855b6bf9eddfe718c58bc0ee65509c9ea021e4c07"
+      },
+      {
+        "path": "src/lithic/types/auth_rules_backtest_report_created_webhook_event.py",
+        "sha256": "05805d90e384100891bfdc4cdc46379c64d2ef03c85a4554eeaf64b2b54e7985"
+      },
+      {
+        "path": "src/lithic/types/balance_updated_webhook_event.py",
+        "sha256": "00e8ca125cb36bf08deeddc9f66902e47ca9d1c72334a4807cb42c596a431ea8"
+      },
+      {
+        "path": "src/lithic/types/book_transfer_transaction_created_webhook_event.py",
+        "sha256": "2bf696d49ab004f7b4f526b6e2511557bf8ba1e5a6f21737802bd6812c8005c1"
+      },
+      {
+        "path": "src/lithic/types/book_transfer_transaction_updated_webhook_event.py",
+        "sha256": "ce706406febbe38d9aeea7d16073387047565a0007f4a2cf7e0ac6ba5382fe18"
+      },
+      {
+        "path": "src/lithic/types/card_authorization_approval_request_webhook_event.py",
+        "sha256": "65d881d34139c16b9f316d135bcead9d79fab2a42caa8c9c659484e406c26575"
+      },
+      {
+        "path": "src/lithic/types/card_authorization_challenge_response_webhook_event.py",
+        "sha256": "1f4c2efaf55f5a1329a17ad4f1b716e193952e8f0c0adc3c4380482a8d19fee6"
+      },
+      {
+        "path": "src/lithic/types/card_authorization_challenge_webhook_event.py",
+        "sha256": "fc66918dbdd88693192597a49d5b31be6164deeeaadbadfbfa5849f656099b21"
+      },
+      {
+        "path": "src/lithic/types/card_converted_webhook_event.py",
+        "sha256": "95235e1eedf0590287228f1b090b0868982dc958f1796790f2fe028939982832"
+      },
+      {
+        "path": "src/lithic/types/card_created_webhook_event.py",
+        "sha256": "3fc2b5f537dcd7c4cde9b326b8673a69b12240762bfcf2dbcab7de7803a593be"
+      },
+      {
+        "path": "src/lithic/types/card_reissued_webhook_event.py",
+        "sha256": "7fe4b7335768523b8a1d999c8c542e9ea3aaac0e4d56797aa6f8b681f08c8184"
+      },
+      {
+        "path": "src/lithic/types/card_renewed_webhook_event.py",
+        "sha256": "fe6a551b2750c2fea6bd04d722e0bb3728d465b45c9c9c257afc115fb7a08053"
+      },
+      {
+        "path": "src/lithic/types/card_shipped_webhook_event.py",
+        "sha256": "9552250c7033d82da976bf46c1d58753d95f643e92a28ab2a22ab97324da3b9b"
+      },
+      {
+        "path": "src/lithic/types/card_transaction_enhanced_data_created_webhook_event.py",
+        "sha256": "e4dbe85e1e02c04ad1b6b889018b362b228c06ddc652081f7551af98afa4c0e4"
+      },
+      {
+        "path": "src/lithic/types/card_transaction_enhanced_data_updated_webhook_event.py",
+        "sha256": "a21c9fdfd4c536b5f36052bf08713a945efd6e6bbc8e695fc810d16d20454135"
+      },
+      {
+        "path": "src/lithic/types/card_transaction_updated_webhook_event.py",
+        "sha256": "a36dd065ab0e3e1d7f30fe8ab6d93024836ecb98d11b428698cbe6474b24cda9"
+      },
+      {
+        "path": "src/lithic/types/card_updated_webhook_event.py",
+        "sha256": "089e5b3a0a00de1d8d14152a7e613a346cafdfeb640455f180619ba41626c8a4"
+      },
+      {
+        "path": "src/lithic/types/claim_created_webhook_event.py",
+        "sha256": "7d8ef92132b0b6144956785d8dc6f5834d3da502cd8187698d188e8d2c04df91"
+      },
+      {
+        "path": "src/lithic/types/claim_document_accepted_webhook_event.py",
+        "sha256": "e297d0fc3d506d84b091489b5cbcdac0d0b7a4043423976df70b116e2352c41d"
+      },
+      {
+        "path": "src/lithic/types/claim_document_rejected_webhook_event.py",
+        "sha256": "840ddca16e8d9fd4b0a26a6901aa4670899ec000c5e3facd69bb73f72fc4953e"
+      },
+      {
+        "path": "src/lithic/types/claim_document_uploaded_webhook_event.py",
+        "sha256": "ca21441e6dfbf306f5cefc00e091f3473dca42ede6b52ef6cdf114fe6ea81fa9"
+      },
+      {
+        "path": "src/lithic/types/claim_updated_webhook_event.py",
+        "sha256": "9b22deadcd6e363823485085b65c3fbddfe67b07a75c63951d32e1952ae054f7"
+      },
+      {
+        "path": "src/lithic/types/digital_wallet_tokenization_approval_request_webhook_event.py",
+        "sha256": "0b25ab24bf6155e897ee1f6dc0452b3ffbaed2d7fb6ff24c72656eb745f6e489"
+      },
+      {
+        "path": "src/lithic/types/digital_wallet_tokenization_result_webhook_event.py",
+        "sha256": "11c4f8703775e524c45f9c646d6816b59c9032c54d26f5a10b63298e21987af3"
+      },
+      {
+        "path": "src/lithic/types/digital_wallet_tokenization_two_factor_authentication_code_sent_webhook_event.py",
+        "sha256": "4b9ba90eb223be5a30b0e12dedebb0b01c0453ca1b27475c18abf6183adbde68"
+      },
+      {
+        "path": "src/lithic/types/digital_wallet_tokenization_two_factor_authentication_code_webhook_event.py",
+        "sha256": "39481d05bd72404934be8e508be415a74434d97c1bc3f224f2584f64f847ae74"
+      },
+      {
+        "path": "src/lithic/types/digital_wallet_tokenization_updated_webhook_event.py",
+        "sha256": "41ec60c3cf4ec53c8304144ff9ccfb277a1314f6e6b0077d9d8cbfee4c9769c0"
+      },
+      {
+        "path": "src/lithic/types/dispute_evidence_upload_failed_webhook_event.py",
+        "sha256": "0df0d96a35a10a40bf4e1c65d69d944f874fc9b331aa9667867d6ec979e5e228"
+      },
+      {
+        "path": "src/lithic/types/dispute_transaction_created_webhook_event.py",
+        "sha256": "859c3ae5337dea2b71dbeb183a6d2241e7dc88642c2b0a32fc651e3fcc2b949f"
+      },
+      {
+        "path": "src/lithic/types/dispute_transaction_updated_webhook_event.py",
+        "sha256": "a7385bc98def5ec4bc82734ccbf5b09d291ef24d0b69ea2bca5c3a228bd4017d"
+      },
+      {
+        "path": "src/lithic/types/dispute_updated_webhook_event.py",
+        "sha256": "79bdc0741d67ac7de3aa314d8f1a56db86c77acdc41bb1776c8a3675657b0d3a"
+      },
+      {
+        "path": "src/lithic/types/embed_session_generated_webhook_event.py",
+        "sha256": "1300f68d86a43d2628b02adcd09a58f64049fd63a4527b3f472ffdfd6c804635"
+      },
+      {
+        "path": "src/lithic/types/embed_viewed_webhook_event.py",
+        "sha256": "918870d8505d7fc83823c163922427e21535154852bfae8eeb65e5a45d5e7d55"
+      },
+      {
+        "path": "src/lithic/types/external_bank_account_created_webhook_event.py",
+        "sha256": "db5765f85d3194562f6529aeb811f4e785a8c8986087427bca69e5fa084b7224"
+      },
+      {
+        "path": "src/lithic/types/external_bank_account_updated_webhook_event.py",
+        "sha256": "c329957bf6b1e3532319d30631fb6664bae78b368fb3f60b5c652b832d615c7a"
+      },
+      {
+        "path": "src/lithic/types/external_payment_created_webhook_event.py",
+        "sha256": "4987ea0aca9c748221b0f8388121db907946cc3af4dbc14a7d2233ac3ddf311e"
+      },
+      {
+        "path": "src/lithic/types/external_payment_updated_webhook_event.py",
+        "sha256": "64cfb85fbc093a19fa4047807b552f79082b6cc21daf509011ab6761924f0614"
+      },
+      {
+        "path": "src/lithic/types/financial_account_created_webhook_event.py",
+        "sha256": "619a2772c3569d18634a23e3fb27dde20d31948690e562800e18011849ed98d6"
+      },
+      {
+        "path": "src/lithic/types/financial_account_updated_webhook_event.py",
+        "sha256": "aa7fdb3274e4cda8812c914e051ed5076d1f73838e891c02d7cf8fbbcc9f8c48"
+      },
+      {
+        "path": "src/lithic/types/funding_event_created_webhook_event.py",
+        "sha256": "b647e347082efc174611dcf8f0267e0ccc70cad96b05d8dc36111da855954fac"
+      },
+      {
+        "path": "src/lithic/types/internal_transaction_created_webhook_event.py",
+        "sha256": "65738e6afbe3a0b7719fd88a4dbba676ad98cc7cda85ce3a6b34e2d3ace97f50"
+      },
+      {
+        "path": "src/lithic/types/internal_transaction_updated_webhook_event.py",
+        "sha256": "cf736f1833024f713cae82b3ead211802e0ce76cdfe30d4f71792bd894db7d21"
+      },
+      {
+        "path": "src/lithic/types/loan_tape_created_webhook_event.py",
+        "sha256": "ac61a2032227ed59c9028b499d35b2ea3da5125b1b5066c6393029e33bb3d2a8"
+      },
+      {
+        "path": "src/lithic/types/loan_tape_updated_webhook_event.py",
+        "sha256": "09f4178de4cf4349c8825c242451f1b24a8979e234861fddc0fc8aa4393c013e"
+      },
+      {
+        "path": "src/lithic/types/management_operation_created_webhook_event.py",
+        "sha256": "6ed3bf4c43b8eea9363f82267b1b1d90b2ed808764771b04871fba118a85e6ff"
+      },
+      {
+        "path": "src/lithic/types/management_operation_updated_webhook_event.py",
+        "sha256": "8d13f1cbf1f5b85de99e63488e7ea08f9e43c32e835f778771220914530f49b5"
+      },
+      {
+        "path": "src/lithic/types/network_total_created_webhook_event.py",
+        "sha256": "99ba0c1511a5c740f67d3cb43744e917a06ff1f4939b8f74385ba513dab0ee66"
+      },
+      {
+        "path": "src/lithic/types/network_total_updated_webhook_event.py",
+        "sha256": "2839b952608e958c24bea77e819cdbe6441fd893043822fcd455936b98a70fb9"
+      },
+      {
+        "path": "src/lithic/types/parsed_webhook_event.py",
+        "sha256": "c78d5a10175a201431255dfbe575d9c69598739bdc53986bb96f6f6e7ef074b1"
+      },
+      {
+        "path": "src/lithic/types/payment_transaction_created_webhook_event.py",
+        "sha256": "b7f580da35cfefa3635f8f8d6b53bf94310c64f3f9d78ad3e23153cb46885385"
+      },
+      {
+        "path": "src/lithic/types/payment_transaction_updated_webhook_event.py",
+        "sha256": "8ad1d7e84b70fb9fba9cdceaf14e89db077187aa756e6eff7e75c06d372fb71e"
+      },
+      {
+        "path": "src/lithic/types/settlement_report_updated_webhook_event.py",
+        "sha256": "241d869a0dab187cd4c362993fa83cdfc4099d39a06ed352af4ff0718cade811"
+      },
+      {
+        "path": "src/lithic/types/statements_created_webhook_event.py",
+        "sha256": "cd5a99bb1aeedd28a41e544f2593d8af6645ca0d2de181eb42e0383d506885e0"
+      },
+      {
+        "path": "src/lithic/types/three_ds_authentication_approval_request_webhook_event.py",
+        "sha256": "7d24f195d6f80172b72dde5fbbb42812dd5c698dd7f48f06dc6ea199df269bfd"
+      },
+      {
+        "path": "src/lithic/types/three_ds_authentication_challenge_webhook_event.py",
+        "sha256": "48b731446bc20a2aec8c6a9a8749a71268bdef22825b6b9422bcc3360323ca06"
+      },
+      {
+        "path": "src/lithic/types/three_ds_authentication_created_webhook_event.py",
+        "sha256": "fa42489abf70954e5b0fff6474830c2f984525756671c8b7c5cea10a6ea92130"
+      },
+      {
+        "path": "src/lithic/types/three_ds_authentication_updated_webhook_event.py",
+        "sha256": "d3091b357fbf1b11d18b076afce62913ecb1eb21b7986359dd97fe0b27981c32"
+      },
+      {
+        "path": "src/lithic/types/tokenization_approval_request_webhook_event.py",
+        "sha256": "fa1ac25956a885a53c60974d95568351942fe38d41527cad7c72d0beac13cc14"
+      },
+      {
+        "path": "src/lithic/types/tokenization_result_webhook_event.py",
+        "sha256": "17ee4d0cc854c7c7c8903ffdece6a932405f95ea66393f58741c180dc9c2f140"
+      },
+      {
+        "path": "src/lithic/types/tokenization_two_factor_authentication_code_sent_webhook_event.py",
+        "sha256": "0b6830310c07e08b699971e249817146bfa064f8fc3571d2d5c2dd3896391685"
+      },
+      {
+        "path": "src/lithic/types/tokenization_two_factor_authentication_code_webhook_event.py",
+        "sha256": "e3773663473cbe47548bd214feadbf42b3916dcdea1af0f37eb026576bbb2ed3"
+      },
+      {
+        "path": "src/lithic/types/tokenization_updated_webhook_event.py",
+        "sha256": "20cacd4054012603709ce793c4eba49f7fc57aed247a829c4d3d872c3843b5c1"
+      }
+    ]
+  }
+}

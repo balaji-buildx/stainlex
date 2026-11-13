@@ -6138,6 +6138,54 @@ the recorded divergences:
 `Request timed out.` and `Connection error.` are not on this list: they are observed (part 2, update of 2026-11-10).
 M5 replaces each row once the observed text is recorded on an evidence page.
 
+
+### Update, 2026-11-13: M5 evidence (task 400)
+
+Source: [Python output observed, part 3](../03-stainless-reference/python-output-observed-v1-3.md). lithic-python
+v0.130.0 (`a345491`, 2026-08-03, bannered, pre-stlc) is now pinned as a surface-only fixture. This updates
+UNCONFIRMED item 3 above. Environments now have one observed instance. Webhooks have two, which disagree on
+verification. WebSockets still have one.
+
+**Task 407 builds:**
+- `_models.py` and `_response.py` as planned.
+- The `_streaming.py` template, made of two parts:
+  - The stock loop. L and O are identical here (clause (a)), and neither has an event dispatch.
+  - The `on_event` slot, written to the F14 contract.
+  Whether A's dispatch is codegen is **UNCONFIRMED**, because the cache has no history. Nothing is recorded as codegen.
+- `_decoders/jsonl.py`. Its names are admitted by rule (c), and its body is written fresh to F14.
+
+**Task 411** writes environments from L's shape (part 3 §1):
+- a module-level `ENVIRONMENTS` map, exported from the package;
+- a `Literal`-typed `environment=` argument before `base_url`;
+- the order: `base_url`, then `environment`, then `<PREFIX>_BASE_URL`, then the first entry;
+- "Ambiguous URL" and "Unknown environment" `ValueError`s;
+- `copy(environment=...)`.
+
+**Task 416 builds:**
+- **The webhook surface that L and P share:**
+  - `Webhooks` and `AsyncWebhooks`, with plain `def` methods;
+  - `unwrap(payload, headers, *, secret=None)` and `verify_signature(...)`;
+  - the `webhook_secret` option, read from `<PREFIX>_WEBHOOK_SECRET`;
+  - the three `webhook-*` headers through `get_required_header`;
+  - a `ValueError` when no secret is set.
+
+  **Open for the controller:** the two instances verify differently.
+  - L delegates to `standardwebhooks` behind a `webhooks` extra, with no `tolerance` argument and an untyped `unwrap`.
+  - P checks the HMAC by hand with `tolerance=300`, has no extra and returns a typed `unwrap`.
+
+  The plan's line for 416 names P's shape. The documented `standardwebhooks_extra_name` key matches L's.
+- **The WebSocket `connect(...)` manager and connection**, from P's single bannered instance (part 2 §15.3). The extra
+  name comes from `websockets_extra_name`. Its default when the key is unset is **UNCONFIRMED**.
+
+**Stays "phase 3, re-check on new evidence":**
+- the config that chooses library delegation or a hand-written check;
+- the default name of the webhooks extra and of the WebSocket extra;
+- whether `unwrap`/`verify_signature` are fixed output or come from method config;
+- WebSocket reconnect, ping or backoff, and naming for spec-generated or multiple WebSocket methods;
+- `{var}` server variables and per-environment variables;
+- the shape of OAuth client credentials. Neither L nor P has it, and task 414 writes to the F11 contract;
+- who wrote A's `_streaming.py` dispatch and `_decoders/jsonl.py`.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),

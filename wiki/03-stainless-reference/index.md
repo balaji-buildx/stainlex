@@ -33,6 +33,7 @@ Each page maps what it documents onto the stainlex feature that implements it
 | ↳ [Go output observed (v1), continued](go-output-observed-v1-2.md) | The Go walking skeleton's runtime files: each one's evidence (banner, identity or UNCONFIRMED) and its H/A diff count. |
 | [Python output observed (v1)](python-output-observed-v1.md) | The Python SDK shape seen in three public Stainless-generated repos (Anthropic, Isaacus, OneBusAway): the banner rule, a vintage drift table, topics 1 to 5, and the UNCONFIRMED list. |
 | ↳ [Python output observed (v1), continued](python-output-observed-v1-2.md) | Topics 6 to 14: resources, streaming, pagination, errors, uploads, query serialisation, tests, scripts and CI, README and `api.md`. |
+| ↳ [Python output observed (v1), part 3](python-output-observed-v1-3.md) | M5 task 400: lithic-python v0.130.0 pinned (surface only) and read beside openai-python, covering environments (`ENVIRONMENTS` and `environment=`), the two webhook shapes, WebSockets, OAuth client credentials, the `git log -S` checks on A, and provenance per file. |
 | [Targets](targets/index.md) | One page per target: TypeScript, Python, Go, Java, Kotlin, Ruby, PHP, C#, Terraform, CLI, MCP server, OpenAPI, SQL. |
 | [Diagnostics catalogue](diagnostics-catalogue.md) | Severities, the ignore mechanism, and every documented diagnostic code by category. |
 | [Editions](editions.md) | Top-level and per-target editions, what each one changed, defaults and opt-outs. |
