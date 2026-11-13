@@ -7,6 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { buildClientCoreSdkContext } from '../../test/fixture-model.js';
 
+import { GoSurface } from '../enums/go-surface.enum.js';
 import { RuntimeFileInTwoLayersException } from '../exceptions/runtime-file-in-two-layers.exception.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import { GoRuntimeFilesService } from './go-runtime-files.service.js';
@@ -30,9 +31,11 @@ function writeFiles(root: string, files: Record<string, string>): void {
 describe('GoRuntimeFilesService (M5 task 445)', () => {
   let root: string;
   let context: IGoSdkContext;
+  let v1Context: IGoSdkContext;
 
   beforeAll(async () => {
     context = await buildClientCoreSdkContext(repositoryRoot);
+    v1Context = await buildClientCoreSdkContext(repositoryRoot, GoSurface.v1);
   });
 
   beforeEach(() => {
@@ -56,6 +59,33 @@ describe('GoRuntimeFilesService (M5 task 445)', () => {
       { path: 'field.go', content: `package ${context.packageName}\n` },
       { path: 'option/middleware.go', content: 'package option\n' },
     ]);
+  });
+
+  it('lays the v1 layer instead of the v2 layer for a v1 SDK (M5 task 453)', () => {
+    writeFiles(root, {
+      'common/option/middleware.go': 'package option\n',
+      'v1/internal/param/field.go': 'package param\n',
+      'v2/packages/param/param.go': 'package param\n',
+    });
+    const service = new GoRuntimeFilesService(new GoSourceService(), root);
+
+    expect(service.listFiles(v1Context, new Map()).map(({ path }) => path)).toEqual([
+      'internal/param/field.go',
+      'option/middleware.go',
+    ]);
+  });
+
+  it('fills a slot before renaming, so a slot may name the placeholder module path', () => {
+    writeFiles(root, {
+      'common/internal/x/x.go': 'package x\n\nimport (\n\t// stainlex:slot imports\n)\n',
+      'v2/field.go': 'package stainlexsdk\n',
+    });
+    const service = new GoRuntimeFilesService(new GoSourceService(), root);
+    const slots = new Map([['imports', '\t"stainlex.invalid/runtime/internal/param"']]);
+
+    expect(service.listFiles(context, slots)[1]?.content).toBe(
+      `package x\n\nimport (\n\t"${context.modulePath}/internal/param"\n)\n`,
+    );
   });
 
   it('ships no Go test file: the runtime tests check the runtime, and no reference SDK has them', () => {

@@ -6481,6 +6481,26 @@ The text above is left as written.
   `runtime-provenance.spec.ts` fails on a shipped file without an entry (review focus 5). The shipped files carry the
   Stainless banner where H has it and no provenance comment.
 
+### Update, 2026-11-13: the v1 runtime (M5 task 453)
+
+The v1 runtime (`packages/targets/go/runtime/v1/`) is written fresh to O's vintage: `field.go` (`F`, `Null`, `Raw`
+and the typed helpers), `internal/param`, and the v1 `apijson`, `apiquery` and `apiform` codecs, with
+`internal/apierror` in v1's own shape. The text above is left as written; the bullet on surface lines in the update
+before this one is superseded as follows.
+- **Layers by surface.** An SDK ships `runtime/common/` plus the layer of its surface, `v1/` or `v2/`. `apierror.go`
+  moved from `common/` to `v2/`, because it differs throughout (`respjson` in v2, `errorJSON` in v1,
+  `O internal/apierror/apierror.go:17-36@f279718`).
+- **Surface lines in the common files** are template slots each surface fills: v2's `URLQuery` returns an error
+  (`H internal/requestconfig/requestconfig.go:118-122@8dd4897`), v1's does not (`O :119@f279718`); v1 adds
+  `UseDefaultParam` (`O :196-202`). O's `interface{}` in some signatures (`O :91, :229, :571`) stays `any`: the two
+  are one type, and O itself spells `any` elsewhere (`O field.go:23@f279718`). On v1, `aliases.go` holds only `Error`
+  (`O aliases.go:10@f279718`).
+- **Behaviour admitted under ON-50**, kept as O has it: `EscapeSJSONKey` on extra-field keys and union discriminators,
+  and the `indices` query format as `key[i]` (`O internal/apiquery/encoder.go:234-240@f279718`). The strict-mode guard
+  before the lenient time layouts is O's (`O internal/apijson/decoder.go:617-619@f279718`), not L's.
+- **Go 1.22.** The v1 `go.mod` declares `go 1.22`, and the runtime builds and vets under it with the installed Go
+  1.27.3. A run on a real Go 1.22 toolchain waits for task 465's toolchain seed.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F10](f10-client-and-environments.md),

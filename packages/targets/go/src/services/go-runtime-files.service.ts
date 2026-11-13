@@ -13,6 +13,7 @@ import {
   runtimePackageName,
 } from '../constants/go-target.constant.js';
 import { RuntimeFileInTwoLayersException } from '../exceptions/runtime-file-in-two-layers.exception.js';
+import type { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoRuntimeFile } from '../interfaces/i-go-runtime-file.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoSourceService } from './go-source.service.js';
@@ -26,18 +27,20 @@ const defaultRuntimeDirectory = fileURLToPath(new URL('../../runtime/', import.m
  *
  * @remarks
  * - The runtime is kept in layers (`runtimeLayerNames`): `common/`, the files both surfaces share,
- *   then the surface's own. The layers are laid onto one path space, and a path two layers ship is
- *   a fault (`RuntimeFileInTwoLayersException`). Go test files are the runtime's own and never ship.
+ *   then the SDK's surface's own (`v1/` or `v2/`). The layers are laid onto one path space, and a
+ *   path two layers ship is a fault (`RuntimeFileInTwoLayersException`). Go test files are the
+ *   runtime's own and never ship.
  * - Each emitted file's evidence (path, citation and admission clause) is its entry in
  *   `goRuntimeProvenance`, which `runtime-provenance.spec.ts` holds to the emitted list. The common
  *   layer is written fresh to H (hypeman-go v0.21.0, `8dd4897`) and O (OneBusAway go-sdk v1.16.0,
- *   `f279718`); the v2 layer is still the skeleton's copy of H, with each file's evidence in
+ *   `f279718`), the v1 layer fresh to O; the v2 layer is still the skeleton's copy of H, with each file's evidence in
  *   `wiki/03-stainless-reference/go-output-observed-v1-2.md`. The vendored `encoding/json` fork keeps its per-file Go Authors
  *   headers, and ships Go's `LICENSE` beside it.
  * - The placeholder module path becomes the SDK's, and each import group is sorted again, since the
  *   SDK's path can sort differently against the standard library paths that share a group.
- * - A root-package template's package name, the `API Client` wording and the `User-Agent` client
- *   name become the SDK's. A slot line becomes its slot's text.
+ * - A slot line becomes its slot's text first, so a slot's text may name the placeholders too.
+ *   Then a root-package template's package name, the `API Client` wording and the `User-Agent`
+ *   client name become the SDK's.
  * - A template that opens with the reference banner gets the stainlex header in its place; a fixed
  *   runtime file has no banner and none is added.
  * - Files are listed by path and normalised to LF, so the output is the same bytes everywhere (P3).
@@ -60,7 +63,7 @@ export class GoRuntimeFilesService {
    * @returns every runtime file, sorted by path.
    */
   listFiles(context: IGoSdkContext, slots: ReadonlyMap<string, string>): IOutputFile[] {
-    return this.listRuntimeFiles().map(({ path, sourcePath }) => {
+    return this.listRuntimeFiles(context.namingContext.surface).map(({ path, sourcePath }) => {
       const content = readFileSync(sourcePath, 'utf8').replace(/\r\n/g, '\n');
       return {
         path,
@@ -70,14 +73,15 @@ export class GoRuntimeFilesService {
   }
 
   /**
-   * The files every runtime layer ships, by their path in the SDK, sorted. Go test files are left
-   * out.
+   * The files the runtime layers of one surface ship, by their path in the SDK, sorted. Go test
+   * files are left out.
    *
+   * @param surface - the SDK's surface.
    * @throws RuntimeFileInTwoLayersException when two layers ship one path.
    */
-  private listRuntimeFiles(): IGoRuntimeFile[] {
+  private listRuntimeFiles(surface: GoSurface): IGoRuntimeFile[] {
     const files = new Map<string, IGoRuntimeFile>();
-    for (const layerName of runtimeLayerNames) {
+    for (const layerName of runtimeLayerNames[surface]) {
       for (const file of this.listLayerFiles(join(this.runtimeDirectory, layerName))) {
         if (files.has(file.path)) {
           throw new RuntimeFileInTwoLayersException(file.path);
@@ -113,7 +117,8 @@ export class GoRuntimeFilesService {
     slots: ReadonlyMap<string, string>,
   ): string {
     // Only the root-package templates (`client.go`, `field.go`) declare the placeholder package.
-    const renamed = content
+    const renamed = this.goSourceService
+      .fillSlots(content, slots)
       .replaceAll(runtimeModulePath, context.modulePath)
       .replaceAll(`${runtimeClientName}/Go`, `${context.model.client.className}/Go`)
       .replaceAll(`${runtimePackageName} API`, `${context.packageName} API`)
@@ -121,11 +126,10 @@ export class GoRuntimeFilesService {
         new RegExp(`^package ${runtimePackageName}$`, 'm'),
         `package ${context.packageName}`,
       );
-    const filled = this.goSourceService.fillSlots(renamed, slots);
     const bannerBlock = `${referenceBannerLine}\n\n`;
-    const headed = filled.startsWith(bannerBlock)
-      ? `${context.header}${filled.slice(bannerBlock.length)}`
-      : filled;
+    const headed = renamed.startsWith(bannerBlock)
+      ? `${context.header}${renamed.slice(bannerBlock.length)}`
+      : renamed;
     return this.goSourceService.sortImportGroups(headed);
   }
 }

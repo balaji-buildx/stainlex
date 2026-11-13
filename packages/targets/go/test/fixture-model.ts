@@ -3,6 +3,8 @@
  * model, and the client-core SDK context, through the real pipeline. It lives outside `src/` because a target's source may import only
  * the SDK model and the writer kit, and this needs the whole front of the pipeline.
  */
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createConfigModule } from '@stainlex/config';
@@ -11,6 +13,7 @@ import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openap
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 
+import { GoSurface } from '../src/enums/go-surface.enum.js';
 import { createGoModule } from '../src/go.module.js';
 import type { IGoSdkContext } from '../src/interfaces/i-go-sdk-context.js';
 
@@ -66,21 +69,50 @@ export async function buildFixtureModel(
 }
 
 /**
+ * Builds the `client-core` fixture's model on one Go surface. The fixture sets `enable_v2: true`;
+ * for v1 a copy without the option is built, so the writer's own surface selection picks v1, the
+ * default (M5b task 444).
+ *
+ * @param repositoryRoot - the repository's root directory.
+ * @param surface - the surface the model selects.
+ * @returns the fixture's SDK model.
+ */
+export async function buildClientCoreModel(
+  repositoryRoot: string,
+  surface: GoSurface,
+): Promise<ISdkModel> {
+  const fixtureDirectory = join(repositoryRoot, 'packages/conformance/fixtures/client-core');
+  if (surface === GoSurface.v2) {
+    return buildFixtureModel(fixtureDirectory, ['go']);
+  }
+  const copyDirectory = mkdtempSync(join(tmpdir(), 'stainlex-client-core-v1-'));
+  try {
+    copyFileSync(join(fixtureDirectory, 'openapi.yml'), join(copyDirectory, 'openapi.yml'));
+    const config = readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8');
+    writeFileSync(join(copyDirectory, 'stainless.yml'), config.replace(', enable_v2: true', ''));
+    return await buildFixtureModel(copyDirectory, ['go']);
+  } finally {
+    rmSync(copyDirectory, { recursive: true, force: true });
+  }
+}
+
+/**
  * Builds the SDK context the Go writer resolves for the `client-core` fixture, so a spec of a
  * single Go service gets a whole, typed context from the real pipeline.
  *
  * @param repositoryRoot - the repository's root directory.
+ * @param surface - the surface the fixture selects; v2, as the fixture is written, by default.
  * @returns the fixture's Go SDK context.
  */
-export async function buildClientCoreSdkContext(repositoryRoot: string): Promise<IGoSdkContext> {
+export async function buildClientCoreSdkContext(
+  repositoryRoot: string,
+  surface: GoSurface = GoSurface.v2,
+): Promise<IGoSdkContext> {
   const { yamlSourceService } = createSourcePositionsModule();
   const { modelNamingService } = createSdkModelModule(
     createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null)),
     createConfigModule(yamlSourceService),
   );
-  const model = await buildFixtureModel(
-    join(repositoryRoot, 'packages/conformance/fixtures/client-core'),
-    ['go'],
-  );
+  const model = await buildClientCoreModel(repositoryRoot, surface);
   return createGoModule(modelNamingService).goWriter.buildSdkContext(model, '0.0.0-test');
 }

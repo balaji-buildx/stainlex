@@ -21,7 +21,7 @@ import (
 	"stainlex.invalid/runtime/internal"
 	"stainlex.invalid/runtime/internal/apierror"
 	"stainlex.invalid/runtime/internal/apiform"
-	"stainlex.invalid/runtime/internal/apiquery"
+	// stainlex:slot surface-imports
 )
 
 const (
@@ -119,11 +119,7 @@ func encodeBody(u string, body any) (io.Reader, string, string, error) {
 		reader, contentType, isEncoded = bytes.NewBuffer(content), multipartType, true
 	}
 	if queryer, ok := body.(apiquery.Queryer); ok {
-		query, err := queryer.URLQuery()
-		if err != nil {
-			return nil, "", "", err
-		}
-		u, isEncoded = appendQuery(u, query.Encode()), true
+		// stainlex:slot query-encoding
 	}
 	if content, ok := body.([]byte); ok {
 		reader, isEncoded = bytes.NewBuffer(content), true
@@ -206,7 +202,7 @@ func NewRequestConfig(ctx context.Context, method string, u string, body any, ds
 	}
 	return &cfg, nil
 }
-
+// stainlex:slot surface-functions
 // HTTPDoer sends a request: an [*http.Client], or any other implementation.
 type HTTPDoer interface {
 	Do(req *http.Request) (*http.Response, error)

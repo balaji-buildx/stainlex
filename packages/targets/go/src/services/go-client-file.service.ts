@@ -6,9 +6,11 @@ import {
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import { goModuleRequirements } from '../constants/go-module-requirements.constant.js';
+import { goSurfaceTemplateSlots } from '../constants/go-surface-template-slots.constant.js';
 import { newSdkVersion } from '../constants/go-target.constant.js';
 import { requestConfigSlotFields } from '../constants/go-taken-option-names.constant.js';
 import { listWrittenResources } from '../constants/go-written-scope.constant.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoSourceRenderer } from './go-source-renderer.service.js';
@@ -92,20 +94,26 @@ export class GoClientFileService {
   }
 
   /**
-   * Writes `aliases.go`: the private embedding aliases and `Error` (H:aliases.go:1-18@8dd4897).
+   * Writes `aliases.go`: `Error`, and on v2 the private embedding aliases before it
+   * (H:aliases.go:1-18@8dd4897; O:aliases.go:1-10@f279718, where v1 has no `packages/param`).
    *
    * @param context - the SDK.
    * @returns the file.
    */
   buildAliasesFile(context: IGoSdkContext): IOutputFile {
-    const file = this.goSourceRenderer.renderFile({
-      packageName: context.packageName,
-      imports: [`${context.modulePath}/internal/apierror`, `${context.modulePath}/packages/param`],
-      declarations: [
+    const imports = [`${context.modulePath}/internal/apierror`];
+    const declarations = ['type Error = apierror.Error'];
+    if (context.namingContext.surface === GoSurface.v2) {
+      imports.push(`${context.modulePath}/packages/param`);
+      declarations.unshift(
         '// aliased to make [param.APIUnion] private when embedding\ntype paramUnion = param.APIUnion',
         '// aliased to make [param.APIObject] private when embedding\ntype paramObj = param.APIObject',
-        'type Error = apierror.Error',
-      ],
+      );
+    }
+    const file = this.goSourceRenderer.renderFile({
+      packageName: context.packageName,
+      imports,
+      declarations,
     });
     return { path: 'aliases.go', content: `${context.header}${file}` };
   }
@@ -114,8 +122,8 @@ export class GoClientFileService {
    * Fills the client slots of the runtime templates.
    *
    * @param context - the SDK.
-   * @returns the text of each slot by name: `client`, `config-fields`, `clone-fields` and
-   *   `client-options`.
+   * @returns the text of each slot by name: the surface's own lines (`goSurfaceTemplateSlots`),
+   *   then `client`, `config-fields`, `clone-fields` and `client-options`.
    */
   buildSlots(context: IGoSdkContext): ReadonlyMap<string, string> {
     const {
@@ -126,6 +134,7 @@ export class GoClientFileService {
       this.goNamingService.toExportedName(option.name, namingContext),
     );
     return new Map([
+      ...goSurfaceTemplateSlots[namingContext.surface],
       ['client', this.buildClientSlot(context)],
       [
         'config-fields',

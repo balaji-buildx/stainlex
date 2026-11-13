@@ -2107,6 +2107,43 @@ Part 2 left the debug log's header redaction in `option/middleware.go` UNCONFIRM
 O has it too (`O option/middleware.go:11-79@f279718`, identical to `H :11-79@8dd4897`), so it is H and O's shared
 vintage, admitted under clause (a), and A's lack of it is the older vintage. Nothing in the file is H's alone.
 
+### Update, 2026-11-13: the v1 runtime's evidence (task 453)
+
+M5 task 453 writes the v1 runtime fresh to O. Its evidence, per file, is the re-diff table above ("v1: K, O and L"):
+- **Clause (a), K = O = L (0 lines):** `field.go`, `internal/param/field.go`, `internal/apijson/{field,port,registry}.go`,
+  `internal/apiquery/query.go`, and `internal/apierror/apierror.go` (K and O 0 lines, L and O 0 lines; checked by
+  task 453 with the same normalisation).
+- **Clause (b), O's codec deltas over K:** `internal/apiform/{encoder,tag}.go`, `internal/apijson/{encoder,tag}.go`,
+  `internal/apiquery/{encoder,tag}.go`, and `internal/apijson/decoder.go`. The `typ` rename and `parseApiStructTag`
+  are also in H and A (`H internal/apijson/tag.go@8dd4897`), so they are a vintage change. L is O in each, except
+  the decoder's strict-mode guard, where the v1 runtime keeps O's.
+
+The common files' v1 lines (`URLQuery` with no error, `UseDefaultParam`, the v1 `aliases.go`) are filled per
+surface. O's `interface{}` spellings are kept as `any`, which is the same type and which O also uses
+(`O field.go:23@f279718`).
+
+**Two deliberate differences from O.** Both are stainlex's own, and are commented in the code.
+1. **Copied index paths.** O builds each embedded field's index path with `append(index, i)`
+   (`O internal/apijson/encoder.go:222@f279718`, and the same in `apiquery` and `apiform`).
+   - Once a path's backing array has spare capacity, a sibling's append overwrites it. That first happens for a
+     field embedded three levels deep, where the path has four elements.
+   - At that depth O encodes one field's value under another's name, in JSON, in every query setting and in the
+     form.
+   - The v1 runtime copies each path, so the field is written under its own name. This is observable only for
+     such a type. No pinned v1 SDK embeds more than one level deep, and none does it in a params type.
+   - The decoder builds one-element paths per level, and does not alias in O either.
+2. **Stable field sort.** O sorts the encoded fields with `sort.Slice` (`O internal/apijson/encoder.go:267@f279718`).
+   The v1 runtime uses `sort.SliceStable`, so two fields with one JSON name keep their declared order.
+   - The difference shows only in a struct of more than 12 encoded fields. Go's `sort.Slice` is an insertion sort,
+     and so stable, up to 12.
+   - A generated schema never declares a duplicate JSON name.
+
+**`gjson` at v1.18.0 on v1.** O requires `github.com/tidwall/gjson` v1.14.4 (`O go.mod:6@f279718`). The v1 `go.mod`
+requires v1.18.0, H's version (`H go.mod@8dd4897`). That is the only `gjson` in `tools/seeds/go-modules.txt`, so the
+offline build resolves it. The local module cache also holds v1.14.2, but it is not in the seed list, so a clean
+seed would not have it. The v1 runtime builds and passes its tests against v1.18.0. A v1-specific requirement set,
+if one is wanted, is task 455's or 465's. The per-file citations are in `go-runtime-provenance.constant.ts`, keyed by surface.
+
 ### Related
 
 - [Go output observed (v1)](go-output-observed-v1.md) and [part 2](go-output-observed-v1-2.md).

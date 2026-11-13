@@ -1,3 +1,5 @@
+import { GoSurface } from '../enums/go-surface.enum.js';
+
 /**
  * The target name the Go writer answers to under `targets` in `stainless.yml`, and names in the
  * findings it raises.
@@ -11,11 +13,14 @@ export const goCommentMarker = '//';
 export const runtimeModulePath = 'stainlex.invalid/runtime';
 
 /**
- * The runtime layers under the package's `runtime/` that one SDK is shipped from, laid onto one
- * path space: `common`, the files both surfaces share (M5 design §3.2), then the surface's own.
- * Only the v2 surface is written yet (F23, task 444 selects the surface).
+ * The runtime layers under the package's `runtime/` that one SDK is shipped from, by its surface,
+ * laid onto one path space: `common`, the files both surfaces share (M5 design §3.2), then the
+ * surface's own (F23; task 444 selects the surface).
  */
-export const runtimeLayerNames: readonly string[] = ['common', 'v2'];
+export const runtimeLayerNames: Readonly<Record<GoSurface, readonly string[]>> = {
+  [GoSurface.v1]: ['common', 'v1'],
+  [GoSurface.v2]: ['common', 'v2'],
+};
 
 /** The suffix of a Go test file: the runtime's own tests, which no SDK is shipped. */
 export const goTestFileSuffix = '_test.go';

@@ -6,72 +6,108 @@ import { buildClientCoreSdkContext } from '../../test/fixture-model.js';
 
 import { GoRuntimeFilesService } from '../services/go-runtime-files.service.js';
 import { GoSourceService } from '../services/go-source.service.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
+import { RuntimeAdmissionClause } from '../enums/runtime-admission-clause.enum.js';
 import { goRuntimeProvenance } from './go-runtime-provenance.constant.js';
+import { goSurfaceTemplateSlots } from './go-surface-template-slots.constant.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 
 /** Every template slot, empty: the provenance is per file, whatever the slots hold. */
 const emptySlots = new Map(
-  ['client', 'config-fields', 'clone-fields', 'client-options'].map((name) => [name, '']),
+  [
+    'client',
+    'config-fields',
+    'clone-fields',
+    'client-options',
+    ...goSurfaceTemplateSlots[GoSurface.v2].keys(),
+  ].map((name) => [name, '']),
 );
 
 /** One part of a citation: `<key> <path>[:<lines>]@<sha7>`, or the Go licence's own. */
-const citationPartPattern = /^(?:[AHKO] [\w./]+(?::[\d,-]+)?@[0-9a-f]{7}|Go \d+\.\d+\.\d+ LICENSE)/;
+const citationPartPattern =
+  /^(?:[AHKLO] [\w./]+(?::[\d,-]+)?@[0-9a-f]{7}|Go \d+\.\d+\.\d+ LICENSE)/;
 
-describe('the Go runtime provenance manifest (review focus 5, M5 task 445)', () => {
-  let shippedPaths: string[];
+/** The common files the two surfaces share, cited to both H and O. */
+const sharedCommonPaths = [
+  'aliases.go',
+  'default_http_client.go',
+  'internal/apiform/form.go',
+  'internal/requestconfig/requestconfig.go',
+  'internal/version.go',
+  'internal/testutil/testutil.go',
+  'option/middleware.go',
+  'option/requestoption.go',
+];
 
-  beforeAll(async () => {
-    const context = await buildClientCoreSdkContext(repositoryRoot);
-    // The runtime layers' files, and the two common files `GoClientFileService` builds per SDK.
-    shippedPaths = [
-      ...new GoRuntimeFilesService(new GoSourceService())
-        .listFiles(context, emptySlots)
-        .map(({ path }) => path),
-      'aliases.go',
-      'internal/version.go',
-    ].sort();
+describe.each([GoSurface.v1, GoSurface.v2])(
+  'the Go runtime provenance manifest, %s surface (review focus 5, M5 tasks 445 and 453)',
+  (surface) => {
+    let shippedPaths: string[];
+    const entries = goRuntimeProvenance[surface];
+
+    beforeAll(async () => {
+      const context = await buildClientCoreSdkContext(repositoryRoot, surface);
+      // The runtime layers' files, and the two common files `GoClientFileService` builds per SDK.
+      shippedPaths = [
+        ...new GoRuntimeFilesService(new GoSourceService())
+          .listFiles(context, emptySlots)
+          .map(({ path }) => path),
+        'aliases.go',
+        'internal/version.go',
+      ].sort();
+    });
+
+    it('has an entry for every runtime file the writer ships, and none for a file it does not', () => {
+      expect(entries.map(({ path }) => path).sort()).toEqual(shippedPaths);
+    });
+
+    it('has one entry per file', () => {
+      const entryPaths = entries.map(({ path }) => path);
+
+      expect(new Set(entryPaths).size).toBe(entryPaths.length);
+    });
+
+    it('cites each file by a reference path and pinned SHA, in every `;`-separated part', () => {
+      const uncited = entries.filter(({ citation }) =>
+        citation.split('; ').some((part) => !citationPartPattern.test(part)),
+      );
+
+      expect(uncited).toEqual([]);
+    });
+
+    it('cites both H and O for every common file the two surfaces share', () => {
+      const common = entries.filter(({ path }) => sharedCommonPaths.includes(path));
+
+      expect(common.map(({ path }) => path)).toEqual(sharedCommonPaths);
+      expect(
+        common.filter(
+          ({ citation }) => !citation.includes('@8dd4897') || !citation.includes('@f279718'),
+        ),
+      ).toEqual([]);
+    });
+  },
+);
+
+describe('the v1 provenance (M5 task 453)', () => {
+  it('cites O for every file of the v1 layer, as the v1 vintage reproduced', () => {
+    // Both surfaces spread the same common entries, so the v1 layer's are the ones v2 lacks.
+    const common = new Set(goRuntimeProvenance[GoSurface.v2]);
+    const v1Layer = goRuntimeProvenance[GoSurface.v1].filter((entry) => !common.has(entry));
+
+    expect(v1Layer).toHaveLength(14);
+    expect(v1Layer.filter(({ citation }) => !citation.startsWith('O '))).toEqual([]);
   });
 
-  it('has an entry for every runtime file the writer ships, and none for a file it does not', () => {
-    const entryPaths = goRuntimeProvenance.map(({ path }) => path).sort();
-
-    expect(entryPaths).toEqual(shippedPaths);
-  });
-
-  it('has one entry per file', () => {
-    const entryPaths = goRuntimeProvenance.map(({ path }) => path);
-
-    expect(new Set(entryPaths).size).toBe(entryPaths.length);
-  });
-
-  it('cites each file by a reference path and pinned SHA, in every `;`-separated part', () => {
-    const uncited = goRuntimeProvenance.filter(({ citation }) =>
-      citation.split('; ').some((part) => !citationPartPattern.test(part)),
+  it('admits field.go and internal/param under clause (a), K = O', () => {
+    const entries = goRuntimeProvenance[GoSurface.v1].filter(({ path }) =>
+      ['field.go', 'internal/param/field.go'].includes(path),
     );
 
-    expect(uncited).toEqual([]);
-  });
-
-  // `aliases.go` and `internal/apierror/apierror.go` are common but written to v2's shape until
-  // task 453, so they cite H and A, the v2 pair, instead.
-  it('cites both H and O for every common file the two surfaces share', () => {
-    const commonPaths = [
-      'default_http_client.go',
-      'internal/apiform/form.go',
-      'internal/requestconfig/requestconfig.go',
-      'internal/version.go',
-      'internal/testutil/testutil.go',
-      'option/middleware.go',
-      'option/requestoption.go',
-    ];
-    const common = goRuntimeProvenance.filter(({ path }) => commonPaths.includes(path));
-
-    expect(common.map(({ path }) => path)).toEqual(commonPaths);
-    expect(
-      common.filter(
-        ({ citation }) => !citation.includes('@8dd4897') || !citation.includes('@f279718'),
-      ),
-    ).toEqual([]);
+    expect(entries.map(({ clause }) => clause)).toEqual([
+      RuntimeAdmissionClause.a,
+      RuntimeAdmissionClause.a,
+    ]);
+    expect(entries.every(({ citation }) => citation.includes('@4b86a0d'))).toBe(true);
   });
 });
