@@ -565,6 +565,7 @@ describe('the package modules', () => {
       ),
     ).toEqual([
       'adoptionLayoutService',
+      'adoptionPreconditionService',
       'exportCheckService',
       'migrationClassificationService',
       'migrationReportService',
