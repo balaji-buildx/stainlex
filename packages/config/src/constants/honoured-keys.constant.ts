@@ -206,6 +206,11 @@
  * job runs in the named environment, `api-token` (the default) raises `Python/PublishingWithoutOIDC`
  * and `oidc` without uv raises `Publish/OidcRequiresUv`. `publish.pypi.package_name`, the deprecated
  * `project_name`, is not read here and stays unhonoured.
+ *
+ * `codeflow.publish_packages` and `codeflow.release_environment` are F39's (M6 task 582):
+ * `publish_packages: false` publishes to no registry, so no publish workflow, script or release doctor
+ * is written; `release_environment` is the environment of a publish job whose registry names none.
+ * Their effect on any file is UNCONFIRMED against Stainless (release workflow observed, section 8).
  */
 export const honouredKeys: readonly string[] = [
   'organization.name',
@@ -216,6 +221,8 @@ export const honouredKeys: readonly string[] = [
   'organization.security_policy_terms',
   'codeflow.code_owners',
   'codeflow.detect_breaking_changes',
+  'codeflow.publish_packages',
+  'codeflow.release_environment',
   'environments',
   'environments.*',
   'client_settings.opts.*.type',

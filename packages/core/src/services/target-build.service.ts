@@ -6,6 +6,7 @@ import {
   DiagnosticSeverity,
   DomainException,
 } from '@stainlex/diagnostics';
+import { ReleaseDoctorService } from '@stainlex/release';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   ArtefactKind,
@@ -62,6 +63,7 @@ import type { IWrittenTarget } from '../interfaces/i-written-target.js';
  */
 export class TargetBuildService {
   private readonly findingMapper: TargetFindingMapperService;
+  private readonly releaseDoctorService = new ReleaseDoctorService();
 
   /**
    * @param parts - the writers, the artefacts, the output writer, the check runner and the mock.
@@ -200,7 +202,8 @@ export class TargetBuildService {
 
   /**
    * Prepares one target, checks it, and commits it only when its checks pass. Its files are the
-   * writer's, the artefacts and each of its registry publishers' (F39, task 579).
+   * writer's, the artefacts, each of its registry publishers' and the release doctor's (F39, tasks
+   * 579 and 582).
    *
    * @returns the written target, or `null` when its checks failed and nothing was written.
    */
@@ -216,9 +219,10 @@ export class TargetBuildService {
     });
     const mockSpecFile = artefactsModule.mockSpecFileService.build(inputs.spec);
     const artefactFiles = this.buildArtefactFiles(selectedTarget, inputs, mockSpecFile, collector);
-    const publishFiles = registryPublishers.flatMap((publisher) =>
-      publisher.listFiles(inputs.model),
-    );
+    const publishFiles = [
+      ...registryPublishers.flatMap((publisher) => publisher.listFiles(inputs.model)),
+      ...this.releaseDoctorService.listFiles(inputs.model, registryPublishers),
+    ];
     const prepared = await outputFileWriterService.prepare(outputPath, [
       ...sourceFiles,
       ...artefactFiles,

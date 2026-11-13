@@ -97,14 +97,19 @@ export class TargetOptionModelService {
 
   /**
    * Reads the registries a target's package is published to: npm for TypeScript, PyPI for Python.
-   * A skipped target is not generated, so it is published nowhere and raises no publishing finding.
+   * A skipped target is not generated, and `codeflow.publish_packages: false` turns registry
+   * publishing off (F39, task 582), so either is published nowhere and raises no publishing finding.
    */
   private readRegistries(
     target: PackagedTarget,
     config: IStainlessConfig,
   ): IRegistryPublishingModel[] {
     const targetConfig = config.targets?.[target];
-    if (targetConfig === undefined || this.isSkipped(targetConfig)) {
+    if (
+      targetConfig === undefined ||
+      this.isSkipped(targetConfig) ||
+      config.codeflow?.publish_packages === false
+    ) {
       return [];
     }
     if (target === 'typescript') {
@@ -125,19 +130,23 @@ export class TargetOptionModelService {
     if (npm === false) {
       return [];
     }
-    return [this.toNpmPublishing(npm === true ? {} : npm)];
+    return [this.toNpmPublishing(npm === true ? {} : npm, config.codeflow?.release_environment)];
   }
 
   /**
    * Maps the object form of `publish.npm` (`{}` for `true`) to its registry entry.
    *
+   * @param codeflowEnvironment - `codeflow.release_environment`, the default environment.
    * @returns the entry: a token unless `auth_method` is `oidc`, and the environment or `null`.
    */
-  private toNpmPublishing(settings: INpmPublishConfig): IRegistryPublishingModel {
+  private toNpmPublishing(
+    settings: INpmPublishConfig,
+    codeflowEnvironment: string | undefined,
+  ): IRegistryPublishingModel {
     return {
       registry: npmRegistry,
       authMethod: this.toAuthMethod(settings.auth_method),
-      releaseEnvironment: settings.release_environment ?? null,
+      releaseEnvironment: settings.release_environment ?? codeflowEnvironment ?? null,
     };
   }
 
@@ -158,14 +167,24 @@ export class TargetOptionModelService {
     if (pypi === false) {
       return [];
     }
-    const settings: IPypiPublishConfig = pypi === true ? {} : pypi;
-    return [
-      {
-        registry: pypiRegistry,
-        authMethod: this.toAuthMethod(settings.auth_method),
-        releaseEnvironment: settings.release_environment ?? null,
-      },
-    ];
+    return [this.toPypiPublishing(pypi === true ? {} : pypi, config.codeflow?.release_environment)];
+  }
+
+  /**
+   * Maps the object form of `publish.pypi` (`{}` for `true`) to its registry entry.
+   *
+   * @param codeflowEnvironment - `codeflow.release_environment`, the default environment.
+   * @returns the entry: a token unless `auth_method` is `oidc`, and the environment or `null`.
+   */
+  private toPypiPublishing(
+    settings: IPypiPublishConfig,
+    codeflowEnvironment: string | undefined,
+  ): IRegistryPublishingModel {
+    return {
+      registry: pypiRegistry,
+      authMethod: this.toAuthMethod(settings.auth_method),
+      releaseEnvironment: settings.release_environment ?? codeflowEnvironment ?? null,
+    };
   }
 
   /**
