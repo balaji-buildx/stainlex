@@ -211,6 +211,22 @@ function deleteNext(): void {
 }
 
 /**
+ * Checks every push the runner recorded: none has a `+` refspec or a blind `--force`, and the one
+ * force flag allowed is a lease on an exact tip that goes with `--delete` (a compare-and-swap
+ * delete of a review branch).
+ */
+function assertNoBlindForce(): void {
+  const pushes = runner.requests.filter((request) => request.args.includes('push'));
+  for (const { args } of pushes) {
+    expect(args.some((argument) => argument.startsWith('+'))).toBe(false);
+    for (const argument of args.filter((candidate) => candidate.startsWith('--force'))) {
+      expect(argument).toMatch(/^--force-with-lease=refs\/heads\/[^:]+:[0-9a-f]{40}$/);
+      expect(args).toContain('--delete');
+    }
+  }
+}
+
+/**
  * Lists the codes the collector holds.
  *
  * @returns the codes in the collector's order.
@@ -219,30 +235,30 @@ function listCodes(): string[] {
   return collector.list().map(({ code }) => code);
 }
 
+beforeEach(() => {
+  scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-integration-chain-spec-'));
+  remotePath = join(scratchDirectory, 'remote.git');
+  mkdirSync(remotePath);
+  git(remotePath, ['init', '--quiet', '--bare', '--initial-branch=main']);
+  git(remotePath, ['config', 'receive.denyNonFastForwards', 'true']);
+  repositoryPath = createRepository(scratchDirectory, 'sdk', 'main', [apiFile('v0', 'v0')]);
+  firstGenerated = git(repositoryPath, ['rev-parse', 'HEAD']);
+  git(repositoryPath, ['branch', 'generated']);
+  git(repositoryPath, ['branch', 'next']);
+  commitOn('next', [customFile, apiFile('custom', 'v0')], 'custom code');
+  git(repositoryPath, ['remote', 'add', 'origin', remotePath]);
+  git(repositoryPath, ['push', '--quiet', 'origin', 'main', 'generated', 'next']);
+  printed = [];
+  runner = new RecordingProcessRunner();
+  collector = new DiagnosticCollector(diagnosticCatalogue);
+  service = createService();
+});
+
+afterEach(() => {
+  rmSync(scratchDirectory, { recursive: true, force: true });
+});
+
 describe('IntegrationChainService', () => {
-  beforeEach(() => {
-    scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-integration-chain-spec-'));
-    remotePath = join(scratchDirectory, 'remote.git');
-    mkdirSync(remotePath);
-    git(remotePath, ['init', '--quiet', '--bare', '--initial-branch=main']);
-    git(remotePath, ['config', 'receive.denyNonFastForwards', 'true']);
-    repositoryPath = createRepository(scratchDirectory, 'sdk', 'main', [apiFile('v0', 'v0')]);
-    firstGenerated = git(repositoryPath, ['rev-parse', 'HEAD']);
-    git(repositoryPath, ['branch', 'generated']);
-    git(repositoryPath, ['branch', 'next']);
-    commitOn('next', [customFile, apiFile('custom', 'v0')], 'custom code');
-    git(repositoryPath, ['remote', 'add', 'origin', remotePath]);
-    git(repositoryPath, ['push', '--quiet', 'origin', 'main', 'generated', 'next']);
-    printed = [];
-    runner = new RecordingProcessRunner();
-    collector = new DiagnosticCollector(diagnosticCatalogue);
-    service = createService();
-  });
-
-  afterEach(() => {
-    rmSync(scratchDirectory, { recursive: true, force: true });
-  });
-
   it('lands a clean generated commit on next and pushes both branches, fast-forward only', async () => {
     const generated = await build([apiFile('v0', 'v1')], 'build 1');
 
@@ -340,6 +356,7 @@ describe('IntegrationChainService', () => {
     expect(git(repositoryPath, ['branch', '--list', '*--merge-conflict'])).toBe('');
     expect(listRemoteBranches()).toEqual(['generated', 'main', 'next']);
     expect(git(remotePath, ['rev-parse', 'next'])).toBe(git(repositoryPath, ['rev-parse', 'next']));
+    assertNoBlindForce();
 
     const nextAfter = git(repositoryPath, ['rev-parse', 'next']);
     await service.integrate(chainRequest(), collector);
@@ -483,5 +500,89 @@ describe('IntegrationChainService', () => {
 
       expect(git(repositoryPath, ['branch', '--list', 'release'])).toBe('');
     });
+  });
+});
+
+describe('IntegrationChainService, resuming and closing a review', () => {
+  it('still catches a dropped custom hunk on a rerun after next already fast-forwarded to the resolution', async () => {
+    await build([apiFile('v1', 'v0')], 'build 1');
+    const nextBefore = git(repositoryPath, ['rev-parse', 'next']);
+    const resolution = mergeReviewOnForge([apiFile('v1 custom', 'v0')], [customFile[0]]);
+    // An interrupted run: next was fast-forwarded to the resolution, the review was never closed.
+    git(repositoryPath, ['update-ref', 'refs/heads/next', resolution, nextBefore]);
+    collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    await service.integrate(chainRequest(), collector);
+
+    expect(collector.list()).toMatchObject([
+      { code: 'Repo/CustomCodeChanged', severity: DiagnosticSeverity.fatal },
+    ]);
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextBefore);
+    expect(git(remotePath, ['rev-parse', 'next'])).toBe(nextBefore);
+    expect(git(remotePath, ['rev-parse', 'integrated--merge-conflict'])).toBe(resolution);
+    expect(git(repositoryPath, ['branch', '--list', 'integrated--merge-conflict'])).not.toBe('');
+  });
+
+  it('resets generated only to its tip before this build when the invariant fails with commits queued', async () => {
+    await build([apiFile('v1', 'v0')], 'build 1');
+    await build([apiFile('v1', 'v2')], 'build 2');
+    const third = await build([apiFile('v1', 'v3')], 'build 3');
+    const nextBefore = git(repositoryPath, ['rev-parse', 'next']);
+    mergeReviewOnForge([apiFile('v1 custom', 'v0')], [customFile[0]]);
+    collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    await build([apiFile('v1', 'v4')], 'build 4');
+
+    expect(listCodes()).toEqual(['Repo/CustomCodeChanged']);
+    expect(git(repositoryPath, ['rev-parse', 'generated'])).toBe(third);
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextBefore);
+  });
+
+  it('leaves a review branch the remote has moved since it was read, and deletes the other with a lease', async () => {
+    await build([apiFile('v1', 'v0')], 'build 1');
+    mergeReviewOnForge([apiFile('v1 custom', 'v0')]);
+    const human = join(scratchDirectory, 'human');
+    git(human, ['checkout', '--quiet', 'generated--merge-conflict']);
+    const newer = commitFiles(human, [['notes.md', 'newer\n']], 'pushed after the read');
+    git(human, ['push', '--quiet', 'origin', 'generated--merge-conflict']);
+    collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    await service.integrate(chainRequest(), collector);
+
+    expect(listCodes()).toEqual([]);
+    expect(listRemoteBranches()).toEqual([
+      'generated',
+      'generated--merge-conflict',
+      'main',
+      'next',
+    ]);
+    expect(git(remotePath, ['rev-parse', 'generated--merge-conflict'])).toBe(newer);
+    const leased = runner.requests.filter(({ args }) => args.includes('--delete'));
+    expect(leased.map(({ args }) => args.at(-1))).toEqual([
+      'refs/heads/integrated--merge-conflict',
+    ]);
+    assertNoBlindForce();
+  });
+
+  it('pushes a review left local by an earlier run without --push when a paused run pushes', async () => {
+    commitOn('generated', [apiFile('v1', 'v0')], 'build 1');
+    await service.integrate(chainRequest({ isPushing: false }), collector);
+    expect(listRemoteBranches()).toEqual(['generated', 'main', 'next']);
+    const second = commitOn('generated', [apiFile('v1', 'v2')], 'build 2');
+
+    await service.integrate(chainRequest({ committedGenerated: second }), collector);
+
+    expect(listCodes()).toEqual(['Repo/ConflictPrOpened', 'Repo/IntegrationPaused']);
+    expect(listRemoteBranches()).toEqual([
+      'generated',
+      'generated--merge-conflict',
+      'integrated--merge-conflict',
+      'main',
+      'next',
+    ]);
+    expect(git(remotePath, ['rev-parse', 'integrated--merge-conflict'])).toBe(
+      git(repositoryPath, ['rev-parse', 'integrated--merge-conflict']),
+    );
+    expect(git(remotePath, ['rev-parse', 'generated'])).toBe(second);
   });
 });

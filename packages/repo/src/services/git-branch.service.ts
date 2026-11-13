@@ -1,23 +1,22 @@
 import type { IProcessRunner } from '@stainlex/writer-kit';
 
+import type { IBranchTip } from '../interfaces/i-branch-tip.js';
 import type { IBranchUpdate } from '../interfaces/i-branch-update.js';
 import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
 import { GitCommandService } from './git-command.service.js';
 import { ScratchWorktreeService } from './scratch-worktree.service.js';
 
-/** Printed by `git push --delete`, in the pinned locale, for a branch the remote no longer has. */
-const remoteRefMissingText = 'remote ref does not exist';
-
 /**
  * The branch operations a conflict review needs beyond `GitRepositoryService` (F37, M6 design
- * §3.2.3.3–4): ancestry, the `-s ours` merge commit, compare-and-swap branch updates, and deleting a
- * remote branch.
+ * §3.2.3.3–4): branch tips and ancestry, the `-s ours` merge commit a review branch starts at,
+ * compare-and-swap branch updates, and deleting a remote branch.
  *
  * @remarks
  * Nothing here forces. A local branch is created, moved or deleted only from the tip the caller
  * expects, in one ref transaction with the user's hooks suppressed (ON-35). A remote branch is
- * deleted with `push --delete`, never overwritten: the review branches are deleted and recreated,
- * never force-pushed. The user's checkout, index and `HEAD` are never read or written.
+ * deleted only with a lease on the tip that was read (`--force-with-lease=<ref>:<tip> --delete`, a
+ * compare-and-swap, never a blind force), never overwritten: the review branches are deleted and
+ * recreated, never force-pushed. The user's checkout, index and `HEAD` are never read or written.
  */
 export class GitBranchService {
   /** Runs each git command, isolated and with the fixed options. */
@@ -112,59 +111,41 @@ export class GitBranchService {
   }
 
   /**
-   * Finds the newest commit on a revision's first-parent chain whose message has a trailer.
-   *
-   * @param repositoryPath - the repository's working directory.
-   * @param revision - where the walk starts.
-   * @param trailerKey - the trailer's key; it must hold no regular-expression character but `-`.
-   * @returns the commit's full hash, or `null` when no first-parent commit has a line starting
-   *   `<key>: `.
-   * @throws GitCommandFailedException when git cannot run or the revision is missing.
-   */
-  async findNewestTrailerCommit(
-    repositoryPath: string,
-    revision: string,
-    trailerKey: string,
-  ): Promise<string | null> {
-    const commit = await this.commands.readSucceeding(repositoryPath, [
-      'log',
-      '--first-parent',
-      '--max-count=1',
-      `--grep=^${trailerKey}: `,
-      '--format=%H',
-      revision,
-    ]);
-    return commit === '' ? null : commit;
-  }
-
-  /**
-   * Deletes branches on a remote with `push --delete`, one at a time; a branch the remote no longer
-   * has (a forge that deletes a merged review's branches) counts as deleted. Never forces.
+   * Deletes branches on a remote, each only if the remote still has it at the tip that was read:
+   * `push --force-with-lease=<ref>:<tip> --delete`, a compare-and-swap delete that never overwrites
+   * and never deletes a newer tip. A branch the remote has moved (a newer review, or commits pushed
+   * onto it) is left alone; one it no longer has (a forge that deletes a merged review's branches)
+   * counts as deleted, and its stale remote-tracking ref is dropped.
    *
    * @param repositoryPath - the repository's working directory.
    * @param remote - the remote's name.
-   * @param branches - the branch names (no `refs/heads/`).
-   * @returns once none of them is on the remote, nor left as a remote-tracking ref.
-   * @throws GitCommandFailedException when git cannot run or the remote refuses a deletion.
+   * @param branches - each branch, by name, with the tip it was read at.
+   * @returns once each is deleted, found moved, or found already gone.
+   * @throws GitCommandFailedException when git cannot run, the remote refuses, or the branch moves
+   *   between the check and the delete (the lease then refuses it).
    */
   async deleteRemoteBranches(
     repositoryPath: string,
     remote: string,
-    branches: readonly string[],
+    branches: readonly IBranchTip[],
   ): Promise<void> {
-    for (const branch of branches) {
-      const gitArguments = ['push', remote, '--delete', `refs/heads/${branch}`];
-      const outcome = await this.commands.runGit(repositoryPath, gitArguments, {});
-      if (!outcome.stderr.includes(remoteRefMissingText)) {
-        this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
-        continue;
+    for (const { branch, tip } of branches) {
+      const ref = `refs/heads/${branch}`;
+      const listed = await this.commands.readSucceeding(repositoryPath, ['ls-remote', remote, ref]);
+      const [remoteTip = ''] = listed.split(/\s/);
+      if (remoteTip === '') {
+        await this.commands.runSucceeding(
+          repositoryPath,
+          ['branch', '--delete', '--remotes', `${remote}/${branch}`],
+          {},
+        );
+      } else if (remoteTip === tip) {
+        await this.commands.runSucceeding(
+          repositoryPath,
+          ['push', `--force-with-lease=${ref}:${tip}`, remote, '--delete', ref],
+          {},
+        );
       }
-      // The remote had already deleted it, so git kept the stale remote-tracking ref: drop it.
-      await this.commands.runSucceeding(
-        repositoryPath,
-        ['branch', '--delete', '--remotes', `${remote}/${branch}`],
-        {},
-      );
     }
   }
 }

@@ -68,7 +68,7 @@ export class MergeChainService {
     generatedBranch: string,
   ): Promise<readonly string[]> {
     const base = await this.findQueueBase(repositoryPath, integratedBranch, generatedBranch);
-    return this.git.listCommitsAfter(repositoryPath, `refs/heads/${generatedBranch}`, base);
+    return this.git.history.listCommitsAfter(repositoryPath, `refs/heads/${generatedBranch}`, base);
   }
 
   /**
@@ -89,14 +89,14 @@ export class MergeChainService {
     integratedBranch: string,
     generatedBranch: string,
   ): Promise<string> {
-    const lastIntegrated = await this.git.findNewestTrailerValue(
+    const lastIntegrated = await this.git.history.findNewestTrailerValue(
       repositoryPath,
       `refs/heads/${integratedBranch}`,
       generatedCommitTrailerKey,
     );
     const base =
       lastIntegrated ??
-      (await this.git.findMergeBase(
+      (await this.git.history.findMergeBase(
         repositoryPath,
         `refs/heads/${integratedBranch}`,
         `refs/heads/${generatedBranch}`,

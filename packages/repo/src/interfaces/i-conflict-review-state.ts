@@ -1,10 +1,14 @@
-import type { IConflictBranchTip } from './i-conflict-branch-tip.js';
+import type { IBranchTip } from './i-branch-tip.js';
 
 /**
  * An open or merged conflict review, read from the repository alone (M6 design §3.2.4).
  */
 export interface IConflictReviewState {
-  /** The `-s ours` merge that opened the review: the oldest commit on the review's base branch that stainlex made. */
+  /**
+   * The `-s ours` merge that opened the review: the newest commit on the review base branch's
+   * first-parent chain that carries `Stainlex-Generated-Commit`. Its first parent is the integrated
+   * tip and its second the generated commit that tip carried: the custom-code baseline of a resume.
+   */
   readonly openingMerge: string;
   /** The generated commit that conflicted, as the opening merge's `Stainlex-Generated-Commit` trailer names it. */
   readonly conflictingCommit: string;
@@ -16,7 +20,7 @@ export interface IConflictReviewState {
    */
   readonly mergedTip: string | null;
   /** The conflict branches that exist locally, with their tips, so a close deletes each only if it did not move. */
-  readonly localBranches: readonly IConflictBranchTip[];
-  /** The conflict branches `origin` has, as its remote-tracking refs show them. */
-  readonly remoteBranches: readonly string[];
+  readonly localBranches: readonly IBranchTip[];
+  /** The conflict branches `origin` has, with their tips as its remote-tracking refs show them. */
+  readonly remoteBranches: readonly IBranchTip[];
 }

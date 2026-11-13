@@ -166,7 +166,12 @@ export class ScratchWorktreeService {
   private toTransactionLine({ branch, expectedTip, target }: IBranchUpdate): string {
     const ref = `refs/heads/${branch}`;
     if (target === null) {
-      return expectedTip === null ? `delete ${ref}\n` : `delete ${ref} ${expectedTip}\n`;
+      if (expectedTip === null) {
+        throw new Error(
+          `Deleting ${ref} needs the tip it is expected at: a delete is never blind.`,
+        );
+      }
+      return `delete ${ref} ${expectedTip}\n`;
     }
     return expectedTip === null
       ? `create ${ref} ${target}\n`

@@ -15,6 +15,7 @@ import type { IIntegrationChainParts } from '../interfaces/i-integration-chain-p
 import type { IIntegrationChainRequest } from '../interfaces/i-integration-chain-request.js';
 import type { IIntegrationConflict } from '../interfaces/i-integration-conflict.js';
 import type { IProductionCloneRequest } from '../interfaces/i-production-clone-request.js';
+import type { IQueuePickOutcome } from '../interfaces/i-queue-pick-outcome.js';
 
 /**
  * Carries a clone's queued generated commits onto its integrated branch after `build --integrate`
@@ -104,15 +105,15 @@ export class IntegrationChainService {
     const review = await this.parts.conflictReview.readState(repositoryPath);
     const mergedTip = review?.mergedTip ?? null;
     if (review !== null && mergedTip === null) {
-      await this.pause(request, collector);
+      await this.pause(request, review, collector);
       return true;
     }
     const before = await this.captureStateAndResume(request, review, mergedTip);
-    const conflict = await this.pickQueue(repositoryPath, integratedBranch);
-    if (!(await this.checkCustomCode(request, before, collector))) {
+    const picked = await this.pickQueue(repositoryPath, integratedBranch);
+    if (!(await this.checkCustomCode(request, before, picked.newGenerated, collector))) {
       return false;
     }
-    await this.publish(request, review, conflict, collector);
+    await this.publish(request, review, picked.conflict, collector);
     return true;
   }
 
@@ -160,14 +161,19 @@ export class IntegrationChainService {
   }
 
   /**
-   * Leaves the build on `generated` while the review is open.
+   * Leaves the build on `generated` while the review is open. Under `--push` it pushes `generated`,
+   * the integrated branch (picks an earlier run without `--push` left local), and the review
+   * branches that exist only locally, so the forge has the review to merge (F37 merge chain, step 4);
+   * all fast-forward only.
    *
    * @param request - the clone and the flags.
+   * @param review - the open review, with where its branches exist.
    * @param collector - receives `Repo/IntegrationPaused`.
    * @throws ConflictReviewNotResumableException under `--resume`.
    */
   private async pause(
     request: IIntegrationChainRequest,
+    review: IConflictReviewState,
     collector: DiagnosticCollector,
   ): Promise<void> {
     if (request.isResuming) {
@@ -178,20 +184,29 @@ export class IntegrationChainService {
     }
     this.parts.conflictReview.reportPaused(request, collector);
     if (request.isPushing) {
+      const onRemote = new Set(review.remoteBranches.map(({ branch }) => branch));
+      const localOnly = review.localBranches
+        .map(({ branch }) => branch)
+        .filter((branch) => !onRemote.has(branch));
       await this.parts.git.pushFastForward(request.repositoryPath, productionRemote, [
         generatedBranch,
+        request.integratedBranch,
+        ...localOnly,
       ]);
     }
   }
 
   /**
-   * Records what the integrated branch carries before this run, then resumes from a merged review.
+   * Records what the integrated branch carried before this run, then resumes from a merged review.
    *
    * @param request - the clone and its integrated branch.
    * @param review - the conflict review, or `null` when there is none.
    * @param mergedTip - the merged review's tip, or `null` when there is nothing to resume.
-   * @returns the integrated tip and the generated commit it carried before the run, and the paths
-   *   the human resolved (empty unless this run resumed).
+   * @returns the custom-code baseline. With no review to resume: the integrated tip, the generated
+   *   commit it carries, and no resolved paths. When resuming (or closing a review an interrupted
+   *   run already fast-forwarded to): the opening merge's first parent (the integrated tip it was
+   *   opened on) and second parent (the generated commit that tip carried), and the paths it lists,
+   *   never the current tip, so the human's resolution is always checked.
    */
   private async captureStateAndResume(
     request: IIntegrationChainRequest,
@@ -199,24 +214,32 @@ export class IntegrationChainService {
     mergedTip: string | null,
   ): Promise<IIntegrationBaseline> {
     const { repositoryPath, integratedBranch } = request;
-    const integratedRef = `refs/heads/${integratedBranch}`;
-    const previousIntegrated = await this.parts.git.resolveRevision(repositoryPath, integratedRef);
-    const previousGenerated = await this.parts.mergeChain.findQueueBase(
-      repositoryPath,
-      integratedBranch,
-      generatedBranch,
-    );
+    const { git } = this.parts;
     if (review === null || mergedTip === null) {
-      return { previousGenerated, previousIntegrated, resolvedPaths: [] };
+      const integratedRef = `refs/heads/${integratedBranch}`;
+      return {
+        previousIntegrated: await git.resolveRevision(repositoryPath, integratedRef),
+        previousGenerated: await this.parts.mergeChain.findQueueBase(
+          repositoryPath,
+          integratedBranch,
+          generatedBranch,
+        ),
+        resolvedPaths: [],
+        isClosingReview: false,
+      };
     }
     await this.assertReviewNotCheckedOut(repositoryPath, review);
-    const resolvedPaths = await this.parts.conflictReview.resume(
-      repositoryPath,
-      integratedBranch,
-      review,
-      mergedTip,
-    );
-    return { previousGenerated, previousIntegrated, resolvedPaths };
+    const [previousIntegrated, previousGenerated] = await Promise.all([
+      git.resolveRevision(repositoryPath, `${review.openingMerge}^1`),
+      git.resolveRevision(repositoryPath, `${review.openingMerge}^2`),
+    ]);
+    await this.parts.conflictReview.resume(repositoryPath, integratedBranch, mergedTip);
+    return {
+      previousIntegrated,
+      previousGenerated,
+      resolvedPaths: review.conflictingPaths,
+      isClosingReview: true,
+    };
   }
 
   /**
@@ -246,46 +269,58 @@ export class IntegrationChainService {
    *
    * @param repositoryPath - the clone's working directory.
    * @param integratedBranch - the integrated branch, by name.
-   * @returns the conflict that stopped the queue, or `null` when every commit landed.
+   * @returns the generated commit the integrated branch carries afterwards, and the conflict that
+   *   stopped the queue, or `null` when every commit landed.
    */
   private async pickQueue(
     repositoryPath: string,
     integratedBranch: string,
-  ): Promise<IIntegrationConflict | null> {
-    const { mergeChain } = this.parts;
-    const queue = await mergeChain.listQueue(repositoryPath, integratedBranch, generatedBranch);
+  ): Promise<IQueuePickOutcome> {
+    const { mergeChain, git } = this.parts;
     let carried = await mergeChain.findQueueBase(repositoryPath, integratedBranch, generatedBranch);
+    const generatedRef = `refs/heads/${generatedBranch}`;
+    const queue = await git.history.listCommitsAfter(repositoryPath, generatedRef, carried);
     for (const commit of queue) {
       const outcome = await mergeChain.integrate(repositoryPath, integratedBranch, commit);
       if (outcome.commit === null) {
-        return {
+        const conflictingPaths = outcome.conflictingPaths;
+        const conflict = {
           previousGenerated: carried,
           conflictingCommit: commit,
-          conflictingPaths: outcome.conflictingPaths,
+          conflictingPaths,
         };
+        return { newGenerated: carried, conflict };
       }
       carried = commit;
     }
-    return null;
+    return { newGenerated: carried, conflict: null };
   }
 
   /**
-   * Runs the custom-code invariant over the whole run, when the integrated branch moved.
+   * Runs the custom-code invariant over the whole run: always when a merged review is being
+   * resumed or closed, so a review is never closed unchecked; otherwise when the integrated branch
+   * moved.
    *
    * @param request - the clone and what this build committed.
    * @param before - the generated commit and tip the integrated branch had, and the resolved paths.
+   * @param newGenerated - the generated commit the integrated branch carries now.
    * @param collector - receives `Repo/CustomCodeChanged`.
    * @returns whether the custom code held; when not, both branches were reset.
    */
   private async checkCustomCode(
     request: IIntegrationChainRequest,
     before: IIntegrationBaseline,
+    newGenerated: string,
     collector: DiagnosticCollector,
   ): Promise<boolean> {
     const { repositoryPath, integratedBranch, committedGenerated } = request;
-    const { git, branches, mergeChain } = this.parts;
-    const integratedRef = `refs/heads/${integratedBranch}`;
-    if ((await git.resolveRevision(repositoryPath, integratedRef)) === before.previousIntegrated) {
+    const { git, branches } = this.parts;
+    const { isClosingReview, ...baseline } = before;
+    const integratedTip = await git.resolveRevision(
+      repositoryPath,
+      `refs/heads/${integratedBranch}`,
+    );
+    if (!isClosingReview && integratedTip === baseline.previousIntegrated) {
       return true;
     }
     const generatedTip = await git.resolveRevision(repositoryPath, `refs/heads/${generatedBranch}`);
@@ -295,15 +330,11 @@ export class IntegrationChainService {
         : await branches.findTip(repositoryPath, `${committedGenerated}^`);
     const outcome = await this.parts.invariant.check(
       {
-        ...before,
+        ...baseline,
         repositoryPath,
         generatedBranch,
         integratedBranch,
-        newGenerated: await mergeChain.findQueueBase(
-          repositoryPath,
-          integratedBranch,
-          generatedBranch,
-        ),
+        newGenerated,
         generatedResetTarget: generatedBefore ?? generatedTip,
         // The configured `extra-files` join here with the release-please config (task 572).
         releaseManagedPaths: [],

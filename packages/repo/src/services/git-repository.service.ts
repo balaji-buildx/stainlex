@@ -9,15 +9,14 @@ import {
   releaseBranchRemote,
 } from '../constants/breaking-change-baseline.constant.js';
 import { pushAttemptLimit } from '../constants/git-command-limits.constant.js';
-import { GitCommandFailedException } from '../exceptions/git-command-failed.exception.js';
 import { PushRejectedException } from '../exceptions/push-rejected.exception.js';
-import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
 import type { IBranchReset } from '../interfaces/i-branch-reset.js';
 import type { ICherryPickOutcome } from '../interfaces/i-cherry-pick-outcome.js';
 import type { IHunkFingerprint } from '../interfaces/i-hunk-fingerprint.js';
 import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
 import type { IGitTrailer } from '../interfaces/i-git-trailer.js';
 import { GitCommandService } from './git-command.service.js';
+import { GitHistoryService } from './git-history.service.js';
 import { GitPatchService } from './git-patch.service.js';
 import { ScratchWorktreeService } from './scratch-worktree.service.js';
 
@@ -26,8 +25,8 @@ const pushRejectionPattern = /\[(?:remote )?rejected\]/;
 
 /**
  * Reads a git repository: resolves revisions, finds the breaking-change baseline, writes a
- * revision's tree to a directory, and reads trailers and first-parent history
- * (`findNewestTrailerValue`, `listCommitsAfter`). It writes to the repository only through
+ * revision's tree to a directory, and reads trailers and first-parent history through
+ * {@link GitHistoryService} (`history`). It writes to the repository only through
  * `commitTree`, `cherryPick`, `fetch` and `pushFastForward`, and none of them can rewrite history: a
  * commit is added on top of a branch's tip and a push is fast-forward only (F37).
  *
@@ -45,6 +44,9 @@ export class GitRepositoryService {
   /** Makes the scratch worktree each branch write happens in. */
   private readonly scratchWorktrees: ScratchWorktreeService;
 
+  /** Reads trailers, merge bases and first-parent history (F37's queue and conflict review). */
+  readonly history: GitHistoryService;
+
   /**
    * @param runner - runs each git command.
    * @param gitExecutable - the git to run: `git` from `PATH`, or an absolute path.
@@ -53,6 +55,7 @@ export class GitRepositoryService {
     this.commands = new GitCommandService(runner, gitExecutable);
     this.scratchWorktrees = new ScratchWorktreeService(this.commands);
     this.patches = new GitPatchService(this.commands);
+    this.history = new GitHistoryService(this.commands);
   }
 
   /**
@@ -64,12 +67,8 @@ export class GitRepositoryService {
    * @throws RevisionNotFoundException when the repository has no such commit.
    * @throws GitCommandFailedException when git cannot run or `repositoryPath` is not a repository.
    */
-  async resolveRevision(repositoryPath: string, revision: string): Promise<string> {
-    const commit = await this.commands.findCommit(repositoryPath, revision);
-    if (commit === null) {
-      throw new RevisionNotFoundException(repositoryPath, revision);
-    }
-    return commit;
+  resolveRevision(repositoryPath: string, revision: string): Promise<string> {
+    return this.history.resolveRevision(repositoryPath, revision);
   }
 
   /**
@@ -264,125 +263,6 @@ export class GitRepositoryService {
       await this.scratchWorktrees.moveBranch(repositoryPath, scratch, picked);
       return { commit: picked, conflictingPaths: [] };
     });
-  }
-
-  /**
-   * Finds the newest value of a trailer on a revision's first-parent chain.
-   *
-   * @param repositoryPath - the repository's working directory.
-   * @param revision - where the walk starts.
-   * @param trailerKey - the trailer's key; it must hold no regular-expression character but `-`.
-   * @returns the trailer's value on the newest first-parent commit whose message has a line starting
-   *   `<key>: `, or `null` when none has. Commits reached only through a merge's second parent are
-   *   never read.
-   * @throws RevisionNotFoundException when the repository has no such commit.
-   * @throws GitCommandFailedException when git cannot run.
-   */
-  async findNewestTrailerValue(
-    repositoryPath: string,
-    revision: string,
-    trailerKey: string,
-  ): Promise<string | null> {
-    const tip = await this.resolveRevision(repositoryPath, revision);
-    const printed = await this.commands.readSucceeding(repositoryPath, [
-      'log',
-      '--first-parent',
-      '--max-count=1',
-      `--grep=^${trailerKey}: `,
-      `--format=%(trailers:key=${trailerKey},valueonly)`,
-      tip,
-    ]);
-    const [value = ''] = printed.split(/\r?\n/);
-    return value === '' ? null : value;
-  }
-
-  /**
-   * Finds the best common ancestor of two revisions.
-   *
-   * @param repositoryPath - the repository's working directory.
-   * @param revision - one revision.
-   * @param otherRevision - the other revision.
-   * @returns the merge base's full hash, or `null` when the two share no history.
-   * @throws RevisionNotFoundException when the repository has no such commit.
-   * @throws GitCommandFailedException when git fails for any other reason.
-   */
-  async findMergeBase(
-    repositoryPath: string,
-    revision: string,
-    otherRevision: string,
-  ): Promise<string | null> {
-    const commits = await Promise.all([
-      this.resolveRevision(repositoryPath, revision),
-      this.resolveRevision(repositoryPath, otherRevision),
-    ]);
-    const gitArguments = ['merge-base', ...commits];
-    const outcome = await this.commands.runGit(repositoryPath, gitArguments, {});
-    const isUnrelated =
-      outcome.exitCode === 1 && `${outcome.stdout}${outcome.stderr}`.trim() === '';
-    if (isUnrelated && outcome.spawnError === null && !outcome.timedOut) {
-      return null;
-    }
-    this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
-    return outcome.stdout.trim();
-  }
-
-  /**
-   * Lists the commits on a revision's first-parent chain that come after a base, oldest first.
-   *
-   * @param repositoryPath - the repository's working directory.
-   * @param revision - the newest end of the chain.
-   * @param base - the commit the list starts after; it and its ancestors are left out.
-   * @returns the full hashes, oldest first; empty when `revision` is `base` or behind it.
-   * @throws RevisionNotFoundException when the repository has no such commit.
-   * @throws GitCommandFailedException when git cannot run, or when the list is longer than the kept
-   *   output: a cut list would drop its oldest commits, the ones that apply first.
-   */
-  async listCommitsAfter(
-    repositoryPath: string,
-    revision: string,
-    base: string,
-  ): Promise<readonly string[]> {
-    const [tip, baseCommit] = await Promise.all([
-      this.resolveRevision(repositoryPath, revision),
-      this.resolveRevision(repositoryPath, base),
-    ]);
-    const gitArguments = ['rev-list', '--reverse', '--first-parent', tip, `^${baseCommit}`];
-    const outcome = await this.commands.runGit(repositoryPath, gitArguments, {});
-    this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
-    if (outcome.isOutputCut) {
-      throw new GitCommandFailedException(
-        repositoryPath,
-        gitArguments,
-        'it listed too many commits',
-      );
-    }
-    return outcome.stdout.split(/\r?\n/).filter((line) => line !== '');
-  }
-
-  /**
-   * Reads the trailers that end a commit's message.
-   *
-   * @param repositoryPath - the repository's working directory.
-   * @param revision - the commit, branch or other revision to read.
-   * @returns its trailers in message order (continuation lines unfolded), empty when it has none.
-   * @throws RevisionNotFoundException when the repository has no such commit.
-   * @throws GitCommandFailedException when git cannot run.
-   */
-  async readTrailers(repositoryPath: string, revision: string): Promise<readonly IGitTrailer[]> {
-    const commit = await this.resolveRevision(repositoryPath, revision);
-    const printed = await this.commands.readSucceeding(repositoryPath, [
-      'log',
-      '-1',
-      '--format=%(trailers:only,unfold)',
-      commit,
-    ]);
-    return printed
-      .split(/\r?\n/)
-      .filter((line) => line.includes(':'))
-      .map((line) => {
-        const separator = line.indexOf(':');
-        return { key: line.slice(0, separator), value: line.slice(separator + 1).trim() };
-      });
   }
 
   /**

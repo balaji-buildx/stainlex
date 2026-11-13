@@ -116,7 +116,7 @@ export class GeneratedCommitService {
     request: IGeneratedCommitRequest,
     trailers: readonly IGitTrailer[],
   ): Promise<boolean> {
-    const tipTrailers = await this.git.readTrailers(
+    const tipTrailers = await this.git.history.readTrailers(
       request.repositoryPath,
       `refs/heads/${request.branch}`,
     );
