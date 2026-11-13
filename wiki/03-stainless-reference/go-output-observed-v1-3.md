@@ -111,15 +111,23 @@ These results bear on the design's table in three ways.
     (O:internal/apijson/encoder.go:23@f279718). A and H have it too, so it is a vintage change under clause (b).
   - **Behaviour change 2: the `indices` query format.** K panics with "not supported yet" for the `indices` array
     format (K:internal/apiquery/encoder.go:234-235@4b86a0d). O encodes it as `key[i]`
-    (O:internal/apiquery/encoder.go:234-240@f279718). A and H, both v2, still panic (H:internal/apiquery/encoder.go:305@8dd4897).
+    (O:internal/apiquery/encoder.go:234-240@f279718). A and H, both v2, still panic (A:internal/apiquery/encoder.go:305-306@80df704;
+    H:internal/apiquery/encoder.go:305@8dd4897).
   - The testutil delta is the mock-server wording: K says "Prism", O does not.
 - **L makes O's vintage admissible by identity.** L, an independent SDK of O's vintage, is identical to O in every
   v1 runtime file except one. So clause (a) now admits O's v1 runtime directly, not only through clause (b).
-  - The exception is `internal/apijson/decoder.go`. Where a time value fails its declared format, L adds a fallback
-    across several alternative date and time layouts, and it does not mark the value as loose
-    (L:internal/apijson/decoder.go:617-630@008aeaf).
-  - The fallback is in no other pin: not in O, H, A or stainlex. It is single-source and UNCONFIRMED, so the v1
-    vintage stays O.
+  - The exception is `internal/apijson/decoder.go`, in the time decoder. Every pin (K, O, L, H, A and stainlex) has
+    the same fallback when a time value fails its declared format. It tries seven alternative date and time layouts,
+    then errors that the string cannot be parsed leniently (O:internal/apijson/decoder.go:617-640@f279718;
+    L:internal/apijson/decoder.go:617-641@008aeaf).
+  - The difference is the strict-mode guard in front of the fallback.
+    - O, K, H, A and stainlex return the original parse error at once when decoding is strict
+      (O:internal/apijson/decoder.go:617-619@f279718; H :630@8dd4897; A :647@80df704).
+    - L drops that guard. In its place is a comment saying the layouts give the same `time.Time`, so the value is not
+      marked loose (L:internal/apijson/decoder.go:617-621@008aeaf).
+    - So in L, a strict decode still tries the alternative layouts. Strict decoding is what union discrimination uses,
+      so this can change which variant a union picks.
+  - L is the only pin without the guard. That is single-source and UNCONFIRMED, so the v1 vintage stays O.
   - This is the case design decision 3 anticipated: one runtime file to re-diff, and no gate affected.
 
 ### Common and v2: stainlex, H, A and O
@@ -130,9 +138,13 @@ These results bear on the design's table in three ways.
 |---|---|---|
 | `client.go` | 59 | the `stainlex:slot client` marker in place of H's resource fields and constructor |
 | `internal/requestconfig/requestconfig.go` | 17 | the User-Agent name, and the `config-fields` and `clone-fields` slots in place of H's per-SDK fields |
-| `option/requestoption.go` | 19 | the `client-options` slot in place of H's environment and API-key options |
+| `option/requestoption.go` | 17 | the `client-options` slot in place of H's environment and API-key options: 1 marker line removed and 14 of H's lines added. The other 2 lines are the package name inside a doc comment (line 18) |
 
 The exceptions are the slot templates part 2 describes.
+
+*Fix, 2026-11-13:* the `requestoption.go` count was 19, and is now 17 by a plain line diff. The normalisation renames
+the module path, the `package` line and the `<pkg>.` qualifiers, but not the package name in prose. Normalising the
+prose too gives 15.
 
 **stainlex against O**, for the files the two share: `default_http_client.go` 0 and `option/middleware.go` 0.
 
@@ -239,7 +251,9 @@ evidence" with its diagnostic.
     3. It verifies the payload with the current time, then unmarshals it (L:webhook.go:49-69@008aeaf).
   - `ParseUnsafe(payload)` unmarshals without verifying (L:webhook.go:71-78@008aeaf).
 - **The event types.** Each event is `<Name>WebhookEvent`, a v1 response struct with its `xxxJSON` metadata. It
-  implements an unexported `implementsParsedWebhookEvent()`; 63 types do. `ParsedWebhookEvent` is a flattened struct
+  implements an unexported `implementsParsedWebhookEvent()`. 66 types do: the 63 `*WebhookEvent` types, plus
+  `ParsedWebhookEventKYBPayload`, `ParsedWebhookEventKYCPayload` and `ParsedWebhookEventLegacyPayload`
+  (L:webhook.go:6363,6628,6806@008aeaf). `ParsedWebhookEvent` is a flattened struct
   of every variant's properties, with `AsUnion()`. The union interface `ParsedWebhookEventUnion` is registered with an
   empty discriminator, one `apijson.UnionVariant` per event (L:webhook.go:5052,6043-6050@008aeaf).
 - **Config and environment.**
@@ -292,7 +306,8 @@ basis of part 1's UNCONFIRMED 5. For v1, L now shows the name form. The casing o
 
 1. When openai-go's Go output moved to Castiron. P's tree was already mostly Castiron-bannered on 2026-08-11.
 2. The `/vN` module-path rule (P's `/v3` is not admitted).
-3. L's time-layout fallback in `apijson/decoder.go`: a vintage change, or L's own edit.
+3. Why L drops the strict-mode guard before the time-layout fallback in `apijson/decoder.go`: a vintage change, or
+   L's own edit.
 4. The codegen origin of each line of L's `webhook.go`, and of A's SSE event switch (no `git log -S`).
 5. Go 1.24.0's licence text.
 6. Per-character path behaviour (an inference from `net/url`), and the effect of `path_param_encoding`.
