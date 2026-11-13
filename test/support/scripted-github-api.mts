@@ -35,6 +35,12 @@ import { errorReply } from './scripted-github-replies.mts';
  * - `head.repo` and `base.repo` are `null`, where the schema requires a full repository object;
  * - `404` on `pulls/update`, `pulls/request-reviewers`, `issues/update-comment` and
  *   `repos/upload-release-asset`, which the description does not declare;
+ * - `400` for a body that is not JSON (every route that reads one) and for an asset
+ *   upload with no `Content-Type`, which the description does not declare;
+ * - `501` for a request that reaches no route, which is not an API answer at all and makes `stop()`
+ *   throw;
+ * - an invalid or non-positive `per_page` or `page` falls back to the default, as GitHub does, and
+ *   `per_page` is capped at 100;
  * - timestamps are one fixed instant, ids and node ids are counters, and lists page by `per_page`
  *   and `page` with a `link` header and nothing more.
  */

@@ -17,6 +17,17 @@ import {
 } from './scripted-github-replies.mts';
 import { toBranch, toPull, toTeam, toUser } from './scripted-github-payloads.mts';
 
+/** The `state` values the list endpoint accepts; the spec compares them with the description's enum. */
+export const pullListStates: readonly string[] = ['open', 'closed', 'all'];
+
+/** The `state` values an update accepts; the spec compares them with the description's enum. */
+export const pullUpdateStates: readonly string[] = ['open', 'closed'];
+
+/** The 422 answer for a `state` the description does not enumerate. */
+const invalidStateReply: IGithubReply = errorReply(422, 'Validation Failed', [
+  { resource: 'PullRequest', code: 'invalid', field: 'state' },
+]);
+
 /** The fields the schema requires of a pull request create, in the order a missing one is reported. */
 const requiredPullFields = ['head', 'base'] as const;
 
@@ -87,6 +98,9 @@ function buildPull(
  */
 function listPulls(call: IGithubCall): IGithubReply {
   const state = call.query.get('state') ?? 'open';
+  if (!pullListStates.includes(state)) {
+    return invalidStateReply;
+  }
   const head = call.query.get('head');
   const base = call.query.get('base');
   const matching = call.repoState.pulls.filter(
@@ -133,6 +147,20 @@ function createPull(call: IGithubCall): IGithubReply {
 }
 
 /**
+ * Applies an update body to a pull request; a field not sent is kept.
+ *
+ * @param call - the request.
+ * @param pull - the pull request, changed in place.
+ * @param input - the update body.
+ */
+function applyPullUpdate(call: IGithubCall, pull: IGithubPull, input: IGithubPullWriteBody): void {
+  pull.title = input.title ?? pull.title;
+  pull.body = input.body ?? pull.body;
+  pull.state = input.state ?? pull.state;
+  pull.base = input.base === undefined ? pull.base : toBranch(call, call.owner, input.base);
+}
+
+/**
  * Updates a pull request's `title`, `body`, `state` and `base`; a field not sent is kept.
  *
  * @param call - the request.
@@ -147,10 +175,10 @@ function updatePull(call: IGithubCall): IGithubReply {
   if (input === undefined) {
     return malformedJsonReply();
   }
-  pull.title = input.title ?? pull.title;
-  pull.body = input.body ?? pull.body;
-  pull.state = input.state ?? pull.state;
-  pull.base = input.base === undefined ? pull.base : toBranch(call, call.owner, input.base);
+  if (input.state !== undefined && !pullUpdateStates.includes(input.state)) {
+    return invalidStateReply;
+  }
+  applyPullUpdate(call, pull, input);
   return { status: 200, body: pull };
 }
 
@@ -211,6 +239,8 @@ export const pullRoutes: readonly IGithubRoute[] = [
     operationId: 'pulls/list',
     method: 'GET',
     template: '/pulls',
+    readsQuery: ['state', 'head', 'base', 'per_page', 'page'],
+    readsBody: [],
     pattern: /^\/pulls$/,
     handle: listPulls,
   },
@@ -218,6 +248,8 @@ export const pullRoutes: readonly IGithubRoute[] = [
     operationId: 'pulls/create',
     method: 'POST',
     template: '/pulls',
+    readsQuery: [],
+    readsBody: ['title', 'body', 'head', 'base', 'draft'],
     pattern: /^\/pulls$/,
     handle: createPull,
   },
@@ -225,6 +257,8 @@ export const pullRoutes: readonly IGithubRoute[] = [
     operationId: 'pulls/update',
     method: 'PATCH',
     template: '/pulls/{pull_number}',
+    readsQuery: [],
+    readsBody: ['title', 'body', 'state', 'base'],
     pattern: /^\/pulls\/(?<pull_number>\d+)$/,
     handle: updatePull,
   },
@@ -232,6 +266,8 @@ export const pullRoutes: readonly IGithubRoute[] = [
     operationId: 'pulls/request-reviewers',
     method: 'POST',
     template: '/pulls/{pull_number}/requested_reviewers',
+    readsQuery: [],
+    readsBody: ['reviewers', 'team_reviewers'],
     pattern: /^\/pulls\/(?<pull_number>\d+)\/requested_reviewers$/,
     handle: requestReviewers,
   },

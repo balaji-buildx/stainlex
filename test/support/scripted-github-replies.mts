@@ -10,8 +10,23 @@ import type {
 /** Where every error points: a fixed documentation root, never a copied page. */
 const documentationUrl = 'https://docs.github.com/rest';
 
-/** What a list returns per page when the request names no `per_page`. */
+/** What a list returns per page when the request names no usable `per_page`. */
 const defaultPageSize = 30;
+
+/** The most a list returns per page; the description's `per_page` parameter says "max 100". */
+const maxPageSize = 100;
+
+/**
+ * Reads a positive-integer query value, falling back when it is absent, `NaN`, fractional or below 1.
+ *
+ * @param text - the raw query value, or `null`.
+ * @param fallback - what to use instead.
+ * @returns the value, or the fallback.
+ */
+function toPositiveInteger(text: string | null, fallback: number): number {
+  const value = Number(text);
+  return Number.isInteger(value) && value >= 1 ? value : fallback;
+}
 
 /**
  * Builds an error answer.
@@ -80,8 +95,11 @@ export function pageReply(
   items: ReadonlyArray<IGithubPull | IGithubIssueComment>,
   call: IGithubCall,
 ): IGithubReply {
-  const perPage = Number(call.query.get('per_page') ?? defaultPageSize);
-  const page = Number(call.query.get('page') ?? 1);
+  const perPage = Math.min(
+    toPositiveInteger(call.query.get('per_page'), defaultPageSize),
+    maxPageSize,
+  );
+  const page = toPositiveInteger(call.query.get('page'), 1);
   const body = items.slice((page - 1) * perPage, page * perPage);
   if (page * perPage >= items.length) {
     return { status: 200, body };

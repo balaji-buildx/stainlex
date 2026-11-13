@@ -240,7 +240,10 @@ function checkNode(
  *
  * @remarks
  * It is deliberately not a full JSON Schema validator: it checks what the description's payload
- * schemas use, and nothing else (no formats, patterns or numeric bounds).
+ * schemas use, and nothing else (no formats, patterns or numeric bounds). Its other blind spot is
+ * `additionalProperties`: it checks only the properties a schema lists, so an extra property the
+ * fake serves and the description does not know passes silently (for example list items served as
+ * the full `pull-request` where `pull-request-simple` is declared).
  *
  * @param context - the description, and the paths the fake departs on, skipped by name (never
  *   silently: the spec names each).

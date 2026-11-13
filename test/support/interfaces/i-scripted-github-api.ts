@@ -358,6 +358,10 @@ export interface IGithubRoute {
   readonly method: string;
   /** The OpenAPI path template after `/repos/{owner}/{repo}`, for the spec's check. */
   readonly template: string;
+  /** The query parameters the handler reads; the spec checks each against the description. */
+  readonly readsQuery: readonly string[];
+  /** The request-body fields the handler reads; the spec checks each against the description. */
+  readonly readsBody: readonly string[];
   /** Matches the pathname after the repository; named groups are the path parameters. */
   readonly pattern: RegExp;
   /** Answers a matched request. */
@@ -406,8 +410,30 @@ export interface IGithubReviewersBody {
   readonly team_reviewers?: readonly string[];
 }
 
-/** One answer the spec read back from the fake: its status and parsed JSON body. */
+/** One answer the spec read back from the fake: its status, parsed JSON body and `Link` header. */
 export interface IGithubAnswer {
   readonly status: number;
   readonly payload: IJsonValue;
+  /** The `Link` header, or `null` when the answer has none. */
+  readonly link: string | null;
+}
+
+/** One request the spec sends, and the status and operation it expects an answer for. */
+export interface IGithubRequestCase {
+  readonly operationId: string;
+  /** The status expected back. */
+  readonly status: number;
+  readonly method: string;
+  /** The path and query. */
+  readonly path: string;
+  /** The raw body, when there is one. */
+  readonly text?: string;
+  /** The `Content-Type`; `null` sends none, absent sends JSON. */
+  readonly contentType?: string | null;
+}
+
+/** The ids of the comment and release the spec's failure cases act on. */
+export interface IGithubSeedIds {
+  readonly commentId: string;
+  readonly releaseId: string;
 }

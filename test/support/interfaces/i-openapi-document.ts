@@ -26,9 +26,15 @@ export interface IOpenApiMediaType {
   readonly schema?: IOpenApiSchema;
 }
 
+/** A response header entry; only its presence is read. */
+export interface IOpenApiHeader {
+  readonly $ref?: string;
+}
+
 /** A response, or a `#/components/responses/<name>` reference to one. */
 export interface IOpenApiResponse {
   readonly $ref?: string;
+  readonly headers?: Readonly<Record<string, IOpenApiHeader>>;
   readonly content?: Readonly<Record<string, IOpenApiMediaType>>;
 }
 
@@ -43,6 +49,7 @@ export interface IOpenApiParameter {
   readonly name?: string;
   readonly in?: string;
   readonly required?: boolean;
+  readonly schema?: IOpenApiSchema;
 }
 
 /** The slice of an OpenAPI server entry the departure check reads. */
