@@ -6196,6 +6196,8 @@ verification. WebSockets still have one.
 [F35](f35-tests-and-mock-server.md)
 **Applies:** [P1, P2, P4, P7, P9](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
 
+**Update 2026-11-13 (controller).** The "open for the controller" point above is settled by [ON-49](../06-decisions/overnight-decisions-2026-11-11.md): task 416 follows lithic-python 0.130.0 (`standardwebhooks` behind the extra, no `tolerance`, untyped `unwrap`, `parse`/`parse_unsafe`), and an unset `standardwebhooks_extra_name` or `websockets_extra_name` raises `Config/NotYetHonoured` owned by phase 3.
+
 <!-- source: 02-spec/f23-go.md -->
 
 ## F23 — Go target

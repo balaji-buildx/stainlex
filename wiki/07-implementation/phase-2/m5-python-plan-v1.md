@@ -364,6 +364,7 @@ credentials redacted as `'***'` in logs. Tests on `client-core`, `client-quiet`,
 *Depends on:* 400, 411.
 By task 400's verdicts:
 - **Built:** the shape 400 admits (openai-python v2.53.0 `webhooks.unwrap`/`verify_signature(tolerance=300)`;
+  *Corrected 2026-11-13 ([ON-49](../../06-decisions/overnight-decisions-2026-11-11.md)): 416 follows lithic-python 0.130.0 instead — `standardwebhooks` behind the extra, no `tolerance`, untyped `unwrap`, `parse`/`parse_unsafe`; an unset extra name raises `Config/NotYetHonoured` (phase 3).*
   `connect(...)`), with the extra name from `standardwebhooks_extra_name`/`websockets_extra_name`.
 - **Refused:** `Unsupported/NotYetWritten` (owner "phase 3, re-check on new evidence"), and `notWritten` entries for
   `python` on all 11 `webhooks/*` scenarios and on `streaming/f14-acceptance-5`, `f14-websocket-exchange`,

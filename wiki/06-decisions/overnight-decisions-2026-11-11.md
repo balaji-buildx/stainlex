@@ -216,3 +216,24 @@ name.
 
 Cost if wrong: openai-style users get the extra-based verification, and anyone who leaves the key unset gets one
 diagnostic.
+
+## ON-50 — the Go evidence after task 440
+
+Task 440 found that openai-go had already switched generators before 2026-08-12. At the pinned commit, 180 of its
+files carry another generator's banner. Rulings:
+- **openai-go.** The pin stays recorded but is inadmissible, and no file of it counts. stainlex does not re-pin to
+  an earlier openai-go commit: that would need a history walk and about 560 more downloads. v2 evidence rests on
+  anthropic-sdk-go and hypeman-go, both bannered Stainless. Rows that only openai-go showed stay UNCONFIRMED.
+- **OneBusAway v1 runtime.** lithic-go v0.116.0 is identical to OneBusAway in every v1 runtime file except one, so
+  clause (a) admits OneBusAway's v1 runtime directly. That includes `EscapeSJSONKey` and the `indices` query format.
+- **v1 SSE.** No pinned v1 SDK shows server-sent events. v1 streaming is refused, owner phase 3, and the Go v1
+  conformance floor is 87, as Go plan correction 3 asks.
+- **Digit-leading enums.** lithic-go shows the v1 name: the enum type name plus the value in PascalCase. Task 442
+  builds exactly the observed form for v1. The casing rule beyond the observed examples stays UNCONFIRMED, and v2 still
+  rests on anthropic-sdk-go alone.
+- **v1 webhooks.** These are built as lithic shows them. They need `standard-webhooks` v0.0.1 added to
+  `tools/seeds/go-modules.txt`. Seeding it needs one online run, which is the user's.
+- **Corrections.** go-output-observed part 1 was wrong to call `ssestream.go` unbannered, and gets a dated correction.
+  The SSE event switch is written fresh to the F14 contract (task 456).
+
+Cost if wrong: v1 SSE and two v2 rows wait for phase 3.
