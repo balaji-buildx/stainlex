@@ -18,6 +18,7 @@ describe('@stainlex/release', () => {
       'NpmRegistryPublisher',
       'PypiRegistryPublisher',
       'ReleaseConfigService',
+      'ReleaseDoctorEnvironmentConflictException',
       'ReleaseDoctorService',
       'ReleaseFileInvalidException',
       'ReleaseJsonService',

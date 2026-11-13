@@ -77,7 +77,13 @@ export class NpmRegistryPublisher implements IRegistryPublisher {
   listDoctorChecks(model: ISdkModel): IDoctorCheck[] {
     const npm = this.findNpmPublishing(model);
     return npm?.authMethod === RegistryAuthMethod.token
-      ? [{ registry: this.registry, variableName: npmTokenVariable }]
+      ? [
+          {
+            registry: this.registry,
+            variableName: npmTokenVariable,
+            releaseEnvironment: npm.releaseEnvironment,
+          },
+        ]
       : [];
   }
 

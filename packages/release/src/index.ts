@@ -7,6 +7,7 @@ export {
 } from './constants/release-files.constant.js';
 export { VersionBump } from './enums/version-bump.enum.js';
 export { VersioningStrategy } from './enums/versioning-strategy.enum.js';
+export { ReleaseDoctorEnvironmentConflictException } from './exceptions/release-doctor-environment-conflict.exception.js';
 export { ReleaseFileInvalidException } from './exceptions/release-file-invalid.exception.js';
 export { VersionInvalidException } from './exceptions/version-invalid.exception.js';
 export type { IBreakingChangeAcknowledgement } from './interfaces/i-breaking-change-acknowledgement.js';

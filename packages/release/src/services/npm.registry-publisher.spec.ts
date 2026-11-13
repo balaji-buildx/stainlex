@@ -125,7 +125,7 @@ describe('NpmRegistryPublisher (F39, task 579)', () => {
     });
     expect(workflowText).not.toContain('id-token');
     expect(npmRegistryPublisher.listDoctorChecks(model)).toEqual([
-      { registry: 'npm', variableName: 'NPM_TOKEN' },
+      { registry: 'npm', variableName: 'NPM_TOKEN', releaseEnvironment: null },
     ]);
   });
 

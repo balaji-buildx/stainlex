@@ -10,6 +10,7 @@ import {
 } from '@stainlex/diagnostics';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { SpecPointerService } from '@stainlex/openapi';
+import { ReleaseDoctorService } from '@stainlex/release';
 import {
   ArtefactKind,
   createWriterKitModule,
@@ -27,6 +28,7 @@ import { EnvService } from './env.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 import { TargetBuildService } from './target-build.service.js';
 import { TargetCheckService } from './target-check.service.js';
+import { TargetFindingMapperService } from './target-finding-mapper.service.js';
 import { ToolchainService } from './toolchain.service.js';
 
 /**
@@ -88,7 +90,8 @@ describe('TargetBuildService writes only the artefacts a profile provides', () =
       mockServer: createMockServerModule(childProcessService).mockServer,
     }),
     generatorVersion: '0.0.0-test',
-    specPointerService: new SpecPointerService(),
+    targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
+    releaseDoctorService: new ReleaseDoctorService(),
   });
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   let outcome: ITargetsOutcome;

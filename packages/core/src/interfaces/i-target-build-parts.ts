@@ -1,7 +1,8 @@
-import type { SpecPointerService } from '@stainlex/openapi';
+import type { ReleaseDoctorService } from '@stainlex/release';
 import type { OutputFileWriterService } from '@stainlex/writer-kit';
 
 import type { TargetCheckService } from '../services/target-check.service.js';
+import type { TargetFindingMapperService } from '../services/target-finding-mapper.service.js';
 import type { IWriterArtefacts } from './i-writer-artefacts.js';
 
 /**
@@ -20,6 +21,8 @@ export interface ITargetBuildParts {
   targetCheckService: TargetCheckService;
   /** The generator's version, named in every generated file's header. */
   generatorVersion: string;
-  /** Locates each unwritable shape at its spec node. */
-  specPointerService: SpecPointerService;
+  /** Maps each unwritable shape, warning and configuration error to a diagnostic at its spec node. */
+  targetFindingMapperService: TargetFindingMapperService;
+  /** Writes the release doctor beside a target's publish workflows (F39). */
+  releaseDoctorService: ReleaseDoctorService;
 }

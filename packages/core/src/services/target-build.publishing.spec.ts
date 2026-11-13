@@ -135,6 +135,24 @@ codeflow: ${codeflowLine}
     );
   });
 
+  it('runs the release doctor in the publish job environment: the registry own, else codeflow (F39, task 582)', async () => {
+    const inherited = await buildAcme(
+      '{ npm: true }',
+      '{ release_environment: production-release }',
+    );
+    const own = await buildAcme(
+      '{ npm: { release_environment: npm-release } }',
+      '{ release_environment: production-release }',
+    );
+
+    expect(inherited.read('.github/workflows/release-doctor.yml')).toContain(
+      'environment: "production-release"',
+    );
+    expect(own.read('.github/workflows/release-doctor.yml')).toContain(
+      'environment: "npm-release"',
+    );
+  });
+
   it('a jsr key is Config/NotYetHonoured and writes no JSR publish file', async () => {
     const { outcome, exists } = await buildAcme('{ jsr: true }', null);
 

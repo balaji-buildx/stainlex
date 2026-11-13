@@ -108,7 +108,7 @@ describe('PypiRegistryPublisher (F39, task 580)', () => {
     });
     expect(workflowText).not.toContain('id-token');
     expect(pypiRegistryPublisher.listDoctorChecks(model)).toEqual([
-      { registry: 'pypi', variableName: 'PYPI_TOKEN' },
+      { registry: 'pypi', variableName: 'PYPI_TOKEN', releaseEnvironment: null },
     ]);
   });
 

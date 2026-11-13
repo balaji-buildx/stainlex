@@ -72,7 +72,13 @@ export class PypiRegistryPublisher implements IRegistryPublisher {
   listDoctorChecks(model: ISdkModel): IDoctorCheck[] {
     const pypi = this.findPypiPublishing(model);
     return pypi?.authMethod === RegistryAuthMethod.token
-      ? [{ registry: this.registry, variableName: pypiTokenVariable }]
+      ? [
+          {
+            registry: this.registry,
+            variableName: pypiTokenVariable,
+            releaseEnvironment: pypi.releaseEnvironment,
+          },
+        ]
       : [];
   }
 

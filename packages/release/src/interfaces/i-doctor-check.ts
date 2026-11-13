@@ -8,4 +8,9 @@ export interface IDoctorCheck {
   readonly registry: string;
   /** The environment variable, for example `NPM_TOKEN`. */
   readonly variableName: string;
+  /**
+   * The GitHub environment of the publish job that reads the variable, or `null` for none: the
+   * release doctor runs in it, so a secret held in that environment is visible to the check.
+   */
+  readonly releaseEnvironment: string | null;
 }

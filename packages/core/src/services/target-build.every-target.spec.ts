@@ -6,7 +6,7 @@ import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefac
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { SpecPointerService } from '@stainlex/openapi';
-import { NpmRegistryPublisher } from '@stainlex/release';
+import { NpmRegistryPublisher, ReleaseDoctorService } from '@stainlex/release';
 import { ModelNamingService, npmRegistry, RegistryAuthMethod } from '@stainlex/sdk-model';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
@@ -26,6 +26,7 @@ import { EnvService } from './env.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 import { TargetBuildService } from './target-build.service.js';
 import { TargetCheckService } from './target-check.service.js';
+import { TargetFindingMapperService } from './target-finding-mapper.service.js';
 import { ToolchainService } from './toolchain.service.js';
 
 /** A second writer beside TypeScript: one source file, no checks, no README check, no package files. */
@@ -77,7 +78,8 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     outputFileWriterService: writerKitModule.outputFileWriterService,
     targetCheckService,
     generatorVersion: '0.0.0-test',
-    specPointerService: new SpecPointerService(),
+    targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
+    releaseDoctorService: new ReleaseDoctorService(),
   });
   let check: MockInstance<TargetCheckService['check']>;
   let outcome: ITargetsOutcome;

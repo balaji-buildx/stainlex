@@ -6,7 +6,7 @@ import {
   DiagnosticSeverity,
   DomainException,
 } from '@stainlex/diagnostics';
-import { ReleaseDoctorService } from '@stainlex/release';
+import type { IRegistryPublisher } from '@stainlex/release';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   ArtefactKind,
@@ -18,7 +18,6 @@ import {
 
 import { artefactNames } from '../constants/artefact-names.constant.js';
 import { MissingOutputPathException } from '../exceptions/missing-output-path.exception.js';
-import { TargetFindingMapperService } from './target-finding-mapper.service.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
 import type { ISelectedTarget } from '../interfaces/i-selected-target.js';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
@@ -62,15 +61,10 @@ import type { IWrittenTarget } from '../interfaces/i-written-target.js';
  *   (design §3C, G22, G47-I5).
  */
 export class TargetBuildService {
-  private readonly findingMapper: TargetFindingMapperService;
-  private readonly releaseDoctorService = new ReleaseDoctorService();
-
   /**
    * @param parts - the writers, the artefacts, the output writer, the check runner and the mock.
    */
-  constructor(private readonly parts: ITargetBuildParts) {
-    this.findingMapper = new TargetFindingMapperService(parts.specPointerService);
-  }
+  constructor(private readonly parts: ITargetBuildParts) {}
 
   /**
    * Asks each enabled, shipped target's writer to inspect the SDK model once, and reports each shape
@@ -101,14 +95,32 @@ export class TargetBuildService {
         }
         const { shapes, warnings, unemittedConstants = [] } = inspection;
         for (const shape of shapes) {
-          collector.add(this.findingMapper.toUnwritableShapeDiagnostic(writer, shape, sources));
+          collector.add(
+            this.parts.targetFindingMapperService.toUnwritableShapeDiagnostic(
+              writer,
+              shape,
+              sources,
+            ),
+          );
         }
         if (shapes.length === 0) {
           for (const warning of warnings) {
-            collector.add(this.findingMapper.toTargetWarningDiagnostic(writer, warning, sources));
+            collector.add(
+              this.parts.targetFindingMapperService.toTargetWarningDiagnostic(
+                writer,
+                warning,
+                sources,
+              ),
+            );
           }
           for (const name of unemittedConstants) {
-            collector.add(this.findingMapper.toConstantNotEmittedDiagnostic(writer, name, sources));
+            collector.add(
+              this.parts.targetFindingMapperService.toConstantNotEmittedDiagnostic(
+                writer,
+                name,
+                sources,
+              ),
+            );
           }
         }
         return shapes.length > 0;
@@ -135,7 +147,9 @@ export class TargetBuildService {
       if (!(error instanceof TargetConfigurationException)) {
         throw error;
       }
-      collector.add(this.findingMapper.toConfigurationDiagnostic(error, sources));
+      collector.add(
+        this.parts.targetFindingMapperService.toConfigurationDiagnostic(error, sources),
+      );
       return null;
     }
   }
@@ -219,10 +233,7 @@ export class TargetBuildService {
     });
     const mockSpecFile = artefactsModule.mockSpecFileService.build(inputs.spec);
     const artefactFiles = this.buildArtefactFiles(selectedTarget, inputs, mockSpecFile, collector);
-    const publishFiles = [
-      ...registryPublishers.flatMap((publisher) => publisher.listFiles(inputs.model)),
-      ...this.releaseDoctorService.listFiles(inputs.model, registryPublishers),
-    ];
+    const publishFiles = this.listPublishFiles(inputs.model, registryPublishers);
     const prepared = await outputFileWriterService.prepare(outputPath, [
       ...sourceFiles,
       ...artefactFiles,
@@ -260,6 +271,25 @@ export class TargetBuildService {
       fileCount: prepared.files.length,
       hasCheckCommands: writer.checkCommands.length > 0,
     };
+  }
+
+  /**
+   * Lists the files that publish a target's package: each registry publisher's, then the release
+   * doctor's, which is written only when a publisher wrote a file (F39, tasks 579 and 582).
+   *
+   * @param model - the SDK model.
+   * @param registryPublishers - the target's registry publishers.
+   * @returns the publish files, none when the package is published nowhere.
+   */
+  private listPublishFiles(
+    model: ISdkModel,
+    registryPublishers: readonly IRegistryPublisher[],
+  ): readonly IOutputFile[] {
+    const registryFiles = registryPublishers.flatMap((publisher) => publisher.listFiles(model));
+    return [
+      ...registryFiles,
+      ...this.parts.releaseDoctorService.listFiles(model, registryPublishers, registryFiles),
+    ];
   }
 
   /**

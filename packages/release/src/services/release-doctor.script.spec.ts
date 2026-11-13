@@ -32,9 +32,11 @@ function buildScript(npmAuth: RegistryAuthMethod): string {
       },
     ],
   };
+  const publishers = [new NpmRegistryPublisher(), new PypiRegistryPublisher()];
+  const publishFiles = publishers.flatMap((publisher) => publisher.listFiles(model));
   return (
     new ReleaseDoctorService()
-      .listFiles(model, [new NpmRegistryPublisher(), new PypiRegistryPublisher()])
+      .listFiles(model, publishers, publishFiles)
       .find(({ path }) => path === 'bin/check-release-environment')?.content ?? ''
   );
 }

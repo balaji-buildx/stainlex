@@ -1,7 +1,11 @@
 import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefacts';
 import { typescriptTarget } from '@stainlex/config';
 import { createMockServerModule } from '@stainlex/mock-server';
-import { NpmRegistryPublisher, PypiRegistryPublisher } from '@stainlex/release';
+import {
+  NpmRegistryPublisher,
+  PypiRegistryPublisher,
+  ReleaseDoctorService,
+} from '@stainlex/release';
 import type { ModelNamingService } from '@stainlex/sdk-model';
 import { createGoModule } from '@stainlex/target-go';
 import { createPythonModule, pythonTarget } from '@stainlex/target-python';
@@ -13,7 +17,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import { checkCommandTimeoutMs } from './constants/check-command-timeout.constant.js';
-import type { ITargetBuildParts } from './interfaces/i-target-build-parts.js';
+import type { ITargetBuildWiringInputs } from './interfaces/i-target-build-wiring-inputs.js';
 import type { ITargetBuildWiring } from './interfaces/i-target-build-wiring.js';
 import type { ITargetCheckWiring } from './interfaces/i-target-check-wiring.js';
 import type { ITargetModules } from './interfaces/i-target-modules.js';
@@ -24,6 +28,7 @@ import { EnvService } from './services/env.service.js';
 import { ReadmeBlockCheckService } from './services/readme-block-check.service.js';
 import { TargetBuildService } from './services/target-build.service.js';
 import { TargetCheckService } from './services/target-check.service.js';
+import { TargetFindingMapperService } from './services/target-finding-mapper.service.js';
 import { ToolchainService } from './services/toolchain.service.js';
 
 /**
@@ -63,7 +68,7 @@ export function createTargetModules(modelNamingService: ModelNamingService): ITa
 export function createTargetBuildWiring(
   writers: readonly ITargetWriter[],
   writerKitModule: IWriterKitModule,
-  targetParts: Pick<ITargetBuildParts, 'generatorVersion' | 'specPointerService'>,
+  targetParts: ITargetBuildWiringInputs,
   childProcessService: ChildProcessService,
 ): ITargetBuildWiring {
   const checkCommandRunnerService = new CheckCommandRunnerService(
@@ -96,14 +101,16 @@ export function createTargetBuildWiring(
  */
 function createTargetBuildService(
   writers: readonly ITargetWriter[],
-  targetParts: Pick<ITargetBuildParts, 'generatorVersion' | 'specPointerService'>,
+  targetParts: ITargetBuildWiringInputs,
   writerKitModule: IWriterKitModule,
   checkWiring: ITargetCheckWiring,
 ): TargetBuildService {
   const { checkCommandRunnerService, childProcessService } = checkWiring;
   const registryPublishers = createRegistryPublishers();
   return new TargetBuildService({
-    ...targetParts,
+    generatorVersion: targetParts.generatorVersion,
+    targetFindingMapperService: new TargetFindingMapperService(targetParts.specPointerService),
+    releaseDoctorService: new ReleaseDoctorService(),
     writerArtefacts: writers.map((writer) => ({
       writer,
       artefactsModule: createArtefactsModule(
