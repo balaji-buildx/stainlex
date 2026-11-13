@@ -109,3 +109,24 @@ S5 decided that stainlex's release files are release-please compatible, so relea
 Separately, commits a merge brings in are counted exactly once: each first-parent merge contributes the commits
 reachable from its second parent and not from its first. Cost if wrong: a version bump that differs from a Stainless
 release, which the release PR title can override.
+
+## ON-44 — a conflict review is identified by its opening merge, and its baseline is recorded before `next` moves
+
+Task 564's second re-review found two critical defects. First, taking the custom-code baseline from the review's
+opening merge treats custom commits that reached `next` after the review opened as new code, and a Fatal rewinds
+`next` behind them. Second, the local and remote review tips can belong to different reviews. Rulings:
+
+- **Baseline.** Before `build --integrate` fast-forwards `next` to a resolution, it records the pre-move `next` tip in
+  a local ref (`refs/stainlex/…`). Every resume, including one after an interruption, checks custom code against that
+  recorded tip, so commits added to `next` while the review was open count as accepted custom code. A resolution that
+  does not contain the current `next` tip is refused, with the existing instruction to merge `next` in first. A Fatal
+  resets `next` to the recorded tip and never further back.
+- **Identity.** A review is identified by its opening merge commit. Its local and remote tips are used together only
+  when both lead back to the same opening merge; otherwise the build refuses with a typed exception that names both
+  commits. The checks that decide what to push compare commit SHAs, not branch names.
+- **Moved remote review.** When the remote review branch has moved, the build no longer skips it silently. If the new
+  tip still belongs to the same review, it is the resolution and the build uses it. If it belongs to a different
+  review, the build refuses.
+
+Cost if wrong: a few extra refusals that tell the user to fetch or merge. Each one replaces a silent loss of custom
+code, which P5 forbids.
