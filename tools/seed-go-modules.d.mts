@@ -15,8 +15,8 @@ export function describeGoPlatform(host?: ISeedHost): string;
 /** Lists the `golang.org/toolchain` module pins to seed for a machine; defaults to this machine. */
 export function listToolchainModules(host?: ISeedHost): string[];
 
-/** Hashes the source pins and the toolchain modules of a machine into the cache key. */
-export function computeGoCacheKey(repositoryRoot: string, host?: ISeedHost): string;
+/** Hashes a machine's toolchain modules into their cache key; defaults to this machine. */
+export function computeGoToolchainCacheKey(host?: ISeedHost): string;
 
 /** Writes the `go.mod` of the scratch module that requires every pin. */
 export function renderScratchGoMod(pins: readonly string[]): string;
@@ -29,6 +29,9 @@ export function planGoSeed(repositoryRoot: string, host?: ISeedHost): IGoSeedPla
 
 /** Fails, naming `pnpm seed:go`, unless the module cache was seeded for the current pins. */
 export function requireGoModuleCache(repositoryRoot: string): void;
+
+/** Fails, naming `pnpm seed:go`, unless the toolchain modules were seeded for this machine. */
+export function requireGoToolchainCache(repositoryRoot: string): void;
 
 /** Downloads every pinned module and its module graph into the cache, online, and records the key. */
 export function seedGoModules(repositoryRoot: string): void;

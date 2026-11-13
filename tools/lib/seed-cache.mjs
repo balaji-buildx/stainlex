@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 
 /** The marker file a finished seed leaves in its cache directory, holding the cache key. */
-const KEY_MARKER = '.seed-key';
+export const KEY_MARKER = '.seed-key';
 
 /**
  * Reads a pinned input list: one pin per line; blank lines and `#` comment lines are skipped.
@@ -72,10 +72,12 @@ export function missHint(cacheDirectory, cacheKey, seedCommand) {
  * @param {string} cacheDirectory - the cache directory.
  * @param {string} cacheKey - the key its pin list hashes to now.
  * @param {string} seedCommand - the command to name in the failure.
+ * @param {string} [markerFile] - the marker the key is recorded in; a cache directory that holds two
+ *   independently keyed seeds gives each its own.
  * @throws {Error} with the seed command named, when the marker is missing or holds another key.
  */
-export function requireSeeded(cacheDirectory, cacheKey, seedCommand) {
-  const markerPath = join(cacheDirectory, KEY_MARKER);
+export function requireSeeded(cacheDirectory, cacheKey, seedCommand, markerFile = KEY_MARKER) {
+  const markerPath = join(cacheDirectory, markerFile);
   const seededKey = existsSync(markerPath) ? readFileSync(markerPath, 'utf8').trim() : undefined;
   if (seededKey !== cacheKey) {
     throw new Error(missHint(cacheDirectory, cacheKey, seedCommand));
@@ -87,9 +89,10 @@ export function requireSeeded(cacheDirectory, cacheKey, seedCommand) {
  *
  * @param {string} cacheDirectory - the cache directory, which must exist.
  * @param {string} cacheKey - the key to record.
+ * @param {string} [markerFile] - the marker to record it in.
  */
-export function markSeeded(cacheDirectory, cacheKey) {
-  writeFileSync(join(cacheDirectory, KEY_MARKER), `${cacheKey}\n`);
+export function markSeeded(cacheDirectory, cacheKey, markerFile = KEY_MARKER) {
+  writeFileSync(join(cacheDirectory, markerFile), `${cacheKey}\n`);
 }
 
 /**

@@ -13,10 +13,15 @@ export function loadPins(pinFilePath: string, environment?: readonly string[]): 
 export function missHint(cacheDirectory: string, cacheKey: string, seedCommand: string): string;
 
 /** Fails offline, naming the seed command, when the cache was not seeded for this key. */
-export function requireSeeded(cacheDirectory: string, cacheKey: string, seedCommand: string): void;
+export function requireSeeded(
+  cacheDirectory: string,
+  cacheKey: string,
+  seedCommand: string,
+  markerFile?: string,
+): void;
 
 /** Records that the cache directory holds what the key's pins name. */
-export function markSeeded(cacheDirectory: string, cacheKey: string): void;
+export function markSeeded(cacheDirectory: string, cacheKey: string, markerFile?: string): void;
 
 /** Runs one planned command, inheriting this process's output. */
 export function runStep(step: ISeedCommand): void;

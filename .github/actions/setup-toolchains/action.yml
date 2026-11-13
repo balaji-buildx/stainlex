@@ -34,10 +34,10 @@ runs:
 
     # The offline seeds (task 324). Each key is the one its seed tool computes and records in the cache's
     # `.seed-key` marker, read through the tool itself so CI cannot hash a different input set. The
-    # wheelhouse key covers the pins, platform, architecture, Python ABI and pip; the Go key is the pins plus
-    # the `golang.org/toolchain` modules of the runner's OS and architecture (task 465). A miss runs the seed
-    # once, online; the specs then run offline. The task 465 key change (toolchain modules, OS and architecture)
-    # forces one online re-seed on the first CI run, for every runner.
+    # wheelhouse key covers the pins, platform, architecture, Python ABI and pip; the Go module key is the pins
+    # alone, and the `golang.org/toolchain` modules (task 465) have their own key, which carries the runner's
+    # OS and architecture. The Go cache is restored and saved under both. A miss runs the seed once, online;
+    # the specs then run offline. The toolchain key forces one online re-seed on the first CI run.
     - name: Compute the seed cache keys
       id: seed-keys
       shell: bash
@@ -46,7 +46,9 @@ runs:
         import { computePythonCacheKey } from './tools/seed-python-wheelhouse.mjs';
         import { planGoSeed } from './tools/seed-go-modules.mjs';
         console.log('python=' + computePythonCacheKey(process.cwd()));
-        console.log('go=' + planGoSeed(process.cwd()).cacheKey);
+        const goPlan = planGoSeed(process.cwd());
+        console.log('go=' + goPlan.cacheKey);
+        console.log('go-toolchains=' + goPlan.toolchainCacheKey);
         " >> "$GITHUB_OUTPUT"
     # Each cache is restored, and saved by its own step right after its seed succeeds: `actions/cache`
     # alone saves in a post step that a failed job skips, which would throw away a good seed whenever a
@@ -73,7 +75,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .cache/gomod
-        key: go-modules-${{ steps.seed-keys.outputs.go }}
+        key: go-modules-${{ steps.seed-keys.outputs.go }}-toolchains-${{ steps.seed-keys.outputs.go-toolchains }}
     - name: Seed the Go module cache
       if: steps.go-seed-cache.outputs.cache-hit != 'true'
       shell: bash

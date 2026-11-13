@@ -69,10 +69,12 @@ export interface IPythonSeedPlan {
 export interface IGoSeedPlan {
   /** The repo-local `GOMODCACHE`, `.cache/gomod/`. */
   readonly moduleCacheDirectory: string;
-  /** The hash of the pin list and the toolchain modules; the cache is current when its marker holds this. */
+  /** The hash of the pin list; the cache is current when its marker holds this. */
   readonly cacheKey: string;
   /** The `golang.org/toolchain@v0.0.1-go<version>.<os>-<arch>` pins seeded for this machine. */
   readonly toolchainModules: readonly string[];
+  /** The hash of `toolchainModules`; they are current when the toolchain marker holds this. */
+  readonly toolchainCacheKey: string;
   /** The `go.mod` of the scratch module the seed downloads. */
   readonly scratchGoMod: string;
   /** The environment of the online `go mod download`. */

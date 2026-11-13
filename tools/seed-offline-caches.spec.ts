@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,13 +6,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { computeCacheKey, markSeeded, parsePins, requireSeeded } from './lib/seed-cache.mjs';
 import {
-  computeGoCacheKey,
+  computeGoToolchainCacheKey,
   describeGoPlatform,
   listToolchainModules,
   parseModuleGraph,
   planGoSeed,
   renderScratchGoMod,
   requireGoModuleCache,
+  requireGoToolchainCache,
   seedCommand as goSeedCommand,
 } from './seed-go-modules.mjs';
 import {
@@ -127,13 +128,24 @@ describe('planGoSeed', () => {
     ]);
   });
 
-  it('gives a different cache key per platform and per architecture', () => {
-    const windows = computeGoCacheKey(repositoryRoot, { platform: 'win32', arch: 'x64' });
-    const linux = computeGoCacheKey(repositoryRoot, { platform: 'linux', arch: 'x64' });
-    const linuxArm = computeGoCacheKey(repositoryRoot, { platform: 'linux', arch: 'arm64' });
+  it('keys the module cache by the pins alone, on every platform', () => {
+    const pins = parsePins(
+      readFileSync(join(repositoryRoot, 'tools/seeds/go-modules.txt'), 'utf8'),
+    );
+    expect(plan.cacheKey).toBe(computeCacheKey(pins));
+    expect(planGoSeed(repositoryRoot, { platform: 'linux', arch: 'arm64' }).cacheKey).toBe(
+      plan.cacheKey,
+    );
+  });
+
+  it('gives the toolchain modules their own key, different per platform and per architecture', () => {
+    const windows = computeGoToolchainCacheKey({ platform: 'win32', arch: 'x64' });
+    const linux = computeGoToolchainCacheKey({ platform: 'linux', arch: 'x64' });
+    const linuxArm = computeGoToolchainCacheKey({ platform: 'linux', arch: 'arm64' });
     expect(new Set([windows, linux, linuxArm]).size).toBe(3);
-    expect(computeGoCacheKey(repositoryRoot, { platform: 'linux', arch: 'x64' })).toBe(linux);
-    expect(plan.cacheKey).toBe(computeGoCacheKey(repositoryRoot));
+    expect(computeGoToolchainCacheKey({ platform: 'linux', arch: 'x64' })).toBe(linux);
+    expect(plan.toolchainCacheKey).toBe(computeGoToolchainCacheKey());
+    expect(plan.toolchainCacheKey).not.toBe(plan.cacheKey);
   });
 
   it('lists every module@version of the graph, and skips the main module and go', () => {
@@ -164,6 +176,19 @@ describe('an offline miss', () => {
     writeFileSync(join(cacheDirectory, 'unrelated'), '');
     markSeeded(cacheDirectory, 'key-a');
     expect(() => requireSeeded(cacheDirectory, 'key-a', 'pnpm seed:x')).not.toThrow();
+  });
+
+  it('keeps the module cache valid when only its key is recorded, and names the seed for the toolchains', () => {
+    const root = join(cacheDirectory, 'repo');
+    mkdirSync(join(root, 'tools/seeds'), { recursive: true });
+    writeFileSync(join(root, 'tools/seeds/go-modules.txt'), 'example.com/m@v1.0.0\n');
+    const { moduleCacheDirectory, cacheKey, toolchainCacheKey } = planGoSeed(root);
+    mkdirSync(moduleCacheDirectory, { recursive: true });
+    markSeeded(moduleCacheDirectory, cacheKey);
+    expect(() => requireGoModuleCache(root)).not.toThrow();
+    expect(() => requireGoToolchainCache(root)).toThrow(goSeedCommand);
+    markSeeded(moduleCacheDirectory, toolchainCacheKey, '.seed-key-toolchains');
+    expect(() => requireGoToolchainCache(root)).not.toThrow();
   });
 
   it('is what the Python and Go requirers raise for an unseeded cache', () => {
