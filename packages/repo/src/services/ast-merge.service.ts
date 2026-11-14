@@ -1,0 +1,191 @@
+import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
+
+import type { IAstMergeRequest } from '../interfaces/i-ast-merge-request.js';
+import type { IMergeNode } from '../interfaces/i-merge-node.js';
+import type { IMergeScopeSides } from '../interfaces/i-merge-scope-sides.js';
+import type { ITree } from '../interfaces/i-tree.js';
+import type { IMergeGrammar } from '../ports/merge-grammar.port.js';
+import type { DeclarationMergeService } from './declaration-merge.service.js';
+import type { MergeOutlineService } from './merge-outline.service.js';
+
+/** Nothing marked: an order signature reduced to the text outside the members. */
+const noMarkedKeys: ReadonlySet<string> = new Set();
+
+/**
+ * The AST merge (F37's merge chain, step 2): settles a file the cherry-pick left in conflict
+ * declaration by declaration, or leaves it for the conflict review.
+ *
+ * @remarks
+ * The rules are {@link DeclarationMergeService}'s. Whatever they produce must then pass the safety
+ * rule, checked on the result alone: it re-parses with no `ERROR` node, and it keeps every
+ * declaration either side changed, with that side's text, drops every declaration either side
+ * deleted, and keeps every declaration both sides agree on. Otherwise the file is returned
+ * unresolved, so a gap in the rules costs a review, never custom code (P5). The rules and the
+ * safety rule's checks beyond the `ERROR` re-parse are stainlex's own, UNCONFIRMED against
+ * Stainless.
+ */
+export class AstMergeService {
+  /**
+   * @param outlines - parses each version into declarations.
+   * @param declarations - settles the declarations 3-way.
+   */
+  constructor(
+    private readonly outlines: MergeOutlineService,
+    private readonly declarations: DeclarationMergeService,
+  ) {}
+
+  /**
+   * Merges one conflicted file and, when it is resolved, raises `Repo/SemanticMergeApplied`.
+   *
+   * @param grammar - the file's language.
+   * @param request - the file's path, its target and its three versions.
+   * @param collector - receives the Note naming the file and the declarations settled.
+   * @returns the merged text; or `null` when the file stays unresolved: a version does not parse,
+   *   a declaration cannot be matched or settled, or the result fails the safety rule.
+   */
+  merge<TTree extends ITree>(
+    grammar: IMergeGrammar<TTree>,
+    request: IAstMergeRequest,
+    collector: DiagnosticCollector,
+  ): string | null {
+    const base = this.outlines.buildOutline(grammar, request.base);
+    const ours = this.outlines.buildOutline(grammar, request.ours);
+    const theirs = this.outlines.buildOutline(grammar, request.theirs);
+    if (base === null || ours === null || theirs === null) {
+      return null;
+    }
+    const settled: string[] = [];
+    const merged = this.declarations.mergeScope(base, ours, theirs, settled);
+    const sides: IMergeScopeSides = { base, primary: ours, secondary: theirs };
+    if (merged === null || !this.passesSafetyRule(grammar, merged, sides)) {
+      return null;
+    }
+    collector.add({
+      code: 'Repo/SemanticMergeApplied',
+      severity: DiagnosticSeverity.note,
+      message:
+        `The ${grammar.language} AST merge resolved the conflict in '${request.path}' by ` +
+        `declaration: ${settled.join(', ')}.`,
+      location: { spec: null, config: null, surface: null },
+      target: request.target,
+      fix: null,
+    });
+    return merged;
+  }
+
+  /**
+   * Checks the safety rule on a merged file.
+   *
+   * @param grammar - the file's language.
+   * @param merged - the merged text.
+   * @param sides - the base, ours (as primary) and theirs (as secondary).
+   * @returns whether the result parses cleanly and keeps both sides' changes.
+   */
+  private passesSafetyRule<TTree extends ITree>(
+    grammar: IMergeGrammar<TTree>,
+    merged: string,
+    sides: IMergeScopeSides,
+  ): boolean {
+    const result = this.outlines.buildOutline(grammar, merged);
+    return (
+      result !== null &&
+      this.keepsSide(sides.base, sides.primary, sides.secondary, result) &&
+      this.keepsSide(sides.base, sides.secondary, sides.primary, result)
+    );
+  }
+
+  /**
+   * Checks that the result keeps one side's version of a declaration where it must.
+   *
+   * @param base - the base version, if it has the declaration.
+   * @param side - the side's version.
+   * @param other - the other side's version, if it has the declaration.
+   * @param result - the result's version, if it has the declaration.
+   * @returns `true` when the side left the declaration as the base had it and the other side does
+   *   not agree with it; otherwise whether the result holds the side's text (for a declaration
+   *   with members: its own text, and recursively its members).
+   */
+  private keepsSide(
+    base: IMergeNode | undefined,
+    side: IMergeNode,
+    other: IMergeNode | undefined,
+    result: IMergeNode | undefined,
+  ): boolean {
+    const text = this.outlines.readText(side);
+    const isAgreed = this.readsAs(other, text);
+    if (!isAgreed && this.readsAs(base, text)) {
+      return true;
+    }
+    if (result === undefined) {
+      return false;
+    }
+    if (isAgreed || side.children.length === 0) {
+      return this.outlines.readText(result) === text;
+    }
+    return this.keepsOwnText(base, side, result) && this.keepsMembers(base, side, other, result);
+  }
+
+  /**
+   * Checks a declaration's text outside its members.
+   *
+   * @param base - the base version, if it has the declaration.
+   * @param side - the side's version.
+   * @param result - the result's version.
+   * @returns whether the side left it as the base had it, or the result has the side's.
+   */
+  private keepsOwnText(
+    base: IMergeNode | undefined,
+    side: IMergeNode,
+    result: IMergeNode,
+  ): boolean {
+    const ownText = this.outlines.readSignature(side, noMarkedKeys);
+    return (
+      (base !== undefined && this.outlines.readSignature(base, noMarkedKeys) === ownText) ||
+      this.outlines.readSignature(result, noMarkedKeys) === ownText
+    );
+  }
+
+  /**
+   * Checks a declaration's members: each is kept, and none the side deleted is left in.
+   *
+   * @param base - the base version, if it has the declaration.
+   * @param side - the side's version.
+   * @param other - the other side's version, if it has the declaration.
+   * @param result - the result's version.
+   * @returns whether every member passes.
+   */
+  private keepsMembers(
+    base: IMergeNode | undefined,
+    side: IMergeNode,
+    other: IMergeNode | undefined,
+    result: IMergeNode,
+  ): boolean {
+    const baseMembers = this.outlines.indexMembers(base);
+    const sideMembers = this.outlines.indexMembers(side);
+    const otherMembers = this.outlines.indexMembers(other);
+    const resultMembers = this.outlines.indexMembers(result);
+    const deletedKeys = [...baseMembers.keys()].filter((key) => !sideMembers.has(key));
+    return (
+      side.children.every((member) => {
+        const { key } = member.declaration;
+        return this.keepsSide(
+          baseMembers.get(key),
+          member,
+          otherMembers.get(key),
+          resultMembers.get(key),
+        );
+      }) && deletedKeys.every((key) => !resultMembers.has(key))
+    );
+  }
+
+  /**
+   * Tells whether a version of a declaration exists and has a given text.
+   *
+   * @param node - the version, if there is one.
+   * @param text - the text.
+   * @returns whether the version exists with exactly that text.
+   */
+  private readsAs(node: IMergeNode | undefined, text: string): boolean {
+    return node !== undefined && this.outlines.readText(node) === text;
+  }
+}
