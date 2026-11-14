@@ -72,6 +72,18 @@ const rawEncodings: ReadonlySet<RequestEncoding> = new Set([
  * which CF-PY sends as one JSON part through `multipart_syntax="json"`, `workers/scripts/scripts.py`
  * `update` at `f9186cff`); and an upload beside a stream.
  */
+/**
+ * A response with no content: the method returns `None`, passes `cast_to=NoneType` and accepts any
+ * media type (`lumaai resources/generations/generations.py:216,228,237@6360134`,
+ * `P resources/containers/files/files.py:232,248,259@5e36cd3`).
+ */
+const noContentResponse: IBodyResponseParts = {
+  response: { text: 'None', imports: [] },
+  castTo: { text: 'NoneType', imports: [pythonImports.noneType] },
+  acceptMediaType: '*/*',
+  isBinary: false,
+};
+
 export class UploadBodyService {
   /**
    * Reads how a method sends a body that is not JSON.
@@ -128,7 +140,8 @@ export class UploadBodyService {
   }
 
   /**
-   * Reads what a method returns when it is not a JSON model: a binary response or a text one.
+   * Reads what a method returns when it is not a JSON model: a binary response, a text one, or one
+   * with no content (`noContentResponse`, task 436).
    *
    * @param method - the method.
    * @param isAsync - whether the response is the async twin's.
@@ -141,6 +154,9 @@ export class UploadBodyService {
     isAsync: boolean,
     scope: IPythonTypeScope,
   ): IBodyResponseParts | null {
+    if (method.responseKind === ResponseKind.none) {
+      return noContentResponse;
+    }
     const isBinary = method.responseKind === ResponseKind.binary;
     if (!isBinary && method.responseKind !== ResponseKind.text) {
       return null;
@@ -148,12 +164,13 @@ export class UploadBodyService {
     const acceptMediaType =
       method.responseMediaType ?? this.refuse(scope, 'a response with no media type');
     if (!isBinary) {
-      return { response: { text: 'str', imports: [] }, acceptMediaType, isBinary };
+      const text = { text: 'str', imports: [] };
+      return { response: text, castTo: text, acceptMediaType, isBinary };
     }
     const response = isAsync
       ? { text: 'AsyncBinaryAPIResponse', imports: [pythonImports.asyncBinaryApiResponse] }
       : { text: 'BinaryAPIResponse', imports: [pythonImports.binaryApiResponse] };
-    return { response, acceptMediaType, isBinary };
+    return { response, castTo: response, acceptMediaType, isBinary };
   }
 
   /**

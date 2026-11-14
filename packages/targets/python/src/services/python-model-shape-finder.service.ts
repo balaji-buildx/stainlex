@@ -80,13 +80,17 @@ export class PythonModelShapeFinder {
     });
   }
 
-  /** The module names of the written methods' response aliases (`findResponseAliasName`). */
+  /**
+   * The module names of the written methods' response aliases (`findResponseAliasName`); an alias
+   * method is refused, so it reserves none, as `ModelFileService.buildResponseModules` writes none.
+   */
   private listResponseAliasModuleNames(model: ISdkModel): Set<string> {
     const { pythonLayoutService } = this.typesFileParts;
     return new Set(
       pythonLayoutService
         .listWrittenResources(model)
         .flatMap(({ resource }) => pythonLayoutService.listWrittenMethods(resource.methods))
+        .filter(({ aliasOf }) => aliasOf === null)
         .flatMap((method) => findResponseAliasName(method) ?? [])
         .map((name) => this.typesFileParts.pythonNamingService.toModuleName(name)),
     );

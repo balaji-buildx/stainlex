@@ -264,6 +264,7 @@ export class ResourceMethodService {
     return [
       ...tailImports,
       ...parts.response.imports,
+      ...parts.castTo.imports,
       ...parts.path.imports,
       ...parts.keywordArguments.flatMap(({ annotation }) => annotation.imports),
       ...(parts.upload?.positionalArgument?.annotation.imports ?? []),
@@ -395,7 +396,7 @@ export class ResourceMethodService {
       ...(isBody ? [`body=${transform.text}`] : []),
       ...this.uploadBodyService.listCallArguments(parts),
       `options=${options}`,
-      ...(page === null ? [`cast_to=${parts.response.text}`] : this.listPageArguments(parts, page)),
+      ...(page === null ? [`cast_to=${parts.castTo.text}`] : this.listPageArguments(parts, page)),
       ...streamArguments,
     ];
     return `${this.toCallee(parts)}(${callArguments.join(', ')})`;

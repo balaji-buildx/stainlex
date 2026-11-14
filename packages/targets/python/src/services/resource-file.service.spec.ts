@@ -3,6 +3,7 @@ import {
   type IPrimitiveTypeReference,
   type ISdkModel,
   PrimitiveKind,
+  ResponseKind,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -177,7 +178,7 @@ describe('ResourceFileService (M5a task 410)', () => {
     expect(schemaless).not.toContain('card_list_response');
   });
 
-  it('refuses what no pinned SDK shows: a scalar, a nullable list or a list of integers; writes a list of strings (lumaai concept_list_response.py:8@6360134)', () => {
+  it('refuses what no pinned SDK shows: an integer, a nullable list, a list of integers or a map of integers; writes a list of strings (lumaai concept_list_response.py:8@6360134)', () => {
     const location = requireResource(clientCore, 'cards', ['list']);
     const [list] = location.resource.methods;
     if (list?.responseType?.kind !== TypeReferenceKind.array) {
@@ -191,7 +192,26 @@ describe('ResourceFileService (M5a task 410)', () => {
     expect(
       describeRefusal(
         clientCore,
-        withResponse({ ...unknownType, primitive: PrimitiveKind.string }),
+        withResponse({ ...unknownType, primitive: PrimitiveKind.integer }),
+      ),
+    ).toBe('method list: a response that is not a declared model');
+    expect(
+      describeRefusal(
+        clientCore,
+        withResponse({
+          kind: TypeReferenceKind.object,
+          properties: [],
+          additionalProperties: { ...unknownType, primitive: PrimitiveKind.integer },
+          isClosed: false,
+          composedModels: [],
+          unmergedTypes: [],
+          objectConstraints: null,
+          isNullable: false,
+          isEmptyObject: false,
+          nestedName: null,
+          hasArraySuffix: false,
+          namingOverrides: [],
+        }),
       ),
     ).toBe('method list: a response that is not a declared model');
     expect(
@@ -211,6 +231,40 @@ describe('ResourceFileService (M5a task 410)', () => {
         withResponse(listOf({ ...unknownType, primitive: PrimitiveKind.integer })),
       ),
     ).toBe('method list: a response that is not a declared model');
+  });
+
+  it('writes a plain string response as str (P files.py:339,363@5e36cd3) and one with no content as None with cast_to=NoneType and Accept */* (lumaai generations.py:216,228,237@6360134) (task 436)', async () => {
+    const location = requireResource(clientCore, 'cards', ['list']);
+    const [list] = location.resource.methods;
+    if (list === undefined) {
+      throw new Error('cards has list');
+    }
+    const withMethod = (method: typeof list): IWrittenResource => ({
+      ...location,
+      resource: { ...location.resource, methods: [method] },
+    });
+    const text = await writeResource(
+      clientCore,
+      withMethod({ ...list, responseType: { ...unknownType, primitive: PrimitiveKind.string } }),
+    );
+    const empty = await writeResource(
+      clientCore,
+      withMethod({
+        ...list,
+        responseType: null,
+        responseTypeName: null,
+        responseMediaType: null,
+        responseKind: ResponseKind.none,
+      }),
+    );
+
+    expect(text).toContain('    ) -> str:\n');
+    expect(text).toContain('            cast_to=str,\n');
+    expect(text).not.toContain('"Accept"');
+    expect(empty).toContain('    ) -> None:\n');
+    expect(empty).toContain('            cast_to=NoneType,\n');
+    expect(empty).toContain('        extra_headers = {"Accept": "*/*", **(extra_headers or {})}\n');
+    expect(empty).toMatch(/from \.\._types import [^\n]*NoneType/);
   });
 
   it('writes the stream overload trio and the @required_args implementation on streaming (A completions.py:48-410)', async () => {

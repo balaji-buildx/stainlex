@@ -34,6 +34,11 @@ export interface IResourceMethodParts {
    * a binary class, `str`, the JSON Lines decoder (`JSONLDecoder[Event]`), or the page (`SyncCursorPage[Card]`, `AsyncPaginator[Card, AsyncCursorPage[Card]]`).
    */
   response: IPythonAnnotation;
+  /**
+   * What the call passes as `cast_to` when it is not paginated: the response, except `NoneType` for
+   * a response with no content, whose method returns `None` (task 436).
+   */
+  castTo: IPythonAnnotation;
   /** The binary or text response, which also sets `Accept`; `null` for a JSON model. */
   bodyResponse: IBodyResponseParts | null;
   /** How a body that is not JSON is sent; `null` for a JSON body or none. */

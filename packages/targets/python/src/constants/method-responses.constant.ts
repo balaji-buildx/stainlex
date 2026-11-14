@@ -23,20 +23,40 @@ function isAliasedListItem(items: TypeReference): boolean {
 }
 
 /**
+ * Says whether a response type is a map of anything: an object with no properties, no composition
+ * and schema-less additional values, the one map H writes as an alias
+ * (`H types/workspaces/peer_working_representation_response.py:8@9be4f05`, `Dict[str, object]`,
+ * from `additionalProperties: true`). A map of anything else (`Dict[str, int]`, a map of models) is
+ * refused (UNCONFIRMED).
+ */
+function isMapOfAnything(responseType: TypeReference): boolean {
+  if (responseType.kind !== TypeReferenceKind.object) {
+    return false;
+  }
+  const { additionalProperties: values } = responseType;
+  const isComposed =
+    responseType.composedModels.length > 0 || responseType.unmergedTypes.length > 0;
+  return (
+    responseType.properties.length === 0 &&
+    !isComposed &&
+    values?.kind === TypeReferenceKind.primitive &&
+    values.primitive === PrimitiveKind.unknown &&
+    !values.isNullable
+  );
+}
+
+/**
  * Says whether a response type is written as a `TypeAlias` module of its own: a list whose item
- * `isAliasedListItem` admits, or a map with no properties
- * (`H types/workspaces/peer_working_representation_response.py:8@9be4f05`, `Dict[str, object]`),
- * neither nullable. Every other type that is not a declared model stays refused: no pinned
- * generated Python SDK shows a scalar, union, inline-object or nullable response alias.
+ * `isAliasedListItem` admits, or a map `isMapOfAnything` admits, neither nullable. A plain string
+ * or a schema-less response is written inline instead (`ResourceMethodPartsService`). Every other
+ * type that is not a declared model stays refused: the pinned SDKs write no union, inline-object,
+ * nullable or other scalar response, and their one scalar, `cast_to=str`
+ * (`P resources/files.py:363@5e36cd3`), is not an alias.
  */
 function isAliasedType(responseType: TypeReference): boolean {
   const isList =
     responseType.kind === TypeReferenceKind.array && isAliasedListItem(responseType.items);
-  const isMap =
-    responseType.kind === TypeReferenceKind.object &&
-    responseType.properties.length === 0 &&
-    responseType.additionalProperties !== null;
-  return !responseType.isNullable && (isList || isMap);
+  return !responseType.isNullable && (isList || isMapOfAnything(responseType));
 }
 
 /**

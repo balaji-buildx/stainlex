@@ -61,11 +61,14 @@ const nameSeparatorPattern = /[.-]/;
  *   or as `body=` for a JSON body (`I resources/embeddings.py:103@12b6674`);
  * - the response is a declared model, passed as `cast_to` (`O resources/agency.py:73@b90fe1f`), or the
  *   page a paginated method returns (`ResourcePagePartsService`, task 434), or, task 436, a list or
- *   map response's alias (`findResponseAliasName`, `H resources/workspaces/workspaces.py:54,298,334@9be4f05`),
- *   or `object` for a schema-less one (`H resources/workspaces/webhooks.py:108,135@9be4f05`).
+ *   map response's alias (`findResponseAliasName`,
+ *   `H resources/workspaces/workspaces.py:54,298,334@9be4f05`), `object` for a schema-less one or
+ *   `str` for a plain string (`findScalarResponseText`), or `None` for one with no content
+ *   (`UploadBodyService.readResponse`).
  *
  * Refused (`Unsupported/NotYetWritten`, UNCONFIRMED unless an owner is named): any other response
- * that is not a declared JSON model (a scalar, a union, an inline object, a nullable one), a binary response or a text response; an HTTP verb the resource base does
+ * that is not a declared JSON model (another scalar, a union, an inline object, a nullable one), as
+ * the pinned SDKs write none; an HTTP verb the resource base does
  * not bind; a body `UploadBodyService` refuses; a parameter the client sends, a header or cookie parameter, a positional parameter that is
  * not a string path parameter, a path parameter that is not positional; a name Python does not take
  * as it is, or a wire name with a dot or a hyphen; a name a request option has (task 417); query and
@@ -153,32 +156,31 @@ export class ResourceMethodPartsService {
     method: IMethodModel,
     source: IMethodBodySource,
     page: IResourcePageParts | null,
-  ): Pick<IResourceMethodParts, 'upload' | 'bodyResponse' | 'response' | 'isJsonLinesStream'> {
+  ): Pick<
+    IResourceMethodParts,
+    'upload' | 'bodyResponse' | 'response' | 'castTo' | 'isJsonLinesStream'
+  > {
     const { parameters, keywordArguments, context, scope } = source;
-    const upload = this.readers.uploadBodyService.readBody({
+    const { uploadBodyService, resourceStreamPartsService } = this.readers;
+    const upload = uploadBodyService.readBody({
       method,
       parameters,
       keywordArguments,
       arrayFormat: context.arrayFormat,
       scope,
     });
-    const bodyResponse = this.readers.uploadBodyService.readResponse(
-      method,
-      context.isAsync,
-      scope,
-    );
-    const jsonLinesResponse = this.readers.resourceStreamPartsService.findJsonLinesResponse(
-      method,
-      source,
-    );
+    const bodyResponse = uploadBodyService.readResponse(method, context.isAsync, scope);
+    const jsonLinesResponse = resourceStreamPartsService.findJsonLinesResponse(method, source);
+    const response =
+      bodyResponse?.response ??
+      page?.returnType ??
+      jsonLinesResponse ??
+      this.toResponse(method, scope);
     return {
       upload,
       bodyResponse,
-      response:
-        bodyResponse?.response ??
-        page?.returnType ??
-        jsonLinesResponse ??
-        this.toResponse(method, scope),
+      response,
+      castTo: bodyResponse?.castTo ?? response,
       isJsonLinesStream: jsonLinesResponse !== null,
     };
   }
@@ -360,21 +362,41 @@ export class ResourceMethodPartsService {
         imports: [{ module: modulePath.join('.'), name: aliasName, isPackageModule: true }],
       };
     }
-    return this.isSchemalessResponse(method)
-      ? { text: 'object', imports: [] }
-      : this.toModelResponse(method, scope);
+    const scalarText = this.findScalarResponseText(method);
+    return scalarText === null
+      ? this.toModelResponse(method, scope)
+      : { text: scalarText, imports: [] };
   }
 
-  /** Says whether the response is plain JSON of no schema, which is read as `object`. */
-  private isSchemalessResponse(method: IMethodModel): boolean {
+  /**
+   * The Python type of a plain JSON response that is a scalar a pinned SDK writes: `object` for one
+   * of no schema (`H resources/workspaces/webhooks.py:108,135@9be4f05`), `str` for a string of no
+   * format (`P resources/files.py:339,363@5e36cd3`, async `:693,717`). Any other scalar is refused.
+   *
+   * @returns the type, or `null` for any other response.
+   */
+  private findScalarResponseText(method: IMethodModel): string | null {
     const { responseType } = method;
+    if (!this.isPlainJsonResponse(method) || responseType?.kind !== TypeReferenceKind.primitive) {
+      return null;
+    }
+    const isPlainString =
+      responseType.primitive === PrimitiveKind.string && responseType.format === null;
+    if (responseType.isNullable) {
+      return null;
+    }
+    if (isPlainString) {
+      return 'str';
+    }
+    return responseType.primitive === PrimitiveKind.unknown ? 'object' : null;
+  }
+
+  /** Says whether the response is JSON, read whole: not streamed and not enveloped. */
+  private isPlainJsonResponse(method: IMethodModel): boolean {
     return (
       method.responseKind === ResponseKind.json &&
       method.streaming === null &&
-      method.responseEnvelopeProperty === null &&
-      responseType?.kind === TypeReferenceKind.primitive &&
-      responseType.primitive === PrimitiveKind.unknown &&
-      !responseType.isNullable
+      method.responseEnvelopeProperty === null
     );
   }
 

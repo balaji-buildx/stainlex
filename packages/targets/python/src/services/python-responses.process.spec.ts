@@ -3,7 +3,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { type ISdkModel, PrimitiveKind, TypeReferenceKind } from '@stainlex/sdk-model';
+import {
+  type ISdkModel,
+  PrimitiveKind,
+  ResponseKind,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { requirePythonWheelhouse } from '../../../../../tools/seed-python-wheelhouse.mjs';
@@ -63,14 +68,46 @@ function withSchemalessAndMapResponses(model: ISdkModel): ISdkModel {
   };
 }
 
-/** The head of each script: a client whose transport answers every request with `body`. */
+/**
+ * The `auth` fixture with `records.list` returning a plain string and `records.search` a `204` with
+ * no content, the scalar and void shapes of task 436's fix round.
+ */
+function withStringAndNoContentResponses(model: ISdkModel): ISdkModel {
+  return {
+    ...model,
+    resources: model.resources.map((resource) => ({
+      ...resource,
+      methods: resource.methods.map((method) => {
+        if (method.name === 'list') {
+          return { ...method, responseType: { ...unknownType, primitive: PrimitiveKind.string } };
+        }
+        return method.name === 'search'
+          ? {
+              ...method,
+              responseType: null,
+              responseTypeName: null,
+              responseMediaType: null,
+              responseKind: ResponseKind.none,
+            }
+          : method;
+      }),
+    })),
+  };
+}
+
+/**
+ * The head of each script: a client whose transport records each request and answers it with
+ * `body` as JSON, or with no content while `body` is `None`.
+ */
 const scriptHead = [
   'import sys, asyncio',
   'sys.path.insert(0, "src")',
   'import httpx',
   'from acme import Conformance, AsyncConformance',
+  'seen = []',
   'def handler(request):',
-  '    return httpx.Response(200, json=body)',
+  '    seen.append(request)',
+  '    return httpx.Response(204) if body is None else httpx.Response(200, json=body)',
   'client = Conformance(query_key="q", http_client=httpx.Client(transport=httpx.MockTransport(handler)))',
   'async_client = AsyncConformance(query_key="q", http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)))',
 ];
@@ -96,6 +133,23 @@ const schemalessScript = [
   'assert asyncio.run(async_client.records.search()) == {"anything": [1, "two"]}',
 ].join('\n');
 
+/**
+ * The string response read as `str`, which the runtime reads as the body's text as it is, so a JSON
+ * string keeps its quotes (`_response.py:54`, the pinned runtime's `(str, lambda response:
+ * response.text)`); the one with no content as `None`, accepting any media type.
+ */
+const scalarScript = [
+  ...scriptHead,
+  'body = "plain"',
+  `assert client.records.list() == '"plain"', client.records.list()`,
+  `assert asyncio.run(async_client.records.list()) == '"plain"'`,
+  'body = None',
+  'assert client.records.search() is None',
+  'assert seen[-1].headers["accept"] == "*/*", seen[-1].headers',
+  'assert asyncio.run(async_client.records.search()) is None',
+  'assert seen[-1].headers["accept"] == "*/*", seen[-1].headers',
+].join('\n');
+
 describe('the responses that are not declared models, run offline under both Pydantic majors (M5a task 436)', () => {
   let root: string;
   let pythons: Map<1 | 2, string>;
@@ -110,6 +164,10 @@ describe('the responses that are not declared models, run offline under both Pyd
     writeFiles(
       join(root, 'schemaless'),
       await pythonWriter.write(withSchemalessAndMapResponses(auth), context),
+    );
+    writeFiles(
+      join(root, 'scalars'),
+      await pythonWriter.write(withStringAndNoContentResponses(auth), context),
     );
     pythons = new Map([
       [2, await installPython(root, 2)],
@@ -141,6 +199,13 @@ describe('the responses that are not declared models, run offline under both Pyd
     'reads a schema-less response as object and a map as its Dict alias, under Pydantic v%i',
     (pydanticMajor) => {
       expect(run(pydanticMajor, 'schemaless', schemalessScript)).toBe('0 ');
+    },
+  );
+
+  it.each([2, 1] as const)(
+    'reads a string response as str and one with no content as None, under Pydantic v%i',
+    (pydanticMajor) => {
+      expect(run(pydanticMajor, 'scalars', scalarScript)).toBe('0 ');
     },
   );
 });

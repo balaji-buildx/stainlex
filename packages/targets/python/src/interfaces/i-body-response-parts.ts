@@ -11,4 +11,9 @@ export interface IBodyResponseParts {
   acceptMediaType: string;
   /** Whether the response is binary, and so assigned through the custom wrappers. */
   isBinary: boolean;
+  /**
+   * What the call passes as `cast_to`: the response itself, except `NoneType` for a response with
+   * no content, whose method returns `None` (task 436).
+   */
+  castTo: IPythonAnnotation;
 }

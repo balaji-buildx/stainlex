@@ -28,10 +28,10 @@ const clientCoreDirectory = fileURLToPath(
   new URL('../../../../conformance/fixtures/client-core/', import.meta.url),
 );
 
-/** A string, a response type no pinned Python SDK writes as a method's response (task 436). */
-const stringType = {
+/** An integer, a response type no pinned Python SDK writes as a method's response (task 436). */
+const integerType = {
   kind: TypeReferenceKind.primitive,
-  primitive: PrimitiveKind.string,
+  primitive: PrimitiveKind.integer,
   format: null,
   constraints: null,
   isNullable: false,
@@ -202,7 +202,7 @@ describe('PythonUnwritableShapeFinder', () => {
       resources: clientCoreModel.resources.map((resource) => ({
         ...resource,
         methods: resource.methods.map((method) =>
-          method.name === 'list' ? { ...method, responseType: stringType } : method,
+          method.name === 'list' ? { ...method, responseType: integerType } : method,
         ),
       })),
     };

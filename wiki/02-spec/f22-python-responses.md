@@ -17,7 +17,8 @@ page.
 **Update 2026-11-14 (task 436).** The shapes the `auth`, `client-core` and `serialisation` fixtures refused as "a response
 that is not a declared model", "a header parameter" and "an x-stainless-const value". Evidence letter: H = honcho-python-core
 `@9be4f05` (Stainless-generated, pinned as `test/reference/honcho-python-core-9be4f056`, its cache filled by
-`pnpm reference:fetch`). openai-python 2.54.0 `@03b3ec4` is Castiron output and only a lead (ON-66).
+`pnpm reference:fetch`); P = openai-python v2.53.0 `@5e36cd3` (Stainless-generated, pinned by task 435, ON-66);
+lumaai = lumaai-python `@6360134` (tier A, ON-26). openai-python 2.54.0 `@03b3ec4` is Castiron output and only a lead.
 
 **Written.**
 - **A list response.** The method's inferred name (`responseTypeName`, such as `RecordListResponse`) is a `TypeAlias`
@@ -28,17 +29,28 @@ that is not a declared model", "a header parameter" and "an x-stainless-const va
   (lumaai-python `types/generations/concept_list_response.py:8@6360134`; lumaai is a tier-A reference fixture,
   [reference SDKs v2](../03-stainless-reference/reference-sdks-v2.md) section 8 and ON-26, and the file carries the
   generated-file banner, so it counts under the phase 2 plan's Appendix A). Ruling on task 436's report, 2026-11-14.
-- **A map response** (an object with no properties and additional properties): the same alias form,
-  `Dict[str, object]` for a map of anything (`H types/workspaces/peer_working_representation_response.py:8`).
+  The module is flat, `types/<snake name>.py`, as the params modules are; H's cited map alias sits in a sub-resource
+  folder (`types/workspaces/…`), and sub-resources are refused.
+- **A map of anything** (an object with no properties, no composition and schema-less additional values, from
+  `additionalProperties: true`): the same alias form, `Dict[str, object]`
+  (`H types/workspaces/peer_working_representation_response.py:8`). Fix round 1 narrowed it to exactly this.
 - **A schema-less response** (`{}`): `-> object` and `cast_to=object`, with no module
   (`H resources/workspaces/webhooks.py:108,135`).
+- **A plain string response** (a JSON string of no format): `-> str` and `cast_to=str`, with no module and no `Accept`
+  line (`P resources/files.py:339,363`, async `:693,717`). The runtime reads it as the body's text as it is
+  (`_response.py:54`), so a JSON string keeps its quotes, as P's does. Fix round 1.
+- **A response with no content** (a `204`): `-> None`, `cast_to=NoneType` from `_types`, and
+  `extra_headers = {"Accept": "*/*", **(extra_headers or {})}` before the call
+  (`lumaai resources/generations/generations.py:216,228,237`, `P resources/containers/files/files.py:232,248,259`).
+  Fix round 1.
 
-**Still refused, re-owned on F22 (no pinned Python SDK shows them).** Each stays `Unsupported/NotYetWritten`, owner
+**Still refused, re-owned on F22.** Each stays `Unsupported/NotYetWritten`, owner
 F22 (M5):
-- **Any other response that is not a declared model** (`a response that is not a declared model`): a scalar, a union, an
-  inline object, a nullable or enveloped one. Only openai-python 2.54.0 shows `cast_to=str` and a union response alias,
-  and it is a lead. A list of any other item (another scalar, a list, a map, a union, an inline object, a nullable item)
-  is refused under the same reason.
+- **Any other response that is not a declared model** (`a response that is not a declared model`): a scalar other than
+  a plain string (an integer, a number, a boolean, a formatted string), a union, an inline object, a nullable or
+  enveloped one. The pinned SDKs write none of these; the only union response alias is in openai-python 2.54.0, a lead.
+  A list of any other item and a map of anything but schema-less values (`Dict[str, int]`, a map of models) are refused
+  under the same reason.
 - **A header parameter** (`a header parameter`): the one pinned instance is A's `betas`, a list renamed by
   `x-stainless-param` and joined with commas (anthropic spec `@0422543`, `A resources/models.py:77-80@40155da`). No
   pinned SDK sends a scalar header parameter or renames a hyphenated header name to snake case, so the `serialisation`
@@ -46,7 +58,9 @@ F22 (M5):
 - **An `x-stainless-const` value** (`an x-stainless-const value`): no pinned spec of a Python SDK (anthropic, honcho,
   isaacus, lumaai, OneBusAway) marks one, so how Python fills it in is unobserved.
 
-A declared model whose `types/` module a response alias takes is refused (`a module name a response alias has`).
+A declared model whose `types/` module a response alias takes is refused (`a module name a response alias has`); an
+alias method reserves no module, as it writes none. Two aliases whose names snake-case to one module are not checked
+against each other: the SDK model's name claim keeps the names distinct, and a method-level refusal for it is left out.
 
 So `auth` is written for Python, and `client-core` and `client-quiet` keep only task 435's refusals. `serialisation` and
 `serialisation-repeat-dots` stay refused on the header parameter and the constant. These rows move to gate 425 as

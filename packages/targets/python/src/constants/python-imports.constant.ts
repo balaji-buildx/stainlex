@@ -91,6 +91,7 @@ export const pythonImports = {
   notGiven: toRuntimeImport('_types', 'not_given'),
   omitType: toRuntimeImport('_types', 'Omit'),
   omit: toRuntimeImport('_types', 'omit'),
+  noneType: toRuntimeImport('_types', 'NoneType'),
   pathTemplate: toRuntimeImport('_utils', 'path_template'),
   requiredArgs: toRuntimeImport('_utils', 'required_args'),
   maybeTransform: toRuntimeImport('_utils', 'maybe_transform'),
