@@ -129,3 +129,15 @@ Rulings:
 - 425 depends on 434–438 and on the task 404 seeds.
 
 Cost if wrong: five tasks of writer work before the Python gate. Without them the gate cannot pass honestly.
+
+## ON-66 — openai-python 2.54.0 (Castiron) is a lead, never evidence; pin v2.53.0 and sweep
+
+Task 435's review found that tasks 413, 415, 419, 424 and 435 cite `openai-python-2.54.0@03b3ec4` (OA) as evidence.
+Its files carry the Castiron banner, and D103 says Castiron output never counts. ON-10 and observed part 2 §15.1
+name openai-python v2.53.0 `@5e36cd3` as the Stainless-generated version. Rulings:
+- Pin openai-python v2.53.0 `@5e36cd3` through `pnpm reference:fetch` (task 435's fix round does it, D97).
+- Every OA citation is re-cited at `@5e36cd3` where the same lines exist there. Otherwise it is relabelled a lead, and
+  the shape it supports is refused or marked UNCONFIRMED. A one-pass sweep task (439) covers the citations outside 435.
+- OA stays pinned as a surface-only lead (D103).
+
+Cost if wrong: a few shapes become UNCONFIRMED or refused until better evidence is found. Nothing is guessed.

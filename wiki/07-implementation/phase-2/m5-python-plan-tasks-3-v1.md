@@ -41,3 +41,11 @@ param. Fixture: `streaming`. Commit: `feat(target-python): JSON Lines and always
 `application/x-www-form-urlencoded` bodies (fixture `uploads`); two schemes writing one header (fixture
 `auth-shared-header`) under per-endpoint security as TS lifted it (task 508, ON-5). Commit:
 `feat(target-python): form bodies and a shared auth header`.
+
+### Task 439: the OA citation sweep (S)
+*Depends on:* 435 (which pins openai-python v2.53.0 `@5e36cd3`).
+Per [ON-66](../../06-decisions/overnight-decisions-2026-11-13.md): every citation of `openai-python-2.54.0@03b3ec4`
+in `packages/targets/python/src` and the wiki is re-cited at `@5e36cd3` when the lines match there. Otherwise it is
+relabelled a lead, and its shape is refused or marked UNCONFIRMED. Covers tasks 413, 415, 419 and 424. Test: no
+`03b3ec4` citation is offered as evidence (a spec greps the provenance constant and the Python sources). Commit:
+`fix(target-python): cite the Stainless-generated openai-python, not the Castiron build`.
