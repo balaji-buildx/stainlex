@@ -165,7 +165,7 @@ describe('BuildModeService', () => {
     expect(outcome.diagnostics).toEqual([]);
   });
 
-  it('says github_token is not used, because the push uses the checkout�s git credentials', async () => {
+  it("says github_token is not used, because the push uses the checkout's git credentials", async () => {
     const outcome = await service.run(createInputs({ github_token: 'ghs_secret' }), {});
 
     expect(outcome.diagnostics).toHaveLength(1);

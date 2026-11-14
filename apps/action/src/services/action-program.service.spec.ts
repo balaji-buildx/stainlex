@@ -87,7 +87,7 @@ describe('ActionProgramService', () => {
     expect(exitCode).toBe(ActionExitCode.success);
   });
 
-  it('reports the diagnostics of a run that failed, then its error, with the error�s exit code', async () => {
+  it("reports the diagnostics of a run that failed, then its error, with the error's exit code", async () => {
     const reporter = new CapturingActionReporter();
     const failure = new ActionInputInvalidException('fail_on', 'x', ['y']);
 
